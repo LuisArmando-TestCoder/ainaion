@@ -1,6 +1,7 @@
 /** @central Writes the loading story into the page while it is built, as markup and style alone. Each letter is a cell that holds its Yarndings sign, drawn from the same stitches as the walls of the caves, and the same letter in Orbitron. All cells of one letter in one line share a score, so equal signs turn together and a keen eye can read the alphabet out of them; letters the story has already taught turn later, and stay a riddle for longer. The page that holds the lines grows by one line as each begins, and a mark at its foot, to which the scrolling is snapped, carries the reader along; who scrolls back to an older line is held by that line instead. */
 import { readFile } from 'node:fs/promises';
-import { LINE_SECONDS, LOADING_STORY, STORY_SECONDS } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, STORY_SECONDS } from '../src/app/loading-story.ts';
+import { LOADING_STORY } from '../src/engine/world/script/loading-lines.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 import { keyframesOf, writeScores } from './flicker.mjs';

@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { setTimeout as pause } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
-import { LINE_SECONDS, LOADING_STORY } from '../src/app/loading-story.ts';
+import { LINE_SECONDS } from '../src/app/loading-story.ts';
+import { LOADING_STORY } from '../src/engine/world/script/loading-lines.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [pagePath = 'dist/index.html'] = process.argv.slice(2);

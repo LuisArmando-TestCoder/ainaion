@@ -40,7 +40,6 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'world/butterflies.ts',
   'world/canyon-route.ts',
   'world/cave/cave-site.ts',
-  'world/clues/clue-stones.ts',
   'world/cube-sphere.ts',
   'world/drowned-street.ts',
   'world/ember-dusk.ts',

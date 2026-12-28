@@ -1,7 +1,7 @@
 /** @central Where the writing stands on the walls of a chamber. From the axis of the hall it feels for the wall on both sides, finds the stretches that no way opens in, gives every message a stretch, and writes a wall in the largest letters that let all of its messages be alike. The messages keep apart and hang at different heights: `heights` says how far up its free room each one stands, taken in turn along a wall. A sign is a small upright frame on the wall; the mesh lays the rock itself under it. */
 import { KNITTED, SIGNS } from '../script/lettering.ts';
 import { brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
-import { TOWER_PHRASES, WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
+import { TOWER_PHRASES } from '../script/messages.ts';
 import { CLUE_CHAMBER, CLUE_MESSAGES } from '../script/clue-messages.ts';
 import { CHAMBERS } from './cave-look.ts';
 import type { CavePlant, MossTorch } from './cave-life.ts';
@@ -24,7 +24,7 @@ export const WALL_WRITING = {
   clears: { aside: 0.3, up: 0.4, out: 3.2, into: 1.5 },
 } as const;
 
-export const TOWER_WRITING = { from: 1.6, apart: 5.8, letter: [0.5, 1.05], heights: [0, 1.5, 0.5, 1.8], turnedPerRing: 0.55, looksAside: 0.06, tries: 26, aside: 0.8, unevenWall: 0.9, clearOfMoss: 0.5 } as const;
+export const TOWER_WRITING = { from: 1.6, apart: 5.8, letter: [0.5, 1.05], heights: [0, 1.5, 0.5, 1.8], turnedPerRing: 0.55, looksAside: 0.06, tries: 48, aside: 0.8, unevenWall: 0.9, clearOfMoss: 0.5 } as const;
 
 export interface WallSign {
   readonly sign: string;
@@ -219,7 +219,7 @@ const isCrowded = (signs: readonly WallSign[]): boolean =>
     return sign.at[1] === before.at[1] && Math.hypot(sign.at[0] - before.at[0], sign.at[2] - before.at[2]) < ((SIGNS[sign.sign]!.width + SIGNS[before.sign]!.width) / 2) * sign.size;
   });
 
-function writeUpTower(shape: CaveShape): readonly WallSign[] {
+export function writeUpTower(shape: CaveShape): readonly WallSign[] {
   const { from, apart, letter: [least, most], heights, turnedPerRing, looksAside, tries } = TOWER_WRITING;
   const middle = shape.plan.places.at(-1)!.at;
   return TOWER_PHRASES.flatMap((phrases, ring) =>
@@ -240,7 +240,6 @@ function writeUpTower(shape: CaveShape): readonly WallSign[] {
   );
 }
 
-export const writeOnWalls = (shape: CaveShape): readonly WallSign[] => [...writeInChamber(shape, WRITTEN_CHAMBER, WALL_MESSAGES), ...writeUpTower(shape)];
 export const writeInHallway = (shape: CaveShape): readonly WallSign[] => writeInChamber(shape, CLUE_CHAMBER, [CLUE_MESSAGES.notToForget]);
 
 const along = (way: Spot, x: number, y: number, z: number): number => way[0] * x + way[1] * y + way[2] * z;

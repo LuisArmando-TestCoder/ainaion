@@ -42,7 +42,6 @@ import { DAY_SECONDS } from '../world/sky.ts';
 import { bankOf, mistOn, type PlanetWoods } from '../world/woodland/index.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
-import { createCluePass } from './clue-pass.ts';
 import { castingTogether, createTimberPass, createTimberShade } from './timber-pass.ts';
 import { createTimberShelf } from './timber-shelf.ts';
 import type { Timberwork } from '../world/timberwork.ts';
@@ -283,7 +282,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const nightwings = part('nightwings', () => createNightwingPass(device, world, planet));
   yield;
   const boats = part('boats', () => createRowboatPass(device, world, planet));
-  const clues = part('clues', () => createCluePass(device, world, planet));
   const glider = part('glider', () => createGliderPass(device, world, planet));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
   const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber.sites));
@@ -377,7 +375,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -419,7 +417,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boats.upload(view.boats);
-    clues.upload(view.clues);
     timberShelf.upload(view.timber);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
@@ -439,7 +436,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       riftShelf.fill(load.rift);
       caves.fill(load);
       const signs = { picture: bookShelf.signs()!, sampler: bookShelf.sampler };
-      clues.ink(signs);
       interior.ink(signs);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),

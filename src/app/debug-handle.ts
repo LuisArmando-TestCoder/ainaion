@@ -3,8 +3,7 @@ import { type Capture, createCaptureTexture, type PartCosts, readTexture } from 
 import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import type { Way } from './ways.ts';
-import type { ClueStone, LastCanyon, PortalPair, RestingPlace } from '../engine/world/index.ts';
-import type { Vec3 } from '../engine/math/index.ts';
+import type { LastCanyon, PortalPair, RestingPlace } from '../engine/world/index.ts';
 import { SETTINGS } from '../config/settings.ts';
 
 export interface AtDoor {
@@ -64,7 +63,6 @@ export interface DebugHandle {
   readonly befriendLittleGiant: () => void;
   readonly rests: () => readonly RestingPlace[];
   readonly sit: () => boolean;
-  readonly clues: () => { readonly stones: readonly ClueStone[]; readonly root: Vec3 };
   readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
@@ -149,7 +147,6 @@ export interface DebugHooks {
   readonly waysToNowhere: DebugHandle['waysToNowhere'];
   readonly makePortal: DebugHandle['makePortal'];
   readonly pickWay: DebugHandle['pickWay'];
-  readonly clues: DebugHandle['clues'];
   readonly timber: DebugHandle['timber'];
   readonly rests: DebugHandle['rests'];
   readonly sit: DebugHandle['sit'];
@@ -185,7 +182,6 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     waysToNowhere: hooks.waysToNowhere,
     makePortal: hooks.makePortal,
     pickWay: hooks.pickWay,
-    clues: hooks.clues,
     timber: hooks.timber,
     rests: hooks.rests,
     sit: hooks.sit,

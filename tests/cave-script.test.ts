@@ -3,11 +3,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { signFrame } from '../src/engine/mesh/index.ts';
-import { BOOK, BOOK_CHAPTERS, THOUGHT_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, spotIn, textWidth, typeset, WALL_MESSAGES, WOVEN, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK, BOOK_CHAPTERS, THOUGHT_CHAPTERS, brokenInto, canWrite, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, STORY_PASSAGES, textWidth, typeset, WOVEN, writeStory, writeUpTower } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
-const signs = writeOnWalls(shape);
-const hall = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_CHAMBER)!;
+const signs = [...writeUpTower(shape), ...writeStory(shape)];
 
 const letterOf = (sign: string): string => sign.at(-1)!;
 const picture = (sign: string): string => {
@@ -82,49 +81,13 @@ test('nothing written is a plain cross: no capital is used', () => {
 });
 
 test('lines break only between words and lose none', () => {
-  for (const message of WALL_MESSAGES) {
+  for (const message of STORY_PASSAGES) {
     for (const most of [1, 2, 3]) {
       const lines = brokenInto(KNITTED, message, most);
       assert.equal(lines.join(' '), message);
       assert.ok(lines.length <= most || lines.length === message.split(' ').length);
     }
   }
-});
-
-test('all five messages stand whole on the walls of the pink hall, readable from inside it', () => {
-  for (const message of WALL_MESSAGES) {
-    const own = signs.filter((sign) => sign.message === message);
-    assert.equal(own.length, [...message].filter((sign) => sign !== ' ').length, message);
-    assert.ok(own[0]!.size > 0.6, `"${message}" is written too small`);
-    for (const { at, across, out, size } of own) {
-      const inside = [spotIn(hall, 0, 0)[0] - at[0], spotIn(hall, 0, 0)[2] - at[2]] as const;
-      assert.ok(inside[0] * out[0] + inside[1] * out[2] > 0, 'a sign turns its back to the hall');
-      assert.ok(Math.abs(across[0] * out[0] + across[2] * out[2]) < 1e-6 && across[0] * out[2] - across[2] * out[0] > 0, 'a sign is mirrored');
-      const behind = shape.column(at[0] - out[0], at[2] - out[2]);
-      assert.ok(!behind || shape.rock(behind, at[1] + size / 2) > 0, 'a sign hangs in the air');
-    }
-  }
-});
-
-test('no sign stands on another', () => {
-  signs.forEach((one, index) => signs.slice(index + 1).forEach((other) => {
-    const [dx, dy, dz] = [other.at[0] - one.at[0], other.at[1] - one.at[1], other.at[2] - one.at[2]];
-    const isBesides = Math.hypot(dx, dz) > ((SIGNS[one.sign]!.width * one.size + SIGNS[other.sign]!.width * other.size) / 2) * 0.97;
-    assert.ok(isBesides || Math.abs(dy) > Math.min(one.size, other.size) * 1.2, `${one.sign} of "${one.message}" and ${other.sign} of "${other.message}" overlap`);
-  }));
-});
-
-test('the messages stand well apart, and neighbours on a wall hang at different heights', () => {
-  const blocks = WALL_MESSAGES.map((message) => {
-    const own = signs.filter((sign) => sign.message === message);
-    const feet = own.map(({ at }) => at[1]);
-    return { message, own, middle: (Math.min(...feet) + Math.max(...feet) + own[0]!.size) / 2 };
-  });
-  blocks.forEach((one, index) => blocks.slice(index + 1).forEach((other) => {
-    const apart = Math.min(...one.own.flatMap((a) => other.own.map((b) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) - a.size)));
-    assert.ok(apart > 2, `"${one.message}" and "${other.message}" are only ${apart.toFixed(1)} m apart`);
-    assert.ok(apart > 12 || Math.abs(one.middle - other.middle) > 0.7, `"${one.message}" and "${other.message}" hang at one height`);
-  }));
 });
 
 test('the whole text of the book stands on its pages, in order and inside their frames', () => {

@@ -58,7 +58,6 @@ const towards = (spots: readonly Spot[], around: number, rise: number, most: (do
   return most(best);
 };
 
-const SQUARED = norm(4.6);
 const UPRIGHT = norm(5);
 const TALL = norm(2.5);
 const rib = (metres: number, every: number, sharp: number): number => Math.abs(Math.cos((Math.PI * metres) / every)) ** sharp;
@@ -67,7 +66,7 @@ export const HOLLOWS: Readonly<Record<CaveShapeName, Hollow>> = {
   bore: (_, rise, forth) => 1 - 0.035 * rib(forth, 4.6, 6) * Math.max(0, rise + 0.4),
   arches: (around, rise, forth) => 1.04 - 0.2 * rib(forth + 3, 9, 12) * Math.max(0, rise + 0.15) + 0.05 * Math.sin(3 * around),
   grotto: (around, rise, forth) => 0.95 + 0.09 * Math.cos(3 * around + forth * 0.3) + towards(CUPS, around, rise, (dot) => 0.15 * Math.sqrt(Math.max(0, 1 - (Math.acos(Math.min(1, dot)) / 0.34) ** 2))),
-  nave: (around, rise) => SQUARED(around, rise) * (1 - 0.1 * smoothstep(0.62, 0.95, rise)),
+  cupola: () => 1,
   hallway: (around, rise, forth) => TALL(around, rise) * (1.03 - 0.11 * rib(forth, 13, 10) * smoothstep(-0.2, 0.5, rise)),
   dome: (around, rise) => 1.01 - 0.03 * Math.abs(Math.cos(6 * around)) ** 7 * (1 - Math.max(0, rise)),
   petals: (around, rise) => 1.08 - 0.26 * (1 - Math.abs(Math.cos(2.5 * around)) ** 0.7) * (1 - 0.75 * Math.max(0, rise)),

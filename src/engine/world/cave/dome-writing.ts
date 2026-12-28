@@ -2,10 +2,10 @@
 import { DOME_PASSAGES, WRITTEN_DOME } from '../script/dome-text.ts';
 import { KNITTED, SIGNS } from '../script/lettering.ts';
 import { brokenAt, brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
-import { CHAMBERS } from './cave-look.ts';
-import type { CavePlace } from './cave-plan.ts';
+import { FULL_TURN } from '../turns.ts';
 import type { CaveShape } from './cave-shape.ts';
 import type { WallSign } from './cave-writing.ts';
+import { type Dome, domeOf, metresToRock, setOnDome, WALL_FEELS, domeWallAt } from './dome-wall.ts';
 
 export const DOME_WRITING = {
   rings: [{ from: 1.2, to: 7.6, passages: 10 }, { from: 9, to: 16.4, passages: 8 }],
@@ -14,21 +14,9 @@ export const DOME_WRITING = {
   leastLetter: 0.4,
   margin: 1.1,
   sways: 1.3,
-  feels: { from: 1, up: 0.5, out: 0.1, ways: 24, turns: 240, beyond: 1.12 },
 } as const;
 
 type Ring = (typeof DOME_WRITING.rings)[number];
-
-interface WallHeight {
-  readonly along: number;
-  readonly radius: number;
-  readonly up: number;
-}
-
-interface Dome {
-  readonly place: CavePlace;
-  readonly profile: readonly WallHeight[];
-}
 
 interface Arc {
   readonly from: number;
@@ -40,48 +28,9 @@ interface Fitted {
   readonly letter: number;
 }
 
-const FULL_TURN = 2 * Math.PI;
-
-function metresToRock(shape: CaveShape, { at, radius }: CavePlace, angle: number, up: number): number {
-  const { feels } = DOME_WRITING;
-  const most = radius * feels.beyond;
-  for (let metres = radius * 0.3; metres < most; metres += feels.out) {
-    const column = shape.column(at[0] + metres * Math.sin(angle), at[2] + metres * Math.cos(angle));
-    if (!column || shape.rock(column, at[1] + up) > 0) return metres;
-  }
-  return Infinity;
-}
-
-const middleOf = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
-
-function domeOf(shape: CaveShape): Dome {
-  const place = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_DOME)!;
-  const { feels, rings } = DOME_WRITING;
-  const profile: WallHeight[] = [];
-  for (let up = feels.from; (profile.at(-1)?.along ?? 0) < rings.at(-1)!.to + 1; up += feels.up) {
-    const radius = middleOf(Array.from({ length: feels.ways }, (_, way) => metresToRock(shape, place, (way / feels.ways) * FULL_TURN, up)));
-    const last = profile.at(-1);
-    profile.push({ along: last ? last.along + Math.hypot(radius - last.radius, up - last.up) : up, radius, up });
-  }
-  return { place, profile };
-}
-
-interface WallPoint {
-  readonly radius: number;
-  readonly up: number;
-  readonly leans: number;
-}
-
-function wallAt({ profile }: Dome, along: number): WallPoint {
-  const next = Math.max(1, profile.findIndex((height) => height.along >= along));
-  const [low, high] = [profile[next - 1]!, profile[next]!];
-  const share = (along - low.along) / (high.along - low.along);
-  return { radius: low.radius + (high.radius - low.radius) * share, up: low.up + (high.up - low.up) * share, leans: Math.atan2(low.radius - high.radius, high.up - low.up) };
-}
-
 function openArcs(shape: CaveShape, dome: Dome, { from, to }: Ring): readonly Arc[] {
-  const { turns, beyond } = DOME_WRITING.feels;
-  const heights = [from, (from + to) / 2, to].map((along) => wallAt(dome, along));
+  const { turns, beyond } = WALL_FEELS;
+  const heights = [from, (from + to) / 2, to].map((along) => domeWallAt(dome, along));
   const isWall = Array.from({ length: turns }, (_, step) => heights.every(({ radius, up }) => metresToRock(shape, dome.place, FULL_TURN / 2 - (step / turns) * FULL_TURN, up) < radius * beyond));
   const firstGap = isWall.indexOf(false);
   if (firstGap < 0) return [{ from: FULL_TURN / 2, turn: FULL_TURN }];
@@ -125,29 +74,16 @@ function sharedOut(passages: readonly string[], arcs: readonly Arc[]): readonly 
 }
 
 function writtenAt(dome: Dome, ring: Ring, passage: string, arc: Arc, height: number): WallSign[] {
-  const wide = arc.turn * wallAt(dome, ring.to).radius - 2 * DOME_WRITING.margin;
+  const wide = arc.turn * domeWallAt(dome, ring.to).radius - 2 * DOME_WRITING.margin;
   const set = fitted(passage, wide, ring.to - ring.from - DOME_WRITING.sways);
   if (!set) throw new Error(`The dome has no room for "${passage}"`);
   const { text, letter } = set;
   const spare = ring.to - ring.from - textHeight(KNITTED, text.lines) * letter;
   const top = ring.to - spare * (1 - height) - letter;
-  const { at: [x, floor, z] } = dome.place;
-  return text.signs.map(({ sign, x: left, line }): WallSign => {
-    const { radius, up, leans } = wallAt(dome, top - line * KNITTED.line * letter);
-    const metres = (left - text.width / 2 + SIGNS[sign]!.width / 2) * letter;
-    const angle = arc.from - arc.turn / 2 - metres / radius;
-    const [east, north] = [Math.sin(angle), Math.cos(angle)];
-    const [sine, cosine] = [Math.sin(leans), Math.cos(leans)];
-    return {
-      sign,
-      at: [x + radius * east, floor + up, z + radius * north],
-      across: [-north, 0, east],
-      up: [-sine * east, cosine, -sine * north],
-      out: [-cosine * east, -sine, -cosine * north],
-      size: letter,
-      phase: metres,
-      message: passage,
-    };
+  return text.signs.map(({ sign, x, line }): WallSign => {
+    const along = top - line * KNITTED.line * letter;
+    const metres = (x - text.width / 2 + SIGNS[sign]!.width / 2) * letter;
+    return setOnDome(dome, { sign, size: letter, phase: metres, message: passage }, along, arc.from - arc.turn / 2 - metres / domeWallAt(dome, along).radius);
   });
 }
 
@@ -166,7 +102,7 @@ function writtenInRing(shape: CaveShape, dome: Dome, ring: Ring, passages: reado
 }
 
 export function writeOnDome(shape: CaveShape): readonly WallSign[] {
-  const dome = domeOf(shape);
+  const dome = domeOf(shape, WRITTEN_DOME, DOME_WRITING.rings.at(-1)!.to);
   let first = 0;
   return DOME_WRITING.rings.flatMap((ring) => {
     const passages = DOME_PASSAGES.slice(first, first + ring.passages);

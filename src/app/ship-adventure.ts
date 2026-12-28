@@ -96,7 +96,6 @@ export interface ShipAdventure {
   readonly marks: () => Marked | null;
   readonly forceCollision: () => void;
   readonly wreckAt: () => Vec3 | null;
-  readonly fallenAt: () => Vec3 | null;
   readonly greatShipNear: (being: Vec3) => Vec3 | null;
   readonly greatShipPose: () => Pose | null;
   readonly raiseGreatShip: (metres: number) => void;
@@ -413,7 +412,6 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       [isForced, askedAt, calledAt] = [true, now, now];
     },
     wreckAt,
-    fallenAt: () => (journey.story().chapter === 'falling' ? null : wreckAt()),
     greatShipNear: (from) => {
       if (!cockpit.isOwned()) {
         const landing = nearestLanding(world.landing, from, GREAT_SHIP.room, ADVENTURE.greatShipFrom);

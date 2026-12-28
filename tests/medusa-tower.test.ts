@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { smoothstep } from '../src/engine/math/index.ts';
-import { BOOK_CHAPTERS, type CaveCreature, LITTLE_ONES_ROOM, MEDUSA_SWIRL, MEDUSA_TOWER, medusaDriftsAt, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, WALL_MESSAGES, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK_CHAPTERS, type CaveCreature, LITTLE_ONES_ROOM, MEDUSA_SWIRL, MEDUSA_TOWER, medusaDriftsAt, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, writeUpTower } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const middle = shape.plan.places.at(-1)!.at;
 const medusas = medusasOf(shape);
 const phrases = TOWER_PHRASES.flat();
-const signs = writeOnWalls(shape);
+const signs = writeUpTower(shape);
 const written = phrases.map((message) => ({ message, own: signs.filter((sign) => sign.message === message) }));
 
 const placeAt = (medusa: CaveCreature, seconds: number, secondsSince: number): Spot => medusaDriftsAt(medusa, seconds, { middle, secondsSince });
@@ -16,7 +16,6 @@ test('every phrase on the walls of the last cave stands word for word in the boo
   const told = BOOK_CHAPTERS.flatMap(({ title, paragraphs }) => [title, ...paragraphs]).join('\n').toLowerCase();
   assert.ok(phrases.length >= 20 && new Set(phrases).size === phrases.length);
   for (const phrase of phrases) assert.ok(told.includes(phrase.toLowerCase()), `the book does not say "${phrase}"`);
-  assert.ok(phrases.every((phrase) => !WALL_MESSAGES.includes(phrase)));
 });
 
 test('the phrases climb the whole wall, stand apart, and face whoever stands by the book', () => {

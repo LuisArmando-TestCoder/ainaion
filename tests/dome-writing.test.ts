@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
 import { loadCavePatiently, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
-import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, planGallery, shapeCave, SIGNS, type WallSign, WRITTEN_DOME, writeInGallery, writeInHallway, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
+import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, planGallery, shapeCave, SIGNS, STORY_PASSAGES, type WallSign, WRITTEN_DOME, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const signs = writeOnDome(shape);
@@ -51,11 +51,12 @@ test('the dome keeps most of its lianas after room is made for the passages', ()
   assert.ok(lianasIn(clearOfWriting(plants, signs)) > 0.8 * lianasIn(plants));
 });
 
-test('the paint of all the writing lies on the drawn rock, one piece to a passage, and stays cheap', () => {
+test('the paint of all the writing lies on the drawn rock, in few pieces, and stays cheap', () => {
   const { writing, bookShadow } = hurried(loadCavePatiently());
-  const written = [...writeOnWalls(shape), ...writeInHallway(shape), ...signs, ...writeInGallery(planGallery(), shape.plan.gallery)];
-  assert.equal(writing.runs.length, new Set(written.map(({ message }) => message)).size);
-  assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 30 * written.length);
+  const written = [...writeUpTower(shape), ...writeInHallway(shape), ...signs, ...writeInGallery(planGallery(), shape.plan.gallery), ...writeStory(shape)];
+  const texts = new Set(written.map(({ message }) => message)).size;
+  assert.ok(writing.runs.length >= texts && writing.runs.length <= texts + STORY_PASSAGES.length, 'a text is drawn in more pieces than it needs');
+  assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 12 * written.length);
   assert.ok(writing.vertices.every(Number.isFinite) && bookShadow.length > 0);
   for (let at = 0; at < writing.vertices.length; at += WRITING_VERTEX_FLOATS * 101) {
     const [x, y, z] = writing.vertices.subarray(at, at + 3) as unknown as [number, number, number];

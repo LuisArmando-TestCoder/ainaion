@@ -6,7 +6,6 @@ import { cloudscapeFarWgsl, cloudscapeLightWgsl } from '../src/engine/gpu/shader
 import { COMPARED } from './compared-planets.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import { clueOnRoot } from '../src/engine/world/clues/clue-walls.ts';
-import { clueStoneWgsl } from '../src/engine/gpu/shaders/clue-stone.wgsl.ts';
 import { shipInkWgsl } from '../src/engine/gpu/shaders/ship-ink.wgsl.ts';
 import { FLOATING_BOOK_WGSL } from '../src/engine/gpu/shaders/book.wgsl.ts';
 import { heldBookWgsl } from '../src/engine/gpu/shaders/held-book.wgsl.ts';
@@ -230,7 +229,6 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'great ship': greatShipWgsl(plan),
   'ship interior': shipInteriorWgsl(plan),
   'ship interior writing': shipInkWgsl(plan),
-  clues: clueStoneWgsl(plan),
   'ship interior laid': INTERIOR_LAY_WGSL,
   plumes: plumeWgsl(plan, 0.05),
   traces: traceWgsl(plan),

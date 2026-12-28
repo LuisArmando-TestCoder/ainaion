@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { BOOK, FAR_HALL, planCave, shapeCave, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK, FAR_HALL, planCave, shapeCave, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
 const [folder = 'shots', chosen = 'cliff,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
@@ -37,7 +37,7 @@ const inRoom = (index, share) => {
   return { stand: way[step], face: toward(way[step], ahead) };
 };
 const alongWay = (share) => { const step = Math.floor(share * (way.length - 2)); return { stand: way[step], face: toward(way[step], way[step + 1]) }; };
-const runs = Object.values(Object.groupBy([writeOnWalls, writeOnDome].flatMap((write) => write(shapeCave(planCave()))), ({ message }) => message));
+const runs = Object.values(Object.groupBy([writeUpTower, writeOnDome, writeStory].flatMap((write) => write(shapeCave(planCave()))), ({ message }) => message));
 const words = (index) => {
   const middle = runs[index].reduce((most, sign) => add(most, scale(sign.at, 1 / runs[index].length)), [0, 0, 0]);
   const room = places.filter((place) => place.chamber !== undefined).reduce((best, place) => (Math.hypot(place.at[0] - middle[0], place.at[2] - middle[2]) < Math.hypot(best.at[0] - middle[0], best.at[2] - middle[2]) ? place : best));
@@ -56,7 +56,7 @@ const sceneOf = (name) => {
   if (kind === 'wide' || kind === 'roof') {
     const [{ stand, face }, { at }] = [inRoom(index, kind === 'wide' ? -0.35 : -0.6), chamber(index)];
     const eye = inRoom(index, -0.85).stand;
-    return { stand, face, eye: inCave(add(eye, [0, 2.4, 0])), target: inCave(add(at, [0, kind === 'wide' ? 3.2 : 12, 0])) };
+    return { stand, face, eye: inCave(add(eye, [0, 2.4, 0])), target: inCave(add(at, [0, kind === 'wide' ? 3.2 : 12 + index * 6, 0])) };
   }
   if (kind === 'nook') { const nook = nooks[index]; const from = way[Math.max(0, nearWay(nook.at) - 3)]; return { stand: from, face: toward(from, nook.heart) }; }
   if (kind === 'way') return alongWay(index / 100);

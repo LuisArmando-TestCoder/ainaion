@@ -8,7 +8,7 @@ import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } f
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { caveGrowths, GROWTH_FLOATS } from '../src/engine/mesh/index.ts';
 import { CAVERN, createCaverns, createHighland, createSimulation, createWalker, type Ground, PACES, stepWalker, withHighland } from '../src/engine/physics/index.ts';
-import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, rootSpace, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, rootSpace, shapeCave, spotIn, STORY_DOME, stirredAfter, toOklab, linearOf, wayPoints, writeStory } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -126,7 +126,7 @@ test('the green cave is round and dark, and lizards walk its walls and its roof'
 
 test('in the yellow dome a film of water lies over the whole floor, and no liana reaches a head', () => {
   const { place, look, plants } = caveOf('dripping');
-  assert.ok(look.shape === 'dome' && CHAMBERS.every(({ radius }) => radius <= look.radius));
+  assert.ok(look.shape === 'dome' && look.radius > 20);
   for (let turn = 0; turn < 40; turn++) {
     for (const share of [0, 0.3, 0.6, 0.85]) {
       const under = caveFloorAt(floor, place.at[0] + Math.cos(turn) * look.radius * share, place.at[2] + Math.sin(turn) * look.radius * share)!;
@@ -156,21 +156,27 @@ test('a step stands in both doors of the yellow dome, and the water ends inside 
   }
 });
 
-test('the long walls of the pink cave are free for what is written on them', () => {
+test('the pink cave is a dome twice as wide as the Pantheon, clear of every other cave, with its lights over and before the writing', () => {
   const { place, plants, moss } = caveOf('painted');
-  const isInTheWay = ({ at }: { readonly at: readonly number[] }): boolean => at[1]! - place.at[1] > 1.2 && at[1]! - place.at[1] < 4;
-  assert.deepEqual([...plants.filter(({ on }) => on === 'wall'), ...moss].filter(isInTheWay), []);
-  for (let forth = -place.long + 2; forth <= place.long - 2; forth += 0.5) {
-    for (const side of [-1, 1]) {
-      const reach = [1.2, 2.6, 4].map((height) => {
-        for (let metres = 0; ; metres += 0.05) {
-          const [x, , z] = spotIn(place, forth, side * metres);
-          const column = shape.column(x, z);
-          if (!column || shape.rock(column, place.at[1] + height) > 0) return metres;
-        }
-      });
-      assert.ok(Math.max(...reach) - Math.min(...reach) < 0.6 && Math.min(...reach) > 5, `the wall at ${forth} is ${reach.map((metres) => metres.toFixed(1)).join(', ')} m away`);
-    }
+  const { radius, height } = CHAMBERS[place.chamber!]!;
+  assert.ok(radius > 40 && height > 40);
+  for (const other of plan.places.filter((each) => each !== place)) assert.ok(metresToAxis(other, place.at[0], place.at[2]) > radius + other.radius + 4);
+  assert.deepEqual(plants.filter(({ on }) => on === 'wall'), []);
+  const story = writeStory(shape);
+  for (const { at } of moss.filter(({ reach }) => reach > 0)) assert.ok(story.every((sign) => Math.hypot(...sign.at.map((value, axis) => value - at[axis]!)) > 2), 'moss grows over the story');
+});
+
+test('whoever left the caves when they had another shape is set down on the way, never inside the rock', () => {
+  const dome = plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === STORY_DOME)!;
+  const outsideDome = spotIn(dome, 0, dome.radius + 3);
+  const buried = space.worldOf([outsideDome[0], dome.at[1], outsideDome[2]]);
+  caverns.attend(buried);
+  const rescued = caverns.kept!(createWalker(buried, space.inward, ground)).position;
+  const [x, , z] = space.localOf(rescued);
+  assert.ok(way.some((spot) => flatly(spot, [x, 0, z]) < 0.01));
+  for (const step of way.filter(([, , z]) => z > 0)) {
+    const standing = createWalker(space.worldOf(step), space.inward, ground);
+    assert.equal(caverns.kept!(standing), standing);
   }
 });
 

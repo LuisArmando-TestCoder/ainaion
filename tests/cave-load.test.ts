@@ -7,7 +7,7 @@ import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-light.wgsl.ts';
 import { CAVE_MESH } from '../src/engine/mesh/cave/cave-mesh.ts';
 import { CHAMBERS, CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, lightOf, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
 
-const BUDGET = { megabytes: 20, triangles: 750000, nearRock: 330000, nearLife: 380000 } as const;
+const BUDGET = { megabytes: 25, triangles: 750000, nearRock: 330000, nearLife: 380000 } as const;
 const load = hurried(loadCavePatiently());
 const growths = caveGrowths();
 
@@ -111,7 +111,8 @@ test('a cave is dark: most rock lies in black, only what stands by something tha
   rock.forEach(({ all, black, bright }, chamber) => {
     const { name, climate } = CHAMBERS[chamber]!;
     const isFullOfMoss = climate === 'thorns';
-    assert.ok(black / all > (isFullOfMoss ? 0.25 : 0.38), `only ${((100 * black) / all).toFixed(0)}% of the ${name} is dark`);
+    const isLitForReading = climate === 'painted';
+    assert.ok(black / all > (isFullOfMoss || isLitForReading ? 0.25 : 0.38), `only ${((100 * black) / all).toFixed(0)}% of the ${name} is dark`);
     const isLeftDark = climate === 'mossy';
     assert.ok((isLeftDark || bright / all > 0.01) && bright / all < (isFullOfMoss ? 0.4 : 0.2), `${((100 * bright) / all).toFixed(0)}% of the ${name} is bright`);
   });

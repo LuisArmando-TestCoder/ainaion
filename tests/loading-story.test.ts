@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { keyframesOf, writeScores } from '../scripts/flicker.mjs';
 import { lettersOf, loadingStory } from '../scripts/loading-story.mjs';
 import { rowsRisen, shareOfSize } from '../scripts/receding.mjs';
-import { LINE_SECONDS, LOADING_STORY, givesWayToRoom, showingOf } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, givesWayToRoom, showingOf } from '../src/app/loading-story.ts';
+import { LOADING_STORY } from '../src/engine/world/script/loading-lines.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
 const { style, markup } = await loadingStory();

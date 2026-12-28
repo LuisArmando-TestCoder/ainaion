@@ -42,7 +42,6 @@ const WORDS = {
   'boats': 'barcas',
   'timber': 'ligno',
   'glider': 'planator',
-  clues: 'petras scribite',
   'held book': 'libro in le mano',
   'hyperdrive': 'hypersalto',
   'mountain works': 'obras del montania',

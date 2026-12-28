@@ -49,7 +49,6 @@ import type { CaveSeen } from '../world/cave/cave-view.ts';
 import type { RootsSeen } from '../world/roots/root-view.ts';
 import type { RootsPass } from './roots-pass.ts';
 import type { RowboatPass } from './rowboat-pass.ts';
-import type { CluePass } from './clue-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
 import { type GliderPass, isWingOpen } from './glider-pass.ts';
@@ -97,7 +96,6 @@ export interface ScenePasses {
   readonly snowfall: SnowfallPass;
   readonly creatures: CreaturePass;
   readonly boats: RowboatPass;
-  readonly clues: CluePass;
   readonly works: MountainWorksPass;
   readonly temples: TemplePass;
   readonly caves: CavePass;
@@ -194,7 +192,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -314,7 +312,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       return { chunks: drawn.chunks, triangles: wood + drawn.triangles + stone };
     });
     if (runs('creatures')) creatures.draw(pass);
-    const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('clues') ? clues.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
+    const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
     const temple = isIndoors ? hall : drawTemples();
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
     const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);

@@ -1,7 +1,7 @@
 /** @central What makes one cave unlike the next. CHAMBERS is the list of great caves in the order the way down meets them: each has its own family of ink from near black to near white, the same treatment midnight gives the land, its own neon, its own stone, its own weather, and its own shape and size. A cave lies along an axis: long is half the length of that axis, radius half its width, and turns is where it points, in degrees off straight in. Change a colour, a shape or a size here and the rock, the moss, the air, the plants and the creatures follow. */
 import { fromOklab, linearOf, toOklab, type Colour } from '../colour.ts';
 
-export const CAVE_SHAPES = ['bore', 'arches', 'grotto', 'nave', 'hallway', 'dome', 'petals', 'tower', 'ripples', 'cups'] as const;
+export const CAVE_SHAPES = ['bore', 'arches', 'grotto', 'cupola', 'hallway', 'dome', 'petals', 'tower', 'ripples', 'cups'] as const;
 export type CaveShapeName = (typeof CAVE_SHAPES)[number];
 
 export const CLIMATE_NAMES = ['mossy', 'lagoon', 'thorns', 'painted', 'spores', 'dripping', 'frost'] as const;
@@ -24,7 +24,7 @@ export const CAVE_CLIMATES: Readonly<Record<ClimateName, Climate>> = {
   mossy: { fall: 0.02, drift: 0.3, stretch: 1, size: 0.012, density: 0.3, shine: 0.9, hazeMetres: 90, hush: 0.018, hertz: 520, dripsPerSecond: 0.5 },
   lagoon: { fall: -0.01, drift: 0.3, stretch: 1, size: 0.014, density: 0.35, shine: 1.4, hazeMetres: 62, hush: 0.025, hertz: 420, dripsPerSecond: 1.2 },
   thorns: { fall: 0.02, drift: 0.35, stretch: 1, size: 0.013, density: 0.45, shine: 1.5, hazeMetres: 54, hush: 0.02, hertz: 300, dripsPerSecond: 0.8 },
-  painted: { fall: -0.02, drift: 0.4, stretch: 1, size: 0.014, density: 0.3, shine: 0.8, hazeMetres: 80, hush: 0.014, hertz: 700, dripsPerSecond: 0.1 },
+  painted: { fall: -0.02, drift: 0.4, stretch: 1, size: 0.014, density: 0.3, shine: 0.8, hazeMetres: 190, hush: 0.014, hertz: 700, dripsPerSecond: 0.1 },
   spores: { fall: -0.05, drift: 0.5, stretch: 1, size: 0.025, density: 4.4, shine: 2.6, hazeMetres: 105, hush: 0.035, hertz: 190, dripsPerSecond: 0 },
   dripping: { fall: 0.01, drift: 0.3, stretch: 1, size: 0.012, density: 0.3, shine: 1.1, hazeMetres: 95, hush: 0.016, hertz: 620, dripsPerSecond: 3.4 },
   frost: { fall: 0.4, drift: 0.45, stretch: 1, size: 0.015, density: 0.8, shine: 0.9, hazeMetres: 70, hush: 0.03, hertz: 1100, dripsPerSecond: 0 },
@@ -62,7 +62,7 @@ export const CHAMBERS: readonly ChamberLook[] = [
   { ...ROCK, name: 'dark bore', climate: 'mossy', shape: 'bore', inks: ['#04140c', '#1f5a38', '#7fd6a0'], neon: '#2fff7e', turns: 28, long: 14, radius: 6.4, height: 10.8, waist: 0.41, rough: 0.1 },
   { ...ROCK, name: 'blue gorge', climate: 'lagoon', shape: 'arches', inks: ['#02081a', '#1458b8', '#bfeaff'], neon: '#1fb4ff', turns: -34, long: 18, radius: 9.5, height: 11, clear: 2, pools: [{ along: -11, aside: 7, radius: 4.6 }, { along: 9, aside: -7, radius: 4.6 }] },
   { ...ROCK, name: 'violet thorns', climate: 'thorns', shape: 'grotto', inks: ['#0b0320', '#6a35c9', '#e6d2ff'], neon: '#a45bff', turns: 38, long: 11, radius: 13, height: 13, rough: 0.22, sways: 4.2, clear: 2.1 },
-  { ...ROCK, name: 'painted nave', climate: 'painted', shape: 'nave', inks: ['#1c0512', '#cf5c93', '#ffe3ee'], neon: '#ff6fb4', stone: '#e8b9c9', bright: 0.45, turns: -30, long: 17, radius: 6.8, height: 9.5, rough: 0.12, clear: 1.8 },
+  { ...ROCK, name: 'story dome', climate: 'painted', shape: 'cupola', inks: ['#1c0512', '#cf5c93', '#ffe3ee'], neon: '#ff6fb4', stone: '#e8b9c9', bright: 0.45, turns: -30, long: 0, radius: 42, height: 46, waist: 0.1, rough: 0.035, clear: 1.8 },
   { ...ROCK, name: 'giant hallway', climate: 'spores', shape: 'hallway', inks: ['#1a0601', '#cf5c17', '#ffe0a6'], neon: '#ff8a24', turns: 12, long: 50, radius: 9, height: 18, rough: 0.24, clear: 1.7 },
   { ...ROCK, name: 'liana dome', climate: 'dripping', shape: 'dome', inks: ['#120c02', '#ab8717', '#fff3b0'], neon: '#ffd92e', turns: -20, long: 0, radius: 24, height: 21, waist: 0.12, rough: 0.3, film: 0.05 },
   { ...ROCK, name: 'white vault', climate: 'frost', shape: 'tower', inks: ['#10161e', '#9fb4c6', '#ffffff'], neon: '#d8f6ff', stone: '#eef2f6', bright: 0.6, turns: 0, long: 6, radius: 11, height: 40, sways: 4.4 },

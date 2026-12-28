@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { type Facts, LESSON_ENDS, QUESTIONS } from '../src/app/classroom/first-lesson.ts';
-import { LOADING_STORY } from '../src/app/loading-story.ts';
+import { LOADING_STORY } from '../src/engine/world/script/loading-lines.ts';
 import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';

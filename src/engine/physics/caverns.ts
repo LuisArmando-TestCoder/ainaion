@@ -1,8 +1,8 @@
-/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
+/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. Whoever is found inside the rock, because the caves were another shape when they left, is set down on the nearest step of the way. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { bookHome, isInBook } from '../world/cave/cave-book.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
-import type { Spot } from '../world/cave/cave-plan.ts';
+import { type Spot, wayPoints } from '../world/cave/cave-plan.ts';
 import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
 import type { CaveShape } from '../world/cave/cave-shape.ts';
 import { CAVE_SPACE, type CaveSpace } from '../world/cave/cave-space.ts';
@@ -21,6 +21,7 @@ export const CAVERN = {
   shoulder: 0.28,
   lookStep: 0.3,
   poolWithin: 5,
+  buried: 0.8,
   mouth: { behind: 0.6, half: 1.5 },
 } as const;
 
@@ -74,6 +75,11 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     return z < 1.5 ? 0 : (shape.column(x, z)?.floor ?? 0) + CAVERN.wallRises;
   };
 
+  const isRockAt = (x: number, z: number): boolean => !inRooms(x, z) && heightUnder(x, z) > (shape.column(x, z)?.floor ?? 0) + CAVERN.wallRises / 2;
+  const isInRock = ([x, , z]: Spot): boolean => isRockAt(x, z) && [-1, 1].every((side) => isRockAt(x + side * CAVERN.buried, z) && isRockAt(x, z + side * CAVERN.buried));
+  const way = wayPoints(plan);
+  const nearestOnWay = ([x, , z]: Spot): Spot => way.reduce((best, next) => (Math.hypot(next[0] - x, next[2] - z) < Math.hypot(best[0] - x, best[2] - z) ? next : best));
+
   const beneath = (direction: Vec3): number => {
     const [x, , z] = space.localOf(scale(normalize(direction), CAVE_SPACE.radius));
     return CAVE_SPACE.radius + heightUnder(x, z);
@@ -108,9 +114,10 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     holds: space.holds,
     kept: (walker) => {
       if (!floor || !space.holds(walker.position)) return walker;
-      const [x, y, z] = space.localOf(walker.position);
+      const here = space.localOf(walker.position);
+      const [x, y, z] = here;
       const { behind, half } = CAVERN.mouth;
-      if (z >= -behind) return walker;
+      if (z >= -behind) return isInRock(here) ? { ...walker, position: space.worldOf(nearestOnWay(here)) } : walker;
       const at: Spot = [Math.max(-half, Math.min(half, x)), z < -behind - 1 ? 0 : Math.max(0, y), -behind];
       return { ...walker, position: space.worldOf(at) };
     },

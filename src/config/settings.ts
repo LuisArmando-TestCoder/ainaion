@@ -373,6 +373,9 @@ import {
   TOWER_WRITING,
   WALL_WRITING,
 } from '../engine/world/cave/cave-writing.ts';
+import { WALL_FEELS } from '../engine/world/cave/dome-wall.ts';
+import { STORY_WRITING } from '../engine/world/cave/story-writing.ts';
+import { SMOOTH_WALL } from '../engine/mesh/cave/smooth-wall.ts';
 import { DOME_WRITING } from '../engine/world/cave/dome-writing.ts';
 import {
   LITTLE_ONES_ROOM,
@@ -406,6 +409,7 @@ import {
   CAVE_WILD,
   CLIMBERS,
   CREATURES,
+  DOME_WASH,
   FAR_HALL,
   FILM_SILL,
   GALLERY,
@@ -1201,17 +1205,12 @@ import { LEAVES } from '../app/laboratory/leaves.ts';
 import { WIRE_FORMS } from '../app/laboratory/wire-forms.ts';
 import { MOLECULE_VIEW } from '../app/laboratory/molecule-view.ts';
 import { INKS } from '../app/laboratory/paint.ts';
-import { CLUE_PLACES } from '../app/clue-places.ts';
 import {
   INK_BLEND,
   INK_CORNER,
 } from '../engine/gpu/clue-ink.ts';
-import { CLUES_SEEN } from '../engine/gpu/clue-pass.ts';
 import { CLUE_INK } from '../engine/gpu/shaders/clue-ink.wgsl.ts';
-import { STONE_LOOK } from '../engine/gpu/shaders/clue-stone.wgsl.ts';
 import { SHIP_INK } from '../engine/gpu/shaders/ship-ink.wgsl.ts';
-import { STONE_MESH } from '../engine/mesh/clue-stone-mesh.ts';
-import { CLUE_STONE } from '../engine/world/clues/clue-stones.ts';
 import {
   GALLERY_CLUES,
   ROOT_CLUE,
@@ -1387,18 +1386,13 @@ export const SETTINGS = {
     WORMHOLE,
   },
   clues: {
-    CLUES_SEEN,
     CLUE_INK,
     CLUE_MESSAGES,
-    CLUE_PLACES,
-    CLUE_STONE,
     GALLERY_CLUES,
     INK_BLEND,
     INK_CORNER,
     ROOT_CLUE,
     SHIP_INK,
-    STONE_LOOK,
-    STONE_MESH,
   },
   paths: {
     BUTTERFLIES,
@@ -1817,6 +1811,7 @@ export const SETTINGS = {
     CAVE_WILD,
     CLIMBERS,
     CREATURES,
+    DOME_WASH,
     DROP,
     FALLING_DROP,
     FILM_SILL,
@@ -2088,7 +2083,10 @@ export const SETTINGS = {
     RIBBON,
     SCRIPT_SEEN,
     SIGN_ATLAS,
+    SMOOTH_WALL,
+    STORY_WRITING,
     TOWER_WRITING,
+    WALL_FEELS,
     WALL_WRITING,
     WRITING_LOOK,
     WRITING_MESH,

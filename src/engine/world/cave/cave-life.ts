@@ -39,11 +39,13 @@ export const MOSS_IN: Readonly<Record<ClimateName, MossGrowth>> = {
   mossy: { count: 40, reach: [0.45, 1.8], power: [1.2, 2.2], rises: [-0.35, 0.2], halos: 0.2 },
   lagoon: { count: 15, reach: [0.7, 1.4], power: [3, 4.6], rises: [0, 0.8], halos: 1 },
   thorns: { count: 165, reach: [1.7, 2.9], power: [1.1, 1.9], rises: [-0.42, 0.85], halos: 0.12 },
-  painted: { count: 26, reach: [0.6, 1.3], power: [1.6, 2.4], rises: [0.95, 1.5], halos: 0.5 },
+  painted: { count: 140, reach: [0.9, 2.4], power: [2.6, 4], rises: [0.72, 1.5], halos: 0.4 },
   spores: { count: 96, reach: [0.8, 1.8], power: [2.8, 4.4], rises: [-0.3, 0.75], halos: 0.7 },
-  dripping: { count: 40, reach: [0.8, 1.7], power: [2, 3.2], rises: [0.02, 0.5], halos: 0.4 },
+  dripping: { count: 40, reach: [0.8, 1.7], power: [1.7, 2.6], rises: [0.02, 0.5], halos: 0.4 },
   frost: { count: 26, reach: [0.8, 1.6], power: [2.6, 3.8], rises: [-0.3, 1.2], halos: 0.6 },
 };
+
+export const DOME_WASH = { climate: 'painted', power: 9, off: 5, from: 0.38, rings: [{ rise: -0.32, count: 26 }, { rise: -0.02, count: 26 }, { rise: 0.32, count: 22 }], flowers: { every: 5, power: 2.6, head: 0.7 } } as const;
 
 export interface MossTorch {
   readonly at: Spot;
@@ -114,9 +116,8 @@ export const GROWTH: Readonly<Record<ClimateName, readonly Growth[]>> = {
     { kind: 'spire', perChamber: 46, perRest: 6, size: [0.6, 3.6], on: 'floor' },
   ],
   painted: [
-    { kind: 'frostflower', perChamber: 46, perRest: 16, size: [0.35, 0.9], on: 'floor' },
-    { kind: 'tendril', perChamber: 54, perRest: 14, size: [0.8, 2.4], on: 'roof' },
-    { kind: 'frostflower', perChamber: 40, perRest: 10, size: [0.3, 0.9], on: 'wall', up: [5.4, 8] },
+    { kind: 'frostflower', perChamber: 420, perRest: 16, size: [0.35, 1.1], on: 'floor' },
+    { kind: 'tendril', perChamber: 260, perRest: 14, size: [1.2, 6], on: 'roof' },
   ],
   spores: [
     { kind: 'cushion', perChamber: 1150, perRest: 46, size: [0.5, 1.3], on: 'floor' },
@@ -139,7 +140,7 @@ export const CREATURES: Readonly<Record<ClimateName, Readonly<Record<CreatureKin
   mossy: { newt: 3, jelly: 0, moth: 5 },
   lagoon: { newt: 3, jelly: 7, moth: 0 },
   thorns: { newt: 2, jelly: 0, moth: 10 },
-  painted: { newt: 1, jelly: 0, moth: 6 },
+  painted: { newt: 5, jelly: 0, moth: 30 },
   spores: { newt: 5, jelly: 0, moth: 14 },
   dripping: { newt: 0, jelly: 6, moth: 4 },
   frost: { newt: 2, jelly: 0, moth: 4 },
@@ -165,6 +166,7 @@ export const PLANTING = {
   lowSpire: 2.3,
   tries: 14,
   heartClear: 3.4,
+  keepsOffMiddle: 10,
   bookClear: 3.4,
   cushion: { apart: 0.36, wide: 0.5, soft: 0.38, clump: 4.5 },
   hangingLights: 7,
@@ -333,7 +335,7 @@ function plantsIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice
       const [forth, aside] = [(dice() * 2 - 1) * (place.long + place.radius), (dice() * 2 - 1) * place.radius];
       const [x, , z] = spotIn(place, forth, aside);
       const out = metresToAxis(place, x, z) / place.radius;
-      if (out > (growth.on === 'roof' ? 0.86 : 1.02) || (growth.on === 'floor' && !isCushion && out < 0.4 + 0.3 * dice())) continue;
+      if (out > (growth.on === 'roof' ? 0.86 : 1.02) || (growth.on === 'floor' && !isCushion && out < Math.min(PLANTING.keepsOffMiddle / place.radius, 0.4 + 0.3 * dice()))) continue;
       const [low, high] = [caveFloorAt(floor, x, z), caveRoofAt(floor, x, z)];
       if (low === undefined || high === undefined || high - low < 2) continue;
       const share = dice() ** (isCushion ? 1.7 : growth.kind === 'liana' || growth.kind === 'spire' ? 1 : 2.2);
@@ -397,10 +399,34 @@ const hangingLights = (plants: readonly CavePlant[]): MossTorch[] =>
     .filter((_, index) => index % PLANTING.hangingLights === 0)
     .map(({ at, size, depth }) => ({ at: [at[0], at[1] - size * 0.82, at[2]], out: DOWN, reach: 0, power: PLANTING.hangingPower, colour: paintsAt(depth).light, depth, hasHalo: true }));
 
+function wallWash(shape: CaveShape): MossTorch[] {
+  const { climate, power, off, from, rings } = DOME_WASH;
+  const place = shape.plan.places.find(({ chamber }) => chamber === chamberNamed(climate))!;
+  const { height } = lookOf(place)!;
+  const middle = spotIn(place, 0, 0, height * from);
+  return rings.flatMap(({ rise, count }, ring) =>
+    Array.from({ length: count }, (_, index): MossTorch[] => {
+      const angle = ((index + ring / 2) / count) * 2 * Math.PI;
+      const wall = wallBeside(shape, middle, [Math.cos(rise) * Math.cos(angle), Math.sin(rise), Math.cos(rise) * Math.sin(angle)], 2 * place.radius);
+      if (!wall) return [];
+      const { at, out } = wall;
+      return [{ at: [at[0] + out[0] * off, at[1] + out[1] * off, at[2] + out[2] * off], out, reach: 0, power, colour: paintsAt(place.depth).light, depth: place.depth, hasHalo: false }];
+    }).flat(),
+  );
+}
+
+const flowerLights = (plants: readonly CavePlant[]): MossTorch[] =>
+  plants
+    .filter(({ kind, on, depth }) => kind === 'frostflower' && on === 'floor' && depth === chamberNamed(DOME_WASH.climate))
+    .filter((_, index) => index % DOME_WASH.flowers.every === 0)
+    .map(({ at, size, depth }) => ({ at: [at[0], at[1] + size * DOME_WASH.flowers.head, at[2]], out: UP, reach: 0, power: DOME_WASH.flowers.power, colour: paintsAt(depth).light, depth, hasHalo: true }));
+
 const medusaLights = (medusas: readonly CaveCreature[]): MossTorch[] =>
   medusas
     .filter((_, index) => index % MEDUSA_TOWER.shines.every === 0)
     .map(({ home, depth }) => ({ at: home, out: DOWN, reach: 0, power: MEDUSA_TOWER.shines.power, colour: paintsAt(depth).light, depth, hasHalo: false }));
+
+const WIDEST_ROAM = 4.8;
 
 function creaturesIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice): CaveCreature[] {
   const settled = plan.places.flatMap((place): CaveCreature[] => {
@@ -408,14 +434,14 @@ function creaturesIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: D
     if (!look) return [];
     const { at, radius, long, depth } = place;
     return CREATURE_KINDS.flatMap((kind) =>
-      Array.from({ length: CREATURES[look.climate][kind] }, (): CaveCreature => {
-        const roams = kind === 'newt' ? 0.9 + dice() * 1.6 : 1.5 + dice() * radius * 0.2;
+      Array.from({ length: CREATURES[look.climate][kind] }, (_, index): CaveCreature => {
+        const roams = kind === 'newt' ? 0.9 + dice() * 1.6 : 1.5 + dice() * Math.min(radius * 0.2, WIDEST_ROAM);
         const [forth, turn] = [(dice() * 2 - 1) * long, dice() * Math.PI * 2];
         const metres = Math.max(0, radius * 0.8 - roams) * Math.sqrt(0.15 + 0.85 * dice());
         const [x, , z] = spotIn(place, forth + Math.sin(turn) * metres, Math.cos(turn) * metres);
         const low = caveFloorAt(floor, x, z) ?? at[1];
         const roof = Math.min(caveRoofAt(floor, x, z) ?? low + 3, low + look.height * 0.8);
-        const lift = kind === 'newt' ? 0 : 1.4 + dice() * Math.max(0, roof - low - 3);
+        const lift = kind === 'newt' ? 0 : 1.4 + ((index + dice()) / CREATURES[look.climate][kind]) * Math.max(0, roof - low - 3);
         return { kind, home: [x, low + lift, z], out: UP, roams, size: kind === 'jelly' ? between(dice, [0.35, 0.95]) : kind === 'moth' ? between(dice, [0.14, 0.3]) : between(dice, [0.5, 0.9]), pace: 0.6 + dice() * 0.7, phase: dice(), depth };
       }),
     );
@@ -444,7 +470,7 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
   const grown = plantsIn(plan, shape, floor, plantDice);
   const medusas = medusasOf(shape);
   return {
-    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(grown), ...medusaLights(medusas)],
+    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(grown), ...medusaLights(medusas), ...wallWash(shape), ...flowerLights(grown)],
     plants: [...rest.plants, ...grown],
     creatures: [...creaturesIn(plan, shape, floor, plantDice), ...medusas],
   };

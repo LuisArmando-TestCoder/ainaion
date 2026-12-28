@@ -1,14 +1,4 @@
-/** @central What is written in the caves, in Interlingua. WALL_MESSAGES go on the walls of WRITTEN_CHAMBER, met in about this order on the way in. TOWER_PHRASES are words of the floating book, taken as they stand in book-text.ts, and go up the walls of its cave from the lowest ring to the highest. */
-export const WRITTEN_CHAMBER = 'painted nave';
-
-export const WALL_MESSAGES: readonly string[] = [
-  'Nos te attende inter le stellas',
-  'Retorna a nos',
-  'Le gentilessa ha rumpite plus cordes que le violentia',
-  'Expansion sustenibile',
-  'Homeodynamica',
-];
-
+/** @central What is written up the walls of the last white cave, in Interlingua: words of the floating book, taken as they stand in book-text.ts, from the lowest ring to the highest. */
 export const TOWER_PHRASES: readonly (readonly string[])[] = [
   ['toto jam existe', 'le energia ni se crea ni se destrue', 'Lassar esser', 'le narrativa nasce del tempore', 'extende le mano verso le infinito'],
   ['le chaos del toto possibile', 'nunquam il ha quietude absolute', 'que le balancia de un non rumpe le balancia de un altere', 'il es necessari imaginar Sisypho felice'],
