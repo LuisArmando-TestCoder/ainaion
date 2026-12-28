@@ -93,7 +93,7 @@ fn groveLight(in: GroveOut) -> @location(0) vec4f {
   let leafy = clamp(0.5 + 0.6 * clumped + 0.4 * gradientNoise3(leafed / ${f(L.leaf)}, 612u), 0.0, 1.0);
   let trees = select(${L.trees}, 1, grove.shape.w > 0.5);
   var found = vec4f(0.0);
-  for (var tree = 0; tree < trees; tree++) {
+  for (var tree = 0; tree < min(trees, ${L.trees}); tree++) {
     let owns = ownOf(own, f32(tree));
     let rise = in.part.y / mix(${f(L.shortest)}, 1.0, select(owns.x, 1.0, tree == 0));
     let aside = in.part.x - (owns.y * 2.0 - 1.0) * ${f(L.spreads)} * (1.0 - grove.shape.w);
