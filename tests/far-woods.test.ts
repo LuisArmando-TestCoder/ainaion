@@ -95,3 +95,15 @@ test('the far woods grow in steps so short that no picture waits for them, and k
   groves.forEach(({ up }) => assert.ok(woods.trailMetres(up) >= FAR_WOODS.offTrail));
   assert.ok(cross(home, groves[0]!.up).every(Number.isFinite));
 });
+
+test('no far grove stands where the ground is taken, as in a town', () => {
+  const everywhere = woods.far.plotsNear(home).flatMap((plot) => woods.far.grownAt(plot)?.groves ?? []);
+  const taken = everywhere[0]!.up;
+  const reach = 60;
+  const isTaken = (up: Vec3, metres: number): boolean => distanceBetween(up, taken) * radius < reach + metres;
+  const beside = createWoods(planet, { isClear: (up, metres) => !isTaken(up, metres), pathMetres: () => Number.POSITIVE_INFINITY });
+  hurried(beside.far.growAround(home, () => true));
+  const groves = beside.far.plotsNear(home).flatMap((plot) => beside.far.grownAt(plot)!.groves);
+  assert.ok(everywhere.some(({ up }) => isTaken(up, 0)) && groves.length > 3000);
+  assert.ok(groves.every(({ up }) => !isTaken(up, FAR_WOODS.offBuilt)));
+});

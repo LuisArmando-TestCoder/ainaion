@@ -1,4 +1,4 @@
-/** @central The woods as they are seen from far away. Beyond the plots that are grown tree by tree, a coarse grid says where groves stand, of which kind and how tall, by the same country, clearings, paths and ages as the trees nearby. A grove is a few trees that are drawn as one picture, so a kilometre of forest costs no more than one plant close by. */
+/** @central The woods as they are seen from far away. Beyond the plots that are grown tree by tree, a coarse grid says where groves stand, of which kind and how tall, by the same country, clearings, paths and ages as the trees nearby, and as far from what is built. A grove is a few trees that are drawn as one picture, so a kilometre of forest costs no more than one plant close by. */
 import { type Patient, mappedPatiently } from '../../math/patience.ts';
 import { distanceBetween, dot, scale, type Vec3 } from '../../math/vec3.ts';
 import { type Cell, createCellGrid } from '../cell-grid.ts';
@@ -9,7 +9,7 @@ import { HABITAT, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
 import { GROWN_BODIES } from './wayside.ts';
 
-export const FAR_WOODS = { plotMetres: 40, across: 4, within: 1000, tendsAfter: 30, salt: 97, leastShare: 0.3, offTrail: 6, remembers: 6000, stride: 8, kinds: ['oldTree', 'conifer', 'autumn', 'golden', 'crimsonOak', 'amberOak'] } as const;
+export const FAR_WOODS = { plotMetres: 40, across: 4, within: 1000, tendsAfter: 30, salt: 97, leastShare: 0.3, offTrail: 6, offBuilt: 6, remembers: 6000, stride: 8, kinds: ['oldTree', 'conifer', 'autumn', 'golden', 'crimsonOak', 'amberOak'] } as const;
 
 export type FarKind = (typeof FAR_WOODS.kinds)[number];
 

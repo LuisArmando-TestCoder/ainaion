@@ -261,7 +261,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
 
   const thickness = (up: Vec3): number => (wooded.length === 0 ? 0 : wooded.reduce((most, wood) => Math.max(most, shareOf(wood, up).share), 0) * greenAt(up) * openAt(up));
 
-  const far = createFarWoods({ seed, radius, wooded, ruleOf: (wood, kind) => biomes[wood]!.elements[kind], shareOf: (wood, up) => shareOf(wood, up).share, layeredAt: (kind, up) => pairs.reduce((share, pair) => share * shareBeside(pair, kind, layerAt(pair, up, radius, seed)), 1), opennessAt: (up) => greenAt(up) * openAt(up), trailMetres: toTrail, groundAt: (up) => surfaceRadius(planet, up) });
+  const far = createFarWoods({ seed, radius, wooded, ruleOf: (wood, kind) => biomes[wood]!.elements[kind], shareOf: (wood, up) => shareOf(wood, up).share, layeredAt: (kind, up) => pairs.reduce((share, pair) => share * shareBeside(pair, kind, layerAt(pair, up, radius, seed)), 1), opennessAt: (up) => (isClear(up, FAR_WOODS.offBuilt) ? greenAt(up) * openAt(up) : 0), trailMetres: toTrail, groundAt: (up) => surfaceRadius(planet, up) });
 
   function* surveyed(plot: number, present: readonly WoodName[], trunks: readonly Hopeful[], { fullAt, smallest, surveyed: squares }: Arrival): Patient<Survey> {
     const cell = cells.get(plot)!;
