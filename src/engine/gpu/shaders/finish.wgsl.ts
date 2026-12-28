@@ -58,6 +58,7 @@ export const FINISH_LENS = defineStruct('FinishLens', [
   { name: 'tree', type: 'vec4f' },
   { name: 'meadow', type: 'vec4f' },
   { name: 'haze', type: 'vec4f' },
+  { name: 'cleared', type: 'vec4f' },
   { name: 'filmShadows', type: 'vec4f' },
   { name: 'filmLights', type: 'vec4f' },
 ]);
@@ -364,9 +365,13 @@ fn sharpened(pixel: vec2i, centre: vec3f) -> vec3f {
   return clamp(crisp, min(centre, min(min(left, right), min(above, below))), max(centre, max(max(left, right), max(above, below))));
 }
 
-fn metresTo(uv: vec2f, depth: f32) -> f32 {
+fn placeAt(uv: vec2f, depth: f32) -> vec3f {
   let far = lens.inverseViewProjection * vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), depth, 1.0);
-  return distance(far.xyz / far.w, lens.camera.xyz);
+  return far.xyz / far.w;
+}
+
+fn metresTo(uv: vec2f, depth: f32) -> f32 {
+  return distance(placeAt(uv, depth), lens.camera.xyz);
 }
 
 fn softness(metres: f32) -> f32 {
@@ -380,7 +385,9 @@ fn hazed(pixel: vec2i, uv: vec2f, seen: vec3f, around: f32) -> vec3f {
   let depth = textureLoad(sceneDepth, pixel, 0);
   var thick = ${f(FINISH.haze.sky)};
   if (depth > 0.0) {
-    thick = ${f(FINISH.haze.most)} * (1.0 - exp(-max(metresTo(uv, depth) - ${f(FINISH.haze.from)}, 0.0) / ${f(FINISH.haze.thickens)}));
+    let place = placeAt(uv, depth);
+    let overStone = ${f(FINISH.haze.most)} * (1.0 - exp(-max(distance(place, lens.camera.xyz) - ${f(FINISH.haze.from)}, 0.0) / ${f(FINISH.haze.thickens)}));
+    thick = mix(overStone, thick, lens.cleared.z * (1.0 - smoothstep(lens.cleared.x, lens.cleared.y, length(place))));
   }
   let sunward = lens.sun.z * exp(-${f(FINISH.haze.sunWide)} * distance(uv, lens.sun.xy)) * lens.meadow.y;
   let light = around / ${f(FINISH.exposure)} * ${f(FINISH.haze.light)} * mix(${rgb(FINISH.haze.cool)}, ${rgb(FINISH.haze.warm)}, lens.meadow.y);

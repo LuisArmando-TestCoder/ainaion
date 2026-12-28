@@ -948,7 +948,7 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
     let p = mix(roots.eye.xyz, there, share * share);
     let bank = exp(-max(p.y - ${f(ROOTS_LOOK.rays.settlesOver)}, 0.0) / ${f(ROOTS_LOOK.rays.tall)}) * (1.0 - 0.85 * saltAt(p.xz));
     let thick = mix(${f(ROOTS_LOOK.rays.below)}, ${f(ROOTS_LOOK.rays.thick)}, smoothstep(${f(GORGE.rim - 30)}, ${f(GORGE.rim)}, p.y)) * bank + ${f(ROOTS_LOOK.crowns.rays)} * over;
-    lit += sunInGorge(p) * sunPierces(frame.camera.xyz + direction * far * share * share) * thick * 2.0 * share * far / ${f(ROOTS_LOOK.rays.steps)};
+    lit += sunInGorge(p) * sunPierces(frame.camera.xyz + direction * far * share * share) * thick * exp(-hazeBefore(p)) * 2.0 * share * far / ${f(ROOTS_LOOK.rays.steps)};
   }
   let facing = max(dot(direction, frame.sun.xyz), 0.0);
   return UnderCrowns(over, 1.0 - ${f(ROOTS_LOOK.crowns.haze.clears)} * over, roots.sunlight.rgb * lit * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)})));
@@ -1095,7 +1095,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let drifting = spanHaze(direction, airMetres, jitter);
   seen = mix(seen, drifting.rgb, drifting.a) + towerRays(direction, airMetres, jitter);
   seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken);
-  let haze = riftHaze(local, way, select(hazeOverStone(local), hazeBefore(local), isSky));
+  let haze = riftHaze(local, way, hazeBefore(local));
   seen = mix(seen, haze.rgb, haze.a);
   let hazed = under.over * (1.0 - exp(-min(metres, ${f(ROOTS_LOOK.crowns.reach)}) / ${f(ROOTS_LOOK.crowns.haze.metres)}));
   seen = mix(seen, inSunHue(${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, direction), hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));

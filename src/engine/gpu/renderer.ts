@@ -29,6 +29,7 @@ import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootLoad } from '../mesh/roots/root-load.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
 import { VOLUNA_FILM } from './salt-mirror.ts';
+import { clearedOfDistance, NOTHING_CLEARED } from '../world/roots/rift-haze.ts';
 import { overFilm, surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
@@ -474,7 +475,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const sheltered = surface ? 1 - surface.open : shareInHall(shrines, view.camera);
       const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
       const ground = (surface ? ways.beyondRoots : planet).recipe;
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, streaksWithSpeed: ground.speedBlur === true, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {

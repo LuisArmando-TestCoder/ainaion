@@ -1,4 +1,5 @@
 /** @central A page to look at the medusas outside the world. It moves and draws them with the same code as the world, over a plain night, and the camera drifts beside the flock of the chosen kind, or stands back until all the flocks are in sight. */
+import { NOTHING_CLEARED } from '../src/engine/world/roots/rift-haze.ts';
 import { PLAIN_FILM } from '../src/engine/techniques/index.ts';
 import { startFixedStepLoop, STEP_SECONDS } from '../src/engine/clock/index.ts';
 import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, NO_MEADOW, createGpuContext, createHallAir, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
@@ -113,7 +114,7 @@ async function open(): Promise<void> {
     stopwatch.part('medusa');
     medusas.draw(encoder, view, scene, picture);
     stopwatch.part('finish');
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, streaksWithSpeed: false, film: PLAIN_FILM, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, cleared: NOTHING_CLEARED, streaksWithSpeed: false, film: PLAIN_FILM, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

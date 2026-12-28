@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { buildPlanet, FAR_PLAIN, rootSpace, WORLD_SEED } from '../src/engine/world/index.ts';
+import { add, normalize, scale, sub } from '../src/engine/math/vec3.ts';
+import { FAR_PLAIN, rootSpace } from '../src/engine/world/index.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
-import { hazeBetween, hazeOverStone, isHiddenByHaze, RIFT_HAZE } from '../src/engine/world/roots/rift-haze.ts';
-import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
+import { clearedOfDistance, hazeBetween, isHiddenByHaze, RIFT_HAZE } from '../src/engine/world/roots/rift-haze.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 
 const covers = (eye: Spot, there: Spot): number => 1 - Math.exp(-hazeBetween(eye, there));
@@ -39,7 +38,7 @@ test('stone is left out only where the haze covers every part of it', () => {
     for (const around of TURNS) for (const lift of [-1, -0.6, 0, 0.6, 1]) {
       const wide = radius * Math.sqrt(1 - lift * lift);
       const part: Spot = [centre[0] + wide * Math.cos(around), centre[1] + radius * lift, centre[2] + wide * Math.sin(around)];
-      assert.ok(1 - Math.exp(-hazeOverStone(eye, part)) >= unseen - 1e-9, `${centre.join()} shows from ${eye.join()}`);
+      assert.ok(1 - Math.exp(-hazeBetween(eye, part)) >= unseen - 1e-9, `${centre.join()} shows from ${eye.join()}`);
     }
   }
   assert.ok(hidden > 300);
@@ -66,20 +65,31 @@ test('the picture reckons the haze over emptiness past the shell of the land, wh
   for (const name of ['root mist', 'closing root mist']) {
     const air = SHADERS[name]!;
     assert.match(air, new RegExp(`var metres = max\\(${RIFT_HAZE.emptyFrom}(\\.0+)?, toLand\\);`));
-    assert.match(air, /select\(hazeOverStone\(local\), hazeBefore\(local\), isSky\)/);
+    assert.match(air, /riftHaze\(local, way, hazeBefore\(local\)\)/);
   }
 });
 
-test('the fortress across the far end keeps a faint outline in the haze, all along its span', () => {
-  const planet = buildPlanet(WORLD_SEED, VOLUNA_OF_THE_WORLD);
-  const { radius } = planet.recipe.shape;
-  const { up, across, inward } = RIFT_OF_THE_WORLD;
-  const { up: middle, ahead } = planet.recipe.trails!.bridgesOf(WORLD_SEED).find(({ level }) => level.name === 'fortress')!;
-  for (const metres of [-120, -60, 0, 60, 120]) {
-    const at = add(scale(middle, radius), scale(ahead, metres));
-    const spot: Spot = [(dot(at, across) * radius) / dot(at, up), 140, (dot(at, inward) * radius) / dot(at, up)];
-    const covered = 1 - Math.exp(-hazeOverStone([0, 70, 60], spot));
-    assert.ok(covered > 0.82 && covered < 0.94, `${covered.toFixed(3)} covered ${metres} m along`);
-    assert.ok(!isHiddenByHaze([0, 70, 60], spot, 14));
+test('nothing far keeps a shape in the haze, neither along the floor nor up the walls, nor where a bridge rises out of it', () => {
+  const LEAST_SEEN = 1 / 100;
+  const floor: Spot = [0, -145, 60];
+  for (const eye of [...EYES, floor]) for (const turn of TURNS) for (const lift of [-0.2, 0, 0.2, 0.45]) {
+    const there: Spot = [eye[0] + 140 * Math.cos(turn), Math.max(eye[1] + 140 * lift, floor[1]), eye[2] + 140 * Math.sin(turn)];
+    const seen = Math.exp(-hazeBetween(eye, there) * (1 - RIFT_HAZE.uneven));
+    assert.ok(seen < LEAST_SEEN, `${(seen * 100).toFixed(1)} % of ${there.map(Math.round).join()} shows from ${eye.join()}`);
   }
+});
+
+test('eyes sunken in the rift see its haze alone, and over the plain the haze of distance is whole again', () => {
+  for (const eye of [...EYES, [0, -145, 60] as Spot]) assert.equal(clearedOfDistance(eye).aroundEyes, 1);
+  for (const eye of [[0, GORGE.rim + 2, 0], [400, GORGE.rim, 0]] as const) assert.equal(clearedOfDistance(eye).aroundEyes, 0);
+});
+
+test('from over the rim too, the haze of distance stays off what is sunken in the rift, and off nothing elsewhere', () => {
+  assert.equal(clearedOfDistance([40, GORGE.rim + 8, 20]).share, 1);
+  assert.equal(clearedOfDistance([400, GORGE.rim, 0]).share, 0);
+  assert.match(SHADERS.grade!, /mix\(overStone, thick, lens\.cleared\.z/);
+});
+
+test('the shafts of sun are swallowed with the distance they stand in, so they show no shape through the haze', () => {
+  for (const name of ['root mist', 'closing root mist']) assert.match(SHADERS[name]!, /sunInGorge\(p\)[^;]*exp\(-hazeBefore\(p\)\)/);
 });

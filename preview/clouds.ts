@@ -1,4 +1,5 @@
 /** @central A page to look at the towering clouds outside the world. The sky, the clouds, the water and the finish are drawn by the same code as the world; only the land is missing, so the page opens fast and shows what the clouds cost by themselves. `?frozen` stops the loop, so a script can take pictures through `window.clouds`. */
+import { NOTHING_CLEARED } from '../src/engine/world/roots/rift-haze.ts';
 import { PLAIN_FILM } from '../src/engine/techniques/index.ts';
 import { startFixedStepLoop } from '../src/engine/clock/index.ts';
 import { type CloudShadePass, type CloudShell, compiled, type CompositePass, type GiantWeather, createAtmosphereLuts, createCaptureTexture, createCloudNoise, createCloudShadePass, createCloudShellPatiently, createCompositePass, createFinishPass, createGiantWeather, createGpuContext, createOcclusionPass, createPassingShadeMaps, createSceneTargetCache, createStopwatch, FRAME, NO_MEADOW, offsetInView, offsetLens, readTexture, shadeLens, type SunRays } from '../src/engine/gpu/index.ts';
@@ -133,7 +134,7 @@ async function open(): Promise<void> {
     composite.drawSky(encoder, scene);
     stopwatch.part('rest');
     composite.draw(encoder, scene, finish.pictureFor(output));
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, streaksWithSpeed: false, film: PLAIN_FILM, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, cleared: NOTHING_CLEARED, streaksWithSpeed: false, film: PLAIN_FILM, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

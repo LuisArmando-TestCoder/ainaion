@@ -1,5 +1,6 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import { smoothstep } from '../math/smoothstep.ts';
+import type { Clearing } from '../world/roots/rift-haze.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Film, filmRow, goneOver, speedStreaks } from '../techniques/index.ts';
@@ -31,6 +32,7 @@ export interface FinishShot {
   readonly noon: number;
   readonly meadow: MeadowFinish;
   readonly haze: number;
+  readonly cleared: Clearing;
   readonly streaksWithSpeed: boolean;
   readonly film: Film;
   readonly tree: { readonly base: Vec3; readonly rage: number };
@@ -178,7 +180,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
-    put('haze', [shot.haze, streaksOf(shot, before), 0, 0]);
+    put('haze', [shot.haze * (1 - shot.cleared.aroundEyes), streaksOf(shot, before), 0, 0]);
+    put('cleared', [...shot.cleared.within, shot.cleared.share, 0]);
     film = film && before ? goneOver(film, shot.film, passed) : shot.film;
     put('filmShadows', filmRow(film));
     device.queue.writeBuffer(lens, 0, lensData);

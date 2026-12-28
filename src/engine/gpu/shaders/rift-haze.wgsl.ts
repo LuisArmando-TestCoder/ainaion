@@ -4,7 +4,7 @@ import { GOLDEN_MIST_WGSL, mistPhaseWgsl } from '../../techniques/index.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-const { fills, within, light, drifts, fortress } = RIFT_HAZE;
+const { fills, within, light, drifts } = RIFT_HAZE;
 const { near, far } = GORGE.ends;
 const range = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 
@@ -36,22 +36,16 @@ fn hazeBefore(there: vec3f) -> f32 {
   if (share <= 0.0) {
     return 0.0;
   }
-  let level = distance(there.xz, eye.xz) * hazeFullness(eye.y, there.y) * share;
-  return level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)};
+  let across = distance(there.xz, eye.xz);
+  let ahead = hazeFullness(eye.y, eye.y) * (1.0 - smoothstep(${range(RIFT_HAZE.opensOverhead)}, (there.y - eye.y) / max(across, 1.0)));
+  let level = across * max(hazeFullness(eye.y, there.y), ahead) * share;
+  let closed = level / ${f(RIFT_HAZE.closes)};
+  return level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)} + closed * closed * closed * closed;
 }
 `;
 
 export const RIFT_HAZE_PAINT_WGSL = `
 ${GOLDEN_MIST_WGSL}
-fn byFortress(spot: vec3f) -> f32 {
-  return (1.0 - smoothstep(${f(fortress.across[1])}, ${f(fortress.across[2])}, abs(spot.x - ${f(fortress.across[0])}))) * (1.0 - smoothstep(${f(fortress.along[1])}, ${f(fortress.along[2])}, abs(spot.z - ${f(fortress.along[0])})));
-}
-
-fn hazeOverStone(there: vec3f) -> f32 {
-  let thick = hazeBefore(there);
-  return thick + min(${f(fortress.most)} - thick, 0.0) * byFortress(there);
-}
-
 fn riftHaze(there: vec3f, way: vec3f, thick: f32) -> vec4f {
   if (thick <= 0.002) {
     return vec4f(0.0);
@@ -67,6 +61,6 @@ ${drifts.looksAt.map((share) => `  billow += grainAt((mix(eye, there, reaches * 
   let glow = pow(max(dot(way, roots.sunWay.xyz), 0.0), ${f(light.narrow)});
   let lit = mistToward(toward) * ${f(light.share)} + roots.sunlight.rgb * (${f(light.sunlit)} + ${f(light.toward)} * glow);
   let gold = roots.sunlight.rgb * ${mistPhaseWgsl(RIFT_HAZE.golden, 'dot(way, roots.sunWay.xyz)')} * goldenHour(roots.sunWay.y) * mix(${f(RIFT_HAZE.golden.below)}, 1.0, smoothstep(${range(RIFT_HAZE.golden.lights)}, height));
-  return vec4f((lit + gold) * mix(${f(light.deep)}, 1.0, smoothstep(${range(light.fades)}, height)) * (0.82 + 0.36 * billow), 1.0 - exp(-thick * veil));
+  return vec4f((lit + gold) * ${vec3([...light.hue])} * mix(${f(light.deep)}, 1.0, smoothstep(${range(light.fades)}, height)) * (0.82 + 0.36 * billow), 1.0 - exp(-thick * veil));
 }
 `;
