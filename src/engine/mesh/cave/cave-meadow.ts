@@ -3,6 +3,7 @@ import { smoothstep } from '../../math/smoothstep.ts';
 import type { CaveShape } from '../../world/cave/cave-shape.ts';
 import type { Spot } from '../../world/cave/cave-plan.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
+import { flowersAmong } from '../../world/root-flowers.ts';
 import { packedSlope, slopeOf } from '../../world/rooted.ts';
 import type { RockSkin, RockTile } from './cave-load.ts';
 import { CAVE_MESH, CAVE_VERTEX_BYTES } from './cave-mesh.ts';
@@ -15,6 +16,7 @@ export interface MeadowBed {
   readonly radius: number;
   readonly first: number;
   readonly tufts: number;
+  readonly flowers: number;
 }
 
 export interface CaveMeadow {
@@ -53,7 +55,7 @@ export function sowMeadow(shape: CaveShape, { vertices, triangles, tiles }: Rock
       }
     }
     own.sort((one, other) => one.at(-1)! - other.at(-1)!);
-    const bed = { centre, radius, first: rows.length, tufts: own.length };
+    const bed = { centre, radius, first: rows.length, tufts: own.length, flowers: flowersAmong(own.map((row) => row.at(-1)!)) };
     for (const row of own) rows.push(row);
     return bed;
   };

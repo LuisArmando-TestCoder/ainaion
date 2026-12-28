@@ -48,7 +48,8 @@ import { MATERIALS, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
-import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
+import { FOLIAGE_WGSL, JUNGLE_LAWN, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
+import { type FlowerLight, rootFlowerWgsl, SUN_AMONG_SHADE_WGSL } from './root-flower.wgsl.ts';
 import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
@@ -478,6 +479,7 @@ interface GrassLight {
   readonly day: string;
   readonly painting: string;
   readonly painted: string;
+  readonly flower: Pick<FlowerLight, 'ray' | 'lit'>;
 }
 
 const CAVE_BLADE = `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y) * lawnTone(in.shade)`;
@@ -497,19 +499,21 @@ const CAVE_GRASS_LIGHT: GrassLight = {
   day: 'dayUnderground(fract(tuft.own.z))',
   painting: '',
   painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow) * (1.0 + in.sheen)`,
+  flower: { ray: '0.0', lit: `paint * (${CAVE_SKY} * in.day + in.glow)` },
 };
 
 const JUNGLE_GRASS_LIGHT: GrassLight = {
   from: 'lawnLitFrom(tuft.at.xyz)',
   glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * greatShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
   day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y)`,
-  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
+  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}${SUN_AMONG_SHADE_WGSL}`,
   painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,
+  flower: { ray: 'sunAmongShade(top)', lit: `paint * mix(in.glow, foliageLight(n, in.local, ${f(JUNGLE_LAWN.lets)}, sunAt(in.local)), in.day)` },
 };
 
 export const lawnBladeCorners = (segments: number): number => segments * 6 - 3;
 
-const grassWgsl = (salt: string, { from, glow, day, painting, painted }: GrassLight): string => `
+const grassWgsl = (salt: string, { from, glow, day, painting, painted, flower }: GrassLight): string => `
 ${rootsCommonWgsl(salt)}
 ${GRASS_LEAN_WGSL}
 ${LAWN_SILK_WGSL}
@@ -601,6 +605,7 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
   }
   return vec4f(${painted}, 1.0);
 }
+${rootFlowerWgsl({ glow, day, ...flower })}
 `;
 
 export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL, JUNGLE_GRASS_LIGHT);

@@ -5,6 +5,7 @@ import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
 import { lawnDrawn, type LawnSegments } from './lawn-stages.ts';
+import { createRootFlowers } from './root-flowers.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { CAVE_GRASS_WGSL, ROOTS_FRAME, ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -36,6 +37,7 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
+  const flowers = createRootFlowers(device, module, [ownLayout, tuftLayout]);
   let shown: { readonly tufts: GPUBindGroup; readonly beds: CaveMeadow['beds'] } | undefined;
   return {
     fill: ({ tufts, beds }) => {
@@ -54,14 +56,14 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
       pass.setBindGroup(0, own);
       pass.setBindGroup(1, shown.tufts);
       let triangles = 0;
-      for (const { centre, radius, first, tufts } of shown.beds) {
-        if (!isShown(centre, radius, ROOTS_LOOK.grass.seen)) continue;
-        const drawn = lawnDrawn(tufts, distanceBetween(centre, eye) - radius);
+      const beds = shown.beds.filter(({ centre, radius }) => isShown(centre, radius, ROOTS_LOOK.grass.seen)).map((bed) => ({ ...bed, metres: distanceBetween(bed.centre, eye) - bed.radius }));
+      for (const { first, tufts, metres } of beds) {
+        const drawn = lawnDrawn(tufts, metres);
         pass.setPipeline(grass[drawn.segments].now);
         pass.draw(drawn.corners, drawn.tufts, 0, first);
         triangles += (drawn.corners * drawn.tufts) / 3;
       }
-      return triangles;
+      return triangles + flowers.draw(pass, beds);
     },
   };
 }

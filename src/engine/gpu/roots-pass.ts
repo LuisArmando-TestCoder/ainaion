@@ -4,6 +4,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipelines, type JungleDrawer } from './jungle-drawer.ts';
 import { createFloatingDrawer } from './floating-drawer.ts';
+import { createRootFlowers } from './root-flowers.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
@@ -131,6 +132,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     depthStencil,
   });
   const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
+  const flowers = createRootFlowers(device, grassModule, [ownLayout, tuftLayout]);
   const jungle = createJunglePipelines(device, ownLayout);
   const stream = createStreamDrawer(device, ownLayout, repeating);
   const isInhabited = beyond.recipe.isUninhabited !== true;
@@ -335,6 +337,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         pass.draw(corners, tufts, 0, first);
         triangles += (corners * tufts) / 3;
       }
+      triangles += flowers.draw(pass, plots);
       rooms.forEach(({ hollow: { heart, radius } }, which) => {
         if (distanceBetween(heart, eye) > ROOTS_SEEN.rooms + radius || !sphereTouches(planes, space.worldOf(heart), radius)) return;
         pass.setPipeline(lamps.now);

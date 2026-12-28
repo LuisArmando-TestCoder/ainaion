@@ -1,13 +1,15 @@
-/** @central A patch of the grass of the rift, on a real graphics card and without the rest of the world: the sown tufts and the turf under them, deep in the gorge where only the mist lights it, and up on its rim in the sun. */
+/** @central A patch of the grass of the rift, on a real graphics card and without the rest of the world: the sown tufts with their little flowers and the turf under them, deep in the gorge where only the mist lights it, and up on its rim in the sun. */
 import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { lawnDrawn } from '../src/engine/gpu/lawn-stages.ts';
+import { compiled } from '../src/engine/gpu/late-pipeline.ts';
+import { createRootFlowers } from '../src/engine/gpu/root-flowers.ts';
 import { DEPTH_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { ROOTS_FRAME, ROOTS_GRASS_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
-import { add, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { add, distanceBetween, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { plotsOf, ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { ROOT_SPACE } from '../src/engine/world/roots/root-space.ts';
@@ -67,7 +69,7 @@ export async function photograph({ place, metresUp, turn, pitch }: LawnSight, wi
   const stand: Vec3 = place === 'rim' ? [220, GORGE.rim, 100] : [middle[0], middle[1], middle[2]];
   const corners = patchAround(stand, stand[1]);
   const count = corners.length / 3;
-  const tufts = sowTile({ corners, triangles: Uint32Array.from({ length: count }, (_, index) => index), levelAt: () => 1, rooms: [], clue: [0, 1e4, 0] }, { first: 0, count });
+  const { sown: tufts, plots } = plotsOf(sowTile({ corners, triangles: Uint32Array.from({ length: count }, (_, index) => index), levelAt: () => 1, rooms: [], clue: [0, 1e4, 0] }, { first: 0, count }));
   const ground = PATCH.swells * (Math.sin(stand[0] * 0.3) + Math.cos(stand[2] * 0.23));
   const eye = add(stand, [0, ground + metresUp, 0]);
   const ahead: Vec3 = normalize([Math.sin(turn), Math.tan(pitch), Math.cos(turn)]);
@@ -123,6 +125,8 @@ export async function photograph({ place, metresUp, turn, pitch }: LawnSight, wi
   const painted = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], constants: Record<string, number> = {}): GPURenderPipeline => device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [layout, tuftLayout] }), vertex: { module, entryPoint: vertex, buffers, constants }, fragment: { module, entryPoint: fragment, targets: [{ format: FORMAT }] }, primitive: { cullMode: 'none' }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' } });
   const bare = painted('groundVertex', 'groundFragment', [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }]);
   const grass = painted('grassVertex', 'grassFragment', [], { LAWN_SEGMENTS: NEAREST.segments });
+  const flowers = createRootFlowers(device, module, [layout, tuftLayout]);
+  await compiled(device);
   const color = device.createTexture({ size: [width, height], format: FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
   const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
   const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
@@ -137,6 +141,7 @@ export async function photograph({ place, metresUp, turn, pitch }: LawnSight, wi
     if (isGrown) {
       pass.setPipeline(grass);
       pass.draw(NEAREST.corners, tufts.length / ROOT_TUFT_FLOATS);
+      flowers.draw(pass, plots.map((plot) => ({ ...plot, metres: distanceBetween(plot.centre, eye) - plot.radius })));
     }
     pass.end();
     const into = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });

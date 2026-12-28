@@ -1156,6 +1156,8 @@ import {
   WILDFLOWER_FIELD,
   WILDFLOWER_STAGES,
 } from '../engine/world/wildflowers.ts';
+import { BOUQUETS } from '../engine/world/bouquets.ts';
+import { ROOT_FLOWERS } from '../engine/world/root-flowers.ts';
 import { JOURNEY } from '../app/ship-journey.ts';
 import {
   ASSEMBLY,
@@ -1206,6 +1208,7 @@ export const SETTINGS = {
     BIOME_STATES,
     BLACK_HOLE,
     BLADES,
+    BOUQUETS,
     BROKEN_COLOUR,
     CLUMPS,
     CROSSING,
@@ -1289,6 +1292,7 @@ export const SETTINGS = {
     RING_GRAIN,
     RIPPLE,
     ROOTED,
+    ROOT_FLOWERS,
     RUBBLE,
     RUIN_PORTAL,
     SALT_FLAT,

@@ -9,6 +9,7 @@ import type { Spot } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { saltInland } from '../../world/roots/salar.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
+import { flowersAmong } from '../../world/root-flowers.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import { isUnderWater } from '../../world/roots/rift-water.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
@@ -90,6 +91,7 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
 export interface LawnPlot {
   readonly first: number;
   readonly tufts: number;
+  readonly flowers: number;
   readonly centre: Spot;
   readonly radius: number;
 }
@@ -105,7 +107,7 @@ function plotOver(tufts: readonly Float32Array[], first: number): LawnPlot {
     return [Math.min(...places), Math.max(...places)] as const;
   });
   const [x, y, z] = spans.map(([least, most]) => (least + most) / 2) as [number, number, number];
-  return { first, tufts: tufts.length, centre: [x, y, z], radius: Math.hypot(...spans.map(([least, most]) => (most - least) / 2)) };
+  return { first, tufts: tufts.length, flowers: flowersAmong(tufts.map((tuft) => tuft[7]!)), centre: [x, y, z], radius: Math.hypot(...spans.map(([least, most]) => (most - least) / 2)) };
 }
 
 export function plotsOf(ranked: Float32Array<ArrayBuffer>): PlottedLawn {

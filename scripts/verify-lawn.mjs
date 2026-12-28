@@ -20,6 +20,7 @@ const server = createServer((_, response) => response.end(`<!doctype html><scrip
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({ protocolTimeout: 600000, executablePath: browserPath(), headless: 'new', args: browserArgs });
 const page = await browser.newPage();
+page.on('console', (message) => message.type() !== 'log' && console.log(`page: ${message.text()}`));
 page.on('pageerror', (error) => console.log(`page: ${error.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.lawnStage !== undefined, { timeout: 240000 });
