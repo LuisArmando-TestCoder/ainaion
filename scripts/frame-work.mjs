@@ -1,4 +1,4 @@
-/** @central Counts what each place asks of the graphics card: the points and the passes of one picture. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. Every place is counted at its own moment of the world's life, so the count is the same whichever places are counted with it, and the calmest of a few pictures counts, since some work is done once and not again. */
+/** @central Counts what each place asks of the graphics card: the points and the passes of one picture, and the groups its reckoning runs in. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. Every place is counted at its own moment of the world's life, so the count is the same whichever places are counted with it, and the calmest of a few pictures counts, since some work is done once and not again. The groups are those of the busiest picture, so work that is dealt out over many pictures must stay dealt out. */
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { createServer } from 'node:http';
@@ -28,7 +28,7 @@ if (unknown.length > 0) throw new Error(`No budget for ${unknown.join(', ')}`);
 const places = Object.keys(BUDGET).filter((place) => asked.includes(place));
 
 function countWork(bounded) {
-  const work = { isCounting: false, passes: 0, draws: [], written: {} };
+  const work = { isCounting: false, passes: 0, groups: 0, draws: [], written: {} };
   const names = new WeakMap();
   const bound = new WeakMap();
   const wrap = (owner, method, around) => {
@@ -68,6 +68,10 @@ function countWork(bounded) {
       return begin(...args);
     });
   }
+  wrap(GPUComputePassEncoder, 'dispatchWorkgroups', (dispatch, wide, tall = 1, deep = 1) => {
+    if (work.isCounting) work.groups += wide * tall * deep;
+    return dispatch(wide, tall, deep);
+  });
   const pointsOf = async ({ points, args, offset }) => {
     if (!args) return points;
     const reader = work.device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
@@ -79,7 +83,7 @@ function countWork(bounded) {
     reader.destroy();
     return each * instances;
   };
-  window.workOf = async (place, { width, height, pictures }, { hour, zoom, hall, from, startsAt, opens, amongRoots }) => {
+  window.workOf = async (place, { width, height, pictures }, { hour, zoom, hall, from, startsAt, opens, amongRoots, stands }) => {
     if (opens) await window.ainaion[opens]().open();
     window.ainaion.skip(startsAt - window.ainaion.state().seconds);
     window.ainaion.watchFrom(null);
@@ -94,6 +98,7 @@ function countWork(bounded) {
       window.ainaion.perchAt(hall.at, hall.facing);
       window.ainaion.watchFrom(hall.from, hall.toward);
     }
+    if (stands) window.ainaion.perchAt(stands.at, stands.facing);
     if (amongRoots) {
       const { up, across, inward, radius } = window.ainaion.roots();
       const [[x, y, z], [toX, , toZ]] = amongRoots;
@@ -106,15 +111,17 @@ function countWork(bounded) {
     await window.ainaion.capture(width, height);
     work.written = {};
     let calmest = { passes: Infinity, draws: [] };
+    let groups = 0;
     for (let picture = 0; picture < pictures; picture++) {
-      Object.assign(work, { isCounting: true, passes: 0, draws: [] });
+      Object.assign(work, { isCounting: true, passes: 0, groups: 0, draws: [] });
       await window.ainaion.capture(width, height);
       work.isCounting = false;
+      groups = Math.max(groups, work.groups);
       if (work.passes < calmest.passes) calmest = { passes: work.passes, draws: work.draws };
     }
     const parts = {};
     for (const entry of calmest.draws) parts[entry.name] = (parts[entry.name] ?? 0) + (await pointsOf(entry));
-    return { passes: calmest.passes, parts, written: work.written };
+    return { passes: calmest.passes, groups, parts, written: work.written };
   };
 }
 
@@ -134,21 +141,23 @@ page.on('pageerror', ({ message }) => errors.push(message));
 await page.evaluateOnNewDocument(countWork, Object.values(WIDEST_BOUNDS).map(({ buffer }) => buffer));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 900000 });
+const thousands = (groups) => `${Math.ceil(groups / 1e3)}k`;
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
 for (const place of places) {
   const budget = BUDGET[place];
   const startsAt = startOf(place);
   const hall = budget.hall && inHall(budget.hall, startsAt);
   const amongRoots = budget.along !== undefined && alongRoots(budget.along);
-  const { passes, parts, written } = await page.evaluate((at, picture, how) => window.workOf(at, picture, how), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START, startsAt, opens: budget.opens, amongRoots });
+  const { passes, groups, parts, written } = await page.evaluate((at, picture, how) => window.workOf(at, picture, how), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START, startsAt, opens: budget.opens, amongRoots, stands: budget.stands });
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const widest = Object.entries(WIDEST_OF).map(([name, widestOf]) => ({ name, metres: written[WIDEST_BOUNDS[name].buffer] ? widestOf(written[WIDEST_BOUNDS[name].buffer]) : 0, most: budget.widest?.[name] ?? WIDEST_BOUNDS[name].metres }));
+  const { groups: mostGroups = Infinity } = budget;
   const tooWide = widest.filter(({ metres, most }) => metres > most);
-  const isInside = points > 0 && points <= budget.points && passes <= budget.passes && tooWide.length === 0;
+  const isInside = points > 0 && points <= budget.points && passes <= budget.passes && groups <= mostGroups && tooWide.length === 0;
   if (!isInside) process.exitCode = 1;
   noteCount(place, mark, isInside);
   const heaviest = Object.entries(parts).sort((a, b) => b[1] - a[1]).slice(0, HEAVIEST_SHOWN).map(([name, part]) => `${name} ${millions(part)}`);
-  console.log(`${isInside ? 'ok' : 'FAIL'} ${place}: ${millions(points)} points of ${millions(budget.points)}, ${passes} passes of ${budget.passes} (${heaviest.join(', ')}); widest ${widest.map(({ name, metres, most }) => `${name} ${metres.toFixed(0)} m of ${most}`).join(', ')}`);
+  console.log(`${isInside ? 'ok' : 'FAIL'} ${place}: ${millions(points)} points of ${millions(budget.points)}, ${passes} passes of ${budget.passes}, ${thousands(groups)} groups${mostGroups < Infinity ? ` of ${thousands(mostGroups)}` : ''} (${heaviest.join(', ')}); widest ${widest.map(({ name, metres, most }) => `${name} ${metres.toFixed(0)} m of ${most}`).join(', ')}`);
 }
 const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 if (failure) errors.push(failure);

@@ -66,21 +66,21 @@ export function createWoodShelf(device: GPUDevice): WoodShelf {
 export const plotsGrown = (woods: PlanetWoods, storey: Storey, eye: Vec3, metres: number): readonly WoodPlot[] => (woods.isAround(eye) ? woods.plotsNear(normalize(eye), metres).flatMap((plot) => woods.grownAt(plot, storey) ?? []) : []);
 
 const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: NonNullable<ReturnType<WoodShelf['held']>>, pipelines: { readonly leaf: LeafPipelines; readonly solid: GPURenderPipeline }): number => {
-  pass.setPipeline(pipelines.solid);
-  pass.setVertexBuffer(0, shelf.corners);
-  pass.setIndexBuffer(shelf.triangles, 'uint32');
-  const solid = runs.reduce((triangles, { model, first, count, solid: { first: firstIndex, indices } }) => {
-    if (indices > 0) pass.drawIndexed(indices, count, firstIndex, model.firstCorner, first);
-    return triangles + (indices / 3) * count;
-  }, 0);
-  return SHAPES.reduce((sofar, shape) => {
+  const leafy = SHAPES.reduce((sofar, shape) => {
     const points = LEAF_POINTS[shape];
     pass.setPipeline(pipelines.leaf[shape]);
     return runs.filter(({ leaves, leafShape }) => leaves > 0 && leafShape === shape).reduce((triangles, { model, first, count, leaves }) => {
       pass.draw(leaves * points, count, model.firstLeaf * points, first);
       return triangles + (leaves * points * count) / 3;
     }, sofar);
-  }, solid);
+  }, 0);
+  pass.setPipeline(pipelines.solid);
+  pass.setVertexBuffer(0, shelf.corners);
+  pass.setIndexBuffer(shelf.triangles, 'uint32');
+  return runs.reduce((triangles, { model, first, count, solid: { first: firstIndex, indices } }) => {
+    if (indices > 0) pass.drawIndexed(indices, count, firstIndex, model.firstCorner, first);
+    return triangles + (indices / 3) * count;
+  }, leafy);
 };
 
 const storage = (binding: number, visibility: number): GPUBindGroupLayoutEntry => ({ binding, visibility, buffer: { type: 'read-only-storage' } });

@@ -1,4 +1,4 @@
-/** @central Keeps the weather of a giant planet running beside the picture: it is stirred up over the first frames, a few steps in each, and from then on takes one step every few seconds while a sky slides its colours along the wind in between. */
+/** @central Keeps the weather of a giant planet running beside the picture: it is stirred up over the first seconds, and from then on takes one step every few seconds while a sky slides its colours along the wind in between. The colours of a step show at once, and the flow for the next one settles over the frames that follow, a few rounds in each, so no frame pays for a whole step. */
 import type { PlanetSky } from '../world/planet-sky.ts';
 import { computePipeline } from './late-pipeline.ts';
 import { carryWgsl, GIANT_WEATHER, settleWgsl, spinWgsl } from './shaders/giant-weather.wgsl.ts';
@@ -6,11 +6,13 @@ import { carryWgsl, GIANT_WEATHER, settleWgsl, spinWgsl } from './shaders/giant-
 export interface GiantWeather {
   readonly view: GPUTextureView;
   readonly sampler: GPUSampler;
-  readonly blow: (seconds: number) => void;
+  readonly blow: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settleDown: () => void;
 }
 
 const W = GIANT_WEATHER;
+
+type Run = (pipeline: GPUComputePipeline, group: GPUBindGroup, size: readonly [number, number]) => void;
 
 export function createGiantWeather(device: GPUDevice, sky: PlanetSky): GiantWeather {
   const label = 'giant weather';
@@ -37,42 +39,56 @@ export function createGiantWeather(device: GPUDevice, sky: PlanetSky): GiantWeat
   const [carry] = compiled(carryWgsl(sky), carryLayout, 'carry');
   let current = 0;
   let steps = 0;
+  let unsettled = 0;
   let blownAt = 0;
-  const take = (): void => {
-    device.queue.writeBuffer(stepped, 0, new Uint32Array([steps, 0, 0, 0]));
-    const encoder = device.createCommandEncoder({ label });
+  const reckon = (encoder: GPUCommandEncoder, work: (run: Run) => void): void => {
     const pass = encoder.beginComputePass({ label });
-    const run = (pipeline: GPUComputePipeline, group: GPUBindGroup, [wide, tall]: readonly [number, number]): void => {
+    work((pipeline, group, [wide, tall]) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
       pass.dispatchWorkgroups(wide / W.group, tall / W.group);
-    };
-    const flowOn = (pipeline: GPUComputePipeline): void => {
-      run(pipeline, flowGroups[current]!, W.flow);
-      current = 1 - current;
-    };
-    if (steps > 0) run(carry!.now, carryGroups[current]!, W.colours);
-    flowOn((steps > 0 ? spin! : begin!).now);
-    for (let round = 0; round < W.settles; round++) flowOn(settle!.now);
-    if (steps === 0) run(carry!.now, carryGroups[current]!, W.colours);
+    });
     pass.end();
+  };
+  const flowOn = (run: Run, pipeline: GPUComputePipeline): void => {
+    run(pipeline, flowGroups[current]!, W.flow);
+    current = 1 - current;
+  };
+  const settleSome = (encoder: GPUCommandEncoder, most: number): void => {
+    const rounds = Math.min(most, unsettled);
+    if (rounds === 0) return;
+    unsettled -= rounds;
+    reckon(encoder, (run) => {
+      for (let round = 0; round < rounds; round++) flowOn(run, settle!.now);
+    });
+  };
+  const step = (encoder: GPUCommandEncoder): void => {
+    settleSome(encoder, unsettled);
+    device.queue.writeBuffer(stepped, 0, new Uint32Array([steps, 0, 0, 0]));
+    reckon(encoder, (run) => {
+      run(carry!.now, carryGroups[current]!, W.colours);
+      flowOn(run, (steps > 0 ? spin! : begin!).now);
+    });
     encoder.copyTextureToTexture({ texture: carried! }, { texture: shown! }, [...W.colours]);
-    device.queue.submit([encoder.finish()]);
+    unsettled = W.settles;
     steps += 1;
   };
-  const stir = (most: number): void => {
-    for (let left = Math.min(most, W.stepsBefore - steps); left > 0; left--) take();
+  const isDue = (seconds: number): boolean => {
+    const due = Math.floor(seconds / W.secondsApart);
+    const isNew = due !== blownAt;
+    blownAt = due;
+    return steps < W.stepsBefore ? unsettled === 0 : isNew;
   };
   return {
     view: shown!.createView(),
     sampler,
-    settleDown: () => stir(W.stepsBefore),
-    blow: (seconds) => {
-      if (steps < W.stepsBefore) return stir(W.stepsAtOnce);
-      const due = Math.floor(seconds / W.secondsApart);
-      if (due === blownAt) return;
-      blownAt = due;
-      take();
+    settleDown: () => {
+      while (steps < W.stepsBefore) {
+        const encoder = device.createCommandEncoder({ label });
+        step(encoder);
+        device.queue.submit([encoder.finish()]);
+      }
     },
+    blow: (encoder, seconds) => (isDue(seconds) ? step(encoder) : settleSome(encoder, W.settlesAtOnce)),
   };
 }

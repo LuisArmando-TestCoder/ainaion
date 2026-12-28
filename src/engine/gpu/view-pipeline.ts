@@ -465,6 +465,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
 
   const mist: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    stopwatch.part('root air');
     roots.drawAir(encoder(), scene, output, region, (pass) => {
       if (runs('rivers')) beyondFalls.draw(pass, scene);
       if (!runs('woods')) return;
@@ -492,11 +493,12 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
       const stone = roots.drawSolids(pass, seen);
       if (!hasLandBeyond) return stone;
+      const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking);
       if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
       if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
-      return stone + land + built + beyondRivers.draw(pass, looking) + (showsWoods ? beyondWoods.draw(pass) : 0);
+      return stone + grown + built + land + beyondRivers.draw(pass, looking);
     }, roots.isInhabited)(shot);
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {

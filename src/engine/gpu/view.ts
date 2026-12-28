@@ -185,7 +185,7 @@ export interface RenderStats {
 
 export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'held book', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues'] as const;
 export type PassName = (typeof PASSES)[number];
-export type PartName = PassName | 'fog and choosing' | 'land, plants and beasts';
+export type PartName = PassName | 'giant weather' | 'root air' | 'fog and choosing' | 'land, plants and beasts';
 
 export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'glider', 'held book', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues']);
 export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'figure', 'brea', 'portal', 'finish']);

@@ -52,6 +52,8 @@ const WORDS = {
   'cave mouth': 'bucca del caverna',
   'snowfall': 'nive cadente',
   'traces': 'tracias',
+  'giant weather': 'tempesta del gigante',
+  'root air': 'aere del radices',
   'fog and choosing': 'nebula e selection',
   'land, plants and beasts': 'terra, plantas e bestias',
 } as const satisfies Record<PartName, string>;

@@ -1,4 +1,4 @@
-/** @central The most that each place may ask of the graphics card in one picture: points and passes. Each limit sits just above what the live world draws; make the place cheaper before raising one. WIDEST_BOUNDS holds how far the bounds may reach inside which every lit pixel asks about a shadow body or the giants' prints: one bound around things that stand far apart makes the whole view pay for them. A place with few prints near it reaches for far ones and may name a wider limit of its own. */
+/** @central The most that each place may ask of the graphics card in one picture: points and passes, and where a place names them the `groups` that reckoning runs in. `stands` puts the being on one spot that no button leads to. Each limit sits just above what the live world draws; make the place cheaper before raising one. WIDEST_BOUNDS holds how far the bounds may reach inside which every lit pixel asks about a shadow body or the giants' prints: one bound around things that stand far apart makes the whole view pay for them. A place with few prints near it reaches for far ones and may name a wider limit of its own. */
 import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
 
 export const DRAWING_LIMITS = {
@@ -24,6 +24,7 @@ export const DRAWING_LIMITS = {
   'medusas-in-temple': { points: 5.7e6, passes: 41, hall: { hour: 15.6, being: [8, 0, 6], eye: [7.6, 1.7, 0.4], target: [-1, 1.35, 0] } },
   tree: { points: 1.2e6, passes: 37 },
   rift: { points: 3.7e6, passes: 43, zoom: 1, opens: 'roots' },
+  'falls-garden': { points: 4e6, passes: 26, zoom: 1, groups: 45000, opens: 'roots', hour: 'noon', stands: { at: [2206.8812647805125, 3322.451735247939, -2812.0334747701745], facing: [-0.8129040064806119, 0.5120470662768133, 0.27747950945083866] } },
   'stone-roots': { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', along: 0.3 },
 };
 

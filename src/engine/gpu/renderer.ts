@@ -471,7 +471,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
-        if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(view.seconds);
+        stopwatch.part('giant weather');
+        if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(encoder, view.seconds);
         if (surface && surface.open > 0 && runs('tree shade')) treeShade.renew(encoder, [], view.centre, view.sun);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
@@ -480,7 +481,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('cloud shade')) cloudShade(encoder, around);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
-        giantAloft?.blow(view.seconds);
+        stopwatch.part('giant weather');
+        giantAloft?.blow(encoder, view.seconds);
         if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed));
         if (runs('glow tree')) glowTree.shine(view.seconds, view.detail, view.treeRage);
       }, veil);

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
 import { LEAF_POINTS } from '../src/engine/gpu/shaders/leaf-outline.wgsl.ts';
 import { createWoodLists, leavesShown, WOOD_SEEN } from '../src/engine/gpu/wood-lists.ts';
+import { WOOD_INSTANCE_FLOATS } from '../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
@@ -129,6 +131,24 @@ test('a lens draws every plant it may see once, with fewer leaves the farther it
   runs.forEach(({ model, leaves }) => assert.ok(leaves <= model.leaves));
   assert.ok(leavesShown(WOOD_SEEN.wholeWithin, 1, 1) === 1 && leavesShown(40, 1, 1) < 0.2 && leavesShown(40, 1, 1) > leavesShown(80, 1, 1));
   assert.ok(distanceBetween(eye, plots[0]!.middle) < WOODS.reach.standing);
+});
+
+test('the nearest plants are drawn first, so what they hide is never painted', () => {
+  const plots = woods.plotsNear(deepest, 60).map((plot) => woods.plotAt(plot, 'standing'));
+  const lists = createWoodLists();
+  const eye = scale(deepest, radius + 30);
+  const runs = lists.sort(plots, [], { eye, planes: [], detail: 1 }, models);
+  const rows = lists.plants();
+  const metresOf = (plant: number): number => distanceBetween([rows[plant * WOOD_INSTANCE_FLOATS]!, rows[plant * WOOD_INSTANCE_FLOATS + 1]!, rows[plant * WOOD_INSTANCE_FLOATS + 2]!], eye);
+  const isNearestFirst = (metres: readonly number[]): boolean => metres.every((here, index) => index === 0 || here >= metres[index - 1]! - 0.01);
+  assert.ok(isNearestFirst(runs.map(({ first }) => metresOf(first))));
+  runs.forEach(({ first, count }) => assert.ok(isNearestFirst(Array.from({ length: count }, (_, index) => metresOf(first + index)))));
+});
+
+test('the leaves are painted before the trunks, and the woods before the land they hide', async () => {
+  const [pipeline, pass] = await Promise.all(['view-pipeline', 'wood-pass'].map((name) => readFile(new URL(`../src/engine/gpu/${name}.ts`, import.meta.url), 'utf8')));
+  assert.ok(pipeline!.indexOf('beyondWoods.draw(') > 0 && pipeline!.indexOf('beyondWoods.draw(') < pipeline!.indexOf('beyondRoots.draw('));
+  assert.ok(pass!.indexOf('pass.setPipeline(pipelines.leaf') > 0 && pass!.indexOf('pass.setPipeline(pipelines.leaf') < pass!.indexOf('pass.setPipeline(pipelines.solid)'));
 });
 
 test('a trunk seen from afar or by the sun is far lighter and keeps its height', () => {

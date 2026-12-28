@@ -11,7 +11,7 @@ export const GIANT_WEATHER = {
   secondsApart: 3,
   settles: 24,
   stepsBefore: 260,
-  stepsAtOnce: 2,
+  settlesAtOnce: 12,
   startsWith: 5,
   eddies: { gain: 205, across: 5.5, lasts: 5 },
   steadies: 4.5,

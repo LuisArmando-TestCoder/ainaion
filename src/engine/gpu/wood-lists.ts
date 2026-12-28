@@ -95,7 +95,7 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
   };
   return {
     sort: (standing, low, { eye, planes, detail, isCasting = false, onlyTrees = false }, models) => {
-      const runs = new Map<number, { readonly plant: WoodPlant; readonly share: number }[]>();
+      const runs = new Map<number, { readonly plant: WoodPlant; readonly share: number; readonly metres: number }[]>();
       const look = (plots: readonly WoodPlot[], until: number): void => plots.forEach((plot) => {
         const farthest = farthestIn(plot, models);
         if (!sphereTouches(planes, plot.middle, farthest) || !isOverHorizon(eye, plot.middle, farthest)) return;
@@ -111,15 +111,16 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
           if (!sphereTouches(planes, add(middle, scale(plant.up, model.ball.height * plant.size)), reachShown(model, widest(plant), share))) return;
           const key = which * WOOD_SEEN.steps + stepOf(share, !isCasting && metres < WOOD_SEEN.closeWithin && BROAD.has(plant.kind));
           const run = runs.get(key);
-          if (run) run.push({ plant, share });
-          else runs.set(key, [{ plant, share }]);
+          if (run) run.push({ plant, share, metres });
+          else runs.set(key, [{ plant, share, metres }]);
         });
       });
       look(standing, Number.POSITIVE_INFINITY);
       look(low, WOOD_SEEN.lowUntil);
       let crowned = 0;
       count = 0;
-      return [...runs.entries()].map(([key, seen]): WoodRun => {
+      runs.forEach((seen) => seen.sort((one, other) => one.metres - other.metres));
+      return [...runs.entries()].sort(([, [one]], [, [other]]) => one!.metres - other!.metres).map(([key, seen]): WoodRun => {
         const model = models[Math.floor(key / WOOD_SEEN.steps)]!;
         const first = count;
         plants = larger(plants, (count + seen.length) * WOOD_INSTANCE_FLOATS);
