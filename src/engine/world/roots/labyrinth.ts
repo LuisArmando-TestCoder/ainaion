@@ -2,20 +2,21 @@
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { intoWall } from './gorge.ts';
+import { pastStream, RIFT_WATER } from './rift-water.ts';
 import type { Root, RootPoint, Spot } from './root-plan.ts';
 
 export const LABYRINTH = {
   cell: 78,
   turned: 0.61,
   starts: [17, -31, 9],
-  within: { across: 215, along: [-240, 560], up: 156 },
+  within: { across: 215, along: [-240, 500], up: 148 },
   grows: { from: -150, flat: 0.72, by: 0.0016 },
   bends: [{ metres: 150, by: 26 }, { metres: 47, by: 7 }],
   bows: 0.17,
   girth: { low: 3.4, high: 7.2, over: [-150, 130], uneven: 0.28, atKnots: 0.58, knotReach: 0.36 },
   pieces: 9,
   anchored: { wall: 5, floor: 4, wallAway: 24 },
-  clear: { middle: 6.5, pushes: 17, keeps: 12.5, pass: 46, hole: { at: [0, 118], radius: 46, below: -118 } },
+  clear: { middle: 6.5, pushes: 17, keeps: 12.5, pass: 46, stream: { aside: 17, over: 16 }, hole: { at: [0, 118], radius: 46, below: -118 } },
   links: { within: 60, pieces: 8, turnsBack: 0.8, bends: 0.45, clearOfWays: 9 },
   level: { steepest: 0.5, lawn: 0.32 },
   noise: 1229,
@@ -169,11 +170,12 @@ export function growLabyrinth(ways: readonly Root[], floorUnder: Land, pass: Spo
   const { across, along, up } = L.within;
   const nearest = nearestWay(walkedOn(ways));
   const isAnchoredAt = isAnchoredIn(floorUnder);
-  const { hole, keeps, pass: clearOfPass } = L.clear;
+  const { hole, keeps, pass: clearOfPass, stream } = L.clear;
   const isInTheWay = (at: Spot): boolean => {
     const [x, y, z] = at;
     if (nearest(at).metres < keeps || apart(at, pass) < clearOfPass || y > up) return true;
     if (y < hole.below && Math.hypot(x - hole.at[0], z - hole.at[1]) < hole.radius) return true;
+    if (y < RIFT_WATER.level + stream.over && pastStream(x, z) < stream.aside) return true;
     return intoWall(x, y, z) > L.anchored.wallAway || y < floorUnder(x, z) - L.anchored.wallAway;
   };
   const { knots, limbs } = gyroidLattice([[-8, -1, -8], [8, 5, 8]]);

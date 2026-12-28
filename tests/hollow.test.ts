@@ -47,10 +47,15 @@ for (const [name, wish] of Object.entries({
   });
 }
 
-test('without any hollow the stone is left as it was', () => {
+test('the stone away from the hollows is left as it was', () => {
+  const roundRooms = 45;
+  let compared = 0;
   const [bare, whole] = [shapeRoots({ ...plan, hollows: [] }), shapeRoots()];
   for (let step = 0; step < 400; step++) {
     const at: Spot = [((step * 37) % 200) - 100, -((step * 13) % 150), (step * 7) % 330];
+    if (plan.hollows.some(({ heart }) => Math.hypot(...heart.map((metres, axis) => metres - at[axis]!)) < roundRooms)) continue;
     assert.equal(bare.stone(...at), whole.stone(...at));
+    compared += 1;
   }
+  assert.ok(compared > 200, `${compared} spots`);
 });

@@ -148,7 +148,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
     return smoothMin(smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins), great, fuses);
   };
 
-  const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
+  const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z > RIFT.backedTo && z < RIFT.opensTo + 6;
   const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
     const dry = floorUnder(x, z);
     const floor = Math.abs(y - dry) > ROOT_STONE.streamWithin ? dry : RIFT_RIVER.bed(dry, x, z);
