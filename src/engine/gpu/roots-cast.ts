@@ -11,7 +11,7 @@ export interface RootsCast {
   readonly pipeline: (constants: Record<string, number>, buffers: GPUVertexBufferLayout[]) => Late<GPURenderPipeline>;
 }
 
-export function createRootsCast(device: GPUDevice, { lens }: TreeShadeMap, space: RootSpace, label: string, code: string): RootsCast {
+export function createRootsCast(device: GPUDevice, { casting }: TreeShadeMap, space: RootSpace, label: string, code: string): RootsCast {
   const layout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } })) });
   const placed = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const place = new Float32Array(ROOTS_FRAME.floats);
@@ -21,7 +21,7 @@ export function createRootsCast(device: GPUDevice, { lens }: TreeShadeMap, space
   device.queue.writeBuffer(placed, 0, place);
   const module = device.createShaderModule({ label, code });
   return {
-    group: device.createBindGroup({ label, layout, entries: [lens, placed].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
+    group: device.createBindGroup({ label, layout, entries: [casting, placed].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
     pipeline: (constants, buffers) => renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

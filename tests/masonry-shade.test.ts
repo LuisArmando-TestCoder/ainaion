@@ -24,7 +24,7 @@ test('stone never borrows the swaying shade of the leaves', () => {
 test('the shadow of a merlon creeps, it does not leap, from noon to dusk', () => {
   const { stoneSteps, sunTurnsDegrees } = TREE_SHADE;
   for (let height = 90; height >= LOWEST; height--) {
-    const turn = turnKeepingShadows(Math.sin(radians(height)), stoneSteps, sunTurnsDegrees);
+    const turn = turnKeepingShadows(Math.sin(radians(height)), stoneSteps, sunTurnsDegrees[0]);
     const leap = stoneSteps.tall * (1 / Math.tan(radians(height - turn)) - 1 / Math.tan(radians(height)));
     assert.ok(leap < SEEN_STEP, `${(leap * 100).toFixed(1)} cm at ${height} degrees`);
   }

@@ -10,7 +10,7 @@ import { FRAME } from '../frame-layout.ts';
 import { cubeSphereWgsl } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
 import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
-import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { TREE_SHADE_LENSES } from './tree-shade.wgsl.ts';
 import { vec3 } from './wgsl-values.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
@@ -46,7 +46,7 @@ fn groundLight(n: vec3f, up: vec3f, sun: vec3f, sunLight: vec3f) -> vec3f {
 `;
 
 export const WORLD_BINDINGS_WGSL = `
-${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
+${TREE_SHADE_LENSES.wgsl}${CASTER_STRUCT_WGSL}
 ${GIANT_PRINT_WGSL}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;

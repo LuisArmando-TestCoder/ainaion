@@ -3,7 +3,7 @@ import { SOLID_FLOATS } from '../mesh/woodland/parts.ts';
 import { meanPaintOf, type WoodModels, woodModelsPatiently } from '../mesh/woodland/models.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import type { Patient } from '../math/patience.ts';
-import { normalize, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { type PlanetWoods, type Storey, type WoodPlot, WOODS } from '../world/woodland/index.ts';
 import { createFarWoodsPainter, farPaintsOf, type FarPaints } from './far-woods-painter.ts';
@@ -63,7 +63,16 @@ export function createWoodShelf(device: GPUDevice): WoodShelf {
   };
 }
 
-export const plotsGrown = (woods: PlanetWoods, storey: Storey, eye: Vec3, metres: number): readonly WoodPlot[] => (woods.isAround(eye) ? woods.plotsNear(normalize(eye), metres).flatMap((plot) => woods.grownAt(plot, storey) ?? []) : []);
+const REPLOTTED_AFTER = 5;
+
+export function createPlotsAround(woods: PlanetWoods, storey: Storey): (eye: Vec3, metres: number) => readonly WoodPlot[] {
+  let last: { readonly eye: Vec3; readonly metres: number; readonly plots: readonly number[] } | undefined;
+  return (eye, metres) => {
+    if (!woods.isAround(eye)) return [];
+    if (!last || last.metres !== metres || distanceBetween(last.eye, eye) > REPLOTTED_AFTER) last = { eye, metres, plots: woods.plotsNear(normalize(eye), metres + REPLOTTED_AFTER) };
+    return last.plots.flatMap((plot) => woods.grownAt(plot, storey) ?? []);
+  };
+}
 
 const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: NonNullable<ReturnType<WoodShelf['held']>>, pipelines: { readonly leaf: LeafPipelines; readonly solid: GPURenderPipeline }): number => {
   const leafy = SHAPES.reduce((sofar, shape) => {
@@ -103,6 +112,7 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   const leaf = leafPipelines((points) => painted('leafVertex', 'leafLight', [], points));
   const solid = painted('solidVertex', 'solidLight', [CORNER_BUFFER]);
   const lists = createWoodLists(woods.lyingOf);
+  const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
   const counted = device.createBuffer({ label: 'wood count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -112,7 +122,7 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   return {
     sort: ({ camera, viewProjection, detail }, isMirrored = false) => {
       const held = shelf.held();
-      runs = held ? lists.sort(plotsGrown(woods, 'standing', camera, WOODS.reach.standing), plotsGrown(woods, 'low', camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail, isMirrored }, held.models) : [];
+      runs = held ? lists.sort(standing(camera, WOODS.reach.standing), low(camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail, isMirrored }, held.models) : [];
       if (held) far.sort(camera, sidePlanes(viewProjection), held.farPaints);
       if (!held || runs.length === 0) return;
       const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);
@@ -146,11 +156,12 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
 
 export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: WoodShelf, woods: PlanetWoods): ShadeCaster {
   const label = 'wood cast';
+  const { reaches } = TREE_SHADE;
   const { VERTEX } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'uniform' } }, ...[1, 2, 3].map((binding) => storage(binding, VERTEX))] });
   const module = device.createShaderModule({ label, code: WOOD_CAST_WGSL });
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
-  const layers = TREE_SHADE.reaches.map((reach, layer) => {
+  const layers = reaches.map((reach, layer) => {
     const cast = (entryPoint: string, buffers: GPUVertexBufferLayout[], constants?: Record<string, number>) => renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -161,6 +172,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
     const leaf = leafPipelines((points) => cast('leafVertex', [], points));
     const solid = cast('solidVertex', [CORNER_BUFFER]);
     const lists = createWoodLists(woods.lyingOf);
+    const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
     const [plants, crowns] = [createGrowingBuffer(device, 'casting plants', usage), createGrowingBuffer(device, 'casting crowns', usage)];
     let runs: readonly WoodRun[] = [];
     let group: GPUBindGroup | undefined;
@@ -168,13 +180,13 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
       gather: (around: Vec3): void => {
         const held = shelf.held();
         const casts = reach * Math.SQRT2 + TREE_SHADE.castsFrom;
-        runs = held ? lists.sort(plotsGrown(woods, 'standing', around, casts), layer === 0 ? plotsGrown(woods, 'low', around, WOOD_CAST.low) : [], { eye: around, planes: [], detail: WOOD_CAST.details[layer]!, isCasting: true, onlyTrees: layer > 0 }, held.models) : [];
+        runs = held ? lists.sort(standing(around, casts), layer === 0 ? low(around, WOOD_CAST.low) : [], { eye: around, planes: [], detail: WOOD_CAST.details[layer]!, isCasting: true, onlyTrees: layer > 0 }, held.models) : [];
         if (!held || runs.length === 0) return;
         const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);
         const rims = crowns.atLeast(Math.max(CROWN_FLOATS * FLOAT, lists.crowns().byteLength));
         device.queue.writeBuffer(rows, 0, lists.plants(), 0, lists.count() * WOOD_INSTANCE_FLOATS);
         device.queue.writeBuffer(rims, 0, lists.crowns());
-        group = device.createBindGroup({ label, layout, entries: [map.lens, rows, rims, held.leaves].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+        group = device.createBindGroup({ label, layout, entries: [map.casting, rows, rims, held.leaves].map((buffer, binding) => ({ binding, resource: { buffer } })) });
       },
       draw: (pass: GPURenderPassEncoder): void => {
         const held = shelf.held();
@@ -184,9 +196,10 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
       },
     };
   });
+  const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
   return {
-    grown: (around) => (['standing', 'low'] as const).reduce((sum, storey) => sum + plotsGrown(woods, storey, around, WOODS.reach[storey]).length, 0) + (shelf.held() ? 1 : 0),
-    gather: (around) => layers.forEach(({ gather }) => gather(around)),
+    grown: (around, layer) => standing(around, reaches[layer]!).length + (layer === 0 ? low(around, WOOD_CAST.low).length : 0) + (shelf.held() ? 1 : 0),
+    gather: (around, _, wanted) => wanted.forEach((layer) => layers[layer]!.gather(around)),
     draw: (pass, layer) => layers[layer]!.draw(pass),
   };
 }

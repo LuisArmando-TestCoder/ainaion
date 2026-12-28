@@ -62,11 +62,14 @@ async function setTheStage() {
   const terrain = createTerrainPass(device, world, planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
-  const pass = createWoodPass(device, world, planet, shelf, onShow);
-  const shade = createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, onShow));
+  const painted = (from: PlanetWoods) => ({
+    pass: createWoodPass(device, world, planet, shelf, from),
+    shade: createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, from)),
+  });
+  const painters = { woods: painted(woods), nursery: painted(inNursery) };
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);
-  return { device, world, terrain, pass, shade, errors };
+  return { device, world, terrain, painters, errors };
 }
 
 function placeIn({ wood, metresIn }: Pick<Sight, 'wood' | 'metresIn'>): Vec3 {
@@ -109,8 +112,8 @@ function besideOak(up: Vec3, metres: number): { readonly up: Vec3; readonly forw
   return { up: normalize(add(middle, scale(aside, metres))), forward: scale(aside, -1) };
 }
 
-let shownWoods: Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> = woods;
-const onShow: PlanetWoods = { ...woods, isAround: (eye) => shownWoods.isAround(eye), plotsNear: (up, metres) => shownWoods.plotsNear(up, metres), grownAt: (plot, storey) => shownWoods.grownAt(plot, storey) };
+let nursery: Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> = woods;
+const inNursery: PlanetWoods = { ...woods, isAround: (eye) => nursery.isAround(eye), plotsNear: (up, metres) => nursery.plotsNear(up, metres), grownAt: (plot, storey) => nursery.grownAt(plot, storey) };
 
 let stage: ReturnType<typeof setTheStage> | undefined;
 
@@ -118,7 +121,8 @@ const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * 
 const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
 
 export async function photograph({ metresUp, turn, pitch, beingAhead, beingBeside = 0, kinds = Object.keys(BUSHES), away = NURSERY.away, metresFromOak, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
-  const { device, world, terrain, pass: woodPass, shade, errors } = await (stage ??= setTheStage());
+  const { device, world, terrain, painters, errors } = await (stage ??= setTheStage());
+  const { pass: woodPass, shade } = painters[place.shows === 'nursery' ? 'nursery' : 'woods'];
   const middle = place.shows === 'thicket' ? thickestNear(placeIn(place)) : undefined;
   const oak = metresFromOak === undefined ? undefined : besideOak(placeIn(place), metresFromOak);
   const up = middle ? steppedBack(middle) : (oak?.up ?? placeIn(place));
@@ -128,7 +132,7 @@ export async function photograph({ metresUp, turn, pitch, beingAhead, beingBesid
   const flatWay = middle ? normalize(tangentPart(sub(middle, up), up)) : oak?.forward ?? add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
   const forward = normalize(add(flatWay, scale(up, Math.tan(pitch))));
   const side = normalize([forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]]);
-  shownWoods = place.shows === 'nursery' ? nurseryAt(up, flatWay, side, kinds, away) : woods;
+  if (place.shows === 'nursery') nursery = nurseryAt(up, flatWay, side, kinds, away);
   const { frame, viewProjection } = bareSight({ camera, forward, up, aspect: width / height, size: [width, height], seed: SEED });
   const sun = [...frame.subarray(FRAME.offsets.sun!, FRAME.offsets.sun! + 3)] as unknown as Vec3;
   if (beingAhead !== undefined) {

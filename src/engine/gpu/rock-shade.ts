@@ -11,9 +11,9 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import { renderPipeline } from './late-pipeline.ts';
 
 export interface ShadeCaster {
-  readonly grown?: (around: Vec3) => number;
+  readonly grown?: (around: Vec3, layer: number) => number;
   readonly hasBuilt?: (around: Vec3) => boolean;
-  readonly gather: (around: Vec3, sun: Vec3) => void;
+  readonly gather: (around: Vec3, sun: Vec3, layers: readonly number[]) => void;
   readonly draw: (pass: GPURenderPassEncoder, layer: number) => void;
 }
 
@@ -46,7 +46,7 @@ export function createRockShade(device: GPUDevice, map: TreeShadeMap, rocks: rea
       if (runs.length === 0) return;
       const buffer = instances.atLeast(lists.count() * ROCK_INSTANCE_FLOATS * 4);
       device.queue.writeBuffer(buffer, 0, lists.data(), 0, lists.count() * ROCK_INSTANCE_FLOATS);
-      group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer } }] });
+      group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer } }] });
     },
     draw: (pass, layer) => {
       if (runs.length === 0 || !group) return;

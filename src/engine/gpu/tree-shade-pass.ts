@@ -1,5 +1,5 @@
 /** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted or have grown. */
-import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { onWholeTexels, sunAxes, turnKeepingShadows } from '../world/sun-lens.ts';
 import type { Band, Plot } from '../world/forest.ts';
 import { createTreeLists } from './forest-lists.ts';
@@ -11,19 +11,14 @@ import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from './shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
+import { createShadeRenewal } from './shade-renewal.ts';
 import { renderPipeline } from './late-pipeline.ts';
 
 export interface TreeShadePass {
   readonly renew: (encoder: GPUCommandEncoder, plots: readonly Plot[], around: Vec3, sun: Vec3) => void;
 }
 
-interface Drawn {
-  readonly around: Vec3;
-  readonly sun: Vec3;
-  readonly plots: number;
-}
-
-const { reaches, castsMiddleWithin, sunTurnsDegrees, stoneSteps, beingMoves, plotsWait, sunAtLeast, pixels } = TREE_SHADE;
+const { reaches, castsMiddleWithin, stoneSteps, sunAtLeast, pixels } = TREE_SHADE;
 const CLOSE_CASTS = reaches[0] * Math.SQRT2 + TREE_SHADE.castsFrom;
 const WIDE_CASTS = reaches[1] * Math.SQRT2 + TREE_SHADE.castsFrom;
 
@@ -62,38 +57,26 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
   }));
   const lists = createTreeLists();
   const instances = createGrowingBuffer(device, 'casting trees', GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-  let drawn: Drawn | undefined;
-  let waited = 0;
-
-  const standing = (plots: readonly Plot[], around: Vec3): number => plots.length + (rocks.grown?.(around) ?? 0);
-
-  const hasTurned = (from: Vec3, around: Vec3, sun: Vec3): boolean => {
-    const allowed = rocks.hasBuilt?.(around) ? turnKeepingShadows(dot(normalize(around), sun), stoneSteps, sunTurnsDegrees) : sunTurnsDegrees;
-    return dot(from, sun) < Math.cos((allowed * Math.PI) / 180);
-  };
-
-  const isStale = (plots: readonly Plot[], around: Vec3, sun: Vec3): boolean => {
-    waited += 1;
-    if (!drawn || hasTurned(drawn.sun, around, sun) || distanceBetween(drawn.around, around) > beingMoves) return true;
-    return waited % plotsWait === 0 && drawn.plots !== standing(plots, around);
-  };
+  const renewal = createShadeRenewal();
+  const standing = (plots: readonly Plot[]) => (around: Vec3, layer: number): number => plots.length + (rocks.grown?.(around, layer) ?? 0);
 
   return {
     renew: (encoder, plots, around, sun) => {
-      if (!isStale(plots, around, sun)) return;
-      waited = 0;
-      drawn = { around, sun, plots: standing(plots, around) };
-      if (dot(normalize(around), sun) < sunAtLeast) {
-        device.queue.writeBuffer(map.lens, 0, new Float32Array(TREE_SHADE_LENS.floats));
-        return;
-      }
-      rocks.gather(around, sun);
+      const high = dot(normalize(around), sun);
+      const due = renewal.due({ around, sun, standing: standing(plots), turnAllowed: (most) => (rocks.hasBuilt?.(around) ? turnKeepingShadows(high, stoneSteps, most) : most) });
+      if (due.length === 0) return;
+      const isLit = high >= sunAtLeast;
+      const lens = isLit ? lensAt(around, sun) : new Float32Array(TREE_SHADE_LENS.floats);
+      due.forEach((layer) => device.queue.writeBuffer(map.lens, layer * lens.byteLength, lens));
+      if (!isLit) return;
+      device.queue.writeBuffer(map.casting, 0, lens);
+      rocks.gather(around, sun, due);
       const runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
-      device.queue.writeBuffer(map.lens, 0, lensAt(around, sun));
       const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);
       device.queue.writeBuffer(trees, 0, lists.data(), 0, lists.count() * INSTANCE_FLOATS);
-      const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: trees } }] });
-      layers.forEach(({ pipeline, view, casts }, layer) => {
+      const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: trees } }] });
+      due.forEach((layer) => {
+        const { pipeline, view, casts } = layers[layer]!;
         const pass = encoder.beginRenderPass({ label: 'tree shade', colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
         pass.setPipeline(pipeline.now);
         pass.setBindGroup(0, group);

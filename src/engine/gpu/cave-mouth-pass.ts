@@ -111,7 +111,7 @@ export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelves: 
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
-  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: placed } }] }));
+  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: placed } }] }));
   let around: Vec3 = [0, 0, 0];
   return {
     gather: (at) => {

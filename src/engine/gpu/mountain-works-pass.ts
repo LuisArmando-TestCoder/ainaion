@@ -186,7 +186,7 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: shelf.placed } }] });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: shelf.placed } }] });
   let around: Vec3 = [0, 0, 0];
   const castsAt = (at: Vec3) => ({ middle, reach }: Work): boolean => distanceBetween(middle, at) - reach < WORKS_SEEN.castsWithin;
   return {

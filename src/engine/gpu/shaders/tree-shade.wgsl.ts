@@ -6,9 +6,10 @@ export const TREE_SHADE = {
   pixels: 2048,
   reaches: [34, 170],
   deep: 260,
-  sunTurnsDegrees: 0.25,
+  sunTurnsDegrees: [0.25, 0.5],
   stoneSteps: { metres: 0.04, tall: 3, leastDegrees: 0.02 },
-  beingMoves: 6,
+  beingMoves: [6, 24],
+  jumps: 34,
   plotsWait: 30,
   castsMiddleWithin: 24,
   castsFrom: 20,
@@ -28,6 +29,17 @@ export const TREE_SHADE_LENS = defineStruct('TreeShadeLens', [
   { name: 'right', type: 'vec4f' },
   { name: 'over', type: 'vec4f' },
   { name: 'sun', type: 'vec4f' },
+]);
+
+export const TREE_SHADE_LENSES = defineStruct('TreeShadeLens', [
+  { name: 'middle', type: 'vec4f' },
+  { name: 'right', type: 'vec4f' },
+  { name: 'over', type: 'vec4f' },
+  { name: 'sun', type: 'vec4f' },
+  { name: 'wideMiddle', type: 'vec4f' },
+  { name: 'wideRight', type: 'vec4f' },
+  { name: 'wideOver', type: 'vec4f' },
+  { name: 'wideSun', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -50,11 +62,25 @@ fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32, wide: f32) -> f
   return lit / 6.0;
 }
 
+struct SunLensSpot {
+  flat: vec2f,
+  uv: vec2f,
+  depth: f32,
+  edge: f32,
+}
+
+fn sunLensSpot(p: vec3f) -> SunLensSpot {
+  let away = p - treeShadeLens.wideMiddle.xyz;
+  let flat = vec2f(dot(away, treeShadeLens.wideRight.xyz), dot(away, treeShadeLens.wideOver.xyz));
+  return SunLensSpot(flat, flat / ${f(WIDE)} * vec2f(0.5, -0.5) + 0.5, 0.5 + (dot(away, treeShadeLens.wideSun.xyz) + ${f(TREE_SHADE.bias)}) / ${f(2 * TREE_SHADE.deep)}, max(abs(flat.x), abs(flat.y)));
+}
+
 fn treeShadeMoved(p: vec3f, wide: f32, stir: vec2f) -> f32 {
   let away = p - treeShadeLens.middle.xyz;
   let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz)) + stir;
   let edge = max(abs(flat.x), abs(flat.y));
-  if (treeShadeLens.middle.w == 0.0 || edge >= ${f(WIDE)}) {
+  let spot = sunLensSpot(p);
+  if (treeShadeLens.middle.w == 0.0 || (edge >= ${f(CLOSE)} && spot.edge >= ${f(WIDE)})) {
     return 1.0;
   }
   let depth = 0.5 + (dot(away, treeShadeLens.sun.xyz) + ${f(TREE_SHADE.bias)}) / ${f(2 * TREE_SHADE.deep)};
@@ -64,7 +90,7 @@ fn treeShadeMoved(p: vec3f, wide: f32, stir: vec2f) -> f32 {
     lit += (1.0 - toWide) * treeShadeTap(flat, depth, 0, ${f(CLOSE)}, wide);
   }
   if (toWide > 0.0) {
-    lit += toWide * mix(treeShadeTap(flat, depth, 1, ${f(WIDE)}, wide), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, edge));
+    lit += toWide * mix(treeShadeTap(spot.flat + stir, spot.depth, 1, ${f(WIDE)}, wide), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, spot.edge));
   }
   return mix(${f(TREE_SHADE.darkest)}, 1.0, lit);
 }
@@ -91,18 +117,6 @@ fn openAround(p: vec3f, spread: f32) -> f32 {
   return 0.25 * (treeShade(p + right) + treeShade(p - right) + treeShade(p + over) + treeShade(p - over));
 }
 
-struct SunLensSpot {
-  uv: vec2f,
-  depth: f32,
-  edge: f32,
-}
-
-fn sunLensSpot(p: vec3f) -> SunLensSpot {
-  let away = p - treeShadeLens.middle.xyz;
-  let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz));
-  return SunLensSpot(flat / ${f(WIDE)} * vec2f(0.5, -0.5) + 0.5, 0.5 + (dot(away, treeShadeLens.sun.xyz) + ${f(TREE_SHADE.bias)}) / ${f(2 * TREE_SHADE.deep)}, max(abs(flat.x), abs(flat.y)));
-}
-
 fn sunPierces(p: vec3f) -> f32 {
   let spot = sunLensSpot(p);
   if (treeShadeLens.middle.w == 0.0 || spot.edge >= ${f(WIDE)}) {
@@ -113,7 +127,7 @@ fn sunPierces(p: vec3f) -> f32 {
 
 fn crownsOver(p: vec3f) -> f32 {
   let spot = sunLensSpot(p);
-  let high = dot(normalize(p), treeShadeLens.sun.xyz);
+  let high = dot(normalize(p), treeShadeLens.wideSun.xyz);
   let counts = smoothstep(${TREE_SHADE.crowns.sunFrom.map(f).join(', ')}, high) * (1.0 - smoothstep(${TREE_SHADE.crowns.within.map(f).join(', ')}, spot.edge));
   if (treeShadeLens.middle.w == 0.0 || counts <= 0.0) {
     return 0.0;

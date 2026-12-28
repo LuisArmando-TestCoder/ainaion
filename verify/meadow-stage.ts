@@ -149,7 +149,7 @@ function hangCanopy({ device, shadeMap }: Awaited<ReturnType<typeof setTheStage>
   const lens = new Float32Array(TREE_SHADE_LENS.floats);
   const axes = sunAxes(sun);
   if (isHung) lens.set([...around, 1, ...axes.right, 0, ...axes.over, 0, ...sun, 0]);
-  device.queue.writeBuffer(shadeMap.lens, 0, lens);
+  device.queue.writeBuffer(shadeMap.lens, 0, Float32Array.of(...lens, ...lens));
   if (!isHung) return;
   const module = device.createShaderModule({ code: CANOPY_WGSL });
   TREE_SHADE.reaches.forEach((REACH, baseArrayLayer) => {

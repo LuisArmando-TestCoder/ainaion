@@ -51,7 +51,7 @@ import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
 import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
-import { TREE_SHADE_LENS, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
+import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -161,7 +161,7 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(11) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(12) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(13) var treeShadeSampler: sampler_comparison;
-${TREE_SHADE_LENS.wgsl}
+${TREE_SHADE_LENSES.wgsl}
 ${TREE_SHADE_WGSL}
 ${CUT_WGSL}
 ${salt}

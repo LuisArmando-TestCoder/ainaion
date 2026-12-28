@@ -9,7 +9,7 @@ import { HABITAT, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
 import { GROWN_BODIES } from './wayside.ts';
 
-export const FAR_WOODS = { plotMetres: 40, across: 4, within: 1000, tendsAfter: 30, salt: 97, leastShare: 0.3, offTrail: 6, offBuilt: 6, remembers: 6000, stride: 8, kinds: ['oldTree', 'conifer', 'autumn', 'golden', 'crimsonOak', 'amberOak'] } as const;
+export const FAR_WOODS = { plotMetres: 40, across: 4, within: 1000, tendsAfter: 30, placesKept: 6, salt: 97, leastShare: 0.3, offTrail: 6, offBuilt: 6, remembers: 6000, stride: 8, surveys: 64, kinds: ['oldTree', 'conifer', 'autumn', 'golden', 'crimsonOak', 'amberOak'] } as const;
 
 export type FarKind = (typeof FAR_WOODS.kinds)[number];
 
@@ -51,7 +51,7 @@ const isFarKind = (kind: string): kind is FarKind => (FAR_WOODS.kinds as readonl
 const farSown = (wood: WoodName): readonly (readonly [FarKind, Sowing])[] => Object.entries(HABITAT[wood].sown).filter((entry): entry is [FarKind, Sowing] => isFarKind(entry[0]));
 
 export function createFarWoods({ seed, radius, wooded, ruleOf, shareOf, layeredAt, opennessAt, trailMetres, groundAt }: FarFields): FarWoods {
-  const { plotMetres, across, within, salt, leastShare, offTrail, remembers, stride } = FAR_WOODS;
+  const { plotMetres, across, within, salt, leastShare, offTrail, remembers, stride, surveys, placesKept } = FAR_WOODS;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / plotMetres)));
   const cells = new Map<number, Cell>();
   const known = new Map<number, FarPlot>();
@@ -100,16 +100,27 @@ export function createFarWoods({ seed, radius, wooded, ruleOf, shareOf, layeredA
     return { middle, reach: Math.max(0, ...groves.map(({ foot, tall, wide }) => distanceBetween(foot, middle) + tall + 4 * wide)), groves };
   }
 
-  let last: { readonly nearest: number; readonly plots: readonly number[] } | undefined;
-  const plotsNear = (at: Vec3): readonly number[] => {
+  const places = new Map<number, { readonly up: Vec3; readonly plots: readonly number[] }>();
+  function* surveyed(at: Vec3): Patient<readonly number[]> {
     const nearest = indexOf(grid.cellOf(at));
-    if (last?.nearest === nearest) return last.plots;
     const up = middleOf(nearest);
     const facing = Math.cos((within + plotMetres) / radius);
     const seen = new Set([nearest]);
-    for (const plot of seen) for (const next of besides(plot)) if (!seen.has(next) && dot(middleOf(next), up) > facing) seen.add(next);
-    last = { nearest, plots: [...seen] };
-    return last.plots;
+    let looked = 0;
+    for (const plot of places.has(nearest) ? [] : seen) {
+      for (const next of besides(plot)) if (!seen.has(next) && dot(middleOf(next), up) > facing) seen.add(next);
+      looked += 1;
+      if (looked % surveys === 0) yield;
+    }
+    const place = places.get(nearest) ?? { up, plots: [...seen] };
+    places.delete(nearest);
+    places.set(nearest, place);
+    if (places.size > placesKept) places.delete(places.keys().next().value!);
+    return place.plots;
+  }
+  const plotsNear = (at: Vec3): readonly number[] => {
+    const known = [...places.values()];
+    return known.length === 0 ? [] : known.reduce((nearest, place) => (dot(place.up, at) > dot(nearest.up, at) ? place : nearest)).plots;
   };
 
   return {
@@ -117,7 +128,7 @@ export function createFarWoods({ seed, radius, wooded, ruleOf, shareOf, layeredA
     grownAt: (plot) => known.get(plot),
     growAround: function* (up, isWanted) {
       if (wooded.length === 0) return;
-      for (const plot of plotsNear(up)) {
+      for (const plot of yield* surveyed(up)) {
         if (!isWanted()) return;
         const found = known.get(plot);
         known.delete(plot);

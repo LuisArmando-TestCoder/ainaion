@@ -69,7 +69,7 @@ export function createTimberShade(device: GPUDevice, map: TreeShadeMap, shelf: T
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
-  const lens = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }] });
+  const lens = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.casting } }] });
   let around: Vec3 = [0, 0, 0];
   return {
     gather: (place) => {
@@ -91,8 +91,8 @@ export function createTimberShade(device: GPUDevice, map: TreeShadeMap, shelf: T
 }
 
 export const castingTogether = (casters: readonly ShadeCaster[]): ShadeCaster => ({
-  grown: (around) => casters.reduce((sum, { grown }) => sum + (grown?.(around) ?? 0), 0),
+  grown: (around, layer) => casters.reduce((sum, { grown }) => sum + (grown?.(around, layer) ?? 0), 0),
   hasBuilt: (around) => casters.some(({ hasBuilt }) => hasBuilt?.(around)),
-  gather: (around, sun) => casters.forEach((caster) => caster.gather(around, sun)),
+  gather: (around, sun, layers) => casters.forEach((caster) => caster.gather(around, sun, layers)),
   draw: (pass, layer) => casters.forEach((caster) => caster.draw(pass, layer)),
 });
