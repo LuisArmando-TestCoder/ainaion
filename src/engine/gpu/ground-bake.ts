@@ -1,8 +1,9 @@
 /** @central The ground of a planet as the graphics card keeps it: how high it lies and what covers it. A small planet is baked whole, once. A planet cut into tiles is baked bit by bit, as `attend` learns where the eyes are, and only the tiles that are new. It is laid broadly at birth, as from afar, so nothing can ever be drawn on ground that is not there yet. `pieces` lists what there is to draw. */
 import type { Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
-import { createTileBook, GROUND_TILES, isTiled, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
+import { createTileBook, GROUND_TILES, isTiled, keyOf, type Tile, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { createGroundSpans, type GroundSpan } from './ground-spans.ts';
 import { riverRowsIfAny } from './line-rows.ts';
 import { BAKE_WORKGROUP, bakeWgsl } from './height-bake.ts';
 import { SURFACE_WORDS, surfaceBakeWgsl } from './surface-bake.ts';
@@ -14,6 +15,7 @@ export interface GroundPiece {
   readonly index: number;
   readonly center: Vec3;
   readonly angularRadius: number;
+  readonly span: GroundSpan;
 }
 
 export interface GroundStore {
@@ -47,6 +49,7 @@ function createBaker(device: GPUDevice, bakes: readonly Bake[], lines: readonly 
 
 export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundStore {
   const { shape } = plan.recipe;
+  const anywhere: GroundSpan = { low: 0, high: shape.terrainCeiling };
   const { chunkCount, heightsPerChunk, chunkCenter, chunkAngularRadius } = cubeSphereOf(shape);
   const tiled = isTiled(shape);
   const points = (tiled ? GROUND_TILES.slots : chunkCount) * heightsPerChunk;
@@ -58,20 +61,32 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
   ], riverRowsIfAny(device, plan));
   if (!tiled) {
     bake(points);
-    const pieces = Array.from({ length: chunkCount }, (_, index) => ({ index, center: chunkCenter(index), angularRadius: chunkAngularRadius(index) }));
+    const pieces = Array.from({ length: chunkCount }, (_, index) => ({ index, center: chunkCenter(index), angularRadius: chunkAngularRadius(index), span: anywhere }));
     return { heights, surface, attend: () => undefined, pieces: () => pieces };
   }
   const book = createTileBook(shape);
   const todo = device.createBuffer({ label: 'tiles to bake', size: GROUND_TILES.slots * WORD_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const spans = createGroundSpans(device, heights, { from: TILE_HEADER.floats, each: heightsPerChunk });
+  const pieceOf = (index: number, tile: Tile): GroundPiece => {
+    const key = keyOf(tile);
+    return {
+      index,
+      ...tileBounds(shape, tile),
+      get span() {
+        return spans.of(key) ?? anywhere;
+      },
+    };
+  };
   let pieces: readonly GroundPiece[] = [];
   const attend = (eye: Vec3): void => {
     const { changed, fresh } = book.attend(eye);
     if (!changed) return;
     device.queue.writeBuffer(heights, 0, book.header());
-    pieces = [...book.shown()].map(([index, tile]) => ({ index, ...tileBounds(shape, tile) }));
+    pieces = [...book.shown()].map(([index, tile]) => pieceOf(index, tile));
     if (fresh.length === 0) return;
     device.queue.writeBuffer(todo, 0, new Uint32Array(fresh));
     bake(fresh.length * heightsPerChunk, { buffer: todo, size: fresh.length * WORD_BYTES });
+    spans.read(fresh, book.shown());
   };
   attend([0, shape.radius * SEEN_FROM_AFAR, 0]);
   return { heights, surface, attend, pieces: () => pieces };

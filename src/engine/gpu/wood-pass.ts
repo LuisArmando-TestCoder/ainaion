@@ -36,7 +36,7 @@ export interface WoodShelf {
 }
 
 export interface WoodPass {
-  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail'>) => void;
+  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail'>, isMirrored?: boolean) => void;
   readonly hasToStir: () => boolean;
   readonly stir: (pass: GPUComputePassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
@@ -110,9 +110,9 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   let runs: readonly WoodRun[] = [];
   let groups: { readonly stirred: GPUBindGroup; readonly drawn: GPUBindGroup } | undefined;
   return {
-    sort: ({ camera, viewProjection, detail }) => {
+    sort: ({ camera, viewProjection, detail }, isMirrored = false) => {
       const held = shelf.held();
-      runs = held ? lists.sort(plotsGrown(woods, 'standing', camera, WOODS.reach.standing), plotsGrown(woods, 'low', camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail }, held.models) : [];
+      runs = held ? lists.sort(plotsGrown(woods, 'standing', camera, WOODS.reach.standing), plotsGrown(woods, 'low', camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail, isMirrored }, held.models) : [];
       if (held) far.sort(camera, sidePlanes(viewProjection), held.farPaints);
       if (!held || runs.length === 0) return;
       const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);

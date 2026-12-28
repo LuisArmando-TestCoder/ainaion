@@ -1,13 +1,13 @@
 /** @central Draws the rivers of a planet over the land that is already there. A piece that is behind the eye, too far off or under the horizon costs nothing, and a planet without rivers draws none. */
-import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, length } from '../math/vec3.ts';
 import { RIVER_MESH, riverBody, type RiverPiece } from '../mesh/river-mesh.ts';
-import { seenBy } from '../world/in-view.ts';
+import { seenBy, type ViewingLens } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { INK_BLEND } from './clue-ink.ts';
 import { createHeldMirror } from './held-mirror.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { riverWgsl } from './shaders/river.wgsl.ts';
+import { RIVER_LOOK, riverWgsl } from './shaders/river.wgsl.ts';
 import { type MirrorHeld, type MirrorLevel, riverMirror } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -15,7 +15,7 @@ import type { WorldResources } from './world-resources.ts';
 export const RIVERS_SEEN = { within: 1400 } as const;
 
 export interface RiverPass {
-  readonly mirrorsAt: (camera: Vec3) => MirrorLevel;
+  readonly mirrorsAt: (view: Pick<FrameView, 'viewProjection' | 'camera'>) => MirrorLevel;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
   readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
 }
@@ -41,13 +41,20 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const levelOver = riverMirror(rivers, plan);
+  const shownIn = ({ viewProjection, camera }: ViewingLens): readonly RiverPiece[] => {
+    const sees = seenBy({ viewProjection, camera });
+    return pieces.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sees(middle, reach));
+  };
   return {
-    mirrorsAt: riverMirror(rivers, plan),
+    mirrorsAt: (view) => {
+      const level = levelOver(view.camera);
+      const isLevelSeen = level.share > 0 && shownIn(view).some(({ middle, reach }) => Math.abs(length(middle) - level.radius) < reach + RIVER_LOOK.banks.level[1]);
+      return isLevelSeen ? level : { ...level, share: 0 };
+    },
     mirrorIn: mirror.mirrorIn,
-    draw: (pass, { viewProjection, camera }) => {
-      const sees = seenBy({ viewProjection, camera });
-      const isShown = ({ middle, reach }: RiverPiece): boolean => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sees(middle, reach);
-      const shown = pieces.filter(isShown);
+    draw: (pass, view) => {
+      const shown = shownIn(view);
       if (shown.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);

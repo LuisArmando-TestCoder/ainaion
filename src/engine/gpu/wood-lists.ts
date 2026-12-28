@@ -9,7 +9,7 @@ import { FULL_TURN } from '../world/turns.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { CROWN_FLOATS, CROWNLESS, WOOD_INSTANCE_FLOATS, WOOD_PAINT } from './shaders/wood-plants.wgsl.ts';
 
-export const WOOD_SEEN = { wholeWithin: 5.5, thinsBy: 1.8, smallWhole: 2.2, fewest: 0.005, perHalving: 2, steps: 17, coarseFrom: 4, bareFrom: 8, leastDetail: 0.6, closeWithin: 4, sways: 1.12, smallUntil: 120, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 2 }, needles: 2.4 } as const;
+export const WOOD_SEEN = { wholeWithin: 5.5, thinsBy: 1.8, smallWhole: 2.2, fewest: 0.005, perHalving: 2, steps: 17, coarseFrom: 4, bareFrom: 8, leastDetail: 0.6, closeWithin: 4, sways: 1.12, smallUntil: 120, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 2 }, needles: 2.4, mirrored: 0.25 } as const;
 
 export interface WoodLens {
   readonly eye: Vec3;
@@ -17,6 +17,7 @@ export interface WoodLens {
   readonly detail: number;
   readonly isCasting?: boolean;
   readonly onlyTrees?: boolean;
+  readonly isMirrored?: boolean;
 }
 
 export type LeafShape = keyof typeof LEAF_POINTS;
@@ -39,6 +40,8 @@ export interface WoodLists {
 
 const CROWNS: Partial<Record<string, number>> = { fallenOak: 5, oldTree: 11, golden: 12, crimsonOak: 9, amberOak: 9, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
 
+const STRANDS: ReadonlySet<string> = new Set(['threadleaf']);
+
 const FINE: ReadonlySet<string> = new Set(['bottlebrush', 'threadleaf', 'dewdrop', 'bougainvillea']);
 
 const keepsOf = (kind: string, isCasting: boolean): number => {
@@ -56,15 +59,15 @@ export const reachShown = ({ ball, longestLeaf }: WoodModel, size: number, share
 
 const widest = ({ size, wide }: WoodPlant): number => Math.max(size, wide);
 
-function solidOf({ firstIndex, indices, coarseIndices, bareIndices }: WoodModel, step: number, isCasting: boolean): WoodRun['solid'] {
+function solidOf({ firstIndex, indices, coarseIndices, bareIndices }: WoodModel, step: number, isPlain: boolean): WoodRun['solid'] {
   if (step >= WOOD_SEEN.bareFrom) return { first: firstIndex + indices, indices: bareIndices };
-  return isCasting || step >= WOOD_SEEN.coarseFrom ? { first: firstIndex + indices, indices: coarseIndices } : { first: firstIndex, indices };
+  return isPlain || step >= WOOD_SEEN.coarseFrom ? { first: firstIndex + indices, indices: coarseIndices } : { first: firstIndex, indices };
 }
 
 const stepOf = (share: number, isClose: boolean): number => (isClose ? 0 : Math.min(WOOD_SEEN.steps - 1, 1 + Math.floor(-Math.log2(share) * WOOD_SEEN.perHalving)));
 
-function leafShapeOf(kind: string, step: number, isCasting: boolean): LeafShape {
-  if (isCasting || step >= (FINE.has(kind) ? WOOD_SEEN.fine.coarseFrom : WOOD_SEEN.coarseFrom)) return 'far';
+function leafShapeOf(kind: string, step: number, isPlain: boolean): LeafShape {
+  if (isPlain || STRANDS.has(kind) || step >= (FINE.has(kind) ? WOOD_SEEN.fine.coarseFrom : WOOD_SEEN.coarseFrom)) return 'far';
   return step === 0 ? 'close' : 'near';
 }
 
@@ -94,7 +97,8 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
     return grown;
   };
   return {
-    sort: (standing, low, { eye, planes, detail, isCasting = false, onlyTrees = false }, models) => {
+    sort: (standing, low, { eye, planes, detail, isCasting = false, onlyTrees = false, isMirrored = false }, models) => {
+      const isPlain = isCasting || isMirrored;
       const runs = new Map<number, { readonly plant: WoodPlant; readonly share: number; readonly metres: number }[]>();
       const look = (plots: readonly WoodPlot[], until: number): void => plots.forEach((plot) => {
         const farthest = farthestIn(plot, models);
@@ -104,12 +108,12 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
           const metres = distanceBetween(plant.foot, eye);
           if (metres > (CROWNS[plant.kind] ? until : Math.min(until, WOOD_SEEN.smallUntil))) return;
           const whole = CROWNS[plant.kind] ? (Math.sqrt(CROWNS[plant.kind]!) / 1.6) * Math.min(1, plant.size) : WOOD_SEEN.smallWhole;
-          const share = plant.full * leavesShown(metres, whole * keepsOf(plant.kind, isCasting), isCasting ? detail : detailSeen(detail));
+          const share = plant.full * leavesShown(metres, whole * keepsOf(plant.kind, isCasting), (isCasting ? detail : detailSeen(detail)) * (isMirrored ? WOOD_SEEN.mirrored : 1));
           const which = modelOf(plant.kind as WoodKind, plant.own);
           const model = models[which]!;
           const middle = lyingOf(plant)?.middle ?? plant.foot;
           if (!sphereTouches(planes, add(middle, scale(plant.up, model.ball.height * plant.size)), reachShown(model, widest(plant), share))) return;
-          const key = which * WOOD_SEEN.steps + stepOf(share, !isCasting && metres < WOOD_SEEN.closeWithin && BROAD.has(plant.kind));
+          const key = which * WOOD_SEEN.steps + stepOf(share, !isPlain && metres < WOOD_SEEN.closeWithin && BROAD.has(plant.kind));
           const run = runs.get(key);
           if (run) run.push({ plant, share, metres });
           else runs.set(key, [{ plant, share, metres }]);
@@ -136,7 +140,7 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
           crowned += crown ? 1 : 0;
           count += 1;
         });
-        return { model, first, count: seen.length, leaves: Math.ceil(model.leaves * seen.reduce((most, { share }) => Math.max(most, share), 0)), leafShape: leafShapeOf(seen[0]!.plant.kind, key % WOOD_SEEN.steps, isCasting), solid: solidOf(model, key % WOOD_SEEN.steps, isCasting) };
+        return { model, first, count: seen.length, leaves: Math.ceil(model.leaves * seen.reduce((most, { share }) => Math.max(most, share), 0)), leafShape: leafShapeOf(seen[0]!.plant.kind, key % WOOD_SEEN.steps, isPlain), solid: solidOf(model, key % WOOD_SEEN.steps, isPlain) };
       });
     },
     plants: () => plants,

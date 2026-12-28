@@ -28,7 +28,7 @@ export const isTiled = ({ chunksPerFace }: Pick<PlanetShape, 'chunksPerFace'>): 
 
 export const mostSplits = ({ chunksPerFace }: Pick<PlanetShape, 'chunksPerFace'>): number => Math.log2(chunksPerFace);
 
-const keyOf = ({ face, column, row, span }: Tile): string => `${face},${column},${row},${span}`;
+export const keyOf = ({ face, column, row, span }: Tile): string => `${face},${column},${row},${span}`;
 
 const quartersOf = ({ face, column, row, span }: Tile): readonly Tile[] => [0, 1, 2, 3].map((quarter) => ({ face, column: column * 2 + (quarter % 2), row: row * 2 + (quarter >> 1), span: span / 2 }));
 

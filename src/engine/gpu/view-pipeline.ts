@@ -1,5 +1,5 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
-import { dot, normalize, type Vec3 } from '../math/vec3.ts';
+import { dot, normalize } from '../math/vec3.ts';
 import type { Patient } from '../math/patience.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
@@ -472,7 +472,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (!runs('woods')) return;
       if (seesCoast(view.camera, sidePlanes(view.viewProjection))) beyondMist.draw(pass, scene);
       if (goldenHour(dot(normalize(view.camera), view.sun)) > 0 && seesLake(view.camera, sidePlanes(view.viewProjection))) beyondGolden.draw(pass, scene);
-      beyondMotes.draw(pass, scene);
+      if (!view.mirror?.isMirrored) beyondMotes.draw(pass, scene);
       beyondLeaves.draw(pass, scene);
       if (isWingOpen(view.glider)) beyondVapour.draw(pass, scene);
     });
@@ -485,7 +485,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') ? [beyondWings] : [])];
     growing.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
-    if (showsWoods) beyondWoods.sort(view);
+    if (showsWoods) beyondWoods.sort(view, mirrors !== undefined);
     const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
     if (growing.length > 0 || swaysWoods) {
       const reckoning = encoder().beginComputePass({ label: 'sight beyond the roots' });
@@ -498,14 +498,14 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking);
       if (!showsLand) return stone + built;
-      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
+      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirrors !== undefined).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       return stone + grown + built + land + (mirrors ? 0 : beyondRivers.draw(pass, looking));
     }, roots.isInhabited)(shot);
   };
-  const overVoluna = (eye: Spot, camera: Vec3): MirrorLevel => {
+  const overVoluna = (eye: Spot, view: FrameView): MirrorLevel => {
     const waters = [volunaMirror(eye), riftMirror(eye)];
-    return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(camera);
+    return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(view);
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {
@@ -545,7 +545,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
     const isMirrorSeen = runsOutside('sky') && !isRushing(view.rush);
     const overSalt = runs('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const film = overSalt ? overVoluna(overSalt.eye, view.camera) : { share: mirrorShare(view, seed) };
+    const film = overSalt ? overVoluna(overSalt.eye, view) : { share: mirrorShare(view, seed) };
     const shown: FrameView = { ...view, window, mirror: { isMirrored: false, ...film, share: isMirrorSeen ? film.share : 0 } };
     describe(shown, output);
     if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);

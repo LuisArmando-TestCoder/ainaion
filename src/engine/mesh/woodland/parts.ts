@@ -51,9 +51,10 @@ export function createParts(): Parts {
   const coarse: number[] = [];
   let bare = 0;
   const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number): number => corners.push(...at, matter, ...normal, round, ...paint, along) / SOLID_FLOATS - 1;
-  const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number): void => {
+  const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number, meshes: readonly number[][] = [triangles, coarse]): number => {
     const [first, second, third, fourth] = points.map((at) => corner(at, normal, paint, matter, glow, 0)) as [number, number, number, number];
-    [triangles, coarse].forEach((mesh) => mesh.push(first, second, third, first, third, fourth));
+    meshes.forEach((mesh) => mesh.push(first, second, third, first, third, fourth));
+    return first;
   };
   return {
     leaf: ({ at, along, normal, long, wide, paint, open = 1, sways = 0.3, shape = 'leaf', glow = 0 }) => leaves.push(...at, long, ...along, wide, ...normal, sways, ...paint, SHAPE[shape] + Math.min(0.99, glow > 0 ? glow : open * 0.99)),
@@ -91,10 +92,17 @@ export function createParts(): Parts {
         const [x, y, z] = [way[0] * reach[0] * grown, way[1] * reach[1] * grown, way[2] * reach[2] * grown];
         return add(at, [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)]);
       };
+      const laid = new Map<number, number>();
       for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
         const points = [place(row, column), place(row, column + 1), place(row + 1, column + 1), place(row + 1, column)];
         const normal = cross(sub(points[2]!, points[0]!), sub(points[3]!, points[1]!));
-        if (length(normal) > 1e-9) face(points, scale(normalize(normal), dot(normal, sub(points[0]!, at)) < 0 ? -1 : 1), paint, MATTER.stone, 0);
+        if (length(normal) > 1e-9) laid.set(row * columns + column, face(points, scale(normalize(normal), dot(normal, sub(points[0]!, at)) < 0 ? -1 : 1), paint, MATTER.stone, 0, [triangles]));
+      }
+      for (let row = 0; row < rows; row += 2) for (let column = 0; column < columns; column += 2) {
+        const faces = [[row, column], [row, column + 1], [row + 1, column + 1], [row + 1, column]].map(([down, along]) => laid.get(down! * columns + along!));
+        if (faces.includes(undefined)) continue;
+        const [first, second, third, fourth] = faces.map((face, turn) => face! + turn) as [number, number, number, number];
+        coarse.push(first, second, third, first, third, fourth);
       }
     },
     board: (at, along, up, [long, tall, wide], paint, glow = 0) => {

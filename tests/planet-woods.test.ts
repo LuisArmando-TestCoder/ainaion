@@ -133,6 +133,17 @@ test('a lens draws every plant it may see once, with fewer leaves the farther it
   assert.ok(distanceBetween(eye, plots[0]!.middle) < WOODS.reach.standing);
 });
 
+test('a mirror asks for less than a third of the points of the picture, of the same plants', () => {
+  const plots = woods.plotsNear(deepest, 60).map((plot) => woods.plotAt(plot, 'standing'));
+  const lists = createWoodLists();
+  const lens = { eye: scale(deepest, radius + 3), planes: [], detail: 1 };
+  const pointsIn = (isMirrored: boolean): number => lists.sort(plots, [], { ...lens, isMirrored }, models).reduce((sum, { count, leaves, leafShape }) => sum + count * leaves * LEAF_POINTS[leafShape], 0);
+  const whole = pointsIn(false);
+  const plants = lists.count();
+  assert.ok(pointsIn(true) < whole / 3);
+  assert.equal(lists.count(), plants);
+});
+
 test('the nearest plants are drawn first, so what they hide is never painted', () => {
   const plots = woods.plotsNear(deepest, 60).map((plot) => woods.plotAt(plot, 'standing'));
   const lists = createWoodLists();
@@ -157,6 +168,8 @@ test('a trunk seen from afar or by the sun is far lighter and keeps its height',
   const top = (from: number, count: number): number => triangles.subarray(from, from + count).reduce((most, corner) => Math.max(most, corners[(firstCorner + corner) * SOLID_FLOATS + 1]!), 0);
   assert.ok(coarseIndices * 8 < indices, `${coarseIndices / 3} of ${indices / 3} triangles`);
   assert.ok(Math.abs(top(firstIndex, indices) - top(firstIndex + indices, coarseIndices)) < 0.2);
+  const rock = bodies[WOOD_KINDS.indexOf('wetStone') * WOOD_MODELS.variants]!;
+  assert.equal(rock.coarseIndices * 4, rock.indices);
 });
 
 test('standing in the deepest forest asks for few enough triangles', () => {

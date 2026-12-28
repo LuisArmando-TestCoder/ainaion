@@ -17,6 +17,7 @@ import { HIDDEN, type Run, runsWhere } from './runs.ts';
 
 const PATCH = gridIndices(GIANT_PRINT.gridSide);
 const MAX_QUAD_ANGLE = 0.05;
+const MIRRORED_LEVEL = LOD_STRIDES.indexOf(2);
 
 interface LodRange {
   readonly firstIndex: number;
@@ -29,20 +30,21 @@ export interface TerrainDraw {
 }
 
 export interface TerrainPass {
-  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array) => TerrainDraw;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array, isMirrored?: boolean) => TerrainDraw;
 }
 
-function visible({ radius, terrainCeiling }: PlanetShape, chunk: GroundPiece, camera: Vec3, distance: number): boolean {
+function visible({ radius }: PlanetShape, chunk: GroundPiece, camera: Vec3, distance: number): boolean {
   const cosine = (chunk.center[0] * camera[0] + chunk.center[1] * camera[1] + chunk.center[2] * camera[2]) / distance;
-  const top = radius + terrainCeiling;
+  const top = radius + Math.max(chunk.span.high, 0);
   const horizon = Math.acos(Math.min(radius / Math.max(distance, radius), 1)) + Math.acos(radius / top);
   return Math.acos(Math.max(-1, Math.min(1, cosine))) < horizon + chunk.angularRadius;
 }
 
-function inView({ radius, terrainCeiling }: PlanetShape, chunk: GroundPiece, planes: readonly Plane[]): boolean {
-  const middle = radius + terrainCeiling / 2;
+export function inView({ radius, skirtDepth }: PlanetShape, chunk: GroundPiece, planes: readonly Plane[]): boolean {
+  const { low, high } = { low: chunk.span.low - skirtDepth, high: chunk.span.high };
+  const middle = radius + (low + high) / 2;
   const center: Vec3 = [chunk.center[0] * middle, chunk.center[1] * middle, chunk.center[2] * middle];
-  return sphereTouches(planes, center, chunk.angularRadius * (radius + terrainCeiling) + terrainCeiling / 2);
+  return sphereTouches(planes, center, chunk.angularRadius * (radius + high) + (high - low) / 2);
 }
 
 const RIM_POINTS = 8;
@@ -79,7 +81,7 @@ export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: read
 export function createTerrainPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): TerrainPass {
   const { shape } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
-  const levelAt = isTiled(shape) ? () => 0 : (gap: number) => lodLevel(quad, gap);
+  const levelAt = isTiled(shape) ? (_: number, isMirrored: boolean) => (isMirrored ? MIRRORED_LEVEL : 0) : (gap: number) => lodLevel(quad, gap);
   const lods = buildLodIndices(shape.chunkQuads);
   const totalIndices = lods.reduce((sum, lod) => sum + lod.indices.length, 0);
   const indices = device.createBuffer({ label: 'terrain lod indices', size: totalIndices * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -123,8 +125,8 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   };
 
   return {
-    draw: (pass, camera, viewProjection, giantPrints) => {
-      world.ground.attend(camera);
+    draw: (pass, camera, viewProjection, giantPrints, isMirrored = false) => {
+      if (!isMirrored) world.ground.attend(camera);
       const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
@@ -137,7 +139,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
         .sort((a, b) => a.gap - b.gap);
       let triangles = 0;
       nearestFirst.forEach(({ index, gap }) => {
-        const range = ranges[levelAt(gap)]!;
+        const range = ranges[levelAt(gap, isMirrored)]!;
         pass.drawIndexed(range.indexCount, 1, range.firstIndex, 0, index);
         triangles += range.indexCount / 3;
       });
