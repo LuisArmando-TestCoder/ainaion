@@ -929,11 +929,11 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var metres = max(${f(RIFT_HAZE.emptyFrom)}, toLand);
   var veils = Veils(sinks, 0.0, 0.0, 0.0, 0.0);
   var toPlain = 1.0;
+  var cloudsTo = 0.0;
   if (isSky) {
     if (hazeBefore(rootsLocal(frame.camera.xyz + direction * metres)) < ${f(RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven))}) {
-      let clear = heavenToward(direction);
-      let clouds = cloudsBefore(direction, ${f(ROOT_SPACE.sky)}, clear);
-      seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
+      seen = heavenToward(direction);
+      cloudsTo = select(${f(ROOT_SPACE.sky)}, metres, toLand > 0.0);
     }
     let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};
     veils.sunken = select(max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft), 0.0, isUnder);
@@ -955,6 +955,14 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
     }
     toPlain *= (1.0 - shines) * isOpened;
+    cloudsTo = select(0.0, metres, aloft < 1.0);
+  }
+  var clouds = vec4f(0.0, 0.0, 0.0, 1.0);
+  if (cloudsTo > 0.0) {
+    clouds = cloudsBefore(direction, cloudsTo, seen);
+  }
+  if (isSky) {
+    seen = mix(seen * clouds.a + clouds.rgb, seen, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
   }
 ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 && !isMirrored()) {
     let plain = plainToward(direction, seen, aloft);
@@ -997,8 +1005,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   if (veils.film > 0.0) {
     seen = mix(seen, overSalt(seen, world, local, direction), veils.film);
   }
-  if (aloft < 1.0 && (!isSky || toLand > 0.0)) {
-    let clouds = cloudsBefore(direction, metres, seen);
+  if (!isSky || toLand > 0.0) {
     seen = mix(seen * clouds.a + clouds.rgb, seen, aloft);
   }
   let belt = beltOver(direction, select(metres, 40000.0, isOpenSky), jitter);
