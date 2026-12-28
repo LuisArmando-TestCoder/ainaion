@@ -908,6 +908,10 @@ fn levelledAt(spot: vec2f) -> f32 {
   return 1.0 - rolling;
 }
 
+fn cloudsBefore(direction: vec3f, limit: f32, behind: vec3f) -> vec4f {
+  return cloudsFar(frame.camera.xyz, direction, limit, frame.sun.xyz, behind, roots.sunlight.rgb, roots.skyFill.rgb, eveningShare(normalize(frame.camera.xyz) * (PLANET_RADIUS + 2.0), frame.sun.xyz));
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let ndc = ndcAt(at);
@@ -928,7 +932,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   if (isSky) {
     if (hazeBefore(rootsLocal(frame.camera.xyz + direction * metres)) < ${f(RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven))}) {
       let clear = heavenToward(direction);
-      let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb, eveningShare(normalize(frame.camera.xyz) * (PLANET_RADIUS + 2.0), frame.sun.xyz));
+      let clouds = cloudsBefore(direction, ${f(ROOT_SPACE.sky)}, clear);
       seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
     }
     let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};
@@ -992,6 +996,10 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
   if (veils.film > 0.0) {
     seen = mix(seen, overSalt(seen, world, local, direction), veils.film);
+  }
+  if (aloft < 1.0 && (!isSky || toLand > 0.0)) {
+    let clouds = cloudsBefore(direction, metres, seen);
+    seen = mix(seen * clouds.a + clouds.rgb, seen, aloft);
   }
   let belt = beltOver(direction, select(metres, 40000.0, isOpenSky), jitter);
   return vec4f(seen * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);

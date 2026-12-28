@@ -1,5 +1,5 @@
 /** @central The sea mist of a planet that has a misty coast. It lies as one bank with a rolling top over that land and the water beside it, and comes and goes with mistOn: on a clear day only thin pools are left. The fog adds it to its own, so the sun, the clouds, the crowns and the hills shade it as they shade everything else, and whoever climbs over its top looks down on a white sea. */
-import { mistPhaseWgsl } from '../../techniques/index.ts';
+import { mistPhaseWgsl, underCloudsWgsl } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { seaRadiusOf } from '../../world/planet.ts';
@@ -140,7 +140,7 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     }
     before = after;
   }
-  return vec4f(light, 1.0 - passed);
+  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
 }
 `;
 }

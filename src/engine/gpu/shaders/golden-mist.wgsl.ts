@@ -1,5 +1,5 @@
 /** @central Draws the golden mist over the still water of a planet whose recipe asks for it. The look is walked from the lens to whatever stands there, in steps that grow, and only where the walk passes low over water does it gather any mist; the low sun lights it from behind. */
-import { GOLDEN_MIST, GOLDEN_MIST_WGSL, mistPhaseWgsl } from '../../techniques/index.ts';
+import { GOLDEN_MIST, GOLDEN_MIST_WGSL, mistPhaseWgsl, underCloudsWgsl } from '../../techniques/index.ts';
 import { seaRadiusOf } from '../../world/planet.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
@@ -83,7 +83,7 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     }
     before = after;
   }
-  return vec4f(light, 1.0 - passed);
+  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
 }
 `;
 }

@@ -1,4 +1,4 @@
-/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). Here is only their shape and how much light arrives; cloud-light.wgsl.ts gives the colours, as it does for the thin clouds. CLOUDSCAPE_LOOK holds every knob. `cloudscapeFarWgsl` is the cheap walk for the lands that see the same clouds from far off: it leaps over clear air, swells the heaps with folds that need no picture, and shades them from one look towards the sun, coloured by the lights handed in, asking nothing of the rest of the shader but the frame. */
+/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). Here is only their shape and how much light arrives; cloud-light.wgsl.ts gives the colours, as it does for the thin clouds. CLOUDSCAPE_LOOK holds every knob. `cloudscapeFarWgsl` is the cheap walk for the lands that see the same clouds from far off: it leaps over clear air, swells the heaps with folds that need no picture, and shades them from one look towards the sun, coloured by the lights handed in, asking nothing of the rest of the shader but the frame. It ends at `limit`, so a cloud also covers whatever stands in or behind it. */
 import { CLOUD_SHELL, type Cloudscape, rangeOf, sizeOf } from '../../world/cloudscape.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
@@ -324,8 +324,9 @@ fn billowsAt(p: vec3f) -> f32 {
   return ${L.far.billows.map(({ tile, metres }) => `billowAt(p, ${f(tile)}) * ${f(metres)}`).join(' + ')} + ${f(L.far.swells)};
 }
 
-fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f, evening: f32) -> vec4f {
-  let span = spanOf(origin, direction);
+fn cloudsFar(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f, evening: f32) -> vec4f {
+  let open = spanOf(origin, direction);
+  let span = vec2f(open.x, min(open.y, limit));
   if (span.y <= span.x) {
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -352,17 +353,18 @@ fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunligh
       t += max(-depth, ${f(L.far.finest)});
       continue;
     }
-    let covered = 1.0 - exp(-${f(L.far.finest * clouds.thickness)} * smoothstep(0.0, ${f(L.far.edge)}, depth));
+    let stride = min(${f(L.far.finest)}, span.y - t);
+    let covered = 1.0 - exp(-stride * ${f(clouds.thickness)} * smoothstep(0.0, ${f(L.far.edge)}, depth));
     let ahead = p + sunward * ${f(L.far.shades)};
     let toSun = max(depthKept(textureSampleLevel(cloudShell, shellSampler, shellPlace(ahead), 0.0).r) + billowsAt(ahead), 0.0);
     let crevice = 1.0 - ${f(L.far.creviceDarkens)} * smoothstep(${f(SWELL * 0.8)}, ${f(2 * L.far.swells - SWELL)}, billow);
     let reached = seen.g * exp(-toSun * ${f(clouds.thickness * L.keptThickness)});
     let scattered = dot(phases, pow(max(vec3f(reached), vec3f(0.0)), vec3f(${octaves.map(({ power }) => f(power)).join(', ')})));
-    let open = mix(${f(L.shadeKeeps)}, 1.0, seen.b) * crevice;
-    let source = cloudLight(sunlight, scattered * crevice * ${f(L.sunGain)}, skylight * open, reached, evening);
+    let skyward = mix(${f(L.shadeKeeps)}, 1.0, seen.b) * crevice;
+    let source = cloudLight(sunlight, scattered * crevice * ${f(L.sunGain)}, skylight * skyward, reached, evening);
     light += mix(behind, source, exp(-t * ${f(1 / L.far.airMetres)})) * passes * covered;
     passes *= 1.0 - covered;
-    t += ${f(L.far.finest)};
+    t += stride;
   }
   return vec4f(light, passes);
 }
