@@ -44,8 +44,10 @@ try {
     if (brightest < DARKEST) failures.add(`${name} is black: its brightest point is ${brightest} of 255`);
     if (folder) await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
   };
-  const walk = async (name, stand, way, hasArrived, mayArrive = true) => {
-    const face = scale(add(scale(inward, Math.cos(aside)), scale(across, Math.sin(aside))), way);
+  const intoCaves = { across, inward };
+  const outOfCaves = { across: scale(across, -1), inward: scale(inward, -1) };
+  const walk = async (name, stand, ahead, hasArrived, mayArrive = true) => {
+    const face = add(scale(ahead.inward, Math.cos(aside)), scale(ahead.across, Math.sin(aside)));
     if (stand) await page.evaluate((shot) => {
       window.ainaion.watchFrom(null);
       window.ainaion.perchAt(shot.stand, shot.face);
@@ -75,7 +77,7 @@ try {
   };
   const isInCaves = (height) => height > CAVES && height < ROOTS;
   const onLand = (x, y, z) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
-  await walk('cliff', onLand(0, 0, -2.5), 1, (height) => height > CAVES, false);
+  await walk('cliff', onLand(0, 0, -2.5), intoCaves, (height) => height > CAVES, false);
   await choose('cave');
   await picture('cave');
   if (!isInCaves(await heightNow())) failures.add('the menu does not lead into the first cave');
@@ -86,9 +88,9 @@ try {
   });
   const [passX, passY, passZ] = planRoots().pass;
   const beforePass = scale(normalize(add(scale(roots.up, roots.radius), add(scale(roots.across, passX), scale(roots.inward, passZ - BEFORE_PASS)))), roots.radius + passY + 0.4);
-  await walk('in', beforePass, 1, isInCaves);
+  await walk('in', beforePass, roots, isInCaves);
   const inside = add(scale(up, 3200), scale(inward, 2.5));
-  await walk('out', inside, -1, (height) => height > ROOTS);
+  await walk('out', inside, outOfCaves, (height) => height > ROOTS);
   const inHall = (z) => scale(normalize(add(scale(up, radius), add(scale(across, gallery[0]), scale(inward, gallery[2] + z)))), radius + gallery[1]);
   const deepNow = async () => {
     const { position } = await page.evaluate(() => window.ainaion.state());
