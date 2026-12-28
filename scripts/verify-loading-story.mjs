@@ -1,9 +1,9 @@
-/** @central Looks at the loading story in a real browser with scripts switched off. Every sign is compared, stitch by stitch, with what the font Yarndings 20 itself draws for that letter; the line being told must stand whole in the middle of a desktop and of a phone with every line before it above, and who scrolls back must be left there; with less motion asked for nothing may move; a busy script may not stop the flicker, looked at in the last line; and with scripts on, the story must be told whole before the white room is drawn: node scripts/verify-loading-story.mjs [page]. */
+/** @central Looks at the loading story in a real browser with scripts switched off. Every sign is compared, stitch by stitch, with what the font Yarndings 20 itself draws for that letter; the line being told must stand whole in the middle of a desktop and of a phone with every line before it above, and who scrolls back must be left there; with less motion asked for nothing may move; a busy script may not stop the flicker, looked at in the last line; and with scripts on, the story must give way to the white room while the page is still loading: node scripts/verify-loading-story.mjs [page]. */
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { setTimeout as pause } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
-import { LINE_SECONDS, LOADING_STORY, STORY_SECONDS } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, LOADING_STORY } from '../src/app/loading-story.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [pagePath = 'dist/index.html'] = process.argv.slice(2);
@@ -131,8 +131,6 @@ async function endsWithTheRoom() {
   await page.setViewport({ width: 640, height: 360 });
   await page.goto(address);
   await page.waitForFunction(() => document.body.dataset.story === 'over', { timeout: LOADING_MILLISECONDS });
-  const told = await page.evaluate(() => document.querySelector('#story > div').getAnimations()[0]?.currentTime / 1000);
-  insist(told >= STORY_SECONDS, `the white room cut the story after ${told} s`);
   const { state, notice } = await page.evaluate(() => ({ state: document.body.dataset.state, notice: document.getElementById('notice').textContent }));
   insist(state === 'loading', `the story ended with the page ${state}: ${notice}`);
   await page.waitForFunction(() => getComputedStyle(document.getElementById('story')).display === 'none', { timeout: LOADING_MILLISECONDS });

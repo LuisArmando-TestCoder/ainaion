@@ -83,7 +83,7 @@ While the page arrives, and before any script has run, the whole story of this w
 - `scripts/flicker.mjs` holds the rhythm. Equal letters of a line share a score and turn together, and letters already taught turn later. Every run of the build writes the same flicker, from a seed.
 - The letters flicker by opacity alone, in single steps and with one animation to a part, so they do not wait for the script.
 - The story can be scrolled at any time, without script. Its page grows by one line as each begins, and the scrolling is snapped to a mark at its foot, so the reader is carried along. A line becomes a place to stop once it has risen, so whoever scrolls back stays there. A view timeline makes the line in the middle whole, and `scripts/receding.mjs` lets the others slide away as if over a sphere: size, opacity and the room between lines shrink together, fast at first and ever slower, so lines never touch.
-- `givesWayToRoom` lets the story go when every line is told and the white room, the being and the world behind it are ready. Whoever comes back to a life already begun never sees the white room: the story goes on until their own world is drawn, and `npm run verify:coming-back running` holds that.
+- `givesWayToRoom` lets the story go as soon as the white room, the being and the world behind it are ready, however much of it has been told. Whoever comes back to a life already begun never sees the white room: the story goes on until their own world is drawn, and `npm run verify:coming-back running` holds that.
 - `tests/loading-story.test.ts` and `npm run verify:story` hold all of this, and compare every sign with the font.
 
 ## Menu pictures

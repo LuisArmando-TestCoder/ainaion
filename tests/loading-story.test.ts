@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { keyframesOf, writeScores } from '../scripts/flicker.mjs';
 import { lettersOf, loadingStory } from '../scripts/loading-story.mjs';
 import { rowsRisen, shareOfSize } from '../scripts/receding.mjs';
-import { LINE_SECONDS, LOADING_STORY, givesWayToRoom, showingOf, STORY_SECONDS } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, LOADING_STORY, givesWayToRoom, showingOf } from '../src/app/loading-story.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
 const { style, markup } = await loadingStory();
@@ -88,15 +88,13 @@ test('the story comes before the script, is light, and stays on one line', () =>
   for (const line of LOADING_STORY) assert.ok(line.length <= LONGEST_LINE, `"${line}" makes the letters too small on a phone`);
 });
 
-test('the story is told whole and gives way to the white room only when everything is ready', () => {
-  assert.ok(!givesWayToRoom({ isReady: true, isComingBack: false }, STORY_SECONDS - 0.1));
-  assert.ok(!givesWayToRoom({ isReady: false, isComingBack: false }, 10 * STORY_SECONDS));
-  assert.ok(givesWayToRoom({ isReady: true, isComingBack: false }, STORY_SECONDS));
-  assert.ok(givesWayToRoom({ isReady: true, isComingBack: false }, null));
+test('the story gives way to the white room as soon as everything is ready, and not before', () => {
+  assert.ok(givesWayToRoom({ isReady: true, isComingBack: false }));
+  assert.ok(!givesWayToRoom({ isReady: false, isComingBack: false }));
 });
 
 test('who comes back to a life already begun is never given the white room', () => {
-  for (const told of [1, 10 * STORY_SECONDS, null]) assert.ok(!givesWayToRoom({ isReady: true, isComingBack: true }, told));
+  assert.ok(!givesWayToRoom({ isReady: true, isComingBack: true }));
 });
 
 test('beginning again, when the story was already told, waits for the white room to be ready', () => {
