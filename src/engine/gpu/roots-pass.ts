@@ -34,12 +34,17 @@ import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
+import { WALL_WINDOW_FLOATS } from '../mesh/roots/wall-windows.ts';
+import { WALL_WINDOWS_WGSL } from './shaders/wall-windows.wgsl.ts';
 import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
+import { createStreamDrawer } from './stream-drawer.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import { createJungleShade } from './jungle-shade.ts';
+import { createStoneShade } from './stone-shade.ts';
+import { castingTogether } from './timber-pass.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -122,6 +127,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     depthStencil,
   });
   const jungle = createJunglePipelines(device, ownLayout);
+  const stream = createStreamDrawer(device, ownLayout, repeating);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
@@ -176,6 +182,14 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     fragment: { module: sporeModule, entryPoint: 'sporeFragment', targets: [{ format: SCENE_FORMAT, blend: added }] },
     primitive: { topology: 'triangle-list' },
   });
+  const windowModule = device.createShaderModule({ label: 'wall windows', code: WALL_WINDOWS_WGSL });
+  const windowLight = renderPipeline(device, {
+    label: 'wall windows',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
+    vertex: { module: windowModule, entryPoint: 'windowVertex', buffers: [{ arrayStride: WALL_WINDOW_FLOATS * 4, stepMode: 'instance', attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) }] },
+    fragment: { module: windowModule, entryPoint: 'windowFragment', targets: [{ format: SCENE_FORMAT, blend: added }] },
+    primitive: { topology: 'triangle-list' },
+  });
   const blank = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'no mirror', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
   const noMirror = { picture: blank(SCENE_FORMAT), depth: blank(DEPTH_FORMAT) };
   let mirrored: MirrorHeld | undefined;
@@ -193,9 +207,10 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     return buffer;
   };
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
-  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly windows: { readonly laid: GPUBuffer; readonly count: number }; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   let isLandClosing = false;
+  let isInRift = false;
   let floatsSpores = false;
   const { min: { 0: left, 2: front }, max } = ROOT_STONE.core;
   const min = [left, GREAT_CAVE.box.min[1] - ROOTS_SEEN.seam, front];
@@ -204,12 +219,16 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   return {
     isInhabited,
     isFilled: () => shown !== undefined,
-    shade: createJungleShade(device, crownShade, space, () => shown?.jungle),
+    shade: castingTogether([
+      createJungleShade(device, crownShade, space, () => shown?.jungle),
+      createStoneShade(device, crownShade, space, () => shown && { whole: shown, afar: shown.afar }, ROOT_VERTEX_BYTES),
+    ]),
     mirrorIn: (held) => {
       mirrored = held;
+      stream.mirrorIn(held);
     },
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows }) => {
       const signed = new Int8Array(vertices);
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
@@ -221,6 +240,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         indices: filled(skin.triangles, GPUBufferUsage.INDEX),
         tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] }),
         tiles,
+        windows: { laid: filled(windows, GPUBufferUsage.VERTEX), count: windows.length / WALL_WINDOW_FLOATS },
         signs: device.createBindGroup({ label: 'room writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
         written: filled(laid.vertices, GPUBufferUsage.VERTEX),
         runs: laid.runs,
@@ -230,7 +250,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       coast.bake();
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
-      floatsSpores = inRift(seen.eye) > 0 && seen.eye[1] < GORGE.rim + RIFT_SPORES.box[1];
+      isInRift = inRift(seen.eye) > 0;
+      floatsSpores = isInRift && seen.eye[1] < GORGE.rim + RIFT_SPORES.box[1];
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
@@ -295,6 +316,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes);
       triangles += floating.draw(pass, eye, planes);
+      triangles += stream.draw(pass, eye);
       const { blades, seen, whole } = ROOTS_LOOK.grass;
       const { meadow } = shown;
       const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < seen);
@@ -348,6 +370,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline((isLandClosing ? closingAir : air).now);
       pass.draw(3);
       floating.drawHalos(pass);
+      if (shown && isInRift) {
+        pass.setPipeline(windowLight.now);
+        pass.setVertexBuffer(0, shown.windows.laid);
+        pass.draw(6, shown.windows.count);
+      }
       if (floatsSpores) {
         pass.setPipeline(spores.now);
         pass.draw(6, RIFT_SPORES.grains);

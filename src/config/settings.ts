@@ -122,6 +122,13 @@ import {
   WAYSIDE,
 } from '../engine/world/woodland/wayside.ts';
 import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
+import { STONE_SHADE } from '../engine/gpu/stone-shade.ts';
+import { WALL_WINDOWS } from '../engine/gpu/shaders/wall-windows.wgsl.ts';
+import { WALL_VILLAGES } from '../engine/world/roots/wall-villages.ts';
+import { RIFT_STREAM } from '../engine/gpu/shaders/rift-stream.wgsl.ts';
+import { STREAM_MESH } from '../engine/mesh/roots/stream-mesh.ts';
+import { STREAM_SEEN } from '../engine/gpu/stream-drawer.ts';
+import { RIFT_WATER } from '../engine/world/roots/rift-water.ts';
 import { RIFT_SPORES } from '../engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FAR_WOODS_LOOK } from '../engine/gpu/shaders/far-woods.wgsl.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
@@ -1832,19 +1839,26 @@ export const SETTINGS = {
     PLANT_AGE,
     PLANT_BENDING,
     RIFT_SPORES,
+    RIFT_STREAM,
+    RIFT_WATER,
     RUNNING_WATER,
     SPORES,
     SPRIG,
     STIFF,
+    STONE_SHADE,
     STORYBOOK_BIOMES,
     STORYBOOK_LAYERS,
     STREAM,
+    STREAM_MESH,
+    STREAM_SEEN,
     SURF,
     TINTS,
     TREES_KEPT,
     TREE_HABIT,
     UNDERGROWTH,
     VALLEY_RULES,
+    WALL_VILLAGES,
+    WALL_WINDOWS,
     WATERFALL_LOOK,
     WATERFALL_SOUND,
     WATERSIDE,

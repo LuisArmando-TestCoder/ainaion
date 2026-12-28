@@ -12,7 +12,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
-import { createSaltMirror, type MirrorLevel, MIRRORED, mirroredView, mirrorShare, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
+import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroringAt, mirroredView, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -478,9 +478,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     });
     return {};
   };
-  const rootsAhead = (seen: RootsSeen, mirrors?: 'salt' | 'river'): Stage => (shot) => {
+  const rootsAhead = (seen: RootsSeen, mirrors?: Mirroring): Stage => (shot) => {
     const { view, runs, encoder } = shot;
-    const showsLand = mirrors !== undefined || seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder;
+    const showsLand = mirrors === undefined ? seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder : mirrors !== 'rift';
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     if (showsBlades) beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
@@ -503,10 +503,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     }, roots.isInhabited)(shot);
   };
   const overVoluna = (eye: Spot, camera: Vec3): MirrorLevel => {
-    const salt = volunaMirror(eye);
-    return salt.share > 0 ? salt : beyondRivers.mirrorsAt(camera);
+    const waters = [volunaMirror(eye), riftMirror(eye)];
+    return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(camera);
   };
-  const isRiverMirrored = ({ mirror: seen }: FrameView): boolean => seen?.radius !== undefined && seen.radius !== VOLUNA_FILM;
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {
       [roots, beyondRivers].forEach((water) => water.mirrorIn(undefined));
@@ -519,7 +518,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     roots.mirrorIn(undefined);
     const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
-    [rootsAhead(seen, isRiverMirrored(view) ? 'river' : 'salt'), mist].forEach((stage) => stage(shot));
+    [rootsAhead(seen, mirroringAt(view.mirror.radius ?? VOLUNA_FILM)), mist].forEach((stage) => stage(shot));
     describe(view, output);
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};

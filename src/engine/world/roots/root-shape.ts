@@ -8,6 +8,7 @@ import { RIFT, riftAir, riftIntoRoots } from './rift.ts';
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
+import { underStream } from './rift-water.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
 export const ROOT_STONE = {
@@ -23,6 +24,7 @@ export const ROOT_STONE = {
   noise: 511,
   far: 7,
   roughWithin: 4,
+  streamWithin: 12,
   bounds: { min: [-520, -172, -560], max: [520, 192, 860] },
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
   meetsLand: [42, 86],
@@ -137,7 +139,8 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
 
   const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
   const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
-    const floor = floorUnder(x, z);
+    const dry = floorUnder(x, z);
+    const floor = Math.abs(y - dry) > ROOT_STONE.streamWithin ? dry : underStream(dry, x, z);
     const torn = greatAir(x, y, z);
     const met = metresFrom(x, y, z, rugged, lawnRugged, torn + rugged);
     const clear = z > endAt - approach.long ? Math.min(approach.half - Math.hypot(x - plan.pass[0], y - plan.pass[1] - approach.half / 2), z - endAt + approach.long) : -far;

@@ -83,7 +83,7 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
         device.queue.writeBuffer(map.lens, 0, new Float32Array(TREE_SHADE_LENS.floats));
         return;
       }
-      rocks.gather(around);
+      rocks.gather(around, sun);
       const runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
       device.queue.writeBuffer(map.lens, 0, lensAt(around, sun));
       const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);

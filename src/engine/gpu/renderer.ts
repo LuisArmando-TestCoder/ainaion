@@ -28,6 +28,7 @@ import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootLoad } from '../mesh/roots/root-load.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
+import { VOLUNA_FILM } from './salt-mirror.ts';
 import { overFilm, surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
@@ -322,7 +323,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('lightTint', [...impression.light, impression.veil]);
     put('shadeTint', [...impression.shade, impression.snow]);
     const among = hasArrived('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const midnight = among ? rootsMidnight(surfaceLight(view.mirror?.isMirrored ? overFilm(among.eye) : among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
+    const midnight = among ? rootsMidnight(surfaceLight(view.mirror?.isMirrored ? overFilm(among.eye, view.mirror.radius ?? VOLUNA_FILM) : among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
     put('midnightDark', [...midnight.dark, midnight.strength * (1 - shareInHall(shrines, view.camera))]);
     put('midnightMiddle', [...midnight.middle, midnight.flare]);
     put('midnightPale', [...midnight.pale, 0]);
@@ -477,7 +478,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         stopwatch.part('giant weather');
         if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(encoder, view.seconds);
-        if (surface && surface.open > 0 && runs('tree shade')) treeShade.renew(encoder, [], view.centre, view.sun);
+        if (surface && runs('tree shade')) treeShade.renew(encoder, [], view.centre, view.sun);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);

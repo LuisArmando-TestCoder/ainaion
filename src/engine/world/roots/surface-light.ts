@@ -3,6 +3,7 @@ import { smoothstep } from '../../math/smoothstep.ts';
 import type { LandShares } from '../midnight-look.ts';
 import { GORGE, plainAt } from './gorge.ts';
 import { SALAR, saltShare } from './salar.ts';
+import { ROOT_SPACE } from './root-space.ts';
 import { planRoots, type Spot } from './root-plan.ts';
 import { distanceBetween } from '../../math/vec3.ts';
 
@@ -26,7 +27,7 @@ export interface SurfaceLight {
 
 const HOLLOWS = planRoots().hollows;
 
-export const overFilm = ([x, y, z]: Spot): Spot => [x, 2 * SALAR.level - y, z];
+export const overFilm = ([x, y, z]: Spot, radius: number): Spot => [x, 2 * (radius - ROOT_SPACE.radius) - y, z];
 
 export function surfaceLight(eye: Spot): SurfaceLight {
   const [x, y, z] = eye;

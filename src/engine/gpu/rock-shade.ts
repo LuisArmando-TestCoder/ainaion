@@ -12,7 +12,7 @@ import { renderPipeline } from './late-pipeline.ts';
 
 export interface ShadeCaster {
   readonly grown?: (around: Vec3) => number;
-  readonly gather: (around: Vec3) => void;
+  readonly gather: (around: Vec3, sun: Vec3) => void;
   readonly draw: (pass: GPURenderPassEncoder, layer: number) => void;
 }
 

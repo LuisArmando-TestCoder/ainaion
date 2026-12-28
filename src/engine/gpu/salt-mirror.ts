@@ -8,13 +8,14 @@ import { FAR_PLAIN, pastShore } from '../world/roots/salar.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { RiverLand } from '../world/rivers/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
+import { pastStream, RIFT_WATER } from '../world/roots/rift-water.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
 import type { FrameView, PassName } from './view.ts';
 
-export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] } } as const;
+export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] }, rift: { above: [24, 40], ashore: [30, 60] } } as const;
 
 export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'giants', 'boats', 'mountain works', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
@@ -45,6 +46,16 @@ export function volunaMirror([x, y, z]: Spot): MirrorLevel {
   const share = above <= 0 ? 0 : (1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above)) * (1 - smoothstep(...MIRROR_SEEN.ashore, ashore));
   return { share, radius: VOLUNA_FILM };
 }
+
+export function riftMirror([x, y, z]: Spot): MirrorLevel {
+  const above = y - RIFT_WATER.level;
+  const { above: heights, ashore } = MIRROR_SEEN.rift;
+  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, pastStream(x, z))), radius: ROOT_SPACE.radius + RIFT_WATER.level };
+}
+
+export type Mirroring = 'salt' | 'river' | 'rift';
+
+export const mirroringAt = (radius: number): Mirroring => (radius === VOLUNA_FILM ? 'salt' : radius < ROOT_SPACE.radius ? 'rift' : 'river');
 
 export const riverMirror = ({ riverAt }: Pick<RiverLand, 'riverAt'>, { recipe: { shape }, seed }: PlanetPlan) => (camera: Vec3): MirrorLevel => {
   const reach = riverAt(normalize(camera), seed);

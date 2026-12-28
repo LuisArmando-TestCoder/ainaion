@@ -53,6 +53,16 @@ const BRIDGE_VIEWS = [
   [[196, 4, 8], [176, 0.5, -1], [200, 3, 0]],
   [[-1.2, 7.2, 8.1], [1.6, 10.9, 14.9], [0, 6, 10.7]],
 ];
+const STREAM_VIEWS = [
+  [[19, -145, 30], [22, -144.6, 46], [-6, -148.5, 4]],
+  [[-24, -145, 4], [-20, -145.2, 12], [-42, -147, -34]],
+  [[2, -145, -70], [4, -144.5, -58], [-12, -147.5, -110]],
+];
+const VILLAGE_VIEWS = [
+  [[0, -145, 60], [-62, -78, 84], [-140, -58, 98]],
+  [[0, -145, 60], [70, -40, 40], [150, -26, 62]],
+  [[0, -145, 60], [-40, 30, 200], [-150, 38, 166]],
+];
 const sceneOf = (name) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
   if (kind === 'entry') return { stand: [0, 0.5, 9], face: [0, 0, 1] };
@@ -152,6 +162,10 @@ const sceneOf = (name) => {
     const over = (metres, aside, high) => add(pool, add(scale(toward, metres), add(scale(cross(upHere, toward), aside), scale(upHere, high))));
     return { stand: over(9, 5, 3), eye: over(6 + drop * 0.9, 5 + drop * 0.2, 3 + drop * 0.1), target: over(0, 0, drop * 0.4), isWorld: true };
   }
+  if (kind === 'stream' || kind === 'village') {
+    const [stand, eye, target] = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS }[kind][Number(n)];
+    return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
+  }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };
   throw new Error(name);
@@ -161,7 +175,9 @@ for (const name of chosen.split(',')) {
   if (s.eye && !s.land && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
-  while (wait < DAY_SECONDS && !(process.env.NIGHT ? h(now + wait) <= -0.5 : h(now + wait) >= 0.5)) wait += 1;
+  const sinksTo = Number(process.env.SUN);
+  const isWanted = (t) => (process.env.SUN ? h(t) <= sinksTo && h(t) > sinksTo - 0.03 && h(t + 1) < h(t) : process.env.NIGHT ? h(t) <= -0.5 : h(t) >= 0.5);
+  while (wait < DAY_SECONDS && !isWanted(now + wait)) wait += 1;
   const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);

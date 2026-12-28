@@ -1,5 +1,6 @@
 /** @central The haze of the rift as the picture sees it: how much of it lies before a spot, uneven and slowly drifting, in the light of the mist with the warmth of the sun through it. */
 import { GORGE } from '../../world/roots/gorge.ts';
+import { GOLDEN_MIST_WGSL, mistPhaseWgsl } from '../../techniques/index.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -38,7 +39,10 @@ fn hazeBefore(there: vec3f) -> f32 {
   let level = distance(there.xz, eye.xz) * hazeFullness(eye.y, there.y) * share;
   return level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)};
 }
+`;
 
+export const RIFT_HAZE_PAINT_WGSL = `
+${GOLDEN_MIST_WGSL}
 fn byFortress(spot: vec3f) -> f32 {
   return (1.0 - smoothstep(${f(fortress.across[1])}, ${f(fortress.across[2])}, abs(spot.x - ${f(fortress.across[0])}))) * (1.0 - smoothstep(${f(fortress.along[1])}, ${f(fortress.along[2])}, abs(spot.z - ${f(fortress.along[0])})));
 }
@@ -62,6 +66,7 @@ ${drifts.looksAt.map((share) => `  billow += grainAt((mix(eye, there, reaches * 
   let toward = normalize(vec3f(way.x, way.y * ${f(light.tilts)}, way.z));
   let glow = pow(max(dot(way, roots.sunWay.xyz), 0.0), ${f(light.narrow)});
   let lit = mistToward(toward) * ${f(light.share)} + roots.sunlight.rgb * (${f(light.sunlit)} + ${f(light.toward)} * glow);
-  return vec4f(lit * mix(${f(light.deep)}, 1.0, smoothstep(${range(light.fades)}, height)) * (0.82 + 0.36 * billow), 1.0 - exp(-thick * veil));
+  let gold = roots.sunlight.rgb * ${mistPhaseWgsl(RIFT_HAZE.golden, 'dot(way, roots.sunWay.xyz)')} * goldenHour(roots.sunWay.y) * mix(${f(RIFT_HAZE.golden.below)}, 1.0, smoothstep(${range(RIFT_HAZE.golden.lights)}, height));
+  return vec4f((lit + gold) * mix(${f(light.deep)}, 1.0, smoothstep(${range(light.fades)}, height)) * (0.82 + 0.36 * billow), 1.0 - exp(-thick * veil));
 }
 `;

@@ -92,6 +92,6 @@ export function createTimberShade(device: GPUDevice, map: TreeShadeMap, shelf: T
 
 export const castingTogether = (casters: readonly ShadeCaster[]): ShadeCaster => ({
   grown: (around) => casters.reduce((sum, { grown }) => sum + (grown?.(around) ?? 0), 0),
-  gather: (around) => casters.forEach((caster) => caster.gather(around)),
+  gather: (around, sun) => casters.forEach((caster) => caster.gather(around, sun)),
   draw: (pass, layer) => casters.forEach((caster) => caster.draw(pass, layer)),
 });
