@@ -202,7 +202,7 @@ const bodyOf = (shader: string, called: string): string => {
 
 test('no surface among the roots wears the shade of crowns that do not stand over it', () => {
   const plan = buildPlanet(SEED, recipe);
-  assert.match(bodyOf(rootsStoneWgsl('', plan), 'sunAt'), /return sunInGorge\(local\) \* treeShade\(/);
+  assert.match(bodyOf(rootsStoneWgsl('', plan), 'sunAt'), /return sunInGorge\(local\) \* treeShadeWithin\(/);
   assert.doesNotMatch(bodyOf(rootsStoneWgsl('', plan), 'sunInGorge'), /canopy|crowns/);
 });
 
