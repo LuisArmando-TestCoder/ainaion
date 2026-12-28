@@ -81,7 +81,7 @@ export const ROOTS_LOOK = {
   light: [0.12, -0.62, 0.77],
   salt: { mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
-  wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, reflects: 1.25 },
+  wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
   sun: { castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.034, 0.1, 0.012], dims: 0.8, clears: 0.55, greenFrom: 0.35, throughLeaves: [0.45, 0.9, 0.32] } },
@@ -384,7 +384,7 @@ fn dampOf(local: vec3f, relief: f32) -> f32 {
 
 fn surfaceGleam(local: vec3f, n: vec3f, damp: f32, sunned: f32, open: f32, carved: f32) -> vec3f {
   let view = normalize(roots.eye.xyz - local);
-  let made = Material(mix(${f(MATERIALS.bareRock.rough)}, ${f(MATERIALS.wetRock.rough)}, damp), mix(${f(MATERIALS.bareRock.headOn)}, ${f(MATERIALS.wetRock.headOn)}, damp));
+  let made = Material(mix(${f(MATERIALS.bareRock.rough)}, ${f(ROOTS_LOOK.wet.smoothest)}, damp), mix(${f(MATERIALS.bareRock.headOn)}, ${f(MATERIALS.wetRock.headOn)}, damp));
   let mirrors = reflect(-view, n);
   let around = mix(mistToward(mirrors), greatLit(local, mirrors, open), greatShare(local) * carved);
   return roots.sunlight.rgb * sunned * gleamOf(made, n, view, roots.sunWay.xyz) + around * glazed(made, n, view) * open * ${f(ROOTS_LOOK.wet.reflects)};

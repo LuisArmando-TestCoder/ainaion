@@ -5,7 +5,7 @@ import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export const WALL_WINDOWS = { half: 0.42, tall: 1.25, deep: 1.6, bars: 0.045, reach: 8, rock: [0.11, 0.09, 0.07], spills: 0.5, near: 0.35, haze: 0.011, hazeNear: 0.22, duskAt: 0.1, seen: 210, dimmest: 0.35 } as const;
+export const WALL_WINDOWS = { half: 0.42, tall: 1.25, deep: 1.6, bars: 0.045, reach: 8, rock: [0.11, 0.09, 0.07], spills: 1.3, near: 0.35, haze: 0.03, hazeNear: 0.5, duskAt: 0.1, seen: 210, dimmest: 0.35 } as const;
 
 const W = WALL_WINDOWS;
 

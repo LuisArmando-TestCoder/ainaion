@@ -11,7 +11,7 @@ export const RIFT_HAZE = {
   uneven: 0.24,
   drifts: { metres: [170, 21, 170], perSecond: [0.7, 0.05, 0.45], looksAt: [0.3, 0.75], reach: 130 },
   light: { share: 0.92, tilts: 0.7, deep: 0.5, fades: [-150, 110], sunlit: 0.012, toward: 0.1, narrow: 5 },
-  golden: { forward: 0.62, evenly: 0.45, sunShare: 2.4, lights: [-120, 90], below: 0.35 },
+  golden: { forward: 0.62, evenly: 0.45, sunShare: 1.7, lights: [-120, 90], below: 0.35 },
   hidesFrom: 4,
   emptyFrom: 900,
   fortress: { across: [-33, 150, 195], along: [622, 16, 26], most: 2.3 },

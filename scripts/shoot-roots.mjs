@@ -63,8 +63,16 @@ const VILLAGE_VIEWS = [
   [[0, -145, 60], [70, -40, 40], [150, -26, 62]],
   [[0, -145, 60], [-40, 30, 200], [-150, 38, 166]],
 ];
-const sceneOf = (name) => {
+const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
+const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
+  if (kind === 'sunlit') {
+    const { climb } = planRoots();
+    const spots = [...way.points, ...climb.points].map(({ at }) => add(at, [0, 8, 0])).filter((spot) => spot[1] < 140 && isSunlit(spot, sun) && isSunlit(add(spot, normalize([sun[0], 0, sun[2]])), sun));
+    if (spots.length === 0) throw new Error('the sun reaches no spot by the ways at this hour');
+    const eye = spots[Math.floor((spots.length * Number(n)) / 4)];
+    return { stand: add(eye, [0, -4, 0]), face: normalize([sun[0], 0, sun[2]]), eye: inRoots(eye), target: inRoots(add(eye, add(scale(normalize([sun[0], 0, sun[2]]), 10), [0, 2, 0]))) };
+  }
   if (kind === 'entry') return { stand: [0, 0.5, 9], face: [0, 0, 1] };
   if (kind === 'way') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a) }; }
   if (kind === 'free') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a), eye: inRoots(add(a, [0, 9, 0])), target: inRoots(add(add(a, [0, 6, 0]), sub(b, a))) }; }
@@ -171,13 +179,14 @@ const sceneOf = (name) => {
   throw new Error(name);
 };
 for (const name of chosen.split(',')) {
-  const s = sceneOf(name);
-  if (s.eye && !s.land && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
   const sinksTo = Number(process.env.SUN);
   const isWanted = (t) => (process.env.SUN ? h(t) <= sinksTo && h(t) > sinksTo - 0.03 && h(t + 1) < h(t) : process.env.NIGHT ? h(t) <= -0.5 : h(t) >= 0.5);
   while (wait < DAY_SECONDS && !isWanted(now + wait)) wait += 1;
+  const sunNow = sunDirection(now + wait);
+  const s = sceneOf(name, [across, up, inward].map((axis) => dot(axis, sunNow)));
+  if (s.eye && !s.land && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
   const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);
