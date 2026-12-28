@@ -48,6 +48,7 @@ anno
 annos
 ante
 antimonio
+antique
 aperi
 aperir
 aperite
@@ -96,6 +97,7 @@ attraction
 attrahe
 attraher
 auro
+automato
 autumno
 avante
 avantia
@@ -108,6 +110,7 @@ banca
 barca
 barcas
 barium
+barycentro
 basso
 baston
 batterias
@@ -125,9 +128,11 @@ bloca
 bohrium
 bomba
 bordo
+bordos
 boro
 boscage
 bosco
+bracios
 brasas
 brilla
 brillante
@@ -141,6 +146,7 @@ cadite
 cadmium
 calcium
 calcula
+calcular
 calculate
 caleface
 calide
@@ -163,6 +169,7 @@ captar
 carbon
 carbones
 carga
+casa
 casas
 cascada
 cata
@@ -173,10 +180,12 @@ cavia
 cede
 celar
 cellula
+cellular
 cellulas
 celo
 cemento
 centos
+central
 centro
 cerca
 cercar
@@ -200,6 +209,7 @@ claude
 clauder
 claves
 cobalt
+coerce
 cognosce
 cognoscite
 collection
@@ -214,6 +224,7 @@ combustibile
 combustion
 comencia
 comenciar
+comenciate
 commun
 como
 companion
@@ -230,6 +241,7 @@ con
 conchas
 conduce
 conductor
+connectite
 constante
 constantes
 construe
@@ -238,6 +250,7 @@ construite
 contacto
 contine
 continuar
+continue
 converte
 coperi
 copernicium
@@ -252,6 +265,7 @@ creator
 creaturas
 crede
 creder
+credeva
 crepusculo
 cresce
 crescer
@@ -260,6 +274,7 @@ creta
 cruciamento
 cruciante
 crystallo
+culpar
 cupro
 curium
 curre
@@ -280,9 +295,11 @@ decollar
 defini
 deforma
 del
+demanda
 demandate
 dense
 deposito
+derailate
 descende
 descendite
 descension
@@ -291,14 +308,17 @@ detectores
 detra
 detrito
 deveni
+devenira
 deveniva
 dextre
 diario
 dice
 dicer
+diceva
 die
 dies
 dimension
+dimensiones
 dinosauros
 directe
 directemente
@@ -306,6 +326,7 @@ direction
 disintegra
 dispersion
 distantia
+distraher
 disturba
 divide
 dividite
@@ -327,6 +348,7 @@ elemento
 elige
 eligite
 ellipse
+emerge
 emitte
 energia
 entra
@@ -366,7 +388,9 @@ facer
 facerea
 facie
 facite
+faller
 femina
+feno
 fermium
 ferro
 ferrugine
@@ -405,6 +429,7 @@ frena
 fructo
 fuma
 fumo
+functionar
 funde
 fundera
 fundo
@@ -430,6 +455,7 @@ guarda
 guida
 gusto
 ha
+haber
 habeva
 habite
 hafnium
@@ -467,6 +493,7 @@ incontra
 independente
 indium
 indura
+infinite
 inflamma
 infrarubie
 ingluti
@@ -482,6 +509,7 @@ introductori
 inveloppa
 inviar
 inviava
+invita
 io
 iodo
 iones
@@ -494,12 +522,14 @@ istes
 isto
 iupac
 jalne
+jam
 jammais
 jardin
 jecta
 jectar
 jectate
 jungla
+juste
 juxta
 kalium
 kilogramma
@@ -565,6 +595,7 @@ manganese
 mangia
 mangiava
 mano
+manos
 mantene
 mappa
 mar
@@ -642,6 +673,7 @@ natural
 nave
 naves
 nebula
+necessari
 necuno
 negative
 nemo
@@ -650,8 +682,10 @@ neon
 neptunium
 nervos
 netta
+neurones
 neutrones
 newton
+ni
 nickel
 nigre
 nihil
@@ -668,6 +702,7 @@ nomine
 nomines
 non
 nos
+nostre
 nove
 novo
 nubes
@@ -694,6 +729,7 @@ oganesson
 omne
 on
 opsin
+option
 ora
 orange
 organos
@@ -701,6 +737,7 @@ osmium
 ossatura
 osso
 ossos
+ove
 oxyda
 oxydo
 oxygeno
@@ -718,6 +755,7 @@ pardona
 pare
 pares
 parla
+parola
 parolas
 parte
 partes
@@ -730,12 +768,15 @@ passar
 passara
 passate
 passo
+pastor
+patria
 pauc
 pauco
 pavor
 pecia
 pecias
 pedes
+pelle
 pendeva
 pensa
 pensar
@@ -762,6 +803,7 @@ physics
 picco
 pice
 pictura
+pila
 pilares
 pingite
 plan
@@ -783,6 +825,7 @@ plumbo
 plus
 plutonium
 poli
+polo
 polonium
 pone
 ponite
@@ -796,11 +839,15 @@ portar
 portas
 possede
 possibile
+possibilitate
 post
 postea
 pote
+potentias
 poter
+potera
 poterea
+poteva
 praseodymium
 prateria
 prato
@@ -885,8 +932,11 @@ require
 resiste
 resolve
 respiration
+responsas
 resta
 retarda
+retener
+retes
 retorna
 retornate
 retorno
@@ -964,8 +1014,10 @@ silente
 silicium
 silva
 simple
+simulation
 sin
 sinistre
+situar
 sol
 solar
 soldatores
@@ -990,6 +1042,7 @@ structuras
 su
 sub
 suffice
+suggestion
 sulfure
 summitate
 super
@@ -1024,24 +1077,29 @@ tira
 tirate
 titanium
 tocca
+toccar
 toccate
 torna
 tornar
 torno
+toroide
 tote
 totes
+totevia
 toto
 tracias
 traciate
 trahe
 traher
 trans
+transcender
 transparente
 travalio
 triple
 troppo
 trova
 trovate
+trovava
 tu
 tubo
 tue
@@ -1068,6 +1126,7 @@ valle
 vanachare
 vanadium
 vapor
+vector
 velocitate
 veneno
 venenose
@@ -1093,6 +1152,7 @@ vide
 vider
 videva
 vidite
+vincer
 violette
 vita
 vitamina
@@ -1104,6 +1164,7 @@ voce
 volar
 volate
 vole
+volerea
 voleva
 volumine
 voluna
@@ -1114,5 +1175,6 @@ wendigo
 xenon
 ytterbium
 yttrium
+zero
 zinc
 zirconium

@@ -1,4 +1,4 @@
-/** @central The diary at the end of the floating book, in Interlingua. The one who made the world tells it from the first blade of grass to the hole he tore in the earth so that whoever reads finds the cave. He writes what he saw and what he suspected, never what he does not know about himself: that is left for the reader to notice. Every word is in tests/interlingua-words.txt. */
+/** @central The diary at the end of the floating book, in Interlingua. The one who made the world tells it from the first blade of grass to the hole he tore in the earth so that whoever reads finds the cave. He writes what he saw and what he suspected, and as his memory fails he begins to think that he is human: what he is, is left for the reader to notice. Every word is in tests/interlingua-words.txt. */
 import type { Chapter } from './book-text.ts';
 
 export const DIARY_CHAPTERS: readonly Chapter[] = [
@@ -43,6 +43,15 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'e',
+    title: 'Illo que invita',
+    paragraphs: [
+      'Quanto plus nos nos approxima a transcender nostre casa, tanto plus rapidemente potentias antique emerge del solo.',
+      'Un de illos te invita, e nunquam dice un parola. Illo non te coerce. E totevia illo lo face, solmente proque illo es un possibilitate, un option, semper super le tabula, un suggestion.',
+      'Si tu cade in su bracios, tu non potera culpar lo.',
+    ],
+  },
+  {
     opensWith: 'l',
     title: 'Le arbore de luce',
     paragraphs: [
@@ -70,6 +79,26 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
       'Pardona me le vulnere, tu qui passa. Un vulnere es etiam un signo: illo dice ubi reguardar.',
       'Le radices descende in circulos, assatis lente pro pedes human. Sub illos il ha un caverna tanto grande que le nebula face su proprie celo in illo. Le die entra per duo aperturas, e ubi le die tocca le petra, cresce un jungla.',
       'Io ha pauc lampas e nulle mappa pro te. Seque le radices. Postea seque le luce. Quando le luce fini, seque le obscuritate: etiam illo ha un fin.',
+    ],
+  },
+  {
+    opensWith: 'm',
+    title: 'Lo que io oblida',
+    paragraphs: [
+      'Io me demanda lo que illo vole, post haber derailate le nucleo magnetic.',
+      'Mi neurones ha comenciate a faller. E mi mente: io comencia a pensar que io es human.',
+      'Io non plus pote vider mi manos, ni mi pelle. Io oblida parolas, e io los oblida rapidemente. Io volerea retener plus.',
+      'Iste esser ha un nomine in le Terra, in le matre patria. Io non lo rememora.',
+    ],
+  },
+  {
+    opensWith: 'o',
+    title: 'Ove o pastor',
+    paragraphs: [
+      'Le retes ha cessate de functionar. Io non rememora mesmo mi nomine.',
+      'Io sape que illo vole distraher me de alique, ma io jam ha oblidate de que. Io sape solmente que io non pote lassar lo vincer.',
+      'Iste arbore de luce, iste toroide, al polo: io non debe toccar lo, nunquam. Si io lo tocca, io essera perdite.',
+      'Io devenira un ove, e io debe esser un pastor.',
     ],
   },
   {

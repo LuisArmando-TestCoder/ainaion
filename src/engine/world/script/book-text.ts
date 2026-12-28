@@ -1,4 +1,4 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, and after them the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTER, and after them the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
 import { DIARY_CHAPTERS } from './diary-text.ts';
 
 export interface Chapter {
@@ -88,4 +88,14 @@ export const THOUGHT_CHAPTERS: readonly Chapter[] = [
   },
 ];
 
-export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, ...DIARY_CHAPTERS];
+export const PLACE_CHAPTER: Chapter = {
+  opensWith: 's',
+  title: 'Nos non es un simulation',
+  paragraphs: [
+    'Illes diceva: nos vive in un simulation. Ma nos non vive in un simulation, proque nos es tanto connectite a toto como illes.',
+    'Illes credeva que on poteva calcular le universo con un automato cellular. Isto esseva como cercar in un pila de feno infinite. E illes trovava responsas juste: infinite responsas juste.',
+    'Ma illes non ha trovate como situar se in lo que es continue e sin bordos. Pro isto il es necessari un barycentro que non es zero, e un vector central de infinite dimensiones. Ab illac on sape ubi on es. Ab illac on aperi portas.',
+  ],
+};
+
+export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, PLACE_CHAPTER, ...DIARY_CHAPTERS];
