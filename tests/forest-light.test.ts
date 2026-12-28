@@ -6,6 +6,7 @@ import { JUNGLE_CAST_WGSL } from '../src/engine/gpu/shaders/jungle-cast.wgsl.ts'
 import { JUNGLE_STANDS_WGSL } from '../src/engine/gpu/shaders/jungle-stands.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
 import { MOTES, motesWgsl } from '../src/engine/gpu/shaders/motes.wgsl.ts';
+import { ROOTS_LOOK, rootsAirWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { TREE_SHADE } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
 import { buildPlanet, FIRST_PLANET, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -35,4 +36,16 @@ test('crowns take the light of the sky from the ground of Voluna, and the first 
   const crownsTake = (shader: string): boolean => shader.split('skyUnderCrowns(').length - 1 > 1;
   assert.ok(crownsTake(terrainWgsl(voluna)));
   assert.ok(!crownsTake(terrainWgsl(first)));
+});
+
+test('the shafts under the crowns have the colour of the sun, and the haze round them has none of its own', () => {
+  const air = rootsAirWgsl(voluna, { isClosing: false });
+  const body = air.slice(air.indexOf('fn underCrowns('), air.indexOf('\n}', air.indexOf('fn underCrowns(')));
+  assert.match(body, /1\.0 - [\d.]+ \* over, roots\.sunlight\.rgb \* lit \*/);
+  const { light } = ROOTS_LOOK.crowns.haze;
+  assert.ok(Math.max(...light) < 1.4 * Math.min(...light), 'the haze under the crowns is dyed');
+});
+
+test('a leaf seen against the sun shines in the colour of the sky it mirrors there, not in the blue behind the eye', () => {
+  assert.match(JUNGLE_WGSL, /sheen = sunHued\(roots\.skyFill\.rgb, reflect\(-toEye, facing\)\)/);
 });

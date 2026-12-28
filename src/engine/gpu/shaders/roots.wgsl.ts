@@ -50,7 +50,7 @@ import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
 import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { TREE_SHADE_LENS, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f, LUMA, vec3 } from './wgsl-values.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'up', type: 'vec4f' },
@@ -82,9 +82,9 @@ export const ROOTS_LOOK = {
   salt: { mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
-  sun: { castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
+  sun: { wallsGive: 36, castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
-  crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.034, 0.1, 0.012], dims: 0.8, clears: 0.55, greenFrom: 0.35, throughLeaves: [0.45, 0.9, 0.32] } },
+  crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.062, 0.066, 0.05], dims: 0.8, clears: 0.55, takesSun: { evenly: 0.45, toward: [-0.2, 0.8] } } },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, pixel: 0.0012, landFrom: 200, landTo: 320 },
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
@@ -221,12 +221,13 @@ fn sunInGorge(local: vec3f) -> f32 {
   }
   let lean = sun.xz / max(sun.y, ${f(ROOTS_LOOK.sun.lowest)});
   let onTop = smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, local.y);
-  let leaves = abs(local.x + lean.x * max(${f(GORGE.rim)} - local.y, 0.0));
+  let casts = stoneCasts(local);
+  let leaves = abs(local.x + lean.x * max(${f(GORGE.rim)} - local.y, 0.0)) - ${f(ROOTS_LOOK.sun.wallsGive)} * casts;
   let walls = mix(1.0 - smoothstep(${f(GORGE.half - 18)}, ${f(GORGE.half + 14)}, leaves), 1.0, onTop);
   if (walls <= 0.0) {
     return 0.0;
   }
-  let hidden = ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y) * (1.0 - stoneCasts(local));
+  let hidden = ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y) * (1.0 - casts);
   if (hidden <= 0.0) {
     return walls;
   }
@@ -248,6 +249,11 @@ fn metresInBox(spot: vec2f) -> f32 {
 fn sunAt(local: vec3f) -> f32 {
   let softly = ${f(ROOTS_LOOK.sun.soft)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 30)}, local.y);
   return sunInGorge(local) * treeShadeWithin(rootsWorld(local + roots.sunWay.xyz * ${f(ROOTS_LOOK.crowns.leafLifts)}), softly);
+}
+
+fn sunHued(light: vec3f, way: vec3f) -> vec3f {
+  let share = mix(${f(ROOTS_LOOK.crowns.haze.takesSun.evenly)}, 1.0, smoothstep(${ROOTS_LOOK.crowns.haze.takesSun.toward.map(f).join(', ')}, dot(way, roots.sunWay.xyz))) * step(1e-4, roots.sunlight.w);
+  return mix(light, dot(light, ${LUMA}) * roots.sunlight.rgb / max(dot(roots.sunlight.rgb, ${LUMA}), 1e-4), share);
 }
 
 fn skyOver(local: vec3f) -> f32 {
@@ -845,7 +851,7 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let aloft = aloftShare();
   air.light *= 1.0 - aloft;
   air.transmittance = mix(air.transmittance, vec3f(1.0), aloft);
-  let faint = stars(direction) * hole.passes * (1.0 - smoothstep(0.01, 0.12, dot(air.light, vec3f(0.2126, 0.7152, 0.0722))));
+  let faint = stars(direction) * hole.passes * (1.0 - smoothstep(0.01, 0.12, dot(air.light, ${LUMA})));
   let beyond = faint + hole.light * ${f(jove.hole.gain)} + sunDisc(direction, evening) * hole.passes;
   let thin = 1.0 - ${f(jove.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, rise);
   return mix(beyond, globe.rgb * mix(1.0, ${f(jove.globe.brighterByDay)}, roots.across.w), globe.a) * air.transmittance + air.light * thin + hazeToward(rise) * (1.0 - 0.7 * roots.across.w) * (1.0 - aloft) + limbToward(direction, aloft);
@@ -870,14 +876,18 @@ ${ROOTS_LOOK.bank.veils.map(({ at, tall, grain, drift: [dx, dz], thick: much }) 
 
 struct UnderCrowns {
   over: f32,
-  leaves: vec3f,
   clears: f32,
   rays: vec3f,
 }
 
+fn inSunHue(light: vec3f, direction: vec3f) -> vec3f {
+  let onLand = smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, roots.eye.y);
+  return mix(light, sunHued(light, rootsWay(direction)), onLand);
+}
+
 fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
   if (roots.sunlight.w <= 0.0) {
-    return UnderCrowns(0.0, vec3f(1.0), 1.0, vec3f(0.0));
+    return UnderCrowns(0.0, 1.0, vec3f(0.0));
   }
   let far = min(metres, ${f(ROOTS_LOOK.rays.reach)});
   let there = rootsLocal(frame.camera.xyz + direction * far);
@@ -897,8 +907,7 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
     lit += sunInGorge(p) * sunPierces(frame.camera.xyz + direction * far * share * share) * thick * 2.0 * share * far / ${f(ROOTS_LOOK.rays.steps)};
   }
   let facing = max(dot(direction, frame.sun.xyz), 0.0);
-  let leaves = mix(vec3f(1.0), ${vec3([...ROOTS_LOOK.crowns.haze.throughLeaves])}, smoothstep(0.0, ${f(ROOTS_LOOK.crowns.haze.greenFrom)}, over));
-  return UnderCrowns(over, leaves, 1.0 - ${f(ROOTS_LOOK.crowns.haze.clears)} * over, roots.sunlight.rgb * leaves * lit * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)})));
+  return UnderCrowns(over, 1.0 - ${f(ROOTS_LOOK.crowns.haze.clears)} * over, roots.sunlight.rgb * lit * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)})));
 }
 
 ${beyond.recipe.isUninhabited === true ? NO_BELT_WGSL : BELT_WGSL}
@@ -1031,11 +1040,11 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let under = underCrowns(direction, metres, jitter);
   if (veils.mist > 0.0) {
     let mist = mistOver(direction, metres);
-    seen = mix(seen, mist.rgb * under.leaves * (1.0 - ${f(ROOTS_LOOK.crowns.haze.dims)} * under.over), mist.a * veils.mist * under.clears);
+    seen = mix(seen, inSunHue(mist.rgb, direction) * (1.0 - ${f(ROOTS_LOOK.crowns.haze.dims)} * under.over), mist.a * veils.mist * under.clears);
     veils.mist *= mist.a;
   }
   if (veils.haze > 0.0) {
-    seen = mix(seen, mistToward(way) * under.leaves * ${f(ROOTS_LOOK.groundHaze.light)} * (1.0 - ${f(ROOTS_LOOK.crowns.haze.dims)} * under.over), groundHaze(local, metres) * veils.haze * under.clears);
+    seen = mix(seen, inSunHue(mistToward(way), direction) * ${f(ROOTS_LOOK.groundHaze.light)} * (1.0 - ${f(ROOTS_LOOK.crowns.haze.dims)} * under.over), groundHaze(local, metres) * veils.haze * under.clears);
   }
   let airMetres = select(metres, 4000.0, isSky && veils.film <= 0.0);
   let drifting = spanHaze(direction, airMetres, jitter);
@@ -1044,7 +1053,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let haze = riftHaze(local, way, select(hazeOverStone(local), hazeBefore(local), isSky));
   seen = mix(seen, haze.rgb, haze.a);
   let hazed = under.over * (1.0 - exp(-min(metres, ${f(ROOTS_LOOK.crowns.reach)}) / ${f(ROOTS_LOOK.crowns.haze.metres)}));
-  seen = mix(seen, ${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));
+  seen = mix(seen, inSunHue(${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, direction), hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));
   let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   let isOpenSky = isSky && veils.film <= 0.0 && max(max(veils.mist, veils.sunken), haze.a) < 0.5;
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);

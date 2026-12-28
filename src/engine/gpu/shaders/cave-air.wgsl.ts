@@ -16,7 +16,7 @@ export const CAVE_AIR = {
   creatureHalo: 0.028,
   creatureReach: 1.5,
   motes: 1500,
-  moteLight: { patches: 32, reach: 7, softens: 0.7, gain: 0.55, day: 0.5 },
+  moteLight: { patches: 32, reach: 14, softens: 0.7, gain: 2.5, day: 0.5 },
   box: 15,
   tall: 9,
   mirrorSteps: 14,

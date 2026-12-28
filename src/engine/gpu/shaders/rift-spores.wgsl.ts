@@ -10,7 +10,7 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const RIFT_SPORES = {
   grains: 6000, box: [20, 13, 20], size: 0.009, rises: 0.05, drift: 0.5, nearest: [0.5, 1.4],
-  tint: [1, 0.62, 0.3], sun: 0.05, againstSun: 0.3, narrow: 5, lamp: 0.8, cave: 0.16, underRim: [4, 22], gain: 1.1,
+  tint: [1, 0.62, 0.3], sun: 0.12, againstSun: 0.6, narrow: 5, lamp: 0.8, cave: 0.16, underRim: [4, 22], gain: 2,
 } as const;
 
 const S = RIFT_SPORES;

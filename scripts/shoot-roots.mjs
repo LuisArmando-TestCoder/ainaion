@@ -66,6 +66,12 @@ const VILLAGE_VIEWS = [
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
+  if (kind === 'sunwood') {
+    const face = normalize([sun[0], 0, sun[2]]);
+    const [x, z] = [[235, 118], [300, 60], [-230, 100]][Number(n)];
+    const stand = [x, plainAt(x, z) + 0.6, z];
+    return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9, 0]))), target: inRoots(add(stand, add(scale(face, 12), [0, 5, 0]))) };
+  }
   if (kind === 'sunlit') {
     const { climb } = planRoots();
     const spots = [...way.points, ...climb.points].map(({ at }) => add(at, [0, 8, 0])).filter((spot) => spot[1] < 140 && isSunlit(spot, sun) && isSunlit(add(spot, normalize([sun[0], 0, sun[2]])), sun));

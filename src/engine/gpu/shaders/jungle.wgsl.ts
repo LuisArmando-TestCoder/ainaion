@@ -140,7 +140,7 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let toEye = normalize(roots.eye.xyz - in.local);
   let facing = select(-lies, lies, dot(lies, toEye) > 0.0);
   let rim = pow(max(1.0 - dot(facing, toEye), 0.0), ${f(wet.rim)});
-  let sheen = roots.skyFill.rgb * skyOver(in.local) * rim * ${f(wet.sheen)};
+  let sheen = sunHued(roots.skyFill.rgb, reflect(-toEye, facing)) * skyOver(in.local) * rim * ${f(wet.sheen)};
   let glint = roots.sunlight.rgb * sun * pow(max(dot(reflect(-toEye, facing), roots.sunWay.xyz), 0.0), ${f(wet.tight)}) * ${f(wet.glint)};
   return vec4f(paint * ${f(wet.darkens)} * lit + min((sheen + glint) * gloss * shade, vec3f(${f(wet.atMost)})) + glowing * glow, 1.0);
 }

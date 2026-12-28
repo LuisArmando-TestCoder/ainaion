@@ -1,7 +1,7 @@
 /** @central Spores that drift in the air around the eye. Only the box of air around the eye is drawn, but every spore keeps its own place in the land, so none is swept along. A spore has no light of its own: `sporeLit` takes the light that reaches it and answers nothing at all where that light is too weak, so the spores draw the shafts and the halos they float through and are gone in the dark between. The caller brings the light of its own land. */
 import { f } from '../math/wgsl-values.ts';
 
-export const SPORES = { litFrom: [0.1, 0.55], twinkles: 0.35 } as const;
+export const SPORES = { litFrom: [0.015, 0.12], twinkles: 0.35 } as const;
 
 export const SPORE_PLACE_WGSL = `
 fn dice(index: u32, salt: u32) -> f32 {

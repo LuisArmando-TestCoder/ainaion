@@ -1,6 +1,6 @@
 /** @central The light and the greens that everything growing in the jungle shares, from the crowns down to the lawn, so that grass and leaves belong to one place. A leaf is lit from above, by the mist and by the sun that shines through it. `foliageAt` gives the two greens of a spot, deep and sunlit. A blade of grass goes from the colour of the very ground it stands on into those same greens. */
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f, LUMA, vec3 } from './wgsl-values.ts';
 
 export const FOLIAGE = {
   deep: [0.028, 0.05, 0.016],
@@ -13,7 +13,6 @@ export const FOLIAGE = {
 
 export const JUNGLE_LAWN = { ofGround: 0.85, greens: [0.08, 0.95], tip: 0.72, shade: [0.42, 1], leansUp: 0.75, lets: 0.7, hues: [0.8, 0.4], sunnyOlive: 0.9, straw: [0.7, 1.75] } as const;
 
-const LUMA = 'vec3f(0.2126, 0.7152, 0.0722)';
 
 export const FOLIAGE_WGSL = `
 struct Foliage {
