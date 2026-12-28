@@ -11,7 +11,7 @@ import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { riversIn, type RiverLand } from '../rivers/index.ts';
-import { softRanges } from '../../techniques/index.ts';
+import { erodedRanges, softRanges } from '../../techniques/index.ts';
 import { STORYBOOK_BIOMES } from '../woodland/storybook.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder, underCrown } from '../woodland/grounds.ts';
@@ -29,7 +29,7 @@ import type { BiomeTable, PlanetShape, TerrainTable } from '../terrain-params.ts
 
 export const VOLUNA_SHAPE: PlanetShape = {
   radius: PLATEAU_BALL + SALAR.level,
-  terrainCeiling: 240,
+  terrainCeiling: 600,
   chunksPerFace: 128,
   chunkQuads: 32,
   skirtDepth: 2,
@@ -88,7 +88,7 @@ export const VOLUNA_TERRAIN: TerrainTable = {
   hillAmplitude: 4.5,
   seaLevel: SALAR.filmDeep,
   snowLatitude: 2,
-  snowLapse: 0.004,
+  snowLapse: 0.0085,
   windX: 0.62,
   windY: 0.35,
   windZ: 0.7,
@@ -121,6 +121,8 @@ export const PLATEAU = { overWater: 0.05, rises: 2, risesOver: 120, wildFrom: 30
 
 export const VOLUNA_RANGES = { tall: 130, countryMetres: 1100, countryFrom: [-0.2, 0.3], crestMetres: 460, round: 0.24, wornMetres: 210, worn: 0.32, salt: 500, risesFrom: [130, 760], sinksToSalt: 420, onPrairie: 0.2 } as const;
 
+export const VOLUNA_PEAKS = { tall: 620, foldMetres: 520, folds: 6, erosion: 1.1, foot: 0.3, sharp: 1.35, salt: 820, risesFrom: [500, 1300], offRivers: [150, 1000] } as const;
+
 export const VOLUNA_CLIFFS = {
   stone: [[0.085, 0.09, 0.092], [0.2, 0.2, 0.19]],
   beds: { metres: 1.9, blocks: 1.5, stand: 0.55, hollow: 0.4, seenWithin: [110, 200] },
@@ -136,6 +138,7 @@ export const VOLUNA_CLEARINGS = { metres: 120, opens: [0.2, 0.34], salt: 610 } a
 export const VOLUNA_GRASSLANDS = {
   metres: 1100,
   opens: [0.06, 0.18],
+  highlands: [-0.42, -0.12],
   salt: 696,
   startsFrom: [150, 420],
   offRivers: [180, 420],
@@ -164,6 +167,7 @@ interface Plateau {
   readonly overMist: (up: Vec3) => number;
   readonly woodsOpen: Reading;
   readonly ranges: Reshape;
+  readonly peaks: Reshape;
   readonly grasslands: Grasslands;
   readonly metresOut: (up: Vec3) => number;
 }
@@ -263,12 +267,24 @@ fn rangesBeyond(direction: vec3f) -> f32 {
   return smoothstep(${VOLUNA_RANGES.risesFrom.map(f).join(', ')}, metresFromRoots(direction));
 }
 
-fn offRiverCountry(direction: vec3f) -> f32 {
+fn peaksBeyond(direction: vec3f) -> f32 {
+  return smoothstep(${VOLUNA_PEAKS.risesFrom.map(f).join(', ')}, metresFromRoots(direction));
+}
+
+fn metresOffRivers(direction: vec3f) -> f32 {
   if (dot(direction, ${written(up)}) < 0.5) {
-    return 1.0;
+    return ${f(FAR_SIDE)};
   }
   let away = abs(plateauSpot(direction) - vec2f(${VOLUNA_RIVERS.middle.map(f).join(', ')}));
-  return smoothstep(${VOLUNA_GRASSLANDS.offRivers.map(f).join(', ')}, max(away.x, away.y) - ${f(VOLUNA_RIVERS.half)});
+  return max(away.x, away.y) - ${f(VOLUNA_RIVERS.half)};
+}
+
+fn offRiverCountry(direction: vec3f) -> f32 {
+  return smoothstep(${VOLUNA_GRASSLANDS.offRivers.map(f).join(', ')}, metresOffRivers(direction));
+}
+
+fn peaksOffRivers(direction: vec3f) -> f32 {
+  return smoothstep(${VOLUNA_PEAKS.offRivers.map(f).join(', ')}, metresOffRivers(direction));
 }
 
 fn grassBeyond(direction: vec3f) -> f32 {
@@ -303,15 +319,19 @@ fn lowOnPrairie(direction: vec3f) -> f32 {
   return mix(${f(onPrairie)}, 1.0, offSwells(direction));
 }
 `, [grasslands.offSwells]);
-  const offTheEdges = shareOfBoth('rangesOffTheEdges', beyond('rangesBeyond', risesFrom), salt.inland(sinksToSalt));
+  const inland = salt.inland(sinksToSalt);
+  const offTheEdges = shareOfBoth('rangesOffTheEdges', beyond('rangesBeyond', risesFrom), inland);
   const ranges = softRanges(VOLUNA_RANGES, VOLUNA_SHAPE.radius, shareOfBoth('rangesMayRise', offTheEdges, lowOnPrairie));
+  const peaksOffRivers = twin('peaksOffRivers', (direction: Vec3) => smoothstep(...VOLUNA_PEAKS.offRivers, metresOffRivers(direction)), () => wgsl);
+  const peaksMayRise = shareOfBoth('peaksMayRise', shareOfBoth('peaksOffRoots', beyond('peaksBeyond', VOLUNA_PEAKS.risesFrom), peaksOffRivers), shareOfBoth('peaksInHighlands', inland, grasslands.highlands));
+  const peaks = erodedRanges(VOLUNA_PEAKS, VOLUNA_SHAPE.radius, peaksMayRise);
   const woodsBeyond = (direction: Vec3): number => {
     const out = metresOut(direction);
     const { from, full, wanders } = WOODS_BEYOND;
     if (out <= 0 || out >= full + wanders) return Number(out > 0);
     return smoothstep(from, full, out + woodsWander(...spotOf(direction)) * smoothstep(0, wanders, out));
   };
-  return { metresOut, grasslands, ranges, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', woodsBeyond, () => wgsl) };
+  return { metresOut, grasslands, ranges, peaks, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', woodsBeyond, () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -427,8 +447,8 @@ function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: reado
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening, overMist, woodsOpen, ranges, grasslands, metresOut } = plateauIn(rift, salt);
-  const wild = [level, grasslands.swells, ranges, salt.level];
+  const { level, opening, overMist, woodsOpen, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
+  const wild = [level, grasslands.swells, ranges, peaks, salt.level];
   const rivers = riversOf(rift, metresOut, wild);
   const landforms = [...wild, rivers.level];
   const heightWith = (forms: readonly Reshape[]): Prairie['heightAt'] => {

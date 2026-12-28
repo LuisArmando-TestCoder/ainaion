@@ -11,6 +11,7 @@ import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 import { risesAt } from '../src/engine/world/woodland/thicket.ts';
 
 const NEAR = 1500;
+const PEAK_SPOTS = 12000;
 const PLACES = {
   forest: { wood: 'storybook forest', wanted: 30, up: 1.65, looksUp: 2 },
   path: { wood: 'storybook forest', wanted: 24, onTrail: true, up: 1.65, looksUp: 1.6 },
@@ -28,6 +29,8 @@ const PLACES = {
   street: { town: 0, back: 15, up: 1.7, looksUp: 2.6 },
   lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
   hills: { wood: 'autumn crown', wanted: 34, up: 45, looksUp: 42.5 },
+  peaks: { fromPeak: 1100, up: 6, looksUp: -140 },
+  crest: { fromPeak: 420, up: 40, looksUp: -60 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
 const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1'] = process.argv.slice(2);
@@ -92,9 +95,23 @@ function lookAround(rift) {
     const shore = Array.from({ length: 200 }, (_, step) => step * 10).findLast((metres) => saltAt(outTo(metres)) > 0.5);
     return { stand: groundAt(outTo(shore - wades - BEING_BEHIND), 0.3), facing: inward, eye: groundAt(outTo(shore - wades), high), target: groundAt(outTo(shore - wades - 60), looksUp) };
   };
+  const beforePeak = ({ fromPeak, up: high, looksUp }) => {
+    const heightAt = (up) => surfaceRadius(planet, up);
+    const peak = Array.from({ length: PEAK_SPOTS }, (_, index) => {
+      const [out, turn] = [6000 * Math.sqrt(index / PEAK_SPOTS), index * 2.399963];
+      const east = anyPerpendicular(rift.up);
+      return normalize(add(rift.up, scale(add(scale(east, Math.cos(turn)), scale(cross(rift.up, east), Math.sin(turn))), out / radius)));
+    }).reduce((best, spot) => (heightAt(spot) > heightAt(best) ? spot : best));
+    const east = anyPerpendicular(peak);
+    const around = Array.from({ length: 48 }, (_, turn) => normalize(add(peak, scale(add(scale(east, Math.cos(turn * 0.1309)), scale(cross(peak, east), Math.sin(turn * 0.1309))), fromPeak / radius))));
+    const from = around.reduce((best, spot) => (heightAt(spot) < heightAt(best) ? spot : best));
+    const facing = normalize(add(peak, scale(from, -1)));
+    return { stand: groundAt(normalize(add(from, scale(facing, 6 / radius))), 0.5), facing, eye: groundAt(from, high), target: groundAt(peak, looksUp) };
+  };
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
     if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
     if (rest.town !== undefined) return beforeTown({ ...rest, up: high, looksUp });
+    if (rest.fromPeak) return beforePeak({ ...rest, up: high, looksUp });
     if (rest.water) return onLake({ ...rest, up: high, looksUp });
     if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
