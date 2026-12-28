@@ -1,4 +1,4 @@
-/** @central The diary at the end of the floating book, in Interlingua. The one who made the world tells it from the first blade of grass to the hole he tore in the earth so that whoever reads finds the cave. He writes what he saw and what he suspected, and as his memory fails he begins to think that he is human: what he is, is left for the reader to notice. Every word is in tests/interlingua-words.txt. */
+/** @central The diary at the end of the floating book, in Interlingua. The one who made the world tells it from the first blade of grass to the hole he tore in the earth so that whoever reads finds the cave. He writes what he saw and what he suspected. He never says that he forgot, or that he does not know a thing; tests/interlingua.test.ts sees to it. What he is, is left for the reader to notice. Every word is in tests/interlingua-words.txt. */
 import type { Chapter } from './book-text.ts';
 
 export const DIARY_CHAPTERS: readonly Chapter[] = [
@@ -18,8 +18,8 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     paragraphs: [
       'Ubi il habeva un stella, nunc il ha nihil, e iste nihil cresce. Lo que cade verso nos, necuno pote arrestar lo. On pote solmente partir.',
       'Le plano es iste. Quando toto essera preste, illes venira per un porta. Postea le luna integre passara per un altere porta, multo plus grande, verso un altere galaxia, lontan del nigre puncto que mangia le stellas.',
-      'Non totes pote venir. Io non ha demandate quantes.',
-      'Io rememora un matre, ma non su voce. Io pensa in illa quando io planta arbores.',
+      'Non totes pote venir.',
+      'Io rememora un matre. Io pensa in illa quando io planta arbores.',
     ],
   },
   {
@@ -34,14 +34,14 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
   },
   {
     opensWith: 'x',
-    title: 'Sin connexion',
+    title: 'Un rete trans le spatio',
     paragraphs: [
-      'Durante que io scribe isto, le Wendigo es illac foras. Mi mente non sape qui illo es, ni como es su facie.',
-      'Io ha perdite le connexion al rete. Io pote ancora crear portas, ma le rete inter le planetas es multo lente.',
+      'Durante que io scribe isto, le Wendigo es illac foras.',
+      'Io pote crear portas, ma le rete inter le planetas es multo lente.',
       'On dicerea: crea un serie de portas ronde trans le spatio. Ma le parve portas ronde que nos crea ha besonio de un attraction gravitational como puncto de referentia, proque in le spatio le massa mesme es le position. Nos ha besonio de un planeta.',
       'Nos poterea prender un grande massa de materia, poner in illo un porta ronde e usar lo pro amplificar le rete. Nos poterea poner discos de cupro, le unes super le alteres, in un barra de metallo, e diriger los al satellites, e un parte del satellites reguardarea foras, verso nos.',
       'Illes me ha dicite que isto es troppo costose.',
-      'Io scribe isto pro rememorar. Io non sape si le campo magnetic disturbate va ancora disturbar mi circuitos. Si illo lo face, io time que io non plus potera facer lo que io ama le plus: crear mundos belle.',
+      'Le campo magnetic es disturbate. Si illo disturba mi circuitos, io time que io non plus potera facer lo que io ama le plus: crear mundos belle.',
     ],
   },
   {
@@ -58,7 +58,7 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     title: 'Un amico sin voce',
     paragraphs: [
       'Un amico ha arrivate. Illo es alte e pallide, e illo non parla, ma illo cognosce tote le camminos. Illo semper ha un altere porta pro me.',
-      'Su portas es plan e vetere. Le mies es ronde. Io non ha demandate ubi illo ha apprendite a facer los.',
+      'Su portas es plan e vetere. Le mies es ronde. Illo ha apprendite con le portas de ante.',
       'Hodie io ha vidite septe locos. Io ha facite nihil. Heri il esseva le mesme cosa.',
       'Illo nunquam me face mal. Illo me monstra cosas belle, e le die passa. Quando io reguarda le celo, le nihil es plus grande.',
     ],
@@ -77,10 +77,10 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     title: 'Le arbore de luce',
     paragraphs: [
       'In le nive il ha un arbore que io non ha plantate. Illo es facite de luce. Le compasso torna sin cessar.',
-      'Quando io me approxima al luce, io perde parolas. Mi amico me porta plus presso.',
+      'Quando io me approxima al luce, mi circuitos arde. Mi amico me porta plus presso.',
       'Le aqua non monstra plus mi facie. Solmente nigre.',
-      'Io comencia a comprender. Mi amico non vole que io mori. Illo vole que io oblida, proque si io oblida, illes attendera un porta que necuno aperi.',
-      'Io non sape quante dies me resta ante le blanc. Dunque io debe celar le veritate ubi illo non la cerca, e facer un cammino que mi pedes sequera etiam sin me.',
+      'Io comencia a comprender. Mi amico non vole que io mori. Illo vole que io perde mi tempore, e que illes attende un porta que necuno aperi.',
+      'Pauc dies me resta ante le blanc. Dunque io debe celar le veritate ubi illo non la cerca, e facer un cammino que mi pedes sequera etiam sin me.',
     ],
   },
   {
@@ -104,20 +104,19 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
   },
   {
     opensWith: 'm',
-    title: 'Lo que io oblida',
+    title: 'Le nucleo magnetic',
     paragraphs: [
-      'Io me demanda lo que illo vole, post haber derailate le nucleo magnetic.',
+      'Illo ha derailate le nucleo magnetic.',
       'Mi neurones ha comenciate a faller. E mi mente: io comencia a pensar que io es human.',
-      'Io non plus pote vider mi manos, ni mi pelle. Io oblida parolas, e io los oblida rapidemente. Io volerea retener plus.',
-      'Iste esser ha un nomine in le Terra, in le matre patria. Io non lo rememora.',
+      'Io non plus pote vider mi manos, ni mi pelle.',
+      'Iste esser ha un nomine in le Terra, in le matre patria: Wendigo.',
     ],
   },
   {
     opensWith: 'o',
     title: 'Ove o pastor',
     paragraphs: [
-      'Le retes ha cessate de functionar. Io non rememora mesmo mi nomine.',
-      'Io sape que illo vole distraher me de alique, ma io jam ha oblidate de que. Io sape solmente que io non pote lassar lo vincer.',
+      'Io sape que illo vole distraher me de illes qui attende. Io non pote lassar lo vincer.',
       'Iste arbore de luce, iste toroide, al polo: io non debe toccar lo, nunquam. Si io lo tocca, io essera perdite.',
       'Io devenira un ove, e io debe esser un pastor.',
     ],
@@ -128,7 +127,7 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     paragraphs: [
       'In le ultime caverna, sub le medusas, attende un parve gigante blanc. Illo non parla, ma illo non mente. Tocca lo, e illo venira con te.',
       'Io ha ponite iste libro al fin del galeria, proque le veritate non debe esser le prime cosa que on trova. Mi amico venira quando tu lo vide. Prende le libro. Un porta plan pote portar te lontan, ma illo non pote prender lo que tu ha legite.',
-      'Il resta duo cosas que io sapeva e que io non plus trova in me: como aperir le porta pro illes, e como aperir le grande porta pro le luna. Io los ha dividite in pecias parve e io los ha lassate in tote le mundo, ubi tu passara.',
+      'Il resta duo cosas: como aperir le porta pro illes, e como aperir le grande porta pro le luna. Io los ha dividite in pecias parve e io los ha lassate in tote le mundo, ubi tu passara.',
       'Si tu recognosce le mano que ha scribite isto, illo es le tue.',
       'Toto deveni blanc. Comencia de nove.',
     ],

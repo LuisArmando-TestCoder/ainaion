@@ -58,6 +58,12 @@ const SPOKEN: Readonly<Record<string, string>> = {
 
 for (const [place, text] of Object.entries(SPOKEN)) test(`${place}: every word is Interlingua`, () => assert.deepEqual(strangers(text), []));
 
+const FORGETS = /oblid|memoria|perdite le connexion|\bnon (?:\w+ )?(?:sape|rememora|cognosce|comprende)\b/i;
+test('the one who tells the book never says that he forgot or does not know', () => {
+  const told = BOOK_CHAPTERS.slice(THOUGHT_CHAPTERS.length).flatMap(({ title, paragraphs }) => [title, ...paragraphs]);
+  assert.deepEqual(told.filter((text) => FORGETS.test(text)), []);
+});
+
 const ENGLISH = /\b(?:the|and|of|is|are|was|to|with|from|your?|it|its|this|that|not|no|here|there|hold|press|drag|tap|open|close|show|hide|none|nothing|more|less|next|home|day|made|take|what|which|how|when|by|for|at|an|has|have)\b/i;
 const NEVER_READ = ['Error', 'CannotName', 'refuse'];
 

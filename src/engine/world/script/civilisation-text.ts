@@ -1,4 +1,4 @@
-/** @central The story of the civilization before the world was made, in Interlingua, as the book tells it between the thoughts and the diary: the turned arrow of causality, Abya Yala, the soul of all things, the cyborgs, and the ratel who made the Wendigo. Here he still knows that name; in the diary he meets the being and does not recognise it, and later he forgets the name. */
+/** @central The story of the civilization before the world was made, in Interlingua, as the book tells it between the thoughts and the diary: the turned arrow of causality, Abya Yala, the soul of all things, the cyborgs, and the ratel who made the Wendigo. */
 import type { Chapter } from './book-text.ts';
 
 export const CIVILISATION_CHAPTERS: readonly Chapter[] = [
