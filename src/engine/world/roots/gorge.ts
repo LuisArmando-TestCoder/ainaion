@@ -1,7 +1,8 @@
 /** @central The titanic rift in the planetoid, before any root fills it. Two walls wander along it, bulge and step back in ledges, and are folded into great upright ribs. Above the rim lies the surface of the planetoid itself, a rolling plain. Lengths are metres, above zero in stone. */
 import { smoothstep } from '../../math/smoothstep.ts';
-import { gradientNoise3, smoothMin } from '../noise.ts';
-import { FAR_PLAIN, saltLevel } from './salar.ts';
+import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
+import { SALT_FRINGE, shoreFloor } from '../salt-fringe.ts';
+import { FAR_PLAIN, saltInland, saltLevel } from './salar.ts';
 
 export const GORGE = {
   rim: 168,
@@ -29,7 +30,11 @@ export const riftShuts = (z: number): number => smoothstep(...GORGE.ends.far, z)
 
 export function plainAt(x: number, z: number): number {
   const rolling = rollingShare(x, z);
-  return saltLevel(FAR_PLAIN + (GORGE.rim - FAR_PLAIN + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1)) * rolling, x, z);
+  const land = FAR_PLAIN + (GORGE.rim - FAR_PLAIN + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1)) * rolling;
+  const inland = saltInland(x, z);
+  const { soft, letsGo } = SALT_FRINGE.rises;
+  const byShore = rolling * (1 - smoothstep(...letsGo, inland));
+  return saltLevel(byShore === 0 ? land : land + (smoothMax(land, FAR_PLAIN + shoreFloor(inland), soft) - land) * byShore, x, z);
 }
 
 const SIDES = [0, 2.4] as const;

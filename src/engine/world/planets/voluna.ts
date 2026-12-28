@@ -5,7 +5,7 @@ import type { CliffRock } from '../cliff-rock.ts';
 import { townsIn } from '../towns.ts';
 import type { Film } from '../../techniques/film.ts';
 import type { Cloudscape } from '../cloudscape.ts';
-import type { MeadowPaint } from '../meadow-paint.ts';
+import type { GroundTone, MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
@@ -23,6 +23,7 @@ import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
 import { LAND_CLOSES, LAND_CLOSES_FROM, SEEN_UNTIL } from '../roots/surface-light.ts';
 import type { SaltLand } from '../salt-land.ts';
+import { dryWgsl, FRINGE_MUD, muddyWgsl, SALT_FRINGE } from '../salt-fringe.ts';
 import { SURFACE_VIEWS } from '../roots/surface-views.ts';
 import { ROOT_STONE } from '../roots/root-shape.ts';
 import type { BiomeTable, PlanetShape, TerrainTable } from '../terrain-params.ts';
@@ -447,7 +448,15 @@ function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: reado
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening, overMist, woodsOpen, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
+  const { level, opening, overMist, woodsOpen: offTheRoots, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
+  const { woods, dryShade, drySunny, mudShade, mudSunny } = SALT_FRINGE;
+  const offTheShore = salt.inlandReading('woodsOffSalt', (metres) => smoothstep(...woods, metres), (metres) => `smoothstep(${woods.map(f).join(', ')}, ${metres})`);
+  const woodsOpen = shareOfBoth('woodsOpen', offTheRoots, offTheShore);
+  const mudBySalt = salt.inlandReading(FRINGE_MUD, (metres) => 1 - smoothstep(...SALT_FRINGE.mud, metres), muddyWgsl);
+  const shore: readonly GroundTone[] = [
+    { where: salt.inlandReading('dryByTheSalt', (metres) => 1 - smoothstep(...SALT_FRINGE.dry, metres), dryWgsl), shade: dryShade, sunny: drySunny },
+    { where: mudBySalt, shade: mudShade, sunny: mudSunny },
+  ];
   const wild = [level, grasslands.swells, ranges, peaks, salt.level];
   const rivers = riversOf(rift, metresOut, wild);
   const landforms = [...wild, rivers.level, salt.openMouths];
@@ -485,11 +494,11 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     rivers,
     trails,
     towns,
-    cover: { bare: [rivers.cover], mossed: [rivers.mossed], shore: rivers.shore, dryness: [], cold: [], salt: [salt.cover] },
+    cover: { bare: [rivers.cover, mudBySalt], mossed: [rivers.mossed], shore: rivers.shore, dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
     keepsPaths: VOLUNA_KEEPS_PATHS,
-    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones],
+    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones, ...shore],
     cliffs: VOLUNA_CLIFFS,
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,

@@ -20,6 +20,7 @@ export const SALAR = {
   frays: 6,
   frayMetres: 15,
   mouths: { banksEnd: [1570, 1600], bedFills: [1526, 1556] },
+  fringe: 90,
   bays: [{ by: 90, metres: 300 }, { by: 36, metres: 92 }],
 } as const satisfies SaltMeasures & { readonly level: number; readonly middle: readonly [number, number] };
 
@@ -38,6 +39,8 @@ export function salarIn(frame: Frame, level: number): SaltLand {
 export const RIFT_SALT = salarIn(RIFT_FRAME, FAR_PLAIN);
 
 export const saltShare = (x: number, z: number): number => RIFT_SALT.cover.measure(wayTo(RIFT_FRAME, x, z), 0);
+
+export const saltInland = (x: number, z: number): number => RIFT_SALT.inlandMetres(wayTo(RIFT_FRAME, x, z));
 
 export const saltLevel = (land: number, x: number, z: number): number => RIFT_SALT.level.measure(land, wayTo(RIFT_FRAME, x, z), 0);
 

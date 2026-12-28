@@ -4,9 +4,10 @@ import { type Candidate, clumpAt, sowBiomePatiently } from '../../world/placemen
 import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
 import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { GROUND_SAMPLES, groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
+import { GROUND_SAMPLES, groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, offSalt, windDwarfs } from '../../world/roots/jungle.ts';
 import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
+import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { groundBelowPatiently } from './ground-below.ts';
 import type { RootSolid } from './root-mesh.ts';
 
@@ -37,7 +38,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   const dice = diceOf(seed, 9);
   const trodden = path.filter(([, y]) => y > above - 20);
   function* candidatesOf(name: string): Generator<Candidate> {
-    const { perSquare: scattered, sizes, trunk, minds, clumps, inClump } = JUNGLE[name as JungleKind];
+    const { perSquare: scattered, sizes, trunk, minds, clumps, inClump, fromSalt } = JUNGLE[name as JungleKind];
     const thinsOver = trunk === undefined ? flora.plants : flora.trees;
     const perSquare = inClump?.perSquare ?? scattered;
     for (let at = 0; at < triangles.length; at += 3) {
@@ -45,13 +46,13 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
       const flat = Math.min(normals[a + 1]!, normals[b + 1]!, normals[c + 1]!);
       if (Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!) < above || flat < level) continue;
       const square = Math.abs((corners[b]! - corners[a]!) * (corners[c + 2]! - corners[a + 2]!) - (corners[b + 2]! - corners[a + 2]!) * (corners[c]! - corners[a]!)) / 2;
-      const share = jungleShare(corners[a]!, corners[a + 2]!, thinsOver);
+      const share = jungleShare(corners[a]!, corners[a + 2]!, thinsOver, fromSalt);
       if (share <= 0) continue;
       const wanted = Math.floor((square * perSquare * share) / JUNGLE_SOWN.fits + dice());
       for (let plant = 0; plant < wanted; plant++) {
         const [u, v] = [Math.sqrt(dice()), dice()];
         const [x, y, z] = [0, 1, 2].map((axis) => corners[a + axis]! * (1 - u) + corners[b + axis]! * u * (1 - v) + corners[c + axis]! * u * v) as unknown as Spot;
-        const grows = jungleShare(x, z, thinsOver);
+        const grows = jungleShare(x, z, thinsOver, fromSalt);
         if (grows <= 0) continue;
         const dwarfed = windDwarfs(x, y, z);
         if (minds === 'wind' && dwarfed < 0.8) continue;
@@ -59,7 +60,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
         const clump = clumps && clumpAt(clumps, x, z);
         if (clumps && !clump) continue;
         const inward = clump && inClump ? 1 + (inClump.tallest - 1) * (1 - clump.outward) ** 2 : 1;
-        const size = (sizes[0] + (sizes[1] - sizes[0]) * dice()) * (trunk === undefined ? 0.8 + 0.2 * dwarfed : dwarfed * (youngest + (1 - youngest) * grows)) * inward;
+        const size = (sizes[0] + (sizes[1] - sizes[0]) * dice()) * (trunk === undefined ? (0.8 + 0.2 * dwarfed) * (SALT_FRINGE.smallest + (1 - SALT_FRINGE.smallest) * offSalt(x, z, fromSalt)) : dwarfed * (youngest + (1 - youngest) * grows)) * inward;
         if (isGiant(name as JungleKind) && !holdsGiant(groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt))) continue;
         yield { spot: [x, y, z], ground: { slope: 1 - flat, wet: 0, light: 1 }, size };
       }

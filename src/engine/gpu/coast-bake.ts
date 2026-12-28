@@ -32,6 +32,21 @@ fn saltOn(direction: vec3f) -> f32 {
   return saltFrom(coastAt(direction).y);
 }
 
+fn saltInland(direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return SALT_FRINGE;
+  }
+  return saltInlandFrom(coastAt(direction).y);
+}
+
+fn saltShoreAt(direction: vec3f) -> vec2f {
+  if (!isBySalt(direction)) {
+    return vec2f(SALT_FRINGE, -1.0);
+  }
+  let shored = coastAt(direction);
+  return vec2f(saltInlandFrom(shored.y), saltWaterFrom(shored.x));
+}
+
 fn saltFilmDeep(direction: vec3f) -> f32 {
   if (!isBySalt(direction)) {
     return 0.0;

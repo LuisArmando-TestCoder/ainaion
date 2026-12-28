@@ -67,10 +67,10 @@ test('no dry ground lies so low that the planet itself takes sunlight from it', 
   assert.equal(Number(whole), recipe.shape.radius + sunWholeFrom);
 });
 
-test('the ground of the roots takes the light of the meadow only where it is green, never on salt or bare stone', () => {
+test('the ground of the roots takes the light of the meadow only where it is green or the earth of the shore, never on salt or bare stone', () => {
   const lit = rootsStoneWgsl('', plan).split('\n').filter((line) => line.includes('let asMeadow'));
   assert.equal(lit.length, 1);
-  assert.match(lit[0]!, /\* green \*/);
+  assert.match(lit[0]!, /\* max\(green, bared \* \(1\.0 - salt\)\) \*/);
   assert.doesNotMatch(rootsAirWgsl(plan, { isClosing: true }), /meadowTone|nearsEdge/);
 });
 

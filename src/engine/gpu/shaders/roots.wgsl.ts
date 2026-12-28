@@ -30,6 +30,8 @@ import { bareLandWgsl } from './bare-land.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { offDryWgsl, SALT_FRINGE } from '../../world/salt-fringe.ts';
+import { SALT_GROUND, SALT_GROUND_WGSL, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK } from './jungle-bark.wgsl.ts';
@@ -76,7 +78,7 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70, mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
+  salt: { mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
   sun: { archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
@@ -104,6 +106,10 @@ const BY_THE_SALT_WGSL = coastReadWgsl(RIFT_SALT, 'saltCoast', 'grainSampler');
 const NO_SALT_WGSL = `
 fn saltOn(direction: vec3f) -> f32 {
   return 0.0;
+}
+
+fn saltInland(direction: vec3f) -> f32 {
+  return ${f(SALT_FRINGE.dry[1])};
 }
 `;
 
@@ -271,6 +277,10 @@ fn saltAt(spot: vec2f) -> f32 {
   return saltOn(normalize(vec3f(spot.x, roots.up.w, spot.y)));
 }
 
+fn saltInlandAt(spot: vec2f) -> f32 {
+  return saltInland(normalize(vec3f(spot.x, roots.up.w, spot.y)));
+}
+
 fn underBeing(local: vec3f) -> f32 {
   let apart = local - roots.being.xyz;
   return 1.0 - 0.55 * exp(-dot(apart.xz, apart.xz) * 7.0) * (1.0 - smoothstep(0.0, 1.4, abs(apart.y)));
@@ -314,21 +324,8 @@ fn stoneVertex(@location(0) at: vec3f, @location(1) normal: vec4f) -> StoneOut {
   return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, at, normal.xyz, normal.w * 0.5 + 0.5);
 }
 
-fn saltRidge(spot: vec2f, away: f32) -> f32 {
-  let at = spot / ${f(ROOTS_LOOK.salt.plate)};
-  let cell = floor(at);
-  var nearest = vec2f(9.0);
-  for (var row = -1; row <= 1; row++) {
-    for (var column = -1; column <= 1; column++) {
-      let there = cell + vec2f(f32(column), f32(row));
-      let own = fract(sin(vec2f(dot(there, vec2f(12.71, 31.17)), dot(there, vec2f(26.95, 18.33)))) * 4375.85);
-      let metres = distance(at, there + 0.15 + 0.7 * own);
-      nearest = select(vec2f(nearest.x, min(nearest.y, metres)), vec2f(metres, nearest.x), metres < nearest.x);
-    }
-  }
-  return (1.0 - smoothstep(0.0, ${f(ROOTS_LOOK.salt.ridge)} + away * 0.004, nearest.y - nearest.x)) * (1.0 - smoothstep(20.0, ${f(ROOTS_LOOK.salt.seams)}, away));
-}
-
+${SALT_GROUND_WGSL}
+${SALT_MARK_WGSL}
 fn fibresAt(p: vec3f, close: f32) -> f32 {
   let twist = (grainAt(p * vec3f(0.021, 0.034, 0.021)) - 0.5) * 7.0;
   let q = vec3f(p.x + twist, p.y, p.z - twist);
@@ -375,6 +372,10 @@ fn carvedWall(local: vec3f, smoothed: vec3f, away: f32, open: f32, daylight: vec
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
+  let way = normalize(vec3f(in.local.x, roots.up.w, in.local.z));
+  let spot = saltPlace(way);
+  let overX = dpdx(spot);
+  let overY = dpdy(spot);
   let smoothed = normalize(in.normal);
   if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || groundHidesBeing(in.local, smoothed, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
@@ -396,16 +397,23 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     n = normalize(smoothed - (slope - smoothed * dot(slope, smoothed)) / e * ${f(ROOTS_LOOK.wood.relief)} * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
   }
   let ragged = (relief - 1.1) * 0.34;
-  let salt = smoothstep(0.35, 0.65, saltAt(in.local.xz) + (grainAt(in.local * 0.11) - 0.5) * 0.3) * smoothstep(${f(GORGE.rim - 6)}, ${f(GORGE.rim - 2.5)}, in.local.y);
-  let green = (1.0 - salt) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
+  let onTop = smoothstep(${f(GORGE.rim - 6)}, ${f(GORGE.rim - 2.5)}, in.local.y) * smoothstep(0.6, 0.85, smoothed.y);
+  var fringe = FringeGround(vec3f(0.0), vec2f(0.0), 0.0, 1.0, 0.0, 0.0);
+  if (onTop > 0.0) {
+    fringe = fringeGroundAt(spot, saltShoreAt(way), overX, overY, away, roots.sunWay.xyz);
+    n = normalize(mix(n, normalize(smoothed - SALT_AHEAD * fringe.slope.x - SALT_ASIDE * fringe.slope.y), fringe.share * onTop));
+  }
+  let bared = fringe.share * onTop;
+  let salt = fringe.salt * onTop;
+  let green = (1.0 - bared) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
   let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
   let speckle = (grainAt(in.local * 0.9) * 0.5 + grainAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
   let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grainAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
   let plants = turfAt(in.local, level, speckle);
-  let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
+  let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), fringe.paint, bared);
   let underCrowns = skyLeft(in.local);
   let lit = (litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w) * underCrowns;
-  let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt);
+  let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt) * mix(1.0, fringe.shade, onTop);
   let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
   let carved = carvedShare(in.local);
   var outside = aboveGround;
@@ -416,10 +424,11 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let room = roomAt(in.local);
   if (room.which < 0) {
     let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
-    let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * green * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
+    let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
     let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
-    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), turf * meadowShade(in.world), sunAt(in.local) * in.open * in.open, underCrowns, metresPerPixel);
-    return vec4f(mix(outside, meadow, asMeadow) + paint * flame * lampOn(in.local, n), 1.0);
+    let floor = mix(turf, fringe.paint, bared);
+    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), floor * meadowShade(in.world), sunAt(in.local) * in.open * in.open, underCrowns, metresPerPixel);
+    return vec4f(mix(outside, meadow, asMeadow) + paint * flame * lampOn(in.local, n), saltMarked(fringe.relief * onTop));
   }
   let own = roomPainted(room, in.local, smoothed);
   let kept = own.color * (flame * lampOn(in.local, own.normal) + litByMist(own.normal, in.open) * 0.12 + 0.02) * underBeing(in.local) + own.glow;
@@ -450,7 +459,7 @@ const JUNGLE_GRASS_LIGHT: GrassLight = {
   glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * greatShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
   day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y)`,
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}`,
-  painted: `mix(${CAVE_BLADE} * in.glow, lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y), in.day)`,
+  painted: `mix(${CAVE_BLADE} * in.glow, mix(lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y), strawPaint(in.local, normalize(in.side), in.tone.x, in.tone.y), in.dry), in.day)`,
 };
 
 const grassWgsl = (salt: string, { glow, day, painting, painted }: GrassLight): string => `
@@ -478,6 +487,7 @@ struct BladeOut {
   @location(3) @interpolate(flat) day: f32,
   @location(4) local: vec3f,
   @location(5) side: vec3f,
+  @location(6) dry: f32,
 }
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
@@ -491,6 +501,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let side = vec3f(-way.z, 0.0, way.x);
   let own = fract(tuft.own.y + f32(blade) * 0.618);
   let away = distance(tuft.at.xyz, roots.eye.xyz);
+  let dry = (1.0 - ${offDryWgsl('saltInlandAt(tuft.at.xz)')}) * step(${f(GORGE.rim - GORGE.lip)}, tuft.at.y);
   let kept = grassKept(away);
   let shown = (1.0 - smoothstep(kept * 0.75, kept, tuft.own.w)) * (1.0 - smoothstep(${f(grass.seen * 0.7)}, ${f(grass.seen)}, away));
   let trodden = smoothstep(0.0, 1.0, length((tuft.at.xyz - ${vec3([PASS[0], PASS[1], PASS[2]])}) * vec3f(1.4, 0.6, 1.0)) / 7.0);
@@ -507,7 +518,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   if (shown > 0.0) {
     glow = ${glow};
   }
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), glow, ${day}, local, way);
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), glow, ${day}, local, way, dry);
 }
 
 @fragment
@@ -569,7 +580,7 @@ fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
 `;
 
 const landClosingWgsl = (beyond: PlanetPlan): string => `
-${bareLandWgsl(beyond, ROOTS_LOOK.salt.white)}
+${bareLandWgsl(beyond, SALT_GROUND.mean)}
 fn landClosing(direction: vec3f, metres: f32, isUnder: bool) -> vec4f {
   if (!isUnder || metres <= 0.0) {
     return vec4f(0.0);
@@ -672,7 +683,7 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let fill = roots.skyFill.rgb * mix(1.0, smoothstep(-0.2, 0.3, height), aloft);
   let dayHere = mix(1.0, smoothstep(-0.15, 0.25, height), aloft);
   let mist = mistToward(vec3f(0.0, 1.0, 0.0)) * dayHere;
-  let onSalt = ${vec3([...ROOTS_LOOK.salt.white])} * (0.5 * roots.across.w * dayHere + sunHere * ${f(ROOTS_LOOK.sun.onSalt)} + fill * 0.5);
+  let onSalt = ${vec3([...SALT_GROUND.mean])} * (0.5 * roots.across.w * dayHere + sunHere * ${f(ROOTS_LOOK.sun.onSalt)} + fill * 0.5);
   var color = mix(wood * (mist * 1.6 + sunHere * 0.7 + fill), onSalt, salt);
   if (aloft > 0.0) {
     let glows = (smoothstep(0.03, 0.0, abs(patches - 0.52)) * 0.5 + smoothstep(0.6, 0.72, billows(place * 23.0))) * smoothstep(0.38, 0.6, broad) * (1.0 - salt);
@@ -864,11 +875,12 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
 
 ${beyond.recipe.isUninhabited === true ? NO_BELT_WGSL : BELT_WGSL}
 ${bridgeAirWgsl(beyond)}
+${SALT_MARK_WGSL}
 fn saltMirrored() -> f32 {
   return select(0.0, frame.mirror.z, abs(frame.mirror.y - FILM_RADIUS) < 0.01);
 }
 
-fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
+fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f, relief: f32) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
   let up = normalize(world);
@@ -876,7 +888,7 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   if (onLevel <= 0.0 || isBeing || isMirrored()) {
     return seen;
   }
-  let wet = onLevel * filmWet(saltFilmDeep(rootsWay(up)), 1.0);
+  let wet = onLevel * filmWet(saltFilmDeep(rootsWay(up)) - relief * ${f(SALT_GROUND.reliefMetres)}, 1.0);
   if (wet <= 0.0) {
     return seen;
   }
@@ -1009,13 +1021,13 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let isOpenSky = isSky && veils.film <= 0.0 && max(max(veils.mist, veils.sunken), haze.a) < 0.5;
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
   if (veils.film > 0.0) {
-    seen = mix(seen, overSalt(seen, world, local, direction), veils.film);
+    seen = mix(seen, overSalt(seen, world, local, direction, select(saltReliefFrom(scene.a), 0.0, isSky)), veils.film);
   }
   if (!isSky || toLand > 0.0) {
     seen = mix(seen * clouds.a + clouds.rgb, seen, aloft);
   }
   let belt = beltOver(direction, select(metres, 40000.0, isOpenSky), jitter);
-  return vec4f(seen * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
+  return vec4f(seen * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, saltUnmarked(scene.a));
 }
 
 @fragment

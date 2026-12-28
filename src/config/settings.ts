@@ -611,6 +611,8 @@ import { GROUND_MAP } from '../engine/world/ground-map.ts';
 import { SALT_FLAT } from '../engine/world/salt-flat.ts';
 import { MIRROR_SEEN } from '../engine/gpu/salt-mirror.ts';
 import { COAST } from '../engine/gpu/coast-bake.ts';
+import { SALT_FRINGE } from '../engine/world/salt-fringe.ts';
+import { SALT_GROUND } from '../engine/gpu/shaders/salt-ground.wgsl.ts';
 import { SALT_CRUST } from '../engine/gpu/shaders/salt-crust.wgsl.ts';
 import { SALT_MIRROR } from '../engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { MESA } from '../engine/world/mesas.ts';
@@ -2080,6 +2082,8 @@ export const SETTINGS = {
     PRISM,
     RENDER_SCALE,
     SALT_CRUST,
+    SALT_FRINGE,
+    SALT_GROUND,
     SALT_MIRROR,
     SANCTUARY_LIFE,
     SANCTUARY_LOOK,

@@ -22,10 +22,12 @@ fn saltPlace(direction: vec3f) -> vec2f {
 }
 `;
 
+export const SALT_SHADE_WGSL = `const SALT_SHADE = ${f(C.shade)};
+`;
+
 export const saltCrustWgsl = (recipe: Pick<PlanetRecipe, 'cover'>): string => `
 ${hasSaltLand(recipe) ? '' : PLACE_ON_FACE_WGSL}
-const SALT_SHADE = ${f(C.shade)};
-
+${SALT_SHADE_WGSL}
 fn plateMiddle(cell: vec2f) -> vec2f {
   let h = hash3(vec3i(vec2i(cell), 0), SEED + 340u);
   return cell + 0.5 + (vec2f(f32(h & 0xffffu), f32(h >> 16u)) / 65535.0 - 0.5) * ${f(C.jitter)};

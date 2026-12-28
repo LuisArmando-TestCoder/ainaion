@@ -191,6 +191,7 @@ export * from './script/diary-text.ts';
 export * from './roots/carving.ts';
 export * from './roots/rift.ts';
 export * from './roots/gorge.ts';
+export * from './salt-fringe.ts';
 export * from './roots/salar.ts';
 export * from './roots/jungle.ts';
 export * from './roots/jungle-trees.ts';

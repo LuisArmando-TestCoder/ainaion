@@ -1,4 +1,4 @@
-/** @central Walls of stone and pebbles that stand out of the ground without a single triangle more: `tilted` turns the normal by a height that is known only at the pixels, from how it changes to the next pixel (Mikkelsen 2010). `reliefWgsl` measures those heights for a planet that has cliffs or shores, before any pixel is thrown away, and a planet with neither gets nothing at all. */
+/** @central Walls of stone and pebbles that stand out of the ground without a single triangle more: `tilted` turns the normal by a height that is known only at the pixels, from how it changes to the next pixel (Mikkelsen 2010). `reliefWgsl` measures those heights for a planet that has cliffs or shores, before any pixel is thrown away, and a planet with neither gets nothing at all. `bare` says how much of a spot is stone: salt and cracked mud beside a salt flat lie over the pebbles, so none shows through them. */
 import type { PlanetRecipe } from '../../world/planet-recipe.ts';
 import { SHORE_WGSL } from '../../world/rivers/shore-look.ts';
 import { f } from './wgsl-values.ts';
@@ -40,4 +40,4 @@ ${cliffs ? `    if (wall * nearness > 0.0) {
 ` : '';
 };
 
-export const reliefTiltsWgsl = (recipe: Relief): string => (hasRelief(recipe) ? '  n = tilted(n, acrossX, acrossY, stoneRises * rock);\n' : '');
+export const reliefTiltsWgsl = (recipe: Relief, bare = 'rock'): string => (hasRelief(recipe) ? `  n = tilted(n, acrossX, acrossY, stoneRises * ${bare});\n` : '');

@@ -70,7 +70,7 @@ ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
 ${woodMistWgsl(plan)}
 ${declaredWgsl(woodsOpen ? [woodsOpen] : [], plan.seed)}
-${saltCoverWgsl(plan)}
+${saltCoverWgsl(plan, woodsOpen ? [woodsOpen] : [])}
 
 fn openCoast(p: vec3f) -> f32 {
   let coast = mistCoast(p);

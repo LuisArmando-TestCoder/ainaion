@@ -1,4 +1,4 @@
-/** @central Salt under a film of still water, for any planet: after the Salar de Uyuni in the rains. `saltLand` takes where the flat lies, how high its water stands and its measures, and gives the two twins a recipe needs, `level` for the land and `cover` for the salt, and `filmDeep`, the water over the bed. `inland` rises from 0 at the coast to 1 a given way behind it, for mountains that shall sink to the shore and not break off there. `from` holds only the part that reads salt and water from a distance to the shore, for whoever has that distance baked. The bed lies a finger under the water; towards the coast the salt rises out of it as a dry crust, and past that the land is given back to its own shape. The coast wanders by `wanders`, its edge is torn by `frays`, and `bays` move the whole coast in and out, land and all, which a wide flat needs to look like one. Measures are metres along the ground from the middle. */
+/** @central Salt under a film of still water, for any planet: after the Salar de Uyuni in the rains. `saltLand` takes where the flat lies, how high its water stands and its measures, and gives the two twins a recipe needs, `level` for the land and `cover` for the salt, and `filmDeep`, the water over the bed. `inland` rises from 0 at the coast to 1 a given way behind it, for mountains that shall sink to the shore and not break off there. `inlandMetres` counts the way from the ragged edge of the salt into the country, up to `fringe` metres, so that ground and plants can change by degrees. `from` holds only the part that reads salt and water from a distance to the shore, for whoever has that distance baked. The bed lies a finger under the water; towards the coast the salt rises out of it as a dry crust, and past that the land is given back to its own shape. The coast wanders by `wanders`, its edge is torn by `frays`, and `bays` move the whole coast in and out, land and all, which a wide flat needs to look like one. Measures are metres along the ground from the middle. */
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, type Reading, type Reshape, twin } from './planet-recipe.ts';
@@ -28,6 +28,7 @@ export interface SaltMeasures {
   readonly frayMetres: number;
   readonly bays?: readonly Bay[];
   readonly mouths?: { readonly banksEnd: readonly [number, number]; readonly bedFills: readonly [number, number] };
+  readonly fringe?: number;
 }
 
 export interface SaltWater {
@@ -41,6 +42,8 @@ export interface SaltLand {
   readonly cover: Reading;
   readonly filmDeep: Reading;
   readonly inland: (over: number) => Reading;
+  readonly inlandMetres: (direction: Vec3) => number;
+  readonly inlandReading: (called: string, shareAt: (metres: number) => number, wgsl: (metres: string) => string) => Reading;
   readonly metresFrom: (direction: Vec3) => number;
   readonly across: number;
   readonly saltEnds: number;
@@ -57,7 +60,7 @@ const SALT_ON = 'saltOn';
 
 export const hasSaltLand = ({ cover }: Pick<PlanetRecipe, 'cover'>): boolean => cover.salt.some(({ called }) => called === SALT_ON);
 
-export const saltCoverWgsl = ({ recipe, seed }: PlanetPlan): string => `${declaredWgsl(recipe.cover.salt, seed)}${hasSaltLand(recipe) ? '' : `
+export const saltCoverWgsl = ({ recipe, seed }: PlanetPlan, already: readonly Reading[] = []): string => `${declaredWgsl(recipe.cover.salt, seed, already)}${hasSaltLand(recipe) ? '' : `
 fn ${SALT_ON}(direction: vec3f) -> f32 {
   return ${mostOfWgsl(recipe.cover.salt, 'direction')};
 }
@@ -66,10 +69,11 @@ fn ${SALT_ON}(direction: vec3f) -> f32 {
 export const metresOver = (radius: number, a: Vec3, b: Vec3): number => 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))) * radius;
 
 export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water: SaltWater): SaltLand {
-  const { bays = [] } = S;
+  const { bays = [], fringe = 0 } = S;
+  const furthest = Math.max(S.reach, S.saltEnds + fringe);
   const bed = water.level - S.filmDeep;
   const sways = S.wanders + bays.reduce((sum, { by }) => sum + by, 0);
-  const reaches = Math.cos((S.reach + sways) / water.radius);
+  const reaches = Math.cos((furthest + sways) / water.radius);
   const deepWithin = Math.cos(Math.max(0, S.filmTo - sways - S.frays) / water.radius);
   const isDeep = (direction: Vec3): boolean => dot(direction, up) > deepWithin;
   const isFar = (direction: Vec3): boolean => dot(direction, up) < reaches;
@@ -102,6 +106,12 @@ export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water:
     const frayed = inBays(metresFrom(direction), x, y) + shoreAt(x, y) + S.frays * gradientNoise3(x / S.frayMetres, y / S.frayMetres, 1.5, SALT + 1);
     return 1 - smoothstep(S.saltEnds, S.saltEnds + S.softensOver, frayed);
   };
+  const inlandMetres = (direction: Vec3): number => {
+    if (isFar(direction)) return fringe;
+    const [x, y] = placeOf(direction);
+    const frayed = inBays(metresFrom(direction), x, y) + shoreAt(x, y) + S.frays * gradientNoise3(x / S.frayMetres, y / S.frayMetres, 1.5, SALT + 1);
+    return Math.min(fringe, frayed - S.saltEnds);
+  };
   const deepOn = (direction: Vec3): number => {
     if (isFar(direction)) return 0;
     if (isDeep(direction)) return S.filmDeep;
@@ -110,8 +120,11 @@ export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water:
   };
 
   const from = `
+const SALT_FRINGE = ${f(fringe)};
 const SALT_UP = ${vector(up)};
 const SALT_RADIUS = ${f(water.radius)};
+const SALT_AHEAD = ${vector(ahead)};
+const SALT_ASIDE = ${vector(aside)};
 
 fn saltPlace(direction: vec3f) -> vec2f {
   return vec2f(dot(direction, ${vector(ahead)}), dot(direction, ${vector(aside)})) * SALT_RADIUS;
@@ -130,8 +143,16 @@ fn saltBedFrom(shored: f32) -> f32 {
   return ${f(bed)} + ${f(S.filmDeep + S.crustRises)} * smoothstep(${f(S.filmTo)}, ${f(S.crustFrom)}, shored);
 }
 
+fn saltWaterFrom(shored: f32) -> f32 {
+  return ${f(water.level)} - saltBedFrom(shored);
+}
+
 fn saltFilmFrom(shored: f32) -> f32 {
-  return max(${f(water.level)} - saltBedFrom(shored), 0.0);
+  return max(saltWaterFrom(shored), 0.0);
+}
+
+fn saltInlandFrom(frayed: f32) -> f32 {
+  return min(frayed - ${f(S.saltEnds)}, SALT_FRINGE);
 }
 
 fn saltFrom(frayed: f32) -> f32 {
@@ -172,6 +193,23 @@ fn saltOn(direction: vec3f) -> f32 {
   return saltFrom(saltMetres(direction, place) + saltShore(place) + saltFrays(place));
 }
 
+fn saltInland(direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return SALT_FRINGE;
+  }
+  let place = saltPlace(direction);
+  return saltInlandFrom(saltMetres(direction, place) + saltShore(place) + saltFrays(place));
+}
+
+fn saltShoreAt(direction: vec3f) -> vec2f {
+  if (!isBySalt(direction)) {
+    return vec2f(SALT_FRINGE, -1.0);
+  }
+  let place = saltPlace(direction);
+  let shored = saltMetres(direction, place) + saltShore(place);
+  return vec2f(saltInlandFrom(shored + saltFrays(place)), saltWaterFrom(shored));
+}
+
 fn saltFilmDeep(direction: vec3f) -> f32 {
   if (!isBySalt(direction)) {
     return 0.0;
@@ -198,5 +236,10 @@ fn inlandOfSalt(direction: vec3f) -> f32 {
   return smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds)} + ${f(over)}, saltMetres(direction, saltPlace(direction)));
 }
 `, [level]);
-  return { level, openMouths, inland, cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
+  const inlandReading: SaltLand['inlandReading'] = (called, shareAt, written) => twin(called, (direction) => shareAt(inlandMetres(direction)), () => `
+fn ${called}(direction: vec3f) -> f32 {
+  return ${written('saltInland(direction)')};
+}
+`, [level]);
+  return { level, openMouths, inland, inlandMetres, inlandReading, cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (furthest + sways), saltEnds: S.saltEnds, wgsl, from };
 }

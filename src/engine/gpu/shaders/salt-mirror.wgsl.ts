@@ -6,6 +6,7 @@ import { commonWgsl } from './common.wgsl.ts';
 import { LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL } from './sea-surface.wgsl.ts';
+import { SALT_GROUND, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const SALT_MIRROR = {
@@ -125,6 +126,7 @@ ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
 ${RINGS_WGSL}
 ${FILM_WGSL}
+${SALT_MARK_WGSL}
 ${mirroredRayWgsl('SEA_RADIUS')}
 
 @fragment
@@ -156,7 +158,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let n = normalize(up - rings.slope * ${f(M.ringStrength)});
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(M.liftsOffSalt)} - dot(mirrored, up), 0.0));
-  let wet = salt * filmWet(limit - surface, max(-dot(direction, up), 0.0)) * frame.mirror.z;
+  let relief = saltReliefFrom(textureLoad(sceneColor, pixel, 0).a) * ${f(SALT_GROUND.reliefMetres)};
+  let wet = salt * filmWet((limit - surface) * max(-dot(direction, up), 0.0) - relief, 1.0) * frame.mirror.z;
   let share = wet * filmShare(max(-dot(direction, n), 0.0));
   let sky = skyAt(pixel, surface);
   let inked = max(frame.midnightDark.w, frame.ember.w);
