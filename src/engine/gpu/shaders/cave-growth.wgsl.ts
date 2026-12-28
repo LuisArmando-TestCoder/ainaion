@@ -1,8 +1,7 @@
-/** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. Jellies and moths follow a path worked out from the time alone, and make room for the being. A newt stands on its own feet: life/newts.ts says where its spine and the joints of its legs are, and the skin is laid along them here. */
+/** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. A moth follows a path worked out from the time alone and makes room for the being. Where a medusa is, and how its arms trail, world/cave/cave-medusas.ts says. A newt stands on its own feet: life/newts.ts says where its spine and the joints of its legs are, and the skin is laid along them here. */
 import { NEWT, NEWT_ROW_VECTORS } from '../../life/newts.ts';
 import { NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
-import { MEDUSA_SWIRL } from '../../world/cave/medusa-tower.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CAVE_LIGHT } from './cave-light.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
@@ -23,44 +22,35 @@ struct CreatureRow {
   kind: vec4f,
 }
 
-struct Swirl {
-  turned: f32,
-  share: f32,
-}
-
-fn swirlOf(row: CreatureRow) -> Swirl {
-  let since = max(cave.swirl.w - max(row.home.y - cave.swirl.y, 0.0) / ${f(MEDUSA_SWIRL.spreads)}, 0.0);
-  let begun = min(since / ${f(MEDUSA_SWIRL.gathers)}, 1.0);
-  let turned = ${f(MEDUSA_SWIRL.gathers)} * begun * begun * begun * (1.0 - 0.5 * begun) + max(since - ${f(MEDUSA_SWIRL.gathers)}, 0.0);
-  return Swirl(turned * ${f(MEDUSA_SWIRL.perSecond)} * row.kind.z, begun * begun * (3.0 - 2.0 * begun));
-}
-
-fn swirled(row: CreatureRow, at: vec3f) -> vec3f {
-  if (row.kind.z == 0.0 || cave.swirl.w <= 0.0) {
-    return at;
-  }
-  let swirl = swirlOf(row);
-  let c = cos(swirl.turned);
-  let s = sin(swirl.turned);
-  let start = at.xz - cave.swirl.xz;
-  let round = vec2f(start.x * c - start.y * s, start.x * s + start.y * c);
-  let wave = sin(2.0 * atan2(round.y, round.x)) * ${f(MEDUSA_SWIRL.wave)} * swirl.share;
-  return vec3f(cave.swirl.x + round.x, at.y + wave, cave.swirl.z + round.y);
+struct MedusaRow {
+  at: vec3f,
+  looksX: f32,
+  trail: vec3f,
+  looksZ: f32,
 }
 
 fn creaturePath(row: CreatureRow, seconds: f32) -> vec3f {
   let phase = row.habit.z * 6.2832;
   let roams = row.habit.x;
   let pace = row.habit.y;
-  let kind = row.kind.x;
-  let t = seconds * pace * select(0.42, 0.11, kind == ${creature('jelly')}) + phase * 3.0;
-  let bob = select(0.5 * sin(t * 2.3), 0.55 * sin(t * 1.3), kind == ${creature('jelly')});
-  return swirled(row, row.home.xyz + vec3f(sin(t) + 0.35 * sin(t * 2.7 + phase), bob, cos(t * 0.83 + phase) + 0.3 * cos(t * 2.1)) * vec3f(roams * 0.7, 1.0, roams * 0.7));
+  let t = seconds * pace * 0.42 + phase * 3.0;
+  return row.home.xyz + vec3f(sin(t) + 0.35 * sin(t * 2.7 + phase), 0.5 * sin(t * 2.3), cos(t * 0.83 + phase) + 0.3 * cos(t * 2.1)) * vec3f(roams * 0.7, 1.0, roams * 0.7);
+}
+
+fn creatureLooks(row: CreatureRow, seconds: f32) -> vec2f {
+  if (row.kind.x == ${creature('jelly')}) {
+    let medusa = caveMedusas[u32(row.kind.y)];
+    return vec2f(medusa.looksX, medusa.looksZ);
+  }
+  return (creaturePath(row, seconds + 0.25) - creaturePath(row, seconds - 0.05)).xz;
 }
 
 fn creatureAt(row: CreatureRow, seconds: f32) -> vec3f {
   if (row.kind.x == ${creature('newt')}) {
     return newtJoints[u32(row.kind.y) * ${NEWT_ROW_VECTORS}u + 4u].xyz;
+  }
+  if (row.kind.x == ${creature('jelly')}) {
+    return caveMedusas[u32(row.kind.y)].at;
   }
   let at = creaturePath(row, seconds);
   let start = at - (cave.being.xyz + vec3f(0.0, 1.0, 0.0));
@@ -86,6 +76,7 @@ ${CREATURE_PATH_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<PlantRow>;
 @group(1) @binding(1) var<storage, read> creatures: array<CreatureRow>;
 @group(1) @binding(2) var<storage, read> newtJoints: array<vec4f>;
+@group(1) @binding(3) var<storage, read> caveMedusas: array<MedusaRow>;
 
 struct GrowthIn {
   @location(0) at: vec3f,
@@ -208,9 +199,8 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec4f(in.own.x * ripple, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
   }
   let at = creatureAt(row, seconds);
-  let next = creaturePath(row, seconds + 0.25);
-  let heading = next - creaturePath(row, seconds - 0.05);
-  let turn = atan2(heading.x, heading.z);
+  let heading = creatureLooks(row, seconds);
+  let turn = atan2(heading.x, heading.y);
   let wave = seconds * row.habit.y + row.habit.z * 6.2832;
   var body = in.at;
   let glow = in.own.x;
@@ -226,10 +216,8 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     body.x *= mix(1.0, cos(flap), step(0.04, reach));
   }
   var local = at + turnedBy(body, turn) * size;
-  if (row.kind.z > 0.0) {
-    let start = at.xz - cave.swirl.xz;
-    let behind = vec3f(start.y, 0.0, -start.x) / max(length(start), 0.1);
-    local += behind * swirlOf(row).share * in.own.y * in.own.y * size * ${f(MEDUSA_SWIRL.trails)};
+  if (kind == ${creature('jelly')}) {
+    local += caveMedusas[u32(row.kind.y)].trail * in.own.y * in.own.y;
   }
   let world = caveWorld(local);
   return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, turnedBy(in.normal, turn), vec4f(glow, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);

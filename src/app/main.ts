@@ -14,7 +14,7 @@ import { cardAnswers, createGpuContext, type FrameView, type PassName, type Rend
 import { BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { type Noise, carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
-import { type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, TOWNS, besideOther, NO_BRIDGES, listenToRivers, bookHome, clueOnRoot, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, layTrunks, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK } from '../engine/world/index.ts';
+import { type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, TOWNS, besideOther, NO_BRIDGES, listenToRivers, bookHome, clueOnRoot, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, layTrunks, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -339,6 +339,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;
   let newtsGlide: InBetween | undefined;
+  let caveMedusas: CaveMedusas | undefined;
+  let caveMedusasGlide: InBetween | undefined;
   const book = createFloatingBook(bookHome(caveShape), seed);
   const bookGlide = createInBetween(BOOK_ROW.floats, BOOK_GLIDES.floating);
   const dug = createDugVolume();
@@ -352,6 +354,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     highland.raise();
     newts = createNewts(load.dens, { radius: CAVE_SPACE.radius, worldOf: caveRoom.worldOf, localOf: caveRoom.localOf });
     newtsGlide = createInBetween(newts.rows().length, { stride: NEWT_ROW_FLOATS, farthestMove: 0.5 });
+    caveMedusas = createCaveMedusas(load.medusas, caveShape);
+    caveMedusasGlide = createInBetween(caveMedusas.rows().length, { stride: CAVE_MEDUSA_ROW.floats, farthestMove: 0.5 });
     volume.forget();
   });
   let rootsLoading: Promise<void> | undefined;
@@ -1158,6 +1162,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     newts?.step(caveRoom.localOf(beside), seconds);
     batPlay.step(simulation.walker(), !simulation.seating.isSeated() && !simulation.gliding.isFlying(), seconds);
     noteLittleFriend();
+    caveMedusas?.step(caverns.holds(beside) ? caveRoom.localOf(beside) : undefined, simulation.seconds(), medusasStirredAt === undefined ? 0 : simulation.seconds() - medusasStirredAt, seconds);
     if (caverns.holds(beside)) book.step(caveRoom.localOf(beside), seconds);
     shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
     visit.step(surface(), simulation.seconds());
@@ -1266,7 +1271,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let chapterKept = '';
   const keepLife = (): Moment => {
     const headingKept = heading;
-    const restores = [simulation, wendigo, herd, shoal, visit, skyFlock, giants, nightwings, littleGiant, view, batPlay, book, ...(newts ? [newts] : [])].map((each) => each.keep());
+    const restores = [simulation, wendigo, herd, shoal, visit, skyFlock, giants, nightwings, littleGiant, view, batPlay, book, ...(newts ? [newts] : []), ...(caveMedusas ? [caveMedusas] : [])].map((each) => each.keep());
     return {
       seconds: simulation.seconds(),
       restore: () => {
@@ -1412,6 +1417,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const rows = newts?.rows();
     return rows && newtsGlide?.mix(rows, rows.length / NEWT_ROW_FLOATS, stepped, blend);
   };
+  const caveMedusasShown = (): Float32Array | undefined => {
+    const stepped = simulation.seconds();
+    const rows = caveMedusas?.rows();
+    return rows && caveMedusasGlide?.mix(rows, rows.length / CAVE_MEDUSA_ROW.floats, stepped, blend);
+  };
   const heldBookShown = (): Float32Array => {
     const stepped = simulation.seconds();
     const isInCaves = caverns.holds(simulation.walker().position);
@@ -1435,7 +1445,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), clues: clues.stones(), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), medusasStirredAt, drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
+    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), clues: clues.stones(), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1534,7 +1544,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       camera.snap();
     },
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
-    caves: () => (caverns.isOpen() ? { newts: newts?.middles() ?? [], bats: batPlay.each().map((bat) => ({ at: placeOf(bat), aim: bat.aim })), foot: caveRoom.foot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL, hall: underBook } : undefined),
+    caves: () => (caverns.isOpen() ? { newts: newts?.middles() ?? [], medusas: caveMedusas?.places() ?? [], bats: batPlay.each().map((bat) => ({ at: placeOf(bat), aim: bat.aim })), foot: caveRoom.foot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL, hall: underBook } : undefined),
     roots: () => ({ foot: rootsRoom.riftFoot, up: rootsRoom.up, across: rootsRoom.across, inward: rootsRoom.inward, radius: ROOT_SPACE.radius, isOpen: farLands.isReady('voluna'), open: openRoots }),
     sounds: () => sound.output,
     rests: () => restingPlacesOf(temple),

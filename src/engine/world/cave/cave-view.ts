@@ -22,7 +22,6 @@ export interface CavePools {
 export interface CaveView {
   readonly space: CaveSpace;
   readonly gallery: Spot;
-  readonly swirlsRound: Spot;
   readonly pools: readonly CavePools[];
   readonly seenFrom: (eye: Vec3, being: Vec3) => CaveSeen | undefined;
 }
@@ -46,7 +45,6 @@ export function createCaveView(space: CaveSpace, shape: CaveShape): CaveView {
   return {
     space,
     gallery: plan.gallery,
-    swirlsRound: plan.places.at(-1)!.at,
     pools,
     seenFrom: (eye, being) => {
       if (!space.holds(eye)) return undefined;

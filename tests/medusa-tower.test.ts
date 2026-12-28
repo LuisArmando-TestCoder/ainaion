@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { smoothstep } from '../src/engine/math/index.ts';
-import { BOOK_CHAPTERS, type CaveCreature, LITTLE_ONES_ROOM, MEDUSA_SWIRL, MEDUSA_TOWER, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, WALL_MESSAGES, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK_CHAPTERS, type CaveCreature, LITTLE_ONES_ROOM, MEDUSA_SWIRL, MEDUSA_TOWER, medusaDriftsAt, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, WALL_MESSAGES, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const middle = shape.plan.places.at(-1)!.at;
@@ -10,15 +10,7 @@ const phrases = TOWER_PHRASES.flat();
 const signs = writeOnWalls(shape);
 const written = phrases.map((message) => ({ message, own: signs.filter((sign) => sign.message === message) }));
 
-function placeAt({ home, roams, pace, phase, swirls }: CaveCreature, seconds: number, sinceTaken: number): Spot {
-  const turn = phase * 2 * Math.PI;
-  const t = seconds * pace * 0.11 + turn * 3;
-  const [x, z] = [home[0] - middle[0] + (Math.sin(t) + 0.35 * Math.sin(t * 2.7 + turn)) * roams * 0.7, home[2] - middle[2] + (Math.cos(t * 0.83 + turn) + 0.3 * Math.cos(t * 2.1)) * roams * 0.7];
-  const { turned, share } = swirlOf(sinceTaken, home[1] - middle[1]);
-  const angle = Math.atan2(z, x) + turned * swirls!.pace;
-  const orbit = Math.hypot(x, z);
-  return [middle[0] + Math.cos(angle) * orbit, home[1] + 0.55 * Math.sin(t * 1.3) + Math.sin(2 * angle) * MEDUSA_SWIRL.wave * share, middle[2] + Math.sin(angle) * orbit];
-}
+const placeAt = (medusa: CaveCreature, seconds: number, secondsSince: number): Spot => medusaDriftsAt(medusa, seconds, { middle, secondsSince });
 
 test('every phrase on the walls of the last cave stands word for word in the book', () => {
   const told = BOOK_CHAPTERS.flatMap(({ title, paragraphs }) => [title, ...paragraphs]).join('\n').toLowerCase();

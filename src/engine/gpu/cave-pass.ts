@@ -3,6 +3,7 @@ import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createCaveMeadowPass } from './cave-meadow-pass.ts';
 import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { CAVE_MEDUSA_ROW } from '../world/cave/cave-medusas.ts';
 import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
 import { caveGrowths, creatureBody } from '../mesh/cave/cave-growth.ts';
 import { shareCorners } from '../mesh/cave/shared-corners.ts';
@@ -57,6 +58,7 @@ interface Skin {
   readonly plants: CaveLoad['plants']['runs'];
   readonly creatures: CaveLoad['creatures']['runs'];
   readonly newts: GPUBuffer;
+  readonly medusas: GPUBuffer;
   readonly torches: Float32Array;
   readonly life: GPUBindGroup;
   readonly lights: GPUBindGroup;
@@ -108,7 +110,6 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('gallery', [...gallery, 0]);
   const meadow = createCaveMeadowPass(device, world, space);
-  const swirlsRound = cave.swirlsRound;
 
   const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const smooth = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear' });
@@ -128,7 +129,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }] });
   const caveGroup = groupOf(world.frame, frame);
   const mirrorGroup = groupOf(mirror.frame, mirrorCave);
-  const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
+  const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2, 3].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
   const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }] });
   const galleryLayout = device.createBindGroupLayout({
     label: 'gallery',
@@ -283,12 +284,13 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   return {
     isFilled: () => skin !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ rock: { vertices, triangles, tiles }, meadow: sown, plants: grown, creatures: living, torches, dens, ...written }) => {
+    fill: ({ rock: { vertices, triangles, tiles }, meadow: sown, plants: grown, creatures: living, medusas: drifting, torches, dens, ...written }) => {
       script.open(written);
       meadow.fill(sown);
       const newts = device.createBuffer({ label: 'cave newts', size: Math.max(1, dens.homes.length / DEN_HOME_FLOATS) * NEWT_ROW_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      const medusas = device.createBuffer({ label: 'cave medusas', size: Math.max(1, drifting.length) * CAVE_MEDUSA_ROW.floats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       const rows = [grown.rows, living.rows, torches].map((row, index) => filled(['cave plants', 'cave creatures', 'cave torches'][index]!, row, GPUBufferUsage.STORAGE)) as [GPUBuffer, GPUBuffer, GPUBuffer];
-      const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }, { binding: 2, resource: { buffer: newts } }] });
+      const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }, { binding: 2, resource: { buffer: newts } }, { binding: 3, resource: { buffer: medusas } }] });
       skin = {
         vertices: filled('cave rock', vertices, GPUBufferUsage.VERTEX),
         indices: filled('cave rock', triangles, GPUBufferUsage.INDEX),
@@ -296,6 +298,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         plants: grown.runs,
         creatures: living.runs,
         newts,
+        medusas,
         torches,
         life: pairOf(rows[0], rows[1]),
         lights: pairOf(rows[2], rows[1]),
@@ -316,7 +319,6 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
       put('film', [seen.pool?.isFilm ? 1 : 0, 0, 0, 0]);
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
-      put('swirl', [...swirlsRound, view.medusasStirredAt === undefined ? 0 : Math.max(0, view.seconds - view.medusasStirredAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...light, ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
@@ -324,6 +326,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
       bats.look(view.bats);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
+      if (skin && view.caveMedusas) device.queue.writeBuffer(skin.medusas, 0, view.caveMedusas as Float32Array<ArrayBuffer>);
     },
     drawSolids: (pass, view, seen) => {
       if (!skin) return 0;

@@ -20,7 +20,6 @@ export const CAVE_FRAME = defineStruct('CaveFrame', [
   { name: 'air', type: 'vec4f' },
   { name: 'day', type: 'vec4f' },
   { name: 'gallery', type: 'vec4f' },
-  { name: 'swirl', type: 'vec4f' },
 ]);
 
 export const CAVE_COMMON_WGSL = `

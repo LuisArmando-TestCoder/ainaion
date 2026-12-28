@@ -365,6 +365,9 @@ import {
   MEDUSA_SWIRL,
   MEDUSA_TOWER,
 } from '../engine/world/cave/medusa-tower.ts';
+import { MEDUSA_DRIFT } from '../engine/world/cave/medusa-path.ts';
+import { MEDUSA_PARTING } from '../engine/world/cave/medusa-parting.ts';
+import { CAVE_MEDUSA_ROW } from '../engine/world/cave/cave-medusas.ts';
 import { KNIT } from '../engine/world/script/knit.ts';
 import { PAINT } from '../engine/world/script/ink-field.ts';
 import { RIBBON } from '../engine/world/script/strands.ts';
@@ -1757,6 +1760,7 @@ export const SETTINGS = {
     CAVE_LAWN,
     CAVE_LIGHT,
     CAVE_MEADOW,
+    CAVE_MEDUSA_ROW,
     CAVE_MESH,
     CAVE_MIRROR,
     CAVE_MOSS,
@@ -1780,6 +1784,8 @@ export const SETTINGS = {
     HALL_ECHO,
     HOLLOWS,
     LITTLE_ONES_ROOM,
+    MEDUSA_DRIFT,
+    MEDUSA_PARTING,
     MEDUSA_SWIRL,
     MEDUSA_TOWER,
     MOSS_IN,
@@ -2332,6 +2338,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'TRANSOM',
   'TREE_COILS',
   'UNMOVED',
+  'UNPARTED',
   'UNSHIELDED',
   'UPRIGHT',
   'VIEW_PICTURES',

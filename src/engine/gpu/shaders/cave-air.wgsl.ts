@@ -237,6 +237,7 @@ ${CREATURE_PATH_WGSL}
 @group(2) @binding(0) var<storage, read> torches: array<TorchRow>;
 @group(2) @binding(1) var<storage, read> creatures: array<CreatureRow>;
 @group(2) @binding(2) var<storage, read> newtJoints: array<vec4f>;
+@group(2) @binding(3) var<storage, read> caveMedusas: array<MedusaRow>;
 
 struct HaloOut {
   @builtin(position) clip: vec4f,
