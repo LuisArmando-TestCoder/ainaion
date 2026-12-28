@@ -54,6 +54,7 @@ import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { VIEW_BRUSH } from '../engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
 import { ROOT_LOAD } from '../engine/mesh/roots/root-load.ts';
+import { WHOLE_STONE } from '../engine/mesh/roots/whole-or-afar.ts';
 import {
   FAR_SKIN,
   ROOT_MESH,
@@ -2121,6 +2122,7 @@ export const SETTINGS = {
     VOLUNA_SKY,
     VOLUNA_SUN,
     VOLUNA_TERRAIN,
+    WHOLE_STONE,
     WOODS_BEYOND,
   },
   thickets: {

@@ -7,6 +7,7 @@ import { createFloatingDrawer } from './floating-drawer.ts';
 import { createRootFlowers } from './root-flowers.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
+import { stoneDrawnFrom } from '../mesh/roots/whole-or-afar.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
 import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -14,7 +15,6 @@ import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { SKY_FRAME } from '../world/sky.ts';
 import { sunThroughAir } from '../world/sky-light.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
-import { GREAT_CAVE } from '../world/roots/great-cave.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { GORGE } from '../world/roots/gorge.ts';
 import { RIFT_SALT, SALAR } from '../world/roots/salar.ts';
@@ -22,7 +22,7 @@ import { GRADIENT_NOISE_WGSL } from '../world/world.wgsl.ts';
 import { createCoastPicture } from './coast-bake.ts';
 import { offMouth } from '../world/roots/rift-mouth.ts';
 import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
-import { inRift, isHiddenByHaze, sunkenIn } from '../world/roots/rift-haze.ts';
+import { inRift, isHiddenByHaze } from '../world/roots/rift-haze.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import { farShareAt } from '../world/roots/far-zone.ts';
@@ -59,7 +59,7 @@ import type { ShadeCaster } from './rock-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -219,9 +219,6 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let isInRift = false;
   let seenFrom: Spot = [0, 0, 0];
   let floatsSpores = false;
-  const { min: { 0: left, 2: front }, max } = ROOT_STONE.core;
-  const min = [left, GREAT_CAVE.box.min[1] - ROOTS_SEEN.seam, front];
-  const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
 
   return {
     isInhabited,
@@ -296,15 +293,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
       const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
-      const sunken = sunkenIn(eye);
-      const wholeUntil = (tile: Pick<RootTile, 'centre'>): number => {
-        const { clear, sunken: veiled } = isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole;
-        return clear + (veiled - clear) * sunken;
-      };
+      const { isWhole, isAfar } = stoneDrawnFrom(eye);
       const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), hiddenFromFar(eye)];
       const hides: HidesBall = (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
       const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isHiddenByHaze(eye, centre, radius) && !hides(centre, radius);
-      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && distanceBetween(tile.centre, eye) < wholeUntil(tile) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
+      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
       if (eye[1] - SALAR.level > SEEN_UNTIL) return 0;
@@ -324,7 +317,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
           triangles += tile.count / 3;
         }
       };
-      drawPieces(shown.afar, (tile) => distanceBetween(tile.centre, eye) >= wholeUntil(tile) - ROOTS_SEEN.afarLaps && isInSight(tile) && !isPainted(tile));
+      drawPieces(shown.afar, (tile) => isAfar(tile.centre) && isInSight(tile) && !isPainted(tile));
       drawPieces(shown.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
