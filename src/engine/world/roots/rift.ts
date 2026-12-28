@@ -8,6 +8,7 @@ export const RIFT = {
   leans: 0.3,
   jagged: 0.36,
   opensTo: 12,
+  sunk: -65,
   sill: { from: -5.7, to: -9.3, drops: 1 },
   noise: 733,
   ball: { onLand: -3.4, inRoots: 3.6 },

@@ -80,7 +80,7 @@ try {
   const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
   await stand(onLand(0, 0.2, RIFT.ball.onLand - BEFORE_BALL), 1);
   await walkInto('in', 'roots');
-  await stand(inRoots([0, 0.3, RIFT.ball.inRoots + BEFORE_BALL]), -1);
+  await stand(inRoots([0, RIFT.sunk + 0.3, RIFT.ball.inRoots + BEFORE_BALL]), -1);
   await walkInto('out', 'land');
   const [x, y, z] = planRoots().pass;
   await stand(inRoots([x, y + 0.4, z - 5]), 1);

@@ -12,9 +12,9 @@ import type { RestingPlace } from '../resting-places.ts';
 import { normalize, sub, tangentPart } from '../../math/vec3.ts';
 
 export const ROOMS = {
-  footprints: { from: 0.1, to: 0.15, side: -1, radius: 4.2, tall: 3.8 },
-  evenings: { from: 0.27, to: 0.325, side: -1, radius: 6.2, tall: 6.6 },
-  window: { from: 0.02, to: 0.06, side: -1, radius: 5, tall: 4.4, opening: { toward: 0.24, half: 2.4, tall: 3.5, sill: 0.42 } },
+  footprints: { from: 0.31, to: 0.35, side: -1, radius: 4.2, tall: 3.8 },
+  evenings: { from: 0.46, to: 0.505, side: -1, radius: 6.2, tall: 6.6 },
+  window: { from: 0.0155, to: 0.0465, side: -1, radius: 5, tall: 4.4, opening: { toward: 0.24, half: 2.4, tall: 3.5, sill: 0.42 } },
 } as const satisfies Record<string, HollowWish>;
 
 export const ROOM_THINGS = {

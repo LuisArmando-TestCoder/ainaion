@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { FAR_PLAIN, RIFT, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { chordIn } from '../src/engine/world/roots/chord.ts';
@@ -176,11 +176,11 @@ const sceneOf = (name, sun) => {
     const eye = spots[Math.floor((spots.length * Number(n)) / 4)];
     return { stand: add(eye, [0, -4, 0]), face: normalize([sun[0], 0, sun[2]]), eye: inRoots(eye), target: inRoots(add(eye, add(scale(normalize([sun[0], 0, sun[2]]), 10), [0, 2, 0]))) };
   }
-  if (kind === 'entry') return { stand: [0, 0.5, 9], face: [0, 0, 1] };
+  if (kind === 'entry') return { stand: [0, RIFT.sunk + 0.5, 9], face: [0, 0, 1] };
   if (kind === 'way') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a) }; }
   if (kind === 'free') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a), eye: inRoots(add(a, [0, 9, 0])), target: inRoots(add(add(a, [0, 6, 0]), sub(b, a))) }; }
   if (kind === 'climb') { const { points } = planRoots().climb; const i = Math.floor(Number(n) / 100 * (points.length - 2)); const [a, b] = [points[i].at, points[i + 1].at]; return { stand: add(a, [0, 5, 0]), face: sub(b, a) }; }
-  if (kind === 'macro') return { stand: [0, 0.5, 3], face: [0, 0, 1], eye: inRoots([32, 60, 40]), target: inRoots([0, -40, 118]) };
+  if (kind === 'macro') return { stand: [0, RIFT.sunk + 0.5, 3], face: [0, 0, 1], eye: inRoots([32, 60, 40]), target: inRoots([0, -40, 118]) };
   if (kind in WINDOW_VIEWS) {
     const { bench: { at, faces: [x, z] }, hollow: { door, heart }, away } = rooms.find(({ name: own }) => own === 'window');
     const { ahead } = carvingWallIn(rooms.find(({ name: own }) => own === 'window'));
@@ -211,7 +211,7 @@ const sceneOf = (name, sun) => {
     ][view];
     return { stand: add(stand, [0, 0.5, 0]), face: inTo, eye: inRoots(eye), target: inRoots(target) };
   }
-  if (kind === 'jove') return { stand: [0, 0.5, 14], face: [0.2, 0, 1], ...[
+  if (kind === 'jove') return { stand: [0, RIFT.sunk + 0.5, 14], face: [0.2, 0, 1], ...[
 { eye: inRoots([4, 13, 14]), target: inRoots([10, 24, 80]) },
     { eye: inRoots([-168, 205, -40]), target: inRoots([20, 40, 130]) },
     { eye: inRoots([10, 62, -40]), target: inRoots([0, 25, 200]) },
@@ -224,13 +224,13 @@ const sceneOf = (name, sun) => {
     const stand = [x, plainAt(x, z) + 0.6, z];
     return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12 + 2 * Math.max(0, high - 20) * 4), [0, high ? -2 : 3.2, 0]))) };
   }
-  if (kind === 'over') return { stand: [0, 0.5, 9], face: [0, 0, 1], ...[
+  if (kind === 'over') return { stand: [0, RIFT.sunk + 0.5, 9], face: [0, 0, 1], ...[
     { eye: inRoots([95, 260, -160]), target: inRoots([-10, 60, 60]) },
     { eye: inRoots([0, 430, -120]), target: inRoots([0, 100, 60]) },
     { eye: inRoots([260, 1100, -500]), target: inRoots([0, 150, 120]) },
     { eye: inRoots([300, 3400, -900]), target: inRoots([0, 150, 120]) },
   ][Number(n)] };
-  if (kind === 'above') return { stand: [0, 0.5, 9], face: [0, 0, 1], eye: inRoots([420, FAR_PLAIN + Number(n), -480]), target: inRoots([-40, FAR_PLAIN, 160]) };
+  if (kind === 'above') return { stand: [0, RIFT.sunk + 0.5, 9], face: [0, 0, 1], eye: inRoots([420, FAR_PLAIN + Number(n), -480]), target: inRoots([-40, FAR_PLAIN, 160]) };
   if (kind === 'rim') {
     const [x, z] = [[-520, 40], [520, 40], [-60, -560], [60, 860]][Number(n)];
     const out = [Math.sign(x) * (Math.abs(x) === 520), Math.sign(z) * (Math.abs(x) !== 520)];

@@ -133,7 +133,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const top = ground?.topUnder(x, z, level, reachFor(direction, standing));
     const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
     const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
-    return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? 0 : min[1]))) };
+    return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? RIFT.sunk : min[1]))) };
   };
 
   const shareInChord = (from: Vec3, to: Vec3): number => {

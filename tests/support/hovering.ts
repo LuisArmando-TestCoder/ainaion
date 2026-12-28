@@ -4,7 +4,7 @@ import type { Vec3 } from '../../src/engine/math/index.ts';
 import { ROOT_TUFT_FLOATS } from '../../src/engine/mesh/index.ts';
 import { footOf } from '../../src/engine/world/rooted.ts';
 
-export const JUDGED = { blades: 18, tufts: 1500, tiles: 14, tileMetres: 24, sameFloor: 1.2, hovers: 0.01, mostHovering: 0.015, cell: 1 } as const;
+export const JUDGED = { blades: 18, tufts: 1500, tiles: 56, tileMetres: 24, sameFloor: 1.2, hovers: 0.01, mostHovering: 0.015, cell: 1 } as const;
 type Triangle = readonly [Vec3, Vec3, Vec3];
 
 function groundOver(triangles: readonly Triangle[]): (foot: Vec3) => number | undefined {

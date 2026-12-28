@@ -105,8 +105,8 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const [across, , ahead] = metresAtPass(plan.pass);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
-  const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand');
-  const isSpan = plan.roots.map(({ kind }) => kind === 'span');
+  const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'strand');
+  const isLimb = plan.roots.map(({ kind }) => kind === 'limb');
   const walls = (x: number, y: number, z: number, rugged: number): number => {
     const stone = gorgeStone(x, y, z, intoWall(x, y, z));
     return stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1) ? stone : stone * ROOT_STONE.wallSlope - rugged;
@@ -142,7 +142,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
       if (isBroad[root]) {
         broad = smoothMin(broad, best, joins);
         open = Math.min(open, over);
-      } else if (isSpan[root]) great = smoothMin(great, best, fuses);
+      } else if (isLimb[root]) great = smoothMin(great, best, fuses);
       else other = smoothMin(other, best, fuses);
     }
     return smoothMin(smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins), great, fuses);
@@ -160,7 +160,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
     const wall = z > endAt - 24 ? Math.max(endAt + 2 - z, z - endAt - dam) + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
     const earth = smoothMin(ground, wall, 6);
     const whole = smoothMin(roots, torn > -far ? smoothMax(earth, torn + 0.5 * rugged, GREAT_CAVE.blends.stone) : earth, 5.5);
-    if (openAt(x, z)) return riftIntoRoots(x, y, z, smoothMax(whole, riftAir(x, y, z), 0.5));
+    if (openAt(x, z)) return riftIntoRoots(x, y - RIFT.sunk, z, smoothMax(whole, riftAir(x, y - RIFT.sunk, z), 0.5));
     return bentIntoCave(whole, (x - plan.pass[0]) * across, y - plan.pass[1], (z - plan.pass[2]) * ahead);
   };
   const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));

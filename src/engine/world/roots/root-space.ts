@@ -87,7 +87,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const { onLand, inRoots } = RIFT.ball;
   const near = { ...mouthOn(riftWorldOf([0, 0, onLand]), riftWorldOf([0, 0, onLand - 1])), isBacked: true };
-  const far = { ...mouthOn(worldOf([0, 0, inRoots]), worldOf([0, 0, inRoots + 1])), isBacked: true };
+  const far = { ...mouthOn(worldOf([0, RIFT.sunk, inRoots]), worldOf([0, RIFT.sunk, inRoots + 1])), isBacked: true };
   const { min, max } = ROOT_STONE.bounds;
   return {
     up,

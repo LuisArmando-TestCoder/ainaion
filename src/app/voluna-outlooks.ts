@@ -1,10 +1,10 @@
 /** @central Where the places of Voluna are, for the menu and for the ways of the T gallery. Each way of FOUND_LANDS on Voluna has its outlook here, and the types refuse a way without one. A place the recipe names is taken from there, and a name it no longer knows is an error at once. Only the prairie is looked for in the land itself, and a Voluna without one offers no way to it. A landmark is the nearest of its kind, and a kind the world does not hold has no outlook; the menu puts its tile away. The cave opens before the pass under the stone roots, found from their plan. */
 import { distanceBetween, normalize, type Patient, scale, type Vec3 } from '../engine/math/index.ts';
-import { type Landmark, type Landmarks, type NamedPlace, type NamedPlaces, plainAt, PLANET, type PlanetPlan, type PlanetWoods, planRoots, ringAround, type RootSpace, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
+import { type Landmark, type Landmarks, type NamedPlace, type NamedPlaces, plainAt, PLANET, type PlanetPlan, type PlanetWoods, planRoots, RIFT, ringAround, type RootSpace, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 import type { Viewpoint, VolunaWay } from './ways.ts';
 
 const METRES = { overGround: 0.6, beforePass: 12 } as const;
-const BEFORE_ROOTS = [0, 0.5, 9] as const;
+const BEFORE_ROOTS = [0, RIFT.sunk + 0.5, 9] as const;
 export const FREE_SPOT = { rings: [1, 2, 3, 4, 6, 9, 13], bearings: 12, offWater: 1, offTrunks: 1.4, grown: 16 } as const;
 
 export interface VolunaLand {

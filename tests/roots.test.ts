@@ -6,11 +6,11 @@ import { looseEdges, ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/ro
 import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
 import { type Lawn, ROOT_TUFT_FLOATS, ROOT_TUFTS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { PLATEAU, VOLUNA_CLOUDS } from '../src/engine/world/planets/voluna.ts';
-import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
+import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
-import { ROOTS, spans, type Spot } from '../src/engine/world/roots/root-plan.ts';
+import type { Spot } from '../src/engine/world/roots/root-plan.ts';
 import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
@@ -58,13 +58,13 @@ const leadingTo = (end: Stand): Map<string, Stand> =>
   spread(end, (stand, i, k) => ground.storeys(i * PACE, k * PACE).map(({ top }) => ({ i, k, level: top })).filter((from) => from.level < -100 && stepTo(from, stand.i, stand.k, JUMP_UP)?.level === stand.level));
 
 const comesOut = Math.ceil((RIFT.ball.inRoots + WORMHOLE.radius) / PACE);
-const rift: Stand = { i: 0, k: comesOut, level: ground.topUnder(0, comesOut * PACE, 0, STEP_UP)! };
+const rift: Stand = { i: 0, k: comesOut, level: ground.topUnder(0, comesOut * PACE, RIFT.sunk, STEP_UP)! };
 const [passX, passY, passZ] = shape.plan.pass;
 const isAtPass = ({ i, k, level }: Stand): boolean => Math.abs(i * PACE - passX) <= 1 && Math.abs(k * PACE - passZ) <= 2 && Math.abs(level - passY) < 1.5;
 
 test('one can walk from the rift to the pass into the caves without ever falling', () => {
   const reached = [...walkedFrom(rift, 1.2).values()];
-  assert.ok(Math.abs(rift.level) < 0.3, `the rift opens onto level ground, not ${rift.level}`);
+  assert.ok(Math.abs(rift.level - RIFT.sunk) < 0.3, `the rift opens onto level ground, not ${rift.level}`);
   assert.ok(reached.some(isAtPass), `${reached.length} places reached, the lowest at ${reached.reduce((lowest, { level }) => Math.min(lowest, level), 0)}`);
 });
 
@@ -140,19 +140,9 @@ test('where the skin folds over itself, no stone is imagined between the fold an
   assert.deepEqual(layRootGround({ corners, triangles }).storeys(0, 0), [{ bottom: -83, top: -65 }, { bottom: -Infinity, top: -150 }]);
 });
 
-test('every great span of the rift is whole from wall to wall, and none crosses a way one walks or the pass to the caves', () => {
-  const { roots, pass } = shape.plan;
-  const walked = roots.filter(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand').flatMap(({ points }) => points.map(({ at }) => at));
-  const spans = roots.filter(({ kind }) => kind === 'span');
-  assert.equal(spans.length, ROOTS.spans.count);
-  for (const { points } of spans) {
-    for (const { at } of [points[0]!, points.at(-1)!]) assert.ok(shape.stone(at[0], at[1], at[2]) > 0 && intoWall(at[0], at[1], at[2]) > 0, `a span ends in the air at ${at.map(Math.round)}`);
-    for (const { at } of points) assert.ok(shape.stone(at[0], at[1], at[2]) > 0, `a span is cut through at ${at.map(Math.round)}`);
-  }
-  for (const { points } of spans) for (const { at } of points) {
-    assert.ok(Math.hypot(at[0] - pass[0], at[1] - pass[1], at[2] - pass[2]) > ROOTS.spans.clearOfPass);
-    for (const spot of walked) assert.ok(Math.hypot(at[0] - spot[0], at[1] - spot[1], at[2] - spot[2]) > ROOTS.spans.clearOfWays - 1e-9);
-  }
+test('every limb of the labyrinth is whole in the stone, from one end to the other', () => {
+  const limbs = shape.plan.roots.filter(({ kind }) => kind === 'limb');
+  for (const { points } of limbs) for (const { at } of points) assert.ok(shape.stone(...at) > 0, `a limb is cut through at ${at.map(Math.round)}`);
 });
 
 test('the skin has no open seam: wherever one piece of it ends, a hem goes down into the stone', () => {
@@ -163,12 +153,6 @@ test('the skin has no open seam: wherever one piece of it ends, a hem goes down 
   const open = loose.filter(([from, to]) => !deep(from) && !deep(to));
   assert.equal(solid.parts!.at(-1)!.rank, -1);
   assert.ok(loose.length > 1000 && open.length === 0, `${open.length} of ${loose.length} loose edges lie open at the skin`);
-});
-
-test('when the great spans find no room, the plan says so instead of trying for ever', () => {
-  const everywhere = { kind: 'way', lawn: undefined, points: Array.from({ length: 4000 }, (_, index) => ({ at: [0, -100 + (index % 40) * 7, -260 + Math.floor(index / 40) * 9] as Spot, girth: 1 })) } as const;
-  let turn = 0;
-  assert.throws(() => spans(() => (turn = (turn * 16807 + 11) % 2147483647) / 2147483647, [everywhere], shape.plan.pass), /great spans found room/);
 });
 
 test('a place in the roots goes out to the world and back unchanged', () => {

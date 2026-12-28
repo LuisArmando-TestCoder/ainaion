@@ -6,7 +6,7 @@ import { MYCELIUM, planRoots, type Root } from '../src/engine/world/index.ts';
 const { roots, way, climb } = planRoots();
 const of = (...kinds: readonly string[]): readonly Root[] => roots.filter(({ kind }) => kinds.includes(kind));
 const strands = of('strand');
-const paths = of('way', 'winding');
+const paths = of('way');
 
 const metresTo = ([x, y, z]: readonly [number, number, number], others: readonly Root[]): number =>
   others.reduce((least, { points }) => points.reduce((sofar, { at }) => Math.min(sofar, Math.hypot(at[0] - x, at[1] - y, at[2] - z)), least), Infinity);

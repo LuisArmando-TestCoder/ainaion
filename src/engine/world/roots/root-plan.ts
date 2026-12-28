@@ -1,9 +1,11 @@
-/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. The trunk hangs in the mist above, the steep roots come down from it, the broad ones wind round it slowly enough to walk on, arches leave one root and join another, and all of them end in the floor of the deep, where the earth is torn open over the great cave and two rows of ribs make a hall above it. The net of the mycelium grows from the paths last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
+/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. Two broad ways set out from the rift, one winding down like a river to the deep and one up to the rim, and both are gentle enough to walk. In the deep the earth is torn open over the great cave, and two rows of ribs make a hall above it. The strands of the mycelium lead on from the ways, and the labyrinth towers round them all; both grow last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
-import { intoWall } from './gorge.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Hollow } from './hollow.ts';
+import { growLabyrinth } from './labyrinth.ts';
+import { type Meander, meandering } from './meander.ts';
 import { growMycelium } from './mycelium.ts';
+import { RIFT } from './rift.ts';
 import { planRooms, type Room } from './rooms.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
@@ -12,22 +14,16 @@ export type Spot = readonly [x: number, y: number, z: number];
 export const ROOTS = {
   seed: 5,
   heart: [0, 118],
-  crown: 92,
-  crownWide: 13,
   floor: -150,
   step: 3.5,
   buttress: { girth: 15, behind: 13, foot: 24 },
-  way: { turns: 1.15, girth: [6.4, 8.2], reach: [88, 56], lawn: 0.28 },
-  climb: { turns: -0.75, girth: [6.2, 8.6], reach: [112, 128, 200], ends: 168, lawn: 0.3 },
-  winding: { count: 2, turns: [0.55, 1.05], girth: [4.2, 7.6], from: [-12, 34], reach: [42, 112], lawn: 0.3 },
-  steep: { count: 0, turns: [0.3, 0.85], girth: [1.5, 6], reach: [30, 128] },
-  arches: { count: 0, girth: [1.4, 3.6], within: [16, 46], rises: 0.34, lawn: 0.22 },
+  way: { turns: 1.15, girth: [6.4, 8.2], reach: [84, 48], lawn: 0.28, winds: { after: 0.09, bends: 5, swing: 1.1 }, falls: 2 },
+  climb: { turns: -1.75, girth: [6.2, 8.6], reach: [112, 128, 200], ends: 168, lawn: 0.3, winds: { after: 0.06, bends: 12, swing: 0.7 } },
   terrace: { rise: 2.6, soft: 0.42 },
   sway: { across: 8, along: 0.0085, down: 3 },
   hall: { from: 26, to: 214, half: 17, tall: 46, every: 17, girth: [2.6, 4.4], sinks: 7 },
   bowl: { along: 70, from: 54, to: 150, rises: 52, steep: 1.7 },
   end: 219,
-  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7, clearOfWays: 12, clearOfPass: 42, triesEach: 40 },
 } as const;
 
 export interface RootPoint {
@@ -35,7 +31,7 @@ export interface RootPoint {
   readonly girth: number;
 }
 
-export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'span';
+export type RootKind = 'buttress' | 'way' | 'steep' | 'rib' | 'strand' | 'limb';
 
 export interface Root {
   readonly kind: RootKind;
@@ -100,23 +96,25 @@ interface Course {
   readonly girth: Range;
   readonly swells: number;
   readonly held: (share: number) => number;
-  readonly from?: Spot;
+  readonly winds?: Meander;
 }
 
-function wound({ angle, turns, reach, fall, girth, swells, held, from }: Course, dice: Dice): RootPoint[] {
+const STRAIGHT_ON: Meander = { after: 0, bends: 1, swing: 0 };
+
+function wound({ angle, turns, reach, fall, girth, swells, held, winds = STRAIGHT_ON }: Course, dice: Dice): RootPoint[] {
   const sway = swayOf(dice);
   const pieces = 420;
+  const course = meandering(winds, Math.abs(turns) * TURN * reach(0.5), pieces);
   const points: RootPoint[] = [];
   let metres = 0;
   let last: Spot | undefined;
   for (let index = 0; index <= pieces; index++) {
+    const { ahead, aside } = course[index]!;
     const share = index / pieces;
-    const [x, y, z] = round(angle + turns * TURN * share, reach(share), fall(share));
-    const moved = sway(metres);
     const loose = held(share);
-    const joins = from ? 1 - smoothstep(0, 0.12, share) : 0;
-    const free: Spot = [x + moved[0] * loose, y + moved[1] * loose, z + moved[2] * loose];
-    const at: Spot = from ? [free[0] + (from[0] - free[0]) * joins, free[1] + (from[1] - free[1]) * joins, free[2] + (from[2] - free[2]) * joins] : free;
+    const [x, y, z] = round(angle + turns * TURN * ahead, reach(ahead) + aside * loose, fall(share));
+    const moved = sway(metres);
+    const at: Spot = [x + moved[0] * loose, y + moved[1] * loose, z + moved[2] * loose];
     metres += last ? gap(at, last) : 0;
     last = at;
     points.push({ at, girth: between(girth, 0.5 + 0.5 * Math.sin(metres * 0.045 + swells)) });
@@ -132,26 +130,27 @@ function footed(points: readonly RootPoint[]): RootPoint[] {
 const stepped = (points: readonly RootPoint[], share: number): RootPoint[] => points.map(({ at, girth }) => ({ at: [at[0], terraced(at[1], share), at[2]], girth }));
 
 function wayDown(dice: Dice): Root {
-  const { turns, girth, reach, lawn } = ROOTS.way;
+  const { turns, girth, reach, lawn, winds, falls } = ROOTS.way;
   const { heart, floor } = ROOTS;
-  const start: Spot = [0, -girth[0] * lawn, 4];
+  const start: Spot = [0, RIFT.sunk - girth[0] * lawn, 4];
   const lead: RootPoint[] = Array.from({ length: 8 }, (_, index) => ({ at: [0, start[1], start[2] + index * 2.2], girth: girth[0] + 1.6 * (1 - index / 8) }));
   const middle = heart[1];
   const round = wound({
     angle: 0,
     turns,
     reach: (share) => between([middle - 21, reach[1]], share) - Math.sin(Math.PI * share) * 4 + (reach[0] - middle + 21) * smoothstep(0.02, 0.2, share) * (1 - share),
-    fall: (share) => start[1] + (floor - 6 - start[1]) * share ** 1.04,
+    fall: (share) => start[1] + (floor - 6 - start[1]) * share ** falls,
     girth,
     swells: 0.6,
+    winds,
     held: (share) => 0.8 * smoothstep(0.03, 0.14, share),
   }, dice);
   return { kind: 'way', points: [...lead, ...stepped(footed(round), 1)], lawn };
 }
 
 function climbOut(dice: Dice): Root {
-  const { turns, girth, reach, ends, lawn } = ROOTS.climb;
-  const start = -ROOTS.way.girth[0] * ROOTS.way.lawn;
+  const { turns, girth, reach, ends, lawn, winds } = ROOTS.climb;
+  const start = RIFT.sunk - ROOTS.way.girth[0] * ROOTS.way.lawn;
   const points = wound({
     angle: 0,
     turns,
@@ -159,95 +158,10 @@ function climbOut(dice: Dice): Root {
     fall: (share) => start + (ends - girth[0] * lawn - start) * share - 2.4 * (1 - smoothstep(0.01, 0.06, share)),
     girth,
     swells: 2.2,
+    winds,
     held: (share) => 0.7 * smoothstep(0.03, 0.14, share) * (1 - smoothstep(0.86, 0.97, share)),
   }, dice);
   return { kind: 'way', points: stepped(points, 1), lawn };
-}
-
-function nearestOn(roots: readonly Root[], at: Spot): Spot {
-  let best: Spot = at;
-  let metres = Infinity;
-  for (const { points } of roots) {
-    for (const point of points) {
-      const off = gap(point.at, at);
-      if (off < metres) [best, metres] = [point.at, off];
-    }
-  }
-  return best;
-}
-
-function steepRoots(dice: Dice): Root[] {
-  const { count, turns, girth, reach } = ROOTS.steep;
-  return Array.from({ length: count }, (_, index): Root => {
-    const lands = between(reach, ((index * 0.618) % 1) * 0.8 + 0.2 * dice());
-    const turn = between(turns, dice()) * (dice() < 0.72 ? 1 : -1);
-    const wide = between(girth, dice() ** 1.8);
-    const spread = 0.35 + 0.5 * dice();
-    return {
-      kind: 'steep',
-      lawn: undefined,
-      points: footed(wound({
-        angle: ((index + 0.7 * dice()) / count) * TURN,
-        turns: turn,
-        reach: (share) => ROOTS.crownWide * 0.5 + (lands - ROOTS.crownWide * 0.5) * smoothstep(0, spread, share) + 8 * share,
-        fall: (share) => ROOTS.crown - (ROOTS.crown - ROOTS.floor + 60) * (0.42 * share + 0.58 * share ** 1.7),
-        girth: [wide * 0.78, wide * 1.16],
-        swells: dice() * TURN,
-        held: (share) => smoothstep(0.05, 0.3, share),
-      }, dice)),
-    };
-  });
-}
-
-function windingRoots(dice: Dice, steep: readonly Root[]): Root[] {
-  const { count, turns, girth, from, reach, lawn } = ROOTS.winding;
-  return Array.from({ length: count }, (_, index): Root => {
-    const angle = ((index + 0.5) / count) * TURN + 0.5 * dice();
-    const [out, into] = [between(reach, 0.35 + 0.65 * dice()), between(reach, dice())];
-    const start = between(from, (index + dice()) / count);
-    const way = index % 2 === 0 ? -1 : 1;
-    const wide = between(girth, dice());
-    const points = wound({
-      angle,
-      turns: way * between(turns, dice()),
-      reach: (share) => between([out, into], smoothstep(0, 1, share)),
-      fall: (share) => start + (ROOTS.floor - 30 - start) * share ** 1.12,
-      girth: [wide * 0.82, wide * 1.12],
-      swells: dice() * TURN,
-      held: () => 1,
-      from: nearestOn(steep, round(angle, out, start)),
-    }, dice);
-    return { kind: 'winding', lawn, points: stepped(footed(points), 1) };
-  });
-}
-
-function archBetween(from: RootPoint, to: RootPoint, wide: number, dice: Dice): Root {
-  const metres = gap(from.at, to.at);
-  const rises = metres * ROOTS.arches.rises * (dice() < 0.7 ? 1 : -0.55);
-  const [bendX, bendZ] = [(dice() - 0.5) * metres * 0.4, (dice() - 0.5) * metres * 0.4];
-  const pieces = Math.max(5, Math.ceil(metres / 2.5));
-  const isLevel = Math.abs(to.at[1] - from.at[1]) < metres * 0.42;
-  const points = Array.from({ length: pieces + 1 }, (_, index): RootPoint => {
-    const share = index / pieces;
-    const belly = Math.sin(Math.PI * share);
-    const mixed = [0, 1, 2].map((axis) => from.at[axis]! + (to.at[axis]! - from.at[axis]!) * share);
-    return { at: [mixed[0]! + bendX * belly, mixed[1]! + rises * belly, mixed[2]! + bendZ * belly], girth: wide * (1 + 0.55 * (1 - belly) ** 2) };
-  });
-  return { kind: 'arch', lawn: isLevel ? ROOTS.arches.lawn : undefined, points };
-}
-
-function arches(dice: Dice, roots: readonly Root[]): Root[] {
-  const { count, girth, within } = ROOTS.arches;
-  const made: Root[] = [];
-  for (let tries = 0; tries < count * 60 && made.length < count; tries++) {
-    const [one, other] = [roots[Math.floor(dice() * roots.length)]!, roots[Math.floor(dice() * roots.length)]!];
-    if (one === other) continue;
-    const [from, to] = [one.points[Math.floor(dice() * one.points.length)]!, other.points[Math.floor(dice() * other.points.length)]!];
-    const metres = gap(from.at, to.at);
-    if (metres < within[0] || metres > within[1] || Math.max(from.at[1], to.at[1]) > 62) continue;
-    made.push(archBetween(from, to, Math.min(between(girth, dice()), 0.8 * Math.min(from.girth, to.girth)), dice));
-  }
-  return made;
 }
 
 function ribs(dice: Dice): Root[] {
@@ -269,43 +183,6 @@ function ribs(dice: Dice): Root[] {
   });
 }
 
-const apartFrom = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-function wallAt(side: number, y: number, z: number): number | undefined {
-  if (intoWall(0, y, z) >= 0) return undefined;
-  let [air, stone] = [0, 420];
-  for (let round = 0; round < 22; round++) {
-    const middle = (air + stone) / 2;
-    if (intoWall(side * middle, y, z) < 0) air = middle;
-    else stone = middle;
-  }
-  return side * stone;
-}
-
-export function spans(dice: () => number, ways: readonly Root[], pass: Spot): Root[] {
-  const { count, triesEach, girth, along, low, high, drifts, rises, inWall, step, clearOfWays, clearOfPass } = ROOTS.spans;
-  const walked = ways.flatMap(({ points }) => points.map(({ at }) => at));
-  const isClear = ({ at }: RootPoint): boolean => apartFrom(at, pass) > clearOfPass && walked.every((spot) => apartFrom(at, spot) > clearOfWays);
-  const made: Root[] = [];
-  for (let tries = 0; made.length < count; tries++) {
-    if (tries >= count * triesEach) throw new Error(`only ${made.length} of ${count} great spans found room clear of the ways after ${tries} tries`);
-    const side = dice() < 0.5 ? -1 : 1;
-    const [fromZ, fromY] = [between(along, dice()), between([low, high], dice())];
-    const [toZ, toY] = [fromZ + (2 * dice() - 1) * drifts, Math.max(low, Math.min(high, fromY + (2 * dice() - 1) * rises))];
-    const [fromX, toX] = [wallAt(side, fromY, fromZ), wallAt(-side, toY, toZ)];
-    if (fromX === undefined || toX === undefined) continue;
-    const [startX, endX] = [fromX + side * inWall, toX - side * inWall];
-    const pieces = Math.max(2, Math.ceil(Math.hypot(endX - startX, toY - fromY, toZ - fromZ) / step));
-    const points = Array.from({ length: pieces + 1 }, (_, index): RootPoint => {
-      const share = index / pieces;
-      const soft = smoothstep(0, 1, share);
-      return { at: [startX + (endX - startX) * share, fromY + (toY - fromY) * soft, fromZ + (toZ - fromZ) * soft], girth };
-    });
-    if (points.every(isClear)) made.push({ kind: 'span', lawn: undefined, points });
-  }
-  return made;
-}
-
 export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const dice = diceOf(seed, 71);
   const { girth, behind, foot } = ROOTS.buttress;
@@ -319,16 +196,13 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     }).filter(({ at }) => at[1] > floorUnder(at[0], at[2]) - 14),
   };
   const way = wayDown(dice);
-  const steep = steepRoots(dice);
-  const winding = windingRoots(dice, steep);
   const climb = climbOut(diceOf(seed, 72));
-  const joined = [way, ...steep, ...winding];
   const [x, middle] = ROOTS.heart;
   const end = middle + ROOTS.end;
   const rooms = planRooms(way);
   const pass: Spot = [x, greatDryFloor(x, end), end];
   const descent = greatDescent(way.points.at(-1)!.at);
-  const old = [descent, ...greatVines(diceOf(seed, 74)), buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)];
+  const old = [descent, ...greatVines(diceOf(seed, 74)), buttress, way, climb, ...ribs(dice)];
   let whole: readonly Root[] | undefined;
   return {
     way,
@@ -339,8 +213,8 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     hollows: rooms.map(({ hollow }) => hollow),
     get roots() {
       if (whole) return whole;
-      const strands = growMycelium([way, climb, ...winding], floorUnder, pass);
-      whole = [...old, ...strands, ...spans(diceOf(seed, 73), [descent, way, climb, ...winding, ...strands], pass)];
+      const strands = growMycelium([way, climb], floorUnder, pass);
+      whole = [...old, ...strands, ...growLabyrinth([descent, way, climb, ...strands], floorUnder, pass, terraced)];
       return whole;
     },
   };

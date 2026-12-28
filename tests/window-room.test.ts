@@ -43,7 +43,7 @@ test('from the bench the mist lies open before him for a long way', () => {
     open += metres >= 50 ? 1 : 0;
   }
   assert.ok(open >= 6, `${open} of 9 ways are open`);
-  assert.ok(ROOTS.floor < heart[1] - 100);
+  assert.ok(ROOTS.floor < heart[1] - 70);
 });
 
 test('the bench stands on the floor, is stood upon where it is drawn, and faces the opening', () => {

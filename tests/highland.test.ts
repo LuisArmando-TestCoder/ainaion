@@ -50,7 +50,7 @@ function walkAlong(points: readonly Place[], level: number): void {
 
 const starting = (at: Vec3, toward: Vec3) => startingOn(land, at, toward);
 
-test('the being walks the whole broad root from the rift down to the deep on the drawn stone', () => walkAlong([[0, 0, 2], ...wayPoints.filter(([, , z]) => z > 4)], 0.4));
+test('the being walks the whole broad root from the rift down to the deep on the drawn stone', () => walkAlong([[0, RIFT.sunk, 2], ...wayPoints.filter(([, , z]) => z > 4)], RIFT.sunk + 0.4));
 
 test('the being walks the great cave from the foot of the vine to the pass', () => {
   const [, , foot] = shape.plan.descent.points.at(-1)!.at;

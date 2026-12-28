@@ -8,6 +8,7 @@ import { isInGrassland } from '../src/engine/world/grasslands.ts';
 import { GORGE, intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { GREAT_CAVE, greatFloor } from '../src/engine/world/roots/great-cave.ts';
 import { planRoots, type Spot } from '../src/engine/world/roots/root-plan.ts';
+import { RIFT } from '../src/engine/world/roots/rift.ts';
 import { ROOT_STONE } from '../src/engine/world/roots/root-shape.ts';
 import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { volunaSongAt } from '../src/app/own-songs.ts';
@@ -136,7 +137,7 @@ test('the song of the rift reaches from the way in to the great cave, and stops 
   const voluna = buildPlanet(WORLD_SEED, VOLUNA_OF_THE_WORLD);
   const songAt = (spot: Spot) => volunaSongAt(room.worldOf(spot), voluna, room);
   const { way, pass } = planRoots();
-  const deepDown: readonly Spot[] = [[0, 0.5, 9], pass, ...way.points.map(({ at: on }) => on), ...GREAT_CAVE.passage.map(({ x, z }): Spot => [x, greatFloor(x, z), z])];
+  const deepDown: readonly Spot[] = [[0, RIFT.sunk + 0.5, 9], pass, ...way.points.map(({ at: on }) => on), ...GREAT_CAVE.passage.map(({ x, z }): Spot => [x, greatFloor(x, z), z])];
   deepDown.forEach((spot) => assert.equal(songAt(spot), 'rift', `${spot}`));
   const { min, max } = ROOT_STONE.bounds;
   const steps = Array.from({ length: 40 }, (_, step) => (step + 0.5) / 40);
