@@ -88,7 +88,7 @@ export const THOUGHT_CHAPTERS: readonly Chapter[] = [
   },
 ];
 
-export const PLACE_CHAPTER: Chapter = {
+const PLACE_CHAPTER: Chapter = {
   opensWith: 's',
   title: 'Nos non es un simulation',
   paragraphs: [
