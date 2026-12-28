@@ -359,7 +359,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
     calmAt: (position) => 1 - (1 - leeAround(position, windCellOf(anchor, normalize(position)))) * (1 - shelter.shutAt(position)),
     over: (position) => {
       const cell = windCellOf(anchor, normalize(position));
-      return scale(add(flowAt(cell, sampled(lee, cell[0], cell[1])), blast(position)), 1 - sampled(shut, cell[0], cell[1]));
+      return scale(add(flowAt(cell, sampled(lee, cell[0], cell[1])), blast(position)), 1 - Math.max(sampled(shut, cell[0], cell[1]), shelter.hollowAt(position)));
     },
     aloft: () => scale(tangentPart(PREVAILING, anchor.centre), speed),
     anchor: () => anchor,

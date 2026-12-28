@@ -1,4 +1,4 @@
-/** @central How sheltered a point is from the wind, 0 in the open and 1 where the air stands still. Three things shelter: a place that is closed in, declared once as a ShelteredPlace; lying beneath the uncarved land, which covers caves and pits by itself; and the lee of whatever rises on the side the wind comes from, or on two opposite sides at once. Only the wind field reads this, and everything that feels wind asks the field, so nothing silences the wind on its own. */
+/** @central How sheltered a point is from the wind, 0 in the open and 1 where the air stands still. Three things shelter: a place that is closed in, declared once as a ShelteredPlace; lying beneath the uncarved land, which covers caves and pits by itself; and the lee of whatever rises on the side the wind comes from, or on two opposite sides at once. Only the wind field reads this, and everything that feels wind asks the field, so nothing silences the wind on its own. A place that `isHollow` lies under or over other land, so the wind asked for over the land there, which is what the ears hear rustle around them, is weighed at the very height of the one who asks. */
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { outermostOf, SEA_RADIUS, type Standing, toSanctuary } from './sanctuary-site.ts';
@@ -29,24 +29,29 @@ export interface ShelteredPlace {
   readonly reach: number;
   readonly shutAt: (position: Vec3) => number;
   readonly floor?: number;
+  readonly isHollow?: boolean;
 }
 
 export interface Shelter {
   readonly places: () => readonly ShelteredPlace[];
   readonly shutAt: (position: Vec3) => number;
+  readonly hollowAt: (position: Vec3) => number;
 }
 
-export const OPEN_AIR: Shelter = { places: () => [], shutAt: () => 0 };
+export const OPEN_AIR: Shelter = { places: () => [], shutAt: () => 0, hollowAt: () => 0 };
 
 export const shutWithin = ({ middle, reach, shutAt }: ShelteredPlace, position: Vec3): number => (distanceBetween(position, middle) < reach ? shutAt(position) * SHELTER.indoors : 0);
+
+const mostShut = (places: readonly ShelteredPlace[], position: Vec3, least = 0): number => places.reduce((most, place) => Math.max(most, shutWithin(place, position)), least);
 
 export function createShelter(places: () => readonly ShelteredPlace[], landOver: (direction: Vec3) => number): Shelter {
   return {
     places,
     shutAt: (position) => {
       const buried = smoothstep(SHELTER.buriedFrom, SHELTER.buriedWhole, landOver(normalize(position)) - length(position));
-      return places().reduce((most, place) => Math.max(most, shutWithin(place, position)), buried * SHELTER.indoors);
+      return mostShut(places(), position, buried * SHELTER.indoors);
     },
+    hollowAt: (position) => mostShut(places().filter(({ isHollow }) => isHollow), position),
   };
 }
 
