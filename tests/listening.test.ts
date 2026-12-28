@@ -13,7 +13,7 @@ const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const HOME = normalize([0.5579, 0.1228, -0.8208]);
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
-const at = (direction: Vec3): Whereabouts => ({ position: scale(direction, surfaceRadius(planet, direction)), speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isOnPrairie: false, isInLaboratory: false, cave: null, voyage: AFOOT });
+const at = (direction: Vec3): Whereabouts => ({ position: scale(direction, surfaceRadius(planet, direction)), speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, ownSong: null, isInLaboratory: false, cave: null, voyage: AFOOT });
 const NOTHING: Looking = { eye: scale(HOME, PLANET.radius + 5), forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
 const AIR = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [], happened: [], passages: 0, isCameraBehind: false, meeting: null };
 const open = { clear: () => true };

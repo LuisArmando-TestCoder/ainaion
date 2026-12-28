@@ -1,5 +1,5 @@
-/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering the flute among the rocks, Satie in the dunes, Debussy's footsteps in the snow and O's own songs in the grasslands of Voluna and in the caves, where the song goes round until the gallery takes it away. */
-import { type Duet, type Hours, MOOD, OLD_PIECES, type OldPiece, type SongName, type Told } from '../engine/music/index.ts';
+/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering the flute among the rocks, Satie in the dunes, Debussy's footsteps in the snow and O's own songs in the grasslands of Voluna, in its rift and in the caves, where the song goes round until the gallery takes it away. */
+import { type Duet, type Hours, MOOD, OLD_PIECES, type OldPiece, type OwnSong, type SongName, type Told } from '../engine/music/index.ts';
 import { distanceBetween, dot, length, normalize, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, metresFromMount, PLANET, type Plot, type Sight, SKY_FRAME, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
 import { createMoments, type MomentName } from './moments.ts';
@@ -66,7 +66,7 @@ export interface Whereabouts {
   readonly isOnWater: boolean;
   readonly isRowing: boolean;
   readonly isGathering: boolean;
-  readonly isOnPrairie: boolean;
+  readonly ownSong: OwnSong | null;
   readonly isInLaboratory: boolean;
   readonly cave: CaveAround | null;
   readonly voyage: ShipVoyage;
@@ -197,8 +197,7 @@ export function songFor(ship: SongName | null, mind: OnHisMind, giantSong: SongN
 }
 
 interface OldGround {
-  readonly isInCaves: boolean;
-  readonly isOnPrairie: boolean;
+  readonly ownSong: OwnSong | null;
   readonly song: SongName;
   readonly ground: SongName;
   readonly hasRisen: boolean;
@@ -213,11 +212,10 @@ const GROUND_PIECES: Partial<Readonly<Record<SongName, OldPiece>>> = { stone: 'f
 
 const HOLD_THE_STAGE: ReadonlySet<SongName> = new Set(['laboratory', 'wendigo', 'giant', 'giant-butterflies', 'giant-medusas', 'giant-flock', 'sunrise', 'sky', 'boat']);
 
-export function oldPieceFor({ isInCaves, isOnPrairie, song, ground, hasRisen, sunHeight, fromMount, fromDarkPole, fromTree, fromSanctuary }: OldGround): OldPiece | null {
+export function oldPieceFor({ ownSong, song, ground, hasRisen, sunHeight, fromMount, fromDarkPole, fromTree, fromSanctuary }: OldGround): OldPiece | null {
   const { onMount, lowSun, darkPole, treeKeeps, sanctuary } = LISTENING.oldPieces;
   if (HOLD_THE_STAGE.has(song)) return null;
-  if (isInCaves) return 'caves';
-  if (isOnPrairie) return 'prairie';
+  if (ownSong) return ownSong;
   if (hasRisen && fromSanctuary < sanctuary) return 'cathedral';
   if (fromMount < onMount) return sunHeight < lowSun ? 'steppe' : 'chant';
   if (fromDarkPole < darkPole && fromTree > treeKeeps) return 'steppe';
@@ -386,7 +384,7 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
       const isOutside = !ship && !isUnderground;
       const song = songFor(ship, mind, giantSong, !LOOSE_SHAPES.has(looking.formation), where, here);
       const opens = templeOpens(temple, position);
-      const oldGround: OldGround = { isInCaves: isUnderground, isOnPrairie: where.isOnPrairie, song, ground: here.ground, hasRisen: risenFor > 0, sunHeight: sunOver(around.sun, up).elevation, fromMount: metresFromMount(seed, up), fromDarkPole: PLANET.radius * Math.acos(unit(-dot(up, SKY_FRAME.axis))), fromTree: distanceBetween(tree, position), fromSanctuary: Math.min(...fromSanctuaries.filter((_, index) => around.risen[index]! > 0)) };
+      const oldGround: OldGround = { ownSong: isUnderground ? 'caves' : where.ownSong, song, ground: here.ground, hasRisen: risenFor > 0, sunHeight: sunOver(around.sun, up).elevation, fromMount: metresFromMount(seed, up), fromDarkPole: PLANET.radius * Math.acos(unit(-dot(up, SKY_FRAME.axis))), fromTree: distanceBetween(tree, position), fromSanctuary: Math.min(...fromSanctuaries.filter((_, index) => around.risen[index]! > 0)) };
       const piece = programme.step(!ship && opens > 0 ? oldPieceFor(oldGround) : null, seconds);
       return {
         song,

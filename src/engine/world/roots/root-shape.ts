@@ -1,4 +1,4 @@
-/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. */
+/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. `isInRift` is true for whoever stands well under the rim, from the way in to the great cave under the deep. */
 import { metresAtPass } from './pass-metres.ts';
 import { GORGE, gorgeStone, intoWall, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
@@ -29,6 +29,7 @@ export const ROOT_STONE = {
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
   meetsLand: [42, 86],
   dam: 74,
+  riftUnder: 12,
   approach: { half: 7, long: 30 },
 } as const;
 
@@ -81,6 +82,8 @@ export const metresInside = (x: number, z: number): number => {
   const { min, max } = ROOT_STONE.bounds;
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
 };
+
+export const isInRift = ([x, y, z]: Spot): boolean => metresInside(x, z) > 0 && y < plainAt(x, z) - ROOT_STONE.riftUnder;
 
 function bentIntoCave(air: number, x: number, y: number, z: number): number {
   const { from, to, over, shutAt } = CAVE_MOUTH.bends;

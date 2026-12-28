@@ -5,11 +5,17 @@ import { test } from 'node:test';
 import { mixFor } from '../src/app/audio/music/mix.ts';
 import { type Around, createListener, LISTENING, type Looking, oldPieceFor, templeOpens, type Whereabouts } from '../src/app/listening.ts';
 import { isInGrassland } from '../src/engine/world/grasslands.ts';
+import { GORGE, intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
+import { GREAT_CAVE, greatFloor } from '../src/engine/world/roots/great-cave.ts';
+import { planRoots, type Spot } from '../src/engine/world/roots/root-plan.ts';
+import { ROOT_STONE } from '../src/engine/world/roots/root-shape.ts';
+import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
+import { volunaSongAt } from '../src/app/own-songs.ts';
 import { createProgramme, PROGRAMME } from '../src/app/programme.ts';
 import { evenPitch, hertzOf, OLD_PIECE_NAMES, OLD_PIECES, type OldPiece, QUIET, RESTED_MOOD, TUNING } from '../src/engine/music/index.ts';
 import { normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { buildPlanet, DAY_SECONDS, mountOf, nearestPlace, sanctuariesOf, SKY_FRAME, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
-import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
+import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const STEP = 0.5;
 const BYTES_PER_KILOBIT = 125;
@@ -17,12 +23,12 @@ const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const mount = mountOf(WORLD_SEED)!;
 const TREE = scale(mount.up, -surfaceRadius(planet, scale(mount.up, -1)));
-const ELSEWHERE = { isInCaves: false, isOnPrairie: false, song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
+const ELSEWHERE = { ownSong: null, song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
 const LOOKING: Looking = { eye: [0, 0, 0], forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
 const AIR: Around = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [0], happened: [], passages: 0, isCameraBehind: false, meeting: null };
 const SANCTUARIES = sanctuariesOf(WORLD_SEED).map((sanctuary) => ({ sanctuary, lift: 0, trunk: 1 }));
-const at = (position: Vec3): Whereabouts => ({ position, speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isOnPrairie: false, isInLaboratory: false, cave: null, voyage: AFOOT });
+const at = (position: Vec3): Whereabouts => ({ position, speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, ownSong: null, isInLaboratory: false, cave: null, voyage: AFOOT });
 const onGround = (direction: Vec3): Vec3 => scale(direction, surfaceRadius(planet, direction));
 const listener = () => createListener({ seed: WORLD_SEED, temple, tree: TREE, standing: () => SANCTUARIES, plots: () => [], butterflies: new Float32Array(0), sight: { clear: () => true } });
 const heardAt = (position: Vec3, seconds: number, air: (now: number) => Around = () => AIR, where: Partial<Whereabouts> = {}) => {
@@ -105,16 +111,16 @@ test('leaving the caves ends their song, and the Wendigo silences it', () => {
   assert.equal(pieceAfter(inCave(0)), 'caves');
   assert.notEqual(pieceAfter({}), 'caves');
   assert.equal(listener().step({ ...at(HOME), ...inCave(0) }, LOOKING, AIR, STEP).silence, 0);
-  assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'cave-rain' }), 'caves');
-  assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'wendigo' }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, ownSong: 'caves', song: 'cave-rain' }), 'caves');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, ownSong: 'caves', song: 'wendigo' }), null);
 });
 
 test('the song of the prairie goes round on the grasslands of Voluna, whatever flies by, and gives way to the giant', () => {
-  const stay = heardAt(HOME, 2 * OLD_PIECES.prairie.seconds, () => AIR, { isOnPrairie: true });
+  const stay = heardAt(HOME, 2 * OLD_PIECES.prairie.seconds, () => AIR, { ownSong: 'prairie' });
   const began = stay.findIndex(({ piece }) => piece === 'prairie');
   assert.ok(began > 0 && stay.slice(began).every(({ piece, pieceLevel }) => piece === 'prairie' && pieceLevel === 1));
-  assert.equal(oldPieceFor({ ...ELSEWHERE, isOnPrairie: true, song: 'medusas' }), 'prairie');
-  assert.equal(oldPieceFor({ ...ELSEWHERE, isOnPrairie: true, song: 'giant' }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, ownSong: 'prairie', song: 'medusas' }), 'prairie');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, ownSong: 'prairie', song: 'giant' }), null);
 });
 
 test('the prairie of the menu lies in the grasslands, the great forest does not, and the first planet has none', () => {
@@ -123,6 +129,22 @@ test('the prairie of the menu lies in the grasslands, the great forest does not,
   assert.ok(isInGrassland(voluna, prairie!.up));
   assert.ok(!isInGrassland(voluna, forest!.up));
   assert.ok(!isInGrassland(planet, prairie!.up));
+});
+
+test('the song of the rift reaches from the way in to the great cave, and stops under the rim', () => {
+  const room = rootSpace({ foot: RIFT_OF_THE_WORLD.up, inward: RIFT_OF_THE_WORLD.inward });
+  const voluna = buildPlanet(WORLD_SEED, VOLUNA_OF_THE_WORLD);
+  const songAt = (spot: Spot) => volunaSongAt(room.worldOf(spot), voluna, room);
+  const { way, pass } = planRoots();
+  const deepDown: readonly Spot[] = [[0, 0.5, 9], pass, ...way.points.map(({ at: on }) => on), ...GREAT_CAVE.passage.map(({ x, z }): Spot => [x, greatFloor(x, z), z])];
+  deepDown.forEach((spot) => assert.equal(songAt(spot), 'rift', `${spot}`));
+  const { min, max } = ROOT_STONE.bounds;
+  const steps = Array.from({ length: 40 }, (_, step) => (step + 0.5) / 40);
+  steps.flatMap((x) => steps.map((z) => [min[0] + x * (max[0] - min[0]), min[2] + z * (max[2] - min[2])] as const)).filter(([x, z]) => intoWall(x, GORGE.rim, z) > 0).forEach(([x, z]) => {
+    const up = normalize(room.worldOf([x, 0, z]));
+    const ground = Math.min(plainAt(x, z), surfaceRadius(voluna, up) - ROOT_SPACE.radius);
+    assert.notEqual(songAt([x, ground, z]), 'rift', `${x} ${ground} ${z}, plain ${plainAt(x, z)}`);
+  });
 });
 
 const programmed = (wanted: (now: number) => OldPiece | null, seconds: number): readonly (OldPiece | null)[] => {
