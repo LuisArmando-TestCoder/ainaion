@@ -49,3 +49,7 @@ test('the shafts under the crowns have the colour of the sun, and the haze round
 test('a leaf seen against the sun shines in the colour of the sky it mirrors there, not in the blue behind the eye', () => {
   assert.match(JUNGLE_WGSL, /sheen = sunHued\(roots\.skyFill\.rgb, reflect\(-toEye, facing\)\)/);
 });
+
+test('the sky low before the sun has the hue of the sun, so no gap between far leaves shows as a blue speck', () => {
+  assert.match(rootsAirWgsl(voluna, { isClosing: false }), /air\.light = mix\(air\.light, sunHued\(air\.light, way\), lowAir\)/);
+});

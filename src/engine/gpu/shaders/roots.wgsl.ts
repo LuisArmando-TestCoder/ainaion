@@ -91,6 +91,7 @@ export const ROOTS_LOOK = {
   jove: VOLUNA_SKY,
   carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
   underground: { day: 1.5 },
+  lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 7 },
 } as const;
@@ -848,6 +849,8 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let evening = eveningShare(place, frame.sun.xyz);
   var air = marchAtmosphere(place, toward, SKY_FARTHEST, frame.sun.xyz, 0.5);
   air.light = mix(air.light, eveningSky(toward, up, frame.sun.xyz), evening);
+  let lowAir = (1.0 - smoothstep(${f(ROOTS_LOOK.lowAir.upTo[0])}, ${f(ROOTS_LOOK.lowAir.upTo[1])}, rise)) * smoothstep(${ROOTS_LOOK.lowAir.toward.map(f).join(', ')}, dot(way, roots.sunWay.xyz));
+  air.light = mix(air.light, sunHued(air.light, way), lowAir);
   let aloft = aloftShare();
   air.light *= 1.0 - aloft;
   air.transmittance = mix(air.transmittance, vec3f(1.0), aloft);
