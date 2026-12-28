@@ -48,8 +48,6 @@ export const LOADING_STORY: readonly string[] = [
   'tu lo ha oblidate',
   'tu debe memorar',
   'comencia de nove',
-  'toto es blanc',
-  'le camera se aperiva',
 ];
 
 export const LINE_SECONDS = 2;
