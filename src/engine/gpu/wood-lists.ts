@@ -37,7 +37,7 @@ export interface WoodLists {
   readonly count: () => number;
 }
 
-const CROWNS: Partial<Record<string, number>> = { fallenOak: 5, oldTree: 11, golden: 12, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
+const CROWNS: Partial<Record<string, number>> = { fallenOak: 5, oldTree: 11, golden: 12, crimsonOak: 9, amberOak: 9, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
 
 const FINE: ReadonlySet<string> = new Set(['bottlebrush', 'threadleaf', 'dewdrop', 'bougainvillea']);
 

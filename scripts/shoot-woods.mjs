@@ -14,6 +14,8 @@ const PLACES = {
   forest: { wood: 'storybook forest', wanted: 30, up: 1.65, looksUp: 2 },
   path: { wood: 'storybook forest', wanted: 24, onTrail: true, up: 1.65, looksUp: 1.6 },
   frontier: { atEdge: true, up: 1.7, looksUp: 4 },
+  autumn: { wood: 'autumn crown', wanted: 34, up: 1.7, looksUp: 2.6 },
+  crown: { wood: 'autumn crown', wanted: 34, up: 16, looksUp: 0 },
   valley: { wood: 'golden valley', wanted: 30, up: 3, looksUp: 2 },
   coast: { wood: 'misty coast', wanted: 40, metresOverSea: 3, up: 3, looksUp: 2 },
   thicket: { thicket: true, away: 15, being: 9, up: 2, looksUp: 3.6 },

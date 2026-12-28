@@ -139,6 +139,12 @@ import { WOOD_BARK } from '../engine/gpu/shaders/bark.wgsl.ts';
 import { SPRIG } from '../engine/gpu/shaders/sprig.wgsl.ts';
 import { MOTES } from '../engine/gpu/shaders/motes.wgsl.ts';
 import { JUNGLE_STANDS } from '../engine/gpu/shaders/jungle-stands.wgsl.ts';
+import { LEAF_FALL } from '../engine/gpu/shaders/leaf-fall.wgsl.ts';
+import {
+  BLAZES,
+  LITTER,
+  OAK_CROWN,
+} from '../engine/mesh/woodland/autumn-oaks.ts';
 import { FUNGI } from '../engine/mesh/woodland/fungi.ts';
 import { WOOD_PAINT } from '../engine/gpu/shaders/wood-plants.wgsl.ts';
 import {
@@ -153,9 +159,13 @@ import {
 import { WOOD_MODELS } from '../engine/mesh/woodland/models.ts';
 import {
   ARRIVES,
+  AUTUMN_CROWN,
+  BROAD_OAK,
   CARPET,
   CLEAR_LIGHT,
   COAST_RULES,
+  CROWN_KINDS,
+  CROWN_RULES,
   ECOLOGY,
   FALLING,
   FLORA,
@@ -1732,12 +1742,17 @@ export const SETTINGS = {
   },
   woodland: {
     ARRIVES,
+    AUTUMN_CROWN,
     BENDING_VARIES,
+    BLAZES,
+    BROAD_OAK,
     CARPET,
     CLEAR_LIGHT,
     COARSE,
     COAST_RULES,
     COAST_SEEN,
+    CROWN_KINDS,
+    CROWN_RULES,
     ECOLOGY,
     FALLEN_OAK,
     FALLING,
@@ -1752,8 +1767,10 @@ export const SETTINGS = {
     HABITAT,
     HABITATS,
     JOINS,
+    LEAF_FALL,
     LEAF_OUTLINE,
     LEAF_POINTS,
+    LITTER,
     MEADOW_RULES,
     MISTY_LIGHT,
     MIST_BANK,
@@ -1762,6 +1779,7 @@ export const SETTINGS = {
     MIST_SPELLS,
     MOTES,
     OAK_BODY,
+    OAK_CROWN,
     OLD_TREE,
     PAINTS,
     PINE_TWIGS,

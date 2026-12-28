@@ -96,6 +96,7 @@ attraction
 attrahe
 attraher
 auro
+autumno
 avante
 avantia
 avide
@@ -241,6 +242,7 @@ converte
 coperi
 copernicium
 corde
+corona
 corpore
 corrode
 cosa

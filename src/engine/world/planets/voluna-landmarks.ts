@@ -5,10 +5,10 @@ import type { Bridge, BridgeName } from '../bridges/index.ts';
 import type { NamedPlace } from '../planet-recipe.ts';
 import { directionIn, netOver, type RiverLand } from '../rivers/index.ts';
 import type { TrailLand } from '../trails/index.ts';
-import { countryAt } from '../woodland/habitats.ts';
+import { countryAt, HABITAT } from '../woodland/habitats.ts';
 import { risesAt } from '../woodland/thicket.ts';
 
-export const VOLUNA_LANDMARKS = ['fortress', 'stone-bridge', 'arched-bridge', 'railed-bridge', 'plank-bridge', 'waterfall', 'spring', 'river', 'estuary', 'golden-valley', 'misty-coast', 'thicket', 'peak'] as const;
+export const VOLUNA_LANDMARKS = ['fortress', 'stone-bridge', 'arched-bridge', 'railed-bridge', 'plank-bridge', 'waterfall', 'spring', 'river', 'estuary', 'golden-valley', 'autumn-crown', 'misty-coast', 'thicket', 'peak'] as const;
 export type Landmark = (typeof VOLUNA_LANDMARKS)[number];
 export type Landmarks = Readonly<Record<Landmark, readonly NamedPlace[]>>;
 
@@ -104,7 +104,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
     const beside = (yield* mappedPatiently(onTrails, ({ up, toward }) => [-1, 1].map((side): Spot => {
       const aside = scale(cross(toward, up), side);
       const [x, y, z] = scale(moved(up, aside, V.thicketAside), radius);
-      return { up, toward: aside, worth: risesAt({ x, y, z }) };
+      return { up, toward: aside, worth: countryAt(up, radius, seed).toCrown > -V.thicketAside ? 0 : risesAt({ x, y, z }) };
     }), V.stride)).flat();
 
     const net = netOver(rivers.country);
@@ -130,8 +130,9 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       spring: () => lines.map((line) => byRiver(line, 0)),
       river: () => lines.map((line) => byRiver(line, widestOf(line))),
       estuary: () => lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),
-      'golden-valley': () => woods(({ toForest, toValley }) => Math.min(-toForest, toValley)),
-      'misty-coast': () => woods(({ toForest, toValley }) => Math.min(-toForest, -toValley)),
+      'golden-valley': () => woods(HABITAT['golden valley'].inside!),
+      'autumn-crown': () => woods(HABITAT['autumn crown'].inside!),
+      'misty-coast': () => woods(HABITAT['misty coast'].inside!),
       thicket: () => finest(beside.filter(({ worth }) => worth > V.thicketFrom), V.apart.thicket, radius).map((spot) => standing(spot)),
       peak: () => finest(heights, V.apart.peak, radius).map(({ up }) => standing({ up, toward: downhill(up) })),
     };

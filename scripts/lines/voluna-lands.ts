@@ -120,18 +120,24 @@ export function meeting(): Form {
   return joined(ground.form, current(ground, wide, -0.92, 0.42), ...waves, stood(tree('crown', 15, { boughs: 4, clumps: 4 }), 0.6, ground, -0.62, -0.3), stood(tree('crown', 16, { boughs: 4, clumps: 4 }), 0.52, ground, 0.62, -0.35));
 }
 
+const fallingLeaves = (count: number, tall: number, ground: Ground): readonly Form[] => strewn(count, 9).map(([x, z], index) => {
+  const turn = TURN * scattered(index, 4);
+  return strandMoving((share) => {
+    const fallen = (share + scattered(index, 2)) % 1;
+    const [at, high] = [x + 0.08 * wave(fallen * 2), ground.heightAt(x, z) + tall * (1 - fallen)];
+    return [[at - 0.055 * Math.cos(turn), high, z - 0.055 * Math.sin(turn)], [at, high + 0.04, z], [at + 0.055 * Math.cos(turn), high, z + 0.055 * Math.sin(turn)], [at, high - 0.04, z]];
+  }, true);
+});
+
+export function autumnCrown(): Form {
+  const ground = shapedGround((x, z) => 0.05 * Math.sin(2 * x + z));
+  return joined(ground.form, stood(tree('crown', 23, { boughs: 9, clumps: 9 }), 1.25, ground, 0, -0.05), ...fallingLeaves(9, 0.6, ground));
+}
+
 export function goldenValley(): Form {
   const ground = shapedGround((x) => 0.5 * Math.min(1, Math.abs(x)) ** 1.8 - 0.16);
   const trees = [[-0.68, -0.1, 0.8], [0.7, -0.3, 0.86], [0.56, 0.5, 0.6], [-0.52, 0.56, 0.56]] as const;
-  const leaves = strewn(16, 9).map(([x, z], index) => {
-    const [tall, turn] = [0.75, TURN * scattered(index, 4)];
-    return strandMoving((share) => {
-      const fallen = (share + scattered(index, 2)) % 1;
-      const [at, high] = [x + 0.08 * wave(fallen * 2), ground.heightAt(x, z) + tall * (1 - fallen)];
-      return [[at - 0.055 * Math.cos(turn), high, z - 0.055 * Math.sin(turn)], [at, high + 0.04, z], [at + 0.055 * Math.cos(turn), high, z + 0.055 * Math.sin(turn)], [at, high - 0.04, z]];
-    }, true);
-  });
-  return joined(ground.form, sun([0, 0.5, -0.8], 0.2, { rays: 12 }), ...trees.map(([x, z, tall], index) => stood(tree('crown', 14 + index, { boughs: 5, clumps: 5 }), tall, ground, x, z)), ...leaves);
+  return joined(ground.form, sun([0, 0.5, -0.8], 0.2, { rays: 12 }), ...trees.map(([x, z, tall], index) => stood(tree('crown', 14 + index, { boughs: 5, clumps: 5 }), tall, ground, x, z)), ...fallingLeaves(16, 0.75, ground));
 }
 
 export function coastInMist(): Form {

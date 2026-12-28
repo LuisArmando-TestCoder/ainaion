@@ -1,3 +1,4 @@
+export * from './autumn-crown.ts';
 export * from './biomes.ts';
 export * from './crown-room.ts';
 export * from './dress.ts';
@@ -6,6 +7,7 @@ export * from './frontier.ts';
 export * from './joining.ts';
 export * from './mist.ts';
 export * from './sowing.ts';
+export * from './storybook.ts';
 export * from './stream.ts';
 export * from './trail.ts';
 export * from './waterfall.ts';

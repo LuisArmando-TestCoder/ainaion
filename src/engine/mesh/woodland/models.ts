@@ -4,6 +4,7 @@ import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
 import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
+import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
 import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
@@ -17,7 +18,7 @@ const GOLD = [0.6, 0.31, 0.03] as const;
 const BLOOMS = [[0.62, 0.16, 0.25], [0.85, 0.52, 0.02], [0.78, 0.71, 0.6], [0.3, 0.17, 0.52]] as const;
 const GROUND: Vec3 = [0, 0, 0];
 
-type Build = (parts: Parts, dice: Dice) => void;
+type Build = (parts: Parts, dice: Dice, variant: number) => void;
 
 const fullCrown = (reach: number) => ({ at: [0, 0] as const, reachTo: () => reach, holds: (x: number, z: number) => Math.hypot(x, z) < reach });
 
@@ -50,6 +51,7 @@ export const BUILDS = {
   ...Object.fromEntries((['amber', 'bush', 'fern', 'shadeFern', 'lupin', 'rosy', 'redbell', 'trillium', 'susan', 'broadleaf'] as const).map((kind) => [kind, small(kind)])) as Record<'amber' | 'bush' | 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf', Build>,
   stone: stone(1, 0.7), wetStone: stone(1, 0.7), boulder: stone(1, 0.7), stack: stone(9, 24), bloom, fallenOak: fallen,
   ...GROWN_BUSHES,
+  crimsonOak: growBroadOak(BLAZES.crimson), amberOak: growBroadOak(BLAZES.amber), litter: strewLitter,
 } as const satisfies Readonly<Record<string, Build>>;
 
 export type WoodKind = keyof typeof BUILDS;
@@ -109,7 +111,7 @@ export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
     const dice = diceOf(WOOD_MODELS.seed, model);
     const parts = createParts();
-    BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice);
+    BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice, model % WOOD_MODELS.variants);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);
   const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse, bare }) => {

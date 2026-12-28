@@ -242,9 +242,10 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   const gap = Math.max(0, ...parts.standing.flatMap(({ rule: { keepsFrom = {}, needs } }) => [...Object.values(keepsFrom), needs?.within ?? 0]), ...parts.low.map(({ rule: { needs } }) => needs?.within ?? 0));
 
   const shareOf = (wood: WoodName, up: Vec3): { readonly share: number; readonly size: number } => {
-    if (HABITAT[wood].fillsGaps) return { share: 1, size: 1 };
     const country = countryAt(up, radius, seed);
     const at = (name: WoodName) => frontierAt(HABITAT[name].inside!(country), up[0] * radius, up[2] * radius, seed + HABITATS.salts[0], up[1] * radius);
+    const { leavesTo, fillsGaps } = HABITAT[wood];
+    if (fillsGaps) return { share: leavesTo && isWoodName(leavesTo) ? at(leavesTo).neighbour : 1, size: 1 };
     if (!HABITAT[wood].inside) return { share: wooded.reduce((share, name) => share * at(name).neighbour, 1), size: 1 };
     const { forest, size } = at(wood);
     return { share: forest, size };

@@ -10,9 +10,9 @@ import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Resha
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { riversIn, type RiverLand } from '../rivers/index.ts';
 import { softRanges } from '../slopes-land.ts';
-import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
+import { STORYBOOK_BIOMES } from '../woodland/storybook.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
-import { groundsUnder } from '../woodland/grounds.ts';
+import { groundsUnder, underCrown } from '../woodland/grounds.ts';
 import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { landmarksIn } from './voluna-landmarks.ts';
 import { volunaTrails } from './voluna-ways.ts';
@@ -344,6 +344,8 @@ export const VOLUNA_MEADOW = {
 
 export const VOLUNA_KEEPS_PATHS = [0.05, 0.35] as const;
 
+export const FALLING_LEAVES = [[0.42, 0.05, 0.02], [0.3, 0.026, 0.018], [0.5, 0.16, 0.028], [0.5, 0.25, 0.04], [0.46, 0.085, 0.022]] as const;
+
 export const VOLUNA_SKY = {
   upright: [0, 1, 0],
   hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
@@ -457,6 +459,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
     skyUnderCrowns: VOLUNA_CROWNS.sky,
+    leafFall: { where: shareOfBoth('leavesFall', shareOfBoth('crownStands', underCrown(VOLUNA_SHAPE.radius), woodsOpen), grasslands.offSwells), paints: FALLING_LEAVES },
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,

@@ -106,6 +106,7 @@ import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { fallMistWgsl } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { motesWgsl } from '../src/engine/gpu/shaders/motes.wgsl.ts';
+import { leafFallWgsl } from '../src/engine/gpu/shaders/leaf-fall.wgsl.ts';
 import { woodMistPassWgsl } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
 import { WOOD_CAST_WGSL, woodDrawWgsl, woodStateWgsl } from '../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
@@ -227,6 +228,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'woods cast': WOOD_CAST_WGSL,
   'fall mist': fallMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   motes: motesWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
+  'leaf fall': leafFallWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'wood mist': woodMistPassWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'forest state': forestStateWgsl(plan),
   'tree cast': TREE_CAST_WGSL,

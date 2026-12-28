@@ -72,6 +72,11 @@ export interface NamedPlace {
 
 export type NamedPlaces = Readonly<Record<string, NamedPlace>>;
 
+export interface LeafFall {
+  readonly where: Reading;
+  readonly paints: readonly (readonly [number, number, number])[];
+}
+
 export interface PlanetRecipe {
   readonly name: string;
   readonly shape: PlanetShape;
@@ -99,6 +104,7 @@ export interface PlanetRecipe {
   readonly landmarks?: (seed: number) => Patient<Readonly<Record<string, readonly NamedPlace[]>>>;
   readonly woodsOpen?: Reading;
   readonly skyUnderCrowns?: number;
+  readonly leafFall?: LeafFall;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
   readonly grasslands?: Reading;

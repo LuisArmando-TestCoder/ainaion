@@ -1,9 +1,9 @@
-/** @central The woods a planet can switch on. Each biome here is only its rules: what grows in it, how much room each thing takes and what ground it asks for. A planet's recipe takes `STORYBOOK_BIOMES`, or any of them, as its `biomes`; frontier.ts then joins them to whatever they border. */
+/** @central The woods a planet can switch on. Each biome here is only its rules: what grows in it, how much room each thing takes and what ground it asks for. storybook.ts gathers them. */
 import type { BiomeRules } from '../placement-rules.ts';
-import { leavesThickets, THICKET_RULES } from './thicket.ts';
+import { leavesThickets } from './thicket.ts';
 import { TREE_HABIT } from '../plant-age.ts';
 import { FALLEN_OAK } from './fallen-oak.ts';
-import { awayFrom, inDrifts, likes, near, rulesOf, type Species } from './sowing.ts';
+import { awayFrom, inDrifts, likes, near, type Species } from './sowing.ts';
 
 export const PINE_REACH = 2.35;
 export const PINE_ROOM = 1.95;
@@ -79,13 +79,3 @@ export const MEADOW_RULES: BiomeRules = {
     bloom: { room: { stem: 0.16, spread: 0.3, from: 0.2, to: 0.7 }, suits: [({ slope }) => slope < 1] },
   },
 };
-
-const withFlora = ({ borders, elements }: BiomeRules): BiomeRules => ({ borders, elements: { ...FLORA, ...elements } });
-
-export const STORYBOOK_BIOMES = {
-  'storybook forest': rulesOf(FOREST_KINDS),
-  'golden valley': withFlora(VALLEY_RULES),
-  'misty coast': withFlora(COAST_RULES),
-  'flower meadow': withFlora(MEADOW_RULES),
-  'flowering thicket': THICKET_RULES,
-} as const satisfies Readonly<Record<string, BiomeRules>>;

@@ -9,7 +9,7 @@ import { bounds, centred, type Form, joined, listed, moved, moving, placed, stan
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
-import { beneathRoots, bridgeOf, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
+import { autumnCrown, beneathRoots, bridgeOf, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
@@ -393,6 +393,7 @@ export const PICTURES = {
     river: () => picture(stream(), { ...land, pitch: 0.5 }),
     estuary: () => picture(meeting(), { ...land, pitch: 0.6 }),
     'golden-valley': () => picture(goldenValley(), { ...land, sways: true }),
+    'autumn-crown': () => picture(autumnCrown(), { ...land, sways: true }),
     'misty-coast': () => picture(coastInMist(), { ...land, sways: true }),
     thicket: () => picture(tangle(), land),
     peak: () => picture(peak(), land),

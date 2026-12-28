@@ -12,8 +12,8 @@ export function createCoastSeen({ recipe, seed }: PlanetPlan): (eye: Vec3, plane
   if (!('misty coast' in biomes)) return () => false;
   let known: { readonly eye: Vec3; readonly spots: readonly Vec3[] } | undefined;
   const isMisty = (up: Vec3): boolean => {
-    const { toForest, toValley } = countryAt(up, radius, seed);
-    return Math.max(toForest, toValley) < COAST_SEEN.inlandFrom && (woodsOpen?.measure(up, seed) ?? 1) > 0 && mostOf(cover.salt, up, seed) < 1;
+    const { toForest, toValley, toCrown } = countryAt(up, radius, seed);
+    return Math.max(toForest, toValley, toCrown) < COAST_SEEN.inlandFrom && (woodsOpen?.measure(up, seed) ?? 1) > 0 && mostOf(cover.salt, up, seed) < 1;
   };
   const spotsAround = (eye: Vec3): readonly Vec3[] => {
     const up = normalize(eye);

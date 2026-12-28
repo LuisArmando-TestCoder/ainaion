@@ -1,16 +1,20 @@
-/** @central The ground that each storybook wood lays under its grass, so a blade, which takes the colour of its ground, matches the leaves above it: deep moss in the old forest and dry gold in the valley of autumn crowns. A recipe takes `groundsUnder` its own radius as its `grounds`. */
+/** @central The ground that each storybook wood lays under its grass, so a blade, which takes the colour of its ground, matches the leaves above it: deep moss in the old forest, dry gold in the valley and russet green under the autumn crown. A recipe takes `groundsUnder` its own radius as its `grounds`. */
 import type { GroundTone } from '../meadow-paint.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { type Reading, twin } from '../planet-recipe.ts';
-import { HABITATS } from './habitats.ts';
+import { AUTUMN_CROWN } from './autumn-crown.ts';
+import { countryAt, HABITATS } from './habitats.ts';
 
 export const WOOD_GROUNDS = {
   fades: 34,
   forest: { shade: [0.05, 0.088, 0.02], sunny: [0.115, 0.15, 0.032] },
   valley: { shade: [0.082, 0.1, 0.022], sunny: [0.185, 0.175, 0.038] },
+  crown: { shade: [0.05, 0.036, 0.011], sunny: [0.135, 0.072, 0.02] },
 } as const;
 
 const f = (value: number): string => value.toFixed(6);
+
+const metresInto = (metres: number, salt: number, radius: number, seed: number): string => `gradientNoise3(up * ${f(radius / metres)}, ${(seed + salt) >>> 0}u) * ${f(metres * HABITATS.steep)}`;
 
 function within(called: string, salt: number, from: number, radius: number): Reading {
   const across = radius / HABITATS.metres;
@@ -18,7 +22,21 @@ function within(called: string, salt: number, from: number, radius: number): Rea
   const { fades } = WOOD_GROUNDS;
   return twin(called, (up, seed) => smoothstep(-fades, fades, gradientNoise3(up[0] * across, up[1] * across, up[2] * across, seed + salt) * swing - from), (seed) => `
 fn ${called}(up: vec3f) -> f32 {
-  return smoothstep(${f(-fades)}, ${f(fades)}, gradientNoise3(up * ${f(across)}, ${(seed + salt) >>> 0}u) * ${f(swing)} - ${f(from)});
+  return smoothstep(${f(-fades)}, ${f(fades)}, ${metresInto(HABITATS.metres, salt, radius, seed)} - ${f(from)});
+}
+`);
+}
+
+export function underCrown(radius: number): Reading {
+  const { fades } = WOOD_GROUNDS;
+  const { half, countryMetres, countryFrom, salt } = AUTUMN_CROWN;
+  return twin('underCrown', (up, seed) => smoothstep(-fades, fades, countryAt(up, radius, seed).toCrown), (seed) => `
+fn underCrown(up: vec3f) -> f32 {
+  let band = ${f(half)} - abs(${metresInto(HABITATS.metres, HABITATS.salts[0], radius, seed)} - ${f(HABITATS.forestFrom)});
+  if (band <= ${f(-fades)}) {
+    return 0.0;
+  }
+  return smoothstep(${f(-fades)}, ${f(fades)}, min(band, ${metresInto(countryMetres, salt, radius, seed)} - ${f(countryFrom)}));
 }
 `);
 }
@@ -28,5 +46,6 @@ export function groundsUnder(radius: number): readonly GroundTone[] {
   return [
     { where: within('underValley', valley, 0, radius), ...WOOD_GROUNDS.valley },
     { where: within('underForest', forest, HABITATS.forestFrom, radius), ...WOOD_GROUNDS.forest },
+    { where: underCrown(radius), ...WOOD_GROUNDS.crown },
   ];
 }
