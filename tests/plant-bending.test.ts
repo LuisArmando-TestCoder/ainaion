@@ -10,7 +10,8 @@ import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
 import { PLANT_BENDING } from '../src/engine/world/plant-bending.ts';
-import { JUNGLE } from '../src/engine/world/roots/jungle.ts';
+import { JUNGLE, JUNGLE_KINDS } from '../src/engine/world/roots/jungle.ts';
+import { isGiant } from '../src/engine/world/roots/jungle-trees.ts';
 import { HABITAT } from '../src/engine/world/woodland/habitats.ts';
 
 const LARGEST = 1.7;
@@ -58,6 +59,13 @@ test('no face of a stem is smeared when its plant bends', () => {
 test('nothing in the woods shrinks before the being or the lens', () => {
   assert.match(woodDrawWgsl(PLAN), /hidesBeing/);
   assert.doesNotMatch(woodDrawWgsl(PLAN), /roomLeftAt/);
+});
+
+test('the bark of a giant stays where it grew: its grain is no offset, and no giant yields', () => {
+  assert.match(JUNGLE_WGSL, /let body = \(in\.at \+ select\(in\.out, vec3f\(0\.0\), isBark\)\) \* size;/);
+  const uses = JUNGLE_WGSL.split('\n').filter((line) => line.includes('in.out'));
+  uses.forEach((line) => assert.match(line, /isBark/, line));
+  JUNGLE_KINDS.filter(isGiant).forEach((kind) => assert.equal(JUNGLE[kind].yields, false, kind));
 });
 
 test('every palm stands as firm as a tree', () => {

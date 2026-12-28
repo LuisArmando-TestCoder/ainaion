@@ -88,7 +88,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let size = in.own.x * (1.0 - smoothstep(in.own.w * 0.82, in.own.w, away));
   let turned = vec2f(cos(in.place.w), sin(in.place.w));
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
-  let body = (in.at + in.out) * size;
+  let body = (in.at + select(in.out, vec3f(0.0), isBark)) * size;
   let upright = vec3f(body.x * turned.x - body.z * turned.y, body.y, body.x * turned.y + body.z * turned.x);
   let tall = max(upright.y, 0.0);
   let leant = in.bouquet.z * (${f(JUNGLE_LOOK.bouquet.straight)} * tall + ${f(JUNGLE_LOOK.bouquet.curved)} * tall * tall);
