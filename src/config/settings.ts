@@ -2288,6 +2288,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'LIFE_ROW_FLOATS',
   'LOOKING_AHEAD',
   'MIDNIGHT',
+  'NOTHING_CLEARED',
   'NOTHING_PLANNED',
   'NO_BRIDGES',
   'NO_ECHO',
