@@ -14,8 +14,7 @@ ${salt.wgsl}
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let place = ((vec2f(id.xy) + 0.5) / ${f(COAST.side)} - 0.5) * ${f(salt.across)};
   let direction = saltDirection(place);
-  let shored = saltMetres(direction, place) + saltShore(place) - ${f(salt.saltEnds)};
-  textureStore(coast, id.xy, vec4f(shored, shored + saltFrays(place), 0.0, 1.0));
+  textureStore(coast, id.xy, vec4f(saltFrayed(direction, place) - ${f(salt.saltEnds)}, 0.0, 1.0));
 }
 `;
 

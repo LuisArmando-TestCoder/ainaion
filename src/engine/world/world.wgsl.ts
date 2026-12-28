@@ -15,14 +15,18 @@ export const GRADIENT_NOISE_WGSL = `fn hash3(c: vec3i, seed: u32) -> u32 {
   return h ^ (h >> 16u);
 }
 
-fn corner3(c: vec3i, d: vec3f, seed: u32) -> f32 {
-  var gradients = array<vec3f, 16>(
-    vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(1.0, -1.0, 0.0), vec3f(-1.0, -1.0, 0.0),
-    vec3f(1.0, 0.0, 1.0), vec3f(-1.0, 0.0, 1.0), vec3f(1.0, 0.0, -1.0), vec3f(-1.0, 0.0, -1.0),
-    vec3f(0.0, 1.0, 1.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, 1.0, -1.0), vec3f(0.0, -1.0, -1.0),
-    vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, -1.0, -1.0)
-  );
-  return dot(gradients[hash3(c, seed) & 15u], d);
+fn corners3(c: vec3i, d: vec3f, seed: u32) -> vec4f {
+  let x = vec4f(d.x, d.x - 1.0, d.x, d.x - 1.0);
+  let y = vec4f(d.yy, d.yy - 1.0);
+  var h = (bitcast<vec4u>(c.x + vec4i(0, 1, 0, 1)) * 0x8da6b343u) ^ (bitcast<vec4u>(c.y + vec4i(0, 0, 1, 1)) * 0xd8163841u) ^ vec4u((bitcast<u32>(c.z) * 0xcb1ab31fu) ^ (seed * 0x165667b1u));
+  h = (h ^ (h >> vec4u(16u))) * 0x7feb352du;
+  h = (h ^ (h >> vec4u(15u))) * 0x846ca68bu;
+  h = (h ^ (h >> vec4u(16u))) & vec4u(15u);
+  h = select(h, vec4u(9u), h == vec4u(14u));
+  let isFlat = (h >> vec4u(1u)) == vec4u(6u);
+  let one = select(y, x, (h < vec4u(8u)) | isFlat);
+  let other = select(vec4f(d.z), y, (h < vec4u(4u)) | isFlat);
+  return select(one, -one, (h & vec4u(1u)) == vec4u(1u)) + select(other, -other, (h & vec4u(2u)) == vec4u(2u));
 }
 
 fn gradientNoise3(p: vec3f, seed: u32) -> f32 {
@@ -30,11 +34,11 @@ fn gradientNoise3(p: vec3f, seed: u32) -> f32 {
   let f = p - i;
   let c = vec3i(i);
   let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  let x00 = mix(corner3(c, f, seed), corner3(c + vec3i(1, 0, 0), f - vec3f(1.0, 0.0, 0.0), seed), u.x);
-  let x10 = mix(corner3(c + vec3i(0, 1, 0), f - vec3f(0.0, 1.0, 0.0), seed), corner3(c + vec3i(1, 1, 0), f - vec3f(1.0, 1.0, 0.0), seed), u.x);
-  let x01 = mix(corner3(c + vec3i(0, 0, 1), f - vec3f(0.0, 0.0, 1.0), seed), corner3(c + vec3i(1, 0, 1), f - vec3f(1.0, 0.0, 1.0), seed), u.x);
-  let x11 = mix(corner3(c + vec3i(0, 1, 1), f - vec3f(0.0, 1.0, 1.0), seed), corner3(c + vec3i(1, 1, 1), f - vec3f(1.0, 1.0, 1.0), seed), u.x);
-  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
+  let low = corners3(c, f, seed);
+  let high = corners3(c + vec3i(0, 0, 1), f - vec3f(0.0, 0.0, 1.0), seed);
+  let near = mix(low.xz, low.yw, u.x);
+  let far = mix(high.xz, high.yw, u.x);
+  return mix(mix(near.x, near.y, u.y), mix(far.x, far.y, u.y), u.z);
 }`;
 
 export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom }: PlanetShape): string => `

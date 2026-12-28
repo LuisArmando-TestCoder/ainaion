@@ -19,6 +19,8 @@ const PATCH = gridIndices(GIANT_PRINT.gridSide);
 const MAX_QUAD_ANGLE = 0.05;
 const MIRRORED_LEVEL = LOD_STRIDES.indexOf(2);
 
+export const LEVEL_GROUND = { from: 24, widestQuad: 15, within: 1e-4 } as const;
+
 interface LodRange {
   readonly firstIndex: number;
   readonly indexCount: number;
@@ -30,7 +32,7 @@ export interface TerrainDraw {
 }
 
 export interface TerrainPass {
-  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array, isMirrored?: boolean) => TerrainDraw;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array, mirroredBy?: number) => TerrainDraw;
 }
 
 function visible({ radius }: PlanetShape, chunk: GroundPiece, camera: Vec3, distance: number): boolean {
@@ -63,6 +65,13 @@ function lodLevel(quad: number, distanceToChunk: number): number {
   let level = 0;
   while (level + 1 < LOD_STRIDES.length && (quad * LOD_STRIDES[level + 1]!) / Math.max(distanceToChunk, 1e-3) < MAX_QUAD_ANGLE) level++;
   return level;
+}
+
+export const isLevelGround = ({ span: { low, high } }: Pick<GroundPiece, 'span'>): boolean => high - low < LEVEL_GROUND.within;
+
+export function levelGroundStride({ radius, chunkQuads }: PlanetShape, angularRadius: number): number {
+  const quad = (angularRadius * radius * Math.SQRT2) / chunkQuads;
+  return LOD_STRIDES.reduce((best, stride, level) => (quad * stride <= LEVEL_GROUND.widestQuad ? level : best), 0);
 }
 
 function distanceToChunk({ radius: r }: PlanetShape, chunk: GroundPiece, camera: Vec3): number {
@@ -115,6 +124,10 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   });
 
   const open = new WeakMap<GroundPiece, boolean>();
+  const strideOf = (piece: GroundPiece, gap: number, isMirrored: boolean): number => {
+    const level = levelAt(gap, isMirrored);
+    return isLevelGround(piece) && gap > LEVEL_GROUND.from ? Math.max(level, levelGroundStride(shape, piece.angularRadius)) : level;
+  };
   const isWhollyOpen = (piece: GroundPiece): boolean => {
     if (!plan.recipe.openings?.length) return false;
     const known = open.get(piece);
@@ -125,8 +138,8 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   };
 
   return {
-    draw: (pass, camera, viewProjection, giantPrints, isMirrored = false) => {
-      if (!isMirrored) world.ground.attend(camera);
+    draw: (pass, camera, viewProjection, giantPrints, mirroredBy) => {
+      if (mirroredBy === undefined) world.ground.attend(camera);
       const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
@@ -134,12 +147,15 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       const distance = Math.hypot(...camera);
       const isClosing = isClosingFrom(plan, camera);
       const nearestFirst = world.ground.pieces()
-        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes) && (isClosing || !isWhollyOpen(piece)))
-        .map((piece) => ({ index: piece.index, gap: distanceToChunk(shape, piece, camera) }))
+        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes) && (isClosing || !isWhollyOpen(piece)) && !(mirroredBy !== undefined && shape.radius + piece.span.high < mirroredBy))
+        .map((piece) => {
+          const gap = distanceToChunk(shape, piece, camera);
+          return { index: piece.index, gap, level: strideOf(piece, gap, mirroredBy !== undefined) };
+        })
         .sort((a, b) => a.gap - b.gap);
       let triangles = 0;
-      nearestFirst.forEach(({ index, gap }) => {
-        const range = ranges[levelAt(gap, isMirrored)]!;
+      nearestFirst.forEach(({ index, level }) => {
+        const range = ranges[level]!;
         pass.drawIndexed(range.indexCount, 1, range.firstIndex, 0, index);
         triangles += range.indexCount / 3;
       });

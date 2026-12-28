@@ -53,6 +53,10 @@ export function riftMirror([x, y, z]: Spot): MirrorLevel {
   return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, pastStream(x, z))), radius: ROOT_SPACE.radius + RIFT_WATER.level };
 }
 
+export const timesFartherIn = ({ mirror }: Partial<Pick<FrameView, 'mirror'>>): number => (mirror?.isMirrored ? 1 / SALT_MIRROR.share : 1);
+
+export const mirroredBy = ({ mirror }: Pick<FrameView, 'mirror'>): number | undefined => (mirror?.isMirrored ? (mirror.radius ?? VOLUNA_FILM) : undefined);
+
 export type Mirroring = 'salt' | 'river' | 'rift';
 
 export const mirroringAt = (radius: number): Mirroring => (radius === VOLUNA_FILM ? 'salt' : radius < ROOT_SPACE.radius ? 'rift' : 'river');

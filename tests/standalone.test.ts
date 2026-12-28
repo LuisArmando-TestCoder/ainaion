@@ -11,7 +11,7 @@ const PIECES = {
   farCloud: { name: 'cloudsFar', wgsl: cloudscapeFarWgsl(SUNSET_TOWERS, plan, { group: 1, shell: 7, sampler: 8 }) },
   groundLit: { name: 'groundLit', wgsl: groundLitWgsl(plan, { group: 1, transmittance: 7, sampler: 8 }) },
 };
-const OF_THE_LANGUAGE = new Set('vec2f vec3f vec4f vec3i f32 i32 u32 array bitcast abs select length normalize cross cos sin dot sqrt pow max min exp mix clamp floor fract smoothstep distance textureSampleLevel group binding for if return'.split(' '));
+const OF_THE_LANGUAGE = new Set('vec2f vec3f vec4f vec3i vec4i vec4u f32 i32 u32 array bitcast abs select length normalize cross cos sin dot sqrt pow max min exp mix clamp floor fract smoothstep distance textureSampleLevel group binding for if return'.split(' '));
 
 test('a piece keeps its names to itself and calls nothing it does not bring', () => {
   for (const [prefix, { name, wgsl }] of Object.entries(PIECES)) {

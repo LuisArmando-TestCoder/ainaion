@@ -134,6 +134,7 @@ import { RIFT_WATER } from '../engine/world/roots/rift-water.ts';
 import { RIFT_SPORES } from '../engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FAR_WOODS_LOOK } from '../engine/gpu/shaders/far-woods.wgsl.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
+import { GREEN_NEAR } from '../engine/world/green-near.ts';
 import { COAST_SEEN } from '../engine/world/woodland/coast-seen.ts';
 import { WOOD_MIST } from '../engine/gpu/shaders/wood-mist.wgsl.ts';
 import {
@@ -320,6 +321,8 @@ import { ROOT_SPACE } from '../engine/world/roots/root-space.ts';
 import { ROOTS_SHELTER } from '../engine/world/roots/root-view.ts';
 import { HIGHLAND } from '../engine/physics/highland.ts';
 import { ROOT_MEADOW } from '../engine/gpu/root-meadow.ts';
+import { LEVEL_GROUND } from '../engine/gpu/terrain-pass.ts';
+import { RIFT_GROUND } from '../engine/world/roots/out-of-sight.ts';
 import { ROOTS_SEEN } from '../engine/gpu/roots-pass.ts';
 import {
   ROOM_LAMP,
@@ -1815,6 +1818,7 @@ export const SETTINGS = {
     FOREST_KINDS,
     FRONTIER,
     FUNGI,
+    GREEN_NEAR,
     GROWN_BODIES,
     GROWN_UP,
     HABITAT,
@@ -1964,6 +1968,7 @@ export const SETTINGS = {
     LAND_CLOSES,
     LAWN_FROM_AFAR,
     LAWN_SILK,
+    LEVEL_GROUND,
     LIMBS,
     MIST,
     MYCELIUM,
@@ -1971,6 +1976,7 @@ export const SETTINGS = {
     PLATEAU_LAWN,
     PRAIRIE_VIEW,
     RIFT,
+    RIFT_GROUND,
     RIFT_HAZE,
     RIFT_MESH,
     ROOMS,

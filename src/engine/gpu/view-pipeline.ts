@@ -11,7 +11,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
-import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroringAt, mirroredView, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
+import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -23,6 +23,7 @@ import type { GiantWaterPass } from './giant-water-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { ForestPass } from './forest-pass.ts';
 import { goldenHour } from '../techniques/index.ts';
+import type { createGreenNear } from '../world/green-near.ts';
 import type { createCoastSeen, createLakeSeen } from '../world/woodland/coast-seen.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import type { AirLayer } from './air-layer.ts';
@@ -87,6 +88,7 @@ export interface ScenePasses {
   readonly beyondVapour: AirLayer;
   readonly beyondLeaves: AirLayer;
   readonly beyondFalls: AirLayer;
+  readonly greenNear: ReturnType<typeof createGreenNear>;
   readonly seesCoast: ReturnType<typeof createCoastSeen>;
   readonly seesLake: ReturnType<typeof createLakeSeen>;
   readonly sanctuaries: SanctuaryPass;
@@ -190,7 +192,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -408,8 +410,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const blackness: Stage = ({ scene, output, region, runs, encoder }) => {
-    if (runs('brea')) brea.draw(encoder(), scene, output, region);
+  const blackness: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (runs('brea')) brea.draw(encoder(), view, scene, output, region);
     return {};
   };
 
@@ -483,7 +485,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const showsLand = mirrors === undefined ? seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder : mirrors !== 'rift';
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
-    const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') ? [beyondWings] : [])];
+    const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') && greenNear(view.camera) ? [beyondWings] : [])];
     growing.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
     if (showsWoods) beyondWoods.sort(view, mirrors !== undefined);
     const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
@@ -494,11 +496,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       reckoning.end();
     }
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
-      const stone = roots.drawSolids(pass, seen);
+      const stone = roots.drawSolids(pass, seen, mirroredBy(looking));
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking);
       if (!showsLand) return stone + built;
-      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirrors !== undefined).triangles;
+      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       return stone + grown + built + land + (mirrors ? 0 : beyondRivers.draw(pass, looking));
     }, roots.isInhabited)(shot);

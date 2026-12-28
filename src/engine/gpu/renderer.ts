@@ -109,6 +109,8 @@ import { VAPOUR_PUFFS, wingVapourWgsl } from './shaders/wing-vapour.wgsl.ts';
 import { goldenMistWgsl } from './shaders/golden-mist.wgsl.ts';
 import { LEAF_FALL, leafFallWgsl } from './shaders/leaf-fall.wgsl.ts';
 import { woodMistPassWgsl } from './shaders/wood-mist.wgsl.ts';
+import { createGreenNear } from '../world/green-near.ts';
+import { SUNWING_LAYER } from '../world/sunwings.ts';
 import { createCoastSeen, createLakeSeen } from '../world/woodland/coast-seen.ts';
 import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wood-pass.ts';
 import { createCloudShadePass, createPassingShadeMaps, shadeLens, withoutPassingShade } from './passing-shade.ts';
@@ -231,6 +233,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const beyondLeaves = part('woods', () => createAirLayer(device, onVoluna, 'leaf fall', leafFallWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: LEAF_FALL.leaves }));
   const beyondMist = part('woods', () => createAirLayer(device, onVoluna, 'wood mist', woodMistPassWgsl(ways.beyondRoots)));
   const beyondFalls = part('rivers', () => createAirLayer(device, onVoluna, 'fall mist', fallMistWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: ways.beyondRoots.recipe.rivers?.fallsOf(ways.beyondRoots.seed).length ?? 0 }));
+  const greenNear = createGreenNear(ways.beyondRoots, SUNWING_LAYER.fadeEnd);
   const seesCoast = createCoastSeen(ways.beyondRoots);
   const seesLake = createLakeSeen(ways.beyondRoots);
   const forest = part('trees', () => createForestPainter(device, world, planet));
@@ -372,7 +375,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,

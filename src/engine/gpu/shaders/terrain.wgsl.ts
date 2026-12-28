@@ -39,11 +39,11 @@ fn grainAt(p: vec3f) -> f32 {
 }
 `;
 
-const BY_SALT_WGSL = '  let bySalt = saltShoreAt(up);\n';
+const BY_SALT_WGSL = '  let shoreOfSalt = saltShoreAt(up);\n  let bySalt = vec3f(shoreOfSalt, saltFromInland(shoreOfSalt.x));\n';
 const STONE_OFF_SALT = `rock * ${offDryWgsl('bySalt.x')}`;
 
 const fringeShownWgsl = `  let spot = saltPlace(up);
-  let fringe = fringeGroundAt(spot, bySalt, vec2f(dot(overX, SALT_AHEAD), dot(overX, SALT_ASIDE)), vec2f(dot(overY, SALT_AHEAD), dot(overY, SALT_ASIDE)), viewDistance, sun);
+  let fringe = fringeGroundAt(spot, bySalt.xy, vec2f(dot(overX, SALT_AHEAD), dot(overX, SALT_ASIDE)), vec2f(dot(overY, SALT_AHEAD), dot(overY, SALT_ASIDE)), viewDistance, sun);
   n = normalize(n - (SALT_AHEAD * fringe.slope.x + SALT_ASIDE * fringe.slope.y) * fringe.share);
   shadow *= mix(1.0, fringe.shade, fringe.share);
 `;
@@ -459,7 +459,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let salt = ${mostOfWgsl(plan.recipe.cover.salt, 'up')};
+  let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
   let crust = ${hasFringe(plan.recipe) ? 'fringe.paint' : 'saltCrust(up, salt, metresPerPixel, tone)'};
   let onCrust = ${hasFringe(plan.recipe) ? 'fringe.share' : 'salt'};
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;

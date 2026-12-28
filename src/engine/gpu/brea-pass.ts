@@ -1,5 +1,7 @@
 /** @central Draws brea and its smoke in black over a composited view, reading the scene's depth to lie on the ground and to pass behind things. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { type SeesBall, seenBy, type ViewingLens } from '../world/in-view.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BREA_LOOK, breaWgsl, RIBBON_VERTICES } from './shaders/brea.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -28,9 +30,21 @@ export function packBlots(blots: readonly BlotInstance[], out: Float32Array): nu
   return count;
 }
 
+const SMOKE_LEANS = 1.1;
+const SPREADS = 3;
+
+export function blotsShow(packed: Float32Array, count: number, sees: SeesBall): boolean {
+  return Array.from({ length: count }, (_, index) => packed.subarray(index * BLOT_FLOATS, (index + 1) * BLOT_FLOATS)).some((blot) => {
+    const [x, y, z, radius, tipX, tipY, tipZ, tipRadius, , , smokeMetres] = blot;
+    const [from, to]: readonly [Vec3, Vec3] = [[x!, y!, z!], [tipX!, tipY!, tipZ!]];
+    const middle = scale(add(from, to), 0.5);
+    return sees(middle, 1 + distanceBetween(from, to) + SPREADS * Math.max(radius!, tipRadius!) + SMOKE_LEANS * smokeMetres!);
+  });
+}
+
 export interface BreaPass {
   readonly upload: (blots: Float32Array, count: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, lens: ViewingLens, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
 const CUBE_VERTICES = 36;
@@ -64,13 +78,15 @@ export function createBreaPass(device: GPUDevice, world: WorldResources, plan: P
     return kept;
   };
   let count = 0;
+  let laid: Float32Array = new Float32Array(0);
   return {
     upload: (blots, blotCount) => {
       count = Math.min(blotCount, MOST_BLOTS);
+      laid = blots;
       if (count > 0) device.queue.writeBuffer(buffer, 0, blots as Float32Array<ArrayBuffer>, 0, count * BLOT_FLOATS);
     },
-    draw: (encoder, scene, output, region) => {
-      if (count === 0) return;
+    draw: (encoder, lens, scene, output, region) => {
+      if (!blotsShow(laid, count, seenBy(lens))) return;
       const pass = encoder.beginRenderPass({ label: 'brea', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);

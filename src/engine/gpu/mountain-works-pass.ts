@@ -11,6 +11,7 @@ import { PLANET } from '../world/terrain-params.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
+import { timesFartherIn } from './salt-mirror.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { mountainWorksWgsl } from './shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
@@ -113,11 +114,12 @@ export function createWorksShelf(device: GPUDevice, { temple, trails }: Mountain
   ]);
 }
 
-type Looking = Pick<FrameView, 'viewProjection' | 'camera'>;
+type Looking = Pick<FrameView, 'viewProjection' | 'camera'> & Partial<Pick<FrameView, 'mirror'>>;
 
 export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'> & Partial<Work>) => boolean {
   const sees = seenBy(looking);
-  return ({ middle, within, reach, onlyCasts }) => !onlyCasts && distanceBetween(middle, looking.camera) - reach < within && sees(middle, reach);
+  const timesFarther = timesFartherIn(looking);
+  return ({ middle, within, reach, onlyCasts }) => !onlyCasts && (distanceBetween(middle, looking.camera) - reach) * timesFarther < within && sees(middle, reach);
 }
 
 function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, isShown: (work: Work) => boolean): number {

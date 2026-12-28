@@ -119,6 +119,7 @@ export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water:
     return Math.max(0, water.level - bedAt(inBays(metresFrom(direction), x, y), x, y));
   };
 
+  const waves = [...bays.map(({ by, metres }, index) => [by, metres, 0.5, BAY_SALT + index]), [S.wanders, S.wanderMetres, 0.5, SALT], [S.frays, S.frayMetres, 1.5, SALT + 1]];
   const from = `
 const SALT_FRINGE = ${f(fringe)};
 const SALT_UP = ${vector(up)};
@@ -158,21 +159,41 @@ fn saltInlandFrom(frayed: f32) -> f32 {
 fn saltFrom(frayed: f32) -> f32 {
   return 1.0 - smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds + S.softensOver)}, frayed);
 }
+
+fn saltFromInland(inland: f32) -> f32 {
+  return 1.0 - smoothstep(0.0, ${f(S.softensOver)}, inland);
+}
 `;
   const wgsl = `${from}
-fn saltMetres(direction: vec3f, place: vec2f) -> f32 {
+const SALT_WAVES = array<vec4f, ${waves.length}>(${waves.map((wave) => `vec4f(${wave.map(f).join(', ')})`).join(', ')});
+
+fn saltReaches(direction: vec3f, place: vec2f, upTo: u32) -> vec3f {
   let half = 0.5 * min(distance(direction, SALT_UP), 1.0);
   let square = half * half;
   let arc = 2.0 * half * (1.0 + square * (0.16666667 + square * (0.075 + square * (0.04464286 + square * 0.03038194))));
-  return arc * SALT_RADIUS${bays.map(({ by, metres }, index) => ` + ${f(by)} * gradientNoise3(vec3f(place / ${f(metres)}, 0.5), ${BAY_SALT + index}u)`).join('')};
+  var metres = arc * SALT_RADIUS;
+  var reaches = vec3f(metres);
+  for (var index = 0u; index < ${waves.length}u; index++) {
+    if (index >= upTo) {
+      break;
+    }
+    let wave = SALT_WAVES[index];
+    metres += wave.x * gradientNoise3(vec3f(place / wave.y, wave.z), u32(wave.w));
+    reaches = select(reaches, vec3f(metres), vec3<bool>(index < ${bays.length}u, index < ${bays.length + 1}u, true));
+  }
+  return reaches;
 }
 
-fn saltShore(place: vec2f) -> f32 {
-  return ${f(S.wanders)} * gradientNoise3(vec3f(place / ${f(S.wanderMetres)}, 0.5), ${SALT}u);
+fn saltMetres(direction: vec3f, place: vec2f) -> f32 {
+  return saltReaches(direction, place, ${bays.length}u).x;
 }
 
-fn saltFrays(place: vec2f) -> f32 {
-  return ${f(S.frays)} * gradientNoise3(vec3f(place / ${f(S.frayMetres)}, 1.5), ${SALT + 1}u);
+fn saltShored(direction: vec3f, place: vec2f) -> vec2f {
+  return saltReaches(direction, place, ${bays.length + 1}u).xy;
+}
+
+fn saltFrayed(direction: vec3f, place: vec2f) -> vec2f {
+  return saltReaches(direction, place, ${waves.length}u).yz;
 }
 
 fn flattenedToSalt(height: f32, direction: vec3f) -> f32 {
@@ -180,9 +201,9 @@ fn flattenedToSalt(height: f32, direction: vec3f) -> f32 {
     return height;
   }
   let place = saltPlace(direction);
-  let metres = saltMetres(direction, place);
-  let bed = saltBedFrom(metres + saltShore(place));
-  return bed + (height - bed) * smoothstep(${f(S.saltEnds)}, ${f(S.reach)}, metres);
+  let reaches = saltShored(direction, place);
+  let bed = saltBedFrom(reaches.y);
+  return bed + (height - bed) * smoothstep(${f(S.saltEnds)}, ${f(S.reach)}, reaches.x);
 }
 
 fn saltOn(direction: vec3f) -> f32 {
@@ -190,7 +211,7 @@ fn saltOn(direction: vec3f) -> f32 {
     return 0.0;
   }
   let place = saltPlace(direction);
-  return saltFrom(saltMetres(direction, place) + saltShore(place) + saltFrays(place));
+  return saltFrom(saltFrayed(direction, place).y);
 }
 
 fn saltInland(direction: vec3f) -> f32 {
@@ -198,7 +219,7 @@ fn saltInland(direction: vec3f) -> f32 {
     return SALT_FRINGE;
   }
   let place = saltPlace(direction);
-  return saltInlandFrom(saltMetres(direction, place) + saltShore(place) + saltFrays(place));
+  return saltInlandFrom(saltFrayed(direction, place).y);
 }
 
 fn saltShoreAt(direction: vec3f) -> vec2f {
@@ -206,8 +227,8 @@ fn saltShoreAt(direction: vec3f) -> vec2f {
     return vec2f(SALT_FRINGE, -1.0);
   }
   let place = saltPlace(direction);
-  let shored = saltMetres(direction, place) + saltShore(place);
-  return vec2f(saltInlandFrom(shored + saltFrays(place)), saltWaterFrom(shored));
+  let reaches = saltFrayed(direction, place);
+  return vec2f(saltInlandFrom(reaches.y), saltWaterFrom(reaches.x));
 }
 
 fn saltFilmDeep(direction: vec3f) -> f32 {
@@ -215,7 +236,7 @@ fn saltFilmDeep(direction: vec3f) -> f32 {
     return 0.0;
   }
   let place = saltPlace(direction);
-  return saltFilmFrom(saltMetres(direction, place) + saltShore(place));
+  return saltFilmFrom(saltShored(direction, place).y);
 }
 `;
   const level = twin('flattenedToSalt', flattened, () => wgsl);
@@ -225,7 +246,7 @@ fn openedToSalt(height: f32, direction: vec3f) -> f32 {
     return height;
   }
   let place = saltPlace(direction);
-  let shored = saltMetres(direction, place) + saltShore(place);
+  let shored = saltShored(direction, place).y;
   let low = saltBedFrom(shored);
   let kept = select(smoothstep(${bedFills.map(f).join(', ')}, shored), smoothstep(${banksEnd.map(f).join(', ')}, shored), height > low);
   return low + (height - low) * kept;

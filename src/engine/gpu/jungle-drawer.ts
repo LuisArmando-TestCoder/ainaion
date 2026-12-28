@@ -1,6 +1,7 @@
 /** @central Draws the jungle of the planetoid, square by square: the full body of a plant close by, a sparer one far off, each giant near the eyes by its own distance, and nothing for the squares that no part of the picture can show, by the ball their plants were measured to reach (jungle-reach.ts), or past where the kind is seen. From deep in the rift only the trees along its lip are drawn. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
+import type { HidesBall } from '../world/roots/out-of-sight.ts';
 import { isHiddenByHaze } from '../world/roots/rift-haze.ts';
 import type { UprightBall } from '../mesh/measured.ts';
 import { bodiesOf, type GrownForm, type GrownJungle, type InEveryDetail } from '../mesh/roots/jungle-grown.ts';
@@ -38,7 +39,7 @@ interface Body {
 }
 
 export interface JungleDrawer {
-  readonly draw: (pass: GPURenderPassEncoder, eye: Spot, planes: readonly Plane[]) => number;
+  readonly draw: (pass: GPURenderPassEncoder, eye: Spot, planes: readonly Plane[], hides?: HidesBall) => number;
   readonly cast: (pass: GPURenderPassEncoder, pipelines: JunglePipelines, layer: number, eye: Spot) => void;
 }
 
@@ -96,12 +97,12 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
         });
       }
     },
-    draw: (pass, eye, planes) => {
+    draw: (pass, eye, planes, hides = () => false) => {
       const { whole, sunk, fromBelow } = JUNGLE_SEEN;
       const farthest = eye[1] < GORGE.rim - sunk ? fromBelow : Infinity;
       const wanted = reaching
         .map(({ run, reach }) => ({ run, reach, metres: distanceBetween(run.centre, eye) - reach }))
-        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && !isHiddenByHaze(eye, centre, reach) && sphereTouches(planes, space.worldOf(centre), reach))
+        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && !isHiddenByHaze(eye, centre, reach) && !hides(centre, reach) && sphereTouches(planes, space.worldOf(centre), reach))
         .sort((a, b) => a.metres - b.metres);
       if (!wanted.length) return 0;
       let triangles = 0;
