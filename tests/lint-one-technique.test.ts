@@ -15,7 +15,7 @@ test('the techniques of the planets each have a home that holds them', () => {
 });
 
 test('a planet that writes a technique of its own is rejected, and is told where to find it', () => {
-  const copies = ['fn waveSlope(p: vec3f) {}', 'fn mossOver(p: vec3f) {}', 'let through = pow(max(dot(-view, sun), 0.0), 4.0);', 'fn terrainShadow(p: vec3f) {}', 'fn mirrorPlace(p: vec3f) {}', 'fn softlyRanged(h: f32) {}', 'fn ripplesAt(place: vec2f) {}', 'fn sporeLit(light: vec3f) {}'];
+  const copies = ['fn waveSlope(p: vec3f) {}', 'fn mossOver(p: vec3f) {}', 'let through = pow(max(dot(-view, sun), 0.0), 4.0);', 'fn terrainShadow(p: vec3f) {}', 'fn mirrorPlace(p: vec3f) {}', 'fn softlyRanged(h: f32) {}', 'fn ripplesAt(place: vec2f) {}', 'fn sporeSize(light: vec3f) {}'];
   for (const copy of copies) {
     const found = complaints(`export const OWN = \`${copy}\`;`, 'src/engine/world/planets/third.ts');
     assert.equal(found.length, 1, copy);

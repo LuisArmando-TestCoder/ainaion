@@ -12,7 +12,7 @@ const TECHNIQUES = {
   speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
   materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
-  spores: { marks: [/fn (sporeFromEye|sporeLit)\(/], homes: ['engine/techniques/spores.wgsl.ts'] },
+  spores: { marks: [/fn (sporeFromEye|sporeFades|sporeSize)\(/], homes: ['engine/techniques/spores.wgsl.ts'] },
   film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   glow: { marks: [/fn (bright\(uv|lampsWithin\()/], homes: ['engine/gpu/shaders/finish.wgsl.ts', 'engine/techniques/lit-windows.wgsl.ts'] },
 };

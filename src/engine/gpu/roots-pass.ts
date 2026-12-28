@@ -38,6 +38,8 @@ import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
 import { WALL_WINDOW_FLOATS } from '../mesh/roots/wall-windows.ts';
 import { WALL_WINDOWS_WGSL } from './shaders/wall-windows.wgsl.ts';
+import { SPORES } from '../techniques/index.ts';
+import { midnightReign } from '../world/midnight-look.ts';
 import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
@@ -254,7 +256,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
-      floatsSpores = isInRift && seen.eye[1] < GORGE.rim + RIFT_SPORES.box[1];
+      floatsSpores = isInRift && seen.eye[1] < GORGE.rim + SPORES.box[1] * SPORES.wide;
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
@@ -268,7 +270,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const turned = (way: Vec3): Vec3 => [dot(way, across), dot(way, up), dot(way, inward)];
       const strength = view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height);
       const light = sunThroughAir(height).map((passes, channel) => passes * beyond.recipe.sunlight[channel]! * strength);
-      put('sunWay', [...turned(sun), 0]);
+      put('sunWay', [...turned(sun), midnightReign(up, sun)]);
       const pole = tangentPart(SKY_FRAME.axis, sun);
       const aside = normalize(length(pole) > 0.05 ? pole : tangentPart(up, sun));
       put('sunAcross', [...turned(aside), 0]);

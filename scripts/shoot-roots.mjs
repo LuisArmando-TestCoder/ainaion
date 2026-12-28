@@ -6,6 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
+import { midnightReign } from '../src/engine/world/midnight-look.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -188,7 +189,7 @@ for (const name of chosen.split(',')) {
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
   const sinksTo = Number(process.env.SUN);
-  const isWanted = (t) => (process.env.SUN ? h(t) <= sinksTo && h(t) > sinksTo - 0.03 && h(t + 1) < h(t) : process.env.NIGHT ? h(t) <= -0.5 : h(t) >= 0.5);
+  const isWanted = (t) => (process.env.SUN ? h(t) <= sinksTo && h(t) > sinksTo - 0.03 && h(t + 1) < h(t) : process.env.NIGHT ? midnightReign(up, sunDirection(t)) > 0.99 : h(t) >= 0.5);
   while (wait < DAY_SECONDS && !isWanted(now + wait)) wait += 1;
   const sunNow = sunDirection(now + wait);
   const s = sceneOf(name, [across, up, inward].map((axis) => dot(axis, sunNow)));
