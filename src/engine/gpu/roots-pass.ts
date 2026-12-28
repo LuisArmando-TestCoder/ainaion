@@ -198,12 +198,12 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       mirrored = held;
     },
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown }) => {
       const signed = new Int8Array(vertices);
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
         meadow,
-        jungle: createJungleDrawer(device, jungle, space, sown),
+        jungle: createJungleDrawer(device, jungle, space, sown, grown),
         strands: keptIn(strands),
         afar: keptIn(afar),
         vertices: filled(vertices, GPUBufferUsage.VERTEX),

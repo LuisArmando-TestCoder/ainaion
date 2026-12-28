@@ -1,7 +1,7 @@
-/** @central Everything about the stone roots that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the skin in tiles, with how much open air every corner sees, the grass that stands on the lawns, and the bare skin the feet are read from. */
+/** @central Everything about the stone roots that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the skin in tiles, with how much open air every corner sees, the grass that stands on the lawns, every plant of the jungle, and the bare skin the feet are read from, already sorted by place. */
 import type { Patient } from '../../math/patience.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
-import type { RootSkin } from '../../world/roots/root-ground.ts';
+import { type GroundCells, groundCellsOf, type RootSkin } from '../../world/roots/root-ground.ts';
 import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { greatWaySpots } from '../../world/planets/voluna-ways.ts';
@@ -14,6 +14,7 @@ import { joinedWriting } from '../script/flat-ink.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { withBenches } from './room-bench.ts';
+import { bodiesOf, growJunglePatiently, type GrownJungle } from './jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
 import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
 import { type Lawn, lawnUnder } from './root-tufts.ts';
@@ -39,6 +40,8 @@ export interface RootLoad {
   readonly strands: Strands;
   readonly afar: Strands;
   readonly jungle: Jungle;
+  readonly grown: GrownJungle;
+  readonly cells: GroundCells;
 }
 
 export function opennessAt({ stone, plan: { pass } }: RootShape, [x, y, z]: Spot, [nx, ny, nz]: Spot): number {
@@ -127,7 +130,9 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const strands = yield* growStrandsPatiently(shape, solid);
   const jungle = yield* sowJunglePatiently(solid, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
-  return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) }, vertices, tiles, signs, writing, strands, afar, jungle };
+  const grown = yield* growJunglePatiently();
+  const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) };
+  return { skin, vertices, tiles, signs, writing, strands, afar, jungle, grown, cells: groundCellsOf(skin) };
 }
 
-export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle }: RootLoad): ArrayBuffer[] => [jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];
+export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle, grown, cells }: RootLoad): ArrayBuffer[] => [cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

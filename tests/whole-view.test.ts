@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activeViews } from '../src/engine/gpu/active-views.ts';
-import { bodyBall } from '../src/engine/gpu/jungle-reach.ts';
+import { bodyBall } from '../src/engine/mesh/roots/jungle-grown.ts';
 import { mirroredView, mirrorShare } from '../src/engine/gpu/salt-mirror.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';

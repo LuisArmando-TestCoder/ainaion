@@ -24,16 +24,16 @@ export interface RootGround {
   readonly roofOver: (x: number, z: number, level: number) => number;
 }
 
-export function layRootGround({ corners, triangles, parts = [] }: RootSkin): RootGround {
-  const reaches = ({ within }: SkinPart, x: number, y: number, z: number): boolean => {
-    if (!within) return false;
-    const { min, max } = within;
-    return x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2];
-  };
-  const isGround = (corner: number, x: number, y: number, z: number): boolean => {
-    const own = parts.findLast(({ first }) => first <= corner);
-    return !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));
-  };
+export interface GroundCells {
+  readonly left: number;
+  readonly near: number;
+  readonly wide: number;
+  readonly long: number;
+  readonly starts: Uint32Array<ArrayBuffer>;
+  readonly listed: Uint32Array<ArrayBuffer>;
+}
+
+export function groundCellsOf({ corners, triangles }: RootSkin): GroundCells {
   const { cell } = ROOT_GROUND;
   let [left, near, right, away] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let at = 0; at < corners.length; at += 3) {
@@ -59,7 +59,22 @@ export function layRootGround({ corners, triangles, parts = [] }: RootSkin): Roo
   const filled = starts.slice();
   const listed = new Uint32Array(starts[wide * long]!);
   eachCell((at, triangle) => (listed[filled[at]!++] = triangle));
+  return { left, near, wide, long, starts, listed };
+}
 
+export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): RootGround {
+  const { corners, triangles, parts = [] } = skin;
+  const reaches = ({ within }: SkinPart, x: number, y: number, z: number): boolean => {
+    if (!within) return false;
+    const { min, max } = within;
+    return x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2];
+  };
+  const isGround = (corner: number, x: number, y: number, z: number): boolean => {
+    const own = parts.findLast(({ first }) => first <= corner);
+    return !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));
+  };
+  const { cell } = ROOT_GROUND;
+  const { left, near, wide, long, starts, listed } = cells;
   const sideOf = (one: number, other: number, x: number, z: number): number => {
     const isTurned = one > other;
     const a = isTurned ? other : one;

@@ -3,17 +3,16 @@ import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import { isHiddenByHaze } from '../world/roots/rift-haze.ts';
 import type { UprightBall } from '../mesh/measured.ts';
-import { growSmallPlant } from '../mesh/roots/jungle-plants.ts';
-import { growJungleTree } from '../mesh/roots/jungle-trees.ts';
+import { bodiesOf, type GrownForm, type GrownJungle, type InEveryDetail } from '../mesh/roots/jungle-grown.ts';
 import { JUNGLE_VERTEX_FLOATS, type PlantBody } from '../mesh/roots/plant-body.ts';
 import type { TreeDetail } from '../mesh/roots/tree-trunk.ts';
 import { type Jungle, JUNGLE_ROW_FLOATS, type JungleRun } from '../mesh/roots/jungle-sown.ts';
 import { GORGE } from '../world/roots/gorge.ts';
-import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../world/roots/jungle.ts';
-import { isGiant, JUNGLE_TREES } from '../world/roots/jungle-trees.ts';
+import { JUNGLE } from '../world/roots/jungle.ts';
+import { isGiant } from '../world/roots/jungle-trees.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
-import { bodyBall, plantReach, runReach } from './jungle-reach.ts';
+import { plantReach, runReach } from './jungle-reach.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
@@ -27,10 +26,8 @@ export const JUNGLE_BUFFERS: GPUVertexBufferLayout[] = [
   { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }, { shaderLocation: 8, offset: 64, format: 'float32x4' }, { shaderLocation: 9, offset: 80, format: 'float32x4' }, { shaderLocation: 10, offset: 96, format: 'float32x4' }] },
 ];
 
-type Bodies<Shape> = Readonly<Record<TreeDetail, Shape>>;
-
 interface Form {
-  readonly bodies: Bodies<Body>;
+  readonly bodies: InEveryDetail<Body>;
   readonly ball: UprightBall;
 }
 
@@ -68,25 +65,19 @@ export function createJunglePipelines(device: GPUDevice, layout: GPUBindGroupLay
   return { trees: drawing('jungle trees', true), plants: drawing('jungle plants', false) };
 }
 
-export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines, space: RootSpace, { rows, runs }: Jungle): JungleDrawer {
+export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines, space: RootSpace, { rows, runs }: Jungle, grownJungle: GrownJungle): JungleDrawer {
   const filled = (bytes: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label: 'jungle', size: bytes.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
   const stored = ({ vertices, triangles }: PlantBody): Body => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), triangles: filled(triangles, GPUBufferUsage.INDEX), count: triangles.length });
-  const grownAs = (kind: JungleKind, form: number): Bodies<PlantBody> => {
-    if (isGiant(kind)) return { whole: growJungleTree(kind, form, 'whole'), spare: growJungleTree(kind, form, 'spare'), far: growJungleTree(kind, form, 'far'), distant: growJungleTree(kind, form, 'distant'), speck: growJungleTree(kind, form, 'speck') };
-    const far = growSmallPlant(kind, false);
-    return { whole: growSmallPlant(kind, true), spare: far, far, distant: far, speck: far };
+  const formOf = (grown: GrownForm): Form => {
+    const kept = new Map(bodiesOf(grown).map((body) => [body, stored(body)]));
+    const bodyOf = (detail: TreeDetail): Body => kept.get(grown.bodies[detail])!;
+    return { bodies: { whole: bodyOf('whole'), spare: bodyOf('spare'), far: bodyOf('far'), distant: bodyOf('distant'), speck: bodyOf('speck') }, ball: grown.ball };
   };
-  const formOf = (kind: JungleKind, form: number): Form => {
-    const grown = grownAs(kind, form);
-    const kept = new Map([...new Set(Object.values(grown))].map((body) => [body, stored(body)]));
-    const bodyOf = (detail: TreeDetail): Body => kept.get(grown[detail])!;
-    return { bodies: { whole: bodyOf('whole'), spare: bodyOf('spare'), far: bodyOf('far'), distant: bodyOf('distant'), speck: bodyOf('speck') }, ball: bodyBall([...kept.keys()]) };
-  };
-  const forms = new Map(JUNGLE_KINDS.map((kind) => [kind, Array.from({ length: isGiant(kind) ? JUNGLE_TREES[kind].forms : 1 }, (_, form) => formOf(kind, form))]));
+  const forms = new Map([...grownJungle].map(([kind, grown]) => [kind, grown.map(formOf)]));
   const formFor = ({ kind, form }: JungleRun): Form => forms.get(kind)![form]!;
   const reaching = runs.map((run) => ({ run, reach: runReach(rows, run, formFor(run).ball) }));
   const sown = filled(rows, GPUBufferUsage.VERTEX);

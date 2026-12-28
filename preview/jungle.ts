@@ -11,6 +11,7 @@ import { aheadPlane, sidePlanes } from '../src/engine/math/frustum.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { add, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { growJunglePatiently } from '../src/engine/mesh/roots/jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { groundRound, JUNGLE, JUNGLE_LAND, type JungleKind } from '../src/engine/world/roots/jungle.ts';
@@ -122,7 +123,8 @@ async function openStage() {
   const hills = growHills();
   const [corners, normals, triangles] = [filled(hills.corners, GPUBufferUsage.VERTEX), filled(hills.normals, GPUBufferUsage.VERTEX), filled(hills.triangles, GPUBufferUsage.INDEX)];
   const jungle = hurried(sowJunglePatiently(hills, []));
-  const drawerOf = (sown: Jungle) => createJungleDrawer(device, plants, space, sown);
+  const grown = hurried(growJunglePatiently());
+  const drawerOf = (sown: Jungle) => createJungleDrawer(device, plants, space, sown, grown);
   const wild = drawerOf(jungle);
   const lawnRound = ([x, , z]: Vec3): Float32Array<ArrayBuffer> => {
     const near = Array.from({ length: hills.triangles.length / 3 }, (_, index) => index * 3).filter((at) => Math.hypot(hills.corners[hills.triangles[at]! * 3]! - x, hills.corners[hills.triangles[at]! * 3 + 2]! - z) < STAGE.lawn);

@@ -358,7 +358,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const openRoots = (): Promise<void> => (rootsLoading ??= workedOutBeside(rootThread, loadRootsPatiently, lay, signal).then((load) => {
     signal.throwIfAborted();
-    highland.open(layRootGround(load.skin), layTrunks(load.jungle.trunks));
+    highland.open(layRootGround(load.skin, load.cells), layTrunks(load.jungle.trunks));
     renderer.openRoots(load, highland.restOn);
     if (!isFrozen) growWoodsAhead().catch(failed);
   }));

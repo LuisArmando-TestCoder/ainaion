@@ -11,6 +11,7 @@ export * from './roots/rift-mesh.ts';
 export * from './roots/jungle-plants.ts';
 export * from './roots/jungle-trees.ts';
 export * from './roots/jungle-sown.ts';
+export * from './roots/jungle-grown.ts';
 export * from './roots/root-load.ts';
 export * from './roots/root-mesh.ts';
 export * from './roots/root-strands.ts';
