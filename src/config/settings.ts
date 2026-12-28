@@ -1078,13 +1078,16 @@ import {
   RING,
   STRAIGHT,
 } from '../engine/world/index.ts';
+import { GRASS_LEAN } from '../engine/world/grass-lean.ts';
 import {
   SILK,
   SILK_LAND,
+  THATCH,
 } from '../engine/world/silk.ts';
 import {
   FLOWERS_NEAR,
   FLOWER_DOTS,
+  REVEALED,
   SMALLEST_DOT,
   SUN_TOUCH,
   WILDFLOWER_FIELD,
@@ -1174,6 +1177,7 @@ export const SETTINGS = {
     GIANT_SOLES,
     GLOW_TREE,
     GRASS,
+    GRASS_LEAN,
     GROUND_GRAIN,
     GROUND_PALETTE,
     GROUND_TILES,
@@ -1218,6 +1222,7 @@ export const SETTINGS = {
     PORTAL,
     PORTAL_OPENING,
     PRISM_SIDES,
+    REVEALED,
     RING_GRAIN,
     RIPPLE,
     RUBBLE,
@@ -1255,6 +1260,7 @@ export const SETTINGS = {
     SUN_RAYS,
     SUN_TOUCH,
     TERRAIN,
+    THATCH,
     TORII,
     TORII_PAINT,
     TRAIL,

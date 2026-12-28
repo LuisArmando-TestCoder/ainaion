@@ -3,10 +3,10 @@ import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { linearOf } from '../../world/colour.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
-import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
+import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { SILK, SILK_WGSL } from '../../world/silk.ts';
-import { BLOOMS_AROUND, FEWEST_PETALS, FLOWER_FORMS, PETAL_TEXTURES, SMALLEST_DOT, SUN_TOUCH, type Wildflower, WILDFLOWER_FIELD, WILDFLOWERS } from '../../world/wildflowers.ts';
+import { BLOOMS_AROUND, FEWEST_PETALS, FLOWER_FORMS, PETAL_TEXTURES, REVEALED, SMALLEST_DOT, SUN_TOUCH, type Wildflower, WILDFLOWER_FIELD, WILDFLOWERS } from '../../world/wildflowers.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
@@ -34,9 +34,9 @@ const paint = (hex: string, last: number): string => vec4([...linearOf(hex), las
 const kindWgsl = ({ petals, long, wide, widestAt, cup, form, stem, petal, texture, tip, layers, heart, heartShare }: Wildflower): string =>
   `Wildflower(${vec4([petals, long, wide, widestAt])}, ${vec4([cup, FLOWER_FORMS.indexOf(form), ...stem])}, ${paint(petal, PETAL_TEXTURES.indexOf(texture))}, ${paint(tip, layers)}, ${paint(heart, heartShare)})`;
 
-const keptWgsl = ({ thinning }: GrassLayer): string => `
-fn keptShare(away: f32) -> f32 {
-  return ${thinning ? `mix(1.0, ${f(thinning.keeps)}, smoothstep(${f(thinning.from)}, ${f(thinning.to)}, away))` : '1.0'};
+const REVEALED_WGSL = `
+fn revealedShare(away: f32) -> f32 {
+  return min(pow(max(${f(REVEALED.within)} / max(away, ${f(REVEALED.within)}), 0.0), ${f(REVEALED.falls)}), 1.0);
 }
 `;
 
@@ -67,7 +67,6 @@ const KINDS = array<Wildflower, KIND_COUNT>(
 `;
 
 export function wildflowerScatterWgsl(plan: PlanetPlan, layout: GrassLayout, meshes: number): string {
-  const { layer } = layout;
   const { recipe } = plan;
   const room = roomForFlowers(layout);
   const [roots, grown] = recipe.turf?.rootsIn ?? [0.4, 0.8];
@@ -92,7 +91,7 @@ const CELL_UV = ${layout.cellUv};
 const REACH = ${f(layout.reachMetres)};
 const INNER = ${f(layout.innerMetres)};
 const ROOM: u32 = ${room}u;
-${keptWgsl(layer)}
+${REVEALED_WGSL}
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let perPatch = PATCH_SIDE * PATCH_SIDE;
@@ -123,7 +122,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let away = distance(root, params.reference.xyz);
   let rank = unitOf(traits >> 16u);
   let nearest = max(away - ${f(layout.snapMetres * Math.SQRT2)}, 0.0);
-  if (away > REACH || away < INNER || rank > keptShare(nearest) + ${f(GRASS.shrinksWithin)} || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(recipe.growsOverSea)}${isOpenWgsl(plan, 'direction')}) {
+  if (away > REACH || away < INNER || rank > revealedShare(nearest) * ${f(REVEALED.fadesOver)} || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(recipe.growsOverSea)}${isOpenWgsl(plan, 'direction')}) {
     return;
   }
   let broad = broadNormal(root);
@@ -225,7 +224,7 @@ struct FlowerOut {
 }
 
 ${plantMotionWgsl(PLANT_GAITS.flower)}
-${keptWgsl(layer)}
+${REVEALED_WGSL}
 ${texturesWgsl}
 ${rayWgsl}
 fn petalWidthAt(along: f32, widest: f32) -> f32 {
@@ -289,7 +288,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let fromWalker = distance(root, frame.centre.xyz);
   let away = distance(root, frame.camera.xyz);
   let there = (1.0 - smoothstep(${f(layer.fadeStart)}, ${f(layer.fadeEnd)}, fromWalker))${layer.growsFrom > 0 ? ` * smoothstep(${f(layer.growsFrom)}, ${f(layer.grownBy)}, fromWalker)` : ''} * (1.0 - smoothstep(${f(layer.cameraFadeStart)}, ${f(layer.cameraFadeEnd)}, away));
-  let stands = 1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin)}, flower.look.w - keptShare(fromWalker));
+  let stands = 1.0 - smoothstep(1.0, ${f(REVEALED.fadesOver)}, flower.look.w / revealedShare(max(fromWalker, away)));
   let grown = there * stands * select(1.0, 0.0, openedAt(root));
   let isOpen = kind.form.y == OPEN_FLOWER;
   let lens = vec3f(frame.viewProjection[0].y, frame.viewProjection[1].y, frame.viewProjection[2].y);

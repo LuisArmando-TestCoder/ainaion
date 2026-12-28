@@ -25,6 +25,12 @@ import { bareSight } from './planet-sight.ts';
 
 const SEED = 7;
 const EXPOSURE = 0.16;
+const SKY = [3.5, 4.5, 5.5, 1];
+const NIGHT = [0.12, 0.13, 0.22, 1];
+const JUDGED_METRES = 22;
+const NEAR_PLANE = 0.05;
+const NIGHT_EYES = 9;
+const PATCH_PIXELS = 60;
 
 export interface MeadowSight {
   readonly metresUp: number;
@@ -35,11 +41,16 @@ export interface MeadowSight {
   readonly wind: number;
   readonly fovY?: number;
   readonly isUnderCanopy?: boolean;
+  readonly fromComb?: number;
+  readonly isNight?: boolean;
+  readonly detail?: number;
 }
 
 export interface MeadowPicture {
   readonly png: string;
   readonly corners: Readonly<Record<string, readonly number[]>>;
+  readonly bald: number;
+  readonly baldest: number;
   readonly errors: readonly string[];
 }
 
@@ -113,7 +124,7 @@ let secondsShown = 0;
 let stage: ReturnType<typeof setTheStage> | undefined;
 
 const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
-const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
+const shown = (light: number, exposure: number): number => 255 * (1 - Math.exp(-light * exposure)) ** (1 / 2.2);
 
 interface IndirectDraw {
   readonly buffer: GPUBuffer;
@@ -142,31 +153,56 @@ async function readBack(device: GPUDevice, bytes: number, copy: (encoder: GPUCom
   return into.getMappedRange().slice(0);
 }
 
-export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
+function baldness(shownLight: Uint16Array, ground: Uint16Array, [width, height]: readonly [number, number], perRow: number, isNear: (x: number, y: number) => boolean): Pick<MeadowPicture, 'bald' | 'baldest'> {
+  const isAlike = (one: ArrayLike<number>, at: number, other: ArrayLike<number>, from: number): boolean => [0, 1, 2].every((channel) => one[at + channel] === other[from + channel]);
+  const patches = new Map<number, { land: number; bald: number }>();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = y * perRow + x * 4;
+      if (!isNear(x, y)) continue;
+      const key = Math.floor(y / PATCH_PIXELS) * width + Math.floor(x / PATCH_PIXELS);
+      const patch = patches.get(key) ?? { land: 0, bald: 0 };
+      patch.land++;
+      if (isAlike(shownLight, at, ground, at)) patch.bald++;
+      patches.set(key, patch);
+    }
+  }
+  const all = [...patches.values()];
+  const total = all.reduce((sum, { land, bald }) => ({ land: sum.land + land, bald: sum.bald + bald }), { land: 0, bald: 0 });
+  return { bald: total.bald / Math.max(total.land, 1), baldest: Math.max(0, ...all.filter(({ land }) => land > PATCH_PIXELS ** 2 / 2).map(({ land, bald }) => bald / land)) };
+}
+
+export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1 }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
   const set = await (stage ??= setTheStage());
   const { device, world, wind, terrain, plants, errors } = set;
   const start = normalize(add(prairie.up, scale(anyPerpendicular(prairie.up), aside / planet.recipe.shape.radius)));
   const camera = scale(start, surfaceRadius(planet, start) + metresUp);
-  const flatWay = rotateAround(prairie.toward, start, turn);
+  const flatWay = rotateAround(fromComb === undefined ? prairie.toward : anchorAt(start).east, start, fromComb ?? turn);
   const forward = normalize(add(flatWay, scale(start, Math.tan(pitch))));
   const walkerUp = normalize(add(camera, scale(flatWay, walkerAhead)));
   const walker = scale(walkerUp, surfaceRadius(planet, walkerUp));
   const { frame, viewProjection } = bareSight({ camera, forward, up: start, aspect: width / height, size: [width, height], seed: SEED, fovY });
   const put = (name: string, values: ArrayLike<number>): void => frame.set(values, FRAME.offsets[name]);
   const right = normalize(cross(forward, start));
-  const sun = normalize(add(add(scale(flatWay, 0.72), scale(start, 0.62)), scale(right, 0.45)));
+  const daylight = normalize(add(add(scale(flatWay, 0.72), scale(start, 0.62)), scale(right, 0.45)));
+  const sun = isNight ? normalize(add(scale(start, -0.7), scale(right, 0.4))) : daylight;
   const anchor = anchorAt(walkerUp);
   put('sun', [...sun, 20]);
   put('centre', [...walker, 0]);
   put('walker', [...scale(start, 1), 0]);
-  put('tree', [0, 0, 0, 1]);
+  put('moon', [...scale(daylight, planet.recipe.shape.radius * 60), 1]);
+  put('tree', [0, 0, 0, detail]);
   put('windCentre', [...anchor.centre, speed]);
   put('windEast', [...anchor.east, 0]);
   wind.write(steadyWind(speed));
   device.queue.writeBuffer(world.frame, 0, frame);
   world.ground.attend(camera);
   const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
-  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const target = (loadOp: GPULoadOp): GPURenderPassDescriptor => ({
+    colorAttachments: [{ view: color.createView(), clearValue: isNight ? NIGHT : SKY, loadOp, storeOp: 'store' }],
+    depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: loadOp, depthStoreOp: 'store' },
+  });
   const encoder = device.createCommandEncoder();
   hangCanopy(set, encoder, walker, sun, isUnderCanopy);
   secondsShown += GRASS.refreshSeconds * 2;
@@ -174,8 +210,16 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   const choosing = encoder.beginComputePass();
   plants.forEach(({ pass }) => pass.look(choosing, camera, walker));
   choosing.end();
-  const clearing = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [3.4, 4.4, 5.4, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
-  terrain.draw(clearing, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+  const baring = encoder.beginRenderPass(target('clear'));
+  terrain.draw(baring, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+  baring.end();
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  const bareLand = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+  encoder.copyTextureToBuffer({ texture: color }, { buffer: bareLand, bytesPerRow }, [width, height]);
+  const depthRow = Math.ceil((width * 4) / 256) * 256;
+  const landDepth = device.createBuffer({ size: depthRow * height, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+  encoder.copyTextureToBuffer({ texture: depth, aspect: 'depth-only' }, { buffer: landDepth, bytesPerRow: depthRow }, [width, height]);
+  const clearing = encoder.beginRenderPass(target('load'));
   const counted = plants.map(({ name, pass }) => {
     const draws = countedDraws(clearing);
     pass.draw(clearing, camera, walker);
@@ -192,17 +236,20 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
     }
     corners[name] = costs;
   }
-  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
   const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height])));
+  const ground = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyBufferToBuffer(bareLand, 0, into, 0, bytesPerRow * height)));
+  const depths = new Float32Array(await readBack(device, depthRow * height, (copying, into) => copying.copyBufferToBuffer(landDepth, 0, into, 0, depthRow * height)));
+  const isNear = (x: number, y: number): boolean => depths[(y * depthRow) / 4 + x]! * JUDGED_METRES > NEAR_PLANE;
+  const exposure = isNight ? EXPOSURE * NIGHT_EYES : EXPOSURE;
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d')!;
   const picture = pen.createImageData(width, height);
   for (let at = 0; at < width * height; at++) {
     const first = (Math.floor(at / width) * bytesPerRow) / 2 + (at % width) * 4;
-    picture.data.set([shown(wide(halves[first]!)), shown(wide(halves[first + 1]!)), shown(wide(halves[first + 2]!)), 255], at * 4);
+    picture.data.set([shown(wide(halves[first]!), exposure), shown(wide(halves[first + 1]!), exposure), shown(wide(halves[first + 2]!), exposure), 255], at * 4);
   }
   pen.putImageData(picture, 0, 0);
-  return { png: canvas.toDataURL('image/png'), corners, errors };
+  return { png: canvas.toDataURL('image/png'), corners, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear) };
 }
 
 declare global {

@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import { FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
 import { roomForFlowers, wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { WILDFLOWER_MESHES } from '../src/engine/mesh/wildflower-mesh.ts';
-import { type GrassLayer, layoutOf, thickness } from '../src/engine/world/grass-field.ts';
+import { type GrassLayer, layoutOf } from '../src/engine/world/grass-field.ts';
 import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { toneOf, linearOf } from '../src/engine/world/colour.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
-import { FEWEST_PETALS, FLOWER_DOTS, FLOWER_FORMS, FLOWERS_NEAR, MOST_PETALS, PETAL_TEXTURES, WILDFLOWER_FIELD, WILDFLOWER_STAGES, WILDFLOWERS } from '../src/engine/world/wildflowers.ts';
+import { FEWEST_PETALS, FLOWER_DOTS, FLOWER_FORMS, FLOWERS_NEAR, MOST_PETALS, PETAL_TEXTURES, REVEALED, revealedShare, WILDFLOWER_FIELD, WILDFLOWER_STAGES, WILDFLOWERS } from '../src/engine/world/wildflowers.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const PLANS = [firstPlan(WORLD_SEED), { recipe: VOLUNA_OF_THE_WORLD, seed: WORLD_SEED }];
@@ -17,7 +17,7 @@ const { densest, sparsest } = WILDFLOWER_FIELD;
 
 function mostStanding(layer: GrassLayer, from: number, to: number): number {
   const metres = Array.from({ length: Math.ceil(to - from) }, (_, index) => from + index + 0.5);
-  return metres.reduce((sum, away) => sum + 2 * Math.PI * away * thickness(layer, away) * densest, 0) / layer.spacing ** 2;
+  return metres.reduce((sum, away) => sum + 2 * Math.PI * away * Math.min(revealedShare(away) * REVEALED.fadesOver, 1) * densest, 0) / layer.spacing ** 2;
 }
 
 test('the flowers of every stage fit their budget even where they grow thickest all around', () => {
@@ -41,9 +41,18 @@ test('a flower keeps its place when it turns into a dot, and one stage has grown
   assert.ok(FLOWER_DOTS.growsFrom <= FLOWERS_NEAR.fadeStart && FLOWER_DOTS.grownBy <= FLOWERS_NEAR.fadeEnd);
 });
 
-test('flowers stay sparse: most places hold none, and the grass always outnumbers them', () => {
-  assert.ok(densest < 0.5 && sparsest < 0.15);
-  assert.ok(densest / FLOWERS_NEAR.spacing ** 2 < 0.5, 'more than one flower on two square metres');
+test('the farther a field is, the fewer flowers show in the same piece of picture', () => {
+  const EYE_METRES = [1.6, 4, 9];
+  for (const high of EYE_METRES) {
+    const inPicture = Array.from({ length: 60 }, (_, index) => REVEALED.within + index * 2).map((away) => (revealedShare(away) * away ** 3) / high);
+    for (const [index, share] of inPicture.entries()) assert.ok(index === 0 || share <= inPicture[index - 1]! * 1.0001, `${high} m high, step ${index}: ${share}`);
+  }
+  assert.equal(revealedShare(0), 1);
+  assert.equal(revealedShare(REVEALED.within), 1);
+});
+
+test('flowers stay sparse: the thickest field holds less than one to two square metres, and a thin one less than half of that', () => {
+  assert.ok(densest / FLOWERS_NEAR.spacing ** 2 <= 0.5 && sparsest <= densest / 2);
 });
 
 test('there is room in the buffer for the thickest field', () => {

@@ -75,27 +75,27 @@ export const BLADES: GrassLayer = {
   cameraFadeEnd: 24,
   visibleFrom: 60,
   salt: 0,
-  thinning: { from: 3.5, to: 10, keeps: 0.4, widens: 2.2 },
-  slims: { to: 0.45, within: 4, by: 9 },
+  thinning: { from: 3.5, to: 10, keeps: 0.34, widens: 2.5 },
+  slims: { to: 0.55, within: 4, by: 9 },
 };
 
 export const STRANDS: GrassLayer = {
   name: 'strands',
-  spacing: 0.057,
+  spacing: 0.062,
   snapCells: 32,
   growsFrom: 0,
   grownBy: 0,
   fadeStart: 4,
   fadeEnd: 6.6,
-  width: 0.011,
+  width: 0.012,
   tufts: 1,
   tallness: 1.2,
   groundLight: 0.9,
-  cameraFadeStart: 6,
-  cameraFadeEnd: 9.5,
+  cameraFadeStart: 5,
+  cameraFadeEnd: 8,
   visibleFrom: 18,
   salt: 31,
-  thinning: { from: 2, to: 6, keeps: 0.36, widens: 2.4 },
+  thinning: { from: 2, to: 5.5, keeps: 0.32, widens: 2.6 },
 };
 
 export const CLUMPS: GrassLayer = {

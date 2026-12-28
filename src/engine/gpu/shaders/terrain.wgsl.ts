@@ -8,7 +8,7 @@ import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe } from 
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
-import { SILK_LAND, SILK_WGSL } from '../../world/silk.ts';
+import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -425,8 +425,12 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     grassColor = meadowColor(p, biome);
     let seenSilk = 1.0 - smoothstep(${f(SILK_LAND.finest)}, ${f(SILK_LAND.coarsest)}, metresPerPixel);
     if (seenSilk > 0.0) {
-      let lie = silkLie(up * PLANET_RADIUS, up, up, sun);
+      let lie = silkLie(up * PLANET_RADIUS, up, up);
       grassColor *= mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, lie.shade), seenSilk);
+    }
+    let seenThatch = 1.0 - smoothstep(${f(THATCH.finest)}, ${f(THATCH.coarsest)}, metresPerPixel);
+    if (seenThatch > 0.0) {
+      grassColor *= mix(1.0, thatchAt(up * PLANET_RADIUS), seenThatch);
     }
   }
   let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01)));
