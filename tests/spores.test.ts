@@ -5,6 +5,7 @@ import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { MIDNIGHT_SPORE, RIFT_SPORES, riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FARTHEST_SHELL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../src/engine/techniques/index.ts';
 import { climateAt, planRoots } from '../src/engine/world/index.ts';
+import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
 import { CHAMBERS } from '../src/engine/world/cave/cave-look.ts';
@@ -53,6 +54,15 @@ test('a beam far from the eyes carries its spores too, each shell taking over wh
   assert.ok(reach > 90, `${reach} m`);
   SPORES.shells.slice(2).forEach(({ begins }, at) => assert.equal(begins, SPORES.shells[at + 1]!.wide));
   assert.match(shaders.rift, /sporeTakesOver\(away, begins\)/);
+});
+
+test('far spores are 70% smaller, eased in from where the near ones end, and the near ones keep their size', () => {
+  const { size, from, to } = SPORES.afar;
+  assert.equal(size, 0.3);
+  assert.ok(from <= SPORES.shells[2].begins * SPORES.box[0] * 0.3 && to - from > 20);
+  const eased = (away: number): number => 1 + (size - 1) * smoothstep(from, to, away);
+  for (let away = 1; away < 97; away++) assert.ok(eased(away + 1) / (away + 1) < eased(away) / away, `a spore grows at ${away} m`);
+  assert.match(SPORE_LOOK_WGSL, /wide > 2\.4/);
 });
 
 test('the pillars of day in the great cave keep spores of their own, lit as they light its mist', () => {
