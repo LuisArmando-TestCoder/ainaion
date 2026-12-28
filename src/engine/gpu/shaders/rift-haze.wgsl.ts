@@ -40,7 +40,9 @@ fn hazeBefore(there: vec3f) -> f32 {
   let ahead = hazeFullness(eye.y, eye.y) * (1.0 - smoothstep(${range(RIFT_HAZE.opensOverhead)}, (there.y - eye.y) / max(across, 1.0)));
   let level = across * max(hazeFullness(eye.y, there.y), ahead) * share;
   let closed = level / ${f(RIFT_HAZE.closes)};
-  return level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)} + closed * closed * closed * closed;
+  let even = level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)};
+  let veil = ${f(RIFT_HAZE.mostFromAbove)} * (1.0 - exp(-even / ${f(RIFT_HAZE.mostFromAbove)}));
+  return mix(veil, even + closed * closed * closed * closed, inRift(eye) * hazeFullness(eye.y, eye.y));
 }
 `;
 

@@ -1,4 +1,4 @@
-/** @central Spores that drift in the air around the eye. Only the air around the eye is drawn, but every spore keeps its own place in the land, so none is swept along. They come in shells: a close group fills the box near the eye, and each farther shell strews its own more thinly over a box `wide` times as large, so the far ones never fill the picture. A shell that `begins` takes over where the one of that width fades. A spore shrinks with distance all the way to where it fades: the smallest size on the screen only keeps it from flickering. Those of the far shells also ease down to `afar.size` of their size, so a beam seen from afar holds fine dust and the same beam seen from near holds whole spores. The caller brings the light: a cave full of light shows them all, and the rift only those that hang in a ray. */
+/** @central Spores that drift in the air around the eye. Only the air around the eye is drawn, but every spore keeps its own place in the land, so none is swept along. They come in shells: a close group fills the box near the eye, and each farther shell strews its own more thinly over a box `wide` times as large, so the far ones never fill the picture. A shell that `begins` takes over where the one of that width fades. A spore shrinks with distance all the way to where it fades: the smallest size on the screen only keeps it from flickering. Those of the far shells also ease down to `afar.size` of their size, so a beam seen from afar holds fine dust and the same beam seen from near holds whole spores, and one that would be smaller than the smallest size grows fainter instead. The caller brings the light: a cave full of light shows them all, and the rift only those that hang in a ray. */
 import { f } from '../math/wgsl-values.ts';
 
 export const SPORES = { twinkles: 0.45, leastPixels: 0.9, afar: { size: 0.3, from: 10, to: 34 }, close: 1500, shells: [
@@ -49,9 +49,21 @@ fn sporeFromEye(own: vec3f, eye: vec3f, fallen: f32, drift: f32, seconds: f32, w
 `;
 
 export const SPORE_LOOK_WGSL = `
-fn sporeSize(metres: f32, own: vec3f, wide: f32, away: f32, linesTall: f32) -> f32 {
+fn sporeMeant(metres: f32, own: vec3f, wide: f32, away: f32) -> f32 {
   let eased = select(1.0, mix(1.0, ${f(SPORES.afar.size)}, smoothstep(${f(SPORES.afar.from)}, ${f(SPORES.afar.to)}, away)), wide > ${f(SPORES.shells[1].wide)});
-  return max(metres * (0.6 + 0.8 * own.z) * sqrt(wide) * eased, away / linesTall * ${f(SPORES.leastPixels)});
+  return metres * (0.6 + 0.8 * own.z) * sqrt(wide) * eased;
+}
+
+fn sporeLeast(away: f32, linesTall: f32) -> f32 {
+  return away / linesTall * ${f(SPORES.leastPixels)};
+}
+
+fn sporeSize(metres: f32, own: vec3f, wide: f32, away: f32, linesTall: f32) -> f32 {
+  return max(sporeMeant(metres, own, wide, away), sporeLeast(away, linesTall));
+}
+
+fn sporeFaint(metres: f32, own: vec3f, wide: f32, away: f32, linesTall: f32) -> f32 {
+  return min(1.0, sporeMeant(metres, own, wide, away) / max(sporeLeast(away, linesTall), 1e-6));
 }
 
 fn sporeTwinkle(own: vec3f, seconds: f32) -> f32 {

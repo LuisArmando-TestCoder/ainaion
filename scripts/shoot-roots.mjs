@@ -129,6 +129,12 @@ const sceneOf = (name, sun) => {
     const stand = [x, plainAt(x, z) + 0.6, z];
     return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12 + 2 * Math.max(0, high - 20) * 4), [0, high ? -2 : 3.2, 0]))) };
   }
+  if (kind === 'over') return { stand: [0, 0.5, 9], face: [0, 0, 1], ...[
+    { eye: inRoots([95, 260, -160]), target: inRoots([-10, 60, 60]) },
+    { eye: inRoots([0, 430, -120]), target: inRoots([0, 100, 60]) },
+    { eye: inRoots([260, 1100, -500]), target: inRoots([0, 150, 120]) },
+    { eye: inRoots([300, 3400, -900]), target: inRoots([0, 150, 120]) },
+  ][Number(n)] };
   if (kind === 'above') return { stand: [0, 0.5, 9], face: [0, 0, 1], eye: inRoots([420, FAR_PLAIN + Number(n), -480]), target: inRoots([-40, FAR_PLAIN, 160]) };
   if (kind === 'rim') {
     const [x, z] = [[-520, 40], [520, 40], [-60, -560], [60, 860]][Number(n)];

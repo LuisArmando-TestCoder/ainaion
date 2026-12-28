@@ -44,21 +44,35 @@ test('stone is left out only where the haze covers every part of it', () => {
   assert.ok(hidden > 300);
 });
 
-const FROM_ABOVE: readonly Spot[] = [[0, 190, -60], [40, 176, 20], [-60, 200, 120], [20, 230, 0], [0, 172, 250]];
+const FROM_ABOVE: readonly Spot[] = [[0, 190, -60], [40, 176, 20], [-60, 200, 120], [20, 230, 0], [0, 172, 250], [95, 600, -90]];
 
-test('where hidden stone is not drawn, the haze over the emptiness covers it, from within the rift and from over its rim', () => {
+test('from over the rim the whole rift keeps its shape, however far down and away it lies, and none of its stone is left out', () => {
+  for (const eye of FROM_ABOVE) for (const turn of TURNS) for (const metres of [30, 120, 260, 420]) for (const up of [-145, -80, 0, 110]) {
+    const there: Spot = [eye[0] + metres * Math.cos(turn), up, eye[2] + metres * Math.sin(turn)];
+    assert.ok(!isHiddenByHaze(eye, there, 14));
+    assert.ok(Math.exp(-hazeBetween(eye, there) * (1 + RIFT_HAZE.uneven)) > 0.3, `${there.map(Math.round).join()} is lost from ${eye.join()}`);
+  }
+});
+
+test('the rift closes in little by little as eyes sink into it, and opens the same way as they rise', () => {
+  let last = covers([0, 176, 0], [40, 116, 100]);
+  for (let y = 175; y > 130; y -= 1) {
+    const covered = covers([0, y, 0], [40, y - 60, 100]);
+    assert.ok(covered >= last - 0.02 && covered - last < 0.12, `${last.toFixed(2)} to ${covered.toFixed(2)} at ${y}`);
+    last = covered;
+  }
+});
+
+test('where hidden stone is not drawn, the haze over the emptiness covers it', () => {
   const space = rootSpace({ foot: scale([0, 1, 0], 4767), inward: [0, 0, 1] });
   const unseen = 1 - Math.exp(-RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven));
-  let hiddenFromAbove = 0;
-  for (const eye of [...EYES, ...FROM_ABOVE]) for (const turn of TURNS) for (const metres of [120, 170, 260, 420]) for (const up of [-120, -80, -40, 0, 40, 110]) {
+  for (const eye of EYES) for (const turn of TURNS) for (const metres of [120, 170, 260, 420]) for (const up of [-120, -80, -40, 0, 40, 110]) {
     const centre: Spot = [eye[0] + metres * Math.cos(turn), up, eye[2] + metres * Math.sin(turn)];
     if (!isHiddenByHaze(eye, centre, 14)) continue;
-    if (eye[1] > GORGE.rim) hiddenFromAbove += 1;
     const from = space.worldOf(eye);
     const emptiness = space.localOf(add(from, scale(normalize(sub(space.worldOf(centre), from)), RIFT_HAZE.emptyFrom)));
     assert.ok(covers(eye, emptiness) >= unseen, `a hole shows toward ${centre.join()} from ${eye.join()}: ${covers(eye, emptiness).toFixed(3)}`);
   }
-  assert.ok(hiddenFromAbove > 100, `${hiddenFromAbove}`);
 });
 
 test('the picture reckons the haze over emptiness past the shell of the land, which the eye looks through from above', () => {

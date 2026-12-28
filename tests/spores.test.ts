@@ -63,6 +63,7 @@ test('far spores are 70% smaller, eased in from where the near ones end, and the
   const eased = (away: number): number => 1 + (size - 1) * smoothstep(from, to, away);
   for (let away = 1; away < 97; away++) assert.ok(eased(away + 1) / (away + 1) < eased(away) / away, `a spore grows at ${away} m`);
   assert.match(SPORE_LOOK_WGSL, /wide > 2\.4/);
+  assert.match(shaders.rift, /\* sporeFaint\(/);
 });
 
 test('the pillars of day in the great cave keep spores of their own, lit as they light its mist', () => {

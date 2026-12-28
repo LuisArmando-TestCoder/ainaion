@@ -2,6 +2,7 @@
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { LandShares } from '../midnight-look.ts';
 import { GORGE, plainAt } from './gorge.ts';
+import { MOUTH } from './rift-mouth.ts';
 import { SALAR, saltShare } from './salar.ts';
 import { ROOT_SPACE } from './root-space.ts';
 import { planRoots, type Spot } from './root-plan.ts';
@@ -10,8 +11,8 @@ import { distanceBetween } from '../../math/vec3.ts';
 export const SURFACE_LIGHT = { opensFrom: 110, opensTo: 14, saltAsWater: 0.7 } as const;
 
 export const ALOFT = [500, 3000] as const;
-export const SEEN_UNTIL = 480;
-export const LAND_CLOSES = { from: 90, sooner: { beyond: 300, every: 350, farthest: 1700 }, past: 90, ragged: 70, patch: 110, noise: 1307, fadesOver: 70 } as const;
+export const SEEN_UNTIL = MOUTH.closes[1];
+export const LAND_CLOSES = { from: 90, until: 480, sooner: { beyond: 300, every: 350, farthest: 1700 }, past: 90, ragged: 70, patch: 110, noise: 1307, fadesOver: 70 } as const;
 
 export const closesAsFrom = (aloft: number, away: number): number => aloft * (1 + Math.max(0, away - LAND_CLOSES.sooner.beyond) / LAND_CLOSES.sooner.every);
 

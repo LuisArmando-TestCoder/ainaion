@@ -23,6 +23,7 @@ import { volunaTrails } from './voluna-ways.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
+import { crossesAt, MOUTH, offMouth, RIFT_MOUTH_WGSL } from '../roots/rift-mouth.ts';
 import { LAND_CLOSES, LAND_CLOSES_FROM, SEEN_UNTIL } from '../roots/surface-light.ts';
 import type { SaltLand } from '../salt-land.ts';
 import { dryWgsl, FRINGE_MUD, muddyWgsl, SALT_FRINGE } from '../salt-fringe.ts';
@@ -171,6 +172,8 @@ const written = (values: readonly number[]): string => `vec3f(${values.map(f).jo
 interface Plateau {
   readonly level: Reshape;
   readonly opening: Reading;
+  readonly mouth: Reading;
+  readonly crossing: Reading;
   readonly overMist: (up: Vec3) => number;
   readonly woodsOpen: Reading;
   readonly ranges: Reshape;
@@ -201,25 +204,27 @@ const { least, most, patch, noise } = PLATEAU.opensWithin;
 export const landReachesIn = (x: number, z: number): number => least + (most - least) * Math.min(1, Math.max(0, 0.5 + gradientNoise3(x / patch, 0.5, z / patch, noise)));
 
 export const LAND_REACHES_IN_WGSL = `
+${RIFT_MOUTH_WGSL}
 fn landReachesIn(spot: vec2f) -> f32 {
   return ${f(least)} + ${f(most - least)} * clamp(0.5 + gradientNoise3(vec3f(spot.x / ${f(patch)}, 0.5, spot.y / ${f(patch)}), ${noise}u), 0.0, 1.0);
 }
 
 fn landCloses(aloft: f32, away: f32) -> f32 {
-  return smoothstep(${f(LAND_CLOSES.from)}, ${f(SEEN_UNTIL)}, aloft * (1.0 + max(away - ${f(LAND_CLOSES.sooner.beyond)}, 0.0) / ${f(LAND_CLOSES.sooner.every)}));
+  return smoothstep(${f(LAND_CLOSES.from)}, ${f(LAND_CLOSES.until)}, aloft * (1.0 + max(away - ${f(LAND_CLOSES.sooner.beyond)}, 0.0) / ${f(LAND_CLOSES.sooner.every)}));
 }
 
-fn landMargin(spot: vec2f, inside: f32, closes: f32) -> f32 {
+fn landMargin(spot: vec2f, inside: f32, closes: f32, aloft: f32) -> f32 {
   let ragged = ${f(LAND_CLOSES.ragged)} * gradientNoise3(vec3f(spot.x / ${f(LAND_CLOSES.patch)}, 1.5, spot.y / ${f(LAND_CLOSES.patch)}), ${LAND_CLOSES.noise}u);
-  return landReachesIn(spot) + closes * ${f(Math.min(...HALF) + LAND_CLOSES.past)} + min(closes * 8.0, 1.0) * ragged - inside;
+  let land = landReachesIn(spot) + closes * ${f(Math.min(...HALF) + LAND_CLOSES.past)} + min(closes * 8.0, 1.0) * ragged - inside;
+  return min(land, (offMouth(spot) - ${f(MOUTH.lip)} + mouthCloses(aloft) * ${f(MOUTH.over)}) * ${f(MOUTH.steep)});
 }
 
-fn landCovers(spot: vec2f, inside: f32, closes: f32) -> bool {
-  return landMargin(spot, inside, closes) > 0.0;
+fn landCovers(spot: vec2f, inside: f32, closes: f32, aloft: f32) -> bool {
+  return landMargin(spot, inside, closes, aloft) > 0.0;
 }
 
-fn landNears(spot: vec2f, inside: f32, closes: f32) -> f32 {
-  let margin = landMargin(spot, inside, closes);
+fn landNears(spot: vec2f, inside: f32, closes: f32, aloft: f32) -> f32 {
+  let margin = landMargin(spot, inside, closes, aloft);
   return mix(step(0.0, margin), smoothstep(${f(-LAND_CLOSES.fadesOver)}, 0.0, margin), min(closes * 8.0, 1.0));
 }
 `;
@@ -307,8 +312,27 @@ fn overTheRoots(direction: vec3f) -> f32 {
 }
 
 fn landClosesOver(direction: vec3f, eye: vec3f) -> bool {
-  let closes = landCloses(length(eye) - ${f(PLATEAU_BALL + FAR_PLAIN)}, distance(eye, direction * ${f(PLATEAU_BALL + FAR_PLAIN)}));
-  return landCovers(plateauSpot(direction), -metresFromRoots(direction), closes);
+  let aloft = length(eye) - ${f(PLATEAU_BALL + FAR_PLAIN)};
+  let closes = landCloses(aloft, distance(eye, direction * ${f(PLATEAU_BALL + FAR_PLAIN)}));
+  return landCovers(plateauSpot(direction), -metresFromRoots(direction), closes, aloft);
+}
+
+fn inRiftMouth(direction: vec3f) -> f32 {
+  if (metresFromRoots(direction) > 0.0) {
+    return 0.0;
+  }
+  return 1.0 - smoothstep(${MOUTH.painted.map(f).join(', ')}, offMouth(plateauSpot(direction)));
+}
+
+fn onCrossingRoot(direction: vec3f) -> f32 {
+  if (metresFromRoots(direction) > 0.0) {
+    return 0.0;
+  }
+  let spot = plateauSpot(direction);
+  if (offMouth(spot) > 0.0) {
+    return 0.0;
+  }
+  return crossesAt(spot);
 }
 `;
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
@@ -338,7 +362,7 @@ fn lowOnPrairie(direction: vec3f) -> f32 {
     if (out <= 0 || out >= full + wanders) return Number(out > 0);
     return smoothstep(from, full, out + woodsWander(...spotOf(direction)) * smoothstep(0, wanders, out));
   };
-  return { metresOut, grasslands, ranges, peaks, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', woodsBeyond, () => wgsl) };
+  return { metresOut, grasslands, ranges, peaks, overMist, level: twin('ontoPlateau', levelled, () => wgsl), mouth: twin('inRiftMouth', (direction) => (metresOut(direction) > 0 ? 0 : 1 - smoothstep(...MOUTH.painted, offMouth(...spotOf(direction)))), () => wgsl), crossing: twin('onCrossingRoot', (direction) => (metresOut(direction) > 0 || offMouth(...spotOf(direction)) > 0 ? 0 : crossesAt(...spotOf(direction))), () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', woodsBeyond, () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -454,7 +478,7 @@ function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: reado
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening, overMist, woodsOpen: offTheRoots, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
+  const { level, opening, mouth, crossing, overMist, woodsOpen: offTheRoots, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
   const { woods, dryShade, drySunny, mudShade, mudSunny } = SALT_FRINGE;
   const offTheShore = salt.inlandReading('woodsOffSalt', (metres) => smoothstep(...woods, metres), (metres) => `smoothstep(${woods.map(f).join(', ')}, ${metres})`);
   const woodsOpen = shareOfBoth('woodsOpen', offTheRoots, offTheShore);
@@ -504,7 +528,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
     keepsPaths: VOLUNA_KEEPS_PATHS,
-    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones, ...shore],
+    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones, ...shore, { where: mouth, ...MOUTH.haze, isBare: true }, { where: crossing, ...MOUTH.roots, isBare: true }],
     cliffs: VOLUNA_CLIFFS,
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,

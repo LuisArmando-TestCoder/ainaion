@@ -20,6 +20,7 @@ import { GORGE } from '../world/roots/gorge.ts';
 import { RIFT_SALT, SALAR } from '../world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../world/world.wgsl.ts';
 import { createCoastPicture } from './coast-bake.ts';
+import { offMouth } from '../world/roots/rift-mouth.ts';
 import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
 import { inRift, isHiddenByHaze, sunkenIn } from '../world/roots/rift-haze.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
@@ -54,7 +55,7 @@ import type { ShadeCaster } from './rock-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -292,7 +293,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     drawSolids: (pass, { eye, being }, film) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
-      const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom;
+      const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
       const sunken = sunkenIn(eye);
       const wholeUntil = (tile: Pick<RootTile, 'centre'>): number => {
         const { clear, sunken: veiled } = isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole;

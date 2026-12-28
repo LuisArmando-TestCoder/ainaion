@@ -1,4 +1,4 @@
-/** @central The haze the rift is sunken in: a level layer that fills it from wall to wall and thins out before the rim. It is measured along the level ground, so sight closes soon toward the horizon while the way straight up and straight down stays open. From within, whatever is far and not steeply overhead sinks as if it stood at the eyes' own height, even what rises out of the haze. The same reckoning paints the haze and tells which stone it hides, so nothing is drawn that no eye could see. Near things stay clear, and past a certain reach the haze closes so fast that nothing far keeps a shape. Where nothing is drawn, the haze is reckoned to beyond the farthest stone, never to the shell of the land the eye looks through from above. No other haze of distance lies in it, because that would lie over stone and not over the emptiness, and so cut its shapes out again. */
+/** @central The haze the rift is sunken in: a level layer that fills it from wall to wall and thins out before the rim. It is measured along the level ground, so sight closes soon toward the horizon while the way straight up and straight down stays open. From within, whatever is far and not steeply overhead sinks as if it stood at the eyes' own height, even what rises out of the haze. The same reckoning paints the haze and tells which stone it hides, so nothing is drawn that no eye could see. Eyes over the rim look into it from outside: there it only veils, never by more than `mostFromAbove`, so the whole rift keeps its shape from any height and closes in only as the eyes sink into it. For sunken eyes near things stay clear, and past a certain reach the haze closes so fast that nothing far keeps a shape. Where nothing is drawn, the haze is reckoned to beyond the farthest stone, never to the shell of the land the eye looks through from above. No other haze of distance lies in it, because that would lie over stone and not over the emptiness, and so cut its shapes out again. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { GORGE } from './gorge.ts';
 import { ROOT_SPACE } from './root-space.ts';
@@ -8,6 +8,7 @@ export const RIFT_HAZE = {
   metres: 50,
   clearNear: 48,
   closes: 78,
+  mostFromAbove: 0.45,
   opensOverhead: [0.5, 1.1],
   fills: { from: [-172, -152], to: [142, 166] },
   within: { past: [GORGE.half + 40, GORGE.half + 90], ends: 40 },
@@ -19,7 +20,7 @@ export const RIFT_HAZE = {
   emptyFrom: 900,
 } as const;
 
-const { fills, within, metres, clearNear, closes, opensOverhead, uneven } = RIFT_HAZE;
+const { fills, within, metres, clearNear, closes, mostFromAbove, opensOverhead, uneven } = RIFT_HAZE;
 
 const filledTo = (y: number, [from, to]: readonly [number, number]): number => {
   const share = Math.min(1, Math.max(0, (y - from) / (to - from)));
@@ -43,21 +44,25 @@ export const inRift = ([x, , z]: Spot): number => {
 
 const fullnessAhead = (eyeHeight: number, rise: number, level: number): number => fullness(eyeHeight) * (1 - smoothstep(...opensOverhead, rise / Math.max(level, 1)));
 
-const thickOver = (level: number): number => (level * level) / (level + clearNear) / metres + (level / closes) ** 4;
+const thickOver = (level: number, sunken: number): number => {
+  const even = (level * level) / (level + clearNear) / metres;
+  const veil = mostFromAbove * (1 - Math.exp(-even / mostFromAbove));
+  return veil + (even + (level / closes) ** 4 - veil) * sunken;
+};
+
+export const sunkenIn = (eye: Spot): number => inRift(eye) * fullness(eye[1]);
 
 export const hazeBetween = (eye: Spot, there: Spot): number => {
   const share = Math.max(inRift(eye), inRift(there));
   const level = Math.hypot(there[0] - eye[0], there[2] - eye[2]);
-  return share <= 0 ? 0 : thickOver(level * Math.max(meanFullness(eye[1], there[1]), fullnessAhead(eye[1], there[1] - eye[1], level)) * share);
+  return share <= 0 ? 0 : thickOver(level * Math.max(meanFullness(eye[1], there[1]), fullnessAhead(eye[1], there[1] - eye[1], level)) * share, sunkenIn(eye));
 };
 
 export function isHiddenByHaze(eye: Spot, [x, y, z]: Spot, radius: number): boolean {
   const level = Math.max(Math.hypot(x - eye[0], z - eye[2]) - radius, 0);
   const thinnest = Math.min(meanFullness(eye[1], y - radius), meanFullness(eye[1], y + radius));
-  return thickOver(level * Math.max(thinnest, fullnessAhead(eye[1], y + radius - eye[1], level)) * inRift(eye)) * (1 - uneven) > RIFT_HAZE.hidesFrom;
+  return thickOver(level * Math.max(thinnest, fullnessAhead(eye[1], y + radius - eye[1], level)) * inRift(eye), sunkenIn(eye)) * (1 - uneven) > RIFT_HAZE.hidesFrom;
 }
-
-export const sunkenIn = (eye: Spot): number => inRift(eye) * fullness(eye[1]);
 
 export interface Clearing {
   readonly within: readonly [number, number];

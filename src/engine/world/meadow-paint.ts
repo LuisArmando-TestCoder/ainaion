@@ -22,6 +22,7 @@ export interface GroundTone {
   readonly where: Reading;
   readonly shade: Paint;
   readonly sunny: Paint;
+  readonly isBare?: true;
 }
 
 export interface Turf {

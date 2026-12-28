@@ -95,6 +95,7 @@ export const ROOTS_LOOK = {
   jove: VOLUNA_SKY,
   carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
   underground: { day: 1.5 },
+  fromAbove: { risen: [GORGE.rim + 5, GORGE.rim + 120], thins: 0.7, lip: [-2, 8], farLand: [140, 320] },
   lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
   grass: { tall: 0.52, wide: 0.0125, widens: 0.13, blades: 18, seen: 80, whole: 7, ownLean: [0.15, 0.45], slims: 0.76, slimsWithin: [2, 6], mistFrom: [0.12, 0.5, 0.77] },
@@ -417,7 +418,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   }
   let away = distance(frame.camera.xyz, in.world);
   let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, away);
-  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes)) {
+  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes, length(frame.camera.xyz) - FILM_RADIUS)) {
     discard;
     return vec4f(0.0);
   }
@@ -666,8 +667,9 @@ fn landClosing(direction: vec3f, metres: f32, isUnder: bool) -> vec4f {
   let spot = rootsLocal(place).xz;
   let inside = metresInBox(spot);
   let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, metres);
-  let share = landNears(spot, inside, closes) * min(closes * 8.0, 1.0);
-  if (share <= 0.0 || landCovers(spot, inside, closes)) {
+  let byMouth = smoothstep(${ROOTS_LOOK.fromAbove.lip.map(f).join(', ')}, offMouth(spot)) * smoothstep(${ROOTS_LOOK.fromAbove.farLand.map(f).join(', ')}, metres);
+  let share = max(landNears(spot, inside, closes, length(frame.camera.xyz) - FILM_RADIUS), byMouth) * min(closes * 8.0, 1.0);
+  if (share <= 0.0 || landCovers(spot, inside, closes, length(frame.camera.xyz) - FILM_RADIUS)) {
     return vec4f(0.0);
   }
   return vec4f(bareLand(place, saltAt(spot), metres * ${f(ROOTS_LOOK.far.pixel)}), share);
@@ -1049,7 +1051,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, isBeyondLand);
     let height = length(frame.camera.xyz) - FILM_RADIUS;
     let closes = landCloses(height, select(metres, toLand, isBeyondLand));
-    let isOpened = select(1.0 - landNears(entered, metresInBox(entered), closes), 0.0, height >= ${f(SEEN_UNTIL)});
+    let isOpened = select(1.0 - landNears(entered, metresInBox(entered), closes, height), 0.0, height >= ${f(SEEN_UNTIL)});
     let overLand = mix(1.0, isOpened, min(closes * 8.0, 1.0));
     let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
     veils = Veils(overLand, smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand, 0.0, 1.0, overLand * (1.0 - aloft));
@@ -1058,7 +1060,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     if (isBeyondLand) {
       toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
     }
-    toPlain *= (1.0 - shines) * isOpened;
+    toPlain *= (1.0 - shines) * isOpened * step(0.0, offMouth(local.xz));
     cloudsTo = select(0.0, metres, aloft < 1.0);
   }
   var clouds = vec4f(0.0, 0.0, 0.0, 1.0);
@@ -1079,8 +1081,12 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
     veils.haze *= 1.0 - shown;
     veils.film = mix(veils.film, plain.top, shown);
   }
+  let risen = smoothstep(${ROOTS_LOOK.fromAbove.risen.map(f).join(', ')}, roots.eye.y);
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
+  veils.bank *= 1.0 - risen;
+  veils.haze *= 1.0 - risen;
+  veils.mist *= 1.0 - max(${f(ROOTS_LOOK.fromAbove.thins)}, step(0.0, offMouth(local.xz))) * risen;
   if (veils.bank > 0.0) {
     let shell = max(belowShell(direction), 0.0);
     let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));

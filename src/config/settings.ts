@@ -58,6 +58,7 @@ import { ROOT_MESH } from '../engine/mesh/roots/root-mesh.ts';
 import { ROOT_STRANDS } from '../engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFTS } from '../engine/mesh/roots/root-tufts.ts';
 import { RIFT_HAZE } from '../engine/world/roots/rift-haze.ts';
+import { MOUTH } from '../engine/world/roots/rift-mouth.ts';
 import { RIFT_MESH } from '../engine/mesh/roots/rift-mesh.ts';
 import { CARVING } from '../engine/world/roots/carving.ts';
 import { ROOM_BENCH } from '../engine/mesh/roots/room-bench.ts';
@@ -1987,6 +1988,7 @@ export const SETTINGS = {
     LEVEL_GROUND,
     LIMBS,
     MIST,
+    MOUTH,
     MYCELIUM,
     PLATEAU,
     PLATEAU_LAWN,

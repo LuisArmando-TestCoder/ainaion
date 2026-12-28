@@ -14,6 +14,7 @@ export const biomeReadings = ({ cover, grounds = [], clearings }: PlanetRecipe):
 export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
   const { terrain, biome: B, cover, meadow, grounds = [], driesToStraw } = recipe;
   const sandy = driesToStraw ? 0 : 1;
+  const barren = grounds.filter(({ isBare }) => isBare);
   return `
 ${declaredWgsl(biomeReadings(recipe), seed)}
 const MEADOW = ${vec3(meadow.shade)};
@@ -70,8 +71,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
 fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
   let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
   ${grounds.length > 0 ? 'var' : 'let'} lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
-${grounds.map(laidWgsl).join('')}  return mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
-}
+${grounds.filter(({ isBare }) => !isBare).map(laidWgsl).join('')}  ${barren.length > 0 ? 'lush =' : 'return'} mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
+${barren.length > 0 ? `${barren.map(laidWgsl).join('')}  return lush;\n` : ''}}
 `;
 }
 
