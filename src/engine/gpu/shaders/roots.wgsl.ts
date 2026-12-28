@@ -31,7 +31,7 @@ import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
-import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
+import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK } from './jungle-bark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -291,6 +291,7 @@ fn meadowShade(p: vec3f) -> vec3f {
 export const rootsStoneWgsl = (rooms: string, beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 ${SIGHT_VEIL_WGSL}
+${GROUND_VEIL_WGSL}
 ${rooms}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
@@ -374,7 +375,8 @@ fn carvedWall(local: vec3f, smoothed: vec3f, away: f32, open: f32, daylight: vec
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
-  if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
+  let smoothed = normalize(in.normal);
+  if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || groundHidesBeing(in.local, smoothed, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0);
   }
@@ -385,7 +387,6 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let close = 1.0 - smoothstep(12.0, 55.0, away);
-  let smoothed = normalize(in.normal);
   var n = smoothed;
   let alongZ = smoothstep(${f(ROOTS_LOOK.wood.alongZ[0])}, ${f(ROOTS_LOOK.wood.alongZ[1])}, smoothed.x * smoothed.x / (smoothed.x * smoothed.x + smoothed.z * smoothed.z + 0.04));
   let relief = reliefAt(in.local, alongZ, close);

@@ -1,6 +1,6 @@
 /** @central Voluna is a planet of the common engine, and its salt is the salt of the first planet, only wider. These tests hold that its recipe meets the stone roots without a step, that both frames read one and the same coast, that the coast is as torn as a real one, that water lies on salt alone, that whoever walks there wades in a film of water and nowhere else, and that the rules of its biomes agree. */
 import assert from 'node:assert/strict';
-import { SIGHT_VEIL_WGSL } from '../src/engine/gpu/shaders/sight-veil.wgsl.ts';
+import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from '../src/engine/gpu/shaders/sight-veil.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
 import { woodDrawWgsl } from '../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { forestDrawWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
@@ -51,7 +51,7 @@ test('the land of the planet closes over the roots little by little as the eyes 
   assert.deepEqual([isClosingFrom(plan, eye(-1)), isClosingFrom(plan, eye(1))], [false, true]);
   for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan, { isClosing: true })]) assert.match(shader, /landCovers\(/);
   assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC/);
-  const unveiled = (shader: string): string => shader.replace(SIGHT_VEIL_WGSL, '').split('\n').filter((line) => !line.includes('hidesBeing(')).join('\n');
+  const unveiled = (shader: string): string => shader.replace(SIGHT_VEIL_WGSL, '').replace(GROUND_VEIL_WGSL, '').split('\n').filter((line) => !/hidesBeing\(/i.test(line)).join('\n');
   for (const shader of [terrainWgsl(plan), unveiled(rootsStoneWgsl('', plan))]) assert.doesNotMatch(shader, /interleaved|dither|jitter/);
   const scattered = rootsAirWgsl(plan, { isClosing: true }).split('\n').filter((line) => /land\w*\(|discard/.test(line) && /interleaved|dither|jitter/.test(line));
   assert.deepEqual(scattered, []);
@@ -230,8 +230,9 @@ test('whatever can stand between the eye and the being thins out by the one shar
   const occluders = { jungle: JUNGLE_WGSL, woods: woodDrawWgsl(plan), stone: rootsStoneWgsl('', plan) };
   for (const [name, shader] of Object.entries(occluders)) {
     assert.ok(shader.includes(SIGHT_VEIL_WGSL), `${name} carries the shared veil`);
-    for (const entry of entries(shader)) assert.match(entry, /hidesBeing\(/, `${name}: ${entry.slice(0, 60)}`);
+    for (const entry of entries(shader)) assert.match(entry, /hidesBeing\(/i, `${name}: ${entry.slice(0, 60)}`);
   }
+  for (const entry of entries(occluders.stone)) assert.match(entry, /\bgroundHidesBeing\(in\.local, smoothed,/, 'the stone is the ground one stands on, so the veil may cut no hole in it');
   const forest = forestDrawWgsl({ recipe: FIRST_PLANET, seed: SEED });
   assert.match(forest, /fn veilAt\(world: vec3f\) -> f32 \{\s*return sightKeeps\(/);
   for (const shader of [...Object.values(occluders), forest]) assert.equal(shader.split('fn sightKeeps(').length, 2);

@@ -49,7 +49,7 @@ function keepFinishTextures() {
   };
 }
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/trail-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/trail-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/ground-kept.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -63,7 +63,7 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureTrailAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureTrailAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function' && typeof window.measureGroundKept === 'function');
 let failed = false;
 for (const planet of PLANETS) for (const { shader, errors } of await tab.evaluate((which) => window.compileShaders(which), planet)) {
   failed ||= errors.length > 0;
@@ -77,6 +77,10 @@ const saturn = await tab.evaluate(() => window.measureSaturnAgreement());
 const saturnOk = saturn.ringsApart < 2e-3 && saturn.raysApart < 2e-3 && saturn.rocksMetresApart < 0.5;
 failed ||= !saturnOk;
 console.log(`${saturnOk ? 'ok' : 'FAIL'} ${saturn.samples} points of Saturn's rings, ${saturn.ringsApart.toExponential(2)} apart, and rays past the black hole, ${saturn.raysApart.toExponential(2)} apart, and meteorites, ${saturn.rocksMetresApart.toFixed(3)} m apart`);
+const kept = await tab.evaluate(() => window.measureGroundKept());
+const keptOk = kept.leastOfGround > 0.999 && kept.mostOfBarrier < 0.001;
+failed ||= !keptOk;
+console.log(`${keptOk ? 'ok' : 'FAIL'} between the eye and the being the veil keeps ${(100 * kept.leastOfGround).toFixed(1)}% of the ground at ${kept.samples} places, and ${(100 * kept.mostOfBarrier).toFixed(1)}% of what stands before the chest`);
 const motes = await tab.evaluate(() => window.measureMoteAgreement());
 const motesOk = motes.length === MOTES.chambers && motes.every(({ swept }) => swept <= MOTES.sweptMetresPerSecond);
 failed ||= !motesOk;
