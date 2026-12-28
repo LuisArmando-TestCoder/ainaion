@@ -9,7 +9,7 @@ import { PLATEAU_BALL } from './salar.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
-export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, sky: 26000, round: [0.3, 0.65] } as const;
+export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, airTall: 2400, sky: 26000, round: [0.3, 0.65] } as const;
 
 const SEEN_AROUND_DOORS = 120;
 
@@ -79,7 +79,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   let kept: readonly Vec3[] = [];
   const isInShell = (world: Vec3): boolean => {
     const high = length(world) - radius;
-    return high > ROOT_STONE.bounds.min[1] - room && high < ROOT_STONE.bounds.max[1] + room;
+    return high > ROOT_STONE.bounds.min[1] - room && high < ROOT_SPACE.airTall;
   };
   const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const { onLand, inRoots } = RIFT.ball;

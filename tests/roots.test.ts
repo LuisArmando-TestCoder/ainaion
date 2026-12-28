@@ -5,7 +5,7 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { looseEdges, ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
-import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
+import { PLATEAU, VOLUNA_CLOUDS } from '../src/engine/world/planets/voluna.ts';
 import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
@@ -177,6 +177,16 @@ test('a place in the roots goes out to the world and back unchanged', () => {
     space.localOf(world).forEach((metres, axis) => assert.ok(Math.abs(metres - at[axis]!) < 1e-6));
   }
   assert.ok(!space.holds([0, 421, 30]));
+});
+
+test('who is on Voluna stays there through its highest clouds and well above them', () => {
+  const space = rootSpace({ foot: [0, 421, 30], inward: [1, 0, 0] });
+  const highestCloud = VOLUNA_CLOUDS.top + Math.max(...VOLUNA_CLOUDS.towers.tall);
+  for (const height of [0, VOLUNA_CLOUDS.bottom, VOLUNA_CLOUDS.top, highestCloud, highestCloud + 1000]) {
+    const place = space.worldOf([700, height, 0]);
+    space.settle(place);
+    assert.ok(space.holds(place), `at ${height} m`);
+  }
 });
 
 test('the strands are not stirred by what the land does beyond its heart, and crowd no tile', () => {
