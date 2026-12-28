@@ -27,7 +27,7 @@ fn hazeFullness(low: f32, high: f32) -> f32 {
 }
 
 fn inRift(spot: vec3f) -> f32 {
-  return (1.0 - smoothstep(${range(within.past)}, abs(spot.x))) * smoothstep(${range([near[0] - within.ends, near[0]])}, spot.z) * (1.0 - smoothstep(${range([far[1], far[1] + within.ends])}, spot.z));
+  return (1.0 - farShare(spot)) * (1.0 - smoothstep(${range(within.past)}, abs(spot.x))) * smoothstep(${range([near[0] - within.ends, near[0]])}, spot.z) * (1.0 - smoothstep(${range([far[1], far[1] + within.ends])}, spot.z));
 }
 
 fn hazeBefore(there: vec3f) -> f32 {

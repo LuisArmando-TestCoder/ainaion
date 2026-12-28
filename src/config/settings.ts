@@ -54,7 +54,10 @@ import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { VIEW_BRUSH } from '../engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
 import { ROOT_LOAD } from '../engine/mesh/roots/root-load.ts';
-import { ROOT_MESH } from '../engine/mesh/roots/root-mesh.ts';
+import {
+  FAR_SKIN,
+  ROOT_MESH,
+} from '../engine/mesh/roots/root-mesh.ts';
 import { ROOT_STRANDS } from '../engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFTS } from '../engine/mesh/roots/root-tufts.ts';
 import { RIFT_HAZE } from '../engine/world/roots/rift-haze.ts';
@@ -74,6 +77,35 @@ import {
   GREAT_CAVE,
 } from '../engine/world/roots/great-cave.ts';
 import { GREAT_CAVE_LOOK } from '../engine/gpu/shaders/great-cave.wgsl.ts';
+import {
+  CHIMNEY,
+  DOLINE,
+  FAR_CAVE,
+  STONE_BOAT,
+} from '../engine/world/roots/far-cave.ts';
+import { FAR_COURSE } from '../engine/world/roots/far-course.ts';
+import { FAR_SIGHT } from '../engine/world/roots/far-sight.ts';
+import {
+  FAR_SPARKS,
+  SPARK_KINDS,
+} from '../engine/world/roots/far-sparks.ts';
+import { FAR_TEMPLE } from '../engine/world/roots/far-temple.ts';
+import {
+  FAR_WATER,
+  RIVER_BOX,
+} from '../engine/world/roots/far-water.ts';
+import { FAR_ZONE } from '../engine/world/roots/far-zone.ts';
+import {
+  CRYSTALS,
+  LIGHT_TREE,
+  LOTUSES,
+} from '../engine/world/roots/light-tree.ts';
+import { FAR_GARDEN } from '../engine/mesh/roots/far-garden.ts';
+import { TEMPLE_STONES } from '../engine/mesh/roots/far-temple-stones.ts';
+import { FAR_GARDEN_SEEN } from '../engine/gpu/far-garden-drawer.ts';
+import { FAR_CAVE_LOOK } from '../engine/gpu/shaders/far-cave.wgsl.ts';
+import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
+import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
 import { HOLLOW } from '../engine/world/roots/hollow.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { GORGE } from '../engine/world/roots/gorge.ts';
@@ -1986,11 +2018,27 @@ export const SETTINGS = {
     BEING_MARK,
     CARVING,
     CARVING_PLAY,
+    CHIMNEY,
     CROWN_LEAVES,
+    CRYSTALS,
     DEBRIS,
     DESCENT,
+    DOLINE,
     EPIPHYTES,
     EVENINGS,
+    FAR_CAVE,
+    FAR_CAVE_LOOK,
+    FAR_COURSE,
+    FAR_GARDEN,
+    FAR_GARDEN_LOOK,
+    FAR_GARDEN_SEEN,
+    FAR_SIGHT,
+    FAR_SKIN,
+    FAR_SPARKS,
+    FAR_SPARKS_LOOK,
+    FAR_TEMPLE,
+    FAR_WATER,
+    FAR_ZONE,
     FLIGHTS,
     FLOATERS_LOOK,
     FLOATING_MATTER,
@@ -2021,7 +2069,9 @@ export const SETTINGS = {
     LAWN_FROM_AFAR,
     LAWN_SILK,
     LEVEL_GROUND,
+    LIGHT_TREE,
     LIMBS,
+    LOTUSES,
     MIST,
     MOUTH,
     MYCELIUM,
@@ -2032,6 +2082,7 @@ export const SETTINGS = {
     RIFT_GROUND,
     RIFT_HAZE,
     RIFT_MESH,
+    RIVER_BOX,
     ROOMS,
     ROOM_BENCH,
     ROOM_LAMP,
@@ -2052,8 +2103,11 @@ export const SETTINGS = {
     ROOT_TUFTS,
     SALAR,
     SIGHT_VEIL,
+    SPARK_KINDS,
+    STONE_BOAT,
     SURFACE_LIGHT,
     SURFACE_VIEWS,
+    TEMPLE_STONES,
     TREE_FERN,
     TRUNKS,
     TRUNK_LOOK,

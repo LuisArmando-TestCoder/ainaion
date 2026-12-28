@@ -1,0 +1,69 @@
+/** @central The tree of light in the middle of the far caves. It stands on the islet in the lake, its crown shines blue into the hall round it, crystals grow about its foot, and lotuses glow on the still water. LIGHT_TREE is where it stands and how it grows, LOTUSES and CRYSTALS where its company is; the meshes, the light on the stone and the feet all read the same numbers. */
+import { diceOf } from '../sanctuary-plan.ts';
+import { farFloor, FAR_CAVE } from './far-cave.ts';
+import { FAR_WATER, pastFarWater } from './far-water.ts';
+import { planFrom, postsOf, type Post, type TreeRecipe } from './jungle-trees.ts';
+import type { Spot } from './root-plan.ts';
+
+export const LIGHT_TREE = {
+  at: FAR_CAVE.islet.at,
+  foot: FAR_CAVE.low + FAR_CAVE.islet.rises - 0.4,
+  heart: 33,
+  seed: 4711,
+  recipe: {
+    forms: 1, tall: 47, forks: 25, girth: 1.75, leans: 3, wanders: 2.6, chaos: 1.1,
+    buttresses: { count: [6, 7], tall: [4, 8], reach: [3.4, 5.2], bends: 1 },
+    limbs: { count: 34, from: 0.56, long: [10, 23], rises: [0.1, 1.3], levels: 0.14, twists: 0.34, thick: [0.18, 0.46], tapers: 0.05 },
+    leaves: { long: 0.95, per: 1 },
+  } satisfies TreeRecipe,
+} as const;
+
+export const LOTUSES = { count: 64, wide: [0.55, 1.05], deepest: -1.2, apart: 2.6, ring: [13, 44], seed: 4801 } as const;
+export const CRYSTALS = { clusters: 15, each: [4, 8], ring: [6.5, 12.5], tall: [0.7, 2.9], girth: [0.12, 0.34], leans: 0.55, seed: 4903 } as const;
+
+export const lightTreePlan = planFrom(LIGHT_TREE.recipe, LIGHT_TREE.seed);
+
+export const lightTreePosts = (): readonly Post[] => postsOf(lightTreePlan).map(([x, z, girth]) => [x + LIGHT_TREE.at[0], z + LIGHT_TREE.at[1], girth]);
+
+export interface Lotus {
+  readonly at: Spot;
+  readonly wide: number;
+  readonly turn: number;
+}
+
+export function lotuses(): readonly Lotus[] {
+  const { count, wide, deepest, apart, ring, seed } = LOTUSES;
+  const dice = diceOf(seed, 1);
+  const grown: Lotus[] = [];
+  for (let tried = 0; tried < count * 12 && grown.length < count; tried++) {
+    const [turn, reach] = [dice() * 2 * Math.PI, ring[0] + (ring[1] - ring[0]) * dice()];
+    const [x, z] = [LIGHT_TREE.at[0] + Math.cos(turn) * reach, LIGHT_TREE.at[1] + Math.sin(turn) * reach];
+    if (pastFarWater(x, z) > deepest || grown.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < apart)) continue;
+    grown.push({ at: [x, FAR_WATER.level, z], wide: wide[0] + (wide[1] - wide[0]) * dice() ** 1.5, turn: dice() * 2 * Math.PI });
+  }
+  return grown;
+}
+
+export interface Crystal {
+  readonly foot: Spot;
+  readonly toward: Spot;
+  readonly tall: number;
+  readonly girth: number;
+}
+
+export function crystals(): readonly Crystal[] {
+  const { clusters, each, ring, tall, girth, leans, seed } = CRYSTALS;
+  const dice = diceOf(seed, 1);
+  const between = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
+  return Array.from({ length: clusters }, (_, cluster) => {
+    const turn = ((cluster + 0.7 * dice()) / clusters) * 2 * Math.PI;
+    const reach = between(ring, dice());
+    const large = 0.45 + 0.55 * dice();
+    return Array.from({ length: Math.round(between(each, dice())) }, (_, own): Crystal => {
+      const [aside, way] = [own === 0 ? 0 : 0.25 + 0.7 * dice(), dice() * 2 * Math.PI];
+      const [x, z] = [LIGHT_TREE.at[0] + Math.cos(turn) * reach + Math.cos(way) * aside, LIGHT_TREE.at[1] + Math.sin(turn) * reach + Math.sin(way) * aside];
+      const share = own === 0 ? 1 : 0.25 + 0.5 * dice();
+      return { foot: [x, farFloor(x, z) - 0.25, z], toward: [Math.cos(way) * leans * aside, 1, Math.sin(way) * leans * aside], tall: between(tall, share) * large + 0.3, girth: between(girth, share) * (0.6 + 0.4 * large) };
+    });
+  }).flat();
+}

@@ -75,9 +75,10 @@ fn greatMist(eye: vec3f, way: vec3f, near: f32, far: f32, jitter: f32) -> vec4f 
   for (var step = 0; step < ${L.mist.steps}; step++) {
     let there = near + (f32(step) + jitter) * stride;
     let p = eye + way * there;
+    let inFar = farShare(p);
     let wisp = grainAt((p + drift) / ${f(L.mist.wispMetres * 2.6)} * vec3f(1.0, 1.9, 1.0));
     let cloud = exp(-(p.y - ${f(L.mist.clouds.at)}) * (p.y - ${f(L.mist.clouds.at)}) / ${f(L.mist.clouds.tall ** 2)}) * smoothstep(0.42, 0.72, grainAt((p + drift * 1.7) * vec3f(0.008, 0.021, 0.008))) * ${f(L.mist.clouds.thick)};
-    let thick = ${f(L.mist.thick)} * (max(1.0 + (wisp - 0.5) * ${f(2 * L.mist.wisps)}, 0.15) + cloud) * smoothstep(0.0, ${f(L.mist.clearNear)}, there);
+    let thick = ${f(L.mist.thick)} * mix(1.0, farThick(p), inFar) * (max(1.0 + (wisp - 0.5) * ${f(2 * L.mist.wisps)}, 0.15) + cloud) * smoothstep(0.0, ${f(L.mist.clearNear)}, there);
     var shines = 0.0;
     for (var which = 0; which < ${holes.length}; which++) {
       let hole = HOLES[which];
@@ -87,7 +88,7 @@ fn greatMist(eye: vec3f, way: vec3f, near: f32, far: f32, jitter: f32) -> vec4f 
       shines += ${f(L.mist.beam)} * greatPillar(p, hole, down, (wisp - 0.5) * 0.5) + ${f(L.mist.glow)} * hole.z * hole.z * 2.0 / (square + hole.z * hole.z * 2.0) * exp(-length(toHole.xz) / ${f(L.mist.hides)});
     }
     let taken = 1.0 - exp(-thick * stride);
-    light += passes * taken * (day * shines * 0.42 + ${vec3([...L.mist.dark])});
+    light += passes * taken * (mix(day * shines * 0.42, farShine(p, wisp), inFar) + ${vec3([...L.mist.dark])});
     passes *= 1.0 - taken;
   }
   return vec4f(light / max(1.0 - passes, 1e-4), 1.0 - passes);

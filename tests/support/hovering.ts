@@ -1,4 +1,4 @@
-/** @central Whether grass stands in its ground: holds the foot of every blade of a sown stretch against the triangles that are drawn under it, and says what share of the blades hovers. */
+/** @central Whether grass stands in its ground: holds the foot of every blade of a sown stretch against the triangles that are drawn under it, and says what share of the blades hovers. Where two skins overlap at a seam, a foot stands in the higher one. */
 import assert from 'node:assert/strict';
 import type { Vec3 } from '../../src/engine/math/index.ts';
 import { ROOT_TUFT_FLOATS } from '../../src/engine/mesh/index.ts';
@@ -25,7 +25,8 @@ function groundOver(triangles: readonly Triangle[]): (foot: Vec3) => number | un
       const toC = ((b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])) / square;
       return square !== 0 && toB >= 0 && toC >= 0 && toB + toC <= 1 ? [a[1] + toB * (b[1] - a[1]) + toC * (c[1] - a[1])] : [];
     });
-    return heights.filter((height) => Math.abs(height - y) < JUDGED.sameFloor).sort((one, other) => Math.abs(one - y) - Math.abs(other - y))[0];
+    const near = heights.filter((height) => Math.abs(height - y) < JUDGED.sameFloor);
+    return near.length > 0 ? Math.max(...near) : undefined;
   };
 }
 

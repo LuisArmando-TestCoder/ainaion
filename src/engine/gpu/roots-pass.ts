@@ -25,8 +25,10 @@ import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
 import { inRift, isHiddenByHaze, sunkenIn } from '../world/roots/rift-haze.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
-import { groundHidesFrom } from '../world/roots/out-of-sight.ts';
+import { farShareAt } from '../world/roots/far-zone.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
+import { hiddenFromFar } from '../world/roots/far-sight.ts';
+import { groundHidesFrom, type HidesBall } from '../world/roots/out-of-sight.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -46,6 +48,7 @@ import { midnightReign } from '../world/midnight-look.ts';
 import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
+import { createFarGardenDrawer } from './far-garden-drawer.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
@@ -137,6 +140,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const flowers = createRootFlowers(device, RIFT_FLOWERS_WGSL, [ownLayout, tuftLayout]);
   const jungle = createJunglePipelines(device, ownLayout);
   const stream = createStreamDrawer(device, ownLayout, repeating);
+  const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
@@ -231,7 +235,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       stream.mirrorIn(held);
     },
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows, farRiver, garden, sparks }) => {
+      stream.fill(farRiver);
+      farGarden.fill(garden, sparks);
       const signed = new Int8Array(vertices);
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
@@ -255,7 +261,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
       seenFrom = seen.eye;
-      floatsSpores = isInRift && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
+      floatsSpores = (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
@@ -295,7 +301,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         const { clear, sunken: veiled } = isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole;
         return clear + (veiled - clear) * sunken;
       };
-      const hides = groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius);
+      const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), hiddenFromFar(eye)];
+      const hides: HidesBall = (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
       const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isHiddenByHaze(eye, centre, radius) && !hides(centre, radius);
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && distanceBetween(tile.centre, eye) < wholeUntil(tile) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
@@ -318,9 +325,10 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         }
       };
       drawPieces(shown.afar, (tile) => distanceBetween(tile.centre, eye) >= wholeUntil(tile) - ROOTS_SEEN.afarLaps && isInSight(tile) && !isPainted(tile));
-      drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
+      drawPieces(shown.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
+      triangles += farGarden.draw(pass, eye, planes);
       triangles += stream.draw(pass, eye);
       if (isInRift) triangles += shown.windows.draw(pass, eye, planes);
       const { meadow } = shown;
@@ -377,6 +385,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       if (shown && isInRift) {
         shown.windows.drawShine(pass, seenFrom, planes);
       }
+      farGarden.drawSparks(pass, seenFrom);
       if (floatsSpores) {
         pass.setPipeline(spores.now);
         pass.draw(6, RIFT_SPORES.grains);

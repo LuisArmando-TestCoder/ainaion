@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { farFloor } from '../src/engine/world/roots/far-cave.ts';
+import { FAR_WATER } from '../src/engine/world/roots/far-water.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { midnightReign } from '../src/engine/world/midnight-look.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
@@ -67,6 +69,26 @@ const VILLAGE_VIEWS = [
   [[0, -145, 60], [-106, -62, 86], [-140, -61, 97]],
   [[0, -145, 60], [-130, -60, 95], [-138, -61, 98]],
 ];
+const FAR_VIEWS = [
+  [[0, 40], [2, 62], 5, [-9, -10], 12],
+  [[-12, 14], [-6, 34], 6, [-28, -120], 22],
+  [[-22, -78], [-24, -62], 5, [-28, -150], 26],
+  [[-52, -118], [-56, -112], 5, [-28, -150], 16],
+  [[-128, -236], [-118, -232], 5, [-200, -300], 40],
+  [[-158, -248], [-150, -244], 7, [-212, -322], 52],
+  [[-330, -210], [-322, -222], 4, [-346, -160], 10],
+  [[-342, -60], [-339, -76], 4, [-346, -10], 11],
+  [[-348, 74], [-346, 60], 5, [-352, 150], 60],
+  [[-346, 180], [-350, 160], 8, [-340, 260], 90],
+  [[-343, 372], [-344, 356], 6, [-343, 430], 70],
+  [[-343, 418], [-343, 410], 5, [-350, 470], 120],
+];
+const farView = (n) => {
+  const [stand, from, high, to, over] = FAR_VIEWS[n];
+  const on = ([x, z], up) => [x, Math.max(farFloor(x, z), FAR_WATER.level) + up, z];
+  const eye = on(from, high);
+  return { stand: on(stand, 0.5), eye, target: [to[0], eye[1] - high + over, to[1]] };
+};
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
@@ -163,6 +185,10 @@ const sceneOf = (name, sun) => {
       { stand: spot(318, 0.4), eye: spot(303, 4, 2), target: spot(337, 3) },
       { stand: spot(120, 0.4, 14), eye: spot(120, 2.4, 20), target: [0, -150, 114] },
     ][Number(n)];
+    return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
+  }
+  if (kind === 'far') {
+    const { stand, eye, target } = farView(Number(n));
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'edge') {

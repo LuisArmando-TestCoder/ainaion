@@ -1,10 +1,12 @@
 /** @central The ground of the roots, read from the very triangles that are drawn, so a foot can never sink into the picture or stand above it. A line straight up through one place meets the skin again and again, and between a face that looks down and the next that looks up there is stone. Many storeys lie over one another, so a question about the ground always says how high the one who asks stands. Where skins of different fineness overlap, each place belongs to the one of highest rank that reaches it, and a part without a reach of its own only adds stone. */
+import type { Box } from '../density/density.ts';
+
 export const ROOT_GROUND = { cell: 1.6, outside: 40, headroom: 1.75 } as const;
 
 export interface SkinPart {
   readonly first: number;
   readonly rank: number;
-  readonly within?: { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] };
+  readonly within?: readonly Box[];
 }
 
 export interface RootSkin {
@@ -64,11 +66,8 @@ export function groundCellsOf({ corners, triangles }: RootSkin): GroundCells {
 
 export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): RootGround {
   const { corners, triangles, parts = [] } = skin;
-  const reaches = ({ within }: SkinPart, x: number, y: number, z: number): boolean => {
-    if (!within) return false;
-    const { min, max } = within;
-    return x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2];
-  };
+  const reaches = ({ within = [] }: SkinPart, x: number, y: number, z: number): boolean =>
+    within.some(({ min, max }) => x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2]);
   const isGround = (corner: number, x: number, y: number, z: number): boolean => {
     const own = parts.findLast(({ first }) => first <= corner);
     return !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));

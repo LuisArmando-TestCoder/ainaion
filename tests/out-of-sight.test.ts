@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { groundHidesFrom, RIFT_GROUND } from '../src/engine/world/roots/out-of-sight.ts';
+import { groundHidesFrom, isInDoline, RIFT_GROUND } from '../src/engine/world/roots/out-of-sight.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
 import { ROOT_STONE, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 
@@ -13,7 +13,7 @@ const BY_THE_SALT: Spot = [411, 170, 432];
 test('far from the middle the ground is stone from end to end at the depth it is trusted', () => {
   for (const side of [-1, 1]) {
     for (let across = RIFT_GROUND.wide; across < max[0]; across += 4) {
-      for (let z = min[2] + 4; z < max[2]; z += 4) assert.ok(stone(side * across, RIFT_GROUND.solidUnder, z) > 0, `open at ${side * across}, ${z}`);
+      for (let z = min[2] + 4; z < max[2]; z += 4) if (!isInDoline([side * across, 0, z], 0)) assert.ok(stone(side * across, RIFT_GROUND.solidUnder, z) > 0, `open at ${side * across}, ${z}`);
     }
   }
 });

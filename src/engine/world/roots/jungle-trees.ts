@@ -68,9 +68,9 @@ const PHASES = 9;
 const BURLS = 11;
 const SEEDS: Readonly<Record<GiantKind, number>> = { umbrella: 1009, spire: 2003, gnarled: 3001 };
 
-export function planTree(kind: GiantKind, form: number): TreePlan {
-  const recipe = JUNGLE_TREES[kind];
-  const seed = SEEDS[kind] + form * 101;
+export const planTree = (kind: GiantKind, form: number): TreePlan => planFrom(JUNGLE_TREES[kind], SEEDS[kind] + form * 101);
+
+export function planFrom(recipe: TreeRecipe, seed: number): TreePlan {
   const dice = diceOf(seed, 1);
   const between = ([least, most]: Range): number => least + (most - least) * dice();
   const { count, tall, reach, bends } = recipe.buttresses;

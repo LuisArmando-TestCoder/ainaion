@@ -44,7 +44,7 @@ const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0,
 fn lightInRift(local: vec3f, toward: vec3f) -> vec3f {
   let against = pow(max(dot(toward, roots.sunWay.xyz), 0.0), ${f(S.narrow)});
   let sun = roots.sunlight.rgb * smoothstep(${S.inRay.map(f).join(', ')}, sunAt(local)) * (${f(S.sun)} + ${f(S.againstSun)} * against);
-  let shaft = greatLit(local, vec3f(0.0, 1.0, 0.0), 0.0) * greatShare(local);
+  let shaft = deepLit(local, vec3f(0.0, 1.0, 0.0), 0.0) * deepShare(local);
   let cave = shaft * smoothstep(${S.inShaft.map(f).join(', ')}, max(shaft.r, max(shaft.g, shaft.b))) * ${f(S.cave)} + greatDay() * greatBeam(local) * greatShare(local) * ${f(S.beam)};
   return sun + cave + ${vec3(MIDNIGHT_SPORE)} * roots.sunWay.w;
 }
@@ -80,7 +80,7 @@ fn sporeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let right = normalize(cross(roots.up.xyz, facing));
   let over = cross(facing, right);
   let size = sporeSize(${f(S.size)}, own, wide, away, frame.screen.y);
-  let shown = select(sporeFades(start, away, wide), pillar.w, isInPillar) * sporeTakesOver(away, begins) * inRift(local) * (1.0 - smoothstep(${f(GORGE.rim - S.underRim[1])}, ${f(GORGE.rim - S.underRim[0])}, local.y)) * sporeTwinkle(own, seconds) * sporeFaint(${f(S.size)}, own, wide, away, frame.screen.y) * exp(-${f(S.pierces)} * hazeBefore(local) - ${f(GREAT_CAVE_LOOK.mist.thick)} * greatShare(local) * away) * select(1.0, 0.0, cutAway(world));
+  let shown = select(sporeFades(start, away, wide), pillar.w, isInPillar) * sporeTakesOver(away, begins) * max(inRift(local), farShare(local)) * (1.0 - smoothstep(${f(GORGE.rim - S.underRim[1])}, ${f(GORGE.rim - S.underRim[0])}, local.y)) * sporeTwinkle(own, seconds) * sporeFaint(${f(S.size)}, own, wide, away, frame.screen.y) * exp(-${f(S.pierces)} * hazeBefore(local) - ${f(GREAT_CAVE_LOOK.mist.thick)} * deepShare(local) * away) * select(1.0, 0.0, cutAway(world));
   var light = vec3f(0.0);
   if (shown > 0.0) {
     light = lightInRift(local, normalize(start)) * ${f(S.gain)} * shown;

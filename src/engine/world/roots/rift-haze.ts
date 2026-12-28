@@ -1,5 +1,6 @@
 /** @central The haze the rift is sunken in: a level layer that fills it from wall to wall and thins out before the rim. It is measured along the level ground, so sight closes soon toward the horizon while the way straight up and straight down stays open. From within, whatever is far and not steeply overhead sinks as if it stood at the eyes' own height, even what rises out of the haze. The same reckoning paints the haze and tells which stone it hides, so nothing is drawn that no eye could see. Eyes over the rim look into it from outside: there it only veils, never by more than `mostFromAbove`, so the whole rift keeps its shape from any height and closes in only as the eyes sink into it. For sunken eyes near things stay clear, and past a certain reach the haze closes so fast that nothing far keeps a shape. Where nothing is drawn, the haze is reckoned to beyond the farthest stone, never to the shell of the land the eye looks through from above. No other haze of distance lies in it, because that would lie over stone and not over the emptiness, and so cut its shapes out again. */
 import { smoothstep } from '../../math/smoothstep.ts';
+import { farShareAt } from './far-zone.ts';
 import { GORGE } from './gorge.ts';
 import { ROOT_SPACE } from './root-space.ts';
 import type { Spot } from './root-plan.ts';
@@ -37,9 +38,10 @@ const LEVEL_WITHIN = 0.5;
 
 export const meanFullness = (low: number, high: number): number => (Math.abs(high - low) < LEVEL_WITHIN ? fullness((low + high) / 2) : (filledUnder(high) - filledUnder(low)) / (high - low));
 
-export const inRift = ([x, , z]: Spot): number => {
+export const inRift = (spot: Spot): number => {
+  const [x, , z] = spot;
   const { near, far } = GORGE.ends;
-  return (1 - smoothstep(...within.past, Math.abs(x))) * smoothstep(near[0] - within.ends, near[0], z) * (1 - smoothstep(far[1], far[1] + within.ends, z));
+  return (1 - farShareAt(spot)) * (1 - smoothstep(...within.past, Math.abs(x))) * smoothstep(near[0] - within.ends, near[0], z) * (1 - smoothstep(far[1], far[1] + within.ends, z));
 };
 
 const fullnessAhead = (eyeHeight: number, rise: number, level: number): number => fullness(eyeHeight) * (1 - smoothstep(...opensOverhead, rise / Math.max(level, 1)));

@@ -23,6 +23,8 @@ import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { STONE_CAST_WGSL } from '../src/engine/gpu/shaders/roots-cast.wgsl.ts';
 import { WALL_WINDOW_WGSL, WINDOW_SHINE_WGSL } from '../src/engine/gpu/shaders/wall-windows.wgsl.ts';
 import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
+import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
+import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { CAVE_GRASS_WGSL, rootsAirWgsl, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
@@ -179,6 +181,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'room writing': roomWritingWgsl(clueOnRoot(planRoots()).at),
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
+  'far garden': FAR_GARDEN_WGSL,
+  'far sparks': FAR_SPARKS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,
   'root flowers': RIFT_FLOWERS_WGSL,
   'cave flowers': CAVE_FLOWERS_WGSL,

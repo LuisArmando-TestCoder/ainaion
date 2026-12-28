@@ -8,6 +8,8 @@ import { FAR_PLAIN, pastShore } from '../world/roots/salar.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { RiverLand } from '../world/rivers/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
+import { FAR_WATER, pastFarWater } from '../world/roots/far-water.ts';
+import { farShareAt } from '../world/roots/far-zone.ts';
 import { pastStream, RIFT_WATER } from '../world/roots/rift-water.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
@@ -48,9 +50,11 @@ export function volunaMirror([x, y, z]: Spot): MirrorLevel {
 }
 
 export function riftMirror([x, y, z]: Spot): MirrorLevel {
-  const above = y - RIFT_WATER.level;
+  const isFar = farShareAt([x, y, z]) > 0;
+  const { level } = isFar ? FAR_WATER : RIFT_WATER;
+  const above = y - level;
   const { above: heights, ashore } = MIRROR_SEEN.rift;
-  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, pastStream(x, z))), radius: ROOT_SPACE.radius + RIFT_WATER.level };
+  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, (isFar ? pastFarWater : pastStream)(x, z))), radius: ROOT_SPACE.radius + level };
 }
 
 export const timesFartherIn = ({ mirror }: Partial<Pick<FrameView, 'mirror'>>): number => (mirror?.isMirrored ? 1 / SALT_MIRROR.share : 1);

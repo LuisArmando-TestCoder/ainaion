@@ -100,6 +100,28 @@ export function createBody() {
     });
     capped(starts.at(-1)!, sides, tip, [0, 1, 0], paintAt(rings.length - 1, 0), 1);
   };
+  const facets = (rings: readonly (readonly Vec3[])[], tip: Vec3, paintAt: (share: number) => Paint): void => {
+    const sides = rings[0]!.length;
+    const cornerOf = (points: readonly Vec3[], side: number): Vec3 => points[side % sides]!;
+    const face = (corners: readonly { readonly at: Vec3; readonly share: number }[]): void => {
+      const [one, two, three] = corners.map(({ at }) => at) as [Vec3, Vec3, Vec3];
+      const heart = scale(rings[0]!.reduce<Vec3>((sum, point) => add(sum, point), [0, 0, 0]), 1 / sides);
+      const flat = normalize(cross(sub(two, one), sub(three, one)));
+      const normal = dot(flat, sub(one, heart)) < 0 ? scale(flat, -1) : flat;
+      const first = rows.length;
+      corners.forEach(({ at, share }) => put(at, [0, 0, 0], normal, paintAt(share), share));
+      for (let next = 1; next < corners.length - 1; next++) triangles.push(first, first + next, first + next + 1);
+    };
+    for (let side = 0; side < sides; side++) {
+      rings.slice(1).forEach((over, ring) => {
+        const [low, high] = [ring / rings.length, (ring + 1) / rings.length];
+        const under = rings[ring]!;
+        face([{ at: cornerOf(under, side), share: low }, { at: cornerOf(under, side + 1), share: low }, { at: cornerOf(over, side + 1), share: high }, { at: cornerOf(over, side), share: high }]);
+      });
+      const share = (rings.length - 1) / rings.length;
+      face([{ at: cornerOf(rings.at(-1)!, side), share }, { at: cornerOf(rings.at(-1)!, side + 1), share }, { at: tip, share: 1 }]);
+    }
+  };
   const leaf = ({ at, along, normal, long, wide, paint, tipGlow = paint.glow ?? 0, isPointed = false }: LeafShape): void => {
     const side = normalize(cross(along, normal));
     const half = (share: number): Vec3 => scale(side, (wide / 2) * share);
@@ -142,7 +164,7 @@ export function createBody() {
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };
-  return { tube, skin, leaf, ribbon, fan, packed, bends };
+  return { tube, skin, facets, leaf, ribbon, fan, packed, bends };
 }
 
 export type Body = ReturnType<typeof createBody>;

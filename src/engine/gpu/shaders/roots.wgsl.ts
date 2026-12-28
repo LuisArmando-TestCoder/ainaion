@@ -24,6 +24,7 @@ import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { RIFT_HAZE_PAINT_WGSL, RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
+import { FAR_CAVE_LOOK, FAR_CAVE_WGSL } from './far-cave.wgsl.ts';
 import { CAVE_LAWN, CAVE_ROCK_LOOK, CAVE_WALL_WGSL, FIRST_CAVE_WGSL, MOSS_ROUND_WGSL, MOUTH_DAY_WGSL } from './cave-wall.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
@@ -225,6 +226,9 @@ fn sunInGorge(local: vec3f) -> f32 {
   if (roots.sunlight.w <= 0.0 || sun.y <= 0.0) {
     return 0.0;
   }
+  if (farShare(local) > 0.0) {
+    return sunInDoline(local);
+  }
   let lean = sun.xz / max(sun.y, ${f(ROOTS_LOOK.sun.lowest)});
   let onTop = smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, local.y);
   let casts = stoneCasts(local);
@@ -282,6 +286,7 @@ fn turfAt(local: vec3f, level: f32, speckle: f32) -> vec3f {
 }
 
 ${GREAT_CAVE_WGSL}
+${FAR_CAVE_WGSL}
 ${MOSS_ROUND_WGSL}
 ${MOUTH_DAY_WGSL}
 fn fromMouth(local: vec3f) -> vec3f {
@@ -382,13 +387,23 @@ fn carvedShare(local: vec3f) -> f32 {
   return 1.0 - smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, local.y + ${f(ROOTS_LOOK.carved.ragged * 2)} * (grainAt(local / ${f(ROOTS_LOOK.carved.patch)}) - 0.5));
 }
 
+fn mossSparse(round: WallLight, far: f32) -> WallLight {
+  return WallLight(round.baked * (1.0 - 0.6 * far), round.toLight, round.moss - ${f(FAR_CAVE_LOOK.mossPatches)} * far);
+}
+
 fn carvedWall(local: vec3f, smoothed: vec3f, away: f32, open: f32, daylight: vec3f) -> vec3f {
   let p = fromMouth(local);
   let at = wallFaceAt(p, smoothed, away, 1.0);
-  let beyondMouth = mix(daylight, greatLit(local, at.n, open), greatShare(local));
+  let beyondMouth = mix(daylight, deepLit(local, at.n, open), deepShare(local));
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(at.n), byMouth(p));
-  let wall = wallLit(at, p, smoothed, normalize(roots.eye.xyz - local), away, 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossRound(p, smoothed), day, open);
-  return withMeadow(wall.color, at, wall, 0.0, day, open);
+  let wall = wallLit(at, p, smoothed, normalize(roots.eye.xyz - local), away, 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossSparse(mossRound(p, smoothed), farShare(local)), day, open);
+  let green = greenInWest(local, smoothed);
+  let grown = withMeadow(wall.color, at, wall, 0.0, day, open);
+  if (green <= 0.0) {
+    return grown;
+  }
+  let lush = turfAt(local, 0.8, 0.2 + 0.8 * at.rough) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
+  return mix(grown, lush * day * (0.45 + 0.55 * open), green);
 }
 
 fn dampOf(local: vec3f, relief: f32) -> f32 {
@@ -400,7 +415,7 @@ fn surfaceGleam(local: vec3f, n: vec3f, damp: f32, sunned: f32, open: f32, carve
   let view = normalize(roots.eye.xyz - local);
   let made = Material(mix(${f(MATERIALS.bareRock.rough)}, ${f(ROOTS_LOOK.wet.smoothest)}, damp), mix(${f(MATERIALS.bareRock.headOn)}, ${f(MATERIALS.wetRock.headOn)}, damp));
   let mirrors = reflect(-view, n);
-  let around = mix(mistToward(mirrors), greatLit(local, mirrors, open), greatShare(local) * carved);
+  let around = mix(mistToward(mirrors), deepLit(local, mirrors, open), deepShare(local) * carved);
   return roots.sunlight.rgb * sunned * gleamOf(made, n, view, roots.sunWay.xyz) + around * glazed(made, n, view) * open * ${f(ROOTS_LOOK.wet.reflects)};
 }
 
@@ -455,7 +470,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let lit = (litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w) * underCrowns;
   let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open, sunned) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt) * mix(1.0, fringe.shade, onTop);
   let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
-  let carved = carvedShare(in.local);
+  let carved = max(carvedShare(in.local), farShare(in.local));
   var outside = aboveGround;
   if (carved > 0.0) {
     outside = mix(aboveGround, carvedWall(in.local, smoothed, away, in.open, lit + above) * underBeing(in.local), carved);
@@ -506,8 +521,8 @@ export const CAVE_GRASS_LIGHT: GrassLight = {
 
 export const JUNGLE_GRASS_LIGHT: GrassLight = {
   from: 'lawnLitFrom(tuft.at.xyz)',
-  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * greatShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
-  day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y)`,
+  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
+  day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y) * (1.0 - farShare(tuft.at.xyz))`,
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
   painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,
 };
@@ -831,7 +846,25 @@ fn sunkenShare(way: vec3f, metres: f32) -> f32 {
 ${RIFT_HAZE_WGSL}
 ${RIFT_HAZE_PAINT_WGSL}
 ${GREAT_MIST_WGSL}
+fn mistJitter(direction: vec3f) -> f32 {
+  return fract(52.9829189 * fract(dot(direction, vec3f(671.1, 583.7, 412.9))));
+}
+
 fn mistOver(direction: vec3f, metres: f32) -> vec4f {
+  let inFar = farShare(roots.eye.xyz);
+  if (inFar <= 0.0) {
+    return mistOutside(direction, metres);
+  }
+  let deep = greatMist(roots.eye.xyz, rootsWay(direction), 0.0, metres, mistJitter(direction));
+  if (inFar >= 1.0) {
+    return deep;
+  }
+  let outside = mistOutside(direction, metres);
+  let share = mix(outside.a, deep.a, inFar);
+  return vec4f(mix(outside.rgb * outside.a, deep.rgb * deep.a, inFar) / max(share, 1e-4), share);
+}
+
+fn mistOutside(direction: vec3f, metres: f32) -> vec4f {
   if (isMirrored()) {
     return riftMist(direction, 0.0, metres);
   }
@@ -844,7 +877,7 @@ fn mistOver(direction: vec3f, metres: f32) -> vec4f {
     return riftMist(direction, 0.0, metres);
   }
   let turns = select(select(0.0, metres, isBelow), toLevel, crosses);
-  let jitter = fract(52.9829189 * fract(dot(direction, vec3f(671.1, 583.7, 412.9))));
+  let jitter = mistJitter(direction);
   let near = select(riftMist(direction, 0.0, turns), greatMist(roots.eye.xyz, way, 0.0, turns, jitter), isBelow);
   let above = riftMist(direction, turns, metres);
   let far = select(greatMist(roots.eye.xyz, way, turns, metres, jitter), vec4f(mix(above.rgb, greatDay() * ${f(GREAT_CAVE_LOOK.mist.mouth.light)}, ${f(GREAT_CAVE_LOOK.mist.mouth.share)}), max(above.a, ${f(GREAT_CAVE_LOOK.mist.mouth.covers)} * step(turns + 1.0, metres))), isBelow);
@@ -1046,7 +1079,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       seen = heavenToward(direction);
       cloudsTo = select(${f(ROOT_SPACE.sky)}, metres, toLand > 0.0);
     }
-    let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};
+    let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])} || farShare(roots.eye.xyz) > 0.5;
     veils.sunken = select(max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft), 0.0, isUnder);
     veils.mist = select(sinks, 1.0, isUnder);
   } else {

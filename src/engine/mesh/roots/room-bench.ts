@@ -49,8 +49,10 @@ const together = (one: Float32Array, other: Float32Array): Float32Array => {
   return both;
 };
 
-export function withBenches(solid: RootSolid, benches: readonly Bench[]): RootSolid {
-  return benches.map(blockOf).reduce((whole, block) => {
+export const withBenches = (solid: RootSolid, benches: readonly Bench[]): RootSolid => withStones(solid, benches.map(blockOf));
+
+export function withStones(solid: RootSolid, stones: readonly RootSolid[]): RootSolid {
+  return stones.reduce((whole, block) => {
     const first = whole.corners.length / 3;
     const triangles = new Uint32Array(whole.triangles.length + block.triangles.length);
     triangles.set(whole.triangles);

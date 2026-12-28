@@ -1,8 +1,9 @@
-/** @central What a pair of eyes among the stone roots needs to know: where it is there, and where the being stands. `rootsShelter` and `greatCaveShelter` say how still the air is there: some wind still finds its way into the rift, it fades on the way down through the holes, and in the great cave under the deep there is none. */
+/** @central What a pair of eyes among the stone roots needs to know: where it is there, and where the being stands. `rootsShelter` and `greatCaveShelter` say how still the air is there: some wind still finds its way into the rift, it fades on the way down through the holes, and in the great cave under the deep and in the far caves behind it there is none. */
 import { length, type Vec3 } from '../../math/vec3.ts';
 import type { ShelteredPlace } from '../shelter.ts';
 import type { Carving } from './carving.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
+import { farShareAt } from './far-zone.ts';
 import { GREAT_CAVE } from './great-cave.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from './root-space.ts';
@@ -42,6 +43,10 @@ export function rootsShelter(space: RootSpace): ShelteredPlace {
 }
 
 export function greatCaveShelter(space: RootSpace): ShelteredPlace {
-  const shutAt = (position: Vec3): number => (space.holds(position) ? 1 - smoothstep(ROOTS_SHELTER.stillUnder, GREAT_CAVE.under, space.localOf(position)[1]) : 0);
+  const shutAt = (position: Vec3): number => {
+    if (!space.holds(position)) return 0;
+    const local = space.localOf(position);
+    return Math.max(1 - smoothstep(ROOTS_SHELTER.stillUnder, GREAT_CAVE.under, local[1]), farShareAt(local));
+  };
   return { middle: space.worldOf([0, 0, 0]), reach: reachOfRoots(), isHollow: true, shutAt };
 }

@@ -13,7 +13,12 @@ import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
 import { joinedWriting } from '../script/flat-ink.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
-import { withBenches } from './room-bench.ts';
+import { LIGHT_TREE, lightTreePosts } from '../../world/roots/light-tree.ts';
+import { withBenches, withStones } from './room-bench.ts';
+import { templeStones } from './far-temple-stones.ts';
+import { type FarGarden, growFarGarden } from './far-garden.ts';
+import { farRiverMesh, type StreamMesh } from './stream-mesh.ts';
+import { type FarSparks, sowFarSparks } from '../../world/roots/far-sparks.ts';
 import { bodiesOf, growJunglePatiently, type GrownJungle } from './jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
 import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
@@ -44,6 +49,9 @@ export interface RootLoad {
   readonly grown: GrownJungle;
   readonly cells: GroundCells;
   readonly windows: Float32Array<ArrayBuffer>;
+  readonly farRiver: StreamMesh;
+  readonly garden: FarGarden;
+  readonly sparks: FarSparks;
 }
 
 export function opennessAt({ stone, plan: { pass } }: RootShape, [x, y, z]: Spot, [nx, ny, nz]: Spot): number {
@@ -116,7 +124,7 @@ function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: number) => 
 
 export function* loadRootsPatiently(): Patient<RootLoad> {
   const shape = shapeRoots();
-  const solid = withBenches(yield* skinRootsPatiently(shape), shape.plan.rooms.flatMap(({ bench }) => bench ?? []));
+  const solid = withStones(withBenches(yield* skinRootsPatiently(shape), shape.plan.rooms.flatMap(({ bench }) => bench ?? [])), [templeStones()]);
   const { corners, normals, triangles } = solid;
   const vertices = yield* dressedPatiently(shape, solid);
   const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms, clue: clueOnRoot(shape.plan).at };
@@ -133,8 +141,14 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const jungle = yield* sowJunglePatiently(solid, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
   const grown = yield* growJunglePatiently();
+  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(([x, z, girth]) => [x, LIGHT_TREE.foot, z, girth])]);
+  const farRiver = farRiverMesh();
+  yield;
+  const garden = growFarGarden();
+  yield;
+  const sparks = sowFarSparks(shape.stone);
   const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) };
-  return { skin, vertices, tiles, signs, writing, strands, afar, jungle, grown, cells: groundCellsOf(skin), windows: cutWindows(solid) };
+  return { skin, vertices, tiles, signs, writing, strands, afar, jungle: { ...jungle, trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows: cutWindows(solid), farRiver, garden, sparks };
 }
 
-export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle, grown, cells, windows }: RootLoad): ArrayBuffer[] => [windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];
+export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle, grown, cells, windows, farRiver, garden, sparks }: RootLoad): ArrayBuffer[] => [farRiver.corners.buffer, farRiver.triangles.buffer, garden.body.vertices, garden.body.triangles.buffer, sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

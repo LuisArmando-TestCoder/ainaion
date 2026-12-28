@@ -11,14 +11,16 @@ export interface Trunks {
 
 export function layTrunks(rows: Float32Array): Trunks {
   const { square, sinks } = TRUNKS;
+  let lowest = Infinity;
   const squares = new Map<string, (readonly [x: number, y: number, z: number, girth: number])[]>();
   for (let at = 0; at < rows.length; at += 4) {
     const trunk = [rows[at]!, rows[at + 1]!, rows[at + 2]!, rows[at + 3]!] as const;
+    lowest = Math.min(lowest, trunk[1]);
     const key = `${Math.floor(trunk[0] / square)},${Math.floor(trunk[2] / square)}`;
     squares.set(key, [...(squares.get(key) ?? []), trunk]);
   }
   const around = ([x, y, z]: Spot, isWanted: (heartX: number, heartZ: number) => boolean): boolean => {
-    if (squares.size === 0 || y < JUNGLE_LAND.above - sinks) return false;
+    if (y < lowest - sinks) return false;
     const [column, row] = [Math.floor(x / square), Math.floor(z / square)];
     for (let i = column - 1; i <= column + 1; i++) for (let k = row - 1; k <= row + 1; k++) {
       for (const [heartX, foot, heartZ, girth] of squares.get(`${i},${k}`) ?? []) {

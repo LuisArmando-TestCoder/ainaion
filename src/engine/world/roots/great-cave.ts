@@ -1,6 +1,7 @@
 /** @central The great cave under the deep, torn open where the roots of the tree pushed the earth apart. Two holes let the day in: the wide one round the heart of the deep, where a stout vine swirls down gently enough to walk on, and a narrower one in the floor of the hall of ribs. Between them the passage winds under ground, as tall as a tower, narrows twice to an arch with teeth of stone on its rim, and ends at the mouth of the old caves. `passage` is the list of stations it runs through and everything else is hung on it. greatAir is above zero in open air, about a metre for every metre, and greatFloor is the ground one walks on. */
 import { smoothstep } from '../../math/smoothstep.ts';
-import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
+import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
+import { levelled, type Pillar, pillarsOf, teethOf, unevenRock } from './cave-stone.ts';
 import type { Root, RootPoint, Spot } from './root-plan.ts';
 
 interface Station {
@@ -15,12 +16,6 @@ interface Skylight {
   readonly radius: number;
   readonly torn: number;
   readonly mound: number;
-}
-
-interface Pillar {
-  readonly at: readonly [x: number, z: number];
-  readonly tall: number;
-  readonly girth: number;
 }
 
 export const GREAT_CAVE = {
@@ -79,19 +74,6 @@ const SOLID = -9;
 const TURN = 2 * Math.PI;
 const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
 
-const scrambled = (i: number, j: number, salt: number): number => {
-  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(salt, 2246822519);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h = Math.imul(h ^ (h >>> 16), 2654435761);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-};
-
-const levelled = (y: number, { rise, soft }: { readonly rise: number; readonly soft: number }): number => {
-  const level = y / rise;
-  const step = Math.floor(level);
-  return (step + smoothstep(0.5 - soft / 2, 0.5 + soft / 2, level - step)) * rise;
-};
-
 export function passageAt(z: number): Station {
   const { passage } = G;
   const next = passage.findIndex((station) => station.z > z);
@@ -129,81 +111,32 @@ function shaftAir(hole: Skylight, x: number, y: number, z: number): number {
   return Math.min((hole.radius + hole.torn * torn + opens - metres) * 0.85, y + 206, deep + 13 - y);
 }
 
-interface Tooth {
-  readonly x: number;
-  readonly z: number;
-  readonly from: number;
-  readonly tip: number;
-  readonly girth: number;
-}
-
-function roofOver(x: number, z: number): { readonly middle: number; readonly rise: number; readonly top: number } | undefined {
+function roofOver(x: number, z: number): { readonly top: number } | undefined {
   const { x: centre, half, roof } = passageAt(z);
   const floor = greatFloor(x, z);
   const middle = floor + (roof - floor) * 0.28;
   const aside = (x - centre) / half;
-  return Math.abs(aside) >= 0.97 ? undefined : { middle, rise: roof - middle, top: middle + (roof - middle) * Math.sqrt(1 - aside * aside) };
+  return Math.abs(aside) >= 0.97 ? undefined : { top: middle + (roof - middle) * Math.sqrt(1 - aside * aside) };
 }
 
-function toothIn(i: number, k: number): Tooth | undefined {
-  const { cell, shortest, longest, atEdges, girth, widens, stoutest, share, seed } = G.teeth;
-  if (scrambled(i, k, seed) > share) return undefined;
-  const [x, z] = [(i + 0.15 + 0.7 * scrambled(i, k, seed + 1)) * cell, (k + 0.15 + 0.7 * scrambled(i, k, seed + 2)) * cell];
-  const over = roofOver(x, z);
-  if (!over) return undefined;
+const atEdge = (x: number, z: number): number => {
   const atHole = Math.max(...G.skylights.map((hole) => Math.exp(-(((metresToHole(hole, x, z) - hole.radius - 11) / 9) ** 2))));
-  const atArch = 1 - smoothstep(20, 32, passageAt(z).half);
-  const long = (shortest + (longest - shortest) * scrambled(i, k, seed + 3) ** 2.2) * (1 + (atEdges - 1) * Math.max(atHole, atArch));
-  return { x, z, from: over.top + 5, tip: over.top - long, girth: Math.min(stoutest, girth + widens * long) };
-}
+  return Math.max(atHole, 1 - smoothstep(20, 32, passageAt(z).half));
+};
 
-const teeth = new Map<number, Tooth | null>();
-function toothAt(i: number, k: number): Tooth | null {
-  const key = (i + 512) * 1024 + k + 512;
-  let known = teeth.get(key);
-  if (known === undefined) teeth.set(key, (known = toothIn(i, k) ?? null));
-  return known;
-}
-
-function airRoundTeeth(x: number, y: number, z: number): number {
-  const { cell, girth } = G.teeth;
-  const [i, k] = [Math.floor(x / cell), Math.floor(z / cell)];
-  let nearest = Infinity;
-  for (let a = i - 1; a <= i + 1; a++) for (let c = k - 1; c <= k + 1; c++) {
-    const tooth = toothAt(a, c);
-    if (!tooth) continue;
-    const share = Math.max(0, Math.min(1, (y - tooth.tip) / (tooth.from - tooth.tip)));
-    const aside = Math.hypot(x - tooth.x, z - tooth.z);
-    nearest = Math.min(nearest, Math.hypot(aside, Math.max(0, tooth.tip - y)) - mix(girth * 0.8, tooth.girth, share ** 1.3));
-  }
-  return nearest;
-}
-
-function airRoundPillars(x: number, y: number, z: number): number {
-  let nearest = Infinity;
-  for (const { at: [px, pz], tall, girth } of G.pillars) {
-    const aside = Math.hypot(x - px, z - pz);
-    if (aside > girth * 3) continue;
-    const share = Math.max(0, Math.min(1, (y - greatFloor(px, pz)) / tall));
-    const drums = 0.55 * Math.abs(Math.sin(y * 0.55 + aside * 0.1)) + 0.7 * gradientNoise3(x / 5, y / 9, z / 5, 517);
-    nearest = Math.min(nearest, (Math.hypot(aside, Math.max(0, y - greatFloor(px, pz) - tall)) - girth * (1 - 0.72 * share) - drums) * 0.85);
-  }
-  return nearest;
-}
+const airRoundTeeth = teethOf(G.teeth, (x, z) => roofOver(x, z)?.top, atEdge);
+const airRoundPillars = pillarsOf(G.pillars, greatFloor);
 
 function hallAir(x: number, y: number, z: number): number {
   const { x: centre, half, roof } = passageAt(z);
   const floor = greatFloor(x, z);
   const over = y - floor;
   if (over < -12 || y > roof + 42 || Math.abs(x - centre) > half + 34) return SOLID / G.slope;
-  const { broadMetres, broad, fineMetres, fine, bedMetres, beds, bends } = G.walls;
   const middle = floor + (roof - floor) * 0.28;
   const rise = y > middle ? roof - middle : middle - floor + 34;
   const shell = (1 - Math.hypot((x - centre) / half, (y - middle) / rise)) * Math.min(half, rise) * 0.88;
   if (shell > 16 && over > 10) return Math.min(shell, over, airRoundPillars(x, y, z), airRoundTeeth(x, y, z));
-  const bend = bends * gradientNoise3(x / 31, y / 31, z / 31, 641);
-  const bed = Math.abs((((y + bend) / bedMetres) % 1 + 1) % 1 - 0.5) * 2;
-  const rough = broad * fbm3(x / broadMetres, y / (broadMetres * 0.8), z / broadMetres, 642, 2) + fine * gradientNoise3(x / fineMetres, y / (fineMetres * 0.55), z / fineMetres, 643) + beds * (smoothstep(0.2, 0.8, bed) - 0.5);
+  const rough = unevenRock(G.walls, x, y, z);
   const calm = 1 - 0.8 * smoothstep(322, 334, z);
   const walls = smoothMin(shell + rough * calm, over, G.blends.rock);
   return smoothMin(smoothMin(walls, airRoundTeeth(x, y, z), 1.6), airRoundPillars(x, y, z), G.blends.rock);
