@@ -29,3 +29,12 @@ test('the paint of the mouth lies on the land of the planet at every height, wit
   assert.deepEqual(grounds.slice(-2).map(({ where }) => where.called), ['inRiftMouth', 'onCrossingRoot']);
   assert.ok(crossingRoots().length > 5 && crossingRoots().length <= MOUTH.crossing.most, `${crossingRoots().length}`);
 });
+
+test('stone is left to the land only where the look itself passes through that land, so no gap opens along the lip', () => {
+  assert.match(SHADERS['stone roots']!, /landCovers\(entered, metresInBox\(entered\)/);
+  assert.doesNotMatch(SHADERS['stone roots']!, /landCovers\(in\.local\.xz/);
+});
+
+test('the paint of the mouth ends before the land fades in over the lip, so the lip is never coloured like haze', () => {
+  assert.ok(MOUTH.painted[1] <= MOUTH.lip - LAND_CLOSES.fadesOver / MOUTH.steep);
+});

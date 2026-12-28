@@ -7,7 +7,7 @@ export const MOUTH = {
   steep: 5,
   closes: [1900, 2700],
   over: 260,
-  painted: [-4, 6],
+  painted: [-18, -9],
   crossing: { most: 48, above: 120, stout: 3.2, wider: 1.4, fades: 3 },
   haze: { shade: [0.05, 0.075, 0.095], sunny: [0.058, 0.085, 0.105] },
   roots: { shade: [0.016, 0.018, 0.012], sunny: [0.022, 0.024, 0.014] },

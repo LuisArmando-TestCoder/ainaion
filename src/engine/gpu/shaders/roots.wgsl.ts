@@ -417,7 +417,10 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   }
   let away = distance(frame.camera.xyz, in.world);
   let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, away);
-  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes, length(frame.camera.xyz) - FILM_RADIUS)) {
+  let toward = (in.world - frame.camera.xyz) / away;
+  let toLand = metresToBall(toward, FILM_RADIUS);
+  let entered = select(in.local.xz, rootsLocal(frame.camera.xyz + toward * toLand).xz, toLand > 0.0 && toLand < away);
+  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(entered, metresInBox(entered), closes, length(frame.camera.xyz) - FILM_RADIUS)) {
     discard;
     return vec4f(0.0);
   }
