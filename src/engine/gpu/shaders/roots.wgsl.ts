@@ -928,7 +928,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   if (isSky) {
     if (hazeBefore(rootsLocal(frame.camera.xyz + direction * metres)) < ${f(RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven))}) {
       let clear = heavenToward(direction);
-      let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
+      let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb, eveningShare(normalize(frame.camera.xyz) * (PLANET_RADIUS + 2.0), frame.sun.xyz));
       seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
     }
     let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};

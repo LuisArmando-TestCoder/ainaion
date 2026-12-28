@@ -256,7 +256,7 @@ export function photographFarClouds(on: Stood, toward: Vec3, width: number, heig
       wgsl: `${cloudscapeFarWgsl(clouds, planet, FAR_CLOUDS)}
 fn withClouds(origin: vec3f, direction: vec3f, behind: vec3f) -> vec3f {
   let sun = frame.sun.xyz;
-  let clouds = cloudsFar(origin, direction, sun, behind, sunLightAt(origin, sun, frame.sun.w), skyAmbient(normalize(origin), sun));
+  let clouds = cloudsFar(origin, direction, sun, behind, sunLightAt(origin, sun, frame.sun.w), skyAmbient(normalize(origin), sun), 0.0);
   return behind * clouds.a + clouds.rgb;
 }`,
       over: 'withClouds(origin, direction, behind)',

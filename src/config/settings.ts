@@ -616,6 +616,7 @@ import { SKY_LIGHT } from '../engine/world/sky-light.ts';
 import { FOG } from '../engine/gpu/shaders/fog-look.ts';
 import { SKY } from '../engine/gpu/shaders/sea-surface.wgsl.ts';
 import { CLOUD_RENEWAL } from '../engine/gpu/cloudscape.ts';
+import { CLOUD_LIGHT } from '../engine/gpu/shaders/cloud-light.wgsl.ts';
 import { CLOUDSCAPE_LOOK } from '../engine/gpu/shaders/cloudscape.wgsl.ts';
 import {
   CLOUD_SHELL,
@@ -2010,6 +2011,7 @@ export const SETTINGS = {
     CASTERS,
     CLOUDSCAPE_LOOK,
     CLOUD_LAYER,
+    CLOUD_LIGHT,
     CLOUD_RENEWAL,
     CLOUD_SHELL,
     COAST,

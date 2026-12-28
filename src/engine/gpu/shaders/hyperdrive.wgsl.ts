@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { HYPERDRIVE } from '../../world/hyperdrive.ts';
 import { RELATIVITY_WGSL } from '../../world/relativity.ts';
 import { commonWgsl } from './common.wgsl.ts';
-import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { type GiantBindings, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
@@ -31,7 +31,7 @@ export const FAR_SKY_GIANT: GiantBindings = { picture: 5, sampler: 6 };
 const bentWgsl = (plan: PlanetPlan, giant?: GiantBindings): string => `
 ${commonWgsl(plan)}
 ${LUT_BINDINGS_WGSL}
-${EVENING_SKY_WGSL}
+${eveningSkyOn(plan.recipe.shape.radius)}
 ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
 ${PIXEL_ANGLE_WGSL}

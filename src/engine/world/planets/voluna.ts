@@ -367,7 +367,7 @@ export const VOLUNA_CLOUDS: Cloudscape = {
   bottom: MIST.settlesUnder,
   top: 700,
   towers: { apart: 620, share: 0.56, tall: [160, 420], stout: [70, 120], leans: 0.35 },
-  deck: { apart: 140, share: 1.1, tall: [40, 100], stout: [80, 130] },
+  deck: { apart: 140, share: 0.72, tall: [40, 100], stout: [80, 130] },
   thickness: 0.09,
 };
 

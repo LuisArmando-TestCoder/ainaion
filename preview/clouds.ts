@@ -1,13 +1,17 @@
 /** @central A page to look at the towering clouds outside the world. The sky, the clouds, the water and the finish are drawn by the same code as the world; only the land is missing, so the page opens fast and shows what the clouds cost by themselves. `?frozen` stops the loop, so a script can take pictures through `window.clouds`. */
 import { startFixedStepLoop } from '../src/engine/clock/index.ts';
-import { type CloudShadePass, type CloudShell, compiled, type CompositePass, createAtmosphereLuts, createCaptureTexture, createCloudNoise, createCloudShadePass, createCloudShellPatiently, createCompositePass, createFinishPass, createGpuContext, createOcclusionPass, createPassingShadeMaps, createSceneTargetCache, createStopwatch, FRAME, NO_MEADOW, offsetInView, offsetLens, readTexture, shadeLens, type SunRays } from '../src/engine/gpu/index.ts';
+import { type CloudShadePass, type CloudShell, compiled, type CompositePass, type GiantWeather, createAtmosphereLuts, createCaptureTexture, createCloudNoise, createCloudShadePass, createCloudShellPatiently, createCompositePass, createFinishPass, createGiantWeather, createGpuContext, createOcclusionPass, createPassingShadeMaps, createSceneTargetCache, createStopwatch, FRAME, NO_MEADOW, offsetInView, offsetLens, readTexture, shadeLens, type SunRays } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, hurried, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { type Cloudscape, FIRST_HOME, firstPlan, impressionOver, OPEN_SPACE, PLANET, type PlanetPlan, RIPPLE_SLOTS, SEA_OF_CLOUDS, SEA_RADIUS, skyLightOver, SUNSET_TOWERS, WHALES } from '../src/engine/world/index.ts';
+import { wayTo } from '../src/engine/world/roots/salar.ts';
+import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
 
 const SEED = 7;
 const planWith = (clouds: Cloudscape | undefined): PlanetPlan => ({ recipe: { ...firstPlan(SEED).recipe, ...(clouds && { clouds }) }, seed: SEED });
-const CLOUDSCAPES = { towers: SUNSET_TOWERS, sea: SEA_OF_CLOUDS, thin: undefined } as const;
+const VOLUNA: PlanetPlan = { recipe: VOLUNA_OF_THE_WORLD, seed: SEED };
+const PLANS = { towers: planWith(SUNSET_TOWERS), sea: planWith(SEA_OF_CLOUDS), thin: planWith(undefined), voluna: VOLUNA } as const;
+const STANDS: Readonly<Record<keyof typeof PLANS, Vec3>> = { towers: FIRST_HOME, sea: FIRST_HOME, thin: FIRST_HOME, voluna: wayTo(RIFT_OF_THE_WORLD, -2600, 400) };
 const SUN_INTENSITY = 5.5;
 const DRIFT_PER_SECOND = 0.0012;
 const THIN_COVERAGE = 0.6;
@@ -19,7 +23,7 @@ const FLIES = 14;
 const RAY_BYTES = WHALES.length * 48;
 
 interface Looking {
-  over: keyof typeof CLOUDSCAPES;
+  over: keyof typeof PLANS;
   height: number;
   sun: number;
   yaw: number;
@@ -31,6 +35,7 @@ const PLACES = {
   among: { over: 'sea', height: 104, sun: 0.05, yaw: 0.1, pitch: -0.03, along: 820 },
   ground: { over: 'towers', height: 8, sun: 0.1, yaw: 0.4, pitch: 0.42, along: 0 },
   thin: { over: 'thin', height: 8, sun: 0.1, yaw: 0.4, pitch: 0.42, along: 0 },
+  voluna: { over: 'voluna', height: 14, sun: 0.75, yaw: 0.4, pitch: 0.3, along: 0 },
   above: { over: 'sea', height: 190, sun: 0.05, yaw: 0.35, pitch: -0.4, along: 820 },
 } as const satisfies Readonly<Record<string, Looking>>;
 type Place = keyof typeof PLACES;
@@ -52,6 +57,10 @@ function clearAir(device: GPUDevice): GPUTextureView {
   return texture.createView();
 }
 
+function giantOver(device: GPUDevice, { recipe: { sky } }: PlanetPlan): GiantWeather | undefined {
+  return sky && createGiantWeather(device, sky);
+}
+
 async function open(): Promise<void> {
   const canvas = byId<HTMLCanvasElement>('sky');
   const gpu = await createGpuContext(canvas);
@@ -60,13 +69,12 @@ async function open(): Promise<void> {
   const frame = device.createBuffer({ label: 'frame', size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM });
   const [occlusion, noise, luts, whales, fog] = [createOcclusionPass(device, frame), createCloudNoise(device, SEED), createAtmosphereLuts(device), withoutWhales(device), clearAir(device)];
-  const skyWith = (clouds?: Cloudscape): { readonly shell: CloudShell | undefined; readonly composite: CompositePass; readonly shade: CloudShadePass } => {
-    const plan = planWith(clouds);
+  const skyWith = (plan: PlanetPlan): { readonly shell: CloudShell | undefined; readonly composite: CompositePass; readonly shade: CloudShadePass } => {
     const shell = hurried(createCloudShellPatiently(device, plan));
     const { clouds: shaded } = createPassingShadeMaps(device);
-    return { shell, composite: createCompositePass(device, occlusion, frame, ripples, noise, luts, whales, fog, shaded, plan, shell), shade: createCloudShadePass(device, frame, noise, shaded, plan, shell) };
+    return { shell, composite: createCompositePass(device, occlusion, frame, ripples, noise, luts, whales, fog, shaded, plan, shell, giantOver(device, plan)), shade: createCloudShadePass(device, frame, noise, shaded, plan, shell) };
   };
-  const skies = { towers: skyWith(CLOUDSCAPES.towers), sea: skyWith(CLOUDSCAPES.sea), thin: skyWith() };
+  const skies = { towers: skyWith(PLANS.towers), sea: skyWith(PLANS.sea), thin: skyWith(PLANS.thin), voluna: skyWith(PLANS.voluna) };
   const finish = createFinishPass(device, gpu.format);
   const targets = createSceneTargetCache(device, (scene) => Object.values(skies).forEach(({ composite }) => composite.forget(scene)));
   const stopwatch = createStopwatch<string>(device);
@@ -76,13 +84,15 @@ async function open(): Promise<void> {
 
   const drawInto = (output: GPUTexture, seconds: number): void => {
     frameIndex += 1;
-    const aside = anyPerpendicular(FIRST_HOME);
-    const up = normalize(add(FIRST_HOME, scale(aside, looking.along / PLANET.radius)));
+    const { radius } = PLANS[looking.over].recipe.shape;
+    const stand = STANDS[looking.over];
+    const aside = anyPerpendicular(stand);
+    const up = normalize(add(stand, scale(aside, looking.along / radius)));
     const north = normalize(cross(cross(up, aside), up));
     const east = cross(north, up);
     const sun = normalize(add(scale(up, looking.sun), scale(north, Math.sqrt(1 - looking.sun ** 2))));
     const level = add(scale(north, Math.cos(looking.yaw)), scale(east, Math.sin(looking.yaw)));
-    const eye = scale(up, PLANET.radius + looking.height);
+    const eye = scale(up, radius + looking.height);
     const toward: Vec3 = add(scale(level, Math.cos(looking.pitch)), scale(up, Math.sin(looking.pitch)));
     const viewProjection = multiply(perspectiveReversedInfinite(FIELD_OF_VIEW, output.width / output.height, NEAR), lookAt(eye, add(eye, toward), up));
     const steady = { viewProjection, inverseViewProjection: invert(viewProjection) };

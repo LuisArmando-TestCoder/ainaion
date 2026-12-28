@@ -40,15 +40,16 @@ const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join('
 export interface EveningHeights {
   readonly leavesFromMetres: number;
   readonly goneByMetres: number;
+  readonly ground: number;
 }
 
-export const eveningSkyWgsl = ({ leavesFromMetres, goneByMetres }: EveningHeights): string => `
+export const eveningSkyWgsl = ({ leavesFromMetres, goneByMetres, ground }: EveningHeights): string => `
 fn eveningShare(place: vec3f, sun: vec3f) -> f32 {
   let radius = length(place);
   let elevation = dot(place, sun) / radius;
   let comes = 1.0 - smoothstep(${f(EVENING_SKY.fullBelowSun)}, ${f(EVENING_SKY.comesBelowSun)}, elevation);
   let stays = smoothstep(${f(EVENING_SKY.goneBelowSun)}, ${f(EVENING_SKY.fadesBelowSun)}, elevation);
-  return comes * stays * (1.0 - smoothstep(${f(leavesFromMetres)}, ${f(goneByMetres)}, radius - ${f(PLANET.radius)}));
+  return comes * stays * (1.0 - smoothstep(${f(leavesFromMetres)}, ${f(goneByMetres)}, radius - ${f(ground)}));
 }
 
 fn eveningSky(direction: vec3f, up: vec3f, sun: vec3f) -> vec3f {
@@ -68,4 +69,6 @@ fn eveningSky(direction: vec3f, up: vec3f, sun: vec3f) -> vec3f {
 }
 `;
 
-export const EVENING_SKY_WGSL = eveningSkyWgsl(EVENING_SKY);
+export const eveningSkyOn = (ground: number): string => eveningSkyWgsl({ ...EVENING_SKY, ground });
+
+export const EVENING_SKY_WGSL = eveningSkyOn(PLANET.radius);

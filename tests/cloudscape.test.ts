@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, hurried, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { cellToward, CLOUD_SHELL, type Cloudscape, depthKept, depthsIn, firstPlan, heapsOf, keptDepth, PLANET, SEA_OF_CLOUDS, SUNSET_TOWERS, towardCell } from '../src/engine/world/index.ts';
+import { cellToward, CLOUD_SHELL, type Cloudscape, depthKept, depthsIn, firstPlan, heapsOf, keptDepth, PLANET, rangeOf, SEA_OF_CLOUDS, sizeOf, SUNSET_TOWERS, towardCell } from '../src/engine/world/index.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 
 const SEED = 7;
-const { across, layers, insideMetres, clearMetres } = CLOUD_SHELL;
+const { across, layers } = CLOUD_SHELL;
 const SHOWN = { towers: SUNSET_TOWERS, sea: SEA_OF_CLOUDS };
 const depths = { towers: hurried(depthsIn(SUNSET_TOWERS, PLANET.radius, SEED)), sea: hurried(depthsIn(SEA_OF_CLOUDS, PLANET.radius, SEED)) };
 
@@ -32,14 +32,17 @@ test('every direction has its place in the shell and finds its way back', () => 
 });
 
 test('a kept depth tells the same metres again', () => {
-  for (const metres of [-40, -22, -3, 0, 2.5, 10]) assert.ok(Math.abs(depthKept(keptDepth(metres)) - metres) < 1e-9, `${metres}`);
-  assert.equal(depthKept(keptDepth(99)), insideMetres);
-  assert.equal(depthKept(keptDepth(-99)), -clearMetres);
+  const range = rangeOf(SUNSET_TOWERS);
+  for (const metres of [-40, -22, -3, 0, 2.5, 10]) assert.ok(Math.abs(depthKept(keptDepth(metres, range), range) - metres) < 1e-9, `${metres}`);
+  assert.equal(depthKept(keptDepth(99, range), range), range.insideMetres);
+  assert.equal(depthKept(keptDepth(-99, range), range), -range.clearMetres);
 });
 
 test('the shell, its folds included, never promises more clear air than there is, and knows when it is in a cloud', () => {
   for (const [name, cloudscape] of Object.entries(SHOWN)) {
     const balls = heapsOf(cloudscape, PLANET.radius, SEED);
+    const range = rangeOf(cloudscape);
+    const { insideMetres, clearMetres } = range;
     const kept = depths[name as keyof typeof depths];
     const dice = createRng(SEED + 1);
     let inClouds = 0;
@@ -47,7 +50,7 @@ test('the shell, its folds included, never promises more clear air than there is
       const [column, row, layer] = [across, across, layers].map((size) => Math.floor(dice() * size)) as [number, number, number];
       const spot = spotOf(cloudscape, towardCell(column, row), layer);
       const depth = balls.reduce((most, { at, radius }) => Math.max(most, radius - distanceBetween(at, spot)), -Infinity);
-      const told = depthKept(kept[(layer * across + row) * across + column]! / 255);
+      const told = depthKept(kept[(layer * across + row) * across + column]! / 255, range);
       assert.ok(told >= Math.max(depth, -clearMetres) - 0.5 || told >= insideMetres - 0.1, `${name}: ${told.toFixed(1)} m told, ${depth.toFixed(1)} m true`);
       if (depth > 1) inClouds += 1;
       if (depth > 1) assert.ok(told > 0.5, `${name}: a cloud is missing`);
@@ -79,4 +82,11 @@ test('only a planet that asks for them has towering clouds', () => {
     assert.doesNotMatch(shader(first), /cloudShell/);
     assert.match(shader(clouded), /cloudShell/);
   }
+});
+
+test('the fine measures of clouds grow with the clouds, so large ones are not small ones smeared out', () => {
+  const large = { ...SUNSET_TOWERS, deck: { ...SUNSET_TOWERS.deck, stout: [78, 132] as const } };
+  assert.equal(sizeOf(SUNSET_TOWERS), 1);
+  assert.equal(sizeOf(large), 6);
+  assert.deepEqual(rangeOf(large), { insideMetres: 60, clearMetres: 240 });
 });

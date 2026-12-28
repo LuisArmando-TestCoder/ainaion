@@ -1,7 +1,7 @@
 /** @central Fog with depth. The space in front of the lens is cut into columns and slices; each piece is lit by the sunlight that trees, stone, hills, clouds and bodies let through, so gaps become beams. A column is summed from the lens outward, and FOG_LOOKUP_WGSL reads what lies between the lens and any distance. FOG in fog-look.ts holds the measures. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
-import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { VALLEY_LID_WGSL } from '../valley-mist.ts';
 import { VALLEY_MIST } from './valley-mist-look.ts';
 import { woodMistWgsl } from './wood-mist.wgsl.ts';
@@ -43,7 +43,7 @@ ${INTERLEAVED_WGSL}
 ${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${CLOUD_SHADE_WGSL}
-${EVENING_SKY_WGSL}
+${eveningSkyOn(plan.recipe.shape.radius)}
 ${VALLEY_LID_WGSL}
 ${woodMistWgsl(plan)}
 const FOG_SLICES = ${FOG.slices};

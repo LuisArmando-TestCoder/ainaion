@@ -64,3 +64,4 @@ export * from './cave-mouth-pass.ts';
 export * from './gallery-works.ts';
 export { type ViewLook, VIEW_LOOKS } from './shaders/gallery-view.wgsl.ts';
 export { type CloudShadePass, createCloudShadePass, createPassingShadeMaps, shadeLens } from './passing-shade.ts';
+export * from './giant-weather.ts';

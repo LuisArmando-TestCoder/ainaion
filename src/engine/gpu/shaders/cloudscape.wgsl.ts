@@ -1,9 +1,9 @@
-/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). The colours of the shaded sides are not worked out: they are taken from the sky across from the sun, over it and beside it. CLOUDSCAPE_LOOK holds every knob. `cloudscapeFarWgsl` is the cheap walk for the lands that see the same clouds from far off: it leaps over clear air, swells the heaps with folds that need no picture, and shades them from one look towards the sun, coloured by the lights handed in, asking nothing of the rest of the shader but the frame. */
-import { CLOUD_SHELL, type Cloudscape } from '../../world/cloudscape.ts';
-import { EVENING_SKY } from '../../world/evening-sky.ts';
+/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). Here is only their shape and how much light arrives; cloud-light.wgsl.ts gives the colours, as it does for the thin clouds. CLOUDSCAPE_LOOK holds every knob. `cloudscapeFarWgsl` is the cheap walk for the lands that see the same clouds from far off: it leaps over clear air, swells the heaps with folds that need no picture, and shades them from one look towards the sun, coloured by the lights handed in, asking nothing of the rest of the shader but the frame. */
+import { CLOUD_SHELL, type Cloudscape, rangeOf, sizeOf } from '../../world/cloudscape.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f } from './wgsl-values.ts';
 
 const TEXELS_APART = CLOUD_SHELL.across - 1;
 
@@ -34,20 +34,20 @@ export const CLOUDSCAPE_LOOK = {
   octaveReach: 0.3,
   octaveLight: 0.42,
   octaveAim: 0.55,
-  sunGain: 5.8,
-  skyGain: 0.24,
+  sunGain: 2.2,
+  shadeKeeps: 0.6,
   creviceMetres: 3.4,
-  creviceDarkens: 0.75,
-  underReaches: 0.45,
-  besideShare: 0.35,
-  sunColourFrom: 0.85,
+  creviceDarkens: 0.35,
   airMetres: 1100,
-  far: { steps: 30, leap: 62, finest: 12, edge: 10, airMetres: 5200, billows: [{ tile: 170, metres: 26 }, { tile: 61, metres: 8 }], swells: 9, creviceDarkens: 0.45, underDims: 0.6, shades: 40 },
+  far: { steps: 30, leap: 62, finest: 12, edge: 10, airMetres: 5200, billows: [{ tile: 170, metres: 26 }, { tile: 61, metres: 8 }], swells: 9, creviceDarkens: 0.35, shades: 40 },
 } as const;
 
 const L = CLOUDSCAPE_LOOK;
 
-const shellWgsl = ({ bottom, top }: Cloudscape, radius: number): string => `
+const shellWgsl = (clouds: Cloudscape, radius: number): string => {
+  const { bottom, top } = clouds;
+  const { insideMetres, clearMetres } = rangeOf(clouds);
+  return `
 const CLOUD_BOTTOM = ${f(radius + bottom)};
 const CLOUD_TOP = ${f(radius + top)};
 
@@ -62,9 +62,10 @@ fn shellPlace(p: vec3f) -> vec3f {
 
 fn depthKept(kept: f32) -> f32 {
   let side = kept * 2.0 - 1.0;
-  return select(-side * side * ${f(CLOUD_SHELL.clearMetres)}, side * ${f(CLOUD_SHELL.insideMetres)}, side >= 0.0);
+  return select(-side * side * ${f(clearMetres)}, side * ${f(insideMetres)}, side >= 0.0);
 }
 `;
+};
 
 const DRIFT_WGSL = `
 struct Drift {
@@ -84,9 +85,9 @@ fn amongClouds(v: vec3f, drift: Drift) -> vec3f {
 }
 `;
 
-const thicknessWgsl = ({ thickness }: Cloudscape): string => `
+const thicknessWgsl = (clouds: Cloudscape): string => `
 fn thicknessAt(depth: f32) -> f32 {
-  return ${f(thickness)} * smoothstep(0.0, ${f(L.softMetres)}, depth);
+  return ${f(clouds.thickness)} * smoothstep(0.0, ${f(L.softMetres * sizeOf(clouds))}, depth);
 }
 `;
 
@@ -111,6 +112,7 @@ fn ${name}(spot: vec3f, toward: vec3f) -> f32 {
 export const CLOUD_WORKGROUP = 8;
 
 export function cloudscapeLightWgsl(clouds: Cloudscape, radius: number): string {
+  const size = sizeOf(clouds);
   return `
 struct Lighting {
   sun: vec4f,
@@ -124,8 +126,8 @@ struct Lighting {
 ${shellWgsl(clouds, radius)}
 ${DRIFT_WGSL}
 ${thicknessWgsl(clouds)}
-${walkWgsl('sunwardThickness', L.sunSteps, L.firstSunStep, L.sunStepGrows)}
-${walkWgsl('skywardThickness', L.skySteps, L.firstSkyStep, L.skyStepGrows)}
+${walkWgsl('sunwardThickness', L.sunSteps, L.firstSunStep * size, L.sunStepGrows)}
+${walkWgsl('skywardThickness', L.skySteps, L.firstSkyStep * size, L.skyStepGrows)}
 fn towardCell(cell: vec2u) -> vec3f {
   let flat = vec2f(cell) / ${f(TEXELS_APART)} * 2.0 - 1.0;
   let z = 1.0 - abs(flat.x) - abs(flat.y);
@@ -137,7 +139,7 @@ fn towardCell(cell: vec2u) -> vec3f {
 fn lightShell(@builtin(global_invocation_id) id: vec3u) {
   let cell = vec3u(id.xy, id.z + lighting.layers.x);
   let kept = textureLoad(cloudDepth, cell, 0).r;
-  if (depthKept(kept) < ${f(-CLOUD_SHELL.insideMetres)}) {
+  if (depthKept(kept) < ${f(-rangeOf(clouds).insideMetres)}) {
     textureStore(cloudShell, cell, vec4f(kept, 1.0, 1.0, 1.0));
     return;
   }
@@ -162,6 +164,7 @@ fn cloudDensity(p: vec3f) -> f32 {
 `;
 
 export function cloudscapeWgsl(clouds: Cloudscape, { recipe: { shape } }: PlanetPlan): string {
+  const size = sizeOf(clouds);
   return `
 @group(0) @binding(9) var cloudShell: texture_3d<f32>;
 @group(0) @binding(10) var shellSampler: sampler;
@@ -174,35 +177,16 @@ struct Layer {
 }
 
 fn curls(p: vec3f) -> f32 {
-  let s = textureSampleLevel(cloudShape, cloudSampler, p * ${f(1 / L.curlTile)}, 0.0);
-  return (dot(s, vec4f(0.5, 0.27, 0.15, 0.08)) - 0.52) * ${f(L.curlMetres)};
+  let s = textureSampleLevel(cloudShape, cloudSampler, p * ${f(1 / (L.curlTile * size))}, 0.0);
+  return (dot(s, vec4f(0.5, 0.27, 0.15, 0.08)) - 0.52) * ${f(L.curlMetres * size)};
 }
 
 fn wisps(p: vec3f, metres: f32) -> f32 {
-  let near = 1.0 - metres * ${f(1 / L.wispsGoneBy)};
+  let near = 1.0 - metres * ${f(1 / (L.wispsGoneBy * size))};
   if (near <= 0.0) {
     return 0.0;
   }
-  return (dot(textureSampleLevel(cloudShape, cloudSampler, p.zxy * ${f(1 / L.wispTile)}, 0.0), vec4f(0.45, 0.3, 0.15, 0.1)) - 0.52) * ${f(L.wispMetres)} * near;
-}
-
-struct CloudColours {
-  sunlit: vec3f,
-  across: vec3f,
-  beside: vec3f,
-  under: vec3f,
-  above: vec3f,
-}
-
-fn coloursFromSky(p: vec3f, sun: vec3f, evening: f32) -> CloudColours {
-  let up = normalize(p);
-  let level = normalize(sun - up * dot(sun, up));
-  let day = skyAmbient(up, sun);
-  let across = mix(day * 0.8, eveningSky(normalize(up * 0.24 - level), up, sun), evening);
-  let beside = mix(day, eveningSky(normalize(up * 0.3 + level), up, sun), evening);
-  let under = mix(day * 0.6, eveningSky(normalize(up * 0.03 - level), up, sun), evening);
-  let above = mix(day * 1.3, eveningSky(up, up, sun), evening);
-  return CloudColours(sunLightAt(p, sun, frame.sun.w) * mix(vec3f(1.0), ${vec3(EVENING_SKY.cloudSun)}, evening), across, beside, under, above);
+  return (dot(textureSampleLevel(cloudShape, cloudSampler, p.zxy * ${f(1 / (L.wispTile * size))}, 0.0), vec4f(0.45, 0.3, 0.15, 0.1)) - 0.52) * ${f(L.wispMetres * size)} * near;
 }
 
 fn scatteredSun(cosine: f32, reached: f32) -> f32 {
@@ -237,9 +221,8 @@ fn marchCloudscape(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, behi
   let along = amongClouds(direction, drift);
   let sunward = amongClouds(sun, drift);
   let cosine = dot(direction, sun);
-  var colours: CloudColours;
-  var hasColours = false;
-  t += jitter * ${f(L.finestStep)};
+  let evening = eveningShare(origin, sun);
+  t += jitter * ${f(L.finestStep * size)};
   for (var i = 0; i < ${L.steps} && t < end; i++) {
     if (t > inner.x && t < inner.y) {
       t = inner.y;
@@ -248,12 +231,12 @@ fn marchCloudscape(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, behi
     let place = shellPlace(p);
     let seen = textureSampleLevel(cloudShell, shellSampler, place, 0.0);
     let coarse = depthKept(seen.r);
-    let least = ${f(L.finestStep)} + t * ${f(L.stepGrows)};
-    if (coarse < ${f(-L.curlMetres / 2)}) {
-      t += max(-coarse - ${f(L.curlMetres / 2)}, least);
+    let least = ${f(L.finestStep * size)} + t * ${f(L.stepGrows)};
+    if (coarse < ${f((-L.curlMetres * size) / 2)}) {
+      t += max(-coarse - ${f((L.curlMetres * size) / 2)}, least);
       continue;
     }
-    let fine = 1.0 - smoothstep(${f(L.curlsFadeFrom)}, ${f(L.curlsGoneBy)}, t);
+    let fine = 1.0 - smoothstep(${f(L.curlsFadeFrom * size)}, ${f(L.curlsGoneBy * size)}, t);
     let curl = curls(p) + wisps(p, t);
     let depth = coarse + curl * fine;
     let thickness = thicknessAt(depth);
@@ -261,22 +244,15 @@ fn marchCloudscape(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, behi
       t += max(-depth * 0.6, least * 0.6);
       continue;
     }
-    if (!hasColours) {
-      colours = coloursFromSky(origin + direction * t, sun, eveningShare(origin, sun));
-      hasColours = true;
-    }
-    let ahead = p + sunward * ${f(L.nearShade)};
+    let ahead = p + sunward * ${f(L.nearShade * size)};
     let nearDepth = depthKept(textureSampleLevel(cloudShell, shellSampler, shellPlace(ahead), 0.0).r) + curls(ahead) * fine;
-    let near = exp(-thicknessAt(nearDepth) * ${f(L.nearShade * L.keptThickness)});
+    let near = exp(-thicknessAt(nearDepth) * ${f(L.nearShade * size * L.keptThickness)});
     let reached = seen.g * near;
-    let crevice = 1.0 - ${f(L.creviceDarkens)} * fine * smoothstep(${f(L.creviceMetres)}, ${f(-L.creviceMetres)}, curl);
-    let open = seen.b * crevice;
-    let lit = smoothstep(0.35, 1.0, reached);
-    let low = mix(colours.under, colours.across, smoothstep(0.0, ${f(L.underReaches)}, place.z));
-    let shaded = mix(low, colours.beside, lit * ${f(L.besideShare)}) * (0.3 + 0.7 * open) + colours.above * open * open * 0.3;
-    let deepened = mix(low / max(low.r, max(low.g, low.b)), vec3f(1.0), smoothstep(0.0, ${f(L.sunColourFrom)}, reached));
-    let source = colours.sunlit * deepened * scatteredSun(cosine, reached) * crevice * ${f(L.sunGain)} + shaded * ${f(L.skyGain)};
-    let hazy = mix(behind, source, exp(-t / ${f(L.airMetres)}));
+    let crevice = 1.0 - ${f(L.creviceDarkens)} * fine * smoothstep(${f(L.creviceMetres * size)}, ${f(-L.creviceMetres * size)}, curl);
+    let spot = origin + direction * t;
+    let open = mix(${f(L.shadeKeeps)}, 1.0, seen.b) * crevice;
+    let source = cloudLight(sunLightAt(spot, sun, frame.sun.w), scatteredSun(cosine, reached) * crevice * ${f(L.sunGain)}, skyAmbient(normalize(spot), sun) * open, reached, evening);
+    let hazy = mix(behind, source, exp(-t / ${f(L.airMetres * size)}));
     let passes = exp(-thickness * least);
     layer.light += hazy * layer.transmittance * (1.0 - passes);
     layer.transmittance *= passes;
@@ -306,7 +282,7 @@ const farPhaseWgsl = octaves
   .join(',\n    ');
 
 export function cloudscapeFarWgsl(clouds: Cloudscape, { recipe: { shape } }: PlanetPlan, { group, shell, sampler }: CloudShellPlaces): string {
-  return standaloneWgsl('farCloud', ['cloudsFar'], `
+  return standaloneWgsl('farCloud', ['cloudsFar'], `${CLOUD_LIGHT_WGSL}
 @group(${group}) @binding(${shell}) var cloudShell: texture_3d<f32>;
 @group(${group}) @binding(${sampler}) var shellSampler: sampler;
 ${shellWgsl(clouds, shape.radius)}
@@ -348,7 +324,7 @@ fn billowsAt(p: vec3f) -> f32 {
   return ${L.far.billows.map(({ tile, metres }) => `billowAt(p, ${f(tile)}) * ${f(metres)}`).join(' + ')} + ${f(L.far.swells)};
 }
 
-fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f) -> vec4f {
+fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f, evening: f32) -> vec4f {
   let span = spanOf(origin, direction);
   if (span.y <= span.x) {
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -382,8 +358,8 @@ fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunligh
     let crevice = 1.0 - ${f(L.far.creviceDarkens)} * smoothstep(${f(SWELL * 0.8)}, ${f(2 * L.far.swells - SWELL)}, billow);
     let reached = seen.g * exp(-toSun * ${f(clouds.thickness * L.keptThickness)});
     let scattered = dot(phases, pow(max(vec3f(reached), vec3f(0.0)), vec3f(${octaves.map(({ power }) => f(power)).join(', ')})));
-    let open = (0.3 + 0.7 * seen.b) * mix(${f(1 - L.far.underDims)}, 1.0, smoothstep(0.0, 0.5, place.z));
-    let source = (sunlight * scattered * ${f(L.sunGain)} + skylight * open * ${f(L.skyGain)}) * crevice;
+    let open = mix(${f(L.shadeKeeps)}, 1.0, seen.b) * crevice;
+    let source = cloudLight(sunlight, scattered * crevice * ${f(L.sunGain)}, skylight * open, reached, evening);
     light += mix(behind, source, exp(-t * ${f(1 / L.far.airMetres)})) * passes * covered;
     passes *= 1.0 - covered;
     t += ${f(L.far.finest)};

@@ -1,5 +1,7 @@
-/** @central The walk of a view ray through the air, which gives the sky its colour. The sky over the land and the sky over the planetoid both take it from here. */
+/** @central The walk of a view ray through the air, which gives the sky its colour. The sky over the land and the sky over the planetoid both take it from here. The air scatters plain daylight whatever colour the sun of a planet lends its land, so the sky stays blue under a warm sun. */
+import { DAYLIGHT } from '../../world/atmosphere.ts';
 import { SKY } from './sea-surface.wgsl.ts';
+import { vec3 } from './wgsl-values.ts';
 
 export const AIR_MARCH_WGSL = `
 const SKY_GAIN = 3.2;
@@ -24,7 +26,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   if (end <= start) {
     return air;
   }
-  let sunLight = SUN_COLOR * frame.sun.w;
+  let sunLight = ${vec3(DAYLIGHT)} * frame.sun.w;
   let moon = normalize(frame.moon.xyz);
   let moonLight = sunLight * moonIllumination(sun);
   let steps = select(${SKY.atmosphereSteps}, ${SKY.nearAtmosphereSteps}, end - start < ${SKY.nearAtmosphereReach.toFixed(1)});

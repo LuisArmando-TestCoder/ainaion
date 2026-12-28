@@ -1,9 +1,10 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
-import { EVENING_SKY, EVENING_SKY_WGSL, eveningSkyWgsl } from '../../world/evening-sky.ts';
+import { EVENING_SKY, eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
+import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { cloudscapeWgsl } from './cloudscape.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
@@ -14,7 +15,7 @@ import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { SALT_BED_WGSL } from './salt-mirror.wgsl.ts';
 import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f } from './wgsl-values.ts';
 import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { surfWgsl } from './surf.wgsl.ts';
 import { SURF } from '../../world/surf.ts';
@@ -66,8 +67,6 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
   let cosine = dot(direction, sun);
   let phase = mix(henyeyGreenstein(cosine, 0.7), henyeyGreenstein(cosine, -0.2), 0.35);
   let evening = eveningShare(origin, sun);
-  let sunPaint = mix(vec3f(1.0), ${vec3(EVENING_SKY.cloudSun)}, evening);
-  let shadePaint = mix(vec3f(1.0), ${vec3(EVENING_SKY.cloudShade)}, evening);
   for (var i = 0; i < steps; i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let density = cloudDensity(p);
@@ -75,7 +74,7 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
       let reached = cloudLightMarch(p, sun);
       let sunlight = sunLightAt(p, sun, frame.sun.w) * reached;
       let powder = 1.0 - exp(-density * stepLength * 2.0);
-      let lit = (sunlight * sunPaint * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * shadePaint * 1.4) * painted(reached + cloudDab(p));
+      let lit = cloudLight(sunlight, phase * (0.3 + 0.7 * powder), skyAmbient(normalize(p), sun), reached + cloudDab(p), evening);
       let absorbed = exp(-density * stepLength);
       layer.light += lit * layer.transmittance * (1.0 - absorbed);
       layer.transmittance *= absorbed;
@@ -92,7 +91,7 @@ const cloudsOver = (plan: PlanetPlan): string => (plan.recipe.clouds ? cloudscap
 
 const cloudsMarched = ({ recipe }: PlanetPlan): string => (recipe.clouds ? 'marchCloudscape(entry, toward, reach, sun, air.light, interleaved(clip.xy, frame.screen.z))' : 'marchClouds(entry, toward, reach, sun, jitter)');
 
-const eveningOver = ({ recipe: { clouds } }: PlanetPlan): string => (clouds ? eveningSkyWgsl({ leavesFromMetres: clouds.top, goneByMetres: clouds.top + EVENING_LEAVES_WITHIN }) : EVENING_SKY_WGSL);
+const eveningOver = ({ recipe: { clouds, shape } }: PlanetPlan): string => (clouds ? eveningSkyWgsl({ leavesFromMetres: clouds.top, goneByMetres: clouds.top + EVENING_LEAVES_WITHIN, ground: shape.radius }) : eveningSkyOn(shape.radius));
 
 const layerOf = ({ recipe }: PlanetPlan): { readonly bottom: number; readonly top: number } => recipe.clouds ?? CLOUD_LAYER;
 
@@ -110,10 +109,7 @@ ${eveningOver(plan)}
 @group(0) @binding(8) var fogVolume: texture_3d<f32>;
 ${SCREEN_WGSL}${plan.recipe.clouds ? INTERLEAVED_WGSL : ''}
 ${SEA_WGSL}
-fn painted(touched: f32) -> vec3f {
-  return mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(touched, 0.0, 1.0));
-}
-
+${CLOUD_LIGHT_WGSL}
 ${cloudsOver(plan)}
 
 ${AIR_MARCH_WGSL}

@@ -3,6 +3,8 @@ import { PLANET } from './terrain-params.ts';
 
 export type Rgb = readonly [number, number, number];
 
+export const DAYLIGHT: Rgb = [1, 0.96, 0.9];
+
 export interface AtmosphereMedia {
   readonly rayleighScattering: Rgb;
   readonly rayleighHeight: number;

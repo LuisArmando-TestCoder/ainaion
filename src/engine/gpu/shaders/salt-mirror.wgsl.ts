@@ -1,6 +1,6 @@
 /** @central The film of water on the salt flat, painted. It lies as still as laminar water does: no waves, only the rings of whatever steps in it, and those bend what it mirrors. The whole world above it is drawn once more by an eye under the water (salt-mirror.ts), and each point of the film looks up in that picture what its own mirrored ray meets. The planet is small, so the film is round: a ray is followed in growing steps until it passes behind something, and the last step is narrowed down, so feet stay joined to their mirrored feet while the far sky bends with the ground. Under the mirror lies white salt, seen best straight down. That picture already holds its own mist, midnight inks and embers, so it is laid over the finished picture and never inked twice. It has a small program of its own, saltFilmWgsl, because inside the great composite it made the aurora many times slower; the composite only paints the salt under the film. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
@@ -113,7 +113,7 @@ export function saltFilmWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${LUT_BINDINGS_WGSL}
-${EVENING_SKY_WGSL}
+${eveningSkyOn(plan.recipe.shape.radius)}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
 @group(0) @binding(7) var skyTransmittance: texture_2d<f32>;

@@ -1,4 +1,4 @@
-/** @central Towering clouds a planet can ask for in its recipe, under `clouds`. A cumulus is a heap of balls that carry smaller balls, so it is built that way: towers of heaps that lean and narrow upwards, puffs budding on their upper sides, and a low rolling deck between them. `heapsOf` places them from the seed and `depthsIn` measures them once into a shell around the whole planet: at every spot, how many metres inside a cloud it lies, or how many metres of clear air there are before the next one. The graphics card adds the finest curls and the light. Where `partsOver` says one, no cloud stands, and towards it they grow fewer. Without `clouds` a planet keeps the thin layer of clouds.wgsl.ts. */
+/** @central Towering clouds a planet can ask for in its recipe, under `clouds`. A cumulus is a heap of balls that carry smaller balls, so it is built that way: towers of heaps that lean and narrow upwards, puffs budding on their upper sides, and a low rolling deck between them. `heapsOf` places them from the seed and `depthsIn` measures them once into a shell around the whole planet: at every spot, how many metres inside a cloud it lies, or how many metres of clear air there are before the next one. Every fine measure grows with the clouds, by `sizeOf`, so large clouds are not small ones smeared out. The graphics card adds the finest curls and the light. Where `partsOver` says one, no cloud stands, and towards it they grow fewer. Without `clouds` a planet keeps the thin layer of clouds.wgsl.ts. */
 import type { Patient } from '../math/patience.ts';
 import { add, anyPerpendicular, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
@@ -34,6 +34,20 @@ export const CLOUD_SHELL = {
   insideMetres: 10,
   clearMetres: 40,
 } as const;
+
+const PLAIN_STOUT = 17.5;
+
+export const sizeOf = ({ deck: { stout: [least, most] } }: Pick<Cloudscape, 'deck'>): number => (least + most) / 2 / PLAIN_STOUT;
+
+export interface ShellRange {
+  readonly insideMetres: number;
+  readonly clearMetres: number;
+}
+
+export function rangeOf(cloudscape: Pick<Cloudscape, 'deck'>): ShellRange {
+  const size = sizeOf(cloudscape);
+  return { insideMetres: CLOUD_SHELL.insideMetres * size, clearMetres: CLOUD_SHELL.clearMetres * size };
+}
 
 const PUFFS = { each: 9, size: [0.36, 0.6], lowest: -0.25, sunkIn: 0.82, sticksOut: 0.5 } as const;
 const HEAPS = { step: 0.62, narrowsTo: 0.5, flat: 0.8 } as const;
@@ -107,7 +121,7 @@ export function heapsOf({ bottom, top, towers, deck, partsOver = () => 0 }: Clou
   return [...grown(towers, towers.leans, 0), ...grown(deck, 0, 1)];
 }
 
-const { across, layers, insideMetres, clearMetres } = CLOUD_SHELL;
+const { across, layers } = CLOUD_SHELL;
 const signOf = (value: number): number => (value >= 0 ? 1 : -1);
 
 export function cellToward([x, y, z]: Vec3): readonly [number, number] {
@@ -133,8 +147,8 @@ function folded(column: number, row: number): number {
   return finalRow * across + (isOver ? last - inColumn : inColumn);
 }
 
-export const keptDepth = (metres: number): number => (metres >= 0 ? 0.5 + 0.5 * Math.min(metres / insideMetres, 1) : 0.5 - 0.5 * Math.sqrt(Math.min(-metres / clearMetres, 1)));
-export const depthKept = (kept: number): number => (kept >= 0.5 ? (kept * 2 - 1) * insideMetres : -((1 - kept * 2) ** 2) * clearMetres);
+export const keptDepth = (metres: number, { insideMetres, clearMetres }: ShellRange): number => (metres >= 0 ? 0.5 + 0.5 * Math.min(metres / insideMetres, 1) : 0.5 - 0.5 * Math.sqrt(Math.min(-metres / clearMetres, 1)));
+export const depthKept = (kept: number, { insideMetres, clearMetres }: ShellRange): number => (kept >= 0.5 ? (kept * 2 - 1) * insideMetres : -((1 - kept * 2) ** 2) * clearMetres);
 
 function joinFolds(depths: Float32Array): void {
   const last = across - 1;
@@ -156,6 +170,8 @@ const PAUSE_EVERY = 400;
 
 export function* depthsIn(cloudscape: Cloudscape, planetRadius: number, seed: number): Patient<Uint8Array<ArrayBuffer>> {
   const { bottom, top } = cloudscape;
+  const range = rangeOf(cloudscape);
+  const { insideMetres, clearMetres } = range;
   const metresOfLayer = (top - bottom) / layers;
   const narrowest = (2 * (planetRadius + bottom)) / (across - 1);
   const balls = heapsOf(cloudscape, planetRadius, seed);
@@ -196,5 +212,5 @@ export function* depthsIn(cloudscape: Cloudscape, planetRadius: number, seed: nu
     if (index % PAUSE_EVERY === 0) yield;
   }
   joinFolds(depths);
-  return Uint8Array.from(depths, (metres) => Math.round(keptDepth(metres) * 255));
+  return Uint8Array.from(depths, (metres) => Math.round(keptDepth(metres, range) * 255));
 }
