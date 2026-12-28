@@ -106,7 +106,7 @@ fn groveLight(in: GroveOut) -> @location(0) vec4f {
       found = vec4f(aside / ${f(L.trunk)}, rise, owns.z, 1.0);
     }
   }
-  if (found.w < 1.0 || in.shown < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
+  if (found.w < 1.0 || cutAway(in.world) || in.shown < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
