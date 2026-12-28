@@ -1,10 +1,12 @@
-/** @central The picture that the film on the salt flat mirrors: the world drawn a second time, at a share of the size, by an eye as far under the water as the real one is over it. The picture is turned left to right, so that every face still winds the way it was built, and sees a little wider than the real eye, because the film is round and mirrors past the edges. It is made only while the flat can be in sight, and lets go of its memory when it has not been for a while. What it holds is in MIRRORED; plants that grow on dry land far behind the shore are left out. The look of the film is shaders/salt-mirror.wgsl.ts. */
+/** @central The picture that the film on the salt flat mirrors: the world drawn a second time, at a share of the size, by an eye as far under the water as the real one is over it. The picture is turned left to right, so that every face still winds the way it was built, and sees a little wider than the real eye, because the film is round and mirrors past the edges. It is made only while the flat can be in sight, and lets go of its memory when it has not been for a while. What it holds is in MIRRORED; plants that grow on dry land far behind the shore are left out. On a planet with rivers the same picture is made at the height of the nearest reach while the lens is close to it. The look of the film is shaders/salt-mirror.wgsl.ts. */
 import { type Plane as Side, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { invert, type Mat4, mirrorOver, multiply } from '../math/mat4.ts';
 import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../world/noise.ts';
 import { metresFromSaltFlat, SALT_FLAT, saltFlatOf } from '../world/salt-flat.ts';
 import { FAR_PLAIN, pastShore } from '../world/roots/salar.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
+import type { RiverLand } from '../world/rivers/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
@@ -12,7 +14,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.t
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
 import type { FrameView, PassName } from './view.ts';
 
-export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130] } as const;
+export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] } } as const;
 
 export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'giants', 'boats', 'mountain works', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
@@ -30,14 +32,28 @@ export function mirrorShare(view: Pick<FrameView, 'camera' | 'viewProjection' | 
   return 1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above);
 }
 
-const VOLUNA_FILM = ROOT_SPACE.radius + FAR_PLAIN;
+export const VOLUNA_FILM = ROOT_SPACE.radius + FAR_PLAIN;
 
-export function volunaMirror([x, y, z]: Spot): { readonly share: number; readonly radius: number } {
+export interface MirrorLevel {
+  readonly share: number;
+  readonly radius: number;
+}
+
+export function volunaMirror([x, y, z]: Spot): MirrorLevel {
   const above = y - FAR_PLAIN;
   const ashore = Math.max(pastShore(x, z), 0);
   const share = above <= 0 ? 0 : (1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above)) * (1 - smoothstep(...MIRROR_SEEN.ashore, ashore));
   return { share, radius: VOLUNA_FILM };
 }
+
+export const riverMirror = ({ riverAt }: Pick<RiverLand, 'riverAt'>, { recipe: { shape }, seed }: PlanetPlan) => (camera: Vec3): MirrorLevel => {
+  const reach = riverAt(normalize(camera), seed);
+  if (!reach) return { share: 0, radius: shape.radius };
+  const radius = shape.radius + reach.level;
+  const above = length(camera) - radius;
+  const { above: heights, ashore } = MIRROR_SEEN.river;
+  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, reach.toBank)), radius };
+};
 
 export interface MirrorLens {
   readonly viewProjection: Mat4;

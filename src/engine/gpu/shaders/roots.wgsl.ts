@@ -863,6 +863,10 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
 
 ${beyond.recipe.isUninhabited === true ? NO_BELT_WGSL : BELT_WGSL}
 ${bridgeAirWgsl(beyond)}
+fn saltMirrored() -> f32 {
+  return select(0.0, frame.mirror.z, abs(frame.mirror.y - FILM_RADIUS) < 0.01);
+}
+
 fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
@@ -884,11 +888,12 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   let toward = normalize(mirrored + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(mirrored, up), 0.0));
   let share = wet * mix(${f(ROOTS_LOOK.salt.mirrors)}, 1.0, filmShare(max(-dot(direction, n), 0.0))) * (1.0 - aloftShare());
   var shown = vec3f(0.0);
-  if (frame.mirror.z < 1.0) {
-    shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - frame.mirror.z);
+  let held = saltMirrored();
+  if (held < 1.0) {
+    shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - held);
   }
-  if (frame.mirror.z > 0.0) {
-    shown += mirroredAlong(p, toward) * frame.mirror.z;
+  if (held > 0.0) {
+    shown += mirroredAlong(p, toward) * held;
   }
   let glint = (roots.sunlight.rgb * max(roots.sunWay.y, 0.0) + roots.skyFill.rgb) * max(rings.crest, 0.0) * ${f(SALT_MIRROR.ringLight)} * wet;
   return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;

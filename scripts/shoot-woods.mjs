@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import { paintTemplePlainly } from './plain-temple.mjs';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, rotateAround, scale } from '../src/engine/math/vec3.ts';
-import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
+import { directionIn, buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
 import { mostOf } from '../src/engine/world/planet-recipe.ts';
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 import { risesAt } from '../src/engine/world/woodland/thicket.ts';
@@ -29,6 +29,7 @@ const PLACES = {
   street: { town: 0, back: 15, up: 1.7, looksUp: 2.6 },
   lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
   hills: { wood: 'autumn crown', wanted: 34, up: 45, looksUp: 42.5 },
+  banks: { river: true, up: 1.6, looksUp: 1.2 },
   peaks: { fromPeak: 1100, up: 6, looksUp: -140 },
   crest: { fromPeak: 420, up: 40, looksUp: -60 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
@@ -95,6 +96,16 @@ function lookAround(rift) {
     const shore = Array.from({ length: 200 }, (_, step) => step * 10).findLast((metres) => saltAt(outTo(metres)) > 0.5);
     return { stand: groundAt(outTo(shore - wades - BEING_BEHIND), 0.3), facing: inward, eye: groundAt(outTo(shore - wades), high), target: groundAt(outTo(shore - wades - 60), looksUp) };
   };
+  const byRiver = ({ up: high, looksUp }) => {
+    const { country, netOf, riverAt } = planet.recipe.rivers;
+    const calm = netOf(WORLD_SEED).lines.flatMap((line) => line.slice(4, -12).map((point, index) => ({ ...point, next: line[index + 12] })));
+    const worth = ({ half, speed, level, next }) => half - 2 * speed - 6 * Math.abs(level - next.level);
+    const { at, next } = calm.reduce((best, point) => (worth(point) > worth(best) ? point : best));
+    const [from, to] = [at, next.at].map((spot) => directionIn(country, spot));
+    const facing = normalize(add(to, scale(from, -1)));
+    const water = radius + riverAt(from, WORLD_SEED).level;
+    return { stand: groundAt(normalize(add(from, scale(facing, -9 / radius))), 0.3), facing, eye: scale(from, water + high), target: scale(to, water + looksUp) };
+  };
   const beforePeak = ({ fromPeak, up: high, looksUp }) => {
     const heightAt = (up) => surfaceRadius(planet, up);
     const peak = Array.from({ length: PEAK_SPOTS }, (_, index) => {
@@ -111,6 +122,7 @@ function lookAround(rift) {
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
     if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
     if (rest.town !== undefined) return beforeTown({ ...rest, up: high, looksUp });
+    if (rest.river) return byRiver({ up: high, looksUp });
     if (rest.fromPeak) return beforePeak({ ...rest, up: high, looksUp });
     if (rest.water) return onLake({ ...rest, up: high, looksUp });
     if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });

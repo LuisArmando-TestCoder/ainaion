@@ -1,5 +1,5 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
-import { dot, normalize } from '../math/vec3.ts';
+import { dot, normalize, type Vec3 } from '../math/vec3.ts';
 import type { Patient } from '../math/patience.ts';
 import { ALL_GRASS } from '../world/sand-grass.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
@@ -12,7 +12,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
-import { createSaltMirror, MIRRORED, mirroredView, mirrorShare, volunaMirror } from './salt-mirror.ts';
+import { createSaltMirror, type MirrorLevel, MIRRORED, mirroredView, mirrorShare, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -478,14 +478,14 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     });
     return {};
   };
-  const rootsAhead = (seen: RootsSeen, hasLandBeyond = true): Stage => (shot) => {
+  const rootsAhead = (seen: RootsSeen, mirrors?: 'salt' | 'river'): Stage => (shot) => {
     const { view, runs, encoder } = shot;
-    const showsLand = hasLandBeyond && seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder;
-    const showsBlades = showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
-    const showsWoods = showsLand && runs('woods');
+    const showsLand = mirrors !== undefined || seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder;
+    const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
+    const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     if (showsBlades) beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
     if (showsWoods) beyondWoods.sort(view);
-    const swaysWoods = showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
+    const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
     if (showsBlades || swaysWoods) {
       const reckoning = encoder().beginComputePass({ label: 'sight beyond the roots' });
       if (showsBlades) beyondBlades.forEach((layer) => layer.look(reckoning, view.camera, view.centre));
@@ -494,18 +494,22 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     }
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
       const stone = roots.drawSolids(pass, seen);
-      if (!hasLandBeyond) return stone;
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking);
       if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
       if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
-      return stone + grown + built + land + beyondRivers.draw(pass, looking);
+      return stone + grown + built + land + (mirrors ? 0 : beyondRivers.draw(pass, looking));
     }, roots.isInhabited)(shot);
   };
+  const overVoluna = (eye: Spot, camera: Vec3): MirrorLevel => {
+    const salt = volunaMirror(eye);
+    return salt.share > 0 ? salt : beyondRivers.mirrorsAt(camera);
+  };
+  const isRiverMirrored = ({ mirror: seen }: FrameView): boolean => seen?.radius !== undefined && seen.radius !== VOLUNA_FILM;
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {
-      roots.mirrorIn(undefined);
+      [roots, beyondRivers].forEach((water) => water.mirrorIn(undefined));
       return {};
     }
     const held = mirror.heldFor(output);
@@ -515,9 +519,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     roots.mirrorIn(undefined);
     const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
-    [rootsAhead(seen, false), mist].forEach((stage) => stage(shot));
+    [rootsAhead(seen, isRiverMirrored(view) ? 'river' : 'salt'), mist].forEach((stage) => stage(shot));
     describe(view, output);
-    roots.mirrorIn(held);
+    [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};
   };
   const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, portals, mistInOpening(roots)];
@@ -541,7 +545,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
     const isMirrorSeen = runsOutside('sky') && !isRushing(view.rush);
     const overSalt = runs('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const film = overSalt ? volunaMirror(overSalt.eye) : { share: mirrorShare(view, seed) };
+    const film = overSalt ? overVoluna(overSalt.eye, view.camera) : { share: mirrorShare(view, seed) };
     const shown: FrameView = { ...view, window, mirror: { isMirrored: false, ...film, share: isMirrorSeen ? film.share : 0 } };
     describe(shown, output);
     if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);

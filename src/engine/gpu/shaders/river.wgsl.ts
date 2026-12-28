@@ -1,9 +1,11 @@
-/** @central The water of a river, running toward the next point of its net. Its ripples are those of techniques/running-water.wgsl.ts. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
+/** @central The water of a river, running toward the next point of its net. Its ripples are those of techniques/running-water.wgsl.ts. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Beside the lens the banks stand in the water: the picture that a salt lake mirrors is made at the height of the nearest reach, and water lying near that height looks its own mirrored ray up in it. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
 import { RUNNING_WATER_WGSL, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { RIVER_LAND } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
+import { mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
+import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -24,6 +26,7 @@ export const RIVER_LOOK = {
   frays: 0.5,
   streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
+  banks: { level: [0.25, 1.1], least: 0.02 },
   seenThrough: { from: 45, full: 220, metres: 5 },
 } as const;
 
@@ -41,6 +44,10 @@ fn noise(p: vec3f) -> f32 {
 ${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 ${RUNNING_WATER_WGSL}
+${SCREEN_WGSL}
+@group(1) @binding(0) var mirrorPicture: texture_2d<f32>;
+@group(1) @binding(1) var mirrorDepth: texture_depth_2d;
+${mirroredRayWgsl('frame.mirror.y')}
 
 struct RiverOut {
   @builtin(position) clip: vec4f,
@@ -59,6 +66,15 @@ fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) w
   let nearer = smoothstep(${f(L.seenThrough.from)}, ${f(L.seenThrough.full)}, away) * ${f(L.seenThrough.metres)};
   let drawn = at.xyz + toEye / max(away, 1e-3) * nearer;
   return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w, ends);
+}
+
+fn overBanks(world: vec3f, up: vec3f, bounced: vec3f, sky: vec3f, glance: f32) -> vec3f {
+  let held = frame.mirror.z * (1.0 - smoothstep(${L.banks.level.map(f).join(', ')}, abs(length(world) - frame.mirror.y)));
+  if (held <= 0.0 || glance < ${f(L.banks.least)}) {
+    return sky;
+  }
+  let toward = normalize(bounced + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(bounced, up), 0.0));
+  return mix(sky, mirroredAlong(world, toward), held);
 }
 
 @fragment
@@ -101,7 +117,7 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let glance = min(0.03 + 0.97 * pow(max(1.0 - max(dot(n, toEye), 0.0), 0.0), 5.0), ${f(L.mostMirror)});
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);
   let bounced = reflect(-toEye, n);
-  let mirrored = skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)} + sunLight * pow(max(dot(bounced, sun), 0.0), ${f(L.glitter.sharp)}) * ${f(L.glitter.gain)};
+  let mirrored = overBanks(in.world, up, bounced, skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) + sunLight * pow(max(dot(bounced, sun), 0.0), ${f(L.glitter.sharp)}) * ${f(L.glitter.gain)};
   let lit = sunLight * max(dot(n, sun), 0.0) * 0.6 + skyAmbient(n, sun);
   let hides = 1.0 - exp(-depth / ${f(L.hidesBedOver)});
   let paint = mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth));
