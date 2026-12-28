@@ -106,7 +106,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
   const [across, , ahead] = metresAtPass(plan.pass);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'strand');
-  const isLimb = plan.roots.map(({ kind }) => kind === 'limb');
+  const isLimb = plan.roots.map(({ kind }) => kind === 'limb' || kind === 'link');
   const walls = (x: number, y: number, z: number, rugged: number): number => {
     const stone = gorgeStone(x, y, z, intoWall(x, y, z));
     return stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1) ? stone : stone * ROOT_STONE.wallSlope - rugged;

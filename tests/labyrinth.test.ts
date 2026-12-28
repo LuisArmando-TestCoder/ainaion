@@ -39,6 +39,14 @@ test('every limb runs from stone to stone: it ends in a wall, in the floor or at
   assert.deepEqual(loose, []);
 });
 
+test('the strands that lead off from the ways lead on into the net, and nearly none ends in the air', () => {
+  const strands = roots.filter(({ kind }) => kind === 'strand');
+  const isHeld = (at: Spot, own: Root): boolean => intoWall(...at) > 0 || at[1] < floorUnder(at[0], at[2]) || roots.some((other) => other !== own && other.points.some((point) => apart(point.at, at) < point.girth + ROOTS.terrace.rise));
+  const loose = strands.filter((strand) => !isHeld(strand.points.at(-1)!.at, strand));
+  assert.ok(loose.length <= strands.length * 0.05, `${loose.length} of ${strands.length} strands end in the air`);
+  for (const link of roots.filter(({ kind }) => kind === 'link')) assert.ok(isHeld(link.points.at(-1)!.at, link));
+});
+
 test('no limb crosses a way, or stands before the caves', () => {
   const { middle, keeps, pass: clearOfPass } = LABYRINTH.clear;
   const hearts = walkedOn(walked).map(({ at, top }): Spot => [at[0], top + middle, at[2]]);

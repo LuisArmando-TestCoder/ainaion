@@ -1,4 +1,4 @@
-/** @central The net that towers round the ways of the rift. The gyroid parts all space into two labyrinths that wind through each other everywhere and never meet; three limbs leave every knot of each. One of the two is grown here as stone roots, bent by slow noise until no knot repeats another, slender below and huge above. The ways have the air of the other one: whatever comes near a way is pushed out round it, so the limbs arch over the walker and go by him, and a limb that would still cross a way is left out whole. What then ends in the air is cut back to the next knot, so a limb always runs from stone to stone; a knot swells only where three limbs meet. Level limbs carry the same steps and lawns as the ways, and the eye cannot tell them from a way. */
+/** @central The net that towers round the ways of the rift. The gyroid parts all space into two labyrinths that wind through each other everywhere and never meet; three limbs leave every knot of each. One of the two is grown here as stone roots, bent by slow noise until no knot repeats another, slender below and huge above. The ways have the air of the other one: whatever comes near a way is pushed out round it, so the limbs arch over the walker and go by him, and a limb that would still cross a way is left out whole. What then ends in the air is cut back to the next knot, so a limb always runs from stone to stone; it is slimmer toward a knot, because the limbs that melt together there swell by themselves. Level limbs carry the same steps and lawns as the ways, and the eye cannot tell them from a way. The strands that lead off from the ways, and would end in the air, are led on into the nearest limb, so whoever leaves the way can wander into the net. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { intoWall } from './gorge.ts';
@@ -12,16 +12,16 @@ export const LABYRINTH = {
   grows: { from: -150, flat: 0.72, by: 0.0016 },
   bends: [{ metres: 150, by: 26 }, { metres: 47, by: 7 }],
   bows: 0.17,
-  girth: { low: 2.7, high: 6.6, over: [-150, 130], uneven: 0.28, knots: 1.5, knotReach: 0.3 },
+  girth: { low: 3.4, high: 7.2, over: [-150, 130], uneven: 0.28, atKnots: 0.58, knotReach: 0.36 },
   pieces: 9,
   anchored: { wall: 5, floor: 4, wallAway: 24 },
   clear: { middle: 6.5, pushes: 17, keeps: 12.5, pass: 46, hole: { at: [0, 118], radius: 46, below: -118 } },
+  links: { within: 60, pieces: 8, turnsBack: 0.8, bends: 0.45, clearOfWays: 9 },
   level: { steepest: 0.5, lawn: 0.32 },
   noise: 1229,
 } as const;
 
 export const GYROID_KNOTS: readonly Spot[] = ([[1, 1, 1], [3, 7, 5], [7, 5, 3], [5, 3, 7]] as const).flatMap(([x, y, z]) => [0, 4].map((shift): Spot => [((x + shift) % 8) / 8, ((y + shift) % 8) / 8, ((z + shift) % 8) / 8]));
-export const LIMBS_AT_KNOT = 3;
 export const LIMB_SHARE = Math.SQRT2 / 4;
 
 export interface Limb {
@@ -120,10 +120,9 @@ function pushedOut(at: Spot, nearest: Nearest): Spot {
 }
 
 function girthAt([x, y, z]: Spot, toKnot: number): number {
-  const { low, high, over, uneven, knots, knotReach } = L.girth;
+  const { low, high, over, uneven, atKnots, knotReach } = L.girth;
   const own = low + (high - low) * smoothstep(over[0], over[1], y);
-  const atKnot = smoothstep(knotReach, 0, toKnot);
-  return own * (1 + uneven * gradientNoise3(x / 60, y / 60, z / 60, L.noise + 71)) * (1 + (knots - 1) * atKnot);
+  return own * (1 + uneven * gradientNoise3(x / 60, y / 60, z / 60, L.noise + 71)) * (1 + (atKnots - 1) * smoothstep(knotReach, 0, toKnot));
 }
 
 function limbBetween(from: Spot, to: Spot, nearest: Nearest): readonly Spot[] {
@@ -146,16 +145,11 @@ interface Grown extends Limb {
   readonly course: readonly Spot[];
 }
 
-function joinsOf(limbs: readonly Limb[]): ReadonlyMap<number, number> {
-  const joins = new Map<number, number>();
-  for (const { from, to } of limbs) for (const knot of [from, to]) joins.set(knot, (joins.get(knot) ?? 0) + 1);
-  return joins;
-}
-
 function withoutLooseEnds(limbs: readonly Grown[], isAnchored: (limb: Grown, end: 'from' | 'to') => boolean): readonly Grown[] {
   let kept = limbs;
   for (;;) {
-    const joins = joinsOf(kept);
+    const joins = new Map<number, number>();
+    for (const { from, to } of kept) for (const knot of [from, to]) joins.set(knot, (joins.get(knot) ?? 0) + 1);
     const held = kept.filter((limb) => (['from', 'to'] as const).every((end) => joins.get(limb[end])! > 1 || isAnchored(limb, end)));
     if (held.length === kept.length) return kept;
     kept = held;
@@ -187,17 +181,46 @@ export function growLabyrinth(ways: readonly Root[], floorUnder: Land, pass: Spo
   const isWithin = ([x, , z]: Spot): boolean => Math.abs(x) < across && z > along[0] && z < along[1];
   const grown = limbs.filter(({ from, to }) => isWithin(places[from]!) && isWithin(places[to]!)).map((limb): Grown => ({ ...limb, course: limbBetween(places[limb.from]!, places[limb.to]!, nearest) })).filter(({ course }) => !course.some(isInTheWay) && !course.every(isAnchoredAt));
   const isAnchored = (limb: Grown, end: 'from' | 'to'): boolean => isAnchoredAt(limb.course.at(end === 'from' ? 0 : -1)!);
-  const held = onlyHeldByStone(withoutLooseEnds(grown, isAnchored), isAnchored);
-  const joins = joinsOf(held);
-  return held.map((limb): Root => {
-    const { course } = limb;
+  return onlyHeldByStone(withoutLooseEnds(grown, isAnchored), isAnchored).map(({ course }): Root => {
     const [first, last] = [course[0]!, course.at(-1)!];
-    const [byFirst, byLast] = (['from', 'to'] as const).map((end) => (joins.get(limb[end]) === LIMBS_AT_KNOT || isAnchored(limb, end) ? 0 : 1)) as [number, number];
     const isLevel = Math.abs(last[1] - first[1]) < L.level.steepest * Math.hypot(last[0] - first[0], last[2] - first[2]);
     const points = course.map((at, piece): RootPoint => {
       const share = piece / L.pieces;
-      return { at: isLevel ? [at[0], stepped(at[1]), at[2]] : at, girth: girthAt(at, Math.min(share + byFirst, 1 - share + byLast)) };
+      return { at: isLevel ? [at[0], stepped(at[1]), at[2]] : at, girth: girthAt(at, Math.min(share, 1 - share)) };
     });
     return { kind: 'limb', lawn: isLevel ? L.level.lawn : undefined, points };
+  });
+}
+
+const mixed = (a: Spot, b: Spot, share: number): Spot => [0, 1, 2].map((axis) => a[axis]! + (b[axis]! - a[axis]!) * share) as unknown as Spot;
+
+const isHeldInStone = ({ at }: RootPoint, isAnchored: (at: Spot) => boolean, others: readonly Root[]): boolean =>
+  isAnchored(at) || others.some(({ points }) => points.some((point) => apart(point.at, at) < point.girth));
+
+export function linkStrands(strands: readonly Root[], limbs: readonly Root[], ways: readonly Root[], floorUnder: Land): readonly Root[] {
+  const { within, pieces, turnsBack, bends, clearOfWays } = L.links;
+  const isAnchored = isAnchoredIn(floorUnder);
+  const walked = walkedOn(ways);
+  const isClear = (at: Spot): boolean => walked.every((way) => apart([way.at[0], way.top + L.clear.middle, way.at[2]], at) > clearOfWays);
+  const places = limbs.flatMap(({ points }) => points);
+  return strands.flatMap((strand): readonly Root[] => {
+    const [before, tip] = strand.points.slice(-2) as [RootPoint, RootPoint];
+    if (isHeldInStone(tip, isAnchored, strands.filter((other) => other !== strand))) return [];
+    const long = apart(before.at, tip.at);
+    const costOf = ({ at }: RootPoint): number => {
+      const metres = apart(at, tip.at);
+      const turn = [0, 1, 2].reduce((sum, axis) => sum + (at[axis]! - tip.at[axis]!) * (tip.at[axis]! - before.at[axis]!), 0) / Math.max(1e-6, metres * long);
+      return metres * (1 + turnsBack * (1 - turn));
+    };
+    const courseTo = (end: RootPoint): readonly RootPoint[] => {
+      const reach = apart(tip.at, end.at) * bends;
+      const bend = mixed(before.at, tip.at, 1 + reach / long);
+      return Array.from({ length: pieces + 1 }, (_, piece): RootPoint => {
+        const share = piece / pieces;
+        return { at: mixed(mixed(tip.at, bend, share), mixed(bend, end.at, share), share), girth: tip.girth };
+      });
+    };
+    const found = places.filter(({ at }) => apart(at, tip.at) < within).sort((one, other) => costOf(one) - costOf(other)).map(courseTo).find((course) => course.every(({ at }) => isClear(at)));
+    return found ? [{ kind: 'link', lawn: strand.lawn, points: found }] : [];
   });
 }

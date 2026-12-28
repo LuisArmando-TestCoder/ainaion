@@ -2,7 +2,7 @@
 import { diceOf } from '../sanctuary-plan.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Hollow } from './hollow.ts';
-import { growLabyrinth } from './labyrinth.ts';
+import { growLabyrinth, linkStrands } from './labyrinth.ts';
 import { type Meander, meandering } from './meander.ts';
 import { growMycelium } from './mycelium.ts';
 import { RIFT } from './rift.ts';
@@ -31,7 +31,7 @@ export interface RootPoint {
   readonly girth: number;
 }
 
-export type RootKind = 'buttress' | 'way' | 'steep' | 'rib' | 'strand' | 'limb';
+export type RootKind = 'buttress' | 'way' | 'steep' | 'rib' | 'strand' | 'limb' | 'link';
 
 export interface Root {
   readonly kind: RootKind;
@@ -214,7 +214,8 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     get roots() {
       if (whole) return whole;
       const strands = growMycelium([way, climb], floorUnder, pass);
-      whole = [...old, ...strands, ...growLabyrinth([descent, way, climb, ...strands], floorUnder, pass, terraced)];
+      const limbs = growLabyrinth([descent, way, climb, ...strands], floorUnder, pass, terraced);
+      whole = [...old, ...strands, ...limbs, ...linkStrands(strands, limbs, [descent, way, climb], floorUnder)];
       return whole;
     },
   };

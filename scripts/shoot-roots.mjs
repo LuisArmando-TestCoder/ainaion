@@ -179,6 +179,13 @@ const sceneOf = (name, sun) => {
   if (kind === 'entry') return { stand: [0, RIFT.sunk + 0.5, 9], face: [0, 0, 1] };
   if (kind === 'way') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a) }; }
   if (kind === 'free') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a), eye: inRoots(add(a, [0, 9, 0])), target: inRoots(add(add(a, [0, 6, 0]), sub(b, a))) }; }
+  if (kind === 'look' || kind === 'gaze') {
+    const from = Math.floor((Number(n) / 100) * (way.points.length - 10));
+    const [a, b] = [way.points[from], way.points[from + 6]];
+    const ahead = normalize([b.at[0] - a.at[0], 0, b.at[2] - a.at[2]]);
+    const eye = add(a.at, add(scale(ahead, -5), [0, a.girth * 0.3 + 3, 0]));
+    return { stand: add(a.at, [0, a.girth * 0.3 + 0.6, 0]), face: ahead, eye: inRoots(eye), target: inRoots(add(eye, add(scale(ahead, 10), [0, kind === 'gaze' ? 5 : 1.2, 0]))) };
+  }
   if (kind === 'climb') { const { points } = planRoots().climb; const i = Math.floor(Number(n) / 100 * (points.length - 2)); const [a, b] = [points[i].at, points[i + 1].at]; return { stand: add(a, [0, 5, 0]), face: sub(b, a) }; }
   if (kind === 'macro') return { stand: [0, RIFT.sunk + 0.5, 3], face: [0, 0, 1], eye: inRoots([32, 60, 40]), target: inRoots([0, -40, 118]) };
   if (kind in WINDOW_VIEWS) {
