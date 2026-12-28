@@ -27,6 +27,7 @@ export interface SaltMeasures {
   readonly frays: number;
   readonly frayMetres: number;
   readonly bays?: readonly Bay[];
+  readonly mouths?: { readonly banksEnd: readonly [number, number]; readonly bedFills: readonly [number, number] };
 }
 
 export interface SaltWater {
@@ -36,6 +37,7 @@ export interface SaltWater {
 
 export interface SaltLand {
   readonly level: Reshape;
+  readonly openMouths: Reshape;
   readonly cover: Reading;
   readonly filmDeep: Reading;
   readonly inland: (over: number) => Reading;
@@ -84,6 +86,14 @@ export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water:
     const metres = inBays(metresFrom(direction), x, y);
     const low = bedAt(metres, x, y);
     return low + (height - low) * smoothstep(S.saltEnds, S.reach, metres);
+  };
+  const { banksEnd, bedFills } = S.mouths ?? { banksEnd: [S.filmTo, S.crustFrom], bedFills: [S.filmTo, S.crustFrom] };
+  const mouthOpened = (height: number, direction: Vec3): number => {
+    if (isFar(direction)) return height;
+    const [x, y] = placeOf(direction);
+    const metres = inBays(metresFrom(direction), x, y);
+    const low = bedAt(metres, x, y);
+    return low + (height - low) * smoothstep(...(height > low ? banksEnd : bedFills), metres + shoreAt(x, y));
   };
   const saltOn = (direction: Vec3): number => {
     if (isFar(direction)) return 0;
@@ -171,10 +181,22 @@ fn saltFilmDeep(direction: vec3f) -> f32 {
 }
 `;
   const level = twin('flattenedToSalt', flattened, () => wgsl);
+  const openMouths = twin('openedToSalt', mouthOpened, () => `
+fn openedToSalt(height: f32, direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return height;
+  }
+  let place = saltPlace(direction);
+  let shored = saltMetres(direction, place) + saltShore(place);
+  let low = saltBedFrom(shored);
+  let kept = select(smoothstep(${bedFills.map(f).join(', ')}, shored), smoothstep(${banksEnd.map(f).join(', ')}, shored), height > low);
+  return low + (height - low) * kept;
+}
+`);
   const inland = (over: number): Reading => twin('inlandOfSalt', (direction) => smoothstep(S.saltEnds, S.saltEnds + over, inBays(metresFrom(direction), ...placeOf(direction))), () => `
 fn inlandOfSalt(direction: vec3f) -> f32 {
   return smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds)} + ${f(over)}, saltMetres(direction, saltPlace(direction)));
 }
 `, [level]);
-  return { level, inland, cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
+  return { level, openMouths, inland, cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
 }

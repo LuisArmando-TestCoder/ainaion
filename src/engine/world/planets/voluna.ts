@@ -450,7 +450,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   const { level, opening, overMist, woodsOpen, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
   const wild = [level, grasslands.swells, ranges, peaks, salt.level];
   const rivers = riversOf(rift, metresOut, wild);
-  const landforms = [...wild, rivers.level];
+  const landforms = [...wild, rivers.level, salt.openMouths];
   const heightWith = (forms: readonly Reshape[]): Prairie['heightAt'] => {
     const land = heightOf({ terrain: VOLUNA_TERRAIN, landforms: forms });
     return (up, seed) => land(...scale(up, VOLUNA_SHAPE.radius), seed);

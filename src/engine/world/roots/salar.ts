@@ -19,6 +19,7 @@ export const SALAR = {
   wanderMetres: 34,
   frays: 6,
   frayMetres: 15,
+  mouths: { banksEnd: [1570, 1600], bedFills: [1526, 1556] },
   bays: [{ by: 90, metres: 300 }, { by: 36, metres: 92 }],
 } as const satisfies SaltMeasures & { readonly level: number; readonly middle: readonly [number, number] };
 
