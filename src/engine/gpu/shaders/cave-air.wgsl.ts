@@ -1,7 +1,8 @@
-/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it, or the whole cave where the water is a film over the floor, and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
+/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it, or the whole cave where the water is a film over the floor, and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, which shows only where the light of the moss or of the day reaches it, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
+import { SPORE_LIGHT_WGSL, SPORE_PLACE_WGSL } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -15,6 +16,7 @@ export const CAVE_AIR = {
   creatureHalo: 0.028,
   creatureReach: 1.5,
   motes: 1500,
+  moteLight: { patches: 32, reach: 7, softens: 0.7, gain: 0.55, day: 0.5 },
   box: 15,
   tall: 9,
   mirrorSteps: 14,
@@ -32,25 +34,6 @@ export const MOST_DROPS = 32;
 export const WATER_FILM = { gleam: 0.3, falls: 3, bends: 0.55, behind: 20, beingTall: 2.1 } as const;
 export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
 export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
-
-export const MOTE_PLACE_WGSL = `
-fn dice(index: u32, salt: u32) -> f32 {
-  var h = index * 747796405u + salt * 2891336453u;
-  h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
-  return f32((h >> 22u) ^ h) / 4294967296.0;
-}
-
-fn moteOwn(index: u32) -> vec3f {
-  return vec3f(dice(index, 1u), dice(index, 2u), dice(index, 3u));
-}
-
-fn moteFromEye(own: vec3f, eye: vec3f, fallen: f32, drift: f32, seconds: f32) -> vec3f {
-  let box = vec3f(${f(CAVE_AIR.box)}, ${f(CAVE_AIR.tall)}, ${f(CAVE_AIR.box)});
-  let wander = vec3f(sin(seconds * 0.23 + own.x * 40.0), 0.4 * sin(seconds * 0.31 + own.y * 40.0), cos(seconds * 0.19 + own.z * 40.0)) * drift;
-  let spread = own * box - vec3f(0.0, fallen * (0.7 + 0.6 * own.x), 0.0) + wander - eye;
-  return (fract(spread / box + 0.5) - 0.5) * box;
-}
-`;
 
 export const CAVE_AIR_WGSL = `
 ${CAVE_COMMON_WGSL}
@@ -322,21 +305,36 @@ fn haloFragment(in: HaloOut) -> @location(0) vec4f {
   return vec4f(in.light.rgb * gathered * edge * edge * veil * (1.0 - cave.eye.w), 0.0);
 }
 
+@group(0) @binding(7) var<uniform> patches: array<vec4f, ${CAVE_AIR.moteLight.patches * 2}>;
+
+fn lightInAir(local: vec3f) -> vec3f {
+  var light = cave.day.rgb * ${f(CAVE_AIR.moteLight.day)} * exp(-dot(local, local) / ${f(ROOT_MIST.fades ** 2)});
+  for (var which = 0; which < ${CAVE_AIR.moteLight.patches}; which++) {
+    let place = patches[which * 2];
+    let apart = place.xyz - local;
+    let square = dot(apart, apart);
+    let fades = max(1.0 - square * ${f(1 / CAVE_AIR.moteLight.reach ** 2)}, 0.0);
+    light += patches[which * 2 + 1].rgb * place.w * fades * fades / (${f(CAVE_AIR.moteLight.softens)} + square);
+  }
+  return light;
+}
+
 struct MoteOut {
   @builtin(position) clip: vec4f,
   @location(0) spot: vec2f,
   @location(1) @interpolate(flat) light: vec4f,
 }
 
-${MOTE_PLACE_WGSL}
+${SPORE_PLACE_WGSL}
+${SPORE_LIGHT_WGSL}
 @vertex
 fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> MoteOut {
   let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
   let corner = corners[vertex];
   let seconds = frame.camera.w;
-  let own = moteOwn(index);
+  let own = sporeOwn(index);
   let wide = select(1.0, ${f(CAVE_AIR.wide)}, index >= ${CAVE_AIR.motes}u);
-  let start = moteFromEye(own, cave.eye.xyz / wide, cave.fall.x / wide, cave.fall.y / wide, seconds) * wide;
+  let start = sporeFromEye(own, cave.eye.xyz / wide, cave.fall.x / wide, cave.fall.y / wide, seconds, vec3f(${f(CAVE_AIR.box)}, ${f(CAVE_AIR.tall)}, ${f(CAVE_AIR.box)})) * wide;
   let local = cave.eye.xyz + start;
   let world = caveWorld(local);
   let away = distance(world, frame.camera.xyz);
@@ -345,12 +343,11 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let size = max(cave.fall.w * (0.6 + 0.8 * own.z) * sqrt(wide), away / frame.screen.y * 0.9);
   let tall = size * cave.fall.z;
   let over = select(cross(facing, right), cave.up.xyz, cave.fall.z > 1.2);
-  let twinkle = 0.55 + 0.45 * sin(seconds * (0.8 + own.x * 2.0) + own.y * 30.0);
-  let shown = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(${f(CAVE_AIR.box * 0.3)}, ${f(CAVE_AIR.box * 0.5)}, away / wide)) * (1.0 - smoothstep(${f(CAVE_AIR.tall * 0.4)}, ${f(CAVE_AIR.tall * 0.5)}, abs(start.y) / wide)) * (1.0 - cave.eye.w) * twinkle * select(1.0, 0.0, cutAway(world));
+  let shown = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(${f(CAVE_AIR.box * 0.3)}, ${f(CAVE_AIR.box * 0.5)}, away / wide)) * (1.0 - smoothstep(${f(CAVE_AIR.tall * 0.4)}, ${f(CAVE_AIR.tall * 0.5)}, abs(start.y) / wide)) * (1.0 - cave.eye.w) * sporeTwinkle(own, seconds) * select(1.0, 0.0, cutAway(world));
   var out: MoteOut;
   out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + right * corner.x * size + over * corner.y * tall, 1.0), shown > 0.0 && f32(index) < cave.air.x * ${f(CAVE_AIR.motes)});
   out.spot = corner;
-  out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(0.7), 0.1) * cave.air.y * 0.42 * shown, away);
+  out.light = vec4f(select(vec3f(0.0), sporeLit(lightInAir(local)), shown > 0.0) * cave.air.y * ${f(CAVE_AIR.moteLight.gain)} * shown, away);
   return out;
 }
 

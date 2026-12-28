@@ -20,7 +20,7 @@ import { RIFT_SALT, SALAR } from '../world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../world/world.wgsl.ts';
 import { createCoastPicture } from './coast-bake.ts';
 import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
-import { isHiddenByHaze, sunkenIn } from '../world/roots/rift-haze.ts';
+import { inRift, isHiddenByHaze, sunkenIn } from '../world/roots/rift-haze.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
@@ -34,6 +34,7 @@ import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
+import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
@@ -166,6 +167,15 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     fragment: { module: airModule, entryPoint: 'openingFragment', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
     primitive: { topology: 'triangle-list' },
   });
+  const sporeModule = device.createShaderModule({ label: 'rift spores', code: riftSporesWgsl(rooms) });
+  const added: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+  const spores = renderPipeline(device, {
+    label: 'rift spores',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
+    vertex: { module: sporeModule, entryPoint: 'sporeVertex' },
+    fragment: { module: sporeModule, entryPoint: 'sporeFragment', targets: [{ format: SCENE_FORMAT, blend: added }] },
+    primitive: { topology: 'triangle-list' },
+  });
   const blank = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'no mirror', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
   const noMirror = { picture: blank(SCENE_FORMAT), depth: blank(DEPTH_FORMAT) };
   let mirrored: MirrorHeld | undefined;
@@ -186,6 +196,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   let isLandClosing = false;
+  let floatsSpores = false;
   const { min: { 0: left, 2: front }, max } = ROOT_STONE.core;
   const min = [left, GREAT_CAVE.box.min[1] - ROOTS_SEEN.seam, front];
   const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
@@ -219,6 +230,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       coast.bake();
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
+      floatsSpores = inRift(seen.eye) > 0 && seen.eye[1] < GORGE.rim + RIFT_SPORES.box[1];
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
@@ -336,6 +348,10 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline((isLandClosing ? closingAir : air).now);
       pass.draw(3);
       floating.drawHalos(pass);
+      if (floatsSpores) {
+        pass.setPipeline(spores.now);
+        pass.draw(6, RIFT_SPORES.grains);
+      }
       more(pass);
       pass.end();
     },

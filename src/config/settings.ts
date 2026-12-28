@@ -122,6 +122,7 @@ import {
   WAYSIDE,
 } from '../engine/world/woodland/wayside.ts';
 import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
+import { RIFT_SPORES } from '../engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FAR_WOODS_LOOK } from '../engine/gpu/shaders/far-woods.wgsl.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
 import { COAST_SEEN } from '../engine/world/woodland/coast-seen.ts';
@@ -509,6 +510,7 @@ import {
   PLAIN_FILM,
   SEA_WAVES,
   SPEED_BLUR,
+  SPORES,
   WING_VAPOUR,
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
@@ -1829,7 +1831,9 @@ export const SETTINGS = {
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
+    RIFT_SPORES,
     RUNNING_WATER,
+    SPORES,
     SPRIG,
     STIFF,
     STORYBOOK_BIOMES,

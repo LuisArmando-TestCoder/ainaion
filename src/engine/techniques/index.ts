@@ -10,5 +10,6 @@ export * from './lit-windows.wgsl.ts';
 export * from './mist-light.wgsl.ts';
 export * from './moss.wgsl.ts';
 export * from './mountains.ts';
+export * from './spores.wgsl.ts';
 export * from './through-light.wgsl.ts';
 export * from './water-waves.wgsl.ts';

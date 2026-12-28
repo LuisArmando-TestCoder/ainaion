@@ -21,6 +21,7 @@ import { coastBakeWgsl } from '../src/engine/gpu/coast-bake.ts';
 import { RIFT_SALT } from '../src/engine/world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
+import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { CAVE_GRASS_WGSL, rootsAirWgsl, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
 import { JUNGLE_CAST_WGSL } from '../src/engine/gpu/shaders/jungle-cast.wgsl.ts';
@@ -181,6 +182,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   floating: FLOATING_WGSL,
   halos: FLOATING_HALO_WGSL,
   'root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: false }),
+  'rift spores': riftSporesWgsl(ROOMS_PLANNED),
   'closing root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: true }),
   'cave bats': BAT_WGSL,
   'cave mouth': caveMouthWgsl(plan),

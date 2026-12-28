@@ -11,6 +11,7 @@ import { metresToRun, TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
 import { type CellRun, GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
 import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
+import { nearestPatches } from '../world/cave/lit-patches.ts';
 import { CHAMBERS, climateAt, type StirredAir, stirredAfter } from '../world/cave/cave-look.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
@@ -121,10 +122,12 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
       { binding: 5, visibility: FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 6, visibility: VERTEX, buffer: { type: 'uniform' } },
+      { binding: 7, visibility: VERTEX, buffer: { type: 'uniform' } },
     ],
   });
   const drops = uniform(MOST_DROPS * 16, 'cave drops');
-  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }] });
+  const patches = uniform(CAVE_AIR.moteLight.patches * TORCH_ROW_FLOATS * 4, 'cave light in the air');
+  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }, { binding: 7, resource: { buffer: patches } }] });
   const caveGroup = groupOf(world.frame, frame);
   const mirrorGroup = groupOf(mirror.frame, mirrorCave);
   const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
@@ -320,6 +323,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('day', [...light, ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
       device.queue.writeBuffer(frame, 0, frameData);
+      if (skin) device.queue.writeBuffer(patches, 0, nearestPatches(skin.torches, TORCH_ROW_FLOATS, seen.eye, CAVE_AIR.moteLight.patches));
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
       bats.look(view.bats);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);

@@ -1,5 +1,6 @@
 /** @central Holds the motes of the caves to their place: out of the middle of each chamber, in eight directions, at a run up to the rock and hours into the day, how fast does any mote move that is not its own slow drift or the fall of its climate? */
-import { CAVE_AIR, MOTE_PLACE_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
+import { CAVE_AIR } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
+import { SPORE_PLACE_WGSL } from '../src/engine/techniques/index.ts';
 import { climateAt, stirredAfter, planCave, shapeCave } from '../src/engine/world/index.ts';
 import { runOverPoints } from './run-points.ts';
 
@@ -47,7 +48,7 @@ export async function measureMoteAgreement(): Promise<readonly MoteAgreement[]> 
       }
     }
     const half = eyes.length / 4;
-    const places = await runOverPoints(device, MOTE_PLACE_WGSL, `vec4f(moteFromEye(moteOwn(u32(point.w)), point.xyz, points[(id.x + ${half}u) % ${half * 2}u].x, points[(id.x + ${half}u) % ${half * 2}u].y, points[(id.x + ${half}u) % ${half * 2}u].z), moteOwn(u32(point.w)).x)`, new Float32Array([...eyes, ...airs]));
+    const places = await runOverPoints(device, SPORE_PLACE_WGSL, `vec4f(sporeFromEye(sporeOwn(u32(point.w)), point.xyz, points[(id.x + ${half}u) % ${half * 2}u].x, points[(id.x + ${half}u) % ${half * 2}u].y, points[(id.x + ${half}u) % ${half * 2}u].z, vec3f(${box.map((metres) => metres.toFixed(4)).join(', ')})), sporeOwn(u32(point.w)).x)`, new Float32Array([...eyes, ...airs]));
     let [swept, drift] = [0, 0];
     for (let index = MOTES; index < half; index++) {
       if (Math.floor(index / MOTES) % STEPS === 0) continue;
