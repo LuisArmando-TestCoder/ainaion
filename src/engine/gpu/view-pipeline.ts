@@ -174,7 +174,7 @@ interface Shot {
 
 type Stage = (shot: Shot) => Partial<RenderStats>;
 
-const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
+const NOTHING_DRAWN: Omit<RenderStats, 'detail'> = { chunksDrawn: 0, triangles: 0 };
 
 const NO_PRINTS = new Float32Array(0);
 const BEYOND_ROOTS = { seenFromUnder: 6, swaySeenWithin: 160 } as const;
@@ -541,7 +541,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const seen = runs('caves') ? shown.caves?.seenFrom(shown.camera, shown.walker) : undefined;
     const among = runs('stone roots') ? shown.roots?.seenFrom(shown.camera, shown.walker) : undefined;
     const stages = seen ? inCaves(seen) : among ? inRoots(among) : LAND;
-    return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);
+    return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), { ...NOTHING_DRAWN, detail: view.detail });
   };
 
   return {

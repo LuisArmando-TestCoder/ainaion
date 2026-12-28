@@ -13,7 +13,7 @@ import { ROOM_ZOOM, type WhiteRoom } from './white-room.ts';
 
 export interface Scene {
   readonly step: (seconds: number) => void;
-  readonly draw: (output: GPUTexture, blend: number) => void;
+  readonly draw: (output: GPUTexture, blend: number, detail?: number) => number | undefined;
 }
 
 export interface Guide {

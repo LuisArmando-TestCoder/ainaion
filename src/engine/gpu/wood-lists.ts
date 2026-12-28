@@ -9,7 +9,7 @@ import { FULL_TURN } from '../world/turns.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { CROWN_FLOATS, CROWNLESS, WOOD_INSTANCE_FLOATS, WOOD_PAINT } from './shaders/wood-plants.wgsl.ts';
 
-export const WOOD_SEEN = { wholeWithin: 5.5, thinsBy: 1.8, smallWhole: 2.2, fewest: 0.005, perHalving: 2, steps: 17, coarseFrom: 4, bareFrom: 8, leastDetail: 0.4, closeWithin: 4, sways: 1.12, smallUntil: 120, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 2 }, needles: 2.4 } as const;
+export const WOOD_SEEN = { wholeWithin: 5.5, thinsBy: 1.8, smallWhole: 2.2, fewest: 0.005, perHalving: 2, steps: 17, coarseFrom: 4, bareFrom: 8, leastDetail: 0.6, closeWithin: 4, sways: 1.12, smallUntil: 120, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 2 }, needles: 2.4 } as const;
 
 export interface WoodLens {
   readonly eye: Vec3;

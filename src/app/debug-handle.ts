@@ -1,4 +1,3 @@
-import type { PassName } from '../engine/gpu/index.ts';
 import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
@@ -152,7 +151,7 @@ export interface DebugHooks {
   readonly rests: DebugHandle['rests'];
   readonly sit: DebugHandle['sit'];
   readonly befriendLittleGiant: DebugHandle['befriendLittleGiant'];
-  readonly drawInto: (output: GPUTexture, skips?: ReadonlySet<PassName>, detail?: number) => void;
+  readonly drawInto: (output: GPUTexture, detail: number) => number | undefined;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
@@ -200,7 +199,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     partCosts: hooks.partCosts,
     capture: async (width, height, detail = 1) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
-      hooks.drawInto(texture, new Set(), detail);
+      const drawn = hooks.drawInto(texture, detail);
+      if (drawn !== undefined && drawn !== detail) throw new Error(`Asked for a picture at detail ${detail}, drawn at ${drawn}`);
       const png = toPng(await readTexture(hooks.device, texture));
       texture.destroy();
       return png;

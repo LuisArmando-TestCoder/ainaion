@@ -483,7 +483,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const ripples = new Float32Array(RIPPLE_FLOATS);
   const boatRows = new Float32Array(moorings.length * ROWS_PER_BOAT * BOAT_ROW_FLOATS);
   const boatsGlide = createInBetween(boatRows.length, { stride: BOAT_ROW_FLOATS, turnsAt: 0, farthestMove: 1 });
-  let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
+  let stats: RenderStats = { detail: 1, chunksDrawn: 0, triangles: 0 };
 
   let watched: (() => CameraPose) | null = null;
   const cameraPose = (): CameraPose => (watched ? watched() : camera.pose());
@@ -1445,9 +1445,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const worldScene: Scene = {
     step,
-    draw: (output, stepBlend) => {
+    draw: (output, stepBlend, detail) => {
       blend = stepBlend;
-      drawInto(output);
+      drawInto(output, new Set(), detail);
+      return stats.detail;
     },
   };
 
@@ -1555,7 +1556,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     raiseGreatShip: adventure.raiseGreatShip,
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     watchGiant: (index, sight = BESIDE_GIANT) => watch(index === null ? null : () => giantView(giants.each[index]!, sight, camera.pose().fieldOfView)),
-    drawInto: (output) => scene.draw(output, 1),
+    drawInto: (output, detail) => scene.draw(output, 1, detail),
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
     openInHyperdrive,

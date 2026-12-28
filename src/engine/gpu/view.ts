@@ -178,6 +178,7 @@ export interface MouthShown {
 }
 
 export interface RenderStats {
+  readonly detail: number;
   readonly chunksDrawn: number;
   readonly triangles: number;
 }

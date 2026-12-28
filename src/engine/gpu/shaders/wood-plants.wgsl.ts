@@ -19,7 +19,7 @@ import { WOOD_BARK, BARK_WGSL } from './bark.wgsl.ts';
 import { WOODLAND_WGSL } from './woodland.wgsl.ts';
 
 export const WOOD_PAINT = {
-  rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, fewerGrow: 0.52, tallest: 12,
+  rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
   mossy: { bark: 0.14, stone: 0.42 }, moss: [0.104, 0.12, 0.018], stoneRelief: 0.075, detailUntil: 26,
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
  parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12,
@@ -85,8 +85,7 @@ fn leafCorner(corner: u32, shape: u32) -> vec2f {
     return closeCorner(corner, shape);
   }
   if (LEAF_POINTS == ${LEAF_POINTS.far}u) {
-    let plain = array<vec2f, 6>(vec2f(-0.1, 0.0), vec2f(0.38, 0.58), vec2f(0.38, -0.58), vec2f(0.38, 0.58), vec2f(1.0, 0.0), vec2f(0.38, -0.58));
-    return plain[corner];
+    return farCorner(corner, shape);
   }
   let order = array<u32, 12>(0u, 1u, 5u, 1u, 2u, 5u, 5u, 2u, 4u, 2u, 3u, 4u);
   var rim = array<vec2f, 6>(vec2f(-0.12, 0.0), vec2f(0.28, 0.54), vec2f(0.68, 0.4), vec2f(1.0, 0.0), vec2f(0.68, -0.4), vec2f(0.28, -0.54));
@@ -356,7 +355,7 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let part = leafCorner(index % LEAF_POINTS, u32(leaf.paint.a));
   let along = woodTurned(plant, leaf.along.xyz);
   let side = normalize(cross(woodTurned(plant, leaf.normal.xyz), along));
-  let reach = vec2f(leaf.at.w, leaf.along.w) * plant.foot.w * leafSize(plant, index / LEAF_POINTS) * ${f(P.casts)};
+  let reach = vec2f(leaf.at.w, leaf.along.w * ${f(P.castsSlim)}) * plant.foot.w * leafSize(plant, index / LEAF_POINTS) * ${f(P.casts)};
   return seenBySun(restOf(plant, leaf.at.xyz) + along * part.x * reach.x + side * part.y * reach.y);
 }
 
