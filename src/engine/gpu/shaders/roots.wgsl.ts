@@ -48,8 +48,7 @@ import { MATERIALS, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
-import { FOLIAGE_WGSL, JUNGLE_LAWN, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
-import { type FlowerLight, rootFlowerWgsl, SUN_AMONG_SHADE_WGSL } from './root-flower.wgsl.ts';
+import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
@@ -474,13 +473,12 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
 }
 `;
 
-interface GrassLight {
+export interface GrassLight {
   readonly from: string;
   readonly glow: string;
   readonly day: string;
   readonly painting: string;
   readonly painted: string;
-  readonly flower: Pick<FlowerLight, 'ray' | 'lit'>;
 }
 
 const CAVE_BLADE = `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y) * lawnTone(in.shade)`;
@@ -490,31 +488,29 @@ fn lawnLitFrom(local: vec3f) -> vec3f {
   return normalize(mix(${MIST_FROM}, roots.sunWay.xyz, roots.sunlight.w * skyOver(local)));
 }
 `;
-const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
+export const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
 const glowOf = (lit: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(${lit}, 1.0))`;
 const MOSS_OVER = (p: string): string => `mossRound(${p}, vec3f(0.0, 1.0, 0.0)).baked.g`;
 
-const CAVE_GRASS_LIGHT: GrassLight = {
+export const CAVE_GRASS_LIGHT: GrassLight = {
   from: MIST_FROM,
   glow: glowOf(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / max(roots.inward.w, 1.0), sownShare(tuft.at.z))`),
   day: 'dayUnderground(fract(tuft.own.z))',
   painting: '',
   painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow) * (1.0 + in.sheen)`,
-  flower: { ray: '0.0', lit: `paint * (${CAVE_SKY} * in.day + in.glow)` },
 };
 
-const JUNGLE_GRASS_LIGHT: GrassLight = {
+export const JUNGLE_GRASS_LIGHT: GrassLight = {
   from: 'lawnLitFrom(tuft.at.xyz)',
   glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * greatShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
   day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y)`,
-  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}${SUN_AMONG_SHADE_WGSL}`,
+  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
   painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,
-  flower: { ray: 'sunAmongShade(top)', lit: `paint * mix(in.glow, foliageLight(n, in.local, ${f(JUNGLE_LAWN.lets)}, sunAt(in.local)), in.day)` },
 };
 
 export const lawnBladeCorners = (segments: number): number => segments * 6 - 3;
 
-const grassWgsl = (salt: string, { from, glow, day, painting, painted, flower }: GrassLight): string => `
+const lawnWgsl = (salt: string, painting: string): string => `
 ${rootsCommonWgsl(salt)}
 ${GRASS_LEAN_WGSL}
 ${LAWN_SILK_WGSL}
@@ -530,7 +526,14 @@ struct Tuft {
 fn dayUnderground(seen: f32) -> f32 {
   return min(sqrt(seen) * ${f(ROOTS_LOOK.underground.day)}, 1.0);
 }
+${plantMotionWgsl(PLANT_GAITS.blade)}
+`;
 
+export const RIFT_LAWN_WGSL = lawnWgsl(BY_THE_SALT_WGSL, JUNGLE_GRASS_LIGHT.painting);
+export const CAVE_LAWN_WGSL = lawnWgsl(NO_SALT_WGSL, CAVE_GRASS_LIGHT.painting);
+
+const grassWgsl = (lawn: string, { from, glow, day, painted }: GrassLight): string => `
+${lawn}
 override LAWN_SEGMENTS: u32 = 2;
 
 fn grassKept(away: f32) -> f32 {
@@ -551,7 +554,6 @@ struct BladeOut {
   @location(9) dry: f32,
 }
 
-${plantMotionWgsl(PLANT_GAITS.blade)}
 @vertex
 fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> BladeOut {
   let tuft = tufts[index];
@@ -606,11 +608,10 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
   }
   return vec4f(${painted}, 1.0);
 }
-${rootFlowerWgsl({ glow, day, ...flower })}
 `;
 
-export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL, JUNGLE_GRASS_LIGHT);
-export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL, CAVE_GRASS_LIGHT);
+export const ROOTS_GRASS_WGSL = grassWgsl(RIFT_LAWN_WGSL, JUNGLE_GRASS_LIGHT);
+export const CAVE_GRASS_WGSL = grassWgsl(CAVE_LAWN_WGSL, CAVE_GRASS_LIGHT);
 
 const ROOTS_SUN_LOOKUP: SunLookupPlaces = { group: 0, transmittance: 9, sampler: 10 };
 const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };

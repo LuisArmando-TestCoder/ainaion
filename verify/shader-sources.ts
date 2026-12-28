@@ -25,6 +25,7 @@ import { STONE_CAST_WGSL } from '../src/engine/gpu/shaders/roots-cast.wgsl.ts';
 import { WALL_WINDOWS_WGSL } from '../src/engine/gpu/shaders/wall-windows.wgsl.ts';
 import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
+import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { CAVE_GRASS_WGSL, rootsAirWgsl, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
 import { JUNGLE_CAST_WGSL } from '../src/engine/gpu/shaders/jungle-cast.wgsl.ts';
@@ -179,6 +180,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,
+  'root flowers': RIFT_FLOWERS_WGSL,
+  'cave flowers': CAVE_FLOWERS_WGSL,
   jungle: JUNGLE_WGSL,
   'jungle cast': JUNGLE_CAST_WGSL,
   'stone cast': STONE_CAST_WGSL,

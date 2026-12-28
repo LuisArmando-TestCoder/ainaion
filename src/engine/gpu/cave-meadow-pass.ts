@@ -7,6 +7,7 @@ import { type Late, renderPipeline } from './late-pipeline.ts';
 import { lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { createRootFlowers } from './root-flowers.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { CAVE_FLOWERS_WGSL } from './shaders/root-flower.wgsl.ts';
 import { CAVE_GRASS_WGSL, ROOTS_FRAME, ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -37,7 +38,7 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
-  const flowers = createRootFlowers(device, module, [ownLayout, tuftLayout]);
+  const flowers = createRootFlowers(device, CAVE_FLOWERS_WGSL, [ownLayout, tuftLayout]);
   let shown: { readonly tufts: GPUBindGroup; readonly beds: CaveMeadow['beds'] } | undefined;
   return {
     fill: ({ tufts, beds }) => {

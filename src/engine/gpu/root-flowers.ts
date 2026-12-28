@@ -21,8 +21,9 @@ const [, GONE] = ROOT_FLOWERS.fades;
 
 const shapeAt = (metres: number): number => (metres < WILDFLOWER_STAGES.bloom.within ? 0 : metres < WILDFLOWER_STAGES.simple.within ? 1 : 2);
 
-export function createRootFlowers(device: GPUDevice, module: GPUShaderModule, bindGroupLayouts: GPUBindGroupLayout[]): RootFlowers {
+export function createRootFlowers(device: GPUDevice, code: string, bindGroupLayouts: GPUBindGroupLayout[]): RootFlowers {
   const label = 'root flowers';
+  const module = device.createShaderModule({ label, code });
   const filled = (data: ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);

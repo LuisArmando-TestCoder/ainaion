@@ -5,6 +5,7 @@ import { lawnDrawn } from '../src/engine/gpu/lawn-stages.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createRootFlowers } from '../src/engine/gpu/root-flowers.ts';
 import { DEPTH_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { ROOTS_FRAME, ROOTS_GRASS_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
@@ -125,7 +126,7 @@ export async function photograph({ place, metresUp, turn, pitch }: LawnSight, wi
   const painted = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], constants: Record<string, number> = {}): GPURenderPipeline => device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [layout, tuftLayout] }), vertex: { module, entryPoint: vertex, buffers, constants }, fragment: { module, entryPoint: fragment, targets: [{ format: FORMAT }] }, primitive: { cullMode: 'none' }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' } });
   const bare = painted('groundVertex', 'groundFragment', [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }]);
   const grass = painted('grassVertex', 'grassFragment', [], { LAWN_SEGMENTS: NEAREST.segments });
-  const flowers = createRootFlowers(device, module, [layout, tuftLayout]);
+  const flowers = createRootFlowers(device, RIFT_FLOWERS_WGSL, [layout, tuftLayout]);
   await compiled(device);
   const color = device.createTexture({ size: [width, height], format: FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
   const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });

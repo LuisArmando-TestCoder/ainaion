@@ -35,6 +35,7 @@ import { LAWN_FROM_AFAR, lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { CloudShell } from './cloudscape.ts';
 import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
+import { RIFT_FLOWERS_WGSL } from './shaders/root-flower.wgsl.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
@@ -133,7 +134,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     depthStencil,
   });
   const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
-  const flowers = createRootFlowers(device, grassModule, [ownLayout, tuftLayout]);
+  const flowers = createRootFlowers(device, RIFT_FLOWERS_WGSL, [ownLayout, tuftLayout]);
   const jungle = createJunglePipelines(device, ownLayout);
   const stream = createStreamDrawer(device, ownLayout, repeating);
   const isInhabited = beyond.recipe.isUninhabited !== true;

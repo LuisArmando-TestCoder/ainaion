@@ -1,7 +1,7 @@
 /** @central No biome of any planet goes without little flowers. They grow by the same rule as the silky grass, so where every-biome-grassed.test.ts finds grass there are flowers too; these tests hold that each ground has a bouquet of its own that stands out from its grass, that the sowing draws from all of them, that the lawns of the rift and of its caves bear theirs, and that this stays cheap. A new ground without a bouquet fails here. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAVE_GRASS_WGSL, ROOTS_GRASS_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
 import { distanceBetween } from '../src/engine/math/index.ts';
@@ -63,13 +63,13 @@ for (const recipe of [FIRST_PLANET, VOLUNA_OF_THE_WORLD]) {
 }
 
 test('the lawns of the rift and of its caves bear flowers, and only a ray makes them glow', () => {
-  for (const shader of [ROOTS_GRASS_WGSL, CAVE_GRASS_WGSL]) {
+  for (const shader of [RIFT_FLOWERS_WGSL, CAVE_FLOWERS_WGSL]) {
     assert.match(shader, /fn flowerVertex\(/);
     assert.match(shader, /\* in\.light\.x \* /);
   }
-  assert.match(ROOTS_GRASS_WGSL, /let touched = sunAmongShade\(top\);/);
-  assert.match(CAVE_GRASS_WGSL, /let touched = 0\.0;/);
-  assert.doesNotMatch(CAVE_GRASS_WGSL.slice(CAVE_GRASS_WGSL.indexOf('fn flowerVertex(')), /(grainAt|sunAt|treeShade\w*)\(/, 'the caves bind neither grain nor crowns');
+  assert.match(RIFT_FLOWERS_WGSL, /let touched = sunAmongShade\(top\);/);
+  assert.match(CAVE_FLOWERS_WGSL, /let touched = 0\.0;/);
+  assert.doesNotMatch(CAVE_FLOWERS_WGSL.slice(CAVE_FLOWERS_WGSL.indexOf('fn flowerVertex(')), /(grainAt|sunAt|treeShade\w*)\(/, 'the caves bind neither grain nor crowns');
 });
 
 test('a lawn of the rift bears about as many flowers as a meadow, and they cost little', () => {

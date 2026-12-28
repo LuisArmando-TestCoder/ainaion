@@ -4,17 +4,17 @@ import { BOUQUETS } from '../../world/bouquets.ts';
 import { ROOT_FLOWERS } from '../../world/root-flowers.ts';
 import { REVEALED, SMALLEST_DOT, SUN_TOUCH, WILDFLOWER_FIELD } from '../../world/wildflowers.ts';
 import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, REVEALED_WGSL } from './flower-shape.wgsl.ts';
+import { JUNGLE_LAWN } from './jungle-light.wgsl.ts';
 import { LAWN_SILK } from './lawn-silk.wgsl.ts';
+import { CAVE_GRASS_LIGHT, CAVE_LAWN_WGSL, CAVE_SKY, type GrassLight, JUNGLE_GRASS_LIGHT, RIFT_LAWN_WGSL } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export interface FlowerLight {
-  readonly glow: string;
-  readonly day: string;
+interface FlowerLight extends Pick<GrassLight, 'glow' | 'day'> {
   readonly ray: string;
   readonly lit: string;
 }
 
-export const SUN_AMONG_SHADE_WGSL = `
+const SUN_AMONG_SHADE_WGSL = `
 fn sunAmongShade(local: vec3f) -> f32 {
   let here = sunAt(local) * roots.sunlight.w;
   if (here <= 0.0) {
@@ -29,7 +29,8 @@ fn sunAmongShade(local: vec3f) -> f32 {
 }
 `;
 
-export const rootFlowerWgsl = ({ glow, day, ray, lit }: FlowerLight): string => `
+const rootFlowerWgsl = (lawn: string, { glow, day, ray, lit }: FlowerLight): string => `
+${lawn}
 const PI = 3.14159265;
 ${flowerKindsWgsl(BOUQUETS.rift)}
 ${FLOWER_SHAPE_WGSL}
@@ -107,3 +108,17 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   return vec4f(${lit} + mix(paint, vec3f(1.0), ${f(SUN_TOUCH.whitens)}) * in.light.x * ${f(ROOT_FLOWERS.glow)}, 1.0);
 }
 `;
+
+export const RIFT_FLOWERS_WGSL = rootFlowerWgsl(`${RIFT_LAWN_WGSL}${SUN_AMONG_SHADE_WGSL}`, {
+  glow: JUNGLE_GRASS_LIGHT.glow,
+  day: JUNGLE_GRASS_LIGHT.day,
+  ray: 'sunAmongShade(top)',
+  lit: `paint * mix(in.glow, foliageLight(n, in.local, ${f(JUNGLE_LAWN.lets)}, sunAt(in.local)), in.day)`,
+});
+
+export const CAVE_FLOWERS_WGSL = rootFlowerWgsl(CAVE_LAWN_WGSL, {
+  glow: CAVE_GRASS_LIGHT.glow,
+  day: CAVE_GRASS_LIGHT.day,
+  ray: '0.0',
+  lit: `paint * (${CAVE_SKY} * in.day + in.glow)`,
+});
