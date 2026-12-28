@@ -35,7 +35,6 @@ import { drawMolecule } from './drawing.ts';
 import { createMoleculeView, type MoleculeView } from './molecule-view.ts';
 import { layPage, type PageRoom, roomFor } from './leaves.ts';
 import { LOOK } from './look.ts';
-import { bindGlass, type GlassPanels } from '../pictures/glass-panels.ts';
 import { bindPictures } from '../pictures/live-pictures.ts';
 import { LABORATORY, PAGES, type PageName } from './page.ts';
 import { createWireShelf, wireAtom, wireMolecule, wirePair } from './wire-forms.ts';
@@ -74,7 +73,6 @@ export interface Laboratory {
   readonly goTo: (page: PageName) => void;
   readonly mirror: (world: GPUTexture) => void;
   readonly draw: () => void;
-  readonly glass: GlassPanels['shown'];
   readonly isReady: Promise<void>;
 }
 
@@ -110,9 +108,9 @@ const placeInTable = (element: Element): string => {
 
 const cell = (element: Element, data: string, isChosen: boolean, amount: string, full: number): string =>
   `<button data-key="${element.symbol}" ${data}${amount ? '' : ' data-none'} aria-pressed="${isChosen}" aria-label="${element.name}" style="${placeInTable(element)};--full:${full.toFixed(1)}%;${atomPaint(element.symbol)}">${atomBall(element.symbol)}<small>${amount}</small><i class="line"></i></button>`;
-const tableOf = (cellOf: (element: Element) => string): readonly string[] => BLOCKS.map(([block, across]) => `<div data-glass="card" class="piece block" style="--across:${across}">${ELEMENTS.filter((element) => blockOf(element) === block).map(cellOf).join('')}</div>`);
+const tableOf = (cellOf: (element: Element) => string): readonly string[] => BLOCKS.map(([block, across]) => `<div class="piece block" style="--across:${across}">${ELEMENTS.filter((element) => blockOf(element) === block).map(cellOf).join('')}</div>`);
 
-const piece = (markup: string, lane = '', kind = ''): string => (markup ? `<div data-glass="card" class="piece ${kind}"${lane && ` data-lane="${lane}"`}>${markup}</div>` : '');
+const piece = (markup: string, lane = '', kind = ''): string => (markup ? `<div class="piece ${kind}"${lane && ` data-lane="${lane}"`}>${markup}</div>` : '');
 
 const lengthOf = (name: string): string => Object.entries(NAME_LENGTHS).find(([, most]) => name.length <= most)?.[0] ?? 'endless';
 const heading = (name: string, under = ''): string => `<h1 data-length="${lengthOf(name)}">${nameMarkup(name)}</h1>${under ? `<small>${under}</small>` : ''}`;
@@ -146,7 +144,6 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   lab.className = 'lab';
   lab.setAttribute('role', 'dialog');
   lab.setAttribute('aria-label', 'Laboratorio de atomos');
-  lab.toggleAttribute('data-plain', !parts.world);
   lab.innerHTML = `<style>${LOOK}</style>${LABORATORY}`;
   host.append(lab);
   signal.addEventListener('abort', () => lab.remove(), { once: true, signal: new AbortController().signal });
@@ -198,7 +195,6 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wires = createWireShelf();
   const pictures = bindPictures(lab, { picture: parts.pictures, wire: wires.models }, isCalm, signal, true);
-  const glass = bindGlass(lab);
   let rock: { readonly kind: RockKind; readonly across: number } = FIRST_ROCK;
   let shown: PageName = 'molecule';
   let about = 'O';
@@ -253,7 +249,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       const name = escaped(nameOf(kind));
       const steps = `<span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Minus ${name}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="Plus ${name}">+</button></span>`;
       const short = have < wanted ? `<span class="short">Le deposito ha ${have ? spokenMarkup(have) : 'nihil'}</span>` : '';
-      return `<div data-glass="card" class="piece portion" data-lane="recipe" style="${paintsOf(kind)}"><div class="sign">${ballOf(kind)}<small>${name}</small></div>${steps}<div>${countMarkup(wanted)}${notationMarkup(wanted)}${short}</div></div>`;
+      return `<div class="piece portion" data-lane="recipe" style="${paintsOf(kind)}"><div class="sign">${ballOf(kind)}<small>${name}</small></div>${steps}<div>${countMarkup(wanted)}${notationMarkup(wanted)}${short}</div></div>`;
     });
     writeEach('portions', rows.length ? rows : [piece('Tocca un atomo in basso pro adder lo.', 'recipe')]);
     write('step', spokenMarkup(10n ** BigInt(bench.power())));
@@ -406,7 +402,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     writeEach('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article data-glass="card" class="piece shelved">${places ? wireOf(identity, molecule, places, title) : '<div class="wire"></div>'}<h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, bulli a ${celsiusText(known.boils)}` : ''}</p>${signs([{ picture: 'pour', name: 'Versar', does: `data-key="pour-${identity}" data-add="${identity}" data-then="molecule"` }, { picture: 'apart', name: 'Disfacer', does: `data-key="apart-${identity}" data-apart="${identity}"` }])}</article>`;
+      return `<article class="piece shelved">${places ? wireOf(identity, molecule, places, title) : '<div class="wire"></div>'}<h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, bulli a ${celsiusText(known.boils)}` : ''}</p>${signs([{ picture: 'pour', name: 'Versar', does: `data-key="pour-${identity}" data-add="${identity}" data-then="molecule"` }, { picture: 'apart', name: 'Disfacer', does: `data-key="apart-${identity}" data-apart="${identity}"` }])}</article>`;
     }));
     drawShelf();
   };
@@ -460,10 +456,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const next = duties.shift();
     for (let index = duties.indexOf(next!); index >= 0; index = duties.indexOf(next!)) duties.splice(index, 1);
     next?.();
-    if (isRewritten) {
-      pictures.renew();
-      glass.renew();
-    }
+    if (isRewritten) pictures.renew();
     isRewritten = false;
     const waiting = unlaid.has(shown) ? shown : PAGES.find((name) => unlaid.has(name));
     if (waiting) layOut(waiting);
@@ -574,6 +567,6 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     },
     signal,
   );
-  return { bench, goTo, isReady, mirror: (world) => view?.mirror(world), draw: () => view?.draw(1), glass: glass.shown };
+  return { bench, goTo, isReady, mirror: (world) => view?.mirror(world), draw: () => view?.draw(1) };
 }
 

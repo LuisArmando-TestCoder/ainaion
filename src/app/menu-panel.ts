@@ -1,7 +1,6 @@
 /** @central The menu on the page. It lays every option out on slides, opens on the places of the planet the being stands on, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
 import { type BodyName, isBodyName } from '../engine/body/index.ts';
 import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
-import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
 import { bindPictures, type LivePictures, type PictureGroups } from './pictures/live-pictures.ts';
 import { bindGrids } from './pictures/picture-grid.ts';
 import type { Reached } from './far-lands.ts';
@@ -35,7 +34,6 @@ export interface MenuPanel {
   readonly wear: (body: BodyName) => void;
   readonly pressed: () => Readonly<Record<Switch, boolean>>;
   readonly paint: LivePictures['paint'];
-  readonly glass: GlassPanels['shown'];
 }
 
 const isSwitch = (name: string | undefined): name is Switch => SWITCHES.some((each) => each === name);
@@ -52,7 +50,6 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   for (const tile of menu.querySelectorAll<HTMLElement>('[data-place]')) if (actions.isMissing(tile.dataset.place)) tile.remove();
   const pictures = bindPictures(page, pictured, isCalm, signal);
   const grids = bindGrids(menu, signal);
-  const glass = bindGlass(page);
 
   const isOpen = (): boolean => page.dataset.menu === 'open';
   const names = [...page.querySelectorAll<HTMLElement>('[data-slide]')];
@@ -122,5 +119,5 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     { signal },
   );
   show(false);
-  return { isOpen, open: () => show(true), close: () => show(false), press, wear, pressed, paint: pictures.paint, glass: glass.shown };
+  return { isOpen, open: () => show(true), close: () => show(false), press, wear, pressed, paint: pictures.paint };
 }

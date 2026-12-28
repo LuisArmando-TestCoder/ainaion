@@ -997,9 +997,7 @@ import { FREE_SPOT } from '../app/voluna-outlooks.ts';
 import { FOUND_LANDS } from '../app/ways.ts';
 import { LIVE_PICTURES } from '../app/pictures/live-pictures.ts';
 import { PICTURE_GRID } from '../app/pictures/picture-grid.ts';
-import { GLASS_PANELS } from '../app/pictures/glass-panels.ts';
 import { LINE_LOOK } from '../app/pictures/line-models.ts';
-import { GLASS } from '../engine/gpu/shaders/glass.wgsl.ts';
 import { FAR_SOUND } from '../app/audio/far-sound.ts';
 import {
   GIANT_GROUNDS,
@@ -2237,8 +2235,6 @@ export const SETTINGS = {
     WORN_BODY,
   },
   menuPictures: {
-    GLASS,
-    GLASS_PANELS,
     LINE_LOOK,
     LIVE_PICTURES,
     PICTURE_GRID,

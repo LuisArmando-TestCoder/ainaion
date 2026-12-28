@@ -3,7 +3,6 @@ import type { CameraPose } from '../../engine/camera/index.ts';
 import type { TracesShown } from '../../engine/gpu/index.ts';
 import { distanceBetween, type Vec3 } from '../../engine/math/index.ts';
 import type { StoneFlight, StoneLand } from '../../engine/physics/index.ts';
-import type { GlassPanels } from '../pictures/glass-panels.ts';
 import { LESSON_ENDS, lengthOfTime, type Question, QUESTIONS, type Throw, type Verdict } from './first-lesson.ts';
 import { bindLessonCard, type CardNow } from './lesson-card.ts';
 import type { LessonKeep } from './lesson-keep.ts';
@@ -30,7 +29,6 @@ export interface Classroom {
   readonly tell: () => void;
   readonly look: (pose: CameraPose, sun: Vec3, seconds: number) => CameraPose;
   readonly traces: (now: number) => TracesShown | undefined;
-  readonly glass: GlassPanels['shown'];
 }
 
 interface Told {
@@ -133,6 +131,5 @@ export function createClassroom({ page, place, land, keep, standThere, being, no
       const asked = question();
       return isOpen && place ? drawing.shown({ flying: told?.stone, past, light: asked.kind === 'thrown' && asked.aimsAtLight ? place.light : undefined }, seconds) : undefined;
     },
-    glass: (frameSeconds) => (isOpen ? card.glass(frameSeconds) : []),
   };
 }

@@ -1,5 +1,4 @@
-/** @central The gallery of glass tiles that offers the ways of a portal while the being stands before it: every place visited, on either planet, and the portal before this one. It appears and goes with the choosing, shows only the ways there are, sways sideways with the chosen one in the middle, and gives back the one that came to rest there or was pressed. The words that help with portals live here too. */
-import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
+/** @central The gallery of tiles that offers the ways of a portal while the being stands before it: every place visited, on either planet, and the portal before this one. It appears and goes with the choosing, shows only the ways there are, sways sideways with the chosen one in the middle, and gives back the one that came to rest there or was pressed. The words that help with portals live here too. */
 import type { PortalHelp } from './portal-making.ts';
 import { bindSway } from './sway.ts';
 import { isWay, type Way } from './ways.ts';
@@ -16,8 +15,6 @@ export interface ChooserShown {
 
 export interface WayChooser {
   readonly show: (shown: ChooserShown, frameSeconds: number) => void;
-  readonly strength: () => number;
-  readonly glass: GlassPanels['shown'];
 }
 
 export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, press: () => void, signal: AbortSignal): WayChooser {
@@ -25,7 +22,6 @@ export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, pres
   const words = page.querySelector<HTMLElement>('#portal');
   if (!row || !words) throw new Error('The page has no place for the ways of a portal.');
   const tiles = [...row.querySelectorAll<HTMLElement>('[data-way]')];
-  const { shown: glass } = bindGlass(row);
   let strength = 0;
   let middle = '';
   const pickTile = ({ dataset: { way } }: HTMLElement): void => {
@@ -72,7 +68,5 @@ export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, pres
       else if (shown.isChoosing) keepChosenInTheMiddle(shown);
       if (strength > 0) row.style.opacity = strength.toFixed(3);
     },
-    strength: () => strength,
-    glass,
   };
 }

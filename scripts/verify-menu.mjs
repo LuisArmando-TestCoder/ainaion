@@ -1,4 +1,4 @@
-/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure or shows the switch between the two bodies too small to be noticed, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. A picture may lean while flakes fall or oars swing through it, so it counts as off the middle only when it is so at every moment looked at. */
+/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure or shows the switch between the two bodies too small to be noticed, or when a picture or a name does not lie in the middle of its tile. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. A picture may lean while flakes fall or oars swing through it, so it counts as off the middle only when it is so at every moment looked at. */
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -169,7 +169,7 @@ async function reportsOf(sizes) {
           compare(`the name "${name}"`, words.left - box.left, box.right - words.right, box.width);
           if (tile.textContent.trim()) compare(`"${name}" as a whole`, place.top + 0.04 * place.height - box.top, box.bottom - words.bottom, box.height);
         }
-        for (const pill of document.querySelectorAll('#sky, .slide .spread p span')) {
+        for (const pill of document.querySelectorAll('#sky')) {
           const box = pill.getBoundingClientRect();
           if (box.left < frame.left - 1 && pill.closest('.slide') || box.right > innerWidth || box.left < 0) continue;
           const ink = inkIn(box);

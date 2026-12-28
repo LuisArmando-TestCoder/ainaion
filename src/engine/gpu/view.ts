@@ -77,7 +77,6 @@ export interface FrameView {
   readonly revealing: RevealingTreeShown | undefined;
   readonly trees: readonly Plot[];
   readonly prism: PrismShown | undefined;
-  readonly glass: readonly GlassPanel[];
   readonly treeRage: number;
   readonly whiteness: number;
   readonly rush: Rush;
@@ -108,16 +107,6 @@ export interface WhiteSide {
 }
 
 export const worldSideOf = (view: FrameView): FrameView => (view.white && view.window ? view.window.beyond : view);
-
-export interface GlassPanel {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly corner: number;
-  readonly strength: number;
-  readonly lit: number;
-}
 
 export interface PrismShown {
   readonly openness: number;

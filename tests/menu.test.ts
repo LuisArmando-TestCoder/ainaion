@@ -17,7 +17,6 @@ import { bestGrid, nudgeOf } from '../src/app/pictures/picture-grid.ts';
 import { PLANET_NAMES } from '../src/app/planets.ts';
 import { FOUND_LANDS, FOUND_WAYS } from '../src/app/ways.ts';
 import { createWheelTurn, indexOfLeaf, slideAt, SLIDES } from '../src/app/slides.ts';
-import { GLASS_FLOATS, packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 
 const page = readFileSync('src/app/index.html', 'utf8');
@@ -107,13 +106,6 @@ test('any balls and edges a page knows only while it runs become a picture', () 
   assert.ok(model.sways);
 });
 
-test('the glass is told where each tile lies on the screen it is drawn on', () => {
-  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.25, lit: 1 }], 1000, 500);
-  assert.equal(packed.length, GLASS_FLOATS);
-  assert.deepEqual([...packed.slice(4, 11)].map((value) => Number(value.toFixed(3))), [500, 125, 100, 50, 25, 0.25, 1]);
-  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10).length, GLASS_FLOATS);
-});
-
 test('pictures share any room without leaving it, and grow with it', () => {
   for (const count of [1, 2, 5, 8, 12]) {
     for (const [width, height] of [[290, 420], [540, 190], [1240, 560], [2400, 1200]] as const) {
@@ -183,13 +175,6 @@ test('any balls and edges a page knows only while it runs become a picture', () 
   assert.equal(model.points, 3 * 12 + 4);
   assert.equal(model.lines.length / 4, 3 * 30 + 2);
   assert.ok(model.sways);
-});
-
-test('the glass is told where each tile lies on the screen it is drawn on', () => {
-  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.25, lit: 1 }], 1000, 500);
-  assert.equal(packed.length, GLASS_FLOATS);
-  assert.deepEqual([...packed.slice(4, 11)].map((value) => Number(value.toFixed(3))), [500, 125, 100, 50, 25, 0.25, 1]);
-  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10).length, GLASS_FLOATS);
 });
 
 test('pictures share any room without leaving it, and grow with it', () => {

@@ -1027,7 +1027,6 @@ solo
 somno
 sondas
 sono
-soya
 spatio
 stabile
 stanno
@@ -1123,7 +1122,6 @@ usque
 va
 vacuar
 valle
-vanachare
 vanadium
 vapor
 vector
@@ -1169,7 +1167,6 @@ volerea
 voleva
 volumine
 voluna
-vrikshavalliyam
 vulnere
 vulneres
 wendigo

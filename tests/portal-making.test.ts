@@ -10,7 +10,6 @@ import { createSanctuaries } from '../src/app/sanctuaries.ts';
 import { nearestTo } from '../src/app/sway.ts';
 import { createWays, FOUND_LANDS, FOUND_WAYS, type FoundWay, outlookFrom, type Ways, WAYS } from '../src/app/ways.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
-import { packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { buildOrder, loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
 import { atOnce, hurried } from '../src/engine/math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -487,14 +486,11 @@ test('a made portal is drawn beside the pair in play, and never takes more arche
   assert.deepEqual(archesNear([...doors], door.portal.origin, made, null, made).slice(0, 2), [made.near, made.far]);
 });
 
-test('the page offers every way in glass, and glass alone leaves the world clear', () => {
+test('the page offers every way there is', () => {
   const page = readFileSync('src/app/index.html', 'utf8');
-  for (const way of WAYS) assert.match(page, new RegExp(`<button data-way="${way}" data-glass="tile" data-added aria-pressed="false" hidden>`));
+  for (const way of WAYS) assert.match(page, new RegExp(`<button data-way="${way}" data-added aria-pressed="false" hidden>`));
   assert.equal([...page.matchAll(/data-way="/g)].length, WAYS.length);
   assert.ok(page.includes('data-key="portal"'));
-  const panel = { x: 0, y: 0, width: 0.1, height: 0.1, corner: 0.2, strength: 1, lit: 0 };
-  assert.ok(packGlass([panel], 100, 100)[4 + 5]! > 0);
-  assert.match(readFileSync('src/engine/gpu/finish-pass.ts', 'utf8'), /shot\.prism \? undefined : glassOverWorld/);
 });
 
 test('the tree stays asleep in the picture until someone could see it', () => {

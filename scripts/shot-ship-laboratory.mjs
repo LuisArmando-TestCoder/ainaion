@@ -26,7 +26,7 @@ await page.evaluate(() => {
 for (const name of wanted.split(',')) {
   await page.click(`[data-go="${name}"]`);
   await page.evaluate(async (SETTLED_FRAMES) => {
-    const places = () => [...document.querySelectorAll('.lab [data-glass]')].map((pane) => pane.getBoundingClientRect().left).join();
+    const places = () => [...document.querySelectorAll('.lab .piece')].map((pane) => pane.getBoundingClientRect().left).join();
     for (let [still, before] = [0, '']; still < SETTLED_FRAMES; before = places()) {
       await new Promise(requestAnimationFrame);
       still = places() === before ? still + 1 : 0;

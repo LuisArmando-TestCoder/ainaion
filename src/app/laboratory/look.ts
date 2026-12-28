@@ -1,4 +1,4 @@
-/** @central The look of the laboratory: the world's own menu, laid over the living world. White Lexend, large words for what can be done, small columns for what is known, every part in the menu's own glass. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Nothing here may scroll: every piece has the width of one column, and leaves.ts puts it where it fits. */
+/** @central The look of the laboratory: the world's own menu, laid over the living world. White Lexend, large words for what can be done, small columns for what is known. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Nothing here may scroll: every piece has the width of one column, and leaves.ts puts it where it fits. */
 import { INKS } from './paint.ts';
 
 export const LOOK = `
@@ -53,8 +53,6 @@ button.sign[aria-pressed="true"] > small { font-weight: 700; text-decoration: un
 .lab .piece { position: absolute; width: var(--column); padding: var(--pad); contain: layout style; }
 .lab p.piece { text-align: center; }
 .piece:empty { display: none; }
-.lab[data-plain] [data-glass]:not(:empty) { border-radius: 24px; background: linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 40%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24); }
-.lab[data-plain] [data-glass="pill"]:not(:empty) { border-radius: 99px; }
 .lab .piece > :is(p, div) + :is(p, div) { margin-top: 0.5em; }
 
 .title { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: var(--title); line-height: 1; letter-spacing: -0.04em; }

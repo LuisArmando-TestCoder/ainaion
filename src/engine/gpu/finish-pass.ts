@@ -1,16 +1,15 @@
-/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism and glass, grade. Glass over the open world is graded in the same pass, only where it lies. Portal windows never pass through here on their own, so nothing is graded twice. */
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Film, filmRow, goneOver, speedStreaks } from '../techniques/index.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
-import { createGlassPass, type GlassApart } from './glass-pass.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
 import { carriedPast, type Lens, type Past, sameShot, wayBack } from './temporal.ts';
-import type { GlassPanel, PrismShown } from './view.ts';
+import type { PrismShown } from './view.ts';
 
 export interface MeadowFinish {
   readonly softness: number;
@@ -28,7 +27,6 @@ export interface FinishShot {
   readonly seconds: number;
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
-  readonly glass: readonly GlassPanel[];
   readonly ember: number;
   readonly noon: number;
   readonly meadow: MeadowFinish;
@@ -54,7 +52,6 @@ interface Level {
 interface Bound {
   readonly picture: GPUTexture;
   readonly owned: readonly GPUTexture[];
-  readonly settledTextures: readonly GPUTexture[];
   readonly settled: readonly GPUTextureView[];
   readonly levels: readonly (readonly Level[])[];
   readonly spreads: readonly GPUBindGroup[];
@@ -128,7 +125,6 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler', 'depth']);
 
   const prism = createPrismPass(device);
-  const glass = createGlassPass(device);
 
   const target = (label: string, width: number, height: number, alsoFor = 0): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | alsoFor });
@@ -140,7 +136,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
 
   const build = (width: number, height: number): Bound => {
     const picture = target('hdr picture', width, height, GPUTextureUsage.COPY_SRC);
-    const settledTextures = HISTORIES.map(() => target('settled picture', width, height, GPUTextureUsage.COPY_SRC));
+    const settledTextures = HISTORIES.map(() => target('settled picture', width, height));
     const bloom = Array.from({ length: FINISH.bloomLevels }, (_, level) => target(`bloom ${level}`, width / 2 ** (level + 1), height / 2 ** (level + 1)));
     const [shaft, pooled] = ['sun shafts', 'sun shafts pooled'].map((label) => target(label, width / FINISH.shaftDownscale, height / FINISH.shaftDownscale)) as [GPUTexture, GPUTexture];
     const shaftView = shaft.createView();
@@ -149,7 +145,6 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return {
       picture,
       owned: [picture, ...settledTextures, ...bloom, shaft, pooled],
-      settledTextures,
       settled,
       levels: settled.map((source, now) => views.map((view, level) => ({ view, gather: level === 0 ? gatherBright.bind(source, smooth, { buffer: lens }, eyes[1 - now]!) : gather.bind(views[level - 1]!, smooth) }))),
       spreads: views.slice(1).map((view) => spread.bind(view, smooth)),
@@ -166,16 +161,10 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return bound;
   };
 
-  const seenThroughMenu = (encoder: GPUCommandEncoder, output: GPUTexture, picture: GPUTextureView, shown: PrismShown, panels: readonly GlassPanel[], frameIndex: number): GPUTextureView => {
-    const seen = prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
-    glass.draw(encoder, seen, output.width, output.height, panels);
-    return seen;
-  };
-  const glassOverWorld = (encoder: GPUCommandEncoder, world: GPUTexture, panels: readonly GlassPanel[]): GlassApart | undefined => {
+  const seenThroughMenu = (encoder: GPUCommandEncoder, output: GPUTexture, world: GPUTextureView, { prism: shown, frameIndex }: FinishShot): GPUTextureView => {
+    if (shown) return prism.draw(encoder, world, output.width, output.height, shown, frameIndex);
     prism.rest();
-    const apart = glass.drawApart(encoder, world, panels);
-    if (!apart) glass.rest();
-    return apart;
+    return world;
   };
 
   const describe = (shot: FinishShot, before: Past | undefined): void => {
@@ -202,7 +191,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       past = past && carriedPast(past, passage);
     },
     draw: (encoder, scene, output, shot) => {
-      const { picture, settledTextures, settled, levels, spreads, shaftView, pooledShafts, poolingShafts } = boundTo(output);
+      const { picture, settled, levels, spreads, shaftView, pooledShafts, poolingShafts } = boundTo(output);
       describe(shot, past);
       past = { viewProjection: shot.steady.viewProjection, camera: shot.camera, seconds: shot.seconds };
       const now = shot.frameIndex % 2;
@@ -216,10 +205,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      const graded = (seen: GPUTextureView): GPUBindGroup => grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth, depth);
-      const world = shot.prism ? seenThroughMenu(encoder, output, settled[now]!, shot.prism, shot.glass, shot.frameIndex) : settled[now]!;
-      const signs = shot.prism ? undefined : glassOverWorld(encoder, settledTextures[now]!, shot.glass);
-      grade.runLayers(encoder, output.createView(), [{ group: graded(world) }, ...(signs ? [{ group: graded(signs.picture), within: signs.within }] : [])]);
+      const seen = seenThroughMenu(encoder, output, settled[now]!, shot);
+      grade.run(encoder, grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth, depth), output.createView());
     },
   };
 }

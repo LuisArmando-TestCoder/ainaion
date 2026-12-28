@@ -1,5 +1,4 @@
 /** @central The card of a lesson on the page: the question, the place for an answer, the watch, what the throw showed and the idea behind it. It only writes what it is told and says what was pressed. Keys typed into the answer stay there, so an answer never moves the being, and every other key still does. */
-import { bindGlass, type GlassPanels } from '../pictures/glass-panels.ts';
 
 export interface CardShown {
   readonly number: number;
@@ -34,7 +33,6 @@ export interface LessonCard {
   readonly open: (isOpen: boolean) => void;
   readonly ask: (shown: CardShown) => void;
   readonly tell: (now: CardNow) => void;
-  readonly glass: GlassPanels['shown'];
   readonly pushesAside: () => number;
 }
 
@@ -55,7 +53,6 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
   const hint = part('[data-hint]');
   const hints = part('[data-hints]');
   const steps = [...card.querySelectorAll<HTMLButtonElement>('[data-step]')];
-  const { shown: glass } = bindGlass(card);
   const write = (name: string, words: string): void => {
     const element = part(`[data-${name}]`);
     if (element.textContent !== words) element.textContent = words;
@@ -116,7 +113,6 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
       const next = part('[data-on]');
       if (next.hidden === mayGoOn) next.hidden = !mayGoOn;
     },
-    glass,
     pushesAside: () => (card.offsetWidth < innerWidth / 2 ? card.getBoundingClientRect().right / innerHeight : 0),
   };
 }

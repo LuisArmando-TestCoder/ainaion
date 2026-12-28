@@ -69,7 +69,7 @@ Every biome declares its rules before anything is placed (`BiomeRules` in `src/e
 
 ## Words on the screen
 
-Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow; over the world they lie on the menu's liquid glass: a sign carries `data-glass="card" data-sign`, and the finish pass bends and softens the world only where a sign is. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
+Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow and no container: every word and picture lies straight on the world, and a sign over the open world carries `data-sign`. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
 
 Everything a person reads is in Interlingua. `tests/interlingua.test.ts` lets the page, the lesson, the laboratory and the notes on the elements use only the words in `tests/interlingua-words.txt`; look a new word up in an Interlingua dictionary before adding it. Molecule names are kept in English, the language of the naming rules and of the sources, and `src/engine/matter/naming/interlingua.ts` turns each one when it is shown. Trade names stay as they are.
 
@@ -86,14 +86,13 @@ While the page arrives, and before any script has run, the whole story of this w
 
 ## Menu pictures
 
-Every entry of the menu is a tile of glass that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.
+Every entry of the menu is a tile without a border that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.
 
-- To add an entry, write `<button data-place="lake">Lake</button>` inside `.entries` in `src/app/index.html`, and add a recipe called `lake` to the same group in `scripts/lines/pictures.ts`. The canvas, its size, its glass and its place in the grid come by themselves.
+- To add an entry, write `<button data-place="lake">Lake</button>` inside `.entries` in `src/app/index.html`, and add a recipe called `lake` to the same group in `scripts/lines/pictures.ts`. The canvas, its size and its place in the grid come by themselves.
 - A recipe is `() => picture(form, { seconds, sways, beat, pitch })`. Build the form from `beings.ts` (figure, giants, whale), `things.ts` (ships, trees, furniture, stones) and `lands.ts` (ground, sea, sun, moon), or from any mesh with `lowPoly`.
-- An entry without a picture fails `typecheck`, `test` and `verify:menu`. `verify:pictures` fails when a picture stands still, jumps, leaves its place, is not white or is too dear to draw. `verify:menu` measures what is drawn and fails when a picture or a name does not lie in the middle of its glass.
+- An entry without a picture fails `typecheck`, `test` and `verify:menu`. `verify:pictures` fails when a picture stands still, jumps, leaves its place, is not white or is too dear to draw. `verify:menu` measures what is drawn and fails when a picture or a name does not lie in the middle of its tile.
 - `npm run pictures -- out.png 4` draws all of them on one sheet; `npm run shot:menu -- folder` photographs the menu over the living world.
 - Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
-- The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
 
 ## Places, planets and the ways of the T menu
 
