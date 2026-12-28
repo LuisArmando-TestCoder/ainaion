@@ -1,4 +1,4 @@
-import { type BladePaint, SUNNY_MEADOW } from '../../world/meadow-paint.ts';
+import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
@@ -101,10 +101,10 @@ interface Dress {
 const PROBED_GROUND = `probedGround(root, direction)`;
 const M = MEADOW_GRASS_LOOK;
 const L = DUNE_GRASS_LOOK;
-const dressesIn = (paint: BladePaint, clearings: Reading | undefined, [from, to]: readonly [number, number] = [0.05, 0.75]): Readonly<Record<GrassDress, Dress>> => ({
+const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<Record<GrassDress, Dress>> => ({
   meadow: {
     skips: 'false',
-    share: `smoothstep(${from}, ${to}, biome.meadow)`,
+    share: `smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, biome.meadow)`,
     height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))${clearings ? ` * mix(1.0, ${f(M.heavyInClearings)}, ${clearings.called}(direction))` : ''}`,
     colour: `meadowColor(root, biome) * mix(${vec3(paint.deepClump)}, ${vec3(paint.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
     droop: `lean * ${f(M.ownLean)}`,
@@ -142,13 +142,15 @@ fn thickness(away: f32) -> f32 {
 `;
 }
 
-const dressOf = ({ recipe: { meadow, clearings, turf } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings, turf?.rootsIn)[layer.dress ?? 'meadow'];
+const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings)[layer.dress ?? 'meadow'];
 
 const strayedWgsl = ({ strays = 1 }: GrassLayer, chance: string): string => (strays === 1 ? chance : `0.5 + (${chance} - 0.5) * ${f(strays)}`);
 
-const sharedOutWgsl = ({ recipe: { turf } }: PlanetPlan, { staysWhole }: GrassLayer): string => (turf && staysWhole ? '1.0' : `max(${turf?.leastShare ?? GRASS.sparsestDetail}, frame.tree.w)`);
+const sharedOutWgsl = ({ staysWhole }: GrassLayer): string => (staysWhole ? '1.0' : `max(${TURF.leastShare}, frame.tree.w)`);
 
 const swollenWgsl = ({ swells }: GrassLayer): string => (swells ? ` * mix(1.0, ${f(swells.widens)}, smoothstep(${f(swells.from)}, ${f(swells.to)}, fromWalker))` : '');
+
+const facedWgsl = ({ swells }: GrassLayer): string => (swells ? ` * (1.0 + ${f(swells.fillsFaced)} * max(dot(blade.ground.xyz, toEye), 0.0))` : '');
 
 const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }: GrassLayer): string => (underCrowns && clearings ? `  if (unitOf(looks >> 8u) > mix(${f(underCrowns.keeps)}, 1.0, ${clearings.called}(direction))) {
     return;
@@ -252,7 +254,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let ground = ${dress.ground};
   let biome = biomeAt(root, broad);
   let mapped = groundMapAt(direction);
-  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(plan, layer)}) {
+  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(layer)}) {
     return;
   }
   var shadow = 0.0;
@@ -371,7 +373,8 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
   let rank = floor(blade.ground.w / (2.0 * PI)) * ${f(1 / GRASS.ranks)};
   let stands = ${layer.thinning ? `1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin - 1 / GRASS.ranks)}, rank - thickness(fromWalker))` : '1.0'};
-  let height = blade.root.w * fade * stands * keptUnderGiant(press)${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
+  let toEye = normalize(frame.camera.xyz - root);
+  let height = blade.root.w * fade * stands * keptUnderGiant(press)${clumped ? facedWgsl(layer) : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
   let corner = select(vertex, select(vertex, u32(SEGMENTS) * 2u, vertex == 2u), CASTS);
   let level = min(f32(corner / 2u), SEGMENTS) / SEGMENTS;
   let tip = corner == u32(SEGMENTS) * 2u;
@@ -384,14 +387,13 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let wave = windWave(root, frame.camera.w);
   let bow = fract(blade.ground.w * 13.7);
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
-  let toEye = normalize(frame.camera.xyz - root);
   let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + ${dress.droop}`} + blade.comb.xyz;
-  let bend = ${dress.clumped ? 'leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1))' : 'blown'};
+  let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   let curve = level * level * ${dress.clumped ? `mix(1.0, level, ${f(M.tipBows)})` : '1.0'};
   let spine = (up * (level${dress.clumped ? ` - ${f(M.tipsFall)} * level * curve * min(length(bend), 1.0)` : ''}) + bend * curve) * height * shortening;
-  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'}${plan.recipe.turf ? ` * mix(${f(plan.recipe.turf.widest)}, ${f(plan.recipe.turf.wide)}, frame.tree.w)` : ''}${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
-  let world = root + spine + ${dress.clumped && !clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
+  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
+  let world = root + spine + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
   var out: BladeOut;

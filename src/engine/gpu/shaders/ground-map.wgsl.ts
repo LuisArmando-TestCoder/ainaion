@@ -31,13 +31,13 @@ ${hasWoods(biomes) ? `  let field = gradientNoiseDerivative3(direction * PLANET_
 `;
 };
 
-const turfedWgsl = ({ recipe: { turf } }: PlanetPlan): string => `
+const turfedWgsl = ({ recipe: { keepsPaths } }: PlanetPlan): string => `
 fn grassyFloor(grown: f32) -> f32 {
-  return ${turf ? `smoothstep(0.0, ${f(turf.keepsPaths[0])}, grown)` : 'grown'};
+  return ${keepsPaths ? `smoothstep(0.0, ${f(keepsPaths[0])}, grown)` : 'grown'};
 }
 
 fn bladesOn(grown: f32) -> f32 {
-  return ${turf ? `smoothstep(${turf.keepsPaths.map(f).join(', ')}, grown)` : 'grown'};
+  return ${keepsPaths ? `smoothstep(${keepsPaths.map(f).join(', ')}, grown)` : 'grown'};
 }
 `;
 

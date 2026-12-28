@@ -11,7 +11,6 @@ export const GRASS = {
   refreshSeconds: 2,
   bladeMin: 0.2,
   bladeMax: 0.56,
-  sparsestDetail: 0.1,
   ranks: 64,
   shrinksWithin: 0.08,
   trampleDepth: 0.012,
@@ -42,6 +41,7 @@ export interface Swelling {
   readonly from: number;
   readonly to: number;
   readonly widens: number;
+  readonly fillsFaced: number;
 }
 
 export interface UnderCrowns {
@@ -74,6 +74,18 @@ export interface GrassLayer {
   readonly staysWhole?: boolean;
 }
 
+export const NEAR_BLADES = {
+  thinning: { from: 3.5, to: 10, keeps: 0.34, widens: 2.5 },
+  slims: { to: 0.55, within: 4, by: 9 },
+} as const satisfies Partial<GrassLayer>;
+
+export const FAR_CLUMPS = {
+  segments: 3,
+  strays: 0.6,
+  swells: { from: 12, to: 36, widens: 1.7, fillsFaced: 2.6 },
+  staysWhole: true,
+} as const satisfies Partial<GrassLayer>;
+
 export const BLADES: GrassLayer = {
   name: 'blades',
   spacing: GRASS.spacing,
@@ -90,8 +102,7 @@ export const BLADES: GrassLayer = {
   cameraFadeEnd: 24,
   visibleFrom: 60,
   salt: 0,
-  thinning: { from: 3.5, to: 10, keeps: 0.34, widens: 2.5 },
-  slims: { to: 0.55, within: 4, by: 9 },
+  ...NEAR_BLADES,
 };
 
 export const STRANDS: GrassLayer = {
@@ -131,10 +142,7 @@ export const CLUMPS: GrassLayer = {
   cameraFadeEnd: 95,
   visibleFrom: 150,
   salt: 7,
-  segments: 3,
-  strays: 0.6,
-  swells: { from: 12, to: 36, widens: 1.7 },
-  staysWhole: true,
+  ...FAR_CLUMPS,
 };
 
 export const STRANDS_MOST_CORNERS = 500_000;

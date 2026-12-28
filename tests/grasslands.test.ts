@@ -1,4 +1,4 @@
-/** @central The grasslands of a planet hold only grass and a few little flowers, and the grass underfoot has no bald places. These tests hold that no tree, bush or flower stands on them, that their land rolls in broad swells and stays under the ceiling of the planet, that dry ground on Voluna turns to straw and never to sand, that a picture that saves work still keeps the turf closed, and that the first planet knows of none of it. */
+/** @central The grasslands of a planet hold only grass and a few little flowers, and the grass underfoot has no bald places. These tests hold that no tree, bush or flower stands on them, that their land rolls in broad swells and stays under the ceiling of the planet, that dry ground on Voluna turns to straw and never to sand, and that a picture that saves work still keeps the turf of every planet closed. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
@@ -8,7 +8,8 @@ import { normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
 import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
 import { buildPlanet, FIRST_PLANET, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
-import { VOLUNA_TURF } from '../src/engine/world/planets/voluna.ts';
+import { TURF } from '../src/engine/world/meadow-paint.ts';
+import { VOLUNA_KEEPS_PATHS } from '../src/engine/world/planets/voluna.ts';
 import { createWoods } from '../src/engine/world/woodland/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
@@ -44,29 +45,30 @@ test('dry ground on Voluna turns to straw and never to sand, and on the first pl
   assert.equal(sandOn(buildPlanet(WORLD_SEED, FIRST_PLANET)), 1);
 });
 
-test('the turf of Voluna stays closed when the picture saves work, and the first planet thins as before', () => {
-  const layout = layoutOf(BLADES, radius);
-  assert.ok(VOLUNA_TURF.leastShare * VOLUNA_TURF.widest > 1);
-  assert.match(grassScatterWgsl(plan, layout), new RegExp(`max\\(${VOLUNA_TURF.leastShare}, frame\\.tree\\.w\\)`));
-  assert.match(grassDrawWgsl(plan, layout), /BLADE_WIDTH.* \* mix\(1\.8\d*, 1\.35\d*, frame\.tree\.w\)/);
-  const first = { recipe: FIRST_PLANET, seed: WORLD_SEED };
-  assert.match(grassScatterWgsl(first, layout), /max\(0\.1, frame\.tree\.w\)/);
-  assert.doesNotMatch(grassDrawWgsl(first, layout), /BLADE_WIDTH.*frame\.tree\.w/);
+const layout = layoutOf(BLADES, radius);
+const first = { recipe: FIRST_PLANET, seed: WORLD_SEED };
+
+test('the turf of every planet stays closed when the picture saves work', () => {
+  assert.ok(TURF.leastShare * TURF.widest > 1);
+  for (const one of [plan, first]) {
+    assert.match(grassScatterWgsl(one, layout), new RegExp(`max\\(${TURF.leastShare}, frame\\.tree\\.w\\)`));
+    assert.match(grassDrawWgsl(one, layout), /BLADE_WIDTH.* \* mix\(1\.8\d*, 1\.35\d*, frame\.tree\.w\)/);
+  }
 });
 
 test('where grass grows the floor has its colour, by the rule of the engine and not by the care of a biome', () => {
-  const layout = layoutOf(BLADES, radius);
-  const [from] = VOLUNA_TURF.rootsIn;
-  const [floorIsGrass, bladesFull] = VOLUNA_TURF.keepsPaths;
-  assert.ok(from > 0.5 && floorIsGrass < bladesFull);
-  const strange = { recipe: { ...FIRST_PLANET, turf: VOLUNA_TURF }, seed: WORLD_SEED };
-  const turfed = buildPlanet(WORLD_SEED, strange.recipe);
-  assert.ok(spread(2000).every((up) => turfed.biomeAt(scale(up, surfaceRadius(turfed, up)), up).sand === 0));
-  for (const one of [plan, strange]) {
-    assert.match(grassScatterWgsl(one, layout), new RegExp(`smoothstep\\(${from}, ${VOLUNA_TURF.rootsIn[1]}, biome\\.meadow\\) \\* bladesOn\\(`));
-    assert.match(terrainWgsl(one), /tone\), grassColor, grassyFloor\(grown\)\)/);
-  }
-  assert.match(terrainWgsl({ recipe: FIRST_PLANET, seed: WORLD_SEED }), /fn grassyFloor\(grown: f32\) -> f32 \{\s+return grown;/);
+  const [from, full] = TURF.rootsIn;
+  assert.ok(from > 0.5);
+  for (const one of [plan, first]) assert.match(grassScatterWgsl(one, layout), new RegExp(`smoothstep\\(${from}, ${full}, biome\\.meadow\\) \\* bladesOn\\(`));
+});
+
+test('a planet chooses whether dry ground turns to straw and whether a path keeps its grass', () => {
+  const [floorIsGrass, bladesFull] = VOLUNA_KEEPS_PATHS;
+  assert.ok(floorIsGrass < bladesFull);
+  const turned = buildPlanet(WORLD_SEED, { ...FIRST_PLANET, driesToStraw: true });
+  assert.ok(spread(2000).every((up) => turned.biomeAt(scale(up, surfaceRadius(turned, up)), up).sand === 0));
+  assert.match(terrainWgsl(plan), /fn grassyFloor\(grown: f32\) -> f32 \{\s+return smoothstep/);
+  assert.match(terrainWgsl(first), /fn grassyFloor\(grown: f32\) -> f32 \{\s+return grown;/);
 });
 
 test('the prairie rolls without a cliff', () => {

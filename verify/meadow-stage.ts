@@ -15,9 +15,11 @@ import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
 import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
-import { GRASS, GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
+import { GRASS } from '../src/engine/world/grass-field.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
-import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { buildPlanet, surfaceRadius, type Planet } from '../src/engine/world/planet.ts';
+import { FIRST_PLANET } from '../src/engine/world/planets/first-planet.ts';
+import { ALL_GRASS, sandGrassAt } from '../src/engine/world/sand-grass.ts';
 import { sunAxes } from '../src/engine/world/sun-lens.ts';
 import { anchorAt, WIND_CELL_FLOATS, WIND_FLOATS } from '../src/engine/world/wind-params.ts';
 import { VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
@@ -46,6 +48,7 @@ export interface MeadowSight {
   readonly fromComb?: number;
   readonly isNight?: boolean;
   readonly detail?: number;
+  readonly land?: keyof typeof LANDS;
 }
 
 export interface MeadowPicture {
@@ -58,15 +61,39 @@ export interface MeadowPicture {
   readonly errors: readonly string[];
 }
 
-const planet = buildPlanet(SEED, VOLUNA_OF_THE_WORLD);
-const prairie = VOLUNA_OF_THE_WORLD.places(SEED).prairie!;
+const voluna = buildPlanet(SEED, VOLUNA_OF_THE_WORLD);
+const firstPlanet = buildPlanet(SEED, FIRST_PLANET);
+const SEARCHED = 6000;
+const AROUND_METRES = 25;
+const DRY_METRES = 1;
+
+function spotOn(planet: Planet, isFit: (up: Vec3) => boolean): Vec3 {
+  const steps = [0, 1, 2, 3, 4, 5].map((step) => (step * Math.PI) / 3);
+  const isDry = (up: Vec3): boolean => surfaceRadius(planet, up) > planet.recipe.shape.radius + planet.recipe.terrain.seaLevel + DRY_METRES;
+  const around = (up: Vec3): readonly Vec3[] => steps.map((turn) => normalize(add(up, scale(rotateAround(anyPerpendicular(up), up, turn), AROUND_METRES / planet.recipe.shape.radius))));
+  for (let index = 0; index < SEARCHED; index++) {
+    const y = 1 - (2 * index + 1) / SEARCHED;
+    const turn = index * Math.PI * (3 - Math.sqrt(5));
+    const up: Vec3 = [Math.sqrt(1 - y * y) * Math.cos(turn), y, Math.sqrt(1 - y * y) * Math.sin(turn)];
+    if ([up, ...around(up)].every((spot) => isDry(spot) && isFit(spot))) return up;
+  }
+  throw new Error('No such land.');
+}
+
+const biomeOn = (planet: Planet, up: Vec3): ReturnType<Planet['biomeAt']> => planet.biomeAt(scale(up, surfaceRadius(planet, up)), up);
+
+const LANDS = {
+  prairie: () => ({ planet: voluna, up: voluna.recipe.places(SEED).prairie!.up }),
+  'first meadow': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).meadow > 0.95) }),
+  'first dunes': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).sand > 0.9 && sandGrassAt(up, SEED) > 0.6) }),
+} as const;
 
 function letDrawsBeRead(device: GPUDevice): void {
   const create = device.createBuffer.bind(device);
   device.createBuffer = (asked) => create({ ...asked, usage: asked.usage & GPUBufferUsage.INDIRECT ? asked.usage | GPUBufferUsage.COPY_SRC : asked.usage });
 }
 
-async function setTheStage() {
+async function setTheStage(planet: Planet) {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize } });
@@ -78,7 +105,7 @@ async function setTheStage() {
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], wind, shadeMap, createPassingShadeMaps(device), createGroundMap([], []).texels.map(() => 255));
   const terrain = createTerrainPass(device, world, planet);
   const plants = [
-    ...GRASS_LAYERS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
+    ...ALL_GRASS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
     ...FLOWER_FIELDS.map((field) => ({ name: field.layer.name, pass: createWildflowerPass(device, world, planet, field) })),
   ];
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
@@ -125,7 +152,13 @@ function steadyWind(metresPerSecond: number): Float32Array<ArrayBuffer> {
 }
 
 let secondsShown = 0;
-let stage: ReturnType<typeof setTheStage> | undefined;
+const stages = new Map<Planet, ReturnType<typeof setTheStage>>();
+
+function stageOn(planet: Planet): ReturnType<typeof setTheStage> {
+  const stage = stages.get(planet) ?? setTheStage(planet);
+  stages.set(planet, stage);
+  return stage;
+}
 
 const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
 const shown = (light: number, exposure: number): number => 255 * (1 - Math.exp(-light * exposure)) ** (1 / 2.2);
@@ -200,12 +233,13 @@ function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16
   return { farBald: counted.bald / Math.max(counted.land, 1), farStain: judged.reduce((sum, patch) => sum + stainOf(patch) * patch.bald[3]!, 0) / Math.max(weight, 1) };
 }
 
-export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1 }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
-  const set = await (stage ??= setTheStage());
+export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1, land = 'prairie' }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
+  const { planet, up } = LANDS[land]();
+  const set = await stageOn(planet);
   const { device, world, wind, terrain, plants, errors } = set;
-  const start = normalize(add(prairie.up, scale(anyPerpendicular(prairie.up), aside / planet.recipe.shape.radius)));
+  const start = normalize(add(up, scale(anyPerpendicular(up), aside / planet.recipe.shape.radius)));
   const camera = scale(start, surfaceRadius(planet, start) + metresUp);
-  const flatWay = rotateAround(fromComb === undefined ? prairie.toward : anchorAt(start).east, start, fromComb ?? turn);
+  const flatWay = rotateAround(fromComb === undefined ? voluna.recipe.places(SEED).prairie!.toward : anchorAt(start).east, start, fromComb ?? turn);
   const forward = normalize(add(flatWay, scale(start, Math.tan(pitch))));
   const walkerUp = normalize(add(camera, scale(flatWay, walkerAhead)));
   const walker = scale(walkerUp, surfaceRadius(planet, walkerUp));

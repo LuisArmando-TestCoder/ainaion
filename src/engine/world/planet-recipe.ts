@@ -4,7 +4,7 @@ import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
 import type { CliffRock } from './cliff-rock.ts';
 import type { Cloudscape } from './cloudscape.ts';
-import type { GroundTone, MeadowPaint, Turf } from './meadow-paint.ts';
+import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
 import type { VegetationLayers } from './vegetation-layers.ts';
 import type { RiverLand } from './rivers/river-land.ts';
@@ -80,7 +80,8 @@ export interface PlanetRecipe {
   readonly landforms: readonly Reshape[];
   readonly cover: GroundCover;
   readonly meadow: MeadowPaint;
-  readonly turf?: Turf;
+  readonly driesToStraw?: boolean;
+  readonly keepsPaths?: readonly [number, number];
   readonly grounds?: readonly GroundTone[];
   readonly borders?: Partial<Readonly<Record<BorderedMaterial, MaterialBorder>>>;
   readonly cliffs?: CliffRock;

@@ -1,5 +1,4 @@
 /** @central What covers the ground of a planet at a point: rock, snow, meadow or sand. `biomesOf` reads it from a recipe; biome.wgsl.ts is its twin on the graphics card. */
-import { sandWhenDry } from './meadow-paint.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { mostOf, type PlanetRecipe, reshaped } from './planet-recipe.ts';
 import { FIRST_PLANET } from './planets/first-planet.ts';
@@ -24,8 +23,8 @@ export interface Biomes {
   readonly biomeAt: (p: Point, normal: Point, seed: number) => Biome;
 }
 
-export function biomesOf({ shape, terrain, biome: B, cover, turf }: PlanetRecipe): Biomes {
-  const sandy = sandWhenDry(turf);
+export function biomesOf({ shape, terrain, biome: B, cover, driesToStraw }: PlanetRecipe): Biomes {
+  const sandy = driesToStraw ? 0 : 1;
   const { dryness } = terrainOf(terrain);
   const coldnessAt = (up: Point, height: number): number => Math.abs(up[1]) + terrain.snowLapse * (height - B.snowReferenceHeight);
 

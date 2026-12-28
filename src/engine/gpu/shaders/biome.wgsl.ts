@@ -1,4 +1,4 @@
-import { type GroundTone, type MeadowShades, type Paint, sandWhenDry } from '../../world/meadow-paint.ts';
+import { type GroundTone, type MeadowShades, type Paint } from '../../world/meadow-paint.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
@@ -12,7 +12,8 @@ export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string
 export const biomeReadings = ({ cover, grounds = [], clearings }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...(cover.mossed ?? []), ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : [])];
 
 export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
-  const { terrain, biome: B, cover, meadow, grounds = [], turf } = recipe;
+  const { terrain, biome: B, cover, meadow, grounds = [], driesToStraw } = recipe;
+  const sandy = driesToStraw ? 0 : 1;
   return `
 ${declaredWgsl(biomeReadings(recipe), seed)}
 const MEADOW = ${vec3(meadow.shade)};
@@ -55,8 +56,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   return Biome(
     salt + others * (rocky + bare * tundra),
     others * (1.0 - rocky) * snowy,
-    others * open * (green + (1.0 - green) * ${f(1 - sandWhenDry(turf))}),
-    others * open * (1.0 - green) * ${f(sandWhenDry(turf))},
+    others * open * (green + (1.0 - green) * ${f(1 - sandy)}),
+    others * open * (1.0 - green) * ${f(sandy)},
     dry,
     smoothstep(SNOW_LATITUDE - ${f(B.screeBand)}, SNOW_LATITUDE + ${f(B.snowBand * 0.5)}, snowLine),
     4.0 * green * (1.0 - green),

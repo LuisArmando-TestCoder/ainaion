@@ -3,7 +3,7 @@ import { clearingsIn } from '../clearings.ts';
 import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { CliffRock } from '../cliff-rock.ts';
 import type { Cloudscape } from '../cloudscape.ts';
-import type { MeadowPaint, Turf } from '../meadow-paint.ts';
+import type { MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
@@ -342,7 +342,7 @@ export const VOLUNA_MEADOW = {
   shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1] },
 } as const satisfies MeadowPaint;
 
-export const VOLUNA_TURF = { leastShare: 0.65, wide: 1.35, widest: 1.8, rootsIn: [0.55, 0.85], keepsPaths: [0.05, 0.35] } as const satisfies Turf;
+export const VOLUNA_KEEPS_PATHS = [0.05, 0.35] as const;
 
 export const VOLUNA_SKY = {
   upright: [0, 1, 0],
@@ -444,7 +444,8 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     trails,
     cover: { bare: [rivers.cover], mossed: [rivers.mossed], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
-    turf: VOLUNA_TURF,
+    driesToStraw: true,
+    keepsPaths: VOLUNA_KEEPS_PATHS,
     grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones],
     cliffs: VOLUNA_CLIFFS,
     growsOverSea: PLATEAU.overWater / 2,

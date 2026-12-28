@@ -1,6 +1,6 @@
 /** @central Where grass grows in the sand, and its two layers. The sand is mostly bare; slow noises gather the grass into thick patches with a soft, ragged edge, so there are open stretches and dense ones and little in between. The CPU and the shaders read the same numbers. */
 import type { Vec3 } from '../math/vec3.ts';
-import { GRASS_LAYERS, type GrassLayer } from './grass-field.ts';
+import { FAR_CLUMPS, GRASS_LAYERS, NEAR_BLADES, type GrassLayer } from './grass-field.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { PLANET } from './terrain-params.ts';
 
@@ -38,6 +38,8 @@ export const SAND_BLADES: GrassLayer = {
   cameraFadeEnd: 24,
   visibleFrom: 60,
   salt: 9,
+  thinning: { from: 5, to: 11, keeps: 0.65, widens: 1.4 },
+  slims: NEAR_BLADES.slims,
 };
 
 export const SAND_CLUMPS: GrassLayer = {
@@ -57,6 +59,7 @@ export const SAND_CLUMPS: GrassLayer = {
   cameraFadeEnd: 100,
   visibleFrom: 150,
   salt: 11,
+  ...FAR_CLUMPS,
 };
 
 export const ALL_GRASS: readonly GrassLayer[] = [...GRASS_LAYERS, SAND_BLADES, SAND_CLUMPS];

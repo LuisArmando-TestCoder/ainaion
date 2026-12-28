@@ -96,7 +96,6 @@ import {
   VOLUNA_SKY,
   VOLUNA_SUN,
   VOLUNA_TERRAIN,
-  VOLUNA_TURF,
   WOODS_BEYOND,
 } from '../engine/world/planets/voluna.ts';
 import { GROUND_BELOW } from '../engine/mesh/roots/ground-below.ts';
@@ -452,7 +451,10 @@ import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import { GIANT_LOOK } from '../engine/gpu/shaders/giant.wgsl.ts';
 import { BUTTERFLY_LOOK } from '../engine/gpu/shaders/butterfly.wgsl.ts';
-import { SUNNY_MEADOW } from '../engine/world/meadow-paint.ts';
+import {
+  SUNNY_MEADOW,
+  TURF,
+} from '../engine/world/meadow-paint.ts';
 import {
   DUNE_GRASS_LOOK,
   MEADOW_GRASS_LOOK,
@@ -749,6 +751,7 @@ import {
   EMISSION_SECONDS,
   EVENING_SKY,
   EVENING_VIEW,
+  FAR_CLUMPS,
   FIRE,
   FIREFLIES,
   FIREFLY_LAYER,
@@ -805,6 +808,7 @@ import {
   MOON,
   MOONLIGHT,
   MOORINGS,
+  NEAR_BLADES,
   NEBULA,
   NIGHTWINGS,
   NIGHTWING_PAINT,
@@ -1308,14 +1312,17 @@ export const SETTINGS = {
     BUTTERFLIES,
     BUTTERFLY_LOOK,
     DUNE_GRASS_LOOK,
+    FAR_CLUMPS,
     GROUND_MAP,
     MEADOW_GRASS_LOOK,
+    NEAR_BLADES,
     PATHS,
     SAND_BLADES,
     SAND_CLUMPS,
     SAND_GRASS,
     SUNNY_MEADOW,
     TREAD,
+    TURF,
   },
   rocks: {
     CHIME,
@@ -1913,7 +1920,6 @@ export const SETTINGS = {
     VOLUNA_SKY,
     VOLUNA_SUN,
     VOLUNA_TERRAIN,
-    VOLUNA_TURF,
     WOODS_BEYOND,
   },
   thickets: {

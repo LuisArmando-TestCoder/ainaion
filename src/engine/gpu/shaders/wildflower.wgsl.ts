@@ -1,4 +1,5 @@
 /** @central Sows and draws the little flowers of wildflowers.ts. The scatter pass asks each cell whether it holds a flower and of which kind; the draw pass shapes the three meshes of wildflower-mesh.ts into its petals, florets or blot, lights them with the sun that reaches them, and lets them glow where a ray falls into shade. */
+import { TURF } from '../../world/meadow-paint.ts';
 import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { linearOf } from '../../world/colour.ts';
@@ -69,7 +70,7 @@ const KINDS = array<Wildflower, KIND_COUNT>(
 export function wildflowerScatterWgsl(plan: PlanetPlan, layout: GrassLayout, meshes: number): string {
   const { recipe } = plan;
   const room = roomForFlowers(layout);
-  const [roots, grown] = recipe.turf?.rootsIn ?? [0.4, 0.8];
+  const [roots, grown] = TURF.rootsIn;
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
