@@ -849,14 +849,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     input.lookTo(0, beyondRift[place]?.pitch ?? (isLandmark(place) ? LANDMARK_VIEW.pitch : CAVE_PLAY.lookUp));
     return true;
   };
-  let isEveryoneBack = false;
-  const awaited = cavesLoading.then(() => {
-    const waits = cavePlay.littleOnesPlace(caveRoom);
-    if (waits) littleGiant.waitAt(waits.at, waits.facing);
-    if (life) lifeRecorder.resumeLittleGiant(life);
-    isEveryoneBack = true;
-    openRoots().catch(failed);
-  });
   const signs = bindSigns(document.body);
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
   const seatElement = document.getElementById('seat');
@@ -1023,6 +1015,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       view.carry(() => faced);
       herd.lay(simulation.walker().position, simulation.seconds());
     },
+  });
+  let isEveryoneBack = false;
+  const awaited = cavesLoading.then(() => {
+    const waits = cavePlay.littleOnesPlace(caveRoom);
+    if (waits) littleGiant.waitAt(waits.at, waits.facing);
+    if (life) lifeRecorder.resumeLittleGiant(life);
+    isEveryoneBack = true;
+    openRoots().catch(failed);
   });
   const isLifeSettled = (): boolean => scene === worldScene && isEveryoneBack && !arrival && travel.lag() === null && ending.phase() === 'free' && !adventure.isLed();
   const settledLife = (): Life | undefined => (isLifeSettled() ? lifeRecorder.record() : undefined);

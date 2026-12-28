@@ -3,6 +3,7 @@ import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { namesInAColumn } from './lint/names-in-a-column.js';
 import { noComments } from './lint/no-comments.js';
 import { oneTechnique } from './lint/one-technique.js';
+import { readyBeforeThen } from './lint/ready-before-then.js';
 import { wholeView } from './lint/whole-view.js';
 
 const FULLY_OPEN = { selector: 'BinaryExpression[operator=/^(>=|===|<)$/][right.value=1]:has([name=/^openness/])', message: 'Nobody waits for a door to open fully. Ask isPassable or letsThrough in engine/world/portal-crossing.ts.' };
@@ -47,10 +48,11 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'ready-before-then': readyBeforeThen } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
+      'ainaion/ready-before-then': 'error',
       'ainaion/frame-rate-smoothing': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'off',
