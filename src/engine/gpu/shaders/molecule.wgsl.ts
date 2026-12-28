@@ -67,7 +67,7 @@ struct Met { distance: f32, normal: vec3f, paint: vec3f, isAtEdge: bool }
 fn meetMolecule(origin: vec3f, ray: vec3f, pixel: f32) -> Met {
   var met = Met(NOWHERE, vec3f(0.0), vec3f(0.0), false);
   var isAtEdge = false;
-  for (var i = 0u; i < u32(scene.atoms); i++) {
+  for (var i = 0u; i < min(u32(scene.atoms), ${MOLECULE_PICTURE.mostAtoms}u); i++) {
     let atom = atoms[i];
     let offset = origin - atom.place.xyz;
     let b = dot(offset, ray);
@@ -77,7 +77,7 @@ fn meetMolecule(origin: vec3f, ray: vec3f, pixel: f32) -> Met {
     let t = -b - sqrt(h);
     if (t > 0.0 && t < met.distance) { met = Met(t, (offset + ray * t) / atom.place.w, atom.paint.rgb, false); }
   }
-  for (var i = 0u; i < u32(scene.bonds); i++) {
+  for (var i = 0u; i < min(u32(scene.bonds), ${MOLECULE_PICTURE.mostBonds}u); i++) {
     let rod = rods[i];
     let axis = rod.to_.xyz - rod.from_.xyz;
     let offset = origin - rod.from_.xyz;
@@ -102,7 +102,7 @@ fn meetMolecule(origin: vec3f, ray: vec3f, pixel: f32) -> Met {
 
 fn openness(p: vec3f, normal: vec3f) -> f32 {
   var hidden = 0.0;
-  for (var i = 0u; i < u32(scene.atoms); i++) {
+  for (var i = 0u; i < min(u32(scene.atoms), ${MOLECULE_PICTURE.mostAtoms}u); i++) {
     let gap = atoms[i].place.xyz - p;
     let apart = length(gap);
     let size = atoms[i].place.w;
@@ -114,7 +114,7 @@ fn openness(p: vec3f, normal: vec3f) -> f32 {
 
 fn shadowOn(p: vec3f, toLight: vec3f) -> f32 {
   var light = 1.0;
-  for (var i = 0u; i < u32(scene.atoms); i++) {
+  for (var i = 0u; i < min(u32(scene.atoms), ${MOLECULE_PICTURE.mostAtoms}u); i++) {
     let gap = atoms[i].place.xyz - p;
     let along = dot(gap, toLight);
     if (along < atoms[i].place.w * 0.5) { continue; }
@@ -126,7 +126,7 @@ fn shadowOn(p: vec3f, toLight: vec3f) -> f32 {
 
 fn leanGlow(origin: vec3f, ray: vec3f, farthest: f32) -> vec3f {
   var glow = vec3f(0.0);
-  for (var i = 0u; i < u32(scene.atoms); i++) {
+  for (var i = 0u; i < min(u32(scene.atoms), ${MOLECULE_PICTURE.mostAtoms}u); i++) {
     let atom = atoms[i];
     let gap = atom.place.xyz - origin;
     let along = min(dot(gap, ray), farthest);

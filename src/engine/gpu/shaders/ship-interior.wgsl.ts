@@ -159,7 +159,7 @@ fn numberAt(uv: vec2f, at: vec2f, size: f32, value: f32) -> f32 {
     return 0.0;
   }
   var shown = whole;
-  for (var skipped = place; skipped < 4; skipped++) {
+  for (var skipped = 0; skipped < min(4 - place, 4); skipped++) {
     shown /= 10u;
   }
   if (shown == 0u && place < 4) {

@@ -1,11 +1,12 @@
-/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh. */
+/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh, and never writes past its end. */
 import { FRAME } from '../frame-layout.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
 import { f } from './wgsl-values.ts';
 
 export const SIGHT = { group: 64, shadeFalls: 1.8, lowestSun: 0.06, longestShade: 30 } as const;
-export const SIGHT_ROLES = ['near', 'far', 'cast'] as const;
+const SIGHT_ROLES = ['near', 'far', 'cast'] as const;
+export type SightRole = (typeof SIGHT_ROLES)[number];
 
 export interface SightShape {
   readonly radii: readonly number[];
@@ -17,6 +18,8 @@ export interface SightShape {
   readonly goneFrom?: number;
   readonly casts: boolean;
 }
+
+export const rolesOf = ({ farFrom, casts }: Pick<SightShape, 'casts'> & { readonly farFrom?: readonly number[] | undefined }): readonly SightRole[] => SIGHT_ROLES.filter((role) => role === 'near' || (role === 'far' ? farFrom !== undefined : casts));
 
 export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, goneFrom, casts }: SightShape): string {
   const meshes = radii.length;
@@ -42,7 +45,12 @@ const EACH = ${each}u;
 ${IN_PICTURE_WGSL}
 fn choose(role: u32, mesh: u32, instance: Instance) {
   let stretch = role * ${meshes}u + mesh;
-  let index = atomicAdd(&chosenArgs[stretch * ${argsEach}u + 1u], 1u);
+  let count = stretch * ${argsEach}u + 1u;
+  let index = atomicAdd(&chosenArgs[count], 1u);
+  if (index >= EACH) {
+    atomicSub(&chosenArgs[count], 1u);
+    return;
+  }
   chosen[stretch * EACH + index] = instance;
 }
 
@@ -71,7 +79,7 @@ ${goneFrom === undefined ? '' : `  if (distance(root, frame.camera.xyz) > ${f(go
     choose(select(0u, 1u, isFar), mesh, instance);
   }
 ${casts ? `  if (frame.meadowShade.w > 0.0 && distance(root, frame.meadowShade.xyz) < ${f(PASSING_SHADE.meadow.reach * Math.SQRT2)} + radius && passesPicture(root, shadeEnd(root, radius), radius)) {
-    choose(2u, mesh, instance);
+    choose(${rolesOf({ farFrom, casts }).indexOf('cast')}u, mesh, instance);
   }` : ''}
 }
 `;

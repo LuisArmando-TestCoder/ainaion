@@ -55,7 +55,7 @@ fn layVeils(@builtin(global_invocation_id) texel: vec3u) {
   let flat = ((vec2f(texel.xy) + 0.5) / ${f(SUN_SHAFTS.size)} * 2.0 - 1.0) * ${f(SUN_SHAFTS.reach)};
   var through = vec3f(1.0);
   var toward = ${f(V.deepest)};
-  for (var index = 0u; index < u32(veils.count.x); index++) {
+  for (var index = 0u; index < min(u32(veils.count.x), ${V.most}u); index++) {
     let veil = veils.bodies[index];
     let offset = veil.place.xyz - vec3f(0.0, ${f(SUN_SHAFTS.middle)}, 0.0);
     let spot = flat - seenFromSun(offset);

@@ -340,7 +340,7 @@ fn hazeInHall(eye: vec3f, p: vec3f, lit: Lit, dither: f32) -> vec3f {
   let stride = (leaves - enters) / ${f(H.steps)};
   var total = vec3f(0.0);
   let steps = select(0, ${H.steps}, max(lit.open.r, lit.open.b) > 0.001);
-  for (var step = 0; step < steps; step++) {
+  for (var step = 0; step < min(steps, ${H.steps}); step++) {
     let at = eye + d * (enters + (f32(step) + dither) * stride);
     let light = shaftAt(at);
     if (max(light.r, max(light.g, light.b)) > 0.002) {

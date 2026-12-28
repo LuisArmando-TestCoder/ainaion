@@ -82,6 +82,10 @@ export interface Storyteller {
   readonly end: () => void;
 }
 
+export function tellStoryAgain(): void {
+  delete document.body.dataset.story;
+}
+
 export function createStoryteller(): Storyteller {
   const { dataset } = document.body;
   const end = (): void => {

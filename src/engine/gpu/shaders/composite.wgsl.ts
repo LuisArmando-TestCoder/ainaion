@@ -68,7 +68,7 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
   let cosine = dot(direction, sun);
   let phase = mix(henyeyGreenstein(cosine, 0.7), henyeyGreenstein(cosine, -0.2), 0.35);
   let evening = eveningShare(origin, sun);
-  for (var i = 0; i < steps; i++) {
+  for (var i = 0; i < ${SKY.cloudSteps}; i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let density = cloudDensity(p);
     if (density > 0.0) {

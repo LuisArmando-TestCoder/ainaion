@@ -72,7 +72,7 @@ fn sway(@builtin(global_invocation_id) id: vec3u) {
   let travelled = (body.place.xyz - body.wasPlace.xyz) / max(seconds * f32(steps), 1e-4);
   let drift = (travelled - body.axis.xyz * dot(travelled, body.axis.xyz)) * ${f(W.carries)};
   let drag = exp(-select(${f(W.threadDrag)}, ${f(W.armDrag)}, isArm) * seconds);
-  for (var pass_index = 1u; pass_index <= steps; pass_index++) {
+  for (var pass_index = 1u; pass_index <= min(steps, ${W.mostSteps}u); pass_index++) {
     let share = f32(pass_index) / f32(steps);
     let axis = normalize(mix(body.wasAxis.xyz, body.axis.xyz, share));
     let side = normalize(mix(body.wasSide.xyz, body.side.xyz, share));

@@ -104,7 +104,7 @@ fn hullWave(ripple: Ripple, distance: f32) -> vec2f {
 fn rippleWave(p: vec3f, up: vec3f) -> RippleWave {
   var wave = RippleWave(vec3f(0.0), 0.0);
   let count = i32(frame.screen.w);
-  for (var i = 0; i < count; i++) {
+  for (var i = 0; i < min(count, ${RIPPLE_SLOTS}); i++) {
     let ripple = ripples[i];
     let size = ripple.force.y;
     let age = ripple.place.w / sqrt(size);

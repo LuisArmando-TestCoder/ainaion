@@ -159,14 +159,14 @@ fn sailShadow(origin: vec3f, direction: vec3f, away: f32) -> f32 {
 fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
   let away = distance(origin, frame.camera.xyz);
   var lit = 1.0;
-  for (var g = 0; g < i32(casters.counts.x); g++) {
+  for (var g = 0; g < min(i32(casters.counts.x), ${CASTERS.mostGroups}); g++) {
     let group = casters.groups[g];
     if (away > group.span.w || !rayNears(origin, direction, group.bounds, group.span.z)) {
       continue;
     }
     let start = origin + direction * select(smallShadowStartsAt, largeShadowStartsAt, group.bounds.w > ${f(CASTERS.largeFrom)});
     let first = i32(group.span.x);
-    for (var c = first; c < first + i32(group.span.y); c++) {
+    for (var c = first; c < first + min(i32(group.span.y), ${CASTERS.mostCapsules}); c++) {
       lit = min(lit, capsulePass(start, direction, casters.capsules[c]));
     }
   }

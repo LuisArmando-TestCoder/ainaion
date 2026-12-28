@@ -101,6 +101,7 @@ struct Slit {
 }
 
 const WARD_COUNT = ${plan.wards.length}u;
+const SLIT_COUNT = ${openings.length}u;
 const WARDS = array<Ward, ${plan.wards.length}>(${wards.join(', ')});
 const SLITS = array<Slit, ${openings.length}>(${openings.map(({ angle, low, tall, inside, outside }) => `Slit(${[angle, low, low + tall, inside, outside].map(f).join(', ')})`).join(', ')});
 const SPAN_FOOT = ${vec3([...bridge.foot])};
@@ -156,7 +157,7 @@ fn wardOpen(tower: u32, local: vec3f, way: vec3f) -> f32 {
   let angles = vec2f(atan2(within.z, within.x), atan2(beyond.z, beyond.x));
   let soft = ${f(TOWER_LIGHT.soft)} + 0.012 * distance(local, within);
   var open = 0.0;
-  for (var index = ward.first; index < ward.first + ward.count; index++) {
+  for (var index = ward.first; index < ward.first + min(ward.count, SLIT_COUNT); index++) {
     let slit = SLITS[index];
     let aside = vec2f(slit.inside - turnedBetween(angles.x, slit.angle) * ward.inner, slit.outside - turnedBetween(angles.y, slit.angle) * ward.outer);
     let upright = min(min(within.y, beyond.y) - slit.low, slit.top - max(within.y, beyond.y));
@@ -168,7 +169,7 @@ fn wardOpen(tower: u32, local: vec3f, way: vec3f) -> f32 {
 fn windowLight(tower: u32, local: vec3f, n: vec3f) -> f32 {
   let ward = WARDS[tower];
   var light = 0.0;
-  for (var index = ward.first; index < ward.first + ward.count; index++) {
+  for (var index = ward.first; index < ward.first + min(ward.count, SLIT_COUNT); index++) {
     let slit = SLITS[index];
     let out = vec3f(cos(slit.angle), 0.0, sin(slit.angle));
     let toward = out * ward.inner + vec3f(0.0, (slit.low + slit.top) * 0.5, 0.0) - local;
@@ -243,7 +244,7 @@ fn towerRays(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
       }
     }
     if (dot(local.xz, local.xz) < ward.inner * ward.inner && local.y > 0.0 && local.y < ward.tall) {
-      for (var index = ward.first; index < ward.first + ward.count; index++) {
+      for (var index = ward.first; index < ward.first + min(ward.count, SLIT_COUNT); index++) {
         let slit = SLITS[index];
         let toward = vec3f(cos(slit.angle) * ward.outer, (slit.low + slit.top) * 0.5, sin(slit.angle) * ward.outer) - local;
         if (length(toward) < metres + 2.5) {

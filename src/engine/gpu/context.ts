@@ -8,8 +8,12 @@ export interface GpuContext {
   readonly present: (width: number, height: number) => GPUTexture;
 }
 
+const askForCard = async (): Promise<GPUAdapter | null | undefined> => navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+
+export const cardAnswers = async (): Promise<boolean> => Boolean(await askForCard());
+
 async function openDevice(): Promise<GPUDevice> {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  const adapter = await askForCard();
   if (!adapter) throw new Error('WebGPU non es disponibile in iste navigator.');
   return adapter.requestDevice({ requiredFeatures: WANTED_FEATURES.filter((feature) => adapter.features.has(feature)) });
 }

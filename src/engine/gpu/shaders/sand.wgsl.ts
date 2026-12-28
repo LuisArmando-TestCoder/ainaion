@@ -137,7 +137,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let settled = settledHeight(cell);
   var height = (slumped(cell, settled, here) + blownChange(cell, settled)) * sand.state.w;
   let count = i32(sand.state.y);
-  for (var i = 0; i < count; i++) {
+  for (var i = 0; i < min(count, ${SAND.stampsPerFrame}); i++) {
     height += pressed(sand.stamps[i], here, normalize(here));
   }
   return vec4f(clamp(height, -DEEPEST, HIGHEST), 0.0, 0.0, 1.0);

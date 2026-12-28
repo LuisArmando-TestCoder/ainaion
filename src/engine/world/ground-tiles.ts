@@ -26,6 +26,8 @@ export interface TileBook {
 
 export const isTiled = ({ chunksPerFace }: Pick<PlanetShape, 'chunksPerFace'>): boolean => chunksPerFace > GROUND_TILES.wholeUpTo;
 
+export const mostSplits = ({ chunksPerFace }: Pick<PlanetShape, 'chunksPerFace'>): number => Math.log2(chunksPerFace);
+
 const keyOf = ({ face, column, row, span }: Tile): string => `${face},${column},${row},${span}`;
 
 const quartersOf = ({ face, column, row, span }: Tile): readonly Tile[] => [0, 1, 2, 3].map((quarter) => ({ face, column: column * 2 + (quarter % 2), row: row * 2 + (quarter >> 1), span: span / 2 }));
@@ -59,7 +61,7 @@ export function tilesAround(shape: Cut, eye: Vec3): readonly Tile[] {
 }
 
 export function createTileBook(shape: Cut): TileBook {
-  if (!Number.isInteger(Math.log2(shape.chunksPerFace))) throw new Error(`A planet cut into tiles needs a power of two chunks along a face, not ${shape.chunksPerFace}.`);
+  if (!Number.isInteger(mostSplits(shape))) throw new Error(`A planet cut into tiles needs a power of two chunks along a face, not ${shape.chunksPerFace}.`);
   const step = cubeSphereOf(shape).meanQuadWidth() * shape.chunkQuads * 0.25;
   const header = new Float32Array(TILE_HEADER.floats);
   let slots = new Map<string, number>();

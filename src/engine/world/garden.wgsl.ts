@@ -168,11 +168,11 @@ fn gardenGround(at: vec2f, id: u32) -> vec2f {
     return gardenSpot(GARDEN_PATH, 0.0);
   }
   var whole = 0.0;
-  for (var ring = 0; ring < rings; ring++) {
+  for (var ring = 0; ring < min(rings, ${G.ringsMost}); ring++) {
     whole += gardenRingWeight(ring, id);
   }
   var start = ${f(G.plazaRadius)};
-  for (var ring = 0; ring < rings; ring++) {
+  for (var ring = 0; ring < min(rings, ${G.ringsMost}); ring++) {
     let end = start + ${f(INNER - G.plazaRadius)} * gardenRingWeight(ring, id) / whole;
     if (far < end || ring == rings - 1) {
       let lo = start + select(0.0, ${f(G.ringPathHalfWidth)}, ring > 0);

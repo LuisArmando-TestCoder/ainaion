@@ -1,4 +1,4 @@
-/** @central The ground of a planet as the graphics card keeps it: how high it lies and what covers it. A small planet is baked whole, once. A planet cut into tiles is baked bit by bit, as `attend` learns where the eyes are, and only the tiles that are new. `pieces` lists what there is to draw. */
+/** @central The ground of a planet as the graphics card keeps it: how high it lies and what covers it. A small planet is baked whole, once. A planet cut into tiles is baked bit by bit, as `attend` learns where the eyes are, and only the tiles that are new. It is laid broadly at birth, as from afar, so nothing can ever be drawn on ground that is not there yet. `pieces` lists what there is to draw. */
 import type { Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { createTileBook, GROUND_TILES, isTiled, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
@@ -8,6 +8,7 @@ import { BAKE_WORKGROUP, bakeWgsl } from './height-bake.ts';
 import { SURFACE_WORDS, surfaceBakeWgsl } from './surface-bake.ts';
 
 const WORD_BYTES = 4;
+const SEEN_FROM_AFAR = 100;
 
 export interface GroundPiece {
   readonly index: number;
@@ -63,18 +64,15 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
   const book = createTileBook(shape);
   const todo = device.createBuffer({ label: 'tiles to bake', size: GROUND_TILES.slots * WORD_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let pieces: readonly GroundPiece[] = [];
-  return {
-    heights,
-    surface,
-    attend: (eye) => {
-      const { changed, fresh } = book.attend(eye);
-      if (!changed) return;
-      device.queue.writeBuffer(heights, 0, book.header());
-      pieces = [...book.shown()].map(([index, tile]) => ({ index, ...tileBounds(shape, tile) }));
-      if (fresh.length === 0) return;
-      device.queue.writeBuffer(todo, 0, new Uint32Array(fresh));
-      bake(fresh.length * heightsPerChunk, { buffer: todo, size: fresh.length * WORD_BYTES });
-    },
-    pieces: () => pieces,
+  const attend = (eye: Vec3): void => {
+    const { changed, fresh } = book.attend(eye);
+    if (!changed) return;
+    device.queue.writeBuffer(heights, 0, book.header());
+    pieces = [...book.shown()].map(([index, tile]) => ({ index, ...tileBounds(shape, tile) }));
+    if (fresh.length === 0) return;
+    device.queue.writeBuffer(todo, 0, new Uint32Array(fresh));
+    bake(fresh.length * heightsPerChunk, { buffer: todo, size: fresh.length * WORD_BYTES });
   };
+  attend([0, shape.radius * SEEN_FROM_AFAR, 0]);
+  return { heights, surface, attend, pieces: () => pieces };
 }

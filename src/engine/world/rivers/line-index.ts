@@ -109,7 +109,7 @@ fn near${name}(place: vec2f) -> Near${name} {
       continue;
     }
     let eldest = u32(floor(all.w));
-    for (var circle = eldest; circle < eldest + u32(round(fract(all.w) * ${PACKED}.0)); circle++) {
+    for (var circle = eldest; circle < eldest + min(u32(round(fract(all.w) * ${PACKED}.0)), ${PACKED}u); circle++) {
       let held = rowsOf${name}[${circlesFrom}u + circle];
       let off = place - held.xy;
       if (dot(off, off) <= held.z * held.z) {
@@ -124,7 +124,7 @@ fn near${name}(place: vec2f) -> Near${name} {
 fn nearest${name}(place: vec2f, held: f32, sofar: Near${name}, sum: ptr<function, vec3f>) -> Near${name} {
   var best = sofar;
   let start = u32(floor(held));
-  for (var index = start; index < start + u32(round(fract(held) * ${PACKED}.0)); index++) {
+  for (var index = start; index < start + min(u32(round(fract(held) * ${PACKED}.0)), ${PACKED}u); index++) {
     let at = ${pointsFrom}u + index * 2u;
     let origin = rowsOf${name}[at];
     let ahead = rowsOf${name}[at + 2u];

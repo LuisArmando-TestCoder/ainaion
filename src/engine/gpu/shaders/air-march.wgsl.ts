@@ -32,7 +32,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   let steps = select(${SKY.atmosphereSteps}, ${SKY.nearAtmosphereSteps}, end - start < ${SKY.nearAtmosphereReach.toFixed(1)});
   let stepLength = (end - start) / f32(steps);
   var light = vec3f(0.0);
-  for (var i = 0; i < steps; i++) {
+  for (var i = 0; i < min(steps, ${Math.max(SKY.atmosphereSteps, SKY.nearAtmosphereSteps)}); i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let medium = mediumAt(p);
     let source = scatteredToward(p, medium, direction, sun) * sunLight + scatteredToward(p, medium, direction, moon) * moonLight;

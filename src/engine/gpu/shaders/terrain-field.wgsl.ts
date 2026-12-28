@@ -1,6 +1,6 @@
 /** @central Where the ground lies, read on the GPU from the stored heights, and the shadow hills throw. A graphics card may be off by thousands of steps of its smallest number in `tan` and `atan`, which on a large planet is more than a metre, so tiles use EXACT_TURNS_WGSL. LONG_SHADOWS makes that shadow reach far and stay crisp while the sun is low, in the same number of steps. */
 import { cubeSphereOf, FACES } from '../../world/cube-sphere.ts';
-import { isTiled, TILE_FLOATS, TILE_HEADER } from '../../world/ground-tiles.ts';
+import { isTiled, mostSplits, TILE_FLOATS, TILE_HEADER } from '../../world/ground-tiles.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { PlanetShape } from '../../world/terrain-params.ts';
 
@@ -121,20 +121,20 @@ fn storedHeight(chunk: u32, i: i32, j: i32) -> f32 {
 }
 `;
 
-const TILED_PLACE_WGSL = `
+const tiledPlaceWgsl = (shape: PlanetShape): string => `
 fn gridPlace(direction: vec3f) -> GridPlace {
   let face = dominantFace(direction);
   let turned = exactAtan(vec2f(dot(direction, FACE_RIGHTS[face]), dot(direction, FACE_DOWNS[face])) / dot(direction, FACE_NORMALS[face])) / QUARTER_TURN;
   var place = clamp(turned * 0.5 + 0.5, vec2f(0.0), vec2f(1.0));
   var node = i32(heights[TREE_FROM + i32(face)]);
-  while (node >= 0) {
+  for (var split = 0; split < ${mostSplits(shape)} && node >= 0; split++) {
     let quarter = step(vec2f(0.5), place);
     place = place * 2.0 - quarter;
     node = i32(heights[TREE_FROM + node + i32(quarter.x + 2.0 * quarter.y)]);
   }
   let grid = min(place * CHUNK_QUADS, vec2f(CHUNK_QUADS - 1e-3));
   let cell = floor(grid);
-  return GridPlace(u32(-1 - node), vec2i(cell), grid - cell);
+  return GridPlace(u32(max(-1 - node, 0)), vec2i(cell), grid - cell);
 }
 `;
 
@@ -158,7 +158,7 @@ struct GridPlace {
   cell: vec2i,
   share: vec2f,
 }
-${isTiled(shape) ? TILED_PLACE_WGSL : WHOLE_PLACE_WGSL}
+${isTiled(shape) ? tiledPlaceWgsl(shape) : WHOLE_PLACE_WGSL}
 fn terrainHeight(direction: vec3f) -> f32 {
   let place = gridPlace(direction);
   let i = place.cell.x;
@@ -183,7 +183,7 @@ fn terrainShadow(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   let low = lowSunOver(origin, sun);
   let edge = mix(${LONG_SHADOWS.soft.toFixed(1)}, ${LONG_SHADOWS.sharp.toFixed(1)}, low);
   let growth = (pow(${(LONG_SHADOWS.reachMetres / LONG_SHADOWS.growsFromMetres).toFixed(3)}, 1.0 / f32(steps)) - 1.0) * low;
-  for (var step = 0; step < steps; step++) {
+  for (var step = 0; step < min(steps, SHADOW_STEPS_NEAR); step++) {
     let p = origin + sun * t;
     let r = length(p);
     if (r >= TERRAIN_TOP) {

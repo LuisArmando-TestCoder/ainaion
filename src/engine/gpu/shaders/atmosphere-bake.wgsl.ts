@@ -69,7 +69,7 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
   var secondOrder = vec3f(0.0);
   var transfer = vec3f(0.0);
   let directionCount = ${SQRT_DIRECTIONS * SQRT_DIRECTIONS}u;
-  for (var k = 0u; k < directionCount; k++) {
+  for (var k = 0u; k < ${SQRT_DIRECTIONS * SQRT_DIRECTIONS}u; k++) {
     let direction = sphereDirection(k);
     let ground = raySphere(origin, direction, PLANET_RADIUS);
     let hitsGround = ground.x > 0.0 && ground.x < 1e8;

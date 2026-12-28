@@ -71,7 +71,7 @@ fn pieceAt(share: vec2f, tile: vec2f, rows: u32, splits: u32, stops: f32, salt: 
   var low = vec2f(0.0);
   var high = metres;
   var path = salt * 64u + 1u;
-  for (var i = 0u; i < splits; i++) {
+  for (var i = 0u; i < min(splits, ${Math.max(PLATES.splits, MACHINERY.splits)}u); i++) {
     let chance = chances(cell, path);
     if (i > 0u && chance.x < stops) {
       break;

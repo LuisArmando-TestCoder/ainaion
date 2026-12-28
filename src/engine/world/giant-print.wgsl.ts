@@ -48,7 +48,8 @@ fn meltedToes(one: f32, other: f32) -> f32 {
 
 fn soleSquared(sole: i32, at: vec2f) -> f32 {
   var nearest = 1e9;
-  for (var index = sole * SOLE_PARTS; index < (sole + 1) * SOLE_PARTS; index++) {
+  for (var part = 0; part < SOLE_PARTS; part++) {
+    let index = sole * SOLE_PARTS + part;
     let line = SOLE_LINES[index];
     let along = line.zw - line.xy;
     let share = clamp(dot(at - line.xy, along) / max(dot(along, along), 1e-9), 0.0, 1.0);
@@ -109,7 +110,7 @@ fn giantPress(point: vec3f) -> f32 {
   for (var group = 0; group < ${sizes.groups}; group++) {
     let end = i32(giantPrints.ends[group]);
     if (withinPrints(point, giantPrints.bounds[group])) {
-      for (var index = first; index < end; index++) {
+      for (var index = first; index < first + min(end - first, ${sizes.shown}); index++) {
         let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
         hole = min(hole, change);
         rim = max(rim, change);
@@ -125,7 +126,7 @@ fn insideGiantPrint(point: vec3f, share: f32) -> bool {
   for (var group = 0; group < ${sizes.groups}; group++) {
     let end = i32(giantPrints.ends[group]);
     if (withinPrints(point, giantPrints.bounds[group])) {
-      for (var index = first; index < end; index++) {
+      for (var index = first; index < first + min(end - first, ${sizes.shown}); index++) {
         if (nearPrint(giantPrints.each[index], point, giantPrints.count.y, share) && insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
           return true;
         }

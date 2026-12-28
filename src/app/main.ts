@@ -10,7 +10,7 @@ import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { DRAWN_BONES, lungFill, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
-import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
+import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { type Noise, carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
@@ -37,7 +37,7 @@ import { bindHourSlider, type HeldHour } from './hour-slider.ts';
 import { createLifeTape, LIFE_TAPE, type Moment } from './life-tape.ts';
 import { createTimeHand } from './time-hand.ts';
 import { createReadout } from './readout.ts';
-import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
+import { detailOf, highestLevel, nextScale, pixelRatioOf, RENDER_SCALE, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
 import { type AtDoor, exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
@@ -88,7 +88,8 @@ import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
 import { DUET, QUIET, type Told } from '../engine/music/index.ts';
 import { createListener, hasMusic } from './listening.ts';
-import { createStoryteller, showingOf } from './loading-story.ts';
+import { createStoryteller, showingOf, tellStoryAgain } from './loading-story.ts';
+import { type CardLosses, cardIsBack, createCardLosses } from './card-losses.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import rootThread from './roots/root-thread.ts?thread';
@@ -100,7 +101,7 @@ import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
 import { worksToHang } from './gallery/pieces.ts';
 import { VIEW_PICTURES } from './gallery/view-pictures.ts';
-import type { Life } from './life-keep/life.ts';
+import { type Life, lifeFrom } from './life-keep/life.ts';
 import { createLifeWriter, type LifeKeep, NO_LIFE_KEEP, openLifeKeep } from './life-keep/life-keep.ts';
 import { createLifeRecorder } from './life-keep/life-parts.ts';
 import { createWalls } from './audio/walls.ts';
@@ -173,9 +174,11 @@ interface Playthrough {
   readonly keep: LifeKeep;
   readonly comeBack: () => Life | undefined;
   readonly restart: () => void;
+  readonly losses: CardLosses;
+  readonly loseCard: (life: Life | undefined, reason: string) => void;
 }
 
-async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<void> {
+async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Playthrough): Promise<void> {
   const canvas = document.getElementById('world');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing #world canvas.');
   const params = new URLSearchParams(location.search);
@@ -188,12 +191,16 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
   const life = comeBack();
   const meetsTheWendigo = opensBySun && !life && document.body.dataset.opens === undefined;
+  let lifeNow = (): Life | undefined => undefined;
   gpu.device.lost.then((info) => {
-    if (!signal.aborted) showFailure(`Le carta graphic se ha perdite: ${info.message}`);
+    if (!signal.aborted) loseCard(lifeNow(), info.message);
   });
-  const failed = (error: unknown): void => {
-    if (!signal.aborted) showFailure(reasonOf(error));
+  const unlessCardIsLost = (report: () => void): void => {
+    void nextFrame().then(() => {
+      if (!signal.aborted) report();
+    });
   };
+  const failed = (error: unknown): void => unlessCardIsLost(() => showFailure(reasonOf(error)));
   gpu.device.addEventListener('uncapturederror', (event) => showFailure(`Error del carta graphic: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
 
   const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
@@ -245,10 +252,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']);
       },
       timeScale: () => paceOfTime(),
-      stopped: (error) => {
+      stopped: (error) => unlessCardIsLost(() => {
         keep.forget();
         showFailure(`Le mundo se ha arrestate con un error. Recarga le pagina pro continuar. ${reasonOf(error)}`);
-      },
+      }),
     }, signal);
   }
 
@@ -1017,7 +1024,9 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     },
   });
   const isLifeSettled = (): boolean => scene === worldScene && isEveryoneBack && !arrival && travel.lag() === null && ending.phase() === 'free' && !adventure.isLed();
-  const lifeWriter = createLifeWriter(keep, () => (isLifeSettled() ? lifeRecorder.record() : undefined), window, signal);
+  const settledLife = (): Life | undefined => (isLifeSettled() ? lifeRecorder.record() : undefined);
+  lifeNow = settledLife;
+  const lifeWriter = createLifeWriter(keep, settledLife, window, signal);
   const timeHand = createTimeHand();
   const lifePace = (): number => {
     const pace = timeHand.sunSeconds() === null || scene !== worldScene ? 1 : timeHand.pace();
@@ -1484,7 +1493,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (openness > 0) glass = [...(laboratory.isOpen() ? laboratory.glass(frameSeconds) : menu.glass(frameSeconds)).map(fadedBy(openness)), ...overWorld];
     else glass = [...(chooser.strength() > 0 ? chooser.glass(frameSeconds).map(fadedBy(chooser.strength())) : []), ...classroom.glass(frameSeconds), ...overWorld];
     classroom.tell();
-    if (!holdsCamera()) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
+    if (!holdsCamera()) scale = nextScale(scale, frameSeconds, losses.finestLevel(highestLevel(devicePixelRatio), RENDER_SCALE.startLevel));
+    losses.calm(frameSeconds);
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
@@ -1636,7 +1646,9 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   drawWorld = draw;
 }
 
-function play(): void {
+const losses = createCardLosses();
+
+function play(kept?: Life): void {
   const playing = new AbortController();
   const keep = lifeKeepOf(new URLSearchParams(location.search));
   let life: Life | undefined;
@@ -1645,8 +1657,21 @@ function play(): void {
     keep.forget();
     play();
   };
+  const loseCard = (left: Life | undefined, reason: string): void => {
+    playing.abort();
+    losses.note();
+    if (losses.areTooMany()) {
+      showFailure(`Le carta graphic se ha perdite: ${reason}`);
+      return;
+    }
+    const held = lifeFrom(structuredClone(left)) ?? keep.read() ?? kept;
+    if (held) tellStoryAgain();
+    document.body.dataset.state = 'loading';
+    void cardIsBack(cardAnswers, nextFrame).then((isBack) => (isBack ? play(held) : showFailure(`Le carta graphic se ha perdite: ${reason}`)));
+  };
   document.body.dataset.state = 'loading';
-  begin({ signal: playing.signal, keep, comeBack: () => (life = keep.read()), restart }).catch((error: unknown) => {
+  begin({ signal: playing.signal, keep, comeBack: () => (life = kept ?? keep.read()), restart, losses, loseCard }).catch(async (error: unknown) => {
+    await nextFrame();
     if (playing.signal.aborted) return;
     if (life) restart();
     else showFailure(reasonOf(error));

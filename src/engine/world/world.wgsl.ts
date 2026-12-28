@@ -4,6 +4,8 @@ function f32(value: number): string {
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
 }
 
+const MOST_OCTAVES = 8;
+
 export const GRADIENT_NOISE_WGSL = `fn hash3(c: vec3i, seed: u32) -> u32 {
   var h = (bitcast<u32>(c.x) * 0x8da6b343u) ^ (bitcast<u32>(c.y) * 0xd8163841u) ^ (bitcast<u32>(c.z) * 0xcb1ab31fu) ^ (seed * 0x165667b1u);
   h = h ^ (h >> 16u);
@@ -51,7 +53,7 @@ fn fbm3(p: vec3f, seed: u32, octaves: u32) -> f32 {
   var sum = 0.0;
   var amplitude = 1.0;
   var frequency = 1.0;
-  for (var octave = 0u; octave < octaves; octave++) {
+  for (var octave = 0u; octave < min(octaves, ${MOST_OCTAVES}u); octave++) {
     sum += amplitude * gradientNoise3(p * frequency, seed + octave);
     amplitude *= 0.5;
     frequency *= 2.0;
@@ -114,7 +116,7 @@ fn erodedFbm3(p: vec3f, seed: u32, octaves: u32, erosion: f32) -> f32 {
   var amplitude = 1.0;
   var frequency = 1.0;
   var gradient = vec3f(0.0);
-  for (var octave = 0u; octave < octaves; octave++) {
+  for (var octave = 0u; octave < min(octaves, ${MOST_OCTAVES}u); octave++) {
     let n = gradientNoiseDerivative3(p * frequency, seed + octave);
     gradient += n.yzw;
     sum += amplitude * n.x / (1.0 + erosion * dot(gradient, gradient));

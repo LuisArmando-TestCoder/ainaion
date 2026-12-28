@@ -978,6 +978,7 @@ import {
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
 import { WORN_BODY } from '../app/worn-body.ts';
 import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
+import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import {
   LATCH,
@@ -2018,6 +2019,7 @@ export const SETTINGS = {
   },
   picture: {
     BREA_LOOK,
+    CARD_LOSSES,
     CASTERS,
     CLOUDSCAPE_LOOK,
     CLOUD_LAYER,
