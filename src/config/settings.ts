@@ -1,4 +1,6 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
+import { LAWN_SILK } from '../engine/gpu/shaders/lawn-silk.wgsl.ts';
 import {
   JOINT_SPRINGS,
   LEG_SPRING,
@@ -488,7 +490,6 @@ import {
   TURF,
 } from '../engine/world/meadow-paint.ts';
 import {
-  DUNE_GRASS_LOOK,
   MEADOW_GRASS_LOOK,
 } from '../engine/gpu/shaders/grass.wgsl.ts';
 import { TREAD } from '../engine/gpu/shaders/ground-map.wgsl.ts';
@@ -627,10 +628,10 @@ import { SALT_MIRROR } from '../engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { MESA } from '../engine/world/mesas.ts';
 import { PATHS } from '../engine/world/paths.ts';
 import {
-  SAND_BLADES,
-  SAND_CLUMPS,
-  SAND_GRASS,
-} from '../engine/world/sand-grass.ts';
+  GATHERING,
+  WILD_GROWS,
+  WILD_TURF,
+} from '../engine/world/wild-turf.ts';
 import {
   SAND_LAND,
   SAND_LAND_SALT,
@@ -1360,18 +1361,17 @@ export const SETTINGS = {
   paths: {
     BUTTERFLIES,
     BUTTERFLY_LOOK,
-    DUNE_GRASS_LOOK,
     FAR_CLUMPS,
+    GATHERING,
     GROUND_MAP,
     MEADOW_GRASS_LOOK,
     NEAR_BLADES,
     PATHS,
-    SAND_BLADES,
-    SAND_CLUMPS,
-    SAND_GRASS,
     SUNNY_MEADOW,
     TREAD,
     TURF,
+    WILD_GROWS,
+    WILD_TURF,
   },
   rocks: {
     CHIME,
@@ -1962,6 +1962,8 @@ export const SETTINGS = {
     JUNGLE_STANDS,
     JUNGLE_TREES,
     LAND_CLOSES,
+    LAWN_FROM_AFAR,
+    LAWN_SILK,
     LIMBS,
     MIST,
     MYCELIUM,

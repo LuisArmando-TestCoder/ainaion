@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { biomeAt, buildPlanet, DAY_SECONDS, sunDirection, surfaceRadius, SEA_RADIUS, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
-import { sandGrassAt } from '../src/engine/world/sand-grass.ts';
+import { biomeAt, buildPlanet, DAY_SECONDS, PLANET, sunDirection, surfaceRadius, SEA_RADIUS, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { gatheredAt, WILD_TURF } from '../src/engine/world/wild-turf.ts';
 
 const [folder = 'ground', kinds = 'sand,snow,rock', page = 'dist/index.html'] = process.argv.slice(2);
 const SIZE = { width: 960, height: 544 };
@@ -46,7 +46,7 @@ function rakedSlope(kind) {
     const foot = groundAt(up);
     const normal = normalAt(up);
     const biome = biomeAt(foot, normal, WORLD_SEED);
-    const isBare = Math.hypot(...foot) > SEA_RADIUS + 1 && biome[kind] > 0.97 && sandGrassAt(up, WORLD_SEED) < 0.01;
+    const isBare = Math.hypot(...foot) > SEA_RADIUS + 1 && biome[kind] > 0.97 && gatheredAt(up, WORLD_SEED, PLANET.radius) < WILD_TURF[kind].gathers[0];
     if (!isBare) continue;
     for (let hour = 0; hour < HOURS; hour++) {
       const sun = sunDirection((hour / HOURS) * DAY_SECONDS);

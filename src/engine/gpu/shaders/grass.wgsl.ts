@@ -2,14 +2,15 @@ import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
-import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
-import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
+import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
+import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { SILK, SILK_WGSL, TURF_NIGHT, turfNightWgsl } from '../../world/silk.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { stripedEarthWgsl } from './striped-earth.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { groundMapWgsl } from './ground-map.wgsl.ts';
@@ -44,18 +45,17 @@ export const MEADOW_GRASS_LOOK = {
   clumpRules: 0.65,
   clumpTallness: 0.45,
   leans: [0.2, 1.05],
-  tipBows: 0.3,
   rootUntil: 0.6,
   tipFrom: 0.35,
   glowAgainstSun: 1.15,
   glowTightness: 3,
   glowAlways: 0.2,
+  frostFrom: [0.02, 0.16],
   waveShine: 0.22,
   heavyInClearings: 1.6,
   ownLean: 0.4,
   combs: [0.75, 1.15],
   moundTall: [0.78, 1.1],
-  tipsFall: 0.42,
   sheen: 1.1,
   sheenTight: 26,
   sheenTint: [1, 0.98, 0.78],
@@ -67,66 +67,17 @@ export const MEADOW_GRASS_LOOK = {
   shadeClearsBy: 0.55,
 } as const;
 
-export const DUNE_GRASS_LOOK = {
-  root: [0.13, 0.045, 0.028],
-  stem: [0.46, 0.15, 0.065],
-  rust: [0.56, 0.12, 0.05],
-  amber: [0.62, 0.3, 0.12],
-  tip: [0.95, 0.56, 0.26],
-  tipFrom: 0.55,
-  droops: 0.55,
-  headed: 0.45,
-  headWide: 1.5,
-  flare: 5,
-  flareTight: 5,
-  flareColour: [1, 0.5, 0.2],
-  flareSunAbove: 0.55,
-  ground: [0.4, 0.17, 0.09],
-  groundNear: 0.6,
-  groundFar: 0.85,
-} as const;
-
 interface Dress {
-  readonly skips: string;
-  readonly share: string;
   readonly height: string;
-  readonly colour: string;
-  readonly droop: string;
-  readonly width: string;
   readonly shaded: string;
   readonly backlight: string;
-  readonly clumped: boolean;
-  readonly ground: string;
 }
 
-const PROBED_GROUND = `probedGround(root, direction)`;
 const M = MEADOW_GRASS_LOOK;
-const L = DUNE_GRASS_LOOK;
-const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<Record<GrassDress, Dress>> => ({
-  meadow: {
-    skips: 'false',
-    share: `smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, biome.meadow)`,
-    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))${clearings ? ` * mix(1.0, ${f(M.heavyInClearings)}, ${clearings.called}(direction))` : ''}`,
-    colour: `meadowColor(root, biome) * mix(${vec3(paint.deepClump)}, ${vec3(paint.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
-    droop: `lean * ${f(M.ownLean)}`,
-    width: '(1.0 - level * level * 0.9)',
-    shaded: `base * mix(${vec3(paint.root)}, mix(vec3f(1.0), ${vec3(paint.tip)}, smoothstep(${f(M.tipFrom)}, 1.0, rise)), smoothstep(0.0, ${f(M.rootUntil)}, rise))`,
-    backlight: `(shinesThrough(dot(-view, sun), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * ${vec3(paint.glow)}`,
-    clumped: true,
-    ground: 'broad',
-  },
-  dune: {
-    skips: 'gathered < 0.02',
-    share: `gathered * smoothstep(${f(SAND_GRASS.sandFrom)}, ${f(SAND_GRASS.sandFull)}, biome.sand) * smoothstep(0.05, 0.5, mapped.y)`,
-    height: `mix(${f(SAND_GRASS.shortest)}, ${f(SAND_GRASS.tallest)}, tallness) * mix(${f(SAND_GRASS.lowAtEdge)}, 1.0, gathered * smoothstep(0.6, 2.4, mapped.x)) * (0.8 + 0.4 * gradientNoise3(root * ${f(1 / SAND_GRASS.tallMetres)}, SEED + 243u))`,
-    colour: `mix(${vec3(L.rust)}, ${vec3(L.amber)}, smoothstep(-0.35, 0.35, gradientNoise3(root * 0.16, SEED + 245u) + 0.5 * (unitOf(traits) - 0.5)))`,
-    droop: `(east * cos(blade.ground.w * 7.0) + north * sin(blade.ground.w * 7.0)) * ${f(L.droops)}`,
-    width: `(1.0 - level * 0.7) * select(1.0, ${f(L.headWide)} * 2.0, level > 0.7 && fract(blade.ground.w * 13.7) < ${f(L.headed)})`,
-    shaded: `mix(mix(${vec3(L.root)}, base, smoothstep(0.0, 0.6, rise)), ${vec3(L.tip)}, smoothstep(${f(L.tipFrom)}, 1.0, rise))`,
-    backlight: `(shinesThrough(dot(-view, sun), ${f(L.flareTight)}) * ${f(L.flare)} * (1.0 - smoothstep(0.1, ${f(L.flareSunAbove)}, dot(in.ground, sun))) + 0.25) * rise * rise * ${vec3(L.flareColour)}`,
-    clumped: false,
-    ground: PROBED_GROUND,
-  },
+const dressIn = (paint: BladePaint, clearings: Reading | undefined): Dress => ({
+  height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, turf)) * wildTallness(wild, turf)${clearings ? ` * mix(1.0, ${f(M.heavyInClearings)}, ${clearings.called}(direction))` : ''}`,
+  shaded: `base * mix(${vec3(paint.root)}, mix(vec3f(1.0), ${vec3(paint.tip)}, smoothstep(${f(M.tipFrom)}, 1.0, rise)), smoothstep(0.0, ${f(M.rootUntil)}, rise))`,
+  backlight: `(shinesThrough(dot(-view, sun), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * mix(${vec3(paint.glow)}, vec3f(1.0), smoothstep(${f(M.frostFrom[0])}, ${f(M.frostFrom[1])}, base.b - base.r))`,
 });
 
 function thicknessWgsl({ thinning }: GrassLayer): string {
@@ -143,7 +94,7 @@ fn thickness(away: f32) -> f32 {
 `;
 }
 
-const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings)[layer.dress ?? 'meadow'];
+const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan): Dress => dressIn(meadow.blades, clearings);
 
 const strayedWgsl = ({ strays = 1 }: GrassLayer, chance: string): string => (strays === 1 ? chance : `0.5 + (${chance} - 0.5) * ${f(strays)}`);
 
@@ -163,7 +114,7 @@ const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }:
 
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
-  const dress = dressOf(plan, layout);
+  const dress = dressOf(plan);
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
@@ -174,7 +125,8 @@ ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${groundMapWgsl(plan)}
-${SAND_GRASS_WGSL}
+${WILD_TURF_WGSL}
+${stripedEarthWgsl(plan.recipe)}
 ${SILK_WGSL}
 ${BLADE_STRUCT}
 @group(1) @binding(0) var<uniform> params: GrassParams;
@@ -188,19 +140,10 @@ const SNAP = ${f(layout.reachMetres - layer.fadeEnd)};
 const INNER = ${layout.innerMetres.toFixed(3)};
 const MAX_BLADES: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layer.salt}u;
-const PROBE = 0.3;
 const CLUMPS_PER_METRE = ${f(1 / M.clumpMetres)};
 ${thicknessWgsl(layer)}
 fn scatteredShare(away: f32) -> f32 {
   return thickness(max(away - ${f(layout.snapMetres * Math.SQRT2)}, 0.0)) + ${f(GRASS.shrinksWithin)};
-}
-
-fn probedGround(root: vec3f, direction: vec3f) -> vec3f {
-  let basis = tangentBasis(direction);
-  let across = groundPoint(normalize(root + basis[0] * PROBE)) - groundPoint(normalize(root - basis[0] * PROBE));
-  let along = groundPoint(normalize(root + basis[1] * PROBE)) - groundPoint(normalize(root - basis[1] * PROBE));
-  let normal = normalize(cross(across, along));
-  return select(-normal, normal, dot(normal, direction) >= 0.0);
 }
 
 fn clumpAt(root: vec3f) -> vec2f {
@@ -238,10 +181,6 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dominantFace(direction) != face) {
     return;
   }
-  let gathered = ${layer.dress === 'dune' ? 'sandGrassAt(direction)' : '1.0'};
-  if (${dress.skips}) {
-    return;
-  }
   let tended = gardenAt(direction * PLANET_RADIUS).x;
   if (tended != GARDEN_OUTSIDE && tended != GARDEN_LAWN) {
     return;
@@ -256,14 +195,14 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let broad = broadNormal(root);
-  let ground = ${dress.ground};
   let biome = biomeAt(root, broad);
-  let mapped = groundMapAt(direction);
-  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(layer)}) {
+  let wild = wildTurfOn(direction, biome.rock - biome.kept, biome.snow, biome.sand, 1.0 - dot(broad, direction), length(root) - PLANET_RADIUS) * smoothstep(0.05, 0.5, groundMapAt(direction).y);
+  let turf = biome.meadow + wildShare(wild);
+  if (unitOf(traits) > smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, ${layer.isSpared ? 'biome.meadow' : 'turf'}) * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(layer)}) {
     return;
   }
   var shadow = 0.0;
-  if (dot(ground, frame.sun.xyz) > -0.1) {
+  if (dot(broad, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
 ${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
@@ -271,28 +210,25 @@ ${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
     atomicSub(&drawArgs[1], 1u);
     return;
   }
-  let clump = ${dress.clumped ? 'clumpAt(root)' : 'vec2f(0.0)'};
-  let tallness = ${dress.clumped ? `mix(unitOf(traits >> 16u), clump.y, ${f(M.clumpTallness)})` : 'unitOf(traits >> 16u)'};
-${dress.clumped ? `  let flat = direction * PLANET_RADIUS;
-  let lie = silkLie(flat, direction, ground);
+  let clump = clumpAt(root);
+  let stripes = stripesOn(root, direction, length(root) - PLANET_RADIUS, away, stripedShare(direction) * step(0.01, wild.z));
+  let tallness = mix(unitOf(traits >> 16u), clump.y, ${f(M.clumpTallness)});
+  let flat = direction * PLANET_RADIUS;
+  let lie = silkLie(flat, direction, broad);
   let comb = vec4f(combedWay(flat, direction) * mix(${f(M.combs[0])}, ${f(M.combs[1])}, lie.mound), lie.shade);
-  let lying = lie.ground;
   let heaped = mix(${f(M.moundTall[0])}, ${f(M.moundTall[1])}, lie.mound);
-  let foot = root + direction * lie.mound * ${f(SILK.heaps)};` : `  let comb = vec4f(0.0);
-  let lying = ground;
-  let heaped = 1.0;
-  let foot = root;`}
+  let foot = root + direction * lie.mound * ${f(SILK.heaps)};
   let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped;
-  let turn = fract(${dress.clumped ? `clump.x + (unitOf(looks) - 0.5) * ${f(1-M.clumpRules)} * 2.0` : 'unitOf(looks)'}) * 2.0 * PI;
+  let turn = fract(clump.x + (unitOf(looks) - 0.5) * ${f(1 - M.clumpRules)} * 2.0) * 2.0 * PI;
   let facing = turn + floor(rank * ${f(GRASS.ranks)}) * 2.0 * PI;
-  blades[index] = Blade(vec4f(foot, height), vec4f(lying, facing), vec4f(${dress.colour}, shadow), comb);
+  blades[index] = Blade(vec4f(foot, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), shadow), comb);
 }
 `;
 }
 
 export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
-  const dress = dressOf(plan, layout);
+  const dress = dressOf(plan);
   const clumped = layer.tufts > 1;
   return `
 ${commonWgsl(plan)}
@@ -399,12 +335,10 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let wave = windWave(root, frame.camera.w);
   let bow = fract(blade.ground.w * 13.7);
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
-  let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + ${dress.droop}`} + blade.comb.xyz;
+  let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + lean * ${f(M.ownLean)}`} + blade.comb.xyz;
   let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
-  let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
-  let curve = level * level * ${dress.clumped ? `mix(1.0, level, ${f(M.tipBows)})` : '1.0'};
-  let spine = (up * (level${dress.clumped ? ` - ${f(M.tipsFall)} * level * curve * min(length(bend), 1.0)` : ''}) + bend * curve) * height * shortening;
-  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
+  let spine = bladeSpine(up, bend, level) * height;
+  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (1.0 - level * level * 0.9) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
   let world = root + spine + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
@@ -422,7 +356,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   out.height = level;
   out.fade = fade;
   out.card = vec3f(side, level, blade.ground.w);
-  out.lean = vec4f(bend, max(gustOf(flow), ${dress.clumped ? 'wave * smoothstep(0.5, 5.0, length(flow))' : '0.0'}));
+  out.lean = vec4f(bend, max(gustOf(flow), wave * smoothstep(0.5, 5.0, length(flow))));
   out.strand = vec4f(tangent, blade.comb.w);
   return out;
 }
@@ -452,14 +386,14 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let ambient = in.sky * (0.3 + 0.5 * rise) * (1.0 - ${f(M.shadeOnSky)} * hidden);
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;
-${dress.clumped ? `  let moonUp = ${turfNightWgsl('in.ground')};
+  let moonUp = ${turfNightWgsl('in.ground')};
   let moon = normalize(frame.moon.xyz + in.ground * 1e-4);
   let along = dot(normalize(in.strand.xyz), normalize(select(sun, moon, moonUp > 0.0) + view));
   let across = 1.0 - along * along;
   let byNight = mix(vec3f(1.0), ${vec3(TURF_NIGHT.tint)}, moonUp);
   let gloss = pow(max(across, 0.0), ${f(M.glossTight)}) * rise * rise;
   let moonlit = ${f(M.moonSheen)} * gloss * moonUp * smoothstep(0.0, 0.2, dot(in.ground, moon));
-  let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};` : '  let moonlit = 0.0;\n  let byNight = vec3f(1.0);\n  let silk = vec3f(0.0);'}
+  let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};
   let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo);
   return vec4f(color, 1.0);
 }

@@ -34,7 +34,7 @@ ${pointToBakeWgsl(plan)}
   let j = f32(local / HEIGHT_SIDE) - 1.0;
   let p = gridDirection(chunk, i, j) * (PLANET_RADIUS + heights[${tiled ? 'HEIGHTS_FROM + point' : 'index'}]);
   let biome = biomeAt(p, broadNormal(p));
-  surface[${point} * ${SURFACE_WORDS}u] = pack4x8unorm(vec4f(biome.rock, biome.snow, biome.meadow, biome.sand));
+  surface[${point} * ${SURFACE_WORDS}u] = pack4x8unorm(vec4f(biome.rock - biome.kept, biome.snow, biome.meadow, biome.sand));
   surface[${point} * ${SURFACE_WORDS}u + 1u] = pack4x8unorm(vec4f(biome.dry, biome.scree, biome.straw, surfaceTone(p)));
 }
 `;

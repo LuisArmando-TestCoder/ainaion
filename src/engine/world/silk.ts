@@ -76,9 +76,13 @@ fn silkLie(flat: vec3f, up: vec3f, ground: vec3f) -> SilkLie {
   let low = key.toward - up * dot(key.toward, up);
   let slant = length(low);
   let toward = low / max(slant, 1e-3);
-  let here = silkMound(flat);
-  let beside = silkMound(flat + toward * ${f(SILK.shadeReach)}) - here;
-  let beyond = silkMound(flat + toward * ${f(SILK.shadeReach * 2)}) - here;
+  var mounds = vec3f(0.0);
+  for (var nth = 0u; nth < 3u; nth++) {
+    mounds[nth] = silkMound(flat + toward * ${f(SILK.shadeReach)} * f32(nth));
+  }
+  let here = mounds.x;
+  let beside = mounds.y - here;
+  let beyond = mounds.z - here;
   let thrown = smoothstep(${f(SILK.shadeFrom)}, ${f(SILK.shadeFull)}, max(beside, beyond * 0.7) * smoothstep(0.0, 0.5, slant));
   let sunk = (1.0 - here) * (1.0 - here) * ${f(SILK.hollowShade)};
   return SilkLie(here, (1.0 - (1.0 - thrown) * (1.0 - sunk)) * key.strength, normalize(ground - toward * beside * ${f(SILK.tilts)}));

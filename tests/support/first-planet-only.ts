@@ -74,7 +74,6 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'world/salt-flat.ts',
   'world/sanctuary-ground.ts',
   'world/sanctuary-site.ts',
-  'world/sand-grass.ts',
   'world/sand-land.ts',
   'world/sand-landmarks.ts',
   'world/sand-params.ts',

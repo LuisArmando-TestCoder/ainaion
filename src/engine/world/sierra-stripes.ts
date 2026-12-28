@@ -6,13 +6,13 @@ export const SIERRA_AND_MOUNT: Stripes = {
   slants: 'sierraSlants',
   wgsl: `
 fn sierraOn(direction: vec3f) -> f32 {
+  var bare = 0.0;
   if (mountNear(direction)) {
-    return max(bareAt(direction), mountBareAt(direction));
-  }
-  if (!sierraNear(direction)) {
+    bare = mountBareAt(direction);
+  } else if (!sierraNear(direction)) {
     return 0.0;
   }
-  return bareAt(direction);
+  return max(bareAt(direction), bare);
 }
 
 fn sierraSlants(direction: vec3f) -> f32 {

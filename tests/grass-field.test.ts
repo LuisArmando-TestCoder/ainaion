@@ -9,6 +9,7 @@ import {
   layoutOf,
   cellOf,
   GRASS,
+  GRASS_LAYERS,
   grassPatches,
   ownsBlade,
   PATCH_SIDE,
@@ -24,7 +25,6 @@ import {
 import { bladeVertices, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
-import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const randomDirection = (random: () => number): Direction => {
@@ -115,7 +115,7 @@ test('far clumps take over where single blades thin out, so the meadow has no vi
 
 test('every layer covers its whole ring around the walker with a bounded number of blades', () => {
   const random = createRng(8);
-  for (const layer of ALL_GRASS) {
+  for (const layer of GRASS_LAYERS) {
     const layout = layoutOf(layer, PLANET.radius);
     assert.ok(layout.innerMetres <= Math.max(0, layer.growsFrom - layout.snapMetres), `${layer.name} leaves a hole`);
     assert.ok(layout.maxBlades < 145_000, `${layer.name} may scatter ${layout.maxBlades} blades`);
@@ -162,7 +162,7 @@ test('far blades stand fewer and wider, and cover as much ground as the near one
 });
 
 test('a blade is scattered before the walker is near enough to see it stand, so none pops up', () => {
-  for (const layer of ALL_GRASS) {
+  for (const layer of GRASS_LAYERS) {
     const layout = layoutOf(layer, PLANET.radius);
     for (let away = 0; away < layout.reachMetres; away += 0.25) {
       const nearestBeforeNextScatter = Math.max(0, away - layout.snapMetres * Math.SQRT2);

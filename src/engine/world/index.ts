@@ -153,7 +153,7 @@ export * from './tree-growth.ts';
 export * from './tree-storm.ts';
 export * from './tree-view.ts';
 export * from './storm-debris.ts';
-export * from './sand-grass.ts';
+export * from './wild-turf.ts';
 export * from './paths.ts';
 export * from './ground-map.ts';
 export * from './butterflies.ts';

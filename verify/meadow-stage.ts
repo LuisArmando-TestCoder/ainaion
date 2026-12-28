@@ -15,11 +15,11 @@ import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
 import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
-import { GRASS } from '../src/engine/world/grass-field.ts';
+import { GRASS, GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius, type Planet } from '../src/engine/world/planet.ts';
 import { FIRST_PLANET } from '../src/engine/world/planets/first-planet.ts';
-import { ALL_GRASS, sandGrassAt } from '../src/engine/world/sand-grass.ts';
+import { gatheredAt } from '../src/engine/world/wild-turf.ts';
 import { sunAxes } from '../src/engine/world/sun-lens.ts';
 import { anchorAt, WIND_CELL_FLOATS, WIND_FLOATS } from '../src/engine/world/wind-params.ts';
 import { VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
@@ -68,6 +68,7 @@ const firstPlanet = buildPlanet(SEED, FIRST_PLANET);
 const SEARCHED = 6000;
 const AROUND_METRES = 25;
 const DRY_METRES = 1;
+const THICK = 0.1;
 
 function spotOn(planet: Planet, isFit: (up: Vec3) => boolean): Vec3 {
   const steps = [0, 1, 2, 3, 4, 5].map((step) => (step * Math.PI) / 3);
@@ -87,7 +88,9 @@ const biomeOn = (planet: Planet, up: Vec3): ReturnType<Planet['biomeAt']> => pla
 const LANDS = {
   prairie: () => ({ planet: voluna, up: voluna.recipe.places(SEED).prairie!.up }),
   'first meadow': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).meadow > 0.95) }),
-  'first dunes': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).sand > 0.9 && sandGrassAt(up, SEED) > 0.6) }),
+  'first dunes': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).sand > 0.9 && gatheredAt(up, SEED, firstPlanet.recipe.shape.radius) > THICK) }),
+  'first snow': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).snow > 0.8 && gatheredAt(up, SEED, firstPlanet.recipe.shape.radius) > 0) }),
+  'first tundra': () => ({ planet: firstPlanet, up: spotOn(firstPlanet, (up) => biomeOn(firstPlanet, up).rock > 0.8 && gatheredAt(up, SEED, firstPlanet.recipe.shape.radius) > 0) }),
 } as const;
 
 function letDrawsBeRead(device: GPUDevice): void {
@@ -116,7 +119,7 @@ async function setTheStage(planet: Planet, countsPixels: boolean) {
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], wind, shadeMap, createPassingShadeMaps(device), createGroundMap([], []).texels.map(() => 255));
   const terrain = createTerrainPass(device, world, planet);
   const plants = [
-    ...ALL_GRASS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
+    ...GRASS_LAYERS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
     ...FLOWER_FIELDS.map((field) => ({ name: field.layer.name, pass: createWildflowerPass(device, world, planet, field) })),
   ];
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));

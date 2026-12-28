@@ -22,8 +22,6 @@ const CORNER_SQUEEZE = Math.SQRT2;
 const ROOM_FOR_CHANCE = 1.03;
 const RINGS = 200;
 
-export type GrassDress = 'meadow' | 'dune';
-
 export interface Thinning {
   readonly from: number;
   readonly to: number;
@@ -50,7 +48,6 @@ export interface UnderCrowns {
 
 export interface GrassLayer {
   readonly name: string;
-  readonly dress?: GrassDress;
   readonly spacing: number;
   readonly snapCells: number;
   readonly growsFrom: number;

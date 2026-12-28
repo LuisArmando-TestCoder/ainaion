@@ -28,6 +28,7 @@ import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { GiantWeather } from './giant-weather.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
+import { LAWN_FROM_AFAR, lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { CloudShell } from './cloudscape.ts';
 import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
@@ -49,7 +50,7 @@ import type { ShadeCaster } from './rock-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -118,14 +119,15 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
-  const grass = renderPipeline(device, {
+  const lawnOf = (LAWN_SEGMENTS: LawnSegments): Late<GPURenderPipeline> => renderPipeline(device, {
     label: 'root grass',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, tuftLayout] }),
-    vertex: { module: grassModule, entryPoint: 'grassVertex' },
+    vertex: { module: grassModule, entryPoint: 'grassVertex', constants: { LAWN_SEGMENTS } },
     fragment: { module: grassModule, entryPoint: 'grassFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
+  const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
   const jungle = createJunglePipelines(device, ownLayout);
   const stream = createStreamDrawer(device, ownLayout, repeating);
   const isInhabited = beyond.recipe.isUninhabited !== true;
@@ -317,20 +319,17 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       triangles += shown.jungle.draw(pass, eye, planes);
       triangles += floating.draw(pass, eye, planes);
       triangles += stream.draw(pass, eye);
-      const { blades, seen, whole } = ROOTS_LOOK.grass;
       const { meadow } = shown;
-      const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < seen);
+      const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < ROOTS_LOOK.grass.seen);
       meadow.tend(lawns);
-      pass.setPipeline(grass.now);
       pass.setBindGroup(1, shown.tufts);
-      for (const { tile, metres } of lawns) {
-        const bed = meadow.bedOf(tile);
-        if (!bed) continue;
-        const kept = Math.ceil(bed.tufts * Math.min(1, (whole / Math.max(metres, 0.1) + 0.06) * 1.35));
-        const most = distanceBetween(eye, being) > ROOTS_SEEN.fromAfar.metres ? ROOTS_SEEN.fromAfar.blades : blades;
-        const drawn = Math.min(most, ROOTS_SEEN.fewerBlades.find(([from]) => metres > from)?.[1] ?? blades);
-        pass.draw(drawn * 6, kept, 0, bed.first);
-        triangles += drawn * 2 * kept;
+      const mostBlades = distanceBetween(eye, being) > LAWN_FROM_AFAR.metres ? LAWN_FROM_AFAR.blades : Infinity;
+      const plots = lawns.flatMap(({ tile }) => meadow.plotsOn(tile)).map((plot) => ({ ...plot, metres: metresTo(plot) })).filter(({ centre, radius, metres }) => metres < ROOTS_LOOK.grass.seen && sphereTouches(planes, space.worldOf(centre), radius + ROOTS_LOOK.grass.tall));
+      for (const { first, metres, tufts: sown } of plots) {
+        const { segments, corners, tufts } = lawnDrawn(sown, metres, mostBlades);
+        pass.setPipeline(grass[segments].now);
+        pass.draw(corners, tufts, 0, first);
+        triangles += (corners * tufts) / 3;
       }
       rooms.forEach(({ hollow: { heart, radius } }, which) => {
         if (distanceBetween(heart, eye) > ROOTS_SEEN.rooms + radius || !sphereTouches(planes, space.worldOf(heart), radius)) return;

@@ -1,4 +1,4 @@
-/** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a tile seen from afar can draw only its first ones. */
+/** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a stretch seen from afar can draw only its first ones. `plotsOf` lays a sown tile out in plots a few metres wide, each ranked in itself, so that the many blades of the nearest grass are drawn only right around the eyes and not over a whole tile. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { PLATEAU } from '../../world/planets/voluna.ts';
@@ -13,7 +13,7 @@ import { isUnderWater } from '../../world/roots/rift-water.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000 } as const;
+export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000, plotMetres: 7 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
@@ -82,4 +82,45 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
   const sown = new Float32Array(Math.min(rows.length, most) * ROOT_TUFT_FLOATS);
   rows.slice(0, most).forEach((row, index) => sown.set(row, index * ROOT_TUFT_FLOATS));
   return sown;
+}
+
+export interface LawnPlot {
+  readonly first: number;
+  readonly tufts: number;
+  readonly centre: Spot;
+  readonly radius: number;
+}
+
+export interface PlottedLawn {
+  readonly sown: Float32Array<ArrayBuffer>;
+  readonly plots: readonly LawnPlot[];
+}
+
+function plotOver(tufts: readonly Float32Array[], first: number): LawnPlot {
+  const spans = [0, 1, 2].map((axis) => {
+    const places = tufts.map((tuft) => tuft[axis]!);
+    return [Math.min(...places), Math.max(...places)] as const;
+  });
+  const [x, y, z] = spans.map(([least, most]) => (least + most) / 2) as [number, number, number];
+  return { first, tufts: tufts.length, centre: [x, y, z], radius: Math.hypot(...spans.map(([least, most]) => (most - least) / 2)) };
+}
+
+export function plotsOf(ranked: Float32Array<ArrayBuffer>): PlottedLawn {
+  const plots = new Map<string, Float32Array[]>();
+  for (let at = 0; at < ranked.length; at += ROOT_TUFT_FLOATS) {
+    const tuft = ranked.subarray(at, at + ROOT_TUFT_FLOATS);
+    const key = `${Math.floor(tuft[0]! / ROOT_TUFTS.plotMetres)} ${Math.floor(tuft[2]! / ROOT_TUFTS.plotMetres)}`;
+    const plot = plots.get(key) ?? [];
+    plot.push(tuft);
+    plots.set(key, plot);
+  }
+  const sown = new Float32Array(ranked.length);
+  let first = 0;
+  const laid = [...plots.values()].map((tufts) => {
+    const plot = plotOver(tufts, first);
+    tufts.forEach((tuft, index) => sown.set(tuft, (first + index) * ROOT_TUFT_FLOATS));
+    first += tufts.length;
+    return plot;
+  });
+  return { sown, plots: laid };
 }

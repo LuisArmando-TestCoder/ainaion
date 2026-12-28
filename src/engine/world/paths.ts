@@ -7,7 +7,7 @@ import { biomeAt } from './biome.ts';
 import type { Clearance } from './forest.ts';
 import { gradientNoise3 } from './noise.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { sandGrassAt } from './sand-grass.ts';
+import { sandGrassAt } from './wild-turf.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
@@ -70,7 +70,7 @@ function placeAt(planet: Planet, ground: PathGround, up: Vec3): Place {
   if (height < DRY) return closed;
   const { sand, meadow } = biomeAt(scale(up, radius), up, planet.seed);
   if (sand + meadow < PATHS.walkable || !ground.isClear(up, PATHS.roomMetres) || inPillarField(up, planet.seed)) return closed;
-  const grassy = sandGrassAt(up, planet.seed);
+  const grassy = sandGrassAt(up, planet.seed, planet.recipe.shape.radius);
   return { isOpen: true, height, dear: 1 + windingAt(up, planet.seed) + PATHS.bareSandCost * sand * (1 - grassy), rests: meadow > PATHS.greenest || (sand > PATHS.greenest && grassy > PATHS.thickest) };
 }
 
@@ -182,7 +182,7 @@ export type PathLand = 'meadow' | 'sand';
 export function pathViewNear(paths: readonly Path[], planet: Planet, from: Vec3, land: PathLand): { readonly at: Vec3; readonly toward: Vec3 } | undefined {
   const suits = (up: Vec3): boolean => {
     const { sand, meadow } = biomeAt(scale(up, surfaceRadius(planet, up)), up, planet.seed);
-    return land === 'meadow' ? meadow > PATHS.greenest : sand > PATHS.openSand && sandGrassAt(up, planet.seed) > PATHS.thickest;
+    return land === 'meadow' ? meadow > PATHS.greenest : sand > PATHS.openSand && sandGrassAt(up, planet.seed, planet.recipe.shape.radius) > PATHS.thickest;
   };
   const stretches = paths.flatMap(({ points }) => points.slice(PATHS.viewSteps).map((toward, index) => ({ at: points[index]!, toward, along: points.slice(index, index + PATHS.viewSteps) })));
   return stretches.sort((a, b) => dot(b.at, from) - dot(a.at, from)).find(({ along }) => along.every(suits));

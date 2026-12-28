@@ -6,9 +6,8 @@ import { CASTER_STRUCT_WGSL, CASTERS } from '../src/engine/gpu/shaders/casters.w
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { fanSectors, ribPoint, wingAt } from '../src/engine/world/glider.ts';
-import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 
 const rng = createRng(11);
 const point = (): Vec3 => [430 + rng() * 4, rng() * 4, rng() * 4];
@@ -48,7 +47,7 @@ test('a sanctuary that is not there casts no shade, and a crowd too large to pac
 
 test('grass never stores the shadow of a moving body, and looks for it every frame', () => {
   const readsBodies = /casters\.(groups|capsules)/;
-  for (const layout of ALL_GRASS.map(layoutOf)) {
+  for (const layout of GRASS_LAYERS.map(layoutOf)) {
     assert.doesNotMatch(grassScatterWgsl(firstPlan(1), layout), readsBodies);
     assert.match(grassDrawWgsl(firstPlan(1), layout), readsBodies);
   }

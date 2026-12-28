@@ -62,7 +62,7 @@ import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { type GrassLayer, type GrassLayout, layoutOf } from '../src/engine/world/grass-field.ts';
-import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
+import { GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
@@ -281,7 +281,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   glass: GLASS_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
-  ...Object.fromEntries(ALL_GRASS.flatMap((layer) => [
+  ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
     [`grass scatter ${layer.name}`, grassScatterWgsl(plan, laid(plan, layer))],
     [`grass ${layer.name}`, grassDrawWgsl(plan, laid(plan, layer))],
   ])),

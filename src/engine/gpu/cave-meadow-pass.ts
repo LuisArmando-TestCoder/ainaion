@@ -3,7 +3,8 @@ import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { type CaveMeadow, CAVE_MEADOW } from '../mesh/cave/cave-meadow.ts';
 import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
+import { lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { CAVE_GRASS_WGSL, ROOTS_FRAME, ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -26,14 +27,15 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
   const tuftLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 5, resource: world.wind }] });
   const module = device.createShaderModule({ label, code: CAVE_GRASS_WGSL });
-  const grass = renderPipeline(device, {
+  const lawnOf = (LAWN_SEGMENTS: LawnSegments): Late<GPURenderPipeline> => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, tuftLayout] }),
-    vertex: { module, entryPoint: 'grassVertex' },
+    vertex: { module, entryPoint: 'grassVertex', constants: { LAWN_SEGMENTS } },
     fragment: { module, entryPoint: 'grassFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
   let shown: { readonly tufts: GPUBindGroup; readonly beds: CaveMeadow['beds'] } | undefined;
   return {
     fill: ({ tufts, beds }) => {
@@ -49,16 +51,15 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
     },
     draw: (pass, eye, isShown) => {
       if (!shown) return 0;
-      const { blades, seen, whole } = ROOTS_LOOK.grass;
-      pass.setPipeline(grass.now);
       pass.setBindGroup(0, own);
       pass.setBindGroup(1, shown.tufts);
       let triangles = 0;
       for (const { centre, radius, first, tufts } of shown.beds) {
-        if (!isShown(centre, radius, seen)) continue;
-        const kept = Math.ceil(tufts * Math.min(1, (whole / Math.max(distanceBetween(centre, eye) - radius, 0.1) + 0.06) * 1.35));
-        pass.draw(blades * 6, kept, 0, first);
-        triangles += blades * 2 * kept;
+        if (!isShown(centre, radius, ROOTS_LOOK.grass.seen)) continue;
+        const drawn = lawnDrawn(tufts, distanceBetween(centre, eye) - radius);
+        pass.setPipeline(grass[drawn.segments].now);
+        pass.draw(drawn.corners, drawn.tufts, 0, first);
+        triangles += (drawn.corners * drawn.tufts) / 3;
       }
       return triangles;
     },

@@ -31,6 +31,7 @@ struct Biome {
   dry: f32,
   scree: f32,
   straw: f32,
+  kept: f32,
 }
 
 fn coldnessAt(up: vec3f, height: f32) -> f32 {
@@ -42,7 +43,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let up = p / radius;
   let steepness = 1.0 - dot(normal, up);
   let height = radius - PLANET_RADIUS;
-  let rocky = max(${mostOfWgsl(cover.bare, 'up')}, smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
+  let bared = ${mostOfWgsl(cover.bare, 'up')};
+  let rocky = max(bared, smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
   let dry = ${reshapedWgsl(cover.dryness, 'dryness(up * PLANET_RADIUS, SEED)', 'up')};
   let snowLine = ${reshapedWgsl(cover.cold, 'coldnessAt(up, height)', 'up')} + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
   let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + SNOW_BAND, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));
@@ -61,6 +63,7 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
     dry,
     smoothstep(SNOW_LATITUDE - ${f(B.screeBand)}, SNOW_LATITUDE + ${f(B.snowBand * 0.5)}, snowLine),
     4.0 * green * (1.0 - green),
+    ${recipe.stripes ? 'salt' : 'max(salt, bared)'},
   );
 }
 

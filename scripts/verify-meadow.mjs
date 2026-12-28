@@ -41,6 +41,10 @@ const SIGHTS = {
   'first-night': { ...FAR_BANDS, isNight: true, ...ON_HILLSIDES },
   'dune-aside': { ...LOOKING_DOWN, fromComb: Math.PI / 2, land: 'first dunes', isOpenGround: true },
   'dune-far': { ...FAR_BANDS, land: 'first dunes', isFarJudged: false, isOpenGround: true },
+  'snow-aside': { ...LOOKING_DOWN, fromComb: Math.PI / 2, land: 'first snow', isOpenGround: true },
+  'snow-far': { ...FAR_BANDS, land: 'first snow', isFarJudged: false, isOpenGround: true },
+  'tundra-aside': { ...LOOKING_DOWN, fromComb: Math.PI / 2, land: 'first tundra', isOpenGround: true },
+  'tundra-far': { ...FAR_BANDS, land: 'first tundra', isFarJudged: false, isOpenGround: true },
   ray: { metresUp: 1.6, turn: 0, pitch: -0.22, walkerAhead: 5.5, wind: 3, isUnderCanopy: true },
 };
 const SPARED = { metresUp: 2.4, pitch: -0.25, walkerAhead: 4.5, wind: 4, fromComb: 2, land: 'first meadow', countsPixels: true };

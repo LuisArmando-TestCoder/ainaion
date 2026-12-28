@@ -151,7 +151,10 @@ const noise = (x: string, y: string, z: string, salt: number): string => `gradie
 
 export function sierraWgsl(seed: number): string {
   const sierras = sierrasOf(seed);
-  const each = (call: (site: string) => string): string => sierras.map(({ up, ahead, aside, own }) => call(`Sierra(${vector(up)}, ${f(own)}, ${vector(ahead)}, ${vector(aside)})`)).join('\n');
+  const sites = sierras.map(({ up, ahead, aside, own }) => `Sierra(${vector(up)}, ${f(own)}, ${vector(ahead)}, ${vector(aside)})`).join(', ');
+  const highestOf = (most: string, reading: string): string => (sierras.length === 0 ? '' : `  for (var nth = 0u; nth < ${sierras.length}u; nth++) {
+    ${most} = max(${most}, ${reading}(SIERRA_SITES[nth], direction));
+  }`);
   return `
 struct Sierra {
   up: vec3f,
@@ -159,6 +162,7 @@ struct Sierra {
   ahead: vec3f,
   aside: vec3f,
 }
+${sierras.length === 0 ? '' : `const SIERRA_SITES = array<Sierra, ${sierras.length}>(${sites});`}
 
 fn sierraSpot(site: Sierra, direction: vec3f) -> vec3f {
   if (dot(direction, site.up) < ${f(COSINE_REACH)}) {
@@ -194,13 +198,13 @@ fn sierraBare(site: Sierra, direction: vec3f) -> f32 {
 
 fn raisedBySierras(height: f32, direction: vec3f) -> f32 {
   var rise = 0.0;
-${each((site) => `  rise = max(rise, sierraRise(${site}, direction));`)}
+${highestOf('rise', 'sierraRise')}
   return height + rise;
 }
 
 fn bareAt(direction: vec3f) -> f32 {
   var bare = 0.0;
-${each((site) => `  bare = max(bare, sierraBare(${site}, direction));`)}
+${highestOf('bare', 'sierraBare')}
   return bare;
 }
 

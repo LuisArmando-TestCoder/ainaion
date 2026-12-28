@@ -17,7 +17,7 @@ test('paths wind through the green and the sand grass for kilometres', () => {
   assert.ok(paths.reduce((sum, path) => sum + path.metres, 0) > 8000);
   assert.ok(points.filter((up) => landAt(up).meadow > 0.7).length > 300);
   const onSand = points.filter((up) => landAt(up).sand > 0.7);
-  assert.ok(onSand.filter((up) => sandGrassAt(up, WORLD_SEED) > 0.5).length > onSand.length * 0.5, 'paths prefer the sand grass');
+  assert.ok(onSand.filter((up) => sandGrassAt(up, WORLD_SEED, PLANET.radius) > 0.5).length > onSand.length * 0.5, 'paths prefer the sand grass');
 });
 
 test('no path touches a rock, a garden, a sanctuary or water', () => {
@@ -49,7 +49,7 @@ test('the sand is partly thick grass and partly bare, with little in between', (
     const height = 1 - (2 * index + 1) / 12000;
     const ring = Math.sqrt(1 - height * height);
     return [ring * Math.cos(index * 2.39996), height, ring * Math.sin(index * 2.39996)];
-  }).filter((up) => landAt(up).sand > 0.8).map((up) => sandGrassAt(up, WORLD_SEED));
+  }).filter((up) => landAt(up).sand > 0.8).map((up) => sandGrassAt(up, WORLD_SEED, PLANET.radius));
   const thick = shares.filter((share) => share > 0.9).length / shares.length;
   const bare = shares.filter((share) => share < 0.02).length / shares.length;
   assert.ok(thick > 0.2 && thick < 0.5, `thick ${thick}`);

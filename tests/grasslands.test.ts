@@ -59,7 +59,7 @@ test('the turf of every planet stays closed when the picture saves work', () => 
 test('where grass grows the floor has its colour, by the rule of the engine and not by the care of a biome', () => {
   const [from, full] = TURF.rootsIn;
   assert.ok(from > 0.5);
-  for (const one of [plan, first]) assert.match(grassScatterWgsl(one, layout), new RegExp(`smoothstep\\(${from}, ${full}, biome\\.meadow\\) \\* bladesOn\\(`));
+  for (const one of [plan, first]) assert.match(grassScatterWgsl(one, layout), new RegExp(`smoothstep\\(${from}, ${full}, turf\\) \\* bladesOn\\(`));
 });
 
 test('a planet chooses whether dry ground turns to straw and whether a path keeps its grass', () => {

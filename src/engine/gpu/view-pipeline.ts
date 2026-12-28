@@ -1,7 +1,6 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
 import { dot, normalize, type Vec3 } from '../math/vec3.ts';
 import type { Patient } from '../math/patience.ts';
-import { ALL_GRASS } from '../world/sand-grass.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
@@ -131,7 +130,7 @@ export interface ScenePasses {
 }
 
 export interface LevelParts {
-  readonly grass: (layer: (typeof ALL_GRASS)[number]) => GrassPass;
+  readonly grass: (layer: (typeof GRASS_LAYERS)[number]) => GrassPass;
   readonly flowers: () => GrassPass;
   readonly wildflowers: readonly (() => GrassPass)[];
   readonly landmarks: () => GrassPass;
@@ -210,7 +209,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       }
       return built;
     };
-    const blades = yield* plants([...ALL_GRASS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers, parts.landmarks]);
+    const blades = yield* plants([...GRASS_LAYERS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers, parts.landmarks]);
     const solids = part('grass blades', parts.solids);
     yield;
     const winged = yield* plants([parts.fireflies, parts.sunwings]);

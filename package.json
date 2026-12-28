@@ -22,6 +22,7 @@
     "verify:classroom": "node scripts/verify-classroom.mjs",
     "verify:laboratory": "node scripts/build-laboratory.mjs && node scripts/verify-laboratory-layout.mjs && node scripts/verify-laboratory.mjs",
     "verify:meadow": "node scripts/verify-meadow.mjs",
+    "verify:lawn": "node scripts/verify-lawn.mjs",
     "verify:ship": "node scripts/verify-ship.mjs",
     "verify:pictures": "node scripts/verify-pictures.mjs",
     "pictures": "node scripts/show-pictures.mjs",
