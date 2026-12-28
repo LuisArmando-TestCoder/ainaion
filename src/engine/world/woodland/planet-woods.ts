@@ -16,6 +16,7 @@ import { FULL_TURN } from '../turns.ts';
 import { layerAt, shareBeside } from '../vegetation-layers.ts';
 import { OLD_TREE } from './biomes.ts';
 import { CROWN_ROOM } from './crown-room.ts';
+import { createFarWoods, FAR_WOODS, type FarWoods } from './far-woods.ts';
 import { frontierAt } from './frontier.ts';
 import { GROUND_MAP } from '../ground-map.ts';
 import { countryAt, HABITAT, HABITATS, type Sowing, type WoodName } from './habitats.ts';
@@ -71,6 +72,7 @@ export interface PlanetWoods {
   readonly growthWanted: (up: Vec3) => Patient<void> | undefined;
   readonly growAhead: (up: Vec3) => Patient<void>;
   readonly thickness: (up: Vec3) => number;
+  readonly far: FarWoods;
   readonly trunkAt: (up: Vec3) => WoodPlant | undefined;
   readonly trunkWithin: (up: Vec3, metres: number) => WoodPlant | undefined;
   readonly topAt: (up: Vec3) => number;
@@ -258,6 +260,8 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   const openAt = (up: Vec3): number => woodsOpen?.measure(up, seed) ?? 1;
 
   const thickness = (up: Vec3): number => (wooded.length === 0 ? 0 : wooded.reduce((most, wood) => Math.max(most, shareOf(wood, up).share), 0) * greenAt(up) * openAt(up));
+
+  const far = createFarWoods({ seed, radius, wooded, ruleOf: (wood, kind) => biomes[wood]!.elements[kind], shareOf: (wood, up) => shareOf(wood, up).share, layeredAt: (kind, up) => pairs.reduce((share, pair) => share * shareBeside(pair, kind, layerAt(pair, up, radius, seed)), 1), opennessAt: (up) => greenAt(up) * openAt(up), trailMetres: toTrail, groundAt: (up) => surfaceRadius(planet, up) });
 
   function* surveyed(plot: number, present: readonly WoodName[], trunks: readonly Hopeful[], { fullAt, smallest, surveyed: squares }: Arrival): Patient<Survey> {
     const cell = cells.get(plot)!;
@@ -496,15 +500,28 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     }
   }
 
-  const growAhead = (up: Vec3): Patient<void> => growWithin(up, WOODS.reach, () => wooded.length > 0);
+  const growAhead = function* (up: Vec3): Patient<void> {
+    yield* far.growAround(up, () => wooded.length > 0);
+    yield* growWithin(up, WOODS.reach, () => wooded.length > 0);
+  };
 
   let centre: Vec3 | undefined;
+  let farCentre: Vec3 | undefined;
+  function* growOutward(up: Vec3): Patient<void> {
+    const isWanted = (): boolean => centre === up;
+    if (!farCentre || apartBy(farCentre, up) * radius > FAR_WOODS.tendsAfter) {
+      yield* far.growAround(up, isWanted);
+      if (!isWanted()) return;
+      farCentre = up;
+    }
+    yield* growWithin(up, WOODS.reach, isWanted);
+  }
   const growthWanted = (up: Vec3): Patient<void> | undefined => {
     const walked = centre ? apartBy(centre, up) * radius : Infinity;
     if (wooded.length === 0 || walked < WOODS.tendsAfter) return undefined;
     centre = up;
     if (walked > WOODS.jumps) hurried(growWithin(up, WOODS.readyWithin, () => true));
-    return growWithin(up, WOODS.reach, () => centre === up);
+    return growOutward(up);
   };
 
   return {
@@ -520,6 +537,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     trailMetres,
     wayMetres,
     thickness,
+    far,
     trunkAt,
     trunkWithin,
     topAt: (up) => {

@@ -25,6 +25,7 @@ const PLACES = {
   planks: { bridge: ['planks'], back: 4, up: 1.5, looksUp: 0.8 },
   fortress: { bridge: ['fortress'], back: 42, up: 7, looksUp: 9 },
   lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
+  hills: { wood: 'autumn crown', wanted: 34, up: 45, looksUp: 42.5 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
 const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1'] = process.argv.slice(2);

@@ -104,6 +104,7 @@ import { HALL_VEILS_WGSL } from '../src/engine/gpu/shaders/hall-veils.wgsl.ts';
 import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
+import { farWoodsWgsl } from '../src/engine/gpu/shaders/far-woods.wgsl.ts';
 import { fallMistWgsl } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { motesWgsl } from '../src/engine/gpu/shaders/motes.wgsl.ts';
 import { goldenMistWgsl } from '../src/engine/gpu/shaders/golden-mist.wgsl.ts';
@@ -224,6 +225,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'whale nebula': whaleNebulaWgsl(plan),
   sanctuary: sanctuaryWgsl(plan),
   forest: forestDrawWgsl(plan),
+  'far woods': farWoodsWgsl(plan),
   woods: woodDrawWgsl(plan),
   'woods state': woodStateWgsl(plan),
   'woods cast': WOOD_CAST_WGSL,

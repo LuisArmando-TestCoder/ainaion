@@ -10,3 +10,15 @@ test('no shader names anything with a word that WGSL keeps for itself', () => {
     assert.deepEqual(named.filter((name) => RESERVED.has(name)), [], shader);
   }
 });
+
+const TYPES = /^(?:array|atomic|bool|f32|i32|u32|vec[234][fiu]?|mat[234]x[234]f?|ptr|if|for|while|switch|return|loop|else)$/;
+const BUILTIN = new Set('abs acos acosh all any arrayLength asin asinh atan atan2 atomicAdd atomicLoad atomicMax atomicMin atomicStore atomicSub bitcast ceil clamp cos cosh cross degrees determinant distance dot dpdx dpdxCoarse dpdxFine dpdy dpdyCoarse dpdyFine exp exp2 faceForward floor fma fract fwidth fwidthCoarse fwidthFine inverseSqrt length log log2 max min mix modf normalize pack2x16float pack4x8snorm pack4x8unorm pow radians reflect refract round saturate select sign sin sinh smoothstep sqrt step tan tanh textureDimensions textureGather textureLoad textureNumLayers textureNumLevels textureSample textureSampleBaseClampToEdge textureSampleCompare textureSampleCompareLevel textureSampleGrad textureSampleLevel textureStore transpose trunc unpack2x16float unpack4x8snorm unpack4x8unorm workgroupBarrier storageBarrier countOneBits firstLeadingBit firstTrailingBit extractBits insertBits reverseBits'.split(' '));
+
+test('no shader calls a function that nobody has written', () => {
+  for (const [shader, code] of Object.entries(SHADERS)) {
+    const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*|@\w+(?:\([^)]*\))?/g, ' ');
+    const written = new Set([...bare.matchAll(/\b(?:fn|struct|alias)\s+(\w+)/g)].map((match) => match[1]!));
+    const called = new Set([...bare.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((match) => match[1]!));
+    assert.deepEqual([...called].filter((name) => !written.has(name) && !BUILTIN.has(name) && !TYPES.test(name)), [], `${shader}`);
+  }
+});

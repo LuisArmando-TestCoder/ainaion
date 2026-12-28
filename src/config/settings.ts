@@ -119,6 +119,8 @@ import {
   GROWN_BODIES,
   WAYSIDE,
 } from '../engine/world/woodland/wayside.ts';
+import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
+import { FAR_WOODS_LOOK } from '../engine/gpu/shaders/far-woods.wgsl.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
 import { COAST_SEEN } from '../engine/world/woodland/coast-seen.ts';
 import { WOOD_MIST } from '../engine/gpu/shaders/wood-mist.wgsl.ts';
@@ -1768,6 +1770,8 @@ export const SETTINGS = {
     ECOLOGY,
     FALLEN_OAK,
     FALLING,
+    FAR_WOODS,
+    FAR_WOODS_LOOK,
     FLORA,
     FOREST_DENSITY,
     FOREST_DRESS,

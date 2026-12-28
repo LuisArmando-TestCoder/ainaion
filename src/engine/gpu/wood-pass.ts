@@ -1,11 +1,12 @@
 /** @central Draws the woods of a planet whose recipe has `biomes`: the shelf holds the body of every kind once, the pass sorts what each view sees, and the shade caster draws the same plants into the shade pictures beside trees and rocks. The woods near the eye are sown a little at a time in `tend`, so no picture waits for a forest. */
 import { SOLID_FLOATS } from '../mesh/woodland/parts.ts';
-import { type WoodModels, woodModelsPatiently } from '../mesh/woodland/models.ts';
+import { meanPaintOf, type WoodModels, woodModelsPatiently } from '../mesh/woodland/models.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import type { Patient } from '../math/patience.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { type PlanetWoods, type Storey, type WoodPlot, WOODS } from '../world/woodland/index.ts';
+import { createFarWoodsPainter, farPaintsOf, type FarPaints } from './far-woods-painter.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -31,7 +32,7 @@ const FLOAT = 4;
 
 export interface WoodShelf {
   readonly fill: () => Patient<void>;
-  readonly held: () => { readonly models: WoodModels['models']; readonly leaves: GPUBuffer; readonly corners: GPUBuffer; readonly triangles: GPUBuffer } | undefined;
+  readonly held: () => { readonly models: WoodModels['models']; readonly leaves: GPUBuffer; readonly corners: GPUBuffer; readonly triangles: GPUBuffer; readonly farPaints: FarPaints } | undefined;
 }
 
 export interface WoodPass {
@@ -56,7 +57,8 @@ export function createWoodShelf(device: GPUDevice): WoodShelf {
     held: () => held,
     fill: function* () {
       const { models, leaves, corners, triangles } = yield* woodModelsPatiently();
-      held = { models, leaves: laid('wood leaves', leaves, GPUBufferUsage.STORAGE), corners: laid('wood corners', corners, GPUBufferUsage.VERTEX), triangles: laid('wood triangles', triangles, GPUBufferUsage.INDEX) };
+      const farPaints = farPaintsOf((kind) => meanPaintOf({ models, leaves }, kind));
+      held = { models, leaves: laid('wood leaves', leaves, GPUBufferUsage.STORAGE), corners: laid('wood corners', corners, GPUBufferUsage.VERTEX), triangles: laid('wood triangles', triangles, GPUBufferUsage.INDEX), farPaints };
     },
   };
 }
@@ -104,12 +106,14 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
   const counted = device.createBuffer({ label: 'wood count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const far = createFarWoodsPainter(device, world, plan, woods);
   let runs: readonly WoodRun[] = [];
   let groups: { readonly stirred: GPUBindGroup; readonly drawn: GPUBindGroup } | undefined;
   return {
     sort: ({ camera, viewProjection, detail }) => {
       const held = shelf.held();
       runs = held ? lists.sort(plotsGrown(woods, 'standing', camera, WOODS.reach.standing), plotsGrown(woods, 'low', camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail }, held.models) : [];
+      if (held) far.sort(camera, sidePlanes(viewProjection), held.farPaints);
       if (!held || runs.length === 0) return;
       const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);
       const rims = crowns.atLeast(lists.crowns().byteLength);
@@ -130,10 +134,12 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
     },
     draw: (pass) => {
       const held = shelf.held();
-      if (runs.length === 0 || !groups || !held) return 0;
+      if (!held) return 0;
+      const groves = far.draw(pass);
+      if (runs.length === 0 || !groups) return groves;
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groups.drawn);
-      return drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
+      return groves + drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
     },
   };
 }

@@ -98,6 +98,7 @@ function joined<Data extends Float32Array | Uint32Array>(pieces: readonly Data[]
 }
 
 const LONG_AT = 3;
+const PAINT_AT = 12;
 
 function longestOf(leaves: Float32Array): number {
   let most = 0;
@@ -106,6 +107,15 @@ function longestOf(leaves: Float32Array): number {
 }
 
 const lengthOf = (pieces: readonly { readonly length: number }[]): number => pieces.reduce((sum, { length }) => sum + length, 0);
+
+export function meanPaintOf({ models, leaves }: Pick<WoodModels, 'models' | 'leaves'>, kind: WoodKind): Vec3 {
+  const first = modelOf(kind, 0);
+  const from = models[first]!.firstLeaf;
+  const count = models.slice(first, first + WOOD_MODELS.variants).reduce((sum, model) => sum + model.leaves, 0);
+  const sums: [number, number, number] = [0, 0, 0];
+  for (let leaf = from; leaf < from + count; leaf++) for (const hue of [0, 1, 2] as const) sums[hue] += leaves[leaf * LEAF_FLOATS + PAINT_AT + hue]!;
+  return [sums[0] / count, sums[1] / count, sums[2] / count];
+}
 
 export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {

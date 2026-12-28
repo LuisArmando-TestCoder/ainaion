@@ -18,3 +18,4 @@ export * from './thicket.ts';
 export * from './grounds.ts';
 export * from './fallen-oak.ts';
 export * from './wayside.ts';
+export * from './far-woods.ts';
