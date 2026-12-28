@@ -5,6 +5,7 @@ import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
+import { MOUTH } from '../../world/roots/rift-mouth.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { FAR_PLAIN, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
@@ -94,7 +95,7 @@ export const ROOTS_LOOK = {
   jove: VOLUNA_SKY,
   carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
   underground: { day: 1.5 },
-  fromAbove: { risen: [GORGE.rim + 5, GORGE.rim + 120], thins: 0.7, lip: [-2, 8], farLand: [140, 320] },
+  fromAbove: { risen: [GORGE.rim + 5, GORGE.rim + 120], thins: 0.7, lip: [-2, 8], plainFrom: [MOUTH.lip, 3 * MOUTH.lip], farLand: [140, 320] },
   lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
   grass: { tall: 0.52, wide: 0.0125, widens: 0.13, blades: 18, seen: 80, whole: 7, ownLean: [0.15, 0.45], slims: 0.76, slimsWithin: [2, 6], mistFrom: [0.12, 0.5, 0.77] },
@@ -1064,7 +1065,9 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     if (isBeyondLand) {
       toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
     }
-    toPlain *= (1.0 - shines) * isOpened * step(0.0, offMouth(local.xz));
+    let off = offMouth(local.xz);
+    let offLip = mix(step(0.0, off), smoothstep(${ROOTS_LOOK.fromAbove.plainFrom.map(f).join(', ')}, off), min(closes * 8.0, 1.0));
+    toPlain *= (1.0 - shines) * isOpened * offLip;
     cloudsTo = select(0.0, metres, aloft < 1.0);
   }
   var clouds = vec4f(0.0, 0.0, 0.0, 1.0);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SEEN_UNTIL, volunaAt } from '../src/engine/world/index.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';
+import { ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { crossesAt, crossingRoots, MOUTH, offMouth } from '../src/engine/world/roots/rift-mouth.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { LAND_CLOSES } from '../src/engine/world/roots/surface-light.ts';
@@ -37,4 +38,9 @@ test('stone is left to the land only where the look itself passes through that l
 
 test('the paint of the mouth ends before the land fades in over the lip, so the lip is never coloured like haze', () => {
   assert.ok(MOUTH.painted[1] <= MOUTH.lip - LAND_CLOSES.fadesOver / MOUTH.steep);
+});
+
+test('the far plain is not painted over stone of the lip once the land closes there, so no pale line is left between them', () => {
+  assert.ok(ROOTS_LOOK.fromAbove.plainFrom[0] >= MOUTH.lip);
+  assert.match(SHADERS['closing root mist']!, /toPlain \*= \(1\.0 - shines\) \* isOpened \* offLip;/);
 });
