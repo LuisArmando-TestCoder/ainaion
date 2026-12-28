@@ -57,11 +57,18 @@ test('the shade of the clouds is drawn again only once the sun or the clouds hav
   assert.equal(hasSkyMoved(sky, { ...sky, sun: normalize([HIGH_SUN[0] + 0.1, HIGH_SUN[1], HIGH_SUN[2]]) }), true);
 });
 
+test('the shade of the clouds is drawn for as long as the sun can glint on water, long after the ground stops reading it', () => {
+  const at = (height: number) => shadeLens(GROUND, [0, 422, 5], [Math.sqrt(1 - height ** 2), height, 0]);
+  for (const height of [-0.05, 0, 0.03]) assert.deepEqual([at(height).areCloudsDrawn, at(height).cloudsHeld], [true, 0]);
+  assert.equal(at(-0.3).areCloudsDrawn, false);
+});
+
 test('where nobody draws the maps of passing shade, no shade is read from them', () => {
   const lens = shadeLens(GROUND, [0, 422, 5], HIGH_SUN);
   const plain = withoutPassingShade(lens);
   assert.ok(lens.cloudsHeld > 0 && lens.meadow[3] > 0);
   assert.deepEqual([plain.cloudsHeld, plain.meadow[3]], [0, 0]);
   assert.deepEqual([plain.right, plain.over, plain.meadow.slice(0, 3)], [lens.right, lens.over, lens.meadow.slice(0, 3)]);
+  assert.deepEqual([lens.areCloudsDrawn, plain.areCloudsDrawn], [true, false]);
   assert.match(readFileSync('src/engine/gpu/renderer.ts', 'utf8'), /const shade = among \? withoutPassingShade\(/);
 });

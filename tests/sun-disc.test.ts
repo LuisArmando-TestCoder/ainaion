@@ -35,3 +35,11 @@ test('every sky says how much passes its clouds, and every picture of the sky hi
     for (const look of looks) assert.match(look, /shownSun|sky\.pastClouds/, name);
   }
 });
+
+test('the glint of the sun on water goes out behind a cloud by the same rule as its disc', () => {
+  for (const name of ['composite', 'cloudscape composite']) {
+    const glints = SHADERS[name]!.split('\n').filter((line) => line.includes('let glint = '));
+    assert.ok(glints.length > 0 && glints.every((line) => line.includes('sunPastClouds(p)')), name);
+    assert.match(SHADERS[name]!, /return past \* sunShown\(1\.0, past\);/, name);
+  }
+});

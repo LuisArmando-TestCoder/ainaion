@@ -18,9 +18,11 @@ import { f, vec3 } from './wgsl-values.ts';
 import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { surfWgsl } from './surf.wgsl.ts';
 import { SURF } from '../../world/surf.ts';
+import { SUN_PAST_CLOUDS_WGSL } from './passing-shade.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
+export const CLOUD_SHADE_BINDING = 14;
 const EVENING_LEAVES_WITHIN = 120;
 
 const THIN_CLOUDS_WGSL = `
@@ -189,9 +191,11 @@ ${eveningOver(plan)}
 @group(0) @binding(9) var glow: texture_2d<f32>;
 @group(0) @binding(10) var occlusion: texture_2d<f32>;
 @group(0) @binding(11) var spaceLayer: texture_2d<f32>;
+@group(0) @binding(${CLOUD_SHADE_BINDING}) var cloudShadeMap: texture_2d<f32>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${heavensWgsl(plan)}
+${SUN_PAST_CLOUDS_WGSL}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
 ${RINGS_WGSL}
@@ -427,7 +431,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let fresnel = 0.02 + 0.98 * pow(max(1.0 - facing, 0.0), 5.0);
   let mirrored = reflect(direction, n);
   let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
-  let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0;
+  let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0 * sunPastClouds(p);
   let reflection = reflectedScene(p, lifted, sun) + glint + mirroredGlow(p, lifted);
 
   var water = mix(body, reflection, fresnel);

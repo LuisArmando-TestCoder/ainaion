@@ -27,6 +27,7 @@ export interface ShadeLens {
   readonly over: Vec3;
   readonly meadow: Spot;
   readonly cloudsHeld: number;
+  readonly areCloudsDrawn: boolean;
 }
 
 export function shadeLens(centre: Vec3, camera: Vec3, sun: Vec3): ShadeLens {
@@ -37,10 +38,11 @@ export function shadeLens(centre: Vec3, camera: Vec3, sun: Vec3): ShadeLens {
     ...axes,
     meadow: [...onWholeTexels(centre, axes, (2 * meadow.reach) / meadow.pixels), meadowHeld],
     cloudsHeld: clouds.strength * smoothstep(clouds.sunFrom, clouds.sunBy, height),
+    areCloudsDrawn: height > clouds.drawnFromSun,
   };
 }
 
-export const withoutPassingShade = ({ meadow: [x, y, z], ...lens }: ShadeLens): ShadeLens => ({ ...lens, meadow: [x, y, z, 0], cloudsHeld: 0 });
+export const withoutPassingShade = ({ meadow: [x, y, z], ...lens }: ShadeLens): ShadeLens => ({ ...lens, meadow: [x, y, z, 0], cloudsHeld: 0, areCloudsDrawn: false });
 
 export const castsMeadowShade = ({ centre, camera, sun }: Pick<FrameView, 'centre' | 'camera' | 'sun'>): boolean => shadeLens(centre, camera, sun).meadow[3] > 0;
 
@@ -82,7 +84,7 @@ export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise:
   });
   let drawn: Sky | undefined;
   return (encoder, sky) => {
-    if (shadeLens(sky.centre, sky.camera, sky.sun).cloudsHeld === 0 || !hasSkyMoved(drawn, sky)) return;
+    if (!shadeLens(sky.centre, sky.camera, sky.sun).areCloudsDrawn || !hasSkyMoved(drawn, sky)) return;
     drawn = { sun: sky.sun, cloudDrift: sky.cloudDrift, cloudCoverage: sky.cloudCoverage };
     const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
     pass.setPipeline(pipeline.now);

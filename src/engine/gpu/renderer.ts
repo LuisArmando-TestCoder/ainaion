@@ -203,7 +203,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
   const fog = part('fog', () => createFogPass(device, world, planet));
   yield;
-  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet, shell, giantAloft));
+  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, passing.clouds, planet, shell, giantAloft));
   yield;
   const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, planet, giantAloft));
   yield;
@@ -323,7 +323,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     const cast = shadeLens(view.centre, view.camera, view.sun);
     const shade = among ? withoutPassingShade(cast) : cast;
     put('sunRight', [...shade.right, shade.cloudsHeld]);
-    put('sunOver', [...shade.over, 0]);
+    put('sunOver', [...shade.over, shade.areCloudsDrawn ? 1 : 0]);
     put('meadowShade', shade.meadow);
     const skyLight = skyLightOver(view.camera, view.sun, planet.seed);
     put('skyToward', [...skyLight.toward, 0]);

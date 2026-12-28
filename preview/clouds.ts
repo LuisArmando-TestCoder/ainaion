@@ -1,6 +1,6 @@
 /** @central A page to look at the towering clouds outside the world. The sky, the clouds, the water and the finish are drawn by the same code as the world; only the land is missing, so the page opens fast and shows what the clouds cost by themselves. `?frozen` stops the loop, so a script can take pictures through `window.clouds`. */
 import { startFixedStepLoop } from '../src/engine/clock/index.ts';
-import { type CloudShell, compiled, type CompositePass, createAtmosphereLuts, createCaptureTexture, createCloudNoise, createCloudShellPatiently, createCompositePass, createFinishPass, createGpuContext, createOcclusionPass, createSceneTargetCache, createStopwatch, FRAME, NO_MEADOW, offsetInView, offsetLens, readTexture, type SunRays } from '../src/engine/gpu/index.ts';
+import { type CloudShadePass, type CloudShell, compiled, type CompositePass, createAtmosphereLuts, createCaptureTexture, createCloudNoise, createCloudShadePass, createCloudShellPatiently, createCompositePass, createFinishPass, createGpuContext, createOcclusionPass, createPassingShadeMaps, createSceneTargetCache, createStopwatch, FRAME, NO_MEADOW, offsetInView, offsetLens, readTexture, shadeLens, type SunRays } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, hurried, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { type Cloudscape, FIRST_HOME, firstPlan, impressionOver, OPEN_SPACE, PLANET, type PlanetPlan, RIPPLE_SLOTS, SEA_OF_CLOUDS, SEA_RADIUS, skyLightOver, SUNSET_TOWERS, WHALES } from '../src/engine/world/index.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
@@ -60,10 +60,11 @@ async function open(): Promise<void> {
   const frame = device.createBuffer({ label: 'frame', size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM });
   const [occlusion, noise, luts, whales, fog] = [createOcclusionPass(device, frame), createCloudNoise(device, SEED), createAtmosphereLuts(device), withoutWhales(device), clearAir(device)];
-  const skyWith = (clouds?: Cloudscape): { readonly shell: CloudShell | undefined; readonly composite: CompositePass } => {
+  const skyWith = (clouds?: Cloudscape): { readonly shell: CloudShell | undefined; readonly composite: CompositePass; readonly shade: CloudShadePass } => {
     const plan = planWith(clouds);
     const shell = hurried(createCloudShellPatiently(device, plan));
-    return { shell, composite: createCompositePass(device, occlusion, frame, ripples, noise, luts, whales, fog, plan, shell) };
+    const { clouds: shaded } = createPassingShadeMaps(device);
+    return { shell, composite: createCompositePass(device, occlusion, frame, ripples, noise, luts, whales, fog, shaded, plan, shell), shade: createCloudShadePass(device, frame, noise, shaded, plan, shell) };
   };
   const skies = { towers: skyWith(CLOUDSCAPES.towers), sea: skyWith(CLOUDSCAPES.sea), thin: skyWith() };
   const finish = createFinishPass(device, gpu.format);
@@ -103,16 +104,20 @@ async function open(): Promise<void> {
     put('skyAway', [...light.away, 0]);
     put('skyAcross', [...light.across, light.saturn]);
     put('groundBounce', [...light.bounce, 0]);
+    const lit = shadeLens(eye, eye, sun);
+    put('sunRight', [...lit.right, lit.cloudsHeld]);
+    put('sunOver', [...lit.over, lit.areCloudsDrawn ? 1 : 0]);
     put('mirror', [0, SEA_RADIUS, 0, 0]);
     put('clip', OPEN_SPACE);
     device.queue.writeBuffer(frame, 0, data);
-    const { shell, composite } = skies[looking.over];
+    const { shell, composite, shade } = skies[looking.over];
     const scene = targets(output.width, output.height);
     stopwatch.wind(true);
     const encoder = stopwatch.time(device.createCommandEncoder());
     encoder.beginRenderPass({ colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();
     stopwatch.part('light');
     shell?.renew(encoder, { sun, cloudDrift });
+    shade(encoder, { sun, cloudDrift, cloudCoverage: THIN_COVERAGE, centre: eye, camera: eye });
     stopwatch.part('sky');
     composite.drawSky(encoder, scene);
     stopwatch.part('rest');
