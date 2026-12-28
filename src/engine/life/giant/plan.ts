@@ -1,7 +1,9 @@
 /** @central Every knob of the two giants. `height` is the one number that says how big they are, in metres from the soles to the highest feather; the tallest mountain stands about 35 m above the sea. Lengths marked "of height" grow with it, and the walk slows down as it grows, the way a long pendulum does. */
+import { GRAVITY } from '../../gravity/pull.ts';
+
 export const GIANT = {
   height: 80,
-  gravity: 9.8,
+  gravity: GRAVITY,
   briskness: 0.06,
   stride: 0.37,
   onGround: 0.63,

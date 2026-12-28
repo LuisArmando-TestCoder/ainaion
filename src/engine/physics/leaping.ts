@@ -1,4 +1,5 @@
 /** @central The jump as work done by the legs. A jump asked for is not a jump yet: the weight first sinks, no faster than a body can drop, then the legs push it up until it has the speed of the leap, and only then the feet leave the ground. In the air nothing but gravity moves the weight. On landing the legs take the speed out of it over as much of their length as the fall needs, and stand up again, ever slower the nearer they are to rest. `centreOf` is the height of the weight above where it is on straight legs; the walker asks here and applies the answer. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { LEAPING, type LeapMotion, type LeapStage } from '../anim/leaping.ts';
 import { stanceFractionAt } from '../anim/gait.ts';
 import type { Side } from '../body/anatomy.ts';
@@ -90,11 +91,11 @@ export const isStoppedLanding = (before: Alighting, after: Alighting): boolean =
 export const isStoppedToSpring = (before: Alighting, after: Alighting): boolean => !before.blocked && before.grounded && after.blocked && !after.grounded;
 export const takesTheFall = (leap: Leaping): boolean => leap.stage === 'landing' && leap.seconds < fallTakenIn(leap);
 
-export function landingLoad(leap: Leaping, gravity: number, seconds: number): number {
+export function landingLoad(leap: Leaping, seconds: number): number {
   const taken = fallTakenIn(leap);
   if (leap.stage !== 'landing' || taken === 0) return 0;
   const felt = Math.max(0, Math.min(seconds, leap.seconds, taken - leap.seconds + seconds));
-  return ((leap.speed / taken) * felt) / seconds / gravity;
+  return ((leap.speed / taken) * felt) / seconds / GRAVITY;
 }
 
 function legsAt(phase: number, speed: number): { readonly lead: Side; readonly left: number } {

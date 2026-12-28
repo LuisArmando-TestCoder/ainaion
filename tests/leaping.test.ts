@@ -9,7 +9,8 @@ import { rotateAround, sub } from '../src/engine/math/vec3.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
 import { readPosture } from '../src/engine/body/posture-reading.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
-import { GRAVITY, PACES, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { PACES, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
 import { EAST, FLAT, ORIGIN, SPHERE_RADIUS } from './support/terrains.ts';
 
 const STEP = 1 / 60;

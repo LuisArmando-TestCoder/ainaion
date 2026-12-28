@@ -1,4 +1,4 @@
-/** @central How the great ship flies. The stick asks for turning, never for an angle: pitch, yaw and roll swell and fade, the wings bank into a turn by themselves, and the ship slides a little before it follows its nose. Near the planet the sky holds it level and carries it round the curve of the world, and the land pushes back gently long before it could be touched; far out nothing does. Lifting off and landing are smooth paths that begin with the speed the ship already has. */
+/** @central How the great ship flies. The stick asks for turning, never for an angle: pitch, yaw and roll swell and fade, the wings bank into a turn by themselves, and the ship slides a little before it follows its nose. Near the planet the sky holds it level and carries it round the curve of the world, and the land pushes back gently long before it could be touched; far out its engines no longer carry its weight, and the masses around it bend its way. Lifting off and landing are smooth paths that begin with the speed the ship already has. */
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { gapTo, type Capsule, nearestOn } from '../math/capsule.ts';
 import { facingTurn, type Pose } from '../math/pose.ts';
@@ -92,6 +92,7 @@ export interface FlightSpace {
   readonly surfaceRadius: (direction: Vec3) => number;
   readonly seaRadius: number;
   readonly rooms: readonly Capsule[];
+  readonly pullAt?: (at: Vec3) => Vec3;
 }
 
 const NOSE: Vec3 = [0, 0, 1];
@@ -217,6 +218,7 @@ function fly(craft: Craft, helm: Helm, space: FlightSpace, seconds: number): Cra
   const nose = noseOf(turned);
   const wanted = scale(nose, pace);
   let velocity = add(craft.velocity, scale(sub(wanted, craft.velocity), easing(isAway || isSlowing ? leaps.grip : SPACEFLIGHT.grip, seconds)));
+  if (space.pullAt) velocity = add(velocity, scale(space.pullAt(craft.at), (1 - near) * seconds));
 
   const groundAt = (later: number): number => {
     const direction = normalize(add(craft.at, scale(velocity, later)));

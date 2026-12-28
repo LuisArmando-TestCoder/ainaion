@@ -1,4 +1,5 @@
 /** @central The shape of a waterfall, laid in layers that each do one thing. Water leaves a lip and falls as a flattened tube, so wide and thin that it is almost a line; where that line lands, white water spreads in waves that keep its shape. The shaders in techniques/falling-water.wgsl.ts paint the flow, the pool and both mists on this same shape. */
+import { GRAVITY } from '../../gravity/pull.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Flat } from './stream.ts';
@@ -12,7 +13,7 @@ export interface Waterfall {
   readonly thick: number;
 }
 
-export const FALLING = { gravity: 9.8, frays: 0.35, swells: 2.6, narrows: 0.1, rounding: 0.55 } as const;
+export const FALLING = { gravity: GRAVITY, frays: 0.35, swells: 2.6, narrows: 0.1, rounding: 0.55 } as const;
 
 export const fallTime = (fallen: number): number => Math.sqrt((2 * Math.max(0, fallen)) / FALLING.gravity);
 

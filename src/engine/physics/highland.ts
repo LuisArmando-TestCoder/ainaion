@@ -2,7 +2,7 @@
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type BridgeGround, NO_BRIDGES } from '../world/bridges/index.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
-import { landReachesIn } from '../world/planets/voluna.ts';
+import { landReachesIn, VOLUNA_MASS } from '../world/planets/voluna.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
 import { metresInside, ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
@@ -10,7 +10,8 @@ import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Solid } from '../world/voxel-volume.ts';
 import type { Caverns, Underground } from './caverns.ts';
-import type { Ground, WalkerState } from './walker.ts';
+import { gravityOf, type Ground, type WalkerState } from './walker.ts';
+import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
 export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
@@ -153,6 +154,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
           return isHere() ? filmOver(standing?.() ?? here) : (land.sea ?? -Infinity);
         },
         under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
+        pullAt: (position) => (isHere() ? weightAt(VOLUNA_MASS, length(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         kindAt: (direction) => {
           if (isHere()) return isOnSalt(direction) ? 'rock' : 'grass';

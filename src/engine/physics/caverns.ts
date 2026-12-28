@@ -1,5 +1,5 @@
-/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
-import { normalize, scale, type Vec3 } from '../math/vec3.ts';
+/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
+import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { bookHome, isInBook } from '../world/cave/cave-book.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
 import type { Spot } from '../world/cave/cave-plan.ts';
@@ -10,7 +10,11 @@ import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/g
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Halls } from '../life/monster.ts';
-import type { Ground, WalkerState } from './walker.ts';
+import { gravityOf, type Ground, type WalkerState } from './walker.ts';
+import { weightAt } from '../gravity/pull.ts';
+import { VOLUNA_MASS } from '../world/planets/voluna.ts';
+import { planRoots } from '../world/roots/root-plan.ts';
+import { ROOT_SPACE } from '../world/roots/root-space.ts';
 
 export const CAVERN = {
   wallRises: 9,
@@ -54,6 +58,8 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const pools = cavePools(plan);
   const book = bookHome(shape);
   const isBookAt = (x: number, z: number): boolean => isInBook([x, 0, z], book) && isBookFloating();
+  const doorRadius = ROOT_SPACE.radius + planRoots().pass[1];
+  const underVoluna = (position: Vec3): number => doorRadius + length(position) - CAVE_SPACE.radius;
   let isBeneath = false;
   let waterLevel = -Infinity;
   let drips: CaveDrips | undefined;
@@ -120,6 +126,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
           return isUnder() ? levelNow() : (land.sea ?? -Infinity);
         },
         under: (direction) => (isUnder() ? { radius: beneath(direction) } : land.under(direction)),
+        pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
         kindAt: (direction) => (isUnder() ? 'rock' : (land.kindAt?.(direction) ?? 'rock')),
       };

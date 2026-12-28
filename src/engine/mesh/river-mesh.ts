@@ -1,9 +1,10 @@
 /** @central The water of the rivers as strips of triangles, cut into pieces so that only what is in view is drawn. A section lies level across the stream at every point of the net. At its spring the water ends in a half circle, as its bed does. Where a river leaps, several sheets fall one behind the other along arcs that land where the net says, a little clear of the rock, and each bulges toward the one who looks: together they are a body of water and no ribbon. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, how many metres it has fallen, how far it has already run out where the river ends, and which sheet it belongs to. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { add, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { directionIn } from '../world/rivers/index.ts';
 import type { RiverLand, RiverNet } from '../world/rivers/index.ts';
 
-export const RIVER_MESH = { across: 10, over: 1.3, piece: 20, fallSteps: 14, clearOfRock: 0.7, gravity: 9.8, floats: 14, sheets: [{ ahead: 0, wide: 1.12 }, { ahead: 0.45, wide: 0.92 }, { ahead: 0.95, wide: 0.66 }], bulges: 0.3, spring: [1, 0.92, 0.75, 0.5, 0.25] } as const;
+export const RIVER_MESH = { across: 10, over: 1.3, piece: 20, fallSteps: 14, clearOfRock: 0.7, gravity: GRAVITY, floats: 14, sheets: [{ ahead: 0, wide: 1.12 }, { ahead: 0.45, wide: 0.92 }, { ahead: 0.95, wide: 0.66 }], bulges: 0.3, spring: [1, 0.92, 0.75, 0.5, 0.25] } as const;
 
 export interface RiverPiece {
   readonly middle: Vec3;

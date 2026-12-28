@@ -51,7 +51,7 @@ The engine knows no planet by name. A planet is one file of code in `src/engine/
 - `landforms` is a list of functions laid over the wild ground, in the order in which they are written. `cover` holds lists for bare rock, dryness, cold and salt.
 - Each function is a `twin(name, measure, wgsl)`: `measure` for walking, `wgsl` for drawing. A form only one planet has lives beside that planet's recipe, and no other planet loads it.
 - `openings` lists places where the ground is not drawn, because something else is shown through it. `isOpenAt` asks the same for walking. `stripes` and `hasGardens` are paint that only some planets have.
-- `mechanics` says how things fall. `planetGround` hands gravity, sea level and size to whatever moves.
+- `mechanics` says how strongly the planet pulls at its ground; its mass follows from that. `planetGround` hands the pull at every place, sea level and size to whatever moves.
 
 `buildPlanet(seed, recipe)` grows the planet, and every pass and shader takes a `PlanetPlan` (`{ recipe, seed }`). To make a new planet, write its recipe and give it to `buildPlanet`; `tests/support/strange-planet.ts` is a small whole one.
 
@@ -206,12 +206,23 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `npm run shot:book -- <folder> carried,opened,turned` plays it all with a real keyboard and takes pictures. It fails if the book is not where the keys should have brought it.
 - Tests: `tests/book-carrying` measures the fingers against the edge of the page, the joints against what a person can do, and the book against the body.
 
+## Gravity
+
+There is one law of gravity, in `src/engine/gravity/pull.ts`, for every planet and for space. A body is a `Mass`: a place, a radius and kilograms.
+
+- Outside a body the pull weakens with the square of the distance. Inside, it fades evenly towards the centre, so one jumps higher the deeper one stands. `AT_THE_CORE.lightest` is the least the being ever weighs, a tenth of its weight on the ground, so every jump ends.
+- `src/engine/world/masses.ts` holds the bodies: `planetMass(recipe)`, the moon as dense as its planet, and Saturn as heavy as its planet's orbit asks. A new body in space needs one more `Mass` in `massesAround`.
+- Whatever falls at a place asks `gravityOf(ground, position)`. A ground that hangs in a space of its own, as the caves do, gives the pull of the depth it stands for in `pullAt`. A tunnel through a planet needs nothing: the pull follows the distance from the centre.
+- `pullInSpace(planet, at, seconds)` is the pull as an arrow for anything that flies in space. The great ship feels it once it is far enough out that its engines no longer carry its weight.
+- Falls of water, waves and cloth that are only looked at take `GRAVITY`, the pull on the ground.
+- The lint rule `ainaion/one-gravity` refuses a pull written by hand. `tests/gravity.test.ts` holds the law, the caves, the core and space.
+
 ## Classroom
 
 The menu's Classroom opens a lesson in the world, in the order of Susan Fowler's guide to learning physics. The learner's number is the experiment: what they type is what happens, and the card only says what the world showed.
 
 - `src/app/classroom/first-lesson.ts` holds the questions. To add one, add an entry to `QUESTIONS` and a step to `#lesson` in the page; `tests/classroom.test.ts` then demands that it can be answered from the numbers on its own card.
-- `src/engine/physics/thrown-stone.ts` moves the stone. Its gravity weakens with the square of the distance from the middle of the world and is 9.8 at the sea. The being and everything that walks keep a constant 9.8.
+- `src/engine/physics/thrown-stone.ts` moves the stone. It falls by the same law as everything else (see Gravity).
 - `src/engine/gpu/trace-pass.ts` draws paths and lights in the world, for any lesson.
 - `npm run verify:classroom` takes the lesson with a real keyboard and mouse, and checks that the card fits phones.
 

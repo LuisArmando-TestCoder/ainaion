@@ -1,8 +1,9 @@
 /** @central Lets one cloth fall to rest: points joined by threads that do not stretch, threads across the squares that resist shear, and longer ones that resist folding, moved by Verlet steps under gravity with a little air to slow them. The cloth is pinned in pleats on a rod under the ceiling and on a rod on the wall, and falls freely against the wall below. It runs once, while the world is built; in the world the cloths only keep the shape found here. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { createRng } from '../rng/index.ts';
 import { type Cut, type Drape, HANGINGS } from '../world/hangings.ts';
 
-export const DRAPE = { stepSeconds: 1 / 120, steps: 620, passes: 16, gravity: 9.8, keeps: 0.972, shear: 0.35, bend: 0.12, ruffled: 0.012 } as const;
+export const DRAPE = { stepSeconds: 1 / 120, steps: 620, passes: 16, gravity: GRAVITY, keeps: 0.972, shear: 0.35, bend: 0.12, ruffled: 0.012 } as const;
 
 export function drapeCloth({ reach, drop, own }: Cut): Drape {
   const { across, spacing, wide, gathered, pleats, pleatDeep, slack, tail } = HANGINGS;

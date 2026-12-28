@@ -7,7 +7,8 @@ import { normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { carriedWalker } from '../src/engine/physics/gateway.ts';
 import { ledgeMoveFor, ledgePoint, leapFor, PARKOUR } from '../src/engine/physics/parkour.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
-import { createWalker, GRAVITY, PACES, STEP_UP, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { createWalker, PACES, STEP_UP, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
 const RADIUS = 100;

@@ -6,6 +6,7 @@ import {
   LEG_SPRING,
   SPRING_CUSHION,
 } from '../engine/anim/joint-springs.ts';
+import { AT_THE_CORE } from '../engine/gravity/pull.ts';
 import { CABIN } from '../app/ship-cabin.ts';
 import { SHIP_BOARDING } from '../app/ship-boarding.ts';
 import { INTO_THE_SHIP } from '../app/ship-passage.ts';
@@ -1198,6 +1199,7 @@ export const SETTINGS = {
     FIRST_PLANET_BEFORE_THE_MOUNT,
   },
   world: {
+    AT_THE_CORE,
     AURORA,
     AURORA_LINES,
     AURORA_STORM,

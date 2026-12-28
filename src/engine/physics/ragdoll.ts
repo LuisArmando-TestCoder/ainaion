@@ -152,7 +152,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
   const h = seconds / RAGDOLL.substeps;
   const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
   const keep = Math.exp(-RAGDOLL.damping * h);
-  const gravity = gravityOf(room.ground);
+  const gravity = gravityOf(room.ground, start.pelvis);
   let pose: MutablePose = mapJoints((joint) => state.pose[joint]);
   let velocity: MutablePose = mapJoints((joint) => state.velocity[joint]);
   const placeOf = Object.fromEntries(JOINTS.map((joint) => [joint, placedAloft(room.ground)])) as Record<Joint, Place>;

@@ -1,4 +1,6 @@
 /** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. They part over the roots, whose own mist settles under them, and fray as they near it. */
+import { GRAVITY } from '../../gravity/pull.ts';
+import { planetMass } from '../masses.ts';
 import { clearingsIn } from '../clearings.ts';
 import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { CliffRock } from '../cliff-rock.ts';
@@ -8,7 +10,7 @@ import type { Cloudscape } from '../cloudscape.ts';
 import type { GroundTone, MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
-import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
+import { heightOf, type Mechanics, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { riversIn, type RiverLand } from '../rivers/index.ts';
 import { erodedRanges, softRanges } from '../../techniques/index.ts';
@@ -38,6 +40,8 @@ export const VOLUNA_SHAPE: PlanetShape = {
   sunGoneAt: -14,
   sunWholeFrom: -1,
 };
+
+const VOLUNA_MECHANICS: Mechanics = { gravity: GRAVITY };
 
 export const VOLUNA_TERRAIN: TerrainTable = {
   baseHeight: 9,
@@ -94,6 +98,8 @@ export const VOLUNA_TERRAIN: TerrainTable = {
   windY: 0.35,
   windZ: 0.7,
 };
+
+export const VOLUNA_MASS = planetMass({ shape: VOLUNA_SHAPE, terrain: VOLUNA_TERRAIN, mechanics: VOLUNA_MECHANICS });
 
 export const VOLUNA_COVER: BiomeTable = {
   rockSteepStart: 0.2,
@@ -502,7 +508,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     cliffs: VOLUNA_CLIFFS,
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,
-    mechanics: { gravity: 9.8 },
+    mechanics: VOLUNA_MECHANICS,
     hasGardens: false,
     isUninhabited: true,
     openings: [opening],

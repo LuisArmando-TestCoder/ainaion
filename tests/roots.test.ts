@@ -15,7 +15,8 @@ import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.t
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
-import { GRAVITY, STEP_UP } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { STEP_UP } from '../src/engine/physics/walker.ts';
 import { hoveringShare, isRooted, JUDGED, trianglesOf } from './support/hovering.ts';
 
 const shape = shapeRoots();

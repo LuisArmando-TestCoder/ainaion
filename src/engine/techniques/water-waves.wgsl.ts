@@ -1,4 +1,5 @@
 /** @central Water that moves without a single moving corner: `waveSlope` leans the normal of open water after six trains of waves, each shorter, lower and turned from the last and each dragging the next along, and lets go of those too small for a pixel. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { f } from '../math/wgsl-values.ts';
 
 export const SEA_WAVES = { count: 6, longest: 5.5, tall: 0.055, shorter: 0.62, lower: 0.6, from: 0.4, turns: 2.2, drag: 0.12 } as const;
@@ -27,7 +28,7 @@ fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
   for (var i = 0; i < ${W.count}; i++) {
     let heading = basis.east * cos(angle) + basis.north * sin(angle);
     let k = 6.2831853 / wavelength;
-    let phase = dot(at, heading) * k + seconds * sqrt(9.8 * k) * 0.55;
+    let phase = dot(at, heading) * k + seconds * sqrt(${f(GRAVITY)} * k) * 0.55;
     let crest = exp(sin(phase) - 1.0);
     let steepness = height * k * crest * cos(phase) * smoothstep(1.5, 4.0, wavelength / footprint);
     slope += heading * steepness;

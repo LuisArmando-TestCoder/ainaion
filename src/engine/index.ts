@@ -4,6 +4,7 @@ export * as body from './body/index.ts';
 export * as camera from './camera/index.ts';
 export * as clock from './clock/index.ts';
 export * as gpu from './gpu/index.ts';
+export * as gravity from './gravity/index.ts';
 export * as life from './life/index.ts';
 export * as math from './math/index.ts';
 export * as mesh from './mesh/index.ts';

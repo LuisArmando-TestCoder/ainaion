@@ -38,12 +38,12 @@ function groundInFlight(under: FootGround): FootGround {
   };
 }
 
-export function slideMotion({ skid, leap }: Pick<WalkerState, 'skid' | 'leap'>, ground: Pick<Ground, 'gravity'>): SlideMotion {
-  const gravity = gravityOf(ground);
+export function slideMotion({ position, skid, leap }: Pick<WalkerState, 'position' | 'skid' | 'leap'>, ground: Pick<Ground, 'pullAt'>): SlideMotion {
+  const gravity = gravityOf(ground, position);
   return { lead: skid.lead, dig: skid.dig, edge: skid.edge / SLIDE.grip, aside: skid.aside / gravity, ahead: skid.ahead / gravity, sunk: Math.max(0, -centreOf(leap)) };
 }
 
-export const slidingHeadTurn = (walker: WalkerState, ground: Pick<Ground, 'gravity'>): number => slidingYaw(slideMotion(walker, ground)) * SLIDING.headTurnsBack * smoothstep(0, 1, walker.slide);
+export const slidingHeadTurn = (walker: WalkerState, ground: Pick<Ground, 'pullAt'>): number => slidingYaw(slideMotion(walker, ground)) * SLIDING.headTurnsBack * smoothstep(0, 1, walker.slide);
 
 export function acrobaticsOf(walker: WalkerState): Acrobatics {
   const rising = Math.max(-1, Math.min(1, -walker.fallSpeed / PARKOUR.jump.speed));

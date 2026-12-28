@@ -6,7 +6,7 @@ import { bendingRoom, worstExcess } from '../src/engine/body/joint-limits.ts';
 import { cushioned } from '../src/engine/math/cushion.ts';
 import { compressed, RELAXED, SPRING_CUSHION, stepJointSprings, type JointSprings } from '../src/engine/anim/joint-springs.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
-import { GRAVITY } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
 import { EAST, ORIGIN, shapedTerrain } from './support/terrains.ts';
 
 const STEP = 1 / 60;

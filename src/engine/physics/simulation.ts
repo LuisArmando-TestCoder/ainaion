@@ -1,4 +1,6 @@
 /** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, or in a boat the oars, hull and rower in their place, or in the air the glider and its flyer, then wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
+import { weightAt } from '../gravity/pull.ts';
+import { planetMass } from '../world/masses.ts';
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
@@ -171,6 +173,7 @@ const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
 export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY): Ground {
+  const mass = planetMass(planet.recipe);
   const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
     let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
     for (const each of standing()) radius = radiusOnSanctuary(each, direction, radius);
@@ -186,7 +189,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
     looseAt: trodden.pressAt,
     sea: seaRadiusOf(planet),
     radius: planet.recipe.shape.radius,
-    gravity: planet.recipe.mechanics.gravity,
+    pullAt: (position) => weightAt(mass, length(position)),
     kindAt: (direction) => {
       const spot = faceSpotOf(direction);
       return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? 'rock' : groundKindAt(planet, direction);
@@ -393,7 +396,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const headwind = -stormHere * dot(storm.outward, walker.forward);
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
-    const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind, gravityOf(ground)), seconds);
+    const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind, gravityOf(ground, walker.position)), seconds);
     if (walker.hold === null && result.state.hold !== null) joining = { from: shown, hands, spent: 0, within: HANG.catchesFor, movesWith: walker.position };
     else if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state) || isStoppedToSpring(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
@@ -404,7 +407,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
     const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
-    springs = stepJointSprings(springs, landingLoad(walker.leap, gravityOf(ground), seconds), seconds);
+    springs = stepJointSprings(springs, landingLoad(walker.leap, seconds), seconds);
     const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds, springs), walker, seconds, footing, mayLookRound ? looksToward : null);
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);

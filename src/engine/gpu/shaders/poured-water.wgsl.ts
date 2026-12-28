@@ -1,8 +1,9 @@
 /** @central Water that pours off an edge, for everything that sheds it: sanctuaries that climb out of the sea and giants that lift a foot. It is a distance to the nearest water on a flat strip, worked out from `time` alone: sheets that thin, tear and bead as they speed up, and drops that swell, hang, neck and let go. `amount` says how much is left to pour, 0 to 1. For something n times larger, divide lengths by n and `time` by the root of n, and the water keeps its weight. */
+import { GRAVITY } from '../../gravity/pull.ts';
 import { FALLS } from '../../mesh/sanctuary/stone.ts';
 
 export const POURED_WATER = {
-  gravity: 9.8,
+  gravity: GRAVITY,
   sheetPerSecond: 3.4,
   threadsPerMetre: 11,
   thinsWithSpeed: 0.55,

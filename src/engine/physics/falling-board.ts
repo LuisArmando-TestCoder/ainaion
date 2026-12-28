@@ -2,7 +2,6 @@
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { undone, unitTurn } from '../math/quaternion.ts';
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { GRAVITY } from './walker.ts';
 
 export const BOARD_FALL = {
   substeps: 2,
@@ -101,7 +100,7 @@ function answered(motion: BoardMotion, half: Vec3, { arm, normal }: Contact): Bo
   return pushedAt(stopped, half, arm, scale(against, grip));
 }
 
-export function stepBoard(before: BoardMotion, half: Vec3, floorUnder: FloorUnder, seconds: number): BoardStep {
+export function stepBoard(before: BoardMotion, half: Vec3, floorUnder: FloorUnder, gravity: number, seconds: number): BoardStep {
   const h = seconds / BOARD_FALL.substeps;
   const { drag } = BOARD_FALL;
   let motion = before;
@@ -109,7 +108,7 @@ export function stepBoard(before: BoardMotion, half: Vec3, floorUnder: FloorUnde
   let isTouching = false;
   for (let substep = 0; substep < BOARD_FALL.substeps; substep++) {
     const up = normalize(motion.at);
-    motion = { ...motion, velocity: slowed(add(scale(motion.velocity, Math.exp(-drag.through * h)), scale(up, -GRAVITY * h)), BOARD_FALL.fastest), spin: slowed(scale(motion.spin, Math.exp(-drag.turning * h)), BOARD_FALL.fastestSpin) };
+    motion = { ...motion, velocity: slowed(add(scale(motion.velocity, Math.exp(-drag.through * h)), scale(up, -gravity * h)), BOARD_FALL.fastest), spin: slowed(scale(motion.spin, Math.exp(-drag.turning * h)), BOARD_FALL.fastestSpin) };
     const contacts = contactsOf(motion, half, floorUnder);
     isTouching = contacts.length > 0;
     if (isTouching) {

@@ -1,10 +1,11 @@
 /** @central How a piece of a broken ship falls: thrown by the blast, pulled down by gravity, turning over as it goes, and laid exactly where a free place was found for it. The whole fall is known the moment it begins, so its trail can be drawn from the past and its landing can never miss. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { type Pose } from '../math/pose.ts';
 import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
 import { add, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
-export const WRECK_FALL = { gravity: 9.8, briefest: 6.4, longest: 9.2, turns: [1.2, 3.4], breaksFree: 0.5, hopMetres: 0.7, hopSeconds: 0.75, hopTilt: 0.12 } as const;
+export const WRECK_FALL = { gravity: GRAVITY, briefest: 6.4, longest: 9.2, turns: [1.2, 3.4], breaksFree: 0.5, hopMetres: 0.7, hopSeconds: 0.75, hopTilt: 0.12 } as const;
 
 export interface Fall {
   readonly from: Pose;

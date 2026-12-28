@@ -6,7 +6,7 @@ import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
 import { type BoardMotion, shovedBoard, stepBoard } from './falling-board.ts';
-import { STEP_UP, type Ground, type WalkerState } from './walker.ts';
+import { gravityOf, STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
 export const TIMBER_PLAY = {
   mostAwake: 14,
@@ -335,7 +335,7 @@ export function createTimbers(work: Timberwork): Timbers {
           knocks.push({ at: board.piece.at, strength: 0.45 });
           letGo(index);
         }
-        const { motion, isStill, struck } = stepBoard(board.motion, board.piece.half, floorFor(board, land), seconds);
+        const { motion, isStill, struck } = stepBoard(board.motion, board.piece.half, floorFor(board, land), gravityOf(land, board.motion.at), seconds);
         board.motion = motion;
         if (struck > TIMBER_PLAY.quietest) knocks.push({ at: motion.at, strength: struck / TIMBER_PLAY.loudest });
         if (isStill) {

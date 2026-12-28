@@ -1,7 +1,8 @@
+import { GRAVITY } from '../gravity/pull.ts';
 import type { Lean } from '../anim/gait.ts';
 import { settleAt, stepSecondOrder, type Motion, type SecondOrder } from '../anim/second-order.ts';
 import { cross, dot, type Vec3 } from '../math/vec3.ts';
-import { GRAVITY, upOf, type WalkerState } from './walker.ts';
+import { upOf, type WalkerState } from './walker.ts';
 
 export const LEAN_MOTION: Motion = { frequency: 1.3, damping: 0.5, response: 1.6 };
 export const BANK_MOTION: Motion = { frequency: 0.9, damping: 1, response: 0 };

@@ -2,6 +2,7 @@ import tseslint from 'typescript-eslint';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { namesInAColumn } from './lint/names-in-a-column.js';
 import { noComments } from './lint/no-comments.js';
+import { oneGravity } from './lint/one-gravity.js';
 import { oneTechnique } from './lint/one-technique.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
 import { wholeView } from './lint/whole-view.js';
@@ -48,7 +49,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'ready-before-then': readyBeforeThen } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'ready-before-then': readyBeforeThen } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -77,7 +78,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error' },
+    rules: { 'ainaion/one-technique': 'error', 'ainaion/one-gravity': 'error' },
   },
   {
     files: ['src/config/settings.ts'],
@@ -136,6 +137,7 @@ export default tseslint.config(
   layer(['src/engine/techniques/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app', 'planets'], 'A technique knows no planet: it imports only math and the noise and recipe types of world.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
+  layer(['src/engine/gravity/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'rng', 'body', 'life', 'techniques'], 'How masses pull is pure math: engine/gravity imports only math, and world says which masses there are.'),
   layer(['src/engine/matter/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life'], 'Atoms and molecules are pure physics: engine/matter imports only math and rng.'),
   layer(['src/engine/camera/**'], ['world', 'mesh', 'anim', 'physics', 'gpu', 'app', 'clock', 'rng'], 'The camera rig is pure math: the world reaches it only through an injected occluder.'),
   layer(['src/engine/music/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life', 'matter'], 'engine/music writes notes: it imports only math and rng, and the world reaches it only through what it is told in Listening.'),

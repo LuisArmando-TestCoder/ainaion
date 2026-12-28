@@ -7,7 +7,8 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { distanceBetween, length, normalize } from '../src/engine/math/vec3.ts';
 import { caught, EFFORTS, HANG, stepHold, type Hold } from '../src/engine/physics/hanging.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
-import { GRAVITY, type WalkerIntent } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { type WalkerIntent } from '../src/engine/physics/walker.ts';
 import { EAST, ORIGIN, shapedTerrain, type Local } from './support/terrains.ts';
 
 const TICK = 1 / 60;

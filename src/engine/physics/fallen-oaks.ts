@@ -1,12 +1,13 @@
 /** @central The fallen oaks as bodies. While the being is near, each one has weight: its two ends and its middle fall, drag over the ground and come to rest on whatever lies under them, a standing trunk stops it, and the stubs of its limbs keep it from rolling. It weighs tonnes, so nothing the being does moves it; it moves the being instead, out of its way and along with it. An oak that lies still, or that nobody is near, costs nothing. */
 import { add, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { endsOf, logTopAt, type Lying, lyingBetween, nearestOnLog } from '../world/woodland/fallen-oak.ts';
-import { GRAVITY, type WalkerState } from './walker.ts';
+import type { WalkerState } from './walker.ts';
 
 export const OAK_BODY = { wakesWithin: 16, sleepsBeyond: 24, mostAwake: 4, grip: 0.45, touches: 0.02, bears: 0.15, air: 0.15, still: { speed: 0.05, seconds: 0.6 }, longest: 20, asksEvery: 2, substep: 1 / 90, being: { round: 0.28, tall: 1.7 }, pushes: 3.5, probe: 0.5 } as const;
 
 export interface OakGround {
   readonly groundAt: (up: Vec3) => number;
+  readonly pullAt: (at: Vec3) => number;
   readonly isBlocked: (up: Vec3) => boolean;
 }
 
@@ -44,22 +45,23 @@ function uphillAt({ groundAt }: OakGround, up: Vec3): Vec3 {
   return add(scale(east, rises(east)), scale(north, rises(north)));
 }
 
-function draggedOver(speed: Vec3, up: Vec3, ground: OakGround, seconds: number): Vec3 {
+function draggedOver(speed: Vec3, up: Vec3, ground: OakGround, gravity: number, seconds: number): Vec3 {
   const uphill = uphillAt(ground, up);
   const [steep, flat] = [length(uphill), tangentPart(speed, up)];
-  const pulled = add(flat, scale(uphill, (-GRAVITY * seconds) / (1 + steep * steep)));
-  const [going, held] = [length(pulled), (OAK_BODY.grip * GRAVITY * seconds) / Math.hypot(1, steep)];
+  const pulled = add(flat, scale(uphill, (-gravity * seconds) / (1 + steep * steep)));
+  const [going, held] = [length(pulled), (OAK_BODY.grip * gravity * seconds) / Math.hypot(1, steep)];
   return going <= held ? [0, 0, 0] : scale(pulled, 1 - held / going);
 }
 
 function endMoved(at: Vec3, speed: Vec3, girth: number, ground: OakGround, seconds: number): readonly [Vec3, Vec3] {
   const up = normalize(at);
-  const falling = scale(add(speed, scale(up, -GRAVITY * seconds)), Math.exp(-OAK_BODY.air * seconds));
+  const gravity = ground.pullAt(at);
+  const falling = scale(add(speed, scale(up, -gravity * seconds)), Math.exp(-OAK_BODY.air * seconds));
   const reached = add(at, scale(falling, seconds));
   const under = normalize(reached);
   const floor = ground.groundAt(under) + girth;
   if (length(reached) > floor + OAK_BODY.touches) return [reached, falling];
-  const dragged = draggedOver(falling, under, ground, seconds);
+  const dragged = draggedOver(falling, under, ground, gravity, seconds);
   const slid = add(at, scale(dragged, seconds));
   const beside = normalize(slid);
   if (ground.isBlocked(beside)) return [scale(up, Math.max(length(at), ground.groundAt(up) + girth)), [0, 0, 0]];

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cross, distanceBetween, dot, length, normalize, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { dragAt, FLIGHT, type FlightState, type FlyerAsk, groundCushion, launched, liftAt, readingOf, STALL_SPEED, stepFlight, wingAxes } from '../src/engine/physics/glider-flight.ts';
-import { GRAVITY } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
 import { flown, mostForced, RADIUS, STEP } from './support/glider-outing.ts';
 
 const CALM: Vec3 = [0, 0, 0];

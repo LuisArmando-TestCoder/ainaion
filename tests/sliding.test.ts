@@ -8,7 +8,8 @@ import { cross, dot, length, mix, normalize, sub, type Vec3 } from '../src/engin
 import { slidden, type SlideMotion } from '../src/engine/anim/sliding.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import { NO_SKID, SLIDE, slideStep, type SlideAsk } from '../src/engine/physics/sliding.ts';
-import { GRAVITY, rightOf, upOf, type WalkerIntent } from '../src/engine/physics/walker.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { rightOf, upOf, type WalkerIntent } from '../src/engine/physics/walker.ts';
 import { EAST, ORIGIN, shapedTerrain, type Local } from './support/terrains.ts';
 
 const TICK = 1 / 60;

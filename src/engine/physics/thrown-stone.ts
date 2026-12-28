@@ -1,7 +1,8 @@
 /** @central How a thrown stone moves with no air in its way: gravity pulls it to the middle of the world and weakens with the square of the distance, so one law carries a stone that drops at your feet, one that circles the planet and one that never comes back. The whole flight is worked out when the stone leaves the hand, and `stoneAt` reads it at any moment, forwards or backwards. */
 import { add, cross, dot, length, mix, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { SEA_RADIUS } from '../world/sanctuary-site.ts';
-import { GRAVITY } from './walker.ts';
+import { parameterOf, strengthAt } from '../gravity/pull.ts';
+import { planetMass } from '../world/masses.ts';
+import { FIRST_PLANET } from '../world/planets/first-planet.ts';
 
 export const STONE = { stepSeconds: 1 / 60, goneAt: 8, upright: 1e-6, halvings: 12 } as const;
 
@@ -23,9 +24,10 @@ export interface StoneFlight {
 }
 
 const FULL_TURN = 2 * Math.PI;
-const PULL = GRAVITY * SEA_RADIUS ** 2;
+const WORLD = planetMass(FIRST_PLANET);
+const PULL = parameterOf(WORLD);
 
-export const gravityAt = (radius: number): number => PULL / radius ** 2;
+export const gravityAt = (radius: number): number => strengthAt(WORLD, radius);
 export const circleSpeed = (radius: number): number => Math.sqrt(PULL / radius);
 export const circleSeconds = (radius: number): number => (FULL_TURN * radius) / circleSpeed(radius);
 export const escapeSpeed = (radius: number): number => Math.SQRT2 * circleSpeed(radius);

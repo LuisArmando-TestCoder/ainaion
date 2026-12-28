@@ -1,4 +1,5 @@
 /** @central What the composite and the film of the salt flat share about the surface of the water: where a ray meets the sea, the air in front of it as the sky pass left it, and the rings that feet, hulls and falling things draw. */
+import { GRAVITY } from '../../gravity/pull.ts';
 import { HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { DRY_MARK } from './rowboat.wgsl.ts';
@@ -94,7 +95,7 @@ fn hullWave(ripple: Ripple, distance: f32) -> vec2f {
     let rise = ripple.force.x * near * exp(-off * off - age * ${f(HULL_WAVES.swell.fades)}) * ${f(HULL_WAVES.swell.height)};
     return vec2f(-2.0 * off / width * rise, rise);
   }
-  let k = 9.8 * age * age / (4.0 * distance * distance);
+  let k = ${f(GRAVITY)} * age * age / (4.0 * distance * distance);
   let share = k / ${f(HULL_WAVES.push.busiest)};
   let rise = ripple.force.x * near * share * share * exp(1.0 - share * share - age * ${f(HULL_WAVES.push.fades)}) * ${f(HULL_WAVES.push.height)};
   let phase = k * distance;

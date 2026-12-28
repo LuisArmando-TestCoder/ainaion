@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { atRest, createFallenOaks, createWalker, OAK_BODY, type OakGround, pushedByOak, stepOak } from '../src/engine/physics/index.ts';
 import { FALLEN_OAK, laidDown, logTopAt, type Lying } from '../src/engine/world/woodland/index.ts';
@@ -8,7 +9,7 @@ const RADIUS = 4767;
 const UP: Vec3 = [0, 1, 0];
 const STEP = 1 / 60;
 const metresEast = (up: Vec3): number => (up[0] / up[1]) * RADIUS;
-const slope = (steep: number): OakGround => ({ groundAt: (up) => RADIUS + steep * metresEast(up), isBlocked: () => false });
+const slope = (steep: number): OakGround => ({ groundAt: (up) => RADIUS + steep * metresEast(up), pullAt: () => GRAVITY, isBlocked: () => false });
 const spotAt = (east: number, north = 0): Vec3 => normalize([east, RADIUS, north]);
 const lyingOn = ({ groundAt }: OakGround, heading: Vec3, caught = 0): Lying => laidDown(scale(UP, groundAt(UP)), heading, 1, caught, groundAt);
 const after = (seconds: number, ground: OakGround, lying: Lying) => Array.from({ length: Math.round(seconds / STEP) }).reduce<ReturnType<typeof atRest>>((motion) => stepOak(motion, ground, STEP), atRest(lying));

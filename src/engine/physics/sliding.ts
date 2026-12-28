@@ -1,4 +1,5 @@
-/** @central The slide as a body with weight on a slope. Gravity pulls it down whichever way the ground falls, also sideways, so a slide across a slope bends downhill on its own. The feet can push back in two ways: `edge` is how hard they press sideways to carve a turn, and `dig` how far they stand across the way to brake. Both cost speed, and neither can hold more than the ground gives, which is less the steeper it is. `felt` is the push of the ground on the body, sideways and ahead; anim/sliding.ts leans the body along it. */
+/** @central The slide as a body with weight on a slope. Gravity pulls it down whichever way the ground falls, also sideways, so a slide across a slope bends downhill on its own. The feet can push back in two ways: `edge` is how hard they press sideways to carve a turn, and `dig` how far they stand across the way to brake. Both cost speed, and neither can hold more than the ground gives, which is less the steeper it is and the weaker the world pulls. `felt` is the push of the ground on the body, sideways and ahead; anim/sliding.ts leans the body along it. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Side } from '../body/anatomy.ts';
 
@@ -54,12 +55,12 @@ function wantedDig({ forward, turn }: SlideAsk): number {
 
 export function slideStep(skid: Skid, ask: SlideAsk, seconds: number): SlideStep {
   const { speed, slope, sideSlope, gravity } = ask;
-  const press = 1 / Math.hypot(1, slope, sideSlope);
+  const press = gravity / GRAVITY / Math.hypot(1, slope, sideSlope);
   const dig = toward(skid.dig, wantedDig(ask), SLIDE.digSettles, seconds);
   const edge = toward(skid.edge, clamped(ask.turn / SLIDE.fullEdgeAt, 1) * SLIDE.grip * press, SLIDE.edgeSettles, seconds);
   const drag = (SLIDE.friction + SLIDE.digs * dig) * press + SLIDE.carvingCosts * Math.abs(edge);
-  const next = Math.max(0, Math.min(SLIDE.fastest, speed - (gravity * slope * press + drag) * seconds));
-  const turnRate = clamped((edge - gravity * sideSlope * press) / Math.max(SLIDE.slowest, next), SLIDE.quickestTurn);
+  const next = Math.max(0, Math.min(SLIDE.fastest, speed - (GRAVITY * slope * press + drag) * seconds));
+  const turnRate = clamped((edge - GRAVITY * sideSlope * press) / Math.max(SLIDE.slowest, next), SLIDE.quickestTurn);
   const felt = { aside: turnRate * next, ahead: (next - speed) / seconds };
   return {
     skid: { ...skid, dig, edge, aside: toward(skid.aside, felt.aside, SLIDE.feltSettles, seconds), ahead: toward(skid.ahead, felt.ahead, SLIDE.feltSettles, seconds) },

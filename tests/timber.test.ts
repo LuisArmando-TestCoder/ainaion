@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
 import { freeGroundOn, landRadius, sitesOn, surveyPatiently } from '../src/app/survey.ts';
 import { STAIRS_VIEW, stairsViews } from '../src/app/stairs-view.ts';
 import { routeThrough } from '../src/engine/life/index.ts';
@@ -217,7 +218,7 @@ test('a falling board comes to rest on the ground, not in it', () => {
   let motion = { at: [0, 104, 0] as Vec3, turn: [0.3, 0.1, 0.2, 0.92] as const, velocity: [1, 0, 0] as Vec3, spin: [2, 1, -1] as Vec3, stillFor: 0, awakeFor: 0 };
   let isStill = false;
   for (let tick = 0; tick < 900 && !isStill; tick++) {
-    const next = stepBoard(motion, [0.75, 0.025, 0.14], () => floor, TICK);
+    const next = stepBoard(motion, [0.75, 0.025, 0.14], () => floor, GRAVITY, TICK);
     motion = { ...next.motion, turn: next.motion.turn as typeof motion.turn };
     isStill = next.isStill;
   }

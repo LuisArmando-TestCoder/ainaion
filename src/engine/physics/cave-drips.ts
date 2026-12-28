@@ -1,4 +1,5 @@
 /** @central The drops that fall from the roofs of the caves. Every cave has a few wet places in its roof, more over its water than over its floor, and how many follows from dripsPerSecond of its climate. A drop swells at the roof, lets go, falls as things fall, and lands at one moment in one place: that moment is its sound, and on water its ring. Nothing falls in the white rooms, and near their border drops fall silent by degrees. Only drops near the being are followed. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from '../world/cave/cave-floor.ts';
 import { CAVE_CLIMATES } from '../world/cave/cave-look.ts';
@@ -16,7 +17,7 @@ export const CAVE_DRIPS = {
   leastFall: 2.5,
   swells: 1.1,
   hangs: 0.03,
-  gravity: 9.8,
+  gravity: GRAVITY,
   follows: 38,
   strength: [0.45, 1],
   quietFrom: 16,

@@ -1,4 +1,5 @@
 /** @central How the being keeps its balance. At every step it asks where the push of the ground would have to come from to carry the weight as it moves: under the centre of mass, shifted by how that centre speeds up and by how the limbs turn about it. Where that point leaves the feet, the body would tip, so the weight is brought back over them. What the legs and trunk would set spinning is taken up by the arms, which swing the other way and then ease back. A stride comes round again, so the being learns how each part of it tips and shifts its hips in time, by as much as a body of its height can. Nothing here is a gesture: a being that is in balance is left as it was. */
+import { GRAVITY } from '../gravity/pull.ts';
 import { counterpoised, isAtRest, type Counterpoise } from '../anim/counterpoise.ts';
 import { phaseRate } from '../anim/gait.ts';
 import { settleAt, stepSecondOrder, type Motion, type SecondOrder } from '../anim/second-order.ts';
@@ -8,7 +9,7 @@ import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { signedAngle } from './turning.ts';
-import { GRAVITY, gravityOf, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
+import { gravityOf, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
 
 export const BALANCE = {
   sees: { speed: 0.04, push: 0.09, spin: 0.03, turning: 0.09, carried: 0.06, known: 0.12, stray: 0.3, hardest: 4.5 },
@@ -120,7 +121,7 @@ export function createBalancing(): Balancing {
   return {
     hold: (world, walker, { ground, borne, isFooted }, seconds) => {
       const axes = axesOf(walker);
-      const gravity = gravityOf(ground);
+      const gravity = gravityOf(ground, walker.position);
       const local = (point: Vec3): Vec3 => axes.map((axis) => dot(sub(point, walker.position), axis)) as unknown as Vec3;
       const toWorld = (point: Vec3): Vec3 => axes.reduce((sum, axis, index) => add(sum, scale(axis, point[index]!)), walker.position);
       const pose = Object.fromEntries(JOINTS.map((joint) => [joint, local(world[joint])])) as BodyPose;
