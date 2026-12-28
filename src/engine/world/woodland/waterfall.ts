@@ -1,4 +1,4 @@
-/** @central The shape of a waterfall, laid in layers that each do one thing. Water leaves a lip and falls as a flattened tube, so wide and thin that it is almost a line; where that line lands, white water spreads in waves that keep its shape. The shaders in gpu/shaders/waterfall.wgsl.ts paint the flow, the pool and both mists on this same shape. */
+/** @central The shape of a waterfall, laid in layers that each do one thing. Water leaves a lip and falls as a flattened tube, so wide and thin that it is almost a line; where that line lands, white water spreads in waves that keep its shape. The shaders in techniques/falling-water.wgsl.ts paint the flow, the pool and both mists on this same shape. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Flat } from './stream.ts';

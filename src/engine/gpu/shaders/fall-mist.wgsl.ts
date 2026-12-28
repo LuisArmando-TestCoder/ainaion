@@ -1,4 +1,5 @@
 /** @central The air of the waterfalls, in three layers: spray thrown up where the water lands, a torn veil that comes down with it, and heavy mist that heaps up over the pool and creeps along it. Every fall is one flat piece that covers a ball of air around its foot, drawn over the picture in the pass of the air, so a fall that is far off, behind the eye or small in the picture costs almost nothing. The air is walked in steps inside that ball alone. With the sun behind the eye the drops bend it back into a rainbow, and only in air that is wet and sunlit. A small fall throws the same shapes as a great one, only smaller and thinner. */
+import { mistPhaseWgsl, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { normalize } from '../../math/vec3.ts';
 import type { RiverFalling } from '../../world/rivers/index.ts';
@@ -6,7 +7,6 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { WATERFALL_WGSL } from './waterfall.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const FALL_MIST = {
@@ -35,6 +35,7 @@ ${INTERLEAVED_WGSL}
 fn noise(p: vec3f) -> f32 {
   return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
 }
+${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
 
@@ -127,7 +128,7 @@ fn mistFragment(air: Air) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
-  let phase = mix(henyeyGreenstein(dot(direction, sun), ${f(M.forward)}), 0.25 / PI, ${f(M.evenly)}) * ${f(M.sunShare)};
+  let phase = ${mistPhaseWgsl(M, 'dot(direction, sun)')};
   let glow = skyAmbient(normalize(middle), sun) * ${f(M.skyShare)} * frame.shadeTint.rgb + air.sunLight * phase;
   let offset = interleaved(air.clip.xy, frame.screen.z % 64.0);
   var thickness = 0.0;

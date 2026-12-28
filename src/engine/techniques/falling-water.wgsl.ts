@@ -1,6 +1,6 @@
-/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, clear as glass where it bends over the edge and white once the air has torn it, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1. */
-import { FALLING } from '../../world/woodland/waterfall.ts';
-import { f } from './wgsl-values.ts';
+/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, clear as glass where it bends over the edge and white once the air has torn it, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1, and the light through thin things. */
+import { FALLING } from '../world/woodland/waterfall.ts';
+import { f } from '../math/wgsl-values.ts';
 
 export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.5, backlight: 1.5 } as const;
 
@@ -26,7 +26,7 @@ fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32, sheet: f32) -> Fa
 }
 
 fn veilGlow(againstSun: f32) -> f32 {
-  return pow(max(againstSun, 0.0), 3.0) * ${f(L.backlight)};
+  return shinesThrough(againstSun, 3.0) * ${f(L.backlight)};
 }
 
 fn poolWaves(toLine: f32, seconds: f32, at: vec2f) -> f32 {

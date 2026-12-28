@@ -6,7 +6,7 @@ import { surfWgsl } from '../../src/engine/gpu/shaders/surf.wgsl.ts';
 import { COAST } from './coast-land.ts';
 import { WOOD_BARK, BARK_WGSL } from '../../src/engine/gpu/shaders/bark.wgsl.ts';
 import { SPRIG_WGSL } from '../../src/engine/gpu/shaders/sprig.wgsl.ts';
-import { WATERFALL_WGSL } from '../../src/engine/gpu/shaders/waterfall.wgsl.ts';
+import { THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../src/engine/techniques/index.ts';
 import { WOODLAND_WGSL } from '../../src/engine/gpu/shaders/woodland.wgsl.ts';
 
 export const LAMPS = 40;
@@ -66,6 +66,7 @@ fn noise(p: vec3f) -> f32 {
   return mix(mix(mix(hash(i), hash(i + vec3f(1, 0, 0)), u.x), mix(hash(i + vec3f(0, 1, 0)), hash(i + vec3f(1, 1, 0)), u.x), u.y), mix(mix(hash(i + vec3f(0, 0, 1)), hash(i + vec3f(1, 0, 1)), u.x), mix(hash(i + vec3f(0, 1, 1)), hash(i + vec3f(1, 1, 1)), u.x), u.y), u.z);
 }
 
+${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 ${surfWgsl((at) => `noise(${at})`)}
 

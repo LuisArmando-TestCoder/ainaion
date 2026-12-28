@@ -258,7 +258,10 @@ import { RIVERS } from '../engine/world/rivers/river-net.ts';
 import { TRAIL_LAND } from '../engine/world/trails/trail-land.ts';
 import { TRAIL_LOOPS } from '../engine/world/trails/trail-loops.ts';
 import { WATERFALL_SOUND } from '../app/audio/waterfall-voice.ts';
-import { WATERFALL_LOOK } from '../engine/gpu/shaders/waterfall.wgsl.ts';
+import {
+  RUNNING_WATER,
+  WATERFALL_LOOK,
+} from '../engine/techniques/index.ts';
 import { WOODLAND_LOOK } from '../engine/gpu/shaders/woodland.wgsl.ts';
 import { FLOATING_SEEN } from '../engine/gpu/floating-drawer.ts';
 import { BEING_MARK } from '../engine/gpu/shaders/being-mark.wgsl.ts';
@@ -1823,6 +1826,7 @@ export const SETTINGS = {
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
+    RUNNING_WATER,
     SPRIG,
     STIFF,
     STORYBOOK_BIOMES,

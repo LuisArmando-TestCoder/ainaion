@@ -1,10 +1,10 @@
-/** @central The water of a river, running toward the next point of its net. Two copies of the ripples are carried along by the current and take turns, each fading out before the current has pulled it apart (Vlachos 2010), so the faster a reach is the faster and the longer its ripples run. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by waterfall.wgsl.ts. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
+/** @central The water of a river, running toward the next point of its net. Its ripples are those of techniques/running-water.wgsl.ts. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
+import { RUNNING_WATER_WGSL, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { RIVER_LAND } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { WATERFALL_WGSL } from './waterfall.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const RIVER_LOOK = {
@@ -14,9 +14,6 @@ export const RIVER_LOOK = {
   sheet: [0.09, 0.2, 0.2],
   falls: { probe: 0.12, folds: 6, hollows: 0.74, evenly: 0.24, facing: 0.42, sky: 1.7, landing: 1.7 },
   hidesBedOver: 0.32,
-  cycle: 2.6,
-  ripples: [{ metres: 1.7, stretch: 2.4, rises: 0.11 }, { metres: 0.55, stretch: 1.7, rises: 0.05 }, { metres: 0.19, stretch: 1.3, rises: 0.012 }],
-  probe: 0.07,
   livelier: [0.7, 0.55],
   mirrors: 1.7,
   glitter: { sharp: 260, gain: 2.2 },
@@ -41,7 +38,9 @@ ${LIT_SURFACE_WGSL}
 fn noise(p: vec3f) -> f32 {
   return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
 }
+${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
+${RUNNING_WATER_WGSL}
 
 struct RiverOut {
   @builtin(position) clip: vec4f,
@@ -60,35 +59,6 @@ fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) w
   let nearer = smoothstep(${f(L.seenThrough.from)}, ${f(L.seenThrough.full)}, away) * ${f(L.seenThrough.metres)};
   let drawn = at.xyz + toEye / max(away, 1e-3) * nearer;
   return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w, ends);
-}
-
-fn ripplesAt(place: vec2f, carried: f32, turn: f32, seconds: f32) -> f32 {
-  let run = place.y - carried;
-  return ${L.ripples.map(({ metres, stretch, rises }, index) => `${f(rises)} * gradientNoise3(vec3f(place.x / ${f(metres)}, run / ${f(metres * stretch)} + turn * 7.3, seconds * ${f(0.35 + 0.3 * index)}), ${590 + index}u)`).join(' + ')};
-}
-
-struct Carried {
-  rises: f32,
-  slope: vec2f,
-  froth: f32,
-}
-
-fn carriedAt(place: vec2f, speed: f32, seconds: f32, phase: f32, turn: f32) -> Carried {
-  let carried = speed * phase * ${f(L.cycle)};
-  let here = ripplesAt(place, carried, turn, seconds);
-  let slope = vec2f(ripplesAt(place + vec2f(${f(L.probe)}, 0.0), carried, turn, seconds), ripplesAt(place + vec2f(0.0, ${f(L.probe)}), carried, turn, seconds)) - here;
-  let froth = noise(vec3f(place.x * 1.1, (place.y - carried) * 0.42 + turn * 3.1, seconds * 0.5)) * 0.6 + noise(vec3f(place.x * 4.3, (place.y - carried) * 1.9, seconds * 1.1 + turn)) * 0.4;
-  return Carried(here, slope / ${f(L.probe)}, froth);
-}
-
-fn currentAt(place: vec2f, speed: f32, seconds: f32) -> Carried {
-  let cycle = seconds / ${f(L.cycle)};
-  let first = fract(cycle);
-  let second = fract(cycle + 0.5);
-  let one = carriedAt(place, speed, seconds, first, floor(cycle) % 64.0);
-  let other = carriedAt(place, speed, seconds, second, floor(cycle + 0.5) % 64.0 + 0.5);
-  let share = abs(2.0 * first - 1.0);
-  return Carried(mix(one.rises, other.rises, share), mix(one.slope, other.slope, share), mix(one.froth, other.froth, share));
 }
 
 @fragment
