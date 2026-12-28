@@ -2,6 +2,7 @@
 import type { Patient } from '../../math/patience.ts';
 import { type Candidate, clumpAt, sowBiomePatiently } from '../../world/placement-rules.ts';
 import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
+import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { GROUND_SAMPLES, groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
 import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
@@ -9,7 +10,7 @@ import type { Spot } from '../../world/roots/root-plan.ts';
 import { groundBelowPatiently } from './ground-below.ts';
 import type { RootSolid } from './root-mesh.ts';
 
-export const JUNGLE_SOWN = { square: 48, fits: 0.7 } as const;
+export const JUNGLE_SOWN = { square: 48, fits: 0.7, keepsFromStones: { plants: 1.3, trunks: 1.5 } } as const;
 export const JUNGLE_ROW_FLOATS = 28;
 export const TRUNK_FLOATS = 4;
 
@@ -85,6 +86,8 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const turn = dice() * 2 * Math.PI;
     const lies = isGiant(kind) ? groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt) : LEVEL;
     const row = [x, y, z, turn, size, dice(), dice(), seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...lies];
+    const { trunk } = JUNGLE[kind];
+    if (isBuiltOn(x, z, trunk === undefined ? JUNGLE_SOWN.keepsFromStones.plants * size : trunk * size + JUNGLE_SOWN.keepsFromStones.trunks)) continue;
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);

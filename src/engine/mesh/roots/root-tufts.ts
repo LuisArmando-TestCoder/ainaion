@@ -2,6 +2,7 @@
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { PLATEAU } from '../../world/planets/voluna.ts';
+import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { metresInside } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
@@ -9,7 +10,7 @@ import { saltShare } from '../../world/roots/salar.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000 } as const;
+export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
@@ -52,7 +53,7 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
       const [one, other, third] = [1 - u, u * (1 - v), u * v];
       const place = (axis: number): number => corners[a + axis]! * one + corners[b + axis]! * other + corners[c + axis]! * third;
       const row = Float32Array.of(place(0), place(1), place(2), dice() * 2 * Math.PI, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice());
-      if (row[7]! < grownShare(row[0]!, row[2]!)) rows.push(row);
+      if (row[7]! < grownShare(row[0]!, row[2]!) && !(row[1]! > GORGE.rim - GORGE.lip && isBuiltOn(row[0]!, row[2]!, ROOT_TUFTS.keepsFromStones))) rows.push(row);
     }
   }
   rows.sort((one, other) => one[7]! - other[7]!);

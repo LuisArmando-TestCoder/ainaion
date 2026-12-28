@@ -1,3 +1,5 @@
+export * from './bridge-approach.ts';
+export * from './bridge-gates.ts';
 export * from './bridge-levels.ts';
 export * from './bridge-ground.ts';
 export * from './bridge-parts.ts';

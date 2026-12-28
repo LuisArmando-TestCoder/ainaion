@@ -61,6 +61,7 @@ export interface WorksShelf {
   readonly vertices: GPUBuffer;
   readonly placed: GPUBuffer;
   readonly relay: (from: number, standing: readonly StandingWork[]) => void;
+  readonly moveTo: (index: number, foot: Vec3) => void;
 }
 
 export const workVertexBuffer: GPUVertexBufferLayout = {
@@ -89,6 +90,7 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
     works,
     vertices,
     placed,
+    moveTo: (index, foot) => device.queue.writeBuffer(placed, index * ROCK_INSTANCE_FLOATS * 4, new Float32Array(foot)),
     relay: (from, moved) => moved.forEach((work, index) => {
       const { first, count } = works[from + index]!;
       if (work.mesh.length !== count * WORK_VERTEX_FLOATS) throw new Error(`${label} cannot be laid again with other pieces`);

@@ -184,9 +184,8 @@ export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
   return skirted(joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), ROOT_STONE.core, sideways(ROOT_MESH.laps))));
 }
 
-export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {
-  const { voxel, crumb } = ROOT_MESH.rooms;
-  return withoutCrumbs(yield* rawSkinPatiently(shape, voxel), crumb);
+export function* skinPatchPatiently(shape: RootShape, voxel: number = ROOT_MESH.rooms.voxel): Patient<RootSolid> {
+  return withoutCrumbs(yield* rawSkinPatiently(shape, voxel), ROOT_MESH.rooms.crumb);
 }
 
 interface FinePatch extends Box {

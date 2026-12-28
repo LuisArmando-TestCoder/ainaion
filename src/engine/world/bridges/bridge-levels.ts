@@ -1,4 +1,4 @@
-/** @central How a bridge grows with the gap it has to cross. A few planks do for a brook. Every wider gap asks for the next level: rails and braces, a timber arch, stone arches with towers, and over the great rift a fortress. BRIDGE_LEVELS is the whole table, from the narrowest to the widest, and `levelFor` picks from it. A bridge stands on two places at the edges of its gap and rises a little between them; `beside` is how far its towers and walls reach out on either hand, where nothing may grow; `deckAt` is that rise, for the feet and for the picture alike. */
+/** @central How a bridge grows with the gap it has to cross. A few planks do for a brook. Every wider gap asks for the next level: rails and braces, a timber arch, stone arches with towers, and over the great rift a fortress. BRIDGE_LEVELS is the whole table, from the narrowest to the widest, and `levelFor` picks from it. A bridge stands on two places at the edges of its gap and rises a little between them; `beside` is how far its towers and walls reach out on either hand, where nothing may grow; `deckAt` is that rise, for the feet and for the picture alike. Where the land under a bridge has been surveyed, `landAt` tells its height. */
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 
 export const BRIDGE_LEVELS = [
@@ -23,6 +23,7 @@ export interface Bridge {
   readonly tilt: number;
   readonly deep: number;
   readonly level: BridgeLevel;
+  readonly landAt?: (front: number, side: number) => number;
 }
 
 export const levelFor = (span: number): BridgeLevel => BRIDGE_LEVELS.find(({ upTo }) => span < upTo)!;

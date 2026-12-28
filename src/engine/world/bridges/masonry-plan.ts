@@ -1,9 +1,12 @@
-/** @central What a bridge of stone is made of and why each part is there. Round arches stand on piers, and the piers widen in stages towards the deep, with pointed cutwaters and a sloped ledge where each stage draws in. Over every pier the road has room to step aside: a refuge, or on the great bridge by turns a sentry turret upon a corbel. Spouts carry off the rain, corbels bear the course under the parapet, and in the parapet merlons guard the archers while crenels and loops let them see. Over the great rift a keep closes the middle and gatehouses the ends; their towers are hollow, with a stair that winds up to the wall-walk and windows that follow it, and walls run along the rim, turned to where the land lies. `masonryPlan` lists all of it as parts, for the picture and the feet alike, and `wards` are the hollow towers, for the light that falls into them. */
+/** @central What a bridge of stone is made of and why each part is there. Round arches stand on piers, and the piers widen in stages towards the deep, with pointed cutwaters and a sloped ledge where each stage draws in. Over every pier the road has room to step aside: a refuge, or on the great bridge by turns a sentry turret upon a corbel. Spouts carry off the rain, corbels bear the course under the parapet, and in the parapet merlons guard the archers while crenels and loops let them see. Over the great rift a keep closes the middle and gatehouses the ends; their towers are hollow, with a stair that winds up to the wall-walk and windows that follow it, and walls run along the rim, turned to where the land lies. `gatesIn` tells which passages a portcullis closes. `masonryPlan` lists all of it as parts, for the picture and the feet alike, and `wards` are the hollow towers, for the light that falls into them. */
+import { hurried, type Patient } from '../../math/patience.ts';
+import { abutmentParts, approachParts, landWithin } from './bridge-approach.ts';
+import { type Gate, gatesOf } from './bridge-gates.ts';
 import { type Bridge, deckAt } from './bridge-levels.ts';
-import { archHeight, type Flat, FULL_TURN, type Opening, type Part, prism, rectangle, roundPlan, type Seen, type Spot, type Stair, type Stone, turnBetween, turned } from './bridge-parts.ts';
+import { type Flat, FULL_TURN, type Opening, type Part, prism, rectangle, roundPlan, type Seen, type Spot, type Stair, type Stone, turnBetween, turned } from './bridge-parts.ts';
 
 export const MASONRY = {
-  road: { thick: 0.42, piece: 5, kerb: { wide: 0.24, tall: 0.14 }, apron: { long: 3, falls: 0.12 } },
+  road: { thick: 0.42, piece: 5, kerb: { wide: 0.24, tall: 0.14 } },
   parapet: { tall: 1.05, thick: 0.55, merlon: { every: 2.3, share: 0.66, tall: 0.95, coping: 0.3, over: 0.07, loop: { half: 0.07, tall: 0.62 } } },
   arch: { ring: 0.85, proud: 0.14, fill: 0.35, voussoir: 1.15, rises: 0.95, keystone: 0.3 },
   course: { tall: 0.34, out: 0.24, corbel: { every: 1.55, half: 0.2, tall: 0.62 } },
@@ -21,8 +24,8 @@ export const MASONRY = {
     bay: 27, pier: 3.8, widens: 0.95, deepest: 118, turret: 2.1,
     keep: { reach: 6.6, wall: 1.7, well: 2.3, tall: 31, over: 19, house: { tall: 4.2, roof: 11 } },
     gate: { reach: 4.7, wall: 1.35, well: 0.42, tall: 21, over: 13, foundation: 22 },
-    passage: { springs: 3.5, crown: 7.6, deep: 0.55, bars: 1.05 },
-    curtain: { long: 34, half: 1.5, tall: 7.5, foundation: 24, buttress: 8.5, tower: { reach: 3.5, wall: 0.7, tall: 5.4, roof: 7 }, steps: 30, turnsBack: { west: [0.52, 0.1], east: [0.1, 0.1] } },
+    passage: { springs: 3.5, crown: 7.6, deep: 0.55 },
+    curtain: { long: 34, half: 1.5, tall: 7.5, foundation: 24, buttress: 8.5, tower: { reach: 3.5, wall: 0.7, tall: 5.4, roof: 7 }, rise: 0.25, going: 0.32, plinth: { every: 4.25, over: 0.9, buried: 1.2 }, turnsBack: { west: [0.52, 0.1], east: [0.1, 0.1] } },
     lower: { under: 52, tall: 10, opens: 0.74, over: 2.2, half: 3.8 },
     banner: { half: 1.05, from: 0.76, tall: 7.4 },
   },
@@ -31,6 +34,7 @@ export const MASONRY = {
 const M = MASONRY;
 const F = M.fortress;
 const QUARTER = Math.PI / 2;
+const SIDES = [-1, 1] as const;
 
 export interface Ward {
   readonly at: Flat;
@@ -55,6 +59,14 @@ export interface MasonryPlan {
   readonly bays: Bays;
 }
 
+const gateFronts = ({ long }: Bridge): readonly number[] => SIDES.map((end) => end * (long / 2 - F.gate.reach - 1));
+
+export function gatesIn(bridge: Bridge): readonly Gate[] {
+  if (bridge.level.name !== 'fortress') return [];
+  const [west, east] = gateFronts(bridge) as [number, number];
+  return gatesOf(bridge, [west, 0, east]);
+}
+
 interface Site {
   readonly parts: Part[];
   readonly wards: Ward[];
@@ -63,7 +75,6 @@ interface Site {
 
 const LEVELS_OF_STONE: readonly string[] = ['stone', 'fortress'];
 export const isMasonry = ({ level }: Bridge): boolean => LEVELS_OF_STONE.includes(level.name);
-const SIDES = [-1, 1] as const;
 const outerOf = ({ level }: Bridge): number => level.half + M.parapet.thick;
 const deckSlope = (bridge: Bridge, from: number, to: number): number => (deckAt(bridge, to) - deckAt(bridge, from)) / (to - from);
 const evenly = (count: number, long: number): readonly number[] => Array.from({ length: count }, (_, index) => ((index + 0.5) * long) / count);
@@ -185,10 +196,6 @@ function roadway(site: Site, cuts: readonly Cut[]): void {
   evenly(Math.round(long / every), long).map((metres) => metres - long / 2).filter((front) => !cuts.some(([from, to]) => front > from && front < to)).forEach((front) => SIDES.forEach((side) => {
     parts.push(prism({ at: [front, deckAt(bridge, front) - road.thick - course.tall - tall, side * outer], plan: rectangle(thin, course.out * 1.1), tall, grows: [0.45, 1], stone: 'dressed', seen: 'fine', showsUnder: true }));
   }));
-  SIDES.forEach((end) => {
-    const { long: reach, falls } = road.apron;
-    parts.push(prism({ at: [end * (long / 2 + reach / 2), deckAt(bridge, (end * long) / 2) - 1.4 - (falls * reach) / 2, 0], plan: rectangle(reach / 2, half), tall: 1.4, slope: -end * falls, stone: 'paving', seen: 'whole' }));
-  });
 }
 
 function refuge(site: Site, front: number, side: number): void {
@@ -297,19 +304,11 @@ interface GateWish {
 const gateAside = (half: number, reach: number): number => half + reach - 0.25;
 
 function passage({ parts }: Site, half: number, level: number, { front, reach, over }: GateWish): void {
-  const { springs, crown, deep, bars } = F.passage;
+  const { springs, crown, deep } = F.passage;
   const thick = reach * deep;
   const opens = half + 0.1;
   parts.push({ shape: 'arch', stone: 'ashlar', seen: 'whole', at: [front, level + springs, 0], runs: 'aside', opens, crown: crown - springs, wide: opens + 0.55, half: thick, topAt: () => level + over, voussoirs: 2 * Math.round((Math.PI * opens) / M.arch.voussoir / 2) + 1 });
   parts.push(prism({ at: [front, level + over - 0.9, 0], plan: rectangle(thick + 0.2, half + 0.6), tall: 0.36, stone: 'dressed', seen: 'whole', showsUnder: true, bevel: 0.08 }));
-  const arch = { opens, crown: crown - springs };
-  const iron = (z: number, y: number, wide: number, tall: number): void => void parts.push(prism({ at: [front, y, z], plan: rectangle(0.05, wide), tall, stone: 'iron', seen: 'fine', showsUnder: true }));
-  const hangs = level + springs + (crown - springs) * 0.42;
-  evenly(Math.floor((2 * half) / bars) * 2, 2 * half).map((z) => z - half).forEach((z) => {
-    const head = level + springs + archHeight(arch, z) + 0.3;
-    if (head - hangs > 0.4) iron(z, hangs, 0.05, head - hangs);
-  });
-  [0.3, 1.1].forEach((up) => iron(0, hangs + up, opens * Math.sqrt(Math.max(0, 1 - ((hangs + up - level - springs) / arch.crown) ** 2)), 0.09));
 }
 
 function gatehouse(site: Site, wish: GateWish): void {
@@ -345,7 +344,7 @@ function gatehouse(site: Site, wish: GateWish): void {
 
 function curtain(site: Site, end: number, side: number, front: number): void {
   const { parts, bridge } = site;
-  const { long, half, tall, foundation: deep, buttress, tower, steps, turnsBack } = F.curtain;
+  const { long, half, tall, foundation: deep, buttress, tower, rise, going, plinth, turnsBack } = F.curtain;
   const level = deckAt(bridge, front);
   const back = turnsBack[end < 0 ? 'west' : 'east'][side < 0 ? 0 : 1];
   const angle = side * (QUARTER - end * back);
@@ -353,9 +352,19 @@ function curtain(site: Site, end: number, side: number, front: number): void {
   const from: Spot = [front, level, side * (gateAside(bridge.level.half, F.gate.reach) + F.gate.reach * 0.9)];
   const onLand = (aside: number): number => -landward * aside;
   const wall = (metres: number, aside: number, low: number, plan: Flat, high: number, stone: Stone, more: Partial<Parameters<typeof prism>[0]> = {}): void => void parts.push(prism({ at: along(from, angle, metres, onLand(aside), low), plan: turned(rectangle(...plan), angle), tall: high, stone, seen: 'whole', ...more }));
+  const landFor = (metres: number, aside: number, plan: Flat): readonly [lowest: number, highest: number] => {
+    const [x, , z] = along(from, angle, metres, onLand(aside));
+    return landWithin(bridge, turned(rectangle(...plan), angle).map(([ahead, beside]): Flat => [x + ahead, z + beside])).map((height) => height - level) as unknown as readonly [number, number];
+  };
   wall(long / 2, 0, -deep, [long / 2, half], deep + tall, 'ashlar');
-  wall(long / 2, 0, -deep, [long / 2, half + 0.45], deep - 0.6, 'bossed');
-  wall(long / 2, 0, -0.6, [long / 2, half + 0.45], 0.5, 'dressed', { grows: [1, 0.79] });
+  const pieces = Math.round(long / plinth.every);
+  evenly(pieces, long).forEach((metres) => {
+    const plan: Flat = [long / pieces / 2, half + 0.45];
+    const [lowest, highest] = landFor(metres, 0, plan);
+    const [low, top] = [lowest - plinth.buried, Math.min(highest + plinth.over, tall / 2)];
+    wall(metres, 0, low, plan, top - low, 'bossed');
+    wall(metres, 0, top, plan, 0.5, 'dressed', { grows: [1, 0.79] });
+  });
   wall(long / 2, 0, tall - 0.55, [long / 2, half + 0.16], 0.36, 'dressed', { showsUnder: true, bevel: 0.08 });
   evenly(Math.floor(long / buttress), long).forEach((metres) => {
     wall(metres, -half - 0.5, -deep, [0.85, 0.75], deep + tall * 0.66, 'bossed');
@@ -364,8 +373,8 @@ function curtain(site: Site, end: number, side: number, front: number): void {
   const parapet = (aside: number, start: number): void => battlement(site, { from: along(from, angle, start, onLand(aside), tall), angle, long: long - start - tower.reach * 0.8 });
   parapet(-half + M.parapet.thick / 2, 0);
   parapet(half - M.parapet.thick / 2, 2.6);
-  const going = 0.32;
-  Array.from({ length: steps }, (_, step) => step).forEach((step) => wall(1.4 + (steps - step) * going, half + 0.95, -deep / 2, [going / 2, 0.9], deep / 2 + ((step + 1) * tall) / steps, 'dressed', { seen: 'fine' }));
+  const isAboveLand = (step: number): boolean => tall - step * rise > landFor(1.4 + step * going, half + 0.95, [going / 2, 0.9])[0];
+  for (let step = 1; 1.4 + step * going < long - tower.reach && isAboveLand(step); step++) wall(1.4 + step * going, half + 0.95, -deep / 2, [going / 2, 0.9], deep / 2 + tall - (step - 1) * rise, 'dressed', { seen: 'fine' });
   wall(0.9, half + 0.95, -deep / 2, [0.7, 0.9], deep / 2 + tall, 'ashlar');
   const last = along(from, angle, long);
   const at: Flat = [last[0], last[2]];
@@ -388,27 +397,37 @@ function lowerArches({ parts, bridge }: Site, piers: readonly number[], bay: num
   });
 }
 
-function fortress(site: Site): Bays {
-  const { bridge } = site;
+function* fortressPatiently(site: Site): Patient<Bays> {
+  const { bridge, parts } = site;
   const { long, deep } = bridge;
   const count = Math.max(4, 2 * Math.round(long / F.bay / 2));
   const { piers, bays } = viaduct(site, count, F.pier, F.widens, (front) => -Math.min(F.deepest, deep * Math.min(1, 0.12 + 3.2 * (1 - Math.abs(2 * front) / long))));
-  const ends = SIDES.map((end) => end * (long / 2 - F.gate.reach - 1));
+  const ends = gateFronts(bridge);
   const cutBy = (front: number, reach: number): Cut => [front - reach * F.passage.deep, front + reach * F.passage.deep];
   const isFree = (front: number): boolean => Math.abs(front) > F.keep.reach * 2 && ends.every((end) => Math.abs(front - end) > F.gate.reach * 2.4);
   const standing = piers.filter(isFree);
   const hasTurret = (front: number): boolean => piers.indexOf(front) % 2 === 1;
   roadway(site, [cutBy(0, F.keep.reach), ...ends.map((end) => cutBy(end, F.gate.reach)), ...standing.map((front): Cut => (hasTurret(front) ? [front - M.turret.cuts, front + M.turret.cuts] : [front - M.refuge.half, front + M.refuge.half]))]);
+  yield;
   standing.forEach((front) => SIDES.forEach((side) => (hasTurret(front) ? turret(site, front, side, F.turret) : refuge(site, front, side))));
   lowerArches(site, piers, bays.long);
+  yield;
   gatehouse(site, { front: 0, ...F.keep, deep: Math.min(F.deepest, deep), hasHouse: true });
+  yield;
   ends.forEach((front) => gatehouse(site, { front, ...F.gate, deep: F.gate.foundation, hasHouse: false }));
-  SIDES.forEach((end, index) => SIDES.forEach((side) => curtain(site, end, side, ends[index]!)));
+  for (const [index, end] of SIDES.entries()) {
+    yield;
+    parts.push(...abutmentParts(bridge, end, outerOf(bridge) - 0.05, M.road.thick), ...approachParts(bridge, end));
+    for (const side of SIDES) {
+      yield;
+      curtain(site, end, side, ends[index]!);
+    }
+  }
   return bays;
 }
 
 function crossing(site: Site): Bays {
-  const { bridge } = site;
+  const { bridge, parts } = site;
   const { long, deep } = bridge;
   const { bay, pier, widens, foot, turret: reach } = M.stone;
   const { piers, bays } = viaduct(site, Math.max(2, Math.round(long / bay)), pier, widens, (front) => -deep * Math.min(1, 6 * (1 - Math.abs(2 * front) / long)) - foot);
@@ -417,11 +436,14 @@ function crossing(site: Site): Bays {
   roadway(site, [...ends.map((front): Cut => [front - M.turret.cuts, front + M.turret.cuts]), ...standing.map((front): Cut => [front - M.refuge.half, front + M.refuge.half])]);
   standing.forEach((front) => SIDES.forEach((side) => refuge(site, front, side)));
   ends.forEach((front) => SIDES.forEach((side) => turret(site, front, side, reach)));
+  SIDES.forEach((end) => parts.push(...approachParts(bridge, end)));
   return bays;
 }
 
-export function masonryPlan(bridge: Bridge): MasonryPlan {
+export function* masonryPlanPatiently(bridge: Bridge): Patient<MasonryPlan> {
   const site: Site = { parts: [], wards: [], bridge };
-  const bays = bridge.level.name === 'fortress' ? fortress(site) : crossing(site);
+  const bays = bridge.level.name === 'fortress' ? yield* fortressPatiently(site) : crossing(site);
   return { parts: site.parts, wards: site.wards, bays };
 }
+
+export const masonryPlan = (bridge: Bridge): MasonryPlan => hurried(masonryPlanPatiently(bridge));

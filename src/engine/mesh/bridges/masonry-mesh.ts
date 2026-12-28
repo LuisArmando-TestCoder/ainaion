@@ -1,7 +1,7 @@
 /** @central The parts of a stone bridge as triangles. Every kind of part has its own geometry and its own stone: wedges stand proud in the arches with a chamfer round each, windows are cut through the wall and splay inwards, treads wind round their well, and banners hang in folds. A corner holds its place, its normal, where it lies on its stone in metres, how much open sky reaches it, and one number for its stone and for the tower it is inside of (`stoneCode`). Beds run level through neighbouring parts, and on a sloping road they follow the road. What only a visitor inside a tower can see goes into `inside`. */
 import { hurried, type Patient } from '../../math/patience.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Arch, type Bridge, type Flat, type Floor, FULL_TURN, type Opening, MASONRY, masonryPlan, openingHalf, openingTop, type Part, type Prism, type Seen, type Stair, type Stone, type Tube, turnBetween, turnFrom } from '../../world/bridges/index.ts';
+import { type Arch, type Bridge, type Flat, type Floor, FULL_TURN, type Gate, gateParts, type Opening, MASONRY, masonryPlanPatiently, openingHalf, openingTop, type Part, type Prism, type Seen, type Stair, type Stone, type Tube, turnBetween, turnFrom } from '../../world/bridges/index.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { joined } from '../measured.ts';
 
@@ -339,7 +339,7 @@ export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<Mas
       fresh[seen].push(...at, ...normal, ...on, sky, code);
     }
   };
-  const { parts } = masonryPlan(bridge);
+  const { parts } = yield* masonryPlanPatiently(bridge);
   yield;
   for (const part of parts) {
     const lay = layFor(part, part.seen, part.shape === 'tube' ? 0 : part.tower);
@@ -355,6 +355,15 @@ export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<Mas
   }
   setDown();
   return { whole: joined(laid.whole), detail: joined(laid.detail), fine: joined(laid.fine), inside: joined(laid.inside) };
+}
+
+export function gateMesh(gate: Gate): Float32Array<ArrayBuffer> {
+  const floats: number[] = [];
+  gateParts(gate).forEach((part) => part.shape === 'prism' && layPrism((corners) => [0, 1, 2, 0, 2, 3].forEach((index) => {
+    const { at, normal, on, sky } = corners[index]!;
+    floats.push(...at, ...normal, ...on, sky, stoneCode('iron', 0));
+  }), part, 0));
+  return new Float32Array(floats);
 }
 
 export const masonryMesh = (bridge: Bridge, seed: number): MasonryMesh => hurried(masonryMeshPatiently(bridge, seed));

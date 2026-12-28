@@ -73,6 +73,7 @@ import { GREAT_CAVE_LOOK } from '../engine/gpu/shaders/great-cave.wgsl.ts';
 import { HOLLOW } from '../engine/world/roots/hollow.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { GORGE } from '../engine/world/roots/gorge.ts';
+import { RIFT_LIPS } from '../engine/world/roots/rift-lip.ts';
 import { MYCELIUM } from '../engine/world/roots/mycelium.ts';
 import { SALAR } from '../engine/world/roots/salar.ts';
 import {
@@ -195,6 +196,8 @@ import {
   OPEN_SKY,
   STONE_COURSES,
 } from '../engine/mesh/bridges/masonry-mesh.ts';
+import { APPROACH } from '../engine/world/bridges/bridge-approach.ts';
+import { GATES } from '../engine/world/bridges/bridge-gates.ts';
 import { MASONRY } from '../engine/world/bridges/masonry-plan.ts';
 import { BRIDGE_GROUND } from '../engine/world/bridges/bridge-ground.ts';
 import {
@@ -220,6 +223,7 @@ import {
 import { MATERIAL_BORDERS } from '../engine/world/material-borders.ts';
 import { LANDMARK_VIEW } from '../engine/world/planets/voluna-landmarks.ts';
 import {
+  BUILT_GROUND,
   GREAT_BRIDGE,
   GREAT_ROAD,
   VOLUNA_TRAILS,
@@ -1770,14 +1774,17 @@ export const SETTINGS = {
   },
   waysAndWaters: {
     ANTS,
+    APPROACH,
     BRIDGES_SEEN,
     BRIDGE_DECK,
     BRIDGE_GROUND,
     BRIDGE_LIMITS,
     BRIDGE_RULES,
+    BUILT_GROUND,
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,
+    GATES,
     GREAT_BRIDGE,
     GREAT_ROAD,
     LINE_INDEX,
@@ -1790,6 +1797,7 @@ export const SETTINGS = {
     OPEN_SKY,
     PLANKS,
     RIFT_LIGHT,
+    RIFT_LIPS,
     RIVERS,
     RIVERS_SEEN,
     RIVER_EARS,

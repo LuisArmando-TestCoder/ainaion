@@ -295,7 +295,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   await built('voluna ways', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), isBlocked: (up) => volunaWoods.trunkAt(up) !== undefined });
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), voluna.recipe.trails?.groundOf(seed));
+  const bridgeGround = voluna.recipe.trails?.groundOf(seed);
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), bridgeGround);
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -1153,6 +1154,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
     visit.step(surface(), simulation.seconds());
     skyFlock.step(surface(), simulation.seconds(), seconds, adventure.strays());
+    bridgeGround?.gates.step([beside], seconds);
+    renderer.liftGates(bridgeGround?.gates.lifts() ?? []);
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...doorsNow()]);
     nightwings.step({ walker: surface(), doors: doorsNow(), sun: simulation.sun(), now: simulation.seconds(), scares: [surface(), ...obstacles.scares()], obstacles: obstacles.near }, seconds);
     trodden.step(giants.each, surface());

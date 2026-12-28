@@ -142,6 +142,7 @@ export interface Renderer {
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
   readonly openRoots: (load: RootLoad, restOn: (point: Vec3) => Vec3) => void;
+  readonly liftGates: (lifts: readonly number[]) => void;
   readonly areRootsOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
   readonly settleGas: (seconds: number) => void;
@@ -427,6 +428,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       interior.ink(signs);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
+    liftGates: masonryShelf.liftGates,
     openRoots: (load, restOn) => {
       roots.fill(load);
       bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roads ?? []).map((line) => line.map(restOn)));
