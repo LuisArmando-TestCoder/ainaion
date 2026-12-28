@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { MOSS_WGSL } from './moss.wgsl.ts';
+import { MOSS_WGSL } from '../../techniques/index.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 

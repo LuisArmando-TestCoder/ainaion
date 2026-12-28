@@ -1,4 +1,5 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { toOklab, type Colour } from '../../world/colour.ts';
 import { COMPANIONS, FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, MAX_PETALS, shadeHue, SPRAY, type FlowerKind } from '../../world/flora.ts';
@@ -274,6 +275,7 @@ const PETAL_VARIETY = ${f(FULL_BLOOM.petalVariety)};
 const SPIRE_TOP = ${f(FULL_BLOOM.spireTop)};
 const EMBER_GROWTH = ${f(EMBER_DUSK.flowersGrow)};
 
+${THROUGH_LIGHT_WGSL}
 struct FlowerOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -460,7 +462,7 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let inTheLight = wrap * in.light.x;
   let albedo = mix(in.shade, in.color, inTheLight) * mix(0.45 + 0.4 * rise, 1.0, petal);
-  let through = pow(clamp(dot(-view, sun), 0.0, 1.0), 3.0) * 0.5 * petal;
+  let through = shinesThrough(dot(-view, sun), 3.0) * 0.5 * petal;
   let ambient = skyAmbient(in.ground, sun) * (0.35 + 0.45 * rise);
   let glint = pow(clamp(dot(faceNormal, normalize(sun + view)), 0.0, 1.0), 48.0) * FROST_GLINT * frozen;
   let rim = pow(max(1.0 - abs(dot(faceNormal, view)), 0.0), 3.0) * 0.5 * frozen;

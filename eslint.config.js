@@ -2,6 +2,7 @@ import tseslint from 'typescript-eslint';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { namesInAColumn } from './lint/names-in-a-column.js';
 import { noComments } from './lint/no-comments.js';
+import { oneTechnique } from './lint/one-technique.js';
 import { wholeView } from './lint/whole-view.js';
 
 const FULLY_OPEN = { selector: 'BinaryExpression[operator=/^(>=|===|<)$/][right.value=1]:has([name=/^openness/])', message: 'Nobody waits for a door to open fully. Ask isPassable or letsThrough in engine/world/portal-crossing.ts.' };
@@ -46,7 +47,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -71,6 +72,10 @@ export default tseslint.config(
   {
     files: ['src/app/**', 'src/engine/gpu/**', 'src/engine/world/**', 'src/engine/physics/**', 'src/engine/mesh/**'],
     rules: { 'ainaion/whole-view': 'error' },
+  },
+  {
+    files: ['src/engine/**', 'src/app/**'],
+    rules: { 'ainaion/one-technique': 'error' },
   },
   {
     files: ['src/config/settings.ts'],
@@ -126,6 +131,7 @@ export default tseslint.config(
     rules: neverWritten(FULLY_OPEN),
   },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
+  layer(['src/engine/techniques/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app', 'planets'], 'A technique knows no planet: it imports only math and the noise and recipe types of world.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
   layer(['src/engine/matter/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life'], 'Atoms and molecules are pure physics: engine/matter imports only math and rng.'),

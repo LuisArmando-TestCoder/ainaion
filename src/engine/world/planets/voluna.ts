@@ -9,7 +9,7 @@ import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { riversIn, type RiverLand } from '../rivers/index.ts';
-import { softRanges } from '../slopes-land.ts';
+import { softRanges } from '../../techniques/index.ts';
 import { STORYBOOK_BIOMES } from '../woodland/storybook.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder, underCrown } from '../woodland/grounds.ts';

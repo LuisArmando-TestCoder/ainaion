@@ -1,7 +1,7 @@
 /** @central The bark of the jungle and the moss on it. Bark is dry and matte: long ridges run with the grain of each limb, split by dark furrows and frayed by fibres, so it reads as wood and never as skin. The moss is the very moss of the first planet, moss.wgsl.ts, only thicker here and climbing higher. Far off the broad ridges and colours are left. */
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { BULGED_WGSL } from './bulged.wgsl.ts';
-import { MOSS_WGSL } from './moss.wgsl.ts';
+import { MOSS_WGSL } from '../../techniques/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const BARK_LOOK = {

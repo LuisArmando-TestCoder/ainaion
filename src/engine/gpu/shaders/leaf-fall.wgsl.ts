@@ -1,4 +1,5 @@
 /** @central The leaves that let go of the autumn crown. They are nowhere stored: each has its own place in a box that repeats through the world, sinks on the breeze, swings from side to side and turns over as a leaf does, and only the box around the lens is drawn. The sun shines through one that hangs before it. It is drawn over the picture, in the pass of the air, and hides behind whatever stands nearer. */
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -22,6 +23,7 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
+${THROUGH_LIGHT_WGSL}
 ${declaredWgsl([where], plan.seed)}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
 
@@ -76,7 +78,7 @@ fn mistFragment(leaf: Falling) -> @location(0) vec4f {
   }
   let sun = frame.sun.xyz;
   let up = normalize(leaf.world);
-  let against = pow(max(dot(normalize(leaf.world - frame.camera.xyz), sun), 0.0), ${f(L.forward)});
+  let against = shinesThrough(dot(normalize(leaf.world - frame.camera.xyz), sun), ${f(L.forward)});
   let sunLight = sunLightAt(leaf.world, sun, frame.sun.w) * frame.lightTint.rgb * treeShade(leaf.world) * cloudShade(leaf.world);
   let lit = sunLight * (0.25 + 0.75 * abs(dot(leaf.normal, sun)) + ${f(L.through)} * against) + skyAmbient(up, sun) * frame.shadeTint.rgb * ${f(L.shade)};
   return vec4f(leaf.paint.rgb * lit, 1.0);

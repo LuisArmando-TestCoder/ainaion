@@ -1,3 +1,4 @@
+import { SEA_WAVES_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { EVENING_SKY, eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
@@ -228,9 +229,6 @@ fn shadedByNeighbours(color: vec3f, pixel: vec2i, limit: f32) -> vec3f {
 const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
 const WATER_DEEP = vec3f(0.012, 0.075, 0.105);
 const WATER_SHALLOW = vec3f(0.04, 0.26, 0.24);
-const WAVE_COUNT = 6;
-const WAVE_TURN = 2.2;
-const WAVE_DRAG = 0.12;
 const SHORE_SOFTNESS = 0.07;
 const REFRACTION_PIXELS = 26.0;
 const REFLECTION_STEPS = 12;
@@ -242,39 +240,7 @@ const BEACH_SLOPE = ${f(SURF.slope)};
 const SWASH_REACH = 3.0;
 
 ${surfWgsl((at) => `(gradientNoise3(${at}, 87u) * 0.5 + 0.5)`)}
-struct Tangents {
-  east: vec3f,
-  north: vec3f,
-}
-
-fn tangentsOf(up: vec3f) -> Tangents {
-  let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9);
-  let east = normalize(cross(axis, up));
-  return Tangents(east, cross(up, east));
-}
-
-fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
-  let basis = tangentsOf(up);
-  var slope = vec3f(0.0);
-  var at = p;
-  var angle = 0.4;
-  var wavelength = 5.5;
-  var height = 0.055;
-  for (var i = 0; i < WAVE_COUNT; i++) {
-    let heading = basis.east * cos(angle) + basis.north * sin(angle);
-    let k = 6.2831853 / wavelength;
-    let phase = dot(at, heading) * k + seconds * sqrt(9.8 * k) * 0.55;
-    let crest = exp(sin(phase) - 1.0);
-    let steepness = height * k * crest * cos(phase) * smoothstep(1.5, 4.0, wavelength / footprint);
-    slope += heading * steepness;
-    at -= heading * steepness * WAVE_DRAG * wavelength;
-    angle += WAVE_TURN;
-    wavelength *= 0.62;
-    height *= 0.6;
-  }
-  return slope;
-}
-
+${SEA_WAVES_WGSL}
 fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
   let basis = tangentsOf(up);
   let x = dot(p, basis.east);

@@ -11,7 +11,7 @@ import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BULGED_WGSL } from './bulged.wgsl.ts';
-import { MOSS_WGSL } from './moss.wgsl.ts';
+import { MOSS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { SIGHT_KEEPS_WGSL } from './sight-veil.wgsl.ts';
@@ -148,6 +148,7 @@ ${PALETTE_BLEND_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${INTERLEAVED_WGSL}
 ${SIGHT_KEEPS_WGSL}
+${THROUGH_LIGHT_WGSL}
 ${MOSS_WGSL}
 ${TREE_PLACEMENT_WGSL}
 ${STATE_WGSL}
@@ -278,7 +279,7 @@ fn litTree(in: TreeOut) -> vec4f {
   }
   let n = normalize(in.normal);
   let wrap = clamp((dot(n, sun) + ${f(FOREST_LOOK.wraps)}) / ${f(1 + FOREST_LOOK.wraps)}, 0.0, 1.0);
-  let through = pow(max(dot(-view, sun), 0.0), 4.0) * GLOW[in.kinds.x];
+  let through = shinesThrough(dot(-view, sun), 4.0) * GLOW[in.kinds.x];
   let color = in.paint.rgb * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
   let glowing = color * vec3f(1.12, 1.08, 0.6);
   return vec4f(color * (in.sunLight * wrap + ambient * (0.75 + 0.35 * dot(n, up)) + bounced) + glowing * in.sunLight * through, 1.0);

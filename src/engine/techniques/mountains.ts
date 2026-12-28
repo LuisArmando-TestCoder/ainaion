@@ -1,7 +1,7 @@
 /** @central The slopes of a planet: mountains with soft peaks. `softRanges` lays one kind of mountain over a whole planet, so no range looks like it came from somewhere else: rounded crests that branch, hollows worn between them, and flanks gentle enough for grass from foot to peak. It fades out where `where` is 0. */
 import type { Vec3 } from '../math/vec3.ts';
-import { fbm3, gradientNoise3, smoothstep } from './noise.ts';
-import { type Reading, type Reshape, twin } from './planet-recipe.ts';
+import { fbm3, gradientNoise3, smoothstep } from '../world/noise.ts';
+import { type Reading, type Reshape, twin } from '../world/planet-recipe.ts';
 
 export interface Ranges {
   readonly tall: number;

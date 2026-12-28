@@ -1,4 +1,5 @@
 /** @central The sea mist of a planet that has a misty coast. It lies as one bank with a rolling top over that land and the water beside it, and comes and goes with mistOn: on a clear day only thin pools are left. The fog adds it to its own, so the sun, the clouds, the crowns and the hills shade it as they shade everything else, and whoever climbs over its top looks down on a white sea. */
+import { mistPhaseWgsl } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { seaRadiusOf } from '../../world/planet.ts';
@@ -117,7 +118,7 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let sun = frame.sun.xyz;
   let up = normalize(lens);
   let toward = dot(direction, sun);
-  let phase = mix(henyeyGreenstein(toward, ${f(WOOD_MIST.forward)}), 0.25 / PI, ${f(WOOD_MIST.evenly)}) * ${f(WOOD_MIST.sunShare)};
+  let phase = ${mistPhaseWgsl(WOOD_MIST, 'toward')};
   let sky = skyAmbient(up, sun) * ${f(WOOD_MIST.skyShare)} * frame.shadeTint.rgb;
   let sunLight = sunLightAt(lens, sun, frame.sun.w) * phase * frame.lightTint.rgb;
   let offset = interleaved(at.xy, frame.screen.z % 64.0);

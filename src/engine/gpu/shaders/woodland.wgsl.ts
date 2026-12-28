@@ -3,7 +3,7 @@ import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { WIND_WAVE_WGSL } from '../../world/wind.wgsl.ts';
 import { FOREST_LOOK } from './forest.wgsl.ts';
 import { MEADOW_GRASS_LOOK } from './grass.wgsl.ts';
-import { MOSS_WGSL } from './moss.wgsl.ts';
+import { MOSS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const WOODLAND_LOOK = { grass: MEADOW_GRASS_LOOK, tree: FOREST_LOOK } as const;
@@ -12,6 +12,7 @@ const { grass: G, tree: T } = WOODLAND_LOOK;
 
 export const WOODLAND_WGSL = `
 ${BROKEN_COLOUR_WGSL}
+${THROUGH_LIGHT_WGSL}
 ${MOSS_WGSL}
 ${WIND_WAVE_WGSL}
 
@@ -25,11 +26,11 @@ fn bladePaint(paint: vec3f, rise: f32) -> vec3f {
 }
 
 fn throughBlade(againstSun: f32, wave: f32, rise: f32) -> vec3f {
-  return (pow(max(againstSun, 0.0), ${f(G.glowTightness)}) * ${f(G.glowAgainstSun)} + ${f(G.glowAlways)} + ${f(G.waveShine)} * wave) * rise * ${vec3(G.glow)};
+  return (shinesThrough(againstSun, ${f(G.glowTightness)}) * ${f(G.glowAgainstSun)} + ${f(G.glowAlways)} + ${f(G.waveShine)} * wave) * rise * ${vec3(G.glow)};
 }
 
 fn throughLeaf(againstSun: f32) -> vec3f {
-  return pow(max(againstSun, 0.0), 4.0) * ${f(T.glow.leaf)} * vec3f(1.12, 1.08, 0.6);
+  return shinesThrough(againstSun, 4.0) * ${f(T.glow.leaf)} * vec3f(1.12, 1.08, 0.6);
 }
 
 fn bouncedLight(facesUp: f32, sunAbove: f32) -> vec3f {

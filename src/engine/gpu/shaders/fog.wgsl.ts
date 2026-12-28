@@ -1,4 +1,5 @@
 /** @central Fog with depth. The space in front of the lens is cut into columns and slices; each piece is lit by the sunlight that trees, stone, hills, clouds and bodies let through, so gaps become beams. A column is summed from the lens outward, and FOG_LOOKUP_WGSL reads what lies between the lens and any distance. FOG in fog-look.ts holds the measures. */
+import { mistPhaseWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { eveningSkyOn } from '../../world/evening-sky.ts';
@@ -91,7 +92,7 @@ fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
   let strength = (${f(FOG.density)} * lowSun * mix(1.0, ${f(VALLEY_MIST.evenShare)}, evening) + ${f(FOG.dayDensity)}) * below;
   let veil = frame.lightTint.w * below;
   let toward = dot(direction, sun);
-  let phase = mix(henyeyGreenstein(toward, ${f(FOG.forward)}), 0.25 / PI, ${f(FOG.scatteredEvenly)}) * ${f(FOG.sunShare)};
+  let phase = ${mistPhaseWgsl({ ...FOG, evenly: FOG.scatteredEvenly }, 'toward')};
   let skyward = normalize(direction - up * (dot(direction, up) - 0.12));
   let sky = mix(skyAmbient(up, sun) * ${f(FOG.skyShare)}, eveningSky(skyward, up, sun) * ${f(VALLEY_MIST.glow)}, evening);
   let offset = interleaved(vec2f(id.xy), 0.0);

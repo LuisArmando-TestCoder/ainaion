@@ -1,4 +1,5 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
@@ -113,6 +114,7 @@ struct StrokeIn {
   @location(4) stroke: vec4u,
 }
 
+${THROUGH_LIGHT_WGSL}
 struct StrokeOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -380,7 +382,7 @@ fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
   let n = normalize(in.normal);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.light.x;
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
-  let through = pow(max(dot(-view, sun), 0.0), 3.0) * ${f(SANCTUARY_LOOK.leafGlow)};
+  let through = shinesThrough(dot(-view, sun), 3.0) * ${f(SANCTUARY_LOOK.leafGlow)};
   return color * (sunLight * (wrap + through) + skyFacing(n, up, sun) * (0.75 + 0.35 * dot(n, up)));
 }
 

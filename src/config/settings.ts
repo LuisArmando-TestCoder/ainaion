@@ -484,7 +484,10 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
-import { MOSS } from '../engine/gpu/shaders/moss.wgsl.ts';
+import {
+  MOSS,
+  SEA_WAVES,
+} from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
 import { LONG_SHADOWS } from '../engine/gpu/shaders/terrain-field.wgsl.ts';
 import { TURF_SHADE } from '../engine/gpu/shaders/terrain.wgsl.ts';
@@ -1401,6 +1404,7 @@ export const SETTINGS = {
     LONG_SHADOWS,
     MOSS,
     PLANT_GAITS,
+    SEA_WAVES,
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,
