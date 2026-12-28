@@ -459,6 +459,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
     skyUnderCrowns: VOLUNA_CROWNS.sky,
+    goldenMist: true,
     leafFall: { where: shareOfBoth('leavesFall', shareOfBoth('crownStands', underCrown(VOLUNA_SHAPE.radius), woodsOpen), grasslands.offSwells), paints: FALLING_LEAVES },
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),

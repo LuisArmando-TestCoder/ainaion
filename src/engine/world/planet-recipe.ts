@@ -105,6 +105,7 @@ export interface PlanetRecipe {
   readonly woodsOpen?: Reading;
   readonly skyUnderCrowns?: number;
   readonly leafFall?: LeafFall;
+  readonly goldenMist?: true;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
   readonly grasslands?: Reading;

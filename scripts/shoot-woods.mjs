@@ -6,6 +6,7 @@ import { paintTemplePlainly } from './plain-temple.mjs';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, rotateAround, scale } from '../src/engine/math/vec3.ts';
 import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
+import { mostOf } from '../src/engine/world/planet-recipe.ts';
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 import { risesAt } from '../src/engine/world/woodland/thicket.ts';
 
@@ -22,6 +23,8 @@ const PLACES = {
   parting: { thicket: true, away: 9, being: 4, up: 2.2, looksUp: 1.4 },
   bridge: { bridge: ['railed', 'arched'], back: 5, up: 1.5, looksUp: 1.2 },
   planks: { bridge: ['planks'], back: 4, up: 1.5, looksUp: 0.8 },
+  fortress: { bridge: ['fortress'], back: 42, up: 7, looksUp: 9 },
+  lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
 const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1'] = process.argv.slice(2);
@@ -68,8 +71,22 @@ function lookAround(rift) {
     const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
     return { stand: groundAt(along(-long / 2 - 1), 0.5), facing: ahead, eye: groundAt(along(-long / 2 - back), high), target: groundAt(along(long / 2), looksUp) };
   };
+  const onLake = ({ wades, up: high, looksUp }) => {
+    const saltAt = (up) => mostOf(planet.recipe.cover.salt, up, planet.seed);
+    const lakes = Array.from({ length: SPOTS }, (_, index) => {
+      const y = 1 - (2 * index + 1) / SPOTS;
+      const wide = Math.sqrt(1 - y * y);
+      return [wide * Math.cos(index * 2.399963), y, wide * Math.sin(index * 2.399963)];
+    }).filter((up) => saltAt(up) > 0.5);
+    const middle = normalize(lakes.reduce(add));
+    const inward = cross(middle, anyPerpendicular(middle));
+    const outTo = (metres) => normalize(add(middle, scale(inward, -metres / radius)));
+    const shore = Array.from({ length: 200 }, (_, step) => step * 10).findLast((metres) => saltAt(outTo(metres)) > 0.5);
+    return { stand: groundAt(outTo(shore - wades - BEING_BEHIND), 0.3), facing: inward, eye: groundAt(outTo(shore - wades), high), target: groundAt(outTo(shore - wades - 60), looksUp) };
+  };
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
     if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
+    if (rest.water) return onLake({ ...rest, up: high, looksUp });
     if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
     const isGrown = (up) => (atEdge ? openTo(up) > 0 && openTo(up) < 0.1 : woods.thickness(up) > 0.85);

@@ -484,7 +484,10 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
+import { GOLDEN_MIST_LOOK } from '../engine/gpu/shaders/golden-mist.wgsl.ts';
 import {
+  GOLDEN_MIST,
+  LIT_WINDOWS,
   MOSS,
   SEA_WAVES,
 } from '../engine/techniques/index.ts';
@@ -1397,10 +1400,13 @@ export const SETTINGS = {
     FOREST_LOOK,
     FOREST_PAINT,
     FOREST_WIND,
+    GOLDEN_MIST,
+    GOLDEN_MIST_LOOK,
     GREENERY,
     GREENERY_PAINT,
     GREEN_SHAPES,
     KINDS,
+    LIT_WINDOWS,
     LONG_SHADOWS,
     MOSS,
     PLANT_GAITS,

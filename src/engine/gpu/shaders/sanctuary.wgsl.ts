@@ -1,5 +1,5 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
@@ -426,19 +426,7 @@ fn luminanceOf(color: vec3f) -> f32 {
   return dot(color, vec3f(0.2126, 0.7152, 0.0722));
 }
 
-fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> vec3f {
-  let broad = grainAt(p * 0.55, 62u);
-  let clumps = grainAt(p * 5.2, 74u) * 0.6 + grainAt(p * 13.0, 75u) * 0.4;
-  let damp = 1.0 - smoothstep(0.2, ${f(SANCTUARY_LOOK.dampMetres)}, p.y);
-  let settles = max(facingUp, 0.0);
-  let held = broad + 0.05 * settles + 0.42 * crack * smoothstep(0.35, 0.65, broad) + 0.24 * damp * (1.0 - 0.6 * settles) + 0.5 * (clumps - 0.5) - 0.02 * max(p.y - 1.0, 0.0);
-  let cover = smoothstep(0.66, 0.74, held) * step(-0.2, p.y);
-  let rim = 1.0 - smoothstep(0.7, 0.86, held);
-  let cushion = sanctuary.moss.rgb * vec3f(0.82, 0.86, 0.9) * (0.4 + 0.8 * clumps + 0.25 * brushed);
-  let mossy = mix(cushion, sanctuary.moss.rgb * vec3f(1.2, 1.12, 0.7), rim * 0.6);
-  let shade = 1.0 - 0.3 * smoothstep(0.58, 0.66, held) * (1.0 - cover);
-  return mix(stone * shade, mossy, cover * ${f(SANCTUARY_LOOK.moss)});
-}
+${mossInStrokesWgsl({ dampMetres: SANCTUARY_LOOK.dampMetres, share: SANCTUARY_LOOK.moss, paint: 'sanctuary.moss.rgb' })}
 
 fn fallingWater(in: StrokeOut) -> vec3f {
   return pouredColour(in.color, in.stroke.x * STRIP, in.light.y, in.own, pour(), frame.camera.w);

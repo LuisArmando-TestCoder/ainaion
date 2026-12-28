@@ -1,4 +1,5 @@
 /** @central Sows and draws the little flowers of wildflowers.ts. The scatter pass asks each cell whether it holds a flower and of which kind; the draw pass shapes the three meshes of wildflower-mesh.ts into its petals, florets or blot, lights them with the sun that reaches them, and lets them glow where a ray falls into shade. */
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { TURF } from '../../world/meadow-paint.ts';
 import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
@@ -201,6 +202,7 @@ export function wildflowerDrawWgsl(plan: PlanetPlan, layout: GrassLayout): strin
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
+${THROUGH_LIGHT_WGSL}
 ${TREE_SHADE_WGSL}
 ${FLOWER_STRUCT}
 ${WIND_WGSL}
@@ -382,7 +384,7 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let faced = select(-in.normal, in.normal, front);
   let n = normalize(mix(faced, in.ground, GROUND_LIGHT));
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
-  let through = (0.25 + 0.75 * pow(clamp(dot(-view, sun), 0.0, 1.0), 3.0)) * 0.45 * thin;
+  let through = (0.25 + 0.75 * shinesThrough(dot(-view, sun), 3.0)) * 0.45 * thin;
   let satin = pow(max(dot(n, normalize(sun + view)), 0.0), 22.0) * 0.14 * thin;
   let glow = mix(paint, vec3f(1.0), ${f(T.whitens)}) * in.light.y * ${f(T.glow)};
   return vec4f(paint * (sunLight * (wrap + through) + ambient * 0.8) + sunLight * satin + glow, 1.0);

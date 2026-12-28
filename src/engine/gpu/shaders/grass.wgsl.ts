@@ -1,3 +1,4 @@
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -110,7 +111,7 @@ const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<
     droop: `lean * ${f(M.ownLean)}`,
     width: '(1.0 - level * level * 0.9)',
     shaded: `base * mix(${vec3(paint.root)}, mix(vec3f(1.0), ${vec3(paint.tip)}, smoothstep(${f(M.tipFrom)}, 1.0, rise)), smoothstep(0.0, ${f(M.rootUntil)}, rise))`,
-    backlight: `(pow(clamp(dot(-view, sun), 0.0, 1.0), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * ${vec3(paint.glow)}`,
+    backlight: `(shinesThrough(dot(-view, sun), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * ${vec3(paint.glow)}`,
     clumped: true,
     ground: 'broad',
   },
@@ -122,7 +123,7 @@ const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<
     droop: `(east * cos(blade.ground.w * 7.0) + north * sin(blade.ground.w * 7.0)) * ${f(L.droops)}`,
     width: `(1.0 - level * 0.7) * select(1.0, ${f(L.headWide)} * 2.0, level > 0.7 && fract(blade.ground.w * 13.7) < ${f(L.headed)})`,
     shaded: `mix(mix(${vec3(L.root)}, base, smoothstep(0.0, 0.6, rise)), ${vec3(L.tip)}, smoothstep(${f(L.tipFrom)}, 1.0, rise))`,
-    backlight: `(pow(clamp(dot(-view, sun), 0.0, 1.0), ${f(L.flareTight)}) * ${f(L.flare)} * (1.0 - smoothstep(0.1, ${f(L.flareSunAbove)}, dot(in.ground, sun))) + 0.25) * rise * rise * ${vec3(L.flareColour)}`,
+    backlight: `(shinesThrough(dot(-view, sun), ${f(L.flareTight)}) * ${f(L.flare)} * (1.0 - smoothstep(0.1, ${f(L.flareSunAbove)}, dot(in.ground, sun))) + 0.25) * rise * rise * ${vec3(L.flareColour)}`,
     clumped: false,
     ground: PROBED_GROUND,
   },
@@ -293,6 +294,7 @@ export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
+${THROUGH_LIGHT_WGSL}
 ${TREE_SHADE_WGSL}
 ${BLADE_STRUCT}
 ${SAND_WGSL}

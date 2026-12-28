@@ -61,6 +61,10 @@ fn wardLocal(tower: u32, world: vec3f) -> vec3f {
   return vec3f(0.0);
 }
 
+fn wardTall(tower: u32) -> f32 {
+  return 0.0;
+}
+
 fn spanWay(way: vec3f) -> vec3f {
   return way;
 }
@@ -125,6 +129,10 @@ fn riftSun(world: vec3f, sun: vec3f) -> f32 {
 
 fn wardLocal(tower: u32, world: vec3f) -> vec3f {
   return spanWay(world - SPAN_FOOT) - WARDS[tower].foot;
+}
+
+fn wardTall(tower: u32) -> f32 {
+  return WARDS[tower].tall;
 }
 
 fn metresOut(local: vec3f, way: vec3f, radius: f32) -> f32 {

@@ -1,4 +1,5 @@
 /** @central How the stone bridges are painted. A stone is built up in layers, as it is in a real wall: the worked face with its own relief, which hides and shades what lies behind it (`reliefAt`), a tone of its own for every stone, a grain with pits, lichen on what the sky reaches, moss in the joints that stay damp, and long streaks where rain runs down. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
+import { LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { STONE_ORDER, STONE_TILE } from '../../mesh/bridges/masonry-mesh.ts';
 import { MASONRY } from '../../world/bridges/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -59,6 +60,7 @@ ${ROCK_PLACEMENT_WGSL}
 ${WIND_WGSL}
 ${towerLightWgsl(plan)}
 ${MOON_WAY_WGSL}
+${LIT_WINDOWS_WGSL}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 @group(1) @binding(1) var faces: texture_2d_array<f32>;
 @group(1) @binding(2) var facesSampler: sampler;
@@ -302,6 +304,10 @@ fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
   lit += sunLight * gleam(n, view, sun, rough) * ${f(L.gloss * 3)} * crevice;
   lit += skyAmbient(mirrored, sun) * glaze * light.sky * crevice;
   lit += paint * vec3f(moonlight(n, up, light, isInside)) * crevice;
+  if (isInside) {
+    let ward = in.tower - 1u;
+    lit += paint * lampsWithin(wardLocal(ward, in.world), spanWay(n), wardTall(ward), frame.camera.w) * lampsKindled(dot(up, sun)) * crevice;
+  }
   return vec4f(lit, 1.0);
 }
 `;

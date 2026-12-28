@@ -1,4 +1,5 @@
 /** @central The materials things are built of, painted by their own grain: boards laid side by side in old wood (old-wood.wgsl.ts), metal worn dull with a breath of rust or verdigris, stone made of many small crystals with blotches, fine cracks and a skin one can feel. Every detail fades before it grows smaller than a pixel, so nothing flickers. `alongOf` reads from a corner's last number the way its piece runs, which the shapes wrote there (mesh/work-shapes.ts). */
+import { mossOnWorksWgsl } from '../../techniques/index.ts';
 import { TEMPLE_MOSS } from '../../mesh/temple-moss.ts';
 import { WORK_ALONG } from '../../mesh/work-shapes.ts';
 import { OLD_WOOD, OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
@@ -92,23 +93,7 @@ fn agedBoards(p: vec3f, n: vec3f, along: vec3f, paint: vec3f, wide: f32, weather
   return Aged(colour, normalize(feltGrain(n, side, grain, weather, worn) + side * cups));
 }
 
-fn mossiness(p: vec3f) -> f32 {
-  return gradientNoise3(p * ${f(TEMPLE_MOSS.patches)}, ${TEMPLE_MOSS.salt}u) + 0.4 * gradientNoise3(p * ${f(TEMPLE_MOSS.patches * 3.1)}, ${TEMPLE_MOSS.salt + 1}u);
-}
-
-fn mossPaint(p: vec3f, paint: vec3f, pixel: f32) -> vec3f {
-  let clumps = gradientNoise3(p * 21.0, 422u) * keptAt(0.05, pixel);
-  let tips = gradientNoise3(p * 95.0, 423u) * keptAt(0.012, pixel);
-  let hue = gradientNoise3(p * 3.4, 424u);
-  return paint * vec3f(1.0 + 0.5 * hue, 1.0 + 0.22 * hue, 1.0) * (1.0 + 0.55 * clumps + 0.75 * tips);
-}
-
-fn mossOver(albedo: vec3f, p: vec3f, n: vec3f, hollow: f32, trodden: f32, pixel: f32) -> vec3f {
-  let ragged = 0.22 * gradientNoise3(p * 9.0, 425u) * keptAt(0.11, pixel) + 0.12 * gradientNoise3(p * 34.0, 426u) * keptAt(0.03, pixel);
-  let grown = smoothstep(0.22, 0.46, mossiness(p) + 1.5 * ragged + 0.3 * hollow + 0.1 * n.y - 0.1 - trodden) * step(-0.2, n.y);
-  return mix(albedo, mossPaint(p, vec3f(0.052, 0.078, 0.018), pixel), 0.88 * grown);
-}
-
+${mossOnWorksWgsl(TEMPLE_MOSS)}
 fn paperLamp(p: vec3f, facing: f32, pixel: f32) -> f32 {
   let fibres = gradientNoise3(p * vec3f(34.0, 120.0, 34.0), 416u) * keptAt(0.02, pixel) + 0.6 * gradientNoise3(p * 15.0, 417u);
   return (0.5 + 0.62 * pow(clamp(facing, 0.0, 1.0), 1.6)) * (1.0 + 0.16 * fibres);
