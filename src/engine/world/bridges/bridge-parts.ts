@@ -1,4 +1,4 @@
-/** @central The stones a great bridge is put together from, as shapes and nothing else. A bridge is one list of parts, and everybody reads that same list: the mesh draws it and the feet are stopped by it, so nothing that can be seen can be walked through. `spansOf` answers what the feet ask, like a column of blocks: between which heights is there stone over this one spot. Lengths are metres in the space of the bridge: ahead along it, up, and aside. An angle turns from ahead toward aside. */
+/** @central The stones a great bridge is put together from, as shapes and nothing else. A bridge is one list of parts, and everybody reads that same list: the mesh draws it and the feet are stopped by it, so nothing that can be seen can be walked through. `spansOf` answers what the feet ask, like a column of blocks: between which heights is there stone over this one spot. Lengths are metres in the space of the bridge: ahead along it, up, and aside. A prism with a `bore` is a band: that share of its plan is left open. An angle turns from ahead toward aside. */
 export type Stone = 'ashlar' | 'bossed' | 'dressed' | 'paving' | 'slate' | 'banner' | 'gold' | 'iron' | 'pane';
 export type Seen = 'whole' | 'detail' | 'fine' | 'inside';
 export type Flat = readonly [front: number, side: number];
@@ -26,6 +26,7 @@ export interface Prism extends Laid {
   readonly bevel: number;
   readonly isRound: boolean;
   readonly showsUnder: boolean;
+  readonly bore: number;
 }
 
 export interface Arch extends Laid {
@@ -96,7 +97,7 @@ export const roundPlan = (radius: number, sides: number): readonly Flat[] => Arr
 export const turned = (plan: readonly Flat[], angle: number): readonly Flat[] => plan.map(([x, z]): Flat => [x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle)]);
 
 type PrismWish = Pick<Prism, 'at' | 'plan' | 'tall' | 'stone' | 'seen'> & Partial<Prism>;
-export const prism = (wish: PrismWish): Prism => ({ shape: 'prism', grows: [1, 1], slope: 0, bevel: 0, isRound: false, showsUnder: false, ...wish });
+export const prism = (wish: PrismWish): Prism => ({ shape: 'prism', grows: [1, 1], slope: 0, bevel: 0, isRound: false, showsUnder: false, bore: 0, ...wish });
 
 export function archHeight({ opens, crown }: Pick<Arch, 'opens' | 'crown'>, along: number): number {
   return crown * Math.sqrt(Math.max(0, 1 - (along / opens) ** 2));
@@ -120,9 +121,9 @@ function gaugeOf(plan: readonly Flat[], x: number, z: number): number {
   }, 0);
 }
 
-function prismSpans({ at, plan, tall, grows: [bottom, top], slope }: Prism, x: number, z: number): readonly Span[] {
+function prismSpans({ at, plan, tall, grows: [bottom, top], slope, bore }: Prism, x: number, z: number): readonly Span[] {
   const gauge = gaugeOf(plan, x - at[0], z - at[2]);
-  if (gauge > Math.max(bottom, top)) return [];
+  if (gauge > Math.max(bottom, top) || gauge < bore) return [];
   const low = at[1] + slope * (x - at[0]);
   if (gauge <= Math.min(bottom, top)) return [{ low, top: low + tall }];
   const turns = low + (tall * (bottom - gauge)) / (bottom - top);

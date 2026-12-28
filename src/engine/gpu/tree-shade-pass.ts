@@ -1,6 +1,6 @@
 /** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted or have grown. */
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
+import { onWholeTexels, sunAxes, turnKeepingShadows } from '../world/sun-lens.ts';
 import type { Band, Plot } from '../world/forest.ts';
 import { createTreeLists } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
@@ -23,8 +23,7 @@ interface Drawn {
   readonly plots: number;
 }
 
-const { reaches, castsMiddleWithin, sunTurnsDegrees, beingMoves, plotsWait, sunAtLeast, pixels } = TREE_SHADE;
-const SUN_TURNED = Math.cos((sunTurnsDegrees * Math.PI) / 180);
+const { reaches, castsMiddleWithin, sunTurnsDegrees, stoneSteps, beingMoves, plotsWait, sunAtLeast, pixels } = TREE_SHADE;
 const CLOSE_CASTS = reaches[0] * Math.SQRT2 + TREE_SHADE.castsFrom;
 const WIDE_CASTS = reaches[1] * Math.SQRT2 + TREE_SHADE.castsFrom;
 
@@ -68,9 +67,14 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
 
   const standing = (plots: readonly Plot[], around: Vec3): number => plots.length + (rocks.grown?.(around) ?? 0);
 
+  const hasTurned = (from: Vec3, around: Vec3, sun: Vec3): boolean => {
+    const allowed = rocks.hasBuilt?.(around) ? turnKeepingShadows(dot(normalize(around), sun), stoneSteps, sunTurnsDegrees) : sunTurnsDegrees;
+    return dot(from, sun) < Math.cos((allowed * Math.PI) / 180);
+  };
+
   const isStale = (plots: readonly Plot[], around: Vec3, sun: Vec3): boolean => {
     waited += 1;
-    if (!drawn || dot(drawn.sun, sun) < SUN_TURNED || distanceBetween(drawn.around, around) > beingMoves) return true;
+    if (!drawn || hasTurned(drawn.sun, around, sun) || distanceBetween(drawn.around, around) > beingMoves) return true;
     return waited % plotsWait === 0 && drawn.plots !== standing(plots, around);
   };
 

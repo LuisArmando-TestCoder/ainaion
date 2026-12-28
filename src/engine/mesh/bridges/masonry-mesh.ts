@@ -36,7 +36,7 @@ function flatQuad(lay: Lay, points: readonly [Vec3, Vec3, Vec3, Vec3], normal: V
 }
 
 function layPrism(lay: Lay, part: Prism, own: number): void {
-  const { at: [x, y, z], plan, tall, grows: [bottom, top], slope, bevel, isRound, showsUnder, stone } = part;
+  const { at: [x, y, z], plan, tall, grows: [bottom, top], slope, bevel, isRound, showsUnder, bore, stone } = part;
   const lowAt = (px: number): number => y + slope * (px - x);
   const cornerAt = ([px, pz]: Flat, share: number, inset = 0): Vec3 => {
     const grown = bottom + (top - bottom) * share;
@@ -77,6 +77,14 @@ function layPrism(lay: Lay, part: Prism, own: number): void {
   const level = (share: number, sky: number, normal: Vec3): void => {
     const rim = plan.map((corner) => cornerAt(corner, share, share === 1 ? bevel : 0));
     const on = (at: Vec3): Flat => (stone === 'dressed' ? [at[0] + own, 0.5 + Math.min(0.4, Math.max(-0.4, at[2] - z))] : levelled(at));
+    if (bore > 0) {
+      const hole = plan.map(([px, pz]): Vec3 => [x + px * bore, rim[0]![1], z + pz * bore]);
+      rim.forEach((from, index) => {
+        const next = (index + 1) % rim.length;
+        flatQuad(lay, [from, rim[next]!, hole[next]!, hole[index]!], normal, on, sky);
+      });
+      return;
+    }
     for (let index = 1; index + 1 < rim.length; index += 2) flatQuad(lay, [rim[0]!, rim[index]!, rim[index + 1]!, rim[Math.min(index + 2, rim.length - 1)]!], normal, on, sky);
   };
   if (top > 0.05) level(1, OPEN_SKY.full, normalize([-slope, 1, 0]));
@@ -238,20 +246,29 @@ function layOpenings(lay: Lay, part: Tube, layDetail: Lay): void {
   });
 }
 
-function layRing(lay: Lay, at: Flat, [inner, outer]: Flat, [from, to]: Flat, height: number, isUp: boolean, sky: number, sides: number): void {
-  const count = Math.max(1, Math.ceil(((to - from) / FULL_TURN) * sides));
-  for (let index = 0; index < count; index++) {
-    const [a, b] = [from + ((to - from) * index) / count, from + ((to - from) * (index + 1)) / count];
+function turnsOf(sides: number, seams: readonly number[] = []): readonly number[] {
+  const regular = Array.from({ length: sides }, (_, index) => (index / sides) * FULL_TURN).filter((turn) => seams.every((seam) => turnBetween(seam, turn) > 0.01));
+  return [...regular, ...seams.map((seam) => turnFrom(0, seam))].toSorted((one, other) => one - other);
+}
+
+function turnsWithin(turns: readonly number[], [from, to]: Flat): readonly number[] {
+  return [from, ...turns.map((turn) => from + turnFrom(from, turn)).filter((turn) => turn > from + 1e-4 && turn < to - 1e-4).toSorted((one, other) => one - other), to];
+}
+
+function layRing(lay: Lay, at: Flat, [inner, outer]: Flat, turns: readonly number[], height: number, isUp: boolean, sky: number): void {
+  turns.slice(1).forEach((b, index) => {
+    const a = turns[index]!;
     flatQuad(lay, [round(a, inner, height, at), round(b, inner, height, at), round(b, outer, height, at), round(a, outer, height, at)], [0, isUp ? 1 : -1, 0], levelled, sky);
-  }
+  });
 }
 
 function layFloor(lay: Lay, layUnder: Lay, { at, top, thick, outer, gap, tower }: Floor): void {
   const [high, under] = [tower ? OPEN_SKY.inside : OPEN_SKY.full, OPEN_SKY.under];
   const whole: Flat = [0, FULL_TURN];
+  const turns = turnsOf(32, gap ? [gap.from, gap.from + gap.sweep] : []);
   [true, false].forEach((isUp) => {
     const [height, sky, within] = isUp ? [top, high, lay] : [top - thick, under, layUnder];
-    const ring = (brush: Lay, radii: Flat, turn: Flat): void => layRing(brush, at, radii, turn, height, isUp, sky, 32);
+    const ring = (brush: Lay, radii: Flat, turn: Flat): void => layRing(brush, at, radii, turnsWithin(turns, turn), height, isUp, sky);
     if (!gap) {
       ring(lay, [0, outer], whole);
       return;
@@ -260,9 +277,10 @@ function layFloor(lay: Lay, layUnder: Lay, { at, top, thick, outer, gap, tower }
     ring(within, [gap.inner, gap.outer], [gap.from + gap.sweep, gap.from + FULL_TURN]);
     ring(lay, [gap.outer, outer], whole);
   });
-  const edge = (radius: number, [from, to]: Flat, inwards: number): void => {
-    for (let step = 0; step < 12; step++) {
-      const [a, b] = [from + ((to - from) * step) / 12, from + ((to - from) * (step + 1)) / 12];
+  const edge = (radius: number, turn: Flat, inwards: number): void => {
+    const steps = turnsWithin(turns, turn);
+    for (let step = 1; step < steps.length; step++) {
+      const [a, b] = [steps[step - 1]!, steps[step]!];
       lay([[a, top - thick], [b, top - thick], [b, top], [a, top]].map(([angle, height]): Corner => ({ at: round(angle!, radius, height!, at), normal: scale(outward(angle!), inwards), on: [angle! * radius, height! - top + thick + 0.1], sky: OPEN_SKY.jamb })) as unknown as Quad, 'dressed');
     }
   };
@@ -317,7 +335,7 @@ function layTube(lay: Lay, part: Tube, layInside: Lay, layDetail: Lay): void {
   layWall(lay, part, true);
   layWall(layInside, part, false);
   layOpenings(lay, part, layDetail);
-  layRing(lay, at, [inner, outer[1]], [0, FULL_TURN], low + tall, true, OPEN_SKY.full, part.sides);
+  layRing(lay, at, [inner, outer[1]], turnsWithin(turnsOf(part.sides), [0, FULL_TURN]), low + tall, true, OPEN_SKY.full);
 }
 
 const LOOK = MASONRY.arch;

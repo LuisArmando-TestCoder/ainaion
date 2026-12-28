@@ -14,11 +14,12 @@ export const MASONRY = {
   pier: { point: 0.42, stages: [0.46, 0.3, 0.24], ledge: 0.9, draws: 0.07, impost: 0.55 },
   refuge: { half: 2.3, out: 1.9, corbel: 3.4 },
   turret: { wall: 0.45, tall: 5.4, roof: 5.6, corbel: 7.5, door: { half: 0.5, tall: 2.25 }, cuts: 0.85 },
-  crown: { deep: 1.9, out: 1.2, parapet: 0.55, corbel: { every: 1.15, tall: 1.25, half: 0.2 }, headroom: 2.5 },
+  crown: { floor: 0.6, lip: 0.06, deep: 1.9, out: 1.2, parapet: 0.55, corbel: { every: 1.15, tall: 1.25, half: 0.2 }, headroom: 2.5 },
   stair: { rise: 0.19, going: 0.36, thick: 0.34, curb: 0.55 },
   window: { every: 1.35, over: 1, tall: 2.3, outside: 0.33, inside: 0.72 },
   door: { half: 0.62, tall: 2.35 },
   sides: { great: 40, small: 20 },
+  proud: 0.03,
   stone: { bay: 11, pier: 1.7, widens: 0.35, foot: 1.5, turret: 1.7 },
   fortress: {
     bay: 27, pier: 3.8, widens: 0.95, deepest: 118, turret: 2.1,
@@ -145,7 +146,7 @@ function viaduct({ parts, bridge }: Site, count: number, pier: number, widens: n
     const beside = [middles[index - 1], middles[index]].filter((middle) => middle !== undefined);
     const [springs, highest] = [Math.min(...beside.map((middle) => crownAt(middle) - rise)), Math.max(...beside.map((middle) => crownAt(middle) - rise))];
     const low = Math.min(springs - 1, footAt(front));
-    const deep = springs - low;
+    const deep = springs - M.pier.impost / 2 - low;
     const point = pier * M.pier.point;
     const plan: readonly Flat[] = [[pier / 2, outer], [0, outer + point], [-pier / 2, outer], [-pier / 2, -outer], [0, -outer - point], [pier / 2, -outer]];
     const widest = widens * Math.min(1, deep / 60);
@@ -205,8 +206,8 @@ function refuge(site: Site, front: number, side: number): void {
   const level = deckAt(bridge, front);
   const middle = road + out / 2;
   const plan = ([[half, -out / 2], [half * 0.62, out / 2 + 0.3], [-half * 0.62, out / 2 + 0.3], [-half, -out / 2]] as const).map(([x, z]): Flat => [x, side * z]);
-  parts.push(prism({ at: [front, level - M.road.thick, side * middle], plan, tall: M.road.thick, stone: 'paving', seen: 'whole' }));
-  parts.push(prism({ at: [front, level - M.road.thick - corbel, side * middle], plan, tall: corbel, grows: [0.12, 1.06], stone: 'dressed', seen: 'whole', showsUnder: true }));
+  parts.push(prism({ at: [front, level - M.road.thick, side * middle], plan, tall: M.road.thick + M.proud, stone: 'paving', seen: 'whole' }));
+  parts.push(prism({ at: [front, level - M.road.thick - corbel, side * middle], plan, tall: corbel + M.proud, grows: [0.12, 1.06], stone: 'dressed', seen: 'whole', showsUnder: true }));
   parts.push(prism({ at: [front, level, side * (road + out - 0.35)], plan: rectangle(half * 0.55, 0.24), tall: 0.46, stone: 'dressed', seen: 'fine', bevel: 0.05 }));
   const corners = plan.map(([x, z]): Flat => [front + x * 0.94, side * middle + z]);
   corners.slice(1).forEach(([bx, bz], index) => {
@@ -227,7 +228,7 @@ function turret(site: Site, front: number, side: number, reach: number): void {
     ...[-1, 1].map((turn): Opening => ({ angle: toRoad + Math.PI + turn * 0.6, low: level + 3.5, tall: 0.95, outside: 0.15, inside: 0.3 })),
   ];
   parts.push({ shape: 'tube', stone: 'ashlar', seen: 'whole', at, low: level, tall, outer: [reach, reach], inner: reach - wall, openings, sides: M.sides.small });
-  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', at, top: level, thick: M.road.thick, outer: reach });
+  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', at, top: level + M.proud, thick: M.road.thick, outer: reach });
   parts.push(prism({ at: [at[0], level - M.road.thick - 0.5, at[1]], plan: roundPlan(reach, M.sides.small), tall: 0.52, grows: [1.02, 1.1], stone: 'dressed', seen: 'whole', isRound: true, showsUnder: true }));
   parts.push(prism({ at: [at[0], level - M.road.thick - 0.5 - corbel, at[1]], plan: roundPlan(reach, M.sides.small), tall: corbel, grows: [0.08, 1.02], stone: 'ashlar', seen: 'whole', isRound: true, showsUnder: true }));
   parts.push(prism({ at: [at[0], level + tall - 0.3, at[1]], plan: roundPlan(reach, M.sides.small), tall: 0.36, grows: [1.04, 1.12], stone: 'dressed', seen: 'whole', isRound: true, showsUnder: true }));
@@ -252,7 +253,7 @@ function windingTower(site: Site, { at, level, reach, wall, well, tall, toRoad, 
   const inner = reach - wall;
   const tower = wards.length + 1;
   const steps = Math.round(tall / S.rise);
-  const rise = tall / steps;
+  const rise = (tall - M.proud) / steps;
   const perTurn = Math.round((FULL_TURN * (well + inner)) / 2 / S.going);
   const stair: Stair = { shape: 'stair', stone: 'dressed', seen, tower, at, low: level, inner: well, outer: inner + 0.05, from: toRoad + 0.45, steps, perTurn, rise, thick: S.thick };
   const climbs = (turn: number): number => (turn / FULL_TURN) * perTurn * rise;
@@ -260,21 +261,21 @@ function windingTower(site: Site, { at, level, reach, wall, well, tall, toRoad, 
     .filter(({ angle, low }) => low + W.tall < level + tall - C.deep && !shut(angle, low - level));
   const openings = [{ angle: toRoad, low: level, tall: D.tall, outside: D.half, inside: D.half + 0.1 }, ...windows];
   wards.push({ at, low: level, tall, inner, outer: reach, openings });
-  parts.push({ shape: 'tube', stone: 'ashlar', seen: 'whole', tower, at, low: level, tall, outer: [reach * 1.02, reach], inner, openings, sides: M.sides.great });
-  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', tower, at, top: level, thick: 0.6, outer: reach });
+  parts.push({ shape: 'tube', stone: 'ashlar', seen: 'whole', tower, at, low: level, tall: tall - C.floor / 2, outer: [reach * 1.02, reach], inner, openings, sides: M.sides.great });
+  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', tower, at, top: level + M.proud, thick: 0.6, outer: reach });
   parts.push(stair);
   if (well < 1) parts.push(prism({ at: [at[0], level, at[1]], plan: roundPlan(well + 0.02, 12), tall: tall + 1.2, stone: 'dressed', seen, tower, isRound: true }));
   else parts.push({ ...stair, inner: well - 0.24, outer: well + 0.02, low: level + S.curb, thick: S.curb + S.thick });
   const sweep = ((Math.ceil(C.headroom / rise) - 0.5) / perTurn) * FULL_TURN;
   const top = level + tall;
   const crown = reach + C.out;
-  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', over: tower, at, top, thick: 0.6, outer: crown - 0.05, gap: { from: stair.from + ((steps - 0.5) / perTurn) * FULL_TURN - sweep, sweep, inner: well, outer: inner } });
+  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', over: tower, at, top, thick: C.floor, outer: crown - 0.05, gap: { from: stair.from + ((steps - 0.5) / perTurn) * FULL_TURN - sweep, sweep, inner: well, outer: inner - C.lip } });
   evenly(Math.round((FULL_TURN * reach) / C.corbel.every), FULL_TURN).forEach((angle) => {
     const { half, tall: high } = C.corbel;
-    const [x, y, z] = along([at[0], top - 0.6 - high, at[1]], angle, reach + C.out / 2 - 0.15);
+    const [x, y, z] = along([at[0], top - C.floor - high, at[1]], angle, reach + C.out / 2 - 0.15);
     parts.push(prism({ at: [x, y, z], plan: turned(rectangle(C.out / 2 + 0.1, half), angle), tall: high, grows: [0.25, 1], stone: 'dressed', seen: 'detail', showsUnder: true }));
   });
-  parts.push(prism({ at: [at[0], top - C.corbel.tall - 1.15, at[1]], plan: roundPlan(reach, M.sides.great), tall: 0.3, grows: [1.01, 1.04], stone: 'dressed', seen: 'whole', isRound: true, isSoft: true, showsUnder: true }));
+  parts.push(prism({ at: [at[0], top - C.corbel.tall - 1.15, at[1]], plan: roundPlan(reach, M.sides.great), tall: 0.3, grows: [1.01, 1.04], stone: 'dressed', seen: 'whole', isRound: true, isSoft: true, showsUnder: true, bore: (inner + reach) / 2 / reach }));
   roundBattlement(site, at, top, crown);
   return top;
 }
@@ -333,7 +334,7 @@ function gatehouse(site: Site, wish: GateWish): void {
     if (!hasHouse) return;
     const { house } = F.keep;
     const inner = reach - wall;
-    const openings = Array.from({ length: 6 }, (_, index): Opening => (index === 0 ? { angle: toRoad, low: top, tall: M.door.tall, outside: M.door.half, inside: M.door.half } : { angle: toRoad + (index * FULL_TURN) / 6, low: top + 1.2, tall: 1.9, outside: 0.3, inside: 0.5 }));
+    const openings = Array.from({ length: 6 }, (_, index): Opening => (index === 0 ? { angle: toRoad, low: top + M.proud, tall: M.door.tall, outside: M.door.half, inside: M.door.half } : { angle: toRoad + (index * FULL_TURN) / 6, low: top + 1.2, tall: 1.9, outside: 0.3, inside: 0.5 }));
     parts.push({ shape: 'tube', stone: 'ashlar', seen: 'whole', at, low: top, tall: house.tall, outer: [inner + 0.5, inner + 0.5], inner, openings, sides: M.sides.great });
     parts.push(prism({ at: [at[0], top + house.tall - 0.3, at[1]], plan: roundPlan(inner + 0.5, M.sides.great), tall: 0.34, grows: [1.03, 1.08], stone: 'dressed', seen: 'whole', isRound: true, isSoft: true, showsUnder: true }));
     cone(site, at, top + house.tall, inner + 1.15, house.roof);
@@ -375,13 +376,13 @@ function curtain(site: Site, end: number, side: number, front: number): void {
   parapet(half - M.parapet.thick / 2, 2.6);
   const isAboveLand = (step: number): boolean => tall - step * rise > landFor(1.4 + step * going, half + 0.95, [going / 2, 0.9])[0];
   for (let step = 1; 1.4 + step * going < long - tower.reach && isAboveLand(step); step++) wall(1.4 + step * going, half + 0.95, -deep / 2, [going / 2, 0.9], deep / 2 + tall - (step - 1) * rise, 'dressed', { seen: 'fine' });
-  wall(0.9, half + 0.95, -deep / 2, [0.7, 0.9], deep / 2 + tall, 'ashlar');
+  wall(0.88, half + 0.95, -deep / 2, [0.68, 0.9], deep / 2 + tall, 'ashlar');
   const last = along(from, angle, long);
   const at: Flat = [last[0], last[2]];
   const floor = level + tall;
   const openings: readonly Opening[] = [{ angle: angle + Math.PI, low: floor, tall: M.door.tall, outside: 0.5, inside: 0.55 }, ...[-1.4, 0, 1.4].map((turn): Opening => ({ angle: angle + turn, low: floor + 1.2, tall: 1.6, outside: 0.2, inside: 0.5 }))];
   parts.push(prism({ at: [at[0], level - deep, at[1]], plan: roundPlan(tower.reach, M.sides.small), tall: deep + tall - 0.4, grows: [1.24, 1], stone: 'bossed', seen: 'whole', isRound: true }));
-  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', at, top: floor, thick: 0.45, outer: tower.reach });
+  parts.push({ shape: 'floor', stone: 'paving', seen: 'whole', at, top: floor + M.proud, thick: 0.45, outer: tower.reach });
   parts.push({ shape: 'tube', stone: 'ashlar', seen: 'whole', at, low: floor, tall: tower.tall, outer: [tower.reach, tower.reach], inner: tower.reach - tower.wall, openings, sides: M.sides.small });
   parts.push(prism({ at: [at[0], floor + tower.tall - 0.34, at[1]], plan: roundPlan(tower.reach, M.sides.small), tall: 0.38, grows: [1.03, 1.1], stone: 'dressed', seen: 'whole', isRound: true, isSoft: true, showsUnder: true }));
   cone(site, at, floor + tower.tall, tower.reach * 1.2, tower.roof);

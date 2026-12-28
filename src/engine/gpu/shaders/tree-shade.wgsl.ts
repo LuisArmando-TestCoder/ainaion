@@ -1,4 +1,4 @@
-/** @central The shade of the meadow trees: two pictures of their depth seen from the sun, a sharp one around the being and a wide one for the wood beyond. They hold only trees at rest, so they may be stored, and are drawn again only when the sun has turned or the being has moved. TREE_SHADE holds their size and reach. */
+/** @central The shade of the meadow trees: two pictures of their depth seen from the sun, a sharp one around the being and a wide one for the wood beyond. They hold only trees at rest, so they may be stored, and are drawn again only when the sun has turned or the being has moved. Leaves stir, so their shade does too; the shade on built stone (`stoneShade`) stands still, and is asked for as far off the face as the picture is coarse, so that no face shades itself however low the sun stands. TREE_SHADE holds their size and reach. */
 import type { PlanetRecipe } from '../../world/planet-recipe.ts';
 import { defineStruct } from '../struct-layout.ts';
 
@@ -7,6 +7,7 @@ export const TREE_SHADE = {
   reaches: [34, 170],
   deep: 260,
   sunTurnsDegrees: 0.25,
+  stoneSteps: { metres: 0.04, tall: 3, leastDegrees: 0.02 },
   beingMoves: 6,
   plotsWait: 30,
   castsMiddleWithin: 24,
@@ -32,6 +33,9 @@ export const TREE_SHADE_LENS = defineStruct('TreeShadeLens', [
 const f = (value: number): string => value.toFixed(4);
 const [CLOSE, WIDE] = TREE_SHADE.reaches;
 
+export const stoneClears = (reach: number): number => ((2 * reach) / TREE_SHADE.pixels) * (TREE_SHADE.blurTexels * Math.hypot(1, 0.4) + Math.SQRT1_2);
+const STONE_CLEARS = TREE_SHADE.reaches.map(stoneClears) as [number, number];
+
 export const skyLeftWgsl = ({ skyUnderCrowns }: PlanetRecipe, at: string): string => (skyUnderCrowns === undefined ? '' : ` * skyUnderCrowns(${at}, ${f(skyUnderCrowns)})`);
 
 export const TREE_SHADE_WGSL = `
@@ -46,10 +50,9 @@ fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32, wide: f32) -> f
   return lit / 6.0;
 }
 
-fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
+fn treeShadeMoved(p: vec3f, wide: f32, stir: vec2f) -> f32 {
   let away = p - treeShadeLens.middle.xyz;
-  let beat = frame.camera.w * ${f((2 * Math.PI) / TREE_SHADE.stirSeconds)} + dot(p, vec3f(0.6, 0.8, 0.5));
-  let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz)) + ${f(TREE_SHADE.stirs)} * vec2f(sin(beat), cos(beat * 0.8));
+  let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz)) + stir;
   let edge = max(abs(flat.x), abs(flat.y));
   if (treeShadeLens.middle.w == 0.0 || edge >= ${f(WIDE)}) {
     return 1.0;
@@ -64,6 +67,18 @@ fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
     lit += toWide * mix(treeShadeTap(flat, depth, 1, ${f(WIDE)}, wide), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, edge));
   }
   return mix(${f(TREE_SHADE.darkest)}, 1.0, lit);
+}
+
+fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
+  let beat = frame.camera.w * ${f((2 * Math.PI) / TREE_SHADE.stirSeconds)} + dot(p, vec3f(0.6, 0.8, 0.5));
+  return treeShadeMoved(p, wide, ${f(TREE_SHADE.stirs)} * vec2f(sin(beat), cos(beat * 0.8)));
+}
+
+fn stoneShade(p: vec3f, face: vec3f) -> f32 {
+  let away = p - treeShadeLens.middle.xyz;
+  let edge = max(abs(dot(away, treeShadeLens.right.xyz)), abs(dot(away, treeShadeLens.over.xyz)));
+  let clear = mix(${f(STONE_CLEARS[0])}, ${f(STONE_CLEARS[1])}, smoothstep(${f(CLOSE * 0.6)}, ${f(CLOSE * TREE_SHADE.handsOver)}, edge));
+  return treeShadeMoved(p + face * clear, 0.0, vec2f(0.0));
 }
 
 fn treeShade(p: vec3f) -> f32 {

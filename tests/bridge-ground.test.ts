@@ -98,6 +98,31 @@ test('every stair of a tower leads from its door to the wall-walk, step by step 
   });
 });
 
+test('nothing is drawn across the shaft of a tower but the stones that bear', () => {
+  const { parts, wards } = masonryPlan(great);
+  const columns = columnsOf(parts);
+  const lying: (readonly Vec3[])[] = [];
+  Object.values(masonryMesh(great, 1)).forEach((mesh) => {
+    for (let at = 0; at < mesh.length; at += 3 * WORK_VERTEX_FLOATS) {
+      if (Math.abs(mesh[at + 4]!) > 0.5) lying.push([0, 1, 2].map((corner) => [...mesh.subarray(at + corner * WORK_VERTEX_FLOATS, at + corner * WORK_VERTEX_FLOATS + 3)] as unknown as Vec3));
+    }
+  });
+  const sideOf = ([ax, , az]: Vec3, [bx, , bz]: Vec3, x: number, z: number): number => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+  wards.forEach(({ at, low, tall, inner }, which) => {
+    const inShaft = lying.filter((corners) => corners.some(([, y]) => y > low + 0.1 && y < low + tall - 0.7) && corners.every(([x, , z]) => Math.hypot(x - at[0], z - at[1]) < 3 * inner));
+    Array.from({ length: 24 }, (_, probe) => probe).forEach((probe) => {
+      const [x, z] = [at[0] + Math.cos(probe * 2.4) * inner * Math.sqrt((probe + 0.5) / 25), at[1] + Math.sin(probe * 2.4) * inner * Math.sqrt((probe + 0.5) / 25)];
+      const spans = columns.spansAt(x, z);
+      inShaft.forEach((corners) => {
+        const sides = [0, 1, 2].map((corner) => sideOf(corners[corner]!, corners[(corner + 1) % 3]!, x, z));
+        if (!sides.every((side) => side > 0) && !sides.every((side) => side < 0)) return;
+        const height = corners.reduce((sum, [, y], corner) => sum + (y * sides[(corner + 1) % 3]!) / (sides[0]! + sides[1]! + sides[2]!), 0);
+        assert.ok(spans.some((span) => height > span.low - 0.25 && height < span.top + 0.05), `tower ${which}: a sheet of stone lies across the shaft ${(height - low).toFixed(2)} m over its door`);
+      });
+    });
+  });
+});
+
 test('every window is open right through the wall', () => {
   const { parts, wards } = masonryPlan(great);
   const columns = columnsOf(parts);

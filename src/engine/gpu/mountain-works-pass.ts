@@ -169,7 +169,7 @@ export function createWorksPass(device: GPUDevice, world: WorldResources, shelf:
   };
 }
 
-export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf): ShadeCaster {
+export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf, isMasonry = false): ShadeCaster {
   const label = 'mountain works cast';
   const layout = device.createBindGroupLayout({
     label,
@@ -188,12 +188,14 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
   }));
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: shelf.placed } }] });
   let around: Vec3 = [0, 0, 0];
-  const isCasting = ({ middle, reach }: Work): boolean => distanceBetween(middle, around) - reach < WORKS_SEEN.castsWithin;
+  const castsAt = (at: Vec3) => ({ middle, reach }: Work): boolean => distanceBetween(middle, at) - reach < WORKS_SEEN.castsWithin;
   return {
+    hasBuilt: (at) => isMasonry && shelf.works.some(castsAt(at)),
     gather: (at) => {
       around = at;
     },
     draw: (pass, layer) => {
+      const isCasting = castsAt(around);
       if (!shelf.works.some(isCasting)) return;
       pass.setPipeline(pipelines[layer]!.now);
       pass.setBindGroup(0, group);

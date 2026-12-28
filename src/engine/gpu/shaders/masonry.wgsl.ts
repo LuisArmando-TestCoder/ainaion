@@ -159,9 +159,9 @@ fn lightReaching(world: vec3f, n: vec3f, flat_: vec3f, tower: u32, sky: f32) -> 
     let origin = world + flat_ * 0.05;
     let deep = riftDeep(world);
     if (deep > 0.0) {
-      return Light(riftSun(world, sun) * treeShade(origin) * passingShade(origin, sun), 0.0, sky * exp(-deep / ${f(RIFT_LIGHT.dimsOver)}));
+      return Light(riftSun(world, sun) * stoneShade(world, flat_) * passingShade(origin, sun), 0.0, sky * exp(-deep / ${f(RIFT_LIGHT.dimsOver)}));
     }
-    return Light(sunVisibility(origin, sun, SHADOW_STEPS_NEAR), 0.0, sky);
+    return Light(stoneShade(world, flat_) * groundVisibility(origin, sun, SHADOW_STEPS_NEAR) * passingShade(origin, sun), 0.0, sky);
   }
   let ward = tower - 1u;
   let local = wardLocal(ward, world + flat_ * 0.03);
