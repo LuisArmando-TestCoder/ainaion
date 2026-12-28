@@ -19,7 +19,7 @@ import { f, vec3 } from './wgsl-values.ts';
 import { skyLeftWgsl, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
-export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
+export const bladeVertices = ({ segments = BLADE_SEGMENTS }: Pick<GrassLayer, 'segments'>): number => segments * 2 + 1;
 export const BLADE_CAST_VERTICES = 3;
 export const BLADE_FLOATS = 16;
 
@@ -145,6 +145,11 @@ fn thickness(away: f32) -> f32 {
 
 const dressOf = ({ recipe: { meadow, clearings, turf } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings, turf?.rootsIn)[layer.dress ?? 'meadow'];
 
+const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }: GrassLayer): string => (underCrowns && clearings ? `  if (unitOf(looks >> 8u) > mix(${f(underCrowns.keeps)}, 1.0, ${clearings.called}(direction))) {
+    return;
+  }
+` : '');
+
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   const dress = dressOf(plan, layout);
@@ -249,7 +254,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dot(ground, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
-  let index = atomicAdd(&drawArgs[1], 1u);
+${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= MAX_BLADES) {
     atomicSub(&drawArgs[1], 1u);
     return;
@@ -287,7 +292,7 @@ ${SAND_WGSL}
 ${WIND_WGSL}
 @group(1) @binding(0) var<storage, read> blades: array<Blade, ${layout.maxBlades}>;
 
-const SEGMENTS = ${BLADE_SEGMENTS}.0;
+const SEGMENTS = ${f(layer.segments ?? BLADE_SEGMENTS)};
 const BLADE_WIDTH = ${layer.width};
 const FADE_START = ${layer.fadeStart.toFixed(2)};
 const FADE_END = ${layer.fadeEnd.toFixed(2)};

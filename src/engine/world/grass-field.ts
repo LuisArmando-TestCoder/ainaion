@@ -38,6 +38,10 @@ export interface Slimming {
   readonly by: number;
 }
 
+export interface UnderCrowns {
+  readonly keeps: number;
+}
+
 export interface GrassLayer {
   readonly name: string;
   readonly dress?: GrassDress;
@@ -57,6 +61,8 @@ export interface GrassLayer {
   readonly salt: number;
   readonly thinning?: Thinning;
   readonly slims?: Slimming;
+  readonly segments?: number;
+  readonly underCrowns?: UnderCrowns;
 }
 
 export const BLADES: GrassLayer = {
@@ -96,6 +102,8 @@ export const STRANDS: GrassLayer = {
   visibleFrom: 18,
   salt: 31,
   thinning: { from: 2, to: 5.5, keeps: 0.32, widens: 2.6 },
+  segments: 3,
+  underCrowns: { keeps: 0.5 },
 };
 
 export const CLUMPS: GrassLayer = {

@@ -17,8 +17,13 @@ import {
   REACH_METRES,
   scatteredShare,
   SNAP_METRES,
+  STRANDS,
+  type GrassLayer,
   thickness,
 } from '../src/engine/world/grass-field.ts';
+import { bladeVertices, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
+import { WORLD_SEED } from '../src/engine/world/index.ts';
+import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
@@ -164,4 +169,13 @@ test('a blade is scattered before the walker is near enough to see it stand, so 
       assert.ok(scatteredShare(layout, away) >= Math.min(1, thickness(layer, nearestBeforeNextScatter)), `${layer.name} at ${away} m`);
     }
   }
+});
+
+test('the fine strands are drawn with fewer points than a blade, and thin out where the crowns of a wood shut the sky', () => {
+  assert.ok(bladeVertices(STRANDS) < bladeVertices(BLADES));
+  const called = VOLUNA_OF_THE_WORLD.clearings!.called;
+  const scatterOf = (layer: GrassLayer): string => grassScatterWgsl({ recipe: VOLUNA_OF_THE_WORLD, seed: WORLD_SEED }, layoutOf(layer, VOLUNA_OF_THE_WORLD.shape.radius));
+  const thinsOut = new RegExp(`> mix\\([\\d.]+, 1\\.0, ${called}\\(direction\\)\\)\\) \\{\\s+return;`);
+  assert.match(scatterOf(STRANDS), thinsOut);
+  assert.doesNotMatch(scatterOf(BLADES), thinsOut);
 });
