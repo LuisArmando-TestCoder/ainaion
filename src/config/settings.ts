@@ -128,6 +128,16 @@ import {
 import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
 import { STONE_SHADE } from '../engine/gpu/stone-shade.ts';
 import { WALL_WINDOWS } from '../engine/gpu/shaders/wall-windows.wgsl.ts';
+import { WINDOW_ROOM } from '../engine/gpu/shaders/window-room.wgsl.ts';
+import { WALL_WINDOW_FITS } from '../engine/mesh/roots/wall-windows.ts';
+import {
+  WINDOW_FRAME,
+  WINDOW_PART,
+} from '../engine/mesh/roots/window-frame.ts';
+import {
+  ROOM_BEHIND,
+  WINDOW_SHAPE,
+} from '../engine/world/roots/window-shape.ts';
 import { WALL_VILLAGES } from '../engine/world/roots/wall-villages.ts';
 import { RIFT_STREAM } from '../engine/gpu/shaders/rift-stream.wgsl.ts';
 import { STREAM_MESH } from '../engine/mesh/roots/stream-mesh.ts';
@@ -1866,6 +1876,7 @@ export const SETTINGS = {
     RIFT_SPORES,
     RIFT_STREAM,
     RIFT_WATER,
+    ROOM_BEHIND,
     RUNNING_WATER,
     SPORES,
     SPRIG,
@@ -1884,10 +1895,15 @@ export const SETTINGS = {
     VALLEY_RULES,
     WALL_VILLAGES,
     WALL_WINDOWS,
+    WALL_WINDOW_FITS,
     WATERFALL_LOOK,
     WATERFALL_SOUND,
     WATERSIDE,
     WAYSIDE,
+    WINDOW_FRAME,
+    WINDOW_PART,
+    WINDOW_ROOM,
+    WINDOW_SHAPE,
     WOODLAND_LOOK,
     WOODS,
     WOOD_BARK,

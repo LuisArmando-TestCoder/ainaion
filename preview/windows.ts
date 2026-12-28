@@ -1,0 +1,182 @@
+/** @central A small stage for the windows in the walls of the rift: one village on the real stone of its wall, drawn by the very programs of the world under its haze, without the rest of the planet. It exists so that a window can be judged in seconds. */
+import { createCaptureTexture, readTexture } from '../src/engine/gpu/capture.ts';
+import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
+import { createGpuContext } from '../src/engine/gpu/context.ts';
+import { FRAME } from '../src/engine/gpu/frame-layout.ts';
+import { compiled, renderPipeline } from '../src/engine/gpu/late-pipeline.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { RIFT_HAZE_WGSL } from '../src/engine/gpu/shaders/rift-haze.wgsl.ts';
+import { ROOTS_COMMON_WGSL, ROOTS_FRAME } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
+import { TREE_SHADE_LENSES } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
+import { createWallWindowDrawer, createWallWindowPipelines } from '../src/engine/gpu/wall-window-drawer.ts';
+import { aheadPlane, sidePlanes } from '../src/engine/math/frustum.ts';
+import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
+import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
+import { surfaceNet } from '../src/engine/mesh/cave/surface-net.ts';
+import { cutWindows, WALL_WINDOW_FLOATS } from '../src/engine/mesh/roots/wall-windows.ts';
+import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
+import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
+import { villagePlaces } from '../src/engine/world/roots/wall-villages.ts';
+
+const STAGE = { voxel: 1.75, cells: [40, 20, 36], seconds: 12, near: 0.05, exposure: 0.42, sunWay: [0.3, 0.6, 0.5] } as const;
+
+const WALL_WGSL = `
+${ROOTS_COMMON_WGSL}
+struct WallOut { @builtin(position) clip: vec4f, @location(0) local: vec3f, @location(1) normal: vec3f }
+@vertex fn wallVertex(@location(0) at: vec3f, @location(1) normal: vec3f) -> WallOut {
+  return WallOut(frame.viewProjection * vec4f(rootsWorld(at), 1.0), at, normal);
+}
+@fragment fn wallFragment(in: WallOut) -> @location(0) vec4f {
+  return vec4f(vec3f(0.11, 0.09, 0.075) * (0.5 + grainAt(in.local * vec3f(0.9, 0.15, 0.9))) * litByMist(normalize(in.normal), 0.8), 1.0);
+}
+`;
+
+const HAZE_WGSL = `
+${ROOTS_COMMON_WGSL}
+@group(1) @binding(0) var sceneColor: texture_2d<f32>;
+@group(1) @binding(1) var sceneDepth: texture_depth_2d;
+${SCREEN_WGSL}
+${RIFT_HAZE_WGSL}
+@fragment fn hazeFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let ndc = vec2f(at.x / frame.screen.x * 2.0 - 1.0, 1.0 - at.y / frame.screen.y * 2.0);
+  let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
+  let met = rootsWay(unproject(ndc, max(depth, 1e-6)) - frame.camera.xyz);
+  let passes = select(0.0, exp(-hazeBefore(roots.eye.xyz + met)), depth > 0.0);
+  return vec4f(mix(mistToward(normalize(met)) * 0.35, textureLoad(sceneColor, vec2i(at.xy), 0).rgb, passes), 1.0);
+}
+`;
+
+const FINISH_WGSL = `
+@group(0) @binding(0) var color: texture_2d<f32>;
+@vertex fn cover(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(index & 1u) * 4.0 - 1.0, f32(index >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn finish(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let seen = textureLoad(color, vec2i(at.xy), 0).rgb * ${STAGE.exposure};
+  let toned = (seen * (2.51 * seen + 0.03)) / (seen * (2.43 * seen + 0.59) + 0.14);
+  return vec4f(pow(clamp(toned, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
+}
+`;
+
+export interface Shot {
+  readonly window?: number;
+  readonly aside: number;
+  readonly over: number;
+  readonly before: number;
+  readonly spread: number;
+}
+
+function wallOf(village: number) {
+  const { side, y, z } = villagePlaces()[village]!;
+  const { stone } = shapeRoots();
+  const { voxel, cells: [across, tall, away] } = STAGE;
+  const from = [side < 0 ? -170 : 100, y - (tall * voxel) / 2, z - (away * voxel) / 2] as const;
+  const values = new Float32Array(across * tall * away);
+  for (let k = 0; k < away; k++) for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) values[i + (j + k * tall) * across] = stone(from[0] + i * voxel, from[1] + j * voxel, from[2] + k * voxel);
+  const net = surfaceNet({ across, tall, away, values });
+  return { ...net, corners: net.corners.map((cell, at) => from[at % 3]! + cell * voxel) };
+}
+
+async function openStage() {
+  const { device } = await createGpuContext(document.createElement('canvas'));
+  device.addEventListener('uncapturederror', ({ error }) => console.log(`Invalid: ${error.message}`));
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const visibility = VERTEX | FRAGMENT;
+  const layout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility, buffer: {} },
+    { binding: 1, visibility, buffer: {} },
+    { binding: 2, visibility, texture: { viewDimension: '3d' } },
+    { binding: 3, visibility, sampler: {} },
+    { binding: 11, visibility, buffer: {} },
+    { binding: 12, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+    { binding: 13, visibility, sampler: { type: 'comparison' } },
+  ] });
+  const screenLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: {} }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
+  const uniform = (floats: number): GPUBuffer => device.createBuffer({ size: floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const [frame, roots, lens] = [uniform(FRAME.floats), uniform(ROOTS_FRAME.floats), uniform(TREE_SHADE_LENSES.floats)];
+  const repeating = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const unshaded = device.createTexture({ size: [1, 1, 2], format: DEPTH_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+  const own = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: roots } }, { binding: 2, resource: createCloudNoise(device, 7).shape.createView() }, { binding: 3, resource: repeating }, { binding: 11, resource: { buffer: lens } }, { binding: 12, resource: unshaded.createView({ dimension: '2d-array' }) }, { binding: 13, resource: device.createSampler({ compare: 'greater' }) }] });
+  const wallModule = device.createShaderModule({ label: 'wall', code: WALL_WGSL });
+  const wall = renderPipeline(device, {
+    label: 'wall',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    vertex: { module: wallModule, entryPoint: 'wallVertex', buffers: [0, 1].map((shaderLocation): GPUVertexBufferLayout => ({ arrayStride: 12, attributes: [{ shaderLocation, offset: 0, format: 'float32x3' }] })) },
+    fragment: { module: wallModule, entryPoint: 'wallFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  const hazeModule = device.createShaderModule({ label: 'haze', code: HAZE_WGSL });
+  const haze = renderPipeline(device, { label: 'haze', layout: device.createPipelineLayout({ bindGroupLayouts: [layout, screenLayout] }), vertex: { module: hazeModule, entryPoint: 'vertexMain' }, fragment: { module: hazeModule, entryPoint: 'hazeFragment', targets: [{ format: SCENE_FORMAT }] } });
+  const finishModule = device.createShaderModule({ label: 'finish', code: FINISH_WGSL });
+  const finish = renderPipeline(device, { label: 'finish', layout: 'auto', vertex: { module: finishModule, entryPoint: 'cover' }, fragment: { module: finishModule, entryPoint: 'finish', targets: [{ format: 'rgba8unorm' }] } });
+  const pipelines = createWallWindowPipelines(device, layout, screenLayout);
+  await compiled(device);
+  const filled = (data: Float32Array | Uint32Array, usage: number): GPUBuffer => {
+    const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, data as Float32Array<ArrayBuffer>);
+    return buffer;
+  };
+  const space = rootSpace({ foot: [0, 600, 0], inward: [0, 0, 1] });
+  const write = (struct: typeof FRAME, buffer: GPUBuffer, values: Readonly<Record<string, readonly number[]>>): void => {
+    const data = new Float32Array(struct.floats);
+    Object.entries(values).forEach(([name, value]) => data.set(value, struct.offsets[name]));
+    device.queue.writeBuffer(buffer, 0, data);
+  };
+  const raise = (village: number) => {
+    const skin = wallOf(village);
+    const rows = cutWindows(skin);
+    const drawer = createWallWindowDrawer(device, pipelines, space, rows);
+    const [corners, normals, triangles] = [filled(skin.corners, GPUBufferUsage.VERTEX), filled(skin.normals, GPUBufferUsage.VERTEX), filled(skin.triangles, GPUBufferUsage.INDEX)];
+    return async ({ window: which = 0, aside, over, before, spread }: Shot, width: number, height: number): Promise<string> => {
+      const [x, y, z, , outX, outZ, size, face] = [...rows.subarray(which * WALL_WINDOW_FLOATS, (which + 1) * WALL_WINDOW_FLOATS)] as [number, number, number, number, number, number, number, number];
+      const middle: Vec3 = [x + outX * face, y + 0.6 * size, z + outZ * face];
+      const eye: Vec3 = [middle[0] + outX * before - outZ * aside, middle[1] + over, middle[2] + outZ * before + outX * aside];
+      const world = space.worldOf(eye);
+      const view = multiply(perspectiveReversedInfinite(spread, width / height, STAGE.near), lookAt(world, space.worldOf(middle), normalize(world)));
+      const planes = [...sidePlanes(view), aheadPlane(view)];
+      write(FRAME, frame, { viewProjection: [...view], inverseViewProjection: [...invert(view)], camera: [...world, STAGE.seconds], clip: [0, 0, 0, 1], screen: [width, height, 0, 0] });
+      write(ROOTS_FRAME, roots, { up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 0.8], inward: [...space.inward, 1], eye: [...eye, 0], sunWay: [...normalize(STAGE.sunWay), 0], sunAcross: [1, 0, 0, 0] });
+      const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+      const [color, hazed, depth, output] = [target(SCENE_FORMAT), target(SCENE_FORMAT), target(DEPTH_FORMAT), createCaptureTexture(device, 'rgba8unorm', width, height)];
+      const work = device.createCommandEncoder();
+      const solids = work.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+      solids.setBindGroup(0, own);
+      solids.setPipeline(wall.now);
+      solids.setVertexBuffer(0, corners);
+      solids.setVertexBuffer(1, normals);
+      solids.setIndexBuffer(triangles, 'uint32');
+      solids.drawIndexed(skin.triangles.length);
+      drawer.draw(solids, eye, planes);
+      solids.end();
+      const air = work.beginRenderPass({ colorAttachments: [{ view: hazed.createView(), loadOp: 'clear', storeOp: 'store' }] });
+      air.setBindGroup(0, own);
+      air.setBindGroup(1, device.createBindGroup({ layout: screenLayout, entries: [{ binding: 0, resource: color.createView() }, { binding: 1, resource: depth.createView() }] }));
+      air.setPipeline(haze.now);
+      air.draw(3);
+      drawer.drawShine(air, eye, planes);
+      air.end();
+      const last = work.beginRenderPass({ colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store' }] });
+      last.setPipeline(finish.now);
+      last.setBindGroup(0, device.createBindGroup({ layout: finish.now.getBindGroupLayout(0), entries: [{ binding: 0, resource: hazed.createView() }] }));
+      last.draw(3);
+      last.end();
+      device.queue.submit([work.finish()]);
+      const { rgba } = await readTexture(device, output);
+      const paper = Object.assign(document.createElement('canvas'), { width, height });
+      paper.getContext('2d')!.putImageData(new ImageData(rgba, width, height), 0, 0);
+      return paper.toDataURL('image/png');
+    };
+  };
+  return { raise };
+}
+
+try {
+  const { raise } = await openStage();
+  Object.assign(window, { windows: { shoot: raise(0) } });
+  document.body.dataset.state = 'ready';
+} catch (problem) {
+  console.log(problem instanceof Error ? problem.stack : problem);
+  document.body.dataset.state = 'failed';
+}

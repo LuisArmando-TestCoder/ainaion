@@ -67,6 +67,7 @@
     "shot:bats": "node scripts/shoot-bats.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",
     "shot:cave-medusas": "node scripts/shoot-cave-medusas.mjs",
+    "shot:windows": "node scripts/shoot-windows.mjs",
     "shot:roots": "node scripts/shoot-roots.mjs",
     "shot:clues": "node scripts/shoot-clues.mjs",
     "shot:book": "node scripts/shoot-book.mjs",
