@@ -9,8 +9,8 @@ import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const RIFT_SPORES = {
-  grains: 6000, box: [20, 13, 20], size: 0.009, rises: 0.05, drift: 0.5, nearest: [0.5, 1.4],
-  tint: [1, 0.62, 0.3], sun: 0.12, againstSun: 0.6, narrow: 5, lamp: 0.8, cave: 0.16, underRim: [4, 22], gain: 2,
+  grains: 6000, box: [20, 13, 20], size: 0.017, rises: 0.05, drift: 0.5, nearest: [0.5, 1.4],
+  tint: [1, 0.62, 0.3], sun: 0.3, againstSun: 0.6, narrow: 5, lamp: 0.8, cave: 0.16, underRim: [4, 22], gain: 2,
 } as const;
 
 const S = RIFT_SPORES;
@@ -53,7 +53,7 @@ fn sporeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let facing = (frame.camera.xyz - world) / max(away, 1e-3);
   let right = normalize(cross(roots.up.xyz, facing));
   let over = cross(facing, right);
-  let size = max(${f(S.size)} * (0.6 + 0.8 * own.z), away / frame.screen.y * 0.9);
+  let size = sporeSize(${f(S.size)}, own, away, frame.screen.y);
   let near = smoothstep(${S.nearest.map(f).join(', ')}, away) * (1.0 - smoothstep(${f(WIDE * 0.3)}, ${f(WIDE * 0.5)}, length(start.xz))) * (1.0 - smoothstep(${f(TALL * 0.4)}, ${f(TALL * 0.5)}, abs(start.y)));
   let shown = near * inRift(local) * (1.0 - smoothstep(${f(GORGE.rim - S.underRim[1])}, ${f(GORGE.rim - S.underRim[0])}, local.y)) * sporeTwinkle(own, seconds) * exp(-hazeBefore(local)) * select(1.0, 0.0, cutAway(world));
   var light = vec3f(0.0);

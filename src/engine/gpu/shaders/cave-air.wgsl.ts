@@ -16,7 +16,7 @@ export const CAVE_AIR = {
   creatureHalo: 0.028,
   creatureReach: 1.5,
   motes: 1500,
-  moteLight: { patches: 32, reach: 14, softens: 0.7, gain: 2.5, day: 0.5 },
+  moteLight: { patches: 32, reach: 22, softens: 0.7, gain: 7, day: 0.5 },
   box: 15,
   tall: 9,
   mirrorSteps: 14,
@@ -340,7 +340,7 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let away = distance(world, frame.camera.xyz);
   let facing = (frame.camera.xyz - world) / max(away, 1e-3);
   let right = normalize(cross(cave.up.xyz, facing));
-  let size = max(cave.fall.w * (0.6 + 0.8 * own.z) * sqrt(wide), away / frame.screen.y * 0.9);
+  let size = sporeSize(cave.fall.w * sqrt(wide), own, away, frame.screen.y);
   let tall = size * cave.fall.z;
   let over = select(cross(facing, right), cave.up.xyz, cave.fall.z > 1.2);
   let shown = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(${f(CAVE_AIR.box * 0.3)}, ${f(CAVE_AIR.box * 0.5)}, away / wide)) * (1.0 - smoothstep(${f(CAVE_AIR.tall * 0.4)}, ${f(CAVE_AIR.tall * 0.5)}, abs(start.y) / wide)) * (1.0 - cave.eye.w) * sporeTwinkle(own, seconds) * select(1.0, 0.0, cutAway(world));

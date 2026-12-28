@@ -25,7 +25,7 @@ export const CAVE_CLIMATES: Readonly<Record<ClimateName, Climate>> = {
   lagoon: { fall: -0.01, drift: 0.3, stretch: 1, size: 0.014, density: 0.35, shine: 1.4, hazeMetres: 62, hush: 0.025, hertz: 420, dripsPerSecond: 1.2 },
   thorns: { fall: 0.02, drift: 0.35, stretch: 1, size: 0.013, density: 0.45, shine: 1.5, hazeMetres: 54, hush: 0.02, hertz: 300, dripsPerSecond: 0.8 },
   painted: { fall: -0.02, drift: 0.4, stretch: 1, size: 0.014, density: 0.3, shine: 0.8, hazeMetres: 80, hush: 0.014, hertz: 700, dripsPerSecond: 0.1 },
-  spores: { fall: -0.05, drift: 0.5, stretch: 1, size: 0.01, density: 4.4, shine: 2.6, hazeMetres: 105, hush: 0.035, hertz: 190, dripsPerSecond: 0 },
+  spores: { fall: -0.05, drift: 0.5, stretch: 1, size: 0.018, density: 4.4, shine: 2.6, hazeMetres: 105, hush: 0.035, hertz: 190, dripsPerSecond: 0 },
   dripping: { fall: 0.01, drift: 0.3, stretch: 1, size: 0.012, density: 0.3, shine: 1.1, hazeMetres: 95, hush: 0.016, hertz: 620, dripsPerSecond: 3.4 },
   frost: { fall: 0.4, drift: 0.45, stretch: 1, size: 0.015, density: 0.8, shine: 0.9, hazeMetres: 70, hush: 0.03, hertz: 1100, dripsPerSecond: 0 },
 };
