@@ -11,7 +11,7 @@ import { CAVE_MESH } from '../cave/cave-mesh.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 import { isMixed, STONE_LATTICE, type StoneCube, stoneCubes } from './stone-lattice.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, patch: { voxel: 1.25, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7, outsideCrumb: 60 }, rough: { voxel: 7, crumb: 125, outside: 14, outsideCrumb: 15 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, patch: { voxel: 1.25, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
 
 export const FAR_SKIN = {
   halls: { min: [-107, -277, -272], max: [50.5, -172, 16.75] },
@@ -75,7 +75,10 @@ function* rawSkinPatiently(shape: Pick<RootShape, 'stone' | 'techniqueIn' | 'bou
   return { corners, normals, triangles };
 }
 
-function withoutCrumbs({ corners, normals, triangles }: { readonly corners: readonly number[]; readonly normals: readonly number[]; readonly triangles: readonly number[] }, crumb: number): RootSolid {
+type IsCut = (x: number, z: number) => boolean;
+const NEVER_CUT: IsCut = () => false;
+
+function withoutCrumbs({ corners, normals, triangles }: { readonly corners: readonly number[]; readonly normals: readonly number[]; readonly triangles: readonly number[] }, crumb: number, isCut = NEVER_CUT): RootSolid {
   const parents = Uint32Array.from({ length: corners.length / 3 }, (_, index) => index);
   const rootOf = (corner: number): number => {
     let at = corner;
@@ -84,7 +87,7 @@ function withoutCrumbs({ corners, normals, triangles }: { readonly corners: read
   };
   for (let at = 0; at < triangles.length; at += 3) for (const other of [1, 2]) parents[rootOf(triangles[at + other]!)] = rootOf(triangles[at]!);
   const sizes = new Uint32Array(parents.length);
-  for (let at = 0; at < triangles.length; at += 3) sizes[rootOf(triangles[at]!)]! += 1;
+  for (let at = 0; at < triangles.length; at += 3) sizes[rootOf(triangles[at]!)]! += isCut(corners[triangles[at]! * 3]!, corners[triangles[at]! * 3 + 2]!) ? crumb : 1;
   const places = new Int32Array(parents.length).fill(-1);
   const [keptCorners, keptNormals, kept]: [number[], number[], number[]] = [[], [], []];
   for (const corner of triangles) {
@@ -186,10 +189,51 @@ function skirted({ corners, normals, triangles }: RootSolid): RootSolid {
 const sideways = (metres: number): Spot => [metres, 0, metres];
 const columnsIn = ({ min, max }: Box, inset: number, lowest = -Infinity): Box => ({ min: [min[0] + inset, lowest, min[2] + inset], max: [max[0] - inset, Infinity, max[2] - inset] });
 
+interface CoarseLook {
+  readonly voxel: number;
+  readonly crumb: number;
+  readonly outside: number;
+  readonly outsideCrumb: number;
+}
+
+interface CoarseSkin {
+  readonly core: RootSolid;
+  readonly outside: RootSolid;
+}
+
+function* skinCoarselyPatiently(shape: RootShape, { voxel, crumb, outside, outsideCrumb }: CoarseLook, cubesIn?: CubesIn): Patient<CoarseSkin> {
+  const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, besideCore(voxel), cubesIn), crumb);
+  const beyond = withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), outsideCrumb));
+  return { core, outside: onlyOutside(beyond, [ROOT_STONE.core, ...farBoxes(voxel)], sideways(ROOT_MESH.laps)) };
+}
+
 export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
-  const { voxel, crumb, outside } = ROOT_MESH.afar;
-  const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, besideCore(voxel)), crumb);
-  return skirted(joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), [ROOT_STONE.core, ...farBoxes(voxel)], sideways(ROOT_MESH.laps))));
+  const { core, outside } = yield* skinCoarselyPatiently(shape, ROOT_MESH.afar);
+  return skirted(joined(core, outside));
+}
+
+function eachCubeOnce(shape: RootShape): CubesIn {
+  const met = new Set<string>();
+  return function* (box, voxel) {
+    const cube = STONE_LATTICE.cells * voxel;
+    const min = box.min.map((metres, axis) => ROOT_STONE.core.min[axis]! + Math.floor((metres - ROOT_STONE.core.min[axis]!) / cube) * cube) as unknown as Spot;
+    for (const found of stoneCubes(shape, { min, max: box.max }, voxel)) {
+      const place = found?.from.join();
+      if (place !== undefined && met.has(place)) continue;
+      if (place !== undefined) met.add(place);
+      yield found;
+    }
+  };
+}
+
+export interface RoughSkin {
+  readonly solid: RootSolid;
+  readonly coreUntil: number;
+}
+
+export function* skinRoughPatiently(shape: RootShape): Patient<RoughSkin> {
+  const { core, outside } = yield* skinCoarselyPatiently(shape, ROOT_MESH.rough, eachCubeOnce(shape));
+  return { solid: evenedAtLip(joined(core, outside)), coreUntil: core.corners.length / 3 };
 }
 
 export function* skinPatchPatiently(shape: RootShape, voxel: number = ROOT_MESH.patch.voxel): Patient<RootSolid> {
@@ -221,6 +265,44 @@ export function* skinMouthPatiently(shape: RootShape): Patient<RootSolid> {
 }
 
 export const nearBoxes = (voxel: number = ROOT_MESH.voxel): readonly Box[] => [ROOT_STONE.core, ...besideCore(voxel)];
+
+export const NEAR_LATTICE = { anchor: ROOT_STONE.core.min, voxel: ROOT_MESH.voxel } as const;
+export const FAR_LATTICE = { anchor: ROOT_STONE.bounds.min, voxel: ROOT_MESH.farVoxel } as const;
+
+export const isInCore = ({ min, max }: Box): boolean => {
+  const own = columnsIn(ROOT_STONE.core, ROOT_MESH.laps);
+  return [0, 2].every((axis) => min[axis]! >= own.min[axis]! && max[axis]! <= own.max[axis]!);
+};
+
+const shared = (one: Box, other: Box): Box => ({ min: one.min.map((metres, axis) => Math.max(metres, other.min[axis]!)) as unknown as Spot, max: one.max.map((metres, axis) => Math.min(metres, other.max[axis]!)) as unknown as Spot });
+
+export interface RegionSkin {
+  readonly solid: RootSolid;
+  readonly rough: { readonly from: number; readonly until: number };
+}
+
+export function* skinRegionPatiently(shape: RootShape, region: Box, { solid: rough, coreUntil }: RoughSkin, cubesIn: CubesIn): Patient<RegionSkin> {
+  const { voxel, farVoxel, crumb, farCrumb, laps, ownsFrom } = ROOT_MESH;
+  const [inner, owned, core] = [columnsIn(region, 2 * farVoxel), columnsIn(region, ownsFrom), columnsIn(ROOT_STONE.core, ownsFrom)];
+  const isCut: IsCut = (x, z) => x < inner.min[0] || x > inner.max[0] || z < inner.min[2] || z > inner.max[2];
+  const near = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, besideCore(voxel), cubesIn), crumb, isCut);
+  const far = onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, farVoxel, [], cubesIn), farCrumb, isCut)), [ROOT_STONE.core, ...farBoxes(voxel)], sideways(laps));
+  const fine = evenedAtLip(joined(near, far));
+  const [farFrom, roughFrom] = [near.corners.length / 3, fine.corners.length / 3];
+  const until = roughFrom + rough.corners.length / 3;
+  yield;
+  const solid = skirted(joined(fine, onlyOutside(rough, [columnsIn(region, 0)], sideways(laps))));
+  const parts: readonly SkinPart[] = [
+    { first: 0, rank: 3, within: [core, ...farBoxes(voxel)].map((box) => shared(box, owned)) },
+    { first: farFrom, rank: 2, within: [owned] },
+    { first: roughFrom, rank: 1, within: [core, ...farBoxes(ROOT_MESH.rough.voxel)] },
+    { first: roughFrom + coreUntil, rank: 0, within: [EVERYWHERE] },
+    { first: until, rank: -1, within: NOWHERE },
+  ];
+  return { solid: { ...solid, parts }, rough: { from: roughFrom, until } };
+}
+
+export const skirtedRough = ({ solid }: RoughSkin): RootSolid => skirted(solid);
 
 export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.voxel, cubesIn?: CubesIn): Patient<RootSolid> {
   const near = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, besideCore(voxel), cubesIn), ROOT_MESH.crumb);

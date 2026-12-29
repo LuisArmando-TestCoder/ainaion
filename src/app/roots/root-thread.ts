@@ -1,13 +1,19 @@
-/** @central The thread that works out the land of stone roots, the moment it is started, and hands everything over without copying. It calls helpers, which are the same thread under another name and do one chore after another. Where a browser gives it no helpers it does all the work itself. */
+/** @central The thread that works out the land of stone roots, the moment it is told whether somebody already stands there, and hands everything over without copying. If somebody does, it sends the ground round them ahead as parts, and goes on by where it was last told they are. It calls helpers, which are the same thread under another name and do one chore after another. Where a browser gives it no helpers it does all the work itself. */
 import { hurried } from '../../engine/math/index.ts';
-import { loadRootsPatiently, loadRootsTogether, rootBuffersOf, type RootChore, type RootHand, type RootLoad, rootWorker } from '../../engine/mesh/index.ts';
+import { landBuffersOf, loadRootsPatiently, loadRootsTogether, rootBuffersOf, type RootChore, type RootHand, type RootLand, type RootLoad, type RootWatch, rootWorker } from '../../engine/mesh/index.ts';
+import type { Spot } from '../../engine/world/index.ts';
+import type { PartDone } from '../beside.ts';
+
+export interface Whereabouts {
+  readonly eye: Spot | undefined;
+}
 
 interface Thread {
   readonly name: string;
   readonly location: { readonly href: string };
   readonly navigator: { readonly hardwareConcurrency?: number };
   readonly postMessage: (answer: unknown, handed?: readonly ArrayBuffer[]) => void;
-  onmessage: ((event: MessageEvent<RootChore>) => void) | null;
+  onmessage: ((event: MessageEvent) => void) | null;
 }
 
 const HELPER = 'a helper for the roots';
@@ -16,7 +22,7 @@ const thread = globalThis as unknown as Thread;
 
 function helpAlong(): void {
   const work = rootWorker();
-  thread.onmessage = ({ data }) => thread.postMessage(hurried(work(data)));
+  thread.onmessage = ({ data }: MessageEvent<RootChore>) => thread.postMessage(hurried(work(data)));
 }
 
 interface Expected {
@@ -35,13 +41,13 @@ function handOf(helper: Worker): RootHand {
     });
 }
 
-async function grownWithHelp(): Promise<RootLoad> {
+async function grownWithHelp(watch: RootWatch | undefined): Promise<RootLoad> {
   const wanted = Math.min(HELPERS.most, Math.floor((thread.navigator.hardwareConcurrency ?? 1) * HELPERS.ofCores));
-  if (wanted < 2) return hurried(loadRootsPatiently());
+  if (wanted < 2) return hurried(loadRootsPatiently(watch));
   const helpers: Worker[] = [];
   try {
     while (helpers.length < wanted) helpers.push(new Worker(thread.location.href, { name: HELPER }));
-    return await loadRootsTogether(helpers.map(handOf));
+    return await loadRootsTogether(helpers.map(handOf), watch);
   } catch {
     return hurried(loadRootsPatiently());
   } finally {
@@ -49,5 +55,21 @@ async function grownWithHelp(): Promise<RootLoad> {
   }
 }
 
+function sendAhead(land: RootLand): void {
+  const done: PartDone<RootLand> = { part: land };
+  thread.postMessage(done, landBuffersOf(land));
+}
+
+function awaitWhereabouts(): void {
+  let eye: Spot | undefined;
+  let hasBegun = false;
+  thread.onmessage = ({ data }: MessageEvent<Whereabouts>) => {
+    eye = data.eye ?? eye;
+    if (hasBegun) return;
+    hasBegun = true;
+    void grownWithHelp(eye && { eye: () => eye!, show: sendAhead }).then((load) => thread.postMessage(load, rootBuffersOf(load)));
+  };
+}
+
 if (thread.name === HELPER) helpAlong();
-else void grownWithHelp().then((load) => thread.postMessage(load, rootBuffersOf(load)));
+else awaitWhereabouts();

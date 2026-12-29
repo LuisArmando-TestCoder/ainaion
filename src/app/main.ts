@@ -100,12 +100,12 @@ import { createStoryteller, showingOf, tellStoryAgain } from './loading-story.ts
 import { type CardLosses, cardIsBack, createCardLosses } from './card-losses.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
-import rootThread from './roots/root-thread.ts?thread';
+import { createRootGrowth } from './roots/root-growth.ts';
 import { workedOutBeside } from './beside.ts';
 import { ALONE, companyOf } from './company.ts';
 import type { Person } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { loadCavePatiently, loadRootsPatiently } from '../engine/mesh/index.ts';
+import { loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -388,23 +388,34 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     caveMedusasGlide = createInBetween(caveMedusas.rows().length, { stride: CAVE_MEDUSA_ROW.floats, farthestMove: 0.5 });
     volume.forget();
   });
-  let rootsLoading: Promise<void> | undefined;
   const growWoodsAhead = async (): Promise<void> => {
     const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
     for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growAhead(place.up));
   };
-  const openRoots = (): Promise<void> => (rootsLoading ??= workedOutBeside(rootThread, loadRootsPatiently, lay, signal).then((load) => {
-    signal.throwIfAborted();
-    CAVE_RIVER.take(load.waters.caves.net);
-    RIFT_RIVER.take(load.waters.rift.net);
-    highland.open(layRootGround(load.skin, load.cells), layTrunks(load.jungle.trunks));
+  const layRoots = ({ skin, cells, waters }: RootLand, trunks?: ReturnType<typeof layTrunks>): void => {
+    CAVE_RIVER.take(waters.caves.net);
+    RIFT_RIVER.take(waters.rift.net);
+    highland.open(layRootGround(skin, cells), trunks);
     boating.layAgain();
-    renderer.openRoots(load, highland.restOn);
-    if (!isFrozen) growWoodsAhead().catch(failed);
-  }));
-  if (life && rootsRoom.reaches(life.being.at)) openRoots().catch(failed);
-  const openRootsNear = (position: Vec3): void => {
-    if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
+  };
+  const rootGrowth = createRootGrowth({
+    space: rootsRoom,
+    inSlices: lay,
+    signal,
+    takeLand: (land) => {
+      layRoots(land);
+      renderer.layRoots(land);
+    },
+    takeWhole: (load) => {
+      layRoots(load, layTrunks(load.jungle.trunks));
+      renderer.openRoots(load, highland.restOn);
+      if (!isFrozen) growWoodsAhead().catch(failed);
+    },
+  }, failed);
+  if (life && rootsRoom.reaches(life.being.at)) rootGrowth.begin(life.being.at);
+  const growRootsRound = (position: Vec3): void => {
+    if (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens) rootGrowth.begin(position);
+    rootGrowth.follow(position);
   };
   const trodden = createTrodden();
   const landingDents = createLandingDents((direction) => surfaceRadius(planet, direction));
@@ -576,7 +587,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const passage = rootsRoom.passInto(caveRoom.door, planRoots().pass);
   const farLands = createFarLands({
     caves: { canStand: caverns.isOpen, canShow: renderer.areCavesOpen, begin: () => undefined },
-    voluna: { canStand: highland.isOpen, canShow: renderer.areRootsOpen, begin: () => void openRoots().catch(failed) },
+    voluna: { canStand: highland.isOpen, canShow: renderer.areRootsOpen, begin: () => rootGrowth.begin(onlooker()) },
   }, () => menu.close());
   const cavesDoor = (): PortalPair | null => farLands.door(passage, FAR_LANDS);
   const riftDoor = (): PortalPair | null => farLands.door(rootsRoom.pair, FAR_LANDS);
@@ -1239,7 +1250,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (waits) littleGiant.waitAt(waits.at, waits.facing);
     if (life) lifeRecorder.resumeLittleGiant(life);
     isEveryoneBack = true;
-    openRoots().catch(failed);
+    rootGrowth.begin(onlooker());
   });
   const isLifeSettled = (): boolean => scene === worldScene && isEveryoneBack && !fallReplay.isPlaying() && !arrival && travel.lag() === null && ending.phase() === 'free' && !adventure.isLed();
   const settledLife = (): Life | undefined => (isLifeSettled() ? lifeRecorder.record() : undefined);
@@ -1276,7 +1287,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const goOnWith = async (kept: Life): Promise<void> => {
     if (caverns.holds(kept.being.at) || isLittleGiantAbout(kept)) await awaited;
-    if (rootsRoom.reaches(kept.being.at)) await openRoots();
+    if (rootsRoom.reaches(kept.being.at)) {
+      rootGrowth.begin(kept.being.at);
+      await rootGrowth.standable();
+    }
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
     leaveRoom();
@@ -1609,7 +1623,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       const climbs = isAloft ? controls.hands.climbs : 0;
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
-      openRootsNear(onlooker());
+      growRootsRound(onlooker());
       if (highland.isInside()) fallenOaks.step(simulation.walker().position, seconds);
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, climbs, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
       wornBody.step(simulation, seconds);
@@ -1831,7 +1845,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     fallAgain: input.watchAgain,
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
     caves: () => (caverns.isOpen() ? { newts: newts?.middles() ?? [], medusas: caveMedusas?.places() ?? [], bats: batPlay.each().map((bat) => ({ at: placeOf(bat), aim: bat.aim })), foot: caveRoom.foot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL, hall: underBook } : undefined),
-    roots: () => ({ foot: rootsRoom.riftFoot, up: rootsRoom.up, across: rootsRoom.across, inward: rootsRoom.inward, radius: ROOT_SPACE.radius, isOpen: farLands.isReady('voluna'), open: openRoots }),
+    roots: () => ({ foot: rootsRoom.riftFoot, up: rootsRoom.up, across: rootsRoom.across, inward: rootsRoom.inward, radius: ROOT_SPACE.radius, isOpen: farLands.isReady('voluna'), open: () => rootGrowth.whole(onlooker()) }),
     sounds: () => sound.output,
     rests: () => restingPlacesOf(temple),
     sit: simulation.turnSeat,

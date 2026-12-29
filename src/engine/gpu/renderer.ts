@@ -27,7 +27,7 @@ import { createCaveMouthPass, createMouthShade, createMouthShelf } from './cave-
 import type { GalleryWork } from './gallery-works.ts';
 import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
-import type { RootLoad } from '../mesh/roots/root-load.ts';
+import type { RootLand, RootLoad } from '../mesh/roots/root-load.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
 import { VOLUNA_FILM } from './salt-mirror.ts';
 import { clearedOfDistance, NOTHING_CLEARED } from '../world/roots/rift-haze.ts';
@@ -154,6 +154,7 @@ export interface Renderer {
   readonly furnish: () => Patient<void>;
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
+  readonly layRoots: (land: RootLand) => void;
   readonly openRoots: (load: RootLoad, restOn: (point: Vec3) => Vec3) => void;
   readonly liftGates: (lifts: readonly number[]) => void;
   readonly areRootsOpen: () => boolean;
@@ -468,6 +469,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     liftGates: masonryShelf.liftGates,
+    layRoots: roots.lay,
     openRoots: (load, restOn) => {
       roots.fill(load);
       bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? []).map((line) => line.map(restOn)));
@@ -509,7 +511,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         stopwatch.part('giant weather');
-        if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(encoder, view.seconds);
+        if (hasArrived('stone roots') && roots.isLaid()) giantBeyond.blow(encoder, view.seconds);
         if (surface && runs('tree shade')) treeShade.renew(encoder, [], shadeSeenIn(view, output.height));
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);

@@ -1,4 +1,4 @@
-/** @central How the land of stone roots comes together from its chores. `growRoots` says early which chores it will want and later waits for each answer, and does itself only what has to be done in one piece. `loadRootsPatiently` does every chore on the spot, in small slices. `loadRootsTogether` hands them to several workers, each with a few chores ahead, so none stands idle while the pieces are being joined. Both give the very same land, down to the last byte. */
+/** @central How the land of stone roots comes together from its chores. `growRoots` says early which chores it will want and later waits for each answer, and does itself only what has to be done in one piece. `loadRootsPatiently` does every chore on the spot, in small slices. `loadRootsTogether` hands them to several workers, each with a few chores ahead, so none stands idle while the pieces are being joined. Both give the very same land, down to the last byte. Whoever already stands there passes a `RootWatch`: then the ground round them is grown first and shown at once over a rough cast of the rest, a wider piece follows round wherever they have got to, and the whole land comes last. */
 import type { Patient } from '../../math/patience.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { templePosts } from '../../world/roots/far-temple.ts';
@@ -6,7 +6,6 @@ import { lanternPosts, lanternsOn } from '../../world/roots/lit-ways.ts';
 import { crystalClusters, lightTreePosts } from '../../world/roots/light-tree.ts';
 import { groundCellsOf } from '../../world/roots/root-ground.ts';
 import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
-import type { Box } from '../../world/density/density.ts';
 import { layWriting } from '../cave/writing-mesh.ts';
 import { crystalField } from '../crystal/crystal-field.ts';
 import { joinedWriting } from '../script/flat-ink.ts';
@@ -14,100 +13,74 @@ import { withCavePlants } from './cave-plants.ts';
 import { caveBoulders, strewCavesPatiently } from './cave-strewn.ts';
 import { growFarGarden } from './far-garden.ts';
 import { farTemple } from './far-temple-stones.ts';
+import type { Spot } from '../../world/roots/root-plan.ts';
+import { createLandRound, lawnOn, skinOf } from './land-round.ts';
+import { type Announce, answerTo, type Asked, askedBy, createSewing, type Growing } from './root-asking.ts';
 import { type AnswerTo, type ChoreName, type ChoreOf, type RootChore, rootWorker } from './root-chores.ts';
-import { type LawnGround, lawnUnder } from './root-lawn.ts';
-import { ROOT_VERTEX_BYTES, type RootLoad, settledUnderLawns, tiled, wallsNear } from './root-load.ts';
-import { nearBoxes, ROOT_MESH, type RootSolid, skinRootsPatiently } from './root-mesh.ts';
-import { slabsIn, type StoneCube } from './stone-lattice.ts';
+import { createRootField } from './root-field.ts';
+import { lawnUnder } from './root-lawn.ts';
+import { type RootLand, type RootLoad, settledUnderLawns, tiled, wallsNear } from './root-load.ts';
+import { ROOT_MESH, skinRootsPatiently } from './root-mesh.ts';
+import { metresToPlot } from './root-plots.ts';
 import { caveWaters } from './stream-mesh.ts';
 import { cutWindows } from './wall-windows.ts';
 import { wayLantern } from './way-lantern.ts';
 import { withStones } from './with-stones.ts';
 
-const GROWING = { slabs: 3, corners: 120_000, ahead: 3 } as const;
+const GROWING = { ahead: 3, underfoot: 45, around: 80 } as const;
 
-interface Asked<Name extends ChoreName = ChoreName> {
-  readonly chore: ChoreOf<Name>;
-  answer?: AnswerTo<Name>;
+export interface RootWatch {
+  readonly eye: () => Spot;
+  readonly show: (land: RootLand) => void;
 }
 
-type Growing<Result> = Generator<Asked | undefined, Result, undefined>;
-type Announce = (asked: Asked) => void;
-type Range = readonly [from: number, until: number];
-
-function* answerTo<Name extends ChoreName>(asked: Asked<Name>): Growing<AnswerTo<Name>> {
-  yield asked as Asked;
-  const { answer } = asked;
-  delete asked.answer;
-  return answer as AnswerTo<Name>;
-}
-
-const inRanges = (whole: number, most: number): readonly Range[] => Array.from({ length: Math.ceil(whole / most) }, (_, index) => [index * most, Math.min(whole, (index + 1) * most)]);
-
-const inBox = ({ min }: Box, voxel: number): string => [voxel, ...min].join();
-
-function* growRoots(shape: RootShape, announce: Announce): Growing<RootLoad> {
-  const early = <Name extends ChoreName>(chore: ChoreOf<Name>): Asked<Name> => {
-    const asked: Asked<Name> = { chore };
-    announce(asked as Asked);
-    return asked;
-  };
+function* growRoots(shape: RootShape, announce: Announce, watch?: RootWatch): Growing<RootLoad> {
+  const early = askedBy(announce);
+  const sewing = createSewing(early);
+  const field = createRootField(shape, early);
+  const { at: clue } = clueOnRoot(shape.plan);
+  const lanterns = lanternsOn(shape.plan, shape.stone);
+  const footings = [farTemple(), ...lanterns.map(wayLantern)].map((building) => building.footings);
+  const landRound = watch && createLandRound({ shape, field, early, footings, clue });
+  if (landRound) watch.show(yield* landRound(watch.eye(), GROWING.underfoot));
   const distant = early<'afar'>({ does: 'afar' });
-  const slabs = [...nearBoxes().map((box) => ({ box, voxel: ROOT_MESH.voxel as number })), { box: shape.bounds, voxel: ROOT_MESH.farVoxel }].map(({ box, voxel }) => ({
-    called: inBox(box, voxel),
-    asked: inRanges(slabsIn(box, voxel), GROWING.slabs).map((range) => early<'cubes'>({ does: 'cubes', box, voxel, slabs: range })),
-  }));
+  field.sow();
   const grown = early<'grown'>({ does: 'grown' });
   const lights = early<'lights'>({ does: 'lights' });
   const built = early<'built'>({ does: 'built' });
   const lightTree = early<'lightTree'>({ does: 'lightTree' });
   const signs = early<'signs'>({ does: 'signs' });
 
-  const cubes = new Map<string, readonly (StoneCube | undefined)[]>();
-  for (const { called, asked } of slabs) {
-    const found: (StoneCube | undefined)[] = [];
-    for (const one of asked) found.push(...(yield* answerTo(one)), undefined);
-    cubes.set(called, found);
-  }
-  const bare = yield* skinRootsPatiently(shape, ROOT_MESH.voxel, (box, voxel) => cubes.get(inBox(box, voxel))!);
-  cubes.clear();
-  const lanterns = lanternsOn(shape.plan, shape.stone);
-  const hewn = withStones(bare, [farTemple(), ...lanterns.map(wayLantern)].map(({ footings }) => footings));
+  if (landRound) watch.show(yield* landRound(watch.eye(), GROWING.around));
+  yield* field.grow();
+  const bare = yield* skinRootsPatiently(shape, ROOT_MESH.voxel, field.cubesIn);
+  field.clear();
+  const hewn = withStones(bare, footings);
   const jungle = early<'jungle'>({ does: 'jungle', hewn });
   const strands = early<'strands'>({ does: 'strands', hewn });
   const [grownUntil, grassUntil] = [bare, hewn].map((stones) => stones.corners.length / 3) as [number, number];
   const windows = cutWindows(hewn);
   yield;
-  const dressed = ({ corners, normals }: Pick<RootSolid, 'corners' | 'normals'>, wrought: Range): readonly Asked<'dress'>[] =>
-    inRanges(corners.length / 3, GROWING.corners).map(([from, until]) => early<'dress'>({ does: 'dress', corners: corners.slice(from * 3, until * 3), normals: normals.slice(from * 3, until * 3), windows, wrought: [wrought[0] - from, wrought[1] - from] }));
-  function* joinedDress(parts: readonly Asked<'dress'>[], count: number): Growing<ArrayBuffer> {
-    const whole = new Uint8Array(count * ROOT_VERTEX_BYTES);
-    for (const [index, part] of parts.entries()) whole.set(new Uint8Array(yield* answerTo(part)), index * GROWING.corners * ROOT_VERTEX_BYTES);
-    return whole.buffer;
-  }
-
   const strewn = yield* strewCavesPatiently(shape.plan, bare);
   const solid = withStones(hewn, [caveBoulders(strewn)]);
-  const { corners, normals, triangles } = solid;
-  const clothes = dressed(solid, [grownUntil, grassUntil]);
+  const clothes = sewing.begin(solid, { wrought: [grownUntil, grassUntil], windows });
   yield;
   const { corners: farCorners, normals: farNormals, ...far } = yield* answerTo(distant);
-  const farClothes = dressed({ corners: farCorners, normals: farNormals }, [Infinity, Infinity]);
-  const { at } = clueOnRoot(shape.plan);
-  const green: LawnGround = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, clue: at, grassUntil };
+  const farClothes = sewing.begin({ corners: farCorners, normals: farNormals }, { wrought: [Infinity, Infinity], windows });
+  const green = lawnOn(solid, { clue, grassUntil });
   const { sorted, tiles: cut } = tiled(solid, (triangle) => lawnUnder(green, triangle), (corner) => corner < grownUntil || corner >= grassUntil);
   yield;
-  const writing = joinedWriting([layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
+  const writing = joinedWriting([layWriting(writeOnRoot(shape.plan), wallsNear(clue, ROOT_CLUE.reach, solid))]);
   const waters = caveWaters();
   yield;
   const garden = growFarGarden();
   const crystals = crystalField(crystalClusters());
-  const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, grassUntil, ...(solid.parts && { parts: solid.parts }) };
+  const skin = skinOf(solid, sorted, grassUntil);
   const cells = groundCellsOf(skin);
   yield;
-  const vertices = yield* joinedDress(clothes, corners.length / 3);
+  const vertices = yield* sewing.finish(clothes);
   const tiles = settledUnderLawns(vertices, { ...green, triangles: sorted }, cut);
-  const afar = { vertices: yield* joinedDress(farClothes, farCorners.length / 3), ...far };
+  const afar = { vertices: yield* sewing.finish(farClothes), ...far };
   const sown = yield* answerTo(jungle);
   const trunks = Float32Array.from([...sown.trunks, ...lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth]), ...templePosts().flat(), ...lanternPosts(lanterns).flat()]);
   return {
@@ -131,9 +104,9 @@ function* growRoots(shape: RootShape, announce: Announce): Growing<RootLoad> {
   };
 }
 
-export function* loadRootsPatiently(): Patient<RootLoad> {
+export function* loadRootsPatiently(watch?: RootWatch): Patient<RootLoad> {
   const work = rootWorker();
-  const growth = growRoots(shapeRoots(), () => undefined);
+  const growth = growRoots(shapeRoots(), () => undefined, watch);
   let step = growth.next();
   while (!step.done) {
     if (step.value) step.value.answer = (yield* work(step.value.chore as RootChore)) as AnswerTo<ChoreName>;
@@ -151,27 +124,52 @@ interface Waiting {
   readonly fail: (reason: unknown) => void;
 }
 
-export async function loadRootsTogether(hands: readonly RootHand[]): Promise<RootLoad> {
-  const seats = Array.from({ length: GROWING.ahead }, () => hands).flat();
+function urgencyFrom(eye: Spot): (waiting: Waiting) => number {
+  return ({ asked: { chore } }) => {
+    if (chore.does === 'cubes') return metresToPlot((chore as ChoreOf<'cubes'>).box, eye);
+    if (chore.does === 'dress' || chore.does === 'rough') return -1;
+    return chore.does === 'afar' ? GROWING.around : Infinity;
+  };
+}
+
+function mostUrgent(waiting: readonly Waiting[], watch: RootWatch | undefined): number {
+  if (!watch) return 0;
+  const metres = waiting.map(urgencyFrom(watch.eye()));
+  return metres.indexOf(Math.min(...metres));
+}
+
+export async function loadRootsTogether(hands: readonly RootHand[], watch?: RootWatch): Promise<RootLoad> {
+  const busy = hands.map(() => 0);
   const waiting: Waiting[] = [];
   const answered = new Map<Asked, Promise<void>>();
+  let isUnderfoot = watch === undefined;
   const share = (): void => {
-    while (seats.length > 0 && waiting.length > 0) {
-      const [hand, { asked, settle, fail }] = [seats.shift()!, waiting.shift()!];
-      hand(asked.chore as RootChore).then((answer) => {
+    while (waiting.length > 0) {
+      const free = busy.indexOf(Math.min(...busy));
+      if (busy[free]! >= (isUnderfoot ? GROWING.ahead : 1)) return;
+      const [{ asked, settle, fail }] = waiting.splice(mostUrgent(waiting, watch), 1) as [Waiting];
+      busy[free]! += 1;
+      hands[free]!(asked.chore as RootChore).then((answer) => {
         asked.answer = answer as AnswerTo<ChoreName>;
-        seats.push(hand);
+        busy[free]! -= 1;
         settle();
         share();
       }).catch(fail);
     }
+  };
+  const shown = watch && {
+    ...watch,
+    show: (land: RootLand): void => {
+      isUnderfoot = true;
+      watch.show(land);
+    },
   };
   const growth = growRoots(shapeRoots(), (asked) => {
     const answer = new Promise<void>((settle, fail) => waiting.push({ asked, settle, fail }));
     answer.catch(() => undefined);
     answered.set(asked, answer);
     share();
-  });
+  }, shown);
   let step = growth.next();
   while (!step.done) {
     if (step.value) {

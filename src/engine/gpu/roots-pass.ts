@@ -1,4 +1,4 @@
-/** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. */
+/** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. The land can be laid again and again as more of it is grown (`lay`); what stands and grows on it comes once, with the whole (`fill`). */
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -6,7 +6,7 @@ import { createJungleDrawer, createJunglePipelines, type JungleDrawer } from './
 import { createFloatingDrawer } from './floating-drawer.ts';
 import { createRootFlowers } from './root-flowers.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
-import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
+import { ROOT_VERTEX_BYTES, type RootLand, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import { stoneDrawnFrom } from '../mesh/roots/whole-or-afar.ts';
 import type { BuildingTile } from '../mesh/roots/buildings.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
@@ -91,8 +91,32 @@ interface Pieces<Tile extends StrandTile = StrandTile> {
   readonly tiles: readonly Tile[];
 }
 
+interface LaidLand {
+  readonly meadow: RootMeadow;
+  readonly afar: Pieces;
+  readonly vertices: GPUBuffer;
+  readonly indices: GPUBuffer;
+  readonly fine: GPUBindGroup;
+  readonly sods: GPUBindGroup;
+  readonly tiles: readonly RootTile[];
+}
+
+interface Dwellers {
+  readonly jungle: JungleDrawer;
+  readonly strands: Pieces;
+  readonly built: Pieces<BuildingTile>;
+  readonly windows: WallWindowDrawer;
+  readonly signs: GPUBindGroup;
+  readonly written: GPUBuffer;
+  readonly runs: readonly WritingRun[];
+}
+
+const letGo = ({ meadow, afar, vertices, indices }: LaidLand): void => [meadow.buffer, afar.vertices, afar.indices, vertices, indices].forEach((buffer) => buffer.destroy());
+
 export interface RootsPass {
   readonly isInhabited: boolean;
+  readonly lay: (land: RootLand) => void;
+  readonly isLaid: () => boolean;
   readonly fill: (load: RootLoad) => void;
   readonly isFilled: () => boolean;
   readonly shade: ShadeCaster;
@@ -228,7 +252,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     return { group: shown.sods, ball, ...shown.meadow.field() };
   };
   const grass = createSodGrass(device, onBeyond, { plan: turfOf(beyond), weather: RIFT_WEATHER, air: { layout: ownLayout, group: own } }, sodLayout, lawnNow);
-  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly built: Pieces<BuildingTile>; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly fine: GPUBindGroup; readonly sods: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  let shown: LaidLand | undefined;
+  let dwellers: Dwellers | undefined;
   let planes: readonly Plane[] = [];
   let grown: readonly GrassPass[] = [];
   let isLandClosing = false;
@@ -240,11 +265,24 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     return (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
   };
 
+  const lay = ({ vertices, skin, tiles, afar, waters }: RootLand): void => {
+    const before = shown;
+    if (!before) stream.fill(waters);
+    const signed = new Int8Array(vertices);
+    const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
+    const signedAt = (corner: number, byte: number): number => signed[corner * ROOT_VERTEX_BYTES + byte]! / 127;
+    const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signedAt(corner, 13), openAt: (corner) => signedAt(corner, 15) * 0.5 + 0.5, clue: clueOnRoot(plan).at, pass: plan.pass }, tiles, before?.meadow);
+    const sods = device.createBindGroup({ label: 'root lawns', layout: sodLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] });
+    shown = { meadow, sods, afar: keptIn(afar), vertices: kept, indices: keptTriangles, fine: fineSkin.groupOf(kept, keptTriangles), tiles };
+    if (before) letGo(before);
+  };
+
   return {
     isInhabited,
-    isFilled: () => shown !== undefined,
+    isLaid: () => shown !== undefined,
+    isFilled: () => dwellers !== undefined,
     shade: castingTogether([
-      createJungleShade(device, crownShade, space, () => shown?.jungle),
+      createJungleShade(device, crownShade, space, () => dwellers?.jungle),
       createStoneShade(device, crownShade, space, () => shown && { whole: shown, afar: shown.afar }, ROOT_VERTEX_BYTES),
     ]),
     mirrorIn: (held) => {
@@ -256,28 +294,18 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       crystals.forget(scene);
     },
     drawCrystals: (encoder, scene, region) => crystals.drawLarge(encoder, scene, region, own),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, lightTree: tree, crystals: grownCrystals, sparks, lightFlowers: trails }) => {
+    lay,
+    fill: (load) => {
+      const { signs, writing: laid, strands, built, jungle: sown, grown, windows, garden, lightTree: tree, crystals: grownCrystals, sparks, lightFlowers: trails } = load;
+      lay(load);
       crystals.fill(grownCrystals);
-      stream.fill(waters);
       farGarden.fill(garden, sparks);
       lightTree.fill(tree);
       lightFlowers.fill(trails);
-      const signed = new Int8Array(vertices);
-      const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
-      const signedAt = (corner: number, byte: number): number => signed[corner * ROOT_VERTEX_BYTES + byte]! / 127;
-      const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signedAt(corner, 13), openAt: (corner) => signedAt(corner, 15) * 0.5 + 0.5, clue: clueOnRoot(plan).at, pass: plan.pass }, tiles);
-      const sods = device.createBindGroup({ label: 'root lawns', layout: sodLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] });
-      shown = {
-        meadow,
-        sods,
+      dwellers = {
         jungle: createJungleDrawer(device, jungle, space, sown, grown),
         strands: keptIn(strands),
         built: keptIn(built),
-        afar: keptIn(afar),
-        vertices: kept,
-        indices: keptTriangles,
-        fine: fineSkin.groupOf(kept, keptTriangles),
-        tiles,
         windows: createWallWindowDrawer(device, wallWindows, space, windows, HOTELS.map((each) => hotelWindowRows(each, space))),
         signs: device.createBindGroup({ label: 'root writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
         written: filled(laid.vertices, GPUBufferUsage.VERTEX),
@@ -358,27 +386,28 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         }
       };
       drawPieces(shown.afar, (tile) => isAfar(tile.centre) && isInSight(tile) && !isPainted(tile));
-      drawPieces(shown.built, (tile) => isWhole(tile.centre) && isInSight(tile) && (!tile.isFitting || distanceBetween(tile.centre, eye) - tile.radius < ROOTS_SEEN.fittings));
-      drawPieces(shown.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
-      triangles += shown.jungle.draw(pass, eye, planes, hides);
+      if (dwellers) drawPieces(dwellers.built, (tile) => isWhole(tile.centre) && isInSight(tile) && (!tile.isFitting || distanceBetween(tile.centre, eye) - tile.radius < ROOTS_SEEN.fittings));
+      if (dwellers) drawPieces(dwellers.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
+      triangles += dwellers?.jungle.draw(pass, eye, planes, hides) ?? 0;
       triangles += floating.draw(pass, eye, planes);
       triangles += lightTree.draw(pass, eye, planes);
       triangles += farGarden.draw(pass, eye, planes);
       triangles += crystals.drawSmall(pass, { eye, viewProjection: view.viewProjection, sees: (middle, reach) => sphereTouches(planes, middle, reach), hides, isMirrored: film !== undefined });
       triangles += boats.draw(pass, view);
       pass.setBindGroup(0, own);
-      if (isInRift) triangles += shown.windows.draw(pass, eye, planes);
+      if (dwellers && isInRift) triangles += dwellers.windows.draw(pass, eye, planes);
       grown.forEach((layer) => layer.draw(pass, view.camera, view.centre));
       pass.setBindGroup(0, own);
       pass.setBindGroup(1, shown.sods);
       const plots = shown.meadow.plots().map((plot) => ({ ...plot, metres: metresTo(plot) })).filter(({ centre, radius, metres }) => metres < FLOWERS_GONE && sphereTouches(planes, space.worldOf(centre), radius + ROOT_FLOWERS.standsUnder));
       triangles += flowers.draw(pass, plots);
       triangles += lightFlowers.draw(pass, eye, planes);
-      for (const { centre, radius, first, count } of shown.runs) {
+      if (!dwellers) return triangles;
+      for (const { centre, radius, first, count } of dwellers.runs) {
         if (distanceBetween(centre, eye) > ROOTS_SEEN.writing || !sphereTouches(planes, space.worldOf(centre), radius)) continue;
         pass.setPipeline(writing.now);
-        pass.setBindGroup(1, shown.signs);
-        pass.setVertexBuffer(0, shown.written);
+        pass.setBindGroup(1, dwellers.signs);
+        pass.setVertexBuffer(0, dwellers.written);
         pass.draw(count, 1, first);
         triangles += count / 3;
       }
@@ -405,8 +434,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline((isLandClosing ? closingAir : air).now);
       pass.draw(3);
       floating.drawHalos(pass);
-      if (shown && isInRift) {
-        shown.windows.drawShine(pass, seenFrom, planes);
+      if (dwellers && isInRift) {
+        dwellers.windows.drawShine(pass, seenFrom, planes);
       }
       farGarden.drawSparks(pass, seenFrom);
       if (floatsSpores && !hotel.isInside()) {

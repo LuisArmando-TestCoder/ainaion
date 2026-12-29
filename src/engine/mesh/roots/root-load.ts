@@ -46,20 +46,23 @@ export interface BuiltStones extends Strands {
   readonly tiles: readonly BuildingTile[];
 }
 
-export interface RootLoad {
+export interface RootLand {
   readonly skin: RootSkin & { readonly grassUntil: number; readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
   readonly vertices: ArrayBuffer;
   readonly tiles: readonly RootTile[];
+  readonly afar: Strands;
+  readonly cells: GroundCells;
+  readonly waters: CaveWaters;
+}
+
+export interface RootLoad extends RootLand {
   readonly signs: SignAtlas;
   readonly writing: WritingMesh;
   readonly strands: Strands;
-  readonly afar: Strands;
   readonly built: BuiltStones;
   readonly jungle: Jungle;
   readonly grown: GrownJungle;
-  readonly cells: GroundCells;
   readonly windows: Float32Array<ArrayBuffer>;
-  readonly waters: CaveWaters;
   readonly garden: FarGarden;
   readonly crystals: CrystalField;
   readonly lightTree: LightTreeBody;
@@ -194,4 +197,9 @@ export function* builtPatiently(shape: RootShape, buildings: readonly Building[]
   return { vertices: yield* dressedPatiently(shape, solid, { ...dress, wrought: [0, Infinity] }), triangles: Uint32Array.from(solid.triangles), tiles };
 }
 
-export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, built, jungle, grown, cells, windows, waters, garden, crystals, lightTree, sparks, lightFlowers }: RootLoad): ArrayBuffer[] => [lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...caveWaterBuffers(waters), ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, jungle.lays.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];
+export const landBuffersOf = ({ skin, vertices, afar, cells, waters }: RootLand): ArrayBuffer[] => [skin.corners.buffer, skin.triangles.buffer, vertices, afar.vertices, afar.triangles.buffer, cells.starts.buffer, cells.listed.buffer, ...caveWaterBuffers(waters)];
+
+export const rootBuffersOf = (load: RootLoad): ArrayBuffer[] => {
+  const { signs, writing, strands, built, jungle, grown, windows, garden, crystals, lightTree, sparks, lightFlowers } = load;
+  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
+};
