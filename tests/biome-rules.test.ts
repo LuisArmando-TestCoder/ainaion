@@ -13,7 +13,7 @@ import { bladeDirection, layoutOf, ownsBlade } from '../src/engine/world/grass-f
 import { HANGING_WOOD, hangingWoods } from '../src/engine/world/hanging-wood.ts';
 import { distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { inPillarField, LANDMARK_GROUND, LANDMARKS, PILLAR_SAND, PILLARS } from '../src/engine/world/sand-landmarks.ts';
-import { caveCushionReach, CAVE_BED, growCaveLife } from '../src/engine/world/cave/cave-life.ts';
+import { caveCushionReach, CAVE_BED, CAVE_WALLS_AND_ROOFS, growCaveLife } from '../src/engine/world/cave/cave-life.ts';
 import { layCaveFloorPatiently, planCave, shapeCave, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { mossTufts } from '../src/engine/mesh/temple-moss.ts';
@@ -25,7 +25,7 @@ import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
-const LARGEST_OWED = 3;
+const LARGEST_OWED = 2;
 const HUNG_MAY_SINK = 0.5;
 const FACES = 6;
 
@@ -97,6 +97,14 @@ test('no two cushions of moss sink into each other, in the temple or in the blue
   const cushions = plants.filter(({ kind, on }) => kind === 'cushion' && on === 'floor');
   assert.ok(cushions.length > 0);
   assert.deepEqual(collisionsIn(CAVE_BED, cushions.map(({ at: [x, , z], size }): Placed => ({ kind: 'cushion', spot: [x, 0, z], ground: DRY, size: caveCushionReach(size) }))), []);
+});
+
+test('no plant or point of stone in the caves stands in the foot of another, and hardly any had to go', () => {
+  const shape = shapeCave(planCave());
+  const { plants } = growCaveLife(shape, hurried(layCaveFloorPatiently(shape)));
+  const grown = plants.filter(({ kind }) => kind in CAVE_WALLS_AND_ROOFS.elements);
+  assert.ok(grown.length > 3200, `${grown.length} plants`);
+  assert.deepEqual(collisionsIn(CAVE_WALLS_AND_ROOFS, grown.map(({ kind, at, size }): Placed => ({ kind, spot: at, ground: DRY, size }))), []);
 });
 
 test('no trunk of the open snow stands in another trunk or bush', () => {

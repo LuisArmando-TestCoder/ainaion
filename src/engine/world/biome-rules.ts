@@ -1,5 +1,5 @@
 /** @central The placement rules of every biome in the worlds, in one table: what may stand in it, how much room each thing takes and what it may touch. Whatever sows a biome takes its distances from here. RULES_STILL_OWED names the places whose things still stand by a lattice or a list of their own; tests/biome-rules.test.ts lets that list only shrink. */
-import { CAVE_BED } from './cave/cave-life.ts';
+import { CAVE_BED, CAVE_WALLS_AND_ROOFS } from './cave/cave-life.ts';
 import { MEADOW_WOOD } from './forest.ts';
 import { HANGING_WOOD } from './hanging-wood.ts';
 import type { BiomeRules } from './placement-rules.ts';
@@ -23,7 +23,8 @@ export const BIOME_RULES: Readonly<Record<string, BiomeRules>> = {
   'town green': TOWN_GREEN,
   'temple floor': TEMPLE_FLOOR,
   'cave floor': CAVE_BED,
+  'cave walls and roofs': CAVE_WALLS_AND_ROOFS,
   'snow thicket': SNOW_THICKET,
 };
 
-export const RULES_STILL_OWED = ['gardens', 'sanctuaries', 'cave walls and roofs'] as const;
+export const RULES_STILL_OWED = ['gardens', 'sanctuaries'] as const;

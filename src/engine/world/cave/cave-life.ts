@@ -1,6 +1,7 @@
-/** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. */
+/** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. CAVE_WALLS_AND_ROOFS says how much rock the foot of each plant takes, on the floor as on the walls and the roofs: points of stone may grow together at their base as real ones do, but none stands in another. */
 import { CAVE_MOUTH } from './cave-mouth.ts';
 import { apartIn, type BiomeRules } from '../placement-rules.ts';
+import { createSpacing, type PlantRoom, roomGrown } from '../plant-spacing.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { linearOf, type Colour } from '../colour.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
@@ -394,11 +395,36 @@ function plantsIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice
   return plants;
 }
 
+const footOf = (stem: number): PlantRoom => ({ stem, spread: stem, from: 0, to: 1 });
+
+export const CAVE_WALLS_AND_ROOFS: BiomeRules = {
+  borders: [],
+  elements: {
+    spire: { room: footOf(0.05), suits: [] },
+    bracket: { room: footOf(0.15), suits: [] },
+    crystal: { room: footOf(0.1), suits: [] },
+    cushion: { room: footOf(0.32), suits: [] },
+    frostflower: { room: footOf(0.06), suits: [] },
+    fern: { room: footOf(0.05), suits: [] },
+    reed: { room: footOf(0.06), suits: [] },
+    tendril: { room: footOf(0.03), suits: [] },
+    liana: { room: footOf(0.012), suits: [] },
+  },
+};
+
+const footRoom = ({ kind, size }: CavePlant): PlantRoom => roomGrown(CAVE_WALLS_AND_ROOFS.elements[kind]!.room, size);
+
+function rootedApart(plants: readonly CavePlant[], keepsFirst: ReadonlySet<CavePlant>): readonly CavePlant[] {
+  const spacing = createSpacing();
+  const inOrder = [...plants].sort((a, b) => Number(keepsFirst.has(b)) - Number(keepsFirst.has(a)) || footRoom(b).stem - footRoom(a).stem);
+  const rooted = new Set(inOrder.filter((plant) => spacing.claims(plant.at, footRoom(plant))));
+  return plants.filter((plant) => rooted.has(plant));
+}
+
+const litLianas = (plants: readonly CavePlant[]): readonly CavePlant[] => plants.filter(({ kind }) => kind === 'liana').filter((_, index) => index % PLANTING.hangingLights === 0);
+
 const hangingLights = (plants: readonly CavePlant[]): MossTorch[] =>
-  plants
-    .filter(({ kind }) => kind === 'liana')
-    .filter((_, index) => index % PLANTING.hangingLights === 0)
-    .map(({ at, size, depth }) => ({ at: [at[0], at[1] - size * 0.82, at[2]], out: DOWN, reach: 0, power: PLANTING.hangingPower, colour: paintsAt(depth).light, depth, hasHalo: true }));
+  litLianas(plants).map(({ at, size, depth }) => ({ at: [at[0], at[1] - size * 0.82, at[2]], out: DOWN, reach: 0, power: PLANTING.hangingPower, colour: paintsAt(depth).light, depth, hasHalo: true }));
 
 function wallWash(shape: CaveShape): MossTorch[] {
   const { climate, power, off, from, rings } = DOME_WASH;
@@ -416,11 +442,13 @@ function wallWash(shape: CaveShape): MossTorch[] {
   );
 }
 
-const flowerLights = (plants: readonly CavePlant[]): MossTorch[] =>
+const litFlowers = (plants: readonly CavePlant[]): readonly CavePlant[] =>
   plants
     .filter(({ kind, on, depth }) => kind === 'frostflower' && on === 'floor' && depth === chamberNamed(DOME_WASH.climate))
-    .filter((_, index) => index % DOME_WASH.flowers.every === 0)
-    .map(({ at, size, depth }) => ({ at: [at[0], at[1] + size * DOME_WASH.flowers.head, at[2]], out: UP, reach: 0, power: DOME_WASH.flowers.power, colour: paintsAt(depth).light, depth, hasHalo: true }));
+    .filter((_, index) => index % DOME_WASH.flowers.every === 0);
+
+const flowerLights = (plants: readonly CavePlant[]): MossTorch[] =>
+  litFlowers(plants).map(({ at, size, depth }) => ({ at: [at[0], at[1] + size * DOME_WASH.flowers.head, at[2]], out: UP, reach: 0, power: DOME_WASH.flowers.power, colour: paintsAt(depth).light, depth, hasHalo: true }));
 
 const medusaLights = (medusas: readonly CaveCreature[]): MossTorch[] =>
   medusas
@@ -483,11 +511,11 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
   const mossDice = diceOf(CAVE_MOSS.seed, 1);
   const plantDice = diceOf(PLANTING.seed, 1);
   const rest = restIn(plan, floor, plantDice);
-  const grown = plantsIn(plan, shape, floor, plantDice);
+  const sown = plantsIn(plan, shape, floor, plantDice);
   const medusas = medusasOf(shape);
   return {
-    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(grown), ...medusaLights(medusas), ...wallWash(shape), ...flowerLights(grown)],
-    plants: [...rest.plants, ...grown],
+    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(sown), ...medusaLights(medusas), ...wallWash(shape), ...flowerLights(sown)],
+    plants: [...rest.plants, ...rootedApart(sown, new Set([...litLianas(sown), ...litFlowers(sown)]))],
     creatures: [...creaturesIn(plan, shape, floor, plantDice), ...medusas],
   };
 }
