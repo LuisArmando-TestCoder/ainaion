@@ -1,5 +1,6 @@
 /** @central How a space whale swims, as a pure function of time. A whale beats its flukes up and down, never sideways. One wave runs from the head to the tail: the head nods a little, the shoulders stay almost still and the flukes sweep widest. Strokes come in runs, then the whale glides. The whole body sways: it rolls and yaws slowly, and the roll reaches the tail later than the head. The spine also bends along the path it swims. Fins, spikes and fluke tips give way to the gas, so each joint of them moves later than the one before. */
 import { dualQuaternionFromTurn, DUAL_QUATERNION_FLOATS, rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
+import { rollOf } from '../math/throe.ts';
 import { joined, turnAbout, turnBetween } from '../math/quaternion.ts';
 import { add, cross, dot, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type Whale, whaleAt } from './space-whale.ts';
@@ -17,7 +18,7 @@ export const WHALE_SWIM = {
   still: 0.1,
   sweep: 0.175,
   pivot: 0.16,
-  sway: { roll: 0.17, yaw: 0.055, pitch: 0.03, strokes: 3.1, tailLag: 1.7 },
+  sway: { roll: 0.17, yaw: 0.055, pitch: 0.03, strokes: 3.1, tailLag: 1.7, throeLag: 0.9 },
   fin: { flap: 0.2, tipFlap: 0.17, feather: 0.16, jointLag: 0.75, strokes: 2, spread: 0.3 },
   fluke: { pitch: 0.34, tip: 0.3, tipLag: 0.8 },
   ridge: { sway: 0.13, jointLag: 0.6 },
@@ -80,13 +81,14 @@ function spineAt(whale: Whale, bones: readonly WhaleBone[], strokes: number, sec
   };
   const pivotBehind = 0.5 - WHALE_SWIM.pivot;
   const pivotBone = Math.round(pivotBehind / step);
+  const thrown = (behind: number): number => rollOf(whale.throe?.(), seconds - behind * SWAY.throeLag);
   const places: Vec3[] = [];
   places[pivotBone] = [0, heaveAt(pivotBehind, strokes), bones[pivotBone]!.at[2]];
   for (let bone = pivotBone - 1; bone >= 0; bone--) places[bone] = add(places[bone + 1]!, scale(unitAhead((bone + 0.5) * step), step));
   for (let bone = pivotBone + 1; bone < SPINE_BONES; bone++) places[bone] = sub(places[bone - 1]!, scale(unitAhead((bone - 0.5) * step), step));
   return places.map((at, bone) => {
     const behind = bone * step;
-    return { at, turn: joined(turnBetween(AHEAD, unitAhead(behind)), turnAbout(AHEAD, SWAY.roll * swayAt(strokes, behind * SWAY.tailLag))) };
+    return { at, turn: joined(turnBetween(AHEAD, unitAhead(behind)), turnAbout(AHEAD, SWAY.roll * swayAt(strokes, behind * SWAY.tailLag) + thrown(behind))) };
   });
 }
 

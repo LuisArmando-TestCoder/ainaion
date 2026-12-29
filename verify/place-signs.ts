@@ -3,7 +3,7 @@ import type { CheatPlace } from '../src/app/cheats.ts';
 import type { CaveLandmarks, DebugState, RootLandmarks } from '../src/app/debug-handle.ts';
 import { sitesOn, type Survey } from '../src/app/survey.ts';
 import { SWIM } from '../src/engine/anim/index.ts';
-import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { length, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTELS, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
 import { DOLINE, FAR_CAVE, STONE_BOAT } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
@@ -19,7 +19,7 @@ export type Happening = (typeof HAPPENINGS)[number];
 export type LandPlace = Exclude<CheatPlace, Happening>;
 export type Sign = (at: Vec3) => boolean;
 
-export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20, hall: 13, street: 14, dome: 42, hotel: 10, skylight: 62, 'blue-tree': 75, shrine: 16, hull: 42, worms: 40, tunnel: 30 } as const;
+export const NEAR = { aloft: 100, ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20, hall: 13, street: 14, dome: 42, hotel: 10, skylight: 62, 'blue-tree': 75, shrine: 16, hull: 42, worms: 40, tunnel: 30 } as const;
 const INSIDE = { wood: 5, coast: 5, grove: 0.3, thicket: 0.1, peak: 60 } as const;
 const WORM_GALLERY = { half: 15, tall: 18 } as const;
 const NO_BOUNDS = { min: [0, 0, 0], max: [0, 0, 0] } as const;
@@ -131,6 +131,9 @@ export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPl
     'far-portal': isByDoor,
     monster: () => isBeside([state.monster], NEAR.creature),
     giant: () => isBeside(state.giants, NEAR.giant),
+    'giant-climb': () => isBeside(state.giants, NEAR.giant),
+    'giant-back': () => isBeside(state.giants, NEAR.giant),
+    'whale-back': (at) => length(at) - PLANET.radius > NEAR.aloft,
     nightwings: () => isBeside(state.nightwings, NEAR.wings),
     'nightwing-giant': () => isBeside(state.giants, NEAR.giant) && isBeside(state.nightwings, NEAR.wings),
     cave: (at) => within(NEAR.cave, at, inCaves.worldOf(caves.places[0]!.at)),

@@ -15,3 +15,5 @@ export * from './restore.ts';
 export * from './vec3.ts';
 export * from './tilt.ts';
 export * from './smoothstep.ts';
+export * from './skinned-mesh.ts';
+export * from './throe.ts';

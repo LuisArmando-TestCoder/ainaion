@@ -156,6 +156,18 @@ Choose "Cadita" in the menu to begin 6 200 m over Voluna, about three minutes fr
 - `app/fall-tape.ts` records what was shown, and `app/fall-replay.ts` plays it and places the camera.
 - Tests: `tests/falling`, `fall-replay`, `air-past`. `node scripts/shoot-fall.mjs` photographs a whole fall in the real page.
 
+## Climbing great beings
+
+Walk up to the white giant and it halts. Beside a foot or a leg, E takes hold. W A S D climb, Shift climbs faster, Space leaps off, E lets go, and E held in the air catches whatever hide passes. A steep hide tires the hands and a ring shows what is left; a gentle back is where they rest. Now and then the beast shakes itself: hold still. The menu has "Scalar le gigante", "Dorso del gigante" and "Dorso del balena" under "Vivente".
+
+- `physics/climbing/climbing.ts` is the one system. `climbable.ts` says what it must know of a being; a new creature is one more list of `Climbable`. `plan.ts` holds every number.
+- It sleeps until something climbable is within 45 m. Until then one distance is measured for each being.
+- `hide.ts` lays the drawn skin into a grid at rest and looks spots up in it through the bones, so hands and feet lie on the very triangles that are drawn. `math/skinned-mesh.ts` bends a spot as the shader does.
+- `limbs.ts` moves hands and feet in diagonal pairs, `climbing-posture.ts` builds the body over them, `grip.ts` works out what the hands must hold from weight and from how the skin is flung about. No resting place is marked anywhere.
+- `math/throe.ts` is one shake as a function of time, read by the picture and by the hide alike.
+- The whales are drawn behind everything on the ground, so the being shows in front of them even from below.
+- Test: `tests/climbing`.
+
 ## Land of stone roots
 
 A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves. That pass is the only way in on foot: nothing on the land opens into them.

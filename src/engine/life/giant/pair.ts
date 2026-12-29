@@ -1,6 +1,7 @@
 /** @central The two giants and everything they do in one step. They share one journey: the second walks the mirror image of the first through the planet's centre, so they are always exactly opposite. A giant nobody could see, because the planet is in the way, keeps walking and keeps being heard, but its body is not worked out. */
 import type { Block } from '../../math/blocks.ts';
 import type { Restore } from '../../math/restore.ts';
+import { rollOf, type Temper, type Throe } from '../../math/throe.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Bearing, createGiantBody, keepPlaced, type PlacedGiant, WALKING } from './body.ts';
 import { packGiantBones } from './bones.ts';
@@ -46,6 +47,7 @@ export interface Giant {
   readonly footAgo: (leg: LegName, seconds: number) => Foot;
   readonly footfall: (leg: LegName, step: number) => Footfall;
   readonly isAwake: () => boolean;
+  readonly stir: (temper: Temper) => void;
   readonly placed: () => PlacedGiant | undefined;
   readonly capsules: () => readonly GiantCapsule[];
   readonly skinBlocks: () => readonly Block[];
@@ -99,7 +101,7 @@ export function createRest(): { readonly attend: (to: Vec3 | null) => void; read
         if (settled === 0) slowed = Math.max(0, slowed - seconds / GIANT_REST.slowsSeconds);
       }
       if (slowed === 0) return ON_THE_WAY;
-      return { pace: 1 - easedIn(slowed), stands: easedIn(settled), attends };
+      return { pace: 1 - easedIn(slowed), stands: easedIn(settled), attends, rolls: 0 };
     },
     keep: () => {
       const kept = { attends, isCalled, slowed, settled };
@@ -128,6 +130,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
   let legs: readonly LegInWater[] = [];
   let stands = 0;
   let pace = 1;
+  let throe: Throe | null = null;
   const beakBone = giantBone(asset, 'beak');
 
   const middle = (): Vec3 => {
@@ -169,6 +172,9 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
     footAgo: (leg, seconds) => body.steps.foot(leg, travelled - seconds * giantSpeed),
     footfall: (leg, step) => body.steps.footfall(leg, step, travelled),
     isAwake: () => placed !== undefined,
+    stir: (temper) => {
+      throe = { ...temper, begins: elapsed };
+    },
     placed: () => placed,
     capsules: () => (placed ? shape(placed) : []),
     skinBlocks: () => (placed ? blocksOn(placed) : []),
@@ -191,18 +197,18 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
         legs = [];
         return;
       }
-      const now = body.pose(travelled, elapsed, rest);
+      const now = body.pose(travelled, elapsed, { ...rest, rolls: rollOf(throe, elapsed) });
       if (placed) loose.step(now, windAt(centre), seconds);
       else loose.settle(now);
       legs = wade(now, placed, seconds);
       placed = now;
     },
     keep: () => {
-      const kept = { travelled, elapsed, legs, stands, pace };
+      const kept = { travelled, elapsed, legs, stands, pace, throe };
       const placedKept = placed && keepPlaced(placed);
       const restoreLoose = placed && loose.keep();
       return () => {
-        ({ travelled, elapsed, legs, stands, pace } = kept);
+        ({ travelled, elapsed, legs, stands, pace, throe } = kept);
         placed = placedKept?.();
         steps = [];
         restoreLoose?.();

@@ -1,0 +1,80 @@
+/** @central The body that climbs, posed by what it holds. One number, `upright`, runs from 0, flat against a wall with toes and fingers in the hide, over a scramble on all fours, to 1, walking on a back with free hands. The slope decides it, so there is one way of moving and no switch between two. */
+import { LIMB, REST_POSE, type Side, sideSign, SIDES } from '../../body/anatomy.ts';
+import { HAND_SHAPES } from '../../body/hands.ts';
+import { type FootGoal, type HandGoal, type HandPlan, type Reached, reachedPose } from '../../anim/reaching.ts';
+import { rotateByQuaternion } from '../../math/dual-quaternion.ts';
+import { undone } from '../../math/quaternion.ts';
+import { add, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { inTheWorld } from '../boating.ts';
+import { type Placed, placedInside } from '../rowboat.ts';
+import type { HeldSpot, Holder } from './limbs.ts';
+import { CLIMBING } from './plan.ts';
+
+export interface ClimbingBody {
+  readonly frame: Placed;
+  readonly up: Vec3;
+  readonly normal: Vec3;
+  readonly ahead: Vec3;
+  readonly aside: Vec3;
+  readonly upright: number;
+  readonly frees: number;
+  readonly speed: number;
+  readonly spots: Readonly<Record<Holder, HeldSpot>>;
+}
+
+const { body: BODY, hands: HANDS } = CLIMBING;
+const AHEAD: Vec3 = [0, 0, 1];
+const FLAT_TOES = normalize(sub(REST_POSE.toeR, REST_POSE.ankleR));
+const LEG = LIMB.thigh + LIMB.shin;
+const LOWEST = 0.3;
+const SPLAYED: Vec3 = [1, 0.35, 0.25];
+const STRIDING: Vec3 = [0.12, 0.05, 1];
+
+const swingOf = ({ share }: HeldSpot): number => (share >= 1 ? 0 : Math.sin(Math.PI * share));
+
+function standsOver(foot: Vec3, frame: Placed, up: Vec3): number {
+  const away = sub(foot, frame.at);
+  const height = dot(away, up);
+  const beside = length(sub(away, scale(up, height)));
+  return height + LIMB.ankleHeight + Math.sqrt(Math.max(LOWEST ** 2, (LEG * BODY.legs) ** 2 - beside ** 2));
+}
+
+export function hipsOver({ frame, up, normal, ahead, aside, upright, spots }: Omit<ClimbingBody, 'frees' | 'speed'>): Vec3 {
+  const onWall = add(scale(normal, BODY.off), scale(ahead, -BODY.below));
+  const standing = scale(up, Math.min(BODY.hips, ...SIDES.map((side) => standsOver(spots[`foot${side}`].at, frame, up))));
+  const sway = BODY.sways * (swingOf(spots.footL) - swingOf(spots.footR));
+  return add(add(frame.at, add(scale(onWall, 1 - upright), scale(standing, upright))), scale(aside, sway));
+}
+
+function footOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, along: (world: Vec3) => Vec3): FootGoal {
+  const { at, normal } = body.spots[`foot${side}`];
+  const { ahead, aside, upright } = body;
+  const out = sideSign(side);
+  const flat = add(add(scale(normal, FLAT_TOES[1]), scale(ahead, FLAT_TOES[2])), scale(aside, out * FLAT_TOES[0]));
+  const dug = normalize(add(scale(normal, -1), scale(ahead, 0.4)));
+  const toes = normalize(mix(dug, flat, upright));
+  const wall = add(at, add(scale(dug, -LIMB.foot * 0.92), scale(normal, 0.02)));
+  const ankle = mix(wall, add(at, scale(normal, LIMB.ankleHeight)), upright);
+  const [x, y, z] = mix(SPLAYED, STRIDING, upright);
+  return { ankle: within(ankle), toes: along(toes), knee: [out * x, y, z] };
+}
+
+function handOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, along: (world: Vec3) => Vec3): HandPlan {
+  const spot = body.spots[`hand${side}`];
+  const out = sideSign(side);
+  const holding = (at: Vec3): HandGoal => ({ holds: { at: within(add(at, scale(spot.normal, HANDS.over))), thumbward: along(scale(body.aside, -out)), radius: HANDS.bar, lay: along(body.ahead) } });
+  const lift = along(spot.normal);
+  if (body.frees === 0) return { from: holding(spot.from), to: holding(spot.to), share: spot.share, lift };
+  const [x, y, z] = sub(REST_POSE[`wrist${side}`], REST_POSE[`shoulder${side}`]);
+  const swings = HANDS.swings * Math.min(1, body.speed) * (swingOf(body.spots.footL) - swingOf(body.spots.footR)) * -out;
+  return { from: holding(spot.at), to: { free: { fromShoulder: [x * out, y, z + swings], shape: HAND_SHAPES.easy } }, share: body.frees, lift };
+}
+
+export function climbingPose(body: ClimbingBody): Reached {
+  const { frame, upright, speed } = body;
+  const within = (world: Vec3): Vec3 => placedInside(frame, world);
+  const along = (world: Vec3): Vec3 => rotateByQuaternion(undone(frame.turn), world);
+  const lean = BODY.lean.wall * (1 - upright) + BODY.lean.running * upright * Math.min(1, speed / CLIMBING.speed.backFast);
+  const [feet, hands] = [footOn, handOn].map((limb) => Object.fromEntries(SIDES.map((side) => [side, limb(side, body, within, along)]))) as unknown as [Record<Side, FootGoal>, Record<Side, HandPlan>];
+  return inTheWorld(reachedPose({ hips: within(hipsOver(body)), facing: AHEAD, lean, turn: 0, hipShare: 0.4, headShare: 0.2, feet, hands }), frame);
+}

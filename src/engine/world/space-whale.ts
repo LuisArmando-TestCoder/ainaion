@@ -1,4 +1,5 @@
 /** @central Space whales: shining giants that swim slow rings around the planet, above the clouds and below the moon. WHALES lists each one's ring and size; a living whale of whale-herd.ts brings its own way of swimming in `swims`; `whaleAt` gives where it is, which way it heads and which way its back points. The body is a model read by whale-rig.ts and swum by whale-swim.ts, one whale long to a unit with its nose towards +z. */
+import type { Throe } from '../math/throe.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { FIRST_HOME, SKY_FRAME } from './sky.ts';
 
@@ -116,6 +117,7 @@ export interface Whale {
   readonly aside: number;
   readonly tint: number;
   readonly swims?: (seconds: number) => Vec3;
+  readonly throe?: () => Throe | null;
 }
 
 export const WHALES: readonly Whale[] = [

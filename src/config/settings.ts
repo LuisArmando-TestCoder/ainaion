@@ -665,6 +665,13 @@ import {
 } from '../engine/physics/index.ts';
 import { AIR_PAST } from '../engine/life/index.ts';
 import { AIR } from '../engine/world/index.ts';
+import { CLIMB_PLAY } from '../app/climb-play.ts';
+import { SKIN_VERTEX } from '../engine/math/skinned-mesh.ts';
+import { HIDE } from '../engine/physics/climbing/hide.ts';
+import {
+  CLIMBING,
+  NATURES,
+} from '../engine/physics/climbing/plan.ts';
 import { FALL_PLAY } from '../app/fall-play.ts';
 import { REPLAY } from '../app/fall-replay.ts';
 import { FALL_TAPE } from '../app/fall-tape.ts';
@@ -1969,6 +1976,13 @@ export const SETTINGS = {
     TILT,
     WAKE,
   },
+  climbing: {
+    CLIMBING,
+    CLIMB_PLAY,
+    HIDE,
+    NATURES,
+    SKIN_VERTEX,
+  },
   freeFall: {
     AIR,
     AIR_FLOW,
@@ -2740,6 +2754,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NOTHING_PLANNED',
   'NOT_SLICK',
   'NO_BRIDGES',
+  'NO_CLIMB_ASK',
   'NO_ECHO',
   'NO_FALL_ASK',
   'NO_FLOW',

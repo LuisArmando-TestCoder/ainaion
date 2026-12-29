@@ -1,12 +1,13 @@
 /** @central The space a giant's body really takes up, feather by feather. Every bone gets the smallest box, at the angle that suits it, that holds all the skin hanging on that bone, seams included, so wings, ribbons and plumes are as solid as the legs. The boxes are fitted once to the model at rest and then ride on the moving bones. */
 import { rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import type { Block } from '../../math/blocks.ts';
+import { SKIN_VERTEX } from '../../math/skinned-mesh.ts';
 import { add, anyPerpendicular, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { PlacedGiant } from './body.ts';
 import { GIANT } from './plan.ts';
 import type { GiantAsset } from './rig.ts';
 
-const VERTEX = { bytes: 24, positionScale: 32767, joints: 16, weights: 20, influences: 4, holdsFrom: 72 } as const;
+const HOLDS_FROM = 72;
 const AXIS_ROUNDS = 40;
 
 interface BoneBlock extends Omit<Block, 'centre'> {
@@ -17,10 +18,10 @@ interface BoneBlock extends Omit<Block, 'centre'> {
 function skinByBone({ bones, vertices }: GiantAsset): readonly (readonly Vec3[])[] {
   const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
   const skin = bones.map((): Vec3[] => []);
-  const metres = GIANT.height / VERTEX.positionScale;
-  for (let at = 0; at < vertices.length; at += VERTEX.bytes) {
+  const metres = GIANT.height / SKIN_VERTEX.placeScale;
+  for (let at = 0; at < vertices.length; at += SKIN_VERTEX.bytes) {
     const place: Vec3 = [view.getInt16(at, true) * metres, view.getInt16(at + 2, true) * metres, view.getInt16(at + 4, true) * metres];
-    for (let slot = 0; slot < VERTEX.influences; slot++) if (vertices[at + VERTEX.weights + slot]! >= VERTEX.holdsFrom) skin[vertices[at + VERTEX.joints + slot]!]!.push(place);
+    for (let slot = 0; slot < SKIN_VERTEX.influences; slot++) if (vertices[at + SKIN_VERTEX.weights + slot]! >= HOLDS_FROM) skin[vertices[at + SKIN_VERTEX.joints + slot]!]!.push(place);
   }
   return skin;
 }

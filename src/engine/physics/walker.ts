@@ -12,6 +12,7 @@ import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } 
 import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type Approach, type LandingState, reachedFor, slowedBy, stepLanding, touchedDown } from './landing.ts';
 import { landingGround, OPEN_GROUND } from './landing-ground.ts';
 import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './sliding.ts';
+import type { ClimbAsk } from './climbing/climbing.ts';
 import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
@@ -75,6 +76,7 @@ export interface WalkerIntent {
   readonly oars?: OarCommands;
   readonly flyer?: FlyerAsk;
   readonly faller?: FallAsk;
+  readonly climber?: ClimbAsk;
 }
 
 export interface WalkerStep {

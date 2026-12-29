@@ -1,4 +1,4 @@
-export const CAMERA_STATES = ['walk', 'rest', 'dig', 'flight', 'landing', 'glide', 'fall', 'seat', 'space'] as const;
+export const CAMERA_STATES = ['walk', 'rest', 'dig', 'flight', 'landing', 'glide', 'fall', 'climb', 'seat', 'space'] as const;
 
 export type CameraState = (typeof CAMERA_STATES)[number];
 
@@ -36,6 +36,7 @@ export const CAMERA_PROFILES: Readonly<Record<CameraState, CameraProfile>> = {
   landing: { ...WALK, fieldOfView: 0.95, distance: 1.1, pitch: 0.22, focusRate: 8, blendRate: 2 },
   glide: { ...WALK, fieldOfView: 1.05, distance: 1.45, targetHeight: 1.5, shoulder: 0, pitch: 0.24, focusRate: 14, blendRate: 1.4 },
   fall: { ...WALK, fieldOfView: 1.12, distance: 0.52, targetHeight: 1.0, shoulder: 0, pitch: 0.46, focusRate: 7, blendRate: 1.6 },
+  climb: { ...WALK, fieldOfView: 1.02, distance: 1.5, targetHeight: 1.1, shoulder: 0.15, pitch: 0.2, focusRate: 12, blendRate: 1.8 },
   seat: { ...WALK, fieldOfView: 1.02, distance: 0.62, targetHeight: 1.3, shoulder: 0.55, pitch: 0.17, focusRate: 1.6, blendRate: 0.55 },
   space: { ...WALK, shoulder: 0, pitch: 1.39, lowest: 0.2, overview: 1, blendRate: 0.9 },
 };
