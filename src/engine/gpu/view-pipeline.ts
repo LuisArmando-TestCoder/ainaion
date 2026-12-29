@@ -18,7 +18,7 @@ import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
 import type { NightwingPass } from './nightwing-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
-import type { MedusaPass } from './medusa-pass.ts';
+import { IN_THE_HOTELS, type MedusaPass, UNDER_THE_SKY } from './medusa-pass.ts';
 import type { GiantPass } from './giant-pass.ts';
 import type { GiantWaterPass } from './giant-water-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
@@ -453,7 +453,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const drifting: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('nightwings')) nightwings.draw(encoder(), view, scene, output, region);
-    if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region);
+    if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, UNDER_THE_SKY);
     if (runs('snowfall')) snowfall.draw(encoder(), view, scene, output, region);
     return {};
   };
@@ -598,7 +598,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('plumes')) beyondPlumes.draw(encoder(), view, scene, output, region);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mist, blackness, airOverVoluna, portals, mistInOpening(roots)];
+  const hotelGuests: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, IN_THE_HOTELS);
+    return {};
+  };
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mist, blackness, hotelGuests, airOverVoluna, portals, mistInOpening(roots)];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

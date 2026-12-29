@@ -233,7 +233,7 @@ export * from './clues/refrain-places.ts';
 export * from './clues/refrain.ts';
 export * from './writing/bare-walls.ts';
 export * from './script/refrain.ts';
-export { HOTEL_DOORS, hotelGround, HOTEL, HOTEL_MOUTH, HOTEL_RECIPE, HOTELS, isAtTelescope, telescopeOfHotel, TELESCOPE_SITE, type TelescopeSite } from './hotel/index.ts';
+export { createHotelGuests, HOTEL_DOORS, hotelGround, HOTEL, HOTEL_MOUTH, HOTEL_RECIPE, HOTELS, isAtTelescope, telescopeOfHotel, TELESCOPE_SITE, type TelescopeSite } from './hotel/index.ts';
 export * from './clues/page-spot.ts';
 export { CAVE_RIVER, RIFT_RIVER } from './roots/cave-rivers.ts';
 export { DESCENT, GREAT_CAVE, greatFloor, passageAt } from './roots/great-cave.ts';

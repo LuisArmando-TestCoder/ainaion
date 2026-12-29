@@ -372,7 +372,7 @@ for (const name of chosen.split(',')) {
       for (let step = 0; step < shot.wades * 30; step++) w.advance(1 / 30);
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true }));
     }
-    if (shot.eye) w.watchFrom(shot.eye, shot.target);
+    if (shot.eye) { w.watchFrom(shot.eye, shot.target); w.advance(0.1); }
     for (let i = 0; i < shot.frames; i++) await w.capture(shot.width, shot.height);
     return w.capture(shot.width, shot.height);
   }, { ...placed, frames: Number(frames), width: Number(width), height: Number(height) });

@@ -98,7 +98,7 @@ import { createBreaPass } from './brea-pass.ts';
 import { createNightwingPass } from './nightwing-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
 import { activeViews } from './active-views.ts';
-import { createMedusaPass } from './medusa-pass.ts';
+import { createMedusaPass, EVERYWHERE, IN_THE_HOTELS } from './medusa-pass.ts';
 import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
@@ -513,6 +513,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         stopwatch.part('giant weather');
         if (hasArrived('stone roots') && roots.isLaid()) giantBeyond.blow(encoder, view.seconds);
         if (surface && runs('tree shade')) treeShade.renew(encoder, [], shadeSeenIn(view, output.height));
+        if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed), isLandShown ? EVERYWHERE : IN_THE_HOTELS);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, shadeSeenIn(around, output.height));
@@ -522,7 +523,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('whales')) whales.stir(encoder, view.seconds);
         stopwatch.part('giant weather');
         giantAloft?.blow(encoder, view.seconds);
-        if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed));
         if (runs('glow tree')) glowTree.shine(view.seconds, view.detail, view.treeRage);
       }, veil);
     },

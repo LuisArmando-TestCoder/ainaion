@@ -2,7 +2,7 @@
 import { NOTHING_CLEARED } from '../src/engine/world/roots/rift-haze.ts';
 import { PLAIN_FILM } from '../src/engine/techniques/index.ts';
 import { startFixedStepLoop, STEP_SECONDS } from '../src/engine/clock/index.ts';
-import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, NO_MEADOW, createGpuContext, createHallAir, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
+import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, NO_MEADOW, createGpuContext, createHallAir, createMedusaPass, EVERYWHERE, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, invert, lookAt, mix, multiply, normalize, perspectiveReversedInfinite, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createMedusaShoal, darkNear, FIRST_HOME, MEDUSA_FLOCKS, MEDUSA_KINDS, type MedusaKindName, OPEN_SPACE, PLANET, sunDirection } from '../src/engine/world/index.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
@@ -107,12 +107,12 @@ async function open(): Promise<void> {
     stopwatch.wind(true);
     const encoder = stopwatch.time(device.createCommandEncoder());
     stopwatch.part('strands');
-    medusas.step(encoder, view, [{ view }]);
+    medusas.step(encoder, view, [{ view }], EVERYWHERE);
     stopwatch.part('night');
     encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();
     backdrop.run(encoder, night, picture.createView());
     stopwatch.part('medusa');
-    medusas.draw(encoder, view, scene, picture);
+    medusas.draw(encoder, view, scene, picture, undefined, EVERYWHERE);
     stopwatch.part('finish');
     finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, telescope: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, cleared: NOTHING_CLEARED, streaksWithSpeed: false, film: PLAIN_FILM, whiteness: 0 });
     stopwatch.gather(encoder);

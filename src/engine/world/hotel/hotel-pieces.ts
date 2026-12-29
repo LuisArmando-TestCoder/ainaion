@@ -57,7 +57,7 @@ export const together = (parts: readonly Furnishing[]): Furnished => ({
   stands: parts.flatMap(({ stands = [] }) => stands),
 });
 
-const boxOf = ({ at, outline }: Turned): Block => {
+export const boxOfTurned = ({ at, outline }: Turned): Block => {
   const wide = Math.max(...outline.map(([radius]) => radius));
   const ups = outline.map(([, up]) => at[1] + up);
   return block([at[0] - wide, at[0] + wide], [Math.min(...ups), Math.max(...ups)], [at[2] - wide, at[2] + wide]);
@@ -65,7 +65,7 @@ const boxOf = ({ at, outline }: Turned): Block => {
 
 export function standing(name: string, ...parts: readonly Furnishing[]): Furnished {
   const whole = together(parts);
-  return { ...whole, stands: [{ name, ...boundsOf([...whole.blocks, ...whole.turned.map(boxOf)]) }] };
+  return { ...whole, stands: [{ name, ...boundsOf([...whole.blocks, ...whole.turned.map(boxOfTurned)]) }] };
 }
 
 export interface Room {

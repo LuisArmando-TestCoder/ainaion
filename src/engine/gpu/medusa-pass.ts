@@ -48,9 +48,14 @@ export const MEDUSA_LEVELS = {
 type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'medusas' | 'sun'>;
 type Watched = Watching & Pick<FrameView, 'seconds'>;
 
+export type Here = (medusa: Medusa) => boolean;
+export const EVERYWHERE: Here = () => true;
+export const IN_THE_HOTELS: Here = ({ lives }) => lives === 'hotel';
+export const UNDER_THE_SKY: Here = (medusa) => !IN_THE_HOTELS(medusa);
+
 export interface MedusaPass {
-  readonly step: (encoder: GPUCommandEncoder, view: Watched, views: readonly ActiveView<Watching>[]) => number;
-  readonly draw: (encoder: GPUCommandEncoder, view: Watching, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly step: (encoder: GPUCommandEncoder, view: Watched, views: readonly ActiveView<Watching>[], isHere: Here) => number;
+  readonly draw: (encoder: GPUCommandEncoder, view: Watching, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined, isHere: Here) => void;
 }
 
 interface Painting {
@@ -106,7 +111,7 @@ export interface MedusaInView {
   readonly away: number;
 }
 
-export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection, medusas, sun }: Watching, region?: ScreenRegion): readonly MedusaInView[] {
+export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection, medusas, sun }: Watching, region?: ScreenRegion, isHere: Here = EVERYWHERE): readonly MedusaInView[] {
   const sees = seenBy({ viewProjection, camera }, region);
   return medusas
     .map((pose, slot) => {
@@ -114,12 +119,12 @@ export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection
       const { radius } = shoal[slot]!;
       return { slot, shown: shownOf(pose, sun), away: distanceBetween(at, camera), middle: sub(at, scale(axis, radius * MEDUSA.hangs)), reach: radius * MEDUSA.farthestReach };
     })
-    .filter(({ shown, middle, reach }) => shown > 0 && sees(middle, reach))
+    .filter(({ slot, shown, middle, reach }) => shown > 0 && isHere(shoal[slot]!) && sees(middle, reach))
     .sort((one, other) => other.away - one.away);
 }
 
-export const medusasWatched = (shoal: readonly Medusa[], views: readonly ActiveView<Watching>[]): ReadonlySet<number> =>
-  new Set(views.flatMap(({ view, region }) => medusasInView(shoal, view, region).map(({ slot }) => slot)));
+export const medusasWatched = (shoal: readonly Medusa[], views: readonly ActiveView<Watching>[], isHere: Here = EVERYWHERE): ReadonlySet<number> =>
+  new Set(views.flatMap(({ view, region }) => medusasInView(shoal, view, region, isHere).map(({ slot }) => slot)));
 
 export interface Moment {
   readonly seconds: number;
@@ -235,14 +240,14 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   };
 
   return {
-    step: (encoder, view, views) => {
+    step: (encoder, view, views, isHere) => {
       const { medusas, seconds, sun } = view;
       const passed = Math.abs(seconds - steppedTo);
       const isLeap = passed > LONGEST_PASS;
       const before = isLeap || shown.length === 0 ? medusas : shown;
       const speeds = medusas.map(({ at }, slot) => (passed > 0 && !isLeap ? scale(sub(at, before[slot]!.at), 1 / passed) : NOWHERE));
       const isAwake = (slot: number): boolean => !isLeap && steppedTo - lastSeen[slot]! <= MEDUSA_DETAIL.staysAwake;
-      const watched = medusasWatched(shoal, views);
+      const watched = medusasWatched(shoal, views, isHere);
       const moving = medusas.map((_, slot) => slot).filter((slot) => watched.has(slot) || (!isLeap && seconds - lastSeen[slot]! <= MEDUSA_DETAIL.staysAwake));
       const waking = moving.filter((slot) => !isAwake(slot));
       const moment = { seconds, passed: isLeap ? 0 : passed, sun };
@@ -253,8 +258,8 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
       [shown, steppedTo] = [medusas, seconds];
       return moving.length;
     },
-    draw: (encoder, view, scene, output, region) => {
-      const seen = medusasInView(shoal, view, region);
+    draw: (encoder, view, scene, output, region, isHere) => {
+      const seen = medusasInView(shoal, view, region, isHere);
       if (seen.length === 0) return;
       const pass = encoder.beginRenderPass({
         label: 'medusas',

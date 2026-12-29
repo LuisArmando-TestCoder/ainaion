@@ -1,9 +1,9 @@
-/** @central The medusas: glowing jellyfish that drift through the night sky. One recipe makes every kind; MEDUSA_KINDS only gives it other numbers and colours. A medusa swims by one beat: a quick squeeze that lifts it, then a slow opening in which it sinks back. Where it swims is up to medusa-shoal.ts by night, and to medusa-visit.ts for those that come to the temple by day; only the latter give their pose a `presence`, how much of them shows whatever the sun does. All lengths of a body are counted in bell radii. */
+/** @central The medusas: glowing jellyfish that drift through the night sky. One recipe makes every kind; MEDUSA_KINDS only gives it other numbers and colours. A medusa swims by one beat: a quick squeeze that lifts it, then a slow opening in which it sinks back. Where it swims is up to medusa-shoal.ts by night, to medusa-visit.ts for those that come to the temple by day, and to hotel/hotel-guests.ts for those that live in the hotels of the rift; only the last two give their pose a `presence`, how much of them shows whatever the sun does. All lengths of a body are counted in bell radii. */
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 
 export const MEDUSA = {
-  mostShown: 60,
+  mostShown: 200,
   arms: 5,
   wings: 3,
   threads: 40,
@@ -74,6 +74,7 @@ export interface Medusa {
   readonly radius: number;
   readonly beatSeconds: number;
   readonly startsAt: number;
+  readonly lives?: 'hotel';
 }
 
 export interface MedusaPose {
