@@ -5,7 +5,7 @@ import { GORGE } from './gorge.ts';
 import type { HidesBall } from './out-of-sight.ts';
 import type { Spot } from './root-plan.ts';
 
-export const FAR_SIGHT = { gateSeenFrom: { x: [-60, 60], z: 200, under: -165 }, slopeSeenFrom: 20, hallsSeenTo: 160, lidGives: { west: 24, east: 4 }, landFrom: -176, overLip: 260, lake: { x: -60 }, gateSees: -122, gallery: { x: -308, sees: -150 }, chimney: { aside: 14, sees: 90 } } as const;
+export const FAR_SIGHT = { gateSeenFrom: { x: [-60, 60], z: 200, under: -165 }, slopeSeenFrom: 20, hallsSeenTo: 160, lidGives: { west: 24, east: 4 }, landFrom: -176, overLip: 260, lake: { x: -60 }, gateSees: -122, gallery: { x: -308, sees: -150 }, chimney: { aside: 14, sees: 90 }, chordSeesHall: 420, hallFromChord: { x: [-317, -90], z: [-440, -200] } } as const;
 
 type Part = 'halls' | 'gallery' | 'slope' | 'outside';
 
@@ -25,6 +25,12 @@ const isByGate = ([x, y, z]: Spot): boolean => y < S.gateSeenFrom.under && x > S
 export const seesFarHalls = (eye: Spot): boolean => (farShareAt(eye) > 0 && eye[1] < halls.lids.west) || isByGate(eye);
 
 const HIDES_NOTHING: HidesBall = () => false;
+
+export function hiddenFromChord(along: number): HidesBall {
+  if (along > S.chordSeesHall) return () => true;
+  const [[fromX, toX], [fromZ, toZ]] = [S.hallFromChord.x, S.hallFromChord.z];
+  return ([x, y, z], radius) => y - radius > halls.lids.west || x + radius < fromX || x - radius > toX || z + radius < fromZ || z - radius > toZ;
+}
 
 export function hiddenFromFar(eye: Spot): HidesBall {
   const [x, y, z] = eye;

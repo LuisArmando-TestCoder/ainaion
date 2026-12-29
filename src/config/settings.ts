@@ -94,6 +94,10 @@ import {
   FAR_CAVE,
   STONE_BOAT,
 } from '../engine/world/roots/far-cave.ts';
+import { CHORD } from '../engine/world/roots/chord.ts';
+import { CHORD_LOOK } from '../engine/gpu/shaders/chord.wgsl.ts';
+import { CHORD_MOUTH } from '../engine/world/roots/chord-mouth.ts';
+import { CHORD_SEEN } from '../engine/gpu/chord-drawer.ts';
 import { FAR_COURSE } from '../engine/world/roots/far-course.ts';
 import { FAR_SIGHT } from '../engine/world/roots/far-sight.ts';
 import {
@@ -2075,6 +2079,10 @@ export const SETTINGS = {
     CAVE_BED,
     CAVE_WALLS_AND_ROOFS,
     CHIMNEY,
+    CHORD,
+    CHORD_LOOK,
+    CHORD_MOUTH,
+    CHORD_SEEN,
     CROWN_LEAVES,
     CRYSTALS,
     DEBRIS,
@@ -2469,6 +2477,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'MIDNIGHT',
   'NOTHING_CLEARED',
   'NOTHING_PLANNED',
+  'NOT_SLICK',
   'NO_BRIDGES',
   'NO_ECHO',
   'NO_LEAP',

@@ -6,7 +6,7 @@ import { add, cross, dot, length, normalize, rotateAround, scale, tangentPart, t
 import { armsBesideWall, asksSecond, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
 import { caught, HANG, isWithinReach, rimAhead, stepHold, type Profile, type Hold, type Rim, type Wish } from './hanging.ts';
 import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, rollsOnLanding, type Ledge } from './parkour.ts';
-import { NO_SKID, SLIDE, slideStep, type Skid } from './sliding.ts';
+import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './sliding.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
@@ -21,6 +21,7 @@ export interface Ground {
   readonly looseAt?: (direction: Vec3) => number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
   readonly shelter?: Shelter;
+  readonly slickAt?: (position: Vec3) => Slick | undefined;
 }
 
 export interface WalkerState {
@@ -176,6 +177,9 @@ function strokeRate(speed: number): number {
   return SWIM.strokesPerSecond * (SWIM.treadingShare + (1 - SWIM.treadingShare) * Math.min(1, Math.abs(speed) / SWIM.speed));
 }
 
+const SLIPS_FROM = 0.5;
+const SWEEPS = 1.5;
+
 export function sliding(state: WalkerState): boolean {
   return state.slide > 0.5;
 }
@@ -184,8 +188,9 @@ export function aloft(state: WalkerState): boolean {
   return !state.grounded || state.ledge !== null || state.hold !== null;
 }
 
-function keepsSliding(state: WalkerState, intent: WalkerIntent): boolean {
-  if (intent.slide !== true || state.slideSpent || state.blocked || state.wading > 0 || !state.grounded) return false;
+function keepsSliding(state: WalkerState, intent: WalkerIntent, slick: Slick): boolean {
+  const slips = slick.share > SLIPS_FROM && intent.forward >= 0;
+  if ((intent.slide !== true && !slips) || state.slideSpent || state.blocked || state.wading > 0 || !state.grounded) return false;
   return state.speed > (state.slide > 0 ? SLIDE.slowest : SLIDE.entrySpeed);
 }
 
@@ -387,8 +392,9 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const up = upOf(state);
   const radius = length(state.position);
   const gravity = gravityOf(ground, state.position);
-  const gliding = keepsSliding(state, intent);
-  const slid = gliding ? slideStep(skidOf(state), { ...intent, speed: boostedInto(state, state.speed), slope: state.slope, sideSlope: state.sideSlope, gravity }, seconds) : null;
+  const slick = ground.slickAt?.(state.position) ?? NOT_SLICK;
+  const gliding = keepsSliding(state, intent, slick);
+  const slid = gliding ? slideStep(skidOf(state), { ...intent, speed: boostedInto(state, state.speed), slope: state.slope, sideSlope: state.sideSlope, gravity, slick }, seconds) : null;
   const forward = normalize(tangentPart(rotateAround(state.forward, up, -(slid?.turned ?? intent.turn * TURN_RATE * seconds)), up));
   const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
   const headwind = intent.headwind ?? 0;
@@ -402,9 +408,10 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);
   const feeler = normalize(add(state.position, scale(forward, heading * ((state.blocked ? WALL_ROOM.keepsBlockedWithin : Math.abs(speed) * seconds) + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
-  const isWall = ground.under(feeler).radius > radius + STEP_UP || (!state.grounded && isEdgeInTheAir(ground.under(feeler).radius, radius, ground.under(up).radius));
+  const swept = slick.share > 0 ? Math.abs(state.slope * speed) * seconds * SWEEPS : 0;
+  const isWall = ground.under(feeler).radius > radius + STEP_UP + swept || (!state.grounded && isEdgeInTheAir(ground.under(feeler).radius, radius, ground.under(up).radius));
   const loose = (direction: Vec3): number => ground.looseAt?.(direction) ?? 0;
-  const blocked = heading !== 0 && isWall && (!state.grounded || ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP);
+  const blocked = heading !== 0 && isWall && (!state.grounded || ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP + swept);
   const climbing = blocked && heading > 0 ? ontoLedge(state, intent, forward, ground) : null;
   if (climbing !== null) return { state: climbing };
   const direction = blocked ? up : moved;
@@ -412,7 +419,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   if (blocked) speed = 0;
 
   const launched = off.up !== null && (!blocked || isUpward);
-  const keepsFooting = state.grounded && !launched && radius - here.radius <= STEP_DOWN;
+  const keepsFooting = state.grounded && !launched && radius - here.radius <= STEP_DOWN + swept;
   const kicked = state.grounded ? null : kickSpeed(off.leap, state.fallSpeed, PARKOUR.jump.airSpeed, seconds);
   const falling = launched ? gravity * off.late - off.up : (kicked ?? state.fallSpeed + gravity * seconds);
   const sinking = keepsFooting ? Math.abs(speed) + STEPS_DOWN_AT : falling;

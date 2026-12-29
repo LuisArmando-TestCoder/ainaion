@@ -100,6 +100,7 @@ export interface PlanetRecipe {
   readonly isUninhabited?: boolean;
   readonly stripes?: Stripes;
   readonly openings?: readonly Reading[];
+  readonly shafts?: readonly Reading[];
   readonly closing?: Closing;
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
@@ -157,13 +158,17 @@ fn surfaceHeight(p: vec3f) -> f32 {
 }
 `;
 
-export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string): string => (openings.length > 0 ? ` || ${mostOfWgsl(openings, up)} > ${OPEN_FROM}` : '');
+const holesOf = ({ openings = [], shafts = [] }: Pick<PlanetRecipe, 'openings' | 'shafts'>): readonly Reading[] => [...openings, ...shafts];
+
+const isAnyOpenWgsl = (holes: readonly Reading[], up: string): string => (holes.length > 0 ? ` || ${mostOfWgsl(holes, up)} > ${OPEN_FROM}` : '');
+
+export const isOpenWgsl = ({ recipe }: PlanetPlan, up: string): string => isAnyOpenWgsl(holesOf(recipe), up);
 
 export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string): string => {
-  const { closing } = plan.recipe;
-  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}))` : isOpenWgsl(plan, up);
+  const { closing, openings = [], shafts = [] } = plan.recipe;
+  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isAnyOpenWgsl(openings, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}))${isAnyOpenWgsl(shafts, up)}` : isOpenWgsl(plan, up);
 };
 
 export const isClosingFrom = ({ recipe: { closing } }: PlanetPlan, eye: Vec3): boolean => closing !== undefined && Math.hypot(...eye) > closing.from;
 
-export const isOpenAt = ({ recipe: { openings = [] }, seed }: PlanetPlan, up: Vec3): boolean => mostOf(openings, up, seed) > OPEN_FROM;
+export const isOpenAt = ({ recipe, seed }: PlanetPlan, up: Vec3): boolean => mostOf(holesOf(recipe), up, seed) > OPEN_FROM;

@@ -7,6 +7,7 @@ import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.
 import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
+import { chordIn } from '../src/engine/world/roots/chord.ts';
 import { FAR_WATER } from '../src/engine/world/roots/far-water.ts';
 import { riftSpotOf } from '../src/engine/world/hotel/hotel-measures.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
@@ -84,6 +85,8 @@ const FAR_VIEWS = [
   [[-346, 180], [-350, 160], 8, [-340, 260], 90],
   [[-343, 372], [-344, 356], 6, [-343, 430], 70],
   [[-343, 418], [-343, 410], 5, [-350, 470], 120],
+  [[-6, 2], [-1, 14], 5, [-17, -30], 24],
+  [[-3, -34], [6, -38], 5, [-17, -26], 24],
 ];
 const TEMPLE_VIEWS = [
   [[0, -9], [0, -15], 1.8, [0, 0], 3],
@@ -111,6 +114,24 @@ const HOTEL_VIEWS = [
   [[2.6, 6.8, 5.4], [4.6, 8.45, 5.1], [1.2, 7.6, 5.7]],
   [[-14, 3.4, 15], [-60, -4, -22], [0, 6, 2]],
 ].map((spots) => spots.map(riftSpotOf));
+const chordViews = (n) => {
+  const chord = chordIn({ across, up, inward });
+  const at = (along, over, aside = 0) => chord.worldOf({ aside, over, along });
+  const { metres: end } = chord;
+  const within = (along) => [at(along, -5), at(along - 7, -1, 1.5), at(along + 40, -2)];
+  const [stand, eye, target] = [
+    [at(-14, -3), at(-22, 0, 3), at(20, -2)],
+    [at(26, -5), at(18, 0, 2), at(60, -2)],
+    within(600),
+    within(end / 2),
+    within(4300),
+    [at(end - 70, -5), at(end - 77, -1, 1), at(end - 20, 0)],
+    [at(end - 22, -5), at(end - 30, -1, 1), at(end, 0)],
+    [at(end + 6, -2, 13), at(end + 26, 14, 20), at(end - 4, 0)],
+    [at(end + 6, -2, 13), at(end + 6, 6, 6), at(end - 60, -10)],
+  ][n];
+  return { stand, eye, target, isWorld: true };
+};
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
@@ -209,6 +230,7 @@ const sceneOf = (name, sun) => {
     ][Number(n)];
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
+  if (kind === 'chord') return chordViews(Number(n));
   if (kind === 'far') {
     const { stand, eye, target } = farView(Number(n));
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
@@ -254,7 +276,7 @@ for (const name of chosen.split(',')) {
   while (wait < DAY_SECONDS && !isWanted(now + wait)) wait += 1;
   const sunNow = sunDirection(now + wait);
   const s = sceneOf(name, [across, up, inward].map((axis) => dot(axis, sunNow)));
-  if (s.eye && !s.land && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
+  if (s.eye && !s.land && !s.isWorld && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
   const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);

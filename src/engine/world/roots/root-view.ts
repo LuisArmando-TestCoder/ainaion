@@ -12,6 +12,7 @@ import type { Spot } from './root-plan.ts';
 export interface RootsSeen {
   readonly eye: Spot;
   readonly being: Spot;
+  readonly inChord?: number | undefined;
 }
 
 export interface RootsView {
@@ -28,7 +29,7 @@ const looksDown = (space: RootSpace, eye: Vec3, being: Vec3): boolean => {
 export const createRootsView = (space: RootSpace, carving: Carving): RootsView => ({
   space,
   carving,
-  seenFrom: (eye, being) => (space.holds(eye) || looksDown(space, eye, being) ? { eye: space.localOf(eye), being: space.localOf(being) } : undefined),
+  seenFrom: (eye, being) => (space.holds(eye) || looksDown(space, eye, being) ? { eye: space.localOf(eye), being: space.localOf(being), inChord: space.chord.metresIn(eye) } : undefined),
 });
 
 export const ROOTS_SHELTER = { shuts: 0.8, stillUnder: -195 } as const;

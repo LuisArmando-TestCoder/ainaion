@@ -7,7 +7,7 @@ import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { MOUTH } from '../../world/roots/rift-mouth.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
-import { FAR_PLAIN, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
+import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
@@ -58,6 +58,7 @@ import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
+import { CHORD, chordIn } from '../../world/roots/chord.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'up', type: 'vec4f' },
@@ -109,6 +110,7 @@ const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
 
 const EDGE = ROOTS_LOOK.edge;
+const chord = chordIn(RIFT_FRAME);
 const STONE = ROOT_STONE.bounds;
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
@@ -1063,12 +1065,30 @@ fn cloudsBefore(direction: vec3f, limit: f32, behind: vec3f) -> vec4f {
   return cloudsFar(frame.camera.xyz, direction, limit, frame.sun.xyz, behind, roots.sunlight.rgb, roots.skyFill.rgb, eveningShare(normalize(frame.camera.xyz) * (PLANET_RADIUS + 2.0), frame.sun.xyz));
 }
 
+fn isDownTheChord(world: vec3f) -> bool {
+  let apart = rootsWay(world) - ${vec3([...chord.start])};
+  let along = dot(apart, ${vec3([...chord.way])});
+  return length(world) < ${f(PLATEAU_BALL + CHORD.exit.level - 0.3)} && along > 120.0 && length(apart - along * ${vec3([...chord.way])}) < ${f(CHORD.radius + CHORD.shy)};
+}
+
+fn skyFromTheChord(direction: vec3f) -> vec3f {
+  let heaven = heavenToward(direction);
+  let clouds = cloudsBefore(direction, ${f(ROOT_SPACE.sky)}, heaven);
+  return mix(heaven * clouds.a + clouds.rgb, heaven, cloudsPartedAt(rootsWay(direction), dot(direction, normalize(frame.camera.xyz))));
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let ndc = ndcAt(at);
   let direction = directionAt(ndc);
   let scene = textureLoad(sceneColor, vec2i(at.xy), 0);
   let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
+  if (depth > 0.0 && (roots.eye.w > 0.0 || isDownTheChord(unproject(ndc, depth)))) {
+    return vec4f(scene.rgb, 1.0);
+  }
+  if (roots.eye.w > 0.0) {
+    return vec4f(skyFromTheChord(direction), 1.0);
+  }
   let way = rootsWay(direction);
   let jitter = interleaved(at.xy, frame.screen.z % 64.0);
   let aloft = aloftShare();

@@ -27,7 +27,7 @@ import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import { farShareAt } from '../world/roots/far-zone.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
-import { hiddenFromFar } from '../world/roots/far-sight.ts';
+import { hiddenFromChord, hiddenFromFar } from '../world/roots/far-sight.ts';
 import { groundHidesFrom, type HidesBall } from '../world/roots/out-of-sight.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
@@ -49,6 +49,7 @@ import { midnightReign } from '../world/midnight-look.ts';
 import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
+import { createChordDrawer } from './chord-drawer.ts';
 import { createFarGardenDrawer } from './far-garden-drawer.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
@@ -142,6 +143,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const jungle = createJunglePipelines(device, ownLayout);
   const stream = createStreamDrawer(device, ownLayout, repeating);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
+  const chord = createChordDrawer(device, ownLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
   const lampModule = shaderOf(device, { label: 'room lamps', code: roomLampWgsl(rooms) });
@@ -260,13 +262,14 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
       hotel.look(view.camera, planes, view.walker);
+      chord.look(view.viewProjection);
       seenFrom = seen.eye;
-      floatsSpores = (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
+      floatsSpores = seen.inChord === undefined && (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
       put('inward', [...space.inward, surfaceLight(seen.eye).open]);
-      put('eye', [...seen.eye, 0]);
+      put('eye', [...seen.eye, seen.inChord ?? 0]);
       put('being', [...seen.being, 0]);
       const sun = view.sun;
       const up = normalize(view.camera);
@@ -292,20 +295,20 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       }
       device.queue.writeBuffer(frame, 0, frameData);
     },
-    drawSolids: (pass, { eye, being }, film) => {
+    drawSolids: (pass, { eye, being, inChord }, film) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
       const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
       const { isWhole, isAfar } = stoneDrawnFrom(eye);
-      const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), hiddenFromFar(eye)];
+      const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), inChord === undefined ? hiddenFromFar(eye) : hiddenFromChord(inChord)];
       const hides: HidesBall = (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
       const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isHiddenByHaze(eye, centre, radius) && !hides(centre, radius);
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
-      let triangles = 0;
       pass.setBindGroup(0, own);
-      if (isInRift) triangles += hotel.draw(pass);
+      let triangles = isInRift ? hotel.draw(pass) : 0;
       if (!hotel.showsRift()) return triangles;
-      if (eye[1] - SALAR.level > SEEN_UNTIL) return 0;
+      triangles += chord.draw(pass, space.worldOf(eye));
+      if (eye[1] - SALAR.level > SEEN_UNTIL) return triangles;
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');

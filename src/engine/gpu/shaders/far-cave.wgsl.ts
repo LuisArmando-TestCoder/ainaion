@@ -1,5 +1,5 @@
 /** @central The light of the far caves. Nothing there is lit by the great cave: the tree of light shines blue into its hall, the glowworms lay a faint teal over the gallery, a lamp burns in the small temple, moss breathes a little light of its own, and the day comes down the doline and in through the arch at the top of the slope. deepLit and deepShine choose between these and the holes of the great cave, softly at the gate, so stone, grass, water, motes and mist all ask one question. It needs the light of the great cave and the grain and uniforms of the roots around it. */
-import { CHIMNEY, DOLINE } from '../../world/roots/far-cave.ts';
+import { CHIMNEY, DOLINE, STONE_BOAT } from '../../world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../../world/roots/far-temple.ts';
 import { FAR_ZONE } from '../../world/roots/far-zone.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
@@ -11,17 +11,26 @@ export const FAR_CAVE_LOOK = {
   lamp: { colour: [1, 0.5, 0.16], gain: 5, wide: 3.4, hides: 26 },
   worms: { colour: [0.05, 0.5, 0.52], gain: 0.2, within: { x: [-262, -300], z: [48, 90] }, below: 0.35 },
   chimney: { gain: 13, wide: 34, wraps: 0.25, clearTo: 95, hides: 34, leans: [0.16, -0.12], pillar: [9, 0.05], beam: 3, glow: 1.1, hue: [0.62, 0.95, 1] },
+  boat: { river: { aside: 15, level: -244, colour: [0.1, 0.72, 0.8], gain: 8, wide: 15, clearTo: 40, hides: 9 }, bow: { ahead: 28, level: -234, colour: [1, 0.55, 0.2], gain: 7, wide: 5, clearTo: 14, hides: 11 }, wraps: 0.15 },
   mossPatches: 0.42,
   green: { from: [180, 380], grown: [0.42, 0.62], gain: 1.5, sunny: [1.15, 1.1, 0.5] },
   moss: { colour: [0.05, 0.16, 0.13], gain: 0.08 },
   day: { gain: 8, wraps: 0.2, bounce: 0.3, hides: 100, arch: { at: [DOLINE.at[0], -46, 402], wide: 60, gain: 13, hides: 190 } },
-  mist: { tree: 0.24, treeWide: 19, lamp: 0.16, worms: 0.16, moss: 0.03, day: 0.55, arch: 0.8, thick: [1, 0.36], sun: 0.022 },
+  mist: { boat: 0.05, tree: 0.24, treeWide: 19, lamp: 0.16, worms: 0.16, moss: 0.03, day: 0.55, arch: 0.8, thick: [1, 0.36], sun: 0.022 },
 } as const;
 
 const L = FAR_CAVE_LOOK;
 const { halls, west } = FAR_ZONE;
 const range = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 const TREE_HEART = [LIGHT_TREE.at[0], LIGHT_TREE.foot + LIGHT_TREE.heart, LIGHT_TREE.at[1]] as const;
+const besideBoat = (ahead: number, aside: number, level: number): readonly [number, number, number] => {
+  const { at, ahead: [x, z] } = STONE_BOAT;
+  return [at[0] + x * ahead - z * aside, level, at[1] + z * ahead + x * aside];
+};
+const RIVER_GLOW = besideBoat(0, L.boat.river.aside, L.boat.river.level);
+const BOW_LAMP = besideBoat(L.boat.bow.ahead, 0, L.boat.bow.level);
+const boatLight = (at: readonly [number, number, number], { colour, gain, wide, clearTo, hides }: typeof L.boat.river | typeof L.boat.bow, where: string): string =>
+  `${vec3([...colour])} * ${f(gain)} * shineFrom(${vec3([...at])}, ${where}, ${f(wide)}, ${f(clearTo)}, ${f(hides)})`;
 const LIP = GORGE.rim - 2;
 
 export const FAR_CAVE_WGSL = `
@@ -92,6 +101,7 @@ fn farLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
   let lamp = ${vec3([...FAR_TEMPLE.lamp])};
   var light = ${vec3([...L.tree.colour])} * ${f(L.tree.gain)} * treeBreath() * shineFrom(tree, local, ${f(L.tree.wide)}, ${f(L.tree.clearTo)}, ${f(L.tree.hides)}) * facingTo(tree, local, n, ${f(L.tree.wraps)}) * mix(0.3, 1.0, open);
   light += ${vec3([...L.lamp.colour])} * ${f(L.lamp.gain)} * shineFrom(lamp, local, ${f(L.lamp.wide)}, 14.0, ${f(L.lamp.hides)}) * facingTo(lamp, local, n, 0.2);
+  light += (${boatLight(RIVER_GLOW, L.boat.river, 'local')} * facingTo(${vec3([...RIVER_GLOW])}, local, n, ${f(L.boat.wraps)}) + ${boatLight(BOW_LAMP, L.boat.bow, 'local')} * facingTo(${vec3([...BOW_LAMP])}, local, n, ${f(L.boat.wraps)})) * mix(0.3, 1.0, open);
   light += ${vec3([...L.worms.colour])} * ${f(L.worms.gain)} * wormShare(local) * mix(${f(L.worms.below)}, 1.0, 0.5 + 0.5 * n.y) * open;
   light += ${vec3([...L.moss.colour])} * ${f(L.moss.gain)} * (0.6 + 0.4 * n.y) * (0.3 + 0.7 * open);
   let chimney = ${vec3([CHIMNEY.at[0], CHIMNEY.foot, CHIMNEY.at[1]])};
@@ -113,6 +123,7 @@ fn farShine(p: vec3f, wisp: f32) -> vec3f {
   let day = ${f(L.mist.day)} * shineFrom(vec3f(${f(DOLINE.at[0])}, ${f(LIP)}, ${f(DOLINE.at[1])}), p, ${f(DOLINE.radius * 1.6)}, 400.0, 100.0) * dolineSees(p) + ${f(L.mist.arch)} * shineFrom(${vec3([...L.day.arch.at])}, p, ${f(L.day.arch.wide)}, 10.0, ${f(L.day.arch.hides * 0.6)}) * step(p.x, ${f(west.x[1])});
   return ${vec3([...L.tree.colour])} * ${f(L.mist.tree * L.tree.gain)} * treeBreath() * shineFrom(tree, p, ${f(L.mist.treeWide)}, ${f(L.tree.clearTo)}, ${f(L.tree.hides)})
     + ${vec3([...L.lamp.colour])} * ${f(L.mist.lamp * L.lamp.gain)} * shineFrom(${vec3([...FAR_TEMPLE.lamp])}, p, ${f(L.lamp.wide * 1.5)}, 10.0, ${f(L.lamp.hides)})
+    + ${f(L.mist.boat)} * (${boatLight(BOW_LAMP, L.boat.bow, 'p')} + ${boatLight(RIVER_GLOW, L.boat.river, 'p')})
     + chimneyDay() * 0.42 * (${f(L.chimney.beam)} * chimneyPillar(p, (wisp - 0.5) * 0.5) * step(p.x, -120.0) + ${f(L.chimney.glow)} * shineFrom(${vec3([CHIMNEY.at[0], CHIMNEY.foot, CHIMNEY.at[1]])}, p, 34.0, ${f(L.chimney.clearTo)}, ${f(L.chimney.hides)}))
     + ${vec3([...L.worms.colour])} * ${f(L.mist.worms)} * wormShare(p)
     + ${vec3([...L.moss.colour])} * ${f(L.mist.moss)} * (0.5 + wisp)

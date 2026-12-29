@@ -1,4 +1,4 @@
-/** @central The most that each place may ask of the graphics card in one picture: points and passes, and where a place names them the `groups` that reckoning runs in. `stands` puts the being on one spot that no button leads to, and `farCaves` on the floor of the far caves, looking from the first spot to the second. Each limit sits just above what the live world draws; make the place cheaper before raising one. WIDEST_BOUNDS holds how far the bounds may reach inside which every lit pixel asks about a shadow body or the giants' prints: one bound around things that stand far apart makes the whole view pay for them. A place with few prints near it reaches for far ones and may name a wider limit of its own. */
+/** @central The most that each place may ask of the graphics card in one picture: points and passes, and where a place names them the `groups` that reckoning runs in. `stands` puts the being on one spot that no button leads to, and `farCaves` on the floor of the far caves, looking from the first spot to the second, and `chord` so many metres into the straight tunnel. Each limit sits just above what the live world draws; make the place cheaper before raising one. WIDEST_BOUNDS holds how far the bounds may reach inside which every lit pixel asks about a shadow body or the giants' prints: one bound around things that stand far apart makes the whole view pay for them. A place with few prints near it reaches for far ones and may name a wider limit of its own. */
 import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
 
 export const DRAWING_LIMITS = {
@@ -31,6 +31,8 @@ export const DRAWING_LIMITS = {
   'cave-mountain': { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-161, -236], [-212, -322]] },
   glowworms: { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-346, -120], [-346, -60]] },
   doline: { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-343, 350], [-343, 420]] },
+  'straight-tunnel': { points: 3e5, passes: 24, zoom: 1, opens: 'roots', chord: 2550 },
+  'tunnel-mouth': { points: 1e6, passes: 24, zoom: 1, opens: 'roots', chord: 5070 },
 };
 
 export const WIDEST_BOUNDS = {

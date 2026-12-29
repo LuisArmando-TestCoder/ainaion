@@ -47,7 +47,7 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let start = max(max(ceiling.x, 0.0), entryMetres(lens, direction));
   let ends = min(min(look.seen, ceiling.y), select(1e9, bed.x, bed.y > 0.0 && bed.x > 0.0));
   let gone = min(ends - start, ${f(GOLDEN_MIST.reach)});
-  if (golden <= 0.0 || gone <= 0.0) {
+  if (golden <= 0.0 || gone <= 0.0 || (bed.x < 0.0 && bed.y > 0.0)) {
     return vec4f(0.0);
   }
 ${mistWalkWgsl(L, { covers: 'saltOn(normalize(p))', thick: `golden * covered * mistOnWater(p, length(p) - ${water}, metres, frame.camera.w)`, shade: 'cloudShade(p)' })}  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};

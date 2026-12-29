@@ -1,6 +1,7 @@
-/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so `holds` counts it as here only while the being is on it, or around a door that stands open there. Whether a being that is not in the world yet, such as one read back from a kept life, belongs there is asked of `reaches`, which knows the whole planet. */
+/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so `holds` counts it as here only while the being is on it, or around a door that stands open there. The straight tunnel leads out of that shell, so wherever it runs is here too. Whether a being that is not in the world yet, such as one read back from a kept life, belongs there is asked of `reaches`, which knows the whole planet. */
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
+import { type Chord, chordIn } from './chord.ts';
 import type { Portal, PortalPair } from '../portal.ts';
 import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
 import { mouthOn } from '../wormhole.ts';
@@ -43,6 +44,7 @@ export interface RootSpace {
   readonly inward: Vec3;
   readonly riftFoot: Vec3;
   readonly pair: PortalPair;
+  readonly chord: Chord;
   readonly holds: (world: Vec3) => boolean;
   readonly reaches: (world: Vec3) => boolean;
   readonly stay: (isHere: boolean) => void;
@@ -59,6 +61,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   const up = normalize(foot);
   const inward = normalize(tangentPart(toward, up));
   const across = cross(up, inward);
+  const chord = chordIn({ across, up, inward });
   const { radius, room } = ROOT_SPACE;
   const worldOf = ([x, y, z]: Spot): Vec3 => {
     const out = Math.hypot(x, z) / radius;
@@ -79,7 +82,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   let kept: readonly Vec3[] = [];
   const isInShell = (world: Vec3): boolean => {
     const high = length(world) - radius;
-    return high > ROOT_STONE.bounds.min[1] - room && high < ROOT_SPACE.airTall;
+    return (high > ROOT_STONE.bounds.min[1] - room && high < ROOT_SPACE.airTall) || chord.holds(world);
   };
   const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const { onLand, inRoots } = RIFT.ball;
@@ -92,6 +95,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
     inward,
     riftFoot: foot,
     pair: { near, far },
+    chord,
     localOf,
     worldOf,
     riftLocalOf: (world) => {
@@ -108,7 +112,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
     },
     holds: (world) => {
       if (!isInShell(world)) return false;
-      if (isHere || kept.some((door) => distanceBetween(door, world) < SEEN_AROUND_DOORS)) return true;
+      if (isHere || chord.holds(world) || kept.some((door) => distanceBetween(door, world) < SEEN_AROUND_DOORS)) return true;
       return dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room);
     },
     reaches: isInShell,

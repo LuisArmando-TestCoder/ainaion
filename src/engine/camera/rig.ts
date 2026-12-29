@@ -1,5 +1,5 @@
 /** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. */
-import { add, cross, mix, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
+import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { elevationOf, levelOf, topOver } from './pitch.ts';
 import { PITCH_DISTANCE_CURVE, sampleCurve, STEEP_PITCH, type CameraProfile } from './profiles.ts';
@@ -54,6 +54,10 @@ export function desiredDistance(zoom: number, pitch: number, profile: CameraProf
   return DISTANCE_UNIT * zoom * profile.distance * (groundCurve + (1 - groundCurve) * profile.overview);
 }
 
+const FARTHEST_LAG = 6;
+
+const atMost = (apart: Vec3, metres: number): Vec3 => scale(apart, Math.min(1, metres / Math.max(Math.hypot(...apart), 1e-9)));
+
 export function createCameraRig(): CameraRig {
   const shake = createShake();
   let focus: Vec3 | undefined;
@@ -75,7 +79,7 @@ export function createCameraRig(): CameraRig {
       const right = normalize(cross(input.forward, up));
       const goal = add(add(input.anchor, scale(up, profile.targetHeight)), scale(right, profile.shoulder));
       const follow = snapNext ? 1 : 1 - Math.exp(-profile.focusRate * seconds);
-      focus = focus ? mix(focus, goal, follow) : goal;
+      focus = focus ? add(goal, atMost(scale(sub(focus, goal), 1 - follow), FARTHEST_LAG)) : goal;
       const chest = add(input.anchor, scale(up, profile.targetHeight));
       const target = mix(chest, focus, occluder(chest, focus));
 

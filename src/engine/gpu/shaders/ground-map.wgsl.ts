@@ -16,10 +16,10 @@ export const TREAD = {
 } as const;
 
 export const trailsWgsl = ({ recipe, seed }: PlanetPlan, already: Parameters<typeof declaredWgsl>[2] = []): string => {
-  const { biomes = {}, openings = [], woodsOpen, trails, grasslands } = recipe;
+  const { biomes = {}, openings = [], shafts = [], woodsOpen, trails, grasslands } = recipe;
   const closedWoods = woodsOpen ? ' + noWood' : '';
   return `
-${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : []), ...(trails ? [trails.metres] : []), ...(grasslands ? [grasslands] : [])], seed, already)}
+${declaredWgsl([...openings, ...shafts, ...(woodsOpen ? [woodsOpen] : []), ...(trails ? [trails.metres] : []), ...(grasslands ? [grasslands] : [])], seed, already)}
 fn trailMetresAt(direction: vec3f) -> f32 {
 ${woodsOpen ? `  let noWood = (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)};\n` : ''}${trails ? `  let walked = ${trails.metres.called}(direction);
   if (walked >= 0.0) {

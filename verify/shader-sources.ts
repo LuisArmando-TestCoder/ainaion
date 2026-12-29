@@ -17,13 +17,14 @@ import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../s
 import { carryWgsl, settleWgsl, spinWgsl } from '../src/engine/gpu/shaders/giant-weather.wgsl.ts';
 import { VOLUNA_SKY } from '../src/engine/world/planets/voluna.ts';
 import { coastBakeWgsl } from '../src/engine/gpu/coast-bake.ts';
-import { RIFT_SALT } from '../src/engine/world/roots/salar.ts';
+import { RIFT_FRAME, RIFT_SALT } from '../src/engine/world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { STONE_CAST_WGSL } from '../src/engine/gpu/shaders/roots-cast.wgsl.ts';
 import { HOTEL_WGSL } from '../src/engine/gpu/shaders/hotel.wgsl.ts';
 import { WALL_WINDOW_WGSL, WINDOW_SHINE_WGSL } from '../src/engine/gpu/shaders/wall-windows.wgsl.ts';
 import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
+import { chordWgsl } from '../src/engine/gpu/shaders/chord.wgsl.ts';
 import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
@@ -183,6 +184,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   'far garden': FAR_GARDEN_WGSL,
+  'straight tunnel': chordWgsl(RIFT_FRAME),
   'far sparks': FAR_SPARKS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,
   'root flowers': RIFT_FLOWERS_WGSL,

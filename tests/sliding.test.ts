@@ -38,6 +38,15 @@ test('a slope gives a slide what gravity gives, less what the ground takes', () 
   }
 });
 
+test('on slick ground the slope alone says how fast it goes, up to what the ground allows', () => {
+  const slick = { share: 1, swiftest: 90 };
+  const coasting = slideStep(NO_SKID, ask({ forward: 0, speed: 40, slick }), TICK);
+  assert.ok(Math.abs(coasting.speed - 40) < 1e-9, 'on the level nothing rubs');
+  assert.ok(slideStep(NO_SKID, ask({ forward: 0, speed: 40, slope: -0.5, slick }), TICK).speed > 40, 'downhill it gains above the pace of a plain slide');
+  assert.ok(slideStep(NO_SKID, ask({ speed: 200, slick }), TICK).speed <= 90, 'the ground sets the most');
+  assert.ok(slideStep(NO_SKID, ask({ speed: 40 }), TICK).speed <= SLIDE.fastest, 'plain ground holds the old pace');
+});
+
 test('across a slope the slide bends downhill by itself, to whichever side falls', () => {
   const [left, right] = [0.35, -0.35].map((grade) => headingNorth(slideOver(slope(0, grade), 90, () => SPRINT)));
   assert.ok(left! < -0.4 && right! > 0.4, `it turned ${left!.toFixed(2)} and ${right!.toFixed(2)} rad`);

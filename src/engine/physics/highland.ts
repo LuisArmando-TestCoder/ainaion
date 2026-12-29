@@ -5,6 +5,7 @@ import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { landReachesIn, VOLUNA_MASS } from '../world/planets/voluna.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
 import { metresInside, ROOT_STONE } from '../world/roots/root-shape.ts';
+import { CHORD } from '../world/roots/chord.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
@@ -101,7 +102,17 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     return built > land.radius ? { radius: built } : land;
   };
   const reachFor = (direction: Vec3, standing: Vec3): number => (dot(normalize(direction), normalize(standing)) > nearby ? underfoot : ROOT_GROUND.headroom);
+  const inChord = (direction: Vec3, standing: Vec3): number | undefined => {
+    const level = length(standing);
+    const way = space.chord.floorUnder(direction, level);
+    if (!way) return space.chord.isAir(standing) && level < radius ? level + wall : undefined;
+    const land = way.along > space.chord.metres / 2 ? (beyond?.(normalize(direction)) ?? Infinity) : Infinity;
+    if (way.floor > land || (level > way.roof && way.roof < land)) return undefined;
+    return level > way.floor - tall ? way.floor : undefined;
+  };
   const landAt = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
+    const through = inChord(direction, standing);
+    if (through !== undefined) return { radius: through };
     const up = normalize(direction);
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
@@ -112,6 +123,14 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
     const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
     return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? 0 : min[1]))) };
+  };
+
+  const shareInChord = (from: Vec3, to: Vec3): number => {
+    const steps = Math.max(1, Math.ceil(length(sub(to, from)) / lookStep));
+    const { along: farthest } = space.chord.spotOf(to);
+    if (farthest < CHORD.begins) return 1;
+    const blocked = Array.from({ length: steps }, (_, step) => (step + 1) / steps).findIndex((share) => !space.chord.isAir(add(from, scale(sub(to, from), share))));
+    return blocked < 0 ? 1 : blocked / steps;
   };
 
   const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;
@@ -156,6 +175,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         },
         under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
         pullAt: (position) => (isHere() ? weightAt(VOLUNA_MASS, length(position)) : gravityOf(land, position)),
+        slickAt: (position) => {
+          const { along } = space.chord.spotOf(position);
+          return isHere() && space.chord.isAir(add(position, normalize(position))) && along > CHORD.begins ? { share: space.chord.slickAt(along), swiftest: space.chord.swiftestAt(along) } : land.slickAt?.(position);
+        },
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         kindAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? 'rock' : 'grass';
@@ -165,7 +188,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
       };
     },
     kept: (walker) => {
-      if (!ground || !space.holds(walker.position) || walker.grounded || walker.ledge !== null) return walker;
+      if (!ground || !space.holds(walker.position) || walker.grounded || walker.ledge !== null || space.chord.isAir(walker.position)) return walker;
       const [x, y, z] = space.localOf(walker.position);
       const roof = Math.min(ground.roofOver(x, z, y + underfoot), bridges.roofOver(walker.position, underfoot) - radius);
       const isStopped = walker.fallSpeed < 0 && y + tall > roof;
@@ -178,6 +201,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     sight: (open) => {
       const clearShare: Sight['clearShare'] = (from, to) => {
         if (!space.holds(from) || !ground) return open.clearShare(from, to);
+        if (space.chord.holds(from) && length(from) < radius) return shareInChord(from, to);
         const [a, b] = [space.localOf(from), space.localOf(to)];
         const isUnderRoof = bridges.roofOver(from, underfoot) < Infinity;
         const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (isUnderRoof ? roofedStep : lookStep)));

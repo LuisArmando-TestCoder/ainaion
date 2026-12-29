@@ -10,7 +10,7 @@ import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
-export const WOOD_MIST = { edge: [-30, 25], drawsBack: [3, 34], leastNear: 0.25, thicker: 2, steps: 7, knots: 4, fineUntil: 140, reach: 420, forward: 0.6, evenly: 0.25, sunShare: 1.4, skyShare: 0.9 } as const;
+export const WOOD_MIST = { underSea: 8, edge: [-30, 25], drawsBack: [3, 34], leastNear: 0.25, thicker: 2, steps: 7, knots: 4, fineUntil: 140, reach: 420, forward: 0.6, evenly: 0.25, sunShare: 1.4, skyShare: 0.9 } as const;
 
 const NO_MIST = 'fn woodMistAt(p: vec3f, metres: f32) -> f32 { return 0.0; }';
 
@@ -95,11 +95,14 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let along = dot(lens, direction);
   let outside = dot(lens, lens) - top * top;
   let crossing = along * along - outside;
-  if (crossing <= 0.0 || (outside > 0.0 && along > 0.0)) {
+  let overBed = dot(lens, lens) - ${f((seaRadiusOf(plan) - WOOD_MIST.underSea) ** 2)};
+  let toBed = along * along - overBed;
+  let bed = select(1e9, -along - sqrt(max(toBed, 0.0)), toBed > 0.0 && along < 0.0);
+  if (overBed <= 0.0 || crossing <= 0.0 || (outside > 0.0 && along > 0.0)) {
     return vec4f(0.0);
   }
   let start = max(max(entryMetres(lens, direction), 0.0), select(0.0, -along - sqrt(crossing), outside > 0.0));
-  let gone = min(min(look.seen, sqrt(crossing) - along) - start, ${f(WOOD_MIST.reach)});
+  let gone = min(min(min(look.seen, bed), sqrt(crossing) - along) - start, ${f(WOOD_MIST.reach)});
   if (gone <= 0.0) {
     return vec4f(0.0);
   }

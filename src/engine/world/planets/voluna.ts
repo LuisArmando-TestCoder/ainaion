@@ -23,6 +23,7 @@ import { landmarksIn } from './voluna-landmarks.ts';
 import { volunaTrails } from './voluna-ways.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
+import { chordLandIn } from '../roots/chord-mouth.ts';
 import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
 import { crossesAt, MOUTH, offMouth, RIFT_MOUTH_WGSL } from '../roots/rift-mouth.ts';
 import { LAND_CLOSES, LAND_CLOSES_FROM, SEEN_UNTIL } from '../roots/surface-light.ts';
@@ -484,7 +485,8 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   const { level, opening, mouth, crossing, overMist, woodsOpen: offTheRoots, ranges, peaks, grasslands, metresOut } = plateauIn(rift, salt);
   const { woods, dryShade, drySunny, mudShade, mudSunny } = SALT_FRINGE;
   const offTheShore = salt.inlandReading('woodsOffSalt', (metres) => smoothstep(...woods, metres), (metres) => `smoothstep(${woods.map(f).join(', ')}, ${metres})`);
-  const woodsOpen = shareOfBoth('woodsOpen', offTheRoots, offTheShore);
+  const chord = chordLandIn(rift);
+  const woodsOpen = shareOfBoth('woodsOpen', shareOfBoth('woodsOffWater', offTheRoots, offTheShore), chord.offMouth);
   const mudBySalt = salt.inlandReading(FRINGE_MUD, (metres) => 1 - smoothstep(...SALT_FRINGE.mud, metres), muddyWgsl);
   const shore: readonly GroundTone[] = [
     { where: salt.inlandReading('dryByTheSalt', (metres) => 1 - smoothstep(...SALT_FRINGE.dry, metres), dryWgsl), shade: dryShade, sunny: drySunny },
@@ -492,7 +494,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   ];
   const wild = [level, grasslands.swells, ranges, peaks, salt.level];
   const rivers = riversOf(rift, metresOut, wild);
-  const landforms = [...wild, rivers.level, salt.openMouths];
+  const landforms = [...wild, rivers.level, salt.openMouths, chord.level];
   const heightWith = (forms: readonly Reshape[]): Prairie['heightAt'] => {
     const land = heightOf({ terrain: VOLUNA_TERRAIN, landforms: forms });
     return (up, seed) => land(...scale(up, VOLUNA_SHAPE.radius), seed);
@@ -542,6 +544,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     hasGardens: false,
     isUninhabited: true,
     openings: [opening],
+    shafts: [chord.opening],
     closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
     skyUnderCrowns: VOLUNA_CROWNS.sky,

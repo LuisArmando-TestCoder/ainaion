@@ -8,7 +8,9 @@ import { DRAWING_LIMITS as BUDGET, WIDEST_BOUNDS } from './drawing-limits.mjs';
 import { firstCaster, widestCaster } from '../src/engine/gpu/casters.ts';
 import { widestPrints } from '../src/engine/world/giant-print.ts';
 import { normalize, sub } from '../src/engine/math/vec3.ts';
+import { chordIn } from '../src/engine/world/roots/chord.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
+import { PLATEAU_BALL, RIFT_FRAME } from '../src/engine/world/roots/salar.ts';
 import { buildPlanet, DAY_SECONDS, fromShrine, localClock, planRoots, templeOn } from '../src/engine/world/index.ts';
 
 const { shrine } = templeOn(buildPlanet(7));
@@ -19,6 +21,14 @@ function inHall({ hour, being, eye, target }, now) {
 const { points: rootPoints } = planRoots().way;
 const alongRoots = (share) => [0, 1].map((ahead) => { const [x, y, z] = rootPoints[Math.floor(share * (rootPoints.length - 2)) + ahead].at; return [x, y + 4, z]; });
 const alongFarCaves = (spots) => spots.map(([x, z]) => [x, farFloor(x, z) + 1, z]);
+const alongChord = (metres) => {
+  const chord = chordIn(RIFT_FRAME);
+  return [0, 20].map((ahead) => {
+    const [x, y, z] = chord.worldOf({ aside: 0, over: -5, along: metres + ahead });
+    return [(x / y) * PLATEAU_BALL, Math.hypot(x, y, z) - PLATEAU_BALL + 1, (z / y) * PLATEAU_BALL];
+  });
+};
+const spotsAt = ({ along, farCaves, chord }) => (along !== undefined ? alongRoots(along) : farCaves ? alongFarCaves(farCaves) : chord !== undefined ? alongChord(chord) : undefined);
 const START = { at: [0.2346916, 0.9538933, -0.1870892], facing: [0.1435082, -0.0786404, -0.1144027] };
 const startOf = (place) => 5 + Object.keys(BUDGET).indexOf(place) * 2 * DAY_SECONDS;
 const PICTURE = { width: 356, height: 298, pictures: 3 };
@@ -149,7 +159,7 @@ for (const place of places) {
   const budget = BUDGET[place];
   const startsAt = startOf(place);
   const hall = budget.hall && inHall(budget.hall, startsAt);
-  const amongRoots = budget.along === undefined ? budget.farCaves && alongFarCaves(budget.farCaves) : alongRoots(budget.along);
+  const amongRoots = spotsAt(budget);
   const { passes, groups, parts, written } = await page.evaluate((at, picture, how) => window.workOf(at, picture, how), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START, startsAt, opens: budget.opens, amongRoots, stands: budget.stands });
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const widest = Object.entries(WIDEST_OF).map(([name, widestOf]) => ({ name, metres: written[WIDEST_BOUNDS[name].buffer] ? widestOf(written[WIDEST_BOUNDS[name].buffer]) : 0, most: budget.widest?.[name] ?? WIDEST_BOUNDS[name].metres }));

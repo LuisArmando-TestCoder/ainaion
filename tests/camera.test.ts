@@ -157,3 +157,13 @@ test('mixing profiles at the ends returns the ends', () => {
   assert.deepEqual(mixProfiles(a, b, 0), a);
   for (const field of fields) assert.ok(Math.abs(mixProfiles(a, b, 1)[field] - b[field]) < 1e-12);
 });
+
+test('however fast the being goes, the camera keeps it near', () => {
+  const rig = createCameraRig();
+  const swift = 120;
+  const poses = Array.from({ length: 240 }, (_, step) => {
+    const anchor: Vec3 = [0, 4000, step * STEP * swift];
+    return length(sub(rig.update({ anchor, forward: FORWARD, yaw: 0, pitchOffset: 0, zoom: 1, profile: CAMERA_PROFILES.walk }, open, STEP).eye, anchor));
+  });
+  assert.ok(Math.max(...poses) < 14, `it fell ${Math.max(...poses).toFixed(1)} m behind`);
+});
