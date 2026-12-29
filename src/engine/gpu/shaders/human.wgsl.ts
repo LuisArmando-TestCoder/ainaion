@@ -1,4 +1,4 @@
-/** @central A human being in the colours of its own skin and clothes, lit as everything else is. One run of bones per copy lets it stand on both sides of a portal, and brea clings to it while it rises. */
+/** @central A human being in the colours of its own skin and clothes, lit as everything else is. One run of bones per copy lets it stand on both sides of a portal and lets others stand beside it, and brea clings to it while it rises. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { coatWgsl } from './coat.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -6,7 +6,7 @@ import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
-export const HUMAN_COPIES = 2;
+export const HUMAN_COPIES = 14;
 export const HUMAN_LOOK = { tallest: 1.9, lift: 1 } as const;
 
 export function humanWgsl(plan: PlanetPlan, boneCount: number): string {

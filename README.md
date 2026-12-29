@@ -323,6 +323,17 @@ The menu's Classroom opens a lesson in the world, in the order of Susan Fowler's
 - `src/engine/gpu/trace-pass.ts` draws paths and lights in the world, for any lesson.
 - `npm run verify:classroom` takes the lesson with a real keyboard and mouse, and checks that the card fits phones.
 
+## Other people
+
+Everyone who opens the page is in one world with the others. `src/engine/net` holds all of it that knows no game: how a person is written as bytes (`person-wire.ts`), the room that seats people and passes their words on (`relay.ts`), the browser's side of it (`gathering.ts`) and the smoothing (`playback.ts`). `src/app/company.ts` decides who is drawn and when to take part.
+
+- Browsers speak only to the relay, so no visitor sees the internet address of another. A room seats 16; when it is full the next one opens.
+- What is shared: the body worn, the whole pose with hands and head. Not shared yet: the hour, boats, gliders, ships, creatures and footprints. People pass through one another.
+- `Compania` in the menu switches the others off and on. `Persona proxime` goes to whoever is nearest.
+- Local run: `npm run build`, then `npm run serve`. It serves the page and is the relay too, on http://localhost:5173.
+- Live: `relay/server.mjs` is the same relay without the page. `render.yaml` runs it on Render's free plan, and its address goes into `LIVE_RELAY` in `src/app/company.ts`, as `wss://…`. While that is empty the live page is as it was, without others. The free server sleeps when nobody is there; whoever comes first walks alone until it has woken, and the page dials again by itself.
+- Whoever is within 450 m is heard ten times a second, everybody else every two seconds.
+
 ## Layout
 
 ```
@@ -334,10 +345,12 @@ src/engine/physics  walker on the voxel planet, footprints, simulation
 src/engine/gpu      the only code that touches WebGPU: passes, shaders, cloud noise bake
 src/engine/music    the composer: songs, phrases, score and conductor (pure)
 src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is read)
+src/engine/net      other people: wire, relay room, gathering, playback
 src/engine/rng      seeded RNG (the only randomness)
 src/engine/math     vectors and matrices
 src/app             input, follow camera, page shell
 tests               node:test property tests
+relay               the live relay, a small server of its own
 verify              in-browser checks (CPU vs GPU noise and surface agreement)
 lint                local ESLint rules
 ```
@@ -370,6 +383,7 @@ lint                local ESLint rules
 
 ```
 npm install
+npm run serve                          # the built page and the relay on port 5173
 npm run check                          # typecheck, lint, tests, build, CPU vs GPU agreement
 npm run shot -- out.png 20 1.4 0       # deterministic frame: seconds walked, zoom, orbit
 ```

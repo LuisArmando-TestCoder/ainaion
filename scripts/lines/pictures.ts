@@ -246,6 +246,9 @@ const valley = (): Form => {
 };
 
 const running = (): Form => standing(walking(6.4), 1.7);
+const strolling = (at: Vec3, tall: number, speed: number, turn = 0): Form => placed(standing(walking(speed, 420), tall), { at, turn });
+const reaching = (): Form => joined(strolling([-0.42, 0, 0], 1.6, 1.5), strolling([0.42, 0, 0], 1.6, 1.5, Math.PI));
+const together = (): Form => joined(strolling([-0.55, 0, 0.1], 1.45, 1.4), strolling([0, 0, -0.2], 1.6, 1.4), strolling([0.55, 0, 0.1], 1.4, 1.4));
 const blowing = (): Form => {
   const ground = meadow();
   const bent = moving(placed(standing(tree('sapling', 8, { boughs: 6, clumps: 6 }), 1.25), { at: on(ground, 0, 0, 0.01) }), (share) => ([x, y, z]) => [x + (0.34 + 0.07 * wave(share)) * Math.max(0, y) ** 1.7, y - 0.12 * Math.max(0, y) ** 2, z]);
@@ -479,8 +482,9 @@ export const PICTURES = {
     eyes: () => picture(eyes(), { pitch: 0.12 }),
     sound: () => picture(sound(), { ...sky, seconds: 3 }),
     speed: () => picture(joined(dial(), needle((share) => 0.55 + 0.2 * Math.sin(TURN * share) * Math.cos(Math.PI * share))), sky),
+    company: () => picture(together(), { ...alive, seconds: 2 }),
   },
-  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
+  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), visit: () => picture(reaching(), { ...alive, seconds: 2 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
   body: { female: () => picture(standing(standingStill(620, 'female'), 1.6), { ...alive, seconds: 7.3 }), male: () => picture(standing(standingStill(620, 'male'), 1.7), { ...alive, seconds: 7.3 }) },
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),

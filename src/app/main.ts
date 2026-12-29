@@ -102,7 +102,9 @@ import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import rootThread from './roots/root-thread.ts?thread';
 import { workedOutBeside } from './beside.ts';
-import { createFarLands, FAR_LANDS, landsBefore } from './far-lands.ts';
+import { ALONE, companyOf } from './company.ts';
+import type { Person } from '../engine/net/index.ts';
+import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
 import { loadCavePatiently, loadRootsPatiently } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
@@ -1048,6 +1050,24 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return true;
   };
   const speedElement = document.getElementById('stats');
+  const company = companyOf(document, signal);
+  const landsAround = (at: Vec3): readonly FarLand[] => {
+    if (caverns.holds(at)) return ['caves'];
+    return beneath.holds(at) || rootsRoom.reaches(at) ? ['voluna'] : [];
+  };
+  const visitNearest = (): Reached => {
+    const nearest = () => company.meetingPlace(simulation.walker().position);
+    const found = nearest();
+    if (!found) return 'nowhere';
+    return farLands.goTo(landsAround(found.at), () => {
+      const meeting = nearest();
+      if (!meeting) return false;
+      ending.release();
+      adventure.abandonSeat();
+      perchAt(meeting.at, meeting.facing);
+      return true;
+    });
+  };
   const menu = bindMenu(
     document.body,
     menuPictures(unpackLineModels(lineModelBytes)),
@@ -1180,6 +1200,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         adventure.abandonSeat();
         return classroom.open();
       },
+      visitNearest,
       wear: wornBody.wear,
       turn: {
         sprint: input.lockSprint,
@@ -1190,12 +1211,13 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         },
         sound: (isOn) => sound.setMuted(!isOn),
         speed: (isOn) => speedElement?.toggleAttribute('data-pinned', isOn),
+        company: company.setOn,
       },
     },
     () => !laboratory.isOpen() && isWorldShown(),
     signal,
   );
-  const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
+  const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats'), company: true };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
   menu.wear(wornBody.name());
   isPageOpen = () => menu.isOpen() || laboratory.isOpen();
@@ -1699,7 +1721,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
+    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown(), scene === worldScene ? company.shown(shown.camera.eye) : ALONE);
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1736,6 +1758,15 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const help = making.help();
     return help === 'not-yet' && revealing.stage() === 'absent' ? 'none' : help;
   };
+  const ownPerson = (): Person => ({
+    isShown: !adventure.isSeated(),
+    body: wornBody.name(),
+    pose: wornBody.fitted(simulation),
+    hands: simulation.hands(),
+    forward: simulation.walker().forward,
+    headTurn: simulation.headTurn(),
+    chestSwell: simulation.chestSwell(),
+  });
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = drawnSpan < 0 ? (stepsSinceBack + stepBlend) / LIFE_TAPE.everySteps : stepBlend;
     timeHand.step(frameSeconds);
@@ -1748,6 +1779,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const here = simulation.walker().position;
     const clock = { ...simulation.clockAt(here), zone: timeZoneAt(here, home, WORLD_SEED) };
     menu.paint(frameSeconds, clock.hour);
+    company.step(ownPerson, scene === worldScene && !isFrozen, frameSeconds);
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     classroom.tell();

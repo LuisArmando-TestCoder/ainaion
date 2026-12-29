@@ -693,6 +693,14 @@ import {
   VIEW_PIPELINE,
 } from '../engine/gpu/index.ts';
 import { METEORITE_DETAIL } from '../engine/gpu/meteorite-lists.ts';
+import {
+  OPEN_WORLD,
+  PERSON_WIRE,
+  PLAYBACK,
+  RELAY,
+  WEB_LINK,
+} from '../engine/net/index.ts';
+import { OTHERS } from '../app/company.ts';
 import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
@@ -2615,6 +2623,14 @@ export const SETTINGS = {
     WIND_OVER,
     WIND_VOICE,
   },
+  company: {
+    OPEN_WORLD,
+    OTHERS,
+    PERSON_WIRE,
+    PLAYBACK,
+    RELAY,
+    WEB_LINK,
+  },
   music: {
     BLEND,
     COLOURS,
@@ -2702,6 +2718,7 @@ export const SETTINGS = {
 export const NOT_SETTINGS: readonly string[] = [
   'ADDED_LIGHT',
   'AHEAD',
+  'ALONE',
   'ASLEEP',
   'AT_EASE',
   'AT_REST',

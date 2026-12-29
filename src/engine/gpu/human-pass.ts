@@ -1,5 +1,5 @@
-/** @central Draws whoever became human: the mesh of the body it wears, taken from the one FigureShape, once per copy. The body may be another one in every picture. */
-import type { BodyName } from '../body/bodies.ts';
+/** @central Draws everyone who is human: whoever became one, and the other people in the world. Each wears a body of the one FigureShape, and all who wear the same are drawn at once. */
+import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
@@ -39,25 +39,28 @@ export function createHumanPass(device: GPUDevice, world: WorldResources, plan: 
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: copies } }] });
-  let worn: BodyName | undefined;
-  let count = 0;
+  let runs: readonly (readonly [BodyName, number])[] = [];
   return {
     upload: (shown) => {
-      count = Math.min(shown.length, HUMAN_COPIES);
-      worn = shown[0]?.body;
-      if (count === 0) return;
-      shown.slice(0, count).forEach(({ bones: turns, clip, coated }, copy) => {
+      const drawn = shown.slice(0, HUMAN_COPIES);
+      runs = BODY_NAMES.map((body) => [body, drawn.filter((each) => each.body === body).length]);
+      if (drawn.length === 0) return;
+      BODY_NAMES.flatMap((body) => drawn.filter((each) => each.body === body)).forEach(({ bones: turns, clip, coated }, copy) => {
         device.queue.writeBuffer(bones, copy * boneBytes, turns as Float32Array<ArrayBuffer>);
         copyData.set([...clip, coated, 0, 0, 0], copy * COPY_FLOATS);
       });
       device.queue.writeBuffer(copies, 0, copyData);
     },
     draw: (pass) => {
-      if (!worn) return;
+      if (runs.every(([, count]) => count === 0)) return;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      shape.drawCopies(pass, worn, count);
+      let first = 0;
+      for (const [body, count] of runs) {
+        if (count > 0) shape.drawCopies(pass, body, count, first);
+        first += count;
+      }
     },
   };
 }

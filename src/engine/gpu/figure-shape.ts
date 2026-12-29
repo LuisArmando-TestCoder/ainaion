@@ -10,7 +10,7 @@ export interface FigureShape {
   readonly wear: (body: BodyName) => void;
   readonly pose: (bones: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
-  readonly drawCopies: (pass: GPURenderPassEncoder, body: BodyName, copies: number) => void;
+  readonly drawCopies: (pass: GPURenderPassEncoder, body: BodyName, copies: number, first?: number) => void;
 }
 
 interface Uploaded {
@@ -50,10 +50,10 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
     };
   };
   const bodies: Readonly<Record<BodyName, Uploaded>> = { female: uploaded('female'), male: uploaded('male') };
-  const drawn = (pass: GPURenderPassEncoder, { vertices, indices, format, count }: Uploaded, copies: number): void => {
+  const drawn = (pass: GPURenderPassEncoder, { vertices, indices, format, count }: Uploaded, copies: number, first = 0): void => {
     vertices.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
     pass.setIndexBuffer(indices, format);
-    pass.drawIndexed(count, copies);
+    pass.drawIndexed(count, copies, 0, 0, first);
   };
   let worn = bodies[first];
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -67,6 +67,6 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
     },
     pose: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
     draw: (pass) => drawn(pass, worn, 1),
-    drawCopies: (pass, body, copies) => drawn(pass, bodies[body], copies),
+    drawCopies: (pass, body, copies, first) => drawn(pass, bodies[body], copies, first),
   };
 }

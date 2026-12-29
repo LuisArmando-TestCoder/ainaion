@@ -162,6 +162,7 @@ export default tseslint.config(
   layer(['src/engine/camera/**'], ['world', 'mesh', 'anim', 'physics', 'gpu', 'app', 'clock', 'rng'], 'The camera rig is pure math: the world reaches it only through an injected occluder.'),
   layer(['src/engine/music/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life', 'matter'], 'engine/music writes notes: it imports only math and rng, and the world reaches it only through what it is told in Listening.'),
   layer(['src/engine/body/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'rng'], 'engine/body is anatomy data and pure joint math: it imports only math.'),
+  layer(['src/engine/net/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'rng', 'life'], 'engine/net carries people and knows no world: it imports only math and body, and is handed its line and its clock.'),
   layer(['src/engine/anim/**'], ['world', 'physics', 'gpu', 'app', 'clock'], 'Animation is pure pose math.'),
   layer(['src/engine/life/**'], ['world', 'physics', 'gpu', 'mesh', 'camera', 'app', 'clock', 'anim'], 'Creatures are pure behaviour and body math: they sense the world only through an injected terrain and the sounds they are given.'),
   layer(['src/engine/physics/**'], ['gpu', 'mesh', 'camera', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),

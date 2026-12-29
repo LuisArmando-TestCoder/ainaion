@@ -78,6 +78,7 @@
     "shot:pages": "node scripts/shoot-pages.mjs",
     "shot:refrain": "node scripts/shoot-refrain.mjs",
     "shot": "node scripts/shot.mjs",
+    "serve": "node scripts/serve.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:story && npm run verify:opening && npm run verify:arrival && npm run verify:coming-back && npm run verify:card-loss && npm run verify:portals && npm run verify:crossing && npm run verify:pictures && npm run verify:classroom && npm run verify:laboratory && npm run verify:gpu && npm run verify:crystals && npm run verify:planet && npm run verify:woods && npm run verify:meadow && npm run verify:ship && npm run verify:travel && npm run verify:lands && npm run verify:little-giant && npm run verify:caves && npm run verify:roots && npm run verify:hall && npm run verify:ring && npm run verify:squeaks && npm run verify:turning && npm run verify:time && npm run verify:music && npm run verify:old-pieces && npm run verify:silence && npm run verify:sanctuary-sound && npm run verify:music-lasts && npm run verify:crowded-sound && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
@@ -95,5 +96,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
 }

@@ -9,7 +9,7 @@ import type { Switch } from '../menu-panel.ts';
 import { FOUND_WAYS, type Visit } from '../ways.ts';
 import type { AdventureRecord } from '../ship-adventure.ts';
 import type { JourneyRecord, PieceRecord } from '../ship-journey.ts';
-import { either, type Guard, isBoolean, isDirection, isNull, isNumber, isPlace, isQuaternion, isText, isVec3, listOf, oneOf, orNull, shapeOf } from './guards.ts';
+import { either, type Guard, isBoolean, isDirection, isNull, isNumber, isPlace, isQuaternion, isText, isVec3, listOf, oneOf, orAbsent, orNull, shapeOf } from './guards.ts';
 
 export interface BeingRecord {
   readonly at: Vec3;
@@ -45,11 +45,12 @@ export interface Life {
   readonly ship?: AdventureRecord;
   readonly body?: BodyName;
   readonly wendigo?: Form;
-  readonly switches?: Readonly<Record<Switch, boolean>>;
+  readonly switches?: Readonly<Partial<Record<Switch, boolean>>>;
   readonly visits?: readonly Visit[];
   readonly lens?: LensRecord;
 }
 
+const isSwitched = orAbsent(isBoolean);
 const isPose = shapeOf<Pose>({ at: isVec3, turn: isQuaternion, size: isNumber });
 const isLanding = shapeOf<Landing>({ direction: isDirection, radius: isNumber, isWater: isBoolean, room: isNumber });
 const isTally = shapeOf<Story['held']>({ part: isNumber, sand: isNumber, iron: isNumber, hydrogen: isNumber });
@@ -81,7 +82,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany }),
   body: oneOf(...BODY_NAMES),
   wendigo: oneOf(...FORMS),
-  switches: shapeOf<Readonly<Record<Switch, boolean>>>({ sprint: isBoolean, wind: isBoolean, rays: isBoolean, eyes: isBoolean, sound: isBoolean, speed: isBoolean }),
+  switches: shapeOf<Readonly<Partial<Record<Switch, boolean>>>>({ sprint: isSwitched, wind: isSwitched, rays: isSwitched, eyes: isSwitched, sound: isSwitched, speed: isSwitched, company: isSwitched }),
   lens: shapeOf<LensRecord>({ at: isDirection, heading: isDirection, tilt: isNumber, thread: listOf(shapeOf<Knot>({ at: isDirection, heading: isDirection, isBehindDoor: isBoolean })) }),
   visits: listOf(shapeOf<Visit>({ way: oneOf(...FOUND_WAYS), from: isDirection })),
 };
