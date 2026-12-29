@@ -4,6 +4,7 @@ import { biomeAt } from './biome.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { gradientNoise3 } from './noise.ts';
 import { surfaceHeight } from './ground.ts';
+import type { BiomeRules } from './placement-rules.ts';
 import { isClearOfCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
@@ -61,6 +62,13 @@ export const PILLARS = {
   drumAwayMax: 2.6,
   paint: 'ash',
 } as const;
+
+const PILLAR_REACH = PILLARS.drumAwayMax + PILLARS.drumLengthMax / 2;
+
+export const PILLAR_SAND: BiomeRules = {
+  borders: [],
+  elements: { 'sand pillar': { room: { stem: PILLARS.radius * PILLARS.baseWide, spread: PILLAR_REACH, from: 0, to: PILLARS.heightMax }, suits: [({ wet }) => wet === 0] } },
+};
 
 export const PILLAR_SEARCH = {
   directions: 6000,

@@ -1,5 +1,6 @@
 /** @central The green of the sandstone pillars: small crooked trees that hold on to every shelf and head wide enough for their roots. Each pillar is one plot of the forest, so its trees are drawn, sway and cast shade like any other tree of the meadow. None grows where it would reach into a stairway or a bridge. HANGING holds how many there are and how small they stay. */
 import { hash3 } from './noise.ts';
+import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { FOREST, type PlantedTree, type Plot, type TreeKind } from './forest.ts';
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { placeOn, type Rock, type Rocks } from './rocks.ts';
@@ -22,6 +23,14 @@ export const HANGING = {
   headSinks: 0.55,
   looksFarther: 2.2,
 } as const;
+
+export const HANGING_WOOD: BiomeRules = {
+  borders: [],
+  elements: { 'hung tree': { room: { stem: HANGING.apart / 2, spread: HANGING.apart / 2, from: 0, to: 1 }, suits: [] } },
+};
+
+const HUNG_TREE = { kind: 'hung tree', size: 1 } as const;
+const hungApart = apartIn(HANGING_WOOD)(HUNG_TREE, HUNG_TREE);
 
 type Hung = keyof typeof HANGING.most;
 const GROWS: readonly TreeKind[] = ['umbrella', 'umbrella', 'crown', 'sapling', 'umbrella', 'crown'];
@@ -73,7 +82,7 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung, entersWay: En
   const chosen: Vec3[] = [];
   for (let index = 0; index < HANGING.tries[kind] && trees.length < HANGING.most[kind] && shelves.length > 0; index++) {
     const shelf = shelves[Math.floor(roll(index, 0) * shelves.length)]!;
-    if (chosen.some((other) => Math.hypot(other[0] - shelf.at[0], other[1] - shelf.at[1], other[2] - shelf.at[2]) * rock.size < HANGING.apart)) continue;
+    if (chosen.some((other) => Math.hypot(other[0] - shelf.at[0], other[1] - shelf.at[1], other[2] - shelf.at[2]) * rock.size < hungApart)) continue;
     chosen.push(shelf.at);
     const foot = placeOn(rock, [shelf.at[0], shelf.at[1] - (shelf.isHead ? HANGING.headSinks : HANGING.sinks), shelf.at[2]]);
     const turn = roll(index, 1) * FULL_TURN;

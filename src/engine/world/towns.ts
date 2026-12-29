@@ -2,6 +2,7 @@
 import { hurried, mappedPatiently, type Patient } from '../math/patience.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { type BuiltFrame, type Flat, framedGround, type FramedGround, type Part, prism, rectangle, turned } from './bridges/index.ts';
+import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { diceOf } from './sanctuary-plan.ts';
 import { FULL_TURN } from './turns.ts';
 
@@ -15,6 +16,11 @@ export const HOUSE = {
   eaves: { out: 1.2, in: 0.84, tall: 0.42 }, roof: { ends: 0.05, tall: 2.9 }, chimney: { half: 0.36, over: 0.9 },
   window: { half: 0.36, tall: 1.05, low: 0.95, proud: 0.035, frame: 0.12 }, door: { half: 0.55, tall: 2.05, proud: 0.05 }, step: 0.8,
 } as const;
+
+export const TOWN_GREEN: BiomeRules = {
+  borders: [],
+  elements: { house: { room: { stem: 1, spread: 1, from: 0, to: 1 }, suits: [], keepsFrom: { house: TOWNS.gap - 1 } } },
+};
 
 export interface TownLand {
   readonly radius: number;
@@ -54,6 +60,9 @@ const between = ([from, to]: readonly [number, number], share: number): number =
 const outlineOf = ({ at, turn, long, wide }: Pick<House, 'at' | 'turn' | 'long' | 'wide'>, more = 0): readonly Flat[] => turned(rectangle(long + more, wide + more), turn).map(([x, z]): Flat => [x + at[0], z + at[1]]);
 const reachOfHouse = ({ long, wide }: Pick<House, 'long' | 'wide'>): number => Math.hypot(long, wide);
 
+const metresApart = apartIn(TOWN_GREEN);
+const placedHouse = (house: Pick<House, 'long' | 'wide'>): { readonly kind: string; readonly size: number } => ({ kind: 'house', size: reachOfHouse(house) });
+
 interface HouseGround {
   readonly heightAt: (at: Flat) => number;
   readonly pathMetres: (at: Flat) => number;
@@ -67,7 +76,7 @@ export const TOWN_RULES: Readonly<Record<string, (house: Plot, others: readonly 
     return Math.max(...heights) - Math.min(...heights) < TOWNS.mostUneven;
   },
   'leaves the path free': (house, _, { pathMetres }) => [house.at, ...outlineOf(house, HOUSE.plinth)].every((at) => pathMetres(at) > TOWNS.offPath),
-  'stands apart from its neighbours': (house, others) => others.every((other) => Math.hypot(house.at[0] - other.at[0], house.at[1] - other.at[1]) > reachOfHouse(house) + reachOfHouse(other) + TOWNS.gap - 1),
+  'stands apart from its neighbours': (house, others) => others.every((other) => Math.hypot(house.at[0] - other.at[0], house.at[1] - other.at[1]) > metresApart(placedHouse(house), placedHouse(other))),
 };
 
 const keepsEvery = (house: Plot, others: readonly Plot[], ground: HouseGround): boolean => Object.values(TOWN_RULES).every((keeps) => keeps(house, others, ground));

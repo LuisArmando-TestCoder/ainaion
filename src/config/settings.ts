@@ -1,5 +1,7 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { BIOME_RULES } from '../engine/world/biome-rules.ts';
+import { TOWN_GREEN } from '../engine/world/towns.ts';
+import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
 import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
 import { LAWN_SILK } from '../engine/gpu/shaders/lawn-silk.wgsl.ts';
 import {
@@ -671,7 +673,10 @@ import {
   STAINED_GLASS,
 } from '../engine/gpu/shaders/stained-glass.wgsl.ts';
 import { TEMPLES_SEEN } from '../engine/gpu/temple-pass.ts';
-import { HANGING } from '../engine/world/hanging-wood.ts';
+import {
+  HANGING,
+  HANGING_WOOD,
+} from '../engine/world/hanging-wood.ts';
 import { MOUNT } from '../engine/world/mount.ts';
 import {
   FIRST_PLANET,
@@ -2082,6 +2087,7 @@ export const SETTINGS = {
     GROUND_SAMPLES,
     HALOS,
     HALO_LOOK,
+    HANGING_WOOD,
     HAZE_BELT,
     HIGHLAND,
     HOLLOW,
@@ -2107,6 +2113,7 @@ export const SETTINGS = {
     MIST,
     MOUTH,
     MYCELIUM,
+    PILLAR_SAND,
     PLATEAU,
     PLATEAU_LAWN,
     PRAIRIE_VIEW,
@@ -2141,6 +2148,7 @@ export const SETTINGS = {
     SURFACE_LIGHT,
     SURFACE_VIEWS,
     TEMPLE_STONES,
+    TOWN_GREEN,
     TREE_FERN,
     TRUNKS,
     TRUNK_LOOK,
