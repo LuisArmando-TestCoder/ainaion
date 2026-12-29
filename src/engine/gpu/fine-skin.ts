@@ -1,10 +1,7 @@
-/** @central Chooses how finely each run of the skin of the roots is drawn and draws it. A run within reach of a level of FINE_SKIN is laid out in patches, one for every kept triangle, and all others are drawn plain, runs that follow each other in one go. */
+/** @central Chooses how finely each run of a mesh is drawn and draws it. A run within reach of a level of the look it is given is laid out in patches, one for every kept triangle, and all others are drawn plain, runs that follow each other in one go. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import type { HidesBall } from '../world/roots/out-of-sight.ts';
-import type { StoneRun } from '../mesh/roots/root-load.ts';
-import type { Spot } from '../world/roots/root-plan.ts';
-import { FINE_SKIN, SKIN_GIVES } from './shaders/fine-skin.wgsl.ts';
+import type { FineSkinLook } from '../techniques/index.ts';
 
 export interface PatchLevel {
   readonly pieces: number;
@@ -21,12 +18,18 @@ export interface Patches {
 
 export const PATCH_STEPS: GPUVertexBufferLayout = { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] };
 
-const LEVELS = FINE_SKIN.levels.map(({ pieces, settles }) => ({ pieces, within: settles[1] }));
+export interface SkinRun {
+  readonly centre: Vec3;
+  readonly radius: number;
+  readonly first: number;
+  readonly count: number;
+  readonly isLevel: boolean;
+}
 
-export function skinPatches(): Patches {
+export function skinPatches(look: Pick<FineSkinLook, 'levels'>): Patches {
   const steps: number[] = [];
   const triangles: number[] = [];
-  const levels = LEVELS.map(({ pieces, within }): PatchLevel => {
+  const levels = look.levels.map(({ pieces, settles: [, within] }): PatchLevel => {
     const [first, base] = [triangles.length, steps.length / 4];
     const placeOf = (row: number, column: number): number => base + (row * (row + 1)) / 2 + column;
     for (let row = 0; row <= pieces; row++) for (let column = 0; column <= row; column++) steps.push(pieces - row, row - column, column, pieces);
@@ -41,7 +44,7 @@ export function skinPatches(): Patches {
 
 export interface FineRun {
   readonly level: PatchLevel;
-  readonly run: StoneRun;
+  readonly run: SkinRun;
 }
 
 export interface RunsDrawn {
@@ -49,19 +52,19 @@ export interface RunsDrawn {
   readonly plain: readonly { readonly first: number; readonly count: number }[];
 }
 
-export type RunSight = (centre: Spot, radius: number) => boolean;
+export type RunSight = (centre: Vec3, radius: number) => boolean;
 
-export const runSight = (planes: readonly Plane[], worldOf: (spot: Spot) => Vec3, hides: HidesBall): RunSight =>
-  (centre, radius) => sphereTouches(planes, worldOf(centre), radius + SKIN_GIVES) && !hides(centre, radius + SKIN_GIVES);
+export const runSight = (planes: readonly Plane[], worldOf: (spot: Vec3) => Vec3, hides: (centre: Vec3, radius: number) => boolean, gives: number): RunSight =>
+  (centre, radius) => sphereTouches(planes, worldOf(centre), radius + gives) && !hides(centre, radius + gives);
 
-export function runsDrawn(levels: readonly PatchLevel[], runs: readonly StoneRun[], eye: Spot, isInSight: RunSight): RunsDrawn {
+export function runsDrawn(levels: readonly PatchLevel[], runs: readonly SkinRun[], eye: Vec3, isInSight: RunSight): RunsDrawn {
   const fine: FineRun[] = [];
   const plain: { first: number; count: number }[] = [];
   for (const run of runs) {
     const metres = distanceBetween(run.centre, eye) - run.radius;
     const level = run.isLevel ? undefined : levels.find(({ within }) => metres < within);
     if (level) {
-      if (isInSight(run.centre as Spot, run.radius)) fine.push({ level, run });
+      if (isInSight(run.centre, run.radius)) fine.push({ level, run });
       continue;
     }
     const before = plain.at(-1);
@@ -78,10 +81,10 @@ export interface FineSkin {
   readonly draw: (pass: GPURenderPassEncoder, fine: readonly FineRun[]) => number;
 }
 
-export function createFineSkin(device: GPUDevice): FineSkin {
+export function createFineSkin(device: GPUDevice, look: FineSkinLook): FineSkin {
   const label = 'fine skin';
   const layout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' as const } })) });
-  const { steps, triangles, levels } = skinPatches();
+  const { steps, triangles, levels } = skinPatches(look);
   const filled = (bytes: ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: Math.ceil(bytes.byteLength / 4) * 4, usage, mappedAtCreation: true });
     new Uint8Array(buffer.getMappedRange()).set(new Uint8Array(bytes.buffer));

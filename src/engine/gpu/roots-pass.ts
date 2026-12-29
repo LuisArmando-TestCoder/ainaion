@@ -34,6 +34,7 @@ import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { gritSampler } from './grit-bake.ts';
 import { createFineSkin, PATCH_STEPS, runsDrawn, runSight } from './fine-skin.ts';
+import { FINE_SKIN, SKIN_GIVES } from './shaders/fine-skin.wgsl.ts';
 import type { GiantWeather } from './giant-weather.ts';
 import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { LAWN_FROM_AFAR, lawnDrawn, type LawnSegments } from './lawn-stages.ts';
@@ -136,7 +137,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
-  const fineSkin = createFineSkin(device);
+  const fineSkin = createFineSkin(device, FINE_SKIN);
   const fineStone = renderPipeline(device, {
     label: 'fine stone',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, fineSkin.layout] }),
@@ -332,7 +333,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');
-      const isRunInSight = runSight(planes, space.worldOf, hides);
+      const isRunInSight = runSight(planes, space.worldOf, hides, SKIN_GIVES);
       const drawn = near.map(({ runs }) => runsDrawn(fineSkin.levels, runs, eye, isRunInSight));
       for (const { first, count } of drawn.flatMap(({ plain }) => plain)) {
         pass.drawIndexed(count, 1, first);

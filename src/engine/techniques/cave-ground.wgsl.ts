@@ -1,4 +1,5 @@
-/** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. It needs grit, grainSampler, gradientNoise3 and MOSS_WGSL. */
+/** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is and any rock elsewhere. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. `caveGroundWgsl` writes it for any other look and any other name of the grit. It needs that texture, its sampler, hash3 and MOSS_WGSL. */
+import type { SettingsLike } from '../math/settings-type.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
 
 export const CAVE_GROUND = {
@@ -21,13 +22,24 @@ export const CAVE_GROUND = {
   polish: { rock: 0.62, soil: 0.86, moss: 0.95, wet: 0.24, puddle: 0.09 },
 } as const;
 
-const G = CAVE_GROUND;
+type Ground = SettingsLike<typeof CAVE_GROUND>;
+
+export type CaveGroundLook = Omit<Ground, 'stones'> & { readonly stones: readonly Ground['stones'][number][] };
+
+export interface GritRead {
+  readonly grit: string;
+  readonly sampler: string;
+}
+
+const GRIT_READ: GritRead = { grit: 'grit', sampler: 'grainSampler' };
 const often = (metres: number): string => f(1 / metres);
 const range = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 
 const stonesIn = (cell: number, sizes: readonly [number, number], salt: number): string => `stoneIn(p, bend, ${f(cell)}, vec2f(${range(sizes)}), ${salt}u, `;
 
-export const CAVE_GROUND_WGSL = `
+const anyOf = (covers: readonly string[]): string => covers.reduce((most, one) => (most ? `max(${most}, ${one})` : one), '') || '0.0';
+
+export const caveGroundWgsl = (G: CaveGroundLook, { grit, sampler }: GritRead = GRIT_READ): string => `
 const ASLANT = mat3x3f(vec3f(0.8, 0.36, -0.48), vec3f(-0.6, 0.48, -0.64), vec3f(0.0, 0.8, 0.6));
 
 fn pixelOf(across: vec3f, down: vec3f) -> f32 {
@@ -40,7 +52,7 @@ fn gritAt(p: vec3f, often: vec3f, pixel: f32) -> vec4f {
   if (shown <= 0.0) {
     return vec4f(0.0);
   }
-  let found = textureSampleLevel(grit, grainSampler, p * often, log2(max(texels, 1e-3))) * shown;
+  let found = textureSampleLevel(${grit}, ${sampler}, p * often, log2(max(texels, 1e-3))) * shown;
   return vec4f(found.xyz * often, found.w);
 }
 
@@ -170,7 +182,7 @@ ${G.stones.map(({ cell, sizes, share, byWater }, which) => `  let stone${which} 
   let patches = gritAt(p, vec3f(${often(G.moss.patches)}), pixel).w;
   let near = 1.0 - smoothstep(0.004, 0.03, pixel);
   let grown = mossOver(p, smoothed.y, overWater, mossy - 0.1 * relief.wall + (0.6 + 0.6 * relief.wall) * patches + 0.1 * (cushion - 0.5) + 0.12 * hollow, near, ${vec3(G.moss.paint)});
-  let stoned = max(stone0.covers, stone1.covers) * settles;
+  let stoned = ${anyOf(G.stones.map((_, which) => `stone${which}.covers`))} * settles;
   let moss = grown.share * (1.0 - bed) * (1.0 - 0.45 * stoned) * smoothstep(-0.45, 0.1, smoothed.y);
   paint = mix(paint, grown.paint * (0.5 + 0.75 * cushion) * (1.0 + 0.7 * tufts.w), moss);
   leans = mix(leans, relief.leans + cushions.zyx * ${f(G.cushions.stands)} + tufts.xzy * ${f(G.tufts.stands)}, moss);
@@ -188,3 +200,5 @@ ${G.stones.map(({ cell, sizes, share, byWater }, which) => `  let stone${which} 
   return CaveGround(n, max(paint, vec3f(0.0)), tone, max(polish, min(length(slope) * 0.7, 0.55)), moss, max(wet, puddle), cushion, clamp(hollow, 0.0, 1.0), tufts.w + 0.8 * crumbs.w);
 }
 `;
+
+export const CAVE_GROUND_WGSL = caveGroundWgsl(CAVE_GROUND);

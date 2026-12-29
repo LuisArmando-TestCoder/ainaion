@@ -50,7 +50,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
+import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
@@ -365,9 +365,7 @@ struct SkinKnows {
   overWater: f32,
 }
 
-fn overWaterOf(wet: f32) -> f32 {
-  return ${f(OVER_WATER.dryFrom)} - ${f(OVER_WATER.span)} * wet + 40.0 * (1.0 - smoothstep(0.0, 0.1, wet));
-}
+${overWaterWgsl(OVER_WATER).trim()}
 
 fn skinKnows(packed: vec4f) -> SkinKnows {
   return SkinKnows(LightSeen(packed.x, packed.y), packed.z, overWaterOf(packed.w));

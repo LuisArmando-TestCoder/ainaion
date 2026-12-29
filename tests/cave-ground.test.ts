@@ -8,11 +8,12 @@ import { FINE_SKIN, FINE_SKIN_WGSL } from '../src/engine/gpu/shaders/fine-skin.w
 import { rootsAirWgsl, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { distanceBetween, dot, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { boulderAt, CAVE_BOULDERS, caveBoulders } from '../src/engine/mesh/roots/cave-boulders.ts';
+import { CAVE_BOULDERS } from '../src/engine/mesh/roots/cave-boulders.ts';
 import { withCavePlants } from '../src/engine/mesh/roots/cave-plants.ts';
-import { strewCavesPatiently } from '../src/engine/mesh/roots/cave-strewn.ts';
+import { caveBoulders, strewCavesPatiently } from '../src/engine/mesh/roots/cave-strewn.ts';
 import { lightSeen } from '../src/engine/mesh/roots/cave-sight.ts';
 import { withBenches, withStones } from '../src/engine/mesh/roots/room-bench.ts';
+import { brokenRock } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { SKIN_YIELDS, skinYields } from '../src/engine/mesh/roots/skin-yields.ts';
@@ -23,7 +24,7 @@ import { collisionsIn } from '../src/engine/world/placement-rules.ts';
 import { RIFT_FLOOR } from '../src/engine/world/roots/rift-floor.ts';
 import { layRootGround } from '../src/engine/world/roots/root-ground.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
-import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
+import { diceOf } from '../src/engine/world/dice.ts';
 import { LARGE } from './support/large-planet.ts';
 
 const plan = planRoots();
@@ -49,7 +50,7 @@ test('the mist under the earth is scattered by a hash, for a smooth formula of t
   assert.match(air.slice(from, air.indexOf('\n}\n', from)), /hash3\(bitcast<vec3i>\(direction\)/);
 });
 
-const PATCHES = skinPatches();
+const PATCHES = skinPatches(FINE_SKIN);
 const stepAt = (index: number): readonly number[] => [...PATCHES.steps.subarray(index * 4, index * 4 + 3)];
 
 test('a patch covers its triangle once, corner to corner', () => {
@@ -98,7 +99,7 @@ const HALL = flatFloor(-60, -185, 36, farFloor);
 test('a fallen rock is whole, round as a broken stone and sunk in the ground', () => {
   const dice = diceOf(5, 5);
   for (const size of [0.3, 1.4]) {
-    const { corners, normals, triangles } = boulderAt([0, 0, 0], size, dice);
+    const { corners, normals, triangles } = brokenRock(CAVE_BOULDERS, [0, 0, 0], size, dice);
     assert.equal(looseEdges(triangles, corners.length).length, 0);
     const middle = [0, 1, 2].map((axis) => corners.reduce((sum, corner) => sum + corner[axis]!, 0) / corners.length) as unknown as Vec3;
     assert.ok(corners.every((corner, index) => dot(sub(corner, middle), normals[index]!) > 0), 'a side looks inward');
@@ -108,7 +109,7 @@ test('a fallen rock is whole, round as a broken stone and sunk in the ground', (
 
 test('a rock sunk in the lowest floor is stood on, and the storeys above it stay where they are', () => {
   const floor = { ...flatFloor(-8, -8, 8, () => 0), parts: [{ first: 0, rank: 1, within: [{ min: [-99, -99, -99], max: [99, 99, 99] }] }] } as const;
-  const { corners, normals, triangles } = boulderAt([0.3, 0, 0.2], 1.2, diceOf(5, 5));
+  const { corners, normals, triangles } = brokenRock(CAVE_BOULDERS, [0.3, 0, 0.2], 1.2, diceOf(5, 5));
   const storeyed = withBenches(floor, [{ at: [0, 10, 0], faces: [0, 1], half: 4, deep: 4, tall: 1 }]);
   const skin = withStones(storeyed, [{ corners: Float32Array.from(corners.flat()), normals: Float32Array.from(normals.flat()), triangles: Uint32Array.from(triangles) }]);
   const ground = layRootGround(skin);

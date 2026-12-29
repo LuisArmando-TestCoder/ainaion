@@ -1,13 +1,11 @@
 /** @central The ferns and broad leaves of the rift floor and the deep caves. They are the plants of the jungle above, smaller, sown where day comes down or water keeps the ground damp, in stands that thin out into the dark. Each claims its own room among the fallen rocks and the other plants. They fill the same rows as the jungle, so one drawer draws both. */
-import { smoothstep } from '../../math/smoothstep.ts';
-import { gradientNoise3 } from '../../world/noise.ts';
+import { diceOf } from '../../world/dice.ts';
 import { JUNGLE, type JungleKind } from '../../world/roots/jungle.ts';
-import type { Candidate, Placed } from '../../world/placement-rules.ts';
-import type { RootPlan, Spot } from '../../world/roots/root-plan.ts';
-import { diceOf } from '../../world/sanctuary-plan.ts';
-import { caveSpots } from './cave-spots.ts';
+import type { Placed } from '../../world/placement-rules.ts';
+import type { Spot } from '../../world/roots/root-plan.ts';
+import type { Strewn } from '../strewn/mesh-spots.ts';
+import type { StandingPlant } from '../strewn/plant-stands.ts';
 import { JUNGLE_ROW_FLOATS, type Jungle, type JungleRun, LEVEL_GROUND } from './jungle-sown.ts';
-import type { RootSolid } from './root-mesh.ts';
 
 export type CavePlant = Extract<JungleKind, 'fern' | 'parasol' | 'funnel' | 'spike'>;
 
@@ -19,24 +17,12 @@ export const CAVE_PLANTS = {
     parasol: { perSquare: 0.06, level: 0.6, seed: 2213, sizes: [0.25, 0.6], stands: 0.4 },
     funnel: { perSquare: 0.025, level: 0.35, seed: 2221, sizes: [0.3, 0.6], stands: 0.7 },
     spike: { perSquare: 0.17, level: 0.45, seed: 2237, sizes: [0.35, 0.95], stands: 0.15 },
-  } satisfies Record<CavePlant, { readonly perSquare: number; readonly level: number; readonly seed: number; readonly sizes: readonly [number, number]; readonly stands: number }>,
+  } satisfies Record<CavePlant, Strewn & StandingPlant>,
 } as const;
 
 const P = CAVE_PLANTS;
 
 const isCavePlant = (kind: string): kind is CavePlant => kind in P.sown;
-
-export function* plantSpots(kind: CavePlant, plan: RootPlan, ground: RootSolid): Generator<Candidate> {
-  const { metres, from, to, noise } = P.stands;
-  const { sizes, stands, ...strewn } = P.sown[kind];
-  const dice = diceOf(strewn.seed, 5);
-  for (const { at, on } of caveSpots(plan, ground, strewn)) {
-    const stand = smoothstep(from, to, gradientNoise3(at[0] / metres, at[1] / metres, at[2] / metres, noise + strewn.seed));
-    const grows = Math.min(1, on.light + on.wet) * (1 - stands + stands * stand);
-    const size = (sizes[0] + (sizes[1] - sizes[0]) * dice()) * (0.6 + 0.4 * grows);
-    if (dice() <= grows) yield { spot: at, ground: on, size };
-  }
-}
 
 export function withCavePlants({ rows, runs, trunks }: Jungle, placed: readonly Placed[]): Jungle {
   const dice = diceOf(P.stands.noise, 9);

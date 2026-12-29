@@ -40,6 +40,7 @@ const layer = (files, allowed, message) => ({
 });
 
 const KNOWS_NO_LAND = { regex: String.raw`^(?!\./|\.\./(noise|dice|density/density)\.ts$|\.\./\.\./math/)`, message: 'The nets grow in any land, so they may know none. Take what this file needs from the recipe or from the Surroundings, and name the land in a file of its own such as world/roots/rift-nets.ts.' };
+const PLACES = ['planets', 'roots', 'cave', 'hotel', 'clues', 'towns', 'trails', 'density'];
 
 const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
 const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], NewExpression[callee.name='AudioContext']", message: 'All sound leaves through one limited stereo mix. Use createFinalMix or openEars in src/app/audio/final-mix.ts.' };
@@ -144,8 +145,9 @@ export default tseslint.config(
     rules: neverWritten(FULLY_OPEN),
   },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
-  layer(['src/engine/techniques/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app', 'planets'], 'A technique knows no planet: it imports only math and the noise and recipe types of world.'),
+  layer(['src/engine/techniques/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app', ...PLACES], 'A technique knows no planet: it imports only math and the noise and recipe types of world.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
+  layer(['src/engine/mesh/strewn/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app', ...PLACES], 'What is strewn knows no place: hand it its look and its Surroundings, so it can lie anywhere.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
   layer(['src/engine/gravity/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'rng', 'body', 'life', 'techniques'], 'How masses pull is pure math: engine/gravity imports only math, and world says which masses there are.'),
   layer(['src/engine/matter/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life'], 'Atoms and molecules are pure physics: engine/matter imports only math and rng.'),
