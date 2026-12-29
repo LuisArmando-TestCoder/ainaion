@@ -1,4 +1,4 @@
-/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
+/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. `scatters` is how much light each cloud hands on inside itself: soot none, while dust keeps enough on its far side to stay a little greyer than fresh snow. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -16,6 +16,7 @@ export const PLUME_LOOK = {
   jetCore: [7, 11, 14],
   streak: [0.7, 0.85, 1],
   vapour: [0.92, 0.96, 1],
+  scatters: { smoke: 0, dust: 0.25, steam: 0 },
   softMetres: 1.4,
   clearsEye: [0.8, 5],
 } as const;
@@ -88,7 +89,7 @@ fn softened(clip: vec4f, reach: f32) -> f32 {
   return clamp((behind - here) / reach, 0.0, 1.0);
 }
 
-fn cloudPuff(in: PuffOut, body: vec3f) -> vec4f {
+fn cloudPuff(in: PuffOut, body: vec3f, scatters: f32) -> vec4f {
   let r = length(in.at);
   let own = in.traits.z * 61.0;
   let seconds = frame.camera.w;
@@ -99,7 +100,7 @@ fn cloudPuff(in: PuffOut, body: vec3f) -> vec4f {
   let bulge = normalize(vec3f(in.at + torn * 0.45, sqrt(max(1.0 - r * r, 0.05))));
   let lit = clamp(0.5 + 0.5 * dot(bulge, in.toSun) - 0.25 * thick + 0.3 * torn, 0.03, 1.0);
   let through = pow(max(-in.toSun.z, 0.0), 6.0) * (1.0 - thick) * 1.4;
-  let color = body * (in.light * (lit * lit + through) + in.air * (0.7 + 0.3 * bulge.y));
+  let color = body * (in.light * (mix(lit * lit, 1.0, scatters) + through) + in.air * (0.7 + 0.3 * bulge.y));
   let hot = in.traits.y * in.traits.y;
   let inner = mix(${vec3(L.fire)}, ${vec3(L.fireCore)}, smoothstep(0.35, 0.95, in.traits.y) * thick) * hot * smoothstep(-0.2, 0.45, torn + thick - 0.35);
   return vec4f((color + inner) * cover, cover * (1.0 - 0.45 * hot));
@@ -136,13 +137,13 @@ fn jet(in: PuffOut) -> vec4f {
 fn puffFragment(in: PuffOut) -> @location(0) vec4f {
   let kind = in.kind;
   if (${isKind('smoke')}) {
-    return cloudPuff(in, ${vec3(L.smoke)});
+    return cloudPuff(in, ${vec3(L.smoke)}, ${f(L.scatters.smoke)});
   }
   if (${isKind('dust')}) {
-    return cloudPuff(in, in.dust);
+    return cloudPuff(in, in.dust, ${f(L.scatters.dust)});
   }
   if (${isKind('steam')}) {
-    return cloudPuff(in, ${vec3(L.steam)});
+    return cloudPuff(in, ${vec3(L.steam)}, ${f(L.scatters.steam)});
   }
   if (${isKind('fire')}) {
     return tongue(in);
