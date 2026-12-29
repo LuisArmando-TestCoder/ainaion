@@ -39,11 +39,13 @@ import type { Timbers } from './timbers.ts';
 import type { Caverns } from './caverns.ts';
 import { createBalancing, type Balancing } from './balancing.ts';
 import { type Bracing, createBracing } from './bracing.ts';
+import { keptOffWalls } from './body-room.ts';
 import { createBrushing } from './brushing.ts';
 import { createDodging, type Dodging } from './dodging.ts';
 import { createFending } from './fending.ts';
 import { createDescending, type Descending } from './descending.ts';
 import { createNearness } from './nearness.ts';
+import { createRailHands } from './rail-hands.ts';
 import { createTouching, type Touching } from './touching.ts';
 import { createYielding, type Yielding } from './yielding.ts';
 import { createGliding, type Gliding } from './gliding.ts';
@@ -293,7 +295,7 @@ const DRIP_RING = 0.65;
 const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } as const;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(land) ?? land;
@@ -446,7 +448,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
 
   const proppedOn = (): readonly Vec3[] => (['handL', 'handR'] as const).flatMap((limb) => {
     const touch = touching.held(limb);
-    return touch?.purpose === 'fend' ? [touch.at] : [];
+    return touch?.purpose === 'fend' || touch?.purpose === 'grip' ? [touch.at] : [];
   });
 
   const nearness = createNearness();
@@ -515,6 +517,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = timbers?.kept(result.state, bare) ?? result.state;
     walker = caverns?.kept?.(walker) ?? walker;
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
+    walker = isAble ? keptOffWalls(walker, underfoot(), seconds) : walker;
     walker = yielding.keptClear(walker, { ground: underfoot(), isAble }, seconds);
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);

@@ -5,7 +5,7 @@ import type { ArchPiece, BoxPiece, Piece, Place, Ring, TurnedPiece } from './air
 export const HALL_LOOK = {
   wall: 1.5,
   column: { radius: 1.7, sides: 24 },
-  rail: { tall: 1.15, every: 1.2, thick: 0.28, post: 0.55 },
+  rail: { tall: 1.15, every: 1.2, thick: 0.28, lip: 0.06, post: 0.55 },
   chandelier: { tiers: [[3.4, 0], [2.5, 1.9], [1.5, 3.6]], hangs: 17 },
   blossom: { size: 0.34 },
 } as const;
@@ -29,15 +29,15 @@ export function column([x, y, z]: Place, tall: number, radius: number, finish: '
 }
 
 export function railing([x, y, z]: Place, half: number, runs: 'ahead' | 'aside', finish: 'marble' | 'gilt' = 'marble'): Bay {
-  const { tall, every, thick, post } = L.rail;
+  const { tall, every, thick, lip, post } = L.rail;
   const spot = (along: number): Place => (runs === 'ahead' ? [x + along, y, z] : [x, y, z + along]);
   const turnedTo = (along: number, across: number): BoxPiece['half'] => (runs === 'ahead' ? [along, across] : [across, along]);
   const [ax, ay, az] = spot(0);
   const many = Math.max(2, Math.floor((2 * half) / every));
   const balusters = Array.from({ length: many - 1 }, (_, index) => soft(turned(spot(-half + ((index + 1) * 2 * half) / many), [[0.2, 0.18], [0.1, 0.3], [0.21, 0.5], [0.09, 0.82], [0.17, tall - 0.14]], finish, 'fine', 6)));
   return [
-    { ...box([ax, ay, az], turnedTo(half - 2 * post, thick), 0.18, 'marble', 'detail'), stops: tall },
-    soft(box([ax, ay + tall - 0.16, az], turnedTo(half - 2 * post, thick + 0.06), 0.16, 'marble')),
+    { ...box([ax, ay, az], turnedTo(half - 2 * post, thick), 0.18, 'marble', 'detail'), stops: tall, stopsWide: turnedTo(half - 2 * post, thick + lip) },
+    soft(box([ax, ay + tall - 0.16, az], turnedTo(half - 2 * post, thick + lip), 0.16, 'marble')),
     ...SIDES.map((side) => box(spot(side * (half - post)), [post, post], tall + 0.25, 'marble')),
     ...balusters,
   ];

@@ -515,6 +515,7 @@ import { FLOATING_LEANS } from '../engine/gpu/floating-book-drawer.ts';
 import { HELD_SEEN } from '../engine/gpu/held-book-pass.ts';
 import { BOOK_GRIPS } from '../engine/body/book-grip.ts';
 import {
+  BODY_ROOM,
   BOOK_ARMS,
   BOOK_CARRYING,
   BRACING,
@@ -528,6 +529,7 @@ import {
   PAGE_GATHERING,
   PAGE_TURNING,
   PURPOSES,
+  RAIL_HANDS,
   TIGHT_PLACES,
   TOUCHING,
   YIELDING,
@@ -1862,6 +1864,7 @@ export const SETTINGS = {
     BALANCE,
     BANK,
     BANK_MOTION,
+    BODY_ROOM,
     BRACING,
     BRUSHING,
     CAREFUL_DESCENT,
@@ -1899,6 +1902,7 @@ export const SETTINGS = {
     PARKOUR,
     PURPOSES,
     RAGDOLL,
+    RAIL_HANDS,
     SEMI_RIGID,
     SHIELD,
     SLIDE,

@@ -1,4 +1,4 @@
-/** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. `pressedArm` lays a palm on a wall and prefers an arm at ease to one at the ends of its range, and `clearedArm` keeps an arm that moves toward a wall on this side of it. */
+/** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. `pressedArm` lays a palm on a wall and prefers an arm at ease to one at the ends of its range, `laidArm` keeps an arm that lies over a `Brink` out of the edge under it, and `clearedArm` keeps an arm that moves toward a wall on this side of it. */
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { LIMB, type Limbs, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from './anatomy.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
@@ -27,6 +27,7 @@ export const REACHING_ARM = {
   steps: 12,
   nudge: 1e-4,
   damping: 1e-3,
+  brinkClear: 0.03,
   bold: 0.5,
   cares: { place: 60, line: 8, ease: 0.12, pivots: 1, clear: 120, facing: 5, strained: 4, raised: 40 },
   strainedFrom: { ahead: 0.65, out: 0.65, inward: 0.65, bend: 0.65, palmDown: 0.65, toPalm: 0.65, toThumb: 0.3 },
@@ -191,6 +192,11 @@ export interface Wall {
   readonly normal: Vec3;
 }
 
+export interface Brink {
+  readonly face: Wall;
+  readonly top: Wall;
+}
+
 export interface PalmPress {
   readonly palmAt: number;
   readonly at: Vec3;
@@ -209,9 +215,12 @@ export function reachedArm({ bar, ...search }: ArmReach): ArmTurns {
   });
 }
 
-export function laidArm({ lie, line = REACHING_ARM.cares.line, ...search }: ArmSearch & { readonly lie: HandLie; readonly line?: number }): ArmTurns {
-  const { place } = REACHING_ARM.cares;
-  return searchedArm(search, ({ wrist, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line)]);
+const metresOff = (point: Vec3, { at, normal }: Wall): number => dot(sub(point, at), normal);
+
+export function laidArm({ lie, brink, line = REACHING_ARM.cares.line, ...search }: ArmSearch & { readonly lie: HandLie; readonly brink?: Brink | undefined; readonly line?: number }): ArmTurns {
+  const { cares: { place, clear }, brinkClear } = REACHING_ARM;
+  const intoBrink = (point: Vec3): number => (brink ? clear * Math.max(0, brinkClear - Math.max(metresOff(point, brink.face), metresOff(point, brink.top))) : 0);
+  return searchedArm(search, ({ elbow, wrist, hand, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line), ...[elbow, wrist, hand].map(intoBrink)]);
 }
 
 const strainOf = (turns: ArmTurns): readonly number[] => ARM_TURNS.map((turn) => Math.max(0, turns[turn] / ARM_RANGE[turn][turns[turn] < 0 ? 0 : 1] - REACHING_ARM.strainedFrom[turn]));

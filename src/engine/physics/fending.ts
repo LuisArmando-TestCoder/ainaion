@@ -85,12 +85,18 @@ function sidesToward(met: Readonly<Record<Side, SurfacePoint | undefined>>, forw
   return met[side] ? [side] : [];
 }
 
+function lingering(by: Fender, feeling: Feeling, before: Fend | null): Fend | null {
+  if (!before || before.idle >= by.measures.staysFor) return null;
+  const planted = Object.fromEntries(Object.entries(before.planted).filter(([side, point]) => feeling.held(`hand${side as Side}`)?.purpose === 'fend' && isInReach(by, feeling, side as Side, point)));
+  return { ...before, planted, idle: before.idle + feeling.seconds };
+}
+
 function fendNext(by: Fender, feeling: Feeling, before: Fend | null): Fend | null {
-  const { walker, seconds } = feeling;
-  const { sees, staysFor, furtherIn, facing } = by.measures;
+  const { walker } = feeling;
+  const { sees, furtherIn, facing } = by.measures;
   const isPushing = walker.blocked && walker.speed >= 0;
   const isClosing = walker.speed > sees.slowest;
-  if (!isPushing && !isClosing) return before && before.idle < staysFor ? { ...before, idle: before.idle + seconds } : null;
+  if (!isPushing && !isClosing) return lingering(by, feeling, before);
   const reach = Math.min(sees.farthest, WALL_ROOM.ahead + (isPushing ? furtherIn : 0) + Math.max(0, walker.speed) * sees.within);
   const kept = (side: Side): SurfacePoint | undefined => {
     const was = before?.planted[side];
@@ -99,7 +105,7 @@ function fendNext(by: Fender, feeling: Feeling, before: Fend | null): Fend | nul
   const found = (side: Side): SurfacePoint | undefined => kept(side) ?? aheadOf(by, feeling, side, reach);
   const met = before ? { L: before.sides.includes('L') ? found('L') : undefined, R: before.sides.includes('R') ? found('R') : undefined } : { L: found('L'), R: found('R') };
   const sides = before?.sides ?? sidesToward(met, walker.forward, standingFrame(walker.position, walker.forward).right, facing.square);
-  if (sides.every((side) => met[side] === undefined)) return before && before.idle < staysFor ? { ...before, idle: before.idle + seconds } : null;
+  if (sides.every((side) => met[side] === undefined)) return lingering(by, feeling, before);
   const planted = Object.fromEntries(sides.flatMap((side) => (met[side] ? [[side, met[side]]] : [])));
   return { sides, planted, idle: 0 };
 }
