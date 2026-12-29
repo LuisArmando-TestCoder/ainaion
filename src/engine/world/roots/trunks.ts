@@ -2,7 +2,7 @@
 import { JUNGLE_LAND } from './jungle.ts';
 import type { Spot } from './root-plan.ts';
 
-export const TRUNKS = { square: 8, sinks: 2 } as const;
+export const TRUNKS = { square: 8, sinks: 2, closer: 1e-4 } as const;
 
 export interface Trunks {
   readonly holds: (at: Spot) => boolean;
@@ -10,7 +10,7 @@ export interface Trunks {
 }
 
 export function layTrunks(rows: Float32Array): Trunks {
-  const { square, sinks } = TRUNKS;
+  const { square, sinks, closer } = TRUNKS;
   let lowest = Infinity;
   const squares = new Map<string, (readonly [x: number, y: number, z: number, girth: number])[]>();
   for (let at = 0; at < rows.length; at += 4) {
@@ -31,6 +31,6 @@ export function layTrunks(rows: Float32Array): Trunks {
   };
   return {
     holds: (at) => around(at, () => true),
-    stops: (from, to) => around(to, (x, z) => Math.hypot(x - to[0], z - to[2]) < Math.hypot(x - from[0], z - from[2])),
+    stops: (from, to) => around(to, (x, z) => Math.hypot(x - to[0], z - to[2]) < Math.hypot(x - from[0], z - from[2]) - closer),
   };
 }

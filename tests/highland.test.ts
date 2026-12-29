@@ -4,7 +4,11 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
+import { FAR_TEMPLE, templePosts } from '../src/engine/world/roots/far-temple.ts';
+import { ROOT_STONE } from '../src/engine/world/roots/root-shape.ts';
+import { layTrunks } from '../src/engine/world/roots/trunks.ts';
 import { CAVE_SITE, greatFloor, layRootGround, passageAt, PLANET, RIFT, buildPlanet, isBehindLand, rootSpace, shapeRoots, solidAt, surfaceRadius, turnedToward, volunaAt, WORLD_SEED, WORMHOLE } from '../src/engine/world/index.ts';
+import { snapBetween } from './falling-body.ts';
 
 const shape = shapeRoots();
 const ground = layRootGround(hurried(skinRootsPatiently(shape)));
@@ -57,6 +61,48 @@ test('the being walks the great cave from the foot of the vine to the pass', () 
   const [passX, , end] = shape.plan.pass;
   const stations = Array.from({ length: Math.floor((end - foot) / 6) }, (_, index) => foot + 4 + index * 6).filter((z) => z < end - 3);
   walkAlong([...stations.map((z) => [passageAt(z).x, 0, z] as const), [passX, 0, end]], greatFloor(passageAt(foot + 4).x, foot + 4) + 1);
+});
+
+const furnished = createHighland(space);
+furnished.open(ground, layTrunks(new Float32Array(templePosts().flat())));
+const inFurnished = (at: Vec3, toward: Vec3) => createSimulation(land, at, toward, undefined, undefined, undefined, undefined, withHighland(noCaves, furnished));
+
+test('wherever the being has room in the caves, on its feet or in a jump, the ground is under it and never over it', () => {
+  const { min, max } = ROOT_STONE.bounds;
+  const [apart, tall, trough] = [5, 1.8, 0.5];
+  const roots = furnished.withRoots(land);
+  const lifted: string[] = [];
+  const isAir = (x: number, y: number, z: number): boolean => shape.stone(x, y, z) < 0;
+  let asked = 0;
+  for (let x = min[0] + 3; x < max[0]; x += apart) for (let z = min[2] + 3; z < max[2]; z += apart) for (const { top } of ground.storeys(x, z)) for (const jump of [0.05, 1]) {
+    if (top > 50 || ground.roofOver(x, z, top) < top + jump + tall || !isAir(x, top + jump + tall, z)) continue;
+    const at = space.worldOf([x, top + jump, z]);
+    furnished.attend(at);
+    const rise = roots.under(at).radius - length(at);
+    if (rise > trough) lifted.push(`${rise.toFixed(0)} m at ${[x, top, z].map((metres) => metres.toFixed(0)).join()}`);
+    asked += 1;
+  }
+  assert.ok(asked > 20_000, `only ${asked} places asked`);
+  assert.deepEqual(lifted, []);
+});
+
+test('whoever walks up to the small temple in the far caves arrives on foot, from every side of the mountain', () => {
+  const [middleX, middleZ] = FAR_TEMPLE.at;
+  const [starts, sides, tooFar] = [22, 12, 1];
+  for (let side = 0; side < sides; side++) {
+    const [x, z] = [middleX + starts * Math.cos((side / sides) * 2 * Math.PI), middleZ + starts * Math.sin((side / sides) * 2 * Math.PI)];
+    const start = space.worldOf([x, ground.topUnder(x, z, FAR_TEMPLE.floor, 0.6)!, z]);
+    const simulation = inFurnished(start, heading(middleX - x, middleZ - z, start));
+    for (let seconds = 0; seconds < 8; seconds += TICK) {
+      const before = simulation.walker();
+      const { position } = before;
+      const [atX, , atZ] = space.localOf(position);
+      const turn = Math.max(-1, Math.min(1, headingToward(simulation.walker(), heading(middleX - atX, middleZ - atZ, position)) * 2));
+      simulation.step({ forward: PACES.jog, turn, jump: seconds % 2 < 0.1 }, TICK);
+      const snap = snapBetween(before, simulation.walker());
+      assert.ok(snap < tooFar, `from side ${side} he is snapped ${snap.toFixed(0)} m away at ${atX.toFixed(0)}, ${atZ.toFixed(0)}`);
+    }
+  }
 });
 
 test('a fall into the deep is borne by the mist and ends gently on its floor', () => {

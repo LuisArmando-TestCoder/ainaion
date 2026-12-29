@@ -1,9 +1,16 @@
 import { massPulling, weightAt } from '../src/engine/gravity/index.ts';
-import { add, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { createSimulation, type FallAsk, type FallReading, type Ground, NO_FALL_ASK, type Simulation } from '../src/engine/physics/index.ts';
+import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { createSimulation, type FallAsk, type FallReading, type Ground, NO_FALL_ASK, type Simulation, type WalkerState } from '../src/engine/physics/index.ts';
 import { airDensityAt } from '../src/engine/world/index.ts';
 
 export const STEP = 1 / 60;
+type Moving = Pick<WalkerState, 'position' | 'speed' | 'fallSpeed'>;
+
+export function snapBetween(before: Moving, after: Moving, seconds = STEP): number {
+  const swiftest = (key: 'speed' | 'fallSpeed'): number => Math.max(Math.abs(before[key]), Math.abs(after[key]));
+  return distanceBetween(before.position, after.position) - Math.hypot(swiftest('speed'), swiftest('fallSpeed')) * seconds;
+}
+
 const RADIUS = 4600;
 export const BARE_WORLD = massPulling([0, 0, 0], RADIUS, 9.8);
 export const BARE_LAND: Ground = {

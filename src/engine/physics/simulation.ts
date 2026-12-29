@@ -47,6 +47,7 @@ import { createYielding, type Yielding } from './yielding.ts';
 import { createGliding, type Gliding } from './gliding.ts';
 import { type BookCarrying, type BookFound, createBookCarrying } from './book-carrying.ts';
 import type { Way } from './page-turning.ts';
+import { heldOutside, isInside } from './entering.ts';
 import { createFalling, type Falling, NO_FALL_ASK } from './falling.ts';
 import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
@@ -433,12 +434,27 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return ground.under(up).radius > land.under(up).radius ? ground : ashore;
   };
 
+  const attend = (being: WalkerState): void => {
+    timbers?.attend(being);
+    caverns?.attend(being.position);
+  };
+  const keptOutside = (before: WalkerState, after: WalkerState): WalkerState => {
+    if (after.ledge !== null || after.hold !== null) return after;
+    const isShut = (at: Vec3): boolean => {
+      attend({ ...after, position: at });
+      return isInside((spot) => ground.under(normalize(spot)).radius, at, length(before.position));
+    };
+    const position = heldOutside(before.position, after.position, isShut);
+    const stays = position === after.position || isShut(before.position) ? after : { ...after, position, speed: 0, blocked: true, ...(position === before.position ? { fallSpeed: 0 } : {}) };
+    attend(stays);
+    return stays;
+  };
+
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const cameFrom = walker;
     const strokesBefore = strokesOf(walker);
     if (comingAlongside !== null && goesFor === 'seat' && asksToMove(intent)) comingAlongside = null;
-    timbers?.attend(walker);
-    caverns?.attend(walker.position);
+    attend(walker);
     const storm = stormAt(stormHeart, walker.position);
     const stormHere = storm.share * (1 - shelter.shutAt(walker.position));
     const headwind = -stormHere * dot(storm.outward, walker.forward);
@@ -453,7 +469,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = caverns?.kept?.(walker) ?? walker;
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
     walker = yielding.keptClear(walker, { ground: underfoot(), isAble }, seconds);
-    timbers?.attend(walker);
+    walker = keptOutside(cameFrom, walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
     const floor = underfoot();
     const footing = footingAround(floor, walker);
@@ -535,8 +551,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'oars', level: ride.effort }], splashes };
   };
   const glide = ({ flyer = NO_ASK, jump = false }: WalkerIntent, seconds: number): Moved => {
-    timbers?.attend(walker);
-    caverns?.attend(walker.position);
+    attend(walker);
     const flown = gliding.fly(walker, jump ? { ...flyer, pitch: -1 } : flyer, wind.at(walker.position), ground, seconds);
     walker = flown.walker;
     posedSpeed = walker.speed;
@@ -554,8 +569,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'glider', level: flown.effort }], splashes: [] };
   };
   const plunge = ({ faller = NO_FALL_ASK }: WalkerIntent, seconds: number): Moved => {
-    timbers?.attend(walker);
-    caverns?.attend(walker.position);
+    attend(walker);
     const handles = opensOnceUpright || !gliding.isStowed();
     const fell = falling.fall(walker, { ...faller, stands: handles }, wind.at(walker.position), ground, seconds);
     walker = fell.walker;

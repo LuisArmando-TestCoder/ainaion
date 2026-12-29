@@ -15,6 +15,7 @@ import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { roomHolding } from '../src/engine/world/roots/rooms.ts';
 import { PLATEAU_BALL, RIFT_FRAME, SALAR } from '../src/engine/world/roots/salar.ts';
+import { snapBetween } from './falling-body.ts';
 
 const chord = chordIn(RIFT_FRAME);
 const OLD_CAVES_REACH = 3200;
@@ -62,11 +63,18 @@ test('the wood lies level and open round the far mouth, and the land has a hole 
   assert.equal(level.measure(400, at(CHORD_MOUTH.wood.level[1] + 5, 0), 0), 400);
 });
 
+test('the tunnel ends at its two mouths: the line it follows is no tunnel in the hall before it or in the sky behind it', () => {
+  const middle = { aside: 0, over: 0 };
+  for (const along of [CHORD.begins + 1, chord.metres / 2, chord.metres + CHORD.opensOver - 1]) assert.ok(chord.isAir(chord.worldOf({ ...middle, along })), `${along} m along`);
+  for (const along of [-120, -68, CHORD.begins - 1, chord.metres + CHORD.opensOver + 1, chord.metres + 200]) assert.ok(!chord.isAir(chord.worldOf({ ...middle, along })), `${along} m along`);
+});
+
 interface Ride {
   readonly seconds: number;
   readonly swiftest: number;
   readonly arrives: WalkerState;
   readonly strays: number;
+  readonly snaps: number;
   readonly isGrounded: boolean;
 }
 
@@ -80,7 +88,7 @@ function ride(isBack: boolean): Ride {
   const from = worldOf({ aside: 1, over: -5, along: isBack ? metres - 14 : 34 });
   highland.arrive(from);
   const standing = scale(normalize(from), ground.under(from).radius);
-  let ridden: Ride = { seconds: 0, swiftest: 0, arrives: { ...createWalker(from, isBack ? scale(way, -1) : way, base), position: standing }, strays: 0, isGrounded: true };
+  let ridden: Ride = { seconds: 0, swiftest: 0, arrives: { ...createWalker(from, isBack ? scale(way, -1) : way, base), position: standing }, strays: 0, snaps: 0, isGrounded: true };
   const isThere = (along: number): boolean => (isBack ? along < 22 : along > metres + 4);
   while (!isThere(spotOf(ridden.arrives.position).along) && ridden.seconds < 150) {
     highland.attend(ridden.arrives.position);
@@ -90,6 +98,7 @@ function ride(isBack: boolean): Ride {
       swiftest: Math.max(ridden.swiftest, next.speed),
       arrives: next,
       strays: Math.max(ridden.strays, Math.abs(spotOf(next.position).aside)),
+      snaps: Math.max(ridden.snaps, snapBetween(ridden.arrives, next)),
       isGrounded: ridden.isGrounded && next.grounded,
     };
   }
@@ -98,10 +107,11 @@ function ride(isBack: boolean): Ride {
 
 for (const isBack of [false, true]) {
   test(`whoever walks in slides through ${isBack ? 'back to the hall' : 'to the far wood'} and walks out`, () => {
-    const { seconds, swiftest, arrives, strays, isGrounded } = ride(isBack);
+    const { seconds, swiftest, arrives, strays, snaps, isGrounded } = ride(isBack);
     assert.ok(seconds < 120, `after ${seconds.toFixed(0)} s it is not through`);
     assert.ok(swiftest > 60 && swiftest < 200, `it went ${swiftest.toFixed(0)} m/s`);
     assert.ok(arrives.speed < 9 && isGrounded, 'it arrives on its feet at a walk');
+    assert.ok(snaps < 0.6, `one step carries it ${snaps.toFixed(1)} m farther than its speed`);
     assert.ok(strays < 6, `it strayed ${strays.toFixed(1)} m from the middle`);
   });
 }

@@ -8,6 +8,7 @@ export * from './cave-drips.ts';
 export * from './air-moves.ts';
 export * from './body-drag.ts';
 export * from './caverns.ts';
+export * from './entering.ts';
 export * from './falling.ts';
 export * from './free-fall.ts';
 export * from './highland.ts';

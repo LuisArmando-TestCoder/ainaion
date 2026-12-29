@@ -430,6 +430,7 @@ import { ROOTS } from '../engine/world/roots/root-plan.ts';
 import { ROOT_STONE } from '../engine/world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../engine/world/roots/root-space.ts';
 import { ROOTS_SHELTER } from '../engine/world/roots/root-view.ts';
+import { ENTERING } from '../engine/physics/entering.ts';
 import { HIGHLAND } from '../engine/physics/highland.ts';
 import { ROOT_MEADOW } from '../engine/gpu/root-meadow.ts';
 import { LEVEL_GROUND } from '../engine/gpu/terrain-pass.ts';
@@ -1731,6 +1732,7 @@ export const SETTINGS = {
     COMING_DOWN,
     COUNTERPOISE,
     CRACKS,
+    ENTERING,
     FEATS,
     FEELING,
     FENDING,

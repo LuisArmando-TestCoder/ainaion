@@ -116,7 +116,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const inChord = (direction: Vec3, standing: Vec3): number | undefined => {
     const level = length(standing);
     const way = space.chord.floorUnder(direction, level);
-    if (!way) return space.chord.isAir(standing) && level < radius ? level + wall : undefined;
+    if (!way) return space.chord.isAir(standing) && space.chord.isBeside(direction, level) && level < radius ? level + wall : undefined;
     const land = way.along > space.chord.metres / 2 ? (beyond?.(normalize(direction)) ?? Infinity) : Infinity;
     if (way.floor > land || (level > way.roof && way.roof < land)) return undefined;
     return level > way.floor - tall ? way.floor : undefined;
@@ -133,13 +133,13 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const top = ground?.topUnder(x, z, level, reachFor(direction, standing));
     const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
     const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
-    return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? RIFT.sunk : min[1]))) };
+    return { radius: Math.max(land, radius + (top ?? (z < 1.5 && level > -wall ? RIFT.sunk : min[1]))) };
   };
 
   const shareInChord = (from: Vec3, to: Vec3): number => {
     const steps = Math.max(1, Math.ceil(length(sub(to, from)) / lookStep));
     const { along: farthest } = space.chord.spotOf(to);
-    if (farthest < CHORD.begins) return 1;
+    if (farthest < CHORD.begins || farthest > space.chord.metres + CHORD.opensOver) return 1;
     const blocked = Array.from({ length: steps }, (_, step) => (step + 1) / steps).findIndex((share) => !space.chord.isAir(add(from, scale(sub(to, from), share))));
     return blocked < 0 ? 1 : blocked / steps;
   };

@@ -16,6 +16,7 @@ import { AIR } from '../world/air.ts';
 import type { Passage } from '../world/portal.ts';
 import { AIR_MOVES, type AirMoveName, alongMove, type Flow, flownClean, AIR_FLOW, moveFor, NO_FLOW, roundsFor, waited } from './air-moves.ts';
 import type { AirLoad } from './body-drag.ts';
+import { isInside } from './entering.ts';
 import { type FallingBody, heaviness, stepFreeFall, turnedApart, turnedPose, twistFrom, yieldingLimbs } from './free-fall.ts';
 import { gravityOf, type Ground, swimming, type WalkerState } from './walker.ts';
 
@@ -24,6 +25,7 @@ const DEGREE = Math.PI / 180;
 export const FREE_FALLING = {
   begins: { fallSpeed: 8, landsIn: 1.7, atOnce: { fallSpeed: 1.2, landsIn: 6 } },
   handsBack: 0.35,
+  steepestHill: 2,
   arms: { eases: 18, fastest: 9 },
   stands: 0.97,
   uprights: { from: 1.9, to: 1.1 },
@@ -162,6 +164,13 @@ const pitchOf = (turn: Quaternion, up: Vec3): number => Math.acos(clamped(dot(ro
 
 const floorUnder = (land: Ground, at: Vec3): number => Math.max(land.under(normalize(at)).radius, land.sea ?? -Infinity);
 
+function stoppedByCliff(before: FallingBody, after: FallingBody, land: Ground): FallingBody {
+  const up = normalize(before.at);
+  const feet = length(before.at) - FREE_FALLING.stands;
+  if (!isInside((at) => floorUnder(land, at), after.at, feet)) return after;
+  return { ...after, at: scale(up, length(after.at)), velocity: scale(up, dot(after.velocity, up)) };
+}
+
 function pitchAsked({ pitch, arrow }: FallAsk): number {
   const { flat, dives, brakes, arrow: headFirst } = FREE_FALLING.pitch;
   if (arrow) return headFirst;
@@ -287,32 +296,34 @@ export function createFalling(): Falling {
       const density = land.airAt?.(body.at) ?? AIR.atTheSea;
       const pull = gravityOf(land, body.at);
       const fallen = stepFreeFall(body, shape, before.shape, { turn: goal, spin }, { density, wind, pull: scale(up, -pull) }, seconds);
-      const { at, velocity } = fallen.body;
+      const flown = stoppedByCliff(body, fallen.body, land);
+      const { at, velocity } = flown;
       const nextUp = normalize(at);
       const above = length(at) - FREE_FALLING.stands - floorUnder(land, at);
       const ahead = length(at) - FREE_FALLING.stands - floorUnder(land, add(at, scale(velocity, Math.min(before.landsIn, FREE_FALLING.startsMoveWith))));
       const fallSpeed = -dot(velocity, nextUp);
       const quickening = (fallSpeed + dot(body.velocity, up)) / seconds;
-      const landsIn = timeToGround(Math.min(above, Math.max(ahead, above - 60)), fallSpeed, Math.max(0, quickening));
+      const across = tangentPart(velocity, nextUp);
+      const landsIn = timeToGround(ahead > 0 ? Math.min(above, Math.max(ahead, above - 60)) : above, fallSpeed, Math.max(0, quickening));
+      const closing = Math.max(fallSpeed, Math.min((before.above - above) / seconds, fallSpeed + length(across) * FREE_FALLING.steepestHill));
       const isDone = performing !== null && performing.turned >= performing.rounds;
       flow = waited(flow, seconds);
       if (performing) flow = { ...flow, since: Math.min(flow.since, AIR_FLOW.joinsWithin / 2) };
       if (isDone) flow = flownClean(flow, performing.name);
-      const hasArrived = landsIn < FREE_FALLING.handsBack || above <= 0 || land.isOpenAir?.(at) === false;
-      const across = tangentPart(velocity, nextUp);
+      const hasArrived = timeToGround(above, closing, Math.max(0, quickening)) < FREE_FALLING.handsBack || above <= 0 || land.isOpenAir?.(at) === false;
       const settled: WalkerState = {
         ...walker, position: standingUnder(at), forward: normalize(tangentPart(heading, nextUp)), speed: Math.max(0, dot(across, heading)), fallSpeed,
-        pitch: pitchOf(fallen.body.turn, nextUp), blocked: false, grounded: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 1, airJumps: 0, jumpHeld: true,
+        pitch: pitchOf(flown.turn, nextUp), blocked: false, grounded: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 1, airJumps: 0, jumpHeld: true,
         leap: { ...walker.leap, landsIn },
       };
-      const pose = turnedPose(shape, fallen.body.turn);
+      const pose = turnedPose(shape, flown.turn);
       const placed = Object.fromEntries(Object.entries(pose).map(([joint, place]) => [joint, add(place, at)])) as unknown as BodyPose;
       const opened = smoothstep(4, 30, length(velocity)) * (performing && shown === 'tuck' ? 0.2 : 1);
       state = hasArrived ? null : {
-        body: fallen.body, heading: settled.forward, pitch, bank, springs, shape, loads: fallen.loads, press: fallen.press, density, twist: fallen.twist, quickening, seconds: before.seconds + seconds, landsIn, above,
+        body: flown, heading: settled.forward, pitch, bank, springs, shape, loads: fallen.loads, press: fallen.press, density, twist: fallen.twist, quickening, seconds: before.seconds + seconds, landsIn, above,
         performing: isDone ? null : performing, isHeld: ask.performs, arms,
       };
-      return { pose: placed, hands: palmsHeld(blendedHands(EASY_HANDS, OPEN_HANDS, opened), held.palms, fallen.body.turn), walker: settled, hasArrived, effort: performing ? 0.55 : 0.18 };
+      return { pose: placed, hands: palmsHeld(blendedHands(EASY_HANDS, OPEN_HANDS, opened), held.palms, flown.turn), walker: settled, hasArrived, effort: performing ? 0.55 : 0.18 };
     },
     carry: (passage) => {
       if (!state) return;
