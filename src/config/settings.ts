@@ -398,6 +398,7 @@ import {
 import { RIVER_EARS } from '../engine/world/rivers/river-ears.ts';
 import { RIVER_LAND } from '../engine/world/rivers/river-land.ts';
 import { LEDGES } from '../engine/world/rivers/ledges.ts';
+import { COVERED } from '../engine/world/rivers/river-joins.ts';
 import { RIVERS } from '../engine/world/rivers/river-net.ts';
 import { JOINED_WAY } from '../engine/world/trails/joined-way.ts';
 import { CARVES } from '../engine/world/rivers/water-course.ts';
@@ -2239,6 +2240,7 @@ export const SETTINGS = {
     BRIDGE_LIMITS,
     BRIDGE_RULES,
     BUILT_GROUND,
+    COVERED,
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,

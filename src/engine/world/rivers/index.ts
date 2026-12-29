@@ -7,6 +7,7 @@ export * from './line-index.ts';
 export * from './open-water.ts';
 export * from './river-land.ts';
 export * from './river-net.ts';
+export * from './river-joins.ts';
 export * from './river-ears.ts';
 export * from './shore-look.ts';
 export * from './fall-banks.ts';

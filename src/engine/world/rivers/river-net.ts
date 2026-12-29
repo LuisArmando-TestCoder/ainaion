@@ -1,4 +1,4 @@
-/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another.
+/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. Last of all `river-joins.ts` makes one water of every two rivers that meet, as `joints` directs.
 
 This is the one simulator of running water, above ground and below it. `gatheredIn` then adds up the water: a river carries what its own spring gives, what seeps in along the way and all of every river that has joined it, and it is as wide and as deep as that takes. A river does not start as a river: it wells up as a rill that one can step over and gathers over `wells.over` metres. Its caller directs it and never places a river: a `manner` says how such rivers behave, `springs` where water comes out when it is not the highest ground, `restsAt` which water lies still and takes the river in, and `harder` where the water would rather not go. */
 import type { Loosened } from '../../math/loosened.ts';
@@ -8,6 +8,7 @@ import { gradientNoise3 } from '../noise.ts';
 import type { Flat } from '../woodland/stream.ts';
 import { type AntGround, ANTS, antsFindPatiently, type Troop } from './ants.ts';
 import { netOver, type NetPlan } from './country.ts';
+import { joinedIn, jointsOf } from './river-joins.ts';
 
 export const RIVERS = {
   most: 4,
@@ -29,6 +30,7 @@ export const RIVERS = {
   cuts: 0.55,
   channel: { deep: 8, metres: 330, opens: [-0.3, 0.05], startsAfter: [60, 220], endsBefore: [60, 260] },
   meets: { still: 0.02, river: 0.35, over: 0, beyond: 1e3 },
+  joints: { slants: 1, bendsOver: 32, enters: [0.8, 0.6], slopes: 0.05, steepens: 0.0025, narrows: 0.75, widens: 0.8, before: 2.5, after: 70 },
   gathers: { joins: 0, perMetre: 0, widens: 0.5, deepens: 0.36, over: 3 },
   mouth: { over: 60, widens: 1.8, deep: 0.12, leavesOver: 48, joinsOver: 8, calms: 0, speed: 0.35 },
   falls: { from: 3, tallest: [8, 26], rarer: 1, spreads: 0.4, within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 7.5 }, hops: 0, rapidFrom: 0.05, rapidFull: 0.2 },
@@ -276,15 +278,12 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
     falls.push(...found.falls);
     yield;
   }
-  return gatheredIn({ lines, falls }, R, lines.map(([first]) => carries(first!.at)));
+  return joinedIn(gatheredIn({ lines, falls }, R, lines.map(([first]) => carries(first!.at))), R);
 }
 
 export function gatheredIn({ lines, falls }: RiverNet, { gathers: { joins, perMetre, widens, deepens, over }, pointMetres }: RiverManner = RIVERS, carries: readonly number[] = []): RiverNet {
   if (joins === 0 && perMetre === 0) return { lines, falls };
-  const joinsAt = lines.map((line, river) => {
-    const end = line.at(-1)!;
-    return lines.slice(0, river).flatMap((other, into) => other.map((point, index) => ({ into, index, metres: apart(point.at, end.at) }))).reduce<{ readonly into: number; readonly index: number; readonly metres: number } | undefined>((best, one) => (one.metres < (best?.metres ?? pointMetres * 1.5) ? one : best), undefined);
-  });
+  const joinsAt = jointsOf(lines, pointMetres * 1.5);
   const carried: number[][] = lines.map(() => []);
   for (let river = lines.length - 1; river >= 0; river--) {
     let gathered = carries[river] ?? 1;

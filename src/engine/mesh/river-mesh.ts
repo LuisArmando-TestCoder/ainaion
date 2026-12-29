@@ -1,14 +1,14 @@
-/** @central Every water that runs, and the lakes it rests in, as strips of triangles, cut into pieces so that only what is in view is drawn. A `WaterStage` says how a place of the net becomes a point and which way is up there, so the open land and the caves share one body. A section lies level across the stream; between two points of the net the sections follow a smooth curve, `finer` times as many as the net has, so no bend shows a corner. At its spring the water ends in a half circle, as its bed does. Where a river leaps, several sheets fall one behind the other along arcs that land where the net says, a little clear of the rock, and each bulges toward the one who looks: together they are a body of water and no ribbon. On steep rock (`hops`) it slides over the ledges of the ground instead, in lanes that lie one before the other. Water that drips from a roof is a thread with the sheet THREAD_SHEET, turned toward whoever looks. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, how many metres it has fallen, how far it has already run out where the river ends, and which sheet it belongs to. A lake is a net of squares whose corners know how far the shore is instead, and it carries the sheet STILL_SHEET. */
+/** @central Every water that runs, and the lakes it rests in, as strips of triangles, cut into pieces so that only what is in view is drawn. A `WaterStage` says how a place of the net becomes a point and which way is up there, so the open land and the caves share one body. A section lies level across the stream; between two points of the net the sections follow a smooth curve, `finer` times as many as the net has, so no bend shows a corner. At its spring the water ends in a half circle, as its bed does. Where a river leaps, several sheets fall one behind the other along arcs that land where the net says, a little clear of the rock, and each bulges toward the one who looks: together they are a body of water and no ribbon. On steep rock (`hops`) it slides over the ledges of the ground instead, in lanes that lie one before the other. Water that drips from a roof is a thread with the sheet THREAD_SHEET, turned toward whoever looks. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, how many metres it has fallen, how far it has already run out where the river ends or how well another river covers it already, and which sheet it belongs to. A lake is a net of squares whose corners know how far the shore is instead, and it carries the sheet STILL_SHEET. */
 import { GRAVITY } from '../gravity/pull.ts';
 import { add, cross, length, normalize, scale, sub, type Vec3, distanceBetween } from '../math/vec3.ts';
-import { boxRound, directionIn, keyOf, type Ledge, ledgesOf } from '../world/rivers/index.ts';
+import { boxRound, coveredBy, directionIn, type Joint, jointsOf, keyOf, type Ledge, ledgesOf, type OtherWater } from '../world/rivers/index.ts';
 import { WATERFALL_LOOK } from '../techniques/falling-water.wgsl.ts';
 import type { RiverLand, RiverNet, StillWater, Trickle } from '../world/rivers/index.ts';
 
 export const RIVER_MESH = {
   wellsOver: 8,
   behindFall: 1.1,
-  across: 12, over: 1.3, piece: 40, finer: 2, finestFrom: 0.15, finest: 6, fallSteps: 14, clearOfRock: 0.7, gravity: GRAVITY, floats: 14,
+  across: 12, over: 1.3, piece: 40, finer: 2, meetsBeside: 10, finestFrom: 0.15, finest: 6, fallSteps: 14, clearOfRock: 0.7, gravity: GRAVITY, floats: 14,
   sheets: [{ ahead: 0, wide: 1.12 }, { ahead: 0.45, wide: 0.92 }, { ahead: 0.95, wide: 0.66 }],
   brink: { bows: 0.18, tears: [0.13, 0.08], waves: [3.1, 7.3], notches: 0.1, before: 0.4 },
   bulges: 0.3, sprays: 0.013, spring: [1, 0.92, 0.75, 0.5, 0.25],
@@ -77,6 +77,7 @@ interface Section {
 
 interface Strip {
   readonly sheet: number;
+  readonly under?: readonly OtherWater[] | undefined;
   readonly sections: readonly Section[];
 }
 
@@ -163,7 +164,7 @@ function curved(line: Line): Line {
     const [last, next] = [line[index - 1], line[index + 2]];
     const before = last && !isLeap(last, from) ? last : from;
     const after = next && !isLeap(to, next) ? next : to;
-    const pieces = from.level - to.level > M.finestFrom ? M.finest : M.finer;
+    const pieces = from.level - to.level > M.finestFrom || to.leaves > 0 ? M.finest : M.finer;
     const between = Array.from({ length: pieces - 1 }, (_, step): Line[number] => {
       const share = (step + 1) / pieces;
       const mixed = (of: (point: Line[number]) => number): number => of(from) + (of(to) - of(from)) * share;
@@ -174,7 +175,7 @@ function curved(line: Line): Line {
   });
 }
 
-function stripsOf(net: Line, { place, upAt }: WaterStage, hops: number): readonly Strip[] {
+function stripsOf(net: Line, { place, upAt }: WaterStage, hops: number, under: readonly OtherWater[] | undefined): readonly Strip[] {
   const line = curved(net);
   const places = line.map(({ at: [x, z], level }) => place(x, level, z));
   let metres = 0;
@@ -183,7 +184,7 @@ function stripsOf(net: Line, { place, upAt }: WaterStage, hops: number): readonl
     const up = upAt(places[index]!);
     const before = line[index - 1];
     if (before) metres += Math.hypot(point.at[0] - before.at[0], point.at[1] - before.at[1]) + (isLeap(before, point) ? before.level - point.level : 0);
-    return { at: places[index]!, along: normalize(cross(cross(up, along), up)), half: point.half, metres, speed: point.speed, white: point.white, deep: point.deep, fallen: 0, leaves: Math.max(point.leaves, line[0]!.white > 0.5 ? 0 : 1 - metres / (RIVER_MESH.wellsOver * line[0]!.half)), bulge: 0, own: keyOf(point.at), brinks: 0 };
+    return { at: places[index]!, along: normalize(cross(cross(up, along), up)), half: point.half, metres, speed: point.speed, white: point.white, deep: point.deep, fallen: 0, leaves: Math.max(under ? 0 : point.leaves, line[0]!.white > 0.5 ? 0 : 1 - metres / (RIVER_MESH.wellsOver * line[0]!.half)), bulge: 0, own: keyOf(point.at), brinks: 0 };
   });
   const lips = line.flatMap((point, index) => (isLeap(point, line[index + 1]) ? [index] : []));
   for (const lip of line.at(-1)!.leaves < 1 ? [...lips, line.length - 1] : lips) {
@@ -192,7 +193,7 @@ function stripsOf(net: Line, { place, upAt }: WaterStage, hops: number): readonl
     sections[lip] = { ...sections[lip]!, brinks: 1 };
   }
   const starts = [0, ...lips.map((lip) => lip + 1)];
-  const reaches = starts.map((start, reach): Strip => ({ sheet: 0, sections: [...roundedHead(sections[start]!, reach === 0 ? Infinity : M.behindFall), ...sections.slice(start, (lips[reach] ?? line.length - 1) + 1)] }));
+  const reaches = starts.map((start, reach): Strip => ({ sheet: 0, under, sections: [...roundedHead(sections[start]!, reach === 0 ? Infinity : M.behindFall), ...sections.slice(start, (lips[reach] ?? line.length - 1) + 1)] }));
   const falls = lips.flatMap((lip) => {
     const [top, foot] = [line[lip]!, line[lip + 1]!];
     if (hops > 0) return cascadeOver(sections[lip]!, places[lip + 1]!, upAt(places[lip]!), (drop) => ledgesOf(drop, hops, keyOf(top.at)));
@@ -222,7 +223,7 @@ interface Writing {
   readonly pieces: RiverPiece[];
 }
 
-function writeStrip({ sheet, sections }: Strip, { upAt }: WaterStage, { corners, triangles, pieces }: Writing): void {
+function writeStrip({ sheet, sections, under }: Strip, { upAt }: WaterStage, { corners, triangles, pieces }: Writing): void {
   const wide = M.across + 1;
   for (let start = 0; start < sections.length - 1; start += M.piece) {
     const held = sections.slice(start, start + M.piece + 1);
@@ -235,7 +236,8 @@ function writeStrip({ sheet, sections }: Strip, { upAt }: WaterStage, { corners,
       for (let column = 0; column < wide; column++) {
         const across = ((2 * column) / M.across - 1) * M.over;
         const { ahead, down } = brinkAt(section, across);
-        corners.push(...add(at, add(scale(aside, across * half), add(scale(along, bulge * (1 - across ** 2) + ahead), scale(up, -down)))), across * half, ...along, metres, speed, white, fallen > 0 ? -fallen : deep, half, leaves, sheet);
+        const lies = add(at, add(scale(aside, across * half), add(scale(along, bulge * (1 - across ** 2) + ahead), scale(up, -down))));
+        corners.push(...lies, across * half, ...along, metres, speed, white, fallen > 0 ? -fallen : deep, half, under ? Math.max(leaves, coveredBy(under, lies)) : leaves, sheet);
         if (row === 0 || column === 0) continue;
         const corner = base + row * wide + column;
         triangles.push(corner - wide - 1, corner - wide, corner, corner - wide - 1, corner, corner - 1);
@@ -272,10 +274,14 @@ function writeStill({ level, deep, shelves, speed, past, box: { min, max } }: St
   }
 }
 
+const watersBeside = (lines: Waters['lines'], { into, index }: Joint, { place }: WaterStage): readonly OtherWater[] =>
+  lines[into]!.slice(Math.max(0, index - M.meetsBeside), index + M.meetsBeside + 1).map(({ at: [x, z], level, half }) => ({ at: place(x, level, z), half }));
+
 export function waterBody({ lines, trickles = [], stills = [], hops = 0 }: Waters, stage: WaterStage): RiverBody {
   const writing: Writing = { corners: [], triangles: [], pieces: [] };
   stills.forEach((still) => writeStill(still, stage, writing));
-  [...lines.flatMap((line) => stripsOf(line, stage, hops)), ...trickles.flatMap((trickle) => trickled(trickle, stage))].forEach((strip) => writeStrip(strip, stage, writing));
+  const joints = jointsOf(lines);
+  [...lines.flatMap((line, river) => stripsOf(line, stage, hops, joints[river] && watersBeside(lines, joints[river], stage))), ...trickles.flatMap((trickle) => trickled(trickle, stage))].forEach((strip) => writeStrip(strip, stage, writing));
   return { corners: new Float32Array(writing.corners), triangles: new Uint32Array(writing.triangles), pieces: writing.pieces };
 }
 

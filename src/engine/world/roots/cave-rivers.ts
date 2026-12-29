@@ -45,6 +45,7 @@ export const BROOKS = {
   cuts: 0.45,
   channel: { deep: 0, metres: 330, opens: [1, 2], startsAfter: [60, 220], endsBefore: [60, 260] },
   meets: { still: 0.012, river: 0.35, over: 60, beyond: 1.5 },
+  joints: { slants: 0.7, bendsOver: 10, enters: [0.8, 0.6], slopes: 0.06, steepens: 0.025, narrows: 0.75, widens: 0.35, before: 2.5, after: 18 },
   gathers: { joins: 1, perMetre: 0.02, widens: 0.5, deepens: 0.18, over: 3 },
   mouth: { over: 30, widens: 0.5, deep: 0.6, leavesOver: 9, joinsOver: 5, calms: 1, speed: 0.1 },
   falls: { from: 1.4, tallest: [1.5, 20], rarer: 1.9, spreads: 0.15, within: 5, goesOn: 0.3, leaps: { least: 0.8, perMetre: 0.75, most: 6 }, hops: BROOK_BANKS.hop, rapidFrom: 0.04, rapidFull: 0.25 },
