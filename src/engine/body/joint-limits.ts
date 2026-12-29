@@ -249,3 +249,7 @@ function centredOnRest(spec: LimitSpec): JointLimit {
 }
 
 export const JOINT_LIMITS: readonly JointLimit[] = LIMIT_SPECS.map(centredOnRest);
+
+export const ANKLES = Object.fromEntries(
+  SIDES.map((side) => [side, JOINT_LIMITS.find((limit): limit is HingeLimit => limit.kind === 'hinge' && limit.pivot === `ankle${side}`)!]),
+) as Readonly<Record<Side, HingeLimit>>;

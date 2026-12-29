@@ -104,7 +104,7 @@ test('what counts as a wall is told from where he stands, and in the air from th
   const position = scaledTo(ORIGIN, ground);
   const above = position.map((part) => part * (1 + 1 / length(position))) as unknown as Vec3;
   for (const state of [{ position, grounded: true, blocked: false }, { position: above, grounded: false, blocked: false }]) {
-    const { isWall } = roomAround(ground, state);
+    const { isWall } = roomAround(ground, { ...state, forward: EAST });
     assert.equal(isWall(ORIGIN, length(position) + STEP_UP - 0.05), false);
     assert.equal(isWall(ORIGIN, length(position) + STEP_UP + 0.05), true);
   }
@@ -114,6 +114,6 @@ test('once something stops him, his feet no longer reach for the top of it', () 
   const ground = shapedTerrain(cliff(STEP_UP_WHEN_BLOCKED - 0.05, STEP_UP_WHEN_BLOCKED + 0.05));
   const position = scaledTo(ORIGIN, ground);
   const rise = STEP_UP_WHEN_BLOCKED + 0.05;
-  assert.equal(roomAround(ground, { position, grounded: true, blocked: false }).isWall(ORIGIN, length(position) + rise), false);
-  assert.equal(roomAround(ground, { position, grounded: true, blocked: true }).isWall(ORIGIN, length(position) + rise), true);
+  assert.equal(roomAround(ground, { position, forward: EAST, grounded: true, blocked: false }).isWall(ORIGIN, length(position) + rise), false);
+  assert.equal(roomAround(ground, { position, forward: EAST, grounded: true, blocked: true }).isWall(ORIGIN, length(position) + rise), true);
 });

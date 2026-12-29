@@ -19,6 +19,7 @@ import { EAST, type Local, ORIGIN, shapedTerrain } from './support/terrains.ts';
 const TICK = 1 / 60;
 const TICKS = 360;
 const SETTLED = 100;
+const TURNED_SIDE_ON = 200;
 const FROM_THE_START = 3;
 const DEGREE = Math.PI / 180;
 const MOST = { strays: 0.002, misses: 0.1, meanMiss: 0.07, handMoves: 0.13, sinks: 0.06, shakes: 2, beyondRange: 1, wrung: 0.45, sideways: 20, cutsThrough: 0.08, lookups: 320 } as const;
@@ -37,6 +38,7 @@ interface Ground {
   readonly shape: Shape;
   readonly braces: readonly Side[];
   readonly bracesWalking: boolean;
+  readonly settled?: number;
 }
 
 const GROUNDS: Readonly<Record<string, Ground>> = {
@@ -44,7 +46,7 @@ const GROUNDS: Readonly<Record<string, Ground>> = {
   'a slope of 50 degrees': { shape: acrossSlope(50), braces: ['R'], bracesWalking: true },
   'a slope that falls to the other side': { shape: ({ north }) => -north * Math.tan(48 * DEGREE), braces: ['L'], bracesWalking: true },
   'a slope under a cliff': { shape: ({ north }) => (north > 0.45 ? 6 : north * Math.tan(30 * DEGREE)), braces: ['R'], bracesWalking: false },
-  'a steep way down beside a cliff': { shape: ({ east, north }) => -east * 0.84 + (north < -0.45 ? 5 : 0), braces: ['L'], bracesWalking: false },
+  'a steep way down beside a cliff': { shape: ({ east, north }) => -east * 0.84 + (north < -0.45 ? 5 : 0), braces: ['L'], bracesWalking: false, settled: TURNED_SIDE_ON },
   'uneven steep ground': { shape: ({ east, north }) => north * 0.9 + 0.15 * Math.sin(east * 3) + 0.1 * Math.sin(north * 5 + east * 7), braces: ['R'], bracesWalking: true },
   'a narrow way between walls': { shape: between(0.75), braces: ['L', 'R'], bracesWalking: false },
   'a way hardly wider than the shoulders': { shape: between(0.6), braces: ['L', 'R'], bracesWalking: false },
@@ -119,13 +121,13 @@ function shakesOf(film: readonly Frame[], side: Side): number {
   })).length;
 }
 
-for (const [name, { shape, braces, bracesWalking }] of Object.entries(GROUNDS)) {
+for (const [name, { shape, braces, bracesWalking, settled = SETTLED }] of Object.entries(GROUNDS)) {
   const standing = filmed(shape, 0);
   const walking = filmed(shape, PACES.walk);
 
   test(`standing on ${name}, ${braces.length === 0 ? 'no hand is asked for' : 'the right hand is out and stays where it is'}`, () => {
     SIDES.forEach((side) => {
-      const touches = standing.slice(SETTLED).map((frame) => bearing(frame, side));
+      const touches = standing.slice(settled).map((frame) => bearing(frame, side));
       if (!braces.includes(side)) return assert.ok(touches.every((touch) => touch === null), `the ${side} hand went out`);
       assert.ok(touches.every((touch) => touch !== null), `the ${side} hand let go`);
       const places = touches.flatMap((touch) => (touch ? [touch] : []));
@@ -166,8 +168,8 @@ for (const [name, { shape, braces, bracesWalking }] of Object.entries(GROUNDS)) 
       const elbowOut = toLocal(frameOf(frame.body, 'chest'), sub(frame.body[`elbow${side}`], frame.body.chest))[0] * sideSign(side);
       assert.ok(elbowOut > 0, `the ${side} elbow crosses the body`);
     }));
-    standing.slice(SETTLED).forEach((frame) => braces.forEach((side) => assert.ok(wrungBy(frame, side) < MOST.wrung, `the ${side} arm is wrung by ${wrungBy(frame, side).toFixed(2)}`)));
-    standing.slice(SETTLED).forEach(({ body, hands }) => braces.forEach((side) => {
+    standing.slice(settled).forEach((frame) => braces.forEach((side) => assert.ok(wrungBy(frame, side) < MOST.wrung, `the ${side} arm is wrung by ${wrungBy(frame, side).toFixed(2)}`)));
+    standing.slice(settled).forEach(({ body, hands }) => braces.forEach((side) => {
       const sideways = Math.abs(armTurns(body, side, hands[side].palm).toThumb) * (180 / Math.PI);
       assert.ok(sideways < MOST.sideways, `the ${side} wrist is bent ${sideways.toFixed(0)} degrees sideways`);
     }));

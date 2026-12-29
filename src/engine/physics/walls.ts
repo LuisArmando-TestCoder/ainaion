@@ -1,9 +1,9 @@
-/** @central Which surfaces a limb may use. Ground no more than a step above where the being stands is something to stand on, and a foot may reach for it. Anything higher is a wall: a limb inside it goes back out the way it came in, toward the being, and is never lifted onto its top. The height is measured from the being and not from the limb, so a limb beside a wall cannot change its mind from one frame to the next. In the air it is measured from the ground below the being. */
+/** @central Which surfaces a limb may use. Ground no more than a step above where the being stands is something to stand on, and a foot may reach for it. Anything higher is a wall, unless it lies behind him and the ground rises to it evenly, for then it is the hill he comes down: a limb inside it goes back out the way it came in, toward the being, and is never lifted onto its top. The height is measured from the being and not from the limb, so a limb beside a wall cannot change its mind from one frame to the next. In the air it is measured from the ground below the being. */
 import { JOINTS, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { withWristMoved } from '../body/pose-blend.ts';
 import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { withAnkleMoved } from './step-ride.ts';
-import { highestStepFor, isWallFrom, type Ground, type WalkerState } from './walker.ts';
+import { type Ground, wallsAround, type WalkerState } from './walker.ts';
 
 export const WALLS = { retreatBy: 0.06, halvings: 6, shallow: 0.02, farthestCounts: 3 } as const;
 
@@ -22,10 +22,10 @@ export interface PlacedLimb {
 
 export type Place = (point: Vec3) => PlacedLimb;
 
-export function roomAround(ground: Ground, walker: Pick<WalkerState, 'position' | 'grounded' | 'blocked'>): Room {
+export function roomAround(ground: Ground, walker: Pick<WalkerState, 'position' | 'forward' | 'grounded' | 'blocked'>): Room {
   const { position, grounded } = walker;
   const standing = grounded ? length(position) : ground.under(normalize(position)).radius;
-  return { ground, middle: position, isWall: isWallFrom(ground, standing + highestStepFor(walker)) };
+  return { ground, middle: position, isWall: wallsAround(ground, walker, standing) };
 }
 
 export const placedOn = (ground: Ground): Place => (point) => {

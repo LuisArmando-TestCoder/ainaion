@@ -13,6 +13,7 @@ export * from './falling.ts';
 export * from './free-fall.ts';
 export * from './highland.ts';
 export * from './bracing.ts';
+export * from './descending.ts';
 export * from './brushing.ts';
 export * from './dodging.ts';
 export * from './fending.ts';

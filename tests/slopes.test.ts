@@ -13,6 +13,7 @@ const DEGREE = Math.PI / 180;
 const SETTLE_STEPS = 240;
 const MEASURED_STEPS = 240;
 const SLOPES = [-30, -20, -10, 0, 10, 20, 30] as const;
+const MOST_ARCHED_BACK = 6;
 const SLOWEST_CLIMB_CADENCE = 0.7;
 const LARGEST_LEAN_STEP = 0.8;
 const BALANCE_MARGIN = 0.12;
@@ -49,9 +50,14 @@ function steadyWalk(ground: Ground, forward: number): Walk {
   return { pitch, speed: Math.abs(simulation.walker().speed), cadence: cycles / (MEASURED_STEPS * STEP) };
 }
 
-test('the trunk leans further forward the steeper the climb and further back the steeper the descent', () => {
+test('the trunk leans further forward the steeper the climb, and on a descent it stays over the feet instead of arching back', () => {
   const pitches = SLOPES.map((degrees) => steadyWalk(eastward(degrees), 1).pitch);
-  pitches.slice(1).forEach((pitch, index) => assert.ok(pitch > pitches[index]! + 1, `lean at ${SLOPES[index + 1]} degrees is ${pitch.toFixed(1)}, at ${SLOPES[index]} degrees ${pitches[index]!.toFixed(1)}`));
+  const level = pitches[SLOPES.indexOf(0)]!;
+  SLOPES.forEach((degrees, index) => {
+    const pitch = pitches[index]!;
+    if (degrees > 0) assert.ok(pitch > pitches[index - 1]! + 1, `lean at ${degrees} degrees is ${pitch.toFixed(1)}, at ${SLOPES[index - 1]} degrees ${pitches[index - 1]!.toFixed(1)}`);
+    else assert.ok(pitch > level - MOST_ARCHED_BACK && pitch < level + 1, `lean at ${degrees} degrees is ${pitch.toFixed(1)}, on the level ${level.toFixed(1)}`);
+  });
 });
 
 test('walking backward up a hill leans toward the hill, never away from it', () => {

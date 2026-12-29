@@ -4,7 +4,7 @@ import { GAIT, phaseRate } from '../anim/gait.ts';
 import { SWIM } from '../anim/swim.ts';
 import { AIRBORNE, type Feat } from '../anim/acrobatics.ts';
 import type { LandingKind } from '../anim/landings.ts';
-import { add, cross, dot, length, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { armsBesideWall, asksSecond, centreOf, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
 import { caught, HANG, isWithinReach, rimAhead, stepHold, type Profile, type Hold, type Rim, type Wish } from './hanging.ts';
 import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } from './parkour.ts';
@@ -91,9 +91,27 @@ export const isWallFrom = (ground: Ground, highestStep: number) => (direction: V
 
 export const highestStepFor = ({ grounded, blocked }: Pick<WalkerState, 'grounded' | 'blocked'>): number => (grounded && blocked ? STEP_UP_WHEN_BLOCKED : STEP_UP);
 
-export function footingAround(ground: Ground, state: Pick<WalkerState, 'position' | 'grounded' | 'blocked'>): Ground {
+export const EVEN_RISE = { halfWay: [0.3, 0.7], steepest: 2.2, behindBy: 0.5 } as const;
+
+type Standing = Pick<WalkerState, 'position' | 'forward' | 'grounded' | 'blocked'>;
+
+function comesDownFrom(ground: Ground, { position, forward }: Standing, floor: number, direction: Vec3, radius: number): boolean {
+  const { halfWay: [least, most], steepest, behindBy } = EVEN_RISE;
+  const rise = radius - floor;
+  const away = tangentPart(sub(scale(direction, radius), position), direction);
+  if (rise > steepest * length(away) || dot(away, forward) > -behindBy * length(away)) return false;
+  const climbed = (ground.under(normalize(add(position, scale(away, 0.5)))).radius - floor) / rise;
+  return climbed > least && climbed < most;
+}
+
+export function wallsAround(ground: Ground, state: Standing, standing: number): (direction: Vec3, radius: number) => boolean {
+  const isHigh = isWallFrom(ground, standing + highestStepFor(state));
+  return (direction, radius) => isHigh(direction, radius) && !comesDownFrom(ground, state, standing, direction, radius);
+}
+
+export function footingAround(ground: Ground, state: Standing): Ground {
   const standing = length(state.position);
-  const isWall = isWallFrom(ground, standing + highestStepFor(state));
+  const isWall = wallsAround(ground, state, standing);
   const under: Ground['under'] = (direction) => {
     const radius = ground.under(direction).radius;
     return { radius: isWall(direction, radius) ? standing : radius };

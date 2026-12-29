@@ -462,6 +462,7 @@ import {
   BOOK_CARRYING,
   BRACING,
   BRUSHING,
+  CAREFUL_DESCENT,
   CLEAR_WAY,
   FEELING,
   FENDING,
@@ -1216,6 +1217,7 @@ import {
 } from '../engine/physics/timbers.ts';
 import { STEP_RIDE } from '../engine/physics/step-ride.ts';
 import { FOOTHOLD } from '../engine/physics/turning.ts';
+import { EVEN_RISE } from '../engine/physics/walker.ts';
 import { CANYON_ROUTE } from '../engine/world/canyon-route.ts';
 import { TIMBER_PLAN } from '../engine/world/stair-plan.ts';
 import { TIMBER_FLOORS } from '../engine/world/timber-floors.ts';
@@ -1740,11 +1742,13 @@ export const SETTINGS = {
     BANK_MOTION,
     BRACING,
     BRUSHING,
+    CAREFUL_DESCENT,
     CLEAR_WAY,
     CLINGING,
     COMING_DOWN,
     COUNTERPOISE,
     ENTERING,
+    EVEN_RISE,
     FEATS,
     FEELING,
     FENDING,
@@ -2669,6 +2673,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'SIERRA_AND_MOUNT',
   'SKY_FRAME',
   'SOLID_LAYERS',
+  'SQUARE_ON',
   'STILL',
   'TILE_HEADER',
   'TRAIT_WORDS',
