@@ -7,11 +7,12 @@ import { farShareAt } from '../../world/roots/far-zone.ts';
 import { GREAT_CAVE, passageAt } from '../../world/roots/great-cave.ts';
 import { LIGHT_TREE } from '../../world/roots/light-tree.ts';
 import { CAVE_RIVER, FAR_LAKE, isUnder, RIFT_POOL, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
+import { metresToBerth } from '../../world/roots/cave-berths.ts';
 import type { RootPlan, Spot } from '../../world/roots/root-plan.ts';
 import type { Surroundings } from '../strewn/mesh-spots.ts';
 import { DAY_LIGHTS } from './cave-sight.ts';
 
-export const CAVE_SPOTS = { under: -112, trail: 2.6, door: 9, temple: 9, tree: 14, lotuses: 48, darkest: 0.06, brightest: 0.5, inRift: 0.75, damp: { within: 9, share: 0.55 } } as const;
+export const CAVE_SPOTS = { under: -112, trail: 2.6, door: 9, temple: 9, tree: 14, berth: 3.4, lotuses: 48, darkest: 0.06, brightest: 0.5, inRift: 0.75, damp: { within: 9, share: 0.55 } } as const;
 
 const C = CAVE_SPOTS;
 
@@ -40,7 +41,7 @@ function metresToTrail(plan: RootPlan, [x, , z]: Spot): number {
 
 export const caveSurroundings = (plan: RootPlan): Surroundings => ({
   isInReach: ([, y]) => y <= C.under,
-  isKeptClear: (at) => distanceBetween(at, plan.pass) < C.door || Math.hypot(at[0] - FAR_TEMPLE.at[0], at[2] - FAR_TEMPLE.at[1]) < C.temple || Math.hypot(at[0] - LIGHT_TREE.at[0], at[2] - LIGHT_TREE.at[1]) < (isUnder(CAVE_RIVER, at) ? C.lotuses : C.tree),
+  isKeptClear: (at) => metresToBerth(at) < C.berth || distanceBetween(at, plan.pass) < C.door || Math.hypot(at[0] - FAR_TEMPLE.at[0], at[2] - FAR_TEMPLE.at[1]) < C.temple || Math.hypot(at[0] - LIGHT_TREE.at[0], at[2] - LIGHT_TREE.at[1]) < (isUnder(CAVE_RIVER, at) ? C.lotuses : C.tree),
   toPath: (at) => metresToTrail(plan, at),
   offPath: C.trail,
   wetAt: dampAt,

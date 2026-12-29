@@ -69,6 +69,8 @@ export interface HullCapsule {
   readonly toRadius: number;
 }
 
+export type LaidOut = Mooring | (() => Mooring);
+
 export interface Berth {
   readonly spot: Vec3;
   readonly facing: Vec3;
@@ -192,15 +194,18 @@ const sideOf = (boat: BoatState, walker: WalkerState): 1 | -1 => (dot(sub(walker
 
 const groundOf = ({ groundAt }: FloatWorld, boat: BoatState): Ground => groundAt(scale(boat.up, boat.radius));
 
-export function createBoating(moorings: readonly Mooring[], around: Ground | FloatWorld, kept: readonly KeptClear[]): Boating {
+export function createBoating(moorings: readonly LaidOut[], around: Ground | FloatWorld, kept: readonly KeptClear[]): Boating {
   const world = 'waterAt' in around ? around : stillWorld(around);
-  const laid = (mooring: Mooring): BoatState => beachedBoat(mooring, world.groundAt(scale(mooring.up, mooring.radius ?? SEA_AFLOAT)));
+  const laid = (waits: LaidOut): BoatState => {
+    const mooring = typeof waits === 'function' ? waits() : waits;
+    return beachedBoat(mooring, world.groundAt(scale(mooring.up, mooring.radius ?? SEA_AFLOAT)));
+  };
   const moored = moorings.map(laid);
   const boats = [...moored];
   const out = boats.map(() => 0);
   const settled = boats.map(() => true);
   const ashore = boats.map(() => 0);
-  const underWay = boats.map(() => 0);
+  const rowedFor = boats.map(() => 0);
   let aboard: number | null = null;
   let swing = 0;
   let crossing: Crossing | null = null;
@@ -229,7 +234,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
     const others = boats.filter((other, at) => at !== index && isBeside(other, scale(boats[index]!.up, boats[index]!.radius)));
     const step = stepBoat(boats[index]!, { commands, swing: index === aboard ? swing : 0, isManned, climbs, load: index === aboard ? load : NO_LOAD, shove: index === aboard ? shove : 0, wind, seconds: elapsed }, world, [...(Math.abs(boats[index]!.radius - SEA_AFLOAT) < 1 ? kept : []), ...keptFrom(others)], seconds);
     boats[index] = step.boat;
-    if (isManned && Math.abs(surgeOf(step.boat)) > SAILING.underWayFrom) underWay[index]! += seconds;
+    if (isManned && commands.some(({ pull }) => pull !== 0)) rowedFor[index]! += seconds;
     return step.dips;
   };
   const bladesOf = (boat: BoatState): readonly Blade[] =>
@@ -260,7 +265,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
     };
     return { L: stood('L'), R: stood('R') };
   };
-  const mayRise = (): boolean => aboard !== null && crossing === null && !isLeaving && boats[aboard]!.aloft === null && underWay[aboard]! >= SAILING.risesAfter;
+  const mayRise = (): boolean => aboard !== null && crossing === null && !isLeaving && boats[aboard]!.aloft === null && rowedFor[aboard]! >= SAILING.risesAfter && mayLeaveWater(boats[aboard]!, world);
   const cross = (now: Crossing, boat: BoatState, seconds: number): Reached => {
     const hull = hullPlaced(boat);
     const inHull = (stood: Readonly<Record<Side, Vec3>>): Readonly<Record<Side, Vec3>> => ({ L: placedInside(hull, stood.L), R: placedInside(hull, stood.R) });
@@ -326,7 +331,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
       if (aboard === null) return false;
       const boat = boats[aboard]!;
       if (boat.aloft && !isLeaving) boats[aboard] = sentAloft(boat, boat.aloft.goal === 'settle' ? 'rise' : 'settle');
-      else if (mayRise() && mayLeaveWater(boat, world)) boats[aboard] = sentAloft(boat, 'rise');
+      else if (mayRise()) boats[aboard] = sentAloft(boat, 'rise');
       else return false;
       return true;
     },

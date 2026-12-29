@@ -13,8 +13,6 @@ import { floorUnder, planRoots, type Spot } from './root-plan.ts';
 
 export const FAR_LAKE = { level: -265.2, deep: 1.05, at: [-28, -150], reach: 39, frays: 7, fraysOver: 26, islet: 11.5 } as const;
 
-export const LAKE_BERTH = { toward: [0.86, 0.5], ashore: 0.7, step: 0.25, bare: 2.3 } as const;
-
 export const RIFT_POOL = { level: -148.4, deep: 0.95, at: [4, 26], reach: [16.5, 23] } as const;
 
 export const BROOK_BANKS = {
@@ -160,11 +158,3 @@ export const isUnder = (course: WaterCourse, [x, y, z]: Spot): boolean => {
   const water = course.waterAt(x, z);
   return water !== undefined && water.toBank < BROOK_BANKS.shelf && y < water.level + 0.12 && y > water.level - 3;
 };
-
-export const lakeBerthAt = (metres: number): Flat => [FAR_LAKE.at[0] + LAKE_BERTH.toward[0] * metres, FAR_LAKE.at[1] + LAKE_BERTH.toward[1] * metres];
-
-export function lakeBerthOut(): number {
-  let metres: number = FAR_LAKE.reach / 2;
-  while (pastLake(...lakeBerthAt(metres)) < LAKE_BERTH.ashore) metres += LAKE_BERTH.step;
-  return metres;
-}

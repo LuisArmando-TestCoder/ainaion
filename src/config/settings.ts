@@ -151,10 +151,14 @@ import {
   BROOK_BANKS,
   CAVE_SPRINGS,
   FAR_LAKE,
-  LAKE_BERTH,
   RIFT_POOL,
   RIFT_SPRINGS,
 } from '../engine/world/roots/cave-rivers.ts';
+import {
+  BOATS_BY,
+  CAVE_BERTHS,
+} from '../engine/world/roots/cave-berths.ts';
+import { CALM_REACH } from '../engine/world/rivers/calm-reach.ts';
 import { FAR_ZONE } from '../engine/world/roots/far-zone.ts';
 import {
   CRYSTALS,
@@ -2325,10 +2329,13 @@ export const SETTINGS = {
     BARK_LOOK,
     BEING_MARK,
     BIOME_RULES,
+    BOATS_BY,
     BROOKS,
     BROOK_BANKS,
     BUILDING,
+    CALM_REACH,
     CAVE_BED,
+    CAVE_BERTHS,
     CAVE_BOULDERS,
     CAVE_CRYSTALS,
     CAVE_PLANTS,
@@ -2395,7 +2402,6 @@ export const SETTINGS = {
     JUNGLE_SOWN,
     JUNGLE_TREES,
     LABYRINTH,
-    LAKE_BERTH,
     LAND_CLOSES,
     LAND_FOG,
     LAND_FOG_LOOK,

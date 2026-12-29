@@ -10,7 +10,8 @@ import { saltInland } from '../../world/roots/salar.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import { isBareInTemple } from '../../world/roots/far-temple.ts';
-import { CAVE_RIVER, isUnder, LAKE_BERTH, lakeBerthAt, lakeBerthOut, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
+import { CAVE_RIVER, isUnder, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
+import { CAVE_BERTHS, metresToBerth } from '../../world/roots/cave-berths.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Growth, type Sod, sodsOver, type Triangle } from '../strewn/sods.ts';
 
@@ -34,13 +35,11 @@ export interface LawnTile {
   readonly count: number;
 }
 
-const BERTH = lakeBerthAt(lakeBerthOut());
-const isUnderBoat = ([x, y, z]: Spot): boolean => Math.abs(y - CAVE_RIVER.plan.still.level) < LAKE_BERTH.bare && Math.hypot(x - BERTH[0], z - BERTH[1]) < LAKE_BERTH.bare;
 const isOnTop = ([, y]: Spot): boolean => y > GORGE.rim - GORGE.lip;
 
 export function isBareAt({ clue }: Pick<LawnGround, 'clue'>, spot: Spot): boolean {
   if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return true;
-  if (isUnder(RIFT_RIVER, spot) || isUnder(CAVE_RIVER, spot) || isUnderBoat(spot)) return true;
+  if (isUnder(RIFT_RIVER, spot) || isUnder(CAVE_RIVER, spot) || metresToBerth(spot) < CAVE_BERTHS.bare) return true;
   if (isBareInTemple(spot)) return true;
   return isOnTop(spot) && (saltInland(spot[0], spot[2]) <= 0 || isBuiltOn(spot[0], spot[2], ROOT_LAWN.keepsFromStones));
 }

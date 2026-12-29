@@ -134,3 +134,9 @@ test('a kept life finds the boat in the air where it was', () => {
   assert.ok(later.isAloft());
   assert.ok(Math.abs(later.boats()[0]!.radius - boat().radius) < 1e-9);
 });
+
+test('on water too narrow to gather way a boat may rise after as long as on a lake', () => {
+  const { simulation, row } = aboard(landRising((along) => (Math.abs(along) < 3.2 ? -1 : 1.5)));
+  row(BOTH, SAILING.risesAfter + 0.5);
+  assert.ok(simulation.turnWings(), 'the banks kept it from flying');
+});

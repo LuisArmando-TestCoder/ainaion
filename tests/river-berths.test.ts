@@ -12,6 +12,8 @@ import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { lotuses } from '../src/engine/world/roots/light-tree.ts';
 import { ROUTE } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_LAKE } from '../src/engine/world/roots/cave-rivers.ts';
+import { BOATS_BY, riverBerths } from '../src/engine/world/roots/cave-berths.ts';
+import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const { rivers, trails } = VOLUNA_OF_THE_WORLD;
@@ -124,4 +126,13 @@ test('a boat pushed off its bank runs down its river, on the water of that river
   const boat = boating.boats()[0]!;
   assert.ok(distanceBetween(boat.up, up) * radius! > 8, `it went ${(distanceBetween(boat.up, up) * radius!).toFixed(1)} m`);
   assert.ok(Math.abs(boat.radius - openWaterOf(planet)(boat.up)!.radius) < 0.05, 'it is not on the river');
+});
+
+test('a place of the caves that shall have a boat has one near, with a dry bow and water under the stern', () => {
+  const found = riverBerths();
+  assert.equal(found.length, BOATS_BY.length);
+  for (const [index, { at: [x, z], ahead: [ahead, aside], level }] of found.entries()) {
+    assert.ok(Math.hypot(x - BOATS_BY[index]![0], z - BOATS_BY[index]![1]) < 25);
+    assert.ok(farFloor(x + ahead * HULL, z + aside * HULL) > level && farFloor(x - ahead * HULL, z - aside * HULL) < level - 0.2);
+  }
 });

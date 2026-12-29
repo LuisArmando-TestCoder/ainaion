@@ -7,7 +7,7 @@ import { ridgeLift } from './ridge-lift.ts';
 import type { Ground } from './walker.ts';
 
 export const SAILING = {
-  risesAfter: 20,
+  risesAfter: 8,
   underWayFrom: 0.5,
   risesTo: 2.4,
   climbs: 1.05,
