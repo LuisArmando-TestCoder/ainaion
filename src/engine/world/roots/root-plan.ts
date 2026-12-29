@@ -1,9 +1,10 @@
-/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. Two broad ways set out from the rift, one winding down like a river to the deep and one up to the rim, and both are gentle enough to walk. In the deep the earth is torn open over the great cave, and two rows of ribs make a hall above it. The strands of the mycelium lead on from the ways, and the labyrinth towers round them all; both grow last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
+/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. Two broad ways set out from the rift, one winding down in long bends to the deep and one up to the rim, and both are gentle enough to walk. In the deep the earth is torn open over the great cave, and two rows of ribs make a hall above it. The strands of the mycelium lead on from the ways, and the labyrinth towers round them all; both grow last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Hollow } from './hollow.ts';
+import { pathToHotel } from './hotel-path.ts';
 import { growLabyrinth, linkStrands } from './labyrinth.ts';
-import { type Meander, meandering } from './meander.ts';
+import { type Winding, windingWay } from './winding-way.ts';
 import { growMycelium } from './mycelium.ts';
 import { RIFT } from './rift.ts';
 import { planRooms, type Room } from './rooms.ts';
@@ -96,15 +97,15 @@ interface Course {
   readonly girth: Range;
   readonly swells: number;
   readonly held: (share: number) => number;
-  readonly winds?: Meander;
+  readonly winds?: Winding;
 }
 
-const STRAIGHT_ON: Meander = { after: 0, bends: 1, swing: 0 };
+const STRAIGHT_ON: Winding = { after: 0, bends: 1, swing: 0 };
 
 function wound({ angle, turns, reach, fall, girth, swells, held, winds = STRAIGHT_ON }: Course, dice: Dice): RootPoint[] {
   const sway = swayOf(dice);
   const pieces = 420;
-  const course = meandering(winds, Math.abs(turns) * TURN * reach(0.5), pieces);
+  const course = windingWay(winds, Math.abs(turns) * TURN * reach(0.5), pieces);
   const points: RootPoint[] = [];
   let metres = 0;
   let last: Spot | undefined;
@@ -213,9 +214,11 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     hollows: rooms.map(({ hollow }) => hollow),
     get roots() {
       if (whole) return whole;
-      const strands = growMycelium([way, climb], floorUnder, pass);
-      const limbs = growLabyrinth([descent, way, climb, ...strands], floorUnder, pass, terraced);
-      whole = [...old, ...strands, ...limbs, ...linkStrands(strands, limbs, [descent, way, climb], floorUnder)];
+      const toHotel = pathToHotel(climb);
+      const walked = [way, climb, toHotel];
+      const strands = growMycelium(walked, floorUnder, pass);
+      const limbs = growLabyrinth([descent, ...walked, ...strands], floorUnder, pass, terraced);
+      whole = [...old, toHotel, ...strands, ...limbs, ...linkStrands(strands, limbs, [descent, ...walked], floorUnder)];
       return whole;
     },
   };

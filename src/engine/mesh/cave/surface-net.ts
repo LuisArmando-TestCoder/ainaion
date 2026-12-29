@@ -1,4 +1,4 @@
-/** @central Turns a block of numbers, above zero in rock and below in air, into a smooth skin of triangles: one corner in every little cell the surface passes through, placed at the middle of the crossings, and one square over every crossed edge. Two blocks that share their border numbers meet without a gap. */
+/** @central Turns a block of numbers, above zero in rock and below in air, into a smooth skin of triangles: one corner in every little cell the surface passes through, placed at the middle of the crossings, and one square over every crossed edge. Two blocks that share their border numbers meet without a gap: `cells` names the little cell of every corner, so whoever joins them knows a corner by its cell and not by where it happens to round to. */
 
 export interface NumberBlock {
   readonly across: number;
@@ -11,6 +11,7 @@ export interface SurfaceNet {
   readonly corners: Float32Array;
   readonly normals: Float32Array;
   readonly triangles: Uint32Array;
+  readonly cells: Uint32Array;
 }
 
 export function surfaceNet({ across, tall, away, values }: NumberBlock): SurfaceNet {
@@ -19,6 +20,7 @@ export function surfaceNet({ across, tall, away, values }: NumberBlock): Surface
   const cornerOf = new Int32Array(values.length).fill(-1);
   const corners: number[] = [];
   const normals: number[] = [];
+  const cells: number[] = [];
   const eight = new Float64Array(8);
   for (let k = 0; k < away - 1; k++) {
     for (let j = 0; j < tall - 1; j++) {
@@ -47,6 +49,7 @@ export function surfaceNet({ across, tall, away, values }: NumberBlock): Surface
         for (let corner = 0; corner < 8; corner++) for (const axis of [0, 1, 2]) slope[axis]! += (corner >> axis) & 1 ? eight[corner]! : -eight[corner]!;
         const size = -Math.hypot(slope[0]!, slope[1]!, slope[2]!) || -1;
         cornerOf[at] = corners.length / 3;
+        cells.push(at);
         corners.push(i + x / crossed, j + y / crossed, k + z / crossed);
         normals.push(slope[0]! / size, slope[1]! / size, slope[2]! / size);
       }
@@ -72,5 +75,5 @@ export function surfaceNet({ across, tall, away, values }: NumberBlock): Surface
       }
     }
   }
-  return { corners: new Float32Array(corners), normals: new Float32Array(normals), triangles: new Uint32Array(triangles) };
+  return { corners: new Float32Array(corners), normals: new Float32Array(normals), triangles: new Uint32Array(triangles), cells: new Uint32Array(cells) };
 }

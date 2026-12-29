@@ -1,5 +1,6 @@
 /** @central The net that the rift is woven of. It grows as a mycelium does: food lies scattered in the gorge, thickest along its walls, and every thread bends toward the food nearest to it, forks where food pulls two ways, and eats what it reaches. It grows twice by the same rule. First come the strands, giant filaments that set out from the old paths and are never steeper than a foot can climb, so each one is a path itself and leads on from a path. Then come the hyphae, thin and free to climb, which set out from paths and strands alike and fill the gorge between them. A thread is as thick as all that it feeds, by the rule that holds for veins and branches, so it begins stout and ends as a filament. Last, loose ends fuse with a neighbour, which makes a net of the tree. */
 import { diceOf } from '../sanctuary-plan.ts';
+import { isByHotel } from '../hotel/hotel-hollow.ts';
 import { intoWall } from './gorge.ts';
 import type { Root, RootKind, RootPoint, Spot } from './root-plan.ts';
 
@@ -23,7 +24,7 @@ interface Growth {
 export const MYCELIUM = {
   seed: 23,
   land: { across: 215, along: [28, 520], down: -128, up: 120, inWall: 6, airMetres: 26, overFloor: 4 },
-  clearOf: { rift: 30, aside: 7, head: [1.2, 10], pass: 40 },
+  clearOf: { rift: 30, aside: 7, head: [1.2, 10], pass: 40, hotel: 2 },
   rounded: 2,
   meets: 4,
   bends: 0.6,
@@ -78,7 +79,7 @@ function hangsOver(paths: readonly Root[]): (at: Spot) => boolean {
 
 function clearLand(paths: readonly Root[], floorUnder: Land, end: Spot): (at: Spot) => boolean {
   const isInTheWay = hangsOver(paths);
-  return (at) => Math.hypot(at[0], at[2]) > M.clearOf.rift && Math.hypot(at[0] - end[0], at[2] - end[2]) > M.clearOf.pass && at[1] > floorUnder(at[0], at[2]) && intoWall(...at) < M.land.inWall && !isInTheWay(at);
+  return (at) => Math.hypot(at[0], at[2]) > M.clearOf.rift && Math.hypot(at[0] - end[0], at[2] - end[2]) > M.clearOf.pass && at[1] > floorUnder(at[0], at[2]) && intoWall(...at) < M.land.inWall && !isByHotel(at, M.clearOf.hotel) && !isInTheWay(at);
 }
 
 function grown(growth: Growth, paths: readonly Root[], floorUnder: Land, isClear: (at: Spot) => boolean): Node[] {
@@ -139,7 +140,7 @@ function thickened(nodes: readonly Node[], { tip, gathers, most }: Growth['girth
 
 const between = (a: RootPoint, b: RootPoint, share: number): RootPoint => ({ at: [0, 1, 2].map((axis) => a.at[axis]! + (b.at[axis]! - a.at[axis]!) * share) as unknown as Spot, girth: a.girth + (b.girth - a.girth) * share });
 
-function rounded(points: readonly RootPoint[], times: number = M.rounded): readonly RootPoint[] {
+export function rounded(points: readonly RootPoint[], times: number = M.rounded): readonly RootPoint[] {
   if (times === 0 || points.length < 3) return points;
   const cut = points.slice(1).flatMap((point, index) => [between(points[index]!, point, 0.25), between(points[index]!, point, 0.75)]);
   return rounded([points[0]!, ...cut.slice(1, -1), points.at(-1)!], times - 1);

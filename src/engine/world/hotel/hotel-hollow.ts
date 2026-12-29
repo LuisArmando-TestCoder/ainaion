@@ -33,8 +33,10 @@ export const hotelAir = (x: number, y: number, z: number): number => {
   return settled(Math.min(H.behind - ahead, ahead + H.before, H.half - Math.abs(aside), (up - groundAt(ahead, aside)) * 0.9, (roofAt(aside) - up) * 0.7));
 };
 
-const [low, high] = [riftSpotOf([H.behind + H.beyond, -H.under - H.beyond, -H.half - H.beyond]), riftSpotOf([-H.before - H.beyond, H.walls + H.crown + 2 * H.beyond, H.half + H.beyond])];
+const [low, high] = [riftSpotOf([H.behind + H.beyond, -H.under - H.beyond, -H.half - H.beyond]), riftSpotOf([-H.before - H.beyond, H.walls + H.crown + 2 * H.beyond, H.half + H.beyond])] as const;
 
 export const HOTEL_CARVER: Carver = { name: 'hotel', box: { min: low, max: high }, air: hotelAir, soft: H.soft };
 
 export const standsInHotel = ([x, y, z]: readonly [number, number, number]): boolean => hotelAir(x, y, z) > -H.settles.after && hotelSpotOf([x, y, z])[0] > -HOTEL.terrace.out;
+
+export const isByHotel = (spot: readonly [number, number, number], metres: number): boolean => spot.every((at, axis) => at > low[axis]! - metres && at < high[axis]! + metres);

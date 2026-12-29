@@ -23,6 +23,7 @@ export const FAR_SKIN = {
   doline: { min: [-422, -119.5, 358], max: [-264.5, 195.5, 515.5] },
 } as const satisfies Readonly<Record<string, Box>>;
 
+const CELL_KEY = 64;
 const NOWHERE: readonly Box[] = [];
 const EVERYWHERE: Box = { min: [-Infinity, -Infinity, -Infinity], max: [Infinity, Infinity, Infinity] };
 
@@ -59,7 +60,8 @@ function* rawSkinPatiently(shape: Pick<RootShape, 'stone' | 'techniqueIn' | 'bou
     const net = surfaceNet({ across: size, tall: size, away: size, values });
     const own = Array.from({ length: net.corners.length / 3 }, (_, index): number => {
       const at = from.map((metres, axis) => metres + net.corners[index * 3 + axis]! * voxel);
-      const key = at.map((metres) => Math.round(metres * 512)).join();
+      const cell = net.cells[index]!;
+      const key = [cell % size, Math.floor(cell / size) % size, Math.floor(cell / size ** 2)].map((step, axis) => Math.round((from[axis]! + step * voxel) * CELL_KEY)).join();
       const met = known.get(key);
       if (met !== undefined) return met;
       const fresh = corners.length / 3;

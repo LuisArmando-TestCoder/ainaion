@@ -1,8 +1,9 @@
 /** @central The net that towers round the ways of the rift. The gyroid parts all space into two labyrinths that wind through each other everywhere and never meet; three limbs leave every knot of each. One of the two is grown here as stone roots, bent by slow noise until no knot repeats another, slender below and huge above. The ways have the air of the other one: whatever comes near a way is pushed out round it, so the limbs arch over the walker and go by him, and a limb that would still cross a way is left out whole. What then ends in the air is cut back to the next knot, so a limb always runs from stone to stone; it is slimmer toward a knot, because the limbs that melt together there swell by themselves. Level limbs carry the same steps and lawns as the ways, and the eye cannot tell them from a way. The strands that lead off from the ways, and would end in the air, are led on into the nearest limb, so whoever leaves the way can wander into the net. */
 import { smoothstep } from '../../math/smoothstep.ts';
+import { isByHotel } from '../hotel/hotel-hollow.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { intoWall } from './gorge.ts';
-import { pastStream, RIFT_WATER } from './rift-water.ts';
+import { RIFT_RIVER } from './cave-rivers.ts';
 import type { Root, RootPoint, Spot } from './root-plan.ts';
 
 export const LABYRINTH = {
@@ -16,7 +17,7 @@ export const LABYRINTH = {
   girth: { low: 3.4, high: 7.2, over: [-150, 130], uneven: 0.28, atKnots: 0.58, knotReach: 0.36 },
   pieces: 9,
   anchored: { wall: 5, floor: 4, wallAway: 24 },
-  clear: { middle: 6.5, pushes: 17, keeps: 12.5, pass: 46, stream: { aside: 17, over: 16 }, hole: { at: [0, 118], radius: 46, below: -118 } },
+  clear: { middle: 6.5, pushes: 17, keeps: 12.5, pass: 46, stream: { aside: 17, over: 16 }, hotel: 6, hole: { at: [0, 118], radius: 46, below: -118 } },
   links: { within: 60, pieces: 8, turnsBack: 0.8, bends: 0.45, clearOfWays: 9 },
   level: { steepest: 0.5, lawn: 0.32 },
   noise: 1229,
@@ -170,12 +171,13 @@ export function growLabyrinth(ways: readonly Root[], floorUnder: Land, pass: Spo
   const { across, along, up } = L.within;
   const nearest = nearestWay(walkedOn(ways));
   const isAnchoredAt = isAnchoredIn(floorUnder);
-  const { hole, keeps, pass: clearOfPass, stream } = L.clear;
+  const { hole, hotel, keeps, pass: clearOfPass, stream } = L.clear;
   const isInTheWay = (at: Spot): boolean => {
     const [x, y, z] = at;
     if (nearest(at).metres < keeps || apart(at, pass) < clearOfPass || y > up) return true;
     if (y < hole.below && Math.hypot(x - hole.at[0], z - hole.at[1]) < hole.radius) return true;
-    if (y < RIFT_WATER.level + stream.over && pastStream(x, z) < stream.aside) return true;
+    if (isByHotel(at, hotel)) return true;
+    if (y < RIFT_RIVER.plan.still.level + stream.over && RIFT_RIVER.toBank(x, z) < stream.aside) return true;
     return intoWall(x, y, z) > L.anchored.wallAway || y < floorUnder(x, z) - L.anchored.wallAway;
   };
   const { knots, limbs } = gyroidLattice([[-8, -1, -8], [8, 5, 8]]);

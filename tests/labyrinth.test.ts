@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planRoots, RIFT, type Root, ROOTS, type Spot } from '../src/engine/world/index.ts';
 import { intoWall } from '../src/engine/world/roots/gorge.ts';
+import { isByHotel } from '../src/engine/world/hotel/hotel-hollow.ts';
+import { pathToHotel } from '../src/engine/world/roots/hotel-path.ts';
+import { MYCELIUM } from '../src/engine/world/roots/mycelium.ts';
 import { gyroidLattice, LABYRINTH, LIMB_SHARE, walkedOn } from '../src/engine/world/roots/labyrinth.ts';
-import { CROSSES_ITSELF_FROM, meandering } from '../src/engine/world/roots/meander.ts';
+import { CROSSES_ITSELF_FROM, windingWay } from '../src/engine/world/roots/winding-way.ts';
 import { floorUnder } from '../src/engine/world/roots/root-plan.ts';
 
 const { roots, way, climb, descent, pass } = planRoots();
@@ -56,6 +59,18 @@ test('no limb crosses a way, or stands before the caves', () => {
   }
 });
 
+test('a root path leads from the way up to the terrace of the hotel, gently and with nothing in the way', () => {
+  const path = pathToHotel(climb);
+  assert.ok(climb.points.some(({ at }) => apart(at, path.points[0]!.at) < ROOTS.terrace.rise));
+  assert.ok(isByHotel(path.points.at(-1)!.at, 0));
+  for (const [index, { at }] of path.points.slice(1).entries()) {
+    const before = path.points[index]!.at;
+    const steep = Math.abs(at[1] - before[1]) / Math.hypot(at[0] - before[0], at[2] - before[2]);
+    assert.ok(steep < MYCELIUM.strands.steepest, `${steep.toFixed(2)} steep at ${at.map(Math.round).join()}`);
+  }
+  for (const { points } of limbs) for (const { at } of points) assert.ok(!isByHotel(at, 0), `a limb before the hotel at ${at.map(Math.round).join()}`);
+});
+
 test('wherever one walks down, limbs arch overhead and stand on every side as far as the haze lets one see', () => {
   const seenWithin = 75;
   const middles = limbs.flatMap(({ points }) => points.map(({ at }) => at));
@@ -78,8 +93,8 @@ test('the way in lies about halfway down, and the way winds far longer than its 
 });
 
 test('a meander comes back to its middle line, and one that would cross itself is refused', () => {
-  const course = meandering({ after: 0.2, bends: 3, swing: 1 }, 300, 600);
+  const course = windingWay({ after: 0.2, bends: 3, swing: 1 }, 300, 600);
   assert.ok(Math.abs(course.at(-1)!.aside) < 1 && Math.abs(course.at(-1)!.ahead - 1) < 1e-9);
   assert.ok(course.slice(0, 120).every(({ aside }) => aside === 0));
-  assert.throws(() => meandering({ after: 0, bends: 3, swing: CROSSES_ITSELF_FROM }, 300, 600), /crosses itself/);
+  assert.throws(() => windingWay({ after: 0, bends: 3, swing: CROSSES_ITSELF_FROM }, 300, 600), /crosses itself/);
 });

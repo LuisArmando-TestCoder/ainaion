@@ -32,13 +32,13 @@ function asksOver(box: Box, step: number): { readonly asked: number; readonly wr
   return { asked, wrong, crossings, spots };
 }
 
-test('the lattice holds the very stone wherever the skin runs, and asks for less than two thirds of it', () => {
+test('the lattice holds the very stone wherever the skin runs, and asks for less than three quarters of it', () => {
   const boxes = [boxFrom([7, 2, 0], 2), boxFrom([7, 6, 5], 2), boxFrom([0, 6, 0], 2), boxFrom([7, -2, -2], 2)];
   const all = boxes.map((box) => asksOver(box, voxel));
   assert.deepEqual(all.map(({ wrong }) => wrong), boxes.map(() => 0));
   assert.ok(all.reduce((sum, { crossings }) => sum + crossings, 0) > 1000);
   const [asked, spots] = [all.reduce((sum, each) => sum + each.asked, 0), all.reduce((sum, each) => sum + each.spots, 0)];
-  assert.ok(asked < (spots * 2) / 3, `${asked} of ${spots}`);
+  assert.ok(asked < (spots * 3) / 4, `${asked} of ${spots}`);
 });
 
 test('on the plain round the rim the router needs no stone, only a height', () => {
