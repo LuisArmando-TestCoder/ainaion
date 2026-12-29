@@ -69,8 +69,6 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'inward', type: 'vec4f' },
   { name: 'eye', type: 'vec4f' },
   { name: 'being', type: 'vec4f' },
-  { name: 'chiselTip', type: 'vec4f' },
-  { name: 'chiselWay', type: 'vec4f' },
   { name: 'sunWay', type: 'vec4f' },
   { name: 'sunAcross', type: 'vec4f' },
   { name: 'sunlight', type: 'vec4f' },
@@ -165,7 +163,6 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(1) var<uniform> roots: RootsFrame;
 @group(0) @binding(2) var grain: texture_3d<f32>;
 @group(0) @binding(3) var grainSampler: sampler;
-@group(0) @binding(4) var carved: texture_2d<f32>;
 @group(0) @binding(5) var windField: texture_2d<f32>;
 @group(0) @binding(6) var saltCoast: texture_2d<f32>;
 @group(0) @binding(7) var grit: texture_3d<f32>;
@@ -333,11 +330,10 @@ fn meadowShade(p: vec3f) -> vec3f {
 }
 `);
 
-export const rootsStoneWgsl = (rooms: string, beyond: PlanetPlan): string => `
+export const rootsStoneWgsl = (beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 ${SIGHT_VEIL_WGSL}
 ${GROUND_VEIL_WGSL}
-${rooms}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
 ${GRADIENT_NOISE_WGSL}
@@ -533,19 +529,12 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     made = Material(mix(made.rough, wall.ground.polish, carved), made.headOn);
   }
   outside += surfaceGleam(in.local, n, made, sunned, in.open, knows, carved) * mix(1.0, ${f(ROOTS_LOOK.wet.mossy)}, green) * (1.0 - salt) * underCrowns;
-  let flame = ${vec3([...LAMP_COLOUR])};
-  let room = roomAt(in.local);
-  if (room.which < 0) {
-    let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grittyAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
-    let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
-    let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
-    let floor = mix(turf, fringe.paint, bared);
-    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), floor * meadowShade(in.world), sunned, underCrowns, metresPerPixel);
-    return vec4f(mix(outside, meadow, asMeadow) + paint * flame * lampOn(in.local, n), saltMarked(fringe.relief * onTop));
-  }
-  let own = roomPainted(room, in.local, smoothed);
-  let kept = own.color * (flame * lampOn(in.local, own.normal) + litByMist(own.normal, in.open) * 0.12 + 0.02) * underBeing(in.local) + own.glow;
-  return vec4f(mix(outside + paint * flame * lampOn(in.local, n), kept, room.share), 1.0);
+  let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grittyAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
+  let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
+  let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
+  let floor = mix(turf, fringe.paint, bared);
+  let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), floor * meadowShade(in.world), sunned, underCrowns, metresPerPixel);
+  return vec4f(mix(outside, meadow, asMeadow), saltMarked(fringe.relief * onTop));
 }
 `;
 

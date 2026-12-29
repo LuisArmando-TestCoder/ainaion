@@ -1,7 +1,6 @@
 /** @central What a pair of eyes among the stone roots needs to know: where it is there, and where the being stands. `rootsShelter` and `greatCaveShelter` say how still the air is there: some wind still finds its way into the rift, it fades on the way down through the holes, and in the great cave under the deep and in the far caves behind it there is none. */
 import { length, type Vec3 } from '../../math/vec3.ts';
 import type { ShelteredPlace } from '../shelter.ts';
-import type { Carving } from './carving.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { farShareAt } from './far-zone.ts';
 import { GREAT_CAVE } from './great-cave.ts';
@@ -17,7 +16,6 @@ export interface RootsSeen {
 
 export interface RootsView {
   readonly space: RootSpace;
-  readonly carving: Carving;
   readonly seenFrom: (eye: Vec3, being: Vec3) => RootsSeen | undefined;
 }
 
@@ -26,9 +24,8 @@ const looksDown = (space: RootSpace, eye: Vec3, being: Vec3): boolean => {
   return far > ROOT_SPACE.radius && far < ROOT_SPACE.radius + ROOT_SPACE.sky && space.holds(being);
 };
 
-export const createRootsView = (space: RootSpace, carving: Carving): RootsView => ({
+export const createRootsView = (space: RootSpace): RootsView => ({
   space,
-  carving,
   seenFrom: (eye, being) => (space.holds(eye) || looksDown(space, eye, being) ? { eye: space.localOf(eye), being: space.localOf(being), inChord: space.chord.metresIn(eye) } : undefined),
 });
 

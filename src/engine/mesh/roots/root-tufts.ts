@@ -15,16 +15,14 @@ import { isBareInTemple } from '../../world/roots/far-temple.ts';
 import { CAVE_RIVER, isUnder, LAKE_BERTH, lakeBerthAt, lakeBerthOut, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { evenCover } from '../strewn/even-cover.ts';
-import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 11.4, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000, plotMetres: 7 } as const;
+export const ROOT_TUFTS = { perSquare: 11.4, levelFrom: 0.5, keepsFromStones: 0.25, seed: 41, most: 14000, plotMetres: 7 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
   readonly corners: Float32Array;
   readonly triangles: Uint32Array;
   readonly levelAt: (corner: number) => number;
-  readonly rooms: readonly Room[];
   readonly clue: Spot;
   readonly grassUntil: number;
 }
@@ -37,7 +35,7 @@ export interface LawnTile {
 const BERTH = lakeBerthAt(lakeBerthOut());
 const isUnderBoat = ([x, y, z]: Spot): boolean => Math.abs(y - CAVE_RIVER.plan.still.level) < LAKE_BERTH.bare && Math.hypot(x - BERTH[0], z - BERTH[1]) < LAKE_BERTH.bare;
 
-export function lawnUnder({ corners, triangles, levelAt, rooms, clue, grassUntil }: Lawn, at: number): number {
+export function lawnUnder({ corners, triangles, levelAt, clue, grassUntil }: Lawn, at: number): number {
   const [a, b, c] = [triangles[at]!, triangles[at + 1]!, triangles[at + 2]!];
   if (a >= grassUntil) return 0;
   const level = (levelAt(a) + levelAt(b) + levelAt(c)) / 3;
@@ -45,7 +43,7 @@ export function lawnUnder({ corners, triangles, levelAt, rooms, clue, grassUntil
   const spot: Spot = [corners[a * 3]!, corners[a * 3 + 1]!, corners[a * 3 + 2]!];
   if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return 0;
   if (isUnder(RIFT_RIVER, spot) || isUnder(CAVE_RIVER, spot) || isUnderBoat(spot)) return 0;
-  if (roomHolding(rooms, spot, ROOT_TUFTS.keepsFromRooms) || (spot[1] > GORGE.rim - GORGE.lip && saltInland(spot[0], spot[2]) <= 0)) return 0;
+  if (spot[1] > GORGE.rim - GORGE.lip && saltInland(spot[0], spot[2]) <= 0) return 0;
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }
 

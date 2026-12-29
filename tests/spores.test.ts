@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { MIDNIGHT_SPORE, RIFT_SPORES, riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FARTHEST_SHELL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../src/engine/techniques/index.ts';
-import { climateAt, planRoots } from '../src/engine/world/index.ts';
+import { climateAt } from '../src/engine/world/index.ts';
 import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
@@ -13,7 +13,7 @@ import { CHAMBERS } from '../src/engine/world/cave/cave-look.ts';
 const FIRST_SIZE = 0.036;
 const COARSEST_LINES = 500;
 const hallway = CHAMBERS.findIndex(({ climate }) => climate === 'spores');
-const shaders = { caves: CAVE_AIR_WGSL, rift: riftSporesWgsl(planRoots().rooms) };
+const shaders = { caves: CAVE_AIR_WGSL, rift: riftSporesWgsl() };
 
 test('spores are 30% smaller than the first ones of the caves, and as large in the rift', () => {
   for (const size of [climateAt(hallway).size, RIFT_SPORES.size]) assert.ok(Math.abs(size / FIRST_SIZE - 0.7) < 0.01);
@@ -30,7 +30,6 @@ test('by day a spore of the rift shows only inside a ray, and at midnight every 
   assert.match(body, /roots\.sunlight\.rgb \* smoothstep\([^)]*sunAt\(local\)\)/);
   assert.match(body, /return sun \+ cave \+ vec3f\([^)]*\) \* roots\.sunWay\.w;/);
   assert.ok(MIDNIGHT_SPORE[2]! > 1.5 * MIDNIGHT_SPORE[0]!, 'the midnight spores are not blue');
-  assert.doesNotMatch(body, /lampOn/);
 });
 
 test('a spore grows smaller with distance all the way to where it fades, so near ones look near', () => {

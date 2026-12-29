@@ -4,7 +4,6 @@ import type { Patient } from '../../math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
-import { roomHolding } from '../../world/roots/rooms.ts';
 import type { RootSolid } from './root-mesh.ts';
 
 export const ROOT_STRANDS = {
@@ -17,7 +16,7 @@ export const ROOT_STRANDS = {
   rootlet: { count: 9000, girth: [0.018, 0.055], metres: [0.5, 3.4], pieces: 4, over: 2.3 },
   drawn: { cell: 2, within: 1.9 },
   buried: { over: 1.25, step: 0.3, most: 4 },
-  clear: { rooms: 1.5, rift: 13 },
+  clear: { rift: 13 },
 } as const;
 
 export interface StrandTile {
@@ -71,7 +70,7 @@ export function* strandsOver({ stone, plan }: RootShape, { corners, normals, tri
     const slope: Vec3 = [here - stone(p[0] + e, p[1], p[2]), here - stone(p[0], p[1] + e, p[2]), here - stone(p[0], p[1], p[2] + e)];
     return length(slope) < 1e-6 ? [0, 1, 0] : normalize(slope);
   };
-  const isClear = (p: Vec3): boolean => !standsInHotel(p) && Math.hypot(p[0], p[1], p[2] - 2) > ROOT_STRANDS.clear.rift && Math.hypot(p[0] - plan.pass[0], p[2] - plan.pass[2]) > ROOT_STRANDS.clear.rift && !roomHolding(plan.rooms, p, ROOT_STRANDS.clear.rooms);
+  const isClear = (p: Vec3): boolean => !standsInHotel(p) && Math.hypot(p[0], p[1], p[2] - 2) > ROOT_STRANDS.clear.rift && Math.hypot(p[0] - plan.pass[0], p[2] - plan.pass[2]) > ROOT_STRANDS.clear.rift;
   const isNear = (p: Vec3): boolean => p.every((metres, axis) => metres > ROOT_STONE.core.min[axis]! && metres < ROOT_STONE.core.max[axis]!);
   const placeOf = (corner: number): Vec3 => [corners[corner]!, corners[corner + 1]!, corners[corner + 2]!];
   const heart = [...new Set(triangles)].map((corner) => corner * 3).filter((corner) => isNear(placeOf(corner)) && !standsInHotel(placeOf(corner))).sort((one, other) => one - other);

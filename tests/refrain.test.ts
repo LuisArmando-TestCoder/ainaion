@@ -4,16 +4,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { SANCTUARY_VERTEX, sanctuaryWork, STUFFS } from '../src/engine/mesh/index.ts';
-import { canWrite, caveContext, fromSanctuary, galleryContext, KNITTED, planCave, planGallery, REFRAIN, refrainInCaves, refrainInGallery, refrainInRooms, refrainOnRuin, roomsContext, ruinContext, type Sanctuary, sanctuariesOf, shapeCave, shapeRoots, turfAt, type WallContext, type WallSign, WORLD_SEED, writeInGallery, writeInHallway, writeInRoom, writeOnDome, writeStory, writeUpTower, type Writing } from '../src/engine/world/index.ts';
+import { canWrite, caveContext, fromSanctuary, galleryContext, KNITTED, planCave, planGallery, REFRAIN, refrainInCaves, refrainInGallery, refrainOnRuin, ruinContext, type Sanctuary, sanctuariesOf, shapeCave, turfAt, type WallContext, type WallSign, WORLD_SEED, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower, type Writing } from '../src/engine/world/index.ts';
 
 const ruins = sanctuariesOf(WORLD_SEED);
 const cave = shapeCave(planCave());
-const roots = shapeRoots();
 const gallery = planGallery();
 const NOWHERE: Vec3 = [0, 0, 0];
 const caveSigns = [...writeUpTower(cave), ...writeInHallway(cave), ...writeOnDome(cave), ...writeStory(cave)];
 const gallerySigns = writeInGallery(gallery, NOWHERE);
-const roomSigns = roots.plan.rooms.flatMap(writeInRoom);
 const middleOf = ({ at, up, size }: WallSign): Vec3 => add(at, scale(up, size / 2));
 
 interface Place {
@@ -26,7 +24,6 @@ const PLACES: Readonly<Record<string, Place>> = {
   ...Object.fromEntries(ruins.map(({ plan }, index): [string, Place] => [`ruin ${index}`, { context: ruinContext(plan), written: refrainOnRuin(plan), before: [] }])),
   caves: { context: caveContext(cave, caveSigns), written: refrainInCaves(cave, caveSigns), before: caveSigns },
   gallery: { context: galleryContext(gallery, gallerySigns), written: refrainInGallery(gallery, gallerySigns), before: gallerySigns },
-  rooms: { context: roomsContext(roots, roomSigns), written: refrainInRooms(roots, roomSigns), before: roomSigns },
 };
 
 test('the refrain is Interlingua, and the world has letters for it', () => {

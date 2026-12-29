@@ -29,7 +29,7 @@ test('a lawn beside the brightest moss is hardly brighter than one far from any'
 });
 
 test('every paint of the glowing moss and every light of a cave lawn asks the rule', () => {
-  for (const shader of [CAVE_ROCK_WGSL, rootsStoneWgsl('', { recipe: LARGE, seed: 7 })]) {
+  for (const shader of [CAVE_ROCK_WGSL, rootsStoneWgsl({ recipe: LARGE, seed: 7 })]) {
     assert.match(shader, /let grass = grassShare\(/);
     assert.match(shader, /mossBesideGrass\([^;]*, grass\)/);
   }

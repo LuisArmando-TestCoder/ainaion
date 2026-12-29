@@ -39,7 +39,7 @@ test('no plant of the jungle stands on the stones of the bridge', () => {
 
 test('no grass grows through the treads', () => {
   const levelAt = (): number => 1;
-  const sown = spotsIn(sowTile({ corners, triangles, levelAt, rooms: [], clue: [0, 0, 0], grassUntil: Infinity }, { first: 0, count: triangles.length }), ROOT_TUFT_FLOATS);
+  const sown = spotsIn(sowTile({ corners, triangles, levelAt, clue: [0, 0, 0], grassUntil: Infinity }, { first: 0, count: triangles.length }), ROOT_TUFT_FLOATS);
   assert.ok(sown.length > ROOT_TUFTS.most / 4, `only ${sown.length} tufts`);
   assert.deepEqual(sown.filter(([x, z]) => onTreads(x, z)), []);
 });

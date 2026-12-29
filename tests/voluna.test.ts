@@ -49,10 +49,10 @@ test('the land of the planet closes over the roots little by little as the eyes 
   assert.ok(PLATEAU.opensWithin.least + LAND_CLOSES.past > LAND_CLOSES.ragged);
   const eye = (metres: number): Vec3 => scale(up, closing.from + metres);
   assert.deepEqual([isClosingFrom(plan, eye(-1)), isClosingFrom(plan, eye(1))], [false, true]);
-  for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan, { isClosing: true })]) assert.match(shader, /landCovers\(/);
+  for (const shader of [terrainWgsl(plan), rootsStoneWgsl(plan), rootsAirWgsl(plan, { isClosing: true })]) assert.match(shader, /landCovers\(/);
   assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC/);
   const unveiled = (shader: string): string => shader.replace(SIGHT_VEIL_WGSL, '').replace(GROUND_VEIL_WGSL, '').split('\n').filter((line) => !/hidesBeing\(/i.test(line)).join('\n');
-  for (const shader of [terrainWgsl(plan), unveiled(rootsStoneWgsl('', plan))]) assert.doesNotMatch(shader, /interleaved|dither|jitter/);
+  for (const shader of [terrainWgsl(plan), unveiled(rootsStoneWgsl(plan))]) assert.doesNotMatch(shader, /interleaved|dither|jitter/);
   const scattered = rootsAirWgsl(plan, { isClosing: true }).split('\n').filter((line) => /land\w*\(|discard/.test(line) && /interleaved|dither|jitter/.test(line));
   assert.deepEqual(scattered, []);
 });
@@ -68,7 +68,7 @@ test('no dry ground lies so low that the planet itself takes sunlight from it', 
 });
 
 test('the ground of the roots takes the light of the meadow only where it is green or the earth of the shore, never on salt or bare stone', () => {
-  const lit = rootsStoneWgsl('', plan).split('\n').filter((line) => line.includes('let asMeadow'));
+  const lit = rootsStoneWgsl(plan).split('\n').filter((line) => line.includes('let asMeadow'));
   assert.equal(lit.length, 1);
   assert.match(lit[0]!, /\* max\(green, bared \* \(1\.0 - salt\)\) \*/);
   assert.doesNotMatch(rootsAirWgsl(plan, { isClosing: true }), /meadowTone|nearsEdge/);
@@ -202,8 +202,8 @@ const bodyOf = (shader: string, called: string): string => {
 
 test('no surface among the roots wears the shade of crowns that do not stand over it', () => {
   const plan = buildPlanet(SEED, recipe);
-  assert.match(bodyOf(rootsStoneWgsl('', plan), 'sunAt'), /return sunInGorge\(local\) \* treeShadeWithin\(/);
-  assert.doesNotMatch(bodyOf(rootsStoneWgsl('', plan), 'sunInGorge'), /canopy|crowns/);
+  assert.match(bodyOf(rootsStoneWgsl(plan), 'sunAt'), /return sunInGorge\(local\) \* treeShadeWithin\(/);
+  assert.doesNotMatch(bodyOf(rootsStoneWgsl(plan), 'sunInGorge'), /canopy|crowns/);
 });
 
 test('the air of the roots passes over a pixel once', () => {
@@ -227,7 +227,7 @@ test('from the ground the air of the roots carries none of the land that closes 
 
 test('whatever can stand between the eye and the being thins out by the one shared veil, on both planets', () => {
   const entries = (shader: string): string[] => shader.split('@fragment').slice(1).map((entry) => entry.slice(0, entry.indexOf('\n}\n')));
-  const occluders = { jungle: JUNGLE_WGSL, woods: woodDrawWgsl(plan), stone: rootsStoneWgsl('', plan) };
+  const occluders = { jungle: JUNGLE_WGSL, woods: woodDrawWgsl(plan), stone: rootsStoneWgsl(plan) };
   for (const [name, shader] of Object.entries(occluders)) {
     assert.ok(shader.includes(SIGHT_VEIL_WGSL), `${name} carries the shared veil`);
     for (const entry of entries(shader)) assert.match(entry, /hidesBeing\(/i, `${name}: ${entry.slice(0, 60)}`);

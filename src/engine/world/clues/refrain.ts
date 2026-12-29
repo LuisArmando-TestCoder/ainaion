@@ -5,15 +5,13 @@ import type { CaveShape } from '../cave/cave-shape.ts';
 import { turfAt } from '../cave/cave-turf.ts';
 import type { WallSign } from '../script/wall-sign.ts';
 import { ceilingOver, GALLERY, GALLERY_LEFT, type GalleryPlan } from '../cave/gallery-plan.ts';
-import { aimedAt, carvingWallIn, isOnPanel } from '../roots/carving.ts';
-import type { RootShape } from '../roots/root-shape.ts';
 import { floorAt, isOpenFloor, pierStandsNear, type SanctuaryPlan, stoneFills } from '../sanctuary-plan.ts';
 import { REFRAIN } from '../script/refrain.ts';
 import { FULL_TURN } from '../turns.ts';
 import { besideSigns, rulesWith, type WallContext, writeOnBareWalls, type Writing } from '../writing/bare-walls.ts';
 import { REFRAIN_PLACES } from './refrain-places.ts';
 
-const READERS = { ruinEvery: 4, apartFromPiers: 0.35, roomOf: 1.6, caveFromMouth: 12, apartFromSigns: 1.5, lowTurf: 0.1 } as const;
+const READERS = { ruinEvery: 4, apartFromPiers: 0.35, caveFromMouth: 12, apartFromSigns: 1.5, lowTurf: 0.1 } as const;
 
 export function ruinContext(plan: SanctuaryPlan): WallContext {
   const rings = [...plan.walks.map(([from, to]) => (from + to) / 2), ...plan.halls.map(({ middle }) => middle)];
@@ -46,21 +44,6 @@ export function galleryContext({ walls, slots }: GalleryPlan, signs: readonly Wa
   return { readers, isSolid, isTaken, isMirrored: false };
 }
 
-export function roomsContext({ stone, plan: { rooms } }: Pick<RootShape, 'stone' | 'plan'>, signs: readonly WallSign[]): WallContext {
-  const readers = rooms.flatMap(({ hollow: { heart: [x, y, z] } }) => [0, 1, 2, 3].map((quarter): Vec3 => {
-    const angle = (quarter * FULL_TURN) / 4;
-    return [x + READERS.roomOf * Math.cos(angle), y, z + READERS.roomOf * Math.sin(angle)];
-  }));
-  const panels = rooms.filter(({ hollow }) => hollow.opening).map((room) => ({ wall: carvingWallIn(room), eye: room.hollow.heart, reach: room.hollow.radius + 1 }));
-  const isOnCarving = (spot: Vec3): boolean => panels.some(({ wall, eye, reach }) => {
-    const way: Vec3 = [spot[0] - eye[0], spot[1] - eye[1], spot[2] - eye[2]];
-    const aimed = Math.hypot(...way) < reach ? aimedAt(wall, eye, way) : undefined;
-    return aimed !== undefined && isOnPanel(aimed.at);
-  });
-  const isBesideSigns = besideSigns(signs, READERS.apartFromSigns / 2);
-  return { readers, isSolid: (spot) => stone(...spot) > 0, isTaken: (spot) => isOnCarving(spot) || isBesideSigns(spot), isMirrored: false };
-}
-
 const onRuins = new WeakMap<SanctuaryPlan, readonly Writing[]>();
 
 export function refrainOnRuin(plan: SanctuaryPlan): readonly Writing[] {
@@ -71,4 +54,3 @@ export function refrainOnRuin(plan: SanctuaryPlan): readonly Writing[] {
 
 export const refrainInCaves = (shape: CaveShape, signs: readonly WallSign[]): readonly Writing[] => writeOnBareWalls(REFRAIN, caveContext(shape, signs), rulesWith(REFRAIN_PLACES.caves));
 export const refrainInGallery = (plan: GalleryPlan, signs: readonly WallSign[]): readonly Writing[] => writeOnBareWalls(REFRAIN, galleryContext(plan, signs), rulesWith(REFRAIN_PLACES.gallery));
-export const refrainInRooms = (shape: Pick<RootShape, 'stone' | 'plan'>, signs: readonly WallSign[]): readonly Writing[] => writeOnBareWalls(REFRAIN, roomsContext(shape, signs), rulesWith(REFRAIN_PLACES.rooms));

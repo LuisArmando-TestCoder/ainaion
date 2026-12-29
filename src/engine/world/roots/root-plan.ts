@@ -2,11 +2,9 @@
 import { diceOf } from '../sanctuary-plan.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Spot, Thread, ThreadPoint } from '../nets/thread.ts';
-import type { Hollow } from './hollow.ts';
 import { type Winding, windingWay } from './winding-way.ts';
 import { RIFT } from './rift.ts';
 import { growRiftNets } from './rift-nets.ts';
-import { planRooms, type Room } from './rooms.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
 export type { Spot };
@@ -39,8 +37,6 @@ export interface RootPlan {
   readonly climb: Root;
   readonly descent: Root;
   readonly pass: Spot;
-  readonly rooms: readonly Room[];
-  readonly hollows: readonly Hollow[];
 }
 
 type Dice = () => number;
@@ -193,7 +189,6 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const climb = climbOut(diceOf(seed, 72));
   const [x, middle] = ROOTS.heart;
   const end = middle + ROOTS.end;
-  const rooms = planRooms(way);
   const pass: Spot = [x, greatDryFloor(x, end), end];
   const descent = greatDescent(way.points.at(-1)!.at);
   const old = [descent, ...greatVines(diceOf(seed, 74)), buttress, way, climb, ...ribs(dice)];
@@ -203,8 +198,6 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     climb,
     descent,
     pass,
-    rooms,
-    hollows: rooms.map(({ hollow }) => hollow),
     get roots() {
       if (whole) return whole;
       whole = [...old, ...growRiftNets({ walked: [way, climb], climb, descent, pass }, floorUnder, terraced)];

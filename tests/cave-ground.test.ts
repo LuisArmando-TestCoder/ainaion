@@ -12,7 +12,7 @@ import { CAVE_BOULDERS } from '../src/engine/mesh/roots/cave-boulders.ts';
 import { withCavePlants } from '../src/engine/mesh/roots/cave-plants.ts';
 import { caveBoulders, strewCavesPatiently } from '../src/engine/mesh/roots/cave-strewn.ts';
 import { lightSeen } from '../src/engine/mesh/roots/cave-sight.ts';
-import { withBenches, withStones } from '../src/engine/mesh/roots/room-bench.ts';
+import { withStones } from '../src/engine/mesh/roots/with-stones.ts';
 import { brokenRock } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
@@ -34,7 +34,7 @@ test('no wall or floor under the earth is painted with the cells of the clouds, 
   assert.doesNotMatch(CAVE_WALL_WGSL, readsCells);
   assert.doesNotMatch(CAVE_ROCK_WGSL, readsCells);
   assert.doesNotMatch(FINE_SKIN_WGSL, readsCells);
-  const stone = rootsStoneWgsl('', { recipe: LARGE, seed: 7 });
+  const stone = rootsStoneWgsl({ recipe: LARGE, seed: 7 });
   const painting = ['turfAt', 'grainedAlong', 'reliefAt', 'greenInWest', 'carvedShare', 'carvedWall', 'dampOf', 'stoneFragment'];
   for (const name of painting) {
     const from = stone.indexOf(`fn ${name}(`);
@@ -94,6 +94,7 @@ const flatFloor = (left: number, near: number, cells: number, high: (x: number, 
   const triangles = Uint32Array.from({ length: cells * cells }, (_, cell) => (cell % cells) + Math.floor(cell / cells) * side).reduce<number[]>((all, at) => [...all, at, at + side, at + 1, at + 1, at + side, at + side + 1], []);
   return { corners, normals: Float32Array.from({ length: corners.length }, (_, index) => (index % 3 === 1 ? 1 : 0)), triangles: Uint32Array.from(triangles) };
 };
+const turnedOver = ({ corners, normals, triangles }: RootSolid): RootSolid => ({ corners, normals: normals.map((share) => -share), triangles: triangles.toReversed() });
 const HALL = flatFloor(-60, -185, 36, farFloor);
 
 test('a fallen rock is whole, round as a broken stone and sunk in the ground', () => {
@@ -110,7 +111,7 @@ test('a fallen rock is whole, round as a broken stone and sunk in the ground', (
 test('a rock sunk in the lowest floor is stood on, and the storeys above it stay where they are', () => {
   const floor = { ...flatFloor(-8, -8, 8, () => 0), parts: [{ first: 0, rank: 1, within: [{ min: [-99, -99, -99], max: [99, 99, 99] }] }] } as const;
   const { corners, normals, triangles } = brokenRock(CAVE_BOULDERS, [0.3, 0, 0.2], 1.2, diceOf(5, 5));
-  const storeyed = withBenches(floor, [{ at: [0, 10, 0], faces: [0, 1], half: 4, deep: 4, tall: 1 }]);
+  const storeyed = withStones(floor, [flatFloor(-4, -4, 4, () => 11), turnedOver(flatFloor(-4, -4, 4, () => 10))]);
   const skin = withStones(storeyed, [{ corners: Float32Array.from(corners.flat()), normals: Float32Array.from(normals.flat()), triangles: Uint32Array.from(triangles) }]);
   const ground = layRootGround(skin);
   assert.ok(ground.topUnder(0.3, 0.2, 2, 3)! > 0.3);
@@ -133,7 +134,7 @@ test('rocks and ferns lie on the floor of the hall, never on its trails and neve
 });
 
 test('no grass grows on the rocks that were strewn over the skin', () => {
-  const lawn = { ...flatFloor(0, 0, 8, () => 0), levelAt: () => 1, rooms: [], clue: [0, 1e4, 0] as const };
+  const lawn = { ...flatFloor(0, 0, 8, () => 0), levelAt: () => 1, clue: [0, 1e4, 0] as const };
   const grownOn = (grassUntil: number): number => sowTile({ ...lawn, grassUntil }, { first: 0, count: lawn.triangles.length }).length / ROOT_TUFT_FLOATS;
   assert.ok(grownOn(Infinity) > 100);
   assert.equal(grownOn(0), 0);
@@ -146,7 +147,6 @@ test('the skin keeps its measure where people made or wrote something, and gives
   assert.equal(yieldsWith([...at, 0, 1, 0, 1, 0, 0, 0, 0, 0])(at), 0);
   assert.equal(yieldsWith([])(plan.pass), 0);
   assert.equal(yieldsWith([])([FAR_TEMPLE.at[0], FAR_TEMPLE.floor, FAR_TEMPLE.at[1]]), 0);
-  for (const { hollow: { heart } } of plan.rooms) assert.equal(yieldsWith([])(heart), 0);
   assert.equal(yieldsWith([])(HOTEL.sill), 0);
   assert.ok(SKIN_YIELDS.door[0] > 4);
 });

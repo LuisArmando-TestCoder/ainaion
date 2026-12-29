@@ -64,8 +64,8 @@ test('the salt is raised in many-sided plates, whose rims the water leaves dry',
   assert.ok(reliefMetres < SALAR.filmDeep, 'open water covers every ridge');
   for (const called of ['plateAt', 'saltCrustAt', 'crackedMudAt', 'fringeGroundAt']) assert.match(SALT_GROUND_WGSL, new RegExp(`fn ${called}\\(`));
   const beyond = buildPlanet(1, volunaAt(RIFT_FRAME));
-  for (const ground of [rootsStoneWgsl('', beyond), terrainWgsl(beyond)]) assert.match(ground, /= fringeGroundAt\(spot, (saltShoreAt\(|bySalt\.xy,)/);
-  assert.match(rootsStoneWgsl('', beyond), /saltMarked\(fringe\.relief/);
+  for (const ground of [rootsStoneWgsl(beyond), terrainWgsl(beyond)]) assert.match(ground, /= fringeGroundAt\(spot, (saltShoreAt\(|bySalt\.xy,)/);
+  assert.match(rootsStoneWgsl(beyond), /saltMarked\(fringe\.relief/);
   assert.match(rootsAirWgsl(beyond, { isClosing: false }), /saltReliefFrom\(scene\.a\)/);
   assert.match(terrainWgsl(beyond), /stoneRises \* rock \* smoothstep\([^)]*bySalt\.x\)/, 'no pebble of a river bank shows through the mud');
   assert.match(terrainWgsl(beyond), /mudByTheSalt\(normalize\(p\)\)/);

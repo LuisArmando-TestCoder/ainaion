@@ -9,7 +9,6 @@ import { riftAdditions } from './rift-additions.ts';
 import { type DensityField, densityField, type Plain } from '../density/density-field.ts';
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
-import { hollowed } from './hollow.ts';
 import { RIFT_RIVER } from './cave-rivers.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
@@ -163,9 +162,9 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
     if (openAt(x, z)) return riftIntoRoots(x, y - RIFT.sunk, z, smoothMax(whole, riftAir(x, y - RIFT.sunk, z), 0.5));
     return bentIntoCave(whole, (x - plan.pass[0]) * across, y - plan.pass[1], (z - plan.pass[2]) * ahead);
   };
-  const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
+  const smooth = (x: number, y: number, z: number): number => outlineOf(x, y, z, 0, 0);
   const bumps = { rugged: 0, lawn: 0 };
-  const bumpy = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, bumps.rugged, bumps.lawn));
+  const bumpy = (x: number, y: number, z: number): number => outlineOf(x, y, z, bumps.rugged, bumps.lawn);
   const roughStone = (x: number, y: number, z: number): number => {
     const plain = smooth(x, y, z);
     if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;

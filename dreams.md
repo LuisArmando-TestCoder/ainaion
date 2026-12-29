@@ -177,6 +177,10 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A limit written as a number of its own missed a floor that another patch moved.** The rift was dug 65 m deep while the caves' ground still asked for less than 60. The lowest floor was 172 m deep in the same way, though the far caves go down to 290. Write a limit from the thing it belongs to, as `RIFT.sunk` and `FAR_CAVE.box`, and read every line that was joined by hand. Check: `tests/highland.test.ts`.
 - **Old results were nearly read as new ones.** A command hung before the tests began, and the logs of the last run still lay there. Empty the folder of results first, and look that the tests have begun before you say so.
 
+## The rift
+
+- **Little rooms sat in bulbs of stone in the middle of the rift, and O hated them.** Three were left from the old story: footprints, painted evenings, and a window with a bench. The rift is one towering labyrinth, and nothing closed belongs in its middle; what is built goes into the walls. Check: `tests/open-rift.test.ts` fails when any air beside the way is shut in.
+
 ## Pages and small things
 
 - **On the first planet no page was ever near enough to be laid.** The outlook of a place there is a direction, and on Voluna a point on the ground, so the distance to it was measured from the middle of the planet. Bring a place down to the ground before you measure to it, and try both planets. Check: `tests/loose-pages.test.ts`.

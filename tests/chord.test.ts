@@ -11,9 +11,7 @@ import { VOLUNA_MASS, volunaAt } from '../src/engine/world/planets/voluna.ts';
 import { chordAir, chordCarver, chordLandIn, CHORD_MOUTH } from '../src/engine/world/roots/chord-mouth.ts';
 import { CHORD, chordIn } from '../src/engine/world/roots/chord.ts';
 import { riftAdditions } from '../src/engine/world/roots/rift-additions.ts';
-import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
-import { roomHolding } from '../src/engine/world/roots/rooms.ts';
 import { PLATEAU_BALL, RIFT_FRAME, SALAR } from '../src/engine/world/roots/salar.ts';
 import { snapBetween } from './falling-body.ts';
 
@@ -127,9 +125,8 @@ test('the drawn rings follow one another without a gap and stay few', () => {
   }
 });
 
-test('behind its hall the tunnel breaks into no cave, no hotel and no other room', () => {
+test('behind its hall the tunnel breaks into no cave and no hotel', () => {
   const [, hallEnds] = CHORD_MOUTH.hall.reaches;
-  const { rooms } = planRoots();
   const { carvers = [] } = riftAdditions();
   const others = carvers.filter((carver) => carver !== chordCarver);
   assert.ok(others.length > 3);
@@ -142,7 +139,6 @@ test('behind its hall the tunnel breaks into no cave, no hotel and no other room
       const spot = localOf(world);
       const met = others.find(({ box, air }) => spot.every((metres, axis) => metres > box.min[axis]! && metres < box.max[axis]!) && air(...spot) > 0);
       assert.equal(met?.name, undefined, `${hallEnds + step * 4} m along`);
-      assert.equal(roomHolding(rooms, spot, 2), undefined);
     }
   }
 });

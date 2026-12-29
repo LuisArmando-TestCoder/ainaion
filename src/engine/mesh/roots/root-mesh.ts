@@ -7,12 +7,11 @@ import type { Box } from '../../world/density/density.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { outOfCaveMetres } from '../../world/roots/pass-metres.ts';
-import type { Room } from '../../world/roots/rooms.ts';
 import { CAVE_MESH } from '../cave/cave-mesh.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 import { STONE_LATTICE, stoneCubes } from './stone-lattice.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, patch: { voxel: 1.25, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
 
 export const FAR_SKIN = {
   halls: { min: [-107, -277, -272], max: [50.5, -172, 16.75] },
@@ -192,8 +191,8 @@ export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
   return skirted(joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), [ROOT_STONE.core, ...farBoxes(voxel)], sideways(ROOT_MESH.laps))));
 }
 
-export function* skinPatchPatiently(shape: RootShape, voxel: number = ROOT_MESH.rooms.voxel): Patient<RootSolid> {
-  return withoutCrumbs(yield* rawSkinPatiently(shape, voxel), ROOT_MESH.rooms.crumb);
+export function* skinPatchPatiently(shape: RootShape, voxel: number = ROOT_MESH.patch.voxel): Patient<RootSolid> {
+  return withoutCrumbs(yield* rawSkinPatiently(shape, voxel), ROOT_MESH.patch.crumb);
 }
 
 interface FinePatch extends Box {
@@ -202,20 +201,6 @@ interface FinePatch extends Box {
   readonly owns: Box;
   readonly crumb: number;
   readonly skin: (shape: RootShape) => Patient<RootSolid>;
-}
-
-function* skinBoxPatiently(shape: RootShape, bounds: Box, voxel: number, crumb: number): Patient<RootSolid> {
-  return withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds }, voxel), crumb);
-}
-
-function roundRoom({ hollow: { door, exit, heart, radius } }: Room): FinePatch {
-  const { round, lattice, laps, ownsFrom, voxel, crumb } = ROOT_MESH.rooms;
-  const ends = [door, exit, ...[-radius, radius].map((metres): Spot => [heart[0] + metres, heart[1], heart[2] + metres])];
-  const [low, high] = ([Math.min, Math.max] as const).map((most) => [0, 1, 2].map((axis) => most(...ends.map((end) => end[axis]!)))) as [number[], number[]];
-  const min: Spot = [Math.floor((low[0]! - round) / voxel) * voxel, ROOT_STONE.core.min[1], Math.floor((low[2]! - round - lattice) / voxel) * voxel + lattice];
-  const cube = STONE_LATTICE.cells * voxel;
-  const max = [high[0]! + round, ROOT_STONE.core.max[1], high[2]! + round].map((end, axis) => min[axis]! + Math.ceil((end - min[axis]!) / cube) * cube) as unknown as Spot;
-  return { min, max, voxel, crumb, laps: sideways(laps), owns: columnsIn({ min, max }, ownsFrom, min[1]), skin: (shape) => skinBoxPatiently(shape, { min, max }, voxel, crumb) };
 }
 
 function roundMouth({ plan: { pass } }: RootShape): FinePatch {
@@ -239,7 +224,7 @@ export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.
   const far = withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, ROOT_MESH.farVoxel), ROOT_MESH.farCrumb));
   let whole = near;
   const parts: SkinPart[] = [{ first: 0, rank: 1, within: [columnsIn(ROOT_STONE.core, ROOT_MESH.ownsFrom), ...farBoxes(voxel)] }];
-  for (const { min, max, voxel: fine, laps, owns, skin } of [...shape.plan.rooms.map(roundRoom), roundMouth(shape)]) {
+  for (const { min, max, voxel: fine, laps, owns, skin } of [roundMouth(shape)]) {
     if (voxel < fine) continue;
     parts.push({ first: whole.corners.length / 3, rank: parts.length + 1, within: [owns] });
     whole = joined(onlyOutside(whole, [{ min, max }], laps), yield* skin(shape));

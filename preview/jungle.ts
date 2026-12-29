@@ -128,7 +128,7 @@ async function openStage() {
   const wild = drawerOf(jungle);
   const lawnRound = ([x, , z]: Vec3): Float32Array<ArrayBuffer> => {
     const near = Array.from({ length: hills.triangles.length / 3 }, (_, index) => index * 3).filter((at) => Math.hypot(hills.corners[hills.triangles[at]! * 3]! - x, hills.corners[hills.triangles[at]! * 3 + 2]! - z) < STAGE.lawn);
-    return Float32Array.from(near.flatMap((first) => [...sowTile({ ...hills, levelAt: () => 1, rooms: [], clue: [0, 0, 0], grassUntil: Infinity }, { first, count: 3 })]));
+    return Float32Array.from(near.flatMap((first) => [...sowTile({ ...hills, levelAt: () => 1, clue: [0, 0, 0], grassUntil: Infinity }, { first, count: 3 })]));
   };
   const standing = ([x, over, z]: Shot['eye']): Vec3 => [x, plainAt(x, z) + over, z];
   const write = (struct: typeof FRAME, buffer: GPUBuffer, values: Readonly<Record<string, readonly number[]>>): void => {

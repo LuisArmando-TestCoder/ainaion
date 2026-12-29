@@ -70,7 +70,7 @@ export async function photograph({ place, metresUp, turn, pitch }: LawnSight, wi
   const stand: Vec3 = place === 'rim' ? [220, GORGE.rim, 100] : [middle[0], middle[1], middle[2]];
   const corners = patchAround(stand, stand[1]);
   const count = corners.length / 3;
-  const { sown: tufts, plots } = plotsOf(sowTile({ corners, triangles: Uint32Array.from({ length: count }, (_, index) => index), levelAt: () => 1, rooms: [], clue: [0, 1e4, 0], grassUntil: Infinity }, { first: 0, count }));
+  const { sown: tufts, plots } = plotsOf(sowTile({ corners, triangles: Uint32Array.from({ length: count }, (_, index) => index), levelAt: () => 1, clue: [0, 1e4, 0], grassUntil: Infinity }, { first: 0, count }));
   const ground = PATCH.swells * (Math.sin(stand[0] * 0.3) + Math.cos(stand[2] * 0.23));
   const eye = add(stand, [0, ground + metresUp, 0]);
   const ahead: Vec3 = normalize([Math.sin(turn), Math.tan(pitch), Math.cos(turn)]);

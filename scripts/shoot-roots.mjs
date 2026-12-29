@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { FAR_PLAIN, RIFT, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { FAR_PLAIN, RIFT, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, greatFloor, passageAt, plainAt, planRoots, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { DOLINE } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
@@ -26,7 +26,7 @@ const page = await browser.newPage();
 page.on('console', (m) => m.text().includes('AudioContext') || console.log(`[console] ${m.text()}`));
 page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
-await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 240000 });
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 600000 });
 const broken = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 if (broken) { console.log(broken); quit(1); }
 await mkdir(folder, { recursive: true });
@@ -42,16 +42,9 @@ const highestFalls = (() => {
   let falls;
   return () => (falls ??= [...volunaRivers().fallsOf(WORLD_SEED)].sort((one, other) => other.drop - one.drop));
 })();
-const { stone, plan: { way, rooms } } = shapeRoots();
-const isInStone = (eye) => { const spot = localOf(eye); return !roomHolding(rooms, spot, 0) && stone(...spot) > 0; };
-const ROOM_VIEWS = { footprints: [0, 1], evenings: [1, 1], fwords: [0, 0], ewords: [1, 0], fsteps: [0, 2], eabove: [1, 2], fdoor: [0, 3], edoor: [1, 3], echosen: [1, 4], fpair: [0, 5] };
-const WINDOW_VIEWS = ['window', 'wout', 'wwords', 'wwall', 'wdoor', 'wown', 'wcut', 'wtool'].reduce((all, name) => ({ ...all, [name]: true }), {});
+const { stone, plan: { way } } = shapeRoots();
+const isInStone = (eye) => stone(...localOf(eye)) > 0;
 const along = (share) => { const i = Math.floor(share * (way.points.length - 2)); return [way.points[i].at, way.points[i + 1].at]; };
-const chosenViews = (all, heart, wide, tall, inTo) => {
-  const chosen = all[1].evenings.find(({ isChosen }) => isChosen).toward;
-  const reach = ([x, y, z]) => add(heart, [x * wide, y * tall, z * wide]);
-  return [[heart, add(heart, [0, 2, 0]), reach(chosen)], [add(heart, scale(inTo, 2)), add(heart, add(scale(inTo, 0.5), [0, 1.1, 0])), add(heart, scale(inTo, -0.1))]];
-};
 const BRIDGE_VIEWS = [
   [[-226, 19, 20], [-176, 10, -1], [-200, 5, 0]],
   [[-75, 6, 1.6], [-20, 8, -1], [-70, 6, 0]],
@@ -66,7 +59,7 @@ const BRIDGE_VIEWS = [
   [[-216, 12, 11], [-192, 1, 0], [-207, 4, 0]],
 ];
 const STREAM_VIEWS = [
-  [[19, -145, 30], [22, -144.6, 46], [-6, -148.5, 4]],
+  [[8, -145, 34], [10, -144.5, 50], [-6, -148.5, 4]],
   [[-24, -145, 4], [-20, -145.2, 12], [-42, -147, -34]],
   [[2, -145, -70], [4, -144.5, -58], [-12, -147.5, -110]],
   [[2, -145, -70], [30, 182, -20], [-20, 60, 160]],
@@ -201,36 +194,6 @@ const sceneOf = (name, sun) => {
   }
   if (kind === 'climb') { const { points } = planRoots().climb; const i = Math.floor(Number(n) / 100 * (points.length - 2)); const [a, b] = [points[i].at, points[i + 1].at]; return { stand: add(a, [0, 5, 0]), face: sub(b, a) }; }
   if (kind === 'macro') return { stand: [0, RIFT.sunk + 0.5, 3], face: [0, 0, 1], eye: inRoots([32, 60, 40]), target: inRoots([0, -40, 118]) };
-  if (kind in WINDOW_VIEWS) {
-    const { bench: { at, faces: [x, z] }, hollow: { door, heart }, away } = rooms.find(({ name: own }) => own === 'window');
-    const { ahead } = carvingWallIn(rooms.find(({ name: own }) => own === 'window'));
-    const from = ([fx, fz], metres, high) => add(heart, [fx * metres, high, fz * metres]);
-    const inTo = normalize([heart[0] - door[0], 0, heart[2] - door[2]]);
-    return { stand: add(from(ahead, 3.2, 0), [0, 0.3, 0]), face: [ahead[0], 0, ahead[1]], ...{
-      window: { stand: from([x, z], -1.5, 0.3), eye: inRoots(from([x, z], -4, 1.8)), target: inRoots(from([x, z], 6, 1.5)) },
-      wout: { eye: inRoots(from([x, z], 3.5, 1.7)), target: inRoots(from([x, z], 12, 0.9)) },
-      wwords: { eye: inRoots(from(away, -0.6, 1.6)), target: inRoots(from(away, 5, 1.4)) },
-      wwall: { stand: add(at, [0, 0.8, 0]), eye: inRoots(from(ahead, 1.6, 1.6)), target: inRoots(from(ahead, 5, 1.3)) },
-      wdoor: { eye: inRoots(add(door, add(scale(inTo, -2), [0, 2, 0]))), target: inRoots(add(heart, [0, 1, 0])) },
-      wown: {},
-      wcut: { stand: from(ahead, 3, 0.3), cuts: true, eye: inRoots(add(from(ahead, 1.1, 1.8), [0.5, 0, 0.5])), target: inRoots(from(ahead, 5, 1.3)) },
-      wtool: { stand: from([x, z], -1.5, 0.3), eye: inRoots(add(from(ahead, 2.4, 1), [0, 0, 0])), target: inRoots(createCarving(carvingWallIn(rooms.find(({ name: own }) => own === 'window'))).chisel().tip) },
-    }[kind] };
-  }
-  if (kind in ROOM_VIEWS) {
-    const [{ away, hollow: { door, heart, radius: wide, tall } }, view] = [rooms[ROOM_VIEWS[kind][0]], ROOM_VIEWS[kind][1]];
-    const from = (metres, high) => add(heart, [away[0] * metres, high, away[1] * metres]);
-    const inTo = normalize([heart[0] - door[0], 0, heart[2] - door[2]]);
-    const beside = add(heart, scale(inTo, -wide * 0.55));
-    const [stand, eye, target] = [
-      [from(0.4, 0), from(-wide * 0.35, 1.7), from(wide, 1.5)],
-      [beside, add(heart, add(scale(inTo, -wide * 0.8), [0, 1.9, 0])), add(heart, add(scale(inTo, wide * 0.6), [0, kind === 'evenings' ? tall * 0.55 : 0.2, 0]))],
-      kind === 'eabove' ? [from(-1, 0), from(-wide * 0.5, 1.2), from(wide * 0.1, tall)] : [add(heart, scale(inTo, 2.5)), add(heart, add(scale(inTo, 1.1), [0, 1.9, 0])), add(heart, scale(inTo, -0.7))],
-      [door, add(door, add(scale(inTo, -1.5), [0, 2.2, 0])), add(heart, [0, 1, 0])],
-      ...chosenViews(rooms, heart, wide, tall, inTo),
-    ][view];
-    return { stand: add(stand, [0, 0.5, 0]), face: inTo, eye: inRoots(eye), target: inRoots(target) };
-  }
   if (kind === 'jove') return { stand: [0, RIFT.sunk + 0.5, 14], face: [0.2, 0, 1], ...[
 { eye: inRoots([4, 13, 14]), target: inRoots([10, 24, 80]) },
     { eye: inRoots([-168, 205, -40]), target: inRoots([20, 40, 130]) },
@@ -345,17 +308,11 @@ for (const name of chosen.split(',')) {
   const sunNow = sunDirection(now + wait);
   const s = sceneOf(name, [across, up, inward].map((axis) => dot(axis, sunNow)));
   if (s.eye && !s.land && !s.isWorld && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
-  const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, wades: s.wades, cuts: s.cuts, wait };
+  const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, wades: s.wades, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);
     if (shot.stand) w.perchAt(shot.stand, shot.face); else w.standAt(shot.target);
     w.advance(1.5);
-    if (shot.cuts) {
-      const canvas = document.querySelector('canvas');
-      const at = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: x, clientY: y, bubbles: true }));
-      at('pointerdown', 600, 360);
-      for (let step = 0; step < 90; step++) { at('pointermove', 600 + 90 * Math.sin(step / 14), 360 + 50 * Math.sin(step / 7)); w.advance(1 / 30); }
-    }
     if (shot.wades) {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true }));
       for (let step = 0; step < shot.wades * 30; step++) w.advance(1 / 30);

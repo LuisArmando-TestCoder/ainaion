@@ -99,15 +99,6 @@ import { LAND_FOG } from '../engine/world/roots/land-fog.ts';
 import { LAND_FOG_LOOK } from '../engine/gpu/shaders/land-fog.wgsl.ts';
 import { MOUTH } from '../engine/world/roots/rift-mouth.ts';
 import { RIFT_MESH } from '../engine/mesh/roots/rift-mesh.ts';
-import { CARVING } from '../engine/world/roots/carving.ts';
-import { ROOM_BENCH } from '../engine/mesh/roots/room-bench.ts';
-import { CARVING_PLAY } from '../app/carving-play.ts';
-import {
-  EVENINGS,
-  ROOMS,
-  ROOM_THINGS,
-} from '../engine/world/roots/rooms.ts';
-import { ROOM_MESSAGES } from '../engine/world/script/room-messages.ts';
 import {
   DESCENT,
   GREAT_CAVE,
@@ -155,7 +146,6 @@ import { FAR_TEMPLE_LOOK } from '../engine/gpu/shaders/far-temple.wgsl.ts';
 import { MASONRY_CARVING } from '../engine/mesh/roots/carved-stone.ts';
 import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
-import { HOLLOW } from '../engine/world/roots/hollow.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { GORGE } from '../engine/world/roots/gorge.ts';
 import { RIFT_LIPS } from '../engine/world/roots/rift-lip.ts';
@@ -446,10 +436,7 @@ import { ROOT_MEADOW } from '../engine/gpu/root-meadow.ts';
 import { LEVEL_GROUND } from '../engine/gpu/terrain-pass.ts';
 import { RIFT_GROUND } from '../engine/world/roots/out-of-sight.ts';
 import { ROOTS_SEEN } from '../engine/gpu/roots-pass.ts';
-import {
-  ROOM_LAMP,
-  ROOM_LOOK,
-} from '../engine/gpu/shaders/rooms.wgsl.ts';
+import { ROOT_INK } from '../engine/gpu/shaders/root-writing.wgsl.ts';
 import { ROOTS_LOOK } from '../engine/gpu/shaders/roots.wgsl.ts';
 import {
   BAT_MESH,
@@ -2205,8 +2192,6 @@ export const SETTINGS = {
     BROOKS,
     BROOK_BANKS,
     BUILDING,
-    CARVING,
-    CARVING_PLAY,
     CAVE_BED,
     CAVE_BOULDERS,
     CAVE_PLANTS,
@@ -2225,7 +2210,6 @@ export const SETTINGS = {
     DESCENT,
     DOLINE,
     EPIPHYTES,
-    EVENINGS,
     FAR_CAVE,
     FAR_CAVE_LOOK,
     FAR_COURSE,
@@ -2258,7 +2242,6 @@ export const SETTINGS = {
     HANGING_WOOD,
     HAZE_BELT,
     HIGHLAND,
-    HOLLOW,
     HOTEL_DOOR,
     HOTEL_PATH,
     JUNGLE,
@@ -2299,17 +2282,12 @@ export const SETTINGS = {
     RIFT_GROUND,
     RIFT_HAZE,
     RIFT_MESH,
-    ROOMS,
-    ROOM_BENCH,
-    ROOM_LAMP,
-    ROOM_LOOK,
-    ROOM_MESSAGES,
-    ROOM_THINGS,
     ROOTS,
     ROOTS_LOOK,
     ROOTS_SEEN,
     ROOTS_SHELTER,
     ROOT_GROUND,
+    ROOT_INK,
     ROOT_LOAD,
     ROOT_MEADOW,
     ROOT_MESH,

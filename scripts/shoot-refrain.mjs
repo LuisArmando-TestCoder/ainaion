@@ -1,12 +1,12 @@
-/** @central Photographs the places that carry the refrain, each from where one reads it: npm run shot:refrain -- [folder] [names, a kind and which one, such as ruin0,ruin3:1,cave:2,gallery:0,room]. */
+/** @central Photographs the places that carry the refrain, each from where one reads it: npm run shot:refrain -- [folder] [names, a kind and which one, such as ruin0,ruin3:1,cave:2,gallery:0]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
 import { add, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { fromSanctuary, planCave, planGallery, refrainInCaves, refrainInGallery, refrainInRooms, refrainOnRuin, sanctuariesOf, shapeCave, shapeRoots, WORLD_SEED, writeInGallery, writeInHallway, writeInRoom, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
+import { fromSanctuary, planCave, planGallery, refrainInCaves, refrainInGallery, refrainOnRuin, sanctuariesOf, shapeCave, WORLD_SEED, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const [folder = 'dist/refrain', chosen = 'ruin0,ruin2:1,cave:0,cave:1,gallery:0,room'] = process.argv.slice(2);
+const [folder = 'dist/refrain', chosen = 'ruin0,ruin2:1,cave:0,cave:1,gallery:0'] = process.argv.slice(2);
 const LOADING_MILLISECONDS = 600000;
 const RISING_SECONDS = 20;
 const BEHIND = 1.5;
@@ -36,11 +36,6 @@ try {
   await page.waitForFunction(() => window.ainaion?.caves() !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   console.log('open', process.uptime().toFixed(0));
   const caves = await page.evaluate(() => window.ainaion.caves());
-  const roots = chosen.includes('room') ? await page.evaluate(async () => {
-    const found = window.ainaion.roots();
-    await found.open();
-    return { ...found, open: 0 };
-  }) : undefined;
   const within = (frame) => ([x, y, z]) => scale(normalize(add(scale(frame.up, frame.radius), add(scale(frame.across, x), scale(frame.inward, z)))), frame.radius + y);
   const inCave = within(caves);
   const shape = shapeCave(planCave());
@@ -51,10 +46,6 @@ try {
   const kinds = {
     cave: () => ({ written: refrainInCaves(shape, caveSigns), worldOf: inCave, back: 4.5 }),
     gallery: () => ({ written: refrainInGallery(gallery, writeInGallery(gallery, NOWHERE)), worldOf: inGallery, back: 2.4 }),
-    room: () => {
-      const rooms = shapeRoots();
-      return { written: refrainInRooms(rooms, rooms.plan.rooms.flatMap(writeInRoom)), worldOf: within(roots), back: 3 };
-    },
   };
   const onRuin = (ruin) => ({ written: refrainOnRuin(ruin.plan), worldOf: (local) => fromSanctuary(ruin, local), back: 5 });
   for (const name of chosen.split(',')) {

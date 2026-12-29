@@ -13,7 +13,7 @@ import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.t
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
-import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { rootWritingWgsl } from '../src/engine/gpu/shaders/root-writing.wgsl.ts';
 import { carryWgsl, settleWgsl, spinWgsl } from '../src/engine/gpu/shaders/giant-weather.wgsl.ts';
 import { VOLUNA_SKY } from '../src/engine/world/planets/voluna.ts';
 import { coastBakeWgsl } from '../src/engine/gpu/coast-bake.ts';
@@ -140,7 +140,6 @@ import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
 const clouded = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, clouds: SUNSET_TOWERS } });
-const { rooms: ROOMS_PLANNED } = planRoots();
 
 const laid = ({ recipe }: PlanetPlan, layer: GrassLayer): GrassLayout => layoutOf(layer, recipe.shape.radius);
 
@@ -180,10 +179,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'giant weather settled': settleWgsl(VOLUNA_SKY),
   'giant weather carried': carryWgsl(VOLUNA_SKY),
   'salt coast': coastBakeWgsl(GRADIENT_NOISE_WGSL, RIFT_SALT),
-  'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED), { recipe: COMPARED.voluna, seed: plan.seed }),
-  'room lamps': roomLampWgsl(ROOMS_PLANNED),
-  'room writing': roomWritingWgsl(clueOnRoot(planRoots()).at),
-  'room chisel': ROOM_CHISEL_WGSL,
+  'stone roots': rootsStoneWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
+  'root writing': rootWritingWgsl(clueOnRoot(planRoots()).at),
   'root grass': ROOTS_GRASS_WGSL,
   'far garden': FAR_GARDEN_WGSL,
   'straight tunnel': chordWgsl(RIFT_FRAME),
@@ -197,7 +194,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   floating: FLOATING_WGSL,
   halos: FLOATING_HALO_WGSL,
   'root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: false }),
-  'rift spores': riftSporesWgsl(ROOMS_PLANNED),
+  'rift spores': riftSporesWgsl(),
   'rift stream': RIFT_STREAM_WGSL,
   hotel: HOTEL_WGSL,
   'wall windows': WALL_WINDOW_WGSL,

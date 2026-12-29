@@ -4,10 +4,8 @@ import { MIDNIGHT_INKS } from '../../world/midnight-look.ts';
 import { linearOf } from '../../world/colour.ts';
 import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
-import type { Room } from '../../world/roots/rooms.ts';
 import { RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
-import { roomsWgsl } from './rooms.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -24,11 +22,10 @@ const S = RIFT_SPORES;
 const [, BLUE, PALE] = MIDNIGHT_INKS.water.map(linearOf);
 export const MIDNIGHT_SPORE = BLUE!.map((channel, at) => (channel + (PALE![at]! - channel) * S.midnight.paler) * S.midnight.glows);
 
-export const riftSporesWgsl = (rooms: readonly Room[]): string => `
+export const riftSporesWgsl = (): string => `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
-${roomsWgsl(rooms)}
 ${RIFT_HAZE_WGSL}
 ${SPORE_PLACE_WGSL}
 ${SPORE_LOOK_WGSL}

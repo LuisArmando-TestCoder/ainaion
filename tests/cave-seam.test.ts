@@ -78,5 +78,5 @@ test('the wall of the rift is drawn in to the cave little by little, never in on
 });
 
 test('one paint covers the caves and the rift, so a wall cannot change its stone at the door', () => {
-  assert.ok(CAVE_ROCK_WGSL.includes(CAVE_WALL_WGSL) && rootsStoneWgsl('', { recipe: LARGE, seed: 7 }).includes(CAVE_WALL_WGSL));
+  assert.ok(CAVE_ROCK_WGSL.includes(CAVE_WALL_WGSL) && rootsStoneWgsl({ recipe: LARGE, seed: 7 }).includes(CAVE_WALL_WGSL));
 });
