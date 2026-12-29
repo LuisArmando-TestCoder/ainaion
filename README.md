@@ -156,14 +156,18 @@ Choose "Cadita" in the menu to begin 6 200 m over Voluna, about three minutes fr
 - `app/fall-tape.ts` records what was shown, and `app/fall-replay.ts` plays it and places the camera.
 - Tests: `tests/falling`, `fall-replay`, `air-past`. `node scripts/shoot-fall.mjs` photographs a whole fall in the real page.
 
-## Climbing great beings
+## Climbing
 
 Walk up to the white giant and it halts. Beside a foot or a leg, E takes hold. W A S D climb, Shift climbs faster, Space leaps off, E lets go, and E held in the air catches whatever hide passes. A steep hide tires the hands and a ring shows what is left; a gentle back is where they rest. Now and then the beast shakes itself: hold still. The menu has "Scalar le gigante", "Dorso del gigante" and "Dorso del balena" under "Vivente".
 
+Stone is climbed with the same keys. Before a cliff, a cave wall, a trunk or under a low roof, E takes hold. Going on with W leads from the wall onto the roof above it, along it, round its lip and onto the top, where the being stands up by itself.
+
 - `physics/climbing/climbing.ts` is the one system. `climbable.ts` says what it must know of a being; a new creature is one more list of `Climbable`. `plan.ts` holds every number.
-- It sleeps until something climbable is within 45 m. Until then one distance is measured for each being.
+- `hold.ts` says what a surface must answer. `hide.ts` is the skin of a beast, `stone.ts` is anything a `Ground` calls solid, felt for by a palm where it is wanted, so nothing is prepared and nothing marked.
+- It sleeps until a great being is within 45 m. Until then one distance is measured for each being.
 - `hide.ts` lays the drawn skin into a grid at rest and looks spots up in it through the bones, so hands and feet lie on the very triangles that are drawn. `math/skinned-mesh.ts` bends a spot as the shader does.
-- `limbs.ts` moves hands and feet in diagonal pairs, `climbing-posture.ts` builds the body over them, `grip.ts` works out what the hands must hold from weight and from how the skin is flung about. No resting place is marked anywhere.
+- `limbs.ts` moves hands and feet in diagonal pairs, `climbing-posture.ts` builds the body over them, `grip.ts` works out what the hands must hold as the statics of a body on a wall: the feet carry what they can, the hands take the tipping and the slipping. An upright wall can be rested on, an overhang tires, a roof puts almost half the weight on the hands. Below the critical share of their strength (`grip.critical`) hands recover. The strength of the hands comes from measurements on 52 climbers (PMC9168274).
+- The technique follows climbers: arms go straight and the hips sink at rest, a hip turns into the wall with the hand that reaches, a heel hooks under a roof, and a tired arm is shaken out while the other holds.
 - `math/throe.ts` is one shake as a function of time, read by the picture and by the hide alike.
 - The whales are drawn behind everything on the ground, so the being shows in front of them even from below.
 - Test: `tests/climbing`.

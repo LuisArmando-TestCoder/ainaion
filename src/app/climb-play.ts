@@ -5,7 +5,7 @@ import type { Controls } from './input.ts';
 import type { CheatPlace } from './cheats.ts';
 
 export const CLIMB_PLAY = {
-  shownFor: { climb: 14 },
+  shownFor: { climb: 14, grabStone: 8 },
   tiredBelow: 0.3,
   mounts: { 'whale-back': 'whale 0', 'giant-back': 'giant 0' },
   lookUp: -0.12,
@@ -21,17 +21,19 @@ export const isMount = (place: CheatPlace): place is MountPlace => place in CLIM
 export const climbAskOf = ({ move, isUsing }: Pick<Controls, 'move' | 'isUsing'>, view: Vec3): ClimbAsk => ({ ahead: move.ahead, aside: move.aside, view, isFast: move.sprinting, leaps: move.jumping, holdsOn: isUsing });
 
 export interface ClimbHint {
-  readonly step: (climb: ClimbReading | null, isInReach: boolean, seconds: number) => ClimbHelp;
+  readonly step: (climb: ClimbReading | null, inReach: 'beast' | 'stone' | null, seconds: number) => ClimbHelp;
 }
 
 export function createClimbHint(): ClimbHint {
   let climbedFor = 0;
+  let besideStoneFor = 0;
   return {
-    step: (climb, isInReach, seconds) => {
+    step: (climb, inReach, seconds) => {
       climbedFor = climb ? climbedFor + seconds : 0;
-      if (!climb) return isInReach ? 'grab' : 'none';
+      if (!climb && inReach === 'stone') besideStoneFor += seconds;
+      if (!climb) return inReach === 'beast' || (inReach === 'stone' && besideStoneFor < CLIMB_PLAY.shownFor.grabStone) ? 'grab' : 'none';
       if (climb.isShaking) return 'shaking';
-      if (climb.isSteep && climb.grip < CLIMB_PLAY.tiredBelow) return 'tired';
+      if (climb.isTiring && climb.grip < CLIMB_PLAY.tiredBelow) return 'tired';
       return climbedFor < CLIMB_PLAY.shownFor.climb ? 'climb' : 'none';
     },
   };

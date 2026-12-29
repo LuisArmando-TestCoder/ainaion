@@ -52,6 +52,7 @@ import type { Way } from './page-turning.ts';
 import { heldOutside, isInside } from './entering.ts';
 import { type Climbing, createClimbing, NO_CLIMB_ASK } from './climbing/climbing.ts';
 import { CLIMBING } from './climbing/plan.ts';
+import { stoneToClimb } from './climbing/stone.ts';
 import { createFalling, type Falling, NO_FALL_ASK } from './falling.ts';
 import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
@@ -159,7 +160,7 @@ export interface Simulation {
   readonly turnPage: (way: Way) => boolean;
   readonly seating: Pick<Seating, 'isSeated' | 'share' | 'faces'>;
   readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip'>;
-  readonly nearHold: () => boolean;
+  readonly nearHold: () => 'beast' | 'stone' | null;
   readonly turnHold: () => boolean;
   readonly mount: (being: string) => boolean;
   readonly nearSeat: () => boolean;
@@ -291,7 +292,7 @@ const DRIP_RING = 0.65;
 const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } as const;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, climbing: Climbing = createClimbing()): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(land) ?? land;
@@ -661,6 +662,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     }
     return { ...arrived, landed: [], footing: ground, demands: [], splashes: [] };
   };
+  const climbing: Climbing = createClimbing(stoneToClimb(ground));
   const clamber = ({ climber = { ...NO_CLIMB_ASK, view: walker.forward } }: WalkerIntent, seconds: number): Moved => {
     const climbed = climbing.climb(walker, climber, ground, elapsed + seconds, seconds);
     walker = climbed.walker;
@@ -872,7 +874,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     stumbling,
     nearGlider: () => gliding.inReach(walker.position) && boating?.isAboard() !== true,
     climbing,
-    nearHold: () => mayTakeHold() && climbing.isInReach(),
+    nearHold: () => (mayTakeHold() ? climbing.inReach() : null),
     turnHold: () => {
       if (climbing.isClimbing()) return climbing.letGo();
       if (!mayTakeHold() || !climbing.take(walker)) return false;

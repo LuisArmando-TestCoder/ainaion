@@ -1,11 +1,12 @@
-/** @central The hide of a great being as something to touch: the very triangles that are drawn, kept once as the being stands at rest and sorted into cells, so the nearest piece of skin is found at once however fine the mesh is. A `Contact` is a spot on that skin at rest. Where it is now, which way it faces and how it has turned come from the bones of the moment, so whatever holds on to a contact is carried by every breath, step and beat of a tail. It knows no being by name: any skinned mesh will do. */
+/** @central The hide of a great being as something to touch: the very triangles that are drawn, kept once as the being stands at rest and sorted into cells, so the nearest piece of skin is found at once however fine the mesh is. A contact is a spot on that skin at rest. Where it is now, which way it faces and how it has turned come from the bones of the moment, so whatever holds on to a contact is carried by every breath, step and beat of a tail. It knows no being by name: any skinned mesh will do. */
 import { type DualQuaternion, rotateByQuaternion, transformByDualQuaternion } from '../../math/dual-quaternion.ts';
 import type { Patient } from '../../math/patience.ts';
 import { undone } from '../../math/quaternion.ts';
 import { carriageOf, heaviestBone, readSkinPatiently } from '../../math/skinned-mesh.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import type { Bones, Contact, Hide, Touched } from './hold.ts';
 
-export const HIDE = { cellMetres: 1.25, cells: 1 << 15, trianglesAtOnce: 4000, looksWider: 1.5, settles: 2, facesAlike: -0.3 } as const;
+export const HIDE = { cellMetres: 1.25, cells: 1 << 15, trianglesAtOnce: 4000, looksWider: 1.5, settles: 2, facesAlike: -0.3, farthestRound: 0.55, farthestJump: 0.35 } as const;
 
 const UP: Vec3 = [0, 1, 0];
 
@@ -17,27 +18,13 @@ export interface HideMaking {
   readonly mayHold: (bone: number) => boolean;
 }
 
-export interface Contact {
+interface SkinSpot {
   readonly triangle: number;
   readonly shares: Vec3;
 }
 
-export interface Touched {
-  readonly contact: Contact;
-  readonly at: Vec3;
-  readonly normal: Vec3;
-  readonly turn: DualQuaternion['real'];
-}
-
-export type Bones = readonly DualQuaternion[];
-
-export interface Hide {
-  readonly nearestAtRest: (at: Vec3, within: number, facing?: Vec3) => Contact | null;
+export interface SkinHide extends Hide {
   readonly topOver: (across: number, along: number) => Contact | null;
-  readonly restOf: (contact: Contact) => { readonly at: Vec3; readonly normal: Vec3 };
-  readonly touched: (contact: Contact, bones: Bones) => Touched;
-  readonly nearest: (at: Vec3, within: number, bones: Bones) => Touched | null;
-  readonly beside: (from: Touched, moved: Vec3, within: number, bones: Bones) => Touched | null;
 }
 
 const hashed = (x: number, y: number, z: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (HIDE.cells - 1);
@@ -68,7 +55,7 @@ export function nearestShares(point: Vec3, a: Vec3, b: Vec3, c: Vec3): Vec3 {
   return [va / whole, vb / whole, vc / whole];
 }
 
-export function* createHidePatiently({ vertices, indices, metres, bones, mayHold }: HideMaking): Patient<Hide> {
+export function* createHidePatiently({ vertices, indices, metres, bones, mayHold }: HideMaking): Patient<SkinHide> {
   const mesh = yield* readSkinPatiently(vertices, metres);
   const { places, normals } = mesh;
   const vertexAt = (from: Float32Array, vertex: number): Vec3 => [from[vertex * 3]!, from[vertex * 3 + 1]!, from[vertex * 3 + 2]!];
@@ -104,11 +91,16 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
 
   const lookedAt = new Uint32Array(indices.length / 3);
   let look = 0;
-  const normalOf = (contact: Contact): Vec3 => normalize(mixedBy(contact.shares, cornersIn(normals, contact.triangle)));
+  const normalOf = (contact: SkinSpot): Vec3 => normalize(mixedBy(contact.shares, cornersIn(normals, contact.triangle)));
+
+  const contactAt = (spot: SkinSpot): Contact => {
+    const contact: Contact = { rest: { at: mixedBy(spot.shares, cornersIn(places, spot.triangle)), normal: normalOf(spot) }, nowOn: (now) => touched(spot, contact, now) };
+    return contact;
+  };
 
   const nearestAtRest = (at: Vec3, within: number, facing?: Vec3): Contact | null => {
     look += 1;
-    let [best, metresToBest]: [Contact | null, number] = [null, within];
+    let [best, metresToBest]: [SkinSpot | null, number] = [null, within];
     const [least, most] = [at.map((value) => cellOf(value - within)), at.map((value) => cellOf(value + within))];
     for (let x = least[0]!; x <= most[0]!; x++) for (let y = least[1]!; y <= most[1]!; y++) for (let z = least[2]!; z <= most[2]!; z++) {
       const cell = hashed(x, y, z);
@@ -125,7 +117,7 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
         [best, metresToBest] = [contact, away];
       }
     }
-    return best;
+    return best && contactAt(best);
   };
 
   const highest = holding.reduce((most, triangle) => Math.max(most, ...cornersIn(places, triangle).map(([, y]) => y)), -Infinity);
@@ -137,24 +129,22 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
     return null;
   };
 
-  const touched = (contact: Contact, now: Bones): Touched => {
-    const carriages = [0, 1, 2].map((which) => carriageOf(mesh, corner(contact.triangle, which), now)) as [DualQuaternion, DualQuaternion, DualQuaternion];
-    const [spots, faces] = [cornersIn(places, contact.triangle), cornersIn(normals, contact.triangle)];
-    const heaviest = contact.shares.indexOf(Math.max(...contact.shares));
+  const touched = (spot: SkinSpot, contact: Contact, now: Bones): Touched => {
+    const carriages = [0, 1, 2].map((which) => carriageOf(mesh, corner(spot.triangle, which), now)) as [DualQuaternion, DualQuaternion, DualQuaternion];
+    const [spots, faces] = [cornersIn(places, spot.triangle), cornersIn(normals, spot.triangle)];
+    const heaviest = spot.shares.indexOf(Math.max(...spot.shares));
     return {
       contact,
-      at: mixedBy(contact.shares, spots.map((spot, which) => transformByDualQuaternion(carriages[which]!, spot)) as unknown as [Vec3, Vec3, Vec3]),
-      normal: normalize(mixedBy(contact.shares, faces.map((face, which) => rotateByQuaternion(carriages[which]!.real, face)) as unknown as [Vec3, Vec3, Vec3])),
+      at: mixedBy(spot.shares, spots.map((corner, which) => transformByDualQuaternion(carriages[which]!, corner)) as unknown as [Vec3, Vec3, Vec3]),
+      normal: normalize(mixedBy(spot.shares, faces.map((face, which) => rotateByQuaternion(carriages[which]!.real, face)) as unknown as [Vec3, Vec3, Vec3])),
       turn: carriages[heaviest]!.real,
     };
   };
 
-  const restOf = (contact: Contact): { readonly at: Vec3; readonly normal: Vec3 } => ({ at: mixedBy(contact.shares, cornersIn(places, contact.triangle)), normal: normalOf(contact) });
-
   const beside = (from: Touched, moved: Vec3, within: number, now: Bones): Touched | null => {
-    const rest = restOf(from.contact);
+    const { rest } = from.contact;
     const contact = nearestAtRest(add(rest.at, rotateByQuaternion(undone(from.turn), moved)), within, rest.normal);
-    return contact && touched(contact, now);
+    return contact && contact.nowOn(now);
   };
 
   const settledOn = (at: Vec3, first: Touched, within: number, now: Bones): Touched => {
@@ -168,10 +158,10 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
   };
 
   return {
-    nearestAtRest,
+    farthestRound: HIDE.farthestRound,
+    farthestJump: HIDE.farthestJump,
     topOver,
-    restOf,
-    touched,
+    isInside: () => false,
     beside,
     nearest: (at, within, now) => {
       let best: Touched | null = null;
@@ -180,7 +170,7 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
         const seat = transformByDualQuaternion(bone, seats[index]!);
         if (distanceBetween(seat, at) > spans[index]! + within) return;
         const contact = nearestAtRest(add(seats[index]!, rotateByQuaternion(undone(bone.real), sub(at, seat))), within * HIDE.looksWider);
-        const found = contact && touched(contact, now);
+        const found = contact && contact.nowOn(now);
         if (found && (!best || distanceBetween(found.at, at) < distanceBetween(best.at, at))) best = found;
       });
       if (!best) return null;

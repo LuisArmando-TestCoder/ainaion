@@ -668,6 +668,7 @@ import { AIR } from '../engine/world/index.ts';
 import { CLIMB_PLAY } from '../app/climb-play.ts';
 import { SKIN_VERTEX } from '../engine/math/skinned-mesh.ts';
 import { HIDE } from '../engine/physics/climbing/hide.ts';
+import { STONE_HOLDS } from '../engine/physics/climbing/stone.ts';
 import {
   CLIMBING,
   NATURES,
@@ -1982,6 +1983,7 @@ export const SETTINGS = {
     HIDE,
     NATURES,
     SKIN_VERTEX,
+    STONE_HOLDS,
   },
   freeFall: {
     AIR,

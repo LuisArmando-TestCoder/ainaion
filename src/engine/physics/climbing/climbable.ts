@@ -11,19 +11,27 @@ import { whaleAt, whalePlace } from '../../world/space-whale.ts';
 import type { WhaleHerd } from '../../world/whale-herd.ts';
 import type { WhaleAsset } from '../../world/whale-rig.ts';
 import { swumBones } from '../../world/whale-swim.ts';
-import { type Bones, createHidePatiently, type Hide, type HideMaking } from './hide.ts';
+import { createHidePatiently, type HideMaking, type SkinHide } from './hide.ts';
+import type { Bones, Hide, Touched } from './hold.ts';
 import { type Nature, NATURES } from './plan.ts';
 
 export interface HideShelf {
-  readonly grow: () => Hide | null;
-  readonly finish: () => Hide;
+  readonly grow: () => SkinHide | null;
+  readonly finish: () => SkinHide;
+}
+
+export interface Perch {
+  readonly hide: Hide;
+  readonly bones: Bones;
+  readonly root: Touched;
 }
 
 export interface Climbable {
   readonly name: string;
   readonly metres: number;
   readonly nature: Nature;
-  readonly hide: HideShelf;
+  readonly hide: { readonly grow: () => Hide | null };
+  readonly perch: (seconds: number) => Perch | null;
   readonly isAwake: () => boolean;
   readonly middle: (seconds: number) => Vec3;
   readonly bones: (seconds: number) => Bones;
@@ -31,9 +39,9 @@ export interface Climbable {
 }
 
 export function createHideShelf(making: () => HideMaking): HideShelf {
-  let work: Patient<Hide> | null = null;
-  let hide: Hide | null = null;
-  const grow = (): Hide | null => {
+  let work: Patient<SkinHide> | null = null;
+  let hide: SkinHide | null = null;
+  const grow = (): SkinHide | null => {
     if (hide) return hide;
     work ??= createHidePatiently(making());
     const { done, value } = work.next();
@@ -50,6 +58,13 @@ export function createHideShelf(making: () => HideMaking): HideShelf {
   };
 }
 
+const perchOn = (shelf: HideShelf, metres: number, { perch }: Nature, bones: (seconds: number) => Bones) => (seconds: number): Perch | null => {
+  const hide = shelf.finish();
+  const now = bones(seconds);
+  const contact = hide.topOver(perch.across * metres, perch.along * metres);
+  return contact && { hide, bones: now, root: contact.nowOn(now) };
+};
+
 const HANGS_LOOSE = /^strand/;
 
 export function giantsToClimb(asset: GiantAsset, giants: readonly Giant[]): readonly Climbable[] {
@@ -57,37 +72,44 @@ export function giantsToClimb(asset: GiantAsset, giants: readonly Giant[]): read
   const { height: metres } = GIANT;
   const seats = asset.bones.map(({ at }) => scale(at, metres));
   const hide = createHideShelf(() => ({ vertices: asset.vertices, indices: asset.indices.subarray(finest!.first, finest!.first + finest!.count), metres, bones: asset.bones, mayHold: (bone) => !HANGS_LOOSE.test(asset.bones[bone]!.name) }));
-  return giants.map((giant, index) => ({
-    name: `giant ${index}`,
-    metres,
-    nature: NATURES.giant,
-    hide,
-    isAwake: giant.isAwake,
-    middle: giant.middle,
-    bones: () => {
+  return giants.map((giant, index) => {
+    const bones = (): Bones => {
       const { turns, places } = giant.placed()!;
       return turns.map((turn, bone) => dualQuaternionFromTurn(turn, sub(places[bone]!, rotateByQuaternion(turn, seats[bone]!))));
-    },
-    stir: giant.stir,
-  }));
+    };
+    return {
+      name: `giant ${index}`,
+      metres,
+      nature: NATURES.giant,
+      hide,
+      isAwake: giant.isAwake,
+      middle: giant.middle,
+      bones,
+      perch: perchOn(hide, metres, NATURES.giant, bones),
+      stir: giant.stir,
+    };
+  });
 }
 
 export function whalesToClimb({ bones, vertices, indices }: WhaleAsset, herd: Pick<WhaleHerd, 'whales' | 'stir'>): readonly Climbable[] {
   return herd.whales.map((whale, index) => {
     const metres = whale.lengthMetres;
+    const hide = createHideShelf(() => ({ vertices, indices, metres, bones, mayHold: () => true }));
+    const bonesAt = (seconds: number): Bones => {
+      const { at, heading, back } = whaleAt(whale, seconds);
+      const [side, course] = [cross(back, heading), turnToBasis(cross(back, heading), back, heading)];
+      const placed = ([x, y, z]: Vec3): Vec3 => add(at, scale(add(add(scale(side, x), scale(back, y)), scale(heading, z)), metres));
+      return swumBones(whale, bones, seconds).map((bone, joint): DualQuaternion => dualQuaternionFromTurn(joined(course, bone.turn), placed(sub(bone.at, rotateByQuaternion(bone.turn, bones[joint]!.at)))));
+    };
     return {
       name: `whale ${index}`,
       metres,
       nature: NATURES.whale,
-      hide: createHideShelf(() => ({ vertices, indices, metres, bones, mayHold: () => true })),
+      hide,
       isAwake: () => true,
       middle: (seconds) => whalePlace(whale, seconds),
-      bones: (seconds) => {
-        const { at, heading, back } = whaleAt(whale, seconds);
-        const [side, course] = [cross(back, heading), turnToBasis(cross(back, heading), back, heading)];
-        const placed = ([x, y, z]: Vec3): Vec3 => add(at, scale(add(add(scale(side, x), scale(back, y)), scale(heading, z)), metres));
-        return swumBones(whale, bones, seconds).map((bone, joint): DualQuaternion => dualQuaternionFromTurn(joined(course, bone.turn), placed(sub(bone.at, rotateByQuaternion(bone.turn, bones[joint]!.at)))));
-      },
+      bones: bonesAt,
+      perch: perchOn(hide, metres, NATURES.whale, bonesAt),
       stir: (temper, seconds) => herd.stir(index, temper, seconds),
     };
   });

@@ -1025,6 +1025,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     climbElement.toggleAttribute('data-grips', grip < 1);
     climbElement.style.setProperty('--grip', grip.toFixed(2));
   };
+  const holdOrSit = (): void => {
+    const isSeatFirst = !simulation.climbing.isClimbing() && simulation.nearHold() !== 'beast';
+    if (isSeatFirst && simulation.turnSeat()) return;
+    simulation.turnHold();
+  };
   const standOnBack = (place: MountPlace): boolean => {
     if (!simulation.mount(CLIMB_PLAY.mounts[place])) return false;
     heading = simulation.walker().forward;
@@ -1572,7 +1577,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         if (controls.wings) simulation.turnWings();
         if (controls.staff) simulation.turnStaff();
         minds(controls);
-        if (controls.sits && (simulation.climbing.isClimbing() || (!isAtTelescope && !adventure.hasAtHand())) && !simulation.turnHold()) simulation.turnSeat();
+        if (controls.sits && (simulation.climbing.isClimbing() || (!isAtTelescope && !adventure.hasAtHand()))) holdOrSit();
       }
       if (controls.reads) remembering.turn();
       const flyer = { bank: controls.move.aside, pitch: controls.move.ahead };
@@ -1602,7 +1607,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const isSeated = !isPiloting && simulation.seating.isSeated();
     showSeatHelp(seatHint.step(isSeated, !isCarried && ending.phase() === 'free' && !adventure.hasAtHand() && simulation.nearSeat(), seconds));
     const climb = isPiloting ? null : simulation.climbing.now();
-    showClimb(climbHint.step(climb, !isCarried && !isFlying && ending.phase() === 'free' && !adventure.hasAtHand() && simulation.nearHold(), seconds), climb ? climb.grip : 1);
+    showClimb(climbHint.step(climb, !isCarried && !isFlying && ending.phase() === 'free' && !adventure.hasAtHand() && !simulation.nearSeat() ? simulation.nearHold() : null, seconds), climb ? climb.grip : 1);
     showTelescopeHelp(telescope?.help(telescopeScene) ?? 'none');
     document.body.dataset.ending = ending.phase();
     document.body.toggleAttribute('data-remembers', remembering.isComplete());
