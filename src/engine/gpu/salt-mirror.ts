@@ -122,7 +122,7 @@ export function createSaltMirror(device: GPUDevice, forget: (scene: SceneTargets
       const [width, height] = [output.width, output.height].map((side) => Math.max(1, Math.round(side * SALT_MIRROR.share))) as [number, number];
       if (held?.picture.width === width && held.picture.height === height) return held;
       letGo();
-      const made = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'salt mirror', size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+      const made = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'salt mirror', size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
       held = { picture: made(SCENE_FORMAT), scene: { color: made(SCENE_FORMAT), depth: made(DEPTH_FORMAT) } };
       return held;
     },

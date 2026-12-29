@@ -20,7 +20,7 @@ export const RIVERS = {
   pointMetres: 5,
   leastFall: 10,
   smooths: 30,
-  swings: { waves: [{ metres: 400, by: 78 }, { metres: 128, by: 34 }], calmOver: 0.2, startsAfter: 120, climbs: 1.2, halvings: 5 },
+  swings: { waves: [{ metres: 400, by: 78 }, { metres: 128, by: 34 }], calmOver: 0.2, steepKeeps: 0, startsAfter: 120, climbs: 1.2, halvings: 5 },
   spring: { half: 1.6, deep: 0.55 },
   wells: { half: 0.55, deep: 0.8, over: 40 },
   grows: { half: 3.6, deep: 1.1, over: 1500, joined: 0.35 },
@@ -30,9 +30,9 @@ export const RIVERS = {
   channel: { deep: 8, metres: 330, opens: [-0.3, 0.05], startsAfter: [60, 220], endsBefore: [60, 260] },
   meets: { still: 0.02, river: 0.35, over: 0, beyond: 1e3 },
   gathers: { joins: 0, perMetre: 0, widens: 0.5, deepens: 0.36, over: 3 },
-  mouth: { over: 60, widens: 1.8, deep: 0.12, leavesOver: 48, joinsOver: 8 },
-  falls: { from: 3, tallest: [8, 26], within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 7.5 }, rapidFrom: 0.05, rapidFull: 0.2 },
-  pool: { metres: 17, clearOfFoot: 2.5, widens: 0.9, deepens: 1.5 },
+  mouth: { over: 60, widens: 1.8, deep: 0.12, leavesOver: 48, joinsOver: 8, calms: 0, speed: 0.35 },
+  falls: { from: 3, tallest: [8, 26], rarer: 1, spreads: 0.4, within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 7.5 }, hops: 0, rapidFrom: 0.05, rapidFull: 0.2 },
+  pool: { metres: 17, varies: [1, 1], digs: Infinity, clearOfFoot: 2.5, widens: 0.9, deepens: 1.5 },
   salt: 530,
   stride: 64,
 } as const;
@@ -66,10 +66,13 @@ export interface RiverGround {
   readonly heightAt: (at: Flat) => number;
   readonly isOpen: (at: Flat) => boolean;
   readonly restsAt: (at: Flat, height: number) => number | undefined;
+  readonly stillAt?: (at: Flat) => number | undefined;
   readonly seed: number;
   readonly manner?: RiverManner;
   readonly springs?: readonly Flat[];
   readonly harder?: (at: Flat) => number;
+  readonly startsUnder?: number;
+  readonly carries?: (spring: Flat) => number;
 }
 
 const apart = ([ax, az]: Flat, [bx, bz]: Flat): number => Math.hypot(ax - bx, az - bz);
@@ -99,6 +102,13 @@ export function rounded(line: readonly Flat[], passes: number): readonly Flat[] 
   }), line);
 }
 
+const footOf = (line: readonly Flat[], lip: number, points: number): Flat => {
+  const whole = Math.min(line.length - 2, lip + Math.floor(points));
+  const [from, to] = [line[whole]!, line[whole + 1]!];
+  const share = Math.min(1, lip + points - whole);
+  return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+};
+
 export const alongAt = (line: readonly Flat[], index: number): Flat => {
   const [from, to] = [line[Math.max(0, index - 1)]!, line[Math.min(line.length - 1, index + 1)]!];
   const long = Math.max(apart(from, to), 1e-6);
@@ -107,13 +117,13 @@ export const alongAt = (line: readonly Flat[], index: number): Flat => {
 
 function* swung(line: readonly Flat[], { heightAt, seed, manner = RIVERS }: RiverGround): Patient<readonly Flat[]> {
   const R: RiverManner = manner;
-  const { calmOver, startsAfter, waves, climbs, halvings } = R.swings;
+  const { calmOver, steepKeeps, startsAfter, waves, climbs, halvings } = R.swings;
   const reach = Math.round(24 / R.pointMetres);
   const shares = yield* mappedPatiently(line, (_, index) => {
     const [before, after] = [line[Math.max(0, index - reach)]!, line[Math.min(line.length - 1, index + reach)]!];
     const grade = Math.abs(heightAt(before) - heightAt(after)) / Math.max(apart(before, after), 1);
     const ends = Math.min(index, line.length - 1 - index) * R.pointMetres;
-    return smoothstep(0, startsAfter, ends) * (1 - smoothstep(0, calmOver, grade));
+    return smoothstep(0, startsAfter, ends) * (1 - (1 - steepKeeps) * smoothstep(0, calmOver, grade));
   }, R.stride);
   const asideAt = (index: number): number => waves.reduce((sum, { metres, by }, turn) => sum + by * Math.sin((index * R.pointMetres * 2 * Math.PI) / metres + 2.6 * Math.PI * gradientNoise3((index * R.pointMetres) / (metres * 1.7), turn + 0.5, line.length, seed + R.salt)), 0);
   const eased = yield* mappedPatiently(shares, (share, index) => {
@@ -134,7 +144,7 @@ function* swung(line: readonly Flat[], { heightAt, seed, manner = RIVERS }: Rive
 }
 
 export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
-  const { country, heightAt, isOpen, restsAt, seed, manner = RIVERS, harder = () => 1 } = ground;
+  const { country, heightAt, isOpen, restsAt, stillAt = () => undefined, seed, manner = RIVERS, harder = () => 1, startsUnder = Infinity, carries = () => 1 } = ground;
   const R: RiverManner = manner;
   const net = netOver(country);
   const heights = yield* mappedPatiently(Array.from({ length: net.places }, (_, place) => net.flatOf(place)), (at) => (isOpen(at) ? heightAt(at) : R.closed), R.stride);
@@ -172,8 +182,11 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
     const joined = lines.flatMap((line) => line).reduce<RiverPoint | undefined>((nearest, point) => (apart(point.at, path.at(-1)!) < Math.min(R.joinsCloser, nearest ? apart(nearest.at, path.at(-1)!) : Infinity) ? point : nearest), undefined);
     const course = joined ? [...path, joined.at] : path;
     const line = reaching(yield* swung(evenly(rounded(evenly(course, R.pointMetres), R.smooths), R.pointMetres), ground), course.at(-1)!, R.pointMetres);
-    const lowest = joined?.level ?? rests[net.placeAt(path.at(-1)!)]!;
-    const { from, tallest, within, goesOn, leaps, rapidFrom, rapidFull } = R.falls;
+    const stills = line.map(stillAt);
+    const enters = stills.findLastIndex((level) => level === undefined) + 1;
+    const lowest = stills[enters] ?? joined?.level ?? rests[net.placeAt(path.at(-1)!)]!;
+    const meetsAt = Math.min(enters, line.length - 1);
+    const { from, tallest, rarer, spreads, within, goesOn, leaps, rapidFrom, rapidFull } = R.falls;
     const window = Math.round(within / R.pointMetres);
     const whole = line.length * R.pointMetres;
     const { deep: channelDeep, metres: channelMetres, opens, startsAfter, endsBefore } = R.channel;
@@ -182,26 +195,40 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
       return smoothstep(...opens, gradientNoise3(metres / channelMetres, river + 0.5, 0.5, seed + R.salt + 3)) * smoothstep(...startsAfter, metres) * smoothstep(...endsBefore, whole - metres);
     });
     const lands = yield* mappedPatiently(line, heightAt, R.stride);
-    const meetsWithin = (metres: number): number => (joined ? R.meets.river : R.meets.still) * Math.min(metres, R.meets.over) + R.meets.beyond * Math.max(0, metres - R.meets.over);
-    const surface = lands.reduce<number[]>((levels, land, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? Infinity, land - R.cuts - channelDeep * channels[index]!, lowest + meetsWithin((line.length - 1 - index) * R.pointMetres)))], []);
-    const calm = Math.round(R.pool.metres / R.pointMetres);
+    const meetsWithin = (metres: number): number => (joined && stills[enters] === undefined ? R.meets.river : R.meets.still) * Math.min(metres, R.meets.over) + R.meets.beyond * Math.max(0, metres - R.meets.over);
+    const surface = lands.reduce<number[]>((levels, land, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? startsUnder, land - R.cuts - channelDeep * channels[index]!, lowest + meetsWithin(Math.max(0, meetsAt - index) * R.pointMetres)))], []);
+    const drawnAt = (index: number, turn: number): number => smoothstep(-spreads, spreads, gradientNoise3(index * 0.31, river + 0.5, turn + 0.5, seed + R.salt + 2)) ** rarer;
+    const poolAfter = (index: number): number => R.pool.metres * (R.pool.varies[0] + (R.pool.varies[1] - R.pool.varies[0]) * drawnAt(index, 5));
     const lips: number[] = [];
+    const pools = new Map<number, number>();
     const end = surface.length - 1;
-    const pooledAt = (foot: number): number => surface[Math.min(end, foot + calm)]!;
     for (let index = 0; index < end; index++) {
       let last = Math.min(end, index + window);
       if (surface[index]! - surface[last]! < from) continue;
-      const taken = tallest[0] + (tallest[1] - tallest[0]) * smoothstep(-0.4, 0.4, gradientNoise3(index * 0.31, river + 0.5, 0.5, seed + R.salt + 2));
-      while (last < end && surface[index]! - pooledAt(last + 1) < taken && surface[last]! - surface[last + 1]! > goesOn * R.pointMetres) last++;
-      const steepest = Array.from({ length: last - index }, (_, step) => index + step).reduce((most, step) => (surface[step]! - surface[step + 1]! > surface[most]! - surface[most + 1]! ? step : most), index);
+      const taken = tallest[0] + (tallest[1] - tallest[0]) * drawnAt(index, 0);
+      let calm = Math.max(1, Math.round(poolAfter(index) / R.pointMetres));
+      const pooledAt = (foot: number): number => surface[Math.min(end, foot + calm)]!;
+      const steepestTo = (lowest: number): number => Array.from({ length: lowest - index }, (_, step) => index + step).reduce((most, step) => (surface[step]! - surface[step + 1]! > surface[most]! - surface[most + 1]! ? step : most), index);
+      const isTooDeep = (lowest: number): boolean => {
+        const foot = pooledAt(lowest);
+        const leapt = Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[index]! - foot)) / R.pointMetres;
+        return surface[Math.min(end, steepestTo(lowest) + Math.max(1, Math.round(leapt)))]! - foot > R.pool.digs / harder(line[lowest]!);
+      };
+      while (last < end && !isTooDeep(last + 1) && surface[index]! - pooledAt(last + 1) < taken && surface[last]! - surface[last + 1]! > goesOn * R.pointMetres) last++;
+      while (calm > 1 && isTooDeep(last)) calm--;
+      const steepest = steepestTo(last);
       const [top, foot] = [surface[index]!, pooledAt(last)];
       for (let step = index; step <= steepest; step++) surface[step] = top;
       for (let step = steepest + 1; step <= Math.min(end, last + calm); step++) surface[step] = foot;
       lips.push(steepest);
+      pools.set(steepest, calm * R.pointMetres);
       index = last + calm - 1;
     }
     const isLip = new Set(lips);
-    const leapOf = (lip: number): number => Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[lip]! - surface[lip + 1]!));
+    const leapOf = (lip: number): number => {
+      const next = lips.find((place) => place > lip) ?? Infinity;
+      return Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[lip]! - surface[lip + 1]!), (next - lip) * R.pointMetres - R.pool.clearOfFoot - 0.1);
+    };
     const points = line.flatMap((at, index): readonly RiverPoint[] => {
       const metres = index * R.pointMetres;
       const grown = smoothstep(0, R.grows.over, metres);
@@ -211,21 +238,22 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
       const toMouth = joined ? 0 : 1 - smoothstep(0, R.mouth.over, whole - metres);
       const lip = lips.filter((place) => place < index).at(-1);
       const past = lip === undefined ? Infinity : (index - lip) * R.pointMetres - leapOf(lip);
-      const pooled = past < R.pool.metres ? Math.sin((Math.PI * Math.max(0, past)) / R.pool.metres) ** 2 * (1 - toMouth) : 0;
+      const pool = pools.get(lip ?? -1) ?? R.pool.metres;
+      const pooled = past < pool ? Math.sin((Math.PI * Math.max(0, past)) / pool) ** 2 * (1 - toMouth) : 0;
       const half = welled.half * (R.spring.half + (R.grows.half - R.spring.half) * grown) * (1 + R.varies.half * vary(0)) * (1 + R.mouth.widens * toMouth) * (1 + R.pool.widens * pooled);
       const plain = welled.deep * (R.spring.deep + (R.grows.deep - R.spring.deep) * grown) * (1 + R.varies.deep * vary(1));
       const deep = plain + (R.mouth.deep - plain) * toMouth + R.pool.deepens * pooled;
-      const [before, after] = [surface[Math.max(0, index - 2)]!, surface[Math.min(surface.length - 1, index + 2)]!];
-      const grade = isLip.has(index) || past < 11 ? 0 : (before - after) / (4 * R.pointMetres);
+      const [above, below] = [Math.max(lip === undefined ? 0 : lip + 1, index - 2), Math.min(lips.find((place) => place >= index) ?? end, index + 2)];
+      const grade = past < 11 ? 0 : (surface[above]! - surface[below]!) / (Math.max(1, below - above) * R.pointMetres);
       const room = welled.half * welled.deep * (R.spring.half + (R.grows.half - R.spring.half) * grown) * (R.spring.deep + (R.grows.deep - R.spring.deep) * grown);
-      const speed = Math.max(R.flow.least, Math.min(R.flow.most, ((R.flow.gentle + R.flow.steep * Math.sqrt(Math.max(0, grade))) * room) / Math.max(half * deep, 0.2)));
-      const white = Math.max(smoothstep(rapidFrom, rapidFull, grade), past < R.pool.metres ? 1 - smoothstep(0, R.pool.metres * 0.8, past) : 0);
+      const runs = Math.max(R.flow.least, Math.min(R.flow.most, ((R.flow.gentle + R.flow.steep * Math.sqrt(Math.max(0, grade))) * room) / Math.max(half * deep, 0.2)));
+      const speed = runs + (R.mouth.speed - runs) * R.mouth.calms * toMouth;
+      const white = (1 - R.mouth.calms * toMouth) * Math.max(smoothstep(rapidFrom, rapidFull, grade), past < pool ? 1 - smoothstep(0, pool * 0.8, past) : 0);
       const leaves = 1 - Math.min(1, (line.length - 1 - index) * R.pointMetres / (joined ? R.mouth.joinsOver : R.mouth.leavesOver));
       const point: RiverPoint = { at, level: surface[index]!, half, deep, speed, white, leaves, carved: channels[index]! };
       if (past < R.pool.clearOfFoot) return [];
       if (!isLip.has(index)) return [point];
-      const [ax, az] = alongAt(line, index);
-      return [point, { ...point, at: [at[0] + ax * leapOf(index), at[1] + az * leapOf(index)], level: surface[index + 1]!, white: 1 }];
+      return [point, { ...point, at: footOf(line, index, leapOf(index) / R.pointMetres), level: surface[index + 1]!, white: 1 }];
     });
     const leapt = points.flatMap(({ level }, lip): readonly RiverFall[] => {
       const drop = level - (points[lip + 1]?.level ?? level);
@@ -248,10 +276,10 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
     falls.push(...found.falls);
     yield;
   }
-  return gatheredIn({ lines, falls }, R);
+  return gatheredIn({ lines, falls }, R, lines.map(([first]) => carries(first!.at)));
 }
 
-export function gatheredIn({ lines, falls }: RiverNet, { gathers: { joins, perMetre, widens, deepens, over }, pointMetres }: RiverManner = RIVERS): RiverNet {
+export function gatheredIn({ lines, falls }: RiverNet, { gathers: { joins, perMetre, widens, deepens, over }, pointMetres }: RiverManner = RIVERS, carries: readonly number[] = []): RiverNet {
   if (joins === 0 && perMetre === 0) return { lines, falls };
   const joinsAt = lines.map((line, river) => {
     const end = line.at(-1)!;
@@ -259,7 +287,7 @@ export function gatheredIn({ lines, falls }: RiverNet, { gathers: { joins, perMe
   });
   const carried: number[][] = lines.map(() => []);
   for (let river = lines.length - 1; river >= 0; river--) {
-    let gathered = 1;
+    let gathered = carries[river] ?? 1;
     carried[river] = lines[river]!.map((_, index) => {
       gathered += perMetre * pointMetres + joinsAt.reduce((sum, joint, other) => sum + (joint?.into === river && joint.index === index ? joins * carried[other]!.at(-1)! : 0), 0);
       return gathered;

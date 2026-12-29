@@ -26,7 +26,7 @@ export function createSceneTargetCache(device: GPUDevice, retire: (old: SceneTar
     const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
     const made = {
       color: device.createTexture({ label: 'scene color', size: [width, height], format: SCENE_FORMAT, usage }),
-      depth: device.createTexture({ label: 'scene depth', size: [width, height], format: DEPTH_FORMAT, usage }),
+      depth: device.createTexture({ label: 'scene depth', size: [width, height], format: DEPTH_FORMAT, usage: usage | GPUTextureUsage.COPY_SRC }),
     };
     known.push(made);
     return made;

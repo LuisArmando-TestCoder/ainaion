@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
+import { wavesOfFalls } from '../src/engine/physics/fall-waves.ts';
+import { FALL_WAVES } from '../src/engine/world/ripple-params.ts';
 import { createRippleField, HULL_WAVES, RIPPLE, RIPPLE_FLOATS, ringRadius } from '../src/engine/physics/ripples.ts';
 
 const HERE: Vec3 = [1, 2, 3];
@@ -53,4 +55,25 @@ test('the swells of a moving hull crowd ahead of it and stretch out behind, as a
   const { metresPerSecond } = HULL_WAVES.swell;
   assert.ok(Math.abs(apart('ahead') - (metresPerSecond - pace) * every) < 1e-9);
   assert.ok(Math.abs(apart('astern') - (metresPerSecond + pace) * every) < 1e-9);
+});
+
+test('a fall makes longer waves the wider it is and the farther it drops, and never stops making them', () => {
+  const [[brook], [river], [high]] = [{ half: 0.6, drop: 3 }, { half: 3, drop: 3 }, { half: 3, drop: 40 }].map((fall) => wavesOfFalls([{ ...fall, foot: HERE }], HERE));
+  assert.ok(brook!.size < river!.size && river!.size < high!.size);
+  const field = createRippleField();
+  field.pour([high!]);
+  const packed = new Float32Array(RIPPLE_FLOATS);
+  assert.equal(field.pack(1e5, packed), 1);
+  assert.deepEqual([...packed.slice(5, 8)], [Math.fround(high!.size), 3, 3]);
+});
+
+test('only the falls near the eye send waves, the greatest first, and they push out no splash', () => {
+  const falls = Array.from({ length: 20 }, (_, index) => ({ half: index === 19 ? 8 : 0.4, drop: 5, foot: [index, 0, 0] as Vec3 }));
+  const waves = wavesOfFalls([...falls, { half: 9, drop: 90, foot: [FALL_WAVES.within + 1, 0, 0] }], [0, 0, 0]);
+  assert.equal(waves.length, FALL_WAVES.capacity);
+  assert.equal(waves[0]!.wide, 8);
+  const field = createRippleField();
+  field.add(HERE, 1, 1);
+  field.pour(waves);
+  assert.equal(field.pack(1, new Float32Array(RIPPLE_FLOATS)), 1 + FALL_WAVES.capacity);
 });

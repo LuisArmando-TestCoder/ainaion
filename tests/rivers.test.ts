@@ -2,8 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, normalize, scale } from '../src/engine/math/vec3.ts';
+import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
+import { riverWgsl } from '../src/engine/gpu/shaders/river.wgsl.ts';
+import { buildPlanet } from '../src/engine/world/planet.ts';
 import { masonryMesh, timberMesh } from '../src/engine/mesh/bridges/index.ts';
-import { riverBody, RIVER_MESH } from '../src/engine/mesh/river-mesh.ts';
+import { LEVEL_STAGE, riverBody, RIVER_MESH, waterBody } from '../src/engine/mesh/river-mesh.ts';
 import { BRIDGE_LEVELS, bridgeBetween, isMasonry, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
 import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
 import { clearingsIn } from '../src/engine/world/clearings.ts';
@@ -226,4 +229,21 @@ test('a river goes round a hill and does not cut through it', () => {
     assert.ok(run < longest, `a gorge longer than ${longest} points at ${at.map(Math.round).join(', ')}`);
     return cut > deep ? run + 1 : 0;
   }, 0));
+});
+
+test('nothing on running water is switched on at an edge: what the net says of it fades in', () => {
+  const shaders = [riverWgsl(buildPlanet(WORLD_SEED, VOLUNA_OF_THE_WORLD)), RIFT_STREAM_WGSL];
+  for (const shader of shaders) assert.doesNotMatch(shader.slice(shader.indexOf('fn rapidFoam')), /\bstep\([^()]*\b(white|water\.[xyz])\b/);
+});
+
+test('water tips into a small step in a curve, and never climbs', () => {
+  const at = (index: number, level: number) => ({ at: [index * 2.5, 0] as const, level, half: 2, deep: 0.5, speed: 1, white: 0, leaves: 0, carved: 0 });
+  const line = [10, 10, 10, 9.3, 9.3, 9.3].map((level, index) => at(index, level));
+  const { corners } = waterBody({ lines: [line] }, LEVEL_STAGE);
+  const wide = (RIVER_MESH.across + 1) * RIVER_MESH.floats;
+  const rows = Array.from({ length: corners.length / wide }, (_, row) => [corners[row * wide]!, corners[row * wide + 1]!] as const).filter(([x]) => x >= 0);
+  const slopes = rows.slice(1).map(([x, y], row) => (y - rows[row]![1]) / (x - rows[row]![0]));
+  assert.ok(slopes.every((slope) => slope <= 1e-6));
+  const bends = slopes.slice(1).map((slope, index) => Math.abs(slope - slopes[index]!));
+  assert.ok(Math.max(...bends) < 0.7 * (0.7 / 2.5), `it bends by ${Math.max(...bends).toFixed(2)}`);
 });

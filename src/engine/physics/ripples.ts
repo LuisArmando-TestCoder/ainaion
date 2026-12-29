@@ -1,7 +1,7 @@
 import type { Restore } from '../math/restore.ts';
 import type { Vec3 } from '../math/vec3.ts';
 
-import { HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../world/ripple-params.ts';
+import { FALL_WAVES, HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../world/ripple-params.ts';
 
 export { HULL_WAVES, RIPPLE };
 
@@ -13,20 +13,25 @@ export interface Ripple {
   readonly strength: number;
   readonly size: number;
   readonly kind: RippleKind;
+  readonly wide?: number;
 }
 
-export type RippleKind = 'ring' | 'push' | 'swell';
-const KINDS: readonly RippleKind[] = ['ring', 'push', 'swell'];
+export type RippleKind = 'ring' | 'push' | 'swell' | 'fall';
+const KINDS: readonly RippleKind[] = ['ring', 'push', 'swell', 'fall'];
 
 export interface RippleField {
   readonly add: (position: Vec3, seconds: number, strength: number, size?: number) => void;
   readonly addFromHull: (kind: keyof typeof HULL_WAVES, position: Vec3, seconds: number, strength: number) => void;
+  readonly pour: (falls: readonly Ripple[]) => void;
   readonly at: (seconds: number) => readonly Ripple[];
   readonly pack: (seconds: number, target: Float32Array) => number;
   readonly keep: () => Restore;
 }
 
-const lifeOf = ({ kind, size }: Ripple): number => (kind === 'ring' ? RIPPLE.lifeSeconds * Math.sqrt(size) : HULL_WAVES[kind].lifeSeconds);
+const lifeOf = ({ kind, size }: Ripple): number => {
+  if (kind === 'fall') return Infinity;
+  return kind === 'ring' ? RIPPLE.lifeSeconds * Math.sqrt(size) : HULL_WAVES[kind].lifeSeconds;
+};
 const isLarge = ({ size }: Ripple): boolean => size >= RIPPLE.largeFrom;
 
 function withinRoom(live: readonly Ripple[]): Ripple[] {
@@ -42,6 +47,7 @@ export function ringRadius(ripple: Ripple, seconds: number): number {
 
 export function createRippleField(): RippleField {
   let ripples: Ripple[] = [];
+  let falls: readonly Ripple[] = [];
   const at = (seconds: number): Ripple[] => ripples.filter((ripple) => seconds - ripple.born < lifeOf(ripple));
   return {
     add: (position, seconds, strength, size = 1) => {
@@ -50,15 +56,18 @@ export function createRippleField(): RippleField {
     addFromHull: (kind, position, seconds, strength) => {
       ripples = withinRoom([...at(seconds), { position, born: seconds, strength, size: 1, kind }]);
     },
+    pour: (now) => {
+      falls = now.slice(0, FALL_WAVES.capacity);
+    },
     at,
     keep: () => {
       const kept = ripples;
       return () => (ripples = kept);
     },
     pack: (seconds, target) => {
-      const live = at(seconds);
+      const live = [...at(seconds), ...falls];
       target.fill(0);
-      live.forEach((ripple, index) => target.set([...ripple.position, seconds - ripple.born, ripple.strength, ripple.size, KINDS.indexOf(ripple.kind), 0], index * RIPPLE.floatsEach));
+      live.forEach((ripple, index) => target.set([...ripple.position, seconds - ripple.born, ripple.strength, ripple.size, KINDS.indexOf(ripple.kind), ripple.wide ?? 0], index * RIPPLE.floatsEach));
       return live.length;
     },
   };

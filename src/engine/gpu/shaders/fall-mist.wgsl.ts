@@ -1,5 +1,5 @@
 /** @central The air of the waterfalls, in three layers: spray thrown up where the water lands, a torn veil that comes down with it, and heavy mist that heaps up over the pool and creeps along it. Every fall is one flat piece that covers a ball of air around its foot, drawn over the picture in the pass of the air, so a fall that is far off, behind the eye or small in the picture costs almost nothing. The air is walked in steps inside that ball alone. With the sun behind the eye the drops bend it back into a rainbow, and only in air that is wet and sunlit. A small fall throws the same shapes as a great one, only smaller and thinner. */
-import { MIST_LOOK_WGSL, mistPhaseWgsl, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
+import { MIST_LOOK_WGSL, RAINBOW_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { normalize } from '../../math/vec3.ts';
 import type { RiverFalling } from '../../world/rivers/index.ts';
@@ -12,8 +12,8 @@ import { f, vec3 } from './wgsl-values.ts';
 export const FALL_MIST = {
   measured: { drop: 30, least: 0.3, half: 6.5 },
   around: 17, middle: 6, reach: 9, steps: 14, thick: 0.42, heavy: 1.4,
-  seenUntil: [220, 420], forward: 0.55, evenly: 0.3, sunShare: 1.6, skyShare: 1.7,
-  rainbow: { red: 0.7396, violet: 0.7604, gain: 0.16, fades: 0.3 },
+  seenUntil: [220, 420], droplets: [0.8, 0.85, 0.86], facing: 0.5,
+  rainbow: { gain: 0.5, evenly: 0.45, reach: 0.75 },
 } as const;
 
 const M = FALL_MIST;
@@ -65,7 +65,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
     return Air(vec4f(0.0, 0.0, -1.0, 1.0), index, 0.0, vec3f(0.0));
   }
   let sun = frame.sun.xyz;
-  let sunLight = sunLightAt(middle, sun, frame.sun.w) * frame.lightTint.rgb * groundVisibility(middle, sun, SHADOW_STEPS_FAR) * cloudShade(middle);
+  let sunLight = sunLightAt(middle, sun, frame.sun.w) * groundVisibility(middle, sun, SHADOW_STEPS_FAR) * cloudShade(middle);
   if (away < around * 1.2) {
     return Air(vec4f(CORNERS[vertex], 0.5, 1.0), index, shows, sunLight);
   }
@@ -78,6 +78,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
 
 ${UNPROJECT_WGSL}
 ${MIST_LOOK_WGSL}
+${RAINBOW_WGSL}
 fn sprayAt(p: vec3f, fall: Fall, seconds: f32) -> f32 {
   let size = fall.foot.w;
   let up = normalize(fall.foot.xyz);
@@ -92,13 +93,6 @@ fn sprayAt(p: vec3f, fall: Fall, seconds: f32) -> f32 {
   let thrown = thrownSpray(above, landing, ${f(M.reach)}, seconds) + ${f(M.heavy)} * heavyMist(above, landing, ${f(M.reach)}, seconds);
   let inBall = smoothstep(${f(M.around)}, ${f(M.around * 0.6)}, distance(at, vec3f(0.0, ${f(M.middle)}, 0.0)));
   return ${f(M.thick)} / size * (thrown + veilMist(above, landing, fall.drop / size, seconds)) * inBall;
-}
-
-fn rainbowAt(direction: vec3f, sun: vec3f) -> vec3f {
-  let hue = (dot(direction, -sun) - ${f(M.rainbow.red)}) / ${f(M.rainbow.violet - M.rainbow.red)};
-  let apart = (vec3f(hue) - vec3f(0.12, 0.45, 0.8)) / ${f(M.rainbow.fades)};
-  let bands = max(1.0 - apart * apart, vec3f(0.0));
-  return bands * bands * ${f(M.rainbow.gain)};
 }
 
 @fragment
@@ -121,15 +115,17 @@ fn mistFragment(air: Air) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
-  let phase = ${mistPhaseWgsl(M, 'dot(direction, sun)')};
-  let glow = skyAmbient(normalize(middle), sun) * ${f(M.skyShare)} * frame.shadeTint.rgb + air.sunLight * phase;
+  let glow = ${vec3([...M.droplets])} * whiteInLight(air.sunLight, skyAmbient(normalize(middle), sun), ${f(M.facing)}, dot(direction, sun));
   let offset = interleaved(air.clip.xy, frame.screen.z % 64.0);
   var thickness = 0.0;
   for (var step = 0; step < ${M.steps}; step++) {
     thickness += sprayAt(lens + direction * (start + (f32(step) + offset) * stride), fall, frame.camera.w);
   }
   let covers = (1.0 - exp(-thickness * stride)) * air.shows;
-  return vec4f(glow * covers + rainbowAt(direction, sun) * air.sunLight * covers, covers);
+  let nearest = sqrt(max(dot(toMiddle, toMiddle) - along * along, 0.0)) / around;
+  let wet = (1.0 - smoothstep(0.0, ${f(M.rainbow.reach)}, nearest)) * clamp(stride * ${f(M.steps)} / around, 0.0, 1.0) * air.shows;
+  let bow = bowAt(dot(direction, -sun)) * ${f(M.rainbow.gain)} * mix(covers, wet, ${f(M.rainbow.evenly)});
+  return vec4f(glow * covers + bow * air.sunLight, covers);
 }
 `;
 }

@@ -2,12 +2,16 @@
 import { FALLING } from '../world/woodland/waterfall.ts';
 import { f } from '../math/wgsl-values.ts';
 
-export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.5, backlight: 1.5 } as const;
+export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.1, backlight: 1.5, tongues: { ages: [0.1, 7], reach: [0.05, 0.4], long: 0.9, short: 2.7, most: 0.45 }, dissolves: { from: 18, to: 80, frays: 0.9, covers: 0.62, puffs: { wide: 0.7, tall: 0.2, sinks: 11, from: 0.22, to: 0.62 } }, whiteLit: { evenly: 0.24, facing: 0.42, through: 0.75, sky: 1.7 } } as const;
 
 const L = WATERFALL_LOOK;
 
 export const WATERFALL_WGSL = `
 struct Falling { white: f32, covers: f32, body: f32 }
+
+fn isSpray(fallen: f32) -> f32 {
+  return smoothstep(${f(L.dissolves.from)}, ${f(L.dissolves.to)}, fallen);
+}
 
 fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32, sheet: f32) -> Falling {
   let since = sqrt(2.0 * max(fallen, 0.0) / ${f(FALLING.gravity)}) - seconds + sheet * 3.7;
@@ -18,15 +22,28 @@ fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32, sheet: f32) -> Fa
   let rope = noise(vec3f(across * ${f(L.ropes)}, fallen * 0.05, 20.0 + sheet));
   let body = fold * 0.36 + strand * 0.3 + thread * 0.18 + rope * 0.16;
   let age = smoothstep(1.0, 14.0, fallen);
-  let frays = ${f(L.edgeFrays)} * (0.25 + age) * (0.4 + strand);
-  let edge = smoothstep(0.0, frays, half - abs(across));
-  let torn = mix(1.0, smoothstep(${f(L.tears * 0.8)}, ${f(L.tears * 1.4)}, body), clamp(0.25 + 0.6 * age + 0.22 * sheet, 0.0, 1.0));
+  let side = select(0.0, 17.0, across > 0.0) + sheet * 5.3;
+  let loosens = smoothstep(${L.tongues.ages.map(f).join(', ')}, fallen);
+  let tongue = noise(vec3f(side, since * ${f(L.tongues.long)}, 31.0)) * 0.65 + noise(vec3f(side, since * ${f(L.tongues.short)}, 47.0)) * 0.35;
+  let frays = min(${f(L.edgeFrays)} * (0.25 + loosens) * (0.4 + strand), half * ${f(L.tongues.most)});
+  let dissolves = isSpray(fallen);
+  let veil = mix(frays, half * ${f(L.dissolves.frays)}, dissolves);
+  let inward = half * (1.0 - mix(${L.tongues.reach.map(f).join(', ')}, loosens) * tongue) - abs(across);
+  let edge = smoothstep(0.0, veil, inward + frays * loosens * (thread - 0.5));
+  let sinking = fallen - seconds * ${f(L.dissolves.puffs.sinks)};
+  let puff = noise(vec3f((across + sway) * ${f(L.dissolves.puffs.wide)}, sinking * ${f(L.dissolves.puffs.tall)}, 61.0 + sheet * 7.0)) * 0.6 + noise(vec3f((across - sway) * ${f(L.dissolves.puffs.wide * 2.7)}, sinking * ${f(L.dissolves.puffs.tall * 2.3)}, 73.0 + sheet * 7.0)) * 0.4;
+  let strands = mix(1.0, smoothstep(${f(L.tears * 0.8)}, ${f(L.tears * 1.4)}, body), clamp(0.25 + 0.6 * age + 0.22 * sheet, 0.0, 1.0) * smoothstep(0.0, 1.5, fallen));
+  let torn = mix(strands, smoothstep(${f(L.dissolves.puffs.from)}, ${f(L.dissolves.puffs.to)}, puff), dissolves);
   let white = smoothstep(0.3, 0.6, body) * mix(0.18, 1.0, smoothstep(${L.glassUntil.map(f).join(', ')}, fallen + 2.0 * (strand - 0.5)));
-  return Falling(white, edge * torn, body);
+  return Falling(white, edge * torn * mix(1.0, ${f(L.dissolves.covers)}, dissolves), body);
 }
 
 fn veilGlow(againstSun: f32) -> f32 {
   return shinesThrough(againstSun, 3.0) * ${f(L.backlight)};
+}
+
+fn whiteInLight(sunLight: vec3f, skyLight: vec3f, facing: f32, againstSun: f32) -> vec3f {
+  return sunLight * (${f(L.whiteLit.evenly)} + ${f(L.whiteLit.facing)} * max(facing, 0.0) + ${f(L.whiteLit.through)} * veilGlow(againstSun)) + skyLight * ${f(L.whiteLit.sky)};
 }
 
 fn poolWaves(toLine: f32, seconds: f32, at: vec2f) -> f32 {

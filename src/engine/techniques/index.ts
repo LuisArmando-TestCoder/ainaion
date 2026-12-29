@@ -26,3 +26,4 @@ export * from './wood-fibre.wgsl.ts';
 export * from './fine-skin.wgsl.ts';
 export * from './over-water.wgsl.ts';
 export * from './off-grass.wgsl.ts';
+export * from './rainbow.wgsl.ts';

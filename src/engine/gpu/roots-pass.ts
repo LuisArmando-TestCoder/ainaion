@@ -85,6 +85,7 @@ export interface RootsPass {
   readonly shade: ShadeCaster;
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen, film?: number) => number;
+  readonly drawWaters: (overGround: () => GPURenderPassEncoder, seen: RootsSeen, film?: number) => number;
   readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined, more: (pass: GPURenderPassEncoder) => void) => void;
   readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
@@ -218,6 +219,10 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let isInRift = false;
   let seenFrom: Spot = [0, 0, 0];
   let floatsSpores = false;
+  const hiddenFrom = ({ eye, inChord }: Pick<RootsSeen, 'eye' | 'inChord'>, film: number | undefined): HidesBall => {
+    const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), inChord === undefined ? hiddenFromFar(eye) : hiddenFromChord(inChord)];
+    return (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
+  };
 
   return {
     isInhabited,
@@ -293,8 +298,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
       const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
       const { isWhole, isAfar } = stoneDrawnFrom(eye);
-      const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), inChord === undefined ? hiddenFromFar(eye) : hiddenFromChord(inChord)];
-      const hides: HidesBall = (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
+      const hides = hiddenFrom({ eye, inChord }, film);
       const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isHiddenByHaze(eye, centre, radius) && !hides(centre, radius);
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       pass.setBindGroup(0, own);
@@ -332,7 +336,6 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       triangles += farGarden.draw(pass, eye, planes);
       triangles += viewing ? boats.draw(pass, viewing) : 0;
       pass.setBindGroup(0, own);
-      triangles += stream.draw(pass, eye, planes, hides);
       if (isInRift) triangles += shown.windows.draw(pass, eye, planes);
       const { meadow } = shown;
       const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < ROOTS_LOOK.grass.seen);
@@ -356,6 +359,10 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         triangles += count / 3;
       }
       return triangles;
+    },
+    drawWaters: (overGround, seen, film) => {
+      if (!shown || !hotel.showsRift() || seen.eye[1] - SALAR.level > SEEN_UNTIL) return 0;
+      return stream.draw(overGround, own, seen.eye, planes, hiddenFrom(seen, film));
     },
     drawOpeningMist: (encoder, scene, output, region) => {
       const pass = encoder.beginRenderPass({ label: 'root opening mist', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });

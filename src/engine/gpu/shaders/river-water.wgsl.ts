@@ -1,15 +1,22 @@
-/** @central What all running water of the worlds has in common, under the sky and under the stone: how a sheet folds and tears as it falls, how rapids go white, how the rings of whatever breaks the water lie on it, how the shore melts into the bank without a hard line, and how the water thins out where it runs into another. The files that draw it add only the light of where they are. The caller brings `noise`, `gradientNoise3`, the falling and running water of the techniques and the rings of the sea. */
+/** @central What all running water of the worlds has in common, under the sky and under the stone: how a sheet folds and tears as it falls, how rapids go white, how the rings of whatever breaks the water lie on it, how the shore melts into the bank without a hard line, how much of the bed a slanting look still finds, how spray that has lost its sheet is a round column that faces whoever looks, and how the water thins out where it runs into another. The files that draw it add only the light of where they are. The caller brings `noise`, `gradientNoise3`, the falling and running water of the techniques and the rings of the sea. */
+import { FALLING } from '../../world/woodland/waterfall.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const RIVER_WATER = {
   folds: { steep: 6, most: 1.4, bends: 0.7, lifts: 0.35 },
   hollows: { least: 0.74, from: 0.3, to: 0.62 },
-  rapids: { from: 1.02, to: 1.3, lifts: 0.25 },
+  rapids: { from: 0.95, to: 1.55, lifts: 0.3, comesOver: 0.3 },
   ringsLean: 3.2,
+  crests: { foams: 0.5, darkens: 0.9 },
   shoreMetres: 1.3,
   runsOut: [0.1, 0.85],
   tongue: 0.7,
   frays: 0.5,
+  leastSeen: 0.012,
+  shore: { from: 0.012, frays: 0.07, over: 0.15, fineMetres: 0.22, fine: 0.4, stripEnds: [0.98, 1.14], measuredUntil: [40, 80], laps: { at: 0.05, over: 0.045 } },
+  softBehind: 0.7,
+  slantest: 0.12,
+  glassyUntil: 1.6,
 } as const;
 
 export interface RiverManners {
@@ -22,12 +29,38 @@ export interface RiverManners {
 const W = RIVER_WATER;
 
 export const riverWaterWgsl = ({ sheet, foam, probe, melts }: RiverManners): string => `
+@group(2) @binding(0) var groundDepth: texture_depth_2d;
+
+fn groundBehind(clip: vec4f) -> f32 {
+  return clip.z / max(textureLoad(groundDepth, vec2i(clip.xy), 0), 1e-7);
+}
+
+fn metresOver(ground: f32, seen: vec3f, up: vec3f) -> f32 {
+  return min(abs(dot(seen, up)) * (ground - 1.0), 50.0);
+}
+
+fn lostBelow(deep: f32, headOn: f32, over: f32) -> f32 {
+  return 1.0 - exp(-deep / (max(headOn, ${f(W.slantest)}) * over));
+}
+
+fn asideToEye(aside: vec3f, up: vec3f, toEye: vec3f, share: f32) -> vec3f {
+  let square = cross(toEye, up);
+  let facing = square / max(length(square), 1e-4) * select(-1.0, 1.0, dot(square, aside) >= 0.0);
+  return normalize(mix(aside, facing, share) + aside * 1e-4);
+}
+
+fn againstGround(ground: f32, away: f32) -> f32 {
+  return smoothstep(0.0, ${f(W.softBehind)}, away * (ground - 1.0));
+}
+
 struct FallingSheet { flow: Falling, normal: vec3f, paint: vec3f }
 
-fn fallingSheet(place: f32, half: f32, fallen: f32, layer: f32, ahead: vec3f, up: vec3f, aside: vec3f) -> FallingSheet {
+fn fallingSheet(place: f32, half: f32, fallen: f32, speed: f32, layer: f32, ahead: vec3f, up: vec3f, aside: vec3f) -> FallingSheet {
   let flow = fallFlow(place, half, fallen, frame.camera.w, layer);
   let ridge = fallFlow(place + ${f(probe)}, half, fallen, frame.camera.w, layer).body - flow.body;
-  let normal = normalize(ahead + up * ${f(W.folds.lifts)} + aside * (place / half * ${f(W.folds.bends)} - clamp(ridge * ${f(W.folds.steep)}, ${f(-W.folds.most)}, ${f(W.folds.most)})));
+  let drops = sqrt(${f(2 * FALLING.gravity)} * fallen);
+  let runs = max(speed - drops, 0.5);
+  let normal = normalize(ahead * drops + up * (runs + ${f(W.folds.lifts)} * drops) + drops * aside * (place / half * ${f(W.folds.bends)} - clamp(ridge * ${f(W.folds.steep)}, ${f(-W.folds.most)}, ${f(W.folds.most)})));
   let paint = mix(${vec3([...sheet])}, ${vec3([...foam])}, flow.white) * mix(${f(W.hollows.least)}, 1.0, smoothstep(${f(W.hollows.from)}, ${f(W.hollows.to)}, flow.body));
   return FallingSheet(flow, normal, paint);
 }
@@ -42,7 +75,15 @@ fn driftOf(place: vec2f, water: vec4f, layer: f32) -> Drift {
 }
 
 fn rapidFoam(white: f32, froth: f32) -> f32 {
-  return smoothstep(${f(W.rapids.from)} - white, ${f(W.rapids.to)} - white, froth + ${f(W.rapids.lifts)}) * step(0.02, white);
+  return smoothstep(${f(W.rapids.from)} - white, ${f(W.rapids.to)} - white, froth + ${f(W.rapids.lifts)}) * smoothstep(0.0, ${f(W.rapids.comesOver)}, white);
+}
+
+fn frothOn(froth: f32, crest: f32) -> f32 {
+  return froth + ${f(W.crests.foams)} * clamp(crest, -0.5, 0.5);
+}
+
+fn troughShade(crest: f32) -> f32 {
+  return 1.0 + ${f(W.crests.darkens)} * clamp(crest, -0.6, 0.0);
 }
 
 fn rippledBy(up: vec3f, rings: vec3f, aside: vec3f, ahead: vec3f, slope: vec2f) -> vec3f {
@@ -53,8 +94,24 @@ fn shoreWanders(at: vec3f) -> f32 {
   return gradientNoise3(at / ${f(W.shoreMetres)}, 597u);
 }
 
-fn meltsAtShore(toBank: f32) -> f32 {
-  return smoothstep(${f(-melts)}, ${f(melts)}, toBank);
+struct WaterEdge { covers: f32, laps: f32 }
+
+fn shoreOf(at: vec3f, metres: f32, toBank: f32, half: f32, away: f32, seconds: f32) -> WaterEdge {
+  let relief = clamp(0.5 + shoreWanders(at) + ${f(W.shore.fine)} * gradientNoise3(at / ${f(W.shore.fineMetres)}, 598u), 0.0, 1.0);
+  let breathes = 0.6 + 0.4 * sin(seconds * 0.8 + 6.0 * shoreWanders(at * 0.4));
+  let starts = ${f(W.shore.from)} + ${f(W.shore.frays)} * relief * breathes;
+  let measured = smoothstep(starts, starts + ${f(W.shore.over)}, metres) * (1.0 - smoothstep(${W.shore.stripEnds.map(f).join(', ')}, 1.0 - toBank / half + 0.16 * relief));
+  let lapping = 1.0 - smoothstep(0.0, ${f(W.shore.laps.over)}, abs(metres - starts - ${f(W.shore.laps.at)}));
+  let afar = smoothstep(${W.shore.measuredUntil.map(f).join(', ')}, away);
+  return WaterEdge(mix(measured, smoothstep(${f(-melts)}, ${f(melts)}, toBank + ${f(melts)} * shoreWanders(at)), afar), lapping * smoothstep(0.35, 0.75, relief) * (1.0 - afar));
+}
+
+fn glassyAt(fallen: f32, white: f32) -> f32 {
+  return (1.0 - smoothstep(0.0, ${f(W.glassyUntil)}, fallen)) * (1.0 - white * smoothstep(0.0, ${f(W.glassyUntil)}, fallen));
+}
+
+fn isBarelyThere(covers: f32) -> bool {
+  return covers < ${f(W.leastSeen)};
 }
 
 fn staysUntil(leaves: f32, across: f32, froth: f32) -> f32 {

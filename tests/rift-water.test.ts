@@ -22,17 +22,20 @@ for (const course of COURSES) {
   const { plan: { name, still, springs } } = course;
   const { lines } = course.net();
 
-  test(`${name}: every river springs under water that falls, and most drips find a river`, () => {
-    for (const [first] of lines) assert.ok(springs().some(({ at, from }) => Math.hypot(at[0] - first!.at[0], at[1] - first!.at[1]) < course.plan.net.step && from > first!.level + 2), `nothing feeds the river at ${first!.at.map(Math.round).join()}`);
-    assert.equal(course.trickles().length, lines.length);
+  const { spill } = course.plan;
+  const isNear = ([x, z]: readonly [number, number], [otherX, otherZ]: readonly [number, number]): boolean => Math.hypot(x - otherX, z - otherZ) <= spill!.net.step * 1.5;
+
+  test(`${name}: every river springs under water that falls or out of its still water, and most drips find a river`, () => {
+    for (const [first] of lines) assert.ok(still.past(...first!.at) < 0 || springs().some(({ at, from }) => Math.hypot(at[0] - first!.at[0], at[1] - first!.at[1]) < course.plan.net.step && from > first!.level + 2), `nothing feeds the river at ${first!.at.map(Math.round).join()}`);
+    assert.equal(course.trickles().length, lines.length - (spill === undefined ? 0 : 1));
   });
 
-  test(`${name}: the water never rises and ends in still water or in another river`, () => {
+  test(`${name}: the water never rises and ends in still water, in another river or over the lip it runs to`, () => {
     lines.forEach((line, river) => {
       line.forEach((point, index) => assert.ok(index === 0 || point.level <= line[index - 1]!.level + 1e-9));
       const end = line.at(-1)!;
       const joins = lines.some((other, at) => at !== river && other.some(({ at: [x, z] }) => Math.hypot(x - end.at[0], z - end.at[1]) < BROOKS.joinsCloser));
-      assert.ok(still.past(...end.at) < course.plan.net.step / 2 || joins, `the river at ${end.at.map(Math.round).join()} ends in nothing`);
+      assert.ok(still.past(...end.at) < course.plan.net.step / 2 || joins || (spill !== undefined && isNear(spill.lip, end.at)), `the river at ${end.at.map(Math.round).join()} ends in nothing`);
     });
   });
 
@@ -73,7 +76,8 @@ test('the bodies of water are whole, bend without corners and end in a level she
     assert.ok(triangles.every((corner: number) => corner * floats < corners.length));
     const sheets = Array.from({ length: corners.length / floats }, (_, corner) => corners[corner * floats + 13]!);
     assert.ok(sheets.includes(STILL_SHEET));
-    const ahead = (row: number): readonly [number, number] => [corners[row * (across + 1) * floats + 4]!, corners[row * (across + 1) * floats + 6]!];
+    const river = sheets.findIndex((sheet) => sheet !== STILL_SHEET);
+    const ahead = (row: number): readonly [number, number] => [corners[(river + row * (across + 1)) * floats + 4]!, corners[(river + row * (across + 1)) * floats + 6]!];
     const rows = Array.from({ length: 200 }, (_, row) => ahead(row + 6));
     const turns = rows.slice(1).map(([x, z], row) => x * rows[row]![0] + z * rows[row]![1]);
     assert.ok(Math.min(...turns) > Math.cos(0.4), `a bend of ${Math.acos(Math.min(...turns)).toFixed(2)} rad between two sections`);

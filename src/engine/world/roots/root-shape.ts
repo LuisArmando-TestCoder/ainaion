@@ -10,7 +10,7 @@ import { riftAdditions } from './rift-additions.ts';
 import { type DensityField, densityField, type Plain } from '../density/density-field.ts';
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
-import { RIFT_RIVER } from './cave-rivers.ts';
+import { RIFT_RIVER, CAVE_RIVER } from './cave-rivers.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
 export const ROOT_STONE = {
@@ -23,7 +23,8 @@ export const ROOT_STONE = {
   lawnRough: { metres: 7, by: 0.3 },
   far: 7,
   roughWithin: 4,
-  streamWithin: 12,
+  streamWithin: 18,
+  cavesUnder: -163,
   bounds: { min: [-520, -172, -560], max: [520, 192, 860] },
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
   meetsLand: [42, 86],
@@ -179,6 +180,13 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
     const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
     return wild === 0 ? level : level + (roughStone(x, y, z) - level) * wild;
   };
-  const { density, techniqueIn } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, plain: RIM_PLAIN, ...additions });
+  const carved = (x: number, y: number, z: number): number => {
+    const whole = stone(x, y, z);
+    if (whole <= 0) return whole;
+    const cavesUnder = y < ROOT_STONE.cavesUnder;
+    const course = cavesUnder ? CAVE_RIVER : RIFT_RIVER;
+    return cavesUnder || Math.abs(y - floorUnder(x, z)) < ROOT_STONE.streamWithin ? Math.min(whole, course.stoneLeft(x, y, z)) : whole;
+  };
+  const { density, techniqueIn } = densityField({ base: { name: 'rift', technique: 'volume', density: carved }, plain: RIM_PLAIN, ...additions });
   return { plan, bounds, stone: density, techniqueIn };
 }

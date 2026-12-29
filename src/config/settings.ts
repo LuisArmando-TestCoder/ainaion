@@ -389,12 +389,15 @@ import {
 } from '../engine/world/rivers/line-index.ts';
 import { RIVER_EARS } from '../engine/world/rivers/river-ears.ts';
 import { RIVER_LAND } from '../engine/world/rivers/river-land.ts';
+import { LEDGES } from '../engine/world/rivers/ledges.ts';
 import { RIVERS } from '../engine/world/rivers/river-net.ts';
 import { JOINED_WAY } from '../engine/world/trails/joined-way.ts';
+import { CARVES } from '../engine/world/rivers/water-course.ts';
 import { TRAIL_LAND } from '../engine/world/trails/trail-land.ts';
 import { TRAIL_LOOPS } from '../engine/world/trails/trail-loops.ts';
 import { WATERFALL_SOUND } from '../app/audio/waterfall-voice.ts';
 import {
+  RAINBOW,
   RUNNING_WATER,
   WATERFALL_LOOK,
 } from '../engine/techniques/index.ts';
@@ -992,6 +995,7 @@ import {
   EMISSION_SECONDS,
   EVENING_SKY,
   EVENING_VIEW,
+  FALL_WAVES,
   FAR_CLUMPS,
   FIRE,
   FIREFLIES,
@@ -1904,6 +1908,7 @@ export const SETTINGS = {
     BOAT_DETAIL,
     BOAT_PAINTS,
     COMING_ALONGSIDE,
+    FALL_WAVES,
     FLOATING,
     HULL,
     HULL_WAVES,
@@ -2076,6 +2081,7 @@ export const SETTINGS = {
     BROAD_OAK,
     BURROW_SIGHT,
     CARPET,
+    CARVES,
     CLEAR_LIGHT,
     COARSE,
     COAST_RULES,
@@ -2113,6 +2119,7 @@ export const SETTINGS = {
     LEAF_FALL,
     LEAF_OUTLINE,
     LEAF_POINTS,
+    LEDGES,
     LITTER,
     MEADOW_RULES,
     MISTY_LIGHT,
@@ -2130,6 +2137,7 @@ export const SETTINGS = {
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
+    RAINBOW,
     RIFT_POOL,
     RIFT_SPORES,
     RIFT_SPRINGS,

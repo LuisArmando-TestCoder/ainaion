@@ -111,10 +111,21 @@ const BROOK_VIEWS = [
   { course: RIFT_RIVER, line: 0, at: 60, back: 6, up: 2.2, ahead: 18, high: 0.6 },
   { course: RIFT_RIVER, line: 2, at: 4, back: -16, up: 3, ahead: 2, high: 5 },
   { course: RIFT_RIVER, line: 0, at: 130, back: 14, up: 4, ahead: 12, high: 0 },
+  { course: CAVE_RIVER, line: 1, at: 102, back: -9, up: 2.4, ahead: 0, high: 0 },
+  { course: CAVE_RIVER, line: 1, at: -7, back: 6, up: 5.5, ahead: 9, high: 0 },
+  { course: CAVE_RIVER, line: 0, at: -7, back: 6, up: 5.5, ahead: 9, high: 0 },
+  { course: CAVE_RIVER, line: 1, falls: 1, back: -8, up: 2, ahead: 0, high: 2.5 },
+  { course: CAVE_RIVER, line: 0, falls: 14, back: -9, up: 2.4, ahead: 0, high: 3 },
+  { course: CAVE_RIVER, line: 0, falls: 4, seat: 7, up: 6, high: 7 },
+  { course: CAVE_RIVER, line: 0, falls: 9, seat: 6, up: 5, high: 6 },
+  { course: RIFT_RIVER, line: 4, at: -3, back: 11, up: 3, ahead: 2, high: 0 },
+  { course: CAVE_RIVER, line: 9, at: 0, seat: 5, up: 3.2, high: 1 },
 ];
 const brookView = (n) => {
-  const { course, line, at, back, up, ahead, high } = BROOK_VIEWS[n];
+  const { course, line, falls, back, up, ahead, high, ...view } = BROOK_VIEWS[n];
   const points = course.net().lines[line];
+  const feet = points.flatMap(({ level }, index) => (level - (points[index + 1]?.level ?? level) > 1 ? [index + 1] : []));
+  const at = falls === undefined ? (view.at + points.length) % points.length : feet[falls];
   const [here, next] = [points[at], points[Math.min(points.length - 1, at + 3)]];
   const [dx, dz] = [next.at[0] - here.at[0], next.at[1] - here.at[1]];
   const long = Math.hypot(dx, dz);
@@ -122,6 +133,10 @@ const brookView = (n) => {
     const [x, z] = [here.at[0] + (dx * metres - dz * aside) / long, here.at[1] + (dz * metres + dx * aside) / long];
     return [x, Math.max(course.bed(course.plan.dry(x, z), x, z), course.waterAt(x, z)?.level ?? -Infinity) + over, z];
   };
+  if (view.seat) {
+    const seat = points[at + view.seat];
+    return { stand: on(0, 0.5, 3.4), eye: [seat.at[0], Math.max(seat.level, course.waterAt(...seat.at).level) + up, seat.at[1]], target: [here.at[0], here.level + high, here.at[1]] };
+  }
   return { stand: on(0, 0.5, 3.4), eye: on(-back, up, 1.2), target: [on(ahead, 0)[0], here.level + high, on(ahead, 0)[2]] };
 };
 const farView = (n) => {

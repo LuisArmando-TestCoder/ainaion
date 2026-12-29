@@ -43,6 +43,7 @@ export * from './parkour.ts';
 export * from './oar.ts';
 export * from './posture.ts';
 export * from './ragdoll.ts';
+export * from './fall-waves.ts';
 export * from './ripples.ts';
 export * from './rowboat.ts';
 export * from './sand-feed.ts';

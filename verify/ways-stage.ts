@@ -8,7 +8,10 @@ import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createMasonryPass } from '../src/engine/gpu/masonry-pass.ts';
 import { createMountainWorksPass, drawnTogether } from '../src/engine/gpu/mountain-works-pass.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
+import { createGroundUnderWater } from '../src/engine/gpu/ground-under-water.ts';
 import { createRiverPass } from '../src/engine/gpu/river-pass.ts';
+import { createRippleField, RIPPLE_FLOATS } from '../src/engine/physics/ripples.ts';
+import { wavesOfFalls } from '../src/engine/physics/fall-waves.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
@@ -75,8 +78,8 @@ function onRiver(share: number, from: Along, to: Along): Sight {
   return sightFrom(at, sub(next, at), from, to);
 }
 
-function onFall(from: (drop: number) => Along, to: (drop: number) => Along): Sight {
-  const { lip, toward, drop } = rivers.fallsOf(SEED).reduce((tallest, next) => (next.drop > tallest.drop ? next : tallest));
+function onFall(from: (drop: number) => Along, to: (drop: number) => Along, most: 'drop' | 'half' = 'drop'): Sight {
+  const { lip, toward, drop } = rivers.fallsOf(SEED).reduce((greatest, next) => (next[most] > greatest[most] ? next : greatest));
   return sightFrom(lip, toward, from(drop), to(drop));
 }
 
@@ -122,6 +125,10 @@ const SIGHTS: Readonly<Record<string, () => Sight>> = {
   plunge: () => onFall((drop) => [0.5 * drop + 11, 5, 2], (drop) => [0, 0, 1 - drop]),
   bow: () => ({ ...onFall((drop) => [0.9 * drop + 10, -5, 5], (drop) => [0, 0, 4 - drop]), isSunBehind: true }),
   lip: () => onFall(() => [-15, 5, 2.6], () => [10, 0, 0]),
+  over: () => onFall(() => [-9, -5, 3.2], () => [9, 2, 0], 'half'),
+  under: () => onFall((drop) => [0.4 * drop + 8, 5, 2], () => [0, 0, 0], 'half'),
+  pool: () => onFall((drop) => [0.35 * drop + 17, 7, 5], (drop) => [0.3 * drop + 4, 0, 0], 'half'),
+  bank: () => onRiver(0.3, [-5, -6, 2.2], [9, -1, 0]),
   source: () => onRiver(0, [-9, 5, 2.2], [12, 0, 0]),
   shore: () => onRiver(0.3, [-7, 6, 1.7], [6, 0, 0]),
   reeds: () => onReeds([-7, 4, 1.7], [3, 0, 0.2]),
@@ -179,7 +186,7 @@ async function setTheStage() {
   const mist = createAirLayer(device, world, 'fall mist', fallMistWgsl(planet), { vertices: FLAT_PIECE, pieces: rivers.fallsOf(SEED).length });
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);
-  return { device, world, terrain, works, water, plants, mist, errors };
+  return { device, world, terrain, works, water, ground: createGroundUnderWater(device), plants, mist, errors };
 }
 
 let showsPlants = false;
@@ -188,17 +195,22 @@ const shown: PlanetWoods = { ...woods, isAround: (eye) => showsPlants && woods.i
 let stage: ReturnType<typeof setTheStage> | undefined;
 
 export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly built: number; readonly wet: number; readonly errors: readonly string[] }> {
-  const { device, world, terrain, works, water, plants, mist, errors } = await (stage ??= setTheStage());
+  const { device, world, terrain, works, water, ground, plants, mist, errors } = await (stage ??= setTheStage());
   const { eye: camera, target, isSunBehind = false, isPlanted = false } = SIGHTS[name]!();
   const { frame, viewProjection } = bareSight({ camera, forward: normalize(sub(target, camera)), up: normalize(camera), aspect: width / height, size: [width, height], seed: SEED, isSunBehind });
   frame[FRAME.offsets.camera! + 3] = SECONDS;
+  const ripples = new Float32Array(RIPPLE_FLOATS);
+  const field = createRippleField();
+  field.pour(wavesOfFalls(rivers.fallsOf(SEED), camera));
+  frame[FRAME.offsets.screen! + 3] = field.pack(SECONDS, ripples);
+  device.queue.writeBuffer(world.ripples, 0, ripples);
   device.queue.writeBuffer(world.frame, 0, frame);
   world.ground.attend(camera);
   showsPlants = isPlanted;
   if (isPlanted) (['standing', 'low'] as const).forEach((storey) => woods.plotsNear(normalize(target), PLANTED.metres).forEach((plot) => woods.plotAt(plot, storey)));
   plants.sort({ camera, viewProjection, detail: 1 });
   const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
-  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
   const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
   let [built, wet] = [0, 0];
   const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
@@ -209,8 +221,10 @@ export async function photograph(name: string, width: number, height: number): P
     terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
     plants.draw(pass);
     built = works.draw(pass, { camera, viewProjection });
-    wet = water.draw(pass, { camera, viewProjection });
     pass.end();
+    let over: GPURenderPassEncoder | undefined;
+    wet = water.draw(() => (over ??= ground.passOver(encoder, { color, depth })), { camera, viewProjection });
+    over?.end();
     const air = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'load', storeOp: 'store' }] });
     mist.draw(air, { color, depth });
     air.end();

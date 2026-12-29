@@ -2,6 +2,7 @@ export * from './ants.ts';
 export * from './country.ts';
 export * from './falling.ts';
 export * from './lakes.ts';
+export * from './ledges.ts';
 export * from './line-index.ts';
 export * from './open-water.ts';
 export * from './river-land.ts';

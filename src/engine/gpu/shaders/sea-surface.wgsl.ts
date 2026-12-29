@@ -1,6 +1,6 @@
 /** @central What the composite and the film of the salt flat share about the surface of the water: where a ray meets the sea, the air in front of it as the sky pass left it, and the rings that feet, hulls and falling things draw. */
 import { GRAVITY } from '../../gravity/pull.ts';
-import { HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
+import { FALL_WAVES, HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { DRY_MARK } from './rowboat.wgsl.ts';
 import { UNDERWATER } from './underwater.wgsl.ts';
@@ -102,11 +102,47 @@ fn hullWave(ripple: Ripple, distance: f32) -> vec2f {
   return vec2f(k * sin(phase), cos(phase)) * rise;
 }
 
+fn fallTrain(slowness: f32, since: f32, wave: f32, wander: f32) -> vec2f {
+  let k = 6.2831853 / wave;
+  let phase = sqrt(${f(GRAVITY)} * k) * (since * slowness - frame.camera.w) + wander;
+  let crest = exp(sin(phase) - 1.0);
+  return vec2f(crest * cos(phase), crest - 0.45);
+}
+
+fn fallWave(ripple: Ripple, p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
+  let wave = ripple.force.y;
+  let off = p - ripple.place.xyz;
+  let high = dot(off, up);
+  let level = off - up * high;
+  let apart = max(length(level), 1e-3);
+  if (apart > ripple.force.w + ${f(FALL_WAVES.reaches)} * wave || abs(high) > ${f(2 * FALL_WAVES.level)}) {
+    return RippleWave(vec3f(0.0), 0.0);
+  }
+  let runs = sqrt(${f(GRAVITY)} * wave / 6.2831853);
+  let flow = current * min(1.0, ${f(FALL_WAVES.carried)} * runs / max(length(current), 1e-3));
+  let away = level * (max(apart - ripple.force.w, 1e-3) / apart);
+  let still = runs * runs - dot(flow, flow);
+  let along = dot(away, flow);
+  let since = (sqrt(along * along + still * dot(away, away)) - along) / still;
+  let spread = runs * since / wave;
+  let wander = ${f(FALL_WAVES.wanders)} * (sin(1.7 * level.x / wave) + sin(2.3 * level.y / wave + 1.1) + sin(1.9 * level.z / wave + 2.4));
+  let long = fallTrain(1.0, since, wave, wander);
+  let short = fallTrain(sqrt(1.0 / ${f(FALL_WAVES.shorter)}), since, wave * ${f(FALL_WAVES.shorter)}, 1.7 - 1.3 * wander) * ${f(FALL_WAVES.fainter)};
+  let fade = ripple.force.x * ${f(FALL_WAVES.steep)} * exp(-spread / ${f(FALL_WAVES.fades)} - high * high / ${f(FALL_WAVES.level ** 2)}) / sqrt(1.0 + spread) * (1.0 - smoothstep(0.7, 1.0, (apart - ripple.force.w) / (${f(FALL_WAVES.reaches)} * wave)));
+  return RippleWave(normalize(away - flow * since + up * 1e-5) * fade * (long.x + short.x), fade * (long.y + short.y) * wave / 6.2831853 * HULL_CREST);
+}
+
 fn rippleWave(p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
   var wave = RippleWave(vec3f(0.0), 0.0);
   let count = i32(frame.screen.w);
   for (var i = 0; i < min(count, ${RIPPLE_SLOTS}); i++) {
     let ripple = ripples[i];
+    if (ripple.force.z > 2.5) {
+      let fall = fallWave(ripple, p, up, current);
+      wave.slope += fall.slope;
+      wave.crest += fall.crest;
+      continue;
+    }
     let size = ripple.force.y;
     let age = ripple.place.w / sqrt(size);
     let outward = (p - ripple.place.xyz - current * ripple.place.w) / size;
