@@ -1,4 +1,5 @@
 /** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. Two broad ways set out from the rift, one winding down in long bends to the deep and one up to the rim, and both are gentle enough to walk. In the deep the earth is torn open over the great cave, and two rows of ribs make a hall above it. The strands of the mycelium lead on from the ways, and the labyrinth towers round them all; both grow last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Spot, Thread, ThreadPoint } from '../nets/thread.ts';
@@ -48,7 +49,7 @@ const between = ([low, high]: Range, share: number): number => low + (high - low
 const gap = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const round = (angle: number, reach: number, y: number): Spot => [ROOTS.heart[0] + Math.sin(angle) * reach, y, ROOTS.heart[1] - Math.cos(angle) * reach];
 
-export function floorUnder(x: number, z: number): number {
+export const floorUnder = keptByPlace((x: number, z: number): number => {
   const { floor, bowl, hall, heart } = ROOTS;
   const ahead = z - heart[1];
   const inHall = smoothstep(hall.from - 20, hall.from + 24, ahead);
@@ -57,7 +58,7 @@ export function floorUnder(x: number, z: number): number {
   const rim = Math.max(0, (round - bowl.from) / (bowl.to - bowl.from));
   const wall = smoothstep(hall.half + 2, hall.half + 40, aside);
   return floor + bowl.rises * (Math.min(1.3, rim ** bowl.steep) * (1 - inHall) + 0.7 * wall * inHall) - hall.sinks * smoothstep(hall.from, hall.to, ahead);
-}
+});
 
 export function terraced(y: number, share = 1): number {
   const { rise, soft } = ROOTS.terrace;

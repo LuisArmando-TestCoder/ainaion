@@ -1,4 +1,5 @@
 /** @central A soft line over the ground through a list of stations. For any spot it tells how far aside of the line it lies, how far along, and the marks of the stations blended at the nearest place on it. Spots farther than `reach` from the line know nothing of it, and a grid keeps for each of its cells only the pieces that can be the nearest there, so asking is cheap. */
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
 export const FAR_COURSE = { step: 5, cell: 12, reach: 60 } as const;
@@ -75,7 +76,7 @@ export function courseThrough(stations: readonly CourseStation[]): Course {
     }
     return known;
   };
-  const nearestTo = (x: number, z: number): OnCourse | undefined => {
+  const nearestTo = keptByPlace((x: number, z: number): OnCourse | undefined => {
     let [square, piece, share] = [reach * reach, -1, 0];
     for (const near of nearIn(Math.floor(x / cell), Math.floor(z / cell))) {
       const on = onPiece(near, x, z);
@@ -84,7 +85,7 @@ export function courseThrough(stations: readonly CourseStation[]): Course {
     if (piece < 0) return undefined;
     const [from, to] = [spots[piece]!, spots[piece + 1]!];
     return { aside: Math.sqrt(square), along: from.along + (to.along - from.along) * share, marks: from.marks.map((mark, which) => mark + (to.marks[which]! - mark) * share) };
-  };
+  });
   let asked: { readonly x: number; readonly z: number; readonly found: OnCourse | undefined } | undefined;
   return {
     metres: spots.at(-1)!.along,

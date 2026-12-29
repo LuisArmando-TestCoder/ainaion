@@ -23,6 +23,8 @@ export interface Sight {
 type Stone = (x: number, y: number, z: number) => number;
 
 const S = CAVE_SIGHT;
+const KEYS = 2 ** 12;
+const HALF_KEYS = KEYS / 2;
 const { skylights, box } = GREAT_CAVE;
 const TREE: CaveLight = { at: [LIGHT_TREE.at[0], LIGHT_TREE.foot + LIGHT_TREE.heart, LIGHT_TREE.at[1]], wide: S.tree, shines: 1 };
 const HOLES: readonly CaveLight[] = skylights.map(({ at: [x, z], radius }) => ({ at: [x, S.holes, z], wide: radius * 0.6, shines: radius }));
@@ -36,15 +38,21 @@ const UNLIT: Sight = { tree: 1, sky: 1 };
 
 export function keptStone(stone: Stone): Stone {
   const { lattice, chunk } = S;
-  const chunks = new Map<string, Float32Array>();
-  const cornerAt = (i: number, j: number, k: number): number => {
-    const [a, b, c] = [Math.floor(i / chunk), Math.floor(j / chunk), Math.floor(k / chunk)];
-    const key = `${a},${b},${c}`;
+  const chunks = new Map<number, Float32Array>();
+  let [lastKey, last]: [number, Float32Array | undefined] = [NaN, undefined];
+  const chunkAt = (key: number): Float32Array => {
+    if (key === lastKey) return last!;
     let kept = chunks.get(key);
     if (!kept) {
       kept = new Float32Array(chunk ** 3).fill(NaN);
       chunks.set(key, kept);
     }
+    [lastKey, last] = [key, kept];
+    return kept;
+  };
+  const cornerAt = (i: number, j: number, k: number): number => {
+    const [a, b, c] = [Math.floor(i / chunk), Math.floor(j / chunk), Math.floor(k / chunk)];
+    const kept = chunkAt(((a + HALF_KEYS) * KEYS + b + HALF_KEYS) * KEYS + c + HALF_KEYS);
     const place = i - a * chunk + (j - b * chunk + (k - c * chunk) * chunk) * chunk;
     const known = kept[place]!;
     if (!Number.isNaN(known)) return known;

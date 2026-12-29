@@ -1,4 +1,5 @@
 /** @central The salt flat of Voluna, laid with the same salt land as the first planet's, wide enough that its far shore is under the horizon. It is written once and read in two frames: in the frame of the rift, where the stone roots are carved and drawn, and in the frame of the world, where the recipe of Voluna lays it over the wild ground. A spot is metres across and inward from the head of the rift. */
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import type { Frame } from '../planet-sky.ts';
 import { type SaltLand, saltLand, type SaltMeasures } from '../salt-land.ts';
@@ -38,7 +39,7 @@ export function salarIn(frame: Frame, level: number): SaltLand {
 
 export const RIFT_SALT = salarIn(RIFT_FRAME, FAR_PLAIN);
 
-export const saltShare = (x: number, z: number): number => RIFT_SALT.cover.measure(wayTo(RIFT_FRAME, x, z), 0);
+export const saltShare = keptByPlace((x, z) => RIFT_SALT.cover.measure(wayTo(RIFT_FRAME, x, z), 0));
 
 export const saltInland = (x: number, z: number): number => RIFT_SALT.inlandMetres(wayTo(RIFT_FRAME, x, z));
 

@@ -1,4 +1,5 @@
 /** @central Finds the nearest stretch of many winding lines, once for the CPU and once for the graphics card. The lines are cut into short bundles, each inside a circle, and neighbouring circles share a wider one, so a place far from all of them asks only a few circles. A point carries as many numbers as its owner likes; the first two say where it lies, and the numbers between two points are blended. `takenOff` names a number that shortens the distance, so the edge of a wide river can count and not its middle. `means` are the averages of two of the numbers over every stretch nearby, the nearest counting most: unlike the nearest itself they never jump. The card reads the circles and the points as rows of four numbers from a buffer of its own (LINE_ROWS says where it is bound): written into the shaders as constants, they made some too heavy to build. */
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import type { Flat } from '../woodland/stream.ts';
 
 export const LINE_INDEX = { bundle: 12, family: 8, cellMetres: 32, closest: 0.5 } as const;
@@ -66,7 +67,7 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
     return around;
   };
 
-  const near = (x: number, z: number): NearLine | undefined => {
+  const near = keptByPlace((x: number, z: number): NearLine | undefined => {
     let [nearest, piece, along] = [Infinity, -1, 0];
     let [whole, one, other] = [0, 0, 0];
     for (const { first, count, middle, reach } of bundlesAround(x, z)) {
@@ -94,7 +95,7 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
       along: [(to[0] - from[0]) / long, (to[1] - from[1]) / long],
       means: [one / whole, other / whole],
     };
-  };
+  });
 
   const circleRow = ({ first, count, middle, reach }: Bundle): readonly number[] => [...middle, reach, first + count / PACKED];
   const families = Array.from({ length: Math.ceil(bundles.length / LINE_INDEX.family) }, (_, index) => roundAll(bundles.slice(index * LINE_INDEX.family, (index + 1) * LINE_INDEX.family), index * LINE_INDEX.family));

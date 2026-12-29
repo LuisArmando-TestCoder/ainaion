@@ -1,4 +1,5 @@
 /** @central The far side of the great cave, after Hang Son Doong. West of the foot of the vine a gate of teeth opens into a long hall with a river, and the hall leads to the lake with the tree of light, round a mountain of moss with a small temple on it, where a narrow chimney lets one shaft of day down from the forest, and through a low gallery of glowworms. From there a slope of terraces climbs to the foot of a doline, whose ledge winds up along the wall to the floor of the forest. `halls` and `route` say where everything lies. Both are air above zero, about a metre for every metre, and they are given to the one density of the world as three carvers, so the land above them stays as it is everywhere else. farFloor is the ground one walks on. */
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Carver } from '../density/density-field.ts';
 import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
@@ -125,7 +126,7 @@ function mountainAt(x: number, z: number): number {
 
 const isletAt = (x: number, z: number): number => F.islet.rises * (1 - smoothstep(F.islet.wide * 0.3, F.islet.wide, Math.hypot(x - F.islet.at[0], z - F.islet.at[1])));
 
-export function farDryFloor(x: number, z: number): number {
+export const farDryFloor = keptByPlace((x: number, z: number): number => {
   const { floor: { banks, uneven, unevenMetres }, trail, steps } = F;
   const here = ROUTE.nearest(x, z);
   const level = here ? here.marks[2] : LOW;
@@ -136,7 +137,7 @@ export function farDryFloor(x: number, z: number): number {
   const rolls = uneven * gradientNoise3(x / unevenMetres, 0.5, z / unevenMetres, 739) * (0.3 + 1.2 * offTrail);
   const plain = mix(level!, D.foot, inDoline) + bank + rolls + mountainAt(x, z) + isletAt(x, z);
   return plain + (levelled(plain, steps) - plain) * steps.share * offTrail;
-}
+});
 
 export const farFloor = (x: number, z: number): number => underCaveRiver(farDryFloor(x, z), x, z);
 
@@ -147,13 +148,13 @@ export function openInFar(x: number, z: number): number {
 
 export const toFarTrail = (x: number, z: number): number => Math.min(ROUTE.nearest(x, z)?.aside ?? Infinity, ...TRAILS.map((course) => course.nearest(x, z)?.aside ?? Infinity));
 
-function domeOver(x: number, z: number): number | undefined {
+const domeOver = keptByPlace((x: number, z: number): number | undefined => {
   const here = ROUTE.nearest(x, z);
   const roofs = HALLS.map((hall) => ({ out: outOf(hall, x, z), tall: hall.tall, level: LOW }));
   if (here) roofs.push({ out: here.aside / here.marks[0]!, tall: here.marks[1]!, level: here.marks[2]! });
   const tops = roofs.filter(({ out }) => out < 0.97).map(({ out, tall, level }) => level + tall * (0.28 + 0.72 * Math.sqrt(1 - out * out)));
   return tops.length === 0 ? undefined : Math.max(...tops);
-}
+});
 
 export const farRoof = domeOver;
 

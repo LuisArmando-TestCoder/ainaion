@@ -1,4 +1,5 @@
 /** @central The great cave under the deep, torn open where the roots of the tree pushed the earth apart. Two holes let the day in: the wide one round the heart of the deep, where a stout vine swirls down gently enough to walk on, and a narrower one in the floor of the hall of ribs. Between them the passage winds under ground, as tall as a tower, narrows twice to an arch with teeth of stone on its rim, and ends at the mouth of the old caves. `passage` is the list of stations it runs through and everything else is hung on it. greatAir is above zero in open air, about a metre for every metre, and greatFloor is the ground one walks on. */
+import { keptAtPoint, keptByPlace } from '../../math/kept-by-place.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { levelled, type Pillar, pillarsOf, teethOf, unevenRock } from './cave-stone.ts';
@@ -85,7 +86,7 @@ export function passageAt(z: number): Station {
   return { z, x: mix(from.x, to.x, share), half: mix(from.half, to.half, share), roof: mix(from.roof, to.roof, share) };
 }
 
-export function greatDryFloor(x: number, z: number): number {
+export const greatDryFloor = keptByPlace((x: number, z: number): number => {
   const { floor: { from, to, along, banks, uneven, unevenMetres }, trail, steps, skylights } = G;
   const here = passageAt(z);
   const aside = Math.abs(x - here.x);
@@ -97,7 +98,7 @@ export function greatDryFloor(x: number, z: number): number {
   const rolls = uneven * gradientNoise3(x / unevenMetres, 0.5, z / unevenMetres, 733) * (0.35 + 1.2 * offTrail) * (1 - atMouth);
   const plain = slope + mounds + bank + rolls;
   return plain + (levelled(plain, steps) - plain) * steps.share * offTrail;
-}
+});
 
 export const greatFloor = (x: number, z: number): number => underCaveRiver(greatDryFloor(x, z), x, z);
 
@@ -114,13 +115,13 @@ function shaftAir(hole: Skylight, x: number, y: number, z: number): number {
   return Math.min((hole.radius + hole.torn * torn + opens - metres) * 0.85, y + 206, deep + 13 - y);
 }
 
-export function greatRoof(x: number, z: number): { readonly top: number } | undefined {
+export const greatRoof = keptByPlace((x: number, z: number): { readonly top: number } | undefined => {
   const { x: centre, half, roof } = passageAt(z);
   const floor = greatDryFloor(x, z);
   const middle = floor + (roof - floor) * 0.28;
   const aside = (x - centre) / half;
   return Math.abs(aside) >= 0.97 ? undefined : { top: middle + (roof - middle) * Math.sqrt(1 - aside * aside) };
-}
+});
 
 const atEdge = (x: number, z: number): number => {
   const atHole = Math.max(...G.skylights.map((hole) => Math.exp(-(((metresToHole(hole, x, z) - hole.radius - 11) / 9) ** 2))));
@@ -145,7 +146,7 @@ function hallAir(x: number, y: number, z: number): number {
   return smoothMin(smoothMin(walls, airRoundTeeth(x, y, z), 1.6), airRoundPillars(x, y, z), G.blends.rock);
 }
 
-export function greatAir(x: number, y: number, z: number): number {
+export const greatAir = keptAtPoint((x: number, y: number, z: number): number => {
   const { box: { min, max }, deep, blends } = G;
   if (y > deep + 13 || y < min[1] || z < min[2] || z > max[2] || x < min[0] || x > max[0]) return SOLID;
   let air = Math.max(SOLID, hallAir(x, y, z) * G.slope);
@@ -154,7 +155,7 @@ export function greatAir(x: number, y: number, z: number): number {
     if (open > SOLID) air = smoothMax(air, open, blends.holes);
   }
   return air;
-}
+});
 
 const around = ({ at }: Skylight, angle: number, reach: number, y: number): Spot => [at[0] + Math.sin(angle) * reach, y, at[1] - Math.cos(angle) * reach];
 
