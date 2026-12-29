@@ -17,7 +17,7 @@ test('every thread sets out from a path or from another thread', () => {
 });
 
 test('a giant filament is nowhere steeper than one can walk', () => {
-  const { steepest } = MYCELIUM.strands;
+  const { steepest } = MYCELIUM;
   for (const { points } of strands) {
     const [first, last] = [points[0]!.at, points.at(-1)!.at];
     const long = points.slice(1).reduce((sum, { at }, index) => sum + Math.hypot(at[0] - points[index]!.at[0], at[2] - points[index]!.at[2]), 0);

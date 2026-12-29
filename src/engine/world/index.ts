@@ -229,5 +229,6 @@ export * from './clues/page-spot.ts';
 export { CAVE_RIVER, RIFT_RIVER } from './roots/cave-rivers.ts';
 export { DESCENT, GREAT_CAVE, greatFloor, passageAt } from './roots/great-cave.ts';
 export { planRoots, type Root, type RootPlan, ROOTS } from './roots/root-plan.ts';
-export { growMycelium, MYCELIUM } from './roots/mycelium.ts';
+export { growLabyrinth, growMycelium, linkThreads, pathToDoor, type Surroundings, type Thread } from './nets/index.ts';
+export { LABYRINTH, MYCELIUM } from './roots/rift-nets.ts';
 export { HOLLOW, type Hollow, hollowBeside, type HollowWish } from './roots/hollow.ts';

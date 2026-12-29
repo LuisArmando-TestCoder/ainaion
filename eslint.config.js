@@ -38,6 +38,8 @@ const layer = (files, allowed, message) => ({
   },
 });
 
+const KNOWS_NO_LAND = { regex: String.raw`^(?!\./|\.\./(noise|dice|density/density)\.ts$|\.\./\.\./math/)`, message: 'The nets grow in any land, so they may know none. Take what this file needs from the recipe or from the Surroundings, and name the land in a file of its own such as world/roots/rift-nets.ts.' };
+
 const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
 const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], NewExpression[callee.name='AudioContext']", message: 'All sound leaves through one limited stereo mix. Use createFinalMix or openEars in src/app/audio/final-mix.ts.' };
 const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], CallExpression[callee.property.name='createPanner']", message: 'A panner that works out its place for every sample overloads the audio. Use placedAt in src/app/audio/placing.ts.' };
@@ -153,4 +155,8 @@ export default tseslint.config(
   layer(['src/engine/life/**'], ['world', 'physics', 'gpu', 'mesh', 'camera', 'app', 'clock', 'anim'], 'Creatures are pure behaviour and body math: they sense the world only through an injected terrain and the sounds they are given.'),
   layer(['src/engine/physics/**'], ['gpu', 'mesh', 'camera', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
   layer(['src/engine/gpu/**'], ['physics', 'camera', 'app', 'clock', 'rng'], 'The GPU layer draws what it is given; it never reads physics or app state.'),
+  {
+    files: ['src/engine/world/nets/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [KNOWS_NO_LAND] }] },
+  },
 );

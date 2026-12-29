@@ -1,7 +1,10 @@
 /** @central The plan of a sanctuary: a round ruin around one tree. The heart is an open court in one of four families built from one kit of parts: the cloister (an arcade and rooms), the vatadage (rings of columns, the tallest innermost, on two platforms), the henge (standing stones under lintels) and the theatre (tiers of seats around a colonnade). Around the heart run rings of tall halls, a maze that sanctuary-maze.ts lays out, under pointed vaults. One field of noise, soundness, says how whole the building is at a place: where it is low walls have crumbled, where it is high the vault still stands, and in between the hall is open to the sun. Every part is a function of angle, radius and height, so the walls the being bumps into, the walls the camera sees and the walls that are drawn are the same walls. */
+import { type Dice, diceOf } from './dice.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { mazeOf, type Hall } from './sanctuary-maze.ts';
 import { angleApart, FULL_TURN } from './turns.ts';
+
+export { type Dice, diceOf };
 
 export const SANCTUARY = {
   floor: 0.5,
@@ -129,13 +132,6 @@ export interface SanctuaryPlan {
   readonly seats: { readonly from: number; readonly tiers: number } | null;
   readonly isRaised: boolean;
   readonly walks: readonly (readonly [from: number, to: number])[];
-}
-
-export type Dice = () => number;
-
-export function diceOf(seed: number, salt: number): Dice {
-  let rolled = 0;
-  return () => (hash3(rolled++, salt, 0, seed) >>> 8) / 0x1000000;
 }
 
 const everyTurn = (count: number, first = 0): readonly number[] => Array.from({ length: count }, (_, index) => first + (index / count) * FULL_TURN);

@@ -1,16 +1,16 @@
 /** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. Two broad ways set out from the rift, one winding down in long bends to the deep and one up to the rim, and both are gentle enough to walk. In the deep the earth is torn open over the great cave, and two rows of ribs make a hall above it. The strands of the mycelium lead on from the ways, and the labyrinth towers round them all; both grow last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
 import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
+import type { Spot, Thread, ThreadPoint } from '../nets/thread.ts';
 import type { Hollow } from './hollow.ts';
-import { pathToHotel } from './hotel-path.ts';
-import { growLabyrinth, linkStrands } from './labyrinth.ts';
 import { type Winding, windingWay } from './winding-way.ts';
-import { growMycelium } from './mycelium.ts';
 import { RIFT } from './rift.ts';
+import { growRiftNets } from './rift-nets.ts';
 import { planRooms, type Room } from './rooms.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
-export type Spot = readonly [x: number, y: number, z: number];
+export type { Spot };
+export type RootPoint = ThreadPoint;
 
 export const ROOTS = {
   seed: 5,
@@ -27,17 +27,10 @@ export const ROOTS = {
   end: 219,
 } as const;
 
-export interface RootPoint {
-  readonly at: Spot;
-  readonly girth: number;
-}
-
 export type RootKind = 'buttress' | 'way' | 'steep' | 'rib' | 'strand' | 'limb' | 'link';
 
-export interface Root {
+export interface Root extends Thread {
   readonly kind: RootKind;
-  readonly points: readonly RootPoint[];
-  readonly lawn: number | undefined;
 }
 
 export interface RootPlan {
@@ -214,11 +207,7 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     hollows: rooms.map(({ hollow }) => hollow),
     get roots() {
       if (whole) return whole;
-      const toHotel = pathToHotel(climb);
-      const walked = [way, climb, toHotel];
-      const strands = growMycelium(walked, floorUnder, pass);
-      const limbs = growLabyrinth([descent, ...walked, ...strands], floorUnder, pass, terraced);
-      whole = [...old, toHotel, ...strands, ...limbs, ...linkStrands(strands, limbs, [descent, ...walked], floorUnder)];
+      whole = [...old, ...growRiftNets({ walked: [way, climb], climb, descent, pass }, floorUnder, terraced)];
       return whole;
     },
   };

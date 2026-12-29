@@ -152,9 +152,13 @@ import { HOLLOW } from '../engine/world/roots/hollow.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { GORGE } from '../engine/world/roots/gorge.ts';
 import { RIFT_LIPS } from '../engine/world/roots/rift-lip.ts';
-import { HOTEL_PATH } from '../engine/world/roots/hotel-path.ts';
-import { LABYRINTH } from '../engine/world/roots/labyrinth.ts';
-import { MYCELIUM } from '../engine/world/roots/mycelium.ts';
+import {
+  HOTEL_DOOR,
+  HOTEL_PATH,
+  LABYRINTH,
+  MYCELIUM,
+  RIFT_CLEAR,
+} from '../engine/world/roots/rift-nets.ts';
 import { SALAR } from '../engine/world/roots/salar.ts';
 import {
   FOREST_VIEW,
@@ -2231,6 +2235,7 @@ export const SETTINGS = {
     HAZE_BELT,
     HIGHLAND,
     HOLLOW,
+    HOTEL_DOOR,
     HOTEL_PATH,
     JUNGLE,
     JUNGLE_CAST,
@@ -2263,6 +2268,7 @@ export const SETTINGS = {
     PLATEAU_LAWN,
     PRAIRIE_VIEW,
     RIFT,
+    RIFT_CLEAR,
     RIFT_FLOOR,
     RIFT_GROUND,
     RIFT_HAZE,
