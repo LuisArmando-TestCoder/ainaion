@@ -1,8 +1,8 @@
 /** @central Draws the hotel in the wall of the rift. Its front is there from as far as its windows are. A room is made on the graphics card the first time a look can reach it, is drawn only while one does, and is given back once nobody is near any more; what lies behind a shut door is neither made nor drawn. `showsRift` tells whether anything of the world outside can be seen, so that nobody draws the rift for an eye that looks at a wall. */
-import type { Plane } from '../math/frustum.ts';
+import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, type Vec3 } from '../math/vec3.ts';
 import { type DoorLeaf, HOTEL_MESH, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
-import { ATTIC_WINDOWS, type Doorway, FRONT_FURNISHED, furnished, HOTEL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_WINDOWS, hotelFrame, type HotelSeen, type HotelSpot, inBlock, MOST_LAMPS, openness, OUTSIDE, seenInHotel, shadesOf, spotInHotel, TURRET_WINDOWS } from '../world/hotel/index.ts';
+import { ATTIC_WINDOWS, type Doorway, FRONT_FURNISHED, furnished, HOTEL, HOTEL_BALL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_WINDOWS, hotelFrame, type HotelSeen, type HotelSpot, worldOfHotel, inBlock, MOST_LAMPS, openness, OUTSIDE, seenInHotel, shadesOf, spotInHotel, TURRET_WINDOWS } from '../world/hotel/index.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -107,16 +107,17 @@ export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: Retur
       held.delete(name);
     }
   };
+  const middle = worldOfHotel(place, HOTEL_BALL.centre);
   const NOTHING: HotelSeen = { cells: new Set([OUTSIDE]), doorways: new Set() };
   let seen = NOTHING;
-  let isNear = false;
+  let isSeen = false;
   let isInside = false;
 
   return {
     look: (camera, planes, being) => {
       const eye = spotInHotel(place, camera);
       const away = length(eye);
-      isNear = away < HOTEL_DRAWN.front;
+      isSeen = away < HOTEL_DRAWN.front && sphereTouches(planes, middle, HOTEL_BALL.radius);
       isInside = HOTEL_CELLS.some((cell) => inBlock(cell, eye));
       if (away > HOTEL_DRAWN.given) {
         if (held.size > 1) giveBack();
@@ -136,7 +137,7 @@ export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: Retur
       return seen;
     },
     draw: (pass) => {
-      if (!isNear) return 0;
+      if (!isSeen) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(1, turns);

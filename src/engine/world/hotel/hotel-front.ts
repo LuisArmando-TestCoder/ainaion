@@ -1,7 +1,7 @@
 /** @central What makes the front of the hotel a house out of a fairy tale: two round turrets with pointed caps, a steep roof of slate with three gables, lit attic windows, lanterns by the door and on the terrace. It is seen from afar and from the terrace, never from inside. */
 import { block, HOTEL, type HotelSpot } from './hotel-measures.ts';
-import { type Furnished, lantern, type Turned } from './hotel-furniture.ts';
 import type { HotelPaint } from './hotel-paints.ts';
+import { type Furnished, lantern, together, type Turned } from './hotel-pieces.ts';
 
 export const HOTEL_FRONT = {
   turret: { aside: 11.3, ahead: -0.25, radius: 1.45, core: 1.02, sinks: 1.6, tall: 13.3, cap: 17.6 },
@@ -31,20 +31,19 @@ const turrets: readonly Turned[] = [-1, 1].flatMap((side): readonly Turned[] => 
   ];
 });
 
-const lanterns: readonly Partial<Furnished>[] = [
+const lanterns: readonly Furnished[] = [
   ...[-1, 1].map((side) => lantern([-0.42, 2.7, side * 1.75], 0.28, 5)),
   lantern([-5.92, 1.35, -10.92], 0.18, 3),
   lantern([-5.92, 1.35, 4.4], 0.18, 3),
 ];
 
-export const FRONT_FURNISHED: Furnished = {
+export const FRONT_FURNISHED: Furnished = together([{
   blocks: [
     ...[-1, 1].map((side) => ({ ...block([-0.5, 0], [2.96, 3.02], [side * 1.75 - 0.03, side * 1.75 + 0.03]), paint: 'brass' as const, isSoft: true })),
     ...[-1, 1].map((side) => ({ ...block([turret.ahead - turret.core, turret.ahead + turret.core], [-turret.sinks, turret.tall], [side * turret.aside - turret.core, side * turret.aside + turret.core]), paint: 'ashlar' as const })),
   ],
-  turned: [...turrets, ...lanterns.flatMap(({ turned = [] }) => turned)],
-  lamps: lanterns.flatMap(({ lamps = [] }) => lamps),
-};
+  turned: turrets,
+}, ...lanterns]);
 
 const gables: readonly Sheet[] = gable.asides.flatMap((aside): readonly Sheet[] => {
   const { half, ahead, base, apex, eaves } = gable;

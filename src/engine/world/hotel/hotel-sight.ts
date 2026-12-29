@@ -5,6 +5,7 @@ import { type Doorway, HOTEL_CELLS, HOTEL_DOORWAYS, OUTSIDE } from './hotel-cell
 import { type Block, type HotelSpot, inBlock } from './hotel-measures.ts';
 
 export const HOTEL_SIGHT = { beside: 0.32, deepest: 9, thin: 1e-4, seen: 90 } as const;
+export const HOTEL_BALL = { centre: [4, 5.8, 0], radius: 18.5 } as const;
 
 export interface HotelSeen {
   readonly cells: ReadonlySet<string>;

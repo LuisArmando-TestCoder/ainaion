@@ -26,6 +26,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 
 - **The same type of thing was built again for each place.** Trees, flowers, mist and lamps each had several systems, so a fix in one never reached the others. Give the system in the type's `home` what it lacks and move the other one into it. Check: the lint rule `ainaion/one-element` and `tests/lint-one-element.test.ts`.
 - **Two trees stood 12 cm too close after the wood moved to the shared rules.** A tree of planet 1 calls its stretch `wide`, and the rules read `wide` as the width it has grown to. Hand the rules only what they ask for, and compare the whole wood before and after, not one place. Check: `tests/forest.test.ts`.
+- **The fireplace of the hotel reached into the way of a door, and one walked through its pillars.** Furniture was placed by eye, and only sawn blocks were solid. Give every piece the place it takes up and the body one meets. Check: `no two pieces of furniture stand in one another` and the three tests after it in `tests/hotel.test.ts`.
 
 ## Sound and story
 

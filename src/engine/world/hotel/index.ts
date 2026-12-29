@@ -5,6 +5,7 @@ export * from './hotel-furniture.ts';
 export * from './hotel-hollow.ts';
 export * from './hotel-measures.ts';
 export * from './hotel-paints.ts';
+export * from './hotel-pieces.ts';
 export * from './hotel-shell.ts';
 export * from './hotel-sight.ts';
 export * from './hotel-site.ts';
