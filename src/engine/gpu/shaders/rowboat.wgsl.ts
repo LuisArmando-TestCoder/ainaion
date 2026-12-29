@@ -1,4 +1,5 @@
 /** @central Paints the rowing boats: old wood gone silver in uneven patches with grain running along each plank, faded paint that lets the wood show, and a dark wet band by the waterline. The varnish is long gone, so only a trace of shine is left on what is bronze. */
+import { WOOD_FIBRE_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BOAT_PAINTS } from '../../world/rowboat.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -32,6 +33,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${OLD_WOOD_WGSL}
+${WOOD_FIBRE_WGSL}
 
 struct Placed {
   turn: vec4f,
@@ -77,8 +79,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let grain = GRAINS[in.paint];
   let place = vec3f(in.grain.x * ${f(ROWBOAT_LOOK.grainAlong)}, in.grain.y * ${f(ROWBOAT_LOOK.grainAcross)}, in.own * 7.3 + f32(in.paint));
   let close = 1.0 - smoothstep(6.0, 28.0, distance(frame.camera.xyz, in.world));
-  let fibre = gradientNoise3(place, 311u) + 0.5 * gradientNoise3(place * vec3f(2.3, 3.1, 1.0), 312u) * close;
-  let streaks = clamp(0.5 + fibre * 0.9, 0.0, 1.0);
+  let fibre = woodFibre(place, vec3f(2.3, 3.1, 1.0), 0.5 * close, 311u);
+  let streaks = woodStreaks(fibre, 0.9);
   var albedo = paint.rgb * mix(1.0, mix(${f(1 - ROWBOAT_LOOK.grainDark)}, 1.25, streaks), grain);
   let wear = gradientNoise3(vec3f(in.grain * vec2f(2.6, 9.0), in.own * 3.1), 313u) + 0.35 * fibre;
   albedo = mix(albedo, BARE * (0.6 + 0.6 * streaks), smoothstep(${f(ROWBOAT_LOOK.wearsBelow)}, ${f(ROWBOAT_LOOK.wearsBelow + 0.12)}, wear) * (1.0 - grain) * 0.75);

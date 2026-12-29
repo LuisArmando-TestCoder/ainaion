@@ -18,3 +18,4 @@ export * from './through-light.wgsl.ts';
 export * from './turned-by.wgsl.ts';
 export * from './water-waves.wgsl.ts';
 export * from './written-lines.wgsl.ts';
+export * from './wood-fibre.wgsl.ts';

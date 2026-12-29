@@ -1,5 +1,5 @@
 /** @central Paints the old timber of stairs and bridges. Every piece is one box, a rope being a box with a round face. The wood is silvered by the sun where it lies open, dark along its grain, split at its ends and pinned by rusty nails. TIMBER_LOOK holds its colours. */
-import { TURNED_BY_WGSL } from '../../techniques/index.ts';
+import { TURNED_BY_WGSL, WOOD_FIBRE_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -93,6 +93,7 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
+${WOOD_FIBRE_WGSL}
 ${TIMBER_PLACEMENT_WGSL}
 
 struct VertexOut {
@@ -122,8 +123,8 @@ fn woodAt(in: VertexOut, isBoard: bool, close: f32) -> vec3f {
   let lengthwise = select(in.local.zxy, in.local.xzy, isBoard);
   let long = select(in.half.z, in.half.x, isBoard);
   let place = vec3f(lengthwise.x * 1.3 + own * 37.0, lengthwise.y * 24.0, lengthwise.z * 24.0 + own * 91.0);
-  let fibre = gradientNoise3(place, 511u) + 0.6 * close * gradientNoise3(place * vec3f(2.7, 3.3, 3.3), 512u);
-  let streaks = clamp(0.5 + fibre, 0.0, 1.0);
+  let fibre = woodFibre(place, vec3f(2.7, 3.3, 3.3), 0.6 * close, 511u);
+  let streaks = woodStreaks(fibre, 1.0);
   let bleached = clamp(0.35 + 0.55 * own + 0.45 * gradientNoise3(vec3f(lengthwise.x * 2.1, lengthwise.y * 3.0, own * 53.0), 513u), 0.0, 1.0);
   var wood = mix(${colour(TIMBER_LOOK.brown)}, ${colour(TIMBER_LOOK.silver)}, bleached);
   if (!isBoard) {

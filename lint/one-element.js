@@ -20,7 +20,7 @@ const ELEMENTS = {
   storm: { body: 'air', home: ['storm-debris'], apart: [] },
   butterflies: { body: 'light', home: ['butterfly', 'nightwing', 'sunwing', 'far-sparks'], shares: ['WING_FLIGHT_WGSL'], apart: [] },
   masonry: { body: 'planned', home: ['masonry', 'stone-bake'], apart: ['mountain-works', 'sanctuary', 'wall-windows'] },
-  timber: { body: 'planned', home: ['timber'], apart: ['rowboat'] },
+  timber: { body: 'planned', home: ['timber', 'rowboat'], shares: ['WOOD_FIBRE_WGSL'], apart: [] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },
   rooms: { body: 'planned', home: ['rooms', 'hotel'], apart: ['gallery', 'gallery-work', 'gallery-view', 'white-room', 'white-side'] },
   writing: { body: 'surface', home: ['cave-writing', 'rooms', 'ship-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
