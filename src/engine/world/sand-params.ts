@@ -1,5 +1,7 @@
 import { FOOTPRINT, PLANET } from './terrain-params.ts';
 
+export const CRACKS_PER_FRAME = 32;
+
 export const SAND = {
   size: 768,
   cellMetres: 0.03,
@@ -8,7 +10,7 @@ export const SAND = {
   deepest: 0.09,
   highest: 0.06,
   stampReach: 0.6,
-  stampsPerFrame: FOOTPRINT.capacity + 2,
+  stampsPerFrame: FOOTPRINT.capacity + 2 + CRACKS_PER_FRAME,
   stampFloats: 16,
   headerFloats: 16,
   weatherSeconds: 1,

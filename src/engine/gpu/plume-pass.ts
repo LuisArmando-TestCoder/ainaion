@@ -21,12 +21,16 @@ export interface PlumePass {
 const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const NEAR_METRES = 0.05;
 const PIXEL_SLACK = 0.004;
+const UNCOLOURED: Vec3 = [0, 0, 0];
 
 export const plumeFloats = (): Float32Array => new Float32Array(PLUME.most * PUFF_FLOATS);
 
 export function packPuffs(puffs: readonly Puff[], eye: Vec3, out: Float32Array): number {
   const shown = puffs.map((puff) => ({ puff, far: distanceBetween(puff.at, eye) })).sort((one, other) => other.far - one.far).slice(-PLUME.most);
-  shown.forEach(({ puff: { kind, at, along = [0, 0, 0], wide, strength, heat, own } }, index) => out.set([...at, wide, ...along, PUFF_KINDS.indexOf(kind), strength, heat, own, 0], index * PUFF_FLOATS));
+  shown.forEach(({ puff }, index) => {
+    const { kind, at, along = [0, 0, 0], wide, strength, heat, own } = puff;
+    out.set([...at, wide, ...along, PUFF_KINDS.indexOf(kind), strength, heat, own, 0, ...(puff.kind === 'dust' ? puff.colour : UNCOLOURED), 0], index * PUFF_FLOATS);
+  });
   return shown.length;
 }
 

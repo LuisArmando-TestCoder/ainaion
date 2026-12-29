@@ -1,4 +1,4 @@
-/** @central The look of every puff: smoke and dust are round clouds lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; sparks and streaks are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
+/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; sparks and streaks are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -7,7 +7,6 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const PLUME_LOOK = {
   smoke: [0.075, 0.068, 0.064],
-  dust: [0.34, 0.27, 0.2],
   steam: [0.75, 0.8, 0.85],
   fire: [9, 2.6, 0.42],
   fireCore: [16, 9, 3.4],
@@ -20,7 +19,7 @@ export const PLUME_LOOK = {
   clearsEye: [0.8, 5],
 } as const;
 
-export const PUFF_FLOATS = 12;
+export const PUFF_FLOATS = 16;
 const isKind = (kind: PuffKind): string => `kind == ${PUFF_KINDS.indexOf(kind)}u`;
 const L = PLUME_LOOK;
 
@@ -33,6 +32,7 @@ struct Puff {
   at: vec4f,
   along: vec4f,
   traits: vec4f,
+  colour: vec4f,
 }
 @group(1) @binding(0) var<storage, read> puffs: array<Puff>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
@@ -45,6 +45,7 @@ struct PuffOut {
   @location(3) @interpolate(flat) light: vec3f,
   @location(4) @interpolate(flat) air: vec3f,
   @location(5) @interpolate(flat) toSun: vec3f,
+  @location(6) @interpolate(flat) dust: vec3f,
 }
 
 @vertex
@@ -71,6 +72,7 @@ fn puffVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let clear = select(1.0, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')});
   out.at = corner;
   out.kind = kind;
+  out.dust = puff.colour.rgb;
   out.traits = vec4f(puff.traits.x * clear * min(puff.at.w / wide, 1.0), puff.traits.y, puff.traits.z, wide);
   out.light = sunLightAt(centre, frame.sun.xyz, frame.sun.w);
   out.air = skyAmbient(up, frame.sun.xyz);
@@ -136,7 +138,7 @@ fn puffFragment(in: PuffOut) -> @location(0) vec4f {
     return cloudPuff(in, ${vec3(L.smoke)});
   }
   if (${isKind('dust')}) {
-    return cloudPuff(in, ${vec3(L.dust)});
+    return cloudPuff(in, in.dust);
   }
   if (${isKind('steam')}) {
     return cloudPuff(in, ${vec3(L.steam)});

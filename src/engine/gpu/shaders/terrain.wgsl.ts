@@ -1,12 +1,12 @@
 import { MATERIALS, MATERIALS_WGSL, materialWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
+import { GROUND_COLOURS, groundColour } from '../../world/ground-colours.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
 import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
-import { TRODDEN_EARTH } from '../../world/meadow-paint.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -29,7 +29,7 @@ import { SALT_GROUND_WGSL, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { mossedRockWgsl, wetSheenWgsl } from './mossed-rock.wgsl.ts';
 import { reliefKitWgsl, reliefTiltsWgsl, reliefWgsl } from './stone-relief.wgsl.ts';
 import { stripedEarthWgsl } from './striped-earth.wgsl.ts';
-import { f } from './wgsl-values.ts';
+import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { skyLeftWgsl } from './tree-shade.wgsl.ts';
 
@@ -80,20 +80,20 @@ ${SILK_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${farSwardWgsl(plan.recipe.meadow.blades)}
 
-const SAND = vec3f(0.8, 0.6, 0.42);
+const SAND = ${vec3(GROUND_COLOURS.sand)};
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
-const ROCK = vec3f(0.56, 0.37, 0.27);
+const ROCK = ${vec3(GROUND_COLOURS.rock)};
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
-const SNOW = vec3f(0.3, 0.34, 0.42);
+const SNOW = ${vec3(GROUND_COLOURS.snow)};
 const TURF_SHADE_NEAR = ${TURF_SHADE.near.toFixed(2)};
 ${TURF_WARMTH_WGSL}
 const TURF_SHADE_FAR = ${TURF_SHADE.far.toFixed(2)};
-const EARTH = vec3f(${(plan.recipe.pathEarth ?? TRODDEN_EARTH).map(f).join(', ')});
+const EARTH = ${vec3(groundColour('grass', plan.recipe.pathEarth))};
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
 const SNOW_LOOSENESS = 0.8;
 const SNOW_SPARKLE = 1.6;
-const SCREE = vec3f(0.6, 0.58, 0.55);
+const SCREE = ${vec3(GROUND_COLOURS.gravel)};
 const WET_SAND = vec3f(0.55, 0.43, 0.32);
 const QUAD_WIDTH = ${cubeSphereOf(plan.recipe.shape).meanQuadWidth().toFixed(4)};
 const SKIRT_DEPTH = ${plan.recipe.shape.skirtDepth.toFixed(2)};
@@ -226,6 +226,13 @@ struct PrintField {
 
 fn sandHeight(cell: vec2f) -> f32 {
   return textureSampleLevel(sandBed, sandSampler, cell / f32(SAND_SIZE), 0.0).r;
+}
+
+const CRACK_DARKENS = 0.85;
+
+fn gapeAt(p: vec3f) -> f32 {
+  let cell = sandCellOn(i32(frame.sand.z), normalize(p));
+  return textureSampleLevel(sandBed, sandSampler, cell.xy / f32(SAND_SIZE), 0.0).g * sandWindowFade(cell);
 }
 
 const SAND_RELIEF_REACH = 30.0;
@@ -376,6 +383,7 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var prints = PrintField(0.0, vec3f(0.0));
   var sandLit = 1.0;
+  let cracked = select(1.0, 1.0 - CRACK_DARKENS * gapeAt(p), viewDistance < SAND_RELIEF_REACH);
   if (soft > 0.01 && viewDistance < SAND_RELIEF_REACH) {
     let sunken = sunkenPoint(p, up, -toCamera / viewDistance);
     prints = sandField(sunken);
@@ -404,6 +412,7 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
     }
     sandLit *= mix(pressLit, 1.0, TURF_LETS_LIGHT * meadow);
   }
+  sandLit *= cracked;
   let unpressed = p - up * press.depth;
   var strata = 0.0;
   if (rock > 0.01) {
@@ -411,7 +420,7 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
-${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
+${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12) * cracked${skyLeftWgsl(plan.recipe, 'p')};
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));

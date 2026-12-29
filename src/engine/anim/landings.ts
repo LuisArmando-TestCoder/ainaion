@@ -80,14 +80,14 @@ const FOLDED: Form = { ahead: 0.05, lean: 1.45, twist: 0, tilt: 0, nod: 0.75, fe
 const CROUCHED: Form = { ahead: 0.05, lean: 0.95, twist: 0, tilt: 0, nod: 0.3, feet: both(flat(0.13, 0.01)), arms: both(swung(0.6, 1.5, 0.2)) };
 
 export const LANDINGS = {
-  threePoint: {
+  ironMan: {
     sinks: 0.476,
     arrivesPitched: 0,
     liesAlong: 0.4,
     hand: HAND_SHAPES.fist,
     reaching: { ...UPRIGHT_FORM, feet: { lead: flat(0.16, 0.12), other: onToes(0.12, -0.2, 0.7, AHEAD, 0.08) }, arms: { lead: swung(1.5, 0.9, 0.35), other: swung(-0.5, 0.5, 0.9) } },
-    landed: { ahead: 0.26, lean: 1.23, twist: -0.53, tilt: -0.1, nod: 0.25, feet: { lead: flat(0.16, 0.25), other: onToes(0.06, -0.26, 0.6, [0.06, -0.53, 0.76]) }, arms: { lead: swung(-1.75, 0.12, 0.6), other: planted(0.19, 0.25) } },
-    looksUp: 0.75,
+    landed: { ahead: 0.26, lean: 1.23, twist: -0.53, tilt: -0.1, nod: 0.6, feet: { lead: flat(0.16, 0.25), other: onToes(0.06, -0.26, 0.6, [0.06, -0.53, 0.76]) }, arms: { lead: swung(-1.75, 0.12, 0.6), other: planted(0.19, 0.25) } },
+    looksUp: 0,
   },
   superman: {
     sinks: 0.03,

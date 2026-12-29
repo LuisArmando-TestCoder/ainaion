@@ -5,8 +5,7 @@ import { type Fall, fallPlace, landsAt } from './wreck-fall.ts';
 export const PUFF_KINDS = ['smoke', 'fire', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak'] as const;
 export type PuffKind = (typeof PUFF_KINDS)[number];
 
-export interface Puff {
-  readonly kind: PuffKind;
+interface Puffed {
   readonly at: Vec3;
   readonly along?: Vec3;
   readonly wide: number;
@@ -14,6 +13,8 @@ export interface Puff {
   readonly heat: number;
   readonly own: number;
 }
+
+export type Puff = Puffed & ({ readonly kind: Exclude<PuffKind, 'dust'> } | { readonly kind: 'dust'; readonly colour: Vec3 });
 
 export const PLUME = {
   most: 1400,
@@ -145,18 +146,20 @@ export function blastPuffs(at: Vec3, since: number, now: number): readonly Puff[
   return [...cloud, ...flying, { kind: 'glow', at, wide: 58, strength: 2.4 * light, heat: 0.3, own: 0 }, { kind: 'glow', at, wide: 17 + 22 * swept, strength: 5 * light, heat: 0.1, own: 0 }];
 }
 
-export function landingPuffs(at: Vec3, since: number, onWater: boolean, now: number, size = 1): readonly Puff[] {
+export function landingPuffs(at: Vec3, since: number, dustOf: () => Vec3 | null, now: number, size = 1): readonly Puff[] {
   const { puffs, seconds, reach, lastsLonger } = PLUME.dust;
   const age = (now - since) / (seconds * size ** lastsLonger);
   if (age < 0 || age > 1) return [];
   const up = normalize(at);
   const [east, north] = flat(up);
   const swept = 1 - Math.exp(-age * 5);
+  const colour = dustOf();
+  const matter = colour === null ? ({ kind: 'steam' } as const) : ({ kind: 'dust', colour } as const);
   return Array.from({ length: puffs }, (_, index): Puff => {
     const angle = index * GOLDEN_TURN;
     const out = reach * swept * (0.4 + 0.6 * chanceOf(index, 31));
-    const rise = (onWater ? 5 : 2.4) * swept * chanceOf(index, 32) * (1 - 0.5 * age);
-    return { kind: onWater ? 'steam' : 'dust', at: add(add(at, scale(up, (rise + 0.5) * size)), scale(add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out)), size)), wide: (1.2 + 3.4 * swept) * size, strength: 0.7 * (1 - age) ** 1.5, heat: 0, own: chanceOf(index, 33) };
+    const rise = (colour === null ? 5 : 2.4) * swept * chanceOf(index, 32) * (1 - 0.5 * age);
+    return { ...matter, at: add(add(at, scale(up, (rise + 0.5) * size)), scale(add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out)), size)), wide: (1.2 + 3.4 * swept) * size, strength: 0.7 * (1 - age) ** 1.5, heat: 0, own: chanceOf(index, 33) };
   });
 }
 

@@ -46,6 +46,7 @@ export interface ShipEvent {
 export interface JourneyWorld {
   readonly landing: LandingWorld;
   readonly isOnSand: () => boolean;
+  readonly dustAt: (position: Vec3) => Vec3;
   readonly touchesStone: (direction: Vec3, metres: number) => boolean;
   readonly isWading: (position: Vec3) => boolean;
   readonly nearestOf: (need: Exclude<Need, 'part'>, from: Vec3) => Vec3 | null;
@@ -397,7 +398,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
         }
         if (state.kind === 'mounted' && index < BROKEN_PIECES) return [];
         if (state.kind !== 'fallen') return [];
-        return [...fallPuffs(state.fall, index, state.landing.isWater, now), ...landingPuffs(landingPoint(state.landing), landsAt(state.fall), state.landing.isWater, now), ...blazePuffs(blazeOf(index, state.fall, state.landing), now)];
+        return [...fallPuffs(state.fall, index, state.landing.isWater, now), ...landingPuffs(landingPoint(state.landing), landsAt(state.fall), () => (state.landing.isWater ? null : world.dustAt(landingPoint(state.landing))), now), ...blazePuffs(blazeOf(index, state.fall, state.landing), now)];
       });
       return [...(blast ? blastPuffs(blast.at, blast.since, now) : []), ...burningPieces, ...(story.chapter === 'searching' || story.chapter === 'gathering' ? guiding(now) : []), ...holdingPuffs(now), ...forgePuffs(now, ship)];
     },

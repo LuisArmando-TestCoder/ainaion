@@ -25,6 +25,7 @@ import {
   COMING_DOWN,
   MANNERS,
 } from '../engine/physics/landing.ts';
+import { CRACKS } from '../engine/physics/ground-cracks.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
 import { LANDING_DUST } from '../app/landing-dust.ts';
 import { AT_THE_CORE } from '../engine/gravity/pull.ts';
@@ -927,6 +928,7 @@ import {
   DAY_TURNS,
   DIG,
   DROWNED_STREET,
+  DUST_SHINES,
   EARTH_MEDIA_PER_KM,
   EMBER_DUSK,
   EMISSION_SECONDS,
@@ -955,6 +957,7 @@ import {
   GRASS,
   GREAT_PAINTS,
   GREAT_SHIP,
+  GROUND_COLOURS,
   GROUND_PALETTE,
   HALLS,
   HARMONIES,
@@ -1342,6 +1345,7 @@ export const SETTINGS = {
     DAY_TURNS,
     DIG,
     DROWNED_STREET,
+    DUST_SHINES,
     EARTH_MEDIA_PER_KM,
     EMBER_DUSK,
     EMISSION_SECONDS,
@@ -1370,6 +1374,7 @@ export const SETTINGS = {
     GLOW_TREE,
     GRASS,
     GRASS_LEAN,
+    GROUND_COLOURS,
     GROUND_GRAIN,
     GROUND_PALETTE,
     GROUND_TILES,
@@ -1687,6 +1692,7 @@ export const SETTINGS = {
     CLINGING,
     COMING_DOWN,
     COUNTERPOISE,
+    CRACKS,
     FEATS,
     FEELING,
     FENDING,

@@ -55,7 +55,7 @@ const ALWAYS: Band = [-Infinity, -Infinity, Infinity, Infinity];
 const FEET_FIRST: Band = [-Infinity, -Infinity, 1.4, 1.75];
 
 export const MANNERS = {
-  threePoint: { into: [8, 10, 200, 201], skims: [-0.6, -0.5, 0.35, 0.5], pitch: FEET_FIRST, holds: { least: 0.5, full: 1.5 }, rises: 1.15 },
+  ironMan: { into: [8, 10, 200, 201], skims: [-0.6, -0.5, 0.35, 0.5], pitch: FEET_FIRST, holds: { least: 0.6, full: 1.6 }, rises: 2 },
   superman: { into: [14, 18, 200, 201], skims: [-0.25, -0.15, 0.15, 0.25], pitch: FEET_FIRST, holds: { least: 0.45, full: 1.2 }, rises: 0.5 },
   slam: { into: [16, 20, 200, 201], skims: [-0.45, -0.35, 0.3, 0.4], pitch: FEET_FIRST, holds: { least: 0.5, full: 1.3 }, rises: 1.1 },
   spider: { into: [7, 9, 60, 80], skims: [-0.8, -0.6, 0.45, 0.6], pitch: FEET_FIRST, holds: { least: 0.4, full: 1.2 }, rises: 0.9 },

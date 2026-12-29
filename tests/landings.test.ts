@@ -27,7 +27,7 @@ interface Fall {
 }
 
 const FALLS: Readonly<Record<LandingKind, Fall>> = {
-  threePoint: { down: 50, ahead: 0, slope: 0 },
+  ironMan: { down: 50, ahead: 0, slope: 0 },
   superman: { down: 50, ahead: 0, slope: 0 },
   slam: { down: 50, ahead: 0, slope: 0 },
   spider: { down: 20, ahead: 0, slope: -0.4 },
@@ -127,7 +127,7 @@ test('ground met head on takes the whole fall, and a slope lets part of it glanc
 
 test('friction holds a steep fall, a shallow one slides on, and no landing makes speed out of nothing', () => {
   const steep: Approach = { down: 50, ahead: 5, slope: 0, sideSlope: 0, pitch: 0, ...OPEN_GROUND };
-  assert.equal(Math.abs(keptAhead('threePoint', steep)), 0);
+  assert.equal(Math.abs(keptAhead('ironMan', steep)), 0);
   const shallow: Approach = { down: 6, ahead: 12, slope: 0, sideSlope: 0, pitch: 0, ...OPEN_GROUND };
   assert.ok(keptAhead('skid', shallow) > 8 && keptAhead('skid', shallow) < 12);
   assert.ok(keptAhead('roll', shallow) <= 12);
@@ -168,13 +168,13 @@ test('any fall, however fast, steep or tumbling, finds a landing', () => {
 
 test('a hard landing thuds once, louder the harder it is, and presses feet and hand into the ground', () => {
   const thuds = (frames: readonly Frame[]): readonly number[] => frames.flatMap(({ noises }) => noises.filter(({ kind }) => kind === 'thud').map(({ strength }) => strength));
-  const [hard, soft] = [thuds(felled('threePoint', FALLS.threePoint)), thuds(felled('threePoint', { down: 15, ahead: 0, slope: 0 }))];
+  const [hard, soft] = [thuds(felled('ironMan', FALLS.ironMan)), thuds(felled('ironMan', { down: 15, ahead: 0, slope: 0 }))];
   assert.deepEqual([hard.length, soft.length], [1, 1]);
   assert.ok(hard[0]! > soft[0]!);
 });
 
 test('the being can jump out of a landing as soon as it is taken', () => {
-  const frames = felled('threePoint', FALLS.threePoint, SETTLES_IN, 0.8);
+  const frames = felled('ironMan', FALLS.ironMan, SETTLES_IN, 0.8);
   const leaves = frames.findIndex(({ walker }, index) => index > 0 && frames[index - 1]!.walker.grounded && !walker.grounded);
   assert.ok(leaves > 0, 'the jump never leaves the ground');
   assert.equal(frames[leaves]!.walker.landing, null);
