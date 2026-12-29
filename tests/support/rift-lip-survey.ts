@@ -1,4 +1,5 @@
 /** @central Takes the survey of the lips of the great rift: skins the stone there as the world does and reads the height of the land over every spot of RIFT_LIPS, in tenths of a metre from the rim. */
+import { STONE_LATTICE } from '../../src/engine/mesh/roots/stone-lattice.ts';
 import { hurried } from '../../src/engine/math/patience.ts';
 import { ROOT_MESH, skinPatchPatiently } from '../../src/engine/mesh/roots/root-mesh.ts';
 import { layRootGround, shapeRoots } from '../../src/engine/world/index.ts';
@@ -13,7 +14,7 @@ const OVER = 20;
 const shape = shapeRoots();
 
 export function surveyLip(lip: Lip): readonly (readonly number[])[] {
-  const cube = ROOT_MESH.farVoxel * ROOT_MESH.cells;
+  const cube = ROOT_MESH.farVoxel * STONE_LATTICE.cells;
   const { bounds } = ROOT_STONE;
   const [from, to] = RIFT_LIPS[lip];
   const { inward: [near, far], lowest } = RIFT_LIPS;

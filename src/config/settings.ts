@@ -1,4 +1,5 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { STONE_LATTICE } from '../engine/mesh/roots/stone-lattice.ts';
 import { SANCTUARY_BEDS } from '../engine/world/sanctuary-beds.ts';
 import { SNOW_THICKET } from '../engine/world/snow-flora.ts';
 import { BIOME_RULES } from '../engine/world/biome-rules.ts';
@@ -2166,6 +2167,7 @@ export const SETTINGS = {
     SPARK_KINDS,
     STONE_BOAT,
     STONE_FIELDS,
+    STONE_LATTICE,
     SURFACE_LIGHT,
     SURFACE_VIEWS,
     TEMPLE_FLOOR,

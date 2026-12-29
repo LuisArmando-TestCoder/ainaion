@@ -1,4 +1,4 @@
-/** @central The world as one field of density, and the router that keeps it cheap. A land gives its base. Biome volumes take the land over inside their boxes and hand it back over their rims, the first in the list before the next, so the shares of all of them and of the base always sum to one and no border shows. Carvers then take their air out of the whole, and leave a roof of rock near the surface except where they open. A spot that no volume and no carver touches costs the base alone, and a land without any of them is its base, the very same function. `techniqueIn` names the cheapest technique that can draw a box. */
+/** @central The world as one field of density, and the router that keeps it cheap. A land gives its base. Biome volumes take the land over inside their boxes and hand it back over their rims, the first in the list before the next, so the shares of all of them and of the base always sum to one and no border shows. Carvers then take their air out of the whole, and leave a roof of rock near the surface except where they open. A spot that no volume and no carver touches costs the base alone, and a land without any of them is its base, the very same function. `plain` tells where the base is nothing but a height. `techniqueIn` names the cheapest technique that can draw a box, and mesh/roots/stone-lattice.ts asks it before it asks for any stone. */
 import { type Box, carved, type Corner, type Density, doMeet, handedOver, isIn, shareIn } from './density.ts';
 
 export const TECHNIQUES_BY_COST = ['height', 'columns', 'volume'] as const;
@@ -8,6 +8,11 @@ export interface Shaper {
   readonly name: string;
   readonly technique: Technique;
   readonly density: Density;
+}
+
+export interface Plain {
+  readonly holds: (box: Box) => boolean;
+  readonly heightAt: (x: number, z: number) => number;
 }
 
 export interface BiomeVolume extends Shaper {
@@ -26,6 +31,7 @@ export interface Carver {
 
 export interface FieldPlan {
   readonly base: Shaper;
+  readonly plain?: Plain;
   readonly volumes?: readonly BiomeVolume[];
   readonly carvers?: readonly Carver[];
 }
@@ -60,12 +66,12 @@ function carvedBy(shaped: Density, carvers: readonly Carver[]): Density {
   };
 }
 
-export function densityField({ base, volumes = [], carvers = [] }: FieldPlan): DensityField {
+export function densityField({ base, plain, volumes = [], carvers = [] }: FieldPlan): DensityField {
   const density = carvedBy(shapedBy(base, volumes), carvers);
   return {
     density,
     techniqueIn: (box) => dearest([
-      base.technique,
+      plain?.holds(box) === true ? 'height' : base.technique,
       ...volumes.filter((volume) => doMeet(volume.box, box)).map(({ technique }) => technique),
       ...carvers.filter((carver) => doMeet(carver.box, box)).map((): Technique => 'volume'),
     ]),

@@ -6,7 +6,7 @@ import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { RIFT, riftAir, riftIntoRoots } from './rift.ts';
 import { riftAdditions } from './rift-additions.ts';
-import { densityField } from '../density/density-field.ts';
+import { type DensityField, densityField, type Plain } from '../density/density-field.ts';
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
@@ -41,6 +41,7 @@ export interface RootShape {
   readonly plan: RootPlan;
   readonly bounds: { readonly min: Spot; readonly max: Spot };
   readonly stone: (x: number, y: number, z: number) => number;
+  readonly techniqueIn: DensityField['techniqueIn'];
 }
 
 interface Pieces {
@@ -83,6 +84,11 @@ function pieced(roots: readonly Root[]): Pieces {
 export const metresInside = (x: number, z: number): number => {
   const { min, max } = ROOT_STONE.bounds;
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
+};
+
+const RIM_PLAIN: Plain = {
+  holds: ({ min, max }) => (['min', 'max'] as const).some((end) => [0, 2].some((axis) => (end === 'min' ? max[axis]! - ROOT_STONE.bounds.min[axis]! : ROOT_STONE.bounds.max[axis]! - min[axis]!) < ROOT_STONE.meetsLand[0])),
+  heightAt: plainAt,
 };
 
 export const isInRift = ([x, y, z]: Spot): boolean => metresInside(x, z) > 0 && y < plainAt(x, z) - ROOT_STONE.riftUnder;
@@ -177,6 +183,6 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
     const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
     return wild === 0 ? level : level + (roughStone(x, y, z) - level) * wild;
   };
-  const { density } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, ...additions });
-  return { plan, bounds, stone: density };
+  const { density, techniqueIn } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, plain: RIM_PLAIN, ...additions });
+  return { plan, bounds, stone: density, techniqueIn };
 }

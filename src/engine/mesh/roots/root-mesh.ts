@@ -1,4 +1,4 @@
-/** @central The skin of the stone roots in cubes. The stone is asked for coarsely first and finely only near its skin, on one lattice for all the cubes, so neighbours meet without a seam. Crumbs that touch nothing are left out. What comes out is both what is drawn and what is stood on. */
+/** @central The skin of the stone roots in cubes. All cubes stand on one lattice (stone-lattice.ts), so neighbours meet without a seam. Crumbs that touch nothing are left out. What comes out is both what is drawn and what is stood on. */
 import type { Patient } from '../../math/patience.ts';
 import { metresInside, ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
@@ -10,8 +10,9 @@ import { outOfCaveMetres } from '../../world/roots/pass-metres.ts';
 import type { Room } from '../../world/roots/rooms.ts';
 import { CAVE_MESH } from '../cave/cave-mesh.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
+import { STONE_LATTICE, stoneCubes } from './stone-lattice.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, cells: 15, coarse: 3, looksNear: 2, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, mouth: { voxel: CAVE_MESH.voxel, from: [-22.5, -7.5, -18], to: [22.5, 30, 12], laps: 3, ownsFrom: 2, crumb: 60 }, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
 
 export const FAR_SKIN = {
   halls: { min: [-107, -277, -272], max: [50.5, -172, 16.75] },
@@ -30,7 +31,7 @@ export interface RootSolid extends RootSkin {
 }
 
 const caveBelow = (voxel: number): Box => {
-  const cube = ROOT_MESH.cells * voxel;
+  const cube = STONE_LATTICE.cells * voxel;
   const { min: core } = ROOT_STONE.core;
   const { min, max } = GREAT_CAVE.box;
   const onLattice = (metres: number, axis: number): number => core[axis]! + Math.floor((metres - core[axis]!) / cube) * cube;
@@ -44,43 +45,30 @@ const farBoxes = (voxel: number): readonly Box[] => {
 
 export const besideCore = (voxel: number): readonly Box[] => [caveBelow(voxel), ...farBoxes(voxel)];
 
-function* rawSkinPatiently({ stone, bounds }: RootShape, voxel: number, beside: readonly Box[] = []): Patient<{ corners: number[]; normals: number[]; triangles: number[] }> {
-  const { cells, coarse, looksNear } = ROOT_MESH;
-  const size = cells + 2;
-  const cube = cells * voxel;
+function* rawSkinPatiently(shape: Pick<RootShape, 'stone' | 'techniqueIn' | 'bounds'>, voxel: number, beside: readonly Box[] = []): Patient<{ corners: number[]; normals: number[]; triangles: number[] }> {
   const [corners, normals, triangles]: [number[], number[], number[]] = [[], [], []];
   const known = new Map<string, number>();
-  const values = new Float32Array(size ** 3);
-  for (const { min, max } of [bounds, ...beside]) for (let z = min[2]; z < max[2]; z += cube) {
-    for (let y = min[1]; y < max[1]; y += cube) {
-      for (let x = min[0]; x < max[0]; x += cube) {
-        let filled = 0;
-        for (let k = 0; k < size; k += coarse) for (let j = 0; j < size; j += coarse) for (let i = 0; i < size; i += coarse) {
-          const rough = stone(x + (i + 1) * voxel, y + (j + 1) * voxel, z + (k + 1) * voxel);
-          const isNear = Math.abs(rough) < coarse * voxel * looksNear;
-          for (let c = k; c < Math.min(size, k + coarse); c++) for (let b = j; b < Math.min(size, j + coarse); b++) for (let a = i; a < Math.min(size, i + coarse); a++) {
-            const value = isNear ? stone(x + a * voxel, y + b * voxel, z + c * voxel) : rough;
-            values[a + (b + c * size) * size] = value;
-            if (value > 0) filled++;
-          }
-        }
-        if (filled === 0 || filled === values.length) continue;
-        const net = surfaceNet({ across: size, tall: size, away: size, values });
-        const own = Array.from({ length: net.corners.length / 3 }, (_, index): number => {
-          const at = [x, y, z].map((from, axis) => from + net.corners[index * 3 + axis]! * voxel);
-          const key = at.map((metres) => Math.round(metres * 512)).join();
-          const met = known.get(key);
-          if (met !== undefined) return met;
-          const fresh = corners.length / 3;
-          known.set(key, fresh);
-          corners.push(...at);
-          normals.push(net.normals[index * 3]!, net.normals[index * 3 + 1]!, net.normals[index * 3 + 2]!);
-          return fresh;
-        });
-        for (const corner of net.triangles) triangles.push(own[corner]!);
-      }
+  for (const box of [shape.bounds, ...beside]) for (const cube of stoneCubes(shape, box, voxel)) {
+    if (cube === undefined) {
       yield;
+      continue;
     }
+    const { from, values, size } = cube;
+    const isSolid = values[0]! > 0;
+    if (values.every((value) => value > 0 === isSolid)) continue;
+    const net = surfaceNet({ across: size, tall: size, away: size, values });
+    const own = Array.from({ length: net.corners.length / 3 }, (_, index): number => {
+      const at = from.map((metres, axis) => metres + net.corners[index * 3 + axis]! * voxel);
+      const key = at.map((metres) => Math.round(metres * 512)).join();
+      const met = known.get(key);
+      if (met !== undefined) return met;
+      const fresh = corners.length / 3;
+      known.set(key, fresh);
+      corners.push(...at);
+      normals.push(net.normals[index * 3]!, net.normals[index * 3 + 1]!, net.normals[index * 3 + 2]!);
+      return fresh;
+    });
+    for (const corner of net.triangles) triangles.push(own[corner]!);
   }
   return { corners, normals, triangles };
 }
@@ -223,7 +211,7 @@ function roundRoom({ hollow: { door, exit, heart, radius } }: Room): FinePatch {
   const ends = [door, exit, ...[-radius, radius].map((metres): Spot => [heart[0] + metres, heart[1], heart[2] + metres])];
   const [low, high] = ([Math.min, Math.max] as const).map((most) => [0, 1, 2].map((axis) => most(...ends.map((end) => end[axis]!)))) as [number[], number[]];
   const min: Spot = [Math.floor((low[0]! - round) / voxel) * voxel, ROOT_STONE.core.min[1], Math.floor((low[2]! - round - lattice) / voxel) * voxel + lattice];
-  const cube = ROOT_MESH.cells * voxel;
+  const cube = STONE_LATTICE.cells * voxel;
   const max = [high[0]! + round, ROOT_STONE.core.max[1], high[2]! + round].map((end, axis) => min[axis]! + Math.ceil((end - min[axis]!) / cube) * cube) as unknown as Spot;
   return { min, max, voxel, crumb, laps: sideways(laps), owns: columnsIn({ min, max }, ownsFrom, min[1]), skin: (shape) => skinBoxPatiently(shape, { min, max }, voxel, crumb) };
 }
@@ -238,7 +226,7 @@ export function* skinMouthPatiently(shape: RootShape): Patient<RootSolid> {
   const { plan: { pass } } = shape;
   const { from, to, voxel, crumb } = ROOT_MESH.mouth;
   const stone = (x: number, y: number, z: number): number => shape.stone(...outOfCaveMetres(pass, [x, y, z]));
-  const skin = withoutCrumbs(yield* rawSkinPatiently({ ...shape, stone, bounds: { min: [...from], max: [...to] } }, voxel), crumb);
+  const skin = withoutCrumbs(yield* rawSkinPatiently({ stone, techniqueIn: () => 'volume', bounds: { min: [...from], max: [...to] } }, voxel), crumb);
   const corners = new Float32Array(skin.corners.length);
   for (let at = 0; at < corners.length; at += 3) corners.set(outOfCaveMetres(pass, [skin.corners[at]!, skin.corners[at + 1]!, skin.corners[at + 2]!]), at);
   return { ...skin, corners };
