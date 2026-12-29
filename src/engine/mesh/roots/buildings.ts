@@ -32,7 +32,7 @@ const cornersOf = (solid: RootSolid): readonly Spot[] => Array.from({ length: so
 
 export function joinedBuildings(buildings: readonly Building[]): JoinedBuildings {
   let first = 0;
-  const parts = buildings.flatMap(({ at, masonry, fittings }) => [masonry, fittings].map((solid) => ({ at, solid, isFitting: solid === fittings })));
+  const parts = buildings.flatMap(({ at, masonry, fittings }) => [masonry, fittings].map((solid) => ({ at, solid, isFitting: solid === fittings }))).filter(({ solid }) => solid.triangles.length > 0);
   const tiles = parts.map(({ at, solid, isFitting }): BuildingTile => {
     const radius = cornersOf(solid).reduce((most, corner) => Math.max(most, distanceBetween(corner, at)), 0);
     const tile = { centre: at, radius, first, count: solid.triangles.length, isFitting };

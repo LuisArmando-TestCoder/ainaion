@@ -377,6 +377,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The caps of two posts lay in one plane where two bays meet.** The cap was wider than the room its railing claimed. What sticks out counts into the claim. Check: `no two faces of different looks lie in one plane` in `tests/airship.test.ts`.
 - **A test of the rail went on passing after it had stopped measuring.** It looked for boxes, the rail had become a run, and the largest of no numbers is minus infinity, so every distance was large enough. A test that searches for what it measures first asserts that it found something. Check: `the rail of the palace is as wide for a body as it is for the eye` in `tests/rail-hands.test.ts`.
 - **Normals would have turned inside out in the ship's mirrored frame.** The way from a picture to the surface lost its sign. `wear` asks which hand the frame has. No check yet: look at a groove, which must be dark on the side away from the light.
+- **The browser warned "Draw with an index count of 0 is unusual".** A lantern beside a way in the rift has only fittings, and its empty masonry was still listed as a tile and drawn. A list of things to draw leaves out what has no triangles, where the list is made and not at each draw. Check: `the card is never asked to draw a part of a building that has no triangles` in `tests/buildings.test.ts`.
 
 ## The light dust of the flying boat
 
