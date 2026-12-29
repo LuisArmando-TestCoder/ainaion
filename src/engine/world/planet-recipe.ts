@@ -27,6 +27,11 @@ interface Twin<Measure> {
 export type Reshape = Twin<(value: number, up: Vec3, seed: number) => number>;
 export type Reading = Twin<(up: Vec3, seed: number) => number>;
 
+export interface Shaft {
+  readonly mouth: Reading;
+  readonly hollow: Twin<(world: Vec3) => number>;
+}
+
 export const twin = <Measure>(called: string, measure: Measure, wgsl: (seed: number) => string, uses: readonly Twin<unknown>[] = []): Twin<Measure> => ({ called, measure, wgsl, uses });
 
 export const shareOfBoth = (called: string, one: Reading, other: Reading): Reading => twin(called, (up, seed) => one.measure(up, seed) * other.measure(up, seed), () => `
@@ -100,7 +105,7 @@ export interface PlanetRecipe {
   readonly isUninhabited?: boolean;
   readonly stripes?: Stripes;
   readonly openings?: readonly Reading[];
-  readonly shafts?: readonly Reading[];
+  readonly shafts?: readonly Shaft[];
   readonly closing?: Closing;
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
@@ -136,7 +141,7 @@ export const mostOf = (readings: readonly Reading[], up: Vec3, seed: number): nu
 
 export const reshapedWgsl = (steps: readonly Reshape[], value: string, up: string): string => steps.reduce((sofar, { called }) => `${called}(${sofar}, ${up})`, value);
 
-export const mostOfWgsl = (readings: readonly Reading[], up: string): string => readings.reduce((most, { called }) => (most === '0.0' ? `${called}(${up})` : `max(${most}, ${called}(${up}))`), '0.0');
+export const mostOfWgsl = (readings: readonly Pick<Reading, 'called'>[], up: string): string => readings.reduce((most, { called }) => (most === '0.0' ? `${called}(${up})` : `max(${most}, ${called}(${up}))`), '0.0');
 
 const everyTwin = (twins: readonly Twin<unknown>[]): readonly Twin<unknown>[] => twins.flatMap((one) => [...everyTwin(one.uses), one]);
 
@@ -158,15 +163,16 @@ fn surfaceHeight(p: vec3f) -> f32 {
 }
 `;
 
-const holesOf = ({ openings = [], shafts = [] }: Pick<PlanetRecipe, 'openings' | 'shafts'>): readonly Reading[] => [...openings, ...shafts];
+const holesOf = ({ openings = [], shafts = [] }: Pick<PlanetRecipe, 'openings' | 'shafts'>): readonly Reading[] => [...openings, ...shafts.map(({ mouth }) => mouth)];
 
-const isAnyOpenWgsl = (holes: readonly Reading[], up: string): string => (holes.length > 0 ? ` || ${mostOfWgsl(holes, up)} > ${OPEN_FROM}` : '');
+const isAnyOpenWgsl = (holes: readonly Pick<Reading, 'called'>[], up: string): string => (holes.length > 0 ? ` || ${mostOfWgsl(holes, up)} > ${OPEN_FROM}` : '');
 
 export const isOpenWgsl = ({ recipe }: PlanetPlan, up: string): string => isAnyOpenWgsl(holesOf(recipe), up);
 
-export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string): string => {
-  const { closing, openings = [], shafts = [] } = plan.recipe;
-  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isAnyOpenWgsl(openings, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}))${isAnyOpenWgsl(shafts, up)}` : isOpenWgsl(plan, up);
+export const isStillOpenWgsl = ({ recipe: { closing, openings = [], shafts = [] } }: PlanetPlan, world: string, eye: string): string => {
+  const up = `normalize(${world})`;
+  const inShaft = isAnyOpenWgsl(shafts.map(({ hollow }) => hollow), world);
+  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isAnyOpenWgsl(openings, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}))${inShaft}` : `${isAnyOpenWgsl(openings, up)}${inShaft}`;
 };
 
 export const isClosingFrom = ({ recipe: { closing } }: PlanetPlan, eye: Vec3): boolean => closing !== undefined && Math.hypot(...eye) > closing.from;

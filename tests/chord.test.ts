@@ -19,6 +19,7 @@ import { PLATEAU_BALL, RIFT_FRAME, SALAR } from '../src/engine/world/roots/salar
 const chord = chordIn(RIFT_FRAME);
 const OLD_CAVES_REACH = 3200;
 const NO_TRAIL = -1;
+const VOLUNA_SKIRT = 2;
 const localOf = (world: Vec3): Vec3 => [(world[0] / world[1]) * PLATEAU_BALL, length(world) - PLATEAU_BALL, (world[2] / world[1]) * PLATEAU_BALL];
 const WOOD = PLATEAU_BALL + CHORD.exit.level;
 
@@ -46,12 +47,12 @@ test('the hall opens onto the tunnel along its whole beginning', () => {
 });
 
 test('the hole at the far mouth stays open whatever closes the rift', () => {
-  const written = isStillOpenWgsl({ recipe: volunaAt(RIFT_FRAME), seed: 0 }, 'up', 'eye');
-  assert.match(written, /landClosesOver\(up, eye\)\) \|\| overTheChord\(up\)/);
+  const written = isStillOpenWgsl({ recipe: volunaAt(RIFT_FRAME), seed: 0 }, 'world', 'eye');
+  assert.match(written, /landClosesOver\(normalize\(world\), eye\)\) \|\| insideTheChord\(world\)/);
 });
 
 test('the wood lies level and open round the far mouth, and the land has a hole just there', () => {
-  const { level, opening, offMouth } = chordLandIn(RIFT_FRAME);
+  const { level, shaft: { mouth: opening }, offMouth } = chordLandIn(RIFT_FRAME);
   const at = (aside: number, along: number): Vec3 => normalize(chord.worldOf({ aside, over: 0, along: chord.metres + along }));
   assert.equal(opening.measure(at(0, 0), 0), 1);
   assert.equal(opening.measure(at(CHORD.radius + 1, 0), 0), 0);
@@ -161,4 +162,12 @@ test('no ring is drawn that lies outside the picture, and no visible one is left
   assert.ok(seen[0]! <= 2000);
   for (let index = 2; index < seen.length; index += 2) assert.equal(seen[index], seen[index - 1], 'no gap in the wall');
   assert.deepEqual(spansSeen(rings, chord, () => false), []);
+});
+
+test('what hangs from a tile of the ground is cut away inside the tunnel, though the ground above it stands', () => {
+  const { shaft: { mouth, hollow } } = chordLandIn(RIFT_FRAME);
+  const overhang = Array.from({ length: 60 }, (_, step) => normalize(chord.worldOf({ aside: 0, over: 0, along: chord.metres - 40 + step }))).filter((up) => mouth.measure(up, 0) === 0);
+  const hangsInto = overhang.filter((up) => hollow.measure(scale(up, WOOD - VOLUNA_SKIRT)) > 0);
+  assert.ok(hangsInto.length > 0, 'the roof of the tunnel is thinner than a skirt is long');
+  assert.ok(hangsInto.every((up) => hollow.measure(scale(up, WOOD)) === 0), 'the ground over the roof stays');
 });

@@ -544,7 +544,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     hasGardens: false,
     isUninhabited: true,
     openings: [opening],
-    shafts: [chord.opening],
+    shafts: [chord.shaft],
     closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
     skyUnderCrowns: VOLUNA_CROWNS.sky,

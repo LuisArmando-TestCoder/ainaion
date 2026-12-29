@@ -1,10 +1,10 @@
 /** @central Where the straight tunnel meets the land it leads through. At the hall it is one more carver of the density of the world, a passage a hand wider than the tunnel itself, whose floor comes down from the hall. At the far wood the land lies level round the mouth and is not drawn over it, and no tree stands close enough to fall in. */
-import { dot, scale, type Vec3 } from '../../math/vec3.ts';
+import { dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Carver } from '../density/density-field.ts';
 import { smoothMin } from '../noise.ts';
 import type { Frame } from '../planet-sky.ts';
-import { type Reading, type Reshape, twin } from '../planet-recipe.ts';
+import { type Reading, type Reshape, type Shaft, twin } from '../planet-recipe.ts';
 import { CHORD, chordIn, troughAt } from './chord.ts';
 import { PLATEAU_BALL, RIFT_FRAME, SALAR, wayTo } from './salar.ts';
 
@@ -29,7 +29,7 @@ export const chordCarver: Carver = { name: 'the way into the straight tunnel', b
 
 export interface ChordLand {
   readonly level: Reshape;
-  readonly opening: Reading;
+  readonly shaft: Shaft;
   readonly offMouth: Reading;
 }
 
@@ -54,22 +54,29 @@ fn offChordMouth(up: vec3f) -> f32 {
   return smoothstep(${wood.clear.map(f).join(', ')}, metresFromChord(up));
 }
 
-fn overTheChord(up: vec3f) -> f32 {
-  let apart = up * ${f(ball)} - ${written(start)};
+fn insideTheChord(world: vec3f) -> f32 {
+  let apart = world - ${written(start)};
   let isBy = abs(dot(apart, ${written(way)}) - ${f(metres)}) < ${f(wood.past)};
   let round = vec2f(dot(apart, ${written(side)}), dot(apart, ${written(over)}));
   let floor = ${f(-CHORD.trough.under)} + ${f(CHORD.trough.curls)} * round.x * round.x;
   return select(0.0, 1.0, isBy && length(round) < ${f(CHORD.radius)} && round.y > floor);
 }
+
+fn overTheChord(up: vec3f) -> f32 {
+  return insideTheChord(up * ${f(ball)});
+}
 `;
-  const isOver = (up: Vec3): boolean => {
-    const apart = up.map((value, axis) => value * ball - start[axis]!) as unknown as Vec3;
+  const isInside = (world: Vec3): boolean => {
+    const apart = sub(world, start);
     const [aside, high] = [dot(apart, side), dot(apart, over)];
     return Math.abs(dot(apart, way) - metres) < wood.past && Math.hypot(aside, high) < CHORD.radius && high > troughAt(aside);
   };
   return {
     level: twin('ontoChordLevel', (land: number, up: Vec3) => height + (land - height) * smoothstep(wood.level[0], wood.level[1], away(up)), wgsl),
-    opening: twin('overTheChord', (up: Vec3) => Number(isOver(up)), wgsl),
+    shaft: {
+      mouth: twin('overTheChord', (up: Vec3) => Number(isInside(scale(up, ball))), wgsl),
+      hollow: twin('insideTheChord', (world: Vec3) => Number(isInside(world)), wgsl),
+    },
     offMouth: twin('offChordMouth', (up: Vec3) => smoothstep(wood.clear[0], wood.clear[1], away(up)), wgsl),
   };
 }
