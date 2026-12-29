@@ -44,6 +44,8 @@ export interface Brush {
   readonly finished: () => SanctuaryMesh;
 }
 
+export type Strokes = Pick<Brush, 'dab'>;
+
 const LIMB_FACE: Vec3 = [0.3, 0.1, 1];
 const FIRST_VERTICES = 1 << 15;
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;

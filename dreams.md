@@ -43,6 +43,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Timing tests failed on a busy machine.** The limits on step length in `tests/far-woods.test.ts` and `tests/bridge-seen.test.ts` depend on load. Run the failed file again alone, and say so. If it fails alone too, it is real. No check yet.
 - **A crash of the software renderer was blamed on the patch.** Without a graphics card, Voluna and the temple also crash on versions without the patch. Compare with master first, then leave the real look to the Mac, and say what was not seen.
 - **A profile taken while the tests ran said 143 seconds where a quiet machine says 82, and two browser checks started together both ran out of time.** Measure on a quiet machine, and run browser checks one after the other. No check yet.
+- **Every garden gate was drawn about four times in one place.** Each lattice cell near a gate set the whole gate, and lamps stood inside its pillars. A thing that is found from several cells is set only by the cell that holds it (`isInCell`), and its rules are tested on what is really sown. Check: `every gate of a garden is set once` in `tests/biome-rules.test.ts`.
 
 ## Handing over and publishing
 

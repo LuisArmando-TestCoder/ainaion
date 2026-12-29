@@ -2,13 +2,14 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import { drownedStreetWgsl, streetPostsOn } from '../../world/drowned-street.ts';
-import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
+import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind, metresFromPillar } from '../../world/garden-objects.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { dominantFace } from '../../world/cube-sphere.ts';
 import { cellOf, type GrassLayout, projectOntoFace } from '../../world/grass-field.ts';
 import { buildPlanet, type Planet } from '../../world/planet.ts';
 import { lampsOf, templeOn } from '../../world/temple.ts';
+import { TORII } from '../../world/torii.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
@@ -105,25 +106,48 @@ fn turnOf(facing: vec2f) -> f32 {
   return atan2(facing.y, facing.x);
 }
 
-fn gateAt(direction: vec3f) -> Placed {
+struct Gate {
+  direction: vec3f,
+  radial: vec3f,
+  toSpoke: f32,
+  isNear: bool,
+}
+
+fn gateNear(direction: vec3f) -> Gate {
   let flat = direction * PLANET_RADIUS;
   let site = gardenSiteNear(flat);
   let offset = flat - site.centre;
   let at = vec2f(dot(offset, site.east), dot(offset, site.north));
   let far = length(at);
   if (!site.stands || abs(far - ${f(GARDENS.radius)}) > ${f(O.gateSearchMetres)}) {
-    return Placed(direction, GARDEN_GATE, 0.0, false);
+    return Gate(direction, direction, 0.0, false);
   }
   let sector = gardenSector(atan2(at.y, at.x) / ${f(TAU)}, far, gardenRings(site.id) - 1, site.id);
-  if (sector.toSpoke > ${f(GARDENS.gateHalfWidth)}) {
-    return Placed(direction, GARDEN_GATE, 0.0, false);
-  }
   let swing = select(1.0, -1.0, sector.along < 0.0) * sector.toSpoke / far;
   let outward = (at * cos(swing) + vec2f(-at.y, at.x) * sin(swing)) / far;
   let radial = site.east * outward.x + site.north * outward.y;
-  let gate = normalize(site.centre + radial * ${f(GARDENS.radius - O.gateFromRimMetres)});
-  let basis = tangentBasis(gate);
-  return Placed(gate, GARDEN_GATE, turnOf(vec2f(dot(radial, basis[0]), dot(radial, basis[1]))), true);
+  return Gate(normalize(site.centre + radial * ${f(GARDENS.radius - O.gateFromRimMetres)}), radial, sector.toSpoke, true);
+}
+
+fn gateOfCell(gate: Gate) -> Placed {
+  let basis = tangentBasis(gate.direction);
+  return Placed(gate.direction, GARDEN_GATE, turnOf(vec2f(dot(gate.radial, basis[0]), dot(gate.radial, basis[1]))), true);
+}
+
+fn pillarMetres(gate: Gate, direction: vec3f) -> f32 {
+  let away = (direction - gate.direction) * PLANET_RADIUS;
+  let aside = cross(gate.direction, gate.radial) * ${f(TORII.footApart)};
+  return min(length(away - aside), length(away + aside));
+}
+
+fn pillarRoom(kind: f32) -> f32 {
+  if (kind == BENCH) {
+    return ${f(metresFromPillar('bench'))};
+  }
+  if (kind == FENCE) {
+    return ${f(metresFromPillar('fence'))};
+  }
+  return ${f(metresFromPillar('lamp post'))};
 }
 
 fn furnitureAt(direction: vec3f, chance: f32) -> Placed {
@@ -163,11 +187,16 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     emit(LANTERN, lamp.xyz, up, own, ruler, 0.0, 1.0);
     return;
   }
-  var placed = gateAt(direction);
-  if (!placed.stands) {
+  let gate = gateNear(direction);
+  let holdsGate = gate.isNear && isInCell(site.cell, gate.direction);
+  if (gate.isNear && !holdsGate && gate.toSpoke <= ${f(GARDENS.gateHalfWidth)}) {
+    return;
+  }
+  var placed = gateOfCell(gate);
+  if (!holdsGate) {
     placed = furnitureAt(direction, unitOf(traits));
   }
-  if (!placed.stands) {
+  if (!placed.stands || (!holdsGate && gate.isNear && pillarMetres(gate, direction) < pillarRoom(placed.kind))) {
     return;
   }
   let root = groundPoint(placed.direction);

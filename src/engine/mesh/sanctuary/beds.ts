@@ -1,9 +1,12 @@
-/** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes; and the resting places of the embers that the tree leaves over the open floor. */
+/** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes, with every bush and fern on ground of its own (SANCTUARY_BEDS); and the resting places of the embers that the tree leaves over the open floor. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, growsAt, isOpenFloor, levelAt, rampartOf, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { apartIn } from '../../world/placement-rules.ts';
+import { SANCTUARY_BEDS, type BedPlant } from '../../world/sanctuary-beds.ts';
+import { createSpacing, type PlantRoom } from '../../world/plant-spacing.ts';
 import { FULL_TURN } from '../../world/turns.ts';
-import { unitOf, type Brush } from './brush.ts';
+import { unitOf, type Brush, type Strokes } from './brush.ts';
 import { at, outward, pick, plus, spread, UP } from './polar.ts';
 import type { Chore } from './stone.ts';
 import { blossom } from './vines.ts';
@@ -18,12 +21,14 @@ export const BEDS = {
   shares: [['grass', 0.52], ['flowers', 0.27], ['fern', 0.12], ['bush', 0.09]],
 } as const;
 
-type Plant = (typeof BEDS.shares)[number][0];
-type Grow = (brush: Brush, root: Vec3, dice: Dice, flora: FloraPaint) => void;
+type BedRoom = PlantRoom & { readonly plant: BedPlant };
+type Grow = (brush: Strokes, root: Vec3, dice: Dice, flora: FloraPaint) => void;
+
+const UNSEEN: Strokes = { dab: () => undefined };
 
 const leaning = (dice: Dice, by: number): Vec3 => unitOf([spread(dice, by), 1, spread(dice, by)]);
 
-const GROW: Readonly<Record<Plant, Grow>> = {
+const GROW: Readonly<Record<BedPlant, Grow>> = {
   grass: (brush, root, dice, { greens }) => {
     for (let blade = 0; blade < 4; blade++) {
       const heading = leaning(dice, 0.45);
@@ -75,7 +80,7 @@ const GROW: Readonly<Record<Plant, Grow>> = {
   },
 };
 
-function plantAt(roll: number): Plant {
+function plantAt(roll: number): BedPlant {
   let passed = 0;
   for (const [plant, share] of BEDS.shares) {
     passed += share;
@@ -97,8 +102,18 @@ export function emberChore(brush: Brush, plan: SanctuaryPlan): Chore {
   };
 }
 
-export function bedChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] {
+export interface SownPlant {
+  readonly plant: BedPlant;
+  readonly root: Vec3;
+}
+
+const bedsApart = apartIn(SANCTUARY_BEDS);
+const betweenPlants = (a: BedRoom, b: BedRoom): number => bedsApart({ kind: a.plant, size: 1 }, { kind: b.plant, size: 1 });
+const roomIn = (plant: BedPlant): BedRoom => ({ plant, ...SANCTUARY_BEDS.elements[plant]!.room });
+
+function bedsOf(brush: Strokes, plan: SanctuaryPlan, flora: FloraPaint, onSown: (sown: SownPlant) => void = () => undefined): readonly Chore[] {
   const dice = diceOf(plan.seed, 120);
+  const spacing = createSpacing<BedRoom>({ between: betweenPlants, widestGap: 0 });
   const heart = SANCTUARY.heartRadius ** 2;
   const heartTries = Math.round(Math.PI * heart * BEDS.plantsPerSquareMetre);
   const hallTries = Math.round(Math.PI * (rampartOf(plan).radius ** 2 - heart) * BEDS.hallPlantsPerSquareMetre);
@@ -106,11 +121,23 @@ export function bedChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint):
     const radius = Math.sqrt(from + (to - from) * dice());
     const angle = dice() * FULL_TURN;
     const plant = plantAt(dice());
-    if (growsAt(plan, radius, angle, plant === 'bush' ? 0.6 : 0.14)) GROW[plant](brush, at(radius, angle, floorAt(plan, radius)), dice, flora);
+    if (!growsAt(plan, radius, angle, plant === 'bush' ? 0.6 : 0.14)) return;
+    const root = at(radius, angle, floorAt(plan, radius));
+    const isRooted = spacing.claims(root, roomIn(plant));
+    GROW[plant](isRooted ? brush : UNSEEN, root, dice, flora);
+    if (isRooted) onSown({ plant, root });
   };
   const sown = (tries: number, from: number, to: number): readonly Chore[] =>
     Array.from({ length: Math.ceil(tries / BEDS.triesEachChore) }, () => () => {
       for (let index = 0; index < BEDS.triesEachChore; index++) plantOne(from, to);
     });
   return [...sown(heartTries, 0, heart), ...sown(hallTries, heart, rampartOf(plan).radius ** 2)];
+}
+
+export const bedChores = (brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] => bedsOf(brush, plan, flora);
+
+export function sownBeds(plan: SanctuaryPlan, flora: FloraPaint): readonly SownPlant[] {
+  const beds: SownPlant[] = [];
+  bedsOf(UNSEEN, plan, flora, (sown) => beds.push(sown)).forEach((chore) => chore());
+  return beds;
 }

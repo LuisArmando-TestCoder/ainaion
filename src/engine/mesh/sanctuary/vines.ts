@@ -5,7 +5,7 @@ import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import type { Hall } from '../../world/sanctuary-maze.ts';
 import { archPoint, crownOf, diceOf, floorAt, hallHalfWidth, HALLS, rampartOf, vaultCells, vaultHeight, vaultStands, ribAt, SANCTUARY, wallSpans, wallTop, type Dice, type Lintel, type SanctuaryPlan, type WallRing } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN, angleApart } from '../../world/turns.ts';
-import { unitOf, type Brush, type Stuff } from './brush.ts';
+import { unitOf, type Brush, type Strokes, type Stuff } from './brush.ts';
 import { at, inward, outward, pick, plus, spread, UP } from './polar.ts';
 import { hoopArcs, type Chore } from './stone.ts';
 
@@ -57,7 +57,7 @@ export function hangStrand(brush: Brush, from: Vec3, length: number, dice: Dice,
   }
 }
 
-export function blossom(brush: Brush, spot: Vec3, normal: Vec3, size: number, colour: Colour, stuff: Stuff, dice: Dice, sway = 0, born = 0): void {
+export function blossom(brush: Strokes, spot: Vec3, normal: Vec3, size: number, colour: Colour, stuff: Stuff, dice: Dice, sway = 0, born = 0): void {
   const turn = dice() * FULL_TURN;
   const aside = unitOf([normal[1] + 0.01, -normal[0], normal[2] * 0.2]);
   const petals = 3;

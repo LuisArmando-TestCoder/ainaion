@@ -1,8 +1,9 @@
-/** @central The objects that furnish a garden, each placed by the garden's own plan and painted from the palette that rules the biome it stands in. Lamp posts and benches stand on the lawn or a bed right beside a path, so they line the walks; rail fences run along the pond banks; a torii spans every gate in the hedge; paper lanterns float on the ponds. Lanterns glow once the sun is low; lamps glow until dawn, when their lanterns lift off the posts to float through the day (floating-lanterns.ts). Each object is a list of painted lofts in its own frame: x towards what it faces, y up, z along its length. */
+/** @central The objects that furnish a garden, each placed by the garden's own plan and painted from the palette that rules the biome it stands in. Lamp posts and benches stand on the lawn or a bed right beside a path, so they line the walks; rail fences run along the pond banks; a torii spans every gate in the hedge; paper lanterns float on the ponds. Lanterns glow once the sun is low; lamps glow until dawn, when their lanterns lift off the posts to float through the day (floating-lanterns.ts). GARDEN_GROUND holds how much room each of them takes, so nothing stands in the pillar of a gate. Each object is a list of painted lofts in its own frame: x towards what it faces, y up, z along its length. */
 import { gardenPart, ownPaint, palettePaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { along, lathe, moved, type Loft, type Turned } from './loft.ts';
 import { LAMP_LIGHTS } from './lamp-lights.ts';
+import { apartIn, type BiomeRules, type ElementRule } from './placement-rules.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
 import { TORII_PARTS } from './torii.ts';
@@ -27,6 +28,7 @@ export const GARDEN_OBJECT_LAYER: GrassLayer = {
 
 export const GARDEN_OBJECT_KINDS = ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern'] as const;
 export type GardenObjectKind = (typeof GARDEN_OBJECT_KINDS)[number];
+export type GardenFurnishing = Exclude<GardenObjectKind, 'garden gate' | 'lantern'>;
 
 const BAMBOO = ownPaint([0.36, 0.33, 0.12], 0.55, 'support');
 const WOOD = ownPaint([0.2, 0.09, 0.04], 0.6, 'support');
@@ -69,4 +71,20 @@ export const GARDEN_OBJECTS = {
   gateSearchMetres: 3,
   aboveSea: 0.2,
 } as const;
+
+const standing = (reach: number): ElementRule => ({ room: { stem: reach, spread: reach, from: 0, to: 1 }, suits: [] });
+
+export const GARDEN_GROUND: BiomeRules = {
+  borders: [],
+  elements: {
+    'gate pillar': standing(0.3),
+    'lamp post': standing(0.2),
+    bench: standing(0.73),
+    fence: standing(0.35),
+    'pond lantern': standing(0.21),
+  },
+};
+
+const furnitureApart = apartIn(GARDEN_GROUND);
+export const metresFromPillar = (kind: GardenFurnishing): number => furnitureApart({ kind, size: 1 }, { kind: 'gate pillar', size: 1 });
 

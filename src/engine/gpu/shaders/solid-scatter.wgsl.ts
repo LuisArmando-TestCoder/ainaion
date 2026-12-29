@@ -31,6 +31,7 @@ const PATCH_SIDE: u32 = ${layout.patchSide}u;
 const CELL_UV = ${layout.cellUv};
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MOST_OF_A_KIND: u32 = ${SOLIDS_EACH}u;
+const EDGE_SLACK = 0.02;
 const SALT: u32 = ${layout.layer.salt}u;
 
 struct SolidCell {
@@ -55,6 +56,13 @@ fn solidCell(thread: u32) -> SolidCell {
   let cell = vec3i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE), tile.x);
   let direction = faceDirection(u32(tile.x), (f32(cell.x) + 0.5) * CELL_UV - 1.0, (f32(cell.y) + 0.5) * CELL_UV - 1.0);
   return SolidCell(direction, traitsOf(cell), cell, dominantFace(direction) == u32(tile.x));
+}
+
+fn isInCell(cell: vec3i, direction: vec3f) -> bool {
+  let face = dominantFace(direction);
+  let place = atan(vec2f(dot(direction, FACE_RIGHTS[face]), dot(direction, FACE_DOWNS[face])) / dot(direction, FACE_NORMALS[face])) / QUARTER_TURN;
+  let off = abs((place + 1.0) / CELL_UV - vec2f(cell.xy) - 0.5);
+  return i32(face) == cell.z && max(off.x, off.y) <= 0.5 + EDGE_SLACK;
 }
 
 fn outOfReach(root: vec3f) -> bool {

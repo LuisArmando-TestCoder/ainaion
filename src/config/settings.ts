@@ -1,7 +1,11 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { SANCTUARY_BEDS } from '../engine/world/sanctuary-beds.ts';
 import { SNOW_THICKET } from '../engine/world/snow-flora.ts';
 import { BIOME_RULES } from '../engine/world/biome-rules.ts';
-import { CAVE_BED } from '../engine/world/cave/cave-life.ts';
+import {
+  CAVE_BED,
+  CAVE_WALLS_AND_ROOFS,
+} from '../engine/world/cave/cave-life.ts';
 import { TOWN_GREEN } from '../engine/world/towns.ts';
 import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
 import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
@@ -908,6 +912,7 @@ import {
   FULL_BLOOM,
   GARDENS,
   GARDEN_FURNITURE,
+  GARDEN_GROUND,
   GARDEN_OBJECTS,
   GARDEN_OBJECT_LAYER,
   GARDEN_PORTALS,
@@ -2065,6 +2070,7 @@ export const SETTINGS = {
     CARVING,
     CARVING_PLAY,
     CAVE_BED,
+    CAVE_WALLS_AND_ROOFS,
     CHIMNEY,
     CROWN_LEAVES,
     CRYSTALS,
@@ -2092,6 +2098,7 @@ export const SETTINGS = {
     FLOATING_SEEN,
     FOLIAGE,
     FOREST_VIEW,
+    GARDEN_GROUND,
     GORGE,
     GREAT_CAVE,
     GREAT_CAVE_LOOK,
@@ -2153,6 +2160,7 @@ export const SETTINGS = {
     ROOT_STRANDS,
     ROOT_TUFTS,
     SALAR,
+    SANCTUARY_BEDS,
     SIGHT_VEIL,
     SNOW_THICKET,
     SPARK_KINDS,

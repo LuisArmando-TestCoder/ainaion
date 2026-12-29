@@ -1,7 +1,7 @@
 /** @central Holds that the rules of every biome agree with one another, and that what is really sown keeps them: the trees, the stones, the trees that hang on them and the sand pillars of the first planet, the garden round the tree of light, the towns of Voluna, the moss of the temple and the cushions of the blue caves. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BIOME_RULES, RULES_STILL_OWED } from '../src/engine/world/biome-rules.ts';
+import { BIOME_RULES } from '../src/engine/world/biome-rules.ts';
 import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { clearOfGrounds, createForest, MEADOW_WOOD } from '../src/engine/world/forest.ts';
@@ -16,26 +16,28 @@ import { inPillarField, LANDMARK_GROUND, LANDMARKS, PILLAR_SAND, PILLARS } from 
 import { caveCushionReach, CAVE_BED, CAVE_WALLS_AND_ROOFS, growCaveLife } from '../src/engine/world/cave/cave-life.ts';
 import { layCaveFloorPatiently, planCave, shapeCave, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
+import { sownBeds } from '../src/engine/mesh/sanctuary/beds.ts';
+import { SANCTUARY_BEDS } from '../src/engine/world/sanctuary-beds.ts';
+import { floraPaintOf } from '../src/engine/world/sanctuary-paint.ts';
+import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { mossTufts } from '../src/engine/mesh/temple-moss.ts';
 import { TEMPLE_FLOOR } from '../src/engine/world/temple-flowers.ts';
 import { snowPlantsOf } from '../src/engine/world/snow-clear.ts';
 import { SNOW_THICKET } from '../src/engine/world/snow-flora.ts';
+import { GARDEN_GROUND } from '../src/engine/world/garden-objects.ts';
+import { gardenSites } from '../src/engine/world/garden-sites.ts';
+import { furnitureOf } from './support/garden-furniture.ts';
 import { TOWN_GREEN } from '../src/engine/world/towns.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
-const LARGEST_OWED = 2;
 const HUNG_MAY_SINK = 0.5;
 const FACES = 6;
+const FEWEST_GATES = 3;
 
 test('the rules of no biome contradict each other', () => {
   assert.deepEqual(problemsOf(BIOME_RULES), []);
-});
-
-test('no place is both ruled and owed its rules, and the list of what is owed only shrinks', () => {
-  assert.equal(RULES_STILL_OWED.length, LARGEST_OWED);
-  assert.deepEqual(RULES_STILL_OWED.filter((place) => place in BIOME_RULES), []);
 });
 
 test('the trees and the stones of the first planet stand by their rules', () => {
@@ -105,6 +107,24 @@ test('no plant or point of stone in the caves stands in the foot of another, and
   const grown = plants.filter(({ kind }) => kind in CAVE_WALLS_AND_ROOFS.elements);
   assert.ok(grown.length > 3200, `${grown.length} plants`);
   assert.deepEqual(collisionsIn(CAVE_WALLS_AND_ROOFS, grown.map(({ kind, at, size }): Placed => ({ kind, spot: at, ground: DRY, size }))), []);
+});
+
+test('every gate of a garden is set once, and no lamp, bench or fence stands in its pillars or in another', () => {
+  const gardens = gardenSites(WORLD_SEED).map((site) => furnitureOf(site, WORLD_SEED));
+  for (const furniture of gardens) {
+    assert.deepEqual(collisionsIn(GARDEN_GROUND, furniture), []);
+    assert.ok(furniture.filter(({ kind }) => kind === 'gate pillar').length >= 2 * FEWEST_GATES);
+  }
+  const count = (kind: string): number => gardens.flat().filter((each) => each.kind === kind).length;
+  assert.ok(count('lamp post') > 20 * gardens.length, `${count('lamp post')} lamps`);
+});
+
+test('no bush and no fern in the beds of a sanctuary stands in the foot of another plant', () => {
+  for (const { plan, biome } of sanctuariesOf(WORLD_SEED)) {
+    const beds = sownBeds(plan, floraPaintOf(biome));
+    assert.ok(beds.length > 500, `${beds.length} plants`);
+    assert.deepEqual(collisionsIn(SANCTUARY_BEDS, beds.map(({ plant, root }): Placed => ({ kind: plant, spot: root, ground: DRY, size: 1 }))), []);
+  }
 });
 
 test('no trunk of the open snow stands in another trunk or bush', () => {
