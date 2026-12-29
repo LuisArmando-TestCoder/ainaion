@@ -1,4 +1,5 @@
-/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, polished floors that mirror their own hall, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. Everything is reckoned in the space of the ship from its plan and nothing is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. Chandeliers and strips are kindled with all other windows. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
+/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, polished floors that mirror their own hall, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. Everything is reckoned in the space of the ship from its plan and nothing is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
+import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import { type Airship, AIRSHIP_FINISHES, type AirshipFinish, airshipSpaceWgsl } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -8,6 +9,7 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const AIRSHIP_LOOK = {
   paints: { white: [0.83, 0.81, 0.77], vein: [0.42, 0.42, 0.44], gold: [0.94, 0.63, 0.24], steel: [0.66, 0.63, 0.58], red: [0.36, 0.022, 0.03], pale: [0.5, 0.64, 0.72], pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53] },
+  ownDay: { stands: [0.35, 0.8, 0.5], handsOver: [-0.02, 0.25], sky: [0.3, 0.36, 0.5], throughGlass: 1.6 },
   shell: { glows: 0.17, softens: 0.0007 },
   fill: { hold: 0.85, gondola: 1.15, terrace: 1.05, bounce: 0.2 },
   lamps: { hangs: 26, power: 900, near: 14, warm: [1, 0.7, 0.42] },
@@ -53,9 +55,24 @@ fn hallAt(y: f32) -> Hall {
 `;
 };
 
+const ownSunOf = ({ ahead, up, aside }: Airship): Vec3 => {
+  const [along, over, across] = L.ownDay.stands;
+  return normalize(add(add(scale(ahead, along), scale(up, over)), scale(aside, across)));
+};
+
 const lightWgsl = (ship: Airship): string => `
-fn rawSun(world: vec3f) -> vec3f {
-  return SUN_COLOR * frame.sun.w * lightAt(world, frame.sun.xyz);
+const OWN_SUN = ${vec3([...ownSunOf(ship)])};
+
+fn outdoorShare() -> f32 {
+  return smoothstep(${f(L.ownDay.handsOver[0])}, ${f(L.ownDay.handsOver[1])}, dot(${vec3([...ship.up])}, frame.sun.xyz));
+}
+
+fn keptSun() -> vec3f {
+  return normalize(mix(OWN_SUN, frame.sun.xyz, outdoorShare()));
+}
+
+fn rawSun(world: vec3f, sun: vec3f) -> vec3f {
+  return SUN_COLOR * frame.sun.w * lightAt(world, sun);
 }
 
 fn archOpen(hall: Hall, x: f32, y: f32) -> f32 {
@@ -109,9 +126,9 @@ fn sunReaches(q: vec3f, world: vec3f, sun: vec3f) -> f32 {
     return shellLets(q, sun) * storeyLets(hallAt(q.y), q, sun);
   }
   if (isInGondola(q)) {
-    return storeyLets(hallAt(q.y), q, sun) * hullLeaves(world, frame.sun.xyz);
+    return storeyLets(hallAt(q.y), q, sun) * hullLeaves(world, keptSun());
   }
-  return hullLeaves(world, frame.sun.xyz);
+  return hullLeaves(world, keptSun());
 }
 
 fn lampsOver(q: vec3f, n: vec3f, kindled: f32) -> vec3f {
@@ -125,6 +142,7 @@ fn lampsOver(q: vec3f, n: vec3f, kindled: f32) -> vec3f {
 }
 
 struct Around {
+  toSun: vec3f,
   day: vec3f,
   sun: vec3f,
   kindled: f32,
@@ -133,8 +151,10 @@ struct Around {
 
 fn aroundAt(world: vec3f) -> Around {
   let up = normalize(world);
-  let elevation = dot(up, frame.sun.xyz);
-  return Around(skyFacing(up, up, frame.sun.xyz), rawSun(world), lampsKindled(elevation), elevation);
+  let toSun = keptSun();
+  let elevation = dot(up, toSun);
+  let day = mix(${vec3(L.ownDay.sky)}, skyFacing(up, up, frame.sun.xyz), outdoorShare());
+  return Around(toSun, day, rawSun(world, toSun), lampsKindled(elevation), elevation);
 }
 
 fn fillAt(q: vec3f, n: vec3f, around: Around) -> vec3f {
@@ -485,7 +505,7 @@ fn shipVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) l
     q.z += (sin(look.y * 44.0 + 3.0 * sin(look.y * 9.0)) * 0.3 + ${f(L.curtain.sways)} * sin(secondsNow() * 0.6 + look.y * 5.0 + look.w * 6.0) * hangs) * (0.35 + 0.65 * hangs);
   }
   if ${is('shaft')} {
-    let sun = aboardWay(q.x, frame.sun.xyz);
+    let sun = aboardWay(q.x, keptSun());
     let isDown = abs(n.y) < 0.01 && look.y >= 0.0 && q.y > 100.0;
     shown = shellLets(q, sun) * smoothstep(0.03, 0.2, sun.y);
     q -= sun * look.z * select(${f(L.shafts.long)}, ${f(L.shafts.falls)}, isDown);
@@ -499,11 +519,11 @@ fn litAs(in: Aboard, made: Made, around: Around) -> vec3f {
   let q = in.local;
   let n = made.normal;
   let view = normalize(in.eye.xyz - q);
-  let sun = aboardWay(q.x, frame.sun.xyz);
+  let sun = aboardWay(q.x, around.toSun);
   let facing = dot(n, sun);
   var reaches = 0.0;
   if (facing > 0.0 || (1.0 - made.mirrors) * made.rough > 0.65) {
-    reaches = sunReaches(q + n * 0.08, in.world, sun) * bodiesShadow(in.world + frame.sun.xyz * 0.05, frame.sun.xyz);
+    reaches = sunReaches(q + n * 0.08, in.world, sun) * bodiesShadow(in.world + around.toSun * 0.05, around.toSun);
   }
   let fill = fillAt(q, n, around) + lampsOver(q, n, around.kindled);
   let wrapped = select(max(facing, 0.0), 0.35 + 0.65 * abs(facing), made.rough > 0.65 && made.rough < 0.75);
@@ -561,7 +581,7 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
       let pane = Material(0.03, 0.16);
       let thrown = skyAmbient(reflect(away, out), frame.sun.xyz) * 1.2;
       let bar = drawnLine((fract(in.local.x / 12.0) - 0.5) * 12.0, 0.2, foot);
-      let glass = vec3f(0.1, 0.13, 0.15) * around.day + thrown * (0.35 + glazed(pane, out, -away)) + gleamOf(pane, out, -away, frame.sun.xyz) * around.sun * airshipLeaves(in.world + out * 40.0, frame.sun.xyz) + paneLight(frame.sun.xyz, up, secondsNow(), floor(in.local.x / 48.0)) * 0.35;
+      let glass = vec3f(0.1, 0.13, 0.15) * around.day + thrown * (0.35 + glazed(pane, out, -away)) + gleamOf(pane, out, -away, around.toSun) * around.sun * airshipLeaves(in.world + out * 40.0, around.toSun) + ${vec3(P.white)} * around.day * lampsKindled(dot(up, frame.sun.xyz)) * ${f(L.ownDay.throughGlass)};
       return vec4f(mix(glass, ${vec3(P.gold)} * (around.day + around.sun * 0.2), bar), 1.0);
     }
   }
@@ -572,7 +592,7 @@ fn poolSeen(in: Aboard, foot: f32, view: vec3f, around: Around) -> vec3f {
   let up = normalize(in.world);
   let slope = aboardWay(in.local.x, waveSlope(in.world * 1.7, up, secondsNow() * 0.8, foot * 1.7)) * 0.42;
   let n = normalize(vec3f(-slope.x, 1.0, -slope.z));
-  let sun = aboardWay(in.local.x, frame.sun.xyz);
+  let sun = aboardWay(in.local.x, around.toSun);
   let deep = 1.7;
   let bed = in.local - view * (deep / max(view.y, 0.25)) * 0.75;
   let still = secondsNow() * 0.25;
@@ -597,7 +617,7 @@ fn veilFragment(in: Aboard) -> @location(0) vec4f {
   let view = normalize(in.eye.xyz - in.local);
   let n = normalize(in.normal);
   let around = aroundAt(in.world);
-  let sun = aboardWay(in.local.x, frame.sun.xyz);
+  let sun = aboardWay(in.local.x, around.toSun);
   if ${is('water')} {
     return vec4f(poolSeen(in, foot, view, around), 1.0);
   }
@@ -631,8 +651,7 @@ fn veilFragment(in: Aboard) -> @location(0) vec4f {
   let share = select(0.02, 0.3, isOutside) + 0.7 * pow(1.0 - facing, 5.0);
   let bar = max(drawnLine((fract((in.local.y - ${f(wish.halls.arcade.floor)}) / 11.0) - 0.02) * 11.0, 0.12, foot), drawnLine((fract((in.local.x + in.local.z) / 6.0) - 0.5) * 6.0, 0.05, foot));
   let frame_ = ${vec3(P.gold)} * (around.day * 0.7 + around.sun * 0.15);
-  let warm = paneLight(frame.sun.xyz, normalize(in.world), secondsNow(), 3.0) * select(0.0, 0.3, isOutside);
-  return vec4f(mix(mirrored * share + warm, frame_, bar), mix(max(share, select(0.05, 0.45, isOutside)), 1.0, bar));
+  return vec4f(mix(mirrored * share, frame_, bar), mix(max(share, select(0.05, 0.45, isOutside)), 1.0, bar));
 }
 `;
 }

@@ -332,8 +332,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 
 ## The palace that flies
 
+- **The palace went dark at midnight with everything else.** O wants it lit as by day at every hour, with the dark sky around it. It has a sun of its own (`ownDay` in `src/engine/gpu/shaders/airship.wgsl.ts`). In that file every light on the palace asks `keptSun()` or `around.toSun`; only what is seen of the world outside asks `frame.sun`. No check yet.
 - **O could not find the ship in the menu.** Its button stood only on a later page, Natura. A new place that is a sight of its own goes on the page of places, Locos, where one looks first. No check yet.
-
 - **The camera would have gone through every ceiling of a palace in the air.** The sight took a short way out above 225 m, because nothing had ever stood up there. A short way that rests on "nothing is there" must ask first: it now holds only for an eye with no roof over it (`isUnderRoof` in `src/engine/physics/highland.ts`). No check yet.
 - **A landmark in the air would have set the being down on the ground beneath it.** Every landmark was put on the surface of the land. A place says itself that it `isAloft`, and then its own height counts. Check: `every outlook aboard stands on a floor` in `tests/airship.test.ts`.
 - **A flat floor two kilometres long leans under whoever walks it.** At the ends of a flat ship one would have stood twelve degrees askew. Whatever is long is built in a space bent like the planet (`aboard` and `ashore` in `src/engine/world/airship/airship-frame.ts`), and the shader takes the same two functions from it.
