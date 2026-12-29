@@ -3,6 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
+import { WING_FLIGHT_WGSL } from './wing-shape.wgsl.ts';
 
 export const NIGHTWING_LOOK = {
   span: 0.3,
@@ -33,6 +34,7 @@ export function nightwingWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
+${WING_FLIGHT_WGSL}
 
 struct Nightwing {
   place: vec4f,
@@ -63,8 +65,8 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let right = normalize(cross(nose + up * 0.001, up));
   let level = cross(up, right);
   let ahead = normalize(level + up * clamp(dot(nose, up), -0.7, 0.7));
-  let above = cross(right, ahead);
-  let beat = sin((time * ${f(LOOK.beatsPerSecond)} * (0.8 + 0.4 * own) + own * 17.0) * ${f(TAU)});
+  let wings = Wings(ahead, right, cross(right, ahead));
+  let beat = sin(wingBeat(time, ${f(LOOK.beatsPerSecond * TAU)}, own, ${f(17 * TAU)}));
   let raised = ${f(LOOK.beatRaise)} + ${f(LOOK.beatSwing)} * beat;
   let centre = fly.place.xyz - up * beat * ${f(LOOK.bobs)};
   let away = distance(centre, frame.camera.xyz);
@@ -83,9 +85,8 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
     out.local = corner;
   } else {
     let side = select(-1.0, 1.0, part == 1u);
-    let outward = right * side * cos(raised) + above * sin(raised);
     let local = vec2f(corner.x * 0.5 + 0.5, corner.y);
-    world = centre + (outward * local.x * ${f(LOOK.span)} + ahead * local.y * ${f(LOOK.chord)}) * size * widened;
+    world = centre + onWing(wings, side, raised, local.y * ${f(LOOK.chord)}, local.x * ${f(LOOK.span)}) * size * widened;
     out.local = local;
   }
   out.clip = frame.viewProjection * vec4f(world, 1.0);
@@ -114,7 +115,7 @@ fn nightwingFragment(in: NightwingOut) -> @location(0) vec4f {
     return vec4f(mix(HEART, RIM, fall * 0.6) * in.bright * fall * fall * fall * ${f(LOOK.haloLight * LOOK.brightness)}, 0.0);
   }
   let shape = 1.0 - smoothstep(1.0 - blur, 1.0, edge);
-  let vein = smoothstep(0.0, 0.16, abs(fract(atan2(in.local.y, in.local.x + 0.08) * 2.6) - 0.5));
+  let vein = wingVein(vec2f(in.local.y, in.local.x + 0.03), 2.6, 0.0, 0.16);
   let band = smoothstep(0.45, 0.8, edge) * (1.0 - smoothstep(0.86, 0.96, edge));
   let painted = mix(HEART * mix(0.35, 0.8, vein), RIM, band);
   let spark = max(1.0 - length(in.local - vec2f(0.35, 0.0)), 0.0);

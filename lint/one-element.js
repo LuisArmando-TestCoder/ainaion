@@ -1,4 +1,4 @@
-/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
+/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the one file that holds what they have in common, and each of them must take it from there. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
 const ELEMENTS = {
   ground: { home: ['terrain', 'height-bake', 'surface-bake', 'coast-bake', 'pit'], apart: ['sand'] },
   carvedStone: { home: ['roots', 'roots-cast'], apart: ['cave-rock', 'cave-mouth'] },
@@ -11,14 +11,14 @@ const ELEMENTS = {
   runningWater: { home: ['river'], apart: ['rift-stream', 'shed-water', 'sanctuary'] },
   stillWater: { home: ['salt-mirror'], apart: ['composite', 'cave-air', 'rift-stream'] },
   mist: { home: ['fog', 'valley-mist'], apart: ['wood-mist', 'golden-mist', 'fall-mist', 'roots', 'cave-air'] },
-  clouds: { home: ['cloudscape'], apart: ['cloud-noise', 'cloud-shade', 'composite'] },
+  clouds: { home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: ['composite'] },
   sky: { home: ['atmosphere-bake', 'composite'], apart: ['giant-weather'] },
   snowfall: { home: ['snowfall'], apart: [] },
   lamps: { home: ['lamp-light', 'solid-draw', 'garden-object'], apart: ['rooms', 'wall-windows', 'far-sparks', 'snow-wild'] },
   floatingLights: { home: ['rift-spores'], apart: ['motes', 'far-sparks', 'cave-air', 'firefly'] },
   embers: { home: ['ember'], apart: ['far-sparks'] },
   storm: { home: ['storm-debris'], apart: [] },
-  butterflies: { home: ['butterfly'], apart: ['nightwing', 'sunwing', 'far-sparks'] },
+  butterflies: { home: ['butterfly', 'nightwing', 'sunwing', 'far-sparks'], shares: 'wing-shape', apart: [] },
   masonry: { home: ['masonry', 'stone-bake'], apart: ['mountain-works', 'sanctuary', 'wall-windows'] },
   timber: { home: ['timber'], apart: ['rowboat'] },
   temple: { home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },

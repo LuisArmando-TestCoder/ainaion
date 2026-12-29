@@ -4,7 +4,7 @@ import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
+import { WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
 export const FAR_SPARKS_LOOK = {
   worm: { colour: [0.12, 0.95, 0.85], gain: 2.6, halo: 2.4, leastPixels: 0.9, breathes: 0.18 },
@@ -22,6 +22,7 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
 ${WING_SHAPE_WGSL}
+${WING_FLIGHT_WGSL}
 struct SparkOut {
   @builtin(position) clip: vec4f,
   @location(0) spot: vec2f,
@@ -86,13 +87,11 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @
     return SparkOut(frame.viewProjection * vec4f(towardEye(world, corner, halo), 1.0), corner * 2.4, ${vec3([...L.butterfly.deep])} * ${f(L.butterfly.gain * L.butterfly.halo)} * shown, 0.0);
   }
   let motion = flownTo(at.xyz, own, seconds + 0.1) - local;
-  let ahead = normalize(vec3f(motion.x, motion.y * 0.4, motion.z) + vec3f(1e-5, 0.0, 0.0));
-  let aside = normalize(cross(ahead, vec3f(0.0, 1.0, 0.0)));
-  let over = cross(aside, ahead);
+  let wings = wingsToward(vec3f(motion.x, motion.y * 0.4, motion.z) + vec3f(1e-5, 0.0, 0.0), vec3f(0.0, 1.0, 0.0));
   let lift = 0.35 + 0.95 * sin(seconds * ${f(L.butterfly.flaps * 6.2831853)} * (0.8 + 0.4 * own.y) + own.z * 50.0);
   let side = select(-1.0, 1.0, vertex >= 6u);
   let wing = vec2f(corner.x, corner.y * 0.5 + 0.5);
-  let placed = local + (ahead * wing.x * 0.9 + (aside * side * cos(lift) + over * sin(lift)) * wing.y * 1.2) * size;
+  let placed = local + onWing(wings, side, lift, wing.x * 0.9, wing.y * 1.2) * size;
   return SparkOut(frame.viewProjection * vec4f(rootsWorld(placed), 1.0), wing, mix(${vec3([...L.butterfly.deep])}, ${vec3([...L.butterfly.bright])}, own.y) * ${f(L.butterfly.gain)} * shown, 1.0);
 }
 

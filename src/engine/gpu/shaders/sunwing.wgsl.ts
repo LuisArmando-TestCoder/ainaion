@@ -10,7 +10,7 @@ import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WING_CORNERS_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
+import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
 const TAU = 2 * Math.PI;
 
@@ -188,6 +188,7 @@ ${beamWgsl(plan)}
 ${SUNWING_STRUCT}
 ${WING_CORNERS_WGSL}
 ${WING_SHAPE_WGSL}
+${WING_FLIGHT_WGSL}
 @group(1) @binding(0) var<storage, read> sunwings: array<Sunwing, ${layout.maxBlades}>;
 
 struct SunwingOut {
@@ -225,17 +226,13 @@ fn sunwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   }
   let own = fly.home.w;
   let motion = flownTo(fly, seconds + 0.1) - centre;
-  let ahead = normalize(motion - up * dot(motion, up) * 0.6 + tangentBasis(up)[0] * 1e-5);
-  let aside = normalize(cross(ahead, up));
-  let over = cross(aside, ahead);
-  let beat = seconds * ${f(S.flapsPerSecond * TAU)} * (0.8 + 0.4 * own) + own * 50.0;
-  let lift = 0.4 + 0.9 * sin(beat);
+  let wings = wingsToward(motion - up * dot(motion, up) * 0.6 + tangentBasis(up)[0] * 1e-5, up);
+  let lift = 0.4 + 0.9 * sin(wingBeat(seconds, ${f(S.flapsPerSecond * TAU)}, own, 50.0));
   let side = select(-1.0, 1.0, vertex >= 6u);
   let corner = CORNERS[vertex % 6u];
   let away = distance(centre, frame.camera.xyz);
   let size = max(1.0, away * ${f(S.leastAngle / S.wingSpan)}) * (0.7 + 0.6 * fly.up.w) * sqrt(shown) * smoothstep(${S.hiddenNearEye.map(f).join(', ')}, away);
-  let outward = (aside * side * cos(lift) + over * sin(lift)) * corner.y * ${f(S.wingSpan)};
-  let world = centre + (ahead * corner.x * ${f(S.halfLength)} + outward) * size;
+  let world = centre + onWing(wings, side, lift, corner.x * ${f(S.halfLength)}, corner.y * ${f(S.wingSpan)}) * size;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.wing = corner;
   out.bright = shown * (1.0 + away * ${f(S.beam.throughHaze)});
@@ -249,7 +246,7 @@ fn sunwingFragment(in: SunwingOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let vein = smoothstep(0.04, 0.2, abs(fract(atan2(in.wing.x, in.wing.y + 0.05) * ${f(S.veins / Math.PI)}) - 0.5));
+  let vein = wingVein(in.wing, ${f(S.veins / Math.PI)}, 0.04, 0.2);
   let thin = mix(0.3, 1.0, vein) * mix(0.4, 1.0, smoothstep(0.0, 0.35, inside));
   return vec4f(${vec3([...S.light])} * in.bright * thin, 1.0);
 }

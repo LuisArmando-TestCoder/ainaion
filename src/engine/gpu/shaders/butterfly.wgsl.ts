@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BUTTERFLIES as B } from '../../world/butterflies.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WING_CORNERS_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
+import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
 export const BUTTERFLY_VERTICES = 12;
 
@@ -36,6 +36,7 @@ struct ButterflyOut {
 
 ${WING_CORNERS_WGSL}
 ${WING_SHAPE_WGSL}
+${WING_FLIGHT_WGSL}
 
 fn alongPath(which: u32, share: f32) -> vec3f {
   let place = clamp(share, 0.0, 0.9999) * ${f(B.knots - 3)};
@@ -79,18 +80,15 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let up = normalize(centre);
   let motion = flownTo(which, seconds + 0.08) - centre;
   let flat = motion - up * dot(motion, up) * 0.6;
-  let ahead = normalize(flat + butterflies[which].knots[1].xyz * 1e-7);
-  let aside = normalize(cross(ahead, up));
-  let over = cross(aside, ahead);
-  let beat = seconds * ${f(B.flapsPerSecond * TAU)} * (0.8 + 0.4 * own) + own * 50.0;
+  let wings = wingsToward(flat + butterflies[which].knots[1].xyz * 1e-7, up);
+  let beat = wingBeat(seconds, ${f(B.flapsPerSecond * TAU)}, own, 50.0);
   let gliding = smoothstep(0.55, 0.9, sin(seconds * 0.9 + own * 70.0));
   let lift = mix(0.35 + 0.95 * sin(beat), 0.45, gliding);
   let side = select(-1.0, 1.0, vertex >= 6u);
   let corner = CORNERS[vertex % 6u];
   let away = distance(centre, frame.camera.xyz);
   let widened = max(1.0, away * ${f(B.leastAngle)} / ${f(B.wingSpan)}) * (0.75 + 0.5 * own);
-  let outward = (aside * side * cos(lift) + over * sin(lift)) * corner.y * ${f(B.wingSpan)};
-  let world = centre + (ahead * corner.x * ${f(B.halfLength)} + outward - over * 0.02 * sin(beat)) * widened;
+  let world = centre + (onWing(wings, side, lift, corner.x * ${f(B.halfLength)}, corner.y * ${f(B.wingSpan)}) - wings.over * 0.02 * sin(beat)) * widened;
   let shown = 1.0 - smoothstep(${f(B.fadeStart)}, ${f(B.fadeEnd)}, away);
   if (shown <= 0.0 || cutAway(centre) || openedAt(centre)) {
     return out;
@@ -109,8 +107,7 @@ fn butterflyFragment(in: ButterflyOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let angle = atan2(in.wing.x, in.wing.y + 0.05);
-  let vein = smoothstep(0.05, 0.22, abs(fract(angle * ${f(BUTTERFLY_LOOK.veins / Math.PI)}) - 0.5));
+  let vein = wingVein(in.wing, ${f(BUTTERFLY_LOOK.veins / Math.PI)}, 0.05, 0.22);
   let rim = smoothstep(0.0, ${f(BUTTERFLY_LOOK.edge)}, inside);
   let heart = pow(1.0 - clamp(length(in.wing), 0.0, 1.0), 2.0);
   let glow = mix(${vec3(BUTTERFLY_LOOK.deep)}, ${vec3(BUTTERFLY_LOOK.bright)}, vein) * mix(0.35, 1.0, rim) + ${vec3(BUTTERFLY_LOOK.heart)} * heart;
