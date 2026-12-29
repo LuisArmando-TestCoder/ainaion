@@ -6,6 +6,7 @@ import { drawsWhenSeen } from './lint/draws-when-seen.js';
 import { noSnaps } from './lint/no-snaps.js';
 import { oneElement } from './lint/one-element.js';
 import { oneGrass } from './lint/one-grass.js';
+import { picturedEntries } from './lint/pictured-entries.js';
 import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { oneGravity } from './lint/one-gravity.js';
 import { oneTechnique } from './lint/one-technique.js';
@@ -56,11 +57,13 @@ const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOL
 
 const READY_AS_A_WHOLE = { selector: 'CallExpression[callee.property.name=/^(areRootsOpen|areCavesOpen)$/], CallExpression[callee.object.name="highland"][callee.property.name="isOpen"]', message: 'Half of an answer shows a door nobody can enter. Ask farLands.isReady, farLands.door or farLands.goTo in src/app/far-lands.ts.' };
 
+const MENU_PAGE = 'src/app/index.html';
+
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -169,5 +172,13 @@ export default tseslint.config(
   {
     files: ['src/engine/world/writing/**'],
     rules: WRITING_KNOWS_NO_LAND,
+  },
+  {
+    files: ['scripts/lines/pictures.ts'],
+    rules: { 'ainaion/pictured-entries': ['error', { page: MENU_PAGE, table: 'PICTURES' }] },
+  },
+  {
+    files: ['src/app/pictures/catalogue.ts'],
+    rules: { 'ainaion/pictured-entries': ['error', { page: MENU_PAGE, table: 'SLIDE_PICTURES', group: 'slide' }] },
   },
 );

@@ -1,4 +1,4 @@
-/** @central Which picture stands for which entry of the menu. An entry carries its group and name in the page, such as data-place="snow", and scripts/lines/pictures.ts holds a picture under the same group and name; an entry without a picture stops the menu from being built and does not pass the tests. */
+/** @central Which picture stands for which entry of the menu. An entry carries its group and name in the page, such as data-place="snow", and scripts/lines/pictures.ts holds a picture under the same group and name; an entry without a picture stops the page from starting, so the lint rule pictured-entries refuses it. */
 import type { PictureGroups } from './live-pictures.ts';
 import type { PlanetName } from '../planets.ts';
 import type { Way } from '../ways.ts';
