@@ -36,8 +36,8 @@ export function railing([x, y, z]: Place, half: number, runs: 'ahead' | 'aside',
   const many = Math.max(2, Math.floor((2 * half) / every));
   const balusters = Array.from({ length: many - 1 }, (_, index) => soft(turned(spot(-half + ((index + 1) * 2 * half) / many), [[0.2, 0.18], [0.1, 0.3], [0.21, 0.5], [0.09, 0.82], [0.17, tall - 0.14]], finish, 'fine', 6)));
   return [
-    { ...box([ax, ay, az], turnedTo(half, thick), 0.18, 'marble', 'detail'), stops: tall },
-    soft(box([ax, ay + tall - 0.16, az], turnedTo(half, thick + 0.06), 0.16, 'marble')),
+    { ...box([ax, ay, az], turnedTo(half - 2 * post, thick), 0.18, 'marble', 'detail'), stops: tall },
+    soft(box([ax, ay + tall - 0.16, az], turnedTo(half - 2 * post, thick + 0.06), 0.16, 'marble')),
     ...SIDES.map((side) => box(spot(side * (half - post)), [post, post], tall + 0.25, 'marble')),
     ...balusters,
   ];
@@ -96,7 +96,7 @@ function throneBay(wish: AirshipWish): Bay {
       ...column([end * pier, 0, side * (nave + 3.6)], storey - 0.05, L.column.radius),
     ])),
     ...SIDES.flatMap((side): Bay => [
-      soft(box([0, storey - 6, side * (nave - 3)], [bay / 2, 2.4], 1, 'gilt')),
+      soft(box([0, storey - 6, side * (nave - 4)], [bay / 2, 2.4], 1, 'gilt')),
       ...angelOn([0, 0, side * (wish.deck - 6)], 9, side === 1 ? -1 : 1),
       ...urn([bay / 2 - 7.5, 0, side * (nave - 4.2)]),
       ...urn([-bay / 2 + 7.5, 0, side * (nave - 4.2)]),

@@ -1,4 +1,4 @@
-/** @central The pieces an airship is built from, as shapes and nothing else. Everybody reads the same list: the mesh draws it, and `solidOf` turns it into the parts the feet, the head and the camera meet, so whatever can be seen and is hard cannot be walked through. A `soft` piece is only seen, and a rail `stops` a body higher than its lowest stone. `seen` tells from how far a piece is worth drawing. */
+/** @central The pieces an airship is built from, as shapes and nothing else. Everybody reads the same list: the mesh draws it, and `solidOf` turns it into the parts the feet, the head and the camera meet, so whatever can be seen and is hard cannot be walked through. A `soft` piece is only seen, an `unseen` one only stops whoever comes, where something soft stands in its place, and a rail `stops` a body higher than its lowest stone. `seen` tells from how far a piece is worth drawing. */
 import { type Flat, type Part, prism, rectangle, roundPlan } from '../bridges/index.ts';
 import type { AirshipFinish } from './airship-finishes.ts';
 
@@ -11,6 +11,7 @@ interface Made {
   readonly finish: AirshipFinish;
   readonly seen: AirshipSeen;
   readonly isSoft?: boolean;
+  readonly isUnseen?: boolean;
 }
 
 export interface BoxPiece extends Made {

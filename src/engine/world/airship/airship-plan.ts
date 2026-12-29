@@ -20,6 +20,9 @@ export const baysOf = ({ halls }: AirshipWish, hall: HallName): readonly number[
   return Array.from({ length: last - first + 1 }, (_, index) => first + index);
 };
 
+const CORNER = 1.2;
+const SILL = 0.012;
+
 export interface Flights {
   readonly grand: { readonly from: Place; readonly rise: number; readonly to: number };
   readonly twins: readonly { readonly from: Place; readonly rise: number; readonly to: number; readonly below: HallName; readonly above: HallName }[];
@@ -104,11 +107,13 @@ function flightStands(wish: AirshipWish): readonly Stand[] {
   ];
 }
 
+export const rampOf = ({ bay, ramp, halls: { arcade } }: AirshipWish): Piece => ({ form: 'wedge', at: [arcade.bays[0] * bay, 0, 0], ...ramp, finish: 'smooth', seen: 'whole' });
+
 function gondolaStands(wish: AirshipWish): readonly Stand[] {
   const { bay, slab, storey, gondola: { sides: [low, high], door: [doorHalf, doorTall] }, halls: { arcade }, flights: { grand } } = wish;
-  const { ramp } = wish;
   const [first, last] = arcade.bays;
-  const [back, front] = [first * bay, (last + 1) * bay];
+  const [back, front] = [first * bay, (last + 1) * bay + 0.41];
+  const jamb = doorHalf + 0.6;
   const roofAt = arcade.floor + storey;
   const opening: readonly [number, number] = [grand.neck[0] + 2, grand.neck[1] - 60];
   const roof = baysOf(wish, 'arcade').map((index): Stand => {
@@ -125,12 +130,12 @@ function gondolaStands(wish: AirshipWish): readonly Stand[] {
     { name: 'gondola ends', at: [0, arcade.floor, 0], pieces: [
       ...frames(back), ...frames(front),
       sheet([front, 0, 0], low + 4, storey),
-      { ...box([front, 0, 0], [0.4, low], 1.2, 'gilt'), stops: storey },
+      { ...box([front, 0, 0], [0.4, low - 0.1], 1.2, 'gilt'), stops: storey },
       ...SIDES.map((side) => sheet([back, 0, side * (low + doorHalf) / 2], (low - doorHalf) / 2, storey)),
-      ...SIDES.map((side): Piece => ({ ...box([back, 0, side * (low + doorHalf) / 2], [0.4, (low - doorHalf) / 2], 1.2, 'gilt'), stops: storey })),
+      ...SIDES.map((side): Piece => ({ ...box([back, 0, side * (low + jamb) / 2], [0.4, (low - jamb) / 2], 1.2, 'gilt'), stops: storey })),
       sheet([back, doorTall, 0], doorHalf, storey - doorTall),
       { form: 'arch', at: [back, 0, 0], runs: 'aside', opens: doorHalf, spring: doorTall - doorHalf, crown: doorHalf - 0.5, wide: doorHalf + 1.2, tall: doorTall + 1, thick: 1.6, rim: 'lamp', finish: 'smooth', seen: 'whole' },
-      { form: 'wedge', at: [back, 0, 0], long: ramp.long, wide: ramp.wide, falls: ramp.falls, thick: ramp.thick, finish: 'smooth', seen: 'whole' },
+      rampOf(wish),
       box([back - 0.7, 0, 0], [0.7, doorHalf], 0.3, 'floor'),
     ] },
   ];
@@ -146,11 +151,11 @@ function portalStands(wish: AirshipWish): readonly Stand[] {
       box([0, -slab, 0], [long / 2, half], slab, 'floor'),
       ...SIDES.flatMap((side) => railing([0, 0, side * (half - 0.6)], long / 2, 'ahead')),
       ...SIDES.map((side) => ({ ...box([0, 0.05, side * (half - 4)], [long / 2, 0.4], 0.12, 'strip'), isSoft: true })),
-      ...railing([long / 2 - 0.6, 0, 0], half, 'aside'),
+      ...railing([long / 2 - 0.6, 0, 0], half - CORNER, 'aside'),
     ] },
     ...portals.map(({ at, outer }, index): Stand => ({ name: `portal ${index}`, at: [at, terrace.floor + over, 0], pieces: [
       { form: 'hoop', at: [0, 0, 0], radius: opens, deep: thick, thick: outer - opens, leans: 0, finish: index === 0 ? 'orbits' : 'smooth', seen: 'whole', isSoft: true },
-      ...SIDES.map((side): Piece => ({ ...box([0, -over, side * (half + jamb) / 2], [thick, (half - jamb) / 2], 7, 'gilt'), stops: over * 2 })),
+      ...SIDES.map((side): Piece => ({ ...box([0, -over, side * (half + jamb) / 2], [thick, (half - jamb) / 2], 7, 'gilt'), stops: over * 2, isUnseen: true })),
       ...[0, 1, 2].map((step): Piece => ({ form: 'hoop', at: [-thick - 0.5 + step * 0.35, 0, 0], radius: opens + 0.6 + step * 1.7, deep: 0.6, thick: 0.5, leans: 0, finish: step === 1 ? 'strip' : 'gilt', seen: 'whole', isSoft: true })),
     ] })),
   ];
@@ -170,12 +175,12 @@ function rotundaStands(wish: AirshipWish): readonly Stand[] {
       { form: 'shaft', at: [0, storey * 5, 0], wide: wish.windows.crown.half, tall: wish.windows.crown.half, lies: true, finish: 'shaft', seen: 'whole', isSoft: true },
       { ...box([0, 0.4, 0], [pool, pool], 0, 'water'), isSoft: true },
       ...SIDES.flatMap((side) => [
-        box([side * pool, 0, 0], [1, pool], 0.6, 'marble'), box([0, 0, side * pool], [pool, 1], 0.6, 'marble'),
-        box([side * (pool + 15) / 2, 0, 0], [(pool - 15) / 2, 7], 0.6, 'floor'), box([0, 0, side * (pool + 15) / 2], [7, (pool - 15) / 2], 0.6, 'floor'),
+        box([side * pool, 0, 0], [1, pool + 1], 0.6, 'marble'), box([0, 0, side * pool], [pool - 1, 1], 0.6, 'marble'),
+        box([side * (pool + 14) / 2, 0, 0], [(pool - 16) / 2, 7], 0.6, 'floor'), box([0, 0, side * (pool + 14) / 2], [7, (pool - 16) / 2], 0.6, 'floor'),
         box([side * (pool + 1.5), 0, 0], [0.5, 7], 0.3, 'marble'), box([0, 0, side * (pool + 1.5)], [7, 0.5], 0.3, 'marble'),
       ]),
     ] },
-    ...rings.map((radius, index): Stand => ({ name: `ring ${index}`, at: [at, terrace.floor + over + index * 3, 0], pieces: [{ form: 'hoop', at: [0, 0, 0], radius: radius - 5, deep: 2.1, thick: 5, leans: [1.25, 0.35, -0.75, 1.9][index]!, finish: 'ring', seen: 'whole', isSoft: true }] })),
+    ...rings.map((radius, index): Stand => ({ name: `ring ${index}`, at: [at, terrace.floor + over, 0], pieces: [{ form: 'hoop', at: [0, 0, 0], radius: radius - 5, deep: 2.1, thick: 5, leans: [1.25, 0.35, -0.75, 1.9][index]!, finish: 'ring', seen: 'whole', isSoft: true }] })),
   ];
 }
 
@@ -183,20 +188,20 @@ function onceStands(wish: AirshipWish): readonly Stand[] {
   const { halls, bay, deck, pavilion, storey, observatory } = wish;
   const [first, last] = [halls.throne.bays[0] * bay, (halls.throne.bays[1] + 1) * bay];
   const ends = (['throne', 'gallery', 'terrace'] as const).flatMap((hall) => {
-    const rail = railing([0, 0, 0], deck, 'aside');
+    const rail = railing([0, 0, 0], deck - CORNER, 'aside');
     const railAt = (x: number): Stand => ({ name: 'end rail', at: [x, halls[hall].floor, 0], pieces: rail });
     return [railAt(first + 0.6), ...(hall === 'gallery' ? [railAt(last - 0.6)] : [])];
   });
-  const shoulders: Stand = { name: 'shoulders', at: [last - 0.6, halls.terrace.floor, 0], pieces: SIDES.flatMap((side) => railing([0, 0, side * (deck + observatory.half) / 2], (deck - observatory.half) / 2, 'aside')) };
+  const shoulders: Stand = { name: 'shoulders', at: [last - 0.6, halls.terrace.floor, 0], pieces: SIDES.flatMap((side) => railing([0, 0, side * (deck - CORNER + observatory.half) / 2], (deck - CORNER - observatory.half) / 2, 'aside')) };
   const steps = Array.from({ length: 10 }, (_, step) => box([-step * 0.35, step * 0.3, 0], [9 - step * 0.65, 22 - step * 0.9], 0.3, step === 9 ? 'carpet' : 'marble'));
-  const throne: Stand = { name: 'throne', at: [last - 14, halls.throne.floor, 0], pieces: [
+  const throne: Stand = { name: 'throne seat', at: [last - 14, halls.throne.floor, 0], pieces: [
     ...steps,
     box([-3.2, 3, 0], [1.5, 1.6], 1, 'carpet'),
-    box([-2, 3, 0], [0.35, 1.9], 5.2, 'gilt'),
-    ...SIDES.flatMap((side) => [box([-3.4, 3, side * 1.8], [1.4, 0.22], 1.7, 'gilt'), ...angelOn([-1, 0, side * 27], 13, 1)]),
-    { form: 'arch', at: [12, 0, 0], runs: 'aside', opens: 26, spring: 14, crown: 26, wide: halls.throne.nave, tall: storey, thick: 2, rim: 'gilt', finish: 'marble', seen: 'whole' },
+    box([-2, 2.9, 0], [0.35, 1.9], 5.3, 'gilt'),
+    ...SIDES.flatMap((side) => [box([-3.4, 2.95, side * 1.8], [1.4, 0.22], 1.75, 'gilt'), ...angelOn([-1, 0, side * 27], 13, 1)]),
+    { form: 'arch', at: [11.4, 0, 0], runs: 'aside', opens: 26, spring: 14, crown: 26, wide: halls.throne.nave, tall: storey, thick: 2, rim: 'gilt', finish: 'marble', seen: 'whole' },
     box([13.6, 0, 0], [0.3, 27], 41, 'coffers'),
-    ...SIDES.map((side) => box([12, 0, side * (halls.throne.nave + deck) / 2], [2, (deck - halls.throne.nave) / 2], storey, 'stucco')),
+    ...SIDES.map((side) => box([11.4, 0, side * (halls.throne.nave + deck - 2 * CORNER) / 2], [2, (deck - 2 * CORNER - halls.throne.nave) / 2], storey, 'stucco')),
   ] };
   const dome: Stand = { name: 'pavilion', at: [pavilion.at, halls.terrace.floor, 0], pieces: [
     { form: 'dome', at: [0, pavilion.spring, 0], radius: pavilion.radius, rise: pavilion.rise, columns: pavilion.columns, thick: 1.3, finish: 'dome', seen: 'whole' },
@@ -216,7 +221,7 @@ function bridgeStands(wish: AirshipWish): readonly Stand[] {
     const reach = hullSideAt(wish, x, terrace.floor) - wide - off + 1;
     const half = (reach - deck) / 2;
     return { name: `bridge ${x} ${side}`, at: [x, terrace.floor, side * (deck + half)], pieces: [
-      box([0, -slab / 2, 0], [bridgeHalf, half], slab / 2, 'floor'),
+      box([0, -slab / 2 - SILL, 0], [bridgeHalf, half], slab / 2, 'floor'),
       ...SIDES.flatMap((edge) => railing([edge * (bridgeHalf - 0.6), 0, 0], half, 'aside')),
     ] };
   }));

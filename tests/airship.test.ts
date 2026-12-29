@@ -1,9 +1,12 @@
-/** @central The airship, held to what it promises: whoever comes up the ramp can walk through every storey to the great window in the nose, every outlook stands on a floor with room over the head, nothing in its meshes is without a number, and its shade falls on the land beneath it and nowhere else. */
+/** @central The airship, held to what it promises: whoever comes up the ramp can walk through every storey to the great window in the nose, every outlook stands on a floor with room over the head, nothing in its meshes is without a number, no two of its faces lie in one plane and flicker, the room it says is clear holds nothing, one name stands for one shape, a coarser level is a cheaper one, and its shade falls on the land beneath it and nowhere else. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { hullMesh, noseMesh, podMesh, promenadeMesh } from '../src/engine/mesh/airship/airship-hull-mesh.ts';
 import { meshOf } from '../src/engine/mesh/airship/airship-pieces-mesh.ts';
-import { AIRSHIP, airshipIn, airshipSpans, standsOf } from '../src/engine/world/airship/index.ts';
+import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
+import { AIRSHIP, airshipIn, airshipSpans, ashore, type Place, standsOf } from '../src/engine/world/airship/index.ts';
+import { type Face, sharedPlanes } from './faces-that-share-a-plane.ts';
 
 const RADIUS = 4767;
 const SEED = 7;
@@ -53,4 +56,48 @@ test('its shade falls on the land beneath it and nowhere else', () => {
   assert.ok(moorings.sunPast(land(ship.up), ship.up, SEED) < 0.1);
   assert.equal(moorings.sunPast(land(ship.ahead), ship.up, SEED), 1);
   assert.ok(length(land(ship.up)) < ship.radius);
+});
+
+function facesOf(mesh: Float32Array, at: Place, name: string): readonly Face[] {
+  const corner = (from: number): Vec3 => add([mesh[from]!, mesh[from + 1]!, mesh[from + 2]!], at);
+  return Array.from({ length: mesh.length / (3 * WORK_VERTEX_FLOATS) }, (_, index): Face => {
+    const from = index * 3 * WORK_VERTEX_FLOATS;
+    return { corners: [corner(from), corner(from + WORK_VERTEX_FLOATS), corner(from + 2 * WORK_VERTEX_FLOATS)], outward: [mesh[from + 3]!, mesh[from + 4]!, mesh[from + 5]!], look: `${name} ${mesh[from + 6]} ${mesh[from + 9]!.toFixed(3)}` };
+  });
+}
+
+test('one name stands for one shape', () => {
+  const shapes = new Map<string, string>();
+  for (const { name, pieces } of standsOf(AIRSHIP)) {
+    const shape = JSON.stringify(pieces);
+    assert.equal(shapes.get(name) ?? shape, shape, `two shapes are called ${name}, and the meshes are kept by name`);
+    shapes.set(name, shape);
+  }
+});
+
+test('no two faces of different looks lie in one plane', () => {
+  const kinds = new Map(standsOf(AIRSHIP).map(({ name, pieces }) => [name, pieces] as const));
+  const laid = new Map([...kinds].map(([name, pieces]) => [name, meshOf(pieces)] as const));
+  const faces = standsOf(AIRSHIP).flatMap(({ name, at }) => {
+    const { solid, veiled } = laid.get(name)!;
+    return [solid.whole, solid.detail, veiled].flatMap((mesh) => facesOf(mesh, at, name));
+  });
+  const shared = sharedPlanes([...faces, ...facesOf(promenadeMesh(AIRSHIP), [0, 0, 0], 'promenade'), ...facesOf(noseMesh(AIRSHIP), [0, 0, 0], 'nose')]);
+  assert.deepEqual(shared.slice(0, 5), []);
+});
+
+test('the room said to be clear holds nothing', () => {
+  const [ship, ground] = [moorings.airshipOf(SEED), moorings.groundOf(SEED)];
+  const spread = (index: number, by: number): number => ((index * by) % 1) * 2 - 1;
+  for (let index = 1; index <= 20000; index++) {
+    const spot = ashore(ship, [spread(index, 0.7548776662) * 1300, spread(index, 0.5698402910) * 330, spread(index, 0.3819660113) * 620]);
+    const way = normalize([spread(index, 0.8191725134), spread(index, 0.6710436067), spread(index, 0.5497004779)]);
+    const room = ground.clearOf(spot);
+    for (const share of [0, 0.5, 0.99]) assert.ok(room === 0 || !ground.holds(add(spot, scale(way, room * share))), `${room.toFixed(2)} m said to be clear at ${index}`);
+  }
+});
+
+test('a coarser level is a cheaper one', () => {
+  const sizeAt = (fineness: number): number => hullMesh(AIRSHIP, fineness).length + podMesh(AIRSHIP, fineness).length;
+  assert.ok(sizeAt(0.22) < sizeAt(0.5) / 3 && sizeAt(0.5) < sizeAt(1) / 3);
 });

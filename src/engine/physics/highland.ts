@@ -1,5 +1,5 @@
 /** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Every river there is water to it: `flowAt` says how high it stands and how it runs, for its feet and for whatever floats. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
-import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { AIR, airDensityAt } from '../world/air.ts';
 import { PURE } from '../world/ground-kind.ts';
 import { type BridgeGround, NO_BRIDGES } from '../world/bridges/index.ts';
@@ -22,7 +22,7 @@ import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
-export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5, mist: { over: 60, thinsIn: 25 } }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5, mist: { over: 60, thinsIn: 25 } }, lookStep: 0.45, roofedStep: 0.12, coarsens: 0.004, coarsest: 1, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -76,7 +76,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const lowest = Math.min(min[1], FAR_CAVE.box.min[1]);
-  const { near, underfoot, tall, falls, lookStep, roofedStep, edge, wall } = HIGHLAND;
+  const { near, underfoot, tall, falls, lookStep, roofedStep, coarsens, coarsest, edge, wall } = HIGHLAND;
   const nearby = Math.cos(near / radius);
   const outcrop = new Map<number, number>();
   let isRaised = false;
@@ -255,21 +255,28 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         if (space.chord.holds(from) && length(from) < radius) return shareInChord(from, to);
         const [a, b] = [space.localOf(from), space.localOf(to)];
         const isUnderRoof = bridges.roofOver(from, underfoot) < Infinity;
-        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (isUnderRoof ? roofedStep : lookStep)));
-        for (let step = 1; step <= steps; step++) {
-          const share = step / steps;
+        const span = distanceBetween(from, to);
+        const stride = isUnderRoof ? roofedStep : lookStep;
+        let seen = 0;
+        for (let next: number = stride; seen < span;) {
+          const share = Math.min(1, next / span);
+          const clear = seen / span;
           const y = a[1] + (b[1] - a[1]) * share;
           const spot = add(from, scale(sub(to, from), share));
-          if (bridges.holds(spot)) return (step - 1) / steps;
+          const room = bridges.clearOf(spot);
+          if (room === 0 && bridges.holds(spot)) return clear;
+          seen = share * span;
+          next = seen + Math.max(stride, Math.min(coarsest, seen * coarsens));
           if (bridges.isHollow(spot)) continue;
           if (!isUnderRoof && y > HIGHLAND.canopy && b[1] >= y) return 1;
+          if (y > HIGHLAND.canopy) next = Math.max(next, seen + Math.min(room, y - HIGHLAND.canopy));
           const [x, z] = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
           if (isPast(x, z)) {
-            if (y < FAR_PLAIN) return (step - 1) / steps;
+            if (y < FAR_PLAIN) return clear;
             continue;
           }
-          if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return (step - 1) / steps;
-          if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return (step - 1) / steps;
+          if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return clear;
+          if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return clear;
         }
         return 1;
       };

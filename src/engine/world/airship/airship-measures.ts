@@ -7,7 +7,7 @@ export interface HallWish {
 }
 
 export const AIRSHIP = {
-  hull: { nose: 1050, widest: 120, tail: -1150, aside: 330, over: 220, stalk: 0.06, blunt: [2.4, 0.55], tapers: [1.7, 1.2], shell: 3, lifts: { from: 560, by: 1e-4 } },
+  hull: { nose: 1050, widest: 120, tail: -1150, aside: 330, over: 220, stalk: 0.06, rounds: 40, blunt: [2.4, 0.55], tapers: [1.7, 1.2], shell: 3, lifts: { from: 560, by: 1e-4 } },
   bay: 48,
   storey: 44,
   slab: 4,
@@ -19,6 +19,14 @@ export const AIRSHIP = {
     terrace: { floor: -48, bays: [-7, 11], nave: 58, arch: { opens: 20, spring: 170, crown: 4, every: 48 } },
   },
   gondola: { sides: [73, 86], door: [5, 14], water: 0.45 },
+  pods: {
+    middle: 100,
+    corners: { ahead: 2.5, behind: 6 },
+    shapes: {
+      brow: { rim: -236, below: [5.9, 8], above: [58, 2.4], wide: 118, ahead: 168, behind: 20 },
+      keel: { rim: -298, below: [24, 2.4], above: [3.9, 8], wide: 104, ahead: 140, behind: 14 },
+    },
+  },
   ramp: { long: 230, wide: [9, 44], falls: 0.12, thick: 3 },
   windows: {
     great: { every: 96, half: 40, tall: 46, middle: -6, between: [-430, 880] },
@@ -33,10 +41,10 @@ export const AIRSHIP = {
   },
   promenade: { wide: 34, off: 3, parapet: [3, 1.5], roof: 88, slab: 5, between: [-500, 840], bridges: [-216, 72, 504], bridgeHalf: 10 },
   observatory: { until: 960, half: 60, portals: [{ at: 584, outer: 150 }, { at: 700, outer: 128 }, { at: 816, outer: 108 }], opens: 58, over: 38, thick: 7 },
-  rotunda: { at: -264, rings: [50, 44, 38, 31], over: 62, pool: 38, sphere: 3.4 },
+  rotunda: { at: -264, rings: [50, 44, 38, 31], over: 72, pool: 38, sphere: 3.4 },
   pavilion: { at: 168, radius: 30, columns: 12, spring: 26, rise: 26 },
   tail: { loop: { at: -1215, over: 150, tall: 190, aside: 250, leans: 0.35, chord: 46, thick: 11, segments: 72 }, rotor: { radius: 118, blades: 8, turns: 0.55 } },
-  fins: { root: [-60, -420], tip: [-760, 590], from: 190, drops: 130, thick: 17 },
+  fins: { root: [-60, -420], tip: [-760, 590], from: 190, sits: 60, drops: 130, thick: 15, half: 180, flares: { at: 0.24, over: 0.08, by: 0.9, wider: 0.35 } },
   ducts: { radius: 27, blades: 6, turns: 2.4, at: [[-300, 330], [-520, 455]] },
   skeleton: { every: 48, deep: 9, inset: 4, spars: 28, wires: 0.22, between: [-912, 960] },
 } as const;

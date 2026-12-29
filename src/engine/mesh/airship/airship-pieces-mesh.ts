@@ -213,6 +213,7 @@ export interface PieceMeshes {
 export function meshOf(pieces: readonly Piece[]): PieceMeshes {
   const drawn: Readonly<Record<AirshipSeen | 'veiled', number[]>> = { whole: [], detail: [], fine: [], veiled: [] };
   pieces.forEach((piece, index) => {
+    if (piece.isUnseen) return;
     const data = drawn[isVeiled(piece.finish) ? 'veiled' : piece.seen];
     const brush: Brush = { data, finish: piece.finish, dice: share(index, 0) };
     switch (piece.form) {

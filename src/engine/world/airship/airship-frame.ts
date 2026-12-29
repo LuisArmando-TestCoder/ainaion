@@ -34,10 +34,11 @@ export function ashore({ up, ahead, aside, radius }: Pick<Airship, 'up' | 'ahead
 }
 
 export function hullShareAt({ hull }: Pick<AirshipWish, 'hull'>, x: number): number {
-  const { nose, widest, tail, stalk, blunt, tapers } = hull;
+  const { nose, widest, tail, stalk, rounds, blunt, tapers } = hull;
   if (x > nose || x < tail) return 0;
   if (x > widest) return (1 - ((x - widest) / (nose - widest)) ** blunt[0]) ** blunt[1];
-  return stalk + (1 - stalk) * (1 - ((widest - x) / (widest - tail)) ** tapers[0]) ** tapers[1];
+  const behind = (widest - x) / (widest - tail);
+  return stalk * Math.sqrt(1 - behind ** rounds) + (1 - stalk) * (1 - behind ** tapers[0]) ** tapers[1];
 }
 
 export const axisAt = ({ hull: { lifts } }: Pick<AirshipWish, 'hull'>, x: number): number => lifts.by * Math.max(0, Math.abs(x) - lifts.from) ** 2;
@@ -110,7 +111,7 @@ fn hullShare(x: f32) -> f32 {
   let before = clamp((x - ${f(hull.widest)}) / ${f(hull.nose - hull.widest)}, 0.0, 1.0);
   let behind = clamp((${f(hull.widest)} - x) / ${f(hull.widest - hull.tail)}, 0.0, 1.0);
   let blunt = pow(max(1.0 - pow(before, ${f(hull.blunt[0])}), 0.0), ${f(hull.blunt[1])});
-  let tapered = ${f(hull.stalk)} + ${f(1 - hull.stalk)} * pow(max(1.0 - pow(behind, ${f(hull.tapers[0])}), 0.0), ${f(hull.tapers[1])});
+  let tapered = ${f(hull.stalk)} * sqrt(max(1.0 - pow(behind, ${f(hull.rounds)}), 0.0)) + ${f(1 - hull.stalk)} * pow(max(1.0 - pow(behind, ${f(hull.tapers[0])}), 0.0), ${f(hull.tapers[1])});
   return select(tapered, blunt, x > ${f(hull.widest)});
 }
 

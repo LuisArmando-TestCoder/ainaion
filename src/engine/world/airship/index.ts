@@ -4,6 +4,8 @@ export * from './airship-frame.ts';
 export * from './airship-pieces.ts';
 export * from './airship-halls.ts';
 export * from './airship-plan.ts';
+export * from './airship-wings.ts';
 export * from './airship-ground.ts';
 export * from './airship-shade.ts';
+export * from './airship-mist.ts';
 export * from './airship-moorings.ts';

@@ -39,14 +39,14 @@ export function grid(brush: Brush, [across, down]: readonly [number, number], at
   for (let row = 0; row < down; row++) for (let column = 0; column < across; column++) face(brush, [rows[row]![column]!, rows[row]![column + 1]!, rows[row + 1]![column + 1]!, rows[row + 1]![column]!]);
 }
 
-export function smoothGrid(brush: Brush, cells: readonly [number, number], place: (u: number, v: number) => Vec3, on: (u: number, v: number) => readonly [number, number], outward: (at: Vec3) => Vec3): void {
+export function smoothGrid(brush: Brush, cells: readonly [number, number], place: (u: number, v: number) => Vec3, on: (u: number, v: number) => readonly [number, number], outward: (at: Vec3, u: number, v: number) => Vec3): void {
   const step = 1e-3;
   grid(brush, cells, (u, v) => {
     const at = place(u, v);
     const across = sub(place(Math.min(1, u + step), v), place(Math.max(0, u - step), v));
     const down = sub(place(u, Math.min(1, v + step)), place(u, Math.max(0, v - step)));
     const facing = cross(across, down);
-    const out = outward(at);
+    const out = outward(at, u, v);
     const normal = length(facing) < 1e-12 ? normalize(out) : normalize(facing);
     return { at, normal: dot(normal, out) < 0 ? scale(normal, -1) : normal, on: on(u, v) };
   });
