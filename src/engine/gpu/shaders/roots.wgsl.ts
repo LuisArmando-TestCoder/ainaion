@@ -436,8 +436,9 @@ fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinK
   let ground = caveGroundAt(local, smoothed, pixel, knows.overWater, mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
   let beyondMouth = mix(daylight, deepLit(local, ground.n, open, knows.seen), deepShare(local));
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
-  let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossSparse(mossRound(p, smoothed), farShare(local)), day, open);
-  let grown = withMeadow(wall.color, ground, wall, 0.0, day, open);
+  let grass = grassShare(smoothed.y, knows.overWater, 1.0);
+  let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossBesideGrass(mossSparse(mossRound(p, smoothed), farShare(local)), grass), day, open);
+  let grown = withMeadow(wall.color, ground, wall, 0.0, day, open, grass);
   let lush = turfAt(local, 0.8, 0.2 + 0.8 * ground.cushion) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
   return CarvedWall(mix(grown, lush * day * (0.45 + 0.55 * open), green * ground.moss), ground);
 }
@@ -566,10 +567,11 @@ fn lawnLitFrom(local: vec3f) -> vec3f {
 export const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
 const glowOf = (lit: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(${lit}, 1.0))`;
 const MOSS_OVER = (p: string): string => `mossRound(${p}, vec3f(0.0, 1.0, 0.0)).baked.g`;
+const onGrass = (light: string): string => glowOf(`lightOnGrass(vec3f(${light}), 1.0).g`);
 
 export const CAVE_GRASS_LIGHT: GrassLight = {
   from: MIST_FROM,
-  glow: glowOf(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / ${f(CAVE_MEADOW.shades)}, sownShare(tuft.at.z))`),
+  glow: onGrass(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / ${f(CAVE_MEADOW.shades)}, sownShare(tuft.at.z))`),
   day: 'dayUnderground(fract(tuft.own.z))',
   painting: '',
   painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow) * (1.0 + in.sheen)`,
@@ -577,7 +579,7 @@ export const CAVE_GRASS_LIGHT: GrassLight = {
 
 export const JUNGLE_GRASS_LIGHT: GrassLight = {
   from: 'lawnLitFrom(tuft.at.xyz)',
-  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0, UNSHADED) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
+  glow: `${onGrass(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0, UNSHADED) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
   day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y) * (1.0 - farShare(tuft.at.xyz))`,
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
   painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,

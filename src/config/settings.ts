@@ -70,6 +70,7 @@ import {
   CAVE_LAWN,
   CAVE_PATCHES,
   CAVE_ROCK_LOOK,
+  MOSS_OFF_GRASS,
 } from '../engine/gpu/shaders/cave-wall.wgsl.ts';
 import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
@@ -2005,6 +2006,7 @@ export const SETTINGS = {
     MEDUSA_SWIRL,
     MEDUSA_TOWER,
     MOSS_IN,
+    MOSS_OFF_GRASS,
     MOUTH_LOOK,
     MOUTH_SEEN,
     NEWT,

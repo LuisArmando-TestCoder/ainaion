@@ -14,9 +14,10 @@ import { gradientNoise3 } from '../../world/noise.ts';
 import { isBareInTemple } from '../../world/roots/far-temple.ts';
 import { CAVE_RIVER, isUnder, LAKE_BERTH, lakeBerthAt, lakeBerthOut, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
+import { evenCover } from '../strewn/even-cover.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000, plotMetres: 7 } as const;
+export const ROOT_TUFTS = { perSquare: 11.4, levelFrom: 0.5, keepsFromRooms: 1.6, keepsFromStones: 0.25, seed: 41, most: 14000, plotMetres: 7 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
@@ -71,17 +72,13 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
   const dice = diceOf(seed, first);
   const rows: Float32Array[] = [];
   for (let at = first; at < first + count; at += 3) {
-    const square = lawnUnder(lawn, at);
-    if (square === 0) continue;
+    if (lawnUnder(lawn, at) === 0) continue;
     const [a, b, c] = [triangles[at]! * 3, triangles[at + 1]! * 3, triangles[at + 2]! * 3];
     const spotAt = (corner: number): Spot => [corners[corner]!, corners[corner + 1]!, corners[corner + 2]!];
     const slope = packedSlope(slopeOf(spotAt(a), spotAt(b), spotAt(c)));
-    const wanted = Math.floor(square * perSquare + dice());
-    for (let tuft = 0; tuft < wanted; tuft++) {
-      const [u, v] = [Math.sqrt(dice()), dice()];
-      const [one, other, third] = [1 - u, u * (1 - v), u * v];
+    for (const { shares: [one, other, third], rank } of evenCover([spotAt(a), spotAt(b), spotAt(c)], { perSquare, seed })) {
       const place = (axis: number): number => corners[a + axis]! * one + corners[b + axis]! * other + corners[c + axis]! * third;
-      const row = Float32Array.of(place(0), place(1), place(2), slope, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice());
+      const row = Float32Array.of(place(0), place(1), place(2), slope, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), rank);
       const isOnTop = row[1]! > GORGE.rim - GORGE.lip;
       const bunch = isOnTop ? tussockAt(row[0]!, row[2]!) : undefined;
       if (bunch) row[4]! *= bunch.taller;

@@ -126,11 +126,19 @@ function isLevelIn(faces: readonly Spot[]): boolean {
   return middle[1] > up && faces.every((face) => dot(normalize(face), middle) > bends);
 }
 
-function settleLevelRuns(vertices: ArrayBuffer, triangles: Uint32Array, tiles: readonly RootTile[]): void {
+function settledUnderLawns(vertices: ArrayBuffer, lawn: Lawn, tiles: readonly RootTile[]): RootTile[] {
+  const { triangles } = lawn;
   const shares = new Uint8Array(vertices);
-  for (const { first, count } of tiles.flatMap(({ runs }) => runs).filter(({ isLevel }) => isLevel)) {
-    for (const corner of triangles.subarray(first, first + count)) shares[corner * ROOT_VERTEX_BYTES + YIELDS_AT] = 0;
+  const yieldPlace = (corner: number): number => corner * ROOT_VERTEX_BYTES + YIELDS_AT;
+  const settle = (first: number, count: number): void => {
+    for (const corner of triangles.subarray(first, first + count)) shares[yieldPlace(corner)] = 0;
+  };
+  for (const { runs } of tiles) for (const { first, count, isLevel } of runs) {
+    if (isLevel) settle(first, count);
+    else for (let at = first; at < first + count; at += 3) if (lawnUnder(lawn, at) > 0) settle(at, 3);
   }
+  const isStill = ({ first, count }: StoneRun): boolean => triangles.subarray(first, first + count).every((corner) => shares[yieldPlace(corner)] === 0);
+  return tiles.map((tile) => ({ ...tile, runs: tile.runs.map((run) => ({ ...run, isLevel: isStill(run) })) }));
 }
 
 function runsOf(group: readonly number[], first: number, placeOf: (at: number) => Spot): { readonly ordered: readonly number[]; readonly runs: readonly StoneRun[] } {
@@ -195,8 +203,8 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const dress = { sightOf: caveSight(shape.stone), yieldsAt: skinYields(shape.plan, windows) };
   const vertices = yield* dressedPatiently(shape, solid, { ...dress, wrought: [grownUntil, grassUntil] });
   const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms, clue: clueOnRoot(shape.plan).at, grassUntil };
-  const { sorted, tiles } = tiled(solid, (at) => lawnUnder(green, at));
-  settleLevelRuns(vertices, sorted, tiles);
+  const { sorted, tiles: cut } = tiled(solid, (at) => lawnUnder(green, at));
+  const tiles = settledUnderLawns(vertices, { ...green, triangles: sorted }, cut);
   yield;
   const distant = yield* skinAfarPatiently(shape);
   const far = tiled(distant, () => 0);

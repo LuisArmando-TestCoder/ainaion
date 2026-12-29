@@ -70,11 +70,13 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
     let grown = mossRound(in.local, smoothed);
     light = WallLight(mix(grown.baked, light.baked, sown), mix(grown.toLight, light.toLight, sown), mix(grown.moss, light.moss, sown));
   }
+  let grass = grassShare(smoothed.y, overPool(in.local), sownWith * (1.0 - white));
+  light = mossBesideGrass(light, grass);
   let day = in.light.a * in.light.a * cave.day.rgb * dayFacing(at.n);
   let wall = wallLit(at, in.local, smoothed, away / max(metres, 1e-3), depth, own, light, day, open);
   let spill = whiteReach(in.local.z - cave.gallery.z) * smoothstep(0.0, 0.25, square);
   let clean = ${vec3([...L.white])} * (${f(L.whiteLight)} * spill * (0.45 + 0.55 * open) + brightnessOf(wall.baked) * 0.4);
   let color = mix(wall.color + wall.stone * spill * (0.4 + 0.6 * open) * ${f(L.spill)}, clean, white);
-  return vec4f(withMeadow(color, at, wall, depth, day, open), 1.0);
+  return vec4f(withMeadow(color, at, wall, depth, day, open, grass), 1.0);
 }
 `;

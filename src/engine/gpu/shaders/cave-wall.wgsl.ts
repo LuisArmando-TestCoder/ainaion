@@ -5,7 +5,7 @@ import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
 import { PLATEAU_LAWN } from '../../world/planets/voluna.ts';
 import { linearOf } from '../../world/colour.ts';
 import { CAVE_INK_WGSL, CAVE_LIGHT } from './cave-light.wgsl.ts';
-import { CAVE_GROUND_WGSL, MATERIALS } from '../../techniques/index.ts';
+import { CAVE_GROUND_WGSL, MATERIALS, type OffGrassRules, offGrassWgsl } from '../../techniques/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const CAVE_ROCK_LOOK = {
@@ -34,6 +34,9 @@ export const CAVE_LAWN = { moss: [0.024, 0.08, 0.042], glow: [0.42, 1.25, 0.82],
 const L = CAVE_ROCK_LOOK;
 const P = CAVE_PATCHES;
 const FIRST = CHAMBERS[0]!;
+const [EVEN_RED, EVEN_GREEN, EVEN_BLUE] = lightOf(FIRST);
+
+export const MOSS_OFF_GRASS = { levelFrom: CAVE_MEADOW.levelFrom, levelOver: 0.14, dry: [0.02, 0.18], even: [EVEN_RED * 0.1, EVEN_GREEN * 0.1, EVEN_BLUE * 0.1], pools: 0.08 } as const satisfies OffGrassRules;
 
 export const FIRST_CAVE_WGSL = `
 const FIRST_INKS = array<vec3f, 4>(${[...FIRST.inks, FIRST.neon].map((hex) => vec3(linearOf(hex))).join(', ')});
@@ -45,7 +48,7 @@ ${CAVE_INK_WGSL}
 `;
 
 export const MOSS_ROUND_WGSL = `
-struct WallLight {
+${offGrassWgsl(MOSS_OFF_GRASS)}struct WallLight {
   baked: vec3f,
   toLight: vec3f,
   moss: f32,
@@ -71,6 +74,10 @@ fn mossRound(p: vec3f, n: vec3f) -> WallLight {
     out.toLight += toPatch * light / max(metres, 1e-3);
   }
   return out;
+}
+
+fn mossBesideGrass(round: WallLight, grass: f32) -> WallLight {
+  return WallLight(lightOnGrass(round.baked, grass), round.toLight, glowOffGrass(round.moss, grass));
 }
 
 fn sownShare(z: f32) -> f32 {
@@ -122,14 +129,14 @@ fn wallLit(ground: CaveGround, p: vec3f, smoothed: vec3f, view: vec3f, depth: f3
   return Wall(mix(color, hot * ${f(L.mossGain)} * lush * furred * breath * (0.22 + 0.98 * core * core) * (1.0 - 0.45 * isOwn), moss), stone, baked, moss);
 }
 
-fn withMeadow(color: vec3f, ground: CaveGround, wall: Wall, depth: f32, day: vec3f, open: f32) -> vec3f {
+fn withMeadow(color: vec3f, ground: CaveGround, wall: Wall, depth: f32, day: vec3f, open: f32, grass: f32) -> vec3f {
   let sown = 1.0 - smoothstep(${f(CAVE_MEADOW.thinsFrom)}, ${f(CAVE_MEADOW.goneAt)}, depth + (ground.tone - 0.7) * 0.35);
   let climbs = smoothstep(${f(L.meadow.from)}, ${f(L.meadow.to)}, ground.n.y + (ground.tone - 0.7) * 1.6 + (ground.cushion - 0.5) * 0.3);
   let green = mix(${vec3([...CAVE_LAWN.moss])}, ${vec3([...PLATEAU_LAWN.ground])}, ground.cushion) * (0.45 + 0.9 * ground.cushion);
-  let turf = mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * ground.moss) * (1.0 - ${f(L.hollowed)} * ground.hollow);
+  let turf = mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * max(ground.moss, grass)) * (1.0 - ${f(L.hollowed)} * ground.hollow);
   let brightest = max(max(wall.baked.r, wall.baked.g), wall.baked.b);
   let light = day * ${f(L.meadow.day)} + ${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit * 0.5)} * brightest) * (0.4 + 0.6 * open);
-  return mix(color, turf * light, sown * climbs * (1.0 - wall.moss) * ${f(L.meadow.share)});
+  return mix(color, turf * light, sown * max(climbs, grass) * (1.0 - wall.moss) * ${f(L.meadow.share)});
 }
 `;
 

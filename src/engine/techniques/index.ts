@@ -25,3 +25,4 @@ export * from './written-lines.wgsl.ts';
 export * from './wood-fibre.wgsl.ts';
 export * from './fine-skin.wgsl.ts';
 export * from './over-water.wgsl.ts';
+export * from './off-grass.wgsl.ts';
