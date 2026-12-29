@@ -1,5 +1,6 @@
 /** @central How a view of the planet becomes concept art. Each look repaints the same picture the way a hand would: oil in strokes that keep the edges, watercolour that pools at them on rough paper, ink with a wash, a print in four flat inks, a pencil sheet with hatching. `plain` hangs a picture as it is. The four inks of a work are its paper, its line, its light and its accent. */
 import { WORK_PICTURE_SIZE } from './gallery-work.wgsl.ts';
+import { PAINTED_NOISE_WGSL } from './painted-noise.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
@@ -22,20 +23,7 @@ struct Paint {
 @group(0) @binding(1) var view: texture_2d<f32>;
 @group(0) @binding(2) var viewSampler: sampler;
 ${COVER_WGSL}
-fn hashed(p: vec2f) -> f32 {
-  let q = vec2u(vec2i(floor(p)) + 4096);
-  var h = q.x * 374761393u + q.y * 668265263u + u32(paint.look.y) * 1274126177u;
-  h = (h ^ (h >> 13u)) * 1274126177u;
-  return f32((h ^ (h >> 16u)) & 0xffffffu) / 16777215.0;
-}
-
-fn smoothNoise(p: vec2f) -> f32 {
-  let cell = floor(p);
-  let t = fract(p);
-  let s = t * t * (3.0 - 2.0 * t);
-  return mix(mix(hashed(cell), hashed(cell + vec2f(1.0, 0.0)), s.x), mix(hashed(cell + vec2f(0.0, 1.0)), hashed(cell + vec2f(1.0)), s.x), s.y);
-}
-
+${PAINTED_NOISE_WGSL}
 fn layered(p: vec2f) -> f32 {
   return 0.55 * smoothNoise(p) + 0.29 * smoothNoise(p * 2.03 + 7.0) + 0.16 * smoothNoise(p * 4.1 + 3.0);
 }

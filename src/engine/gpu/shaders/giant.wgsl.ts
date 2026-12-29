@@ -1,7 +1,7 @@
 /** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
+import { BONE_BLEND_WGSL, DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
@@ -36,6 +36,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${DUAL_QUATERNION_WGSL}
+${BONE_BLEND_WGSL}
 
 struct GiantDraw {
   giant: f32,
@@ -68,20 +69,6 @@ struct SkinOut {
   @location(3) rest: vec3f,
   @location(4) shade: f32,
   @location(5) @interpolate(flat) which: u32,
-}
-
-fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
-  let pivot = bones[first + joints.x].real;
-  var real = vec4f(0.0);
-  var dual = vec4f(0.0);
-  for (var k = 0u; k < 4u; k++) {
-    let bone = bones[first + joints[k]];
-    let weight = weights[k] * select(1.0, -1.0, dot(bone.real, pivot) < 0.0);
-    real += bone.real * weight;
-    dual += bone.dual * weight;
-  }
-  let size = length(real);
-  return DualQuaternion(real / size, dual / size);
 }
 
 @vertex

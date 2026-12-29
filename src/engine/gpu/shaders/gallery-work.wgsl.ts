@@ -1,4 +1,5 @@
 /** @central The works this world paints for its own gallery. Each style is one small painter that turns a place on the canvas and a seed into colour: things seen on the walk here, drawn with very little. A picture file can hang in place of any of them. */
+import { PAINTED_NOISE_WGSL } from './painted-noise.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 
 export const WORK_STYLES = ['ringed planet', 'dunes', 'aurora', 'maze', 'jelly', 'ridges', 'orbits', 'moss', 'bands', 'drops', 'tree', 'square'] as const;
@@ -17,20 +18,7 @@ struct Paint {
 }
 @group(0) @binding(0) var<uniform> paint: Paint;
 ${COVER_WGSL}
-fn hashed(p: vec2f) -> f32 {
-  let q = vec2u(vec2i(floor(p)) + 4096);
-  var h = q.x * 374761393u + q.y * 668265263u + u32(paint.look.y) * 1274126177u;
-  h = (h ^ (h >> 13u)) * 1274126177u;
-  return f32((h ^ (h >> 16u)) & 0xffffffu) / 16777215.0;
-}
-
-fn smoothNoise(p: vec2f) -> f32 {
-  let cell = floor(p);
-  let t = fract(p);
-  let s = t * t * (3.0 - 2.0 * t);
-  return mix(mix(hashed(cell), hashed(cell + vec2f(1.0, 0.0)), s.x), mix(hashed(cell + vec2f(0.0, 1.0)), hashed(cell + vec2f(1.0)), s.x), s.y);
-}
-
+${PAINTED_NOISE_WGSL}
 fn layered(p: vec2f) -> f32 {
   return 0.52 * smoothNoise(p) + 0.26 * smoothNoise(p * 2.03 + 7.0) + 0.13 * smoothNoise(p * 4.1 + 3.0) + 0.07 * smoothNoise(p * 8.3);
 }

@@ -1,10 +1,12 @@
 import { SAND } from '../../world/sand-params.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { COVER_WGSL } from './screen.wgsl.ts';
 
 export const SAND_BED_FORMAT: GPUTextureFormat = 'r16float';
 
 export const SAND_STEP_WGSL = `
+${COVER_WGSL}
 ${WORLD_WGSL}
 ${SAND_WGSL}
 
@@ -32,12 +34,6 @@ const DEEPEST = ${SAND.deepest.toFixed(3)};
 const HIGHEST = ${SAND.highest.toFixed(3)};
 const WIND_ACROSS = ${SAND.windAcross.toFixed(3)};
 const STAMP_REACH_SQUARED = ${(SAND.stampReach ** 2).toFixed(4)};
-
-@vertex
-fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
-  let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
-  return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
-}
 
 fn wrapped(cell: vec2i) -> vec2i {
   return ((cell % SAND_SIZE) + SAND_SIZE) % SAND_SIZE;

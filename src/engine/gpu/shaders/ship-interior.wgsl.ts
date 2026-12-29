@@ -4,6 +4,7 @@ import { DECK } from '../../world/ship-deck.ts';
 import { INTERIOR_BLOCKERS, INTERIOR_LAMPS, INTERIOR_MOVERS, INTERIOR_PAINTS, type InteriorLook, PASSAGE } from '../../world/ship-interior.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
+import { COVER_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const INTERIOR_LOOK = { lampLight: 1.5, faintest: 0.028, throughHatch: 2.6, shine: 0.9, bounce: 0.1, sunShare: 0.8, skyShare: 0.55, hatchLight: 0.9, screenLight: 1.7, headLight: 0.8, bevel: 0.007, edgeGlow: 5, behindPassage: 0.01, screenShine: 0.12 } as const;
@@ -514,13 +515,7 @@ fn insideFragment(in: InsideOut) -> @location(0) vec4f {
 
 export const INTERIOR_LAY_WGSL = `
 @group(0) @binding(0) var seen: texture_2d<f32>;
-
-@vertex
-fn coverVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
-  let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
-  return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
-}
-
+${COVER_WGSL}
 @group(0) @binding(1) var<uniform> shown: vec4f;
 
 @fragment

@@ -3,6 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { CAVE_LIGHT } from './cave-light.wgsl.ts';
 import { CAVE_ROCK_LOOK, CAVE_STONE_WGSL, FIRST_CAVE_WGSL } from './cave-wall.wgsl.ts';
+import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { CANYON_STONE_WGSL, ROCK_LOOK, ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
@@ -20,6 +21,7 @@ ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${SCATTER_HELPERS_WGSL}
+${BULGED_WGSL}
 ${CANYON_STONE_WGSL}
 @group(1) @binding(0) var<storage, read> mouths: array<RockInstance>;
 @group(1) @binding(1) var grain: texture_3d<f32>;
@@ -65,8 +67,8 @@ fn mouthFragment(in: MouthOut) -> @location(0) vec4f {
     slope[axis] = (roughAt(there, close) - inner) * max(deep, ${f(MOUTH_LOOK.grain)}) * ${f(CAVE_ROCK_LOOK.relief * 0.1)} / e;
   }
   let turnedSlope = rockTurned(mouths[0], slope);
-  let bulged = rockBulge(in.world, smoothed, canyon.relief * ${f(ROCK_LOOK.relief)} * near * (1.0 - deep));
-  let n = normalize(bulged + turnedSlope - smoothed * dot(turnedSlope, smoothed));
+  let leaning = bulged(in.world, smoothed, canyon.relief * ${f(ROCK_LOOK.relief)} * near * (1.0 - deep));
+  let n = normalize(leaning + turnedSlope - smoothed * dot(turnedSlope, smoothed));
   let day = in.light.a * in.light.a;
   let stone = canyon.paint * (0.86 + 0.14 * smoothstep(-0.6, 0.4, canyon.relief));
   let own = stoneAt(in.local, inner, away);

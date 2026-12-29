@@ -1,5 +1,5 @@
 /** @central The water of the rift's stream and of the river in the far caves. Its ripples are those of every running water, the walls stand in it as in the salt lake and the rivers, and where nothing is mirrored it takes the light of the mist. It is dark and clear like water under trees: the bed shows by the shore and is lost in the deep. */
-import { MATERIALS_WGSL, RUNNING_WATER_WGSL } from '../../techniques/index.ts';
+import { MATERIALS_WGSL, RUNNING_WATER_WGSL, WATER_NOISE_WGSL } from '../../techniques/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
@@ -34,9 +34,7 @@ ${MATERIALS_WGSL}
 @group(1) @binding(2) var lutSampler: sampler;
 ${mirroredRayWgsl('frame.mirror.y')}
 
-fn noise(p: vec3f) -> f32 {
-  return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
-}
+${WATER_NOISE_WGSL}
 ${RUNNING_WATER_WGSL}
 
 struct StreamOut {

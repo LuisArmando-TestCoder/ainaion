@@ -61,3 +61,19 @@ fn skinned(in: VertexIn) -> Skinned {
 }
 `;
 }
+
+export const BONE_BLEND_WGSL = `
+fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
+  let pivot = bones[first + joints.x].real;
+  var real = vec4f(0.0);
+  var dual = vec4f(0.0);
+  for (var k = 0u; k < 4u; k++) {
+    let bone = bones[first + joints[k]];
+    let weight = weights[k] * select(1.0, -1.0, dot(bone.real, pivot) < 0.0);
+    real += bone.real * weight;
+    dual += bone.dual * weight;
+  }
+  let size = length(real);
+  return DualQuaternion(real / size, dual / size);
+}
+`;

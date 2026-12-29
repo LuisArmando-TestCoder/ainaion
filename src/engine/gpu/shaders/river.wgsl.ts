@@ -1,5 +1,5 @@
 /** @central The water of a river, running toward the next point of its net. Its ripples are those of techniques/running-water.wgsl.ts. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Beside the lens the banks stand in the water: the picture that a salt lake mirrors is made at the height of the nearest reach, and water lying near that height looks its own mirrored ray up in it. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
-import { RUNNING_WATER_WGSL, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
+import { RUNNING_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { RIVER_LAND } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -38,9 +38,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 
-fn noise(p: vec3f) -> f32 {
-  return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
-}
+${WATER_NOISE_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 ${RUNNING_WATER_WGSL}

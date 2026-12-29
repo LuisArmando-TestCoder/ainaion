@@ -1,7 +1,7 @@
 /** @central The Wendigo's skin: bones as dual quaternions, one run per copy so it can stand on both sides of a portal, its own colour and relief textures, and brea that still clings to it while it rises. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
+import { BONE_BLEND_WGSL, DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
@@ -18,6 +18,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${DUAL_QUATERNION_WGSL}
+${BONE_BLEND_WGSL}
 
 struct Copy {
   clip: vec4f,
@@ -45,20 +46,6 @@ struct SkinOut {
   @location(2) uv: vec2f,
   @location(3) rest: vec3f,
   @location(4) @interpolate(flat) which: u32,
-}
-
-fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
-  let pivot = bones[first + joints.x].real;
-  var real = vec4f(0.0);
-  var dual = vec4f(0.0);
-  for (var k = 0u; k < 4u; k++) {
-    let bone = bones[first + joints[k]];
-    let weight = weights[k] * select(1.0, -1.0, dot(bone.real, pivot) < 0.0);
-    real += bone.real * weight;
-    dual += bone.dual * weight;
-  }
-  let size = length(real);
-  return DualQuaternion(real / size, dual / size);
 }
 
 @vertex

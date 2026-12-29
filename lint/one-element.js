@@ -24,7 +24,7 @@ const ELEMENTS = {
   timber: { body: 'planned', home: ['timber', 'rowboat'], shares: ['WOOD_FIBRE_WGSL'], apart: [] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },
   rooms: { body: 'planned', home: ['rooms', 'hotel'], apart: ['gallery'] },
-  paintings: { body: 'surface', home: ['gallery-work', 'gallery-view'], apart: [] },
+  paintings: { body: 'surface', home: ['gallery-work', 'gallery-view'], shares: ['PAINTED_NOISE_WGSL'], apart: [] },
   whiteRoom: { body: 'picture', home: ['white-room', 'white-side'], apart: [] },
   writing: { body: 'surface', home: ['cave-writing', 'rooms', 'ship-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
   books: { body: 'planned', home: ['book', 'held-book'], apart: [] },

@@ -9,6 +9,12 @@ export const RUNNING_WATER = {
 
 const L = RUNNING_WATER;
 
+export const WATER_NOISE_WGSL = `
+fn noise(p: vec3f) -> f32 {
+  return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
+}
+`;
+
 export const RUNNING_WATER_WGSL = `
 fn ripplesAt(place: vec2f, carried: f32, turn: f32, seconds: f32) -> f32 {
   let run = place.y - carried;

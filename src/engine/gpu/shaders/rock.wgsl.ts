@@ -1,6 +1,7 @@
 /** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
+import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { MOSS_WGSL } from '../../techniques/index.ts';
@@ -89,16 +90,6 @@ fn canyonStone(world: vec3f, local: vec3f, rise: f32, up: vec3f, n: vec3f, near:
   return Stone(paint, (ledge * 0.9 + lamina * 0.8 + grit * 0.25 - joints * 1.1) * (1.0 - 0.8 * max(settled, blown)));
 }
 
-@diagnostic(off, derivative_uniformity)
-fn rockBulge(world: vec3f, n: vec3f, relief: f32) -> vec3f {
-  let across = dpdxFine(world);
-  let down = dpdyFine(world);
-  let r1 = cross(down, n);
-  let r2 = cross(n, across);
-  let area = dot(across, r1);
-  let slope = sign(area) * (dpdxFine(relief) * r1 + dpdyFine(relief) * r2);
-  return normalize(max(abs(area), 1e-9) * n - slope);
-}
 `;
 
 export function rockWgsl(plan: PlanetPlan): string {
@@ -109,6 +100,7 @@ ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${MOSS_WGSL}
+${BULGED_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${CANYON_STONE_WGSL}
 @group(1) @binding(0) var<storage, read> rocks: array<RockInstance>;
@@ -210,7 +202,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   } else {
     stone = canyonStone(in.world, in.local, in.rise, up, smoothed, near);
   }
-  let n = rockBulge(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near);
+  let n = bulged(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
