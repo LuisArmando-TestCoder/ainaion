@@ -26,7 +26,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   let share = vec2f(id.xy) / ${f(VALLEY_MIST.acrossFace - 1)} * 2.0 - 1.0;
   let up = normalize(FACE_NORMALS[id.z] + FACE_RIGHTS[id.z] * tan(share.x * QUARTER_TURN) + FACE_DOWNS[id.z] * tan(share.y * QUARTER_TURN));
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let east = eastOf(up);
   let north = cross(up, east);
   var sum = 0.0;
   var weights = 0.0;

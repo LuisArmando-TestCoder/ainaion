@@ -83,11 +83,7 @@ fn surfaceAlong(direction: vec3f) -> vec3f {
 
 fn broadNormal(p: vec3f) -> vec3f {
   let up = normalize(p);
-  var helper = vec3f(0.0, 1.0, 0.0);
-  if (abs(up.y) > 0.9) {
-    helper = vec3f(1.0, 0.0, 0.0);
-  }
-  let east = normalize(cross(helper, up));
+  let east = eastOf(up);
   let north = cross(up, east);
   let reach = ${f(biome.slopeSpan)} / PLANET_RADIUS;
   let across = surfaceAlong(normalize(up + east * reach)) - surfaceAlong(normalize(up - east * reach));

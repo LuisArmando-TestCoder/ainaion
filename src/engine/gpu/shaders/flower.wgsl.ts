@@ -289,9 +289,9 @@ struct SprayPoint {
 fn sprayPoint(place: vec4f, foot: vec3f, top: vec3f, up: vec3f, reach: f32, size: f32, look: f32, fullness: f32) -> SprayPoint {
   let isBranch = place.x >= ${f(SPRAY.blossoms)};
   let which = select(place.x, place.x - ${f(SPRAY.blossoms)}, isBranch);
-  let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (which + 1.0) + look * 78.233) * 43758.5453);
+  let chance = chancesOf(which, look);
   let turn = which * GOLDEN_ANGLE + look * 40.0;
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let east = eastOf(up);
   let outward = east * cos(turn) + cross(up, east) * sin(turn);
   let wide = sqrt(chance.x);
   let away = outward * wide + up * (${f(SPRAY.tall)} * (1.0 - wide * wide) * (0.35 + 0.65 * chance.y) - ${f(SPRAY.hangs)} * wide * chance.z);
@@ -336,7 +336,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let grown = nearWalker * nearCamera * offLens * select(1.0, 0.0, openedAt(root));
   let size = grown * (0.8 + 0.45 * flower.look.y) * (1.0 + EMBER_GROWTH * frame.ember.w);
   let height = flower.root.w * size * keptUnderGiant(press);
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let east = eastOf(up);
   let north = cross(up, east);
   let bend = leanInWind(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w, windWave(root, frame.camera.w)) + partFrom(frame.walker.xyz, root, up);
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
@@ -396,7 +396,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     let top = root + (up * level + bend * level * level) * height * shortening;
     let axis = normalize(up + bend * 2.0 * level);
     let wild = kind.heart.a;
-    let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (place.x + 1.0) + flower.look.y * 78.233) * 43758.5453);
+    let chance = chancesOf(place.x, flower.look.y);
     let angle = flower.ground.w + mix(share * 2.0 * PI, place.x * GOLDEN_ANGLE, spired) + wild * (chance.y - 0.5) * 1.5;
     let radial = normalize(tangentPart(east * cos(angle) + north * sin(angle), axis));
     let inner = layer * (1.0 - spired);

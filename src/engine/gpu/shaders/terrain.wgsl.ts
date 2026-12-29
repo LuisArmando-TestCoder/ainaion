@@ -313,7 +313,7 @@ const PRESS_FINE_BELOW = 0.012;
 const PRESS_COARSE_FROM = 0.016;
 
 fn pressField(p: vec3f, up: vec3f) -> PrintField {
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let east = eastOf(up);
   let north = cross(up, east);
   let rise = vec2f(giantPress(p + east * PRESS_TAP) - giantPress(p - east * PRESS_TAP), giantPress(p + north * PRESS_TAP) - giantPress(p - north * PRESS_TAP)) / (2.0 * PRESS_TAP);
   return PrintField(giantPress(p), east * rise.x + north * rise.y);

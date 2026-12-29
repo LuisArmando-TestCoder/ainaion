@@ -4,6 +4,7 @@ export * from './golden-mist.wgsl.ts';
 export * from './speed-blur.wgsl.ts';
 export * from './wing-vapour.wgsl.ts';
 export * from './falling-water.wgsl.ts';
+export * from './east-of.wgsl.ts';
 export * from './film.ts';
 export * from './flame-light.wgsl.ts';
 export * from './floating-lights.wgsl.ts';

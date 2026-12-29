@@ -46,4 +46,16 @@ ${WIND_WAVE_WGSL}
 fn windBend(speed: f32) -> f32 {
   return speed / (speed + WIND_FLATTENING);
 }
+
+struct Blown {
+  toward: vec3f,
+  bend: f32,
+}
+
+fn blownAt(foot: vec3f, up: vec3f, calmly: vec3f, stillest: f32) -> Blown {
+  let flow = windOver(foot);
+  let across = flow - up * dot(flow, up);
+  let speed = length(across);
+  return Blown(normalize(across + calmly * exp(-speed) + up * 1e-4), max(windBend(speed), stillest));
+}
 `;

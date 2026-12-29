@@ -32,10 +32,6 @@ struct LiquidOut {
 
 const CUBE = array<u32, 36>(0u, 1u, 3u, 0u, 3u, 2u, 4u, 6u, 7u, 4u, 7u, 5u, 0u, 4u, 5u, 0u, 5u, 1u, 2u, 3u, 7u, 2u, 7u, 6u, 0u, 2u, 6u, 0u, 6u, 4u, 1u, 5u, 7u, 1u, 7u, 3u);
 
-fn eastOf(up: vec3f) -> vec3f {
-  return normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
-}
-
 @vertex
 fn liquidVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) which: u32) -> LiquidOut {
   let blot = blots[which];

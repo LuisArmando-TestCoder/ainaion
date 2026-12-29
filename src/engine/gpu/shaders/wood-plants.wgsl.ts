@@ -139,14 +139,12 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   }
   let foot = plants[id.x].foot.xyz;
   let up = normalize(foot);
-  let flow = windOver(foot);
-  let across = flow - up * dot(flow, up);
-  let speed = length(across);
-  let toward = normalize(across + plants[id.x].ahead.xyz * exp(-speed) + up * 1e-4);
+  let blown = blownAt(foot, up, plants[id.x].ahead.xyz, ${f(P.stillest)});
+  let toward = blown.toward;
   let build = plants[id.x].build;
   let seconds = frame.camera.w;
   let wave = windWave(foot, seconds);
-  let strength = max(windBend(speed), ${f(P.stillest)}) * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
+  let strength = blown.bend * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
   let phase = plants[id.x].ahead.w * 40.0 + wave * 2.0;
   let swing = sin(seconds * build.z * 2.0 * PI + phase) + 0.4 * sin(seconds * build.z * 4.6 * PI + phase * 1.7);
   let bent = (toward * (1.0 + ${f(P.rocks)} * swing) + cross(up, toward) * 0.3 * swing) * strength * build.y;

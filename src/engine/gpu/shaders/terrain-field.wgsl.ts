@@ -1,4 +1,5 @@
 /** @central Where the ground lies, read on the GPU from the stored heights, and the shadow hills throw. A graphics card may be off by thousands of steps of its smallest number in `tan` and `atan`, which on a large planet is more than a metre, so tiles use EXACT_TURNS_WGSL. LONG_SHADOWS makes that shadow reach far and stay crisp while the sun is low, in the same number of steps. */
+import { EAST_OF_WGSL } from '../../techniques/index.ts';
 import { cubeSphereOf, FACES } from '../../world/cube-sphere.ts';
 import { isTiled, mostSplits, TILE_FLOATS, TILE_HEADER } from '../../world/ground-tiles.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -48,7 +49,7 @@ const HEIGHTS_PER_CHUNK: u32 = ${heightsPerChunk}u;
 const CHUNK_COUNT: u32 = ${chunkCount}u;
 const TERRAIN_TOP = ${shape.radius + shape.terrainCeiling}.0;
 const QUARTER_TURN = 0.78539816;
-
+${EAST_OF_WGSL}
 const FACE_NORMALS = array<vec3f, 6>(${FACES.map((f) => vector(f.normal)).join(', ')});
 const FACE_RIGHTS = array<vec3f, 6>(${FACES.map((f) => vector(f.right)).join(', ')});
 const FACE_DOWNS = array<vec3f, 6>(${FACES.map((f) => vector(f.down)).join(', ')});

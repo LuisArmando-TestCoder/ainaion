@@ -55,11 +55,7 @@ fn gardenSiteNear(flat: vec3f) -> GardenSite {
   if (any(within <= vec3f(GARDEN_WALL_MARGIN)) || any(within >= vec3f(1.0 - GARDEN_WALL_MARGIN))) {
     return site;
   }
-  var helper = vec3f(0.0, 1.0, 0.0);
-  if (abs(up.y) > 0.9) {
-    helper = vec3f(1.0, 0.0, 0.0);
-  }
-  let east = normalize(cross(helper, up));
+  let east = eastOf(up);
   let north = cross(up, east);
   let turn = gardenUnit(site.id) * ${f(Math.PI * 2)};
   site.east = east * cos(turn) + north * sin(turn);

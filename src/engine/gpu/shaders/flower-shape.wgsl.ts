@@ -70,9 +70,9 @@ fn petalOf(place: vec4f, kind: Wildflower, top: vec3f, axis: vec3f, spin: f32, s
   let ring = floor(place.x / across);
   let slot = place.x - ring * across;
   let shown = step(ring + 0.5, select(1.0, kind.tip.a, place.w > 0.0));
-  let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (place.x + 1.0) + seed * 78.233) * 43758.5453);
+  let chance = chancesOf(place.x, seed);
   let angle = spin + (slot + 0.5 * ring + 0.22 * (chance.x - 0.5)) / across * 2.0 * PI;
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(axis.y) > 0.9), axis));
+  let east = eastOf(axis);
   let radial = east * cos(angle) + cross(axis, east) * sin(angle);
   let side = cross(axis, radial);
   let lift = kind.form.x + 0.35 * ring + 0.25 * (chance.y - 0.5);
@@ -89,7 +89,7 @@ fn floretOf(place: vec4f, kind: Wildflower, top: vec3f, foot: vec3f, axis: vec3f
   let many = min(kind.shape.x, slots);
   let share = (place.x + 0.5) / many;
   let angle = place.x * GOLDEN_ANGLE + seed * 40.0;
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(axis.y) > 0.9), axis));
+  let east = eastOf(axis);
   let radial = east * cos(angle) + cross(axis, east) * sin(angle);
   let isSpike = kind.form.y == SPIKE;
   let dome = radial * sqrt(share) * kind.shape.z + axis * kind.form.x * kind.shape.z * (1.0 - share) * 0.7;
@@ -138,7 +138,7 @@ fn bloomPart(place: vec4f, kind: Wildflower, stand: Stand, eye: vec3f, stemWidth
   if (place.x == ${f(FLOWER_PART.heart)}) {
     let turn = place.z * 2.0 * PI;
     let slope = place.y * 0.5 * PI;
-    let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(axis.y) > 0.9), axis));
+    let east = eastOf(axis);
     let outward = (east * cos(turn) + cross(axis, east) * sin(turn)) * cos(slope) + axis * sin(slope) * 0.7;
     return Bloom(Leaf(stand.top + outward * kind.heart.a * kind.shape.y * stand.size, normalize(outward), 1.0), kind.petal.rgb, ${f(FLOWER_PART.heart)});
   }

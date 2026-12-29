@@ -13,8 +13,7 @@ struct Tangents {
 }
 
 fn tangentsOf(up: vec3f) -> Tangents {
-  let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9);
-  let east = normalize(cross(axis, up));
+  let east = eastOf(up);
   return Tangents(east, cross(up, east));
 }
 

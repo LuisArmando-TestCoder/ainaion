@@ -112,6 +112,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Patches conflicted in `tests/interlingua-words.txt`.** Several threads add words to the same list. Keep both sides. Check: `.gitattributes` merges it that way by itself with `git am -3`.
 - **Commits carried a personal address.** This repository is public. Set `git config user.name Claude` and `git config user.email noreply@anthropic.com` before the first commit. No check yet.
 - **A patch was handed over as clean, and the lint refused it.** The lint had run before the last rebase, and the new base had brought a new rule: every drawer asks `late-pipeline.ts` for `shaderOf`. A check counts only for the commit it ran on. Check: `npm run hand:over -- out.patch [base]` runs the types and the lint on the commit itself, and writes no patch if one fails.
+- **The desert pillars joined the shared solids, and only the tests with pillars in their name were run.** Two other tests read every set of solids, and they failed at the publisher. A change to a shared system is checked by the full suite before it is handed over. Check: `tests/solid-mesh.test.ts` and `tests/drawn-only-when-seen.test.ts` read the sand too.
 - **Two sessions could push the same work.** Only the Mac publishing thread pushes `master` and `live`. Every other thread hands it one `git format-patch` on the newest master, and names the commit it is based on.
 
 ## Pages and small things

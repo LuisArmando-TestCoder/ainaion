@@ -436,7 +436,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let level = min(f32(corner / 2u), SEGMENTS) / SEGMENTS;
   let tip = corner == u32(SEGMENTS) * 2u;
   let side = select(select(-0.5, 0.5, (corner & 1u) == 1u), 0.0, tip);
-  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let east = eastOf(up);
   let north = cross(up, east);
   let flow = tangentPart(${weather.air}, up);
   let toCamera = tangentPart(frame.camera.xyz - root, up);

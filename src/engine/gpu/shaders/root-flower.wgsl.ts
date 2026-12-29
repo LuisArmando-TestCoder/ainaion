@@ -1,4 +1,5 @@
 /** @central The little flowers of the rift and of the mouth of its caves. The first tufts of every plot of the lawn, ROOT_FLOWERS.share of them all, bear one each, so a flower stands in the grass, keeps its place and needs no sowing of its own. It has the shape, the thinning and the manners of the meadow flowers: it leans in the same wind, parts before the being, and glows only when a shaft of sun touches it among shade. Its light is that of the lawn round it. */
+import { EAST_OF_WGSL } from '../../techniques/index.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BOUQUETS } from '../../world/bouquets.ts';
 import { ROOT_FLOWERS } from '../../world/root-flowers.ts';
@@ -33,6 +34,7 @@ const rootFlowerWgsl = (lawn: string, { glow, day, ray, lit }: FlowerLight): str
 ${lawn}
 const PI = 3.14159265;
 ${flowerKindsWgsl(BOUQUETS.rift)}
+${EAST_OF_WGSL}
 ${FLOWER_SHAPE_WGSL}
 ${revealedWgsl(REVEALED)}
 struct FlowerOut {

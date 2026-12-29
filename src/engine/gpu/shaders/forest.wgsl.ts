@@ -125,15 +125,11 @@ fn stateOfTrees(@builtin(global_invocation_id) id: vec3u) {
   }
   let tree = trees[id.x];
   let up = normalize(tree.foot.xyz);
-  let flow = windOver(tree.foot.xyz);
-  let across = flow - up * dot(flow, up);
-  let speed = length(across);
-  let bend = max(windBend(speed), ${f(FOREST_WIND.stillest)});
-  let toward = normalize(across + tree.ahead.xyz * ${f(FOREST_WIND.turnsSlowlyBelow)} * exp(-speed) + up * 1e-4);
+  let blown = blownAt(tree.foot.xyz, up, tree.ahead.xyz * ${f(FOREST_WIND.turnsSlowlyBelow)}, ${f(FOREST_WIND.stillest)});
   let top = TALL[u32(tree.look.z)] * tree.foot.w;
   let low = groundVisibility(tree.foot.xyz + up * 1.0, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(tree.foot.xyz + up * top, frame.sun.xyz, SHADOW_STEPS_FAR);
-  states[id.x] = TreeState(vec4f(toward, bend), vec4f(low, high, 1.0 / top, 0.0));
+  states[id.x] = TreeState(vec4f(blown.toward, blown.bend), vec4f(low, high, 1.0 / top, 0.0));
 }
 `;
 }

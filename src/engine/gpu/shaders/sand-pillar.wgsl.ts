@@ -32,10 +32,6 @@ ${solidScatterWgsl(layout, SAND_SOLIDS, LANDMARK_GROUND.aboveSea)}
 const PROBE = 0.6;
 const SAND_RULES = ${FLORA_BIOMES.indexOf('sand')}.0;
 
-fn chanceOf(seedUnit: f32, piece: u32) -> vec3f {
-  return fract(sin(vec3f(12.9898, 39.346, 73.156) * (f32(piece) + 1.0) + seedUnit * 78.233) * 43758.5453);
-}
-
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let site = solidCell(id.x);
@@ -87,7 +83,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   for (var fallen = 3u; fallen < 5u; fallen++) {
-    let chance = chanceOf(own, fallen);
+    let chance = chancesOf(f32(fallen), own);
     let toward = turn + f32(fallen) * 2.1 + chance.x * 2.0;
     let away = basis[0] * cos(toward) + basis[1] * sin(toward);
     let long = mix(${f(PILLARS.drumLengthMin)}, ${f(PILLARS.drumLengthMax)}, chance.y);
