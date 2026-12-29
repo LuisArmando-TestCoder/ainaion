@@ -102,6 +102,8 @@ import { traceWgsl } from '../src/engine/gpu/shaders/trace.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { raysOverLandWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
 import { airshipSilhouetteWgsl, BOAT_SILHOUETTE_WGSL, GIANT_SILHOUETTE_WGSL, GLIDER_SILHOUETTE_WGSL, GREAT_SHIP_SILHOUETTE_WGSL, SHIP_SILHOUETTE_WGSL, whaleSilhouetteWgsl } from '../src/engine/gpu/shaders/silhouettes.wgsl.ts';
+import { hullShell } from '../src/engine/world/hull-thrust.ts';
+import { hullAirWgsl, hullDustLookWgsl, hullDustWgsl, pickedColoursWgsl } from '../src/engine/gpu/shaders/hull-dust.wgsl.ts';
 import { whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts';
 import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
@@ -291,6 +293,10 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'airship silhouette': airshipSilhouetteWgsl(COMPARED.voluna.airship!.airshipOf(plan.seed)),
   'rays over land': raysOverLandWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'whale fluid': whaleFluidWgsl(),
+  'hull air': hullAirWgsl(),
+  'hull dust': hullDustWgsl(hullShell().length),
+  'picked colours': pickedColoursWgsl(),
+  'hull dust look': hullDustLookWgsl(),
   'whale nebula': whaleNebulaWgsl(plan),
   sanctuary: sanctuaryWgsl(plan),
   'ruin writing': ruinInkWgsl(plan),

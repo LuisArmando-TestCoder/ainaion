@@ -36,6 +36,7 @@ export const SAILING = {
   drags: 4,
   stillUnder: 0.01,
   leavesUnder: 0.75,
+  thrust: { hovers: 0.35, climbs: 0.65, settles: 0.12 },
 } as const;
 
 export type SailGoal = 'rise' | 'free' | 'settle';
@@ -47,6 +48,7 @@ export interface Aloft {
   readonly above: number;
   readonly lean: { readonly pitch: number; readonly roll: number };
   readonly isGrounded: boolean;
+  readonly isOverWater: boolean;
 }
 
 export interface SailingHull {
@@ -73,7 +75,7 @@ export interface SailAsk {
   readonly isManned: boolean;
 }
 
-export const LEAVING_WATER: Aloft = { goal: 'rise', climb: 0, share: 0, above: 0, lean: { pitch: 0, roll: 0 }, isGrounded: false };
+export const LEAVING_WATER: Aloft = { goal: 'rise', climb: 0, share: 0, above: 0, lean: { pitch: 0, roll: 0 }, isGrounded: false, isOverWater: true };
 
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const spotOf = ({ up, bow, port, radius }: SailingHull, [x, z]: HullSpot): Vec3 => normalize(add(scale(up, radius), add(scale(port, x), scale(bow, z))));
@@ -145,6 +147,13 @@ function wantedClimb(goal: SailGoal, { climbs }: SailAsk, updraft: number): numb
   return climbs * SAILING.climbs + (climbs < 0 ? 0 : updraft);
 }
 
+export function thrustOf({ goal, climb, isGrounded }: Aloft): number {
+  const { hovers, climbs, settles } = SAILING.thrust;
+  if (isGrounded) return 0;
+  const holds = goal === 'settle' ? settles : hovers;
+  return clamp(holds + (climbs * climb) / SAILING.climbs, settles, 1);
+}
+
 export interface Sailed {
   readonly aloft: Aloft | null;
   readonly radius: number;
@@ -171,5 +180,5 @@ export function stepAloft(aloft: Aloft, radius: number, around: AirBeneath, ask:
   if (mayTouch && next - water < touches) return { aloft: null, radius: water };
   const inTheAir = water === null ? 1 : smoothstep(0, leavesWaterOver, next - water);
   const share = clamp(inTheAir, aloft.share - seconds, aloft.share + seconds);
-  return { aloft: { goal, climb: next > moved ? Math.max(0, climb) : climb, share, above: next - floor, lean, isGrounded: !ask.isManned && water === null && next - floor < touches * 2 }, radius: next };
+  return { aloft: { goal, climb: next > moved ? Math.max(0, climb) : climb, share, above: next - floor, lean, isOverWater: water !== null, isGrounded: !ask.isManned && water === null && next - floor < touches * 2 }, radius: next };
 }

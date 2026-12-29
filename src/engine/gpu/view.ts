@@ -14,6 +14,7 @@ import type { LevelShown } from '../life/giant/levels.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { GlobeSide } from '../world/wormhole.ts';
 import type { SandBed } from '../world/sand-bed.ts';
+import type { HullThrust } from '../world/hull-thrust.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
 import type { NightwingsShown } from './nightwing-pass.ts';
 import type { CastingBody } from './casters.ts';
@@ -49,6 +50,7 @@ export interface FrameView {
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
   readonly boats: Float32Array;
+  readonly thrusts: readonly HullThrust[];
   readonly timber: TimberShown;
   readonly glider: Float32Array | undefined;
   readonly heldBook: Float32Array | undefined;

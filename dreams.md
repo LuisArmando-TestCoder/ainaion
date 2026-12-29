@@ -377,3 +377,11 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The caps of two posts lay in one plane where two bays meet.** The cap was wider than the room its railing claimed. What sticks out counts into the claim. Check: `no two faces of different looks lie in one plane` in `tests/airship.test.ts`.
 - **A test of the rail went on passing after it had stopped measuring.** It looked for boxes, the rail had become a run, and the largest of no numbers is minus infinity, so every distance was large enough. A test that searches for what it measures first asserts that it found something. Check: `the rail of the palace is as wide for a body as it is for the eye` in `tests/rail-hands.test.ts`.
 - **Normals would have turned inside out in the ship's mirrored frame.** The way from a picture to the surface lost its sign. `wear` asks which hand the frame has. No check yet: look at a groove, which must be dark on the side away from the light.
+
+## The light dust of the flying boat
+
+- **A flying boat looked like a mistake, until something visible held it up.** O asked for thrust that shows the flight is meant. Whatever breaks a rule of the world shows its cause: the lift of the hull (`thrustOf`) presses real air down, and the dust only shows that air. It costs nothing while no hull flies.
+- **The Navier-Stokes solver lived inside the whale.** A second body that stirs air would have been a second solver. It is now `box-fluid.wgsl.ts` and `box-fluid.ts`, and the whale and the hull only bring their own `push`. Check: `boxFluid` in `lint/one-technique.js` refuses a second one.
+- **`from` is a word WGSL keeps for itself,** and neither the types nor the lint know that. Read a new shader in a real browser before handing it over.
+- **The first jet hardly blew: the dust fell at 0.28 metres a second.** Pressure takes back most of a push that the grid cannot let through. Measure how fast the specks move before calling a force strong.
+- **A new lint rule was tried only on the files of the patch, and refused an old one.** A rule speaks about every file, so lint them all when a rule is new.

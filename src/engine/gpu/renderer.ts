@@ -69,6 +69,7 @@ import { createShipPass } from './ship-pass.ts';
 import { createShipSkin } from './ship-skin.ts';
 import { createGreatShipPass } from './great-ship-pass.ts';
 import { createShipInteriorPass } from './ship-interior-pass.ts';
+import { createHullDust } from './hull-dust-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createTracePass } from './trace-pass.ts';
 import { landBelow } from '../world/sun-rays.ts';
@@ -325,6 +326,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const interior = part('ship interior', () => createShipInteriorPass(device, world, planet));
   const plumes = part('plumes', () => createPlumePass(device, world, planet));
   const beyondPlumes = part('plumes', () => createPlumePass(device, onVoluna, ways.beyondRoots));
+  const hullDust = part('plumes', () => createHullDust(device, world));
   const traces = part('traces', () => createTracePass(device, world, planet));
   yield;
   const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet));
@@ -418,7 +420,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -534,6 +536,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed), isLandShown ? EVERYWHERE : IN_THE_HOTELS);
         const under = { seconds: view.seconds, sun: around.sun, eye: around.camera };
         if (surface) raysBeyond.cast(encoder, under, hasArrived);
+        if (runs('plumes')) hullDust.step(encoder, view);
         if (!isLandShown) return;
         sunRays.cast(encoder, under, hasArrived);
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);

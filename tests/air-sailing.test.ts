@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STILL, steerIntent } from '../src/app/steering.ts';
 import { cross, dot, length, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
-import { SAILING } from '../src/engine/physics/air-sailing.ts';
+import { LEAVING_WATER, SAILING, thrustOf } from '../src/engine/physics/air-sailing.ts';
 import { type Boating, createBoating, NO_ROWING, type OarCommands } from '../src/engine/physics/boating.ts';
 import { type FloatWorld, stillWorld } from '../src/engine/physics/floating.ts';
 import { type BoatState, hullPlaced, placedPoint } from '../src/engine/physics/rowboat.ts';
@@ -139,4 +139,10 @@ test('on water too narrow to gather way a boat may rise after as long as on a la
   const { simulation, row } = aboard(landRising((along) => (Math.abs(along) < 3.2 ? -1 : 1.5)));
   row(BOTH, SAILING.risesAfter + 0.5);
   assert.ok(simulation.turnWings(), 'the banks kept it from flying');
+});
+
+test('a hull that climbs throws more dust than one that hovers, and one on the ground none', () => {
+  const lifts = (climb: number): number => thrustOf({ ...LEAVING_WATER, goal: 'free', climb });
+  assert.ok(lifts(SAILING.climbs) > lifts(0) && lifts(0) > lifts(-SAILING.climbs));
+  assert.equal(thrustOf({ ...LEAVING_WATER, goal: 'settle', isGrounded: true }), 0);
 });

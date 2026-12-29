@@ -8,7 +8,8 @@ import type { HandsPose } from '../body/hands.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
 import { add, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { SAILING } from './air-sailing.ts';
+import { SAILING, thrustOf } from './air-sailing.ts';
+import type { HullThrust } from '../world/hull-thrust.ts';
 import type { KeptClear, Mooring } from '../world/moorings.ts';
 import { halfBeamAt, sheerAt, OAR, ROWBOAT } from '../world/rowboat.ts';
 import { type FloatWorld, stillWorld } from './floating.ts';
@@ -103,6 +104,7 @@ export interface Boating {
   readonly drift: (elapsed: number, seconds: number, windAt?: WindAt) => void;
   readonly layAgain: () => void;
   readonly nudge: (walker: Pick<WalkerState, 'position' | 'forward' | 'speed'>) => void;
+  readonly thrusts: () => readonly HullThrust[];
   readonly casting: (from: Vec3, elapsed: number) => readonly (readonly HullCapsule[])[];
   readonly pack: (elapsed: number, target: Float32Array) => Float32Array;
   readonly record: () => BoatsRecord;
@@ -426,6 +428,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       });
       return target;
     },
+    thrusts: () => boats.flatMap(({ aloft, radius }, boat) => (aloft === null ? [] : [{ boat, lift: thrustOf(aloft), surface: radius - aloft.above - (aloft.isOverWater ? 0 : ROWBOAT.draft) }])),
     record: () => ({ moved: boats.flatMap(({ up, bow, radius, aloft }, index) => (boats[index] === moored[index] ? [] : [{ index, up, bow, radius, isAloft: aloft !== null }])), aboard }),
     resume: (record) => {
       record.moved.filter(({ index }) => index in boats).forEach(({ index, up, bow, ...rest }) => {

@@ -29,6 +29,7 @@ export * from './temple.ts';
 export * from './temple-meadow.ts';
 export * from './temple-flowers.ts';
 export * from './hall-floor-things.ts';
+export * from './hull-thrust.ts';
 export * from './rowboat.ts';
 export * from './flying-lens-row.ts';
 export * from './glider.ts';
