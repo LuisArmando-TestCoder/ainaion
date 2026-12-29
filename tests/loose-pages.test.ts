@@ -32,23 +32,23 @@ test('every chapter has a sign of its own and lies at one place of its own', () 
 
 test('pages gathered without the book stay in the knitted signs however long they are read', () => {
   const out = ready();
-  out.simulation.book.gather('d');
+  out.simulation.book.gather('o');
   out.simulation.book.gather('u');
   assert.ok(!out.simulation.book.hasBook());
   assert.ok(out.simulation.turnReading());
   live(out, 10);
   assert.equal(out.simulation.book.stage(), 'reading');
   const { chapters, isBound, translated } = shownBy(out);
-  assert.deepEqual([[...chapters].sort(), isBound, translated], [['d', 'u'], false, 0]);
+  assert.deepEqual([[...chapters].sort(), isBound, translated], [['o', 'u'], false, 0]);
 });
 
 test('the book binds the pages gathered before it, opens at the newest and turns their signs into words', () => {
   const out = ready();
-  out.simulation.book.gather('d');
+  out.simulation.book.gather('o');
   out.simulation.book.gather('u');
   takeBook(out);
   assert.ok(out.simulation.book.hasBook());
-  assert.deepEqual([...shownBy(out).chapters].sort(), ['d', 'u']);
+  assert.deepEqual([...shownBy(out).chapters].sort(), ['o', 'u']);
   assert.equal(out.simulation.book.translated(), 0);
   out.simulation.turnReading();
   live(out, 3);
@@ -82,7 +82,7 @@ test('one page alone cannot be leafed through, two can, and the book tells the c
     live(out, 2);
     return isTurned;
   };
-  out.simulation.book.gather('d');
+  out.simulation.book.gather('o');
   assert.ok(!turnsOnce());
   out.simulation.book.gather('u');
   assert.ok(turnsOnce());
@@ -99,10 +99,10 @@ const HIP = { at: BESIDE, turn: [0, 0, 0, 1], size: 0.17 } as const;
 
 test('a page in reach flies to the one who calls it, is handed over once and is gone from the world', () => {
   const pages = createPageGathering();
-  pages.lay('d', GROUND);
+  pages.lay('o', GROUND);
   assert.equal(pages.near([PAGE_GATHERING.reach * 2, PLANET.radius, 0]), undefined);
-  assert.equal(pages.near(BESIDE), 'd');
-  pages.gather('d');
+  assert.equal(pages.near(BESIDE), 'o');
+  pages.gather('o');
   assert.ok(pages.isFlying());
   assert.equal(pages.near(BESIDE), undefined);
   const handed: string[] = [];
@@ -116,13 +116,13 @@ test('a page in reach flies to the one who calls it, is handed over once and is 
     before = now.at;
   }
   assert.ok(distanceBetween(before, HIP.at) < 0.1);
-  assert.deepEqual(handed, ['d']);
+  assert.deepEqual(handed, ['o']);
   assert.deepEqual(pages.lying(), []);
 });
 
 test('between two steps a page is shown on the way from one place to the next, never at two places in turn', () => {
   const pages = createPageGathering();
-  pages.lay('d', GROUND);
+  pages.lay('o', GROUND);
   const placeAt = (being: Vec3, blend: number): Vec3 => pages.shown(being, blend)[0]!.at;
   const beings = Array.from({ length: 90 }, (_, step): Vec3 => [-1.5 + step * 0.05, PLANET.radius + 1, 0.1]);
   let last: Vec3 | undefined;
@@ -135,14 +135,14 @@ test('between two steps a page is shown on the way from one place to the next, n
     last = end;
   };
   beings.forEach(watched);
-  pages.gather('d');
+  pages.gather('o');
   beings.forEach(watched);
 });
 
 test('a gathered page is drawn by the one who carries it from the very step it arrives', () => {
   const out = ready();
   const waits = shownBy(out);
-  out.simulation.book.gather('d');
+  out.simulation.book.gather('o');
   const { at, shown, scale: size } = shownBy(out);
   assert.equal(shown, 1);
   assert.ok(distanceBetween(at, waits.at) < 1e-9 && size === waits.scale);
@@ -151,12 +151,12 @@ test('a gathered page is drawn by the one who carries it from the very step it a
 
 test('a rewound life has its pages back where they were', () => {
   const pages = createPageGathering();
-  pages.lay('d', GROUND);
+  pages.lay('o', GROUND);
   const restore = pages.keep();
-  pages.gather('d');
+  pages.gather('o');
   pages.step(BESIDE, HIP, 2);
   restore();
-  assert.deepEqual(pages.lying().map(({ chapter }) => chapter), ['d']);
+  assert.deepEqual(pages.lying().map(({ chapter }) => chapter), ['o']);
 });
 
 test('a page is laid on free and level ground before the outlook, never in water or on a cliff', () => {
@@ -171,7 +171,7 @@ test('a page is laid on free and level ground before the outlook, never in water
 
 test('a page gives way to a body that walks through it, never touches it, and comes back to rest', () => {
   const pages = createPageGathering();
-  pages.lay('d', GROUND);
+  pages.lay('o', GROUND);
   const rest = pages.shown(GROUND, 1)[0]!.at;
   const apart = (being: Vec3): number => Math.hypot(...([0, 2] as const).map((axis) => pages.shown(being, 1)[0]!.at[axis]! - being[axis]!));
   let before = rest;
@@ -208,7 +208,7 @@ test('a page is laid only when someone comes near its place, one piece of work a
   const at = (place: Vec3) => (): Patient<Viewpoint | undefined> => (function* () { yield; return { at: place, toward: [1, 0, 0] as Vec3 }; })();
   const laying = createPageLaying({
     home: GROUND,
-    find: { ...find, grass: at(normalize(GROUND)), sand: at(GROUND), snow: at(far) },
+    find: { ...find, sierra: at(normalize(GROUND)), sand: at(GROUND), snow: at(far) },
     footingAt: () => ({ under: () => ({ radius: PLANET.radius }), waterRadius: 0 }),
     isLandOpen: (planet) => planet === 'terra',
     plantAround: function* (direction) {
@@ -226,5 +226,5 @@ test('a page is laid only when someone comes near its place, one piece of work a
   hurried(seeking);
   assert.deepEqual(planted, []);
   for (let work = laying.workWanted(GROUND); work; work = laying.workWanted(GROUND)) hurried(work);
-  assert.deepEqual([laid, laying.waiting().map(({ chapter }) => chapter)], [['d'], ['m']]);
+  assert.deepEqual([laid, laying.waiting().map(({ chapter }) => chapter)], [['o'], ['m']]);
 });

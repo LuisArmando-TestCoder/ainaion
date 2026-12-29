@@ -274,7 +274,7 @@ export function createBookCarrying(): BookCarrying {
       change({ taking: 0, found, placed: found.pose, open: found.open });
       return true;
     },
-    give: ({ isBound, sheet, chapters }) => change({ isOwned: isBound || chapters.length > 0, isBound, sheet, chapters, translated: Number(isBound) }),
+    give: ({ isBound, sheet, chapters }) => change({ isOwned: isBound || chapters.length > 0, isBound, sheet: Math.min(sheet, Math.max(0, heldSheets({ chapters, isBound }) - 1)), chapters, translated: Number(isBound) }),
     gather: (chapter) => {
       if (state.chapters.includes(chapter)) return;
       const chapters = [...state.chapters, chapter];

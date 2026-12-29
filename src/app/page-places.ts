@@ -18,19 +18,11 @@ export const PAGE_PLACES: Readonly<Record<string, FoundWay>> = {
   k: 'chalet',
   y: 'garden',
   z: 'golden-valley',
-  d: 'grass',
-  c: 'waterfall',
-  b: 'temple',
   x: 'peak',
   u: 'salt',
-  w: 'cave',
   e: 'misty-coast',
-  l: 'tree',
   o: 'sierra',
-  t: 'roots',
   m: 'snow',
-  v: 'jungle',
-  p: 'estuary',
 };
 
 const PLANET_NAMES = ['terra', 'voluna'] as const satisfies readonly PlanetName[];

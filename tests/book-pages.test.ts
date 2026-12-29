@@ -105,7 +105,7 @@ test('the knitted signs stand on the same pages and lines as the words they turn
 
 test('a book with some of the chapters opens each beside its own sign, and has no gap where others are missing', () => {
   const whole = pagesOf(BOOK_CHAPTERS);
-  for (const chapters of [['d'], ['i', 'p'], ['i', 'p', 'u', 'd'], BOOK_CHAPTERS.map(({ opensWith }) => opensWith)]) {
+  for (const chapters of [['o'], ['i', 'm'], ['i', 'm', 'u', 'o'], BOOK_CHAPTERS.map(({ opensWith }) => opensWith)]) {
     const pages = heldPages({ chapters, isBound: true });
     assert.equal(pages.length % 2, 0);
     assert.equal(new Set(pages).size, pages.length);
@@ -125,8 +125,12 @@ test('a page without the book is only the sheet that was found, and nothing hold
     const own = pagesOf([BOOK_CHAPTERS.find(({ opensWith }) => opensWith === chapter)!]);
     assert.deepEqual(heldPages({ chapters: [chapter], isBound: true }).map((page) => whole[page]), own);
   }
-  assert.equal(heldSheets({ chapters: ['d', 'u', 'i'], isBound: false }), 3);
+  assert.equal(heldSheets({ chapters: ['o', 'u', 'i'], isBound: false }), 3);
   assert.deepEqual([heldPages({ chapters: [], isBound: true }), pagesShown(2, 1, 0)], [[], []]);
+});
+
+test('the book holds the chapters O wrote and no others', () => {
+  assert.deepEqual([...CHAPTER_SIGNS].sort(), [...'aefghijkmnoqrsuxyz']);
 });
 
 test('which chapters a book holds survives the row of numbers it travels in', () => {

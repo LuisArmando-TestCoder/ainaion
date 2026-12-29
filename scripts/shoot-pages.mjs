@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, normalize, scale } from '../src/engine/math/vec3.ts';
 
-const [folder = 'dist/pages', chosen = 'grass,grass-behind,grass-flies,unfolded,in-hand,temple,temple-behind,signs,turning,words,leafed,lifted,carried,over,falling,back', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
+const [folder = 'dist/pages', chosen = 'garden,garden-behind,garden-flies,unfolded,in-hand,wood,wood-behind,signs,turning,words,leafed,lifted,carried,over,falling,back', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -68,9 +68,9 @@ const gather = async (chapter, name) => {
 await pass(0.5);
 const { lying, waiting } = (await state()).pages;
 console.log('near', lying.length, 'far', waiting.length);
-expect(lying.length + waiting.length === 13, `${lying.length + waiting.length} pages have a place on the first planet, not 13`);
+expect(lying.length + waiting.length === 10, `${lying.length + waiting.length} pages have a place on the first planet, not 10`);
 
-await gather('d', 'grass');
+await gather('y', 'garden');
 await press('KeyR', 2.8);
 await shoot('unfolded');
 expect((await help()) === 'shut', 'one page alone offers leaves to turn');
@@ -78,7 +78,7 @@ await press('ArrowRight', 2);
 expect((await state()).book.sheet === 0, 'one page alone could be leafed through');
 await press('KeyR', 1.7);
 await shoot('in-hand');
-await gather('b', 'temple');
+await gather('j', 'wood');
 
 const { up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
 const inCave = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
@@ -94,7 +94,7 @@ await shoot('turning');
 await pass(3.5);
 await shoot('words');
 expect((await state()).book.translated === 1, 'the signs did not turn into words');
-expect([...(await state()).book.chapters].sort().join('') === 'bd', 'the book holds other chapters than the gathered ones');
+expect([...(await state()).book.chapters].sort().join('') === 'jy', 'the book holds other chapters than the gathered ones');
 const { sheet } = (await state()).book;
 await press('ArrowRight', 2);
 expect((await state()).book.sheet === sheet + 1, 'the book could not be leafed through');
