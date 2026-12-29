@@ -3,6 +3,7 @@ import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { namesInAColumn } from './lint/names-in-a-column.js';
 import { noComments } from './lint/no-comments.js';
 import { drawsWhenSeen } from './lint/draws-when-seen.js';
+import { noPalms } from './lint/no-palms.js';
 import { noSnaps } from './lint/no-snaps.js';
 import { oneElement } from './lint/one-element.js';
 import { oneGrass } from './lint/one-grass.js';
@@ -63,7 +64,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'no-palms': noPalms } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -92,7 +93,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error' },
+    rules: { 'ainaion/one-technique': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error' },
   },
   {
     files: ['src/config/settings.ts'],

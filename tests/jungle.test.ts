@@ -5,9 +5,9 @@ import { growJungleTree } from '../src/engine/mesh/roots/jungle-trees.ts';
 import { JUNGLE_MATTER, JUNGLE_VERTEX_FLOATS, MATTER_STEP, type PlantBody } from '../src/engine/mesh/roots/plant-body.ts';
 import { JUNGLE_ROW_FLOATS, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
 import { apartBy } from '../src/engine/world/plant-spacing.ts';
-import { apartIn, clumpAt } from '../src/engine/world/placement-rules.ts';
+import { apartIn } from '../src/engine/world/placement-rules.ts';
 import { VOLUNA_BIOMES } from '../src/engine/world/planets/voluna.ts';
-import { type GiantKind, isGiant, JUNGLE, JUNGLE_KINDS, JUNGLE_LAND, JUNGLE_TREES, jungleShare, layTrunks, plainAt, planRoots, SALAR, saltShare, shapeRoots } from '../src/engine/world/index.ts';
+import { type GiantKind, isGiant, JUNGLE_KINDS, JUNGLE_LAND, JUNGLE_TREES, jungleShare, layTrunks, plainAt, planRoots, SALAR, saltShare, shapeRoots } from '../src/engine/world/index.ts';
 import { growLimbs } from '../src/engine/mesh/roots/tree-limbs.ts';
 import { trunkOf } from '../src/engine/mesh/roots/tree-trunk.ts';
 import { planTree } from '../src/engine/world/roots/jungle-trees.ts';
@@ -123,7 +123,7 @@ test('the salt lies level under its film', () => {
   }
 });
 
-test('no plant of the jungle grows through another, and those that grow in clumps stand as close as their rule lets them', () => {
+test('no plant of the jungle grows through another', () => {
   const apart = apartIn(VOLUNA_BIOMES.jungle!);
   const plants = jungle.runs.flatMap(({ kind, first, count }) => Array.from({ length: count }, (_, index) => {
     const at = (first + index) * JUNGLE_ROW_FLOATS;
@@ -131,21 +131,6 @@ test('no plant of the jungle grows through another, and those that grow in clump
   }));
   assert.ok(plants.length > 200);
   plants.forEach((plant, index) => plants.slice(index + 1).forEach((other) => assert.ok(apartBy(plant.spot, other.spot) >= apart(plant, other) - 1e-3)));
-});
-
-test('what grows in clumps stands only in them, taller at the heart and leaning outward toward the rim', () => {
-  const { clumps, inClump } = JUNGLE.fern;
-  const ferns = jungle.runs.filter(({ kind }) => kind === 'fern').flatMap(({ first, count }) => Array.from({ length: count }, (_, index) => Array.from(jungle.rows.subarray((first + index) * JUNGLE_ROW_FLOATS, (first + index + 1) * JUNGLE_ROW_FLOATS))));
-  assert.ok(ferns.length > 100);
-  for (const [x, , z, , , , , , awayX, awayZ, leans, sways] of ferns) {
-    const clump = clumpAt(clumps!, x!, z!);
-    assert.ok(clump);
-    assert.ok(Math.hypot(awayX! - clump.away[0], awayZ! - clump.away[1]) < 1e-4);
-    assert.ok(leans! <= inClump!.leans * clump.outward * 1.3 + 1e-6 && -sways! >= 1, 'a palm sways and is marked as one that does not yield to the being');
-  }
-  const mean = (rows: readonly number[][]): number => rows.reduce((sum, row) => sum + row[4]!, 0) / rows.length;
-  const [heart, rim] = [ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward < 0.35), ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward > 0.75)];
-  assert.ok(mean(heart) > mean(rim) * 1.15);
 });
 
 test('only bark says where it lies in the grain of its wood, for elsewhere that place holds a leaf or petal on its root', () => {

@@ -44,7 +44,7 @@ test('plants thin out toward the salt, the giants first and the low rosettes las
     shares.slice(1).forEach((share, index) => assert.ok(share >= shares[index]! - 0.03 && share - shares[index]! < 0.55, `${kind}: ${shares.map((each) => each.toFixed(2)).join()}`));
   }
   assert.equal(grows('umbrella', 20), 0);
-  assert.ok(grows('spike', 30) > 0.3 && grows('spike', 30) > grows('funnel', 30) && grows('funnel', 30) > grows('fern', 30) && grows('fern', 40) > grows('umbrella', 40));
+  assert.ok(grows('spike', 30) > 0.3 && grows('spike', 30) > grows('funnel', 30) && grows('funnel', 30) > grows('parasol', 30) && grows('parasol', 40) > grows('umbrella', 40));
 });
 
 test('dry grass stands in bunches by the salt and closes into the lawn', () => {

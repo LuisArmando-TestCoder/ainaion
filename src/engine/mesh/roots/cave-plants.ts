@@ -1,4 +1,4 @@
-/** @central The ferns and broad leaves of the rift floor and the deep caves. They are the plants of the jungle above, smaller, sown where day comes down or water keeps the ground damp, in stands that thin out into the dark. Each claims its own room among the fallen rocks and the other plants. They fill the same rows as the jungle, so one drawer draws both. */
+/** @central The broad leaves and glowing plants of the rift floor and the deep caves. They are the plants of the jungle above, smaller, sown where day comes down or water keeps the ground damp, in stands that thin out into the dark. Each claims its own room among the fallen rocks and the other plants. They fill the same rows as the jungle, so one drawer draws both. */
 import { diceOf } from '../../world/dice.ts';
 import { JUNGLE, type JungleKind } from '../../world/roots/jungle.ts';
 import type { Placed } from '../../world/placement-rules.ts';
@@ -7,13 +7,12 @@ import type { Strewn } from '../strewn/mesh-spots.ts';
 import type { StandingPlant } from '../strewn/plant-stands.ts';
 import { JUNGLE_ROW_FLOATS, type Jungle, type JungleRun, LEVEL_GROUND } from './jungle-sown.ts';
 
-export type CavePlant = Extract<JungleKind, 'fern' | 'parasol' | 'funnel' | 'spike'>;
+export type CavePlant = Extract<JungleKind, 'parasol' | 'funnel' | 'spike'>;
 
 export const CAVE_PLANTS = {
   square: 24,
   stands: { metres: 8, from: -0.1, to: 0.4, noise: 2203 },
   sown: {
-    fern: { perSquare: 0.16, level: 0.5, seed: 2207, sizes: [0.16, 0.5], stands: 1 },
     parasol: { perSquare: 0.06, level: 0.6, seed: 2213, sizes: [0.25, 0.6], stands: 0.4 },
     funnel: { perSquare: 0.025, level: 0.35, seed: 2221, sizes: [0.3, 0.6], stands: 0.7 },
     spike: { perSquare: 0.17, level: 0.45, seed: 2237, sizes: [0.35, 0.95], stands: 0.15 },
@@ -31,7 +30,7 @@ export function withCavePlants({ rows, runs, trunks, lays }: Jungle, placed: rea
     if (!isCavePlant(kind)) continue;
     const { seen, yields } = JUNGLE[kind];
     const key = [kind, ...spot.map((place) => Math.floor(place / P.square))].join();
-    const row = [...spot, dice() * 2 * Math.PI, size, dice(), dice(), seen, 0, 0, 0, yields ? 1 : -1, ...LEVEL_GROUND];
+    const row = [...spot, dice() * 2 * Math.PI, size, dice(), dice(), seen, yields ? 1 : 0, ...LEVEL_GROUND];
     const group = groups.get(key);
     if (group) group.push(row);
     else groups.set(key, [row]);

@@ -1,4 +1,4 @@
-/** @central The towering thickets: nine kinds of bush that grow into one another, after a garden wall in Costa Rica. One slow noise says where a thicket stands. Its heart belongs to the tall ones, a weeping bottlebrush, a feathery threadleaf and golden cane palms; crotons and jade stand between their feet; golden dewdrop and bougainvillea arch over them; and clipped gold and striped straps close the rim, so a thicket rises from its edge like a wave. A room here is only the heart of a bush, about a third as wide as its leaves, and so neighbours lace through each other while no stem stands in another. A thicket fills in what the other woods leave free and never takes the place of a tree; the crowds of small trees thin out of their own accord where one rises (`leavesThickets`). */
+/** @central The towering thickets: eight kinds of bush that grow into one another, after a garden wall in Costa Rica. One slow noise says where a thicket stands. Its heart belongs to the tall ones, a weeping bottlebrush and a feathery threadleaf; crotons and jade stand between their feet; golden dewdrop and bougainvillea arch over them; and clipped gold and striped straps close the rim, so a thicket rises from its edge like a wave. A room here is only the heart of a bush, about a third as wide as its leaves, and so neighbours lace through each other while no stem stands in another. A thicket fills in what the other woods leave free and never takes the place of a tree; the crowds of small trees thin out of their own accord where one rises (`leavesThickets`). */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import type { BiomeRules, PlacedOn } from '../placement-rules.ts';
@@ -30,7 +30,6 @@ const heartOf = (stem: number, spread: number, to: number) => ({ stem, spread, f
 export const BUSHES = {
   bottlebrush: { room: heartOf(0.3, 0.8, 6), suits, sizes: [1.05, 1.7], perSquare: 0.14, likes: [TALL_OFF_TRAIL, inHeart] },
   threadleaf: { room: heartOf(0.25, 0.65, 5.6), suits, sizes: [1, 1.6], perSquare: 0.16, likes: [TALL_OFF_TRAIL, inHeart] },
-  goldenCane: { room: heartOf(0.35, 0.6, 4.4), suits, sizes: [0.9, 1.5], perSquare: 0.05, likes: [TALL_OFF_TRAIL, inside] },
   dewdrop: { room: heartOf(0.22, 0.55, 3.4), suits, sizes: [1, 1.5], perSquare: 0.17, likes: [TALL_OFF_TRAIL, inside] },
   bougainvillea: { room: heartOf(0.2, 0.5, 3), suits, sizes: [0.95, 1.5], perSquare: 0.17, likes: [TALL_OFF_TRAIL, inside] },
   croton: { room: heartOf(0.14, 0.3, 2.5), suits, sizes: [1, 1.7], perSquare: 0.35, likes: [LOW_OFF_TRAIL, inside] },

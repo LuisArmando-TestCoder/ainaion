@@ -68,12 +68,6 @@ test('the bark of a giant stays where it grew: its grain is no offset, and no gi
   JUNGLE_KINDS.filter(isGiant).forEach((kind) => assert.equal(JUNGLE[kind].yields, false, kind));
 });
 
-test('every palm stands as firm as a tree', () => {
-  assert.equal(PLANT_BENDING.goldenCane.yields, false);
-  assert.equal(JUNGLE.fern.yields, false);
-  assert.ok(JUNGLE.fern.stem);
-});
-
 test('every kind of plant that is sown says whether it yields', () => {
   const sown = Object.values(HABITAT).flatMap(({ sown: kinds }) => Object.keys(kinds));
   const silent = [...new Set(sown)].filter((kind) => !(kind in PLANT_BENDING) && !RIGID.has(kind));
@@ -82,7 +76,7 @@ test('every kind of plant that is sown says whether it yields', () => {
 });
 
 test('no plant shrinks, folds or is thrown aside corner by corner in the jungle', () => {
-  assert.match(JUNGLE_WGSL, /bowAt\(spun \+ gust, bend, UPWARD, supple\)/);
+  assert.match(JUNGLE_WGSL, /bowAt\(upright \+ gust, bend, UPWARD, supple\)/);
   assert.doesNotMatch(JUNGLE_WGSL, /roomLeftAt|clearsSight/);
 });
 
@@ -91,7 +85,7 @@ test('the woods feel the being once for every plant, and never once for every co
   assert.doesNotMatch(woodDrawWgsl(PLAN), /partFrom|partOver/);
 });
 
-test('bushes and low plants bend for the being, trees, palms and stones stand firm', () => {
+test('bushes and low plants bend for the being, trees and stones stand firm', () => {
   const foot: Vec3 = [0, FIRST_PLANET.shape.radius, 0];
   const crownlessOf = (kind: string): number => {
     const lists = createWoodLists();
@@ -99,5 +93,5 @@ test('bushes and low plants bend for the being, trees, palms and stones stand fi
     return lists.plants()[CROWN_SLOT]!;
   };
   YIELDING_WOODS.forEach(({ kind }) => assert.equal(crownlessOf(kind), CROWNLESS.yields, kind));
-  ['conifer', 'autumn', 'golden', 'goldenCane', 'boulder'].forEach((kind) => assert.equal(crownlessOf(kind), CROWNLESS.firm, kind));
+  ['conifer', 'autumn', 'golden', 'boulder'].forEach((kind) => assert.equal(crownlessOf(kind), CROWNLESS.firm, kind));
 });

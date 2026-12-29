@@ -1,4 +1,4 @@
-/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. Giants and tree ferns stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from jungle-bark.wgsl.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
+/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. The giants stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from jungle-bark.wgsl.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
 import { BOW_WGSL, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { JUNGLE_MATTER } from '../../mesh/roots/plant-body.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
@@ -14,7 +14,6 @@ export const JUNGLE_LOOK = {
   leaf: { tipShare: [0.15, 0.7] },
   fern: { tipShare: 0.45 },
   greenGlow: 0.9,
-  cane: { rings: 30, tilts: 0.7, wanders: 1.7, relief: 1.6, scar: [0.035, 0.028, 0.018], old: [0.13, 0.1, 0.05], young: [0.1, 0.14, 0.04] },
   wet: { darkens: 0.8, sheen: 0.07, glint: 0.25, tight: 64, rim: 4, atMost: 0.1 },
   beard: [0.088, 0.1, 0.058],
   petal: [[0.5, 0.16, 0.03], [0.42, 0.05, 0.03]],
@@ -26,7 +25,7 @@ export const JUNGLE_LOOK = {
   stirs: 0.1,
 } as const;
 
-const { shines, glows, leaf, petal, turned, wet, cane } = JUNGLE_LOOK;
+const { shines, glows, leaf, petal, turned, wet } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -59,23 +58,17 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
   let stands = standsAt(in, size);
   let upright = stands.upright;
-  let spun = stands.spun;
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
-  let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
+  let stir = vec3f(sin(beat + upright.y * 0.3), 0.35 * sin(beat * 1.7 + upright.x), cos(beat * 0.8 + upright.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
   let loose = in.normal.w * select(1.0, ${f(JUNGLE_LOOK.treesSway)}, isTree);
-  let bend = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, UPWARD) * select(0.0, 1.0, in.bouquet.w > 0.0);
+  let bend = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, UPWARD) * in.yields;
   let supple = ${f(JUNGLE_LOOK.supple)} * max(size, 0.05);
-  let gust = (stir + blown) * abs(in.bouquet.w) * loose * min(size, 1.0);
-  let local = in.place.xyz + bowAt(spun + gust, bend, UPWARD, supple);
+  let gust = (stir + blown) * loose * min(size, 1.0);
+  let local = in.place.xyz + bowAt(upright + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
   let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));
   return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark));
-}
-
-fn caneSwell(ring: f32) -> f32 {
-  let within = fract(ring);
-  return smoothstep(0.0, 0.16, within) * (1.0 - smoothstep(0.82, 1.0, within));
 }
 
 @fragment
@@ -102,14 +95,6 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
     lies = bark.normal;
     lets = 0.0;
     gloss = 0.0;
-  } else if (${isMatter('cane')}) {
-    let ring = in.paint.z * ${f(cane.rings)} + (grainAt(in.local * ${f(cane.wanders)}) - 0.5) * ${f(cane.tilts)};
-    let swell = caneSwell(ring);
-    n = normalize(n + vec3f(0.0, 1.0, 0.0) * (caneSwell(ring - 0.04) - caneSwell(ring + 0.04)) * ${f(cane.relief)} * mix(0.35, 1.0, close));
-    lies = n;
-    let fibre = 0.8 + 0.4 * grainAt(in.local * vec3f(9.0, 0.6, 9.0));
-    paint = mix(${vec3([...cane.scar])}, mix(${vec3([...cane.old])}, ${vec3([...cane.young])}, smoothstep(0.55, 1.0, in.paint.z)), swell) * fibre * (0.7 + 0.5 * speckle);
-    lets = 0.0;
   } else if (${isMatter('moss')}) {
     paint = ${vec3([...BARK_LOOK.moss.paint])} * mix(vec3f(0.35, 0.42, 0.35), vec3f(1.1, 1.05, 0.7), in.paint.z) * (0.7 + 0.6 * speckle);
     gloss = 0.0;

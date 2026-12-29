@@ -25,7 +25,7 @@ export const JUNGLE_CAST = { layers: [{ trees: 95, plants: 26, detail: 'spare' }
 
 export const JUNGLE_BUFFERS: GPUVertexBufferLayout[] = [
   { arrayStride: JUNGLE_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'snorm8x4' }, { shaderLocation: 3, offset: 28, format: 'unorm8x4' }] },
-  { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }] },
+  { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32' }, { shaderLocation: 7, offset: 36, format: 'float32x4' }] },
 ];
 
 interface Form {

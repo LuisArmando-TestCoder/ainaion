@@ -8,6 +8,6 @@ ${JUNGLE_STANDS_WGSL}
 @vertex
 fn castVertex(in: PlantIn) -> @builtin(position) vec4f {
   let stands = standsAt(in, in.own.x);
-  return castAt(in.place.xyz + stands.spun);
+  return castAt(in.place.xyz + stands.upright);
 }
 `;

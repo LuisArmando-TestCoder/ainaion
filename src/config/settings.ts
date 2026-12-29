@@ -278,7 +278,6 @@ import {
 import { WOOD_BARK } from '../engine/gpu/shaders/bark.wgsl.ts';
 import { SPRIG } from '../engine/gpu/shaders/sprig.wgsl.ts';
 import { MOTES } from '../engine/gpu/shaders/motes.wgsl.ts';
-import { JUNGLE_STANDS } from '../engine/gpu/shaders/jungle-stands.wgsl.ts';
 import { LEAF_FALL } from '../engine/gpu/shaders/leaf-fall.wgsl.ts';
 import {
   BLAZES,
@@ -431,7 +430,6 @@ import {
 import { OVER_WATER } from '../engine/world/roots/over-water.ts';
 import { SURFACE_VIEWS } from '../engine/world/roots/surface-views.ts';
 import { TRUNKS } from '../engine/world/roots/trunks.ts';
-import { TREE_FERN } from '../engine/mesh/roots/jungle-plants.ts';
 import { JUNGLE_MATTER } from '../engine/mesh/roots/plant-body.ts';
 import {
   CROWN_LEAVES,
@@ -2357,7 +2355,6 @@ export const SETTINGS = {
     JUNGLE_MATTER,
     JUNGLE_SEEN,
     JUNGLE_SOWN,
-    JUNGLE_STANDS,
     JUNGLE_TREES,
     LABYRINTH,
     LAKE_BERTH,
@@ -2417,7 +2414,6 @@ export const SETTINGS = {
     SURFACE_VIEWS,
     TEMPLE_CARVING,
     TEMPLE_FLOOR,
-    TREE_FERN,
     TRUNKS,
     TRUNK_LOOK,
     VOLUNA_BIOMES,

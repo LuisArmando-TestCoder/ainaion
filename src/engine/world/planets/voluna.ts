@@ -374,7 +374,7 @@ const isLevel = ({ slope }: PlacedOn): boolean => slope < 0.5;
 const ON_LAND: ElementRule['suits'] = [isDryGround, isLevel];
 const ON_SHORE: ElementRule['suits'] = [isByWater, isLevel];
 
-const ruled = (kinds: readonly JungleKind[], suits: ElementRule['suits']): Record<string, ElementRule> => Object.fromEntries(kinds.map((kind) => [kind, { room: JUNGLE[kind].room, suits, ...(JUNGLE[kind].clumps ? { clumps: JUNGLE[kind].clumps } : {}) }]));
+const ruled = (kinds: readonly JungleKind[], suits: ElementRule['suits']): Record<string, ElementRule> => Object.fromEntries(kinds.map((kind) => [kind, { room: JUNGLE[kind].room, suits }]));
 
 export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
   jungle: { borders: ['shore', 'rift'], elements: ruled(JUNGLE_KINDS, ON_LAND) },

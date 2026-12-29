@@ -1,4 +1,4 @@
-/** @central The bodies of the thicket's bushes. Each kind has one pattern of its own, read off photographs: the bottlebrush weeps in long wands whose leaves lie forward along the twig, the threadleaf forks and forks again into scaly threads, the dewdrop hangs its fruit in strands under arching canes, the croton stacks whorls of painted leaves, the jade forks into paddles, the cane palm fans out of ringed stems. What makes them all look heavy is the same: a dark core of broad shaded leaves behind a bright outer skin. */
+/** @central The bodies of the thicket's bushes. Each kind has one pattern of its own, read off photographs: the bottlebrush weeps in long wands whose leaves lie forward along the twig, the threadleaf forks and forks again into scaly threads, the dewdrop hangs its fruit in strands under arching canes, the croton stacks whorls of painted leaves, the jade forks into paddles. What makes them all look heavy is the same: a dark core of broad shaded leaves behind a bright outer skin. */
 import { add, cross, dot, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { BushName } from '../../world/woodland/index.ts';
@@ -11,7 +11,6 @@ export const BUSH_PAINTS = {
   bougainvillea: { deep: [0.027, 0.06, 0.021], skin: [0.052, 0.115, 0.032], bracts: [[0.68, 0.012, 0.075], [0.74, 0.02, 0.05], [0.6, 0.02, 0.24], [0.8, 0.15, 0.05]], heart: [0.8, 0.72, 0.5], bark: [0.1, 0.075, 0.05] },
   croton: { ages: [[0.34, 0.34, 0.03], [0.6, 0.33, 0.02], [0.62, 0.13, 0.02], [0.42, 0.03, 0.025], [0.13, 0.016, 0.022]], veins: [[0.7, 0.5, 0.05], [0.78, 0.22, 0.03]], bark: [0.15, 0.12, 0.08] },
   jade: { leaf: [0.075, 0.16, 0.035], shade: [0.034, 0.08, 0.028], bark: [0.15, 0.113, 0.074] },
-  goldenCane: { leaf: [0.045, 0.1, 0.018], sunny: [0.13, 0.2, 0.025], old: [0.62, 0.27, 0.025], petiole: [0.6, 0.31, 0.035], cane: [0.17, 0.19, 0.09], shaft: [0.33, 0.27, 0.08] },
   goldleaf: { deep: [0.027, 0.057, 0.015], skin: [0.085, 0.16, 0.018], tip: [0.3, 0.42, 0.03] },
   strap: { leaf: [0.055, 0.1, 0.035], margin: [0.42, 0.45, 0.28] },
 } as const;
@@ -23,7 +22,6 @@ export const BUSH_BODY = {
   bougainvillea: { tall: 2.9, canes: 15, leaves: 150, clusters: 30 },
   croton: { tall: 2, stems: 8, whorls: 4, leaves: 13 },
   jade: { tall: 1.5, trunks: 5, forks: 3, pairs: 3 },
-  goldenCane: { tall: 4.4, canes: 8, fronds: 7, leaflets: 23 },
   goldleaf: { tall: 1.05, leaves: 2500 },
   strap: { leaves: 26 },
   coreLeaves: 1100,
@@ -218,37 +216,6 @@ const jade: Grow = (parts, dice) => {
   each(trunks, (trunk) => branch(scale(toward(trunk * GOLDEN), 0.1), toward(trunk * GOLDEN + dice(), 1.7 + dice()), tall * 0.3 * spread(dice, 0.3), 0.05, forks));
 };
 
-const goldenCane: Grow = (parts, dice) => {
-  const { tall, canes, fronds, leaflets } = BUSH_BODY.goldenCane;
-  const { leaf, sunny, old, petiole, cane, shaft } = BUSH_PAINTS.goldenCane;
-  each(canes, (index, order) => {
-    const angle = index * GOLDEN;
-    const rise = tall * (0.16 + 0.36 * dice() * (1.1 - order * 0.4));
-    const stem = arch(scale(toward(angle), 0.14 + 0.3 * order), angle, 0.45 * rise, rise, 0);
-    parts.tube(Array.from({ length: 17 }, (_, piece) => stem(piece / 16)), (share) => 0.052 * (1 - 0.25 * share) * (Math.round(share * 16) % 3 === 0 ? 1.14 : 1), 7, cane);
-    const collar = stem(1);
-    const heading = headingOf(stem, 0.95);
-    const crown = add(collar, scale(heading, 0.42));
-    parts.tube([collar, add(collar, scale(heading, 0.2)), crown], (share) => 0.052 - 0.02 * share, 7, shaft);
-    each(fronds, (frond, age) => {
-      const turn = angle + frond * GOLDEN;
-      const long = 1.75 * spread(dice, 0.3);
-      const bends: Curve = arch(crown, turn, long * (0.4 + 0.5 * age), long * (1.05 - 0.4 * age), long * (0.3 + 0.5 * age));
-      const paint = shaded(age > 0.85 && dice() < 0.6 ? old : mix(sunny, leaf, 0.25 + 0.75 * dice()), spread(dice, 0.3));
-      const side = toward(turn + Math.PI / 2);
-      twig(parts, bends, 8, 0.013, 4, petiole);
-      each(leaflets, (_, share) => [-1, 1].forEach((hand) => {
-        const along = 0.24 + 0.76 * share;
-        const ahead = headingOf(bends, along);
-        const lifts = normalize(cross(ahead, scale(side, -1)));
-        const reach = 0.52 * Math.sin(Math.PI * (0.16 + 0.76 * share)) ** 0.7 * spread(dice, 0.15);
-        const out = normalize(add(add(scale(side, hand), scale(ahead, 0.75)), scale(lifts, 0.35)));
-        parts.leaf({ at: bends(along), along: out, normal: normalize(add(lifts, scale(side, -hand * 0.4))), long: reach, wide: 0.05, paint: shaded(paint, spread(dice, 0.2)), open: 0.35 + 0.6 * share * (1.1 - 0.5 * age), sways: 0.5, shape: 'blade' });
-      }));
-    });
-  });
-};
-
 const goldleaf: Grow = (parts, dice) => {
   const { tall, leaves } = BUSH_BODY.goldleaf;
   const { deep, skin, tip } = BUSH_PAINTS.goldleaf;
@@ -270,4 +237,4 @@ const strap: Grow = (parts, dice) => each(BUSH_BODY.strap.leaves, (index, share)
   parts.leaf({ at: add(scale(toward(index * GOLDEN), 0.05), scale(normal, 0.006)), along, normal, long: long * 0.96, wide: 0.026, paint: shaded(leaf, light), open: 0.3 + 0.6 * share, sways: 0.35, shape: 'blade' });
 });
 
-export const GROWN_BUSHES: Readonly<Record<BushName, Grow>> = { bottlebrush, threadleaf, dewdrop, bougainvillea, croton, jade, goldenCane, goldleaf, strap };
+export const GROWN_BUSHES: Readonly<Record<BushName, Grow>> = { bottlebrush, threadleaf, dewdrop, bougainvillea, croton, jade, goldleaf, strap };

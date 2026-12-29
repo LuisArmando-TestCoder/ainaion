@@ -40,7 +40,7 @@ test('no giant stands where the ground falls away under its buttresses, and its 
   for (const { plan, row } of giants) {
     const [x, y, z, turn, size] = row as unknown as [number, number, number, number, number];
     assert.ok(holdsGiant(groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, below)));
-    const lay = lays.subarray(row[12]! * LAY_FLOATS, (row[12]! + 1) * LAY_FLOATS);
+    const lay = lays.subarray(row[9]! * LAY_FLOATS, (row[9]! + 1) * LAY_FLOATS);
     for (const { points, girths } of surfaceRootsOf(plan, 1)) points.forEach(([rootX, rootY, rootZ], step) => {
       const [laidX, laidY, laidZ] = laidOn(lay, [rootX * Math.cos(turn) - rootZ * Math.sin(turn), rootY, rootX * Math.sin(turn) + rootZ * Math.cos(turn)]);
       const [atX, atY, atZ] = [x + laidX * size, y + laidY * size, z + laidZ * size];

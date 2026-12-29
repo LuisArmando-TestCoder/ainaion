@@ -1,4 +1,4 @@
-/** @central How each kind of plant gives way to the wind. The wind itself is one simulated field for the whole world (physics/wind.ts), worked out only around the being; here is only what a stem makes of it. `gives` is how far it bends, `beats` how often it springs back in a second, for a stiff stem swings fast and little and a soft one slowly and far, and `limber` is how many metres up it begins to bend freely. `yields` says whether it also bends for the being that walks by: trees and palms never do, on any planet, and every kind has to say so, here or in the table of its own land. The young give more than the old, and no two plants are quite alike. */
+/** @central How each kind of plant gives way to the wind. The wind itself is one simulated field for the whole world (physics/wind.ts), worked out only around the being; here is only what a stem makes of it. `gives` is how far it bends, `beats` how often it springs back in a second, for a stiff stem swings fast and little and a soft one slowly and far, and `limber` is how many metres up it begins to bend freely. `yields` says whether it also bends for the being that walks by: trees never do, on any planet, and every kind has to say so, here or in the table of its own land. The young give more than the old, and no two plants are quite alike. */
 export interface Yielding {
   readonly yields: boolean;
 }
@@ -35,7 +35,6 @@ export const PLANT_BENDING = {
   broadleaf: { gives: 0.3, beats: 1.8, limber: 0.2, yields: true },
   bottlebrush: { gives: 0.15, beats: 0.45, limber: 1.8, yields: true },
   threadleaf: { gives: 0.24, beats: 0.5, limber: 1.5, yields: true },
-  goldenCane: { gives: 0.3, beats: 0.55, limber: 1.4, yields: false },
   dewdrop: { gives: 0.26, beats: 0.7, limber: 1, yields: true },
   bougainvillea: { gives: 0.2, beats: 0.75, limber: 0.9, yields: true },
   croton: { gives: 0.14, beats: 1, limber: 0.6, yields: true },

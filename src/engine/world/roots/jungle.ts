@@ -1,8 +1,7 @@
-/** @central Where the jungle of the planetoid grows. It is a cloud forest: mossy giants set apart, dwarfed and bent where the wind comes over the lip of the rift, tree ferns and giant leaves beneath them, and small plants that glow. The tree ferns are its palms: they stand as firm as the giants, and a `stem` stops the feet as a trunk does, while what `yields` bends aside. Clearings open in it, and toward the salt each kind stops where its `fromSalt` says, the giants first and the low rosettes last, for that ground is dry and bitter. */
+/** @central Where the jungle of the planetoid grows. It is a cloud forest: mossy giants set apart, dwarfed and bent where the wind comes over the lip of the rift, giant leaves beneath them, and small plants that glow. What `yields` bends aside for whoever walks by. No palm and no tree fern grows here or anywhere else (lint/no-palms.js). Clearings open in it, and toward the salt each kind stops where its `fromSalt` says, the giants first and the low rosettes last, for that ground is dry and bitter. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Yielding } from '../plant-bending.ts';
 import type { PlantRoom } from '../plant-spacing.ts';
-import type { ClumpRule } from '../placement-rules.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { intoWall } from './gorge.ts';
 import { SALT_FRINGE } from '../salt-fringe.ts';
@@ -12,7 +11,7 @@ import type { GiantKind } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
 import { ROOT_STONE } from './root-shape.ts';
 
-export type JungleKind = GiantKind | 'fern' | 'parasol' | 'funnel' | 'spike';
+export type JungleKind = GiantKind | 'parasol' | 'funnel' | 'spike';
 
 export interface JungleGrowth extends Yielding {
   readonly perSquare: number;
@@ -21,17 +20,13 @@ export interface JungleGrowth extends Yielding {
   readonly seen: number;
   readonly fromSalt: readonly [number, number];
   readonly trunk?: number;
-  readonly stem?: number;
   readonly minds?: 'wind';
-  readonly clumps?: ClumpRule;
-  readonly inClump?: { readonly perSquare: number; readonly tallest: number; readonly leans: number; readonly swaysMore: number };
 }
 
 export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
   umbrella: { perSquare: 0.0014, room: { stem: 7, spread: 15, from: 30, to: 90 }, sizes: [0.7, 1.15], seen: 1100, fromSalt: [54, 90], yields: false, trunk: 8, minds: 'wind' },
   spire: { perSquare: 0.0009, room: { stem: 6, spread: 10, from: 38, to: 125 }, sizes: [0.7, 1.1], seen: 1100, fromSalt: [60, 90], yields: false, trunk: 7, minds: 'wind' },
   gnarled: { perSquare: 0.0014, room: { stem: 6, spread: 11, from: 14, to: 40 }, sizes: [0.55, 1.05], seen: 700, fromSalt: [24, 78], yields: false, trunk: 7 },
-  fern: { perSquare: 0.03, room: { stem: 0.5, spread: 2.3, from: 2.4, to: 5.8 }, sizes: [0.45, 1.0], seen: 130, fromSalt: [28, 68], yields: false, stem: 0.24, clumps: { every: 26, across: [5, 11], strips: 70, grows: [-0.05, 0.3], packs: 0.3, seed: 733 }, inClump: { perSquare: 0.5, tallest: 1.55, leans: 1, swaysMore: 1.6 } },
   parasol: { perSquare: 0.045, room: { stem: 0.2, spread: 1.6, from: 0.3, to: 2.3 }, sizes: [0.6, 1.4], seen: 85, fromSalt: [20, 58], yields: true },
   funnel: { perSquare: 0.048, room: { stem: 0.15, spread: 0.85, from: 0.1, to: 1.7 }, sizes: [0.5, 1.3], seen: 70, fromSalt: [12, 50], yields: true },
   spike: { perSquare: 0.11, room: { stem: 0.1, spread: 0.55, from: 0, to: 1.6 }, sizes: [0.6, 1.3], seen: 60, fromSalt: [6, 42], yields: true },

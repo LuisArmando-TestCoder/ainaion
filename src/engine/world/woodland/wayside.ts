@@ -17,7 +17,7 @@ export const GROWN_BODIES: Readonly<Record<string, Stature>> = {
   susan: { aside: 0.66, tall: 1.11 }, broadleaf: { aside: 1.07, tall: 0.82 }, stone: { aside: 1.09, tall: 1.00 }, wetStone: { aside: 1.09, tall: 1.00 },
   boulder: { aside: 1.09, tall: 1.00 }, stack: { aside: 8.86, tall: 22.52 }, bloom: { aside: 0.17, tall: 0.67 }, fallenOak: { aside: 4.03, tall: 0.65 },
   bottlebrush: { aside: 3.84, tall: 6.09 }, threadleaf: { aside: 2.76, tall: 6.39 }, dewdrop: { aside: 2.58, tall: 3.36 }, bougainvillea: { aside: 2.41, tall: 3.03 },
-  croton: { aside: 1.10, tall: 2.43 }, jade: { aside: 1.31, tall: 1.76 }, goldenCane: { aside: 3.12, tall: 4.07 }, goldleaf: { aside: 1.10, tall: 1.26 },
+  croton: { aside: 1.10, tall: 2.43 }, jade: { aside: 1.31, tall: 1.76 }, goldleaf: { aside: 1.10, tall: 1.26 },
   crimsonOak: { aside: 6.2, tall: 11.4 }, amberOak: { aside: 6.2, tall: 11.4 }, litter: { aside: 0.7, tall: 0.2 },
   strap: { aside: 0.73, tall: 0.85 }, reed: { aside: 0.46, tall: 1.04 },
 };

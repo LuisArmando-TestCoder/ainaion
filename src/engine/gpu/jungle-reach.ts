@@ -1,11 +1,10 @@
-/** @central How far each plant of the jungle reaches from where it stands, read from its grown body and its own row: how it bends to the ground, leans out of its clump and gives way to the wind. The jungle is judged by these balls, so a crown that grows wider can never vanish while part of it still shows. */
+/** @central How far each plant of the jungle reaches from where it stands, read from its grown body and its own row: how it bends to the ground and gives way to the wind. The jungle is judged by these balls, so a crown that grows wider can never vanish while part of it still shows. */
 import type { Vec3 } from '../math/vec3.ts';
 import type { UprightBall } from '../mesh/measured.ts';
 import { JUNGLE_ROW_FLOATS, type JungleRun } from '../mesh/roots/jungle-sown.ts';
 import { JUNGLE_LOOK } from './shaders/jungle.wgsl.ts';
-import { JUNGLE_STANDS } from './shaders/jungle-stands.wgsl.ts';
 
-const ROW = { size: 4, leans: 10, uneven: 13 } as const;
+const ROW = { size: 4, uneven: 10 } as const;
 const GIVES = 1.1;
 
 export interface PlantReach {
@@ -16,10 +15,7 @@ export interface PlantReach {
 export function plantReach(rows: Float32Array, index: number, { height, reach }: UprightBall): PlantReach {
   const row = rows.subarray(index * JUNGLE_ROW_FLOATS, (index + 1) * JUNGLE_ROW_FLOATS);
   const size = row[ROW.size]!;
-  const tall = (height + reach) * size;
-  const { straight, curved } = JUNGLE_STANDS.bouquet;
-  const leant = Math.abs(row[ROW.leans]!) * (straight * tall + curved * tall * tall);
-  return { middle: [row[0]!, row[1]! + height * size, row[2]!], reach: reach * size * GIVES + leant + row[ROW.uneven]! + JUNGLE_LOOK.stirs };
+  return { middle: [row[0]!, row[1]! + height * size, row[2]!], reach: reach * size * GIVES + row[ROW.uneven]! + JUNGLE_LOOK.stirs };
 }
 
 export function runReach(rows: Float32Array, { centre: [x, y, z], first, count }: JungleRun, ball: UprightBall): number {

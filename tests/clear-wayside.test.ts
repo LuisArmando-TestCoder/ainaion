@@ -93,7 +93,7 @@ test('nothing stands over the deck of a bridge, nor before it', () => {
 });
 
 test('the nearer a plant stands to the way the smaller it grows, and far from it nothing is held back', () => {
-  for (const kind of ['bottlebrush', 'goldenCane', 'croton', 'fern', 'lupin']) {
+  for (const kind of ['bottlebrush', 'croton', 'fern', 'lupin']) {
     const shares = Array.from({ length: 40 }, (_, step) => shareBesideWay(kind, { stem: 0.2, from: 0 }, { tall: 1, wide: 1 }, step * 0.25));
     shares.forEach((share, step) => assert.ok(step === 0 || share >= shares[step - 1]!, `${kind} at ${step * 0.25} m`));
     assert.equal(shares.at(-1), 1);

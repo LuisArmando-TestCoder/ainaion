@@ -1,13 +1,8 @@
-/** @central Where every point of a jungle plant stands before the wind and the being move it: turned and sized by its own row, leaning out of its clump, and with the feet of the giants laid along the ground that was walked round each of them (ground-lay.ts), so a root goes over an edge and down its face instead of out into the air. The picture of the jungle and its shade both stand their plants here, so a shadow always lies under what casts it. */
+/** @central Where every point of a jungle plant stands before the wind and the being move it: turned and sized by its own row, and with the feet of the giants laid along the ground that was walked round each of them (ground-lay.ts), so a root goes over an edge and down its face instead of out into the air. The picture of the jungle and its shade both stand their plants here, so a shadow always lies under what casts it. */
 import { GROUND_LAY } from '../../world/roots/ground-lay.ts';
 import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
 import { f } from './wgsl-values.ts';
 
-export const JUNGLE_STANDS = {
-  bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
-} as const;
-
-const S = JUNGLE_STANDS;
 const G = GROUND_LAY;
 
 export const JUNGLE_STANDS_WGSL = `
@@ -20,7 +15,7 @@ struct PlantIn {
   @location(3) paint: vec4f,
   @location(4) place: vec4f,
   @location(5) own: vec4f,
-  @location(6) bouquet: vec4f,
+  @location(6) yields: f32,
   @location(7) lies: vec4f,
 }
 
@@ -28,7 +23,6 @@ override isTree: bool = false;
 
 struct Stands {
   upright: vec3f,
-  spun: vec3f,
   normal: vec3f,
 }
 
@@ -78,10 +72,6 @@ fn standsAt(in: PlantIn, size: f32) -> Stands {
     normal = foldedAt(normal, body, laid);
     body = laid.at;
   }
-  let upright = body * size;
-  let tall = max(upright.y, 0.0);
-  let leant = in.bouquet.z * (${f(S.bouquet.straight)} * tall + ${f(S.bouquet.curved)} * tall * tall);
-  let spun = upright + vec3f(in.bouquet.x * leant, -${f(S.bouquet.sinks)} * leant * in.bouquet.z, in.bouquet.y * leant);
-  return Stands(upright, spun, normal);
+  return Stands(body * size, normal);
 }
 `;

@@ -7,7 +7,7 @@ import { strandPart, trunkPart, type WoodPart } from './wood-parts.ts';
 
 export const ROUND = degrees(8);
 export const JUNGLE_VERTEX_FLOATS = 8;
-export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, cane: 5, moss: 6 } as const;
+export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, moss: 5 } as const;
 export const MATTER_STEP = 32;
 
 export interface PlantBody {
