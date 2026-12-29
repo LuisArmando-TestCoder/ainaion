@@ -7,6 +7,7 @@ import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { landReachesIn, VOLUNA_MASS } from '../world/planets/voluna.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
 import { metresInside, ROOT_STONE } from '../world/roots/root-shape.ts';
+import { FAR_CAVE } from '../world/roots/far-cave.ts';
 import { CHORD } from '../world/roots/chord.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
@@ -74,6 +75,7 @@ function riftTopAt(x: number, z: number): number {
 export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER]): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
+  const lowest = Math.min(min[1], FAR_CAVE.box.min[1]);
   const { near, underfoot, tall, falls, lookStep, roofedStep, edge, wall } = HIGHLAND;
   const nearby = Math.cos(near / radius);
   const outcrop = new Map<number, number>();
@@ -133,7 +135,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const top = ground?.topUnder(x, z, level, reachFor(direction, standing));
     const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
     const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
-    return { radius: Math.max(land, radius + (top ?? (z < 1.5 && level > -wall ? RIFT.sunk : min[1]))) };
+    return { radius: Math.max(land, radius + (top ?? (z < 1.5 && level > RIFT.sunk - wall / 2 ? RIFT.sunk : lowest))) };
   };
 
   const shareInChord = (from: Vec3, to: Vec3): number => {
@@ -238,7 +240,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
       const [x, y, z] = space.localOf(walker.position);
       const roof = Math.min(ground.roofOver(x, z, y + underfoot), bridges.roofOver(walker.position, underfoot) - radius);
       const isStopped = walker.fallSpeed < 0 && y + tall > roof;
-      const above = y - Math.max(ground.topUnder(x, z, y, underfoot) ?? min[1], bridges.topUnder(walker.position, radius + y, underfoot) - radius);
+      const above = y - Math.max(ground.topUnder(x, z, y, underfoot) ?? lowest, bridges.topUnder(walker.position, radius + y, underfoot) - radius);
       const inMist = falls.mist.over * Math.exp(-Math.max(0, SALAR.level - y) / falls.mist.thinsIn);
       const slowed = isOnPlain(y) ? Infinity : inMist + Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
       const fallSpeed = isStopped ? 0 : Math.min(walker.fallSpeed, slowed);

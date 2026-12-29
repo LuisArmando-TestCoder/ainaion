@@ -63,6 +63,19 @@ test('the being walks the great cave from the foot of the vine to the pass', () 
   walkAlong([...stations.map((z) => [passageAt(z).x, 0, z] as const), [passX, 0, end]], greatFloor(passageAt(foot + 4).x, foot + 4) + 1);
 });
 
+test('where no stone is drawn, the floor of the rift holds whoever stands on it, and is no floor for the caves far below', () => {
+  const bare = createHighland(space);
+  bare.open({ topUnder: () => undefined, roofOver: () => Infinity, storeys: () => [] });
+  const roots = bare.withRoots(land);
+  const floorAt = (at: Place): number => {
+    const standing = space.worldOf(at);
+    bare.attend(standing);
+    return space.localOf(scale(normalize(standing), roots.under(standing).radius))[1];
+  };
+  for (const above of [0, 1, 20]) assert.ok(Math.abs(floorAt([0, RIFT.sunk + above, 0]) - RIFT.sunk) < 0.01, `standing ${above} m above it`);
+  assert.ok(floorAt([-212, FAR_TEMPLE.floor, -322]) <= FAR_TEMPLE.floor);
+});
+
 const furnished = createHighland(space);
 furnished.open(ground, layTrunks(new Float32Array(templePosts().flat())));
 const inFurnished = (at: Vec3, toward: Vec3) => createSimulation(land, at, toward, undefined, undefined, undefined, undefined, withHighland(noCaves, furnished));

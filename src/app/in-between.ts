@@ -1,5 +1,5 @@
-/** @central Smooths what only moves once a step. It remembers the numbers of the step before and shows a mix of the two, so animals and the Wendigo glide in slow motion and on fast screens. It shows the newest numbers as they are when steps were skipped or something jumped. Numbers that only mean something for the same things, as the way of a leaf does for one sheet, are mixed only while `sameWhile` names the same things in both steps. */
-import { STEP_SECONDS } from '../engine/clock/index.ts';
+/** @central Smooths what only moves once a step. It remembers the numbers it showed last and shows them on their way to the newest, so everything glides at any rate of pictures, in slow motion as on slow and fast screens. When one picture spans several steps, the way is shared out among them and only the last share is mixed, so whatever is drawn here keeps pace with the body and the camera. It shows the newest numbers as they are when more steps passed than a picture may span or something jumped. Numbers that only mean something for the same things, as the way of a leaf does for one sheet, are mixed only while `sameWhile` names the same things in both steps. */
+import { MAX_STEPS_PER_FRAME, STEP_SECONDS } from '../engine/clock/index.ts';
 
 export interface InBetween {
   readonly mix: (fresh: Float32Array, used: number, seconds: number, blend: number) => Float32Array;
@@ -25,13 +25,15 @@ export function createInBetween(size: number, { stride, turnsAt, farthestMove, s
   let after = new Float32Array(size);
   const shown = new Float32Array(size);
   let steppedAt = -Infinity;
+  let stepsApart = 1;
   let isJoined = false;
   let usedBefore = 0;
 
   const remember = (fresh: Float32Array, used: number, seconds: number): void => {
     [before, after] = [after, before];
     after.set(fresh);
-    isJoined = seconds - steppedAt < STEP_SECONDS * 1.5 && used === usedBefore;
+    stepsApart = Math.max(1, Math.round((seconds - steppedAt) / STEP_SECONDS));
+    isJoined = stepsApart <= MAX_STEPS_PER_FRAME && used === usedBefore;
     steppedAt = seconds;
     usedBefore = used;
   };
@@ -45,7 +47,7 @@ export function createInBetween(size: number, { stride, turnsAt, farthestMove, s
     let farthest = 0;
     for (let index = from; index < from + stride; index++) {
       if (staysNewest(index - from)) continue;
-      const step = after[index]! - before[index]! * sign;
+      const step = (after[index]! - before[index]! * sign) / stepsApart;
       farthest = Math.max(farthest, Math.abs(step));
       shown[index] = after[index]! - step * (1 - blend);
     }

@@ -116,6 +116,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **O saw the lift by the tunnel as a teleport, and said only portals may do that.** Everything else leads from A to B through every place between. Checks: the lint rule `ainaion/no-snaps` says who may set the being down elsewhere, and `snapBetween` in `tests/chord.test.ts` and `tests/highland.test.ts` measures every step against its speed.
 - **A place was mended where the rule was missing.** The first mend was for one tunnel, and O asked for one that knows no place. When a fault shows in one spot, mend the spot and also write the rule every ground obeys. Check: `tests/entering.test.ts`.
 - **Standing still inside the girth of a trunk could count as a step toward its heart.** Two ways of reckoning the same place differ in the last digit. Compare distances with a least difference (`TRUNKS.closer`). Check: `tests/highland.test.ts`.
+- **The glider flickered in flight, though neither the camera nor the glider shook.** O saw it stop in slow motion, and that was the whole answer: when one picture spans two steps, the body and the camera were drawn between them and the glider at the newest one, 12 cm ahead. `createInBetween` now shares the way out among the steps, for everything that is drawn through it. When a shake stops in slow motion, look at pictures that span several steps first. Check: `tests/in-between.test.ts`, at seven rates of pictures.
 
 ## Handing over and publishing
 
@@ -124,6 +125,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A patch was handed over as clean, and the lint refused it.** The lint had run before the last rebase, and the new base had brought a new rule: every drawer asks `late-pipeline.ts` for `shaderOf`. A check counts only for the commit it ran on. Check: `npm run hand:over -- out.patch [base]` runs the types and the lint on the commit itself, and writes no patch if one fails.
 - **The desert pillars joined the shared solids, and only the tests with pillars in their name were run.** Two other tests read every set of solids, and they failed at the publisher. A change to a shared system is checked by the full suite before it is handed over. Check: `tests/solid-mesh.test.ts` and `tests/drawn-only-when-seen.test.ts` read the sand too.
 - **Two sessions could push the same work.** Only the Mac publishing thread pushes `master` and `live`. Every other thread hands it one `git format-patch` on the newest master, and names the commit it is based on.
+- **A limit written as a number of its own missed a floor that another patch moved.** The rift was dug 65 m deep while the caves' ground still asked for less than 60. The lowest floor was 172 m deep in the same way, though the far caves go down to 290. Write a limit from the thing it belongs to, as `RIFT.sunk` and `FAR_CAVE.box`, and read every line that was joined by hand. Check: `tests/highland.test.ts`.
+- **Old results were nearly read as new ones.** A command hung before the tests began, and the logs of the last run still lay there. Empty the folder of results first, and look that the tests have begun before you say so.
 
 ## Pages and small things
 
