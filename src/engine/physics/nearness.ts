@@ -7,7 +7,7 @@ import { solidIn } from './surface.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
 export const NEARNESS = {
-  height: 0.95,
+  height: 0.8,
   ring: { directions: 8, radii: [0.3, 0.6, 0.9] },
   perStep: 4,
   ahead: { least: 0.5, perSpeed: 0.42 },

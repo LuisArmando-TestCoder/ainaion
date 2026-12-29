@@ -51,7 +51,7 @@ const WALKS = {
 
 type WalkName = keyof typeof WALKS;
 
-const walkingWith = (touching: Touching, wall: Walk['wall']) => createSimulation(shapedTerrain(wall), ORIGIN, EAST, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, touching);
+const walkingWith = (touching: Touching, wall: Walk['wall']) => createSimulation(shapedTerrain(wall), ORIGIN, EAST, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, touching);
 
 function filmed({ wall, intent }: Walk): readonly Frame[] {
   const touching = createTouching([createFending(), createBrushing()]);

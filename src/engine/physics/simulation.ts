@@ -38,6 +38,7 @@ import { type Berth, type Boating, NO_ROWING, type Blade } from './boating.ts';
 import type { Timbers } from './timbers.ts';
 import type { Caverns } from './caverns.ts';
 import { createBalancing, type Balancing } from './balancing.ts';
+import { type Bracing, createBracing } from './bracing.ts';
 import { createBrushing } from './brushing.ts';
 import { createDodging, type Dodging } from './dodging.ts';
 import { createFending } from './fending.ts';
@@ -272,7 +273,7 @@ const DRIP_RING = 0.65;
 const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } as const;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), touching: Touching = createTouching([createFending(), createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling()): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling()): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(land) ?? land;
@@ -486,10 +487,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const offTheGround = aloft(walker) || walker.feat !== 'none' || isDown(walker.landing);
     const planted = SIDES.filter((side) => turned.state.feet[side].mode === 'held');
     const isFooted = !offTheGround && walker.hold === null && !swimming(walker) && walker.slide === 0 && !walker.blocked && !isPushingOff(walker.leap) && isAtEase(dodging.posture());
-    const nextTarget = balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted }, seconds);
+    const support = bracing.stand(walker, { footing, isAble: canTouch() }, seconds);
+    const nextTarget = balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted, support }, seconds);
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, planted, seconds);
     riding = ridden.ride;
-    const touch = { ground: floor, isAble };
+    const touch = { ground: floor, isAble: isAble || support !== null };
     if (walker.hold) letGoOfWalls();
     const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(yielding.hold(dodging.hold(ridden.pose, walker, seconds), walker, { ...touch, propped: proppedOn() }, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing, timbers?.holds);

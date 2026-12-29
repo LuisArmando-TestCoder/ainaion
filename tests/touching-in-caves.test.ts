@@ -32,7 +32,7 @@ function walkedIntoTheWall(place: number, veers: number) {
   const start = space.worldOf([x, caveFloorAt(floor, x, z) ?? y, z]);
   const along = normalize(tangentPart(add(scale(space.across, next[0] - x), scale(space.inward, next[2] - z)), normalize(start)));
   const touching = createTouching([createFending(), createBrushing()]);
-  const simulation = createSimulation(land, start, rotateAround(along, normalize(start), veers), undefined, undefined, undefined, undefined, caverns, undefined, undefined, undefined, undefined, undefined, touching);
+  const simulation = createSimulation(land, start, rotateAround(along, normalize(start), veers), undefined, undefined, undefined, undefined, caverns, undefined, undefined, undefined, undefined, undefined, undefined, touching);
   let before: Shown = { body: simulation.body(), hands: simulation.hands() };
   let restedFor = 0;
   const missed: number[] = [];

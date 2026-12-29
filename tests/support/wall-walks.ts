@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { type Side, SIDES, sideSign } from '../../src/engine/body/anatomy.ts';
 import { standingFrame } from '../../src/engine/anim/dodging.ts';
 import { add, scale, type Vec3 } from '../../src/engine/math/index.ts';
+import { createBracing } from '../../src/engine/physics/bracing.ts';
 import { createBrushing } from '../../src/engine/physics/brushing.ts';
 import { createFending } from '../../src/engine/physics/fending.ts';
 import { createSimulation, type Ground, PACES } from '../../src/engine/physics/index.ts';
@@ -24,8 +25,9 @@ export interface Walked {
 }
 
 export function walked(ground: Ground, from: Vec3, toward: Vec3, ticks: number): Walked {
-  const touching = createTouching([createFending(), createBrushing()]);
-  const simulation = createSimulation(ground, from, toward, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, touching);
+  const bracing = createBracing();
+  const touching = createTouching([createFending(), bracing, createBrushing()]);
+  const simulation = createSimulation(ground, from, toward, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, bracing, touching);
   let before: Shown = { body: simulation.body(), hands: simulation.hands() };
   const held: Readonly<Record<Side, HeldTouch | null>>[] = [];
   let stoppedFor = 0;

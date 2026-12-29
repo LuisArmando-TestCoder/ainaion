@@ -1,4 +1,4 @@
-/** @central How the being keeps its balance. At every step it asks where the push of the ground would have to come from to carry the weight as it moves: under the centre of mass, shifted by how that centre speeds up and by how the limbs turn about it. Where that point leaves the feet, the body would tip, so the weight is brought back over them. What the legs and trunk would set spinning is taken up by the arms, which swing the other way and then ease back. A stride comes round again, so the being learns how each part of it tips and shifts its hips in time, by as much as a body of its height can. Nothing here is a gesture: a being that is in balance is left as it was. */
+/** @central How the being keeps its balance. At every step it asks where the push of the ground would have to come from to carry the weight as it moves: under the centre of mass, shifted by how that centre speeds up and by how the limbs turn about it. Where that point leaves the feet, the body would tip, so the weight is brought back over them. What the legs and trunk would set spinning is taken up by the arms, which swing the other way and then ease back. A stride comes round again, so the being learns how each part of it tips and shifts its hips in time, by as much as a body of its height can. A hand that bears on something (`support`) is one more place to stand on, and the weight goes over to it by as much as it asks. Nothing here is a gesture: a being that is in balance is left as it was. */
 import { GRAVITY } from '../gravity/pull.ts';
 import { counterpoised, isAtRest, type Counterpoise } from '../anim/counterpoise.ts';
 import { phaseRate } from '../anim/gait.ts';
@@ -8,6 +8,7 @@ import { angularMomentum, massCentre } from '../body/mass-centre.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import type { Support } from './bracing.ts';
 import { signedAngle } from './turning.ts';
 import { gravityOf, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
 
@@ -28,7 +29,7 @@ export const BALANCE = {
 } as const satisfies Record<string, number | Motion | object>;
 
 export interface Balancing {
-  readonly hold: (pose: BodyPose, walker: WalkerState, footing: { readonly ground: Ground; readonly borne: readonly Side[]; readonly isFooted: boolean }, seconds: number) => BodyPose;
+  readonly hold: (pose: BodyPose, walker: WalkerState, footing: { readonly ground: Ground; readonly borne: readonly Side[]; readonly isFooted: boolean; readonly support?: Support | null }, seconds: number) => BodyPose;
   readonly armsAtWork: (tasks: readonly (readonly [free: BodyPose, working: BodyPose])[], seconds: number) => void;
   readonly keep: () => Restore;
 }
@@ -119,7 +120,7 @@ export function createBalancing(): Balancing {
   let busy: Readonly<Record<Side, number>> = { L: 0, R: 0 };
   const axesOf = (walker: WalkerState): readonly [Vec3, Vec3, Vec3] => [scale(rightOf(walker), -1), upOf(walker), walker.forward];
   return {
-    hold: (world, walker, { ground, borne, isFooted }, seconds) => {
+    hold: (world, walker, { ground, borne, isFooted, support = null }, seconds) => {
       const axes = axesOf(walker);
       const gravity = gravityOf(ground, walker.position);
       const local = (point: Vec3): Vec3 => axes.map((axis) => dot(sub(point, walker.position), axis)) as unknown as Vec3;
@@ -130,7 +131,8 @@ export function createBalancing(): Balancing {
       share += ((isFooted ? 1 : 0) - share) * (1 - Math.exp(-seconds / (isFooted ? BALANCE.takesOver : BALANCE.letsGo)));
       if (walker.hold !== null) share = 0;
       const centre = massCentre(pose);
-      const corners = borne.flatMap((side) => [pose[`ankle${side}`], pose[`toe${side}`]]);
+      const feet = borne.flatMap((side) => [pose[`ankle${side}`], pose[`toe${side}`]]);
+      const corners = support && feet.length > 0 ? [...feet, ...support.bears.map(local)] : feet;
       const floorAt = (point: Vec3): number => ground.under(normalize(toWorld(point))).radius - length(walker.position);
       const strides = Math.abs(phaseRate(walker.speed, walker.slope));
       const isStriding = smoothstep(BALANCE.stride.from, BALANCE.stride.by, Math.abs(walker.speed));
@@ -146,7 +148,7 @@ export function createBalancing(): Balancing {
       const { farthest, arms } = BALANCE;
       const freedom = walker.speed < 0 ? farthest.backing : 1;
       const aim: Vec3 = [clamp(-stray[0] - known[0], farthest.aside * freedom), 0, clamp(-stray[2] - known[2], farthest.ahead * freedom)];
-      lean = stepSecondOrder(lean, BALANCE.leans, aim, seconds);
+      lean = stepSecondOrder(lean, BALANCE.leans, support ? add(aim, support.lean) : aim, seconds);
       spin = spin.map((turned, axis) => clamp(turned - (seconds * seen!.momentum[axis]!) / arms.inertia - (turned * seconds) / arms.easesIn, arms.most[axis]!)) as unknown as Vec3;
       const unheld = Math.hypot(stray[0] + known[0] + lean.value[0], stray[2] + known[2] + lean.value[2]);
       spread += (Math.min(BALANCE.spreadsMost, BALANCE.spreadsPerMetre * unheld) - spread) * (1 - Math.exp(-seconds / BALANCE.spreadsWithin));

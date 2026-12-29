@@ -1,5 +1,5 @@
-/** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. */
-import { add, cross, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+/** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. `pressedArm` lays a palm on a wall and prefers an arm at ease to one at the ends of its range, and `clearedArm` keeps an arm that moves toward a wall on this side of it. */
+import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from './anatomy.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
 import { gripAround, type BarToHold } from './grip.ts';
@@ -28,7 +28,12 @@ export const REACHING_ARM = {
   nudge: 1e-4,
   damping: 1e-3,
   bold: 0.5,
-  cares: { place: 60, line: 8, ease: 0.12 },
+  cares: { place: 60, line: 8, ease: 0.12, pivots: 1, clear: 120, facing: 5, strained: 4, raised: 40 },
+  strainedFrom: 0.65,
+  startsAfresh: { above: 0.8, easierBy: 0.6 },
+  elbowClear: 0.06,
+  elbowInward: 0.08,
+  straightest: 0.975,
 } as const;
 
 const HALF_RANGE = Object.fromEntries(ARM_TURNS.map((turn) => [turn, (ARM_RANGE[turn][1] - ARM_RANGE[turn][0]) / 2])) as Readonly<Record<ArmTurn, number>>;
@@ -177,7 +182,20 @@ export interface HandLie {
   readonly palm: Vec3;
 }
 
-const cared = (misses: Vec3, care: number): readonly number[] => misses.map((miss) => miss * care);
+export interface Wall {
+  readonly at: Vec3;
+  readonly normal: Vec3;
+}
+
+export interface PalmPress {
+  readonly palmAt: number;
+  readonly at: Vec3;
+  readonly fingers: Vec3;
+  readonly palm: Vec3;
+  readonly wall: Wall;
+}
+
+const cared = (misses: readonly number[], care: number): readonly number[] => misses.map((miss) => miss * care);
 
 export function reachedArm({ bar, ...search }: ArmReach): ArmTurns {
   const { place, line } = REACHING_ARM.cares;
@@ -192,9 +210,36 @@ export function laidArm({ lie, line = REACHING_ARM.cares.line, ...search }: ArmS
   return searchedArm(search, ({ wrist, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line)]);
 }
 
-function searchedArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_ARM.cares.ease }: ArmSearch, missedBy: (arm: PlacedArm) => readonly number[]): ArmTurns {
+const strainOf = (turns: ArmTurns): readonly number[] => ARM_TURNS.map((turn) => Math.max(0, turns[turn] / ARM_RANGE[turn][turns[turn] < 0 ? 0 : 1] - REACHING_ARM.strainedFrom));
+
+export function pressedArm({ press: { at, palmAt, fingers: aim, palm: facing, wall }, isSettled, ...search }: ArmSearch & { readonly press: PalmPress; readonly isSettled: boolean }): ArmTurns {
+  const { cares: { place, facing: flat, pivots, clear, strained, raised }, elbowClear, elbowInward, straightest, startsAfresh } = REACHING_ARM;
+  const tooStraight = (wrist: Vec3): number => clear * Math.max(0, distanceBetween(wrist, search.shoulder) - straightest * (LIMB.upperArm + LIMB.forearm));
+  const aboveShoulder = (elbow: Vec3): number => raised * Math.max(0, dot(sub(elbow, search.shoulder), search.chest.up));
+  const acrossBody = (elbow: Vec3): number => clear * Math.max(0, -sideSign(search.side) * dot(sub(elbow, search.shoulder), search.chest.right) - elbowInward);
+  const intoWall = (point: Vec3, room: number): number => clear * Math.max(0, room - dot(sub(point, wall.at), wall.normal));
+  const missedBy: MissedBy = ({ elbow, wrist, hand, fingers, palm }, turns) => [...cared(strainOf(turns), strained), aboveShoulder(elbow), acrossBody(elbow), tooStraight(wrist), intoWall(elbow, elbowClear), intoWall(hand, 0), ...cared(sub(add(wrist, scale(fingers, palmAt)), at), place), ...cared(sub(fingers, aim), pivots), ...cared(sub(palm, facing), flat)];
+  const onward = searchArm(search, missedBy);
+  if (isSettled || onward.cost < startsAfresh.above) return onward.turns;
+  const afresh = searchArm({ ...search, from: search.easy }, missedBy);
+  return afresh.cost < onward.cost * startsAfresh.easierBy ? afresh.turns : onward.turns;
+}
+
+export function clearedArm({ chest, shoulder, side, easy, from = easy }: ArmSearch, moved: ArmTurns, wall: Wall): ArmTurns {
+  const depthsOf = ({ elbow, wrist, hand }: PlacedArm): Vec3 => [elbow, wrist, hand].map((joint) => Math.max(0, -dot(sub(joint, wall.at), wall.normal))) as unknown as Vec3;
+  const before = depthsOf(placedArm(chest, shoulder, side, from));
+  const deeper = (arm: PlacedArm): Vec3 => depthsOf(arm).map((depth, joint) => Math.max(0, depth - before[joint]!)) as unknown as Vec3;
+  if (length(deeper(placedArm(chest, shoulder, side, moved))) === 0) return moved;
+  return searchedArm({ chest, shoulder, side, easy: moved, ease: 1 }, (arm) => cared(deeper(arm), REACHING_ARM.cares.clear));
+}
+
+type MissedBy = (arm: PlacedArm, turns: ArmTurns) => readonly number[];
+
+const searchedArm = (search: ArmSearch, missedBy: MissedBy): ArmTurns => searchArm(search, missedBy).turns;
+
+function searchArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_ARM.cares.ease }: ArmSearch, missedBy: MissedBy): { readonly turns: ArmTurns; readonly cost: number } {
   const { steps, nudge, damping, bold } = REACHING_ARM;
-  const missesOf = (turns: ArmTurns): number[] => [...missedBy(placedArm(chest, shoulder, side, turns)), ...ARM_TURNS.map((turn) => ((turns[turn] - easy[turn]) / HALF_RANGE[turn]) * ease)];
+  const missesOf = (turns: ArmTurns): number[] => [...missedBy(placedArm(chest, shoulder, side, turns), turns), ...ARM_TURNS.map((turn) => ((turns[turn] - easy[turn]) / HALF_RANGE[turn]) * ease)];
   const costOf = (misses: readonly number[]): number => misses.reduce((sum, miss) => sum + miss * miss, 0);
   let turns = withinRange(from);
   let misses = missesOf(turns);
@@ -220,7 +265,7 @@ function searchedArm({ chest, shoulder, side, easy, from = easy, ease = REACHING
       if (largest < 1e-5) break;
     } else damped = Math.max(damped, 1e-4) * 12;
   }
-  return turns;
+  return { turns, cost: costOf(misses) };
 }
 
 export const withArm = (pose: BodyPose, side: Side, { elbow, wrist, hand }: PlacedArm): BodyPose => ({ ...pose, [`elbow${side}`]: elbow, [`wrist${side}`]: wrist, [`hand${side}`]: hand });

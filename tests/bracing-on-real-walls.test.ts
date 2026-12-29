@@ -1,0 +1,140 @@
+/** @central Bracing knows no kinds of wall. The same being is set beside the walls the world is really made of, a corridor and a room of the hotel, the caves, a tower of rock, a tree and a sanctuary, and each time a hand goes out to the wall, stays at one place, keeps at ease and never shakes. Nothing in `bracing.ts` names any of them. Add a wall to WALLS when a new kind of building or rock comes into the world. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SIDES } from '../src/engine/body/anatomy.ts';
+import { armExcess, armTurns } from '../src/engine/body/arm-joints.ts';
+import { add, anyPerpendicular, cross, distanceBetween, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { createBracing } from '../src/engine/physics/bracing.ts';
+import { createBrushing } from '../src/engine/physics/brushing.ts';
+import { createFending } from '../src/engine/physics/fending.ts';
+import { type Caverns, createCaverns, createHighland, createSimulation, type Ground, planetGround, withHighland } from '../src/engine/physics/index.ts';
+import { solidIn } from '../src/engine/physics/surface.ts';
+import { createTouching } from '../src/engine/physics/touching.ts';
+import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
+import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
+import { floorOf, hotelFrame, hotelGround, worldOfHotel } from '../src/engine/world/hotel/index.ts';
+import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
+
+const TICK = 1 / 60;
+const TICKS = 300;
+const SETTLED = 120;
+const STANDS_OFF = 0.4;
+const MOST = { strays: 0.002, misses: 0.06, beyondRange: 1 } as const;
+const FEELS = { height: 0.9, step: 0.02, farthest: 30 } as const;
+
+const NO_CAVES: Caverns = {
+  open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+  withCaves: (land) => land, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
+};
+
+interface Setting {
+  readonly land: Ground;
+  readonly beneath?: Caverns;
+  readonly from: Vec3;
+  readonly toward: Vec3;
+}
+
+const bare: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
+const planet = buildPlanet(WORLD_SEED);
+const outward = (at: Vec3, from: Vec3): Vec3 => normalize(tangentPart(sub(at, from), normalize(from)));
+const onLand = (land: Ground, direction: Vec3): Vec3 => scale(normalize(direction), land.under(normalize(direction)).radius);
+
+function inTheCaves(place: number): Setting {
+  const plan = planCave();
+  const shape = shapeCave(plan);
+  const floor = hurried(layCaveFloorPatiently(shape));
+  const space = caveSpace(caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, mountains: [], rockAt: () => 0, isFree: () => true }), shape.bounds);
+  const beneath = createCaverns(space, shape, planGallery());
+  beneath.open(floor);
+  const way = wayPoints(plan);
+  const [x, y, z] = way[Math.round(place * (way.length - 2))]!;
+  return { land: bare, beneath, from: space.worldOf([x, caveFloorAt(floor, x, z) ?? y, z]), toward: space.across };
+}
+
+function inTheHotel(ahead: number, storey: number, aside: number, turn: Vec3): Setting {
+  const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
+  const highland = createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space)));
+  const frame = hotelFrame(space);
+  const from = worldOfHotel(frame, [ahead, floorOf(storey) + 0.02, aside]);
+  return { land: bare, beneath: withHighland(NO_CAVES, highland), from, toward: outward(worldOfHotel(frame, [ahead + turn[0], floorOf(storey), aside + turn[2]]), from) };
+}
+
+function atARock(kind: string): Setting {
+  const rocks = createRocks(planet, () => true);
+  const land = planetGround(planet, undefined, undefined, undefined, undefined, rocks);
+  const rock = rocks.all.find((each) => each.kind === kind && land.under(each.up).radius > PLANET.radius + 8)!;
+  const from = onLand(land, add(scale(rock.up, PLANET.radius), scale(anyPerpendicular(rock.up), 22)));
+  return { land, from, toward: outward(rock.foot, from) };
+}
+
+function atATree(): Setting {
+  const forest = createForest(planet, () => true);
+  while (forest.plantFrom(FIRST_HOME));
+  const land = planetGround(planet, undefined, undefined, forest);
+  const tree = forest.plots().flatMap(({ trees }) => trees)[0]!;
+  const from = onLand(land, add(scale(tree.up, PLANET.radius), scale(anyPerpendicular(tree.up), 2)));
+  return { land, from, toward: outward(scale(tree.up, PLANET.radius), from) };
+}
+
+function atASanctuary(): Setting {
+  const sanctuary = sanctuariesOf(WORLD_SEED)[0]!;
+  const land = planetGround(planet, () => [{ sanctuary, lift: 0, trunk: 1 }]);
+  const from = onLand(land, add(scale(sanctuary.up, PLANET.radius), scale(anyPerpendicular(sanctuary.up), 26)));
+  return { land, from, toward: outward(scale(sanctuary.up, PLANET.radius), from) };
+}
+
+const WALLS: Readonly<Record<string, () => Setting>> = {
+  'the wall of a corridor of the hotel': () => inTheHotel(6.3, 1, 4, [1, 0, 0]),
+  'the wall of a room of the hotel': () => inTheHotel(3.4, 2, 4, [0, 0, 1]),
+  'the wall of the caves': () => inTheCaves(0.4),
+  'the wall of the caves further in': () => inTheCaves(0.78),
+  'a mesa': () => atARock('mesa'),
+  'a pillar of rock': () => atARock('pillar'),
+  'the trunk of a tree': atATree,
+  'a sanctuary': atASanctuary,
+};
+
+function besideWall({ land, beneath, from, toward }: Setting): Vec3 {
+  beneath?.attend(from);
+  const ground = beneath?.withCaves(land) ?? land;
+  const isSolid = solidIn(ground);
+  let at = from;
+  for (let metres = 0; metres < FEELS.farthest; metres += FEELS.step) {
+    const next = scale(normalize(add(at, scale(toward, FEELS.step))), length(at));
+    const stands = scale(normalize(next), ground.under(normalize(next)).radius);
+    const isWall = isSolid(add(at, add(scale(toward, STANDS_OFF), scale(normalize(at), FEELS.height))));
+    if (isWall) return at;
+    at = stands;
+  }
+  throw new Error('no wall was met');
+}
+
+for (const [name, setting] of Object.entries(WALLS)) {
+  test(`beside ${name} a hand goes out, stays at one place at ease and never shakes`, () => {
+    const place = setting();
+    const at = besideWall(place);
+    const bracing = createBracing();
+    const touching = createTouching([createFending(), bracing, createBrushing()]);
+    const simulation = createSimulation(place.land, at, cross(place.toward, normalize(at)), undefined, undefined, undefined, undefined, place.beneath, undefined, undefined, undefined, undefined, undefined, bracing, touching);
+    let before = { body: simulation.body(), hands: simulation.hands() };
+    const film = Array.from({ length: TICKS }, () => {
+      simulation.step({ forward: 0, turn: 0 }, TICK);
+      const now = { body: simulation.body(), hands: simulation.hands() };
+      const held = { L: touching.held('handL'), R: touching.held('handR') };
+      const turns = armTurnsBetween(before, now, TICK);
+      before = now;
+      return { ...now, held, turns, isTouching: (side): boolean => held[side] !== null } satisfies ArmFrame & Record<string, unknown>;
+    });
+    assert.deepEqual(tremblingArms(film), []);
+    const settled = film.slice(SETTLED);
+    const braced = SIDES.filter((side) => settled.every(({ held }) => held[side]?.purpose === 'brace'));
+    assert.ok(braced.length > 0, 'no hand stayed at the wall');
+    braced.forEach((side) => settled.forEach(({ body, hands, held }) => {
+      const touch = held[side]!;
+      assert.ok(distanceBetween(touch.at, settled[0]!.held[side]!.at) < MOST.strays, 'the hand moved to another place');
+      assert.ok(touch.miss < MOST.misses, `the palm is ${(touch.miss * 100).toFixed(1)} cm from its place`);
+      const excess = armExcess(armTurns(body, side, hands[side].palm));
+      assert.ok(excess.degrees < MOST.beyondRange, `${excess.turn} is ${excess.degrees.toFixed(1)} degrees beyond its range`);
+    }));
+  });
+}
