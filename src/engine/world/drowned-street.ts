@@ -1,5 +1,5 @@
 /** @central The drowned street: two rows of garden lamp posts that walk down into a lake, each pair sunk deeper than the last, until the lanterns rest just above the water. The lake lies where the sun truly sets, or the lanterns would not all come down. Nothing explains the street. Every post carries a garden lantern, which leaves it by day and settles back and lights at dusk, exactly as in the gardens (floating-lanterns.ts). The posts listed here are what the garden scatter draws, what stops a being, and what a boat keeps clear of. DROWNED_STREET holds the place and the rows. */
-import { add, cross, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { KeptClear } from './moorings.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { STREET_LAMP } from './street-lamp.ts';
@@ -16,6 +16,7 @@ export const DROWNED_STREET = {
   leans: 0.05,
   solidMetres: 0.25,
   keepsHullsOff: 0.65,
+  seenFrom: 4,
 } as const;
 
 const D = DROWNED_STREET;
@@ -51,6 +52,11 @@ export function streetPostsOn(planet: Planet): readonly StreetPost[] {
     const lean = scale(axesAt(direction, index * 1.7).ahead, D.leans * Math.sin(index * 2.4));
     return { direction, root: scale(direction, surfaceRadius(planet, direction) - sunk), up: normalize(add(direction, lean)) };
   });
+}
+
+export function streetView(): { readonly at: Vec3; readonly toward: Vec3 } {
+  const at = alongStreet(D.seenFrom, 0);
+  return { at, toward: sub(alongStreet(D.firstMetres + D.pairs * D.everyMetres, 0), at) };
 }
 
 export interface StreetSolid {

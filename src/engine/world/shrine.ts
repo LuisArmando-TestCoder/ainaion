@@ -39,6 +39,7 @@ export const SHRINE = {
   cushion: { reach: 0.38, tall: 0.15 },
   lanterns: [[3, 6.6, -4.9], [3, 6.6, 4.9], [-3, 6.6, -4.9], [-3, 6.6, 4.9], [7.9, 3.1, -5], [7.9, 3.1, 5], [0, 9.6, 0]],
   body: 0.28,
+  view: { insideDoor: 1.6, aside: 0, up: 0.3 },
   hallReach: 15.4,
   fadesBy: 2.5,
 } as const;

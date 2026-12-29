@@ -216,6 +216,8 @@ export * from './roots/jungle-trees.ts';
 export * from './roots/surface-light.ts';
 export * from './roots/floating.ts';
 export * from './roots/surface-views.ts';
+export * from './standing-views.ts';
+export * from './deep-places.ts';
 export * from './roots/trunks.ts';
 export * from './roots/root-ground.ts';
 export * from './roots/root-shape.ts';

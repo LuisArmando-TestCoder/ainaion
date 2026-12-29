@@ -134,6 +134,8 @@ import {
   STONE_BOAT,
 } from '../engine/world/roots/far-cave.ts';
 import { CHORD } from '../engine/world/roots/chord.ts';
+import { DEEP_VIEWS } from '../engine/world/deep-places.ts';
+import { STANDING_VIEW } from '../engine/world/standing-views.ts';
 import { CHORD_LOOK } from '../engine/gpu/shaders/chord.wgsl.ts';
 import { CHORD_MOUTH } from '../engine/world/roots/chord-mouth.ts';
 import { CHORD_SEEN } from '../engine/gpu/chord-drawer.ts';
@@ -2312,6 +2314,7 @@ export const SETTINGS = {
     CRYSTAL_LEVELS,
     CRYSTAL_MATTERS,
     DEBRIS,
+    DEEP_VIEWS,
     DESCENT,
     DOLINE,
     FAR_CAVE,
@@ -2498,6 +2501,7 @@ export const SETTINGS = {
     LOOKING_ROUND,
     MEETING,
     PITCH_TURNING,
+    STANDING_VIEW,
     VIEW_FOLLOW,
   },
   time: {

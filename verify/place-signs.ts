@@ -4,7 +4,10 @@ import type { CaveLandmarks, DebugState, RootLandmarks } from '../src/app/debug-
 import { sitesOn, type Survey } from '../src/app/survey.ts';
 import { SWIM } from '../src/engine/anim/index.ts';
 import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { biomeAt, caveSpace, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
+import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTEL, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
+import { DOLINE, FAR_CAVE, STONE_BOAT } from '../src/engine/world/roots/far-cave.ts';
+import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
+import { LIGHT_TREE } from '../src/engine/world/roots/light-tree.ts';
 import { groveAt } from '../src/engine/world/forest.ts';
 import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { sierrasOf } from '../src/engine/world/sierra.ts';
@@ -16,8 +19,9 @@ export type Happening = (typeof HAPPENINGS)[number];
 export type LandPlace = Exclude<CheatPlace, Happening>;
 export type Sign = (at: Vec3) => boolean;
 
-export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20 } as const;
+export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20, hall: 13, street: 14, dome: 42, hotel: 10, skylight: 62, 'blue-tree': 75, shrine: 16, hull: 42, worms: 40, tunnel: 30 } as const;
 const INSIDE = { wood: 5, coast: 5, grove: 0.3, thicket: 0.1, peak: 60 } as const;
+const WORM_GALLERY = { half: 15, tall: 18 } as const;
 const NO_BOUNDS = { min: [0, 0, 0], max: [0, 0, 0] } as const;
 const LOOKS = { rings: 5, bearings: 16 } as const;
 
@@ -28,7 +32,7 @@ const spotsWithin = (up: Vec3, metres: number, radius: number): readonly Vec3[] 
   [up, ...Array.from({ length: LOOKS.rings }, (_, ring) => ringAround(up, (((ring + 1) * metres) / LOOKS.rings) * (PLANET.radius / radius), LOOKS.bearings)).flat()];
 
 export type VolunaPlace = Landmark | 'jungle' | 'giant-forest' | 'prairie' | 'salt';
-export type TerraPlace = Place | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'boat' | 'stairs' | 'glider' | 'tree';
+export type TerraPlace = Place | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'boat' | 'stairs' | 'glider' | 'tree' | 'temple-hall' | 'drowned-street';
 export type SeenPlace = Exclude<LandPlace, VolunaPlace | TerraPlace>;
 
 export function volunaSigns({ recipe, seed }: PlanetPlan, named: NamedPlaces): Readonly<Record<VolunaPlace, Sign>> {
@@ -100,6 +104,8 @@ export function terraSigns(planet: Planet, { rocks, paths, moorings, timber }: S
     stairs: (at) => closeTo(at, timber.stairs.map(({ rock }) => strewn[rock]!.up), NEAR.scenery),
     glider: (at) => closeTo(at, timber.lastCanyon ? [timber.lastCanyon.at] : [], NEAR.ground),
     tree: (at) => closeTo(at, [tree.up], NEAR.tree),
+    'temple-hall': (at) => temple !== null && temple !== undefined && distanceBetween(at, temple.shrine.floor) < NEAR.hall,
+    'drowned-street': (at) => closeTo(at, streetPostsOn(planet).map(({ direction }) => direction), NEAR.street),
   };
 }
 
@@ -114,6 +120,12 @@ export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPl
   const isBeside = (each: readonly { readonly metres: number }[], most: number): boolean => each.some(({ metres }) => metres < most);
   const isByDoor: Sign = (at) => within(NEAR.portal, at, state.doors?.near.origin, state.doors?.far.origin);
   const inCaves = caveSpace(caves, NO_BOUNDS);
+  const inRoots = rootSpace(roots);
+  const besideIn = (at: Vec3, [x, z]: readonly [number, number], metres: number, low = -Infinity, high = Infinity): boolean => {
+    const [here, y, ahead] = inRoots.localOf(at);
+    return y > low && y < high && Math.hypot(here - x, ahead - z) < metres;
+  };
+  const underLand = -100;
   return {
     portal: isByDoor,
     'far-portal': isByDoor,
@@ -123,6 +135,15 @@ export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPl
     'nightwing-giant': () => isBeside(state.giants, NEAR.giant) && isBeside(state.nightwings, NEAR.wings),
     cave: (at) => within(NEAR.cave, at, inCaves.worldOf(caves.places[0]!.at)),
     gallery: (at) => within(NEAR.gallery, at, inCaves.worldOf(caves.gallery)),
+    'story-dome': (at) => within(NEAR.dome, at, inCaves.worldOf(caves.places.find(({ chamber }) => chamber === chamberNamed('painted'))!.at)),
+    hotel: (at) => within(NEAR.hotel, at, inRoots.worldOf(HOTEL.sill)),
+    'great-cave': (at) => GREAT_CAVE.skylights.some((hole) => besideIn(at, hole.at, NEAR.skylight, GREAT_CAVE.box.min[1], GREAT_CAVE.box.max[1])),
+    'blue-tree': (at) => besideIn(at, LIGHT_TREE.at, NEAR['blue-tree'], -Infinity, underLand),
+    'cave-temple': (at) => within(NEAR.shrine, at, inRoots.worldOf([FAR_TEMPLE.at[0], FAR_TEMPLE.floor, FAR_TEMPLE.at[1]])),
+    'stone-boat': (at) => besideIn(at, STONE_BOAT.at, NEAR.hull, -Infinity, underLand),
+    glowworms: (at) => FAR_CAVE.route.some(({ at: spot, half, tall, floor }) => half < WORM_GALLERY.half && tall < WORM_GALLERY.tall && besideIn(at, spot, NEAR.worms, -Infinity, floor + tall)),
+    doline: (at) => besideIn(at, DOLINE.at, DOLINE.radius),
+    tunnel: (at) => within(NEAR.tunnel, at, inRoots.chord.start),
     rift: (at) => within(NEAR.rift, at, roots.foot),
     roots: (at) => isInRift(rootSpace(roots).localOf(at)),
   };

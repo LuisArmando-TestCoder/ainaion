@@ -10,6 +10,7 @@ import { bounds, centred, type Form, joined, listed, moved, moving, placed, plac
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
+import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
 import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
 export interface LinePicture extends Movement {
@@ -422,6 +423,17 @@ export const PICTURES = {
     prairie: () => picture(prairie(), land),
     cave: () => picture(caveMouth(), { pitch: 0.14, sways: true }),
     gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
+    'story-dome': () => picture(paintedDome(), { pitch: 0.2, seconds: 9 }),
+    hotel: () => picture(hotelInRock(), { pitch: 0.16, sways: true }),
+    'great-cave': () => picture(greatCavern(), { pitch: 0.14, sways: true }),
+    'blue-tree': () => picture(blueTreeOfLight(), { pitch: 0.2, seconds: 9 }),
+    'cave-temple': () => picture(templeInCave(), { pitch: 0.16, sways: true }),
+    'stone-boat': () => picture(hangingBoat(), { pitch: -0.1, sways: true }),
+    glowworms: () => picture(glowingThreads(), { pitch: 0.06, sways: true }),
+    doline: () => picture(sunkenForest(), land),
+    tunnel: () => picture(straightTunnel(), { pitch: 0.06, sways: true }),
+    'temple-hall': () => picture(hallOfPillars(), { pitch: 0.12, sways: true }),
+    'drowned-street': () => picture(lampsInWater(), { ...land, sways: true }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),
     gravel: () => picture(tundra(), land),
     rock: () => picture(boulders(), land),

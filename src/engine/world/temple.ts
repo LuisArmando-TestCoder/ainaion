@@ -374,6 +374,11 @@ export function templeView(temple: Temple): { readonly at: Vec3; readonly toward
   return { at: normalize(templePlace(temple, [T.door + 23, 0, 0])), toward: normalize(templePlace(temple, [T.hall, 0, 0])) };
 }
 
+export function templeHallView({ shrine: { floor, front, up, side } }: Temple): { readonly at: Vec3; readonly toward: Vec3 } {
+  const { hall, view: stands } = SHRINE;
+  return { at: add(floor, add(scale(front, hall.front - stands.insideDoor), add(scale(up, stands.up), scale(side, stands.aside)))), toward: scale(front, -1) };
+}
+
 export function templeGrounds(temple: Temple): readonly { readonly up: Vec3; readonly radius: number }[] {
   const radius = 1.5;
   const covered = (from: number, to: number, low: number, high: number): readonly (readonly [number, number])[] => {
