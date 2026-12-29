@@ -1,4 +1,5 @@
 /** @central What the book is made of: blue leather with worn edges and gold tooling, aged paper with a drawn frame, blue ink. `bookPaint` says the colour of a point, and `ownLight` is the soft light the book brings with it wherever it goes. BOOK_LOOK holds the colours and how the ink thickens from afar. */
+import { WRITTEN_LINES_WGSL } from '../../techniques/index.ts';
 import { SIGN_ATLAS, signFrame, signPlace } from '../../mesh/script/sign-atlas.ts';
 import { EMBLEM } from '../../world/script/lettering.ts';
 import { faceWgsl as face, partWgsl as part } from './book-shape.wgsl.ts';
@@ -99,8 +100,9 @@ fn ownLight(paint: Paint, n: vec3f, view: vec3f, up: vec3f, toKey: vec3f, thin: 
   return mix(paint.albedo * light * paint.shade + vec3f(shine), ${vec3(L.gold)} * light * glint * 1.35, paint.metal);
 }
 
+${WRITTEN_LINES_WGSL}
 fn inkOn(in: TextOut) -> f32 {
-  let known = textureSample(signs, signSampler, in.place).r - 0.5;
+  let known = writtenAt(in.place);
   let texels = in.place * vec2f(textureDimensions(signs));
   let pixel = max(length(dpdx(texels)), length(dpdy(texels))) * ${f(1 / (SIGN_ATLAS.perLetter * 2 * SIGN_ATLAS.spread))};
   let soft = clamp(0.5 * pixel, 0.01, ${f(L.softest)});

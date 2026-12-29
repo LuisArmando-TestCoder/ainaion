@@ -23,7 +23,7 @@ const ELEMENTS = {
   timber: { body: 'planned', home: ['timber'], apart: ['rowboat'] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },
   rooms: { body: 'planned', home: ['rooms', 'hotel'], apart: ['gallery', 'gallery-work', 'gallery-view', 'white-room', 'white-side'] },
-  writing: { body: 'surface', home: ['cave-writing'], apart: ['rooms', 'ship-ink'] },
+  writing: { body: 'surface', home: ['cave-writing', 'rooms', 'ship-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
   books: { body: 'planned', home: ['book', 'held-book'], apart: [] },
   beings: { body: 'steers', home: ['figure', 'creature', 'giant', 'wendigo', 'bat', 'floating'], apart: [] },
   medusas: { body: 'steers', home: ['medusa', 'medusa-step'], apart: [] },

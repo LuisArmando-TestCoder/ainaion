@@ -64,8 +64,8 @@ fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
 @vertex
 fn wendigoVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
   let bone = boneBlend(in.joints, in.weights, which * ${WENDIGO_BONES}u);
-  let world = rotateBy(bone.real, in.position) + translationOf(bone);
-  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, rotateBy(bone.real, in.normal.xyz), in.uv, in.position, which);
+  let world = turnedBy(bone.real, in.position) + translationOf(bone);
+  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normal.xyz), in.uv, in.position, which);
 }
 
 fn bumped(world: vec3f, n: vec3f, uv: vec2f) -> vec3f {

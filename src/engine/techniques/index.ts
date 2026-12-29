@@ -15,4 +15,6 @@ export * from './mountains.ts';
 export * from './seen-from-afar.wgsl.ts';
 export * from './spores.wgsl.ts';
 export * from './through-light.wgsl.ts';
+export * from './turned-by.wgsl.ts';
 export * from './water-waves.wgsl.ts';
+export * from './written-lines.wgsl.ts';

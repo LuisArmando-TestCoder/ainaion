@@ -1,4 +1,5 @@
 /** @central What the skin and the gas of a space whale share: its pose, its bones and its hues, under the lights of space-light.wgsl.ts. */
+import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WHALES } from '../../world/space-whale.ts';
 import { SPINE_BONES, WHALE_BONES } from '../../world/whale-rig.ts';
@@ -11,6 +12,7 @@ export function whaleLightWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
+${TURNED_BY_WGSL}
 ${DUAL_QUATERNION_WGSL}
 struct Whale {
   place: vec4f,
@@ -65,7 +67,7 @@ fn spineOffset(which: u32, z: f32) -> vec2f {
 fn spineJoint(which: u32, joint: u32) -> vec2f {
   let bone = whaleBones[which * ${WHALE_BONES}u + joint];
   let rest = vec3f(0.0, 0.0, 0.5 - f32(joint) / ${f(SPINE_BONES - 1)});
-  return (rotateBy(bone.real, rest) + translationOf(bone)).xy;
+  return (turnedBy(bone.real, rest) + translationOf(bone)).xy;
 }
 `;
 }

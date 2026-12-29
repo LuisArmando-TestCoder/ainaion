@@ -72,13 +72,12 @@ fn risingVertex(@location(0) place: vec4f, @location(1) own: vec2f, @builtin(ver
 
 @fragment
 fn risingFragment(in: TextOut) -> @location(0) vec4f {
-  let known = textureSample(signs, signSampler, in.place).r - 0.5;
-  let soft = max(fwidth(known), 0.02);
+  let line = writtenLine(writtenAt(in.place), 0.02, 0.0);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0);
   }
-  let ink = smoothstep(-soft, soft, known) * in.strength;
+  let ink = line * in.strength;
   return vec4f(vec3f(0.16, 0.5, 1.0) * ink * 1.7, ink * 0.6);
 }
 

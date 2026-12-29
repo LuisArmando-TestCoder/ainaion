@@ -88,8 +88,8 @@ fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
 fn giantVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
   let bone = boneBlend(in.joints, in.weights, u32(draws[which].giant) * ${GIANT_BONES}u);
   let rest = in.position.xyz * draws[which].height;
-  let world = rotateBy(bone.real, rest) + translationOf(bone);
-  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, rotateBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which);
+  let world = turnedBy(bone.real, rest) + translationOf(bone);
+  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which);
 }
 
 fn bumped(world: vec3f, n: vec3f, uv: vec2f, bump: vec3f) -> vec3f {

@@ -1,4 +1,5 @@
 /** @central The blue ink of the clues: a painted line with a faint light of its own, sharp from near and calm from afar. CLUE_INK holds its colour and its light. */
+import { WRITTEN_LINES_WGSL } from '../../techniques/index.ts';
 import { SIGN_ATLAS } from '../../mesh/script/sign-atlas.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -9,10 +10,9 @@ export const clueInkWgsl = (group: number): string => `
 @group(${group}) @binding(1) var signSampler: sampler;
 const INK_PAINT = ${vec3(CLUE_INK.paint)};
 
+${WRITTEN_LINES_WGSL}
 fn inkCover(place: vec2f) -> f32 {
-  let known = (textureSample(signs, signSampler, place).r - 0.5) * ${f(2 * SIGN_ATLAS.spread)};
-  let soft = max(fwidth(known), 0.002);
-  return smoothstep(-soft, soft, known) * ${f(CLUE_INK.cover)};
+  return writtenLine(writtenAt(place) * ${f(2 * SIGN_ATLAS.spread)}, 0.002, 0.0) * ${f(CLUE_INK.cover)};
 }
 
 fn inkShine(seconds: f32, phase: f32) -> vec3f {

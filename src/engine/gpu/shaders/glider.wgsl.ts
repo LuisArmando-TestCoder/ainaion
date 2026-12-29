@@ -56,10 +56,6 @@ struct VertexOut {
   @location(3) @interpolate(flat) matter: u32,
 }
 
-fn turned(q: vec4f, v: vec3f) -> vec3f {
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
-}
 
 @vertex
 fn vertexMain(in: VertexIn) -> VertexOut {
@@ -68,8 +64,8 @@ fn vertexMain(in: VertexIn) -> VertexOut {
   let pace = placed.air.y;
   let wave = sin(in.lies.x * 9.0 - frame.camera.w * (5.0 + pace * 0.9) + in.lies.z * 1.7 + in.lies.y * 3.0);
   let lift = in.normal.w * (load * ${f(L.fills)} + wave * ${f(L.ripples)} * min(pace * 0.12, 1.6) * in.lies.w);
-  let world = placed.at.xyz + turned(turn, in.at.xyz + vec3f(0.0, lift, 0.0));
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turned(turn, in.normal.xyz), in.lies, u32(in.at.w));
+  let world = placed.at.xyz + turnedBy(turn, in.at.xyz + vec3f(0.0, lift, 0.0));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(turn, in.normal.xyz), in.lies, u32(in.at.w));
 }
 
 fn ruled(distance: f32, half: f32, blur: f32) -> f32 {

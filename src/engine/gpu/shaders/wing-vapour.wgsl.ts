@@ -39,9 +39,7 @@ struct Puff {
 ${FLOATING_LIGHT_WGSL}const NO_PUFF = Puff(vec4f(0.0, 0.0, -1.0, 1.0), vec2f(0.0), vec3f(0.0), 0.0);
 
 fn outOfSail(v: vec3f) -> vec3f {
-  let q = casters.sail.turn;
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
+  return turnedBy(casters.sail.turn, v);
 }
 
 fn chance(puff: u32, which: i32) -> f32 {

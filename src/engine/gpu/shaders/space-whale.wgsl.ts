@@ -42,8 +42,8 @@ fn whaleVertex(in: WhaleIn, @builtin(instance_index) index: u32) -> WhaleOut {
   let back = whale.back.xyz;
   let side = cross(back, ahead);
   let held = heldBy(index, in.joints, in.weights);
-  let at = rotateBy(held.real, in.at) + translationOf(held);
-  let bent = rotateBy(held.real, in.normal.xyz);
+  let at = turnedBy(held.real, in.at) + translationOf(held);
+  let bent = turnedBy(held.real, in.normal.xyz);
   let world = whale.place.xyz + (side * at.x + back * at.y + ahead * at.z) * whale.place.w;
   var out: WhaleOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);

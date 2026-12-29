@@ -1,4 +1,5 @@
 /** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it; `smallShadowStartsAt` does the same for the little giant. The staff glider is the one flat caster: a sun ray is met with the plane of each wing, and its distance from the wing's three fans sets the edge, so the shadow has the wings' shape and softens as they climb. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
 import { FANS_A_SIDE, GLIDER } from '../../world/glider.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
@@ -108,10 +109,9 @@ fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
   return softened(gap, travelled);
 }
 
+${TURNED_BY_WGSL}
 fn intoSail(v: vec3f) -> vec3f {
-  let q = vec4f(-casters.sail.turn.xyz, casters.sail.turn.w);
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
+  return turnedBy(vec4f(-casters.sail.turn.xyz, casters.sail.turn.w), v);
 }
 
 fn fanGap(p: vec2f, fan: SailFan) -> f32 {

@@ -1,4 +1,5 @@
 /** @central How the rooms in the thin roots look: pale clay that dried, one lamp for all their light, bare footprints pressed into the floor, a dry stain of ink, and a ceiling painted with evenings. The chosen evening is painted by the same formula that colours the sky of the world, so it stays the world's own. ROOM_LOOK holds the colours. */
+import { WRITTEN_LINES_WGSL } from '../../techniques/index.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -311,6 +312,7 @@ export const roomWritingWgsl = (shinesAt: Spot): string => `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var signs: texture_2d<f32>;
 @group(1) @binding(1) var signSampler: sampler;
+${WRITTEN_LINES_WGSL}
 
 struct WritingOut {
   @builtin(position) clip: vec4f,
@@ -327,13 +329,12 @@ fn writingVertex(@location(0) at: vec3f, @location(1) place: vec2f) -> WritingOu
 
 @fragment
 fn writingFragment(in: WritingOut) -> @location(0) vec4f {
-  let known = textureSample(signs, signSampler, in.place).r - 0.5;
-  let soft = max(fwidth(known), 0.004);
+  let line = writtenLine(writtenAt(in.place), 0.004, (grainAt(in.local * 0.9) - 0.5) * 0.06);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0);
   }
-  let paint = smoothstep(-soft, soft, known + (grainAt(in.local * 0.9) - 0.5) * 0.06) * (0.72 + 0.28 * smoothstep(0.3, 0.6, grainAt(in.local * 2.3)));
+  let paint = line * (0.72 + 0.28 * smoothstep(0.3, 0.6, grainAt(in.local * 2.3)));
   let shines = 1.0 - smoothstep(${f(ROOT_CLUE.reach)}, ${f(ROOT_CLUE.reach + 1)}, distance(in.local, ${vec3([...shinesAt])}));
   return vec4f(mix(${vec3([...L.ink])}, ${vec3(CLUE_INK.shines)}, shines) * paint, paint);
 }

@@ -1,4 +1,5 @@
 /** @central Paints the old timber of stairs and bridges. Every piece is one box, a rope being a box with a round face. The wood is silvered by the sun where it lies open, dark along its grain, split at its ends and pinned by rusty nails. TIMBER_LOOK holds its colours. */
+import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -57,10 +58,6 @@ fn boxPoint(index: u32) -> BoxPoint {
   return BoxPoint(vec3f(across, side), vec3f(0.0, 0.0, side));
 }
 
-fn timberTurned(q: vec4f, v: vec3f) -> vec3f {
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
-}
 
 fn swayed(at: vec3f, hung: vec4f) -> vec3f {
   if (hung.x < 0.0) {
@@ -72,13 +69,14 @@ fn swayed(at: vec3f, hung: vec4f) -> vec3f {
 }
 
 fn timberAt(timber: Timber, point: vec3f) -> vec3f {
-  return swayed(timber.at.xyz + timberTurned(timber.turn, point * timber.half.xyz), timber.hung);
+  return swayed(timber.at.xyz + turnedBy(timber.turn, point * timber.half.xyz), timber.hung);
 }
 `;
 
 export const TIMBER_CAST_WGSL = `
 ${TREE_SHADE_LENS.wgsl}
 @group(0) @binding(0) var<uniform> lens: TreeShadeLens;
+${TURNED_BY_WGSL}
 ${TIMBER_PLACEMENT_WGSL}
 override REACH: f32 = 1.0;
 
@@ -116,7 +114,7 @@ fn vertexMain(@builtin(vertex_index) corner: u32, @builtin(instance_index) index
     normal = normalize(vec3f(point.xy, 0.0) + vec3f(0.0, 0.0, 0.001));
   }
   let world = timberAt(timber, point);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, timberTurned(timber.turn, normal), point * timber.half.xyz, timber.half.xyz, vec2f(timber.half.w, timber.at.w));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(timber.turn, normal), point * timber.half.xyz, timber.half.xyz, vec2f(timber.half.w, timber.at.w));
 }
 
 fn woodAt(in: VertexOut, isBoard: bool, close: f32) -> vec3f {

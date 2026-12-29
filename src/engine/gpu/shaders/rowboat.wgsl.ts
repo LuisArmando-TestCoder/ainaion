@@ -60,16 +60,11 @@ struct VertexOut {
   @location(5) @interpolate(flat) own: f32,
 }
 
-fn turned(q: vec4f, v: vec3f) -> vec3f {
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
-}
-
 @vertex
 fn vertexMain(in: VertexIn, @builtin(instance_index) index: u32) -> VertexOut {
   let place = placed[index];
-  let world = place.at.xyz + turned(place.turn, in.at.xyz);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turned(place.turn, in.normal.xyz), in.grain, in.normal.w, u32(in.at.w), place.at.w);
+  let world = place.at.xyz + turnedBy(place.turn, in.at.xyz);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, u32(in.at.w), place.at.w);
 }
 
 @fragment

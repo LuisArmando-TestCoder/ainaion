@@ -23,7 +23,7 @@ ${BEAM_WGSL}
 fn shadeVertex(@location(0) rest: vec3f, @location(3) joints: vec4u, @location(4) weights: vec4f, @builtin(instance_index) index: u32) -> @builtin(position) vec4f {
   let whale = whales[index];
   let held = heldBy(index, joints, weights);
-  let at = rotateBy(held.real, rest) + translationOf(held);
+  let at = turnedBy(held.real, rest) + translationOf(held);
   let fromCentre = cross(whale.back.xyz, whale.heading.xyz) * at.x + whale.back.xyz * at.y + whale.heading.xyz * at.z;
   let beam = beams[index];
   return vec4f(dot(fromCentre, beam.aside.xyz) / ${f(R.halfWidth)}, dot(fromCentre, beam.across.xyz) / ${f(R.halfWidth)}, 0.5, 1.0);

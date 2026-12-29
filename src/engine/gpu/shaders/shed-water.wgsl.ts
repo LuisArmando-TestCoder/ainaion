@@ -69,10 +69,6 @@ const MOMENT_SECONDS = ${f(SHED_WATER.momentSeconds)};
 const LARGER = ${f(SHED_LOOK.larger)};
 const CORNERS = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(0u, 1u), vec2u(0u, 1u), vec2u(1u, 0u), vec2u(1u, 1u));
 
-fn turnedBy(turn: vec4f, v: vec3f) -> vec3f {
-  let bent = cross(turn.xyz, v) * 2.0;
-  return v + bent * turn.w + cross(turn.xyz, bent);
-}
 
 fn edgeAt(moment: Moment, edge: vec3f) -> vec3f {
   return moment.toe.xyz + turnedBy(moment.turn, edge);

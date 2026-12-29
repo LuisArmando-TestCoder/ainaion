@@ -94,7 +94,7 @@ struct GrowthOut {
   @location(5) world: vec3f,
 }
 
-fn turnedBy(v: vec3f, turn: f32) -> vec3f {
+fn spunUpright(v: vec3f, turn: f32) -> vec3f {
   let c = cos(turn);
   let s = sin(turn);
   return vec3f(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
@@ -117,8 +117,8 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let aside = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(along.y) > 0.97);
   let forth = normalize(aside - along * dot(aside, along));
   let stands = mat3x3f(cross(along, forth), along, forth);
-  var bent = stands * (turnedBy(grown, twist) + warp + leaning) * size;
-  let normal = stands * turnedBy(in.normal, twist);
+  var bent = stands * (spunUpright(grown, twist) + warp + leaning) * size;
+  let normal = stands * spunUpright(in.normal, twist);
   let wave = seconds * 0.8 + row.look.z * 6.2832;
   bent += vec3f(sin(wave + bent.y), 0.0, cos(wave * 0.83 + bent.y * 1.3)) * in.own.y * in.own.y * ${f(GROWTH_LOOK.sway)} * min(size, 1.6);
   var local = row.at.xyz + bent;
@@ -215,12 +215,12 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     body.y += reach * sin(flap) * step(0.04, reach);
     body.x *= mix(1.0, cos(flap), step(0.04, reach));
   }
-  var local = at + turnedBy(body, turn) * size;
+  var local = at + spunUpright(body, turn) * size;
   if (kind == ${creature('jelly')}) {
     local += caveMedusas[u32(row.kind.y)].trail * in.own.y * in.own.y;
   }
   let world = caveWorld(local);
-  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, turnedBy(in.normal, turn), vec4f(glow, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
+  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec4f(glow, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
 }
 
 @fragment
