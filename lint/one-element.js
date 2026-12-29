@@ -4,7 +4,7 @@ const ELEMENTS = {
   carvedStone: { body: 'ground', home: ['roots', 'roots-cast', 'cave-rock', 'cave-mouth'], shares: ['CAVE_WALL_WGSL', 'FIRST_CAVE_WGSL', 'ROOTS_CAST_WGSL'], apart: [] },
   planetTunnels: { body: 'ground', home: ['chord'], apart: [] },
   rocks: { body: 'rules', sown: 'stone', home: ['rock', 'rock-cast'], apart: ['landmark', 'meteorite'] },
-  trees: { body: 'rules', sown: 'crown', home: ['wood-plants', 'far-woods', 'jungle', 'jungle-cast'], shares: ['BARK_WGSL', 'WOODLAND_WGSL', 'JUNGLE_STANDS_WGSL'], apart: ['forest', 'tree-cast', 'far-garden', 'glow-tree', 'sanctuary', 'snow-wild'] },
+  trees: { body: 'rules', sown: 'crown', home: ['wood-plants', 'far-woods', 'jungle', 'jungle-cast', 'tree-cast'], shares: ['BARK_WGSL', 'WOODLAND_WGSL', 'JUNGLE_STANDS_WGSL', 'SUN_CAST_WGSL'], apart: ['forest', 'far-garden', 'glow-tree', 'sanctuary', 'snow-wild'] },
   grass: { body: 'gives way', home: ['grass', 'roots'], shares: ['GRASS_LEAN_WGSL', 'ROOTED_WGSL'], apart: ['sanctuary'] },
   flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower'], shares: ['FLOWER_SHAPE_WGSL'], apart: ['flower', 'far-garden', 'sanctuary'] },
   cavePlants: { body: 'rules', sown: 'cushion', home: ['cave-growth'], apart: [] },

@@ -4,7 +4,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { TREE_SHADE, TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { SUN_CAST_WGSL } from './sun-cast.wgsl.ts';
 
 export const BOX_POINTS = 36;
 
@@ -74,16 +74,13 @@ fn timberAt(timber: Timber, point: vec3f) -> vec3f {
 `;
 
 export const TIMBER_CAST_WGSL = `
-${TREE_SHADE_LENS.wgsl}
-@group(0) @binding(0) var<uniform> lens: TreeShadeLens;
+${SUN_CAST_WGSL}
 ${TURNED_BY_WGSL}
 ${TIMBER_PLACEMENT_WGSL}
-override REACH: f32 = 1.0;
 
 @vertex
 fn castVertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) index: u32) -> @builtin(position) vec4f {
-  let away = timberAt(timbers[index], boxPoint(corner).at) - lens.middle.xyz;
-  return vec4f(dot(away, lens.right.xyz) / REACH, dot(away, lens.over.xyz) / REACH, 0.5 + dot(away, lens.sun.xyz) / ${(2 * TREE_SHADE.deep).toFixed(1)}, 1.0);
+  return seenBySun(timberAt(timbers[index], boxPoint(corner).at));
 }
 `;
 

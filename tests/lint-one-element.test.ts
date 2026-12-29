@@ -6,7 +6,7 @@ import { Linter } from 'eslint';
 import { BIOME_RULES } from '../src/engine/world/biome-rules.ts';
 import { DRAWS, ELEMENTS, elementsOf, oneElement, pieceOf } from '../lint/one-element.js';
 
-const STILL_APART = { rocks: 2, trees: 6, grass: 1, flowers: 3, runningWater: 3, stillWater: 1, mist: 2, masonry: 3, rooms: 1 } as const;
+const STILL_APART = { rocks: 2, trees: 5, grass: 1, flowers: 3, runningWater: 3, stillWater: 1, mist: 2, masonry: 3, rooms: 1 } as const;
 
 const config = [{ files: ['**/*.ts'], plugins: { ainaion: { rules: { 'one-element': oneElement } } }, rules: { 'ainaion/one-element': 'error' } }] as unknown as Linter.Config[];
 const complaints = (code: string, filename: string): readonly string[] => new Linter().verify(code, config, { filename }).map(({ message }) => message);

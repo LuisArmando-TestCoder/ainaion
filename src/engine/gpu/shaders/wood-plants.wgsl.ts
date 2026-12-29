@@ -11,7 +11,8 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { BOW_WGSL, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { TREE_SHADE, TREE_SHADE_LENS, skyLeftWgsl } from './tree-shade.wgsl.ts';
+import { SUN_CAST_WGSL } from './sun-cast.wgsl.ts';
+import { skyLeftWgsl } from './tree-shade.wgsl.ts';
 import { LEAF_OUTLINE_WGSL, LEAF_POINTS } from './leaf-outline.wgsl.ts';
 import { SPRIG, SPRIG_WGSL } from './sprig.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -335,18 +336,11 @@ fn solidLight(in: SolidOut) -> @location(0) vec4f {
 }
 
 export const WOOD_CAST_WGSL = `
-${TREE_SHADE_LENS.wgsl}
-@group(0) @binding(0) var<uniform> lens: TreeShadeLens;
+${SUN_CAST_WGSL}
 @group(0) @binding(1) var<storage, read> plants: array<WoodPlant>;
 @group(0) @binding(2) var<storage, read> crowns: array<f32>;
 @group(0) @binding(3) var<storage, read> leaves: array<Leaf>;
 ${PLACED_WGSL}
-override REACH: f32 = 1.0;
-
-fn seenBySun(world: vec3f) -> vec4f {
-  let away = world - lens.middle.xyz;
-  return vec4f(dot(away, lens.right.xyz) / REACH, dot(away, lens.over.xyz) / REACH, 0.5 + dot(away, lens.sun.xyz) / ${f(2 * TREE_SHADE.deep)}, 1.0);
-}
 
 @vertex
 fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {

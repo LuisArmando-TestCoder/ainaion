@@ -13,6 +13,7 @@ const TECHNIQUES = {
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
   materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
   seenFromAfar: { marks: [/fn stillSeen\(/], homes: ['engine/techniques/seen-from-afar.wgsl.ts'] },
+  sunCast: { marks: [/fn seenBySun\(/, /dot\(away, lens\.right\.xyz\) \/ REACH/], homes: ['engine/gpu/shaders/sun-cast.wgsl.ts'] },
   sownCells: { marks: [/fn sownCell\(/, /let perPatch =|tile\.y + i32\(/], homes: ['engine/techniques/sown-cell.wgsl.ts'] },
   spores: { marks: [/fn (sporeFromEye|sporeFades|sporeSize)\(/], homes: ['engine/techniques/spores.wgsl.ts'] },
   floatingLights: { marks: [/fn facingEye\(/, /(across|right) \* corner\.x \+ (cross\((toEye|facing), (across|right)\)|over|upward) \* corner\.y\)/], homes: ['engine/techniques/floating-lights.wgsl.ts'] },
