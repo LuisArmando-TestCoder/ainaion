@@ -13,10 +13,14 @@ fn interleaved(pixel: vec2f, frameIndex: f32) -> f32 {
 }
 `;
 
-export const SCREEN_WGSL = `
-${COVER_WGSL}
+export const UNPROJECT_WGSL = `
 fn unproject(ndc: vec2f, depth: f32) -> vec3f {
   let p = frame.inverseViewProjection * vec4f(ndc, depth, 1.0);
   return p.xyz / p.w;
 }
+`;
+
+export const SCREEN_WGSL = `
+${COVER_WGSL}
+${UNPROJECT_WGSL}
 `;

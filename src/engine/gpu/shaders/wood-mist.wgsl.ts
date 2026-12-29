@@ -1,5 +1,5 @@
 /** @central The sea mist of a planet that has a misty coast. It lies as one bank with a rolling top over that land and the water beside it, and comes and goes with mistOn: on a clear day only thin pools are left. The fog adds it to its own, so the sun, the clouds, the crowns and the hills shade it as they shade everything else, and whoever climbs over its top looks down on a white sea. */
-import { mistPhaseWgsl, underCloudsWgsl } from '../../techniques/index.ts';
+import { MIST_LOOK_WGSL, mistWalkWgsl, underCloudsWgsl } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { seaRadiusOf } from '../../world/planet.ts';
@@ -85,14 +85,12 @@ fn openTo(p: vec3f) -> f32 {
 }
 
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
-
+${MIST_LOOK_WGSL}
 @fragment
 fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let ndc = vec2f(at.x / frame.screen.x * 2.0 - 1.0, 1.0 - at.y / frame.screen.y * 2.0);
-  let lens = frame.camera.xyz;
-  let direction = normalize(unproject(ndc, 0.0001) - lens);
-  let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
-  let seen = select(${f(WOOD_MIST.reach)}, dot(unproject(ndc, depth) - lens, direction), depth > 0.0);
+  let look = mistLook(at.xy, ${f(WOOD_MIST.reach)});
+  let lens = look.lens;
+  let direction = look.direction;
   let top = ${f(seaRadiusOf(plan))} + mistTop();
   let along = dot(lens, direction);
   let outside = dot(lens, lens) - top * top;
@@ -101,46 +99,13 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let start = max(max(entryMetres(lens, direction), 0.0), select(0.0, -along - sqrt(crossing), outside > 0.0));
-  let gone = min(min(seen, sqrt(crossing) - along) - start, ${f(WOOD_MIST.reach)});
+  let gone = min(min(look.seen, sqrt(crossing) - along) - start, ${f(WOOD_MIST.reach)});
   if (gone <= 0.0) {
-    return vec4f(0.0);
-  }
-  var coasts: array<f32, ${WOOD_MIST.knots}>;
-  var most = 0.0;
-  for (var knot = 0; knot < ${WOOD_MIST.knots}; knot++) {
-    let p = lens + direction * (start + gone * f32(knot) / ${f(WOOD_MIST.knots - 1)});
-    coasts[knot] = openCoast(p);
-    most = max(most, coasts[knot] * openTo(p));
-  }
-  if (most <= 0.0) {
     return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
   let up = normalize(lens);
-  let toward = dot(direction, sun);
-  let phase = ${mistPhaseWgsl(WOOD_MIST, 'toward')};
-  let sky = skyAmbient(up, sun) * ${f(WOOD_MIST.skyShare)} * frame.shadeTint.rgb;
-  let sunLight = sunLightAt(lens, sun, frame.sun.w) * phase * frame.lightTint.rgb;
-  let offset = interleaved(at.xy, frame.screen.z % 64.0);
-  var light = vec3f(0.0);
-  var passed = 1.0;
-  var before = 0.0;
-  for (var step = 0; step < ${WOOD_MIST.steps}; step++) {
-    let share = (f32(step) + 1.0) / ${f(WOOD_MIST.steps)};
-    let after = gone * share * share;
-    let metres = start + mix(before, after, offset);
-    let p = lens + direction * metres;
-    let place = (metres - start) / gone * ${f(WOOD_MIST.knots - 1)};
-    let knot = min(i32(place), ${WOOD_MIST.knots - 2});
-    let density = mistLying(p, metres, openTo(p) * mix(coasts[knot], coasts[knot + 1], place - f32(knot)));
-    let kept = exp(-density * (after - before));
-    if (kept < 0.9999) {
-      light += (sky + sunLight * treeShade(p) * cloudShade(p)) * passed * (1.0 - kept);
-      passed *= kept;
-    }
-    before = after;
-  }
-  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
+${mistWalkWgsl(WOOD_MIST, { covers: 'openCoast(p)', isAny: 'covering[knot] * openTo(p)', thick: 'mistLying(p, metres, openTo(p) * covered)', shade: 'treeShade(p) * cloudShade(p)' })}  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
 }
 `;
 }

@@ -1,4 +1,4 @@
-/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the one piece of shader that holds what they have in common, and each of them must take it from there. `body` says why the type collides with nothing: by the shared placement `rules`, where `sown` is one kind that has them, because it `steers` away, because it `gives way` to whoever comes, by a `planned` building, or because it has no body of its own. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
+/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the pieces of shader that hold what they have in common, and each of them must take one from there. `body` says why the type collides with nothing: by the shared placement `rules`, where `sown` is one kind that has them, because it `steers` away, because it `gives way` to whoever comes, by a `planned` building, or because it has no body of its own. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
 const ELEMENTS = {
   ground: { body: 'ground', home: ['terrain', 'height-bake', 'surface-bake', 'coast-bake', 'pit'], apart: ['sand'] },
   carvedStone: { body: 'ground', home: ['roots', 'roots-cast'], apart: ['cave-rock', 'cave-mouth'] },
@@ -10,15 +10,15 @@ const ELEMENTS = {
   fallingLeaves: { body: 'gives way', home: ['leaf-fall'], apart: [] },
   runningWater: { body: 'water', home: ['river'], apart: ['rift-stream', 'shed-water', 'sanctuary'] },
   stillWater: { body: 'water', home: ['salt-mirror'], apart: ['composite', 'cave-air', 'rift-stream'] },
-  mist: { body: 'air', home: ['fog', 'valley-mist'], apart: ['wood-mist', 'golden-mist', 'fall-mist', 'roots', 'cave-air'] },
+  mist: { body: 'air', home: ['fog', 'valley-mist', 'wood-mist', 'golden-mist', 'fall-mist'], shares: ['mistPhaseWgsl', 'mistWalkWgsl'], apart: ['roots', 'cave-air'] },
   clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: ['composite'] },
   sky: { body: 'air', home: ['atmosphere-bake', 'composite'], apart: ['giant-weather'] },
   snowfall: { body: 'air', home: ['snowfall'], apart: [] },
   lamps: { body: 'planned', home: ['lamp-light', 'solid-draw', 'garden-object'], apart: ['rooms', 'wall-windows', 'far-sparks', 'snow-wild'] },
-  floatingLights: { body: 'light', home: ['rift-spores', 'motes', 'far-sparks', 'cave-air', 'firefly'], shares: 'FLOATING_LIGHT_WGSL', apart: [] },
-  embers: { body: 'light', home: ['ember', 'far-sparks'], shares: 'FLOATING_LIGHT_WGSL', apart: [] },
+  floatingLights: { body: 'light', home: ['rift-spores', 'motes', 'far-sparks', 'cave-air', 'firefly'], shares: ['FLOATING_LIGHT_WGSL'], apart: [] },
+  embers: { body: 'light', home: ['ember', 'far-sparks'], shares: ['FLOATING_LIGHT_WGSL'], apart: [] },
   storm: { body: 'air', home: ['storm-debris'], apart: [] },
-  butterflies: { body: 'light', home: ['butterfly', 'nightwing', 'sunwing', 'far-sparks'], shares: 'WING_FLIGHT_WGSL', apart: [] },
+  butterflies: { body: 'light', home: ['butterfly', 'nightwing', 'sunwing', 'far-sparks'], shares: ['WING_FLIGHT_WGSL'], apart: [] },
   masonry: { body: 'planned', home: ['masonry', 'stone-bake'], apart: ['mountain-works', 'sanctuary', 'wall-windows'] },
   timber: { body: 'planned', home: ['timber'], apart: ['rowboat'] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },

@@ -1,11 +1,11 @@
 /** @central The air of the waterfalls, in three layers: spray thrown up where the water lands, a torn veil that comes down with it, and heavy mist that heaps up over the pool and creeps along it. Every fall is one flat piece that covers a ball of air around its foot, drawn over the picture in the pass of the air, so a fall that is far off, behind the eye or small in the picture costs almost nothing. The air is walked in steps inside that ball alone. With the sun behind the eye the drops bend it back into a rainbow, and only in air that is wet and sunlit. A small fall throws the same shapes as a great one, only smaller and thinner. */
-import { mistPhaseWgsl, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
+import { MIST_LOOK_WGSL, mistPhaseWgsl, THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { normalize } from '../../math/vec3.ts';
 import type { RiverFalling } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
+import { INTERLEAVED_WGSL, UNPROJECT_WGSL } from './screen.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -78,11 +78,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   return Air(frame.viewProjection * vec4f(corner, 1.0), index, shows, sunLight);
 }
 
-fn unproject(ndc: vec2f, depth: f32) -> vec3f {
-  let p = frame.inverseViewProjection * vec4f(ndc, depth, 1.0);
-  return p.xyz / p.w;
-}
-
+${UNPROJECT_WGSL}
+${MIST_LOOK_WGSL}
 fn sprayAt(p: vec3f, fall: Fall, seconds: f32) -> f32 {
   let size = fall.foot.w;
   let up = normalize(fall.foot.xyz);
@@ -111,19 +108,17 @@ fn mistFragment(air: Air) -> @location(0) vec4f {
   let fall = FALLS[air.fall];
   let middle = middleOf(fall);
   let around = ${f(M.around)} * fall.foot.w;
-  let ndc = vec2f(air.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - air.clip.y / frame.screen.y * 2.0);
-  let lens = frame.camera.xyz;
-  let direction = normalize(unproject(ndc, 0.0001) - lens);
+  let look = mistLook(air.clip.xy, 1e6);
+  let lens = look.lens;
+  let direction = look.direction;
   let toMiddle = middle - lens;
   let along = dot(toMiddle, direction);
   let inside = around * around - dot(toMiddle, toMiddle) + along * along;
   if (inside <= 0.0) {
     return vec4f(0.0);
   }
-  let depth = textureLoad(sceneDepth, vec2i(air.clip.xy), 0);
-  let seen = select(1e6, dot(unproject(ndc, depth) - lens, direction), depth > 0.0);
   let start = max(max(entryMetres(lens, direction), 0.0), along - sqrt(inside));
-  let stride = (min(along + sqrt(inside), seen) - start) / ${f(M.steps)};
+  let stride = (min(along + sqrt(inside), look.seen) - start) / ${f(M.steps)};
   if (stride <= 0.0) {
     return vec4f(0.0);
   }

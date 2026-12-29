@@ -9,6 +9,7 @@ export * from './running-water.wgsl.ts';
 export * from './materials.wgsl.ts';
 export * from './lit-windows.wgsl.ts';
 export * from './mist-light.wgsl.ts';
+export * from './mist-walk.wgsl.ts';
 export * from './moss.wgsl.ts';
 export * from './mountains.ts';
 export * from './seen-from-afar.wgsl.ts';

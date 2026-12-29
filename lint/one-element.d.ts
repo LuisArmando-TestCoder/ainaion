@@ -7,7 +7,7 @@ export interface ElementSystem {
   readonly sown?: string;
   readonly home: readonly string[];
   readonly apart: readonly string[];
-  readonly shares?: string;
+  readonly shares?: readonly string[];
 }
 
 export const DRAWS: RegExp;

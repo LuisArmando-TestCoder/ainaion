@@ -1,5 +1,5 @@
 /** @central Draws the golden mist over the still water of a planet whose recipe asks for it. The look is walked from the lens to whatever stands there, in steps that grow, and only where the walk passes low over water does it gather any mist; the low sun lights it from behind. */
-import { GOLDEN_MIST, GOLDEN_MIST_WGSL, mistPhaseWgsl, underCloudsWgsl } from '../../techniques/index.ts';
+import { GOLDEN_MIST, GOLDEN_MIST_WGSL, MIST_LOOK_WGSL, mistWalkWgsl, underCloudsWgsl } from '../../techniques/index.ts';
 import { seaRadiusOf } from '../../world/planet.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
@@ -26,7 +26,7 @@ ${INTERLEAVED_WGSL}
 ${saltCoverWgsl(plan)}
 ${GOLDEN_MIST_WGSL}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
-
+${MIST_LOOK_WGSL}
 fn metresToShell(lens: vec3f, direction: vec3f, radius: f32) -> vec2f {
   let along = dot(lens, direction);
   let crossing = along * along - (dot(lens, lens) - radius * radius);
@@ -36,54 +36,21 @@ fn metresToShell(lens: vec3f, direction: vec3f, radius: f32) -> vec2f {
 
 @fragment
 fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let ndc = vec2f(at.x / frame.screen.x * 2.0 - 1.0, 1.0 - at.y / frame.screen.y * 2.0);
-  let lens = frame.camera.xyz;
-  let direction = normalize(unproject(ndc, 0.0001) - lens);
+  let look = mistLook(at.xy, 1e9);
+  let lens = look.lens;
+  let direction = look.direction;
   let sun = frame.sun.xyz;
   let up = normalize(lens);
   let golden = goldenHour(dot(up, sun));
   let ceiling = metresToShell(lens, direction, ${water} + ${f(L.ceiling)});
   let bed = metresToShell(lens, direction, ${water});
-  let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
-  let seen = select(1e9, dot(unproject(ndc, depth) - lens, direction), depth > 0.0);
   let start = max(max(ceiling.x, 0.0), entryMetres(lens, direction));
-  let ends = min(min(seen, ceiling.y), select(1e9, bed.x, bed.y > 0.0 && bed.x > 0.0));
+  let ends = min(min(look.seen, ceiling.y), select(1e9, bed.x, bed.y > 0.0 && bed.x > 0.0));
   let gone = min(ends - start, ${f(GOLDEN_MIST.reach)});
   if (golden <= 0.0 || gone <= 0.0) {
     return vec4f(0.0);
   }
-  var lakes: array<f32, ${L.knots}>;
-  var most = 0.0;
-  for (var knot = 0; knot < ${L.knots}; knot++) {
-    lakes[knot] = saltOn(normalize(lens + direction * (start + gone * f32(knot) / ${f(L.knots - 1)})));
-    most = max(most, lakes[knot]);
-  }
-  if (most <= 0.0) {
-    return vec4f(0.0);
-  }
-  let phase = ${mistPhaseWgsl(L, 'dot(direction, sun)')};
-  let sky = skyAmbient(up, sun) * ${f(L.skyShare)} * frame.shadeTint.rgb;
-  let sunLight = sunLightAt(lens, sun, frame.sun.w) * phase * frame.lightTint.rgb;
-  let offset = interleaved(at.xy, frame.screen.z % 64.0);
-  var light = vec3f(0.0);
-  var passed = 1.0;
-  var before = 0.0;
-  for (var step = 0; step < ${L.steps}; step++) {
-    let share = (f32(step) + 1.0) / ${f(L.steps)};
-    let after = gone * share * share;
-    let metres = start + mix(before, after, offset);
-    let p = lens + direction * metres;
-    let place = (metres - start) / gone * ${f(L.knots - 1)};
-    let knot = min(i32(place), ${L.knots - 2});
-    let lake = mix(lakes[knot], lakes[knot + 1], place - f32(knot));
-    let kept = exp(-golden * lake * mistOnWater(p, length(p) - ${water}, metres, frame.camera.w) * (after - before));
-    if (kept < 0.9999) {
-      light += (sky + sunLight * cloudShade(p)) * passed * (1.0 - kept);
-      passed *= kept;
-    }
-    before = after;
-  }
-  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
+${mistWalkWgsl(L, { covers: 'saltOn(normalize(p))', thick: `golden * covered * mistOnWater(p, length(p) - ${water}, metres, frame.camera.w)`, shade: 'cloudShade(p)' })}  return vec4f(light, 1.0 - passed)${underCloudsWgsl(plan.recipe.shape.radius, plan.recipe.clouds)};
 }
 `;
 }
