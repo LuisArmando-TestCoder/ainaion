@@ -1,4 +1,4 @@
-/** @central The being climbs the white giant, the space whales, and stone of every slope up to a flat roof: nothing wakes from afar, the hands take hold from the ground, the body rises with a skin that moves, no joint bends too far or leaps, a tired grip gives way, letting go is a fall that ends on the feet, and a giant waits for whoever comes to climb it, though not for ever. */
+/** @central The being climbs the white giant, the space whales, and stone of every slope up to a flat roof: nothing wakes from afar, a jump that meets a leg, a wall or a roof takes hold and nothing else does, the body rises with a skin that moves, no joint bends too far or leaps, a tired grip gives way, letting go is a fall that ends on the feet, and a giant waits for whoever comes to climb it, though not for ever. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { parseGiant } from '../src/engine/life/giant/rig.ts';
 import { createGiantPair } from '../src/engine/life/giant/pair.ts';
 import { planRoute } from '../src/engine/life/giant/route.ts';
 import { add, distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { CLIMBING, createSimulation, giantsToClimb, type Ground, NO_CLIMB_ASK, type Simulation, whalesToClimb } from '../src/engine/physics/index.ts';
+import { CLIMBING, createSimulation, giantsToClimb, type Ground, NO_CLIMB_ASK, type Simulation, type WalkerIntent, whalesToClimb } from '../src/engine/physics/index.ts';
 import { loadOnHands } from '../src/engine/physics/climbing/grip.ts';
 import type { Throe } from '../src/engine/math/throe.ts';
 import { parseWhale, PLANET, WHALES } from '../src/engine/world/index.ts';
@@ -23,11 +23,19 @@ const giantAsset = parseGiant(readFileSync('assets/giant.bin'));
 const whaleAsset = parseWhale(readFileSync('assets/whale.bin'));
 const isFoot = (bone: number): boolean => / foot$/.test(giantAsset.bones[bone]!.name);
 
+interface Keys extends Partial<typeof NO_CLIMB_ASK> {
+  readonly forward?: number;
+  readonly jump?: boolean;
+}
+
+const intentOf = ({ forward = 0, jump = false, ...ask }: Keys, view: Vec3): WalkerIntent => ({ forward, turn: 0, jump, climber: { ...NO_CLIMB_ASK, leaps: jump, view, ...ask } });
+const LEAP: Keys = { forward: 1.7, jump: true };
+
 interface Meeting {
   readonly simulation: Simulation;
   readonly height: () => number;
   readonly legs: () => readonly Vec3[];
-  readonly pass: (seconds: number, ask?: Partial<typeof NO_CLIMB_ASK>, each?: () => void) => void;
+  readonly pass: (seconds: number, keys?: Keys, each?: () => void) => void;
 }
 
 function meet(isWaiting = true): Meeting {
@@ -37,11 +45,11 @@ function meet(isWaiting = true): Meeting {
   const giant = pair.giants[0]!;
   const simulation = createSimulation(land, normalize(giant.middle()));
   simulation.climbing.meet([...giantsToClimb(giantAsset, pair.giants), ...whalesToClimb(whaleAsset, herd)]);
-  const pass: Meeting['pass'] = (seconds, ask = {}, each = () => undefined) => {
+  const pass: Meeting['pass'] = (seconds, keys = {}, each = () => undefined) => {
     for (let step = 0; step < Math.round(seconds / STEP); step++) {
       pair.attend(isWaiting ? simulation.walker().position : null);
       pair.step(STEP, () => [0, 0, 0], [scale(giant.middle(), 1.05)]);
-      simulation.step({ forward: 0, turn: 0, climber: { ...NO_CLIMB_ASK, view: simulation.walker().forward, ...ask } }, STEP);
+      simulation.step(intentOf(keys, simulation.walker().forward), STEP);
       each();
     }
   };
@@ -54,9 +62,14 @@ function atTheLeg(met: Meeting): void {
   const [leg] = legs();
   for (let away = 6; away > 0 && !simulation.nearHold(); away -= 0.25) {
     simulation.teleport(normalize(add(leg!, scale(simulation.walker().forward, -away))), simulation.walker().forward);
-    pass(0.5);
+    pass(CLIMBING.reach.catchesAfter + 0.1);
   }
   assert.ok(simulation.nearHold(), 'no hold is in reach beside the leg');
+}
+
+function jumpsOn({ simulation, pass }: Pick<Meeting, 'simulation' | 'pass'>, keys: Keys = LEAP): void {
+  for (let waited = 0; waited < 1.5 && !simulation.climbing.isClimbing(); waited += STEP) pass(STEP, keys);
+  assert.ok(simulation.climbing.isClimbing(), 'the jump met nothing to hold');
 }
 
 function watched({ simulation }: Pick<Meeting, 'simulation'>): () => void {
@@ -83,19 +96,19 @@ test('from afar nothing of a great being is worked out', () => {
   simulation.climbing.meet([{ name: 'far', metres: 10, nature: { reach: 1, temper: { lasts: 1, turns: 0, every: 1 }, calm: [1, 2], footing: 1, isGround: false, perch: { across: 0, along: 0 } }, hide: { grow: wakes }, perch: wakes, isAwake: () => true, middle: () => ((asked += 1), [0, FLOOR + CLIMBING.wakesWithin + 20, 0]), bones: wakes, stir: wakes }]);
   for (let step = 0; step < 60; step++) simulation.step({ forward: 0, turn: 0 }, STEP);
   assert.equal(asked, 60);
-  assert.ok(!simulation.nearHold() && !simulation.turnHold());
+  assert.ok(!simulation.nearHold());
 });
 
-test('the being takes hold of a leg from the ground, climbs it, and falls onto its feet when it lets go', () => {
+test('the being jumps onto a leg, climbs it, and falls onto its feet when it lets go', () => {
   const met = meet();
   const { simulation, pass, height } = met;
   atTheLeg(met);
-  assert.ok(simulation.turnHold());
+  jumpsOn(met);
   const watch = watched(met);
   pass(12, { ahead: 1 }, watch);
   assert.ok(simulation.climbing.isClimbing() && height() > 6, `only ${height().toFixed(1)} m up`);
   assert.ok(simulation.climbing.grip() < 1, 'hanging on a wall costs nothing');
-  assert.ok(simulation.turnHold());
+  assert.ok(simulation.climbing.letGo());
   pass(0.1, {}, watch);
   assert.ok(!simulation.climbing.isClimbing());
   pass(8);
@@ -121,7 +134,7 @@ test('a grip that is spent gives way, and it comes back on the ground', () => {
   const met = meet();
   const { simulation, pass, height } = met;
   atTheLeg(met);
-  assert.ok(simulation.turnHold());
+  jumpsOn(met);
   pass(14, { ahead: 1 });
   let highest = 0;
   pass(SPENT_AFTER, {}, () => {
@@ -134,7 +147,7 @@ test('a grip that is spent gives way, and it comes back on the ground', () => {
 
 const ROOM = { wall: 4, roof: 5, top: 8, lip: -3 } as const;
 
-function inRoom(): { readonly simulation: Simulation; readonly pelvis: () => Vec3; readonly pass: Meeting['pass'] } {
+function inRoom(from: number = ROOM.wall - 0.6): { readonly simulation: Simulation; readonly pelvis: () => Vec3; readonly pass: Meeting['pass'] } {
   const placeOf = (point: Vec3): Vec3 => [point[0], length(point) - PLANET.radius, point[2]];
   const isSolid = (point: Vec3): boolean => {
     const [east, high] = placeOf(point);
@@ -142,11 +155,11 @@ function inRoom(): { readonly simulation: Simulation; readonly pelvis: () => Vec
   };
   const being: { simulation?: Simulation } = {};
   const isOnTop = (): boolean => being.simulation !== undefined && length(being.simulation.walker().position) - PLANET.radius > ROOM.top - 0.8;
-  const simulation = createSimulation({ under: ([east]) => ({ radius: PLANET.radius + (isOnTop() && east * PLANET.radius > ROOM.lip ? ROOM.top : 0) }), isSolid }, normalize([ROOM.wall - 0.6, PLANET.radius, 0]), [1, 0, 0]);
+  const simulation = createSimulation({ under: ([east]) => ({ radius: PLANET.radius + (east * PLANET.radius > (isOnTop() ? ROOM.lip : ROOM.wall) ? ROOM.top : 0) }), isSolid }, normalize([from, PLANET.radius, 0]), [1, 0, 0]);
   being.simulation = simulation;
-  const pass: Meeting['pass'] = (seconds, ask = {}, each = () => undefined) => {
+  const pass: Meeting['pass'] = (seconds, keys = {}, each = () => undefined) => {
     for (let step = 0; step < Math.round(seconds / STEP); step++) {
-      simulation.step({ forward: 0, turn: 0, climber: { ...NO_CLIMB_ASK, view: [1, 0, 0], ...ask } }, STEP);
+      simulation.step(intentOf(keys, [1, 0, 0]), STEP);
       each();
     }
   };
@@ -156,8 +169,7 @@ function inRoom(): { readonly simulation: Simulation; readonly pelvis: () => Vec
 
 test('one key leads up a wall, along the roof above it, round the lip and onto the top', () => {
   const { simulation, pass, pelvis } = inRoom();
-  assert.equal(simulation.nearHold(), 'stone');
-  assert.ok(simulation.turnHold());
+  jumpsOn({ simulation, pass });
   const watch = watched({ simulation });
   const been = { underRoof: false, outside: false };
   pass(32, { ahead: 1 }, () => {
@@ -172,9 +184,50 @@ test('one key leads up a wall, along the roof above it, round the lip and onto t
   assert.ok(pelvis()[1] > ROOM.top + 0.8, `it stands ${pelvis()[1].toFixed(1)} m high`);
 });
 
+test('walking into a wall, standing under a roof and letting go hold on to nothing, and only a jump that meets them does', () => {
+  const { simulation, pass } = inRoom(ROOM.wall - 3);
+  const never = (): void => assert.ok(!simulation.climbing.isClimbing(), 'it took hold without a jump');
+  pass(4, { forward: 1 }, never);
+  jumpsOn({ simulation, pass });
+  pass(2, { ahead: 1 });
+  assert.ok(simulation.climbing.letGo());
+  pass(STEP);
+  pass(3, {}, never);
+  assert.ok(simulation.walker().grounded);
+});
+
+test('a jump straight up holds on to a low roof, and not to one too high', () => {
+  const underRoof = (high: number): Simulation => createSimulation({ under: () => ({ radius: PLANET.radius }), isSolid: (point) => length(point) < PLANET.radius || length(point) > PLANET.radius + high }, [0, 1, 0], [1, 0, 0]);
+  const holds = (high: number): boolean => {
+    const simulation = underRoof(high);
+    let hasHeld = false;
+    for (let step = 0; step < 2 / STEP; step++) {
+      simulation.step(intentOf({ jump: step > 30 && step < 40 }, [1, 0, 0]), STEP);
+      hasHeld ||= simulation.climbing.isClimbing();
+    }
+    return hasHeld;
+  };
+  assert.ok(holds(2.6));
+  assert.ok(!holds(6));
+});
+
+test('a jump at an edge in reach pulls up onto it, and at a cliff it climbs', () => {
+  const jumpsAt = (high: number): { readonly hasClimbed: boolean; readonly ends: number } => {
+    const simulation = createSimulation({ under: ([east]) => ({ radius: PLANET.radius + (east * PLANET.radius > 2 ? high : 0) }) }, [0, 1, 0], [1, 0, 0]);
+    let hasClimbed = false;
+    for (let step = 0; step < 6 / STEP; step++) {
+      simulation.step(intentOf({ forward: step < 180 ? 1 : 0, jump: step > 60 && step < 180 }, [1, 0, 0]), STEP);
+      hasClimbed ||= simulation.climbing.isClimbing();
+    }
+    return { hasClimbed, ends: length(simulation.walker().position) - PLANET.radius };
+  };
+  for (const high of [0.8, 1.2, 1.7, 2.1, 2.6]) assert.deepEqual([high, jumpsAt(high).hasClimbed, Math.round(jumpsAt(high).ends * 10) / 10], [high, false, high]);
+  assert.ok(jumpsAt(9).hasClimbed);
+});
+
 test('a roof tires the hands, an upright wall lets them rest', () => {
   const { simulation, pass } = inRoom();
-  assert.ok(simulation.turnHold());
+  jumpsOn({ simulation, pass });
   pass(3, { ahead: 1 });
   const onWall = simulation.climbing.grip();
   pass(5);

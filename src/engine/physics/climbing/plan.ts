@@ -3,7 +3,7 @@ import type { Temper } from '../../math/throe.ts';
 
 export const CLIMBING = {
   wakesWithin: 45,
-  reach: { arms: 1.15, chest: 1.2, wider: 0.6, lands: 0.5, catchesAfter: 0.6, takesAfter: 0.35, landsOn: 0.55 },
+  reach: { arms: 1.15, touches: 0.65, shoulders: 1.5, wider: 0.6, lands: 0.5, catchesAfter: 0.6, landsOn: 0.55 },
   speed: { wall: 0.8, wallFast: 1.35, back: 1.9, backFast: 3, quickens: 5, shaken: 0.25, spent: 0.6, turning: 0.25, roof: 0.6 },
   turns: { normal: 7, heading: 3.4, frame: 9, upright: 1.4, slip: 8 },
   uphill: 3,

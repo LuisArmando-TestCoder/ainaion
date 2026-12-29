@@ -1,4 +1,4 @@
-/** @central The being that climbs, on a great living being, on a wall or under a roof: when climbing wakes, taking hold, climbing, resting, being shaken and letting go. From afar only one distance is measured; the bones and the hide of a great being are looked at once it is near, and only then. The body hangs on one spot of the hide, kept in the hide's own turn, so whatever that skin does the body does too, and the walker gets it back with the speed of the skin it left. Every beast comes in as a `Climbable`, and so does all standing stone; none is named here. Whoever climbs from a wall onto a roof goes on the same way with the same key, though the view still looks at the wall. */
+/** @central The being that climbs, on a great living being, on a wall or under a roof: when climbing wakes, taking hold, climbing, resting, being shaken and letting go. From afar only one distance is measured; the bones and the hide of a great being are looked at once it is near, and only then. The body hangs on one spot of the hide, kept in the hide's own turn, so whatever that skin does the body does too, and the walker gets it back with the speed of the skin it left. Every beast comes in as a `Climbable`, and so does all standing stone; none is named here. Only a jump that meets a surface takes hold of it, and no key does; an edge that a jump can pull up onto is left to the walker. Whoever climbs from a wall onto a roof goes on the same way with the same key, though the view still looks at the wall. */
 import type { Reached } from '../../anim/reaching.ts';
 import { type Side, SIDES } from '../../body/anatomy.ts';
 import { type Quaternion, rotateByQuaternion } from '../../math/dual-quaternion.ts';
@@ -14,6 +14,7 @@ import type { Bones, Contact, Hide, Touched } from './hold.ts';
 import { type Bearings, HOLDERS, type HeldSpot, type Holder, type Holds, holdsAt, spotOf, stepHolds } from './limbs.ts';
 import { CLIMBING } from './plan.ts';
 import { STONE_HOLDS } from './stone.ts';
+import { isPushingOff } from '../leaping.ts';
 import { gravityOf, type Ground, type WalkerState } from '../walker.ts';
 
 export interface ClimbAsk {
@@ -22,10 +23,14 @@ export interface ClimbAsk {
   readonly view: Vec3;
   readonly isFast: boolean;
   readonly leaps: boolean;
-  readonly holdsOn: boolean;
 }
 
-export const NO_CLIMB_ASK: Omit<ClimbAsk, 'view'> = { ahead: 0, aside: 0, isFast: false, leaps: false, holdsOn: false };
+export interface JumpAsk {
+  readonly jumps: boolean;
+  readonly isOnFoot: boolean;
+}
+
+export const NO_CLIMB_ASK: Omit<ClimbAsk, 'view'> = { ahead: 0, aside: 0, isFast: false, leaps: false };
 
 export interface ClimbReading {
   readonly on: string;
@@ -49,9 +54,8 @@ export interface Climbing {
   readonly now: () => ClimbReading | null;
   readonly grip: () => number;
   readonly inReach: () => 'beast' | 'stone' | null;
-  readonly attend: (walker: WalkerState, seconds: number, step: number) => void;
-  readonly take: (walker: WalkerState) => boolean;
-  readonly catches: (walker: WalkerState, holdsOn: boolean) => boolean;
+  readonly attend: (walker: WalkerState, ask: JumpAsk, seconds: number, step: number) => void;
+  readonly catches: (walker: WalkerState, isEdgeInReach: () => boolean) => boolean;
   readonly mount: (name: string, walker: WalkerState, seconds: number) => Vec3 | null;
   readonly climb: (walker: WalkerState, ask: ClimbAsk, land: Ground, seconds: number, step: number) => Climbed;
   readonly letGo: () => boolean;
@@ -65,6 +69,7 @@ interface Near {
   readonly bones: Bones;
   readonly hand: Touched | null;
   readonly foot: Touched | null;
+  readonly touches: number;
   readonly seconds: number;
 }
 
@@ -99,6 +104,8 @@ const TEMPER_SEED = 11;
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
 const mixed = (from: number, to: number, share: number): number => from + (to - from) * share;
 const nearing = (perSecond: number, seconds: number): number => 1 - Math.exp(-perSecond * seconds);
+const shouldersOf = ({ position }: WalkerState): Vec3 => add(position, scale(normalize(position), REACH.shoulders));
+const sweepOf = (walker: WalkerState, step: number): number => (walker.grounded ? 0 : length(velocityOf(walker)) * step);
 const velocityOf = ({ position, forward, speed, fallSpeed }: WalkerState): Vec3 => sub(scale(forward, speed), scale(normalize(position), fallSpeed));
 
 function turnedToward(from: Vec3, goal: Vec3, normal: Vec3, most: number): Vec3 {
@@ -137,6 +144,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
   let sinceLeft: number = REACH.catchesAfter;
   let tempers = 0;
   let isLettingGo = false;
+  let isJumping = false;
 
   const calmFor = ({ nature }: Climbable): number => {
     if (!nature.temper) return Infinity;
@@ -187,9 +195,10 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
     isClimbing: () => climb !== null,
     now: () => climb && climb.reading,
     grip: () => grip,
-    inReach: () => (climb === null && near?.hand && sinceLeft >= REACH.takesAfter ? (near.being === stone ? 'stone' : 'beast') : null),
-    attend: (walker, seconds, step) => {
+    inReach: () => (climb === null && near?.hand && sinceLeft >= REACH.catchesAfter ? (near.being === stone ? 'stone' : 'beast') : null),
+    attend: (walker, { jumps, isOnFoot }, seconds, step) => {
       sinceLeft += step;
+      isJumping = walker.grounded ? isPushingOff(walker.leap) || (jumps && walker.blocked) : jumps || (isOnFoot && isJumping);
       grip = gripRested(grip, step);
       const beast = nearestTo(walker.position, seconds);
       const hidden = beast?.hide.grow();
@@ -203,22 +212,18 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
         return;
       }
       const bones = being.bones(seconds);
-      const up = normalize(walker.position);
-      const sweep = walker.grounded ? 0 : length(velocityOf(walker)) * step;
-      const hand = hide.nearest(add(walker.position, scale(up, REACH.chest)), REACH.arms + sweep, bones, walker.forward);
-      near = { being, hide, bones, hand, foot: walker.grounded || being.nature.isGround ? null : hide.nearest(walker.position, REACH.lands + sweep, bones, walker.forward), seconds };
+      const sweep = sweepOf(walker, step);
+      const hand = hide.nearest(shouldersOf(walker), REACH.arms + sweep, bones, walker.forward);
+      near = { being, hide, bones, hand, touches: (walker.blocked ? REACH.arms : REACH.touches) + sweep, foot: walker.grounded || being.nature.isGround ? null : hide.nearest(walker.position, REACH.lands + sweep, bones, walker.forward), seconds };
     },
-    take: (walker) => {
-      if (climb || !near?.hand || sinceLeft < REACH.takesAfter) return false;
-      begin(near.being, near.hide, near.bones, near.hand, walker, near.seconds);
-      return true;
-    },
-    catches: (walker, holdsOn) => {
-      if (climb || !near || sinceLeft < REACH.catchesAfter) return false;
-      const { being, hide, bones, hand, foot } = near;
+    catches: (walker, isEdgeInReach) => {
+      if (climb || !near || sinceLeft < REACH.catchesAfter || (walker.grounded && !walker.blocked)) return false;
+      const { being, hide, bones, hand, foot, touches } = near;
       const lands = foot && dot(foot.normal, normalize(foot.at)) > REACH.landsOn && walker.fallSpeed > 0 ? foot : null;
-      const held = lands ?? (holdsOn ? hand : null);
+      const isMet = isJumping && hand !== null && distanceBetween(hand.at, shouldersOf(walker)) < touches && !(being.nature.isGround && isEdgeInReach());
+      const held = lands ?? (isMet ? hand : null);
       if (!held) return false;
+      isJumping = false;
       grip = gripAfterJolt(grip, walker.fallSpeed);
       begin(being, hide, bones, held, walker, near.seconds);
       return true;
@@ -333,11 +338,11 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       return isLettingGo;
     },
     abandon: () => {
-      [climb, near, sinceLeft] = [null, null, 0];
+      [climb, near, sinceLeft, isJumping] = [null, null, 0, false];
     },
     keep: () => {
-      const kept = { near, climb, grip, sinceLeft, tempers, isLettingGo };
-      return () => ({ near, climb, grip, sinceLeft, tempers, isLettingGo } = kept);
+      const kept = { near, climb, grip, sinceLeft, tempers, isLettingGo, isJumping };
+      return () => ({ near, climb, grip, sinceLeft, tempers, isLettingGo, isJumping } = kept);
     },
   };
 }

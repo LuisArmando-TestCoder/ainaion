@@ -18,7 +18,7 @@ export type MountPlace = keyof typeof CLIMB_PLAY.mounts;
 
 export const isMount = (place: CheatPlace): place is MountPlace => place in CLIMB_PLAY.mounts;
 
-export const climbAskOf = ({ move, isUsing }: Pick<Controls, 'move' | 'isUsing'>, view: Vec3): ClimbAsk => ({ ahead: move.ahead, aside: move.aside, view, isFast: move.sprinting, leaps: move.jumping, holdsOn: isUsing });
+export const climbAskOf = ({ move }: Pick<Controls, 'move'>, view: Vec3): ClimbAsk => ({ ahead: move.ahead, aside: move.aside, view, isFast: move.sprinting, leaps: move.jumping });
 
 export interface ClimbHint {
   readonly step: (climb: ClimbReading | null, inReach: 'beast' | 'stone' | null, seconds: number) => ClimbHelp;

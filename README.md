@@ -159,9 +159,9 @@ Choose "Cadita" in the menu to begin 6 200 m over Voluna, about three minutes fr
 
 ## Climbing
 
-Walk up to the white giant and it halts. Beside a foot or a leg, E takes hold. W A S D climb, Shift climbs faster, Space leaps off, E lets go, and E held in the air catches whatever hide passes. A steep hide tires the hands and a ring shows what is left; a gentle back is where they rest. Now and then the beast shakes itself: hold still. The menu has "Scalar le gigante", "Dorso del gigante" and "Dorso del balena" under "Vivente".
+Walk up to the white giant and it halts. Jump into a foot or a leg and the being takes hold; no key does that. W A S D climb, Shift climbs faster, Space leaps off and E lets go. Whoever fell can press Space again in the air to catch whatever comes within reach. A steep hide tires the hands and a ring shows what is left; a gentle back is where they rest. Now and then the beast shakes itself: hold still. The menu has "Scalar le gigante", "Dorso del gigante" and "Dorso del balena" under "Vivente".
 
-Stone is climbed with the same keys. Before a cliff, a cave wall, a trunk or under a low roof, E takes hold. Going on with W leads from the wall onto the roof above it, along it, round its lip and onto the top, where the being stands up by itself.
+Stone is climbed with the same keys. A jump that meets a cliff, a cave wall, a trunk or a low roof takes hold of it. An edge a jump can pull up onto is still vaulted or pulled up, and walking against a wall holds on to nothing. Going on with W leads from the wall onto the roof above it, along it, round its lip and onto the top, where the being stands up by itself.
 
 - `physics/climbing/climbing.ts` is the one system. `climbable.ts` says what it must know of a being; a new creature is one more list of `Climbable`. `plan.ts` holds every number.
 - `hold.ts` says what a surface must answer. `hide.ts` is the skin of a beast, `stone.ts` is anything a `Ground` calls solid, felt for by a palm where it is wanted, so nothing is prepared and nothing marked.

@@ -1032,7 +1032,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const climbElement = document.getElementById('climb');
   climbElement?.addEventListener('click', () => {
-    input.takeSeat();
+    if (simulation.climbing.isClimbing()) input.takeSeat();
     climbElement.blur();
   }, { signal });
   const showClimb = (help: ClimbHelp, grip: number): void => {
@@ -1041,10 +1041,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     climbElement.toggleAttribute('data-grips', grip < 1);
     climbElement.style.setProperty('--grip', grip.toFixed(2));
   };
-  const holdOrSit = (): void => {
-    const isSeatFirst = !simulation.climbing.isClimbing() && simulation.nearHold() !== 'beast';
-    if (isSeatFirst && simulation.turnSeat()) return;
-    simulation.turnHold();
+  const letGoOrSit = (): void => {
+    if (!simulation.climbing.letGo()) simulation.turnSeat();
   };
   const standOnBack = (place: MountPlace): boolean => {
     if (!simulation.mount(CLIMB_PLAY.mounts[place])) return false;
@@ -1617,7 +1615,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         if (controls.wings) simulation.turnWings();
         if (controls.staff) simulation.turnStaff();
         minds(controls);
-        if (controls.sits && (simulation.climbing.isClimbing() || (!isAtTelescope && !adventure.hasAtHand()))) holdOrSit();
+        if (controls.sits && (simulation.climbing.isClimbing() || (!isAtTelescope && !adventure.hasAtHand()))) letGoOrSit();
       }
       if (controls.reads) remembering.turn();
       const flyer = { bank: controls.move.aside, pitch: controls.move.ahead };

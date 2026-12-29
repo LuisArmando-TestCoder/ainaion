@@ -316,6 +316,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **On the roof the same key would have led back to the wall,** because the view still looked at it. A held key keeps the way it had until the view agrees with it again. Check: the same test.
 - **The first grip cost as much on an upright wall as under a roof.** It only measured weight along the skin and forgot the feet. Work out a strain from the forces on the whole body before tuning its numbers. Check: `the hands bear nothing on a slope` in `tests/climbing.test.ts`.
 - **The feet twitched whenever the body rested on uneven skin.** The hips had sunk to the height of the feet, and a leg that is folded shut can point anywhere. Never let a limb be shorter than it can fold: the hips stop above the highest foot (`crouches` in `src/engine/physics/climbing/plan.ts`). Check: `leaps` in `tests/climbing.test.ts`.
+- **Climbing began with E, and O wanted it to begin with the jump itself.** A move that the body can start by meeting something needs no key of its own: the jump that carries it there is the wish. `catches` in `src/engine/physics/climbing/climbing.ts` is the only way in, `turnHold` and `take` are gone. Check: `only a jump that meets them does` in `tests/climbing.test.ts`.
+- **A jump that starts against a wall never leaves the ground,** so waiting for the being to be in the air missed every wall it already leaned on. Rough rock also stops the feet a metre before the chest. Test an action from where people really press the key: standing against the thing as well as running at it. Check: the same test, and `a jump at an edge in reach` for the walls that are still vaulted.
 
 ## Other people in the world
 

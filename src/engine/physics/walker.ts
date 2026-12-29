@@ -334,6 +334,12 @@ function reachesUp(state: WalkerState, intent: WalkerIntent, ground: Ground): bo
   return rim !== null && rim.top <= HANG.jumpsTo;
 }
 
+export function isEdgeInReach(state: WalkerState, intent: WalkerIntent, ground: Ground): boolean {
+  if (intent.forward <= 0) return false;
+  const rim = edgeAhead(state, state.forward, ground);
+  return rim !== null ? rim.top <= HANG.jumpsTo : ledgeMoveFor(ledgeAhead(state, state.forward, ground).height) !== null;
+}
+
 function takenHold(state: WalkerState, forward: Vec3, rim: Rim, ground: Ground): WalkerState {
   const right = normalize(cross(forward, upOf(state)));
   const heightAt = besideHim(state, forward, ground);

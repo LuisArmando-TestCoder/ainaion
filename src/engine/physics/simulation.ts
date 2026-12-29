@@ -64,7 +64,7 @@ import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type Ragd
 import { GAZE } from './gazing.ts';
 import { createStumbling, type Stumbling } from './stumbling.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
-import { aloft, createWalker, footingAround, gravityOf, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, footingAround, gravityOf, headingToward, isEdgeInReach, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundMixAt, PURE } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
@@ -160,9 +160,8 @@ export interface Simulation {
   readonly turnReading: () => boolean;
   readonly turnPage: (way: Way) => boolean;
   readonly seating: Pick<Seating, 'isSeated' | 'share' | 'faces'>;
-  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip'>;
+  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'letGo'>;
   readonly nearHold: () => 'beast' | 'stone' | null;
-  readonly turnHold: () => boolean;
   readonly mount: (being: string) => boolean;
   readonly nearSeat: () => boolean;
   readonly turnSeat: () => boolean;
@@ -695,9 +694,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     gliding.putAway();
     book.putAway();
   };
-  const reachForHold = ({ climber }: WalkerIntent, body: BodyPose, seconds: number): void => {
-    climbing.attend(walker, elapsed + seconds, seconds);
-    if (!walker.grounded && mayTakeHold() && climbing.catches(walker, climber?.holdsOn === true)) freeTheHands(body);
+  const reachForHold = (intent: WalkerIntent, body: BodyPose, seconds: number): void => {
+    climbing.attend(walker, { jumps: intent.jump === true, isOnFoot }, elapsed + seconds, seconds);
+    if (walker.ledge === null && walker.hold === null && mayTakeHold() && climbing.catches(walker, () => isEdgeInReach(walker, intent, ground))) freeTheHands(body);
   };
   const teleport = (direction: Vec3, heading: Vec3 = walker.forward): void => {
     opensOnceUpright = false;
@@ -879,12 +878,6 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     nearGlider: () => gliding.inReach(walker.position) && boating?.isAboard() !== true,
     climbing,
     nearHold: () => (mayTakeHold() ? climbing.inReach() : null),
-    turnHold: () => {
-      if (climbing.isClimbing()) return climbing.letGo();
-      if (!mayTakeHold() || !climbing.take(walker)) return false;
-      freeTheHands(shown);
-      return true;
-    },
     seating,
     nearSeat: () => !climbing.isClimbing() && boating?.isAboard() !== true && !gliding.isFlying() && gliding.stage() !== 'taking' && !aloft(walker) && !swimming(walker) && seating.inReach(walker.position),
     turnSeat: () => {
