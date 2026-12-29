@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { BOOK, FAR_HALL, planCave, shapeCave, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
+import { ROW_FLOATS } from '../src/engine/mesh/crystal/crystal-field.ts';
+import { loadCavePatiently } from '../src/engine/mesh/cave/cave-load.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
 const [folder = 'shots', chosen = 'cliff,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
@@ -43,6 +45,14 @@ const words = (index) => {
   const room = places.filter((place) => place.chamber !== undefined).reduce((best, place) => (Math.hypot(place.at[0] - middle[0], place.at[2] - middle[2]) < Math.hypot(best.at[0] - middle[0], best.at[2] - middle[2]) ? place : best));
   return { stand: add(room.at, scale([room.along[0], 0, room.along[1]], -room.long * 0.95)), face: toward(room.at, middle), eye: inCave(add(add(room.at, [0, 2.2, 0]), scale(toward(middle, room.at), room.radius * 0.6))), target: inCave(middle) };
 };
+const largestCrystals = () => {
+  const work = loadCavePatiently();
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value.crystals.runs.map(({ middle, reach, first }) => ({ middle, reach, along: [...value.crystals.rows.slice(first * ROW_FLOATS + 4, first * ROW_FLOATS + 7)] })).sort((one, other) => other.reach - one.reach);
+  }
+};
+const crystals = /crystal/.test(chosen) ? largestCrystals() : [];
 const sceneOf = (name) => {
   const [, kind, number] = /^([a-z]+?)(\d*)$/.exec(name);
   const index = Number(number || 0);
@@ -59,6 +69,11 @@ const sceneOf = (name) => {
     return { stand, face, eye: inCave(add(eye, [0, 2.4, 0])), target: inCave(add(at, [0, kind === 'wide' ? 3.2 : 12 + index * 6, 0])) };
   }
   if (kind === 'nook') { const nook = nooks[index]; const from = way[Math.max(0, nearWay(nook.at) - 3)]; return { stand: from, face: toward(from, nook.heart) }; }
+  if (kind === 'crystal') {
+    const { middle, reach, along } = crystals[index];
+    const eye = add(middle, add(scale(along, reach * 2.1), [along[2] * reach, reach * 0.5, -along[0] * reach]));
+    return { stand: way[nearWay(middle)], face: toward(way[nearWay(middle)], middle), eye: inCave(eye), target: inCave(middle) };
+  }
   if (kind === 'way') return alongWay(index / 100);
   if (kind === 'sill') {
     const dome = chamber(5);

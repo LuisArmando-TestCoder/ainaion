@@ -165,6 +165,16 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The page placement measured with the radius of the first planet.** On Voluna the steps would have been wrong. Pass the radius to `ringAround`. Check: `tests/any-planet.test.ts`.
 - **A crash of the software renderer was blamed on the patch.** Without a graphics card, Voluna and the temple also crash on versions without the patch. Compare with master first, then leave the real look to the Mac, and say what was not seen. An eye down in the grass crashes it as well; the being's own view does not always.
 
+## Crystals
+
+- **The crystals were opaque pale shapes, drawn by two systems of their own.** O asked for real, see-through ones, and one central system per element. Crystals of every land now come from `src/engine/world/crystal/crystal-cluster.ts` and are drawn by `src/engine/gpu/crystal-drawer.ts`. Check: the type `crystals` in `lint/one-element.js` and the technique `crystalOptics` in `lint/one-technique.js`.
+- **Things may not be left out because the middle of the view does not meet them.** O asked that the whole picture decides. A cluster is asked for with its ball against all sides of the picture, and what only an old count of pixels says is hidden is drawn plainly, never dropped. Check: `a crystal is drawn wherever in the picture it stands` and `a crystal behind a wall is drawn plainly` in `tests/crystals.test.ts`.
+- **A shader quietly turned a face that looked the wrong way, so nobody could tell whether the triangles were wound right.** Leave such a rescue out and measure the body: a closed body wound outward has a volume. Check: `turns them all outward` in `tests/crystals.test.ts`.
+- **The first rainbows were only blue and green.** The cave holds blue light, and light without red has no rainbow in it, however right the law is. Look at the light that goes in before you strengthen the law; `CRYSTAL_LOOK.white` says how much white it holds. No check yet, look at the pictures of `npm run verify:crystals`.
+- **Physics written into a shader was tested by no one.** Ask the card itself and compare with what books say: Fresnel, Brewster, the critical angle, a skin a quarter of a wave thin and a prism. Check: `npm run verify:crystals`, which runs `verify/crystal-light.ts`.
+- **Crystals grew through the buttresses of the tree when those became longer.** A thing sown round another must ask it for its real body. `standsClear` keeps foot, tip and all between out of the wood and the lotuses. Check: `no crystal grows into the wood of the tree of light` in `tests/crystals.test.ts`.
+- **A shot of the whole world took ten minutes, so the look could hardly be tuned.** Build a small stage with the true shader first, then photograph the world once. `verify/crystal-stage.ts` answers in ten seconds.
+
 ## The body in the air
 
 - **A free fall began while the staff was still being put away, and bent the wrist 72 degrees past its range.** Two systems posed the same arm. One system owns the body at a time: ask the one that still holds it (`isStowed`) before another takes over, and let it hand back in a pose the next can start from. Check: `letting go of the wing in the air forces nothing` and `wings folded high up let the being fall free` in `tests/glider-joints.test.ts`.

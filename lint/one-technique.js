@@ -13,6 +13,7 @@ const TECHNIQUES = {
   speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
   materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
+  crystalOptics: { marks: [/fn (throughCrystal|skinShare|thrownBack|wallAhead|edgeSoftened)\(/], homes: ['engine/techniques/crystal-optics.wgsl.ts'] },
   seenFromAfar: { marks: [/fn stillSeen\(/], homes: ['engine/techniques/seen-from-afar.wgsl.ts'] },
   eastOf: { marks: [/fn (eastOf|chancesOf)\(/, /cross\(select\(vec3f\(0\.0, 1\.0, 0\.0\), vec3f\(1\.0, 0\.0, 0\.0\)/, /vec3f\(12\.9898, 39\.346, 73\.156\)/], homes: ['engine/techniques/east-of.wgsl.ts'] },
   sunCast: { marks: [/fn seenBySun\(/, /dot\(away, lens\.right\.xyz\) \/ REACH/], homes: ['engine/gpu/shaders/sun-cast.wgsl.ts'] },

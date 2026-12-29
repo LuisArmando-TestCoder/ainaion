@@ -1,7 +1,7 @@
 /** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. Kinds that stand in crowds have a second, coarser body in SEEN_AFAR for when they are far off. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
-import { blade, flat, GROWTH_FLOATS, leaf, needle, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
+import { blade, flat, GROWTH_FLOATS, leaf, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const share = (index: number, salt: number): number => Math.abs(Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453) % 1;
@@ -48,7 +48,9 @@ function liana(growth: Growth, roll: Roll, strands: number, nodes: number, leave
   }
 }
 
-const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> = {
+const GROWN_APART = 'crystal';
+
+const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: Growth, roll: Roll) => void>> = {
   fern: (growth, roll) => {
     for (let frond = 0; frond < 8; frond++) {
       const turn = astray(frond * GOLDEN, roll(frond, 12));
@@ -109,14 +111,6 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> 
     const first = roll(2, 14) * 2 * Math.PI;
     stool(round(first, 0.32, 0), 0.32 + 0.26 * roll(3, 14), 0.14 + 0.1 * roll(4, 14));
     stool(round(first + 1.4 + 2 * roll(5, 14), 0.3, 0), 0.18 + 0.2 * roll(6, 14), 0.1 + 0.07 * roll(7, 14));
-  },
-  crystal: (growth, roll) => {
-    needle(growth, [0, -0.05, 0], [0.3 * roll(0, 13) - 0.15, 1, 0.3 * roll(1, 13) - 0.15], 1, 0.075 + 0.05 * roll(2, 13), 6, [0.12, 0.75]);
-    for (let spike = 0; spike < 8; spike++) {
-      const [turn, lean] = [astray(spike * GOLDEN, roll(spike, 12)), 0.3 + 0.7 * roll(spike, 8)];
-      const long = 0.2 + 0.55 * roll(spike, 9);
-      needle(growth, round(turn, 0.05, -0.05), round(turn, lean, 1), long, 0.035 + 0.045 * roll(spike, 10), 6, [0.1, 0.85]);
-    }
   },
   frostflower: (growth, roll) => {
     tube(growth, stalk(bend([0, -0.04, 0], [0.04, 0, 0.02], 0.6, 0, 3), (along) => 0.022 - 0.008 * along, () => 0.12, (along) => along * 0.5), 5);
@@ -258,7 +252,7 @@ const SEEN_AFAR: Partial<Record<PlantKind, (growth: Growth, roll: Roll) => void>
 
 export interface GrowthMeshes {
   readonly vertices: Float32Array<ArrayBuffer>;
-  readonly plants: readonly GrowthBody[];
+  readonly plants: readonly (GrowthBody | undefined)[];
   readonly afar: readonly (GrowthBody | undefined)[];
   readonly creatures: Readonly<Record<CreatureKind, GrowthBody>>;
   readonly medusas: readonly GrowthBody[];
@@ -279,7 +273,7 @@ export function caveGrowths(): GrowthMeshes {
       const shape = shapeOf(kind);
       return shape && placed(() => shape(all, (index, salt) => share(index + body * 31, salt)));
     }));
-  const plants = bodiesOf((kind) => PLANTS[kind]) as GrowthBody[];
+  const plants = bodiesOf((kind) => (kind === GROWN_APART ? undefined : PLANTS[kind]));
   const afar = bodiesOf((kind) => SEEN_AFAR[kind]);
   const creatures = Object.fromEntries(CREATURE_KINDS.map((kind) => [kind, placed(() => CREATURES[kind](all))])) as Record<CreatureKind, GrowthBody>;
   const medusas = [creatures.jelly, ...MEDUSA_BODIES.slice(1).map((body) => placed(() => medusa(all, body)))];

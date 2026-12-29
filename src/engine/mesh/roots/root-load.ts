@@ -14,11 +14,12 @@ import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
 import { joinedWriting } from '../script/flat-ink.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
-import { LIGHT_TREE, lightTreePosts } from '../../world/roots/light-tree.ts';
+import { crystalClusters, LIGHT_TREE, lightTreePosts } from '../../world/roots/light-tree.ts';
 import { withStones } from './with-stones.ts';
 import { templePosts } from '../../world/roots/far-temple.ts';
 import { type Building, type BuildingTile, joinedBuildings } from './buildings.ts';
 import { farTemple } from './far-temple-stones.ts';
+import { type CrystalField, crystalField } from '../crystal/crystal-field.ts';
 import { type FarGarden, growFarGarden } from './far-garden.ts';
 import { caveWaterBuffers, caveWaters, type CaveWaters } from './stream-mesh.ts';
 import { type FarSparks, sowFarSparks } from '../../world/roots/far-sparks.ts';
@@ -70,6 +71,7 @@ export interface RootLoad {
   readonly windows: Float32Array<ArrayBuffer>;
   readonly waters: CaveWaters;
   readonly garden: FarGarden;
+  readonly crystals: CrystalField;
   readonly sparks: FarSparks;
 }
 
@@ -234,10 +236,11 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const waters = caveWaters();
   yield;
   const garden = growFarGarden();
+  const crystals = crystalField(crystalClusters());
   yield;
   const sparks = sowFarSparks(shape.stone);
   const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, grassUntil, ...(solid.parts && { parts: solid.parts }) };
-  return { skin, vertices, tiles, signs, writing, strands, afar, built, jungle: { ...withCavePlants(jungle, strewn), trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows, waters, garden, sparks };
+  return { skin, vertices, tiles, signs, writing, strands, afar, built, jungle: { ...withCavePlants(jungle, strewn), trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows, waters, garden, crystals, sparks };
 }
 
-export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, built, jungle, grown, cells, windows, waters, garden, sparks }: RootLoad): ArrayBuffer[] => [built.vertices, built.triangles.buffer, ...caveWaterBuffers(waters), garden.body.vertices, garden.body.triangles.buffer, sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];
+export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, built, jungle, grown, cells, windows, waters, garden, crystals, sparks }: RootLoad): ArrayBuffer[] => [crystals.rows.buffer, built.vertices, built.triangles.buffer, ...caveWaterBuffers(waters), garden.body.vertices, garden.body.triangles.buffer, sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

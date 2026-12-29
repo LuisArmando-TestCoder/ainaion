@@ -20,7 +20,7 @@ test('a leaf of a liana is narrow at both ends, widest between them, and takes f
 test('no two leaves of a strand leave the stem at one height, as the barbs of an arrow do', () => {
   const { vertices, plants } = caveGrowths();
   const kind = PLANT_KINDS.indexOf('liana');
-  for (const { first, count } of plants.slice(kind * CAVE_WILD.bodies, (kind + 1) * CAVE_WILD.bodies)) {
+  for (const { first, count } of plants.slice(kind * CAVE_WILD.bodies, (kind + 1) * CAVE_WILD.bodies).filter((body) => body !== undefined)) {
     const corners = cornersOf(vertices.slice(first * GROWTH_FLOATS, (first + count) * GROWTH_FLOATS));
     const stem = 22 * 3 * 6;
     const feet = Array.from({ length: 44 }, (_, leaf) => corners[stem + leaf * 12]![1]).sort((a, b) => a - b);

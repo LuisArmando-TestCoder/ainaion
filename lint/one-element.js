@@ -11,6 +11,7 @@ const ELEMENTS = {
   snowThickets: { body: 'rules', sown: 'violet pine', home: ['solid-draw', 'snow-wild'], apart: [] },
   grass: { body: 'gives way', home: ['grass', 'roots'], shares: ['GRASS_LEAN_WGSL', 'ROOTED_WGSL'], apart: [] },
   flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower'], shares: ['FLOWER_SHAPE_WGSL'], apart: ['flower'] },
+  crystals: { body: 'rules', sown: 'crystal', home: ['crystal'], apart: [] },
   cavePlants: { body: 'rules', sown: 'cushion', home: ['cave-growth'], apart: [] },
   fallingLeaves: { body: 'gives way', home: ['leaf-fall'], apart: [] },
   runningWater: { body: 'water', home: ['river', 'rift-stream'], shares: ['riverWaterWgsl'], apart: ['shed-water', 'sanctuary'] },

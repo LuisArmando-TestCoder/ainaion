@@ -242,7 +242,6 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let depth = in.shade.y;
   let glow = in.shade.x;
   let isCreature = kind >= 100.0;
-  let isCrystal = kind == ${plant('crystal')};
   let isStone = kind == ${plant('spire')} || (kind == ${plant('seat')} && glow < 0.05);
   let above = 0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(-n.y, 0.0);
   let edge = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
@@ -254,11 +253,7 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let own = pow(max(glow, 0.0), 1.7) * ${f(GROWTH_LOOK.glow)} * select(1.0, ${f(GROWTH_LOOK.creatureGlow)}, isCreature);
   let hot = mix(in.neon, vec3f(1.0), 0.28 * smoothstep(0.7, 1.0, glow));
   color += hot * own * ${f(CAVE_LIGHT.neonGain * 0.62)} * select(1.0, 0.0, isStone);
-  color += in.neon * edge * select(select(0.05, select(0.35, 0.8, isCrystal), isCreature || isCrystal), ${f(GROWTH_LOOK.jellyRim)}, kind == 100.0 + ${creature('jelly')}) * select(1.0, 0.12, isStone);
-  if (isCrystal) {
-    let facet = pow(max(dot(reflect(-view, n), normalize(vec3f(0.3, 0.9, 0.2))), 0.0), 9.0);
-    color += (in.neon * 0.5 + vec3f(0.25)) * facet * (0.25 + brightnessOf(in.light) * 2.0);
-  }
+  color += in.neon * edge * select(select(0.05, 0.35, isCreature), ${f(GROWTH_LOOK.jellyRim)}, kind == 100.0 + ${creature('jelly')}) * select(1.0, 0.12, isStone);
   return vec4f(color, 1.0);
 }
 `;

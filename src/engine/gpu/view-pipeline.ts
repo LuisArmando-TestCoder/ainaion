@@ -493,7 +493,12 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (beyond) land.drawOpeningMist(encoder(), scene, output, region);
     return {};
   };
-  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
+  const crystals = (part: PassName, land: Pick<RootsPass | CavePass, 'drawCrystals'>): Stage => ({ scene, region, encoder }) => {
+    stopwatch.part(part);
+    land.drawCrystals(encoder(), scene, region);
+    return {};
+  };
+  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, crystals('caves', caves), onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
 
   const mist: Stage = ({ view, scene, output, region, runs, encoder }) => {
     stopwatch.part('root air');
@@ -565,7 +570,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('plumes')) beyondPlumes.draw(encoder(), view, scene, output, region);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, airOverVoluna, portals, mistInOpening(roots)];
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mist, blackness, airOverVoluna, portals, mistInOpening(roots)];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

@@ -81,6 +81,14 @@ import {
   ROOT_MIST,
   WATER_FILM,
 } from '../engine/gpu/shaders/cave-air.wgsl.ts';
+import { HIDDEN_MEMORY } from '../engine/gpu/hidden-memory.ts';
+import { CRYSTAL_PLACES } from '../engine/gpu/shaders/crystal-places.wgsl.ts';
+import { CRYSTAL_LOOK } from '../engine/gpu/shaders/crystal.wgsl.ts';
+import { CAVE_CRYSTALS } from '../engine/mesh/cave/cave-crystals.ts';
+import { CRYSTAL_OPTICS } from '../engine/techniques/crystal-optics.wgsl.ts';
+import { CRYSTAL_HABIT } from '../engine/world/crystal/crystal-habit.ts';
+import { CRYSTAL_LEVELS } from '../engine/world/crystal/crystal-levels.ts';
+import { CRYSTAL_MATTERS } from '../engine/world/crystal/crystal-matter.ts';
 import { CAVE_LIGHT } from '../engine/gpu/shaders/cave-light.wgsl.ts';
 import { CAVE_DAY } from '../engine/gpu/cave-day.ts';
 import {
@@ -2041,6 +2049,9 @@ export const SETTINGS = {
     CAVE_WILD,
     CLIMBERS,
     CREATURES,
+    CRYSTAL_LOOK,
+    CRYSTAL_OPTICS,
+    CRYSTAL_PLACES,
     DOME_WASH,
     DROP,
     FALLING_DROP,
@@ -2048,6 +2059,7 @@ export const SETTINGS = {
     GROWTH,
     GROWTH_LOOK,
     HALL_ECHO,
+    HIDDEN_MEMORY,
     HOLLOWS,
     LITTLE_ONES_ROOM,
     MEDUSA_DRIFT,
@@ -2243,6 +2255,7 @@ export const SETTINGS = {
     BUILDING,
     CAVE_BED,
     CAVE_BOULDERS,
+    CAVE_CRYSTALS,
     CAVE_PLANTS,
     CAVE_SIGHT,
     CAVE_SPOTS,
@@ -2255,6 +2268,9 @@ export const SETTINGS = {
     CHORD_SEEN,
     CROWN_LEAVES,
     CRYSTALS,
+    CRYSTAL_HABIT,
+    CRYSTAL_LEVELS,
+    CRYSTAL_MATTERS,
     DEBRIS,
     DESCENT,
     DOLINE,
@@ -2629,6 +2645,8 @@ export const NOT_SETTINGS: readonly string[] = [
   'CAVE_GRASS_LIGHT',
   'CELL_KINDS',
   'CROWNLESS',
+  'CRYSTALS_IN_CAVES',
+  'CRYSTALS_UNDER_ROOTS',
   'DRY_LIMB',
   'EASY_HANDS',
   'EYES_LEFT_ALONE',
@@ -2640,6 +2658,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FIGURE_REST',
   'FINER_FACE',
   'FLOWER_PART',
+  'FRAUNHOFER',
   'GAIT_CLIPS',
   'GAIT_CLIP_BODIES',
   'GAIT_CLIP_SWINGS',

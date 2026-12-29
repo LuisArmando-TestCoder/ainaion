@@ -1,4 +1,4 @@
-/** @central The tree of light, its crystals and its lotuses. The leaves are the lamp of the hall: they shine from within, palest at the rim of the crown, and a slow wave of light runs outward through them. The bark is dark, lit by its own crown, with veins of light that climb it from the ground. Crystals glow toward their tips, lotuses toward the tips of their petals. */
+/** @central The tree of light and its lotuses. The leaves are the lamp of the hall: they shine from within, palest at the rim of the crown, and a slow wave of light runs outward through them. The bark is dark, lit by its own crown, with veins of light that climb it from the ground. Lotuses glow toward the tips of their petals. */
 import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
 import { LIGHT_TREE } from '../../world/roots/light-tree.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -7,14 +7,13 @@ import { f, vec3 } from './wgsl-values.ts';
 export const FAR_GARDEN_LOOK = {
   leaf: { deep: [0.004, 0.12, 0.42], pale: [0.2, 0.85, 1.2], gain: 2.4, wave: { metres: 13, seconds: 5, by: 0.3 }, sparkle: 1.5 },
   bark: { paint: [0.05, 0.06, 0.075], vein: [0.1, 0.62, 1], gain: 1.1, climbs: 2.6, metres: 9 },
-  crystal: { heart: [0.03, 0.3, 0.75], tip: [0.35, 0.85, 1.1], violet: [0.42, 0.25, 1], gain: 1.15 },
   lotus: { heart: [0.95, 0.55, 0.85], tip: [0.3, 0.8, 1.15], gain: 1.1 },
   pad: { paint: [0.02, 0.1, 0.09], rim: [0.02, 0.32, 0.36] },
   sways: 0.16,
 } as const;
 
 const L = FAR_GARDEN_LOOK;
-const { bark, leaf, petal, cane } = JUNGLE_MATTER;
+const { bark, leaf, petal } = JUNGLE_MATTER;
 const FOOT = [LIGHT_TREE.at[0], LIGHT_TREE.foot, LIGHT_TREE.at[1]] as const;
 
 export const FAR_GARDEN_WGSL = `
@@ -75,13 +74,6 @@ fn gardenFragment(in: GardenOut) -> @location(0) vec4f {
   if (in.matter == ${bark}u) {
     let rough = 0.6 + 0.8 * grainAt(in.local * vec3f(0.9, 0.12, 0.9));
     return vec4f(${vec3([...L.bark.paint])} * rough * shade * farLit(in.local, normalize(in.normal), 1.0, UNSHADED) * 2.0 + barkShine(in.grain, in.local), 1.0);
-  }
-  if (in.matter == ${cane}u) {
-    let rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.0);
-    let violet = smoothstep(0.45, 0.7, grainAt(in.local * 0.05 + 0.2));
-    let heart = mix(${vec3([...L.crystal.heart])}, ${vec3([...L.crystal.violet])}, violet);
-    let inside = 0.6 + 0.9 * grainAt(in.local * 1.3 + n * 0.35);
-    return vec4f((mix(heart, ${vec3([...L.crystal.tip])}, glow * glow) * (0.25 + glow) * inside + ${vec3([...L.crystal.tip])} * rim * 0.6) * ${f(L.crystal.gain)}, 1.0);
   }
   if (in.matter == ${petal}u) {
     return vec4f(mix(${vec3([...L.lotus.heart])}, ${vec3([...L.lotus.tip])}, along) * (0.12 + glow * glow) * ${f(L.lotus.gain)}, 1.0);

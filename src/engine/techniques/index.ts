@@ -27,3 +27,4 @@ export * from './fine-skin.wgsl.ts';
 export * from './over-water.wgsl.ts';
 export * from './off-grass.wgsl.ts';
 export * from './rainbow.wgsl.ts';
+export * from './crystal-optics.wgsl.ts';

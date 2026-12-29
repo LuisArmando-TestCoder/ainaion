@@ -25,6 +25,8 @@ import { HOTEL_WGSL } from '../src/engine/gpu/shaders/hotel.wgsl.ts';
 import { WALL_WINDOW_WGSL, WINDOW_SHINE_WGSL } from '../src/engine/gpu/shaders/wall-windows.wgsl.ts';
 import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
 import { chordWgsl } from '../src/engine/gpu/shaders/chord.wgsl.ts';
+import { crystalWgsl } from '../src/engine/gpu/shaders/crystal.wgsl.ts';
+import { CRYSTALS_IN_CAVES, CRYSTALS_UNDER_ROOTS } from '../src/engine/gpu/shaders/crystal-places.wgsl.ts';
 import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
@@ -195,6 +197,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'root writing': rootWritingWgsl(clueOnRoot(planRoots()).at),
   'root grass': ROOTS_GRASS_WGSL,
   'far garden': FAR_GARDEN_WGSL,
+  'root crystals': crystalWgsl(CRYSTALS_UNDER_ROOTS),
+  'cave crystals': crystalWgsl(CRYSTALS_IN_CAVES),
   'straight tunnel': chordWgsl(RIFT_FRAME),
   'far sparks': FAR_SPARKS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,

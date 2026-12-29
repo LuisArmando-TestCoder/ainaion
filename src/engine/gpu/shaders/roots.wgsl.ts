@@ -60,6 +60,7 @@ import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
+import { GRAIN_AT_WGSL } from './grain-at.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
 import { HOTEL, riftSpotOf } from '../../world/hotel/hotel-measures.ts';
 import { HOTEL_WINDOWS } from '../../world/hotel/hotel-plan.ts';
@@ -234,9 +235,7 @@ fn rootsWay(way: vec3f) -> vec3f {
   return vec3f(dot(way, roots.across.xyz), dot(way, roots.up.xyz), dot(way, roots.inward.xyz));
 }
 
-fn grainAt(p: vec3f) -> f32 {
-  return textureSampleLevel(grain, grainSampler, p, 0.0).r;
-}
+${GRAIN_AT_WGSL}
 
 fn grittyAt(p: vec3f) -> f32 {
   return clamp(0.5 + 0.6 * textureSampleLevel(grit, grainSampler, p, 0.0).w, 0.0, 1.0);

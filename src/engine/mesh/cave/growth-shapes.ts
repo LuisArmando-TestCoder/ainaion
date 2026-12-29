@@ -1,4 +1,4 @@
-/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls, leaves, and faceted needles. A corner carries its place, its normal, how much of its own light it gives off, and how freely it moves. */
+/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls and leaves. A corner carries its place, its normal, how much of its own light it gives off, and how freely it moves. */
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export const GROWTH_FLOATS = 8;
@@ -103,22 +103,5 @@ export function blade(growth: Growth, foot: Vec3, tip: Vec3, wide: number, side:
     const edge = add(add(middle, scale(side, wide * hand)), lift);
     flat(growth, hand > 0 ? [foot, edge, middle] : [foot, middle, edge], [glow[0], own, own], [loose, loose, loose]);
     flat(growth, hand > 0 ? [middle, edge, tip] : [middle, tip, edge], hand > 0 ? [own, own, glow[1]] : [own, glow[1], own], [loose, loose, loose]);
-  }
-}
-
-export function needle(growth: Growth, foot: Vec3, way: Vec3, length: number, radius: number, sides: number, glow: readonly [foot: number, tip: number]): void {
-  const axis = normalize(way);
-  const [right, over] = around(axis);
-  const rim = (up: number, wide: number, side: number): Vec3 => {
-    const turn = (side / sides) * 2 * Math.PI;
-    return add(add(foot, scale(axis, up)), scale(add(scale(right, Math.cos(turn)), scale(over, Math.sin(turn))), wide));
-  };
-  const [shoulder, tip] = [length * 0.72, add(foot, scale(axis, length))];
-  const middle = glow[0] + (glow[1] - glow[0]) * 0.7;
-  for (let side = 0; side < sides; side++) {
-    const [a, b, c, d] = [rim(0, radius * 0.8, side), rim(0, radius * 0.8, side + 1), rim(shoulder, radius, side + 1), rim(shoulder, radius, side)];
-    flat(growth, [a, c, b], [glow[0], middle, glow[0]], [0, 0, 0]);
-    flat(growth, [a, d, c], [glow[0], middle, middle], [0, 0, 0]);
-    flat(growth, [d, tip, c], [middle, glow[1], middle], [0, 0, 0]);
   }
 }

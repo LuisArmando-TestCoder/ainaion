@@ -53,6 +53,9 @@ import { RIFT_SPORES, riftSporesWgsl } from './shaders/rift-spores.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import { createChordDrawer } from './chord-drawer.ts';
+import { createCrystalDrawer } from './crystal-drawer.ts';
+import { crystalWgsl } from './shaders/crystal.wgsl.ts';
+import { CRYSTALS_UNDER_ROOTS } from './shaders/crystal-places.wgsl.ts';
 import { createFarGardenDrawer } from './far-garden-drawer.ts';
 import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
 import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
@@ -86,6 +89,7 @@ export interface RootsPass {
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen, film?: number) => number;
   readonly drawWaters: (overGround: () => GPURenderPassEncoder, seen: RootsSeen, film?: number) => number;
+  readonly drawCrystals: (encoder: GPUCommandEncoder, scene: SceneTargets, region: ScreenRegion | undefined) => number;
   readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined, more: (pass: GPURenderPassEncoder) => void) => void;
   readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
@@ -156,6 +160,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const boats = boatShelf.drawnIn({ label: 'rowboats under the stone', light: UNDER_STONE, layout: ownLayout, group: own, holds: (middle) => isUnderStone(space, middle), sees: ({ viewProjection }) => inPicture(viewProjection) });
   const stream = createStreamDrawer(device, ownLayout, repeating, space);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
+  const crystals = createCrystalDrawer(device, { label: 'root crystals', code: crystalWgsl(CRYSTALS_UNDER_ROOTS), layout: ownLayout, worldOf: space.worldOf });
   const chord = createChordDrawer(device, ownLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
@@ -235,8 +240,13 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       mirrored = held;
       stream.mirrorIn(held);
     },
-    forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, sparks }) => {
+    forget: (scene) => {
+      screens.delete(scene);
+      crystals.forget(scene);
+    },
+    drawCrystals: (encoder, scene, region) => crystals.drawLarge(encoder, scene, region, own),
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, crystals: grownCrystals, sparks }) => {
+      crystals.fill(grownCrystals);
       stream.fill(waters);
       farGarden.fill(garden, sparks);
       const signed = new Int8Array(vertices);
@@ -334,6 +344,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
       triangles += farGarden.draw(pass, eye, planes);
+      if (viewing) triangles += crystals.drawSmall(pass, { eye, viewProjection: viewing.viewProjection, sees: (middle, reach) => sphereTouches(planes, middle, reach), hides, isMirrored: film !== undefined });
       triangles += viewing ? boats.draw(pass, viewing) : 0;
       pass.setBindGroup(0, own);
       if (isInRift) triangles += shown.windows.draw(pass, eye, planes);

@@ -1,5 +1,6 @@
 /** @central The tree of light in the middle of the far caves. It stands on the islet in the lake, its crown shines blue into the hall round it, crystals grow about its foot, and lotuses glow on the still water. LIGHT_TREE is where it stands and how it grows, LOTUSES and CRYSTALS where its company is; the meshes, the light on the stone and the feet all read the same numbers. */
 import { diceOf } from '../sanctuary-plan.ts';
+import { type Crystal, type CrystalCluster, standsClear, type UprightBody } from '../crystal/crystal-cluster.ts';
 import { farFloor, FAR_CAVE } from './far-cave.ts';
 import { apartIn, type BiomeRules } from '../placement-rules.ts';
 import { FAR_LAKE, pastLake } from './cave-rivers.ts';
@@ -20,7 +21,7 @@ export const LIGHT_TREE = {
 } as const;
 
 export const LOTUSES = { count: 64, wide: [0.55, 1.05], deepest: -1.2, apart: 2.6, ring: [13, 44], seed: 4801 } as const;
-export const CRYSTALS = { clusters: 15, each: [4, 8], ring: [6.5, 12.5], tall: [0.7, 2.9], girth: [0.12, 0.34], leans: 0.55, seed: 4903 } as const;
+export const CRYSTALS = { clusters: 15, each: [4, 8], ring: [6.5, 12.5], tall: [0.7, 2.9], girth: [0.12, 0.34], leans: 0.55, tries: 9, sidestep: 0.05, sorts: ['auraQuartz', 'quartz', 'flint', 'auraQuartz', 'amethyst'], seed: 4903 } as const;
 
 export const LIGHT_GARDEN: BiomeRules = {
   borders: [],
@@ -42,6 +43,7 @@ export interface Lotus {
 
 const LOTUS = { kind: 'lotus', size: 1 } as const;
 const lotusesApart = apartIn(LIGHT_GARDEN)(LOTUS, LOTUS);
+const crystalFromLotus = apartIn(LIGHT_GARDEN)(LOTUS, { kind: 'crystal', size: 1 });
 
 export function lotuses(): readonly Lotus[] {
   const { count, wide, deepest, ring, seed } = LOTUSES;
@@ -56,19 +58,14 @@ export function lotuses(): readonly Lotus[] {
   return grown;
 }
 
-export interface Crystal {
-  readonly foot: Spot;
-  readonly toward: Spot;
-  readonly tall: number;
-  readonly girth: number;
-}
+export const lightTreeWood = (): readonly UprightBody[] => lightTreePosts().map(([x, z, girth]) => ({ x, z, girth }));
 
-export function crystals(): readonly Crystal[] {
-  const { clusters, each, ring, tall, girth, leans, seed } = CRYSTALS;
+export function crystalClusters(): readonly CrystalCluster[] {
+  const { clusters, each, ring, tall, girth, leans, seed, sorts, tries, sidestep } = CRYSTALS;
   const dice = diceOf(seed, 1);
   const between = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
-  return Array.from({ length: clusters }, (_, cluster) => {
-    const turn = ((cluster + 0.7 * dice()) / clusters) * 2 * Math.PI;
+  const taken: readonly UprightBody[] = [...lightTreeWood(), ...lotuses().map(({ at: [x, , z] }): UprightBody => ({ x, z, girth: crystalFromLotus }))];
+  const grownAt = (turn: number): readonly Crystal[] => {
     const reach = between(ring, dice());
     const large = 0.45 + 0.55 * dice();
     return Array.from({ length: Math.round(between(each, dice())) }, (_, own): Crystal => {
@@ -77,5 +74,13 @@ export function crystals(): readonly Crystal[] {
       const share = own === 0 ? 1 : 0.25 + 0.5 * dice();
       return { foot: [x, farFloor(x, z) - 0.25, z], toward: [Math.cos(way) * leans * aside, 1, Math.sin(way) * leans * aside], tall: between(tall, share) * large + 0.3, girth: between(girth, share) * (0.6 + 0.4 * large) };
     });
-  }).flat();
+  };
+  return Array.from({ length: clusters }, (_, cluster): CrystalCluster => {
+    const turn = ((cluster + 0.7 * dice()) / clusters) * 2 * Math.PI;
+    const stands = Array.from({ length: tries }, (__, step) => grownAt(turn + sidestep * Math.ceil(step / 2) * (step % 2 ? 1 : -1)).filter((crystal) => standsClear(crystal, taken)));
+    const fullest = stands.reduce((most, grown) => (grown.length > most.length ? grown : most));
+    return { crystals: fullest, sort: sorts[cluster % sorts.length]!, room: 0, light: [0, 0, 0] };
+  }).filter(({ crystals: grown }) => grown.length > 0);
 }
+
+export const crystals = (): readonly Crystal[] => crystalClusters().flatMap(({ crystals: grown }) => grown);
