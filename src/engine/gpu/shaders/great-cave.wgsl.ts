@@ -7,9 +7,9 @@ export const GREAT_CAVE_LOOK = {
   sky: [0.38, 0.78, 1.14],
   gain: 14,
   wraps: 0.16,
-  bounce: 0.2,
+  bounce: 0.13,
   hides: 120,
-  mist: { steps: 14, reach: 250, thick: 0.0068, wisps: 1.6, wispMetres: 38, beam: 5, glow: 2.6, dark: [0.004, 0.009, 0.013], leans: [0.16, 0.24], clouds: { at: -200, tall: 11, thick: 0.9 }, clearNear: 30, hides: 62, mouth: { light: 1.25, share: 0.8, covers: 0.6 } },
+  mist: { steps: 14, reach: 250, thick: 0.0068, wisps: 1.6, wispMetres: 38, beam: 5, glow: 2.6, dark: [0.0008, 0.0018, 0.0026], leans: [0.16, 0.24], clouds: { at: -200, tall: 11, thick: 0.9 }, clearNear: 30, hides: 62, mouth: { light: 1.25, share: 0.8, covers: 0.6 } },
 } as const;
 
 const L = GREAT_CAVE_LOOK;

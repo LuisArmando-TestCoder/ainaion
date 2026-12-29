@@ -1,6 +1,6 @@
 /** @central Draws the grass that grows on from the land of roots into the first cave, with the blades and the paint of the land itself, lit by what daylight comes in at the mouth and by the glowing moss. */
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { type CaveMeadow, CAVE_MEADOW } from '../mesh/cave/cave-meadow.ts';
+import type { CaveMeadow } from '../mesh/cave/cave-meadow.ts';
 import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
@@ -17,14 +17,17 @@ export interface CaveMeadowPass {
   readonly draw: (pass: GPURenderPassEncoder, eye: Vec3, isShown: (centre: Vec3, radius: number, within: number) => boolean) => number;
 }
 
+const OPEN_TO_THE_SKY = 0;
+
+export const meadowFrame = ({ up, inward }: Pick<CaveSpace, 'up' | 'inward'>): Readonly<Record<'up' | 'inward', readonly number[]>> => ({ up: [...up, CAVE_SPACE.radius], inward: [...inward, OPEN_TO_THE_SKY] });
+
 export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, space: Pick<CaveSpace, 'up' | 'across' | 'inward'>): CaveMeadowPass {
   const label = 'cave meadow';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const frame = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const data = new Float32Array(ROOTS_FRAME.floats);
   const put = (name: string, values: readonly number[]): void => data.set(values, ROOTS_FRAME.offsets[name]);
-  put('up', [...space.up, CAVE_SPACE.radius]);
-  put('inward', [...space.inward, CAVE_MEADOW.shades]);
+  Object.entries(meadowFrame(space)).forEach(([name, words]) => put(name, words));
   const ownLayout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' as const } })), { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' as const } }] });
   const tuftLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 5, resource: world.wind }] });

@@ -108,8 +108,16 @@ function growTrunk(body: Body, plan: TreePlan, detail: TreeDetail): void {
 
 const ROUGHER: Readonly<Record<TreeDetail, number>> = { whole: ROUND, spare: ROUND * 1.8, far: ROUND * 3, distant: ROUND * 3, speck: ROUND * 3 };
 
-function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void {
-  if (detail === 'distant' || detail === 'speck') return;
+export type GroundUnder = (x: number, z: number) => number;
+const LEVEL: GroundUnder = () => 0;
+
+export interface SurfaceRoot {
+  readonly points: readonly Vec3[];
+  readonly girths: readonly number[];
+}
+
+export function surfaceRootsOf(plan: TreePlan, forksMost: number, groundAt: GroundUnder = LEVEL): readonly SurfaceRoot[] {
+  const grown: SurfaceRoot[] = [];
   const { long, girth: thick, dives, forks } = TRUNK_LOOK.roots;
   const { girthAt } = trunkOf(plan);
   const dice = diceOf(plan.seed, 5);
@@ -121,12 +129,11 @@ function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void 
     for (let step = 0; step <= steps; step++) {
       const share = step / steps;
       const rises = girth * 0.25 * (1 - share) + dives * Math.sin(share * 9 + phase) * share * (1 - share) * 2 - (girth + 0.7) * share ** 3;
-      points.push([at[0], from[1] * (1 - Math.min(1, share * 4)) + rises, at[2]]);
+      points.push([at[0], (from[1] - groundAt(from[0], from[2])) * (1 - Math.min(1, share * 4)) + rises + groundAt(at[0], at[2]), at[2]]);
       way += (bends / steps) * 1.6 + (0.5 * Math.sin(share * 11 + phase * 2)) / steps * 3;
       at = add(at, roundAt(way, metres / steps, 0));
     }
-    const round = roundedLine({ points, girths: points.map((_, step) => girth * (1 - 0.86 * (step / steps) ** 0.8)) }, 3);
-    body.tube(round.points, round.girths, detail === 'whole' ? 8 : isSeenClose(detail) ? 4 : 3, (share) => ({ matter: 'bark', shade: 0.72 + 0.2 * share }), ROUGHER[detail]);
+    grown.push(roundedLine({ points, girths: points.map((_, step) => girth * (1 - 0.86 * (step / steps) ** 0.8)) }, 3));
     const parting = Math.round(steps * 0.4);
     for (let fork = 0; fork < forksLeft; fork++) if (dice() < forks) root(points[parting + fork * 2]!, turn + (fork % 2 ? -1 : 1) * (0.4 + 0.6 * dice()), metres * 0.55, girth * 0.6, forksLeft - 1);
   };
@@ -134,7 +141,17 @@ function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void 
     const out = buttress.reach * 0.72;
     const turn = buttressTurnAt(buttress, out);
     const outer = buttressTurnAt(buttress, buttress.reach);
-    root(roundAt(turn, girthAt(0) + out, 0.02), outer + (outer - turn) * 2, between(long, dice()), thick * (0.75 + 0.5 * dice()) + buttress.thick * 0.35, isSeenClose(detail) ? 2 : 0);
+    const [x, , z] = roundAt(turn, girthAt(0) + out, 0);
+    root([x, groundAt(x, z) + 0.02, z], outer + (outer - turn) * 2, between(long, dice()), thick * (0.75 + 0.5 * dice()) + buttress.thick * 0.35, forksMost);
+  }
+  return grown;
+}
+
+function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail, groundAt: GroundUnder): void {
+  if (detail === 'distant' || detail === 'speck') return;
+  const sides = detail === 'whole' ? 8 : isSeenClose(detail) ? 4 : 3;
+  for (const { points, girths } of surfaceRootsOf(plan, isSeenClose(detail) ? 2 : 0, groundAt)) {
+    body.tube(points, girths, sides, (share) => ({ matter: 'bark', shade: 0.72 + 0.2 * share }), ROUGHER[detail]);
   }
 }
 
@@ -155,8 +172,8 @@ function growStranglers(body: Body, plan: TreePlan, detail: TreeDetail): void {
   }
 }
 
-export function growFoot(body: Body, plan: TreePlan, detail: TreeDetail): void {
+export function growFoot(body: Body, plan: TreePlan, detail: TreeDetail, groundAt: GroundUnder = LEVEL): void {
   growTrunk(body, plan, detail);
-  growSurfaceRoots(body, plan, detail);
+  growSurfaceRoots(body, plan, detail, groundAt);
   growStranglers(body, plan, detail);
 }

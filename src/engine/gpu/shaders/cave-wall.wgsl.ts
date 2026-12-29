@@ -37,7 +37,7 @@ export const CAVE_ROCK_LOOK = {
 } as const;
 
 export const CAVE_PATCHES = { cell: 5.6, share: 0.6, reach: [1, 1.7], tall: 0.62, power: [1.3, 2.4], lights: 3.6, wraps: 0.45, soonest: 1.5, deepest: 10 } as const;
-export const CAVE_LAWN = { moss: [0.024, 0.08, 0.042], glow: [0.42, 1.25, 0.82], dim: 0.32, lit: 3.4 } as const;
+export const CAVE_LAWN = { moss: [0.024, 0.08, 0.042], glow: [0.42, 1.25, 0.82], dim: 0.02, lit: 3.4 } as const;
 
 const L = CAVE_ROCK_LOOK;
 const P = CAVE_PATCHES;

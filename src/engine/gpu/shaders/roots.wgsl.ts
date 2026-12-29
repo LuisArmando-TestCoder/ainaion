@@ -25,6 +25,7 @@ import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { RIFT_HAZE_PAINT_WGSL, RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
 import { FAR_CAVE_LOOK, FAR_CAVE_WGSL } from './far-cave.wgsl.ts';
+import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
 import { CAVE_LAWN, CAVE_ROCK_LOOK, CAVE_WALL_WGSL, FIRST_CAVE_WGSL, MOSS_ROUND_WGSL, MOUTH_DAY_WGSL } from './cave-wall.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
@@ -513,7 +514,7 @@ const MOSS_OVER = (p: string): string => `mossRound(${p}, vec3f(0.0, 1.0, 0.0)).
 
 export const CAVE_GRASS_LIGHT: GrassLight = {
   from: MIST_FROM,
-  glow: glowOf(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / max(roots.inward.w, 1.0), sownShare(tuft.at.z))`),
+  glow: glowOf(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / ${f(CAVE_MEADOW.shades)}, sownShare(tuft.at.z))`),
   day: 'dayUnderground(fract(tuft.own.z))',
   painting: '',
   painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow) * (1.0 + in.sheen)`,

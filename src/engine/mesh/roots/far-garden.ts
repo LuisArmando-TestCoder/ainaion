@@ -1,5 +1,6 @@
 /** @central What grows and shines round the tree of light, built in the workshop of the jungle plants as one body: the tree itself, the crystals about its foot and the lotuses on the lake. Each is told apart by its matter: bark and leaf are the tree, cane is crystal, petal is lotus and moss is a lotus pad. All of it is told from the foot of the tree, and `ball` holds all of it. */
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { farFloor } from '../../world/roots/far-cave.ts';
 import { type Crystal, crystals, LIGHT_TREE, lightTreePlan, type Lotus, lotuses } from '../../world/roots/light-tree.ts';
 import type { UprightBall } from '../measured.ts';
 import { bodyBall } from './jungle-grown.ts';
@@ -15,6 +16,7 @@ export const FAR_GARDEN = {
 } as const;
 
 const FOOT: Vec3 = [LIGHT_TREE.at[0], LIGHT_TREE.foot, LIGHT_TREE.at[1]];
+export const lakeBedAt = (x: number, z: number): number => farFloor(x + FOOT[0], z + FOOT[2]) - FOOT[1];
 const fromFoot = (spot: Vec3): Vec3 => sub(spot, FOOT);
 
 function growCrystal(body: Body, { foot: stands, toward, tall, girth }: Crystal): void {
@@ -54,7 +56,7 @@ export interface FarGarden {
 export function growFarGarden(): FarGarden {
   const body = createBody();
   const limbs = growLimbs(lightTreePlan, trunkOf(lightTreePlan));
-  growFoot(body, lightTreePlan, 'spare');
+  growFoot(body, lightTreePlan, 'spare', lakeBedAt);
   coverLimbs(body, limbs, 'spare');
   growCrown(body, lightTreePlan, limbs, 'whole');
   crystals().forEach((crystal) => growCrystal(body, crystal));

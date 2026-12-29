@@ -13,9 +13,9 @@ export const FAR_CAVE_LOOK = {
   chimney: { gain: 13, wide: 34, wraps: 0.25, clearTo: 95, hides: 34, leans: [0.16, -0.12], pillar: [9, 0.05], beam: 3, glow: 1.1, hue: [0.62, 0.95, 1] },
   mossPatches: 0.42,
   green: { from: [180, 380], grown: [0.42, 0.62], gain: 1.5, sunny: [1.15, 1.1, 0.5] },
-  moss: { colour: [0.05, 0.16, 0.13], gain: 0.6 },
+  moss: { colour: [0.05, 0.16, 0.13], gain: 0.08 },
   day: { gain: 8, wraps: 0.2, bounce: 0.3, hides: 100, arch: { at: [DOLINE.at[0], -46, 402], wide: 60, gain: 13, hides: 190 } },
-  mist: { tree: 0.24, treeWide: 19, lamp: 0.16, worms: 0.16, moss: 0.22, day: 0.55, arch: 0.8, thick: [1, 0.36], sun: 0.022 },
+  mist: { tree: 0.24, treeWide: 19, lamp: 0.16, worms: 0.16, moss: 0.03, day: 0.55, arch: 0.8, thick: [1, 0.36], sun: 0.022 },
 } as const;
 
 const L = FAR_CAVE_LOOK;
