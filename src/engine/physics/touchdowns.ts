@@ -1,4 +1,4 @@
-/** @central What a hard landing leaves in the world, all of it from one number, the shock the ground took. The ground thuds as it is struck, and the place is remembered for a moment so that its dust can be drawn. Once the body has settled, every foot, knee and hand that touches the ground presses its print. */
+/** @central What a hard landing leaves in the world, all of it from one number, the shock the ground took. The ground thuds as it is struck, and the place is remembered while its dust flies and its dent fills. Once the body has settled, every foot, knee and hand that touches the ground presses its print. */
 import { CONTACT_RADIUS, SIDES, type BodyPose, type Joint } from '../body/anatomy.ts';
 import type { Restore } from '../math/restore.ts';
 import { length, normalize, type Vec3 } from '../math/vec3.ts';
@@ -12,7 +12,8 @@ export const TOUCHDOWN_MARKS = {
   touchesWithin: 0.05,
   pressed: { least: 0.9, most: 2.2 },
   thud: { least: 0.35, most: 1 },
-  keptFor: 6,
+  keptFor: 480,
+  most: 8,
 } as const;
 
 export interface Touchdown {
@@ -53,7 +54,7 @@ export function createTouchdowns(): Touchdowns {
       if (hasSettled(before.landing, after.landing)) return { touchdown: null, thud: 0, plants: printsOf(body, after.forward, between(TOUCHDOWN_MARKS.pressed, shock), ground) };
       if (!hasStruck(before.landing, after.landing)) return null;
       const touchdown: Touchdown = { at: after.position, since: seconds, shock, ground: ground.mixAt?.(normalize(after.position)) ?? PURE[UNKNOWN_GROUND] };
-      kept = [...kept, touchdown];
+      kept = [...kept, touchdown].slice(-TOUCHDOWN_MARKS.most);
       return { touchdown, thud: between(TOUCHDOWN_MARKS.thud, shock), plants: [] };
     },
     recent: () => kept,

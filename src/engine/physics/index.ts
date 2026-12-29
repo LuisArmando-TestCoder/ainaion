@@ -55,6 +55,7 @@ export * from './fallen-oaks.ts';
 export * from './timbers.ts';
 export * from './touchdowns.ts';
 export * from './trodden.ts';
+export * from './landing-dents.ts';
 export * from './turning.ts';
 export * from './walker.ts';
 export * from './walls.ts';

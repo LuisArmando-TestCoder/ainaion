@@ -14,7 +14,7 @@ import { cardAnswers, createGpuContext, type FrameView, type PassName, type Rend
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { weightAt } from '../engine/gravity/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
-import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld } from '../engine/physics/index.ts';
+import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents } from '../engine/physics/index.ts';
 import { daysUntilMist, DAY_SECONDS, planetMass, pullInSpace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, TOWNS, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, heldBook } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
@@ -398,6 +398,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
   };
   const trodden = createTrodden();
+  const landingDents = createLandingDents((direction) => surfaceRadius(planet, direction));
   const clearOfSnow = clearOfSnowWild(seed);
   let trunkTop: (direction: Vec3) => number = () => -Infinity;
   let wrecks: { readonly topAt: (direction: Vec3) => number } = { topAt: () => -Infinity };
@@ -1254,7 +1255,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     renderer.liftGates(bridgeGround?.gates.lifts() ?? []);
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...doorsNow()]);
     nightwings.step({ walker: surface(), doors: doorsNow(), sun: simulation.sun(), now: simulation.seconds(), scares: [surface(), ...obstacles.scares()], obstacles: obstacles.near }, seconds);
-    trodden.step(giants.each, surface());
+    trodden.step(giants.each, surface(), landingDents(simulation.touchdowns(), simulation.seconds()));
     shownGiants.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, seconds);
   };
   const waters = [...(voluna.recipe.rivers ? [voluna.recipe.rivers.running(seed)] : []), ...[CAVE_RIVER, RIFT_RIVER].map((course) => runningIn(course, rootsRoom.worldOf))];
@@ -1379,7 +1380,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const passed = simulation.seconds() - moment.seconds;
     moment.restore();
     drawnSpan = -passed;
-    trodden.step(giants.each, surface());
+    trodden.step(giants.each, surface(), landingDents(simulation.touchdowns(), simulation.seconds()));
     shownGiants.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, passed);
     shownLittleGiant.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, passed);
     const ears = travel.inBeingSpace(camera.pose());
@@ -1566,7 +1567,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
-    packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), touchdowns: simulation.touchdowns(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
+    packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
     return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {

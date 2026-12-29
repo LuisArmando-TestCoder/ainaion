@@ -80,9 +80,9 @@ function distanceToChunk({ radius: r }: PlanetShape, chunk: GroundPiece, camera:
 }
 
 export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: readonly Plane[]): readonly Run[] {
-  const reach = 2 * GIANT_PRINT.reach * giantPrintHeight(packed);
   return runsWhere(giantPrintsIn(packed), (index) => {
     const at = giantPrintPlace(packed, index);
+    const reach = 2 * GIANT_PRINT.reach * giantPrintHeight(packed, index);
     return sphereTouches(planes, at, reach) && isOverHorizon(camera, at, reach) ? 0 : HIDDEN;
   });
 }

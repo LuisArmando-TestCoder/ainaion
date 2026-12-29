@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { targetPose } from '../src/engine/anim/gait.ts';
 import { RELAXED } from '../src/engine/anim/joint-springs.ts';
-import { alighted, LANDING_KINDS, shapeOf, type AlightMotion, type LandingKind } from '../src/engine/anim/landings.ts';
-import { CONTACT_RADIUS, JOINTS, SIDES, type BodyPose, type Joint, type Side } from '../src/engine/body/anatomy.ts';
+import { alighted, giveOn, LANDING_KINDS, shapeOf, type AlightMotion, type LandingKind } from '../src/engine/anim/landings.ts';
+import { CONTACT_RADIUS, JOINTS, LIMB, SIDES, type BodyPose, type Joint, type Side } from '../src/engine/body/anatomy.ts';
 import { JOINT_LIMITS, limitExcess } from '../src/engine/body/joint-limits.ts';
 import { massCentre } from '../src/engine/body/mass-centre.ts';
 import { GRAVITY } from '../src/engine/gravity/pull.ts';
-import { distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { COMING_DOWN, isDown, keptAhead, landingFor, metOn, shockOf, suitability, type Approach } from '../src/engine/physics/landing.ts';
 import { OPEN_GROUND } from '../src/engine/physics/landing-ground.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
@@ -30,7 +30,7 @@ const FALLS: Readonly<Record<LandingKind, Fall>> = {
   ironMan: { down: 50, ahead: 0, slope: 0 },
   superman: { down: 50, ahead: 0, slope: 0 },
   slam: { down: 50, ahead: 0, slope: 0 },
-  spider: { down: 20, ahead: 0, slope: -0.4 },
+  spider: { down: 20, ahead: 0, slope: -0.2 },
   precision: { down: 5.5, ahead: 0, slope: 0 },
   tap: { down: 8.5, ahead: 0, slope: 0 },
   skid: { down: 6, ahead: 9, slope: -0.1, forward: 1 },
@@ -67,6 +67,10 @@ const landed = (kind: LandingKind, lead: Side): AlightMotion => ({ kind, lead, f
 
 const groundOf = (slope: number) => (_: number, forward: number): number => slope * forward;
 
+const planeOf = (across: number, along: number) => (side: number, forward: number): number => across * side * LIMB.hipHalfWidth + along * forward;
+const SLOPES = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((across) => [-0.5, -0.25, 0, 0.25, 0.5].map((along) => [across, along] as const));
+const GENTLE = SLOPES.map(([across, along]) => [across * 0.6, along * 0.6] as const).filter(([across, along]) => Math.hypot(across, along) < 0.25);
+
 const clearance = (pose: BodyPose, joint: Joint, slope: number): number => pose[joint][1] - slope * pose[joint][2] - CONTACT_RADIUS[joint];
 
 LANDING_KINDS.forEach((kind) => {
@@ -89,6 +93,32 @@ LANDING_KINDS.forEach((kind) => {
         JOINT_LIMITS.forEach((limit) => assert.ok(limitExcess(pose, limit) < 1, `${limit.pivot} bends too far`));
       }),
     );
+  });
+
+  test(`${kind}: on any slope the hips stay level and the trunk as upright as on flat ground`, () => {
+    const uprightOn = (across: number, along: number): { readonly hips: number; readonly trunk: number } => {
+      const pose = alighted(targetPose(0, 0), landed(kind, 'L'), planeOf(across, along), RELAXED);
+      const [dx, dy, dz] = sub(pose.neck, pose.pelvis);
+      return { hips: Math.abs(pose.hipL[1] - pose.hipR[1]), trunk: Math.atan2(Math.hypot(dx, dz), dy) };
+    };
+    const flat = uprightOn(0, 0);
+    SLOPES.forEach(([across, along]) => {
+      const { hips, trunk } = uprightOn(across, along);
+      assert.ok(hips < 0.005, `the hips tip ${hips.toFixed(3)} m on ${across}, ${along}`);
+      assert.ok(trunk - flat.trunk < 0.24, `the trunk tips ${(trunk - flat.trunk).toFixed(2)} on ${across}, ${along}`);
+    });
+  });
+
+  test(`${kind}: on a gentle slope feet and hands reach the ground they are meant for`, () => {
+    const { lead, other } = shapeOf(kind).landed.arms;
+    const carrying: readonly Joint[] = ['toeL', 'toeR', ...('plants' in lead ? ['handL' as const] : []), ...('plants' in other ? ['handR' as const] : [])];
+    GENTLE.forEach(([across, along]) => {
+      const pose = alighted(targetPose(0, 0), landed(kind, 'L'), planeOf(across, along), RELAXED);
+      carrying.forEach((joint) => {
+        const gap = pose[joint][1] - across * pose[joint][0] - along * pose[joint][2] - CONTACT_RADIUS[joint];
+        assert.ok(gap < 0.1, `${joint} hangs ${gap.toFixed(3)} m over ${across}, ${along}`);
+      });
+    });
   });
 
   test(`${kind}: the hands that carry the body touch flat ground`, () => {
@@ -114,6 +144,13 @@ LANDING_KINDS.forEach((kind) => {
       const moved = Math.abs(height - heights[index]!.height);
       assert.ok(moved < 0.17, `the weight moves ${moved.toFixed(2)} m in one frame while ${landing.stage}`);
     });
+  });
+});
+
+test('the posture follows the slope without a jump, so ground that gives way under him never throws him about', () => {
+  LANDING_KINDS.forEach((kind) => {
+    const gives = Array.from({ length: 121 }, (_, index) => giveOn(kind, 'L', planeOf(0, (index - 60) / 100)));
+    gives.slice(1).forEach((give, index) => (['higher', 'ahead', 'bent', 'aside'] as const).forEach((part) => assert.ok(Math.abs(give[part] - gives[index]![part]) < 0.05, `${kind} leaps ${part} at a slope of ${(index - 60) / 100}`)));
   });
 });
 

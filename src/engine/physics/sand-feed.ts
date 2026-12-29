@@ -1,4 +1,4 @@
-/** @central Turns footprints, dragged feet and the cracks of hard landings into what is pressed into the sand each frame, and keeps the trail place independent: `createSandPlaces` holds one feed per sand bed, so leaving through a portal, teleporting or flying starts or resumes another bed instead of wiping the trail left behind. */
+/** @central Turns footprints and dragged feet into what is pressed into the sand each frame, and keeps the trail place independent: `createSandPlaces` holds one feed per sand bed, so leaving through a portal, teleporting or flying starts or resumes another bed instead of wiping the trail left behind. */
 import type { Side } from '../body/anatomy.ts';
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { ploughFor, type Plough } from '../world/footprint.ts';
@@ -8,8 +8,6 @@ import { CALM, weatherFor, weatherTicks, windAcrossBed, type SandWeather } from 
 import { printResponse, type GroundKind, type PrintResponse } from '../world/ground-kind.ts';
 import { TRAIL } from '../world/terrain-params.ts';
 import type { FootDrag, Footprint } from './footprints.ts';
-import { cracksOf } from './ground-cracks.ts';
-import type { Touchdown } from './touchdowns.ts';
 
 export interface Furrow {
   readonly start: Vec3;
@@ -17,7 +15,6 @@ export interface Furrow {
   readonly plough: Plough;
   readonly rim: number;
   readonly startDepth: number;
-  readonly gapes?: readonly [start: number, end: number];
 }
 
 export interface PressedPrint extends Footprint {
@@ -47,7 +44,6 @@ export interface Wader {
   readonly wading: number;
   readonly feet: readonly FootDrag[];
   readonly wind?: number;
-  readonly touchdowns?: readonly Touchdown[];
 }
 
 export interface SandFeed {
@@ -77,7 +73,6 @@ export function createSandFeed(): SandFeed {
   let face = -1;
   let centre: readonly [number, number] = NOWHERE;
   let weatheredAt = 0;
-  let struckAt = -Infinity;
   const draggedTo = new Map<Side, Vec3>();
   const draggedDepth = new Map<Side, number>();
   return {
@@ -96,8 +91,6 @@ export function createSandFeed(): SandFeed {
         if (!stoodStill) draggedDepth.set(foot.side, furrow?.plough.depth ?? 0);
         return furrow ? [furrow] : [];
       });
-      const struck = (wader.touchdowns ?? []).filter(({ since }) => since > struckAt);
-      struckAt = Math.max(Math.min(struckAt, seconds), ...struck.map(({ since }) => since));
       const creep = printResponse(kindAt(wader.position)).creep;
       const ticks = face < 0 ? 0 : weatherTicks(seconds - weatheredAt);
       const wiped = face < 0;
@@ -107,7 +100,7 @@ export function createSandFeed(): SandFeed {
       weatheredAt = wiped || seconds < weatheredAt ? seconds : weatheredAt + ticks * SAND.weatherSeconds;
       const weather = wiped ? WIPED : weatherFor(ticks, windAcrossBed(face, centre), creep, wader.wind);
       const fresh = prints.slice(first - oldest).map((print) => pressedInto(print, printResponse(kindAt(print.position))));
-      return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), weather, creep, prints: fresh, furrows: [...furrows, ...struck.slice(-1).flatMap(cracksOf)] };
+      return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), weather, creep, prints: fresh, furrows };
     },
   };
 }
@@ -149,7 +142,7 @@ export function packSand(frame: SandFrame, target: Float32Array): Float32Array {
   target.fill(0);
   const stamps = [
     ...frame.prints.map((print) => [...print.position, print.strength, ...print.forward, 0, 0, 0, 0, print.rim]),
-    ...frame.furrows.map((furrow) => [...furrow.end, furrow.rim, furrow.startDepth, ...(furrow.gapes ?? [0, 0]), 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
+    ...frame.furrows.map((furrow) => [...furrow.end, furrow.rim, furrow.startDepth, 0, 0, 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
   ];
   target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.weather.keep, frame.creep, frame.previousFace, 0, 0, ...frame.weather.wind, frame.weather.spread, frame.weather.drift]);
   stamps.forEach((stamp, index) => target.set(stamp, SAND.headerFloats + index * SAND.stampFloats));

@@ -1,7 +1,8 @@
 /** @central Every way the being comes down from a height, and what the body does in each. LANDINGS holds one entry per landing: `reaching` is how the body meets the ground, `landed` how it stands or kneels once the fall is taken, `tucked` how it folds while it rolls. A landing is written for the leading side and mirrored for the other. Nothing here knows about speed; physics/landing.ts chooses the landing and moves `AlightMotion`, and `alighted` arranges the body around its weight, plants the hands that carry it and lets the springs of trunk and neck give on top. */
 import { arranged, armBonesOf, footPlaceOf, mixedArm, mixedFoot, type ArmBones, type FootPlace } from '../body/arranged.ts';
-import { CONTACT_RADIUS, JOINTS, LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { JOINTS, LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { blendedHand, HAND_SHAPES, type HandsPose, type HandShape } from '../body/hands.ts';
+import { clearanceOver, fitted, mixedGive, NO_GIVE, type Give } from '../body/fitted-to-ground.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { massCentre } from '../body/mass-centre.ts';
 import { blendedPose, withWristMoved } from '../body/pose-blend.ts';
@@ -10,7 +11,7 @@ import { cushioned } from '../math/cushion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { GAIT, targetPose, type FootGround } from './gait.ts';
-import type { JointSprings } from './joint-springs.ts';
+import { RELAXED, type JointSprings } from './joint-springs.ts';
 import { swungArm } from './leaping.ts';
 
 interface Footing {
@@ -44,7 +45,6 @@ export interface Form {
 export interface LandingShape {
   readonly sinks: number;
   readonly arrivesPitched: number;
-  readonly liesAlong: number;
   readonly hand: HandShape;
   readonly reaching: Form;
   readonly landed: Form;
@@ -63,8 +63,10 @@ export const ALIGHTING = {
   armsLeaveBy: 0.6,
   foldsBy: 0.15,
   armsClearBy: 0.09,
-  slopeOver: 0.3,
-  steepest: 0.6,
+  footTilts: 0.6,
+  gathersOver: 0.12,
+  slopes: { over: 0.3, steepest: 0.6, grid: 0.1 },
+  leansBackUphill: 0.8,
   unfoldsFrom: 0.65,
 } as const;
 
@@ -83,7 +85,6 @@ export const LANDINGS = {
   ironMan: {
     sinks: 0.476,
     arrivesPitched: 0,
-    liesAlong: 0.4,
     hand: HAND_SHAPES.fist,
     reaching: { ...UPRIGHT_FORM, feet: { lead: flat(0.16, 0.12), other: onToes(0.12, -0.2, 0.7, AHEAD, 0.08) }, arms: { lead: swung(1.5, 0.9, 0.35), other: swung(-0.5, 0.5, 0.9) } },
     landed: { ahead: 0.26, lean: 1.23, twist: -0.53, tilt: -0.1, nod: 0.6, feet: { lead: flat(0.16, 0.25), other: onToes(0.06, -0.26, 0.6, [0.06, -0.53, 0.76]) }, arms: { lead: swung(-1.75, 0.12, 0.6), other: planted(0.19, 0.25) } },
@@ -92,7 +93,6 @@ export const LANDINGS = {
   superman: {
     sinks: 0.03,
     arrivesPitched: 0,
-    liesAlong: 0,
     hand: HAND_SHAPES.fist,
     reaching: { ...UPRIGHT_FORM, lean: -0.1, nod: 0.3, feet: { lead: flat(0.1, 0.03), other: onToes(0.09, 0.02, 0.8, AHEAD, 0.12) }, arms: both(swung(-0.12, 0.12, 0.32)) },
     landed: { ahead: 0, lean: -0.07, twist: 0, tilt: 0, nod: 0.1, feet: both(flat(0.13, 0.03)), arms: both(swung(-0.12, 0.3, 0.3)) },
@@ -101,7 +101,6 @@ export const LANDINGS = {
   slam: {
     sinks: 0.54,
     arrivesPitched: 0,
-    liesAlong: 0.4,
     hand: HAND_SHAPES.fist,
     reaching: { ...UPRIGHT_FORM, lean: -0.15, nod: 0.35, feet: both(flat(0.2, 0.05)), arms: both(swung(2.75, 0.5, 0.1)) },
     landed: { ahead: 0.4, lean: 1.4, twist: 0, tilt: 0, nod: -0.05, feet: both(onToes(0.3, -0.06, 0.3, [0.8, 0, 1])), arms: both(planted(0.2, 0.42)) },
@@ -110,7 +109,6 @@ export const LANDINGS = {
   spider: {
     sinks: 0.443,
     arrivesPitched: 0,
-    liesAlong: 0.4,
     hand: HAND_SHAPES.leaning,
     reaching: { ...UPRIGHT_FORM, feet: { lead: flat(0.16, 0.08), other: flat(0.42, 0) }, arms: { lead: swung(0.9, 0.6, 0.6), other: swung(0.3, 0.5, 1.3) } },
     landed: { ahead: 0.21, lean: 1.57, twist: 0.68, tilt: -0.02, nod: -0.3, feet: { lead: onToes(0.29, -0.16, 0.54, [0.56, -0.2, 0.49]), other: flat(0.41, 0.68, [-0.4, 0.94, 0.23]) }, arms: { lead: planted(0.15, 0.12), other: swung(-0.7, 0.35, 1.25) } },
@@ -119,7 +117,6 @@ export const LANDINGS = {
   precision: {
     sinks: 0.405,
     arrivesPitched: 0,
-    liesAlong: 0,
     hand: HAND_SHAPES.easy,
     reaching: { ...UPRIGHT_FORM, feet: both(onToes(0.1, 0.12, 0.2)), arms: both(swung(1.2, 0.3, 0.35)) },
     landed: { ahead: 0.05, lean: 0.9, twist: 0, tilt: 0, nod: -0.25, feet: both(onToes(0.14, -0.01, 0.13)), arms: both(swung(1.35, 0.25, 0.25)) },
@@ -128,7 +125,6 @@ export const LANDINGS = {
   tap: {
     sinks: 0.558,
     arrivesPitched: 0,
-    liesAlong: 0.4,
     hand: HAND_SHAPES.leaning,
     reaching: { ...UPRIGHT_FORM, feet: both(flat(0.15, 0.1)), arms: both(swung(1, 0.5, 0.3)) },
     landed: { ahead: 0.4, lean: 1.4, twist: 0, tilt: 0, nod: -0.4, feet: both(onToes(0.22, -0.06, 0.38, [0.48, 0, 1])), arms: both(planted(0.17, 0.39)) },
@@ -137,7 +133,6 @@ export const LANDINGS = {
   skid: {
     sinks: 0.42,
     arrivesPitched: 0,
-    liesAlong: 0.4,
     hand: HAND_SHAPES.leaning,
     reaching: { ...UPRIGHT_FORM, lean: -0.05, feet: { lead: flat(0.14, 0.3), other: onToes(0.12, -0.1, 0.4, AHEAD, 0.05) }, arms: { lead: swung(1, 0.4, 0.6), other: swung(-0.5, 0.4, 0.9) } },
     landed: { ahead: 0.06, lean: 1.49, twist: -0.8, tilt: -0.05, nod: -0.35, feet: { lead: flat(0.1, 0.41, [0, 1, 1.3]), other: onToes(0.21, -0.17, 0.48, [0.57, 0.1, 0.8]) }, arms: { lead: swung(0.7, 0.4, 1), other: planted(0.12, -0.13) } },
@@ -146,7 +141,6 @@ export const LANDINGS = {
   roll: {
     sinks: 0.38,
     arrivesPitched: 0,
-    liesAlong: 0,
     hand: HAND_SHAPES.easy,
     reaching: { ...UPRIGHT_FORM, lean: 0.45, feet: both(flat(0.12, 0.14)), arms: both(swung(0.8, 1.5, 0.2)) },
     landed: CROUCHED,
@@ -156,7 +150,6 @@ export const LANDINGS = {
   diveRoll: {
     sinks: 0.38,
     arrivesPitched: 2.3,
-    liesAlong: 0,
     hand: HAND_SHAPES.open,
     reaching: { ...UPRIGHT_FORM, lean: 0.1, nod: 0.2, feet: both(onToes(0.1, -0.05, 0.9)), arms: both(swung(2.75, 0.15, 0.12)) },
     landed: CROUCHED,
@@ -187,22 +180,33 @@ const WEIGHT_STANDING = massCentre(STANDING);
 const ROLLS_OVER = JOINTS.filter((joint) => !/^(elbow|wrist|hand)/.test(joint));
 const RIGHT: Vec3 = [1, 0, 0];
 const DEGREE = Math.PI / 180;
+const clamped = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const mixed = (from: number, to: number, share: number): number => from + (to - from) * share;
 const heightUnder = (ground: FootGround, x: number, z: number): number => ground(x / LIMB.hipHalfWidth, z);
 
+type Spot = readonly [aside: number, ahead: number];
+
+function gathered([aside, ahead]: Spot, ground: FootGround): Spot {
+  const drop = Math.abs(heightUnder(ground, aside, ahead) - heightUnder(ground, 0, 0));
+  const share = 1 / Math.max(1, drop / ALIGHTING.gathersOver);
+  return [aside * share, ahead * share];
+}
+
 function footIn({ feet }: Form, side: Side, lead: Side, ground: FootGround): FootPlace {
   const { aside, ahead, lifts, dips } = side === lead ? feet.lead : feet.other;
-  const x = sideSign(side) * aside;
-  const foot = rotateAround(footPlaceOf(REST_POSE, side).foot, RIGHT, dips);
-  const heel = Math.max(heightUnder(ground, x, ahead) + LIMB.ankleHeight, heightUnder(ground, x + foot[0], ahead + foot[2]) + GAIT.toeClearance - foot[1]);
-  return { ankle: [x, heel + lifts, ahead], foot };
+  const [x, z] = gathered([sideSign(side) * aside, ahead], ground);
+  const level = footPlaceOf(REST_POSE, side).foot;
+  const climbs = Math.atan2(heightUnder(ground, x + level[0], z + level[2]) - heightUnder(ground, x, z), level[2]);
+  const foot = rotateAround(level, RIGHT, dips - clamped(climbs, -ALIGHTING.footTilts, ALIGHTING.footTilts));
+  const heel = Math.max(heightUnder(ground, x, z) + LIMB.ankleHeight, heightUnder(ground, x + foot[0], z + foot[2]) + GAIT.toeClearance - foot[1]);
+  return { ankle: [x, heel + lifts, z], foot };
 }
 
 function plantedArm(pose: BodyPose, side: Side, [aside, ahead]: Planted['plants'], ground: FootGround): ArmBones {
   const { wristOver, fingertipsOver, straightestArm } = ALIGHTING;
-  const x = sideSign(side) * aside;
+  const [x, z] = gathered([sideSign(side) * aside, ahead], ground);
   const shoulder = pose[`shoulder${side}`];
-  const wrist: Vec3 = [x, heightUnder(ground, x, ahead) + wristOver, ahead];
+  const wrist: Vec3 = [x, heightUnder(ground, x, z) + wristOver, z];
   const arm = solveTwoBone(shoulder, wrist, LIMB.upperArm * straightestArm, LIMB.forearm * straightestArm, [sideSign(side), 0.3, -0.6]);
   const [upperArm, forearm] = [scale(sub(arm.middle, shoulder), 1 / straightestArm), scale(sub(arm.end, arm.middle), 1 / straightestArm)];
   const drop = Math.max(-1, Math.min(0, (fingertipsOver - wristOver) / LIMB.hand));
@@ -274,7 +278,7 @@ function restingOn(pose: BodyPose, ground: FootGround, joints: readonly Joint[],
   return lowest === 0 ? pose : (Object.fromEntries(JOINTS.map((joint) => [joint, sub(pose[joint], [0, lowest, 0])])) as BodyPose);
 }
 
-const clearanceOf = (pose: BodyPose, joint: Joint, ground: FootGround): number => pose[joint][1] - CONTACT_RADIUS[joint] - heightUnder(ground, pose[joint][0], pose[joint][2]);
+const clearanceOf = (pose: BodyPose, joint: Joint, ground: FootGround): number => clearanceOver(pose, joint, (x, z) => heightUnder(ground, x, z));
 
 function withHandStraight(pose: BodyPose, side: Side): BodyPose {
   const [elbow, wrist] = [pose[`elbow${side}`], pose[`wrist${side}`]];
@@ -300,51 +304,75 @@ function rolledOver(pose: BodyPose, { turned, lead, isDown }: AlightMotion, grou
   return isDown ? withArmsClear(restingOn(spun, ground, ROLLS_OVER, Infinity), ground) : spun;
 }
 
-interface Slant {
-  readonly aside: number;
-  readonly ahead: number;
+const carriesOn = ({ landed }: LandingShape, lead: Side): readonly Joint[] => [
+  'toeL',
+  'toeR',
+  ...SIDES.filter((side) => 'plants' in (side === lead ? landed.arms.lead : landed.arms.other)).map((side): Joint => `hand${side}`),
+];
+
+interface Bearing {
+  readonly motion: AlightMotion;
+  readonly kept: number;
+  readonly armsKept: number;
+  readonly springs: JointSprings;
 }
 
-function slantOf(ground: FootGround, share: number): Slant {
-  const { slopeOver, steepest } = ALIGHTING;
-  const grade = (rise: number): number => (share * Math.max(-steepest, Math.min(steepest, rise / (2 * slopeOver)))) || 0;
-  return {
-    aside: grade(heightUnder(ground, slopeOver, 0) - heightUnder(ground, -slopeOver, 0)),
-    ahead: grade(heightUnder(ground, 0, slopeOver) - heightUnder(ground, 0, -slopeOver)),
+function shapedOn(base: BodyPose, { motion, kept, armsKept, springs }: Bearing, ground: FootGround): (give: Give) => BodyPose {
+  const { lead, formed, risen, looksUp, centre, isDown } = motion;
+  const taken = takenBy(motion, ground);
+  const { trunk } = taken;
+  const [trunkGives, neckGives] = [givenBy(springs.bent.spine.value[0], ALIGHTING.trunkGives), givenBy(springs.bent.neck.value[0], ALIGHTING.neckGives)];
+  const feet = eachSide((side) => mixedFoot(footPlaceOf(base, side), steppedHome(taken.feet[side], footPlaceOf(base, side), risen, side !== lead), formed));
+  const standing = blendedPose(base, STANDING, kept);
+  const weight = add(mix(sub(massCentre(base), [0, isDown ? 0 : centre, 0]), WEIGHT_STANDING, kept), [0, centre, kept * trunk.ahead]);
+  return (give) =>
+    arranged(standing, {
+      feet,
+      lean: kept * trunk.lean + give.bent + trunkGives,
+      twist: kept * trunk.twist,
+      tilt: kept * trunk.tilt + give.aside,
+      nod: kept * (trunk.nod - looksUp) - give.bent + neckGives,
+      arms: (shaped, side) => mixedArm(armBonesOf(base, side), taken.arms(shaped, side), armsKept),
+      knees: (side) => mix([0, 0.12, 1], taken.knees[side], kept),
+      centre: add(weight, [0, give.higher, give.ahead]),
+    });
+}
+
+const known = new Map<string, Give>();
+const nearerFlat = (across: number, along: number): readonly [number, number] => (Math.abs(across) > Math.abs(along) ? [across - Math.sign(across), along] : [across, along - Math.sign(along)]);
+
+function giveOnPlane(kind: LandingKind, lead: Side, across: number, along: number): Give {
+  const key = `${kind} ${lead} ${across} ${along}`;
+  const before = known.get(key);
+  if (before) return before;
+  const { grid } = ALIGHTING.slopes;
+  const plane: FootGround = (side, forward) => grid * (across * side * LIMB.hipHalfWidth + along * forward);
+  const motion: AlightMotion = { kind, lead, formed: 1, arrived: 1, risen: 0, looksUp: 0, centre: -shapeOf(kind).sinks, turned: 0, isDown: true };
+  const isFlat = across === 0 && along === 0;
+  const give = isFlat ? NO_GIVE : fitted(shapedOn(STANDING, { motion, kept: 1, armsKept: 1, springs: RELAXED }, plane), carriesOn(shapeOf(kind), lead), (x, z) => heightUnder(plane, x, z), giveOnPlane(kind, lead, ...nearerFlat(across, along)));
+  known.set(key, give);
+  return give;
+}
+
+export function giveOn(kind: LandingKind, lead: Side, ground: FootGround): Give {
+  const { over, steepest, grid } = ALIGHTING.slopes;
+  const cellsOf = (rise: number): number => clamped(rise / (2 * over), -steepest, steepest) / grid;
+  const across = cellsOf(heightUnder(ground, over, 0) - heightUnder(ground, -over, 0));
+  const along = cellsOf(heightUnder(ground, 0, over) - heightUnder(ground, 0, -over));
+  const beside = (value: number): readonly (readonly [number, number])[] => {
+    const least = Math.floor(value);
+    return ([[least, least + 1 - value], [least + 1, value - least]] as const).filter(([, share]) => share > 0);
   };
-}
-
-const levelled = (ground: FootGround, { aside, ahead }: Slant): FootGround => (side, forward) => ground(side, forward) - aside * side * LIMB.hipHalfWidth - ahead * forward;
-
-function slanted(pose: BodyPose, { aside, ahead }: Slant): BodyPose {
-  const steepness = Math.hypot(aside, ahead);
-  if (steepness === 0) return pose;
-  const axis: Vec3 = [-ahead / steepness, 0, aside / steepness];
-  return Object.fromEntries(JOINTS.map((joint) => [joint, rotateAround(pose[joint], axis, Math.atan(steepness))])) as BodyPose;
+  return mixedGive(beside(across).flatMap(([x, byX]) => beside(along).map(([z, byZ]): readonly [Give, number] => [giveOnPlane(kind, lead, x, z), byX * byZ])));
 }
 
 export function alighted(base: BodyPose, motion: AlightMotion, ground: FootGround, springs: JointSprings): BodyPose {
-  const { kind, lead, formed, arrived, risen, looksUp, centre, isDown } = motion;
+  const { kind, lead, formed, arrived, risen, turned, isDown } = motion;
   const kept = formed * (1 - smoothstep(0, 1, risen));
   const armsKept = formed * (1 - smoothstep(0, ALIGHTING.armsLeaveBy, risen));
-  const slant = slantOf(ground, shapeOf(kind).liesAlong * arrived * kept);
-  const under = levelled(ground, slant);
-  const taken = takenBy(motion, under);
-  const { trunk } = taken;
-  const [trunkGives, neckGives] = [givenBy(springs.bent.spine.value[0], ALIGHTING.trunkGives), givenBy(springs.bent.neck.value[0], ALIGHTING.neckGives)];
-  const foot = (side: Side): FootPlace => mixedFoot(footPlaceOf(base, side), steppedHome(taken.feet[side], footPlaceOf(base, side), risen, side !== lead), formed);
-  const pose = arranged(blendedPose(base, STANDING, kept), {
-    feet: eachSide(foot),
-    lean: kept * trunk.lean + trunkGives,
-    twist: kept * trunk.twist,
-    tilt: kept * trunk.tilt,
-    nod: kept * (trunk.nod - looksUp) + neckGives,
-    arms: (shaped, side) => mixedArm(armBonesOf(base, side), taken.arms(shaped, side), armsKept),
-    knees: (side) => mix([0, 0.12, 1], taken.knees[side], kept),
-    centre: add(mix(sub(massCentre(base), [0, isDown ? 0 : centre, 0]), WEIGHT_STANDING, kept), [0, centre, kept * trunk.ahead]),
-  });
-  if (motion.turned > 0 && motion.turned < FULL_TURN) return rolledOver(pose, motion, ground);
-  return isDown ? restingOn(slanted(pose, slant), ground, JOINTS, 0) : pose;
+  const shapedWith = shapedOn(base, { motion, kept, armsKept, springs }, ground);
+  if (turned > 0 && turned < FULL_TURN) return rolledOver(shapedWith(NO_GIVE), motion, ground);
+  return isDown ? restingOn(shapedWith(mixedGive([[giveOn(kind, lead, ground), arrived * kept]])), ground, JOINTS, 0) : shapedWith(NO_GIVE);
 }
 
 export function handsAlighting({ kind, lead, formed, arrived, risen }: AlightMotion, others: HandsPose, up: Vec3): HandsPose {

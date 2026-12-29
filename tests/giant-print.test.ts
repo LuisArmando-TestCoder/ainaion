@@ -23,7 +23,7 @@ const skin = Array.from({ length: asset.vertices.length / SKIN_BYTES }, (_, inde
   at: [0, 2, 4].map((offset) => vertices.getInt16(index * SKIN_BYTES + offset, true) / 32767) as unknown as Vec3,
   bone: vertices.getUint8(index * SKIN_BYTES + 16),
 }));
-const print = (sole: GiantPrint['sole'], more: Partial<GiantPrint> = {}): GiantPrint => ({ at: [0, 430, 0], forward: [1, 0, 0], sole, depth: 0.76, rim: 1, ...more });
+const print = (sole: GiantPrint['sole'], more: Partial<GiantPrint> = {}): GiantPrint => ({ at: [0, 430, 0], forward: [1, 0, 0], sole, depth: 0.76, rim: 1, height: GIANT.height, ...more });
 
 function walkedFor(seconds: number, trodden = createTrodden()): { readonly trodden: typeof trodden; readonly giants: ReturnType<typeof createGiants> } {
   const giants = createGiants(asset, planet, [0, 1, 0], createRippleField());
@@ -47,11 +47,11 @@ test('each print covers the whole sole of its own foot and little more', () => {
 test('a print is a hole with a pushed-up rim, and overlapping prints never dig deeper than the deepest', () => {
   const one = print('fore left');
   const spots = Array.from({ length: 1600 }, (_, index): Vec3 => [((index % 40) - 25) * 0.25, 430, (Math.floor(index / 40) - 20) * 0.25]);
-  const heights = spots.map((spot) => pressedBy(one, spot, GIANT.height));
+  const heights = spots.map((spot) => pressedBy(one, spot));
   assert.ok(Math.min(...heights) < -0.7);
   assert.ok(Math.max(...heights) > 0.08);
-  assert.ok(Math.min(...spots.map((spot) => pressedByAll([one, print('hind left')], spot, GIANT.height))) >= -0.76);
-  assert.ok(spots.every((spot) => pressedBy({ ...one, rim: 0 }, spot, GIANT.height) <= 0));
+  assert.ok(Math.min(...spots.map((spot) => pressedByAll([one, print('hind left')], spot))) >= -0.76);
+  assert.ok(spots.every((spot) => pressedBy({ ...one, rim: 0 }, spot) <= 0));
 });
 
 test('snow gives way more than sand, sand more than grass, and rock not at all', () => {
@@ -113,7 +113,7 @@ test('the being walks down into the deepest print and out of the other side', ()
 
 test('the quick look at a print keeps every place its sole can reach, on any relief, and drops what lies far off', () => {
   const height = 30;
-  const one = print('fore left');
+  const one = print('fore left', { height });
   const up = normalize(one.at);
   const across = cross(one.forward, up);
   const reach = GIANT_PRINT.reach * height;
@@ -122,10 +122,10 @@ test('the quick look at a print keeps every place its sole can reach, on any rel
       for (const lift of [-reach, 0, reach]) {
         const point = add(add(add(one.at, scale(across, x * reach)), scale(one.forward, z * reach)), scale(up, lift));
         const inside = x * x * reach * reach + (z * reach + GIANT_PRINT.centreBehind * height) ** 2 <= reach * reach;
-        if (inside) assert.ok(nearPrint(one, point, height), `dropped ${x.toFixed(1)}, ${z.toFixed(1)}, lift ${lift.toFixed(1)}`);
+        if (inside) assert.ok(nearPrint(one, point), `dropped ${x.toFixed(1)}, ${z.toFixed(1)}, lift ${lift.toFixed(1)}`);
       }
     }
   }
-  assert.equal(nearPrint(one, add(one.at, scale(across, 3 * reach)), height), false);
-  assert.equal(pressedBy(one, add(one.at, scale(across, 3 * reach)), height), 0);
+  assert.equal(nearPrint(one, add(one.at, scale(across, 3 * reach))), false);
+  assert.equal(pressedBy(one, add(one.at, scale(across, 3 * reach))), 0);
 });

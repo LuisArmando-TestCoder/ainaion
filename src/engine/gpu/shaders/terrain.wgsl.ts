@@ -160,7 +160,7 @@ fn surfaceAt(place: GridPlace, word: u32) -> vec4f {
 
 @vertex
 fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> VertexOut {
-  if (!inPicture(giantPrints.each[index].place.xyz, giantPrints.count.y * PRINT_REACH * 1.5)) {
+  if (!inPicture(giantPrints.each[index].place.xyz, giantPrints.each[index].look.y * PRINT_REACH * 1.5)) {
     return VertexOut();
   }
   let corner = vec2u(vertex % (PATCH_SIDE + 1u), vertex / (PATCH_SIDE + 1u));
@@ -171,7 +171,7 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let up = normalize(print.place.xyz);
   let forward = print.forward.xyz;
   let right = cross(forward, up);
-  let size = giantPrints.count.y;
+  let size = print.look.y;
   let at = round * PRINT_REACH - vec2f(0.0, PRINT_CENTRE_BEHIND);
   let direction = normalize(print.place.xyz + (right * at.x + forward * at.y) * size);
   let span = 0.5 * QUAD_WIDTH / PLANET_RADIUS;
@@ -226,13 +226,6 @@ struct PrintField {
 
 fn sandHeight(cell: vec2f) -> f32 {
   return textureSampleLevel(sandBed, sandSampler, cell / f32(SAND_SIZE), 0.0).r;
-}
-
-const CRACK_DARKENS = 0.85;
-
-fn gapeAt(p: vec3f) -> f32 {
-  let cell = sandCellOn(i32(frame.sand.z), normalize(p));
-  return textureSampleLevel(sandBed, sandSampler, cell.xy / f32(SAND_SIZE), 0.0).g * sandWindowFade(cell);
 }
 
 const SAND_RELIEF_REACH = 30.0;
@@ -302,6 +295,21 @@ fn sandField(p: vec3f) -> PrintField {
   ) * 0.5;
   let slope = east * rise.x / dot(east, east) + north * rise.y / dot(north, north);
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
+}
+
+const CLOD_METRES = vec2f(0.34, 0.11);
+const CLODS_TILT = 1.3;
+const CLODS_SHADE = vec2f(0.5, 1.04);
+
+fn clodsAt(p: vec3f) -> f32 {
+  return gradientNoise3(p / CLOD_METRES.x, SEED + 421u) + 0.6 * gradientNoise3(p / CLOD_METRES.y, SEED + 422u);
+}
+
+fn clodSlope(p: vec3f, up: vec3f, here: f32) -> vec3f {
+  let east = eastOf(up);
+  let north = cross(up, east);
+  let tap = 0.25 * CLOD_METRES.y;
+  return east * (clodsAt(p + east * tap) - here) + north * (clodsAt(p + north * tap) - here);
 }
 
 const PRESS_TAP = 0.12;
@@ -383,7 +391,6 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var prints = PrintField(0.0, vec3f(0.0));
   var sandLit = 1.0;
-  let cracked = select(1.0, 1.0 - CRACK_DARKENS * gapeAt(p), viewDistance < SAND_RELIEF_REACH);
   if (soft > 0.01 && viewDistance < SAND_RELIEF_REACH) {
     let sunken = sunkenPoint(p, up, -toCamera / viewDistance);
     prints = sandField(sunken);
@@ -401,6 +408,8 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
     rippleSlope = mix(shallow, steepRipple, steep) * RIPPLE_STRENGTH * filterFade * sand * undisturbed;
   }
   var press = PrintField(0.0, vec3f(0.0));
+  var churned = 0.0;
+  var clods = 0.0;
   if (trodden) {
     let fine = 1.0 - smoothstep(PRESS_FINE_BELOW, PRESS_COARSE_FROM, metresPerPixel);
     var pressLit = in.pressLit;
@@ -411,8 +420,11 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
       pressLit = mix(pressLit, pressSelfShadow(p, up, sun, exact.depth), fine);
     }
     sandLit *= mix(pressLit, 1.0, TURF_LETS_LIGHT * meadow);
+    churned = churnedAt(p);
+    if (churned > 0.0) {
+      clods = clodsAt(p);
+    }
   }
-  sandLit *= cracked;
   let unpressed = p - up * press.depth;
   var strata = 0.0;
   if (rock > 0.01) {
@@ -420,7 +432,10 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
-${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12) * cracked${skyLeftWgsl(plan.recipe, 'p')};
+${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
+  if (churned > 0.0) {
+    n = normalize(n - clodSlope(p, up, clods) * CLODS_TILT * churned);
+  }
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -444,7 +459,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     rockColor = cliffRock(p, up, dot(geometric, up), stoneStands, tone, ${plan.recipe.cover.shore ? 'bank.color' : 'rockColor'}, metresPerPixel);
   }
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}
-  let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01)));
+  let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01))) * (1.0 - churned);
   let stripes = stripesOn(p, up, height, viewDistance, in.sierra);
   rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripes.rgb, 0.25 + 0.75 * grown), stripes.a);
   var grassColor = MEADOW;
@@ -486,7 +501,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let tended = gardenTint(gardenCode);
   let blended = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, onCrust);
   let bare = (1.0 - onCrust) * (1.0 - tended.a);
-  let albedo = bordered(blended, sand * bare, rock * bare, (meadow - wildness) * bare, snow * bare, ${hasFringe(plan.recipe) ? '0.0' : 'salt'}, (1.0 - grown) * meadow * bare);
+  let albedo = mix(1.0, mix(CLODS_SHADE.x, CLODS_SHADE.y, smoothstep(-0.5, 0.5, clods)), churned) * bordered(blended, sand * bare, rock * bare, (meadow - wildness) * bare, snow * bare, ${hasFringe(plan.recipe) ? '0.0' : 'salt'}, (1.0 - grown) * meadow * bare);
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, onCrust);
 ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}

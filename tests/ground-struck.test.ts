@@ -5,12 +5,9 @@ import { landingDust } from '../src/app/landing-dust.ts';
 import { packPuffs, plumeFloats } from '../src/engine/gpu/plume-pass.ts';
 import { PLUME_LOOK } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { landingPuffs } from '../src/engine/life/plumes.ts';
-import { CRACKS, cracksOf } from '../src/engine/physics/ground-cracks.ts';
-import { createSandFeed } from '../src/engine/physics/sand-feed.ts';
-import { CRACKS_PER_FRAME } from '../src/engine/world/sand-params.ts';
 import { distanceBetween, dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { groundColour } from '../src/engine/world/ground-colours.ts';
-import { GROUND_KINDS, groundKindOf, groundMixOf, PURE, type GroundKind, type GroundMix } from '../src/engine/world/ground-kind.ts';
+import { GROUND_KINDS, groundKindOf, groundMixOf, PURE, type GroundMix } from '../src/engine/world/ground-kind.ts';
 
 const AT: Vec3 = [0, 900, 0];
 const COLOUR_AT = 12;
@@ -58,22 +55,4 @@ test('the dust over grass is the earth of its planet', () => {
 
 test('what strikes water throws up steam and no dust', () => {
   assert.ok(landingPuffs(AT, 0, () => null, 0.3).every(({ kind }) => kind === 'steam'));
-});
-
-const cracksAt = (shock: number, ground: GroundKind = 'rock') => cracksOf({ at: AT, since: 1, shock, ground: PURE[ground] });
-
-test('only a hard landing cracks the ground, a harder one cracks it farther and deeper, and wood never cracks', () => {
-  const reach = (shock: number): number => Math.max(...cracksAt(shock).map(({ end }) => distanceBetween(AT, end)));
-  const depth = (shock: number): number => Math.max(...cracksAt(shock).map(({ startDepth }) => startDepth));
-  assert.equal(cracksAt(CRACKS.fromShock - 0.01).length, 0);
-  assert.ok(reach(CRACKS.fullShock) > reach(CRACKS.fromShock) && depth(CRACKS.fullShock) > depth(CRACKS.fromShock));
-  assert.equal(cracksAt(1, 'wood').length, 0);
-  assert.equal(CRACKS.rays * CRACKS.pieces, CRACKS_PER_FRAME);
-});
-
-test('a landing cracks the ground once, however often the picture is drawn while it is remembered', () => {
-  const feed = createSandFeed();
-  const wader = { position: AT, slide: 0, swim: 0, wading: 0, feet: [], touchdowns: [{ at: AT, since: 1, shock: 1, ground: PURE.rock }] };
-  const furrows = [1, 1.1, 1.2].map((seconds) => feed.next(wader, [], 0, seconds).furrows.length);
-  assert.deepEqual(furrows, [CRACKS_PER_FRAME, 0, 0]);
 });

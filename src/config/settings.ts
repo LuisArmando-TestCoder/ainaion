@@ -28,7 +28,8 @@ import {
   COMING_DOWN,
   MANNERS,
 } from '../engine/physics/landing.ts';
-import { CRACKS } from '../engine/physics/ground-cracks.ts';
+import { GROUND_FIT } from '../engine/body/fitted-to-ground.ts';
+import { LANDING_DENT } from '../engine/physics/landing-dents.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
 import { LANDING_DUST } from '../app/landing-dust.ts';
 import { AT_THE_CORE } from '../engine/gravity/pull.ts';
@@ -1717,6 +1718,7 @@ export const SETTINGS = {
     FINGER_FLESH,
     FITTING,
     GRIPPING,
+    GROUND_FIT,
     HAND_SHAPES,
     HEAD_TURN_SHARE,
     JOINT_FLICKER,
@@ -1739,7 +1741,6 @@ export const SETTINGS = {
     CLINGING,
     COMING_DOWN,
     COUNTERPOISE,
-    CRACKS,
     ENTERING,
     FEATS,
     FEELING,
@@ -1754,6 +1755,7 @@ export const SETTINGS = {
     IDLE,
     JOINT_SPRINGS,
     LANDINGS,
+    LANDING_DENT,
     LANDING_DUST,
     LANDING_GROUND,
     LEAN_MOTION,
@@ -2623,6 +2625,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_ECHO',
   'NO_FALL_ASK',
   'NO_FLOW',
+  'NO_GIVE',
   'NO_LEAP',
   'NO_LEG_CLIP',
   'NO_LIFE_KEEP',

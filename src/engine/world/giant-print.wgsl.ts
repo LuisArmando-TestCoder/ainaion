@@ -1,4 +1,4 @@
-/** @central The GPU twin of giant-print.ts: how far a giant's feet have pushed the ground up or down at a place, and which way that ground now leans. */
+/** @central The GPU twin of giant-print.ts: how far giants' feet and hard landings have pushed the ground up or down at a place, and in `churnedAt` how much of its skin a landing has torn open there. */
 export interface PrintSizes {
   readonly shown: number;
   readonly groups: number;
@@ -9,13 +9,16 @@ export interface PrintSizes {
   readonly toesMelt: number;
   readonly grassFlatAt: number;
   readonly grassKept: number;
+  readonly levelWithin: number;
+  readonly levelUntil: number;
+  readonly churnedAt: number;
 }
 
 type Part = readonly [number, number, number, number, number, number];
 
 const f = (value: number): string => value.toFixed(5);
 
-export function giantPrintWgsl(sizes: PrintSizes, soles: readonly (readonly Part[])[]): string {
+export function giantPrintWgsl(sizes: PrintSizes, soles: readonly (readonly Part[])[], dent: number): string {
   const parts = soles.flat();
   const each = soles[0]!.length;
   if (soles.some((sole) => sole.length !== each)) throw new Error('every sole needs the same number of parts');
@@ -60,8 +63,8 @@ fn soleSquared(sole: i32, at: vec2f) -> f32 {
   return nearest;
 }
 
-fn onSole(print: GiantPrint, point: vec3f, height: f32) -> vec2f {
-  let away = (point - print.place.xyz) / height;
+fn onSole(print: GiantPrint, point: vec3f) -> vec2f {
+  let away = (point - print.place.xyz) / print.look.y;
   return vec2f(dot(away, cross(print.forward.xyz, normalize(print.place.xyz))), dot(away, print.forward.xyz));
 }
 
@@ -70,19 +73,23 @@ fn insidePrint(at: vec2f, share: f32) -> bool {
   return dot(off, off) <= PRINT_REACH * PRINT_REACH * share * share;
 }
 
-fn nearPrint(print: GiantPrint, point: vec3f, height: f32, share: f32) -> bool {
+fn nearPrint(print: GiantPrint, point: vec3f, share: f32) -> bool {
   let away = point - print.place.xyz;
   let lift = dot(away, print.place.xyz);
   let flat = dot(away, away) - lift * lift / dot(print.place.xyz, print.place.xyz);
-  let reach = (PRINT_REACH * share + PRINT_CENTRE_BEHIND) * height * PRINT_FLAT_MARGIN;
+  let reach = (PRINT_REACH * share + PRINT_CENTRE_BEHIND) * print.look.y * PRINT_FLAT_MARGIN;
   return flat <= reach * reach;
 }
 
-fn pressedBy(print: GiantPrint, point: vec3f, height: f32) -> f32 {
-  if (!nearPrint(print, point, height, 1.0)) {
+fn levelledShare(squared: f32) -> f32 {
+  return 1.0 - smoothstep(${f(sizes.levelWithin)}, ${f(sizes.levelUntil)}, squared);
+}
+
+fn pressedBy(print: GiantPrint, point: vec3f) -> f32 {
+  if (!nearPrint(print, point, 1.0)) {
     return 0.0;
   }
-  let at = onSole(print, point, height);
+  let at = onSole(print, point);
   if (!insidePrint(at, 1.0)) {
     return 0.0;
   }
@@ -91,7 +98,15 @@ fn pressedBy(print: GiantPrint, point: vec3f, height: f32) -> f32 {
     return 0.0;
   }
   let change = -print.place.w * (1.0 - squared) * exp(-squared);
-  return select(change, change * print.look.x, change > 0.0);
+  let levelled = dot(print.look.zw, at + vec2f(0.0, PRINT_CENTRE_BEHIND)) * print.look.y * levelledShare(squared);
+  return select(change, change * print.look.x, change > 0.0) - levelled;
+}
+
+fn churnedBy(print: GiantPrint, point: vec3f) -> f32 {
+  if (i32(print.forward.w) != ${dent} || !nearPrint(print, point, 1.0)) {
+    return 0.0;
+  }
+  return levelledShare(soleSquared(${dent}, onSole(print, point))) * clamp(print.place.w / ${f(sizes.churnedAt)}, 0.0, 1.0);
 }
 `;
 }
@@ -111,7 +126,7 @@ fn giantPress(point: vec3f) -> f32 {
     let end = i32(giantPrints.ends[group]);
     if (withinPrints(point, giantPrints.bounds[group])) {
       for (var index = first; index < first + min(end - first, ${sizes.shown}); index++) {
-        let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
+        let change = pressedBy(giantPrints.each[index], point);
         hole = min(hole, change);
         rim = max(rim, change);
       }
@@ -127,7 +142,7 @@ fn insideGiantPrint(point: vec3f, share: f32) -> bool {
     let end = i32(giantPrints.ends[group]);
     if (withinPrints(point, giantPrints.bounds[group])) {
       for (var index = first; index < first + min(end - first, ${sizes.shown}); index++) {
-        if (nearPrint(giantPrints.each[index], point, giantPrints.count.y, share) && insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
+        if (nearPrint(giantPrints.each[index], point, share) && insidePrint(onSole(giantPrints.each[index], point), share)) {
           return true;
         }
       }
@@ -135,6 +150,21 @@ fn insideGiantPrint(point: vec3f, share: f32) -> bool {
     first = end;
   }
   return false;
+}
+
+fn churnedAt(point: vec3f) -> f32 {
+  var churned = 0.0;
+  var first = 0;
+  for (var group = 0; group < ${sizes.groups}; group++) {
+    let end = i32(giantPrints.ends[group]);
+    if (withinPrints(point, giantPrints.bounds[group])) {
+      for (var index = first; index < first + min(end - first, ${sizes.shown}); index++) {
+        churned = max(churned, churnedBy(giantPrints.each[index], point));
+      }
+    }
+    first = end;
+  }
+  return churned;
 }
 
 fn keptUnderGiant(press: f32) -> f32 {
