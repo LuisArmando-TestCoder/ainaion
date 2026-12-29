@@ -1,11 +1,14 @@
-/** @central What stands in the open sand: stone pillars, built from a few tubes swept along curves. A pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
+/** @central What stands in the open sand: stone pillars, sown as solids by the pass that sows every solid thing. A pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
+import { gardenPart, type GardenPart, stonePaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
+import { along, lathe } from './loft.ts';
 import { gradientNoise3 } from './noise.ts';
 import { surfaceHeight } from './ground.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import { isClearOfCanyon } from './sand-land.ts';
+import type { SolidSet } from './solid-set.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const LANDMARKS: GrassLayer = {
@@ -26,19 +29,10 @@ export const LANDMARKS: GrassLayer = {
   salt: 31,
 };
 
-export const LANDMARK_TUBES = { tubes: 5, sides: 8, segments: 6 } as const;
-export const LANDMARK_VERTICES = LANDMARK_TUBES.tubes * LANDMARK_TUBES.sides * LANDMARK_TUBES.segments * 6;
-export const LANDMARK_FLOATS = 12;
-
 export const LANDMARK_GROUND = {
   sandAtLeast: 0.72,
   flattestUp: 0.93,
   aboveSea: 0.6,
-} as const;
-
-export const LANDMARK_LIGHT = {
-  wrap: 0.4,
-  darkAtFoot: 0.6,
 } as const;
 
 export const PILLARS = {
@@ -62,6 +56,25 @@ export const PILLARS = {
   drumAwayMax: 2.6,
   paint: 'ash',
 } as const;
+
+const { radius: THICK, entasis, baseHeight, baseWide, capitalHeight, capitalWide } = PILLARS;
+const SIDES = 8;
+const STEPS = [0, 0.25, 0.5, 0.75, 1] as const;
+const eased = (share: number): number => share * share * (3 - 2 * share);
+const turnedStone = (heightAt: (share: number) => number, radiusAt: (share: number) => number): GardenPart =>
+  gardenPart(lathe(STEPS.map((share) => [heightAt(share), THICK * radiusAt(share)]), SIDES), stonePaint('sand', PILLARS.paint), { faceted: true, matter: 'stone' });
+const drum = gardenPart(along([-0.5, 0.5].map((x) => ({ at: [x, 0, 0], wide: THICK * 0.95 })), SIDES), stonePaint('sand', PILLARS.paint), { faceted: true, matter: 'stone' });
+const standingStone = { motion: 'still', reachMetres: LANDMARKS.fadeEnd, plainFromMetres: 60 } as const;
+
+export const SAND_SOLID_KINDS = ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] as const;
+export type SandSolidKind = (typeof SAND_SOLID_KINDS)[number];
+
+export const SAND_SOLIDS: SolidSet<SandSolidKind> = {
+  'pillar shaft': { ...standingStone, stretches: { along: [0, 1, 0], longest: PILLARS.heightMax }, parts: [turnedStone((share) => share * 1.05 - 0.05, (share) => 1 + entasis * Math.sin(share * Math.PI) - 0.12 * share)] },
+  'pillar base': { ...standingStone, parts: [turnedStone((share) => baseHeight * share - 0.1, () => baseWide)] },
+  'pillar capital': { ...standingStone, parts: [turnedStone((share) => capitalHeight * share - 0.05, (share) => 0.9 + (capitalWide - 0.9) * eased(Math.min(1, share / 0.7)))] },
+  'fallen drum': { ...standingStone, stretches: { along: [1, 0, 0], longest: PILLARS.drumLengthMax }, parts: [drum] },
+};
 
 const PILLAR_REACH = PILLARS.drumAwayMax + PILLARS.drumLengthMax / 2;
 

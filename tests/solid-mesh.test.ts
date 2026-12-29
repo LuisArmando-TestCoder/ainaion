@@ -1,13 +1,13 @@
 /** @central The meshes of every set of solids are sound and light enough to draw by the hundred. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../src/engine/mesh/solid-mesh.ts';
+import { PAINT_FLOATS, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../src/engine/mesh/solid-mesh.ts';
 import { GARDEN_FURNITURE } from '../src/engine/world/garden-objects.ts';
+import { SAND_SOLIDS } from '../src/engine/world/sand-landmarks.ts';
 import { SNOW_WILD_SOLIDS } from '../src/engine/world/snow-flora.ts';
 import type { SolidSet } from '../src/engine/world/solid-set.ts';
 
-const SETS: Readonly<Record<string, SolidSet>> = { garden: GARDEN_FURNITURE, snow: SNOW_WILD_SOLIDS };
-const PAINT_FLOATS = 8;
+const SETS: Readonly<Record<string, SolidSet>> = { garden: GARDEN_FURNITURE, snow: SNOW_WILD_SOLIDS, sand: SAND_SOLIDS };
 const MOST_TRIANGLES = 6000;
 
 for (const [name, set] of Object.entries(SETS)) {

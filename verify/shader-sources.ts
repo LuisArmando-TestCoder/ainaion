@@ -74,7 +74,6 @@ import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
 import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
-import { LANDMARKS } from '../src/engine/world/sand-landmarks.ts';
 import { FIREFLY_LAYER } from '../src/engine/world/fireflies.ts';
 import { SUNWING_LAYER } from '../src/engine/world/sunwings.ts';
 import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
@@ -97,7 +96,7 @@ import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/sunwing.wgsl.ts';
-import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
+import { sandPillarScatterWgsl } from '../src/engine/gpu/shaders/sand-pillar.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { FLOWER_FIELDS, TEMPLE_FLOWER_PLANTS } from '../src/engine/gpu/wildflower-pass.ts';
 import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
@@ -307,8 +306,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
     [layer.name, wildflowerDrawWgsl(plan, laid(plan, layer))],
   ])),
   flowers: flowerDrawWgsl(plan, laid(plan, FLOWERS)),
-  'landmark scatter': landmarkScatterWgsl(plan, laid(plan, LANDMARKS)),
-  landmarks: landmarkDrawWgsl(plan, laid(plan, LANDMARKS)),
+  'sand solid scatter': sandPillarScatterWgsl(plan, laid(plan, SOLID_LAYERS.sand.layer)),
+  'sand solids': solidDrawWgsl(plan, SOLID_LAYERS.sand.set),
   'firefly scatter': fireflyScatterWgsl(plan, laid(plan, FIREFLY_LAYER)),
   fireflies: fireflyDrawWgsl(plan, laid(plan, FIREFLY_LAYER)),
   'sunwing scatter': sunwingScatterWgsl(plan, laid(plan, SUNWING_LAYER)),

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { biomeAt } from '../src/engine/world/biome.ts';
-import { inPillarField, LANDMARK_TUBES, LANDMARK_VERTICES, nearestPillarField, PILLARS } from '../src/engine/world/sand-landmarks.ts';
+import { inPillarField, LANDMARKS, nearestPillarField, PILLARS, SAND_SOLID_KINDS, SAND_SOLIDS } from '../src/engine/world/sand-landmarks.ts';
+import { loftBounds } from '../src/engine/world/loft.ts';
+import { SOLIDS_EACH } from '../src/engine/world/solid-set.ts';
 import { paintOf } from '../src/engine/world/palettes.ts';
 import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
@@ -25,8 +27,20 @@ test('pillars are painted from the palette that rules the sand', () => {
   assert.doesNotThrow(() => paintOf('sand', PILLARS.paint));
 });
 
-test('a landmark is five swept tubes: a pillar has room for shaft, base, capital and two drums', () => {
-  assert.equal(LANDMARK_TUBES.tubes, 5);
-  assert.equal(LANDMARK_VERTICES, LANDMARK_TUBES.tubes * LANDMARK_TUBES.sides * LANDMARK_TUBES.segments * 6);
+test('a pillar stands on its base, carries its capital and leaves no gap between them', () => {
+  assert.deepEqual(Object.keys(SAND_SOLIDS), [...SAND_SOLID_KINDS]);
+  const reach = (kind: (typeof SAND_SOLID_KINDS)[number]) => loftBounds(SAND_SOLIDS[kind].parts[0]!.shape);
+  assert.ok(reach('pillar base').low[1] < 0, 'the base floats');
+  assert.ok(reach('pillar capital').low[1] < 0, 'the capital floats over the shaft');
+  assert.ok(Math.abs(reach('pillar shaft').high[1] - 1) < 1e-9, 'a shaft is drawn as long as it is told to be');
+  const drum = reach('fallen drum');
+  assert.ok(Math.abs(drum.high[0] - drum.low[0] - 1) < 1e-9, 'a drum is drawn as long as it is told to be');
   assert.ok(PILLARS.heightMin * PILLARS.brokenKeeps * 0.5 > PILLARS.baseHeight, 'a broken pillar would be shorter than its own base');
+});
+
+test('the furthest pillar and drum still fit in the room each kind of solid has', () => {
+  const across = LANDMARKS.fadeEnd * 2 / (LANDMARKS.spacing * PILLARS.gridCells);
+  const most = Math.PI * (across / 2) ** 2 * PILLARS.standingShare;
+  assert.ok(most < SOLIDS_EACH);
+  assert.ok(most * PILLARS.brokenShare * 2 < SOLIDS_EACH);
 });

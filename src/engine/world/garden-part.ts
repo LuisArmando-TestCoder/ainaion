@@ -1,16 +1,20 @@
-/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, flame, leaf (which carries snow and sways) or old wood, bare or painted, whose grain runs up a post and lengthwise in a beam. Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
+/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, flame, leaf (which carries snow and sways) or old wood, bare or painted, whose grain runs up a post and lengthwise in a beam, or stone, which has a paint for its lit and one for its dark side. Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
 import type { Vec3 } from '../math/index.ts';
+import { toOklab } from './colour.ts';
 import type { Loft } from './loft.ts';
-import type { ROLE_NAMES } from './palette-harmony.ts';
+import { roleOf } from './palette-blend.ts';
+import { ROLE_NAMES } from './palette-harmony.ts';
+import { type FloraBiome, paintOf } from './palettes.ts';
 
 export interface PartPaint {
   readonly role: (typeof ROLE_NAMES)[number];
   readonly shade: number;
   readonly own: Vec3;
   readonly ownShare: number;
+  readonly dark?: Vec3;
 }
 
-export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'post', 'beam', 'painted post', 'painted beam'] as const;
+export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'post', 'beam', 'painted post', 'painted beam', 'stone'] as const;
 export type Matter = (typeof MATTERS)[number];
 
 export interface GardenPart {
@@ -24,3 +28,8 @@ export const palettePaint = (role: PartPaint['role'], shade = 1): PartPaint => (
 export const ownPaint = (own: Vec3, ownShare: number, role: PartPaint['role'] = 'dark'): PartPaint => ({ role, shade: 1, own, ownShare });
 
 export const gardenPart = (shape: Loft, paint: PartPaint, look: { readonly faceted?: boolean; readonly matter?: Matter } = {}): GardenPart => ({ shape, paint, faceted: look.faceted ?? false, matter: look.matter ?? 'solid' });
+
+export const stonePaint = (biome: FloraBiome, name: string): PartPaint => {
+  const { lit, shadow } = paintOf(biome, name);
+  return { role: ROLE_NAMES[roleOf(biome, lit)]!, shade: 1, own: toOklab(lit), ownShare: 0, dark: toOklab(shadow) };
+};

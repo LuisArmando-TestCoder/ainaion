@@ -6,6 +6,7 @@ import { ROLE_NAMES } from '../world/palette-harmony.ts';
 import type { SolidKind, SolidSet } from '../world/solid-set.ts';
 
 export const SOLID_VERTEX_FLOATS = 8;
+export const PAINT_FLOATS = 12;
 
 export interface SolidMesh {
   readonly vertices: Float32Array;
@@ -94,5 +95,5 @@ export function solidMeshes(set: SolidSet): readonly SolidMesh[] {
 
 export function solidPaints(set: SolidSet): Float32Array {
   const parts = Object.values(set).flatMap((kind) => kind.parts);
-  return new Float32Array(parts.flatMap(({ paint, faceted, matter }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, MATTERS.indexOf(matter)]));
+  return new Float32Array(parts.flatMap(({ paint, faceted, matter }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, MATTERS.indexOf(matter), ...(paint.dark ?? paint.own), 0]));
 }

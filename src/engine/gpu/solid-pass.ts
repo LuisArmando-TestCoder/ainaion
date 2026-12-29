@@ -5,11 +5,13 @@ import { meshRadius, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../me
 import { FLOATING_LANTERNS } from '../world/floating-lanterns.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECT_LAYER } from '../world/garden-objects.ts';
 import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-field.ts';
+import { LANDMARKS, SAND_SOLIDS } from '../world/sand-landmarks.ts';
 import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
 import { SOLID_FLOATS, SOLIDS_EACH, type Motion, type SolidSet } from '../world/solid-set.ts';
 import { createLampLightPass, type LampLightPass } from './lamp-light-pass.ts';
 import { createScatteredPass, type GrassPass, type ScatteredSolids } from './scattered-pass.ts';
 import { gardenObjectScatterWgsl } from './shaders/garden-object.wgsl.ts';
+import { sandPillarScatterWgsl } from './shaders/sand-pillar.wgsl.ts';
 import { snowWildScatterWgsl } from './shaders/snow-wild.wgsl.ts';
 import { solidDrawWgsl } from './shaders/solid-draw.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -24,6 +26,7 @@ export interface SolidLayer {
 const LARGEST_SOLID = Math.max(1, SNOW_WILD.mostSize);
 const FAR_SHAPES_MOVE = 0.02;
 const FAR_FROM_RADII = 14;
+const MOVES_PER_METRE = FAR_SHAPES_MOVE / FAR_FROM_RADII;
 const FAR_FROM_METRES = 12;
 const MOVES_METRES: Readonly<Record<Motion, number>> = {
   still: 0,
@@ -32,22 +35,27 @@ const MOVES_METRES: Readonly<Record<Motion, number>> = {
   float: FLOATING_LANTERNS.lowestMetres + FLOATING_LANTERNS.higherMetres + FLOATING_LANTERNS.bobMetres + FLOATING_LANTERNS.driftMetres * 2,
 };
 
-export function farSet(set: SolidSet, radii: readonly number[]): SolidSet {
-  return Object.fromEntries(Object.entries(set).map(([name, kind], index) => [name, { ...kind, parts: kind.parts.map((part) => ({ ...part, shape: coarseLoft(part.shape, radii[index]! * FAR_SHAPES_MOVE) })) }]));
+export function plainerSet(set: SolidSet, moves: readonly number[]): SolidSet {
+  return Object.fromEntries(Object.entries(set).map(([name, kind], index) => [name, { ...kind, parts: kind.parts.map((part) => ({ ...part, shape: coarseLoft(part.shape, moves[index]!) })) }]));
 }
 
 const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['scatterWgsl']): SolidLayer => {
   const meshes = solidMeshes(set);
   const kinds = Object.values(set);
-  const radii = meshes.map(meshRadius);
+  const plainRadii = meshes.map(meshRadius);
+  const radii = plainRadii.map((radius, index) => radius * Math.max(1, kinds[index]!.stretches?.longest ?? 1));
+  const farFrom = radii.map((radius, index) => kinds[index]!.plainFromMetres ?? Math.max(radius * FAR_FROM_RADII, FAR_FROM_METRES));
+  const castMoves = plainRadii.map((radius) => radius * FAR_SHAPES_MOVE);
+  const farMoves = castMoves.map((moves, index) => (kinds[index]!.plainFromMetres === undefined ? moves : farFrom[index]! * MOVES_PER_METRE));
   return {
     layer,
     set,
     scatterWgsl,
     solids: {
       meshes,
-      farMeshes: solidMeshes(farSet(set, radii)),
-      farFrom: radii.map((radius) => Math.max(radius * FAR_FROM_RADII, FAR_FROM_METRES)),
+      farMeshes: solidMeshes(plainerSet(set, farMoves)),
+      castMeshes: solidMeshes(plainerSet(set, castMoves)),
+      farFrom,
       radii: radii.map((radius, index) => radius * LARGEST_SOLID + MOVES_METRES[kinds[index]!.motion]),
       reaches: kinds.map(({ reachMetres }) => reachMetres),
       table: solidPaints(set),
@@ -63,10 +71,11 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
 export const SOLID_LAYERS = {
   garden: solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl),
   snow: solidLayer(SNOW_WILD_LAYER, SNOW_WILD_SOLIDS, snowWildScatterWgsl),
+  sand: solidLayer(LANDMARKS, SAND_SOLIDS, sandPillarScatterWgsl),
 } as const;
 
 export interface SolidPass extends GrassPass {
-  readonly lights: LampLightPass;
+  readonly lights: readonly LampLightPass[];
 }
 
 export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer): SolidPass {
@@ -84,5 +93,6 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, plan: 
     casts: {},
     boundMetres: layout.reachMetres,
   });
-  return { ...scattered, lights: createLampLightPass(device, world, plan, set, scattered) };
+  const shines = Object.values(set).some(({ light }) => light);
+  return { ...scattered, lights: shines ? [createLampLightPass(device, world, plan, set, scattered)] : [] };
 }

@@ -134,7 +134,6 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly wildflowers: readonly (() => GrassPass)[];
   readonly templeMeadow: readonly (() => GrassPass)[];
-  readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
   readonly sunwings: () => GrassPass;
   readonly solids: () => readonly SolidPass[];
@@ -211,7 +210,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       }
       return built;
     };
-    const blades = yield* plants([...GRASS_LAYERS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers, parts.landmarks]);
+    const blades = yield* plants([...GRASS_LAYERS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers]);
     const solids = part('grass blades', parts.solids);
     yield;
     const winged = yield* plants([parts.fireflies, parts.sunwings]);
@@ -393,7 +392,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const burningIn = ({ level, view, runs }: Shot): readonly LampLightPass[] => {
     const sunHeight = dot(normalize(view.centre), view.sun);
-    return runs('lamp light') ? level.solids.map(({ lights }) => lights).filter((lights) => lights.burnsUnder(sunHeight)) : [];
+    return runs('lamp light') ? level.solids.flatMap(({ lights }) => lights).filter((lights) => lights.burnsUnder(sunHeight)) : [];
   };
   const lightOnto = (target: GPUTexture, { encoder, region }: Shot, draw: (pass: GPURenderPassEncoder) => void): void => {
     const pass = encoder().beginRenderPass({ label: 'lamp light', colorAttachments: [{ view: target.createView(), loadOp: 'load', storeOp: 'store' }] });

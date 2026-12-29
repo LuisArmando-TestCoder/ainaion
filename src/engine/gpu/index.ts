@@ -18,7 +18,6 @@ export * from './frame-layout.ts';
 export * from './giant-pass.ts';
 export * from './glow-tree-pass.ts';
 export * from './flower-pass.ts';
-export * from './landmark-pass.ts';
 export * from './grass-pass.ts';
 export * from './great-ship-pass.ts';
 export * from './plume-pass.ts';

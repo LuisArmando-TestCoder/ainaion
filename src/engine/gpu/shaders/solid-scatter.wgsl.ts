@@ -12,6 +12,7 @@ struct Solid {
   root: vec4f,
   up: vec4f,
   look: vec4f,
+  stands: vec4f,
 }
 `;
 
@@ -61,6 +62,12 @@ fn isInCell(cell: vec3i, direction: vec3f) -> bool {
   return i32(face) == cell.z && max(off.x, off.y) <= 0.5 + EDGE_SLACK;
 }
 
+struct Stands {
+  long: f32,
+  sunned: f32,
+  aboveFoot: f32,
+}
+
 fn outOfReach(root: vec3f) -> bool {
   return distance(root, params.reference.xyz) > REACH || length(root) < SEA_RADIUS + ${aboveSea.toFixed(3)};
 }
@@ -82,14 +89,18 @@ fn rulingBiome(shares: Biome) -> f32 {
   return ruling;
 }
 
-fn emit(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32) {
+fn emitStanding(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32, stands: Stands) {
   let counter = kind * ${SOLID_ARGS}u + 1u;
   let index = atomicAdd(&drawArgs[counter], 1u);
   if (index >= MOST_OF_A_KIND) {
     atomicSub(&drawArgs[counter], 1u);
     return;
   }
-  solids[kind * MOST_OF_A_KIND + index] = Solid(vec4f(root, f32(kind)), vec4f(up, own), vec4f(ruler, turn, size, 0.0));
+  solids[kind * MOST_OF_A_KIND + index] = Solid(vec4f(root, f32(kind)), vec4f(up, own), vec4f(ruler, turn, size, 0.0), vec4f(stands.long, stands.sunned, stands.aboveFoot, 0.0));
+}
+
+fn emit(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32) {
+  emitStanding(kind, root, up, own, ruler, turn, size, Stands(1.0, 1.0, 0.0));
 }
 `;
 }
