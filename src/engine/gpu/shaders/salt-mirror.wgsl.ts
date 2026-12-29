@@ -5,7 +5,7 @@ import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
-import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL } from './sea-surface.wgsl.ts';
+import { ringsWgsl, SEA_WGSL, SKY, SKY_AT_WGSL } from './sea-surface.wgsl.ts';
 import { SALT_GROUND, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -124,7 +124,7 @@ ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
-${RINGS_WGSL}
+${ringsWgsl()}
 ${FILM_WGSL}
 ${SALT_MARK_WGSL}
 ${mirroredRayWgsl('SEA_RADIUS')}
@@ -154,7 +154,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
-  let rings = rippleWave(p, up);
+  let rings = rippleWave(p, up, vec3f(0.0));
   let n = normalize(up - rings.slope * ${f(M.ringStrength)});
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(M.liftsOffSalt)} - dot(mirrored, up), 0.0));

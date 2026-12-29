@@ -3,7 +3,7 @@ const ASKED_ELSEWHERE = [
   'air-layer', 'bat-pass', 'book-drawer', 'butterfly-pass', 'cave-meadow-pass', 'cave-mouth-pass', 'composite-pass', 'creature-pass', 'ember-pass', 'figure-pass',
   'figure-shape', 'finish-pass', 'floating-book-drawer', 'forest-pass', 'forest-shelf', 'fullscreen', 'gallery-works', 'giant-pass', 'giant-water-pass', 'glider-pass',
   'glow-tree-pass', 'lamp-light-pass', 'masonry-pass', 'meteorite-pass', 'molecule-pass', 'mouth-pass', 'passing-shade', 'pit-pass', 'portal-pass', 'renderer',
-  'rock-pass', 'rock-shade', 'rock-shelf', 'root-flowers', 'sand-pass', 'script-drawer', 'ship-ink', 'ship-interior-pass', 'stone-shade', 'stream-drawer',
+  'rock-pass', 'rock-shade', 'rock-shelf', 'root-flowers', 'sand-pass', 'script-drawer', 'ship-ink', 'ship-interior-pass', 'stone-shade',
   'sun-rays-pass', 'temple-meadow-pass', 'trace-pass', 'tree-shade-pass', 'view-pipeline', 'wendigo-pass', 'white-room-pass', 'white-side-pass', 'wood-pass',
 ];
 

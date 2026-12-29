@@ -10,7 +10,7 @@ import { type DensityField, densityField, type Plain } from '../density/density-
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
-import { underStream } from './rift-water.ts';
+import { RIFT_RIVER } from './cave-rivers.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
 export const ROOT_STONE = {
@@ -151,7 +151,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
   const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
   const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
     const dry = floorUnder(x, z);
-    const floor = Math.abs(y - dry) > ROOT_STONE.streamWithin ? dry : underStream(dry, x, z);
+    const floor = Math.abs(y - dry) > ROOT_STONE.streamWithin ? dry : RIFT_RIVER.bed(dry, x, z);
     const torn = greatAir(x, y, z);
     const met = metresFrom(x, y, z, rugged, lawnRugged, torn + rugged);
     const clear = z > endAt - approach.long ? Math.min(approach.half - Math.hypot(x - plan.pass[0], y - plan.pass[1] - approach.half / 2), z - endAt + approach.long) : -far;

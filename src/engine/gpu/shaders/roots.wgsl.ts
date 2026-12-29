@@ -8,8 +8,7 @@ import { GORGE } from '../../world/roots/gorge.ts';
 import { MOUTH } from '../../world/roots/rift-mouth.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
-import { FAR_WATER } from '../../world/roots/far-water.ts';
-import { RIFT_WATER } from '../../world/roots/rift-water.ts';
+import { OVER_WATER } from '../../world/roots/over-water.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
@@ -54,7 +53,7 @@ import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
 import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
-import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
+import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
 import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
@@ -363,10 +362,15 @@ struct StoneOut {
 struct SkinKnows {
   seen: LightSeen,
   yields: f32,
+  overWater: f32,
+}
+
+fn overWaterOf(wet: f32) -> f32 {
+  return ${f(OVER_WATER.dryFrom)} - ${f(OVER_WATER.span)} * wet + 40.0 * (1.0 - smoothstep(0.0, 0.1, wet));
 }
 
 fn skinKnows(packed: vec4f) -> SkinKnows {
-  return SkinKnows(LightSeen(packed.x, packed.y), packed.z);
+  return SkinKnows(LightSeen(packed.x, packed.y), packed.z, overWaterOf(packed.w));
 }
 
 @vertex
@@ -423,10 +427,6 @@ fn mossSparse(round: WallLight, far: f32) -> WallLight {
   return WallLight(round.baked * (1.0 - 0.6 * far), round.toLight, round.moss - ${f(FAR_CAVE_LOOK.mossPatches)} * far);
 }
 
-fn overWaterAt(local: vec3f) -> f32 {
-  return local.y - select(${f(RIFT_WATER.level)}, ${f(FAR_WATER.level)}, local.y < ${f((RIFT_WATER.level + FAR_WATER.level) / 2)} || deepShare(local) > 0.5);
-}
-
 struct CarvedWall {
   color: vec3f,
   ground: CaveGround,
@@ -435,7 +435,7 @@ struct CarvedWall {
 fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f) -> CarvedWall {
   let p = fromMouth(local);
   let green = greenInWest(local, smoothed);
-  let ground = caveGroundAt(local, smoothed, pixel, overWaterAt(local), mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
+  let ground = caveGroundAt(local, smoothed, pixel, knows.overWater, mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
   let beyondMouth = mix(daylight, deepLit(local, ground.n, open, knows.seen), deepShare(local));
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
   let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossSparse(mossRound(p, smoothed), farShare(local)), day, open);
@@ -802,7 +802,7 @@ ${giantSkyWgsl(jove)}
 
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 ${FILM_WGSL}
-${RINGS_WGSL}
+${ringsWgsl()}
 ${mirroredRayWgsl('FILM_RADIUS')}
 const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
 
@@ -1077,7 +1077,7 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f, relief: f
     return seen;
   }
   let p = up * FILM_RADIUS;
-  let rings = rippleWave(p, up);
+  let rings = rippleWave(p, up, vec3f(0.0));
   let onFilm = vec3f(local.x, frame.camera.w * ${f(ROOTS_LOOK.salt.swell.drifts)}, local.z) / ${f(ROOTS_LOOK.salt.swell.metres)};
   let swell = vec2f(grainAt(onFilm + vec3f(0.31, 0.0, 0.0)) - grainAt(onFilm - vec3f(0.31, 0.0, 0.0)), grainAt(onFilm + vec3f(0.0, 0.0, 0.31)) - grainAt(onFilm - vec3f(0.0, 0.0, 0.31))) * ${f(ROOTS_LOOK.salt.swell.slope)} / (1.0 + far / ${f(ROOTS_LOOK.salt.swell.calmsBy)});
   let n = normalize(up - rings.slope * ${f(ROOTS_LOOK.salt.rings)} - roots.across.xyz * swell.x - roots.inward.xyz * swell.y);

@@ -13,7 +13,7 @@ const ELEMENTS = {
   flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower'], shares: ['FLOWER_SHAPE_WGSL'], apart: ['flower'] },
   cavePlants: { body: 'rules', sown: 'cushion', home: ['cave-growth'], apart: [] },
   fallingLeaves: { body: 'gives way', home: ['leaf-fall'], apart: [] },
-  runningWater: { body: 'water', home: ['river'], apart: ['rift-stream', 'shed-water', 'sanctuary'] },
+  runningWater: { body: 'water', home: ['river', 'rift-stream'], shares: ['riverWaterWgsl'], apart: ['shed-water', 'sanctuary'] },
   stillWater: { body: 'water', home: ['salt-mirror', 'composite', 'rift-stream'], shares: ['SEA_WGSL', 'mirroredRayWgsl'], apart: ['cave-air'] },
   mist: { body: 'air', home: ['fog', 'valley-mist', 'wood-mist', 'golden-mist', 'fall-mist'], shares: ['mistPhaseWgsl', 'mistWalkWgsl'], apart: ['roots', 'cave-air'] },
   clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: [] },

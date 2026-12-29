@@ -80,6 +80,7 @@ export interface ScenePasses {
   readonly beyondWings: GrassPass;
   readonly beyondWoods: WoodPass;
   readonly beyondBridges: MountainWorksPass;
+  readonly beyondBoats: RowboatPass;
   readonly beyondRivers: RiverPass;
   readonly beyondMist: AirLayer;
   readonly beyondMotes: AirLayer;
@@ -191,7 +192,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -502,7 +503,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
       const stone = roots.drawSolids(pass, seen, mirroredBy(looking));
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
-      const built = beyondBridges.draw(pass, looking);
+      const built = beyondBridges.draw(pass, looking) + (runs('boats') ? beyondBoats.draw(pass, looking) : 0);
       if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));

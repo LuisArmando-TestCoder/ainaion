@@ -6,7 +6,8 @@ import { gradientNoise3 } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { directionIn } from './country.ts';
 import { alongAt, RIVERS } from './river-net.ts';
-import type { RiverFalling, RiverLand } from './river-land.ts';
+import type { RiverFalling } from './falling.ts';
+import type { RiverLand } from './river-land.ts';
 
 export const FALL_BANKS = {
   salt: 640,

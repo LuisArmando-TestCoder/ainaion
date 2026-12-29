@@ -10,7 +10,7 @@ const complaints = (code: string, filename: string): readonly string[] => new Li
 const written = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('the techniques of the planets each have a home that holds them', () => {
-  assert.equal(Object.keys(TECHNIQUES).length, 24);
+  assert.equal(Object.keys(TECHNIQUES).length, 25);
   for (const [name, { homes, marks }] of Object.entries(TECHNIQUES)) for (const home of homes) assert.ok(marks.some((mark) => mark.test(written(home))), `${home} no longer holds ${name}`);
 });
 
@@ -22,4 +22,11 @@ test('a planet that writes a technique of its own is rejected, and is told where
     assert.match(found[0]!, /Take it from engine\//);
   }
   assert.deepEqual(complaints('export const OWN = `fn hills(up: vec3f) {}`;', 'src/engine/world/planets/third.ts'), []);
+});
+
+test('a river that somebody draws by hand is rejected, whichever way it is drawn, and one that is directed is not', () => {
+  const drawn = ['const HALL_BROOK = [{ at: [12, 82], half: 7 }, { at: [11, 56], half: 5 }];', 'export function streamMiddle(z) { return z; }', 'const brookHalf = (z) => z;', 'const way = meandering({ toward: [0, 1] });'];
+  for (const code of drawn) assert.match(complaints(code, 'src/engine/world/roots/new-brook.ts')[0]!, /"rivers".*water-course/);
+  const { marks } = TECHNIQUES.rivers;
+  assert.ok(marks.every((mark) => !mark.test(written('engine/world/roots/cave-rivers.ts'))));
 });

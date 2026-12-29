@@ -53,9 +53,12 @@ import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import { createChordDrawer } from './chord-drawer.ts';
 import { createFarGardenDrawer } from './far-garden-drawer.ts';
+import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
+import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
+import { inPicture } from '../world/in-view.ts';
 import { createJungleShade } from './jungle-shade.ts';
 import { createStoneShade } from './stone-shade.ts';
 import { castingTogether } from './timber-pass.ts';
@@ -87,7 +90,7 @@ export interface RootsPass {
   readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView, dayAtMouth: (sun: Vec3) => readonly number[], crownShade: TreeShadeMap): RootsPass {
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView, dayAtMouth: (sun: Vec3) => readonly number[], crownShade: TreeShadeMap, boatShelf: RowboatShelf): RootsPass {
   const label = 'stone roots';
   const plan = planRoots();
   const { rooms } = plan;
@@ -153,7 +156,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const grass = { 2: lawnOf(2), 3: lawnOf(3) } as const;
   const flowers = createRootFlowers(device, RIFT_FLOWERS_WGSL, [ownLayout, tuftLayout]);
   const jungle = createJunglePipelines(device, ownLayout);
-  const stream = createStreamDrawer(device, ownLayout, repeating);
+  const boats = boatShelf.drawnIn({ label: 'rowboats under the stone', light: UNDER_STONE, layout: ownLayout, group: own, holds: (middle) => isUnderStone(space, middle), sees: ({ viewProjection }) => inPicture(viewProjection) });
+  const stream = createStreamDrawer(device, ownLayout, repeating, space);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const chord = createChordDrawer(device, ownLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
@@ -231,6 +235,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
   let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly fine: GPUBindGroup; readonly tufts: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
+  let viewing: Pick<FrameView, 'camera' | 'viewProjection'> | undefined;
   let isLandClosing = false;
   let isInRift = false;
   let seenFrom: Spot = [0, 0, 0];
@@ -248,8 +253,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       stream.mirrorIn(held);
     },
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows, farRiver, garden, sparks }) => {
-      stream.fill(farRiver);
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows, waters, garden, sparks }) => {
+      stream.fill(waters);
       farGarden.fill(garden, sparks);
       const signed = new Int8Array(vertices);
       const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
@@ -272,6 +277,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     },
     look: (view, seen) => {
       coast.bake();
+      viewing = view;
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
@@ -350,7 +356,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
       triangles += farGarden.draw(pass, eye, planes);
-      triangles += stream.draw(pass, eye);
+      triangles += viewing ? boats.draw(pass, viewing) : 0;
+      pass.setBindGroup(0, own);
+      triangles += stream.draw(pass, eye, planes, hides);
       if (isInRift) triangles += shown.windows.draw(pass, eye, planes);
       const { meadow } = shown;
       const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < ROOTS_LOOK.grass.seen);

@@ -3,7 +3,7 @@ import { gradientNoise3 } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { FAR_CAVE, farFloor, ROUTE } from './far-cave.ts';
 import { FAR_TEMPLE } from './far-temple.ts';
-import { FAR_WATER, pastFarWater } from './far-water.ts';
+import { CAVE_RIVER, FAR_LAKE } from './cave-rivers.ts';
 import type { Spot } from './root-plan.ts';
 
 export const FAR_SPARKS = {
@@ -85,7 +85,7 @@ function butterflies(): Row[] {
   }
   for (let tried = 0; tried < 600 && rows.length < onMountain + byLake; tried++) {
     const [x, z] = [lake[0] + (dice() - 0.5) * 110, lake[1] + (dice() - 0.5) * 100];
-    const past = pastFarWater(x, z);
+    const past = CAVE_RIVER.toBank(x, z);
     if (past > ashore[0] && past < ashore[1]) release(x, z);
   }
   return rows;
@@ -96,7 +96,7 @@ function embers(): Row[] {
   const dice = diceOf(S.seed, 3);
   return Array.from({ length: count }, (): Row => {
     const [x, z] = [at[0] + (dice() - 0.5) * 2 * reach, at[1] + (dice() - 0.5) * reach];
-    return [x, Math.max(farFloor(x, z), FAR_WATER.level) + 0.15, z, between(size, dice()), SPARK_KINDS.ember, dice(), dice(), dice()];
+    return [x, Math.max(farFloor(x, z), FAR_LAKE.level) + 0.15, z, between(size, dice()), SPARK_KINDS.ember, dice(), dice(), dice()];
   });
 }
 

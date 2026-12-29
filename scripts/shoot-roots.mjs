@@ -4,11 +4,11 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { chordIn } from '../src/engine/world/roots/chord.ts';
-import { FAR_WATER } from '../src/engine/world/roots/far-water.ts';
+import { CAVE_RIVER, FAR_LAKE, RIFT_RIVER } from '../src/engine/world/roots/cave-rivers.ts';
 import { riftSpotOf } from '../src/engine/world/hotel/hotel-measures.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { midnightReign } from '../src/engine/world/midnight-look.ts';
@@ -33,9 +33,13 @@ const { up, across, inward, radius, foot } = await page.evaluate(async () => { c
 const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
 const localOf = (p) => { const wide = radius / dot(p, up); return [dot(p, across) * wide, Math.hypot(...p) - radius, dot(p, inward) * wide]; };
 const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+const volunaRivers = (() => {
+  let rivers;
+  return () => (rivers ??= volunaAt({ up, across, inward, foot }).rivers);
+})();
 const highestFalls = (() => {
   let falls;
-  return () => (falls ??= [...volunaAt({ up, across, inward, foot }).rivers.fallsOf(WORLD_SEED)].sort((one, other) => other.drop - one.drop));
+  return () => (falls ??= [...volunaRivers().fallsOf(WORLD_SEED)].sort((one, other) => other.drop - one.drop));
 })();
 const { stone, plan: { way, rooms } } = shapeRoots();
 const isInStone = (eye) => { const spot = localOf(eye); return !roomHolding(rooms, spot, 0) && stone(...spot) > 0; };
@@ -101,9 +105,33 @@ const templeView = (n) => {
   const [stand, from, high, to, over] = TEMPLE_VIEWS[n];
   return { stand: on(stand, 0.4), eye: on(from, high), target: on(to, over) };
 };
+const BROOK_VIEWS = [
+  { course: CAVE_RIVER, line: 0, at: 0, back: -6, up: 3.2, ahead: 4, high: 6 },
+  { course: CAVE_RIVER, line: 0, at: 24, back: 7, up: 3.6, ahead: 24, high: -3 },
+  { course: CAVE_RIVER, line: 0, at: 80, back: -26, up: 3, ahead: 0, high: 3 },
+  { course: CAVE_RIVER, line: 0, at: 190, back: 5, up: 1.7, ahead: 14, high: 0.4 },
+  { course: CAVE_RIVER, line: 1, at: 0, back: 7, up: 2.6, ahead: 8, high: 3 },
+  { course: CAVE_RIVER, line: 1, at: 60, back: 5, up: 1.7, ahead: 16, high: 0.4 },
+  { course: CAVE_RIVER, line: 1, at: 150, back: 6, up: 2, ahead: 22, high: 0.6 },
+  { course: RIFT_RIVER, line: 0, at: 60, back: 6, up: 2.2, ahead: 18, high: 0.6 },
+  { course: RIFT_RIVER, line: 2, at: 4, back: -16, up: 3, ahead: 2, high: 5 },
+  { course: RIFT_RIVER, line: 0, at: 130, back: 14, up: 4, ahead: 12, high: 0 },
+];
+const brookView = (n) => {
+  const { course, line, at, back, up, ahead, high } = BROOK_VIEWS[n];
+  const points = course.net().lines[line];
+  const [here, next] = [points[at], points[Math.min(points.length - 1, at + 3)]];
+  const [dx, dz] = [next.at[0] - here.at[0], next.at[1] - here.at[1]];
+  const long = Math.hypot(dx, dz);
+  const on = (metres, over, aside = 0) => {
+    const [x, z] = [here.at[0] + (dx * metres - dz * aside) / long, here.at[1] + (dz * metres + dx * aside) / long];
+    return [x, Math.max(course.bed(course.plan.dry(x, z), x, z), course.waterAt(x, z)?.level ?? -Infinity) + over, z];
+  };
+  return { stand: on(0, 0.5, 3.4), eye: on(-back, up, 1.2), target: [on(ahead, 0)[0], here.level + high, on(ahead, 0)[2]] };
+};
 const farView = (n) => {
   const [stand, from, high, to, over] = FAR_VIEWS[n];
-  const on = ([x, z], up) => [x, Math.max(farFloor(x, z), FAR_WATER.level) + up, z];
+  const on = ([x, z], up) => [x, Math.max(farFloor(x, z), FAR_LAKE.level) + up, z];
   const eye = on(from, high);
   return { stand: on(stand, 0.5), eye, target: [to[0], eye[1] - high + over, to[1]] };
 };
@@ -231,8 +259,8 @@ const sceneOf = (name, sun) => {
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'chord') return chordViews(Number(n));
-  if (kind === 'far') {
-    const { stand, eye, target } = farView(Number(n));
+  if (kind === 'far' || kind === 'brook') {
+    const { stand, eye, target } = (kind === 'far' ? farView : brookView)(Number(n));
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'temple') {
@@ -260,6 +288,26 @@ const sceneOf = (name, sun) => {
     const over = (metres, aside, high) => add(pool, add(scale(toward, metres), add(scale(cross(upHere, toward), aside), scale(upHere, high))));
     return { stand: over(9, 5, 3), eye: over(6 + drop * 0.9, 5 + drop * 0.2, 3 + drop * 0.1), target: over(0, 0, drop * 0.4), isWorld: true };
   }
+  if (kind === 'berth') {
+    const { up: at, bow, radius: high } = [lakeBoat({ worldOf: inRoots }), ...riverBoats(volunaRivers(), WORLD_SEED)][Number(n)];
+    const aside = cross(bow, at);
+    const over = (ahead, out, tall) => add(scale(at, high + tall), add(scale(bow, ahead), scale(aside, out)));
+    return { stand: over(3.4, 2.4, 0.8), eye: over(3.6, 5.6, 2.8), target: over(-1.6, -1, 0), isWorld: true };
+  }
+  if (kind === 'wade') {
+    const { up: at, bow, radius: high } = riverBoats(volunaRivers(), WORLD_SEED)[Number(n)];
+    const aside = cross(bow, at);
+    const over = (ahead, out, tall) => add(scale(at, high + tall), add(scale(bow, ahead), scale(aside, out)));
+    return { stand: over(-3.6, -2, 0.3), way: normalize(sub(over(-3.6, 5, 0), over(-3.6, -2, 0))), eye: over(-1.2, 4.6, 2.6), target: over(-3.8, 1.6, 0), isWorld: true, wades: 2.2 };
+  }
+  if (kind === 'spring') {
+    const { net, placeOf } = volunaRivers().running(WORLD_SEED);
+    const line = net().lines[Number(n)];
+    const [head, below] = [line[0], line[8]].map(placeOf);
+    const way = normalize(sub(below, head));
+    const over = normalize(head);
+    return { stand: add(head, add(scale(cross(way, over), 4), scale(over, 1))), eye: add(head, add(scale(way, -5), scale(over, 3.4))), target: add(head, scale(way, 16)), isWorld: true };
+  }
   if (kind === 'stream' || kind === 'village' || kind === 'hotel') {
     const [stand, eye, target] = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS }[kind][Number(n)];
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
@@ -277,7 +325,7 @@ for (const name of chosen.split(',')) {
   const sunNow = sunDirection(now + wait);
   const s = sceneOf(name, [across, up, inward].map((axis) => dot(axis, sunNow)));
   if (s.eye && !s.land && !s.isWorld && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
-  const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
+  const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, wades: s.wades, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);
     if (shot.stand) w.perchAt(shot.stand, shot.face); else w.standAt(shot.target);
@@ -287,6 +335,11 @@ for (const name of chosen.split(',')) {
       const at = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: x, clientY: y, bubbles: true }));
       at('pointerdown', 600, 360);
       for (let step = 0; step < 90; step++) { at('pointermove', 600 + 90 * Math.sin(step / 14), 360 + 50 * Math.sin(step / 7)); w.advance(1 / 30); }
+    }
+    if (shot.wades) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true }));
+      for (let step = 0; step < shot.wades * 30; step++) w.advance(1 / 30);
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true }));
     }
     if (shot.eye) w.watchFrom(shot.eye, shot.target);
     for (let i = 0; i < shot.frames; i++) await w.capture(shot.width, shot.height);

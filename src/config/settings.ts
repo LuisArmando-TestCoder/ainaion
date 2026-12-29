@@ -125,9 +125,14 @@ import {
 } from '../engine/world/roots/far-sparks.ts';
 import { FAR_TEMPLE } from '../engine/world/roots/far-temple.ts';
 import {
-  FAR_WATER,
-  RIVER_BOX,
-} from '../engine/world/roots/far-water.ts';
+  BROOKS,
+  BROOK_BANKS,
+  CAVE_SPRINGS,
+  FAR_LAKE,
+  LAKE_BERTH,
+  RIFT_POOL,
+  RIFT_SPRINGS,
+} from '../engine/world/roots/cave-rivers.ts';
 import { FAR_ZONE } from '../engine/world/roots/far-zone.ts';
 import {
   CRYSTALS,
@@ -224,9 +229,7 @@ import {
 } from '../engine/world/roots/window-shape.ts';
 import { WALL_VILLAGES } from '../engine/world/roots/wall-villages.ts';
 import { RIFT_STREAM } from '../engine/gpu/shaders/rift-stream.wgsl.ts';
-import { STREAM_MESH } from '../engine/mesh/roots/stream-mesh.ts';
 import { STREAM_SEEN } from '../engine/gpu/stream-drawer.ts';
-import { RIFT_WATER } from '../engine/world/roots/rift-water.ts';
 import { RIFT_SPORES } from '../engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FAR_WOODS_LOOK } from '../engine/gpu/shaders/far-woods.wgsl.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
@@ -320,6 +323,7 @@ import {
 import { RIVER_SOUND } from '../app/audio/river-voice.ts';
 import { BRIDGES_SEEN } from '../engine/gpu/bridge-works.ts';
 import { RIVERS_SEEN } from '../engine/gpu/river-pass.ts';
+import { RIVER_WATER } from '../engine/gpu/shaders/river-water.wgsl.ts';
 import { RIVER_LOOK } from '../engine/gpu/shaders/river.wgsl.ts';
 import { ROAD } from '../engine/mesh/bridges/road.ts';
 import {
@@ -392,6 +396,7 @@ import {
   LAND_CLOSES,
   SURFACE_LIGHT,
 } from '../engine/world/roots/surface-light.ts';
+import { OVER_WATER } from '../engine/world/roots/over-water.ts';
 import { SURFACE_VIEWS } from '../engine/world/roots/surface-views.ts';
 import { TRUNKS } from '../engine/world/roots/trunks.ts';
 import { TREE_FERN } from '../engine/mesh/roots/jungle-plants.ts';
@@ -893,6 +898,7 @@ import {
   COMING_ALONGSIDE,
   COMPANY,
   DODGING,
+  FLOATING,
   GIANT_OBSTACLES,
   GIANT_WAVES,
   HANG,
@@ -922,6 +928,7 @@ import {
   AURORA,
   AURORA_LINES,
   AURORA_STORM,
+  BEACHED,
   BEHIND_LAND,
   BENDING,
   BIOME,
@@ -1821,11 +1828,13 @@ export const SETTINGS = {
     WING_GRID,
   },
   boats: {
+    BEACHED,
     BOARDING,
     BOARD_KEYS,
     BOAT_DETAIL,
     BOAT_PAINTS,
     COMING_ALONGSIDE,
+    FLOATING,
     HULL,
     HULL_WAVES,
     MOORINGS,
@@ -2033,9 +2042,10 @@ export const SETTINGS = {
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
+    RIFT_POOL,
     RIFT_SPORES,
+    RIFT_SPRINGS,
     RIFT_STREAM,
-    RIFT_WATER,
     ROOM_BEHIND,
     RUNNING_WATER,
     SPORES,
@@ -2045,7 +2055,6 @@ export const SETTINGS = {
     STORYBOOK_BIOMES,
     STORYBOOK_LAYERS,
     STREAM,
-    STREAM_MESH,
     STREAM_SEEN,
     SURF,
     TALL_GROVES,
@@ -2111,6 +2120,7 @@ export const SETTINGS = {
     RIVER_MESH,
     RIVER_SHORE,
     RIVER_SOUND,
+    RIVER_WATER,
     ROAD,
     SPAN_HAZE,
     STONE_COURSES,
@@ -2131,6 +2141,8 @@ export const SETTINGS = {
     BARK_LOOK,
     BEING_MARK,
     BIOME_RULES,
+    BROOKS,
+    BROOK_BANKS,
     CARVING,
     CARVING_PLAY,
     CAVE_BED,
@@ -2138,6 +2150,7 @@ export const SETTINGS = {
     CAVE_PLANTS,
     CAVE_SIGHT,
     CAVE_SPOTS,
+    CAVE_SPRINGS,
     CAVE_WALLS_AND_ROOFS,
     CHIMNEY,
     CHORD,
@@ -2157,13 +2170,13 @@ export const SETTINGS = {
     FAR_GARDEN,
     FAR_GARDEN_LOOK,
     FAR_GARDEN_SEEN,
+    FAR_LAKE,
     FAR_SIGHT,
     FAR_SKIN,
     FAR_SPARKS,
     FAR_SPARKS_LOOK,
     FAR_TEMPLE,
     FAR_TEMPLE_LOOK,
-    FAR_WATER,
     FAR_ZONE,
     FINE_SKIN,
     FLIGHTS,
@@ -2194,6 +2207,7 @@ export const SETTINGS = {
     JUNGLE_SOWN,
     JUNGLE_STANDS,
     JUNGLE_TREES,
+    LAKE_BERTH,
     LAND_CLOSES,
     LAWN_FROM_AFAR,
     LAWN_SILK,
@@ -2207,6 +2221,7 @@ export const SETTINGS = {
     MIST,
     MOUTH,
     MYCELIUM,
+    OVER_WATER,
     PILLAR_SAND,
     PLATEAU,
     PLATEAU_LAWN,
@@ -2216,7 +2231,6 @@ export const SETTINGS = {
     RIFT_GROUND,
     RIFT_HAZE,
     RIFT_MESH,
-    RIVER_BOX,
     ROOMS,
     ROOM_BENCH,
     ROOM_LAMP,
@@ -2523,6 +2537,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FAR_SKY_GIANT',
   'FEMALE_HANDS',
   'FEMALE_REST',
+  'FIELD',
   'FIGURE_REST',
   'FLOWER_PART',
   'GAIT_CLIPS',
@@ -2540,6 +2555,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'JUNGLE_GRASS_LIGHT',
   'KNITTED',
   'LEFT_ALONE',
+  'LEVEL_STAGE',
   'LIFE_ROW_FLOATS',
   'LOOKING_AHEAD',
   'MIDNIGHT',

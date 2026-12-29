@@ -1,4 +1,4 @@
-/** @central A rowing boat on the water, as one rigid body on the curved lake. It runs easily along its keel and hardly at all sideways, so it carries its way between strokes and draws a long curve when only one oar pulls. Every force from an oar acts where the blade is. The hull also bobs, trims and heels on springs, and it stops against the shore, stones, trunks and every circle it is kept out of. */
+/** @central A rowing boat on the water, as one rigid body on the curved lake or on a river. All drag is against the water it lies in, so a current carries it off, and where the water leaps down it falls after it. It runs easily along its keel and hardly at all sideways, so it carries its way between strokes and draws a long curve when only one oar pulls. Every force from an oar acts where the blade is. The hull also bobs, trims and heels on springs, and it stops against the shore, stones, trunks and every circle it is kept out of. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { joined, turnAbout, turnToBasis, undone } from '../math/quaternion.ts';
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
@@ -6,6 +6,7 @@ import type { KeptClear, Mooring } from '../world/moorings.ts';
 import { OAR, sheerAt, halfBeamAt, ROWBOAT } from '../world/rowboat.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import { OAR_AT_REST, stepOar, wetShare, type OarCommand, type OarState } from './oar.ts';
+import { carriedAt, type Carried, FLOATING, type FloatWorld, restingOn } from './floating.ts';
 import type { Ground } from './walker.ts';
 
 export const HULL = {
@@ -57,6 +58,8 @@ interface Sprung {
 export interface BoatState {
   readonly up: Vec3;
   readonly bow: Vec3;
+  readonly radius: number;
+  readonly sinking: number;
   readonly velocity: Vec3;
   readonly yawRate: number;
   readonly heave: Sprung;
@@ -89,13 +92,13 @@ export interface RowingForces {
   readonly seconds: number;
 }
 
-const SEA = PLANET.radius + TERRAIN.seaLevel;
+export const SEA_AFLOAT = PLANET.radius + TERRAIN.seaLevel;
 const LEVEL: Sprung = { at: 0, speed: 0 };
 const PROBES: readonly (readonly [x: number, z: number])[] = [[0, 2.05], [0.42, 1.25], [-0.42, 1.25], [0.68, 0], [-0.68, 0], [0.6, -1.2], [-0.6, -1.2], [0.42, -1.85], [-0.42, -1.85]];
 const PROBE_STEP = 0.4;
 
-export function mooredBoat({ up, bow }: Mooring): BoatState {
-  return { up, bow, velocity: [0, 0, 0], yawRate: 0, heave: LEVEL, pitch: LEVEL, roll: LEVEL, oars: [OAR_AT_REST, OAR_AT_REST], touching: false };
+export function mooredBoat({ up, bow, radius = SEA_AFLOAT }: Mooring): BoatState {
+  return { up, bow, radius, sinking: 0, velocity: [0, 0, 0], yawRate: 0, heave: LEVEL, pitch: LEVEL, roll: LEVEL, oars: [OAR_AT_REST, OAR_AT_REST], touching: false };
 }
 
 export const portOf = ({ up, bow }: Pick<BoatState, 'up' | 'bow'>): Vec3 => cross(up, bow);
@@ -104,7 +107,7 @@ export const surgeOf = ({ velocity, bow }: BoatState): number => dot(velocity, b
 
 export function hullPlaced(boat: BoatState): Placed {
   const level = turnToBasis(portOf(boat), boat.up, boat.bow);
-  return { turn: joined(level, joined(turnAbout([1, 0, 0], -boat.pitch.at), turnAbout([0, 0, 1], boat.roll.at))), at: scale(boat.up, SEA + boat.heave.at) };
+  return { turn: joined(level, joined(turnAbout([1, 0, 0], -boat.pitch.at), turnAbout([0, 0, 1], boat.roll.at))), at: scale(boat.up, boat.radius + boat.heave.at) };
 }
 
 export const placedPoint = ({ turn, at }: Placed, local: Vec3): Vec3 => add(at, rotateByQuaternion(turn, local));
@@ -112,10 +115,10 @@ export const placedInside = ({ turn, at }: Placed, world: Vec3): Vec3 => rotateB
 export const placedWithin = (outer: Placed, inner: Placed): Placed => ({ turn: joined(outer.turn, inner.turn), at: placedPoint(outer, inner.at) });
 
 export function overHull(boat: BoatState, world: Vec3): { readonly height: number; readonly beside: number } {
-  const away = sub(scale(normalize(world), SEA), scale(boat.up, SEA));
+  const away = scale(sub(normalize(world), boat.up), boat.radius);
   const [x, z] = [dot(away, portOf(boat)), dot(away, boat.bow)];
   const along = Math.max(ROWBOAT.stern, Math.min(ROWBOAT.bow, z));
-  return { height: SEA + sheerAt(along), beside: Math.hypot(Math.max(0, Math.abs(x) - halfBeamAt(along)), z - along) };
+  return { height: boat.radius + boat.heave.at + sheerAt(along), beside: Math.hypot(Math.max(0, Math.abs(x) - halfBeamAt(along)), z - along) };
 }
 
 const drag = (speed: number, [slow, fast]: readonly [number, number]): number => -(slow + fast * Math.abs(speed)) * speed;
@@ -137,13 +140,14 @@ interface Moving {
   readonly lift: number;
 }
 
-function rowedFor(boat: BoatState, { commands, wind, isManned }: RowingForces, seconds: number): Moving {
+function rowedFor(boat: BoatState, { commands, wind, isManned }: RowingForces, { runs, turns }: Carried, seconds: number): Moving {
   const port = portOf(boat);
-  const [sway, surge] = [dot(boat.velocity, port), dot(boat.velocity, boat.bow)];
+  const past = sub(boat.velocity, runs);
+  const [sway, surge] = [dot(past, port), dot(past, boat.bow)];
   const blown = Math.min(HULL.strongestWind, length(wind)) * HULL.windGrip;
   let across = drag(sway, HULL.swayDrag) + dot(wind, port) * blown;
   let ahead = drag(surge, HULL.surgeDrag) - (isManned ? 0 : HULL.leftDrag * surge) + dot(wind, boat.bow) * blown;
-  let turning = drag(boat.yawRate, HULL.yawDrag) + HULL.skeg * sway * Math.abs(surge);
+  let turning = drag(boat.yawRate - turns, HULL.yawDrag) + HULL.skeg * sway * Math.abs(surge);
   let [thrust, lift] = [0, 0];
   const oars = BOAT_SIDES.map((side) => {
     const sign = acrossSign(side);
@@ -164,7 +168,7 @@ function rowedFor(boat: BoatState, { commands, wind, isManned }: RowingForces, s
   }) as unknown as readonly [OarState, OarState];
   const velocity = add(boat.velocity, add(scale(port, (across / HULL.swayMass) * seconds), scale(boat.bow, (ahead / HULL.mass) * seconds)));
   const yawRate = boat.yawRate + (turning / HULL.yawInertia) * seconds;
-  const up = normalize(add(boat.up, scale(velocity, seconds / SEA)));
+  const up = normalize(add(boat.up, scale(velocity, seconds / boat.radius)));
   const bow = normalize(tangentPart(rotateAround(boat.bow, boat.up, yawRate * seconds), up));
   const run = tangentPart(velocity, up);
   return { boat: { ...boat, up, bow, velocity: scale(run, length(run) > 0 ? length(velocity) / length(run) : 1), yawRate, oars }, thrust, lift };
@@ -187,7 +191,7 @@ function pushedOff(boat: BoatState, x: number, z: number, away: Vec3, depth: num
   const closing = vx * nx + vz * nz;
   const arm = z * nx - x * nz;
   const impulse = Math.max(0, -(1 + HULL.bounce) * closing) / (1 / HULL.mass + (arm * arm) / HULL.yawInertia);
-  const up = normalize(add(boat.up, scale(away, Math.min(0.03, depth * 0.2) / SEA)));
+  const up = normalize(add(boat.up, scale(away, Math.min(0.03, depth * 0.2) / boat.radius)));
   return { ...boat, up, bow: normalize(tangentPart(boat.bow, up)), velocity: tangentPart(add(boat.velocity, scale(away, impulse / HULL.mass)), up), yawRate: boat.yawRate + (arm * impulse) / HULL.yawInertia, touching: true };
 }
 
@@ -195,16 +199,16 @@ function heldOffShore(boat: BoatState, ground: Ground, kept: readonly KeptClear[
   const start: BoatState = { ...boat, touching: false };
   const held = PROBES.reduce((now, [x, z]) => {
     const port = portOf(now);
-    const spot = normalize(add(scale(now.up, SEA), add(scale(port, x), scale(now.bow, z))));
-    const sunk = (direction: Vec3): number => ground.under(direction).radius - (SEA - HULL.footing);
+    const spot = normalize(add(scale(now.up, now.radius), add(scale(port, x), scale(now.bow, z))));
+    const sunk = (direction: Vec3): number => ground.under(direction).radius - (now.radius - HULL.footing);
     const depth = sunk(spot);
     if (depth > 0) {
-      const slope = (along: Vec3): number => Math.max(-1, Math.min(1, sunk(normalize(add(spot, scale(along, -PROBE_STEP / SEA)))) - sunk(normalize(add(spot, scale(along, PROBE_STEP / SEA))))));
+      const slope = (along: Vec3): number => Math.max(-1, Math.min(1, sunk(normalize(add(spot, scale(along, -PROBE_STEP / now.radius)))) - sunk(normalize(add(spot, scale(along, PROBE_STEP / now.radius))))));
       const downhill = add(scale(port, slope(port)), scale(now.bow, slope(now.bow)));
       const inward = add(scale(port, -x), scale(now.bow, -z));
       return pushedOff(now, x, z, normalize(length(downhill) > 0.02 ? downhill : inward), depth);
     }
-    const barred = kept.find(({ up, metres }) => dot(up, spot) > Math.cos(metres / SEA));
+    const barred = kept.find(({ up, metres }) => dot(up, spot) > Math.cos(metres / now.radius));
     return barred ? pushedOff(now, x, z, normalize(tangentPart(sub(spot, barred.up), now.up)), 0.1) : now;
   }, start);
   const slowing = held.touching ? Math.exp(-HULL.scrapes * seconds) : 1;
@@ -240,18 +244,33 @@ export function bladeAt(boat: BoatState, side: BoatSide): Vec3 {
   return placedPoint(placedWithin(hullPlaced(boat), oarPlaced(boat, side)), [0, 0, OAR.bladeCentre]);
 }
 
-export function stepBoat(boat: BoatState, forces: RowingForces, ground: Ground, kept: readonly KeptClear[], seconds: number): BoatStep {
+function onItsWater(boat: BoatState, radius: number, seconds: number): BoatState {
+  const falls = boat.radius - radius;
+  if (falls <= FLOATING.still) return { ...boat, radius, sinking: 0, heave: { ...boat.heave, speed: boat.heave.speed - Math.min(2, boat.sinking) * FLOATING.splash } };
+  const sinking = boat.sinking + FLOATING.sinks * seconds;
+  return { ...boat, radius: Math.max(radius, boat.radius - sinking * seconds), sinking };
+}
+
+export function beachedBoat(mooring: Mooring, ground: Ground): BoatState {
+  const boat = mooredBoat(mooring);
+  const { rises, pitch } = restingOn(ground, { ...boat, draft: ROWBOAT.draft });
+  return { ...boat, heave: { at: rises, speed: 0 }, pitch: { at: pitch, speed: 0 } };
+}
+
+export function stepBoat(boat: BoatState, forces: RowingForces, { groundAt, waterAt }: FloatWorld, kept: readonly KeptClear[], seconds: number): BoatStep {
   const h = seconds / HULL.substeps;
+  const middle = scale(boat.up, boat.radius);
+  const carried = carriedAt(waterAt, middle, boat.bow, portOf(boat));
   let now: BoatState = { ...boat, velocity: add(boat.velocity, scale(portOf(boat), forces.shove)) };
   let [thrust, lift] = [0, 0];
   for (let substep = 0; substep < HULL.substeps; substep++) {
-    const moved = rowedFor(now, forces, h);
+    const moved = rowedFor(now, forces, carried, h);
     now = moved.boat;
     thrust += moved.thrust / HULL.substeps;
     lift += moved.lift / HULL.substeps;
   }
-  now = tilted(heldOffShore(now, ground, kept, seconds), forces, thrust, lift, seconds);
-  const dips = BOAT_SIDES.filter((side) => wetShare(boat.oars[side]) === 0 && wetShare(now.oars[side]) > 0).map((side) => ({ side, at: scale(normalize(bladeAt(now, side)), SEA), force: Math.min(1, Math.abs(surgeOf(now)) / 3 + 0.35) }));
+  now = tilted(heldOffShore(onItsWater(now, carried.radius, seconds), groundAt(middle), kept, seconds), forces, thrust, lift, seconds);
+  const dips = BOAT_SIDES.filter((side) => wetShare(boat.oars[side]) === 0 && wetShare(now.oars[side]) > 0).map((side) => ({ side, at: scale(normalize(bladeAt(now, side)), now.radius), force: Math.min(1, Math.abs(surgeOf(now)) / 3 + 0.35) }));
   return { boat: now, dips };
 }
 

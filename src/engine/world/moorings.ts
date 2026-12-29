@@ -28,6 +28,7 @@ export const MOORINGS = {
 export interface Mooring {
   readonly up: Vec3;
   readonly bow: Vec3;
+  readonly radius?: number;
 }
 
 export interface KeptClear {

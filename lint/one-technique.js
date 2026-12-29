@@ -8,6 +8,7 @@ const TECHNIQUES = {
   throughLight: { marks: [/pow\((max|clamp)\((againstSun|dot\(-(view|toEye), sun\))/], homes: ['engine/techniques/through-light.wgsl.ts'] },
   mirror: { marks: [/fn (mirrorPlace|mirroredAlong)\(/], homes: ['engine/gpu/shaders/salt-mirror.wgsl.ts'] },
   movingWater: { marks: [/fn (waveSlope|ripplesAt|poolWaves)\(/], homes: ['engine/techniques/water-waves.wgsl.ts', 'engine/techniques/running-water.wgsl.ts', 'engine/techniques/falling-water.wgsl.ts'] },
+  rivers: { marks: [/(river|brook|stream|creek|water)\w*\s*=[^;]*\{\s*at:\s*\[[^\]]*\],\s*half:/i, /\b(const|function) \w*(river|brook|stream|creek)(Middle|Half|Speed|Bend|Course)\w*\b/i, /\b(meandering|tubePoint|landingOf|growRiversPatiently)\(/], homes: ['engine/world/rivers/river-land.ts', 'engine/world/rivers/water-course.ts', 'engine/world/rivers/river-net.ts', 'engine/world/woodland/stream.ts', 'engine/world/woodland/waterfall.ts'] },
   mist: { marks: [/mix\(henyeyGreenstein\([^;]*0\.25 \/ PI|fn mistOnWater\(|fn mistLook\(|passed \*= kept/], homes: ['engine/techniques/mist-light.wgsl.ts', 'engine/techniques/golden-mist.wgsl.ts', 'engine/techniques/mist-walk.wgsl.ts'] },
   speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },

@@ -2,7 +2,7 @@
 import { diceOf } from '../sanctuary-plan.ts';
 import { farFloor, FAR_CAVE } from './far-cave.ts';
 import { apartIn, type BiomeRules } from '../placement-rules.ts';
-import { FAR_WATER, pastFarWater } from './far-water.ts';
+import { FAR_LAKE, pastLake } from './cave-rivers.ts';
 import { planFrom, postsOf, type Post, type TreeRecipe } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
 
@@ -50,8 +50,8 @@ export function lotuses(): readonly Lotus[] {
   for (let tried = 0; tried < count * 12 && grown.length < count; tried++) {
     const [turn, reach] = [dice() * 2 * Math.PI, ring[0] + (ring[1] - ring[0]) * dice()];
     const [x, z] = [LIGHT_TREE.at[0] + Math.cos(turn) * reach, LIGHT_TREE.at[1] + Math.sin(turn) * reach];
-    if (pastFarWater(x, z) > deepest || grown.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < lotusesApart)) continue;
-    grown.push({ at: [x, FAR_WATER.level, z], wide: wide[0] + (wide[1] - wide[0]) * dice() ** 1.5, turn: dice() * 2 * Math.PI });
+    if (pastLake(x, z) > deepest || grown.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < lotusesApart)) continue;
+    grown.push({ at: [x, FAR_LAKE.level, z], wide: wide[0] + (wide[1] - wide[0]) * dice() ** 1.5, turn: dice() * 2 * Math.PI });
   }
   return grown;
 }

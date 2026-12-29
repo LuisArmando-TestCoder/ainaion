@@ -260,6 +260,7 @@ interface Moved {
 }
 
 const DRIP_RING = 0.65;
+const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } as const;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), touching: Touching = createTouching([createFending(), createBrushing()]), yielding: Yielding = createYielding()): Simulation {
@@ -407,6 +408,17 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const nearness = createNearness();
   const canTouch = (): boolean => !aloft(walker) && walker.feat === 'none' && walker.landing === null && !swimming(walker) && walker.slide === 0;
 
+  let sinceRing = 0;
+  const ringInCurrent = (seconds: number): void => {
+    sinceRing += seconds;
+    if (sinceRing < IN_CURRENT.everySeconds) return;
+    const legs = wetLimbs.filter(({ under }) => under > 0);
+    const leg = legs[Math.floor(elapsed / IN_CURRENT.everySeconds) % Math.max(1, legs.length)];
+    const water = leg && ground.flowAt?.(leg.position);
+    if (!water || length(water.runs) < IN_CURRENT.from) return;
+    sinceRing = 0;
+    ripples.add(scale(normalize(leg.position), water.radius), elapsed, IN_CURRENT.strength * Math.min(1, length(water.runs) / IN_CURRENT.full));
+  };
   const underfoot = (): Ground => {
     const up = normalize(walker.position);
     return ground.under(up).radius > land.under(up).radius ? ground : ashore;
@@ -492,12 +504,12 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (sinceWake > WAKE.everyMetres && Math.abs(walker.speed) > WAKE.from) {
       sinceWake = 0;
       const bow = normalize(add(walker.position, scale(walker.forward, Math.sign(walker.speed) * 1.5)));
-      ripples.addFromHull('push', scale(bow, waters.waterRadius), elapsed, Math.min(1.3, (Math.abs(walker.speed) / WAKE.full) ** 2));
+      ripples.addFromHull('push', scale(bow, ride.radius), elapsed, Math.min(1.3, (Math.abs(walker.speed) / WAKE.full) ** 2));
     }
     sinceSwell += seconds;
     swayed = Math.max(swayed, ride.sway + Math.abs(walker.speed) * WAKE.surgeSways);
     if (sinceSwell > WAKE.everySeconds) {
-      if (swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, waters.waterRadius), elapsed, Math.min(1, swayed / WAKE.swayFull));
+      if (swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, ride.radius), elapsed, Math.min(1, swayed / WAKE.swayFull));
       [sinceSwell, swayed] = [0, 0];
     }
     const dips = ride.dips.filter(({ at }) => waterDepthOver(at, waters) > 0);
@@ -564,12 +576,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (!isOnFoot) letGoOfWalls();
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding) book.hang(moved.pose);
-      boating?.drift(elapsed, seconds);
+      if (isOnFoot && comingAlongside === null) boating?.nudge(walker);
+      boating?.drift(elapsed, seconds, wind.at);
       const knocks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       [shownBefore, shown] = [shown, moved.pose];
       hands = moved.hands;
       if (!isOnFoot) [steadyBefore, steady, untouched] = [shownBefore, shown, moved];
       if (!isRowing) wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
+      ringInCurrent(seconds);
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
       effort = stepEffort(effort, [...moved.demands, ...demands], seconds);

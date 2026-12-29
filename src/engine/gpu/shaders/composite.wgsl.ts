@@ -13,7 +13,7 @@ import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { SALT_BED_WGSL } from './salt-mirror.wgsl.ts';
-import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
+import { ringsWgsl, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
 import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
@@ -133,7 +133,7 @@ ${heavensWgsl(plan)}
 ${SUN_PAST_CLOUDS_WGSL}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
-${RINGS_WGSL}
+${ringsWgsl()}
 fn openness(pixel: vec2i, limit: f32) -> f32 {
   let extent = vec2i(textureDimensions(occlusion)) - vec2i(1);
   let position = (vec2f(pixel) + vec2f(0.5)) / ${OCCLUSION.downscale}.0 - vec2f(0.5);
@@ -302,7 +302,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let up = normalize(p);
   let downward = max(abs(dot(direction, up)), 0.05);
   let footprint = surface * 2.0 / (frame.screen.y * downward);
-  let rings = rippleWave(p, up);
+  let rings = rippleWave(p, up, vec3f(0.0));
   let slope = waveSlope(p, up, frame.camera.w, footprint) + rings.slope;
   let n = normalize(up - slope);
   let depthHere = (limit - surface) * downward;

@@ -1,3 +1,4 @@
+import { RIPPLES_AT } from './ripple-binding.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
@@ -67,6 +68,7 @@ export function createWorldResources(device: GPUDevice, planet: PlanetPlan, fram
       { binding: 16, visibility, texture: { sampleType: 'depth' } },
       { binding: 17, visibility, texture: { sampleType: 'float' } },
       { binding: 18, visibility, buffer: { type: 'read-only-storage' } },
+      { binding: RIPPLES_AT, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ...Object.values(LINE_ROWS).map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } })),
     ],
   });
@@ -96,6 +98,7 @@ export function createWorldResources(device: GPUDevice, planet: PlanetPlan, fram
         { binding: 16, resource: meadow },
         { binding: 17, resource: passing.clouds },
         { binding: 18, resource: { buffer: map } },
+        { binding: RIPPLES_AT, resource: { buffer: ripples } },
         ...lines,
       ],
     });

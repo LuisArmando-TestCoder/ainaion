@@ -14,11 +14,12 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BOAT_ROW_FLOATS, BOARDING, createBoating, type Boating, type OarCommands, ROWS_PER_BOAT } from '../src/engine/physics/boating.ts';
-import { bladeAt, oarPlaced, overHull, hullPlaced, placedInside, placedPoint, PORT, portOf, STARBOARD, surgeOf } from '../src/engine/physics/rowboat.ts';
+import { bladeAt, oarPlaced, overHull, hullPlaced, placedInside, placedPoint, PORT, portOf, STARBOARD } from '../src/engine/physics/rowboat.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { flowingWorld, type FloatingWater } from '../src/engine/physics/floating.ts';
 import { mooringsOf, sanctuaryWaters, shoreSideOf, type KeptClear, type Mooring } from '../src/engine/world/moorings.ts';
 import { halfBeamAt, insideAt, OAR, ROWBOAT, sheerAt } from '../src/engine/world/rowboat.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
@@ -326,7 +327,7 @@ test('getting out ends the way he faces, however the boat lies to the shore: he 
   }
 });
 
-test('a boat left moving glides on, stops, and waits there to be boarded again', () => {
+test('a boat left moving glides on, slows to the pace of the breeze, and can be boarded again', () => {
   const { simulation, boating, row } = aboard();
   row(BOTH, 8);
   assert.ok(simulation.stepAboard());
@@ -334,7 +335,7 @@ test('a boat left moving glides on, stops, and waits there to be boarded again',
   row(pull(0, 0), 30);
   const boat = boating.boats()[0]!;
   assert.ok(distanceBetween(boat.up, left) * SEA > 1, 'it stopped dead');
-  assert.ok(Math.abs(surgeOf(boat)) < 0.05, 'it never stopped');
+  assert.ok(length(boat.velocity) < 0.5, `it still runs at ${length(boat.velocity)} m/s`);
   assert.ok(boating.nearest(boat.up) === boat && boating.inReach(scale(boat.up, SEA)));
 });
 
@@ -385,4 +386,77 @@ test('every boat packs a hull and two oars, each a true turn and a place on the 
     assert.ok(Math.abs(Math.hypot(...turn) - 1) < 1e-5);
     assert.ok(Math.abs(Math.hypot(...at) - SEA) < 1);
   }
+});
+
+const RIVER = { half: 4, runs: 1.2, falls: 6, leapsAt: 40 } as const;
+const riverAt = (position: Vec3): FloatingWater | undefined => {
+  const up = normalize(position);
+  if (Math.abs(up[0] * SEA) > RIVER.half) return undefined;
+  return { radius: SEA - (up[1] * SEA > RIVER.leapsAt ? RIVER.falls : 0), runs: scale(normalize(tangentPart(BOW, up)), RIVER.runs) };
+};
+const riverLand: Ground = {
+  under: (direction) => ({ radius: SEA - (direction[1] * SEA > RIVER.leapsAt ? RIVER.falls : 0) + Math.max(-1, Math.min(1.5, (Math.abs(direction[0] * SEA) - RIVER.half) * 0.5)) }),
+  flowAt: riverAt,
+};
+const onBank: Mooring = { up: normalize([RIVER.half + 0.9, 0, SEA]), bow: normalize([SEA, 0, -(RIVER.half + 0.9)]) };
+const driftFor = (boating: Boating, seconds: number, each: () => void = () => undefined): void => {
+  for (let t = 0; t < seconds; t += STEP) {
+    boating.drift(t, STEP);
+    each();
+  }
+};
+
+test('a boat waits beached on the bank until somebody pushes it, and then the river carries it off', () => {
+  const boating = createBoating([onBank], flowingWorld(() => riverLand), []);
+  const [beached] = boating.boats();
+  assert.ok(beached!.heave.at > 0.1 && beached!.pitch.at > 0.02, 'the bow does not lie on the bank');
+  driftFor(boating, 20);
+  assert.equal(boating.boats()[0], beached, 'the boat left by itself');
+  const behind = scale(normalize([RIVER.half + 3.5, 0, SEA]), SEA);
+  for (let push = 0; push < 90; push++) {
+    boating.nudge({ position: behind, forward: normalize([-1, 0, 0]), speed: 1.2 });
+    driftFor(boating, STEP);
+  }
+  driftFor(boating, 25);
+  const boat = boating.boats()[0]!;
+  assert.ok(boat.up[1] * SEA > 12, `the river carried it only ${(boat.up[1] * SEA).toFixed(1)} m`);
+  assert.ok(dot(boat.velocity, BOW) < RIVER.runs * 1.1, 'it runs faster than the water');
+});
+
+test('a boat that comes to a fall goes down with the water and floats on below it', () => {
+  const boating = createBoating([{ up: normalize([0, 30, SEA]), bow: BOW }], flowingWorld(() => riverLand), []);
+  boating.nudge({ position: scale(normalize([0, 27.4, SEA]), SEA), forward: BOW, speed: 1.2 });
+  let fastest = 0;
+  driftFor(boating, 25, () => {
+    fastest = Math.max(fastest, boating.boats()[0]!.sinking);
+  });
+  const boat = boating.boats()[0]!;
+  assert.ok(Math.abs(boat.radius - (SEA - RIVER.falls)) < 0.01, 'it did not come down');
+  assert.ok(fastest > 5, 'it was set down instead of falling');
+  assert.ok(Math.abs(boat.heave.at) < 0.3 && [...boat.velocity, boat.yawRate].every(Number.isFinite));
+});
+
+test('a drifting boat asks the water only a few times a step, and a resting one never', () => {
+  let asked = 0;
+  const counted: Ground = { ...riverLand, flowAt: (position) => {
+    asked++;
+    return riverAt(position);
+  } };
+  const boating = createBoating(Array.from({ length: 24 }, (_, index) => ({ up: normalize([0, -index * 9, SEA]), bow: BOW })), flowingWorld(() => counted), []);
+  asked = 0;
+  driftFor(boating, 1);
+  assert.equal(asked, 0);
+  boating.boats().forEach(({ up }) => boating.nudge({ position: scale(normalize([up[0], up[1] - 2.6 / SEA, up[2]]), SEA), forward: BOW, speed: 1.2 }));
+  driftFor(boating, 2);
+  assert.ok(asked > 0 && asked / 24 / Math.round(2 / STEP) < 8, `${(asked / 24 / Math.round(2 / STEP)).toFixed(1)} times for each boat and step`);
+});
+
+test('whoever stands in a river breaks its current into ring after ring, and in still water makes none', () => {
+  const ringsAround = (flowAt: Ground['flowAt']): number => {
+    const simulation = createSimulation({ under: () => ({ radius: SEA - 0.35 }), sea: SEA, ...(flowAt && { flowAt }) }, UP);
+    for (let step = 0; step < 8 / STEP; step++) simulation.step(steerIntent(STILL, simulation.walker().forward, simulation.walker()), STEP);
+    return simulation.ripples.at(simulation.seconds()).filter(({ strength }) => strength > 0.5).length;
+  };
+  assert.ok(ringsAround(riverAt) >= 6);
+  assert.equal(ringsAround(undefined), 0);
 });

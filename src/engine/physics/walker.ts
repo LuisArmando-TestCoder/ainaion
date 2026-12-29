@@ -1,3 +1,4 @@
+import type { FloatingWater } from './floating.ts';
 import { GRAVITY } from '../gravity/pull.ts';
 import { GAIT, phaseRate } from '../anim/gait.ts';
 import { SWIM } from '../anim/swim.ts';
@@ -19,6 +20,7 @@ export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
   readonly sea?: number;
+  readonly flowAt?: (position: Vec3) => FloatingWater | undefined;
   readonly radius?: number;
   readonly pullAt?: (position: Vec3) => number;
   readonly looseAt?: (direction: Vec3) => number;

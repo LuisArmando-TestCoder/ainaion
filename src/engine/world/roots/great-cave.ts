@@ -2,6 +2,7 @@
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { levelled, type Pillar, pillarsOf, teethOf, unevenRock } from './cave-stone.ts';
+import { underCaveRiver } from './cave-rivers.ts';
 import type { Root, RootPoint, Spot } from './root-plan.ts';
 
 interface Station {
@@ -84,7 +85,7 @@ export function passageAt(z: number): Station {
   return { z, x: mix(from.x, to.x, share), half: mix(from.half, to.half, share), roof: mix(from.roof, to.roof, share) };
 }
 
-export function greatFloor(x: number, z: number): number {
+export function greatDryFloor(x: number, z: number): number {
   const { floor: { from, to, along, banks, uneven, unevenMetres }, trail, steps, skylights } = G;
   const here = passageAt(z);
   const aside = Math.abs(x - here.x);
@@ -97,6 +98,8 @@ export function greatFloor(x: number, z: number): number {
   const plain = slope + mounds + bank + rolls;
   return plain + (levelled(plain, steps) - plain) * steps.share * offTrail;
 }
+
+export const greatFloor = (x: number, z: number): number => underCaveRiver(greatDryFloor(x, z), x, z);
 
 const metresToHole = ({ at }: Skylight, x: number, z: number): number => Math.hypot(x - at[0], z - at[1]);
 
@@ -111,9 +114,9 @@ function shaftAir(hole: Skylight, x: number, y: number, z: number): number {
   return Math.min((hole.radius + hole.torn * torn + opens - metres) * 0.85, y + 206, deep + 13 - y);
 }
 
-function roofOver(x: number, z: number): { readonly top: number } | undefined {
+export function greatRoof(x: number, z: number): { readonly top: number } | undefined {
   const { x: centre, half, roof } = passageAt(z);
-  const floor = greatFloor(x, z);
+  const floor = greatDryFloor(x, z);
   const middle = floor + (roof - floor) * 0.28;
   const aside = (x - centre) / half;
   return Math.abs(aside) >= 0.97 ? undefined : { top: middle + (roof - middle) * Math.sqrt(1 - aside * aside) };
@@ -124,8 +127,8 @@ const atEdge = (x: number, z: number): number => {
   return Math.max(atHole, 1 - smoothstep(20, 32, passageAt(z).half));
 };
 
-const airRoundTeeth = teethOf(G.teeth, (x, z) => roofOver(x, z)?.top, atEdge);
-const airRoundPillars = pillarsOf(G.pillars, greatFloor);
+const airRoundTeeth = teethOf(G.teeth, (x, z) => greatRoof(x, z)?.top, atEdge);
+const airRoundPillars = pillarsOf(G.pillars, greatDryFloor);
 
 function hallAir(x: number, y: number, z: number): number {
   const { x: centre, half, roof } = passageAt(z);

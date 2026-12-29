@@ -8,16 +8,15 @@ import { FAR_PLAIN, pastShore } from '../world/roots/salar.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { RiverLand } from '../world/rivers/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
-import { FAR_WATER, pastFarWater } from '../world/roots/far-water.ts';
+import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
 import { farShareAt } from '../world/roots/far-zone.ts';
-import { pastStream, RIFT_WATER } from '../world/roots/rift-water.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
 import type { FrameView, PassName } from './view.ts';
 
-export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] }, rift: { above: [24, 40], ashore: [30, 60] } } as const;
+export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] }, rift: { above: [24, 40], ashore: [30, 60], besideBrook: [6, 14] } } as const;
 
 export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'giants', 'boats', 'mountain works', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
@@ -50,11 +49,15 @@ export function volunaMirror([x, y, z]: Spot): MirrorLevel {
 }
 
 export function riftMirror([x, y, z]: Spot): MirrorLevel {
-  const isFar = farShareAt([x, y, z]) > 0;
-  const { level } = isFar ? FAR_WATER : RIFT_WATER;
+  const course = y < (CAVE_RIVER.plan.still.level + RIFT_RIVER.plan.still.level) / 2 || farShareAt([x, y, z]) > 0 ? CAVE_RIVER : RIFT_RIVER;
+  const { plan: { still } } = course;
+  const { above: heights, ashore, besideBrook } = MIRROR_SEEN.rift;
+  const brook = course.isLaid() ? course.waterAt(x, z) : undefined;
+  const isByBrook = brook !== undefined && brook.toBank < still.past(x, z);
+  const level = isByBrook ? brook.level : still.level;
+  const near = isByBrook ? 1 - smoothstep(...besideBrook, brook.toBank) : 1 - smoothstep(...ashore, still.past(x, z));
   const above = y - level;
-  const { above: heights, ashore } = MIRROR_SEEN.rift;
-  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * (1 - smoothstep(...ashore, (isFar ? pastFarWater : pastStream)(x, z))), radius: ROOT_SPACE.radius + level };
+  return { share: above <= 0 ? 0 : (1 - smoothstep(...heights, above)) * near, radius: ROOT_SPACE.radius + level };
 }
 
 export const timesFartherIn = ({ mirror }: Partial<Pick<FrameView, 'mirror'>>): number => (mirror?.isMirrored ? 1 / SALT_MIRROR.share : 1);

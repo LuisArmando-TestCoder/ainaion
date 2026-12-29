@@ -50,7 +50,7 @@ fn aboveTheWater(pixel: vec2i, p: vec3f, toward: vec3f, sun: vec3f, sway: vec2f)
 fn undersideOfTheSea(pixel: vec2i, p: vec3f, direction: vec3f, metres: f32, deep: vec3f, sun: vec3f) -> vec3f {
   let up = normalize(p);
   let footprint = metres * 2.0 / (frame.screen.y * max(dot(direction, up), 0.05));
-  let slope = (waveSlope(p, up, frame.camera.w, footprint) + rippleWave(p, up).slope) * ${f(UNDERWATER.waves)};
+  let slope = (waveSlope(p, up, frame.camera.w, footprint) + rippleWave(p, up, vec3f(0.0)).slope) * ${f(UNDERWATER.waves)};
   let n = normalize(up - slope);
   let facing = select(-n, n, dot(direction, n) > 0.0);
   let hit = tracedScene(p, reflect(direction, facing));

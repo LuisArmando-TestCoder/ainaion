@@ -5,6 +5,11 @@ import { diceOf } from '../sanctuary-plan.ts';
 
 export const ANTS = { troop: 14, rounds: 16, scentPower: 1, easePower: 2.4, fades: 0.3, firstScent: 1, marks: 3, homing: 5, longest: 6, stride: 128 } as const;
 
+export interface Troop {
+  readonly troop: number;
+  readonly rounds: number;
+}
+
 export interface AntGround {
   readonly places: number;
   readonly beside: (place: number) => readonly number[];
@@ -39,7 +44,7 @@ function* costsToGoal({ places, beside, cost, goals }: AntGround): Patient<reado
   return least;
 }
 
-export function* antsFindPatiently(ground: AntGround, from: number, seed: number): Patient<AntWay | undefined> {
+export function* antsFindPatiently(ground: AntGround, from: number, seed: number, { troop: ants, rounds }: Troop = ANTS): Patient<AntWay | undefined> {
   const { places, beside, cost, goals } = ground;
   const toGoal = yield* costsToGoal(ground);
   if (toGoal[from] === Infinity) return undefined;
@@ -78,9 +83,9 @@ export function* antsFindPatiently(ground: AntGround, from: number, seed: number
   };
 
   let best: AntWay | undefined;
-  for (let round = 0; round < ANTS.rounds; round++) {
+  for (let round = 0; round < rounds; round++) {
     const troop: (AntWay | undefined)[] = [];
-    for (let ant = 0; ant < ANTS.troop; ant++) {
+    for (let ant = 0; ant < ants; ant++) {
       troop.push(walked());
       yield;
     }

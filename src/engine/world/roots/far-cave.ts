@@ -3,7 +3,7 @@ import { smoothstep } from '../../math/smoothstep.ts';
 import type { Carver } from '../density/density-field.ts';
 import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { levelled, type Pillar, pillarsOf, type RockBeds, type TeethPlan, teethOf, unevenRock } from './cave-stone.ts';
-import { farBed } from './far-water.ts';
+import { underCaveRiver } from './cave-rivers.ts';
 import { courseThrough, type Course } from './far-course.ts';
 import { plainAt } from './gorge.ts';
 import type { Spot } from './root-plan.ts';
@@ -74,11 +74,11 @@ export const FAR_CAVE = {
     { at: [16, -8], tall: 15, girth: 5 },
     { at: [-146, -300], tall: 26, girth: 7 },
     { at: [-268, -300], tall: 21, girth: 6.5 },
-    { at: [-366, 118], tall: 13, girth: 6.5 },
+    { at: [-329, 112], tall: 13, girth: 6.5 },
     { at: [-333, 158], tall: 16, girth: 6 },
     { at: [-372, 176], tall: 19, girth: 7 },
     { at: [-320, 214], tall: 15, girth: 6.5 },
-    { at: [-356, 246], tall: 17, girth: 6.5 },
+    { at: [-321, 250], tall: 17, girth: 6.5 },
     { at: [-326, 284], tall: 14, girth: 5.5 },
   ],
   blends: { rock: 3, halls: 9, stone: 2.5 },
@@ -125,21 +125,27 @@ function mountainAt(x: number, z: number): number {
 
 const isletAt = (x: number, z: number): number => F.islet.rises * (1 - smoothstep(F.islet.wide * 0.3, F.islet.wide, Math.hypot(x - F.islet.at[0], z - F.islet.at[1])));
 
-export const metresToFarTrail = (x: number, z: number): number => Math.min(...[ROUTE, ...TRAILS].map((course) => course.nearest(x, z)?.aside ?? Infinity));
-
-export function farFloor(x: number, z: number): number {
+export function farDryFloor(x: number, z: number): number {
   const { floor: { banks, uneven, unevenMetres }, trail, steps } = F;
   const here = ROUTE.nearest(x, z);
-  const [half, , level] = here ? here.marks : [1, 0, LOW];
-  const edge = Math.min(here ? here.aside / half! : Infinity, ...HALLS.map((hall) => outOf(hall, x, z)));
+  const level = here ? here.marks[2] : LOW;
+  const edge = openInFar(x, z);
   const inDoline = smoothstep(D.radius * 1.25, D.radius * 0.8, Math.hypot(x - D.at[0], z - D.at[1]));
-  const toTrail = metresToFarTrail(x, z);
-  const offTrail = smoothstep(trail.half, trail.half + trail.fades, toTrail);
+  const offTrail = smoothstep(trail.half, trail.half + trail.fades, toFarTrail(x, z));
   const bank = banks * smoothstep(0.5, 1.1, edge) ** 1.6 * (1 - inDoline);
   const rolls = uneven * gradientNoise3(x / unevenMetres, 0.5, z / unevenMetres, 739) * (0.3 + 1.2 * offTrail);
   const plain = mix(level!, D.foot, inDoline) + bank + rolls + mountainAt(x, z) + isletAt(x, z);
-  return farBed(plain + (levelled(plain, steps) - plain) * steps.share * offTrail, x, z);
+  return plain + (levelled(plain, steps) - plain) * steps.share * offTrail;
 }
+
+export const farFloor = (x: number, z: number): number => underCaveRiver(farDryFloor(x, z), x, z);
+
+export function openInFar(x: number, z: number): number {
+  const here = ROUTE.nearest(x, z);
+  return Math.min(here ? here.aside / here.marks[0]! : Infinity, ...HALLS.map((hall) => outOf(hall, x, z)));
+}
+
+export const toFarTrail = (x: number, z: number): number => Math.min(ROUTE.nearest(x, z)?.aside ?? Infinity, ...TRAILS.map((course) => course.nearest(x, z)?.aside ?? Infinity));
 
 function domeOver(x: number, z: number): number | undefined {
   const here = ROUTE.nearest(x, z);
@@ -159,7 +165,7 @@ const narrowAt = (x: number, z: number): number => {
 const byBoat = (x: number, z: number): number => 1 - smoothstep(...STONE_BOAT.calms, Math.hypot(x - STONE_BOAT.at[0], z - STONE_BOAT.at[1]));
 
 const airRoundTeeth = teethOf(F.teeth, (x, z) => (byBoat(x, z) > 0.2 ? undefined : domeOver(x, z)), narrowAt);
-const airRoundBoulders = pillarsOf(F.boulders, farFloor);
+const airRoundBoulders = pillarsOf(F.boulders, farDryFloor);
 
 const boatRoof = domeOver(...STONE_BOAT.at)!;
 

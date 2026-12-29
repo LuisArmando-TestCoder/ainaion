@@ -1,21 +1,36 @@
-/** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
-import type { PlanetPlan } from '../world/planet-recipe.ts';
+/** @central Draws the rowing boats, all from one shelf, in every scene that has water: the first planet, the land of the second one, and the halls under it. A scene brings its light and says which boats it holds. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
 import { farthestFrom } from '../mesh/measured.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
-import { seenBy } from '../world/in-view.ts';
+import { GORGE } from '../world/roots/gorge.ts';
+import type { RootSpace } from '../world/roots/root-space.ts';
+import { type SeesBall, seenBy } from '../world/in-view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { rowboatWgsl } from './shaders/rowboat.wgsl.ts';
 import type { FrameView } from './view.ts';
-import type { WorldResources } from './world-resources.ts';
 
-export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, plainFrom: 26, oarsWithin: 90, within: 260 } as const;
+export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, plainFrom: 26, oarsWithin: 90, within: 260, underRim: 22 } as const;
+
+export const isUnderStone = ({ localOf }: Pick<RootSpace, 'localOf'>, middle: Vec3): boolean => localOf(middle)[1] < GORGE.rim - ROWBOATS_SEEN.underRim;
 
 export interface RowboatPass {
+  readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>) => number;
+}
+
+export interface BoatScene {
+  readonly label: string;
+  readonly light: string;
+  readonly layout: GPUBindGroupLayout;
+  readonly group: GPUBindGroup;
+  readonly holds?: (middle: Vec3) => boolean;
+  readonly sees?: (view: Pick<FrameView, 'camera' | 'viewProjection'>) => SeesBall;
+}
+
+export interface RowboatShelf {
   readonly upload: (rows: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
+  readonly drawnIn: (scene: BoatScene) => RowboatPass;
 }
 
 interface Shelved {
@@ -24,7 +39,7 @@ interface Shelved {
   readonly count: number;
 }
 
-export function createRowboatPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): RowboatPass {
+export function createRowboatShelf(device: GPUDevice): RowboatShelf {
   const shelve = (label: string, mesh: SolidMesh): Shelved => {
     const vertices = device.createBuffer({ label, size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     const indices = device.createBuffer({ label, size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -38,22 +53,9 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, plan
   const hull = shelve('rowboat', whole);
   const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
   const oar = shelve('oar', oars);
-  const module = shaderOf(device, { label: 'rowboats', code: rowboatWgsl(plan) });
   const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });
-  const pipeline = renderPipeline(device, {
-    label: 'rowboats',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, rowsLayout] }),
-    vertex: {
-      module,
-      entryPoint: 'vertexMain',
-      buffers: [{ arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x2' }] }],
-    },
-    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
-  });
   let middles: readonly Vec3[] = [];
 
   return {
@@ -63,28 +65,45 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, plan
       middles = Array.from({ length: count }, (_, boat) => [rows[boat * stride + 4]!, rows[boat * stride + 5]!, rows[boat * stride + 6]!]);
       if (count > 0) device.queue.writeBuffer(placed, 0, rows as Float32Array<ArrayBuffer>, 0, count * stride);
     },
-    draw: (pass, view) => {
-      const sees = seenBy(view);
-      const shown = middles
-        .map((middle, boat) => ({ boat, middle, metres: distanceBetween(middle, view.camera) }))
-        .filter(({ middle, metres }) => metres < ROWBOATS_SEEN.within && sees(middle, reach));
-      if (shown.length === 0) return 0;
-      let points = 0;
-      const lay = ({ vertices, indices, count }: Shelved, copies: number, first: number): void => {
-        pass.setVertexBuffer(0, vertices);
-        pass.setIndexBuffer(indices, 'uint32');
-        pass.drawIndexed(count, copies, 0, 0, first);
-        points += count * copies;
-      };
-      pass.setPipeline(pipeline.now);
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, group);
-      shown.forEach(({ boat, metres }) => {
-        const first = boat * ROWBOATS_SEEN.rowsEach;
-        lay(metres < ROWBOATS_SEEN.plainFrom ? hull : plainHull, 1, first);
-        if (metres < ROWBOATS_SEEN.oarsWithin) lay(oar, 2, first + 1);
+    drawnIn: ({ label, light, layout, group: sceneGroup, holds = () => true, sees: seesFrom = seenBy }) => {
+      const module = shaderOf(device, { label, code: rowboatWgsl(light) });
+      const pipeline = renderPipeline(device, {
+        label,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, rowsLayout] }),
+        vertex: {
+          module,
+          entryPoint: 'vertexMain',
+          buffers: [{ arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x2' }] }],
+        },
+        fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
       });
-      return points / 3;
+      return {
+        draw: (pass, view) => {
+          const sees = seesFrom(view);
+          const shown = middles
+            .map((middle, boat) => ({ boat, middle, metres: distanceBetween(middle, view.camera) }))
+            .filter(({ middle, metres }) => metres < ROWBOATS_SEEN.within && holds(middle) && sees(middle, reach));
+          if (shown.length === 0) return 0;
+          let points = 0;
+          const lay = ({ vertices, indices, count }: Shelved, copies: number, first: number): void => {
+            pass.setVertexBuffer(0, vertices);
+            pass.setIndexBuffer(indices, 'uint32');
+            pass.drawIndexed(count, copies, 0, 0, first);
+            points += count * copies;
+          };
+          pass.setPipeline(pipeline.now);
+          pass.setBindGroup(0, sceneGroup);
+          pass.setBindGroup(1, group);
+          shown.forEach(({ boat, metres }) => {
+            const first = boat * ROWBOATS_SEEN.rowsEach;
+            lay(metres < ROWBOATS_SEEN.plainFrom ? hull : plainHull, 1, first);
+            if (metres < ROWBOATS_SEEN.oarsWithin) lay(oar, 2, first + 1);
+          });
+          return points / 3;
+        },
+      };
     },
   };
 }

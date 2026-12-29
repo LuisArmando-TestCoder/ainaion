@@ -8,7 +8,7 @@ import { FAR_CAVE, farFloor, ledgeAt, ledgeTurns, ROUTE, STONE_BOAT } from '../s
 import { hiddenFromFar } from '../src/engine/world/roots/far-sight.ts';
 import { SPARK_FLOATS, SPARK_KINDS, sowFarSparks } from '../src/engine/world/roots/far-sparks.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
-import { FAR_WATER, pastFarWater } from '../src/engine/world/roots/far-water.ts';
+import { CAVE_RIVER, FAR_LAKE } from '../src/engine/world/roots/cave-rivers.ts';
 import { farShareAt } from '../src/engine/world/roots/far-zone.ts';
 import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { crystals, LIGHT_TREE, lotuses } from '../src/engine/world/roots/light-tree.ts';
@@ -49,7 +49,8 @@ test('the ledge winds up the doline to the floor of the forest with air over it'
 
 test('no water in the far caves is deeper than one can wade', () => {
   for (const { at: [x, z] } of ROUTE.spots) for (const [aside, ahead] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]] as const) {
-    if (pastFarWater(x + aside, z + ahead) < 0) assert.ok(FAR_WATER.level - farFloor(x + aside, z + ahead) < WADES);
+    const water = CAVE_RIVER.waterAt(x + aside, z + ahead);
+    if (water && water.toBank < 0) assert.ok(water.level - farFloor(x + aside, z + ahead) < WADES, `too deep at ${(x + aside).toFixed(0)}, ${(z + ahead).toFixed(0)}`);
   }
 });
 
@@ -111,7 +112,7 @@ test('the glowworms hang in open air a hand under the rock, and are thickest in 
 
 test('lotuses float on water, crystals stand on the islet, and the temple stands on the mountain', () => {
   assert.ok(lotuses().length > 40);
-  for (const { at: [x, , z] } of lotuses()) assert.ok(farFloor(x, z) < FAR_WATER.level);
+  for (const { at: [x, , z] } of lotuses()) assert.ok(farFloor(x, z) < FAR_LAKE.level);
   for (const { foot: [x, y, z] } of crystals()) assert.ok(stone(x, y - 0.6, z) > 0, `a crystal over nothing at ${x}, ${y}, ${z}`);
   const { corners } = templeStones();
   const lowest = corners.reduce((least, metres, at) => (at % 3 === 1 ? Math.min(least, metres) : least), Infinity);

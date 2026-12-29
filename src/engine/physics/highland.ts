@@ -1,4 +1,4 @@
-/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
+/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Every river there is water to it: `flowAt` says how high it stands and how it runs, for its feet and for whatever floats. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type BridgeGround, NO_BRIDGES } from '../world/bridges/index.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
@@ -10,13 +10,16 @@ import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Solid } from '../world/voxel-volume.ts';
+import type { OpenWater, WaterCourse } from '../world/rivers/index.ts';
+import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
+import type { FloatingWater } from './floating.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import { solidIn } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
-export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -26,7 +29,7 @@ export interface Highland {
   readonly leave: () => void;
   readonly holds: (position: Vec3) => boolean;
   readonly isInside: () => boolean;
-  readonly withRoots: (land: Ground, standing?: () => Vec3) => Ground;
+  readonly withRoots: (land: Ground, standing?: () => Vec3, isThere?: (position: Vec3) => boolean) => Ground;
   readonly kept: (walker: WalkerState) => WalkerState;
   readonly sight: (open: Sight) => Sight;
   readonly foot: Vec3;
@@ -38,6 +41,11 @@ export interface Highland {
 }
 
 const ON_PLAIN = 1;
+
+interface Flowing {
+  readonly level: number;
+  readonly runs: Vec3;
+}
 
 function riftTopAt(x: number, z: number): number {
   const { startsAt, headroom, step, halvings, top } = HIGHLAND.outcrop;
@@ -61,7 +69,7 @@ function riftTopAt(x: number, z: number): number {
   return -Infinity;
 }
 
-export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER]): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const { near, underfoot, tall, falls, lookStep, roofedStep, edge, wall } = HIGHLAND;
@@ -148,6 +156,28 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     return isOnPlain(y) && filmDeepAt(x, z) > 0 ? radius + FAR_PLAIN : -Infinity;
   };
   const isOnBuilt = (direction: Vec3): boolean => bridges.topUnder(direction, length(here), underfoot) > landAt(direction, here).radius;
+  const flowingAt = (standing: Vec3): FloatingWater | undefined => {
+    const local = space.localOf(standing);
+    const flows = [...courses.flatMap((course): Flowing[] => (course.isLaid() ? flowIn(course, local) : [])), ...surfaceFlow(standing)];
+    const nearest = flows.reduce<Flowing | undefined>((best, flow) => (best === undefined || Math.abs(flow.level - local[1]) < Math.abs(best.level - local[1]) ? flow : best), undefined);
+    return nearest && { radius: radius + nearest.level, runs: nearest.runs };
+  };
+  const flowIn = (course: WaterCourse, [x, , z]: Vec3): Flowing[] => {
+    const water = course.waterAt(x, z);
+    if (!water || water.toBank > course.plan.banks.shelf) return [];
+    const { along: [ahead, aside], speed, level } = water;
+    return [{ level, runs: add(scale(space.across, ahead * speed), scale(space.inward, aside * speed)) }];
+  };
+  const surfaceFlow = (standing: Vec3): readonly Flowing[] => {
+    const water = openWater?.(normalize(standing));
+    return water ? [{ level: water.radius - radius, runs: water.runs }] : [];
+  };
+  const waterOver = (standing: Vec3): number => {
+    const film = filmOver(standing);
+    const water = flowingAt(standing);
+    const isHere = water !== undefined && Math.abs(water.radius - length(standing)) < HIGHLAND.wadesWithin;
+    return isHere ? Math.max(film, water.radius) : film;
+  };
   const isOnSalt = (direction: Vec3): boolean => {
     const [x, , z] = space.localOf(scale(normalize(direction), radius));
     return isOnPlain(length(here) - radius) && saltShare(x, z) > 0.5;
@@ -175,13 +205,13 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     },
     holds: space.holds,
     isInside: () => isInside,
-    withRoots: (land, standing) => {
-      const isHere = (): boolean => (standing ? space.holds(standing()) : isInside);
+    withRoots: (land, standing, isThere = space.holds) => {
+      const isHere = (): boolean => (standing ? isThere(standing()) : isInside);
       const isSolidOutside = solidIn({ under: (direction) => ({ radius: landUnder(direction, land.under(direction).radius) }) });
       return {
         ...land,
         get sea() {
-          return isHere() ? filmOver(standing?.() ?? here) : (land.sea ?? -Infinity);
+          return isHere() ? waterOver(standing?.() ?? here) : (land.sea ?? -Infinity);
         },
         under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
         pullAt: (position) => (isHere() ? weightAt(VOLUNA_MASS, length(position)) : gravityOf(land, position)),
@@ -189,6 +219,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
           const { along } = space.chord.spotOf(position);
           return isHere() && space.chord.isAir(add(position, normalize(position))) && along > CHORD.begins ? { share: space.chord.slickAt(along), swiftest: space.chord.swiftestAt(along) } : land.slickAt?.(position);
         },
+        flowAt: (position) => (isThere(position) ? flowingAt(position) : land.flowAt?.(position)),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         kindAt: (direction) => {
@@ -270,7 +301,7 @@ export function withHighland(caverns: Caverns, highland: Highland, keptOutside: 
     holds: (position) => caverns.holds(position) || highland.holds(position),
     holdsRock: highland.holdsRock,
     isBeneath: () => caverns.isBeneath() || highland.isInside(),
-    withCaves: (land, standing) => caverns.withCaves(highland.withRoots(land, standing), standing),
+    withCaves: (land, standing, isThere) => caverns.withCaves(highland.withRoots(land, standing, isThere), standing),
     kept: (walker) => {
       const kept = highland.kept(caverns.kept?.(walker) ?? walker);
       return highland.isInside() ? keptOutside(kept) : kept;

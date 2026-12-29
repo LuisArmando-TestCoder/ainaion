@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { planetGround } from '../src/engine/physics/simulation.ts';
+import { stillWorld } from '../src/engine/physics/floating.ts';
 import { mooredBoat, NO_LOAD, stepBoat, type BoatState } from '../src/engine/physics/rowboat.ts';
 import { NO_ROWING } from '../src/engine/physics/boating.ts';
 import { createWalker, stepWalker, type Ground } from '../src/engine/physics/walker.ts';
@@ -83,7 +84,7 @@ test('a boat that drifts at a post from any side never runs over it', () => {
     let boat: BoatState = { ...mooredBoat({ up, bow: isBroadside ? normalize(tangentPart(side, up)) : way }), velocity: scale(way, 3) };
     let hasTouched = false;
     for (let step = 0; step < 10 / STEP; step++) {
-      boat = stepBoat(boat, { commands: NO_ROWING, swing: 0, isManned: false, load: NO_LOAD, shove: 0, wind: [0, 0, 0], seconds: step * STEP }, lake, solid.keptClear, STEP).boat;
+      boat = stepBoat(boat, { commands: NO_ROWING, swing: 0, isManned: false, load: NO_LOAD, shove: 0, wind: [0, 0, 0], seconds: step * STEP }, stillWorld(lake), solid.keptClear, STEP).boat;
       hasTouched ||= boat.touching;
       const from = scale(sub(direction, boat.up), PLANET.radius);
       const [along, beside] = [Math.abs(dot(from, boat.bow)), length(tangentPart(tangentPart(from, boat.up), boat.bow))];

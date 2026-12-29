@@ -52,8 +52,6 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
       return { first: start + from, count: held.length - 1, middle, reach: within + Math.max(...held.map((point) => Math.hypot(point[0] - middle[0], point[1] - middle[1]) + widest(point))) };
     });
   });
-  const takenOff = (point: LinePoint): number => (off === undefined ? 0 : point[off]);
-
   const weightOf = (metres: number, long: number): number => (long * Math.max(0, 1 - metres / within) ** 2) / Math.max(metres, LINE_INDEX.closest) ** 3;
 
   const cells = new Map<number, readonly Bundle[]>();
@@ -69,7 +67,7 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
   };
 
   const near = (x: number, z: number): NearLine | undefined => {
-    let best: Omit<NearLine, 'means'> | undefined;
+    let [nearest, piece, along] = [Infinity, -1, 0];
     let [whole, one, other] = [0, 0, 0];
     for (const { first, count, middle, reach } of bundlesAround(x, z)) {
       if ((x - middle[0]) ** 2 + (z - middle[1]) ** 2 > reach * reach) continue;
@@ -78,16 +76,24 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
         const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
         const long = Math.max(dx * dx + dz * dz, 1e-9);
         const share = Math.max(0, Math.min(1, ((x - from[0]) * dx + (z - from[1]) * dz) / long));
-        const at = from.map((value, field) => value + (to[field]! - value) * share) as unknown as LinePoint;
-        const metres = Math.hypot(x - at[0], z - at[1]) - takenOff(at);
-        const weight = weightOf(metres, Math.sqrt(long));
+        const blended = (field: number): number => from[field]! + (to[field]! - from[field]!) * share;
+        const metres = Math.hypot(x - from[0] - dx * share, z - from[1] - dz * share) - (off === undefined ? 0 : blended(off));
+        const weight = metres < within ? weightOf(metres, Math.sqrt(long)) : 0;
         whole += weight;
-        one += weight * at[means[0]];
-        other += weight * at[means[1]];
-        if (!best || metres < best.metres) best = { metres, at, along: [dx / Math.sqrt(long), dz / Math.sqrt(long)] };
+        one += weight * blended(means[0]);
+        other += weight * blended(means[1]);
+        if (metres < nearest) [nearest, piece, along] = [metres, index, share];
       }
     }
-    return best && best.metres < within ? { ...best, means: [one / whole, other / whole] } : undefined;
+    if (nearest >= within) return undefined;
+    const [from, to] = [points[piece]!, points[piece + 1]!];
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    return {
+      metres: nearest,
+      at: from.map((value, field) => value + (to[field]! - value) * along) as unknown as LinePoint,
+      along: [(to[0] - from[0]) / long, (to[1] - from[1]) / long],
+      means: [one / whole, other / whole],
+    };
   };
 
   const circleRow = ({ first, count, middle, reach }: Bundle): readonly number[] => [...middle, reach, first + count / PACKED];

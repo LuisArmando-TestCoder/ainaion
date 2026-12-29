@@ -42,7 +42,7 @@ export interface Caverns {
   readonly isBeneath: () => boolean;
   readonly dripped: (being: Vec3, seconds: number) => readonly Drip[];
   readonly falling: (sinceStep: number) => FallingDrops | undefined;
-  readonly withCaves: (land: Ground, standing?: () => Vec3) => Ground;
+  readonly withCaves: (land: Ground, standing?: () => Vec3, isThere?: (position: Vec3) => boolean) => Ground;
   readonly halls: Halls;
   readonly sight: (open: Sight) => Sight;
   readonly placeAt: (at: readonly [x: number, z: number]) => Vec3 | undefined;

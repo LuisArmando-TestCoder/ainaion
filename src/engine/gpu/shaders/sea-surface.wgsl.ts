@@ -70,12 +70,12 @@ fn skyAt(pixel: vec2i, limit: f32) -> Sky {
 
 `;
 
-export const RINGS_WGSL = `
+export const ringsWgsl = (binding = 8): string => `
 struct Ripple {
   place: vec4f,
   force: vec4f,
 }
-@group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
+@group(0) @binding(${binding}) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 const DRY_MARK_ABOVE = ${f((1 + DRY_MARK) / 2)};
 const RIPPLE_SPEED = ${RIPPLE.metresPerSecond.toFixed(3)};
 const RIPPLE_HEIGHT = 0.0035;
@@ -102,14 +102,14 @@ fn hullWave(ripple: Ripple, distance: f32) -> vec2f {
   return vec2f(k * sin(phase), cos(phase)) * rise;
 }
 
-fn rippleWave(p: vec3f, up: vec3f) -> RippleWave {
+fn rippleWave(p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
   var wave = RippleWave(vec3f(0.0), 0.0);
   let count = i32(frame.screen.w);
   for (var i = 0; i < min(count, ${RIPPLE_SLOTS}); i++) {
     let ripple = ripples[i];
     let size = ripple.force.y;
     let age = ripple.place.w / sqrt(size);
-    let outward = (p - ripple.place.xyz) / size;
+    let outward = (p - ripple.place.xyz - current * ripple.place.w) / size;
     let across = outward - up * dot(outward, up);
     let distance = max(length(across), 1e-3);
     if (ripple.force.z > 0.5) {

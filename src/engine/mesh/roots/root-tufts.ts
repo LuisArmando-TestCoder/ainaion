@@ -12,8 +12,7 @@ import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { flowersAmong } from '../../world/root-flowers.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import { isBareInTemple } from '../../world/roots/far-temple.ts';
-import { isUnderFarWater } from '../../world/roots/far-water.ts';
-import { isUnderWater } from '../../world/roots/rift-water.ts';
+import { CAVE_RIVER, isUnder, LAKE_BERTH, lakeBerthAt, lakeBerthOut, RIFT_RIVER } from '../../world/roots/cave-rivers.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
@@ -34,6 +33,9 @@ export interface LawnTile {
   readonly count: number;
 }
 
+const BERTH = lakeBerthAt(lakeBerthOut());
+const isUnderBoat = ([x, y, z]: Spot): boolean => Math.abs(y - CAVE_RIVER.plan.still.level) < LAKE_BERTH.bare && Math.hypot(x - BERTH[0], z - BERTH[1]) < LAKE_BERTH.bare;
+
 export function lawnUnder({ corners, triangles, levelAt, rooms, clue, grassUntil }: Lawn, at: number): number {
   const [a, b, c] = [triangles[at]!, triangles[at + 1]!, triangles[at + 2]!];
   if (a >= grassUntil) return 0;
@@ -41,7 +43,7 @@ export function lawnUnder({ corners, triangles, levelAt, rooms, clue, grassUntil
   if (level < ROOT_TUFTS.levelFrom) return 0;
   const spot: Spot = [corners[a * 3]!, corners[a * 3 + 1]!, corners[a * 3 + 2]!];
   if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return 0;
-  if (isUnderWater(spot) || isUnderFarWater(spot)) return 0;
+  if (isUnder(RIFT_RIVER, spot) || isUnder(CAVE_RIVER, spot) || isUnderBoat(spot)) return 0;
   if (roomHolding(rooms, spot, ROOT_TUFTS.keepsFromRooms) || (spot[1] > GORGE.rim - GORGE.lip && saltInland(spot[0], spot[2]) <= 0)) return 0;
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }

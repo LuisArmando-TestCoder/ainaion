@@ -17,7 +17,7 @@ import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.t
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { SKIN_YIELDS, skinYields } from '../src/engine/mesh/roots/skin-yields.ts';
 import { HOTEL } from '../src/engine/world/hotel/index.ts';
-import { farFloor, metresToFarTrail } from '../src/engine/world/roots/far-cave.ts';
+import { farFloor, toFarTrail } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { collisionsIn } from '../src/engine/world/placement-rules.ts';
 import { RIFT_FLOOR } from '../src/engine/world/roots/rift-floor.ts';
@@ -123,7 +123,7 @@ test('rocks and ferns lie on the floor of the hall, never on its trails and neve
   assert.ok(rocks.corners.length > 0);
   for (let at = 0; at < rocks.corners.length; at += 3) {
     const [x, y, z] = [rocks.corners[at]!, rocks.corners[at + 1]!, rocks.corners[at + 2]!];
-    assert.ok(metresToFarTrail(x, z) > 1, `a rock lies on the trail at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.ok(toFarTrail(x, z) > 1, `a rock lies on the trail at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     assert.ok(Math.abs(y - farFloor(x, z)) < CAVE_BOULDERS.sizes[1] * 3);
   }
   const { rows, runs } = withCavePlants({ rows: new Float32Array(0), runs: [], trunks: new Float32Array(0) }, strewn);

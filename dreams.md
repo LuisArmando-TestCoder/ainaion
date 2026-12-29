@@ -38,6 +38,14 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Two trees stood 12 cm too close after the wood moved to the shared rules.** A tree of planet 1 calls its stretch `wide`, and the rules read `wide` as the width it has grown to. Hand the rules only what they ask for, and compare the whole wood before and after, not one place. Check: `tests/forest.test.ts`.
 - **The fireplace of the hotel reached into the way of a door, and one walked through its pillars.** Furniture was placed by eye, and only sawn blocks were solid. Give every piece the place it takes up and the body one meets. Check: `no two pieces of furniture stand in one another` and the three tests after it in `tests/hotel.test.ts`.
 - **The fire of the hotel went out when its fireplace was moved.** The shader held the old place of the hearth as a bare number. Whatever two files must agree on is one setting that both read. No check yet.
+- **Rivers began nowhere.** The cave river and the stream of the rift were drawn by hand as lists of points, at one flat level. Direct water, never place it: name the springs, the shut ground and the still water at the end, and let `world/rivers` find the way. Check: `rivers` in the lint rule `ainaion/one-technique`, and `tests/rift-water.test.ts`.
+- **A river crossed the climb trail with a fall of five metres.** The rule that keeps rivers off the trail was behind a test for another hall and never ran there. Check: `tests/far-cave.test.ts` walks the whole way.
+- **A river came out of the ground at its full width.** Water wells up as a thread and gathers. Check: `tests/river-berths.test.ts`.
+- **The first stretch of a river began with a cut edge.** Its points have to thin out at the head as they do at the mouth. Check: `tests/river-berths.test.ts`.
+- **The rivers of the other planet were taken to lie 167 m under their beds.** Their levels count from the radius of their own planet, and the ground added another radius, so whoever waded there stayed dry. Tests with a made-up river all passed. Ask `openWaterOf` for a radius, never add one to a level. Check: `tests/river-berths.test.ts` wades and pushes a boat in a real river.
+- **Rings were reckoned round the legs in a river and nobody could see them.** The mirror of the banks was calmed as a whole, rings with it. Calm only the current. A test counts the rings (`tests/rowing.test.ts`), but only a picture shows whether the eye finds them: `node scripts/shoot-roots.mjs <folder> wade0`.
+- **The edge of a cave stream was a zigzag.** Its shore was the line where two coarse nets of triangles crossed. Cut the bed wider and deeper than the water (`shelf`, `spare`) and let the shader end the water in a soft line.
+- **Two boats' worth of physics.** Whatever floats asks `physics/floating.ts` for the height and the current of the water. A drifting boat asks a few times a step and a resting one never. Check: `tests/rowing.test.ts`.
 
 ## Bodies and how they move
 

@@ -142,7 +142,7 @@ test('the water of a river is drawn as whole pieces, and falling water has falle
 
 test('a river is heard from the nearest water and from both sides of it, and not from far away', () => {
   const { rivers, shape } = VOLUNA_OF_THE_WORLD;
-  const ears = listenToRivers(rivers!, WORLD_SEED);
+  const ears = listenToRivers([rivers!.running(WORLD_SEED)]);
   const point = rivers!.netOf(WORLD_SEED).lines[0]![40]!;
   const beside = scale(directionIn(rivers!.country, point.at), shape.radius + point.level + 2);
   const heard = ears(beside);

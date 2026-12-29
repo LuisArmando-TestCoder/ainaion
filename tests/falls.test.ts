@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fallsWithinHearing, FALLS_HEARD } from '../src/app/audio/fall-voices.ts';
+import { fallsWithinHearing, FALLS_HEARD, hearingOf } from '../src/app/audio/fall-voices.ts';
 import { FALL_MIST, fallMistWgsl, mistScaleOf } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { add, distanceBetween, normalize, scale } from '../src/engine/math/index.ts';
 import { buildPlanet, createWoods, FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -76,9 +76,10 @@ test('only the nearest falls are heard, and one that sounds is kept a little lon
   const far = (metres: number) => add(first!.foot, scale(normalize(first!.foot), metres));
   assert.ok(fallsWithinHearing(falls, first!.foot, () => false).length <= FALLS_HEARD.atOnce);
   assert.equal(fallsWithinHearing(falls, first!.foot, () => false)[0], first);
-  const between = (FALLS_HEARD.within + FALLS_HEARD.leftAt) / 2;
+  const between = hearingOf(first!) * (1 + FALLS_HEARD.leftAt) / 2;
   assert.equal(fallsWithinHearing([first!], far(between), () => false).length, 0);
   assert.equal(fallsWithinHearing([first!], far(between), () => true).length, 1);
+  assert.ok(hearingOf({ half: 1.2, drop: 3 }) < 130, 'a small fall in a cave is heard on the plateau above it');
 });
 
 test('what grows beside the falls is worked out in steps so short that no picture waits for them', () => {

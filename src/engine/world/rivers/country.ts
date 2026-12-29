@@ -2,13 +2,17 @@
 import { add, dot, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import type { Flat } from '../woodland/stream.ts';
 
-export interface Country {
+export interface NetPlan {
+  readonly half: number;
+  readonly step: number;
+  readonly middle?: Flat;
+}
+
+export interface Country extends NetPlan {
   readonly up: Vec3;
   readonly ahead: Vec3;
   readonly aside: Vec3;
   readonly radius: number;
-  readonly half: number;
-  readonly step: number;
 }
 
 export interface Net {
@@ -41,14 +45,14 @@ fn ${called}(direction: vec3f) -> vec2f {
 }
 `;
 
-export function netOver({ half, step }: Country): Net {
+export function netOver({ half, step, middle: [midX, midZ] = [0, 0] }: NetPlan): Net {
   const side = Math.floor((2 * half) / step) + 1;
   const onNet = (value: number): number => Math.max(0, Math.min(side - 1, Math.round((value + half) / step)));
   return {
     side,
     places: side * side,
-    flatOf: (place) => [(place % side) * step - half, Math.floor(place / side) * step - half],
-    placeAt: ([x, z]) => onNet(z) * side + onNet(x),
+    flatOf: (place) => [(place % side) * step - half + midX, Math.floor(place / side) * step - half + midZ],
+    placeAt: ([x, z]) => onNet(z - midZ) * side + onNet(x - midX),
     beside: (place) => {
       const [column, row] = [place % side, Math.floor(place / side)];
       return AROUND.map(([i, j]) => [column + i, row + j] as const).filter(([i, j]) => i >= 0 && j >= 0 && i < side && j < side).map(([i, j]) => j * side + i);
