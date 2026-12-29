@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { withFinerJoints } from './finer-joints.mjs';
 
 const TARGET_TRIANGLES = 24000;
 const INFLUENCES = 4;
@@ -11,7 +12,7 @@ const SMOOTHING_PASSES = 6;
 
 const BODIES = {
   male: { stature: 1.72, landmarksPath: 'assets/figure-landmarks.json', outPath: 'assets/figure.bin', rigPath: 'src/engine/body/figure-rig.ts', restName: 'FIGURE_REST' },
-  female: { stature: 1.62, landmarksPath: 'assets/figure-female-landmarks.json', outPath: 'assets/figure-female.bin', rigPath: 'src/engine/body/female-rig.ts', restName: 'FEMALE_REST', handsName: 'FEMALE_HANDS' },
+  female: { stature: 1.62, landmarksPath: 'assets/figure-female-landmarks.json', outPath: 'assets/figure-female.bin', rigPath: 'src/engine/body/female-rig.ts', restName: 'FEMALE_REST', handsName: 'FEMALE_HANDS', hasCoarseJoints: true },
 };
 const [glbPath, bodyName] = process.argv.slice(2);
 const target = BODIES[bodyName];
@@ -252,29 +253,26 @@ const used = new Int32Array(uniqueCount);
 for (let old = 0; old < vertexCount; old++) if (remap[old] !== 0xffffffff) used[remap[old]] = old;
 
 const color = sampler(model.baseColor);
-const positions = new Float32Array(uniqueCount * 3);
-const attributes = new Uint8Array(uniqueCount * 12);
-const raw = [];
-for (let v = 0; v < uniqueCount; v++) {
-  const old = used[v];
-  const point = toBody(evened(old), size, middle);
-  positions.set(point, v * 3);
-  raw.push(model.skin ? authoredWeights(model.skin, old, point, joints) : rawWeights(point, joints));
-}
-const welded = weldedIds(positions, uniqueCount);
+const points = Array.from(used, (old) => toBody(evened(old), size, middle));
+const raw = points.map((point, v) => (model.skin ? authoredWeights(model.skin, used[v], point, joints) : rawWeights(point, joints)));
+const welded = weldedIds(points.flat(), uniqueCount);
 const smoothed = diffuse(raw, neighbours(simplified, uniqueCount, welded));
-for (let v = 0; v < uniqueCount; v++) {
-  const old = used[v];
-  const rgb = color(model.uvs[old * 2], model.uvs[old * 2 + 1]);
-  const { bones, weights } = strongest(smoothed[welded[v]]);
-  attributes.set([...rgb, 255, ...bones, ...weights], v * 12);
-}
+const coarse = {
+  vertices: points.map((point, v) => ({ point, uv: [0, 1].map((k) => model.uvs[used[v] * 2 + k]), weights: smoothed[welded[v]] })),
+  triangles: Array.from({ length: simplified.length / 3 }, (_, t) => Array.from(simplified.subarray(t * 3, t * 3 + 3))),
+};
+const { vertices, triangles: skin } = target.hasCoarseJoints ? withFinerJoints(coarse, joints, TARGET_TRIANGLES) : coarse;
+const positions = Float32Array.from(vertices.flatMap(({ point }) => point));
+const attributes = Uint8Array.from(vertices.flatMap(({ uv, weights: shares }) => {
+  const { bones, weights } = strongest(shares);
+  return [...color(...uv), 255, ...bones, ...weights];
+}));
 
-const kept = model.skin ? Uint32Array.from(simplified) : withoutLimbBridges(simplified, (v) => BONES[attributes[v * 12 + 4]].child);
+const kept = model.skin ? Uint32Array.from(skin.flat()) : withoutLimbBridges(Uint32Array.from(skin.flat()), (v) => BONES[attributes[v * 12 + 4]].child);
 const triangles = kept.length / 3;
-const bridges = simplified.length / 3 - triangles;
-const header = new Uint32Array([uniqueCount, kept.length]);
-const indices = uniqueCount < 65536 ? Uint16Array.from(kept) : kept;
+const bridges = skin.length - triangles;
+const header = new Uint32Array([vertices.length, kept.length]);
+const indices = vertices.length < 65536 ? Uint16Array.from(kept) : kept;
 const padding = new Uint8Array((4 - (indices.byteLength % 4)) % 4);
 await writeFile(target.outPath, Buffer.concat([header, positions, attributes, indices, padding].map((part) => Buffer.from(part.buffer, part.byteOffset, part.byteLength))));
 
@@ -286,4 +284,4 @@ const ownBones = `import type { BodyPose, Joint } from './anatomy.ts';\n\nexport
 const fingers = Object.entries(hands ?? {}).map(([finger, points]) => `  ${finger}: [${points.map((point) => written(toBody(point, size, middle))).join(', ')}],`).join('\n');
 const ownHands = `import type { BodyPose } from './anatomy.ts';\nimport type { HandRest } from './hand-rig.ts';\n\n${rest}\nexport const ${target.handsName}: HandRest = {\n${fingers}\n};\n`;
 await writeFile(target.rigPath, target.handsName ? ownHands : ownBones);
-console.log(`${vertexCount} vertices -> ${uniqueCount}, ${model.indices.length / 3} triangles -> ${triangles}, scale ${size.toFixed(3)}, ${bridges} limb-bridging triangles dropped, weights ${model.skin ? "from the model's skeleton" : 'from distance to bones'}`);
+console.log(`${vertexCount} vertices -> ${vertices.length}, ${model.indices.length / 3} triangles -> ${triangles}, scale ${size.toFixed(3)}, ${bridges} limb-bridging triangles dropped, weights ${model.skin ? "from the model's skeleton" : 'from distance to bones'}`);
