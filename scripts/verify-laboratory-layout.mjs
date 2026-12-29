@@ -1,4 +1,4 @@
-/** @central Fails when anything in the laboratory scrolls, is cut off, runs over something else or is too small to read or tap, on any slide of any page, at many window sizes. Everything that does not fit must have gone to a further slide by itself, and each slide must show its number. */
+/** @central Fails when anything in the laboratory but its gallery scrolls, is cut off, runs over something else or is too small to read or tap, on any slide of any page, at many window sizes. Everything that does not fit must have gone to a further slide by itself, and each slide must show its number. */
 import { createServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -45,7 +45,9 @@ const breaksOn = (name, slide, slides, least) => {
   const { top: ceiling, bottom: floor } = sheet.getBoundingClientRect();
   const isHere = ({ left, right }) => right > edge.left + 1 && left < edge.right - 1;
   const picker = sheet.querySelector('.picker');
-  const isPicked = (part, { left, right }) => {
+  const isPicked = (part, { left, right, top, bottom }) => {
+    const gallery = part.closest('.gallery')?.getBoundingClientRect();
+    if (gallery && (top < gallery.top || bottom > gallery.bottom)) return false;
     if (!picker?.contains(part)) return true;
     const track = picker.getBoundingClientRect();
     return right > track.left + 2 && left < track.right - 2;
@@ -65,7 +67,7 @@ const breaksOn = (name, slide, slides, least) => {
   };
   for (const each of lab.querySelectorAll('*')) {
     const { overflowX, overflowY } = getComputedStyle(each);
-    if (!each.matches('.slides') && [overflowX, overflowY].some((overflow) => overflow === 'auto' || overflow === 'scroll')) broken.add(`${each.className || each.tagName} can scroll`);
+    if (!each.matches('.slides, .gallery') && [overflowX, overflowY].some((overflow) => overflow === 'auto' || overflow === 'scroll')) broken.add(`${each.className || each.tagName} can scroll`);
   }
   if (Math.abs(room.getBoundingClientRect().left + slide * edge.width) > 1) broken.add('the slide does not stand still in the window');
   if (lab.querySelector('[data-part="count"]').textContent !== `${slide + 1} de ${slides}`) broken.add(`the number reads "${lab.querySelector('[data-part="count"]').textContent}"`);
@@ -86,11 +88,11 @@ const breaksOn = (name, slide, slides, least) => {
   });
   for (const drawing of sheet.querySelectorAll('.piece svg, .piece .picture, .strip .picture, .molecule-picture')) {
     const rect = drawing.getBoundingClientRect();
-    if (isHere(rect) && (rect.left < edge.left - 1 || rect.right > edge.right + 1 || rect.top < ceiling - 6 || rect.bottom > floor + 3)) broken.add('a drawing is cut off');
+    if (isHere(rect) && !drawing.closest('.gallery') && (rect.left < edge.left - 1 || rect.right > edge.right + 1 || rect.top < ceiling - 6 || rect.bottom > floor + 3)) broken.add('a drawing is cut off');
   }
   for (const entry of lab.querySelectorAll('[data-picture], [data-wire]')) {
     const picture = entry.querySelector(':scope > canvas.picture');
-    if (!entry.checkVisibility() || !isHere(entry.getBoundingClientRect())) continue;
+    if (!entry.checkVisibility() || !isHere(entry.getBoundingClientRect()) || !isPicked(entry, entry.getBoundingClientRect())) continue;
     const isDrawn = picture?.width && picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data.some((value) => value > 0);
     if (!isDrawn) broken.add(`"${entry.dataset.picture ?? entry.dataset.wire}" shows no picture`);
   }

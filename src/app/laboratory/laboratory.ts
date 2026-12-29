@@ -25,6 +25,7 @@ import {
   type Molecule,
   type Place,
 } from '../../engine/matter/index.ts';
+import { bindGallery } from '../gallery.ts';
 import { bindSlides, type Leaf, leafAt, slideAt, slidesIn } from '../slides.ts';
 import { bindAtomPicker, isPicking, pickerShape, pickerSlides } from './atom-picker.ts';
 import { BENCH, type Bench, createBench } from './bench.ts';
@@ -249,9 +250,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       const name = escaped(nameOf(kind));
       const steps = `<span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Minus ${name}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="Plus ${name}">+</button></span>`;
       const short = have < wanted ? `<span class="short">Le deposito ha ${have ? spokenMarkup(have) : 'nihil'}</span>` : '';
-      return `<div class="piece portion" data-lane="recipe" style="${paintsOf(kind)}"><div class="sign">${ballOf(kind)}<small>${name}</small></div>${steps}<div>${countMarkup(wanted)}${notationMarkup(wanted)}${short}</div></div>`;
+      return `<div class="piece portion" style="${paintsOf(kind)}"><div class="sign">${ballOf(kind)}<small>${name}</small></div>${steps}<div>${countMarkup(wanted)}${notationMarkup(wanted)}${short}</div></div>`;
     });
-    writeEach('portions', rows.length ? rows : [piece('Tocca un atomo in basso pro adder lo.', 'recipe')]);
+    writeEach('portions', rows.length ? rows : [piece('Tocca un atomo in basso pro adder lo.')]);
     write('step', spokenMarkup(10n ** BigInt(bench.power())));
     find<HTMLInputElement>('#lab-power').value = String(bench.power());
     lab.querySelectorAll<HTMLElement>('[data-join]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.join === 'whole') === bench.staysWhole())));
@@ -422,6 +423,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     write(count, `${within + 1} de ${of}`);
     write(progress, Array.from({ length: of }, (_, index) => `<i${index <= within ? ' data-passed' : ''}></i>`).join(''));
   };
+  bindGallery(part('recipe'), signal);
   const strip = part('strip');
   let atomSlides = 1;
   const picker = bindAtomPicker({ strip, track: part('picker'), isCalm, slides: () => atomSlides, turned: (leaf) => showLeaf('picked', 'picker-progress', leaf) }, signal);

@@ -1,4 +1,5 @@
-/** @central Lays one page of the laboratory out on slides, with nothing to scroll. Each page keeps a few things in a fixed place on its first slide, such as the molecule or the periodic table; every other piece flows around them and on to further slides. How much fits is decided by pour.ts from the real size of the window. */
+/** @central Lays one page of the laboratory out on slides, with nothing to scroll but a gallery, which stays on the first slide and takes the room left in its column. Each page keeps a few things in a fixed place on its first slide, such as the molecule or the periodic table; every other piece flows around them and on to further slides. How much fits is decided by pour.ts from the real size of the window. */
+import { reelTall } from '../gallery.ts';
 import type { PageName } from './page.ts';
 import { type Box, pour } from './pour.ts';
 
@@ -14,6 +15,7 @@ export const LEAVES = {
   lowGap: 8,
   pictureShare: 0.4,
   leastPicture: 132,
+  leastGallery: 150,
   tableWide: 560,
   tableTall: 400,
   tableRows: 9.7,
@@ -107,6 +109,8 @@ function tableSlide(sheet: HTMLElement, room: PageRoom): FirstSlide {
 
 const FIRST_SLIDES: Readonly<Record<PageName, (sheet: HTMLElement, room: PageRoom) => FirstSlide>> = { molecule: moleculeSlide, atoms: tableSlide, pairs: tableSlide, shelf: () => FLOWING, method: () => FLOWING };
 
+const isGallery = (element: HTMLElement): boolean => element.classList.contains('gallery');
+
 const placed = new WeakMap<HTMLElement, Map<string, string>>();
 
 function setOnce(element: HTMLElement, name: string, value: string): void {
@@ -119,13 +123,14 @@ function setOnce(element: HTMLElement, name: string, value: string): void {
 export function layPage(name: PageName, sheet: HTMLElement, room: PageRoom): number {
   setOnce(sheet, '--column', `${room.columnWide}px`);
   setOnce(sheet, '--room', `${room.tall}px`);
+  setOnce(sheet, '--reel-gap', `${room.gap}px`);
   const { fixed, boxes } = FIRST_SLIDES[name](sheet, room);
-  const flowing = `.piece${sheet.dataset.table === 'whole' ? ':not(.table *)' : ''}`;
+  const flowing = `.piece:not(.gallery *${sheet.dataset.table === 'whole' ? ', .table *' : ''})`;
   const flowed = [...sheet.querySelectorAll<HTMLElement>(flowing)];
   for (const element of flowed) if (element.style.zoom) element.style.zoom = '';
-  const talls = new Map(flowed.map((element) => [element, element.offsetHeight]));
+  const talls = new Map(flowed.map((element) => [element, isGallery(element) ? Math.min(reelTall(element), room.tall) : element.offsetHeight]));
   const pieces = flowed.filter((element) => talls.get(element)! > 0);
-  const { spots, slides } = pour(pieces.map((element) => ({ tall: Math.min(talls.get(element)!, room.tall), lane: element.dataset.lane })), { columns: room.columns, tall: room.tall, gap: room.gap, first: boxes });
+  const { spots, slides } = pour(pieces.map((element) => ({ tall: Math.min(talls.get(element)!, room.tall), least: isGallery(element) ? LEAVES.leastGallery : undefined, lane: element.dataset.lane })), { columns: room.columns, tall: room.tall, gap: room.gap, first: boxes });
   for (const { element, left, top, wide, tall } of fixed) {
     setOnce(element, 'left', `${left}px`);
     setOnce(element, 'top', `${top}px`);
@@ -133,11 +138,12 @@ export function layPage(name: PageName, sheet: HTMLElement, room: PageRoom): num
     if (tall !== undefined) setOnce(element, 'height', `${tall}px`);
   }
   pieces.forEach((element, index) => {
-    const { slide, column, top } = spots[index]!;
+    const { slide, column, top, tall } = spots[index]!;
     const shrink = Math.min(1, room.tall / talls.get(element)!);
     if (element.dataset.slide !== String(slide)) element.dataset.slide = String(slide);
     setOnce(element, 'left', `${(slide * room.wide + leftOf(room, column)) / shrink}px`);
     setOnce(element, 'top', `${top / shrink}px`);
+    if (isGallery(element)) setOnce(element, 'height', `${tall}px`);
     if (shrink < 1) element.style.zoom = String(shrink);
   });
   return slides;

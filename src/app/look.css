@@ -5,6 +5,11 @@ button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-
 button:focus-visible { outline: 1.5px solid #fff; outline-offset: 5px; }
 .slides { position: fixed; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; mask: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
 .slides::-webkit-scrollbar { display: none; }
+.gallery { --above: 0px; --below: 0px; overflow: hidden auto; scrollbar-width: none; overscroll-behavior-y: contain; mask: linear-gradient(transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent); }
+.gallery::-webkit-scrollbar { display: none; }
+.gallery[data-above] { --above: calc(3 * var(--fade)); }
+.gallery[data-below] { --below: calc(3 * var(--fade)); }
+.reel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--reel-gap, 16px); }
 .slide { flex: 0 0 100%; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 max(var(--fade), 2.4vw); scroll-snap-align: start; scroll-snap-stop: always; container-type: size; }
 .spread { --title: clamp(30px, min(19cqh, 13cqw), 190px); position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: min(3cqh, 26px); }
 .spread h1 { position: relative; margin: min(3cqh, 30px) 0 0; text-align: center; font-weight: 700; font-size: var(--title); line-height: 0.95; letter-spacing: -0.045em; }

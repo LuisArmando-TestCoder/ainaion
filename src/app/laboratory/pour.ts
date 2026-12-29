@@ -1,6 +1,7 @@
-/** @central Decides where every piece of a page goes when the page may not scroll. Pieces are poured in order into the free boxes of the first slide, and whatever does not fit goes on to as many further slides as it needs. Pure sums: leaves.ts measures the pieces and puts them in place. */
+/** @central Decides where every piece of a page goes when the page may not scroll. A piece with a `least` height, such as a gallery that scrolls inside itself, stays where that much is free and takes what room there is. Pieces are poured in order into the free boxes of the first slide, and whatever does not fit goes on to as many further slides as it needs. Pure sums: leaves.ts measures the pieces and puts them in place. */
 export interface Piece {
   readonly tall: number;
+  readonly least?: number | undefined;
   readonly lane?: string | undefined;
 }
 
@@ -22,6 +23,7 @@ export interface Spot {
   readonly slide: number;
   readonly column: number;
   readonly top: number;
+  readonly tall: number;
 }
 
 export interface Poured {
@@ -41,7 +43,7 @@ export function pour(pieces: readonly Piece[], { columns, tall, gap, first }: Ro
     if (box.lanes && piece.lane && !box.lanes.includes(piece.lane)) return false;
     const used = filled[index];
     if (used === undefined && index >= first.length) return true;
-    return (used === undefined ? 0 : used + gap) + piece.tall <= box.tall;
+    return (used === undefined ? 0 : used + gap) + Math.min(piece.tall, piece.least ?? piece.tall) <= box.tall;
   };
   const spots = pieces.map((piece): Spot => {
     let index = reached.get(piece.lane) ?? 0;
@@ -49,8 +51,10 @@ export function pour(pieces: readonly Piece[], { columns, tall, gap, first }: Ro
     if (index >= first.length) furthest = index;
     reached.set(piece.lane, index);
     const start = filled[index] === undefined ? 0 : filled[index] + gap;
-    filled[index] = start + piece.tall;
-    return { slide: slideOf(index), column: boxAt(index).column, top: boxAt(index).top + start };
+    const box = boxAt(index);
+    const shownTall = Math.min(piece.tall, box.tall - start);
+    filled[index] = start + shownTall;
+    return { slide: slideOf(index), column: box.column, top: box.top + start, tall: shownTall };
   });
   return { spots, slides: 1 + spots.reduce((most, { slide }) => Math.max(most, slide), 0) };
 }

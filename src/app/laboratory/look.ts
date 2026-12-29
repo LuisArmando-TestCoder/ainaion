@@ -1,4 +1,4 @@
-/** @central The look of the laboratory: the world's own menu, laid over the living world. White Lexend, large words for what can be done, small columns for what is known. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Nothing here may scroll: every piece has the width of one column, and leaves.ts puts it where it fits. */
+/** @central The look of the laboratory: the world's own menu, laid over the living world. White Lexend, large words for what can be done, small columns for what is known. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Nothing here may scroll but the gallery of the recipe: every piece has the width of one column, and leaves.ts puts it where it fits. */
 import { INKS } from './paint.ts';
 
 export const LOOK = `
@@ -51,6 +51,9 @@ button.sign[aria-pressed="true"] > small { font-weight: 700; text-decoration: un
 .sheet { position: absolute; inset: var(--top) auto var(--bottom) 0; width: 100vw; padding: 0 var(--edge); font-size: var(--read); line-height: 1.5; letter-spacing: 0; font-weight: 500; }
 .title { font-weight: 400; }
 .lab .piece { position: absolute; width: var(--column); padding: var(--pad); contain: layout style; }
+.lab .piece.gallery { padding: 0; }
+.lab .reel .piece { position: relative; width: auto; }
+[data-part="portions"] { display: contents; }
 .lab p.piece { text-align: center; }
 .piece:empty { display: none; }
 .lab .piece > :is(p, div) + :is(p, div) { margin-top: 0.5em; }

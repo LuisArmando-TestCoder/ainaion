@@ -1,8 +1,10 @@
-/** @central Nothing in the laboratory scrolls: whatever the pieces and the window, each piece lands whole inside a box, none lies over another, order is kept, and every slide has its number. */
+/** @central Nothing in the laboratory scrolls but the gallery of the recipe: whatever the pieces and the window, each piece lands whole inside a box, none lies over another, order is kept, and every slide has its number. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATOM_PICKER, pickerShape, pickerSlides } from '../src/app/laboratory/atom-picker.ts';
 import { roomFor } from '../src/app/laboratory/leaves.ts';
+import { hiddenEnds } from '../src/app/gallery.ts';
+import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { LOOK } from '../src/app/laboratory/look.ts';
 import { type Box, type Piece, pour, type Room, rowsOf } from '../src/app/laboratory/pour.ts';
 import { indexOfLeaf, leafAt, slidesIn } from '../src/app/slides.ts';
@@ -36,6 +38,28 @@ test('every piece lands whole on some slide, in its own lane, and none lies over
       assert.deepEqual(order, [...order].sort((a, b) => a - b), `seed ${seed}`);
     }
   }
+});
+
+test('a gallery stays beside the molecule, however many atoms it holds', () => {
+  const first = [{ column: 0, top: 0, tall: 500, lanes: ['made'] }, { column: 2, top: 0, tall: 500, lanes: ['recipe'] }];
+  for (const tall of [100, 500, 800]) {
+    const { spots, slides } = pour([{ tall: 200, lane: 'made' }, { tall, least: 150, lane: 'recipe' }], { columns: 3, tall: 800, gap: 16, first });
+    assert.deepEqual([spots[1], slides], [{ slide: 0, column: 2, top: 0, tall: Math.min(tall, 500) }, 1]);
+  }
+});
+
+test('a gallery with too little room left goes on whole to the next slide', () => {
+  const { spots } = pour([{ tall: 400 }, { tall: 700, least: 150 }], { columns: 1, tall: 800, gap: 16, first: [{ column: 0, top: 0, tall: 500 }] });
+  assert.deepEqual(spots[1], { slide: 1, column: 0, top: 0, tall: 700 });
+});
+
+test('a gallery says at which end more is waiting', () => {
+  assert.deepEqual([hiddenEnds(0, 500, 500), hiddenEnds(0, 500, 900), hiddenEnds(200, 500, 900), hiddenEnds(400, 500, 900)], [{ above: false, below: false }, { above: false, below: true }, { above: true, below: true }, { above: true, below: false }]);
+});
+
+test('the atoms of the recipe lie in the one gallery of the laboratory', () => {
+  assert.equal(LABORATORY.match(/class="gallery/g)?.length, 1);
+  assert.match(LABORATORY, /class="gallery[^>]*><div class="reel">\s*<div data-part="portions">/);
 });
 
 test('tiles fill rows that never grow wider than the row', () => {

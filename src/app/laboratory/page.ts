@@ -1,5 +1,6 @@
 /** @central The words and places of the laboratory page. Nothing here moves or decides; laboratory.ts fills it. */
 import { BONDING, type RockKind } from '../../engine/matter/index.ts';
+import { galleryMarkup } from '../gallery.ts';
 import { sign, type Sign, signs } from './sign.ts';
 import type { SignName } from './signs.ts';
 
@@ -21,14 +22,17 @@ const JOININGS: readonly Sign[] = [
 const ROCK_SIGNS = { stone: 'Petra', ice: 'Glacie', iron: 'Ferro' } as const satisfies Record<RockKind, string>;
 const ROCK_SIZES = { 1: '1 m', 10: '10 m', 100: '100 m', 1000: '1 km' } as const;
 
+const RECIPE = `
+<div data-part="portions"></div>
+<div class="piece dial">${sign({ picture: 'scoop', name: 'Un passo' })}<label for="lab-power">Adde <span data-part="step"></span></label><input id="lab-power" type="range" min="0" max="30" step="1"></div>
+<div class="piece" role="group" aria-label="Como le atomos se uni">${signs(JOININGS)}</div>
+<div class="piece dial" data-part="heat" hidden>${sign({ picture: 'heat', name: 'Calor' })}<label for="lab-heat">A <span data-part="degrees"></span></label><input id="lab-heat" type="range" min="-250" max="6000" step="25"></div>`;
+
 const MOLECULE_PAGE = `
 <div class="molecule-picture"><canvas id="molecule-view" aria-label="Le molecula in rotation. Trahe pro tornar lo."></canvas><div class="lab-warning" data-part="flat"></div></div>
 <div class="piece title" data-lane="made" data-part="name"></div>
 <div class="piece" data-lane="made">${signs(DEEDS)}</div>
-<div data-part="portions"></div>
-<div class="piece dial" data-lane="recipe">${sign({ picture: 'scoop', name: 'Un passo' })}<label for="lab-power">Adde <span data-part="step"></span></label><input id="lab-power" type="range" min="0" max="30" step="1"></div>
-<div class="piece" data-lane="recipe" role="group" aria-label="Como le atomos se uni">${signs(JOININGS)}</div>
-<div class="piece dial" data-lane="recipe" data-part="heat" hidden>${sign({ picture: 'heat', name: 'Calor' })}<label for="lab-heat">A <span data-part="degrees"></span></label><input id="lab-heat" type="range" min="-250" max="6000" step="25"></div>
+${galleryMarkup(RECIPE, 'data-lane="recipe" data-part="recipe" role="group" aria-label="Atomos del molecula"', 'piece')}
 <div data-part="result"></div>
 <p class="foot" data-part="says" role="status"></p>
 <div class="strip" data-part="strip" role="group" aria-label="Atomos in le deposito"><div class="slides picker" data-part="picker"></div><div class="count" data-part="picker-count"><button data-pick="-1" aria-label="Atomos precedente">‹</button><span data-part="picked" role="status"></span><button data-pick="1" aria-label="Plus atomos">›</button><div class="progress" data-part="picker-progress" aria-hidden="true"></div></div></div>`;
