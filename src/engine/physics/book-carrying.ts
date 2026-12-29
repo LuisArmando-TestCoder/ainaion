@@ -19,6 +19,7 @@ import type { Passage } from '../world/portal.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, IN_HANDS, pinchLie, readingPose, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
 import type { GliderRod } from './gliding.ts';
 import { leafOf, PAGE_TURNING, type PageTurn, turningHand, type Way } from './page-turning.ts';
+import { isDown } from './landing.ts';
 import { swimming, type WalkerState } from './walker.ts';
 
 const DEGREE = Math.PI / 180;
@@ -127,7 +128,7 @@ export function carryingTurns(body: Reached, speed: number): ArmTurns {
   return { ...held, ahead: held.ahead + turnsOf(body, CARRYING_SIDE).ahead * BOOK_CARRYING.swings };
 }
 
-const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll';
+const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || isDown(walker.landing);
 const canRead = (walker: WalkerState): boolean => walker.grounded && Math.abs(walker.speed) < BOOK_CARRYING.readsBelow;
 
 export function createBookCarrying(): BookCarrying {

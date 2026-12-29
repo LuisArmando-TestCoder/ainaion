@@ -1,6 +1,7 @@
 import { acrobatic, type Acrobatics } from '../anim/acrobatics.ts';
 import { clinging, type HoldMotion } from '../anim/hanging.ts';
 import { compressed, RELAXED, type JointSprings } from '../anim/joint-springs.ts';
+import { alighted } from '../anim/landings.ts';
 import { leapt } from '../anim/leaping.ts';
 import { slidden, SLIDING, slidingYaw, type SlideMotion } from '../anim/sliding.ts';
 import { swimPose } from '../anim/swim.ts';
@@ -10,6 +11,7 @@ import { blendedPose } from '../body/pose-blend.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { HANG, lastsFor, type Hold } from './hanging.ts';
+import { alightMotion } from './landing.ts';
 import { armsFreeIn, centreOf, leapMotion } from './leaping.ts';
 import { SLIDE } from './sliding.ts';
 import { PARKOUR } from './parkour.ts';
@@ -47,7 +49,7 @@ export const slidingHeadTurn = (walker: WalkerState, ground: Pick<Ground, 'pullA
 
 export function acrobaticsOf(walker: WalkerState): Acrobatics {
   const rising = Math.max(-1, Math.min(1, -walker.fallSpeed / PARKOUR.jump.speed));
-  const air = walker.leap.stage === 'none' ? walker.air * (1 - walker.swim) : 0;
+  const air = walker.leap.stage === 'none' && walker.landing === null ? walker.air * (1 - walker.swim) : 0;
   return { air, rising, feat: walker.feat, progress: walker.featProgress };
 }
 
@@ -71,7 +73,7 @@ export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UP
   const underFeet = walker.leap.stage === 'flying' ? groundInFlight(around) : around;
   const walking = blendedPose(targetPose(walker.phase, walker.speed, underFeet, lean, seconds), swimPose(walker.phase), walker.swim);
   const upright = leapt(walking, leapMotion(walker.leap), underFeet);
-  const sprung = compressed(upright, springs, { share: 1 - walker.swim, onFeet: 1 - walker.air, freeArms: armsFreeIn(walker.leap) });
+  const sprung = walker.landing ? alighted(upright, alightMotion(walker.landing, walker.leap.landsIn, centreOf(walker.leap)), underFeet, springs) : compressed(upright, springs, { share: 1 - walker.swim, onFeet: 1 - walker.air, freeArms: armsFreeIn(walker.leap) });
   const low = walker.slide > 0 ? blendedPose(sprung, slidden(slideMotion(walker, ground), underFeet), smoothstep(0, 1, walker.slide)) : sprung;
   const local = acrobatic(low, acrobaticsOf(walker));
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;

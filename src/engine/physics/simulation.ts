@@ -25,7 +25,9 @@ import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintFie
 import { createMonster, type DoorSpot, type Guest, lulled, risingAt, stepMonster, type Monster } from '../life/monster.ts';
 import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
-import { isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
+import { alightMotion, isDown, isRollingOver, isLandingCutShort, loadIn } from './landing.ts';
+import { createTouchdowns, type Struck, type Touchdown } from './touchdowns.ts';
+import { centreOf, isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from './noises.ts';
 import type { Trodden } from './trodden.ts';
@@ -60,6 +62,7 @@ import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { isAtEase } from '../anim/dodging.ts';
 import { gaitWeight } from '../anim/gait.ts';
 import { handsInMotion, HANDS_IN_MOTION } from '../anim/hands.ts';
+import { handsAlighting } from '../anim/landings.ts';
 import { RELAXED, stepJointSprings, type JointSprings } from '../anim/joint-springs.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
@@ -102,6 +105,7 @@ export interface Simulation {
   readonly overSteps: () => number;
   readonly impacts: () => readonly Impact[];
   readonly noises: () => readonly Noise[];
+  readonly touchdowns: () => readonly Touchdown[];
   readonly limbsInWater: () => readonly LimbInWater[];
   readonly nearestWater: () => Vec3 | null;
   readonly effort: () => EffortState;
@@ -246,6 +250,7 @@ interface Moved {
   readonly footing: Ground;
   readonly demands: readonly Demand[];
   readonly splashes: readonly Noise[];
+  readonly struck?: Struck | null;
 }
 
 const DRIP_RING = 0.65;
@@ -263,6 +268,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   caverns?.attend(start);
   const footprints = createFootprintField();
   const ripples = createRippleField();
+  const touchdowns = createTouchdowns();
   let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
@@ -387,6 +393,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
 
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
+    const cameFrom = walker;
     const strokesBefore = strokesOf(walker);
     if (comingAlongside !== null && goesFor === 'seat' && asksToMove(intent)) comingAlongside = null;
     timbers?.attend(walker);
@@ -398,7 +405,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind, gravityOf(ground, walker.position)), seconds);
     if (walker.hold === null && result.state.hold !== null) joining = { from: shown, hands, spent: 0, within: HANG.catchesFor, movesWith: walker.position };
-    else if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state) || isStoppedToSpring(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
+    else if (isCutShort(walker, result.state, seconds) || isLandingCutShort(walker.landing, result.state.landing) || isStoppedLanding(walker, result.state) || isStoppedToSpring(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
     walker = caverns?.kept?.(walker) ?? walker;
     timbers?.attend(walker);
@@ -406,8 +413,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const floor = underfoot();
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
-    const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
-    springs = stepJointSprings(springs, landingLoad(walker.leap, seconds), seconds);
+    const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.landing === null && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
+    springs = stepJointSprings(springs, landingLoad(walker.leap, seconds) + loadIn(walker.landing, seconds), seconds);
     const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds, springs), walker, seconds, footing, mayLookRound ? looksToward : null);
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
@@ -415,7 +422,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     turning = turned.state;
     const headAsks = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker, ground);
     headTurn = Math.max(-GAZE.reaches.head, Math.min(GAZE.reaches.head, headAsks));
-    const offTheGround = aloft(walker) || walker.feat !== 'none';
+    const offTheGround = aloft(walker) || walker.feat !== 'none' || isDown(walker.landing);
     const planted = SIDES.filter((side) => turned.state.feet[side].mode === 'held');
     const isFooted = !offTheGround && walker.hold === null && !swimming(walker) && walker.slide === 0 && !walker.blocked && !isPushingOff(walker.leap) && isAtEase(dodging.posture());
     const nextTarget = balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted }, seconds);
@@ -423,12 +430,15 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     riding = ridden.ride;
     const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(dodging.hold(ridden.pose, walker, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing, timbers?.holds);
-    const body = stepRagdoll(ragdoll, target, reached, seconds, room, offTheGround);
+    const bodyIs = isDown(walker.landing) ? (isRollingOver(walker.landing) ? 'rolling' : 'landing') : offTheGround ? 'aloft' : 'afoot';
+    const body = stepRagdoll(ragdoll, target, reached, seconds, room, bodyIs);
     target = reached;
     ragdoll = body.state;
     impacts = body.impacts;
     const isJoining = joining !== null && !joining.movesWith;
-    const moving = blendedHands(hands, handsInMotion(walker.speed, walker.swim), 1 - Math.exp(-HANDS_IN_MOTION.settlesPerSecond * seconds));
+    const easy = handsInMotion(walker.speed, walker.swim);
+    const wanted = walker.landing ? handsAlighting(alightMotion(walker.landing, walker.leap.landsIn, centreOf(walker.leap)), easy, normalize(walker.position)) : easy;
+    const moving = blendedHands(hands, wanted, 1 - Math.exp(-(isDown(walker.landing) ? HANDS_IN_MOTION.landsPerSecond : HANDS_IN_MOTION.settlesPerSecond) * seconds));
     const isRighting = joining?.movesWith !== undefined;
     const coming = joined(ragdoll.pose, moving, seconds);
     [steadyBefore, steady] = [steady, heldSteady(steadyBefore, steady, coming.pose, seconds)];
@@ -440,7 +450,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const carrying = book.hold(arrived, walker, seconds);
     balancing.armsAtWork([[turned.pose, shielded], [arrived.pose, carrying.pose]], seconds);
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
-    return { ...carrying, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke };
+    return { ...carrying, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carrying.pose, footing, elapsed) };
   };
 
   const row = (boat: Boating, { oars = NO_ROWING }: WalkerIntent, seconds: number): Moved => {
@@ -536,7 +546,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       effort = stepEffort(effort, [...moved.demands, ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = moved.landed.map((side) => plantOf(shown, side, moved.footing));
-      plants.forEach((plant) => footprints.add(plant, elapsed));
+      [...plants, ...(moved.struck?.plants ?? [])].forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt }, seconds, terrain);
@@ -544,6 +554,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,
+        ...(moved.struck?.touchdown ? [noiseAt('thud', moved.struck.touchdown.at, moved.struck.thud, true, waters)] : []),
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...knocks.map(({ at, strength }) => noiseAt('plank', at, strength, false, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
@@ -606,7 +617,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), book.keep(), balancing.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), book.keep(), balancing.keep()];
       return () => {
         embody(own);
         ({ monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);
@@ -626,6 +637,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
     noises: () => noises,
+    touchdowns: touchdowns.recent,
     limbsInWater: () => wetLimbs,
     nearestWater: () => water,
     effort: () => effort,

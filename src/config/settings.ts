@@ -16,6 +16,17 @@ import {
   LEG_SPRING,
   SPRING_CUSHION,
 } from '../engine/anim/joint-springs.ts';
+import {
+  ALIGHTING,
+  LANDINGS,
+} from '../engine/anim/landings.ts';
+import { LANDING_GROUND } from '../engine/physics/landing-ground.ts';
+import {
+  COMING_DOWN,
+  MANNERS,
+} from '../engine/physics/landing.ts';
+import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
+import { LANDING_DUST } from '../app/landing-dust.ts';
 import { AT_THE_CORE } from '../engine/gravity/pull.ts';
 import { CABIN } from '../app/ship-cabin.ts';
 import { SHIP_BOARDING } from '../app/ship-boarding.ts';
@@ -1650,12 +1661,14 @@ export const SETTINGS = {
   },
   motion: {
     AIRBORNE,
+    ALIGHTING,
     ALOFT,
     AWAKENING,
     BALANCE,
     BANK,
     BANK_MOTION,
     CLINGING,
+    COMING_DOWN,
     COUNTERPOISE,
     FEATS,
     FOOTHOLD,
@@ -1666,10 +1679,14 @@ export const SETTINGS = {
     HEADWIND,
     IDLE,
     JOINT_SPRINGS,
+    LANDINGS,
+    LANDING_DUST,
+    LANDING_GROUND,
     LEAN_MOTION,
     LEAP,
     LEAPING,
     LEG_SPRING,
+    MANNERS,
     MASS,
     MUSCLE,
     PACES,
@@ -1685,6 +1702,7 @@ export const SETTINGS = {
     STEP_RIDE,
     SWIM,
     SWIM_LEG,
+    TOUCHDOWN_MARKS,
     TURNING,
     WALLS,
     WALL_ROOM,
@@ -2492,6 +2510,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'OAR_AT_REST',
   'ON_THE_GROUND',
   'OPEN_AIR',
+  'OPEN_GROUND',
   'OPEN_HANDS',
   'OPEN_SIGHT',
   'PAGE_TITLES',

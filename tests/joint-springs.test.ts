@@ -45,8 +45,9 @@ function struckAt(speed: number): readonly JointSprings[] {
   });
 }
 
-const LOW = fallen(1.5);
-const HIGH = fallen(5);
+const LOW = fallen(0.7);
+const HIGH = fallen(1.4);
+const HARD = fallen(5);
 const deepestOf = ({ after }: Landing, joint: Joint): number => Math.max(...after.map((pose) => bendAt(pose, joint)));
 
 test('the harder the fall, the further the trunk and the elbows are pressed', () => {
@@ -58,15 +59,16 @@ test('the harder the fall, the further the trunk and the elbows are pressed', ()
 });
 
 test('no joint leaves its range, however high the fall', () => {
-  [LOW, HIGH].forEach(({ after }) => after.forEach((pose) => assert.ok(worstExcess(pose).degrees < 1, `${worstExcess(pose).limit.pivot} is ${worstExcess(pose).degrees} degrees out of range`)));
+  [LOW, HIGH, HARD].forEach(({ after }) => after.forEach((pose) => assert.ok(worstExcess(pose).degrees < 1, `${worstExcess(pose).limit.pivot} is ${worstExcess(pose).degrees} degrees out of range`)));
 });
 
 test('after a fall every joint comes back to the angle it rests at', () => {
-  const settled = HIGH.after.at(-1)!;
-  SPRUNG.forEach((joint) => {
-    const off = Math.abs(bendAt(settled, joint) - bendAt(HIGH.resting, joint));
-    assert.ok(off < 4, `${joint} ends ${off} degrees from its rest`);
-  });
+  [HIGH, HARD].forEach(({ after, resting }) =>
+    SPRUNG.forEach((joint) => {
+      const off = Math.abs(bendAt(after.at(-1)!, joint) - bendAt(resting, joint));
+      assert.ok(off < 4, `${joint} ends ${off} degrees from its rest`);
+    }),
+  );
 });
 
 test('each swing on the way back is much smaller than the one before', () => {

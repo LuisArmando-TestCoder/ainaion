@@ -156,10 +156,10 @@ test('landing a long fall at a run turns into a roll that keeps the speed, and a
   const offThe = (drop: number): WalkerState[] => run(cliffTop(drop), () => SPRINT, 260);
   const high = offThe(3);
   const landing = high.findIndex((state, index) => state.grounded && index > 0 && !high[index - 1]!.grounded && radiusOf(state) < RADIUS + 0.01);
-  assert.equal(high[landing]!.feat, 'roll');
+  assert.equal(high[landing]!.landing?.kind, 'roll');
   assert.ok(high[landing + 20]!.speed > WALK_SPEED * PACES.sprint * 0.9, 'the roll lost the run');
-  assert.equal(high.at(-1)!.feat, 'none');
-  assert.ok(offThe(0.5).every((state) => state.feat !== 'roll'));
+  assert.equal(high.at(-1)!.landing, null);
+  assert.ok(offThe(0.5).every((state) => state.landing === null));
 });
 
 test('running down a slope keeps the feet on the ground', () => {

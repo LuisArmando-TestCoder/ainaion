@@ -139,7 +139,7 @@ export function feetClearOfSteps(pose: BodyPose, ground: Ground, isOverBoards: (
 
 export function rideOverSteps(ride: StepRide, pose: BodyPose, walker: WalkerState, ground: Ground, planted: readonly Side[], seconds: number): { readonly ride: StepRide; readonly pose: BodyPose } {
   const up = upOf(walker);
-  const isOff = aloft(walker) || walker.feat !== 'none' || walker.leap.stage !== 'none' || swimming(walker) || sliding(walker);
+  const isOff = aloft(walker) || walker.feat !== 'none' || walker.landing !== null || walker.leap.stage !== 'none' || swimming(walker) || sliding(walker);
   if (isOff) {
     const lift = Math.abs(ride.lift) < 1e-4 ? 0 : ride.lift * Math.exp(-seconds / STEP_RIDE.fades);
     return { ride: { ...levelRide, lift }, pose: lift === 0 ? pose : (Object.fromEntries(JOINTS.map((joint) => [joint, add(pose[joint], scale(up, lift))])) as unknown as BodyPose) };

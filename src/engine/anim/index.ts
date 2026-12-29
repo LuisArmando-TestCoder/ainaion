@@ -10,6 +10,7 @@ export * from './holding.ts';
 export * from './idle.ts';
 export * from './joint-springs.ts';
 export { CLINGING, clinging } from './hanging.ts';
+export * from './landings.ts';
 export * from './leaping.ts';
 export * from './sliding.ts';
 export * from './reaching.ts';

@@ -16,6 +16,8 @@ export interface Arrangement {
   readonly feet: Readonly<Record<Side, FootPlace>>;
   readonly lean: number;
   readonly nod?: number;
+  readonly twist?: number;
+  readonly tilt?: number;
   readonly arms: (pose: BodyPose, side: Side) => ArmBones;
   readonly centre: Vec3;
   readonly knees?: (side: Side) => Vec3;
@@ -23,6 +25,8 @@ export interface Arrangement {
 
 const ARRANGING = { passes: 7, legsFollow: 0.72, pelvisLeans: 0.4, headLeans: 0.35, foldsTo: 0.3 } as const;
 const RIGHT: Vec3 = [1, 0, 0];
+const UP: Vec3 = [0, 1, 0];
+const AHEAD: Vec3 = [0, 0, 1];
 const KNEES_AHEAD: Vec3 = [0, 0.12, 1];
 const TRUNK: readonly Joint[] = ['chest', 'neck', 'shoulderL', 'shoulderR'];
 
@@ -44,14 +48,17 @@ export const mixedArm = (from: ArmBones, to: ArmBones, share: number): ArmBones 
   hand: turnedBoneToward(from.hand, to.hand, share),
 });
 
-function leant(base: BodyPose, lean: number, nod: number): MutablePose {
+type Trunk = Readonly<Record<'lean' | 'nod' | 'twist' | 'tilt', number>>;
+
+function leant(base: BodyPose, { lean, nod, twist, tilt }: Trunk): MutablePose {
   const pose = { ...base } as MutablePose;
-  if (lean === 0 && nod === 0) return pose;
+  if (lean === 0 && nod === 0 && twist === 0 && tilt === 0) return pose;
   const middle = mix(base.hipL, base.hipR, 0.5);
   const about = (pivot: Vec3, was: Vec3, point: Vec3, angle: number): Vec3 => add(pivot, rotateAround(sub(point, was), RIGHT, angle));
   pose.pelvis = about(middle, middle, base.pelvis, lean * ARRANGING.pelvisLeans);
   pose.belly = about(middle, middle, base.belly, lean * ARRANGING.pelvisLeans);
-  TRUNK.forEach((joint) => (pose[joint] = about(pose.belly, base.belly, base[joint], lean)));
+  const turned = (point: Vec3): Vec3 => (twist === 0 && tilt === 0 ? point : add(base.belly, rotateAround(rotateAround(sub(point, base.belly), UP, -twist), AHEAD, -tilt)));
+  TRUNK.forEach((joint) => (pose[joint] = about(pose.belly, base.belly, turned(base[joint]), lean)));
   pose.head = about(pose.neck, base.neck, base.head, lean * ARRANGING.headLeans + nod);
   return pose;
 }
@@ -83,8 +90,8 @@ function withLegs(pose: MutablePose, feet: Arrangement['feet'], knees: (side: Si
 
 const UPPER: readonly Joint[] = ['pelvis', 'belly', 'chest', 'neck', 'head', 'hipL', 'hipR', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
 
-export function arranged(base: BodyPose, { feet, lean, nod = 0, arms, centre, knees = () => KNEES_AHEAD }: Arrangement): BodyPose {
-  const pose = leant(base, lean, nod);
+export function arranged(base: BodyPose, { feet, lean, nod = 0, twist = 0, tilt = 0, arms, centre, knees = () => KNEES_AHEAD }: Arrangement): BodyPose {
+  const pose = leant(base, { lean, nod, twist, tilt });
   withLegs(pose, feet, knees);
   for (let pass = 0; pass < ARRANGING.passes; pass++) {
     withArms(pose, arms);

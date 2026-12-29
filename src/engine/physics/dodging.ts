@@ -72,7 +72,7 @@ export function createDodging(): Dodging {
     },
     posture,
     hold: (pose, walker, seconds) => {
-      const isFooted = walker.grounded && !aloft(walker) && !swimming(walker) && walker.feat === 'none' && walker.leap.stage === 'none';
+      const isFooted = walker.grounded && !aloft(walker) && !swimming(walker) && walker.feat === 'none' && walker.landing === null && walker.leap.stage === 'none';
       const up = normalize(walker.position);
       const turns = faced ? dot(cross(faced, walker.forward), up) / seconds : 0;
       faced = walker.forward;

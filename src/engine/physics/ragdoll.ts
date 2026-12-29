@@ -96,14 +96,14 @@ function onOrAbove(point: Vec3, ground: Ground): Vec3 {
   return scale(up, Math.max(length(point), ground.under(up).radius));
 }
 
-function collide(previous: BodyPose, predicted: MutablePose, room: Room, placeOf: Readonly<Record<Joint, Place>>, approachOf: (joint: Joint) => number): Contact[] {
+function collide(previous: BodyPose, predicted: MutablePose, room: Room, placeOf: Readonly<Record<Joint, Place>>, friction: number, approachOf: (joint: Joint) => number): Contact[] {
   return JOINTS.flatMap((joint) => {
     const placed = outOfWalls(predicted[joint], room, placeOf[joint]);
     predicted[joint] = placed.point;
     const depth = sunkBy(placed) + CONTACT_RADIUS[joint];
     if (depth <= 0) return [];
     const slide = tangentPart(sub(placed.point, previous[joint]), placed.up);
-    const grip = Math.min(1, (RAGDOLL.friction * depth) / Math.max(1e-9, length(slide)));
+    const grip = Math.min(1, (friction * depth) / Math.max(1e-9, length(slide)));
     const gripped = outOfWalls(sub(placed.point, scale(slide, grip)), room, placeOf[joint]);
     predicted[joint] = offTheSlope(gripped, CONTACT_RADIUS[joint], room, placeOf[joint]);
     return [{ joint, approach: approachOf(joint) }];
@@ -118,14 +118,38 @@ export function liftedClearOfGround(pose: BodyPose, room: Room): BodyPose {
   return mapJoints((joint) => (sunk === 0 && sunkBy(clear[joint]) <= 0 ? clear[joint].point : onOrAbove(add(clear[joint].point, lift), room.ground)));
 }
 
-function carriedWith(from: BodyPose, to: BodyPose): { readonly point: (point: Vec3) => Vec3; readonly direction: (vector: Vec3) => Vec3 } {
+export type BodyIs = 'afoot' | 'aloft' | 'landing' | 'rolling';
+
+interface Carriage {
+  readonly point: (point: Vec3) => Vec3;
+  readonly direction: (vector: Vec3) => Vec3;
+}
+
+function onItsFeet(from: BodyPose, to: BodyPose): Carriage {
+  const moved = sub(mix(to.ankleL, to.ankleR, 0.5), mix(from.ankleL, from.ankleR, 0.5));
+  return { point: (point) => add(point, moved), direction: (vector) => vector };
+}
+
+function withItsPelvis(from: BodyPose, to: BodyPose): Carriage {
   const [before, after] = [frameOf(from, 'pelvis'), frameOf(to, 'pelvis')];
   const direction = (vector: Vec3): Vec3 => toWorld(after, toLocal(before, vector));
   return { direction, point: (point) => add(to.pelvis, direction(sub(point, from.pelvis))) };
 }
 
-function carried(state: RagdollState, from: BodyPose, to: BodyPose): { readonly state: RagdollState; readonly from: BodyPose } {
-  const carry = carriedWith(from, to);
+interface Handling {
+  readonly carriage: ((from: BodyPose, to: BodyPose) => Carriage) | null;
+  readonly friction: number;
+  readonly isLeashed: boolean;
+}
+
+const HANDLING: Readonly<Record<BodyIs, Handling>> = {
+  afoot: { carriage: null, friction: RAGDOLL.friction, isLeashed: true },
+  aloft: { carriage: withItsPelvis, friction: RAGDOLL.friction, isLeashed: false },
+  landing: { carriage: onItsFeet, friction: 0, isLeashed: true },
+  rolling: { carriage: withItsPelvis, friction: 0, isLeashed: false },
+};
+
+function carried(state: RagdollState, from: BodyPose, carry: Carriage): { readonly state: RagdollState; readonly from: BodyPose } {
   return {
     state: { ...state, pose: mapJoints((joint) => carry.point(state.pose[joint])), velocity: mapJoints((joint) => carry.direction(state.velocity[joint])) },
     from: mapJoints((joint) => carry.point(from[joint])),
@@ -147,8 +171,9 @@ function leashed(pose: MutablePose, to: BodyPose, seconds: number): MutablePose 
   return mapJoints((joint) => mix(drawn[joint], add(jointed[joint], aside), taken));
 }
 
-export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, seconds: number, room: Room, wholeBodyMoves = false): RagdollStep {
-  const { state, from } = wholeBodyMoves ? carried(loose, start, to) : { state: loose, from: start };
+export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, seconds: number, room: Room, is: BodyIs = 'afoot'): RagdollStep {
+  const { carriage, friction, isLeashed } = HANDLING[is];
+  const { state, from } = carriage ? carried(loose, start, carriage(start, to)) : { state: loose, from: start };
   const h = seconds / RAGDOLL.substeps;
   const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
   const keep = Math.exp(-RAGDOLL.damping * h);
@@ -169,14 +194,14 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
     for (let i = 0; i < RAGDOLL.iterations; i++) {
       solveBones(predicted);
       enforceLimits(predicted, true);
-      const contacts = collide(before, predicted, room, placeOf, (joint) => -dot(velocity[joint], normalize(before[joint])));
+      const contacts = collide(before, predicted, room, placeOf, friction, (joint) => -dot(velocity[joint], normalize(before[joint])));
       contacts.forEach((contact) => strongest.set(contact.joint, Math.max(strongest.get(contact.joint) ?? 0, contact.approach)));
     }
     velocity = mapJoints((joint) => scale(sub(predicted[joint], before[joint]), keep / h));
     pose = predicted;
   }
 
-  if (!wholeBodyMoves) pose = leashed(pose, to, seconds);
+  if (isLeashed) pose = leashed(pose, to, seconds);
   const touching = new Set(strongest.keys());
   const impacts = [...strongest]
     .filter(([joint, speed]) => !state.touching.has(joint) && speed > RAGDOLL.impactThreshold)

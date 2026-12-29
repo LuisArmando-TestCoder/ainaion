@@ -19,6 +19,7 @@ export const HAND_SHAPES = {
   open: { across: 0, thumb: [0, 0, 0], index: [0, 0, 0], middle: [0, 0, 0], ring: [0, 0, 0], pinky: [0, 0, 0] },
   easy: { across: 0.35, thumb: [0.08, 0.12, 0.15], index: [0.12, 0.2, 0.1], middle: [0.2, 0.28, 0.14], ring: [0.27, 0.34, 0.17], pinky: [0.33, 0.36, 0.18] },
   running: { across: 0.75, thumb: [0.2, 0.35, 0.4], index: [0.65, 0.95, 0.45], middle: [0.75, 1.05, 0.5], ring: [0.8, 1.1, 0.5], pinky: [0.85, 1.05, 0.5] },
+  fist: { across: 0.95, thumb: [0.35, 0.6, 0.7], index: [1.35, 1.55, 0.9], middle: [1.4, 1.6, 0.9], ring: [1.4, 1.6, 0.9], pinky: [1.4, 1.55, 0.9] },
   paddling: { across: 0.1, thumb: [0.25, 0.1, 0.05], index: [0.06, 0.06, 0.03], middle: [0.05, 0.05, 0.03], ring: [0.06, 0.06, 0.03], pinky: [0.08, 0.08, 0.04] },
   leaning: { across: 0.15, thumb: [0, 0, 0], index: [-0.12, 0.12, 0.1], middle: [-0.14, 0.12, 0.1], ring: [-0.12, 0.12, 0.1], pinky: [-0.08, 0.12, 0.1] },
 } as const satisfies Record<string, HandShape>;

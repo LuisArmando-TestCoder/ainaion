@@ -152,7 +152,7 @@ export function createSeating(places: readonly RestingPlace[]): Seating {
       const hasLeft = isRising && share <= 0;
       const reached = inTheWorld(reachedPose(sittingStance(share, seat, elapsed)), frame);
       if (hasLeft) [chosen, isSitting, isRising] = [null, false, false];
-      return { ...reached, walker: { ...walker, position, forward: place.faces, speed: 0, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0 }, hasLeft, share: moved };
+      return { ...reached, walker: { ...walker, position, forward: place.faces, speed: 0, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, landing: null }, hasLeft, share: moved };
     },
   };
 }

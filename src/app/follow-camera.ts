@@ -1,6 +1,6 @@
 import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, type PitchReach, pitchReach } from '../engine/camera/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { type WalkerState } from '../engine/physics/index.ts';
+import { isDown, type WalkerState } from '../engine/physics/index.ts';
 import { type Passage, PLANET, ROOT_SPACE, type Sight } from '../engine/world/index.ts';
 
 export type { CameraPose };
@@ -80,7 +80,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       reactToBody(walker, seconds);
       stack.sync('rest', intent.resting && !intent.seated && Math.abs(walker.speed) < 0.05);
       stack.sync('flight', airborne > AIRBORNE_SECONDS && !intent.gliding);
-      stack.sync('landing', landing > 0);
+      stack.sync('landing', landing > 0 || isDown(walker.landing));
       stack.sync('glide', intent.gliding === true);
       stack.sync('seat', intent.seated === true);
       stack.sync('space', zoom > SPACE_ENTER_ZOOM);

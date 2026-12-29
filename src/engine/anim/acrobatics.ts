@@ -12,19 +12,17 @@ interface FeatShape {
   readonly pitch: number;
   readonly twists: number;
   readonly flips: number;
-  readonly low: number;
 }
 
 const HANDS_FREE: Vec3 = [0.29, -0.77, 0.19];
 
 export const FEATS = {
-  none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0, low: 0 },
-  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.2, 0.8, 0.46], pitch: 1, twists: 1, flips: 0, low: 0 },
-  flip: { seconds: SOMERSAULT.seconds, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1, low: 0 },
-  roll: { seconds: 0.55, tuck: 1, hands: [0.29, -0.19, 0.57], pitch: 0, twists: 0, flips: 1, low: 0.38 },
-  step: { seconds: 0.3, tuck: 0.5, hands: [0.42, 0.0, 0.48], pitch: 0.15, twists: 0, flips: 0, low: 0 },
-  vault: { seconds: 0.5, tuck: 0.9, hands: [0.23, -0.48, 0.57], pitch: 0.45, twists: 0, flips: 0, low: 0 },
-  mantle: { seconds: 0.85, tuck: 0.6, hands: [0.24, 0.76, 0.5], pitch: 0.25, twists: 0, flips: 0, low: 0 },
+  none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0 },
+  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.2, 0.8, 0.46], pitch: 1, twists: 1, flips: 0 },
+  flip: { seconds: SOMERSAULT.seconds, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1 },
+  step: { seconds: 0.3, tuck: 0.5, hands: [0.42, 0.0, 0.48], pitch: 0.15, twists: 0, flips: 0 },
+  vault: { seconds: 0.5, tuck: 0.9, hands: [0.23, -0.48, 0.57], pitch: 0.45, twists: 0, flips: 0 },
+  mantle: { seconds: 0.85, tuck: 0.6, hands: [0.24, 0.76, 0.5], pitch: 0.25, twists: 0, flips: 0 },
 } as const satisfies Record<string, FeatShape>;
 
 export type Feat = keyof typeof FEATS;
@@ -100,11 +98,10 @@ function spun(pose: BodyPose, move: Acrobatics): BodyPose {
   const swell = swellOf(move.progress);
   const pitch = shape.pitch * swell + TURN * shape.flips * move.progress;
   const twist = TURN * shape.twists * move.progress;
-  if (pitch === 0 && twist === 0 && shape.low === 0) return pose;
+  if (pitch === 0 && twist === 0) return pose;
   const pivot = mix(pose.pelvis, pose.chest, 0.5);
   const spine = rotateAround(UP, RIGHT, pitch);
-  const sunk: Vec3 = [0, -shape.low * pivot[1] * swell, 0];
-  const turned = (point: Vec3): Vec3 => add(add(pivot, sunk), rotateAround(rotateAround(sub(point, pivot), RIGHT, pitch), spine, twist));
+  const turned = (point: Vec3): Vec3 => add(pivot, rotateAround(rotateAround(sub(point, pivot), RIGHT, pitch), spine, twist));
   return Object.fromEntries(JOINTS.map((joint) => [joint, turned(pose[joint])])) as BodyPose;
 }
 

@@ -15,6 +15,7 @@ import type { LastCanyon } from '../world/stair-plan.ts';
 import { inTheWorld } from './boating.ts';
 import { guidedShare, launched, readingOf, stepFlight, wingAxes, type FlightReading, type FlightState, type FlyerAsk } from './glider-flight.ts';
 import { placedPoint, type Placed } from './rowboat.ts';
+import { isDown } from './landing.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
 const DEGREE = Math.PI / 180;
@@ -293,7 +294,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
   const walkerUnder = (walker: WalkerState, flying: FlightState): WalkerState => {
     const up = normalize(flying.at);
     const speed = length(tangentPart(flying.velocity, up));
-    return { ...walker, position: sub(flying.at, scale(up, GLIDING_POSE.feetBelow)), forward: normalize(tangentPart(flying.nose, up)), speed, fallSpeed: -dot(flying.velocity, up), blocked: false, grounded: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 1, airJumps: 0, jumpHeld: true, feat: 'none', featProgress: 0, ledge: null };
+    return { ...walker, position: sub(flying.at, scale(up, GLIDING_POSE.feetBelow)), forward: normalize(tangentPart(flying.nose, up)), speed, fallSpeed: -dot(flying.velocity, up), blocked: false, grounded: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 1, airJumps: 0, jumpHeld: true, feat: 'none', featProgress: 0, ledge: null, landing: null };
   };
 
   const letGo = (): void => {
@@ -405,7 +406,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
         return withArmsHolding(body, grasped);
       }
       if (!isOwned) return body;
-      const isBusy = swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll';
+      const isBusy = swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || isDown(walker.landing);
       if (isBusy && wish !== CARRIED.back) goFor(CARRIED.back, true);
       if (!walker.grounded && wish === CARRIED.open) isHurried = true;
       if (hasFlown && walker.grounded && carried === CARRIED.open && wish === CARRIED.open) {
@@ -431,7 +432,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       return withArmsHolding(body, grasped);
     },
     leavesGround: (walker, land) => {
-      if (state || !isOwned || wish !== CARRIED.open || carried - 1 < GLIDING.fliesFrom || walker.grounded || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll' || swimming(walker)) return false;
+      if (state || !isOwned || wish !== CARRIED.open || carried - 1 < GLIDING.fliesFrom || walker.grounded || walker.ledge !== null || walker.hold !== null || isDown(walker.landing) || swimming(walker)) return false;
       if (feetAboveAt(placed.at, land) < GLIDING.fliesAbove) return false;
       const up = normalize(placed.at);
       const nose = add(scale(walker.forward, Math.cos(GLIDING.launchNose)), scale(up, Math.sin(GLIDING.launchNose)));

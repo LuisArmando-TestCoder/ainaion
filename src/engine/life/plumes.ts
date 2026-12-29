@@ -22,7 +22,7 @@ export const PLUME = {
   sparks: { count: 12, seconds: 2.6, metres: 7 },
   trail: { every: 0.085, seconds: 4.6, widens: [0.7, 3.6], burns: 0.55 },
   blast: { seconds: 11, puffs: 46, reach: 34, sparks: 70, flash: 0.55 },
-  dust: { puffs: 16, seconds: 4.5, reach: 9 },
+  dust: { puffs: 16, seconds: 4.5, reach: 9, lastsLonger: 0.5 },
   smoulders: 0.14,
   burnsFully: 95,
   diesOver: 70,
@@ -145,9 +145,9 @@ export function blastPuffs(at: Vec3, since: number, now: number): readonly Puff[
   return [...cloud, ...flying, { kind: 'glow', at, wide: 58, strength: 2.4 * light, heat: 0.3, own: 0 }, { kind: 'glow', at, wide: 17 + 22 * swept, strength: 5 * light, heat: 0.1, own: 0 }];
 }
 
-export function landingPuffs(at: Vec3, since: number, onWater: boolean, now: number): readonly Puff[] {
-  const { puffs, seconds, reach } = PLUME.dust;
-  const age = (now - since) / seconds;
+export function landingPuffs(at: Vec3, since: number, onWater: boolean, now: number, size = 1): readonly Puff[] {
+  const { puffs, seconds, reach, lastsLonger } = PLUME.dust;
+  const age = (now - since) / (seconds * size ** lastsLonger);
   if (age < 0 || age > 1) return [];
   const up = normalize(at);
   const [east, north] = flat(up);
@@ -156,7 +156,7 @@ export function landingPuffs(at: Vec3, since: number, onWater: boolean, now: num
     const angle = index * GOLDEN_TURN;
     const out = reach * swept * (0.4 + 0.6 * chanceOf(index, 31));
     const rise = (onWater ? 5 : 2.4) * swept * chanceOf(index, 32) * (1 - 0.5 * age);
-    return { kind: onWater ? 'steam' : 'dust', at: add(add(at, scale(up, rise + 0.5)), add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out))), wide: 1.2 + 3.4 * swept, strength: 0.7 * (1 - age) ** 1.5, heat: 0, own: chanceOf(index, 33) };
+    return { kind: onWater ? 'steam' : 'dust', at: add(add(at, scale(up, (rise + 0.5) * size)), scale(add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out)), size)), wide: (1.2 + 3.4 * swept) * size, strength: 0.7 * (1 - age) ** 1.5, heat: 0, own: chanceOf(index, 33) };
   });
 }
 

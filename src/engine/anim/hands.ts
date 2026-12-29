@@ -1,7 +1,7 @@
 /** @central What the hands do while the being moves about: fingers easy at rest, folding loosely as it runs, flat and together as it swims. */
 import { blendedShape, HAND_SHAPES, heldLoose, type HandsPose } from '../body/hands.ts';
 
-export const HANDS_IN_MOTION = { foldsFrom: 1.4, foldedAt: 3.4, settlesPerSecond: 7 } as const;
+export const HANDS_IN_MOTION = { foldsFrom: 1.4, foldedAt: 3.4, settlesPerSecond: 7, landsPerSecond: 30 } as const;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 

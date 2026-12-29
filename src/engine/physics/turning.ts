@@ -5,6 +5,7 @@ import { blendedPose } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { type Gaze, GAZE, LOOKING_AHEAD, sharedAmongJoints, stepGaze } from './gazing.ts';
+import { isDown } from './landing.ts';
 import { aloft, sliding, SWIM_TAKES_OVER, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export const TURNING = {
@@ -369,7 +370,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   PELVIS_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('pelvis'))));
   CHEST_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('chest'))));
 
-  const offTheGround = aloft(walker) || walker.feat === 'roll';
+  const offTheGround = aloft(walker) || isDown(walker.landing);
   const moving = Math.abs(walker.speed) > TURNING.movingSpeed || swimming(walker) || offTheGround;
   const legPhase: Record<Side, number> = { L: walkingPhase(walker.phase, walker.speed), R: walkingPhase(walker.phase + 0.5, walker.speed) };
   const ahead = clamp(-lagOfHips, TURNING.landingLead) + lagOfHips;

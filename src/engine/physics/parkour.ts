@@ -8,7 +8,6 @@ export const PARKOUR = {
   bullet: { launch: 7.5, perSpeed: 0.35, aboveAim: 0.75, flattest: 0.3, steepest: 1.25 },
   air: { control: 0.8 },
   slide: { boost: 2, cooldownSeconds: 1 },
-  landing: { rollFallSpeed: 5.5, rollPace: 2.4, rollBraking: 0.2 },
   cutShort: { rightsItselfIn: 0.3 },
   ledge: { runningSpeed: 2.4, reach: 1, probes: [0.15, 0.3, 0.45, 0.6, 0.8, 1], riseDoneBy: 0.5, crossingFrom: 0.5 },
   ledgeMoves: [
@@ -62,10 +61,6 @@ export function leapFor(body: Leaper, ask: JumpAsk): Leap | null {
 
 export function ledgeMoveFor(height: number): LedgeMove | null {
   return height > 0 ? (PARKOUR.ledgeMoves.find((move) => height <= move.highest) ?? null) : null;
-}
-
-export function rollsOnLanding(fallSpeed: number, speed: number): boolean {
-  return fallSpeed >= PARKOUR.landing.rollFallSpeed && speed >= PARKOUR.landing.rollPace;
 }
 
 const smooth = (value: number): number => {

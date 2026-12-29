@@ -7,6 +7,7 @@ export interface FootPlant {
   readonly position: Vec3;
   readonly forward: Vec3;
   readonly side: number;
+  readonly press?: number;
 }
 
 const HEEL_TO_PRINT_CENTER = 0.45;
@@ -20,6 +21,11 @@ export function plantOf(pose: BodyPose, side: Side, ground: Ground): FootPlant {
     forward: normalize(tangentPart(sub(toe, ankle), up)),
     side: sideSign(side),
   };
+}
+
+export function pressedBy(point: Vec3, forward: Vec3, press: number, ground: Ground): FootPlant {
+  const up = normalize(point);
+  return { position: scale(up, ground.under(up).radius), forward: normalize(tangentPart(forward, up)), side: 0, press };
 }
 
 export interface FootDrag {
@@ -60,7 +66,7 @@ export function createFootprintField(): FootprintField {
   const stamps: Stamp[] = [];
   let added = 0;
   const at = (seconds: number): Footprint[] =>
-    stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, side: stamp.side, strength: footprintStrength(seconds - stamp.born) }));
+    stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, side: stamp.side, strength: footprintStrength(seconds - stamp.born) * (stamp.press ?? 1) }));
   return {
     add: (plant, seconds) => {
       stamps.push({ ...plant, born: seconds });

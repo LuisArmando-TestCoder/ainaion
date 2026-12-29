@@ -37,6 +37,7 @@ const DRY: Readonly<Record<Noise['kind'], Burst>> = {
   footstep: { filter: 'lowpass', hertz: 520, endHertz: 260, seconds: 0.09, level: 0.5, grains: NO_GRAINS },
   knock: { filter: 'lowpass', hertz: 240, endHertz: 110, seconds: 0.24, level: 0.8, grains: NO_GRAINS },
   plank: { filter: 'bandpass', hertz: 620, endHertz: 290, seconds: 0.13, level: 0.75, grains: { count: 3, hertz: 1500, spread: 0.4, seconds: 0.02, level: 0.3 } },
+  thud: { filter: 'lowpass', hertz: 190, endHertz: 42, seconds: 0.7, level: 1.5, grains: { count: 9, hertz: 520, spread: 0.5, seconds: 0.03, level: 0.16 } },
   patter: { filter: 'bandpass', hertz: 1000, endHertz: 620, seconds: 0.05, level: 0.42, grains: NO_GRAINS },
 };
 
