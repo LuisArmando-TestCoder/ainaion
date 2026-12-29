@@ -1,6 +1,7 @@
 /** @central Draws an airship, and less of it the farther it is. Its bays share their meshes, so a hall of nineteen bays is one bay on the graphics card laid nineteen times; the small things of a bay are drawn only from close by, and what a bay repeats, its columns, railings, urns and lamps, are blocks laid by `partWorks`, one mesh for all. Inside, a bright mist swallows everything past AIRSHIP_MIST.reach, so nothing beyond it is drawn. The halls are drawn only for an eye that is in the hull, or on the stair that leads up to it, because the shell hides them from everyone else. The gondola with all that stands in it is drawn from close by, and from afar one pane of dark glass takes its place. The outer shapes are laid in several `levels`, each coarser than the one before, and the distance to the ship chooses one. The propellers turn in the vertex shader. AIRSHIP_SEEN holds how far off each part is drawn. */
 import type { Patient } from '../math/patience.ts';
-import { add, type Vec3 } from '../math/vec3.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { add, distanceBetween, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { cabinMesh, ductMesh, finMesh, hullMesh, loopMesh, noseMesh, podMesh, promenadeMesh, propellerMesh, skeletonMesh } from '../mesh/airship/airship-hull-mesh.ts';
 import { meshOf, type PieceMeshes } from '../mesh/airship/airship-pieces-mesh.ts';
 import { ballOf, slicedAlong } from '../mesh/measured.ts';
@@ -10,8 +11,10 @@ import type { PartLevel } from '../world/parts/index.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { createPartFaces } from './part-faces.ts';
 import { inRows, partWorks } from './part-works.ts';
-import { createWorksPass, drawnTogether, type MountainWorksPass, shelveWorks, shownIn, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
+import { createWorksPass, drawnTogether, drawWorks, type MountainWorksPass, shelveWorks, shownIn, type StandingWork, workVertexBuffer, type WorksShelf } from './mountain-works-pass.ts';
 import { airshipWgsl } from './shaders/airship.wgsl.ts';
+import { airshipSilhouetteWgsl } from './shaders/silhouettes.wgsl.ts';
+import type { SilhouetteKind } from './sun-rays-pass.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const AIRSHIP_SEEN = {
@@ -25,6 +28,7 @@ export const AIRSHIP_SEEN = {
   stair: { between: [80, 480], aside: 50, below: -90 },
   slice: 192,
   standsAtOnce: 6,
+  raysFrom: 90,
 } as const;
 
 const OVER_THE_SCENE: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
@@ -50,6 +54,7 @@ export interface AirshipShelf extends Shelves {
 }
 
 export interface AirshipPass extends MountainWorksPass {
+  readonly silhouettes: SilhouetteKind;
   readonly drawGlass: MountainWorksPass['draw'];
 }
 
@@ -158,6 +163,24 @@ export function* layAirshipPatiently(device: GPUDevice, ship: Airship): Patient<
   };
 }
 
+function silhouettesOf(device: GPUDevice, ship: Airship, shelves: readonly WorksShelf[]): SilhouetteKind {
+  const layout = device.createBindGroupLayout({ label: 'airship before the sun', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const [bow, stern] = [ship.wish.hull.nose, ship.wish.tail.loop.at - ship.wish.tail.loop.tall].map((x) => ashore(ship, [x, 0, 0])) as [Vec3, Vec3];
+  const at = ashore(ship, [(ship.wish.hull.nose + ship.wish.tail.loop.at) / 2, 0, 0]);
+  const flyer = { at, heading: normalize(sub(bow, stern)), back: normalize(at), metres: distanceBetween(bow, stern), grain: 0.5, haze: 0, lands: false, which: 0 };
+  return {
+    part: 'airship',
+    code: airshipSilhouetteWgsl(ship),
+    layout,
+    buffers: [workVertexBuffer],
+    forms: shelves.map((shelf) => {
+      const group = device.createBindGroup({ label: 'airship before the sun', layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
+      return { group: () => group, draw: (pass) => drawWorks(pass, shelf, () => true) };
+    }),
+    flyers: (eye) => [{ ...flyer, share: smoothstep(0, AIRSHIP_SEEN.raysFrom, metresToAirship(ship.wish, aboard(ship, eye))) }],
+  };
+}
+
 interface Eye {
   readonly metresAway: number;
   readonly isInside: boolean;
@@ -190,6 +213,7 @@ export function createAirshipPass(device: GPUDevice, world: Pick<WorldResources,
   const [cabinVeils, hallVeils] = [veil(gondolaVeils, 'airship gondola glass'), veil(holdVeils, 'airship veils')];
   const shellFor = ({ isInside, metresAway }: Eye): MountainWorksPass => shells[isInside ? AIRSHIP_SEEN.fromInside : AIRSHIP_SEEN.levels.findIndex(({ within }) => metresAway < within)]!;
   return {
+    silhouettes: silhouettesOf(device, ship, [levels.at(-1)!, glazed]),
     draw: (pass, view) => {
       if (!levels.at(-1)!.works.some(shownIn(view))) return 0;
       faces.bake();

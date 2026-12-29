@@ -44,15 +44,7 @@ export const GIANT_DOWN = {
 const f = (value: number): string => value.toFixed(4);
 const tint = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 
-export function giantWgsl(plan: PlanetPlan, tallest: number): string {
-  return `
-${commonWgsl(plan)}
-${WORLD_BINDINGS_WGSL}
-${terrainFieldWgsl(plan)}
-${BODY_LIGHT_WGSL}
-${DUAL_QUATERNION_WGSL}
-${BONE_BLEND_WGSL}
-${GIANT_COAT_WGSL}
+export const GIANT_DRAW_WGSL = `
 struct GiantDraw {
   giant: f32,
   plain: f32,
@@ -64,7 +56,27 @@ struct GiantDraw {
 
 @group(1) @binding(0) var<storage, read> bones: array<DualQuaternion, ${GIANT_BONES * GIANT_COUNT}>;
 @group(1) @binding(1) var<uniform> draws: array<GiantDraw, ${GIANT_DRAWS}>;
-@group(1) @binding(2) var colour: texture_2d<f32>;
+
+fn giantBone(joints: vec4u, weights: vec4f, which: u32) -> DualQuaternion {
+  return boneBlend(joints, weights, u32(draws[which].giant) * ${GIANT_BONES}u);
+}
+
+fn giantStands(position: vec3f, joints: vec4u, weights: vec4f, which: u32) -> vec3f {
+  let bone = giantBone(joints, weights, which);
+  return turnedBy(bone.real, position * draws[which].height) + translationOf(bone);
+}
+`;
+
+export function giantWgsl(plan: PlanetPlan, tallest: number): string {
+  return `
+${commonWgsl(plan)}
+${WORLD_BINDINGS_WGSL}
+${terrainFieldWgsl(plan)}
+${BODY_LIGHT_WGSL}
+${DUAL_QUATERNION_WGSL}
+${BONE_BLEND_WGSL}
+${GIANT_COAT_WGSL}
+${GIANT_DRAW_WGSL}@group(1) @binding(2) var colour: texture_2d<f32>;
 @group(1) @binding(3) var relief: texture_2d<f32>;
 @group(1) @binding(4) var skinSampler: sampler;
 
@@ -88,9 +100,9 @@ struct SkinOut {
 
 @vertex
 fn giantVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
-  let bone = boneBlend(in.joints, in.weights, u32(draws[which].giant) * ${GIANT_BONES}u);
+  let bone = giantBone(in.joints, in.weights, which);
   let rest = in.position.xyz * draws[which].height;
-  let world = turnedBy(bone.real, rest) + translationOf(bone);
+  let world = giantStands(in.position.xyz, in.joints, in.weights, which);
   return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which);
 }
 

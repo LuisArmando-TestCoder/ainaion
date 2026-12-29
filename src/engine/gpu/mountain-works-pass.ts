@@ -183,7 +183,7 @@ export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within'
 type Run = Pick<Cast, 'first' | 'count' | 'row' | 'many'>;
 const follows = (run: Run, next: Run): boolean => next.first === run.first && next.count === run.count && next.row === run.row + run.many;
 
-function drawWorks<Kind extends Cast>(pass: GPURenderPassEncoder, { works, vertices, indices }: Omit<CastShelf, 'works'> & { readonly works: readonly Kind[] }, isShown: (work: Kind) => boolean): number {
+export function drawWorks<Kind extends Cast>(pass: GPURenderPassEncoder, { works, vertices, indices }: Omit<CastShelf, 'works'> & { readonly works: readonly Kind[] }, isShown: (work: Kind) => boolean): number {
   let triangles = 0;
   pass.setVertexBuffer(0, vertices);
   if (indices) pass.setIndexBuffer(indices, 'uint32');

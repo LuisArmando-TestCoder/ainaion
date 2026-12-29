@@ -1,14 +1,18 @@
 /** @central Draws every ship of the flock in three draws, blocks, tubes and flames, on a layer of their own, then lays that layer into the space layer dragged along each ship's flight. When no ship is in view it draws nothing at all. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { SHIP_FLOATS } from '../life/ship-flock.ts';
+import { FLOCK, SHIP_FLOATS } from '../life/ship-flock.ts';
+import { normalize, type Vec3 } from '../math/vec3.ts';
+import type { Flyer } from '../world/sun-rays.ts';
 import { TRAIL_FLOATS, TRAIL_LIGHT } from '../life/ship-trail.ts';
 import { PRISM_SIDES, type Prism, type PrismForm } from '../world/prism.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { SHIP, SHIP_FLAMES, SHIP_PAINTS, type ShipPaint } from '../world/ship.ts';
+import { SHIP, SHIP_FLAMES, SHIP_PAINTS, SHIP_REACH, type ShipPaint } from '../world/ship.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { MOTION_FLOATS, packMotion } from './ship-motion.ts';
 import { flameWgsl, MOST_SHIPS, shipDragWgsl, shipWgsl } from './shaders/ship.wgsl.ts';
+import { SHIP_SILHOUETTE_WGSL } from './shaders/silhouettes.wgsl.ts';
 import type { ShipSkin } from './ship-skin.ts';
+import type { SilhouetteKind } from './sun-rays-pass.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
@@ -16,6 +20,7 @@ import { renderPipeline, shaderOf } from './late-pipeline.ts';
 export type ShipsInView = Pick<FrameView, 'viewProjection' | 'ships' | 'shipTrails' | 'shipCount'>;
 
 export interface ShipPass {
+  readonly silhouettes: SilhouetteKind;
   readonly upload: (view: ShipsInView) => void;
   readonly draw: (encoder: GPUCommandEncoder, view: ShipsInView, scene: SceneTargets, space: SpaceTargets, region?: ScreenRegion) => void;
   readonly forget: (scene: SceneTargets) => void;
@@ -42,6 +47,15 @@ const ADDED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 
 export const verticesOf = (sides: number): number => sides * 6 + (sides - 2) * 6;
+
+const GRAIN_APART = 0.37;
+
+export function shipsAloft(ships: Float32Array, count: number): readonly Flyer[] {
+  return Array.from({ length: count }, (_, which) => {
+    const row = (from: number): Vec3 => [ships[which * SHIP_FLOATS + from]!, ships[which * SHIP_FLOATS + from + 1]!, ships[which * SHIP_FLOATS + from + 2]!];
+    return { at: row(12), heading: normalize(row(8)), back: normalize(row(4)), metres: 2 * SHIP_REACH * FLOCK.scale, grain: which * GRAIN_APART, haze: 1, lands: true, share: 1, which };
+  });
+}
 
 export function prismFloats(shapes: readonly Prism<ShipPaint>[]): Float32Array<ArrayBuffer> {
   return new Float32Array(shapes.flatMap(({ from, to, across, paint }) => [...from.at, from.half[0], ...to.at, to.half[0], from.half[1], to.half[1], across === 'x' ? 0 : 1, PAINT_NAMES.indexOf(paint)]));
@@ -71,7 +85,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
     const group = device.createBindGroup({ label, layout: hullLayout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
-    return { pipeline, group, count, vertices: verticesOf(PRISM_SIDES[form]) };
+    return { pipeline, group, count, sides: PRISM_SIDES[form], vertices: verticesOf(PRISM_SIDES[form]) };
   });
   const flameModule = shaderOf(device, { label: 'ship flames', code: flameWgsl(plan) });
   const flames = renderPipeline(device, {
@@ -115,8 +129,17 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
     return made;
   };
   const motions = new Float32Array(MOST_SHIPS * MOTION_FLOATS);
+  let aloft: readonly Flyer[] = [];
   return {
+    silhouettes: {
+      part: 'ships',
+      code: SHIP_SILHOUETTE_WGSL,
+      layout: hullLayout,
+      forms: hulls.map(({ group, count, sides, vertices }) => ({ group: () => group, constants: { sides, shapeCount: count }, draw: (pass, which) => pass.draw(vertices, count, 0, which * count) })),
+      flyers: () => aloft,
+    },
     upload: ({ ships, shipTrails, shipCount }) => {
+      aloft = shipsAloft(ships, shipCount);
       device.queue.writeBuffer(poses, 0, ships as Float32Array<ArrayBuffer>, 0, shipCount * SHIP_FLOATS);
       device.queue.writeBuffer(trails, 0, shipTrails as Float32Array<ArrayBuffer>, 0, shipCount * TRAIL_FLOATS);
     },

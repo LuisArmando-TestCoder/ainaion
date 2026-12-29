@@ -22,19 +22,22 @@ export const ROWBOAT_LOOK = {
 
 const paints = Object.values(BOAT_PAINTS);
 
-export function rowboatWgsl(light: string): string {
-  return `
-${light}
-${OLD_WOOD_WGSL}
-${WOOD_FIBRE_WGSL}
-
+export const ROWBOAT_PLACE_WGSL = `
 struct Placed {
   turn: vec4f,
   at: vec4f,
 }
 
 @group(1) @binding(0) var<storage, read> placed: array<Placed>;
+`;
 
+export function rowboatWgsl(light: string): string {
+  return `
+${light}
+${OLD_WOOD_WGSL}
+${WOOD_FIBRE_WGSL}
+
+${ROWBOAT_PLACE_WGSL}
 const PAINTS = array<vec4f, ${paints.length}>(${paints.map(({ color, gloss }) => `vec4f(${[...color, gloss].map(f).join(', ')})`).join(', ')});
 const GRAINS = array<f32, ${paints.length}>(${paints.map(({ grain }) => f(grain)).join(', ')});
 const BARE = vec3f(${BOAT_PAINTS.cedar.color.map((value) => f(value * 1.05)).join(', ')});

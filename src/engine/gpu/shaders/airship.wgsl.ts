@@ -240,6 +240,14 @@ fn hallSeen(q: vec3f, way: vec3f, around: Around) -> vec3f {
 }
 `;
 
+export const SPUN_WGSL = `
+fn spun(v: vec3f, turn: f32, leans: f32) -> vec3f {
+  let r = vec3f(v.x, v.y * cos(turn) - v.z * sin(turn), v.y * sin(turn) + v.z * cos(turn));
+  return vec3f(r.x * cos(leans) - r.y * sin(leans), r.x * sin(leans) + r.y * cos(leans), r.z);
+}
+
+`;
+
 const FINISH_WGSL = `
 struct Made {
   paint: vec3f,
@@ -529,12 +537,7 @@ struct Aboard {
   @location(7) shown: f32,
 }
 
-fn spun(v: vec3f, turn: f32, leans: f32) -> vec3f {
-  let r = vec3f(v.x, v.y * cos(turn) - v.z * sin(turn), v.y * sin(turn) + v.z * cos(turn));
-  return vec3f(r.x * cos(leans) - r.y * sin(leans), r.x * sin(leans) + r.y * cos(leans), r.z);
-}
-
-@vertex
+${SPUN_WGSL}@vertex
 fn shipVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) look: vec4f, @builtin(instance_index) index: u32) -> Aboard {
   let work = works[index];
   let made = u32(look.x + 0.5);

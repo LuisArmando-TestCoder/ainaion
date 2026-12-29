@@ -14,6 +14,14 @@ import { f, vec3 } from './wgsl-values.ts';
 export const GREAT_LOOK = { ownShadowFrom: 1.5, sweepWide: 0.7, sweepLight: 9, sweepReach: 11, soot: 0.8, embers: 7, hotLight: 7, jetLeast: 0.3, shine: 2.2, sheen: 1.5 } as const;
 export const PAINTS_EACH = 8;
 
+export const PIECE_POSE_WGSL = `
+struct PiecePose {
+  frame: mat4x4f,
+  state: vec4f,
+}
+@group(1) @binding(0) var<storage, read> pieces: array<PiecePose>;
+`;
+
 const [old, great] = [Object.values(SHIP_PAINTS), Object.values(GREAT_PAINTS)];
 const colors = (looks: readonly { readonly color: readonly number[] }[]): string => looks.map(({ color }) => vec3(color)).join(', ');
 const traits = (looks: readonly { readonly gloss: number; readonly glow: number }[]): string => looks.map(({ gloss, glow }) => `vec2f(${f(gloss)}, ${f(glow)})`).join(', ');
@@ -27,12 +35,7 @@ ${LIT_SURFACE_WGSL}
 ${spaceLightWgsl()}
 ${PRISM_SHAPE_WGSL}
 ${SHIP_SKIN_WGSL}
-struct PiecePose {
-  frame: mat4x4f,
-  state: vec4f,
-}
-@group(1) @binding(0) var<storage, read> pieces: array<PiecePose>;
-@group(1) @binding(1) var<storage, read> prisms: array<Prism>;
+${PIECE_POSE_WGSL}@group(1) @binding(1) var<storage, read> prisms: array<Prism>;
 const OLD_COLORS = array<vec3f, ${old.length}>(${colors(old)});
 const OLD_LOOKS = array<vec2f, ${old.length}>(${traits(old)});
 const GREAT_COLORS = array<vec3f, ${great.length}>(${colors(great)});

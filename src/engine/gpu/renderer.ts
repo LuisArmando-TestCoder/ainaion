@@ -71,6 +71,9 @@ import { createGreatShipPass } from './great-ship-pass.ts';
 import { createShipInteriorPass } from './ship-interior-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createTracePass } from './trace-pass.ts';
+import { landBelow } from '../world/sun-rays.ts';
+import { createSunRaysPass } from './sun-rays-pass.ts';
+import { raysOverLandWgsl } from './shaders/sun-rays.wgsl.ts';
 import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createSanctuaryPass } from './sanctuary-pass.ts';
@@ -223,12 +226,14 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const shell = yield* createCloudShellPatiently(device, planet);
   const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds, planet, shell));
+  const sunRays = createSunRaysPass(device, world, noise, landBelow(planet));
+  const raysBeyond = createSunRaysPass(device, onVoluna, noise, landBelow(ways.beyondRoots));
   const whales = part('whales', () => createSpaceWhalePass(device, world, noise, planet, inhabitants.whale, inhabitants.herd));
   yield;
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
   const fog = part('fog', () => createFogPass(device, world, planet));
   yield;
-  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, passing.clouds, planet, shell, giantAloft));
+  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, sunRays, fog.volume, passing.clouds, planet, shell, giantAloft));
   yield;
   const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, planet, giantAloft));
   yield;
@@ -247,6 +252,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const beyondVapour = part('woods', () => createAirLayer(device, onVoluna, 'wing vapour', wingVapourWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: VAPOUR_PUFFS }));
   const beyondLeaves = part('woods', () => createAirLayer(device, onVoluna, 'leaf fall', leafFallWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: LEAF_FALL.leaves }));
   const beyondMist = part('woods', () => createAirLayer(device, onVoluna, 'wood mist', woodMistPassWgsl(ways.beyondRoots)));
+  const beyondRays = part('woods', () => createAirLayer(device, onVoluna, 'rays over land', raysOverLandWgsl(ways.beyondRoots), undefined, raysBeyond));
   const beyondFalls = part('rivers', () => createAirLayer(device, onVoluna, 'fall mist', fallMistWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: ways.beyondRoots.recipe.rivers?.fallsOf(ways.beyondRoots.seed).length ?? 0 }));
   const greenNear = createGreenNear(ways.beyondRoots, SUNWING_LAYER.fadeEnd);
   const seesCoast = createCoastSeen(ways.beyondRoots);
@@ -328,6 +334,13 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const debris = part('storm debris', () => createStormDebrisPass(device, world, planet, treeSite.base));
   const snowfall = part('snowfall', () => createSnowfallPass(device, world, planet, (direction) => surfaceRadius(planet, direction)));
   yield;
+  part('whales', () => sunRays.add(whales.silhouettes));
+  part('ships', () => [ships, greatShip].forEach(({ silhouettes }) => sunRays.add(silhouettes)));
+  part('giants', () => sunRays.add(giants.silhouettes));
+  part('boats', () => [sunRays, raysBeyond].forEach((rays) => rays.add(boatShelf.silhouettes)));
+  part('glider', () => [sunRays, raysBeyond].forEach((rays) => rays.add(glider.silhouettes)));
+  if (beyondAirship) part('airship', () => raysBeyond.add(beyondAirship.silhouettes));
+  yield;
   let dugShown = -1;
   const casters = new Float32Array(CASTER_FLOATS);
   const stopwatch = createStopwatch(device);
@@ -405,7 +418,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -446,7 +459,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     [plumes, beyondPlumes].forEach((pass) => pass.upload(view.puffs, view.puffCount));
     traces.upload(view.traces);
     nightwings.upload(view.nightwings);
-    whales.upload(view.seconds, worldSideOf(view).camera, worldSideOf(view).sun);
+    whales.upload(view.seconds, worldSideOf(view).camera);
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boatShelf.upload(view.boats);
@@ -482,7 +495,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     areRootsOpen: () => hasArrived('stone roots') && roots.isFilled(),
     carry: finish.carry,
     settleGas: whales.settle,
-    showRays: whales.showRays,
+    showRays: (isShown) => [sunRays, raysBeyond].forEach((rays) => rays.show(isShown)),
     interiorHeld: interior.held,
     timeParts: (isWatched) => {
       isTimed = isWatched;
@@ -519,7 +532,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (hasArrived('stone roots') && roots.isLaid()) giantBeyond.blow(encoder, view.seconds);
         if (surface && runs('tree shade')) treeShade.renew(encoder, [], shadeSeenIn(view, output.height));
         if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed), isLandShown ? EVERYWHERE : IN_THE_HOTELS);
+        const under = { seconds: view.seconds, sun: around.sun, eye: around.camera };
+        if (surface) raysBeyond.cast(encoder, under, hasArrived);
         if (!isLandShown) return;
+        sunRays.cast(encoder, under, hasArrived);
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, shadeSeenIn(around, output.height));
         shell?.renew(encoder, around);

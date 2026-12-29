@@ -100,7 +100,8 @@ import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { traceWgsl } from '../src/engine/gpu/shaders/trace.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
-import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
+import { raysOverLandWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
+import { airshipSilhouetteWgsl, BOAT_SILHOUETTE_WGSL, GIANT_SILHOUETTE_WGSL, GLIDER_SILHOUETTE_WGSL, GREAT_SHIP_SILHOUETTE_WGSL, SHIP_SILHOUETTE_WGSL, whaleSilhouetteWgsl } from '../src/engine/gpu/shaders/silhouettes.wgsl.ts';
 import { whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts';
 import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
@@ -281,7 +282,14 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'ship interior laid': INTERIOR_LAY_WGSL,
   plumes: plumeWgsl(plan, 0.05),
   traces: traceWgsl(plan),
-  'whale shade': whaleShadeWgsl(plan),
+  'whale silhouette': whaleSilhouetteWgsl(plan),
+  'ship silhouette': SHIP_SILHOUETTE_WGSL,
+  'great ship silhouette': GREAT_SHIP_SILHOUETTE_WGSL,
+  'giant silhouette': GIANT_SILHOUETTE_WGSL,
+  'boat silhouette': BOAT_SILHOUETTE_WGSL,
+  'glider silhouette': GLIDER_SILHOUETTE_WGSL,
+  'airship silhouette': airshipSilhouetteWgsl(COMPARED.voluna.airship!.airshipOf(plan.seed)),
+  'rays over land': raysOverLandWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(plan),
   sanctuary: sanctuaryWgsl(plan),

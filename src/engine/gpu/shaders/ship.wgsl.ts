@@ -28,7 +28,7 @@ export const SHIP_LOOK = {
 const paints = Object.values(SHIP_PAINTS);
 const FLAMES_WGSL = `const FLAMES = array<vec3f, ${SHIP_FLAMES.length}>(${SHIP_FLAMES.map(vec3).join(', ')});`;
 
-const POSES_WGSL = `
+export const SHIP_POSES_WGSL = `
 struct ShipPose {
   frame: mat4x4f,
   velocity: vec4f,
@@ -41,7 +41,7 @@ export function shipWgsl(plan: PlanetPlan): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${spaceLightWgsl()}
-${POSES_WGSL}
+${SHIP_POSES_WGSL}
 ${PRISM_SHAPE_WGSL}
 @group(1) @binding(1) var<storage, read> prisms: array<Prism>;
 ${SHIP_SKIN_WGSL}
@@ -133,7 +133,7 @@ export function flameWgsl(plan: PlanetPlan): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PIXEL_ANGLE_WGSL}
-${POSES_WGSL}
+${SHIP_POSES_WGSL}
 ${FLAMES_WGSL}
 struct Passed {
   at: vec4f,

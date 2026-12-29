@@ -14,15 +14,15 @@ import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
 import { whaleNebulaWgsl } from './shaders/whale-nebula.wgsl.ts';
 import { createMeteoritePass, type StruckRocks } from './meteorite-pass.ts';
-import { createSunRaysPass, type SunRays } from './sun-rays-pass.ts';
+import type { SilhouetteKind } from './sun-rays-pass.ts';
+import { whaleSilhouetteWgsl } from './shaders/silhouettes.wgsl.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface SpaceWhalePass {
-  readonly rays: SunRays;
-  readonly showRays: (isShown: boolean) => void;
-  readonly upload: (seconds: number, eye: Vec3, sun: Vec3) => void;
+  readonly silhouettes: SilhouetteKind;
+  readonly upload: (seconds: number, eye: Vec3) => void;
   readonly strike: (struck: StruckRocks) => void;
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
@@ -112,7 +112,6 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     whales = whalesWith(picture);
   });
   const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
-  const rays = createSunRaysPass(device, world, plan, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
   const skinModule = shaderOf(device, { label, code: spaceWhaleWgsl(plan) });
   const skinPipeline = renderPipeline(device, {
     label,
@@ -172,10 +171,23 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     pass.end();
   };
   return {
-    rays,
-    showRays: rays.show,
+    silhouettes: {
+      part: 'whales',
+      code: whaleSilhouetteWgsl(plan),
+      layout: whaleLayout,
+      buffers: [vertexLayout],
+      forms: [{
+        group: () => whales,
+        draw: (pass, slot) => {
+          pass.setVertexBuffer(0, vertices);
+          pass.setIndexBuffer(indices, 'uint16');
+          pass.drawIndexed(whale.indices.length, 1, 0, 0, slot);
+        },
+      }],
+      flyers: (_, seconds) => order.map((index, which) => ({ ...whaleAt(herd[index]!, seconds), metres: herd[index]!.lengthMetres, grain: herd[index]!.tint, haze: 0, lands: false, share: 1, which })),
+    },
     strike: meteorites.upload,
-    upload: (seconds, eye, sun) => {
+    upload: (seconds, eye) => {
       order = farthestFirst(herd, seconds, eye);
       placed = order.map((index) => ({ at: whaleAt(herd[index]!, seconds).at, reach: herd[index]!.lengthMetres * FARTHEST_GAS }));
       order.forEach((index, slot) => {
@@ -186,12 +198,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       device.queue.writeBuffer(sparks, 0, lit);
       device.queue.writeBuffer(uniform, 0, poses);
       device.queue.writeBuffer(bones, 0, swum);
-      rays.upload(order, seconds, sun, eye);
     },
-    stir: (encoder, seconds) => {
-      fluid.step(encoder, seconds);
-      rays.shade(encoder);
-    },
+    stir: fluid.step,
     settle: fluid.settle,
     draw: (encoder, view, scene, layer, region) => {
       const sees = seenBy(view);

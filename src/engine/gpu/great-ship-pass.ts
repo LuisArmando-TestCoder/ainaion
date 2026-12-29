@@ -4,14 +4,17 @@ import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Capsule } from '../math/capsule.ts';
 import type { Pose } from '../math/pose.ts';
-import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { GREAT_PIECES } from '../world/great-ship.ts';
+import { add, distanceBetween, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { CORE_PIECE, GREAT_PIECES } from '../world/great-ship.ts';
+import type { Flyer } from '../world/sun-rays.ts';
 import { seenBy } from '../world/in-view.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
+import type { SilhouetteKind } from './sun-rays-pass.ts';
 import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { greatShipWgsl, PAINTS_EACH } from './shaders/great-ship.wgsl.ts';
 import { PRISM_FLOATS, prismFloats, verticesOf } from './ship-pass.ts';
+import { GREAT_SHIP_SILHOUETTE_WGSL } from './shaders/silhouettes.wgsl.ts';
 import type { ShipSkin } from './ship-skin.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -31,6 +34,7 @@ export interface PieceShown {
 }
 
 export interface GreatShipPass {
+  readonly silhouettes: SilhouetteKind;
   readonly upload: (pieces: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder, view: Lens) => number;
 }
@@ -59,6 +63,17 @@ export function ballsOf(pieces: Float32Array): readonly Capsule[] {
   });
 }
 
+const GREAT_REACH = Math.max(...GREAT_PIECES.map(({ mount }, index) => distanceBetween(mount.at, GREAT_PIECES[CORE_PIECE]!.mount.at) + PIECE_REACHES[index]!));
+
+export function greatShipAloft(pieces: Float32Array): readonly Flyer[] {
+  const at = CORE_PIECE * PIECE_FLOATS;
+  if (pieces[at + PIECE_FLOATS - 1]! <= 0) return [];
+  const row = (axis: number): Vec3 => [pieces[at + axis * 4]!, pieces[at + axis * 4 + 1]!, pieces[at + axis * 4 + 2]!];
+  const [side, back, heading, foot] = [row(0), row(1), row(2), row(3)];
+  const [x, y, z] = GREAT_PIECES[CORE_PIECE]!.centre;
+  return [{ at: add(foot, add(scale(side, x), add(scale(back, y), scale(heading, z)))), heading: normalize(heading), back: normalize(back), metres: 2 * GREAT_REACH * length(heading), grain: 0.61, haze: 1, lands: true, share: 1, which: 0 }];
+}
+
 export function anyInView(balls: readonly Capsule[], lens: Lens): boolean {
   if (balls.length === 0) return false;
   const sees = seenBy(lens);
@@ -84,11 +99,20 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, sk
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
     const group = device.createBindGroup({ label, layout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
-    return { pipeline, group, count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
+    return { pipeline, group, sides: PRISM_SIDES[form], count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
   });
   let balls: readonly Capsule[] = [];
+  let aloft: readonly Flyer[] = [];
   return {
+    silhouettes: {
+      part: 'ships',
+      code: GREAT_SHIP_SILHOUETTE_WGSL,
+      layout,
+      forms: forms.map(({ group, sides, count, vertices }) => ({ group: () => group, constants: { sides }, draw: (pass) => pass.draw(vertices, count) })),
+      flyers: () => aloft,
+    },
     upload: (pieces) => {
+      aloft = greatShipAloft(pieces);
       balls = ballsOf(pieces);
       if (balls.length > 0) device.queue.writeBuffer(poses, 0, pieces as Float32Array<ArrayBuffer>);
     },

@@ -20,7 +20,8 @@ import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { surfWgsl } from './surf.wgsl.ts';
 import { SURF } from '../../world/surf.ts';
 import { SUN_PAST_CLOUDS_WGSL } from './passing-shade.wgsl.ts';
-import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
+import { SUN_RAYS } from '../../world/sun-rays.ts';
+import { sunRaysWgsl } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_SHADE_BINDING = 14;
@@ -53,7 +54,7 @@ ${cloudsOver(plan)}
 
 ${AIR_MARCH_WGSL}
 ${FOG_LOOKUP_WGSL}
-${SUN_RAYS_WGSL}
+${sunRaysWgsl({ group: 1, ...SUN_RAYS })}
 struct SkyOut {
   @location(0) light: vec4f,
   @location(1) transmittance: vec4f,
