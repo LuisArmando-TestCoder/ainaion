@@ -36,6 +36,7 @@ export * from './ship-flock.ts';
 export * from './ship-trail.ts';
 export * from './ship-collision.ts';
 export * from './wreck-fall.ts';
+export * from './air-past.ts';
 export * from './plumes.ts';
 export * from './ship-story.ts';
 export * from './swirl.ts';

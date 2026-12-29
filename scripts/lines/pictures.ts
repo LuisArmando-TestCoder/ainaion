@@ -1,6 +1,6 @@
 /** @central One picture for every entry of the menu, arranged from the world's own low-poly forms. A picture names its form, how long one round of its movement takes, whether it turns all the way or only sways, and what moves it when that is not time. To give a new entry its picture, add it here under the entry's group and name. */
 import type { Vec3 } from '../../src/engine/math/index.ts';
-import { figurePart, flownBy, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
+import { fallingAs, figurePart, flownBy, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
 import type { BodyName } from '../../src/engine/body/index.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
@@ -140,6 +140,12 @@ const rocking = (form: Form, deep = 0.035): Form => moving(form, (share) => {
 const rowing = (scale = 0.42): Form => rocking(placed(joined(boat(), oars()), { size: scale }));
 const gliding = (): Form => placed(centred(joined(gliderForm(() => 1), flownBy(300)), 2.5), { turn: 0.7 });
 const unfolding = (): Form => placed(centred(gliderForm((share) => 0.62 - 0.5 * Math.cos(TURN * share)), 2.4), { turn: 0.7 });
+const rushed = (long: number): Form => joined(...listed(9, (share, index) => strandMoving((time) => {
+  const [across, back] = [1.5 * (share - 0.5), 0.5 * wave(share * 3.7)];
+  const high = ((time + index * 0.37) % 1) * 2.2 - 1.1;
+  return [[across, high, back], [across, high + long, back]];
+})));
+const freeFall = (): Form => joined(placed(centred(fallingAs('spread'), 1.7), { pitch: 1.2, turn: 0.6 }), rushed(0.32));
 const boatOut = (): Form => joined(sea({ rings: 5, tall: 0.05 }), placed(rowing(0.43), { at: [0, 0.09, 0], turn: 0.7 }));
 
 const garden = (): Form => {
@@ -411,6 +417,7 @@ export const PICTURES = {
     water: () => picture(water(), land),
     boat: () => picture(boatOut(), { ...land, pitch: 0.62 }),
     glider: () => picture(gliding(), { seconds: 6, pitch: -0.95, sways: true }),
+    'sky-fall': () => picture(freeFall(), { pitch: 0.2, seconds: 1.6, sways: true }),
     salt: () => picture(saltFlat(), { pitch: 0.2, sways: true }),
     evening: () => picture(valley(), { pitch: 0.3, sways: true }),
     garden: () => picture(garden(), land),

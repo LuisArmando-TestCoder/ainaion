@@ -69,7 +69,7 @@ test('every place of the menu that lies on Voluna or in the caves waits for its 
   assert.ok(onVoluna.size > VOLUNA_LANDMARKS.length);
   for (const place of onVoluna) assert.ok(isCheatPlace(place) && landsBefore(place).length > 0, `${place} is gone to before its land is there`);
   const others = CHEAT_PLACES.filter((place) => landsBefore(place).length > 0 && !onVoluna.has(place));
-  assert.deepEqual(others.filter((place) => !['rift', 'little-giant', 'gallery'].includes(place)), []);
+  assert.deepEqual(others.filter((place) => !['rift', 'little-giant', 'gallery', 'sky-fall'].includes(place)), []);
 });
 
 test('whoever comes back at any landmark of Voluna is known to be there before the world has set them down, and nobody on Terra is', () => {

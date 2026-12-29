@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { barInHand } from '../src/engine/body/arm-joints.ts';
 import { SIDES, sideSign } from '../src/engine/body/anatomy.ts';
-import { distanceBetween, normalize, sub } from '../src/engine/math/vec3.ts';
+import { add, distanceBetween, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import type { FlyerAsk } from '../src/engine/physics/glider-flight.ts';
 import { placedPoint } from '../src/engine/physics/rowboat.ts';
 import { barGrip } from '../src/engine/world/glider.ts';
@@ -107,4 +107,19 @@ test('letting go of the wing in the air forces nothing', () => {
   out.go(1.5, {}, look);
   out.simulation.turnWings();
   out.until('back', {}, look, 10);
+});
+
+test('wings folded high up let the being fall free, and wings opened in that fall force nothing', () => {
+  const out = flown(40);
+  const look = watched(out);
+  const rise = scale(normalize(out.simulation.walker().position), 700);
+  out.simulation.carry({ point: (at) => add(at, rise), direction: (way) => way });
+  out.go(1.5, {}, look);
+  out.simulation.turnWings();
+  assert.ok(out.until('back', {}, look, 10) < 10, 'the staff never comes to the back');
+  out.go(1, {}, look);
+  assert.ok(out.simulation.falling.isFalling());
+  assert.ok(out.simulation.turnWings());
+  assert.ok(out.until('flying', {}, look, 8) < 8, 'the wings never open');
+  assert.ok(!out.simulation.falling.isFalling());
 });

@@ -117,6 +117,7 @@ export interface ScenePasses {
   readonly greatShip: GreatShipPass;
   readonly interior: ShipInteriorPass;
   readonly plumes: PlumePass;
+  readonly beyondPlumes: PlumePass;
   readonly traces: TracePass;
   readonly figure: FigurePass;
   readonly fog: FogPass;
@@ -192,11 +193,12 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
     plumes.forget(scene);
+    beyondPlumes.forget(scene);
     interior.forget(scene);
     whales.forget(scene);
     caves.forget(scene);
@@ -531,7 +533,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, portals, mistInOpening(roots)];
+  const airOverVoluna: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (runs('plumes')) beyondPlumes.draw(encoder(), view, scene, output, region);
+    return {};
+  };
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, airOverVoluna, portals, mistInOpening(roots)];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

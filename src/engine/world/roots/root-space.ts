@@ -10,7 +10,7 @@ import { PLATEAU_BALL } from './salar.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
-export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, airTall: 2400, sky: 26000, round: [0.3, 0.65] } as const;
+export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, airTall: 7000, sky: 26000, round: [0.3, 0.65] } as const;
 
 const SEEN_AROUND_DOORS = 120;
 

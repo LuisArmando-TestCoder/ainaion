@@ -1,12 +1,13 @@
 /** @central How the staff glider flies: a stiff wing pushed about by the air it moves through. Lift stands across the airflow and grows with the angle the wing meets it at, until the air lets go and the wing stalls; drag is what the body and the cloth cost plus what the lift costs. The flyer only shifts weight, which sets the angle and the bank the wing settles to, and the air does the rest: diving gains speed, pulling up spends it, banking tips the lift sideways and so turns. Close to the ground the wing drags less, and `landingAngle` asks for just the lift that lets the feet down gently. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { AIR } from '../world/air.ts';
 import { WING_AREA, WING_SPAN } from '../world/glider.ts';
 import { GRAVITY } from '../gravity/pull.ts';
 
 const DEGREE = Math.PI / 180;
 
 export const FLIGHT = {
-  airDensity: 1.225,
+  airDensity: AIR.atTheSea,
   mass: 18,
   area: WING_AREA,
   span: WING_SPAN,

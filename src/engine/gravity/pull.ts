@@ -1,4 +1,4 @@
-/** @central The one law of gravity, for every world and for the space between them. A `Mass` is a ball of even density. Outside it the pull weakens with the square of the distance; inside it only what lies deeper still pulls, so the pull fades evenly to nothing at the centre. `pullOf` and `pullOfAll` give the exact pull as an arrow, `strengthAt` its size. `weightAt` is what whoever walks feels: the same, but near the centre it never falls under `AT_THE_CORE.lightest` of the pull at the surface, so a jump deep inside a world is high and still ends. `pullInFreeFall` is what remains of far masses for whoever falls around them together with their home. `GRAVITY` is the pull on the ground of a world like ours. The lint rule `ainaion/one-gravity` refuses every other number for it. */
+/** @central The one law of gravity, for every world and for the space between them. A `Mass` is a ball of even density. Outside it the pull weakens with the square of the distance; inside it only what lies deeper still pulls, so the pull fades evenly to nothing at the centre. `pullOf` and `pullOfAll` give the exact pull as an arrow, `strengthAt` its size. `liftingWork` is what it costs to lift a kilogram from one height to another. `weightAt` is what whoever walks feels: the same, but near the centre it never falls under `AT_THE_CORE.lightest` of the pull at the surface, so a jump deep inside a world is high and still ends. `pullInFreeFall` is what remains of far masses for whoever falls around them together with their home. `GRAVITY` is the pull on the ground of a world like ours. The lint rule `ainaion/one-gravity` refuses every other number for it. */
 import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const GRAVITY = 9.8;
@@ -27,6 +27,8 @@ export function strengthAt(mass: Mass, distance: number): number {
 }
 
 export const weightAt = (mass: Mass, distance: number): number => (distance >= mass.radius ? strengthAt(mass, distance) : Math.max(strengthAt(mass, distance), AT_THE_CORE.lightest * strengthAt(mass, mass.radius)));
+
+export const liftingWork = (mass: Mass, from: number, to: number): number => parameterOf(mass) * (1 / Math.max(from, mass.radius) - 1 / Math.max(to, mass.radius));
 
 export function pullOf(mass: Mass, at: Vec3): Vec3 {
   const toward = sub(mass.at, at);

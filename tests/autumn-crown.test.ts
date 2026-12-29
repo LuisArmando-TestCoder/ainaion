@@ -1,6 +1,7 @@
 /** @central Holds the autumn crown to what it is: a wood that takes the place of the forest and of its neighbours along their border and nowhere else, a band one can cross, with both of its colours, its undergrowth and its fallen leaves, and with leaves in the air only where its oaks stand. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LEAF_FALL, leafFallWgsl } from '../src/engine/gpu/shaders/leaf-fall.wgsl.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BLAZES } from '../src/engine/mesh/woodland/autumn-oaks.ts';
 import { buildPlanet, createWoods, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -55,4 +56,10 @@ test('leaves fall under the crown and not over the other woods', () => {
 test('the crimson oaks are red, the amber ones golden, and neither is green', () => {
   for (const [red, green, blue] of BLAZES.crimson.flat()) assert.ok(red > 5 * green && green >= blue * 0.8);
   for (const [red, green, blue] of BLAZES.amber.flat()) assert.ok(red > 1.5 * green && green > 3 * blue);
+});
+
+test('no leaf falls where the lens is high above the crowns that shed it', () => {
+  const { thins, ends } = LEAF_FALL.above;
+  assert.ok(thins < ends && ends < 100);
+  assert.match(leafFallWgsl(planet)!, /let share = .*length\(lens\) - PLANET_RADIUS - terrainHeight\(up\)/);
 });

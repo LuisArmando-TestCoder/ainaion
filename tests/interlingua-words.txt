@@ -167,6 +167,7 @@ button
 cade
 cadente
 cader
+cadita
 cadite
 cadmium
 calcium
@@ -787,6 +788,7 @@ motores
 move
 mover
 movimento
+movimentos
 multe
 multes
 multiverso
@@ -820,6 +822,7 @@ neon
 neptunium
 nervos
 netta
+nette
 neurones
 neutrones
 newton
@@ -958,6 +961,7 @@ pila
 pilares
 pingite
 plan
+plana
 planator
 plancas
 planeta
@@ -1113,6 +1117,7 @@ retornate
 retornava
 retorno
 retro
+revide
 rhenium
 rhodium
 rigide
@@ -1124,6 +1129,7 @@ rola
 rolar
 ronde
 rosate
+rota
 rotation
 rubidium
 rubie

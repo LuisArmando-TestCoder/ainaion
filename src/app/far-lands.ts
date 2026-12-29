@@ -31,6 +31,7 @@ const LANDS_BEFORE: Partial<Record<CheatPlace, readonly FarLand[]>> = {
   'giant-forest': ['voluna'],
   prairie: ['voluna'],
   salt: ['voluna'],
+  'sky-fall': ['voluna'],
 };
 
 export const landsBefore = (place: CheatPlace): readonly FarLand[] => LANDS_BEFORE[place] ?? (isLandmark(place) ? ['voluna'] : []);

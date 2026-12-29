@@ -2,7 +2,7 @@
 import { add, anyPerpendicular, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Fall, fallPlace, landsAt } from './wreck-fall.ts';
 
-export const PUFF_KINDS = ['smoke', 'fire', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak'] as const;
+export const PUFF_KINDS = ['smoke', 'fire', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak', 'vapour'] as const;
 export type PuffKind = (typeof PUFF_KINDS)[number];
 
 interface Puffed {

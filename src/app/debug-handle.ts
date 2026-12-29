@@ -30,6 +30,7 @@ export interface DebugState {
   readonly seat: { readonly share: number; readonly isNear: boolean };
   readonly book: { readonly stage: string; readonly carried: number; readonly sheet: number; readonly isNear: boolean; readonly hasBook: boolean; readonly chapters: readonly string[]; readonly translated: number };
   readonly pages: Readonly<Record<'lying' | 'waiting', readonly { readonly chapter: string; readonly at: readonly number[] }[]>>;
+  readonly fall: { readonly isFalling: boolean; readonly isReplaying: boolean; readonly isKept: boolean; readonly above: number; readonly speed: number; readonly move: string | null; readonly clean: number; readonly landsIn: number };
   readonly glider: { readonly stage: string; readonly carried: number; readonly airspeed: number; readonly sink: number; readonly bank: number; readonly prone: number; readonly above: number };
   readonly landing: { readonly kind: string; readonly stage: string; readonly shock: number } | null;
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
@@ -52,6 +53,7 @@ export interface DebugHandle {
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
+  readonly fallAgain: () => void;
   readonly liftBy: (metres: number) => void;
   readonly plantRevealingTree: (at: readonly [number, number, number]) => void;
   readonly givePortals: () => void;
@@ -139,6 +141,7 @@ export interface DebugHooks {
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: DebugHandle['perchAt'];
+  readonly fallAgain: DebugHandle['fallAgain'];
   readonly liftBy: DebugHandle['liftBy'];
   readonly watchFrom: DebugHandle['watchFrom'];
   readonly caves: DebugHandle['caves'];
@@ -174,6 +177,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     standAt: hooks.standAt,
     lookTo: hooks.lookTo,
     perchAt: hooks.perchAt,
+    fallAgain: hooks.fallAgain,
     liftBy: hooks.liftBy,
     watchFrom: hooks.watchFrom,
     caves: hooks.caves,

@@ -1,4 +1,4 @@
-/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; sparks and streaks are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
+/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -15,6 +15,7 @@ export const PLUME_LOOK = {
   jet: [0.5, 2.6, 7],
   jetCore: [7, 11, 14],
   streak: [0.7, 0.85, 1],
+  vapour: [0.92, 0.96, 1],
   softMetres: 1.4,
   clearsEye: [0.8, 5],
 } as const;
@@ -69,7 +70,7 @@ fn puffVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   let isCloud = ${isKind('smoke')} || ${isKind('dust')} || ${isKind('steam')};
-  let clear = select(1.0, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')});
+  let clear = select(1.0, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')} || ${isKind('vapour')});
   out.at = corner;
   out.kind = kind;
   out.dust = puff.colour.rgb;
@@ -158,6 +159,10 @@ fn puffFragment(in: PuffOut) -> @location(0) vec4f {
     let line = exp(-in.at.x * in.at.x * 5.0) * (1.0 - in.at.y * in.at.y);
     let tint = select(mix(${vec3(L.streak)}, ${vec3(L.glow)} * 1.6, max(in.traits.y, 0.0)), ${vec3(L.jet)} * 0.45 + ${vec3(L.streak)} * 0.25, in.traits.y < -0.5);
     return vec4f(tint * line * in.traits.x, 0.0);
+  }
+  if (${isKind('vapour')}) {
+    let cover = exp(-in.at.x * in.at.x * 4.0) * (1.0 - in.at.y * in.at.y * in.traits.y) * clamp(in.traits.x, 0.0, 1.0);
+    return vec4f(${vec3(L.vapour)} * (in.light + in.air) * cover, cover);
   }
   let hue = select(mix(${vec3(L.jetCore)} * 0.35, ${vec3(L.glow)}, in.traits.y), ${vec3(L.jet)} * 0.35, in.traits.y < -0.5);
   return vec4f(hue * bell * in.traits.x * softened(in.clip, in.traits.w * 0.6), 0.0);

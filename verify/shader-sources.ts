@@ -254,6 +254,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'fall mist': fallMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   motes: motesWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'golden mist': goldenMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
+  'plumes over voluna': plumeWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, 0.05),
   'wing vapour': wingVapourWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'leaf fall': leafFallWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'wood mist': woodMistPassWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',

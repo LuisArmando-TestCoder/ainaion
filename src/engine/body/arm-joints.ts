@@ -1,6 +1,6 @@
 /** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { LIMB, REST_POSE, sideSign, type BodyPose, type Side } from './anatomy.ts';
+import { LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from './anatomy.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
 import { gripAround, type BarToHold } from './grip.ts';
 import { WRIST_AT_REST } from './hands.ts';
@@ -71,6 +71,12 @@ export function placedArm(chest: Frame, shoulder: Vec3, side: Side, turns: ArmTu
   const wrist = add(elbow, scale(forearm, LIMB.forearm));
   return { elbow, wrist, hand: add(wrist, scale(fingers, LIMB.hand)), fingers, palm: carriedAlong(forearm, fingers, facing) };
 }
+
+const ARM_CHAIN = SIDES.flatMap((side) => ([`elbow${side}`, `wrist${side}`, `hand${side}`] as const).map((joint) => ({ joint, shoulder: `shoulder${side}` as const })));
+
+export const withArmsOf = (body: BodyPose, armed: BodyPose): BodyPose => ({
+  ...body, ...Object.fromEntries(ARM_CHAIN.map(({ joint, shoulder }) => [joint, add(body[shoulder], sub(armed[joint], armed[shoulder]))])),
+}) as BodyPose;
 
 export function armTurns(pose: BodyPose, side: Side, palm: Vec3): ArmTurns {
   const sign = sideSign(side);

@@ -9,7 +9,7 @@ import { POINT_OF_VIEW } from './point-of-view.ts';
 export const WORN_BODY = { handsTakeOver: 14 } as const;
 
 export type Wearer = Pick<Simulation, 'body' | 'hands' | 'headTurn' | 'chestSwell'>;
-export type Climber = Pick<Simulation, 'walker' | 'gliding'>;
+export type Climber = Pick<Simulation, 'walker' | 'gliding' | 'falling'>;
 
 export interface WornBody {
   readonly name: () => BodyName;
@@ -61,8 +61,8 @@ export function createWornBody(): WornBody {
       dressed = shape;
       shape.wear(worn);
     },
-    step: ({ walker, gliding }, seconds) => {
-      const wanted = Number(walker().hold !== null || gliding.isFlying());
+    step: ({ walker, gliding, falling }, seconds) => {
+      const wanted = Number(walker().hold !== null || gliding.isFlying() || falling.isFalling());
       hangs += (wanted - hangs) * (1 - Math.exp(-WORN_BODY.handsTakeOver * seconds));
     },
     fitted,

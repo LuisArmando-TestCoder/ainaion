@@ -93,6 +93,7 @@ export interface GliderRod {
 export interface Gliding {
   readonly stage: () => GliderStage;
   readonly isFlying: () => boolean;
+  readonly isStowed: () => boolean;
   readonly carried: () => number;
   readonly flight: () => (FlightState & FlightReading & { readonly prone: number }) | null;
   readonly inReach: (position: Vec3) => boolean;
@@ -361,6 +362,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       return carried === CARRIED.back ? 'back' : carried === CARRIED.hand ? 'hand' : 'open';
     },
     isFlying: () => state !== null,
+    isStowed: () => taking === null && state === null && (!isOwned || (carried === CARRIED.back && wish === CARRIED.back)),
     carried: () => carried,
     flight: () => state && { ...state, ...reading, prone },
     inReach: (position) => !isOwned && taking === null && waits !== null && distanceBetween(position, waits.at) < GLIDING.reach,

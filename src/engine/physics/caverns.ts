@@ -141,6 +141,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
           return isUnder() ? levelNow() : (land.sea ?? -Infinity);
         },
         under: (direction) => (isUnder() ? { radius: beneath(direction) } : land.under(direction)),
+        isOpenAir: (position) => !isUnder() && land.isOpenAir?.(position) !== false,
         pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
         isSolid: (point) => (isUnder() ? isRockIn(space.localOf(point)) : isSolidOnLand(point)),

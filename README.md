@@ -133,6 +133,16 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - The wings' shadow is worked out exactly from their three fans in `casters.wgsl.ts`. Keep it free of loops: a loop over the outline cost every frame 1.4 ms, even with the wing shut.
 - Tests: `tests/glider-pickup`, `glider-flying`, `glider-landing`, `glider-stowing`, and `glider-joints`, which watches every joint through all of it. `arm-joints` tests the ranges and the search.
 
+## Free fall
+
+Choose "Cadita" in the menu to begin 6 200 m over Voluna, about three minutes from the ground. Any long enough drop into open air begins the same fall. With no key held the body lies on the air and falls as it must. W dives and glides forward, S leans back, A and D turn, C makes an arrow of the body. Space performs (with S a back flip, with A or D a roll), and Shift with Space the twisted moves; what is held longer turns again. Later moves open as earlier ones are done clean. The fall ends in one of the landings of `physics/landing.ts`: on the feet by itself, and in a dive roll for whoever still holds W. Y shows the last fall again from other places, as often as wanted.
+
+- `gravity/pull.ts` pulls and `world/air.ts` says how dense the air is at a height. `physics/body-drag.ts` asks the air at every limb, so speed, turning and drift come from the shape of the body: 55 m/s flat and 91 m/s head first. No speed is written down.
+- `anim/falling-shapes.ts` holds the shapes, `physics/air-moves.ts` the moves and what opens them, and `physics/falling.ts` alone decides when a fall begins, when moves are open and when the body makes ready for the ground.
+- `life/air-past.ts` draws the air: motes part round the body, and ribbons leave the hands and feet.
+- `app/fall-tape.ts` records what was shown, and `app/fall-replay.ts` plays it and places the camera.
+- Tests: `tests/falling`, `fall-replay`, `air-past`. `node scripts/shoot-fall.mjs` photographs a whole fall in the real page.
+
 ## Land of stone roots
 
 A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves. That pass is the only way in on foot: nothing on the land opens into them.

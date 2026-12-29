@@ -1,6 +1,6 @@
 /** @central The living meshes of the world as low-poly forms in motion: the being in any pose and in either of its bodies, the Wendigo, the white giant and the space whale. Each is simplified from the very mesh the world draws, and moved by the very code that moves it there. */
 import { readFileSync } from 'node:fs';
-import { acrobatic, type Feat, FLAT_GROUND, glidingStance, reachedPose, slidden, targetPose } from '../../src/engine/anim/index.ts';
+import { acrobatic, anglesOf, type FallShapeName, type Feat, shapedBody, FLAT_GROUND, glidingStance, reachedPose, slidden, targetPose } from '../../src/engine/anim/index.ts';
 import { BODIES, type BodyName, type BodyPose, createFitting, createSkinning, DRAWN_BONES, FIGURE_VERTEX_BYTES, FIRST_BODY, parseFigureMesh, skinVertex, type Touching } from '../../src/engine/body/index.ts';
 import { createGiantBody } from '../../src/engine/life/giant/body.ts';
 import { frameTurn, type GiantTerrain } from '../../src/engine/life/giant/gait.ts';
@@ -51,6 +51,7 @@ const drawnBody = (name: BodyName, path: string) => {
 const DRAWN_BODIES = { female: drawnBody('female', 'assets/figure-female.bin'), male: drawnBody('male', 'assets/figure.bin') } as const satisfies Record<BodyName, unknown>;
 const ON_FEET: Touching = { hands: { L: 0, R: 0 }, feet: 1 };
 const BY_HANDS: Touching = { hands: { L: 1, R: 1 }, feet: 0 };
+const IN_THE_AIR: Touching = { hands: { L: 1, R: 1 }, feet: 0 };
 const figureSkins = new Map<string, Skin>();
 
 function figureSkin(target: number, part = '', body: BodyName = FIRST_BODY): Skin {
@@ -95,6 +96,10 @@ export const leaping = (): Form =>
     return acrobatic(targetPose(0.12 + share * 0.3, 5), { air: Math.min(1, air * 1.6), rising: 1 - share * 2, feat: 'none', progress: 0 });
   }));
 export const feat = (name: Feat): Form => figureIn(round((share) => acrobatic(targetPose(0, 2), { air: 0, rising: 0, feat: name, progress: share })));
+
+export function fallingAs(shape: FallShapeName, target = 420): Form {
+  return figureIn([shapedBody(anglesOf(shape))], target, { touching: IN_THE_AIR });
+}
 
 export function wendigo(target = 620): Form {
   const asset = parseWendigo(new Uint8Array(readFileSync('assets/wendigo.bin')));

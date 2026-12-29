@@ -1,5 +1,6 @@
 /** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Every river there is water to it: `flowAt` says how high it stands and how it runs, for its feet and for whatever floats. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { AIR, airDensityAt } from '../world/air.ts';
 import { type BridgeGround, NO_BRIDGES } from '../world/bridges/index.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { landReachesIn, VOLUNA_MASS } from '../world/planets/voluna.ts';
@@ -19,7 +20,7 @@ import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
-export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5, mist: { over: 60, thinsIn: 25 } }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -220,6 +221,8 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
           return isHere() && space.chord.isAir(add(position, normalize(position))) && along > CHORD.begins ? { share: space.chord.slickAt(along), swiftest: space.chord.swiftestAt(along) } : land.slickAt?.(position);
         },
         flowAt: (position) => (isThere(position) ? flowingAt(position) : land.flowAt?.(position)),
+        airAt: (position) => (isHere() ? airDensityAt(VOLUNA_MASS, radius, length(position)) : (land.airAt?.(position) ?? AIR.atTheSea)),
+        isOpenAir: (position) => (isHere() ? isOnPlain(length(position) - radius) : land.isOpenAir?.(position) !== false),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         kindAt: (direction) => {
@@ -235,7 +238,8 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
       const roof = Math.min(ground.roofOver(x, z, y + underfoot), bridges.roofOver(walker.position, underfoot) - radius);
       const isStopped = walker.fallSpeed < 0 && y + tall > roof;
       const above = y - Math.max(ground.topUnder(x, z, y, underfoot) ?? min[1], bridges.topUnder(walker.position, radius + y, underfoot) - radius);
-      const slowed = Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
+      const inMist = falls.mist.over * Math.exp(-Math.max(0, SALAR.level - y) / falls.mist.thinsIn);
+      const slowed = isOnPlain(y) ? Infinity : inMist + Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
       const fallSpeed = isStopped ? 0 : Math.min(walker.fallSpeed, slowed);
       if (!isStopped && fallSpeed === walker.fallSpeed) return walker;
       return { ...walker, fallSpeed, position: isStopped ? scale(normalize(walker.position), radius + Math.max(y - (y + tall - roof), y - above)) : walker.position };

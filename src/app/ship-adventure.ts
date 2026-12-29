@@ -87,7 +87,7 @@ export interface ShipAdventure {
   readonly fly: (controls: Pick<Controls, 'move' | 'helm' | 'isUsing'>, seconds: number) => { readonly at: Vec3; readonly forward: Vec3 };
   readonly step: (hands: PilotHands, seconds: number) => void;
   readonly look: (walking: CameraPose, hands: CabinHands, isInFirstPerson: boolean, seconds: number) => CameraPose;
-  readonly shown: (blend: number, camera: CameraPose, aspect: number, dust: readonly Puff[]) => AdventureShown;
+  readonly shown: (blend: number, camera: CameraPose, aspect: number, air: readonly Puff[]) => AdventureShown;
   readonly topAt: (direction: Vec3) => number;
   readonly heard: () => ShipHeard;
   readonly voyage: () => ShipVoyage;
@@ -372,14 +372,14 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       lastSeen = cabin.look({ ship: cockpit.pose(1), outside, isSeated: cockpit.isSeated(), isLed: isLed(), isInFirstPerson: inside, mayLook: craft.mode === 'standing' || cockpit.isGlancing(), looksBack: glance.back && craft.mode === 'flying' && !cabin.walk.isUp(), turned, isLooking: looking, fieldOfView: cockpit.fieldOfViewInside(), hatch: boarding.hatch() }, seconds);
       return lastSeen;
     },
-    shown: (blend, camera, aspect, dust) => {
+    shown: (blend, camera, aspect, air) => {
       const eye = camera.eye;
       const craft = cockpit.craft();
       const seen = now - (1 - blend) * STEP_SECONDS;
       const ship = shipPose(blend);
       const interior = craft ? cabin.shown(ship, camera, aspect, blend, boarding.hatch(), { craft, height: heightOf(craft.at), air: 1 - smoothstep(...ADVENTURE.airEnds, heightOf(craft.at)), sun: sunAt() }) : undefined;
       packPieces(journey.pieces(seen, ship, cockpit.power(), cockpit.isOwned() ? cockpit.legs() : 1, interior?.isInside ? SHIP_OPENED.inside : boarding.hatch() > 0 ? SHIP_OPENED.hatch + Math.min(1, boarding.hatch()) : SHIP_OPENED.shut), pieces);
-      const puffCount = packPuffs([...dust, ...journey.puffs(seen, ship), ...cockpit.puffs(blend, eye), ...hunt.puffs(seen, blend, STEP_SECONDS, ship.at)], eye, puffs);
+      const puffCount = packPuffs([...air, ...journey.puffs(seen, ship), ...cockpit.puffs(blend, eye), ...hunt.puffs(seen, blend, STEP_SECONDS, ship.at)], eye, puffs);
       return { pieces, puffs, puffCount, casting: journey.casting(seen, ship, eye), isAboard: cockpit.isSeated(), struck: hunt.shown(seen), rush: cockpit.rush(blend), interior };
     },
     topAt: (direction) => Math.max(journey.topAt(direction), boarding.topAt(direction, isLed() ? parkedShip() : null)),

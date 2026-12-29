@@ -593,6 +593,23 @@ import {
 import { GLIDER_SEEN } from '../engine/gpu/glider-pass.ts';
 import { GLIDER_LOOK } from '../engine/gpu/shaders/glider.wgsl.ts';
 import { GLIDER_PLAY } from '../app/glider-play.ts';
+import {
+  FALL_SHAPES,
+  LIMBS_YIELD,
+  SHAPE_SPRING,
+} from '../engine/anim/index.ts';
+import {
+  AIR_FLOW,
+  AIR_MOVES,
+  BODY_DRAG,
+  FREE_FALL,
+  FREE_FALLING,
+} from '../engine/physics/index.ts';
+import { AIR_PAST } from '../engine/life/index.ts';
+import { AIR } from '../engine/world/index.ts';
+import { FALL_PLAY } from '../app/fall-play.ts';
+import { REPLAY } from '../app/fall-replay.ts';
+import { FALL_TAPE } from '../app/fall-tape.ts';
 import { PORTAL_MAKING } from '../app/portal-making.ts';
 import { MOUTH_VIEW } from '../app/mouth-views.ts';
 import { REVEALING } from '../app/revealing.ts';
@@ -1851,6 +1868,21 @@ export const SETTINGS = {
     TILT,
     WAKE,
   },
+  freeFall: {
+    AIR,
+    AIR_FLOW,
+    AIR_MOVES,
+    AIR_PAST,
+    BODY_DRAG,
+    FALL_PLAY,
+    FALL_SHAPES,
+    FALL_TAPE,
+    FREE_FALL,
+    FREE_FALLING,
+    LIMBS_YIELD,
+    REPLAY,
+    SHAPE_SPRING,
+  },
   glider: {
     ARM_LIMITS,
     FLIGHT,
@@ -2564,6 +2596,8 @@ export const NOT_SETTINGS: readonly string[] = [
   'NOT_SLICK',
   'NO_BRIDGES',
   'NO_ECHO',
+  'NO_FALL_ASK',
+  'NO_FLOW',
   'NO_LEAP',
   'NO_LEG_CLIP',
   'NO_LIFE_KEEP',

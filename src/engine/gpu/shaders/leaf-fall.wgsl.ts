@@ -1,4 +1,4 @@
-/** @central The leaves that let go of the autumn crown. They are nowhere stored: each has its own place in a box that repeats through the world, sinks on the breeze, swings from side to side and turns over as a leaf does, and only the box around the lens is drawn. The sun shines through one that hangs before it. It is drawn over the picture, in the pass of the air, and hides behind whatever stands nearer. */
+/** @central The leaves that let go of the autumn crown. They are nowhere stored: each has its own place in a box that repeats through the world, sinks on the breeze, swings from side to side and turns over as a leaf does, and only the box around the lens is drawn, and none above the crowns that shed them. The sun shines through one that hangs before it. It is drawn over the picture, in the pass of the air, and hides behind whatever stands nearer. */
 import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -9,7 +9,7 @@ import { f, vec3 } from './wgsl-values.ts';
 export const LEAF_FALL = {
   leaves: 420, boxMetres: 26, fadesFrom: 0.34, nearest: [0.5, 1.2], size: [0.05, 0.085],
   drift: [0.42, 0.16], sinks: [0.45, 0.4], swing: { metres: 0.5, beats: 0.32 }, tumbles: 1.7,
-  lobes: { count: 13, deep: 0.17, wide: 0.5 }, through: 1.5, forward: 4, shade: 1.1,
+  lobes: { count: 13, deep: 0.17, wide: 0.5 }, above: { thins: 35, ends: 70 }, through: 1.5, forward: 4, shade: 1.1,
 } as const;
 
 const L = LEAF_FALL;
@@ -47,7 +47,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) leaf:
   let lens = frame.camera.xyz;
   let up = normalize(lens);
   let own = vec3f(chance(leaf, 0), chance(leaf, 1), chance(leaf, 2));
-  let share = ${where.called}(up);
+  let share = ${where.called}(up) * (1.0 - smoothstep(${f(L.above.thins)}, ${f(L.above.ends)}, length(lens) - PLANET_RADIUS - terrainHeight(up)));
   if (chance(leaf, 3) >= share) {
     return Falling(vec4f(0.0, 0.0, -1.0, 1.0), vec2f(0.0), vec3f(0.0), up, vec4f(0.0));
   }

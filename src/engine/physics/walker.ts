@@ -11,6 +11,7 @@ import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } 
 import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type Approach, type LandingState, reachedFor, slowedBy, stepLanding, touchedDown } from './landing.ts';
 import { landingGround, OPEN_GROUND } from './landing-ground.ts';
 import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './sliding.ts';
+import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
@@ -23,6 +24,8 @@ export interface Ground {
   readonly flowAt?: (position: Vec3) => FloatingWater | undefined;
   readonly radius?: number;
   readonly pullAt?: (position: Vec3) => number;
+  readonly airAt?: (position: Vec3) => number;
+  readonly isOpenAir?: (position: Vec3) => boolean;
   readonly looseAt?: (direction: Vec3) => number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
   readonly shelter?: Shelter;
@@ -35,6 +38,7 @@ export interface WalkerState {
   readonly forward: Vec3;
   readonly speed: number;
   readonly fallSpeed: number;
+  readonly pitch: number;
   readonly phase: number;
   readonly blocked: boolean;
   readonly grounded: boolean;
@@ -57,7 +61,6 @@ export interface WalkerState {
   readonly hold: Hold | null;
   readonly landing: LandingState | null;
   readonly lastLanding: LandingKind | null;
-  readonly pitch: number;
 }
 
 export interface WalkerIntent {
@@ -69,6 +72,7 @@ export interface WalkerIntent {
   readonly headwind?: number;
   readonly oars?: OarCommands;
   readonly flyer?: FlyerAsk;
+  readonly faller?: FallAsk;
 }
 
 export interface WalkerStep {
@@ -317,7 +321,7 @@ function takenHold(state: WalkerState, forward: Vec3, rim: Rim, ground: Ground):
   };
   const weight = { ahead: -rim.ahead, up: HANG.tall - rim.top, aheadSpeed: Math.min(HANG.fastestIn, Math.max(0, state.speed)), upSpeed: state.grounded ? 0 : -state.fallSpeed * (state.fallSpeed < 0 ? HANG.catchKeeps : 1) };
   const hold = caught({ edge: at(rim.ahead, 0, rim.top), grips: { L: grip(HANG.handsApart), R: grip(-HANG.handsApart) }, lead: state.leap.lead, weight });
-  return { ...state, forward, speed: 0, fallSpeed: 0, blocked: false, grounded: false, slide: 0, feat: 'none', featProgress: 0, leap: NO_LEAP, air: 0, airJumps: 0, hold, jumpHeld: true, landing: null };
+  return { ...state, forward, speed: 0, fallSpeed: 0, pitch: 0, blocked: false, grounded: false, slide: 0, feat: 'none', featProgress: 0, leap: NO_LEAP, air: 0, airJumps: 0, hold, jumpHeld: true, landing: null };
 }
 
 function heldOn(state: WalkerState, held: Hold, intent: WalkerIntent, seconds: number, ground: Ground): WalkerState {

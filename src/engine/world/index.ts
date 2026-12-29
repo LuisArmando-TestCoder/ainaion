@@ -16,6 +16,7 @@ export { type AtRiver, directionIn, fallsAmong, listenToRivers, type OpenWater, 
 export * from './rock-shapes.ts';
 export * from './rocks.ts';
 export * from './mount.ts';
+export * from './air.ts';
 export * from './masses.ts';
 export * from './salt-flat.ts';
 export * from './sierra.ts';
