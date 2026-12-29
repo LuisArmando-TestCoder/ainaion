@@ -22,6 +22,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Far trees showed in front of a portal's exit.** The new shader did not cut at the exit plane, as every shader that draws the world must. Check: `tests/portal-view.test.ts`.
 - **A tree without a height limit got no height at all.** Blending from one endless limit to another gives no number, and far trees would have vanished. Blend only where a second limit exists. Check: `tests/tall-groves.test.ts`.
 
+- **The same type of thing was built again for each place.** Trees, flowers, mist and lamps each had several systems, so a fix in one never reached the others. Give the system in the type's `home` what it lacks and move the other one into it. Check: the lint rule `ainaion/one-element` and `tests/lint-one-element.test.ts`.
+
 ## Sound and story
 
 - **Wind was heard at the bottom of the great cave.** The sound asked for the air of the land overhead. Ask at the being's own height, not only at its place on the map. Check: `tests/great-cave.test.ts`.
