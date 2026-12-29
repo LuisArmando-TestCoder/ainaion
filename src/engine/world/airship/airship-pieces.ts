@@ -1,10 +1,10 @@
-/** @central The pieces an airship is built from, as shapes and nothing else. Everybody reads the same list: the mesh draws it, and `solidOf` turns it into the parts the feet, the head and the camera meet, so whatever can be seen and is hard cannot be walked through. A `soft` piece is only seen, an `unseen` one only stops whoever comes, where something soft stands in its place, and a rail `stops` a body higher than its lowest stone and as far out as its widest, `stopsWide`. `seen` tells from how far a piece is worth drawing. */
+/** @central The pieces an airship is built from, as shapes and nothing else. Everybody reads the same list: the mesh draws it, and `solidOf` turns it into the parts the feet, the head and the camera meet, so whatever can be seen and is hard cannot be walked through. A `soft` piece is only seen, an `unseen` one only stops whoever comes, where something soft stands in its place, and a rail `stops` a body higher than its lowest stone and as far out as its widest, `stopsWide`. `seen` tells from how far a piece is worth drawing. Whatever is repeated is a `block`: a few pieces worked on once as one thing, laid by its place, drawn by the graphics card in one go for all its copies and more plainly the farther off it stands. */
 import { type Flat, type Part, prism, rectangle, roundPlan } from '../bridges/index.ts';
+import { type Ring, roundness } from '../parts/index.ts';
 import type { AirshipFinish } from './airship-finishes.ts';
 
 export type AirshipSeen = 'whole' | 'detail' | 'fine';
 export type Place = readonly [x: number, y: number, z: number];
-export type Ring = readonly [radius: number, height: number];
 
 interface Made {
   readonly at: Place;
@@ -19,13 +19,11 @@ export interface BoxPiece extends Made {
   readonly half: readonly [ahead: number, aside: number];
   readonly tall: number;
   readonly stops?: number;
-  readonly stopsWide?: readonly [ahead: number, aside: number];
 }
 
 export interface TurnedPiece extends Made {
   readonly form: 'turned';
   readonly profile: readonly Ring[];
-  readonly sides: number;
 }
 
 export interface ArchPiece extends Made {
@@ -126,19 +124,42 @@ export interface BillowPiece extends Made {
   readonly half: Place;
 }
 
-export type Piece = BoxPiece | TurnedPiece | ArchPiece | FlightPiece | WedgePiece | VaultPiece | DomePiece | BlossomPiece | GarlandPiece | AngelPiece | SheetPiece | StrutPiece | ShaftPiece | HoopPiece | BillowPiece;
+export interface RunPiece extends Made {
+  readonly form: 'run';
+  readonly runs: 'ahead' | 'aside';
+  readonly half: number;
+  readonly outline: readonly Ring[];
+  readonly stops?: number;
+  readonly stopsWide?: number;
+}
+
+export interface BlockPiece extends Made {
+  readonly form: 'block';
+  readonly name: string;
+  readonly pieces: readonly Piece[];
+}
+
+export type Piece = RunPiece | BlockPiece | BoxPiece | TurnedPiece | ArchPiece | FlightPiece | WedgePiece | VaultPiece | DomePiece | BlossomPiece | GarlandPiece | AngelPiece | SheetPiece | StrutPiece | ShaftPiece | HoopPiece | BillowPiece;
 
 const STONE = { stone: 'dressed', seen: 'whole' } as const;
-const SMOOTH_ROUND = 16;
+const SMOOTH_ROUND = { misses: 0.02, most: 16 } as const;
+
+export function blockOf(what: string, at: Place, pieces: readonly Piece[]): BlockPiece {
+  const { finish, seen } = pieces[0]!;
+  return { form: 'block', name: `${what} ${JSON.stringify(pieces)}`, at, pieces, finish, seen };
+}
 
 export const movedBy = (piece: Piece, [x, y, z]: Place): Piece => ({ ...piece, at: [piece.at[0] + x, piece.at[1] + y, piece.at[2] + z] });
 
 const block = ([x, y, z]: Place, half: readonly [number, number], tall: number): Part => prism({ at: [x, y, z], plan: rectangle(...half), tall, ...STONE });
 
-function turnedPart({ at: [x, y, z], profile, sides }: TurnedPiece): Part {
+const roundSides = (radius: number): number => Math.min(roundness(radius, SMOOTH_ROUND.misses), SMOOTH_ROUND.most);
+
+function turnedPart({ at: [x, y, z], profile }: TurnedPiece): Part {
   const heights = profile.map(([, height]) => height);
   const [low, high] = [Math.min(...heights), Math.max(...heights)];
-  return prism({ at: [x, y + low, z], plan: roundPlan(Math.max(...profile.map(([radius]) => radius)), Math.min(sides, SMOOTH_ROUND)), tall: high - low, ...STONE });
+  const widest = Math.max(...profile.map(([radius]) => radius));
+  return prism({ at: [x, y + low, z], plan: roundPlan(widest, roundSides(widest)), tall: high - low, ...STONE });
 }
 
 function archParts({ at: [x, y, z], runs, opens, spring, crown, wide, tall, thick }: ArchPiece): readonly Part[] {
@@ -160,14 +181,21 @@ function wedgePart({ at: [x, y, z], long, wide: [near, far], falls, thick }: Wed
 function domeParts({ at: [x, y, z], radius, columns, thick }: DomePiece): readonly Part[] {
   return Array.from({ length: columns }, (_, index): Part => {
     const angle = (index / columns) * 2 * Math.PI;
-    return prism({ at: [x + Math.cos(angle) * radius, y - thick * 20, z + Math.sin(angle) * radius], plan: roundPlan(thick, SMOOTH_ROUND), tall: thick * 20, ...STONE });
+    return prism({ at: [x + Math.cos(angle) * radius, y - thick * 20, z + Math.sin(angle) * radius], plan: roundPlan(thick, roundSides(thick)), tall: thick * 20, ...STONE });
   });
+}
+
+function runParts({ at, runs, half, outline, stops, stopsWide }: RunPiece): readonly Part[] {
+  const wide = Math.max(stopsWide ?? 0, ...outline.map(([across]) => across));
+  return [block(at, runs === 'ahead' ? [half, wide] : [wide, half], stops ?? outline.at(-1)![1])];
 }
 
 export function solidOf(piece: Piece): readonly Part[] {
   if (piece.isSoft) return [];
   switch (piece.form) {
-    case 'box': return [block(piece.at, piece.stopsWide ?? piece.half, piece.stops ?? piece.tall)];
+    case 'block': return piece.pieces.flatMap((each) => solidOf(movedBy(each, piece.at)));
+    case 'run': return runParts(piece);
+    case 'box': return [block(piece.at, piece.half, piece.stops ?? piece.tall)];
     case 'turned': return [turnedPart(piece)];
     case 'arch': return archParts(piece);
     case 'flight': return [prism({ at: [piece.at[0] + piece.rise / piece.steep / 2, piece.at[1] + piece.rise / 2 - 3, piece.at[2]], plan: rectangle(piece.rise / piece.steep / 2, piece.half), tall: 3, slope: piece.steep, ...STONE })];

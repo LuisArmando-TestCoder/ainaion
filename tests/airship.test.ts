@@ -6,6 +6,7 @@ import { hullMesh, noseMesh, podMesh, promenadeMesh } from '../src/engine/mesh/a
 import { meshOf } from '../src/engine/mesh/airship/airship-pieces-mesh.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { AIRSHIP, airshipIn, airshipSpans, ashore, type Place, standsOf } from '../src/engine/world/airship/index.ts';
+import { partLevels } from '../src/engine/world/parts/index.ts';
 import { type Face, sharedPlanes } from './faces-that-share-a-plane.ts';
 
 const RADIUS = 4767;
@@ -44,8 +45,9 @@ test('every outlook aboard stands on a floor', () => {
 });
 
 test('no corner of its pieces is without a number', () => {
-  for (const { name, pieces } of standsOf(AIRSHIP)) {
-    const { solid, veiled } = meshOf(pieces);
+  const shapes = new Map(standsOf(AIRSHIP).flatMap(({ name, pieces }) => [[name, pieces.filter(({ form }) => form !== 'block')] as const, ...pieces.flatMap((piece) => (piece.form === 'block' ? [[`block ${piece.name}`, piece.pieces] as const] : []))]));
+  for (const [name, pieces] of shapes) for (const level of partLevels) {
+    const { solid, veiled } = meshOf(pieces, level);
     assert.ok([solid.whole, solid.detail, solid.fine, veiled].every((mesh) => mesh.every(Number.isFinite)), name);
   }
 });
@@ -77,7 +79,7 @@ test('one name stands for one shape', () => {
 
 test('no two faces of different looks lie in one plane', () => {
   const kinds = new Map(standsOf(AIRSHIP).map(({ name, pieces }) => [name, pieces] as const));
-  const laid = new Map([...kinds].map(([name, pieces]) => [name, meshOf(pieces)] as const));
+  const laid = new Map([...kinds].map(([name, pieces]) => [name, meshOf(pieces, partLevels[1])] as const));
   const faces = standsOf(AIRSHIP).flatMap(({ name, at }) => {
     const { solid, veiled } = laid.get(name)!;
     return [solid.whole, solid.detail, veiled].flatMap((mesh) => facesOf(mesh, at, name));

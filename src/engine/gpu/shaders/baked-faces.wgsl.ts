@@ -1,4 +1,4 @@
-/** @central What every baked face is made with, stone and wood and cloth alike. A face is a square picture that repeats without a seam, worked out once from nothing but numbers: `FACE_NOISE_WGSL` is the noise that closes on itself at the edge of the picture and the laying of pieces in uneven rows, `PAVING_WGSL` the worn paving that bridges and houses share, `FACE_GRID_WGSL` finds which way a picture runs over a surface that wears it, and `faceLeanWgsl` turns the heights of a face into the way it leans. Who bakes says with TILE how many metres a picture is wide while it is worked out. */
+/** @central What every baked face is made with, stone and wood and cloth alike. A face is a square picture that repeats without a seam, worked out once from nothing but numbers: `FACE_NOISE_WGSL` is the noise that closes on itself at the edge of the picture and the laying of pieces in uneven rows, `PAVING_WGSL` the worn paving that bridges and houses share, `FACE_GRID_WGSL` finds which way a picture runs over a surface that wears it, `faceLeanWgsl` turns the heights of a face into the way it leans, and `faceCoatWgsl` keeps its own paint and how much of it is bare metal. Who bakes says with TILE how many metres a picture is wide while it is worked out. */
 import { f } from './wgsl-values.ts';
 
 export const BAKED_FACE = { texels: 1024, workgroup: 8 } as const;
@@ -116,13 +116,13 @@ fn pavingAt(p: vec2f) -> vec2f {
 }
 `;
 
-export const faceLeanWgsl = (faces: readonly FaceRelief[]): string => `
+export const faceLeanWgsl = (faces: readonly FaceRelief[], texels: number = BAKED_FACE.texels): string => `
 @group(0) @binding(0) var worked: texture_2d_array<f32>;
 @group(0) @binding(1) var made: texture_storage_2d_array<rgba8unorm, write>;
-const STEEP = array<f32, ${faces.length}>(${faces.map(({ relief, metres }) => f((relief * BAKED_FACE.texels) / (2 * metres))).join(', ')});
+const STEEP = array<f32, ${faces.length}>(${faces.map(({ relief, metres }) => f((relief * texels) / (2 * metres))).join(', ')});
 
 fn heightBeside(at: vec3u, step: vec2i) -> f32 {
-  return textureLoad(worked, vec2u(vec2i(at.xy) + step + ${BAKED_FACE.texels}) % ${BAKED_FACE.texels}u, at.z, 0).x;
+  return textureLoad(worked, vec2u(vec2i(at.xy) + step + ${texels}) % ${texels}u, at.z, 0).x;
 }
 
 @compute @workgroup_size(${BAKED_FACE.workgroup}, ${BAKED_FACE.workgroup})
@@ -133,14 +133,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
-export const faceHeightWgsl = (tile: number, heightAt: string): string => `
-@group(0) @binding(0) var made: texture_storage_2d_array<rgba16float, write>;
+const pictureWgsl = (tile: number, texels: number, format: GPUTextureFormat, shapes: string, texel: string): string => `
+@group(0) @binding(0) var made: texture_storage_2d_array<${format}, write>;
 const TILE = ${f(tile)};
 ${FACE_NOISE_WGSL}
-${heightAt}
+${shapes}
 @compute @workgroup_size(${BAKED_FACE.workgroup}, ${BAKED_FACE.workgroup})
 fn main(@builtin(global_invocation_id) id: vec3u) {
-  let p = (vec2f(id.xy) + 0.5) * TILE / ${f(BAKED_FACE.texels)};
-  textureStore(made, id.xy, id.z, vec4f(clamp(heightAt(p, id.z), vec2f(0.0), vec2f(1.0)), 0.0, 1.0));
+  let p = (vec2f(id.xy) + 0.5) * TILE / ${f(texels)};
+  textureStore(made, id.xy, id.z, ${texel});
 }
 `;
+
+export const faceHeightWgsl = (tile: number, heightAt: string, texels: number = BAKED_FACE.texels): string => pictureWgsl(tile, texels, 'rgba16float', heightAt, 'vec4f(clamp(heightAt(p, id.z), vec2f(0.0), vec2f(1.0)), 0.0, 1.0)');
+
+export const faceCoatWgsl = (tile: number, coatAt: string, texels: number = BAKED_FACE.texels): string => pictureWgsl(tile, texels, 'rgba8unorm', coatAt, 'clamp(coatAt(p, id.z), vec4f(0.0), vec4f(1.0))');

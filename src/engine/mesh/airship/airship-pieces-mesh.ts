@@ -1,7 +1,8 @@
 /** @central Draws the pieces of an airship's plan: every form of `Piece` has its one way of becoming triangles here, from the same lengths the feet are stopped by. `meshOf` sorts what it draws by how far off it is worth seeing and by whether light goes through it. Flowers and folds follow the golden angle, so no two lie alike and every visit finds the same ones. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { type AirshipSeen, type AngelPiece, type ArchPiece, type BillowPiece, type BlossomPiece, type DomePiece, type FlightPiece, type GarlandPiece, type HoopPiece, isVeiled, type Piece, type SheetPiece, type ShaftPiece, type VaultPiece, type WedgePiece } from '../../world/airship/index.ts';
-import { block, type Brush, flat, grid, rod, smoothGrid, turnedBody } from './airship-shapes.ts';
+import { type AirshipSeen, type AngelPiece, type ArchPiece, type BillowPiece, type BlossomPiece, type DomePiece, type FlightPiece, type GarlandPiece, type HoopPiece, isVeiled, movedBy, type Piece, type SheetPiece, type ShaftPiece, type TurnedPiece, type VaultPiece, type WedgePiece } from '../../world/airship/index.ts';
+import { type PartLevel, partLevels, roundness, simplified } from '../../world/parts/index.ts';
+import { block, type Brush, flat, grid, rod, runBody, smoothGrid, turnedBody } from './airship-shapes.ts';
 
 export const PIECE_MESH = { arch: 20, vault: [16, 14], dome: [48, 12], hoop: 96, step: 0.25, petals: 5, golden: 2.39996 } as const;
 
@@ -181,7 +182,8 @@ function drawShaft(brush: Brush, { at: [x, y, z], wide, tall, lies }: ShaftPiece
   });
 }
 
-function drawHoop(brush: Brush, { at: [x, y, z], radius, deep, thick, leans }: HoopPiece): void {
+function drawHoop(brush: Brush, { at: [x, y, z], radius, deep, thick, leans, finish }: HoopPiece): void {
+  const isMeasured = finish === 'ring';
   const [cos, sin] = [Math.cos(leans), Math.sin(leans)];
   const leant = ([a, b, c]: Vec3): Vec3 => [a * cos - b * sin, a * sin + b * cos, c];
   const spot = (u: number, reach: number, side: number): Vec3 => leant([side * deep, Math.cos(u * TURN) * reach, Math.sin(u * TURN) * reach]);
@@ -189,7 +191,7 @@ function drawHoop(brush: Brush, { at: [x, y, z], radius, deep, thick, leans }: H
   const ring = (reach: readonly [number, number], ends: readonly [number, number], normal: (u: number) => Vec3): void => grid(brush, [M.hoop, thick > 20 ? 4 : 1], (u, v) => {
     const r = reach[0] + (reach[1] - reach[0]) * v;
     const at = spot(u, r, ends[0] + (ends[1] - ends[0]) * v);
-    return { at: [x + at[0], y + at[1], z + at[2]], normal: leant(normal(u)), on: [Math.cos(u * TURN) * r, Math.sin(u * TURN) * r] };
+    return { at: [x + at[0], y + at[1], z + at[2]], normal: leant(normal(u)), on: isMeasured && reach[0] === reach[1] ? [u * TURN * r, (2 * v - 1) * deep] : [Math.cos(u * TURN) * r, Math.sin(u * TURN) * r] };
   });
   for (const side of SIDES) ring([radius, outer], [side, side], () => [side, 0, 0]);
   ring([radius, radius], [-1, 1], (u) => [0, -Math.cos(u * TURN), -Math.sin(u * TURN)]);
@@ -210,22 +212,32 @@ export interface PieceMeshes {
   readonly veiled: Float32Array<ArrayBuffer>;
 }
 
-export function meshOf(pieces: readonly Piece[]): PieceMeshes {
+const FINEST = partLevels[0]!;
+const flattened = (pieces: readonly Piece[]): readonly Piece[] => pieces.flatMap((piece) => (piece.form === 'block' ? flattened(piece.pieces.map((each) => movedBy(each, piece.at))) : [piece]));
+
+function drawTurned(brush: Brush, { at, profile }: TurnedPiece, { misses }: PartLevel): void {
+  turnedBody(brush, at, simplified(profile, misses), roundness(Math.max(...profile.map(([radius]) => radius)), misses));
+}
+
+const fewer = <Strewn extends BlossomPiece | GarlandPiece>({ keeps }: PartLevel, piece: Strewn): Strewn => ({ ...piece, many: Math.ceil(piece.many * keeps), size: piece.size / Math.sqrt(keeps) });
+
+export function meshOf(pieces: readonly Piece[], level: PartLevel = FINEST): PieceMeshes {
   const drawn: Readonly<Record<AirshipSeen | 'veiled', number[]>> = { whole: [], detail: [], fine: [], veiled: [] };
-  pieces.forEach((piece, index) => {
+  flattened(pieces).forEach((piece, index) => {
     if (piece.isUnseen) return;
     const data = drawn[isVeiled(piece.finish) ? 'veiled' : piece.seen];
     const brush: Brush = { data, finish: piece.finish, dice: share(index, 0) };
     switch (piece.form) {
       case 'box': return block(brush, piece.at, piece.half, piece.tall);
-      case 'turned': return turnedBody(brush, piece.at, piece.profile, piece.sides);
+      case 'turned': return drawTurned(brush, piece, level);
+      case 'run': return runBody(brush, piece.at, { ...piece, outline: simplified(piece.outline, level.misses) });
       case 'arch': return drawArch(brush, { ...brush, finish: piece.rim }, piece);
       case 'flight': return drawFlight(brush, { ...brush, finish: 'carpet' }, piece);
       case 'wedge': return drawWedge(brush, piece);
       case 'vault': return drawVault(brush, piece);
       case 'dome': return drawDome(brush, { ...brush, finish: 'gilt' }, piece);
-      case 'blossoms': return drawBlossoms(brush, piece);
-      case 'garland': return drawGarland(brush, piece);
+      case 'blossoms': return drawBlossoms(brush, fewer(level, piece));
+      case 'garland': return drawGarland(brush, fewer(level, piece));
       case 'angel': return drawAngel(brush, piece);
       case 'sheet': return drawSheet(brush, piece);
       case 'strut': return rod(brush, piece.at, add(piece.at, piece.to), piece.thick, 8);

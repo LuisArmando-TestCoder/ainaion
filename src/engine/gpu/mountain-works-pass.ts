@@ -1,4 +1,4 @@
-/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A work may have `copies`, which are drawn in one call, and works of one mesh that lie in a row are drawn in one call too. A work that begins `beyond` some distance leaves the ground before it to a finer one. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. WORKS_SEEN holds how far off each is drawn. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { slicedAlong, type Standing, standingBall, uprightBall } from '../mesh/measured.ts';
@@ -34,6 +34,11 @@ export interface MountainWorksPass {
   readonly draw: (pass: GPURenderPassEncoder, view: Looking) => number;
 }
 
+export interface Copy {
+  readonly foot: Vec3;
+  readonly own: number;
+}
+
 export interface StandingWork {
   readonly mesh: Float32Array<ArrayBuffer>;
   readonly foot: Vec3;
@@ -42,19 +47,24 @@ export interface StandingWork {
   readonly middle: Vec3;
   readonly within: number;
   readonly reach: number;
+  readonly beyond?: number;
+  readonly copies?: readonly Copy[];
 }
 
-export type CastingWork = Omit<StandingWork, 'within'>;
+export type CastingWork = Omit<StandingWork, 'within' | 'beyond' | 'copies'>;
 
 interface Cast {
   readonly middle: Vec3;
   readonly reach: number;
   readonly first: number;
   readonly count: number;
+  readonly row: number;
+  readonly many: number;
 }
 
 interface Work extends Cast {
   readonly within: number;
+  readonly beyond: number;
 }
 
 export interface CastShelf {
@@ -80,11 +90,14 @@ const PLACE_FLOATS = 3;
 
 const placeVertexBuffer: GPUVertexBufferLayout = { arrayStride: PLACE_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
 
-const rowOf = ({ foot, ahead, own }: CastingWork): Float32Array<ArrayBuffer> => new Float32Array([...foot, 1, ...ahead, own]);
+type Laid = CastingWork & Pick<StandingWork, 'copies'>;
 
-function placedRows(device: GPUDevice, label: string, standing: readonly CastingWork[]): GPUBuffer {
-  const rows = new Float32Array(Math.max(1, standing.length) * ROCK_INSTANCE_FLOATS);
-  standing.forEach((work, index) => rows.set(rowOf(work), index * ROCK_INSTANCE_FLOATS));
+const rowsOf = ({ foot, ahead, own, copies = [{ foot, own }] }: Laid): Float32Array<ArrayBuffer> => new Float32Array(copies.flatMap((copy) => [...copy.foot, 1, ...ahead, copy.own]));
+
+function placedRows(device: GPUDevice, label: string, standing: readonly Laid[], works: readonly Pick<Cast, 'row' | 'many'>[]): GPUBuffer {
+  const laid = works.reduce((sum, { many }) => sum + many, 0);
+  const rows = new Float32Array(Math.max(1, laid) * ROCK_INSTANCE_FLOATS);
+  standing.forEach((work, index) => rows.set(rowsOf(work), works[index]!.row * ROCK_INSTANCE_FLOATS));
   const placed = device.createBuffer({ label: `placed ${label}`, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(placed, 0, rows);
   return placed;
@@ -100,19 +113,24 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
     offset += mesh.byteLength;
     return [mesh, range] as const;
   }));
-  const works = standing.map(({ mesh, middle, within, reach }): Work => ({ middle, within, reach, ...ranges.get(mesh)! }));
-  const placed = placedRows(device, label, standing);
+  let laid = 0;
+  const works = standing.map(({ mesh, middle, within, reach, beyond = 0, copies }): Work => {
+    const [row, many] = [laid, copies?.length ?? 1];
+    laid += many;
+    return { middle, within, reach, beyond, row, many, ...ranges.get(mesh)! };
+  });
+  const placed = placedRows(device, label, standing, works);
   return {
     works,
     vertices,
     layout: workVertexBuffer,
     placed,
-    moveTo: (index, foot) => device.queue.writeBuffer(placed, index * ROCK_INSTANCE_FLOATS * 4, new Float32Array(foot)),
+    moveTo: (index, foot) => device.queue.writeBuffer(placed, works[index]!.row * ROCK_INSTANCE_FLOATS * 4, new Float32Array(foot)),
     relay: (from, moved) => moved.forEach((work, index) => {
-      const { first, count } = works[from + index]!;
-      if (work.mesh.length !== count * WORK_VERTEX_FLOATS) throw new Error(`${label} cannot be laid again with other pieces`);
+      const { first, count, row, many } = works[from + index]!;
+      if (work.mesh.length !== count * WORK_VERTEX_FLOATS || (work.copies?.length ?? 1) !== many) throw new Error(`${label} cannot be laid again with other pieces`);
       device.queue.writeBuffer(vertices, first * WORK_VERTEX_FLOATS * 4, work.mesh);
-      device.queue.writeBuffer(placed, (from + index) * ROCK_INSTANCE_FLOATS * 4, rowOf(work));
+      device.queue.writeBuffer(placed, row * ROCK_INSTANCE_FLOATS * 4, rowsOf(work));
     }),
   };
 }
@@ -123,7 +141,7 @@ export function shelveCasts(device: GPUDevice, label: string, standing: readonly
   let first = 0;
   const works = standing.map(({ middle, reach }, index): Cast => {
     const own = places[index]!;
-    const work = { middle, reach, first, count: own.length / PLACE_FLOATS };
+    const work = { middle, reach, first, count: own.length / PLACE_FLOATS, row: index, many: 1 };
     all.set(own, first * PLACE_FLOATS);
     first += work.count;
     return work;
@@ -134,7 +152,7 @@ export function shelveCasts(device: GPUDevice, label: string, standing: readonly
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  return { works, vertices: filled(shared.vertices, GPUBufferUsage.VERTEX), indices: filled(shared.indices, GPUBufferUsage.INDEX), layout: placeVertexBuffer, placed: placedRows(device, label, standing) };
+  return { works, vertices: filled(shared.vertices, GPUBufferUsage.VERTEX), indices: filled(shared.indices, GPUBufferUsage.INDEX), layout: placeVertexBuffer, placed: placedRows(device, label, standing, works) };
 }
 
 export function createTempleCasts(device: GPUDevice, { shell, courts, statue, shrine, foot, ahead }: TempleMasses): CastShelf {
@@ -153,22 +171,38 @@ export function createTrailShelf(device: GPUDevice, trails: readonly SierraTrail
 
 type Looking = Pick<FrameView, 'viewProjection' | 'camera'> & Partial<Pick<FrameView, 'mirror'>>;
 
-export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'>) => boolean {
+export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'> & Partial<Pick<Work, 'beyond'>>) => boolean {
   const sees = seenBy(looking);
   const timesFarther = timesFartherIn(looking);
-  return ({ middle, within, reach }) => (distanceBetween(middle, looking.camera) - reach) * timesFarther < within && sees(middle, reach);
+  return ({ middle, within, reach, beyond = 0 }) => {
+    const away = (distanceBetween(middle, looking.camera) - reach) * timesFarther;
+    return away < within && (beyond === 0 || away >= beyond) && sees(middle, reach);
+  };
 }
+
+type Run = Pick<Cast, 'first' | 'count' | 'row' | 'many'>;
+const follows = (run: Run, next: Run): boolean => next.first === run.first && next.count === run.count && next.row === run.row + run.many;
 
 function drawWorks<Kind extends Cast>(pass: GPURenderPassEncoder, { works, vertices, indices }: Omit<CastShelf, 'works'> & { readonly works: readonly Kind[] }, isShown: (work: Kind) => boolean): number {
   let triangles = 0;
   pass.setVertexBuffer(0, vertices);
   if (indices) pass.setIndexBuffer(indices, 'uint32');
-  works.forEach((work, index) => {
-    if (!isShown(work)) return;
-    if (indices) pass.drawIndexed(work.count, 1, work.first, 0, index);
-    else pass.draw(work.count, 1, work.first, index);
-    triangles += work.count / 3;
-  });
+  let run: Run | undefined;
+  const drawRun = ({ first, count, row, many }: Run): void => {
+    if (indices) pass.drawIndexed(count, many, first, 0, row);
+    else pass.draw(count, many, first, row);
+    triangles += (count / 3) * many;
+  };
+  for (const work of works) {
+    if (!isShown(work)) continue;
+    if (run && follows(run, work)) {
+      run = { ...run, many: run.many + work.many };
+      continue;
+    }
+    if (run) drawRun(run);
+    run = work;
+  }
+  if (run) drawRun(run);
   return triangles;
 }
 

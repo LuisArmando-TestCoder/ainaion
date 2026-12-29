@@ -10,6 +10,16 @@ import { AIRSHIP_SHADE } from '../engine/world/airship/airship-shade.ts';
 import { CLEARANCE } from '../engine/world/bridges/clearance.ts';
 import { HALL_LOOK } from '../engine/world/airship/airship-halls.ts';
 import { HULL_MESH } from '../engine/mesh/airship/airship-hull-mesh.ts';
+import { MOULDINGS } from '../engine/world/parts/mouldings.ts';
+import { PART_COAT } from '../engine/gpu/shaders/part-coat.wgsl.ts';
+import {
+  PART_FACES,
+  PART_PAINTS,
+  PART_PICTURE,
+  PART_ROUGH,
+} from '../engine/gpu/shaders/part-bake.wgsl.ts';
+import { PART_LEVELS } from '../engine/world/parts/part-levels.ts';
+import { PART_WORKS } from '../engine/gpu/part-works.ts';
 import { PIECE_MESH } from '../engine/mesh/airship/airship-pieces-mesh.ts';
 import { CHALET_FACES } from '../engine/gpu/shaders/chalet-bake.wgsl.ts';
 import { ROOM_LIGHT } from '../engine/gpu/shaders/chalet-light.wgsl.ts';
@@ -1768,6 +1778,14 @@ export const SETTINGS = {
     LONG_SHADOWS,
     MATERIALS,
     MOSS,
+    MOULDINGS,
+    PART_COAT,
+    PART_FACES,
+    PART_LEVELS,
+    PART_PAINTS,
+    PART_PICTURE,
+    PART_ROUGH,
+    PART_WORKS,
     PIECE_MESH,
     PLAIN_FILM,
     PLANT_GAITS,

@@ -11,7 +11,7 @@ import { createSimulation, type Ground } from '../src/engine/physics/index.ts';
 import { createRailHands } from '../src/engine/physics/rail-hands.ts';
 import { createTouching, type HeldTouch } from '../src/engine/physics/touching.ts';
 import { railing } from '../src/engine/world/airship/airship-halls.ts';
-import { solidOf } from '../src/engine/world/airship/airship-pieces.ts';
+import { type Piece, type RunPiece, solidOf } from '../src/engine/world/airship/airship-pieces.ts';
 import { columnsOf, groundOfFrames, type Part, prism, rectangle } from '../src/engine/world/bridges/index.ts';
 
 const RADIUS = 60000;
@@ -30,7 +30,8 @@ interface Rail {
 }
 
 const PALACE = railing([0, 0, 0], LONG, 'ahead');
-const widestOf = (): number => Math.max(...PALACE.flatMap((piece) => (piece.form === 'box' && piece.half[0] === LONG ? [piece.half[1]] : [])));
+const runsIn = (pieces: readonly Piece[]): readonly RunPiece[] => pieces.flatMap((piece) => (piece.form === 'block' ? runsIn(piece.pieces) : piece.form === 'run' ? [piece] : []));
+const widestOf = (): number => Math.max(...runsIn(PALACE).flatMap(({ outline }) => outline.map(([wide]) => wide)));
 const block = (half: number, tall: number): Rail => ({ half, tall, parts: [prism({ at: [0, 0, 0], plan: rectangle(LONG, half), tall, stone: 'dressed', seen: 'whole' })] });
 const RAILS: Readonly<Record<string, Rail>> = {
   'the rail of the palace': { half: widestOf(), tall: 1.15, parts: PALACE.flatMap(solidOf) },
@@ -65,6 +66,11 @@ function cameTo({ parts, half }: Rail, from: number, degrees: number, forward: n
 
 const isInStone = ({ half, tall }: Rail, point: Vec3): boolean => Math.abs(point[2]) < half - ROUNDING && length(point) - RADIUS < tall - ROUNDING;
 const jointsInStone = (rail: Rail, { body }: Met): readonly Joint[] => JOINTS.filter((joint) => isInStone(rail, body[joint]));
+
+test('the rail of the palace is as wide for a body as it is for the eye', () => {
+  const stops = Math.max(...runsIn(PALACE).map(({ stopsWide = 0 }) => stopsWide));
+  assert.ok(widestOf() > 0 && Math.abs(stops - widestOf()) < ROUNDING, `drawn ${widestOf()}, solid ${stops}`);
+});
 
 for (const [name, rail] of Object.entries(RAILS)) {
   test(`${name}: both palms lie on its top once he stands before it`, () => {

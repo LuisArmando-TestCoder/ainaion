@@ -1,8 +1,9 @@
-/** @central The shapes an airship is drawn with, as triangles: flat faces, turned bodies, sheets over a grid and rods. A corner holds its place, its normal, the number of its finish, its spot on the piece in metres and a number that tells one piece from the next. Long faces are cut along the ship, because its floors bend with the planet. */
+/** @central The shapes an airship is drawn with, as triangles: flat faces, turned bodies, sheets over a grid and rods. A corner holds its place, its normal, the number of its finish, its spot on the piece in metres and a number that tells one piece from the next. A flat face takes its spot from where it stands, so a picture runs on from one face to the next, and a round one closes its picture on itself. Long faces are cut along the ship, because its floors bend with the planet. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { AIRSHIP_FINISHES, type AirshipFinish } from '../../world/airship/index.ts';
+import { isSharp, type Ring } from '../../world/parts/index.ts';
 
-export const SHAPE = { bendsEvery: 24 } as const;
+export const SHAPE = { bendsEvery: 24, wraps: 0.6 } as const;
 
 export interface Brush {
   readonly data: number[];
@@ -29,9 +30,12 @@ export function flat(brush: Brush, points: readonly [Vec3, Vec3, Vec3, Vec3], ou
   if (length(across) < 1e-7) return;
   const facing = normalize(across);
   const normal = dot(facing, outward) < 0 ? scale(facing, -1) : facing;
-  const [along, over] = [sub(points[1], points[0]), sub(points[3], points[0])];
-  const spots = [[0, 0], [length(along), 0], [length(along), length(over)], [0, length(over)]] as const;
-  face(brush, points.map((at, index): Corner => ({ at, normal, on: spots[index]! })) as unknown as [Corner, Corner, Corner, Corner]);
+  const [ahead, up, aside] = normal.map(Math.abs) as [number, number, number];
+  const spotOf = ([x, y, z]: Vec3): readonly [number, number] => {
+    if (up >= Math.max(ahead, aside)) return [x, z];
+    return ahead > aside ? [z, y] : [x, y];
+  };
+  face(brush, points.map((at): Corner => ({ at, normal, on: spotOf(at) })) as unknown as [Corner, Corner, Corner, Corner]);
 }
 
 export function grid(brush: Brush, [across, down]: readonly [number, number], at: (u: number, v: number) => Corner): void {
@@ -66,20 +70,52 @@ export function block(brush: Brush, [x, low, z]: Vec3, [ahead, aside]: readonly 
   for (const end of [-1, 1]) flat(brush, [[x + end * ahead, low, z - aside], [x + end * ahead, low, z + aside], [x + end * ahead, top, z + aside], [x + end * ahead, top, z - aside]], [end, 0, 0]);
 }
 
-export function turnedBody(brush: Brush, [x, y, z]: Vec3, profile: readonly (readonly [radius: number, height: number])[], sides: number): void {
-  const leans = profile.map((_, level): readonly [number, number] => {
+interface Edge {
+  readonly at: Ring;
+  readonly lean: Ring;
+  readonly along: number;
+}
+
+function edgesOf(profile: readonly Ring[]): readonly Edge[] {
+  let along = 0;
+  return profile.map((at, level) => {
     const [before, after] = [profile[Math.max(0, level - 1)]!, profile[Math.min(profile.length - 1, level + 1)]!];
     const [out, rise] = [after[0] - before[0], after[1] - before[1]];
     const size = Math.hypot(out, rise) || 1;
-    return [rise / size, -out / size];
+    if (level > 0) along += Math.hypot(at[0] - before[0], at[1] - before[1]);
+    return { at, lean: [rise / size, -out / size], along };
   });
-  const widest = Math.max(...profile.map(([radius]) => radius));
-  for (let level = 0; level + 1 < profile.length; level++) grid(brush, [sides, 1], (u, v) => {
-    const [radius, height] = profile[level + v]!;
-    const [outward, upward] = leans[level + v]!;
-    const angle = u * 2 * Math.PI;
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    return { at: [x + cos * radius, y + height, z + sin * radius], normal: normalize([cos * outward, upward || 1e-6, sin * outward]), on: [angle * widest, height] };
+}
+
+const stretches = (profile: readonly Ring[]): readonly (readonly [Edge, Edge])[] => {
+  const edges = edgesOf(profile);
+  return edges.slice(1).flatMap((edge, level) => (isSharp(edges[level]!.at, edge.at) ? [] : [[edges[level]!, edge] as const]));
+};
+
+const wrapped = (round: number): number => Math.max(1, Math.round(round / SHAPE.wraps)) * SHAPE.wraps;
+
+export function turnedBody(brush: Brush, [x, y, z]: Vec3, profile: readonly Ring[], sides: number): void {
+  const girth = wrapped(2 * Math.PI * Math.max(...profile.map(([radius]) => radius)));
+  for (const ends of stretches(profile)) grid(brush, [sides, 1], (u, v) => {
+    const { at: [radius, height], lean: [outward, upward], along } = ends[v]!;
+    const [cos, sin] = [Math.cos(u * 2 * Math.PI), Math.sin(u * 2 * Math.PI)];
+    return { at: [x + cos * radius, y + height, z + sin * radius], normal: normalize([cos * outward, upward || 1e-6, sin * outward]), on: [u * girth, along] };
+  });
+}
+
+export function runBody(brush: Brush, [x, y, z]: Vec3, { runs, half, outline }: { readonly runs: 'ahead' | 'aside'; readonly half: number; readonly outline: readonly Ring[] }): void {
+  const isAhead = runs === 'ahead';
+  const laid = (along: number, height: number, across: number): Vec3 => (isAhead ? [along, height, across] : [across, height, along]);
+  const pieces = Math.max(1, Math.ceil((2 * half) / SHAPE.bendsEvery));
+  const [foot, top] = [outline[0]!, outline.at(-1)!];
+  for (const side of [-1, 1]) for (const ends of stretches(outline)) grid(brush, [pieces, 1], (u, v) => {
+    const { at: [across, height], lean: [outward, upward], along } = ends[v]!;
+    const run = (2 * u - 1) * half;
+    return { at: add([x, y, z], laid(run, height, side * across)), normal: normalize(laid(0, upward || 1e-6, side * outward)), on: [run, along] };
+  });
+  for (const [[across, height], up] of [[foot, -1], [top, 1]] as const) grid(brush, [pieces, 1], (u, v) => {
+    const [run, over] = [(2 * u - 1) * half, (2 * v - 1) * across];
+    return { at: add([x, y, z], laid(run, height, over)), normal: [0, up, 0], on: [run, over] };
   });
 }
 
@@ -88,9 +124,10 @@ export function rod(brush: Brush, from: Vec3, to: Vec3, thick: number, sides = 5
   const across = normalize(cross(Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], along));
   const over = cross(along, across);
   const long = length(sub(to, from));
+  const girth = wrapped(2 * Math.PI * thick);
   grid(brush, [sides, 1], (u, v) => {
     const angle = u * 2 * Math.PI;
     const normal = add(scale(across, Math.cos(angle)), scale(over, Math.sin(angle)));
-    return { at: add(add(from, scale(sub(to, from), v)), scale(normal, thick)), normal, on: [u, v * long] };
+    return { at: add(add(from, scale(sub(to, from), v)), scale(normal, thick)), normal, on: [u * girth, v * long] };
   });
 }

@@ -1,19 +1,21 @@
-/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, polished floors that mirror their own hall, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. Everything is reckoned in the space of the ship from its plan and nothing is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. A bright mist lies in the hull and the gondola: whoever stands in them sees what is far fade into light (`misted`), brightest along the ship, and what it has swallowed is not reckoned at all. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
+/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. A bright mist lies in the hull and the gondola: whoever stands in them sees what is far fade into light (`misted`), brightest along the ship, and what it has swallowed is not reckoned at all. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import { type Airship, AIRSHIP_FINISHES, AIRSHIP_MIST, type AirshipFinish, airshipSpaceWgsl } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
+import { PART_PAINTS } from './part-bake.wgsl.ts';
+import { partCoatWgsl, partWgsl } from './part-coat.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const AIRSHIP_LOOK = {
-  paints: { white: [0.83, 0.81, 0.77], vein: [0.42, 0.42, 0.44], gold: [0.94, 0.63, 0.24], steel: [0.66, 0.63, 0.58], red: [0.36, 0.022, 0.03], pale: [0.5, 0.64, 0.72], pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53] },
+  paints: { white: PART_PAINTS.white, vein: PART_PAINTS.vein, gold: PART_PAINTS.gold, red: [0.36, 0.022, 0.03], pale: PART_PAINTS.pale, pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53] },
   ownDay: { stands: [0.35, 0.8, 0.5], handsOver: [-0.02, 0.25], sky: [0.3, 0.36, 0.5], throughGlass: 1.6 },
   shell: { glows: 0.17, softens: 0.0007 },
   fill: { hold: 0.85, gondola: 1.15, terrace: 1.05, bounce: 0.2 },
   lamps: { hangs: 26, power: 900, near: 14, warm: [1, 0.7, 0.42] },
-  cracks: { kept: [2, 6], apart: 0.052, wide: 0.055, hull: 0.0095, hullWide: 0.55 },
+  cracks: { kept: [2, 6], hull: 0.0095, hullWide: 0.55 },
   shafts: { long: 95, falls: 170, gain: 0.05 },
   mist: { light: 0.9, aside: 0.66, below: 0.78, sunward: 0.35, white: [1, 1, 0.965], cool: [0.93, 0.95, 1], halo: [0.94, 1, 0.92], drifts: 0.5 },
   curtain: { sways: 0.35 },
@@ -247,6 +249,8 @@ struct Made {
   normal: vec3f,
   shines: vec3f,
   mirrors: f32,
+  open: f32,
+  sheer: f32,
 }
 
 fn drawnLine(away: f32, wide: f32, foot: f32) -> f32 {
@@ -267,15 +271,28 @@ fn mendedMarble(q: vec3f, foot: f32, n: vec3f, dice: f32, apart: f32, wide: f32)
   let broken = smoothstep(-0.05, 0.12, gradientNoise3(spot * apart * 0.45, 918u));
   let gold = max(drawnLine(seam, wide, foot) * broken, drawnLine(branch, wide * 0.6, foot) * broken * smoothstep(0.9 / apart * 0.35, 0.0, seam)) * kept;
   let paint = mix(${vec3(P.white)}, ${vec3(P.vein)}, (0.42 * veins * cloudy + 0.1 * cloudy) * kept);
-  return Made(mix(paint, ${vec3(P.gold)}, gold), gold, mix(0.24, 0.2, gold), 0.045, n, vec3f(0.0), 0.0);
+  return Made(mix(paint, ${vec3(P.gold)}, gold), gold, mix(0.24, 0.2, gold), 0.045, n, vec3f(0.0), 0.0, 1.0, 0.0);
 }
 
-fn gilded(n: vec3f, rough: f32) -> Made {
-  return Made(${vec3(P.gold)}, 1.0, rough, 0.6, n, vec3f(0.0), 0.0);
+fn madeOf(coat: Coat, n: vec3f) -> Made {
+  return Made(coat.paint, coat.metal, roughOf(coat), mix(0.04, 0.6, coat.metal), leant(n, coat), vec3f(0.0), 0.0, opennessOf(coat), 0.0);
+}
+
+fn veinedStone() -> Coat {
+  return finedBy(mendedOn(), ${partWgsl('honed')});
+}
+
+fn grained(under: Made, n: vec3f) -> Made {
+  let coat = finedBy(Coat(under.paint, under.metal, vec2f(0.0), 1.0, under.rough), ${partWgsl('honed')});
+  var made = under;
+  made.paint = coat.paint;
+  made.rough = roughOf(coat);
+  made.normal = leant(n, coat);
+  return made;
 }
 
 fn plainMade(paint: vec3f, rough: f32, n: vec3f) -> Made {
-  return Made(paint, 0.0, rough, 0.04, n, vec3f(0.0), 0.0);
+  return Made(paint, 0.0, rough, 0.04, n, vec3f(0.0), 0.0, 1.0, 0.0);
 }
 
 fn petalsAt(p: vec2f, many: f32) -> f32 {
@@ -283,40 +300,23 @@ fn petalsAt(p: vec2f, many: f32) -> f32 {
   return length(p) / (0.62 + 0.38 * abs(cos(turn * many * 0.5)));
 }
 
-fn polishedFloor(q: vec3f, foot: f32, n: vec3f) -> Made {
-  var made = mendedMarble(q, foot, n, 0.0, ${f(L.cracks.apart)}, ${f(L.cracks.wide)});
+fn pavedFloor(q: vec3f, foot: f32, n: vec3f) -> Made {
+  let stone = finedBy(laidOver(faceOn(${partWgsl('inlay')}), mendedOn(), 0.8), ${partWgsl('honed')});
+  var made = madeOf(stone, n);
   let bayAt = vec2f(q.x - (floor(q.x / BAY) + 0.5) * BAY, q.z);
-  let tile = (fract(q.xz / 8.0) - 0.5) * 8.0;
-  let diamond = abs(tile.x) + abs(tile.y);
   let rose = petalsAt(bayAt, 12.0);
   let inRose = 1.0 - smoothstep(14.0, 14.0 + foot, length(bayAt));
-  let darker = mix(step(diamond, 3.4) * 0.55, step(rose, 9.0) * (0.35 + 0.4 * step(4.5, rose)), inRose);
-  let field = mix(made.paint, made.paint * vec3f(0.55, 0.6, 0.66), darker * (1.0 - made.metal));
+  let darker = step(rose, 9.0) * (0.35 + 0.4 * step(4.5, rose)) * inRose * (1.0 - made.metal);
   let ring = max(max(drawnLine(length(bayAt) - 14.0, 0.09, foot), drawnLine(length(bayAt) - 12.6, 0.05, foot)), drawnLine(rose - 9.0, 0.05, foot) * inRose);
-  let border = max(drawnLine(abs(q.z) - 27.0, 0.12, foot), drawnLine(abs(q.z) - 25.8, 0.05, foot));
-  let brass = max(max(ring, border), drawnLine(diamond - 3.4, 0.04, foot) * (1.0 - inRose));
-  made.paint = mix(field, ${vec3(P.gold)}, brass);
-  made.metal = max(made.metal, brass);
-  made.rough = 0.05;
-  made.headOn = 0.14;
-  made.mirrors = 1.0;
+  let brass = max(ring, max(drawnLine(abs(q.z) - 27.0, 0.12, foot), drawnLine(abs(q.z) - 25.8, 0.05, foot)));
+  made.paint = mix(made.paint * mix(vec3f(1.0), vec3f(0.55, 0.6, 0.66), darker), ${vec3(P.gold)}, brass);
+  made.metal = max(made.metal, brass * 0.9);
+  made.headOn = mix(0.04, 0.6, made.metal);
   return made;
 }
 
-fn mosaicFloor(q: vec3f, foot: f32, n: vec3f) -> Made {
-  var made = mendedMarble(q, foot, n, 0.0, ${f(L.cracks.apart)}, ${f(L.cracks.wide)});
-  let cell = (fract(q.xz / 12.0) - 0.5) * 12.0;
-  let star = petalsAt(cell, 8.0);
-  let corner = petalsAt((fract(q.xz / 12.0 + 0.5) - 0.5) * 12.0, 4.0);
-  let blue = max(step(star, 3.6) * step(2.3, star), step(corner, 1.9));
-  let chips = 0.92 + 0.08 * sin(q.x * 21.0) * sin(q.z * 21.0) * smoothstep(0.12, 0.03, foot);
-  let gold = max(max(drawnLine(star - 3.6, 0.07, foot), drawnLine(star - 2.3, 0.05, foot)), max(drawnLine(corner - 1.9, 0.05, foot), drawnLine(abs(cell.x) - 5.85, 0.05, foot)));
-  made.paint = mix(mix(made.paint, ${vec3(P.pale)}, blue * 0.75) * chips, ${vec3(P.gold)}, gold);
-  made.metal = max(made.metal, gold);
-  made.rough = 0.1;
-  made.headOn = 0.09;
-  made.mirrors = 0.8;
-  return made;
+fn mosaicFloor(n: vec3f) -> Made {
+  return madeOf(finedBy(faceOn(${partWgsl('mosaic')}), ${partWgsl('honed')}), n);
 }
 
 fn orbitLines(on: vec2f, foot: f32) -> f32 {
@@ -396,7 +396,7 @@ fn runner(q: vec3f, dice: f32, n: vec3f) -> Made {
   let bloom_ = sin(q.x * 3.1 + 2.0 * sin(side * 2.4)) * sin(side * 4.3);
   let border = smoothstep(2.35, 2.4, side) * (1.0 - smoothstep(2.62, 2.66, side));
   let paint = mix(${vec3(P.red)} * (0.8 + 0.5 * smoothstep(0.1, 0.4, bloom_)), ${vec3(P.gold)} * 0.62, max(border, smoothstep(0.62, 0.72, bloom_) * 0.6));
-  return plainMade(paint, 0.85, n);
+  return madeOf(finedBy(Coat(paint, 0.0, vec2f(0.0), 0.5, 0.86), ${partWgsl('pile')}), n);
 }
 
 fn pearlHull(q: vec3f, on: vec2f, foot: f32, n: vec3f, isWithin: bool, gauge: f32) -> Made {
@@ -413,42 +413,37 @@ fn pearlHull(q: vec3f, on: vec2f, foot: f32, n: vec3f, isWithin: bool, gauge: f3
 }
 `;
 
+const JOINED = `select(1.0, 0.0, ${is('floor', 'mosaic', 'stucco', 'carpet')})`;
+
 const madeWgsl = `
 fn madeAt(in: Aboard, made: u32, n: vec3f, foot: f32, gauge: f32) -> Made {
   let q = in.local;
   if ${is('gilt')} {
-    return gilded(n, 0.26);
+    return madeOf(faceOn(${partWgsl('gilt')}), n);
   }
   if (${is('floor')} && n.y > 0.5) {
-    return polishedFloor(q, foot, n);
+    return pavedFloor(q, foot, n);
   }
   if (${is('mosaic')} && n.y > 0.5) {
-    return mosaicFloor(q, foot, n);
+    return mosaicFloor(n);
   }
   if ${is('hull')} {
     return pearlHull(q, in.on, foot, n, in.eye.w > 0.5, gauge);
   }
   if ${is('coffers')} {
-    return frescoed(q, in.on, foot, n);
+    return grained(frescoed(q, in.on, foot, n), n);
   }
   if ${is('ribs')} {
-    return ribbedVault(in.on, foot, n);
+    return grained(ribbedVault(in.on, foot, n), n);
   }
   if ${is('dome')} {
-    return starDome(in.on, foot, n);
+    return grained(starDome(in.on, foot, n), n);
   }
   if ${is('carpet')} {
     return runner(q, in.dice, n);
   }
   if ${is('stucco')} {
-    let p = vec2f(q.x + q.z, q.y) / 2.4;
-    let scroll = petalsAt((fract(p) - 0.5) * 2.0, 5.0 + floor(3.0 * fract(sin(dot(floor(p), vec2f(12.9, 78.2))) * 437.5)));
-    let near = 1.0 - smoothstep(0.06, 0.3, foot);
-    var lace = plainMade(${vec3(P.white)} * (1.0 - near * 0.28 * smoothstep(0.12, 0.0, abs(scroll - 0.62)) - near * 0.16 * smoothstep(0.1, 0.0, abs(scroll - 0.32))), 0.5, n);
-    let bead = drawnLine(fract(q.y / 2.4) * 2.4 - 0.08, 0.05, foot);
-    lace.paint = mix(lace.paint, ${vec3(P.gold)}, bead);
-    lace.metal = bead;
-    return lace;
+    return madeOf(finedBy(faceOn(${partWgsl('stucco')}), ${partWgsl('honed')}), n);
   }
   if ${is('orbits')} {
     let carved = orbitLines(in.on, foot);
@@ -456,43 +451,45 @@ fn madeAt(in: Aboard, made: u32, n: vec3f, foot: f32, gauge: f32) -> Made {
     wall.paint = mix(wall.paint, ${vec3(P.gold)}, carved);
     wall.metal = carved;
     wall.shines = ${vec3(P.gold)} * carved * 0.12;
-    return wall;
+    return grained(wall, n);
   }
   if ${is('lattice')} {
-    return Made(${vec3(P.steel)}, 0.35, 0.42, 0.2, n, vec3f(0.0), 0.0);
+    return madeOf(faceOn(${partWgsl('steel')}), n);
   }
   if ${is('blossom')} {
     let isLeaf = in.dice > 0.8;
     let blush = mix(vec3f(0.92, 0.9, 0.86), vec3f(0.9, 0.56, 0.6), smoothstep(0.3, 0.75, in.dice) * (1.0 - 0.5 * in.on.x));
     let petal = mix(vec3f(0.85, 0.74, 0.42), blush, smoothstep(0.05, 0.3, in.on.x));
-    return plainMade(select(petal, vec3f(0.09, 0.17, 0.06) * (0.7 + 0.6 * in.on.x), isLeaf), 0.7, n);
+    var flower = plainMade(select(petal, vec3f(0.09, 0.17, 0.06) * (0.7 + 0.6 * in.on.x), isLeaf), 0.7, n);
+    flower.sheer = 1.0;
+    return flower;
   }
   if ${is('crystal')} {
     let cell = floor(vec2f(in.on.x * 5.0, in.on.y * 9.0));
     let fire = fract(sin(dot(cell, vec2f(41.3, 289.1)) + dot(normalize(in.eye.xyz - q), vec3f(37.0, 59.0, 83.0))) * 91.7);
     let hue = 0.5 + 0.5 * cos(6.2831853 * (fire + vec3f(0.0, 0.33, 0.67)));
-    return Made(vec3f(0.75), 0.4, 0.08, 0.3, n, (0.25 + 1.6 * hue * smoothstep(0.86, 1.0, fire)) * ${vec3(L.lamps.warm)}, 0.4);
+    return Made(vec3f(0.75), 0.4, 0.08, 0.3, n, (0.25 + 1.6 * hue * smoothstep(0.86, 1.0, fire)) * ${vec3(L.lamps.warm)}, 0.4, 1.0, 0.0);
   }
   if ${is('smooth')} {
     let joints = max(drawnLine((fract(q.x / 24.0) - 0.5) * 24.0, 0.05, foot), drawnLine((fract(q.z / 18.0) - 0.5) * 18.0, 0.05, foot));
-    return plainMade(${vec3(P.white)} * (0.96 - 0.5 * joints), 0.22, n);
+    return grained(plainMade(${vec3(P.white)} * (0.96 - 0.5 * joints), 0.4, n), n);
   }
   if ${is('linen')} {
     let folds = gradientNoise3(q * vec3f(1.9, 1.9, 1.1), 961u) + 0.5 * gradientNoise3(q * 4.6, 962u);
-    return plainMade(vec3f(0.9, 0.89, 0.87) * (0.9 + 0.14 * folds), 0.9, normalize(n + vec3f(folds, 0.0, -folds) * 0.3));
+    return madeOf(finedBy(Coat(vec3f(0.9, 0.89, 0.87) * (0.9 + 0.14 * folds), 0.0, vec2f(0.0), 1.0, 0.86), ${partWgsl('pile')}), normalize(n + vec3f(folds, 0.0, -folds) * 0.3));
   }
   if ${is('pearl', 'blade')} {
-    var shell = plainMade(${vec3(P.pearl)}, 0.2, n);
-    shell.mirrors = 0.35;
+    var shell = plainMade(${vec3(P.pearl)}, 0.26, n);
+    shell.mirrors = 0.2;
     return shell;
   }
-  let mended = mendedMarble(q, foot, n, in.dice, ${f(L.cracks.apart)}, ${f(L.cracks.wide)});
+  let mended = madeOf(veinedStone(), n);
   if ${is('fluted')} {
     let turn = fract(atan2(n.z, n.x) * 3.8197186) - 0.5;
     let near = 1.0 - smoothstep(0.1, 0.35, foot);
     let around = normalize(vec3f(-n.z, 1e-4, n.x));
     var column = mended;
-    column.normal = normalize(n + around * sin(turn * 6.2831853) * 0.75 * near);
+    column.normal = normalize(mended.normal + around * sin(turn * 6.2831853) * 0.75 * near);
     column.paint *= 1.0 - 0.3 * near * smoothstep(0.25, 0.0, abs(abs(turn) - 0.5));
     return column;
   }
@@ -518,6 +515,7 @@ ${SEA_WAVES_WGSL}
 ${STILL_WATER_WGSL}
 const LAGOON = ${stillWater(STILL_WATERS.lagoon)};
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
+${partCoatWgsl(1, 1)}
 ${airshipSpaceWgsl(ship)}${hallsWgsl(ship)}${lightWgsl(ship)}${FINISH_WGSL}
 struct Aboard {
   @builtin(position) clip: vec4f,
@@ -556,7 +554,7 @@ fn shipVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) l
   }
   let world = ashore(q);
   let eye = aboard(frame.camera.xyz);
-  return Aboard(clipOf(world), world, q, n, look.yz, look.x, look.w, vec4f(eye, select(0.0, 1.0, hullGauge(eye) < 0.995)), shown);
+  return Aboard(clipOf(world), world, q, n, look.yz, look.x, fract(look.w + work.ahead.w), vec4f(eye, select(0.0, 1.0, hullGauge(eye) < 0.995)), shown);
 }
 ${madeWgsl}
 fn litAs(in: Aboard, made: Made, around: Around) -> vec3f {
@@ -566,19 +564,19 @@ fn litAs(in: Aboard, made: Made, around: Around) -> vec3f {
   let sun = aboardWay(q.x, around.toSun);
   let facing = dot(n, sun);
   var reaches = 0.0;
-  if (facing > 0.0 || (1.0 - made.mirrors) * made.rough > 0.65) {
+  if (facing > 0.0 || made.sheer > 0.0) {
     reaches = sunReaches(q + n * 0.08, in.world, sun) * bodiesShadow(in.world + around.toSun * 0.05, around.toSun);
   }
-  let fill = fillAt(q, n, around) + lampsOver(q, n, around.kindled);
-  let wrapped = select(max(facing, 0.0), 0.35 + 0.65 * abs(facing), made.rough > 0.65 && made.rough < 0.75);
+  let fill = (fillAt(q, n, around) + lampsOver(q, n, around.kindled)) * made.open;
+  let wrapped = select(max(facing, 0.0), 0.35 + 0.65 * abs(facing), made.sheer > 0.0);
   let matte = made.paint * (around.sun * reaches * wrapped + fill) * (1.0 - made.metal * 0.85);
   let surface = Material(made.rough, mix(made.headOn, 0.7, made.metal));
   let gleam = gleamOf(surface, n, view, sun) * around.sun * reaches * mix(vec3f(1.0), made.paint, made.metal);
   let back = reflect(-view, n);
-  let share = max(glazed(surface, n, view), made.metal * 0.75);
+  let share = max(glazed(surface, n, view), made.metal * 0.7);
   var mirrored = fill;
   if (made.mirrors > 0.0 || made.metal > 0.2) {
-    mirrored = mix(fill, hallSeen(q, back, around), max(made.mirrors, made.metal * 0.7));
+    mirrored = mix(fill, hallSeen(q, back, around), max(made.mirrors, made.metal * 0.7 * (1.0 - made.rough)));
   }
   return matte + gleam + mirrored * share * mix(vec3f(1.0), made.paint, made.metal) + made.shines * (0.35 + around.kindled + dot(around.day, vec3f(0.33)));
 }
@@ -610,6 +608,7 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
   let foot = max(length(fwidth(in.local)), 1e-4);
   let strut = fwidth(in.on.x);
   let made = u32(in.made + 0.5);
+  wear(in.local, normalize(in.normal), in.on, ${is('marble', 'gilt', 'stucco', 'floor', 'mosaic', 'carpet', 'fluted', 'ring')}, vec2f(in.dice * 7.3, in.dice * 3.1) * ${JOINED});
   if (isCut(in.world)) {
     discard;
   }

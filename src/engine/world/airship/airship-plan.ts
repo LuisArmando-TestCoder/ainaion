@@ -1,7 +1,7 @@
 /** @central The whole inside of an airship, worked out from its wish: which bay stands where, which deck is open at its edge because a flight of stairs, a bridge or a ramp begins there, and what stands only once. A `Stand` is a list of pieces under a name, laid at a place: stands of one name are one mesh on the graphics card however often they are laid. Nothing here is drawn by hand for one spot; a longer ship has more bays. */
 import { hullSideAt } from './airship-frame.ts';
 import type { AirshipWish, HallName } from './airship-measures.ts';
-import { angelOn, box, column, HALL_BAYS, lampPost, railing, turned, urn } from './airship-halls.ts';
+import { angelInBloom, angelOn, box, column, HALL_BAYS, lampPost, railing, turned, urn } from './airship-halls.ts';
 import { movedBy, type Piece, type Place } from './airship-pieces.ts';
 
 export interface Stand {
@@ -53,7 +53,7 @@ function edgePieces(wish: AirshipWish, kind: ReturnType<typeof edgeOf>, side: nu
   return [
     box([0, -slab, side * (deck + past) / 2], [half, (past - deck) / 2], slab, 'floor'),
     ...railing([0, 0, side * past], half, 'ahead'),
-    ...SIDES.flatMap((end) => angelOn([end * (half - 6), 0, side * (deck - 7)], 5, side === 1 ? -1 : 1).filter(({ form }) => form !== 'blossoms')),
+    ...SIDES.map((end) => angelOn([end * (half - 6), 0, side * (deck - 7)], 5, side === 1 ? -1 : 1)),
   ];
 }
 
@@ -170,8 +170,8 @@ function rotundaStands(wish: AirshipWish): readonly Stand[] {
   return [
     { name: 'dais', at: here, pieces: [
       ...dais,
-      turned([0, top, 0], [[2.6, 0], [2.6, 0.3], [1.9, 0.5], [1.3, 3], [1.8, 3.3], [1.8, 3.6]], 'stucco', 'whole', 24),
-      { ...turned([0, top + 5.2, 0], [[0, 0], [sphere * 0.38, sphere * 0.076], [sphere * 0.707, sphere * 0.293], [sphere * 0.92, sphere * 0.61], [sphere, sphere], [sphere * 0.92, sphere * 1.39], [sphere * 0.707, sphere * 1.707], [sphere * 0.38, sphere * 1.924], [0, sphere * 2]], 'pearl', 'whole', 32), isSoft: true },
+      turned([0, top, 0], [[2.6, 0], [2.6, 0.3], [1.9, 0.5], [1.3, 3], [1.8, 3.3], [1.8, 3.6]], 'stucco'),
+      { ...turned([0, top + 5.2, 0], [[0, 0], [sphere * 0.38, sphere * 0.076], [sphere * 0.707, sphere * 0.293], [sphere * 0.92, sphere * 0.61], [sphere, sphere], [sphere * 0.92, sphere * 1.39], [sphere * 0.707, sphere * 1.707], [sphere * 0.38, sphere * 1.924], [0, sphere * 2]], 'pearl'), isSoft: true },
       { form: 'shaft', at: [0, storey * 5, 0], wide: wish.windows.crown.half, tall: wish.windows.crown.half, lies: true, finish: 'shaft', seen: 'whole', isSoft: true },
       { ...box([0, 0.4, 0], [pool, pool], 0, 'water'), isSoft: true },
       ...SIDES.flatMap((side) => [
@@ -198,7 +198,7 @@ function onceStands(wish: AirshipWish): readonly Stand[] {
     ...steps,
     box([-3.2, 3, 0], [1.5, 1.6], 1, 'carpet'),
     box([-2, 2.9, 0], [0.35, 1.9], 5.3, 'gilt'),
-    ...SIDES.flatMap((side) => [box([-3.4, 2.95, side * 1.8], [1.4, 0.22], 1.75, 'gilt'), ...angelOn([-1, 0, side * 27], 13, 1)]),
+    ...SIDES.flatMap((side) => [box([-3.4, 2.95, side * 1.8], [1.4, 0.22], 1.75, 'gilt'), ...angelInBloom([-1, 0, side * 27], 13, 1)]),
     { form: 'arch', at: [11.4, 0, 0], runs: 'aside', opens: 26, spring: 14, crown: 26, wide: halls.throne.nave, tall: storey, thick: 2, rim: 'gilt', finish: 'marble', seen: 'whole' },
     box([13.6, 0, 0], [0.3, 27], 41, 'coffers'),
     ...SIDES.map((side) => box([11.4, 0, side * (halls.throne.nave + deck - 2 * CORNER) / 2], [2, (deck - 2 * CORNER - halls.throne.nave) / 2], storey, 'stucco')),

@@ -140,6 +140,7 @@ import { sunShaftsWgsl } from '../src/engine/gpu/shaders/hall-shafts.wgsl.ts';
 import { hallDayWgsl } from '../src/engine/gpu/shaders/hall-day.wgsl.ts';
 import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl.ts';
 import { masonryWgsl } from '../src/engine/gpu/shaders/masonry.wgsl.ts';
+import { PART_BAKE_WGSL, PART_COAT_BAKE_WGSL, PART_LEAN_WGSL } from '../src/engine/gpu/shaders/part-bake.wgsl.ts';
 import { faceLeanWgsl } from '../src/engine/gpu/shaders/baked-faces.wgsl.ts';
 import { CHALET_BAKE_WGSL, CHALET_LEAN_WGSL } from '../src/engine/gpu/shaders/chalet-bake.wgsl.ts';
 import { airshipWgsl } from '../src/engine/gpu/shaders/airship.wgsl.ts';
@@ -189,6 +190,9 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'stone faces': STONE_BAKE_WGSL,
   'baked leans': faceLeanWgsl([{ relief: 0.01, metres: 1 }]),
   'stone leans': STONE_LEAN_WGSL,
+  'part faces': PART_BAKE_WGSL,
+  'part coats': PART_COAT_BAKE_WGSL,
+  'part leans': PART_LEAN_WGSL,
   chalet: chaletWgsl(chaletOutdoors(plan)),
   'chalet glass': chaletGlassWgsl(chaletOutdoors(plan)),
   airship: airshipWgsl(AIRSHIP_OVER, AIRSHIP_OVER.recipe.airship!.airshipOf(AIRSHIP_OVER.seed)),
