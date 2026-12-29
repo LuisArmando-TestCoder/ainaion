@@ -29,6 +29,7 @@ export const DRAWING_LIMITS = {
   'stone-roots': { points: 2.9e6, passes: 24, zoom: 1, opens: 'roots', along: 0.3 },
   'light-tree': { points: 2.7e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-30, -85], [-28, -150]] },
   'cave-mountain': { points: 2.7e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-161, -236], [-212, -322]] },
+  'cave-temple': { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-207.4, -317.4], [-212, -322]] },
   glowworms: { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-346, -120], [-346, -60]] },
   doline: { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', farCaves: [[-343, 350], [-343, 420]] },
   'straight-tunnel': { points: 3e5, passes: 24, zoom: 1, opens: 'roots', chord: 2550 },

@@ -142,6 +142,7 @@ import {
   LOTUSES,
 } from '../engine/world/roots/light-tree.ts';
 import { FAR_GARDEN } from '../engine/mesh/roots/far-garden.ts';
+import { BUILDING } from '../engine/mesh/roots/buildings.ts';
 import { TEMPLE_CARVING } from '../engine/mesh/roots/far-temple-stones.ts';
 import { FAR_GARDEN_SEEN } from '../engine/gpu/far-garden-drawer.ts';
 import { FAR_CAVE_LOOK } from '../engine/gpu/shaders/far-cave.wgsl.ts';
@@ -2196,6 +2197,7 @@ export const SETTINGS = {
     BIOME_RULES,
     BROOKS,
     BROOK_BANKS,
+    BUILDING,
     CARVING,
     CARVING_PLAY,
     CAVE_BED,

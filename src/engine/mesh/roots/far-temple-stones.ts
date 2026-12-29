@@ -1,7 +1,8 @@
-/** @central The small temple in the far caves, carved part by part with the tools of carved-stone.ts and joined to the skin of the roots, so the temple is lit and stood upon like the rock it stands on. The profiles are those of a mason: moulded steps, fluted columns between a turned foot and a lotus head, a table on a lotus throne with a rosette on every side, stepped coffers that close in a dome, brackets and rafters under the eaves, and roofs of half-round tiles that run straight down each side to a hip that curls up. TEMPLE_CARVING says how finely each is cut. */
+/** @central The small temple in the far caves, carved part by part with the tools of carved-stone.ts and handed over by `farTemple` as a Building (see buildings.ts). The profiles are those of a mason: moulded steps, fluted columns between a turned foot and a lotus head, a table on a lotus throne with a rosette on every side, stepped coffers that close in a dome, brackets and rafters under the eaves, and roofs of half-round tiles that run straight down each side to a hip that curls up. TEMPLE_CARVING says how finely each is cut. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { FAR_TEMPLE, TEMPLE_COLUMNS } from '../../world/roots/far-temple.ts';
 import { type Carved, grid, hewn, lathe, loft, moulded, moved, type Outline, type Plan, type ProfilePoint, quarterTurns, softened, squared, swept } from './carved-stone.ts';
+import type { Building } from './buildings.ts';
 import type { RootSolid } from './root-mesh.ts';
 
 export const TEMPLE_CARVING = {
@@ -12,6 +13,7 @@ export const TEMPLE_CARVING = {
   rafters: { apart: 0.44, girth: 0.055 },
   lattice: { bars: 7, girth: 0.022 },
   lantern: { ribs: 6, girth: 0.2 },
+  footings: { under: 0.02, reaches: 0.3 },
 } as const;
 
 type Roof = (typeof FAR_TEMPLE.roofs)[number];
@@ -21,6 +23,7 @@ const C = TEMPLE_CARVING;
 const CRISP: Plan = { round: 0.03, arc: 2, along: 1 };
 const STEP_PLAN: Plan = { round: 0.22, arc: 4, along: 3 };
 const TABLE_PLAN: Plan = { round: 0.05, arc: 3, along: 21, lobes: 7 };
+const FOOTING_PLAN: Plan = { round: 0.01, arc: 1, along: 1 };
 const VAULT_PLANS = { round: { round: 9, arc: 10, along: 2 }, eased: { round: 0.7, arc: 10, along: 2 }, square: { round: 0.04, arc: 10, along: 2 } } as const satisfies Record<string, Plan>;
 
 const COLUMN = {
@@ -75,12 +78,14 @@ function column(): readonly Carved[] {
 
 const colonnade = (): Carved[] => TEMPLE_COLUMNS.flatMap(([east, north]) => column().map((part) => moved(part, ([x, y, z]) => [x + east, y, z + north])));
 
-function table(): Carved[] {
+const table = (): Carved => moulded(TABLE.body, TABLE_PLAN);
+
+function tableFittings(): Carved[] {
   const face = 0.58;
   const post = moved(lathe(TABLE.post, 12), ([x, y, z]) => [x + face, y, z + face]);
   const rosette = moved(lathe(TABLE.rosette, 32, 8), ([x, y, z]) => [x, 0.385 - z, y + face]);
   const leaf = [-1, 1].map((side) => hewn([side * 0.36, 0.385, face], [0.1, 0.09, 0.012], 0.01));
-  return [moulded(TABLE.body, TABLE_PLAN), ...[post, rosette, ...leaf].flatMap(quarterTurns)];
+  return [post, rosette, ...leaf].flatMap(quarterTurns);
 }
 
 const vault = (): Carved => loft(VAULT.map(([plan, half, height]) => squared(half, height, VAULT_PLANS[plan])));
@@ -145,15 +150,17 @@ function raftersOf({ eaves, rests, from, turnsUp }: Roof): Carved[] {
   });
 }
 
-const roofOf = (roof: Roof): Carved[] => [...tiledSide(roof), hipOf(roof), ...raftersOf(roof)].flatMap(quarterTurns);
+const roofOf = (roof: Roof): Carved[] => [...tiledSide(roof), hipOf(roof)].flatMap(quarterTurns);
 
-function drum(): Carved[] {
+const drum = (): Carved[] => DRUM_BANDS.map((band) => moulded(band, CRISP));
+
+function lattice(): Carved[] {
   const { bars, girth } = C.lattice;
   const [low, high, half] = [5.7, 6.12, 1.7];
   const post = moved(lathe([[0.07, low - 0.02], [0.09, low + 0.03], [0.065, low + 0.08], [0.065, high - 0.08], [0.09, high - 0.03], [0.07, high + 0.02]], 14), ([x, y, z]) => [x + half, y, z + half]);
   const upright = Array.from({ length: bars * 2 - 1 }, (_, at) => hewn([((at + 1) / bars - 1) * half, (low + high) / 2, half], [girth, (high - low) / 2, girth], 0.006));
   const level = [0.3, 0.7].map((share) => hewn([0, low + (high - low) * share, half], [half, girth, girth], 0.006));
-  return [...DRUM_BANDS.map((band) => moulded(band, CRISP)), ...[post, ...upright, ...level].flatMap(quarterTurns)];
+  return [post, ...upright, ...level].flatMap(quarterTurns);
 }
 
 function lantern(): Carved[] {
@@ -168,23 +175,31 @@ function lantern(): Carved[] {
   return [lathe(LANTERN.bowl, 24), lathe(LANTERN.hood, 24, 6), ...rods, swept([[0, 2.55, 0], [0, 4.9, 0]], [0.014, 0.014], 6)];
 }
 
-function carvedTemple(): readonly Carved[] {
+const masonry = (): readonly Carved[] => [...steps(), ...colonnade(), table(), vault(), ...T.roofs.flatMap(roofOf), ...drum(), lathe(SPIRE, 32, 8)];
+
+function fittings(): readonly Carved[] {
   const { row, inner } = T.columns;
-  return [
-    ...steps(),
-    ...colonnade(),
-    ...table(),
-    vault(),
-    ...bracketsAlong(3.53, 3.42, [-row, -inner, 0, inner, row], 0.95),
-    ...T.roofs.flatMap(roofOf),
-    ...drum(),
-    lathe(SPIRE, 32, 8),
-    ...lantern(),
-  ];
+  return [...tableFittings(), ...bracketsAlong(3.53, 3.42, [-row, -inner, 0, inner, row], 0.95), ...T.roofs.flatMap(raftersOf).flatMap(quarterTurns), ...lattice(), ...lantern()];
 }
 
-export function templeStones(): RootSolid {
-  const [ahead, aside] = T.looks;
-  const placed = ([x, y, z]: Vec3): Vec3 => [T.at[0] + x * aside + z * ahead, T.floor + y, T.at[1] - x * ahead + z * aside];
-  return softened(carvedTemple().map((part) => moved(part, placed)));
+function footings(): readonly Carved[] {
+  const { under, reaches } = C.footings;
+  const stairs = [...T.steps].reverse().flatMap(({ half, top }, at, all): ProfilePoint[] => [[half - under, (all[at - 1]?.top ?? -T.sunk) - under], [half - under, top - under]]);
+  const roofs = T.roofs.map(({ from, tall, eaves, top }): readonly ProfilePoint[] => [[0, from + under], [eaves - under, from + under], [eaves - under, from + C.tiles.thick - under], [(eaves + top) / 2, from + tall * 0.5 ** C.sags], [top, from + tall], [0, from + tall]]);
+  const stone: readonly ProfilePoint[] = [[0, -reaches], [T.altar.half - under, -reaches], [T.altar.half - under, T.altar.tall - under], [0, T.altar.tall - under]];
+  return [[[0, -T.sunk - under], ...stairs, [0, -under]] satisfies ProfilePoint[], stone, ...roofs].map((profile) => moulded(profile, FOOTING_PLAN));
 }
+
+const placed = ([x, y, z]: Vec3): Vec3 => {
+  const [ahead, aside] = T.looks;
+  return [T.at[0] + x * aside + z * ahead, T.floor + y, T.at[1] - x * ahead + z * aside];
+};
+const standing = (parts: readonly Carved[]): RootSolid => softened(parts.map((part) => moved(part, placed)));
+
+export const farTemple = (): Building => ({
+  name: 'the small temple',
+  at: [T.at[0], T.floor, T.at[1]],
+  masonry: standing(masonry()),
+  fittings: standing(fittings()),
+  footings: standing(footings()),
+});

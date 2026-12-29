@@ -1,23 +1,28 @@
 /** @central The small temple of the far caves is built, not grown: grass keeps to its floor and never climbs on the table, the steps, the feet of the columns or the roofs. Its stones face outwards, close without gaps where the ceiling meets itself, and cost no more triangles than they may. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { templeStones } from '../src/engine/mesh/roots/far-temple-stones.ts';
+import { buildingProblems } from '../src/engine/mesh/roots/buildings.ts';
+import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
+import { withStones } from '../src/engine/mesh/roots/room-bench.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { FAR_TEMPLE, inTemple, isBareInTemple, TEMPLE_COLUMNS, templePosts } from '../src/engine/world/roots/far-temple.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';
+import { layRootGround } from '../src/engine/world/roots/root-ground.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { layTrunks } from '../src/engine/world/roots/trunks.ts';
 
 const MOST_TRIANGLES = 70_000;
-const { corners, normals, triangles } = templeStones();
+const temple = farTemple();
+const { corners, normals, triangles } = withStones(temple.masonry, [temple.fittings]);
+const { footings } = temple;
 const cornerOf = (values: Float32Array, corner: number): [number, number, number] => [values[corner * 3]!, values[corner * 3 + 1]!, values[corner * 3 + 2]!];
 const minus = (a: readonly number[], b: readonly number[]): number[] => a.map((metres, axis) => metres - b[axis]!);
 const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((sum, metres, axis) => sum + metres * b[axis]!, 0);
 const cross = ([ax, ay, az]: number[], [bx, by, bz]: number[]): number[] => [ay! * bz! - az! * by!, az! * bx! - ax! * bz!, ax! * by! - ay! * bx!];
 
 test('grass grows on the floor of the temple and on nothing that was carved', () => {
-  const lawn = { corners, triangles, levelAt: (corner: number) => normals[corner * 3 + 1]!, rooms: [], clue: [0, 0, 0], grassUntil: Infinity } as const;
-  const tufts = sowTile(lawn, { first: 0, count: triangles.length });
+  const lawn = { corners: footings.corners, triangles: footings.triangles, levelAt: (corner: number) => footings.normals[corner * 3 + 1]!, rooms: [], clue: [0, 0, 0], grassUntil: Infinity } as const;
+  const tufts = sowTile(lawn, { first: 0, count: footings.triangles.length });
   const places = Array.from({ length: tufts.length / ROOT_TUFT_FLOATS }, (_, tuft) => inTemple([tufts[tuft * ROOT_TUFT_FLOATS]!, tufts[tuft * ROOT_TUFT_FLOATS + 1]!, tufts[tuft * ROOT_TUFT_FLOATS + 2]!]));
   assert.ok(places.length > 200, `only ${places.length} tufts on the floor`);
   for (const [x, y, z] of places) {
@@ -84,10 +89,20 @@ test('no one walks through the table or a column, and one can walk all round the
   }
 });
 
-test('no part of the temple over its floor touches the rock of the cave', () => {
-  const { stone } = shapeRoots();
-  for (let corner = 0; corner < corners.length / 3; corner++) {
-    const place = cornerOf(corners, corner);
-    if (place[1] > FAR_TEMPLE.floor + 0.05) assert.ok(stone(...place) < 0, `rock at ${inTemple(place).join()}`);
-  }
+test('the temple is a sound building: closed plain footings, and clear of the rock around it', () => {
+  assert.deepEqual(buildingProblems(temple, shapeRoots().stone), []);
+});
+
+test('one stands on the floor, the steps and the table that are drawn', () => {
+  const ground = layRootGround(footings);
+  const { at: [middleX, middleZ], floor, looks: [ahead, aside], steps, altar } = FAR_TEMPLE;
+  const standsAt = (x: number, z: number): number => (ground.topUnder(middleX + x * aside + z * ahead, middleZ - x * ahead + z * aside, floor, 1.2) ?? -Infinity) - floor;
+  const drawn = [[2, 0, 0], [0.3, 3.7, 0], [-2.2, -2.1, 0], [0, 0.3, altar.tall], ...steps.slice(1).map(({ half, top }) => [half - 0.25, 0.4, top] as const)] as const;
+  for (const [x, z, height] of drawn) assert.ok(Math.abs(standsAt(x, z) - height) < 0.04, `at ${x}, ${z} one stands ${standsAt(x, z)} m over the floor`);
+});
+
+test('a building that would slow the picture, let one sink or stand in rock is refused', () => {
+  const { masonry } = temple;
+  const problems = buildingProblems({ ...temple, footings: masonry }, () => 1);
+  for (const fault of ['split near the eye', 'makes a step ask', 'open edges', 'stands in the rock']) assert.ok(problems.some((problem) => problem.includes(fault)), `nobody notices: ${fault}`);
 });

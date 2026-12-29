@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { templeStones } from '../src/engine/mesh/roots/far-temple-stones.ts';
+import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
 import { besideCore } from '../src/engine/mesh/roots/root-mesh.ts';
 import { FAR_CAVE, farFloor, ledgeAt, ledgeTurns, ROUTE, STONE_BOAT } from '../src/engine/world/roots/far-cave.ts';
 import { hiddenFromFar } from '../src/engine/world/roots/far-sight.ts';
@@ -114,7 +114,7 @@ test('lotuses float on water, crystals stand on the islet, and the temple stands
   assert.ok(lotuses().length > 40);
   for (const { at: [x, , z] } of lotuses()) assert.ok(farFloor(x, z) < FAR_LAKE.level);
   for (const { foot: [x, y, z] } of crystals()) assert.ok(stone(x, y - 0.6, z) > 0, `a crystal over nothing at ${x}, ${y}, ${z}`);
-  const { corners } = templeStones();
+  const { corners } = farTemple().masonry;
   const lowest = corners.reduce((least, metres, at) => (at % 3 === 1 ? Math.min(least, metres) : least), Infinity);
   for (const [dx, dz] of [[5, 5], [-5, 5], [5, -5], [-5, -5], [0, 0]] as const) assert.ok(farFloor(FAR_TEMPLE.at[0] + dx, FAR_TEMPLE.at[1] + dz) > lowest);
   assert.ok(FAR_TEMPLE.floor > farFloor(...FAR_TEMPLE.at));

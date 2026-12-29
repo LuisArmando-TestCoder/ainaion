@@ -8,6 +8,7 @@ import { createRootFlowers } from './root-flowers.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import { stoneDrawnFrom } from '../mesh/roots/whole-or-afar.ts';
+import type { BuildingTile } from '../mesh/roots/buildings.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
 import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -67,15 +68,15 @@ import type { ShadeCaster } from './rock-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, fittings: 60, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
 
-interface Pieces {
+interface Pieces<Tile extends StrandTile = StrandTile> {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
-  readonly tiles: readonly StrandTile[];
+  readonly tiles: readonly Tile[];
 }
 
 export interface RootsPass {
@@ -233,8 +234,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
-  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly fine: GPUBindGroup; readonly tufts: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  const keptIn = <Tile extends StrandTile>({ vertices, triangles, tiles }: Strands & { readonly tiles: readonly Tile[] }): Pieces<Tile> => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
+  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly built: Pieces<BuildingTile>; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly fine: GPUBindGroup; readonly tufts: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   let viewing: Pick<FrameView, 'camera' | 'viewProjection'> | undefined;
   let isLandClosing = false;
@@ -254,7 +255,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       stream.mirrorIn(held);
     },
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown, grown, windows, waters, garden, sparks }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, sparks }) => {
       stream.fill(waters);
       farGarden.fill(garden, sparks);
       const signed = new Int8Array(vertices);
@@ -264,6 +265,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         meadow,
         jungle: createJungleDrawer(device, jungle, space, sown, grown),
         strands: keptIn(strands),
+        built: keptIn(built),
         afar: keptIn(afar),
         vertices: kept,
         indices: keptTriangles,
@@ -343,7 +345,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setBindGroup(1, shown.fine);
       triangles += fineSkin.draw(pass, drawn.flatMap(({ fine }) => fine));
       pass.setPipeline(stone.now);
-      const drawPieces = ({ vertices, indices, tiles }: Pieces, isWanted: (tile: StrandTile) => boolean): void => {
+      const drawPieces = <Tile extends StrandTile>({ vertices, indices, tiles }: Pieces<Tile>, isWanted: (tile: Tile) => boolean): void => {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         for (const tile of tiles) {
@@ -353,6 +355,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         }
       };
       drawPieces(shown.afar, (tile) => isAfar(tile.centre) && isInSight(tile) && !isPainted(tile));
+      drawPieces(shown.built, (tile) => isWhole(tile.centre) && isInSight(tile) && (!tile.isFitting || distanceBetween(tile.centre, eye) - tile.radius < ROOTS_SEEN.fittings));
       drawPieces(shown.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
