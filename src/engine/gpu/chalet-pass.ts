@@ -5,7 +5,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import { createBakedFaces, type Faces } from './baked-faces.ts';
 import { standingOn } from './bridge-works.ts';
 import { createChaletLight } from './chalet-light.ts';
-import { createWorksPass, type MountainWorksPass, shelveWorks, shownIn, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
+import { type CastShelf, createWorksPass, type MountainWorksPass, shelveCasts, shelveWorks, shownIn, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
 import { CHALET_BAKE_WGSL, CHALET_LAYERS, CHALET_LEAN_WGSL } from './shaders/chalet-bake.wgsl.ts';
 import { chaletGlassWgsl, type ChaletOutdoors, chaletWgsl, finishRows } from './shaders/chalet.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -20,7 +20,7 @@ export interface ChaletShelf {
   readonly chalet: Chalet;
   readonly solid: WorksShelf;
   readonly clear: WorksShelf;
-  readonly casting: WorksShelf;
+  readonly casting: CastShelf;
 }
 
 export function createChaletShelf(device: GPUDevice, chalet: Chalet): ChaletShelf {
@@ -30,7 +30,7 @@ export function createChaletShelf(device: GPUDevice, chalet: Chalet): ChaletShel
     chalet,
     solid: shelveWorks(device, 'chalet', [standing(fine, CHALET_SEEN.fine), standing(detail, CHALET_SEEN.detail), standing(whole, CHALET_SEEN.whole)]),
     clear: shelveWorks(device, 'chalet glass', [standing(paneMesh(chalet), CHALET_SEEN.glass), standing(flameMesh(chalet), CHALET_SEEN.flames)]),
-    casting: shelveWorks(device, 'chalet shade', [{ ...standing(castingMesh(chalet.pieces, chalet.house), 0), onlyCasts: true }]),
+    casting: shelveCasts(device, 'chalet shade', [standing(castingMesh(chalet.pieces, chalet.house), 0)]),
   };
 }
 

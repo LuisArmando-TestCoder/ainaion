@@ -6,6 +6,7 @@ import { courtTrim } from '../mesh/temple-courts.ts';
 import { mossCushions } from '../mesh/temple-moss.ts';
 import { GIANT_STATUE, gardenGiant, type GiantSkin } from '../mesh/giant-statue.ts';
 import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
+import { PACKED_WORK_BYTES, packedWork } from '../mesh/packed-work.ts';
 import { shellTrim } from '../mesh/temple-shell.ts';
 import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { hallOutlook } from '../world/hall-outlook.ts';
@@ -16,7 +17,7 @@ import type { Medusa } from '../world/medusa.ts';
 import type { Drape } from '../world/hangings.ts';
 import type { Temple } from '../world/temple.ts';
 import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
-import { type TempleMasses, workVertexBuffer } from './mountain-works-pass.ts';
+import type { TempleMasses } from './mountain-works-pass.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { STAINED_GLASS, STAINED_GLASS_WGSL } from './shaders/stained-glass.wgsl.ts';
@@ -32,9 +33,19 @@ import type { WorldResources } from './world-resources.ts';
 export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 190, trimWithin: 125, hallWithin: 85, slice: 48, sway: 0.02 } as const;
 const GLASS_FORMAT = 'rgba8unorm-srgb';
 
-interface TemplePart {
-  readonly buffer: GPUBuffer;
+const PACKED_VERTEX_BUFFER: GPUVertexBufferLayout = {
+  arrayStride: PACKED_WORK_BYTES,
+  attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'snorm16x2' }, { shaderLocation: 2, offset: 20, format: 'unorm16x4' }],
+};
+
+interface CardMesh {
+  readonly vertices: GPUBuffer;
+  readonly indices: GPUBuffer;
+  readonly format: GPUIndexFormat;
   readonly count: number;
+}
+
+interface TemplePart extends CardMesh {
   readonly index: number;
   readonly middle: Vec3;
   readonly reach: number;
@@ -102,7 +113,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   const drawnBy = (name: string, entryPoint: string, writeMask: GPUColorWriteFlags) => renderPipeline(device, {
     label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: { module, entryPoint: 'templeVertex', buffers: [workVertexBuffer] },
+    vertex: { module, entryPoint: 'templeVertex', buffers: [PACKED_VERTEX_BUFFER] },
     fragment: { module, entryPoint, targets: [{ format: SCENE_FORMAT, writeMask }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater-equal' },
@@ -127,10 +138,14 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   const veils = createHallVeils(device, shafts.lens, medusas);
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }, { binding: 8, resource: veils.map }] });
   const dayGroup = device.createBindGroup({ label: 'hall daylight', layout: dayLayout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: { buffer: day } }] });
-  const filled = (data: Float32Array<ArrayBuffer>): { readonly buffer: GPUBuffer; readonly count: number } => {
-    const buffer = device.createBuffer({ label, size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(buffer, 0, data);
-    return { buffer, count: data.length / WORK_VERTEX_FLOATS };
+  const filled = (mesh: Float32Array<ArrayBuffer>): CardMesh => {
+    const { vertices: corners, indices: order } = packedWork(mesh);
+    const vertices = device.createBuffer({ label, size: corners.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(vertices, 0, corners);
+    const indices = device.createBuffer({ label, size: Math.ceil(order.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX, mappedAtCreation: true });
+    new Uint8Array(indices.getMappedRange()).set(new Uint8Array(order.buffer));
+    indices.unmap();
+    return { vertices, indices, format: order instanceof Uint16Array ? 'uint16' : 'uint32', count: order.length };
   };
   if (!temple) return { air: createHallAir(device), light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
   const { shrine } = temple;
@@ -197,9 +212,10 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
       glass.paint();
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      const drawAll = (): void => shown.forEach(({ buffer, count, index }) => {
-        pass.setVertexBuffer(0, buffer);
-        pass.draw(count, 1, 0, index);
+      const drawAll = (): void => shown.forEach(({ vertices, indices, format, count, index }) => {
+        pass.setVertexBuffer(0, vertices);
+        pass.setIndexBuffer(indices, format);
+        pass.drawIndexed(count, 1, 0, 0, index);
       });
       if (metres < TEMPLES_SEEN.depthFirstWithin) {
         pass.setPipeline(depthFirst.now);

@@ -41,7 +41,7 @@ import { createRiverPass } from './river-pass.ts';
 import { createAirshipPass, layAirshipPatiently } from './airship-pass.ts';
 import { createChaletPass, createChaletShelf } from './chalet-pass.ts';
 import { chaletOutdoors } from './shaders/chalet-outdoors.wgsl.ts';
-import { createMountainWorksPass, createWorksShade, createWorksShelf, drawnTogether } from './mountain-works-pass.ts';
+import { createMountainWorksPass, createTempleCasts, createTrailShelf, createWorksShade, drawnTogether } from './mountain-works-pass.ts';
 import { DAY_SECONDS } from '../world/sky.ts';
 import { bankOf, mistOn, type PlanetWoods } from '../world/woodland/index.ts';
 import type { Whale } from '../world/space-whale.ts';
@@ -256,7 +256,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const timberShelf = createTimberShelf(device, ways.timber);
   const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, foot: ways.roots.space.riftFoot });
   const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
-  const worksShelf = createWorksShelf(device, { temple: masses, trails });
+  const trailShelf = createTrailShelf(device, trails);
+  const templeCasts = masses && createTempleCasts(device, masses);
   yield;
   const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? [], seed);
   const boatShelf = createRowboatShelf(device);
@@ -271,7 +272,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const airshipShelf = airship && (yield* layAirshipPatiently(device, airship));
   const beyondAirship = airshipShelf && part('airship', () => createAirshipPass(device, onVoluna, ways.beyondRoots, airshipShelf));
   const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf)]));
-  const works = part('mountain works', () => createMountainWorksPass(device, world, planet, worksShelf));
+  const works = part('mountain works', () => createMountainWorksPass(device, world, planet, trailShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed, onVoluna, ways.beyondRoots));
   const { across, up: overRoots, inward } = ways.roots.space;
@@ -284,7 +285,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const giantBeyond = part('stone roots', () => createGiantWeather(device, skyBeyond));
   let picturesAmongRoots = 0;
   const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, giantBeyond, ways.beyondRoots, ways.roots, (sun) => dayInCaves(ways.caves.view.space.foot, sun, seed).light, treeShadeMap, boatShelf, onVoluna));
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createWorksShade(device, treeShadeMap, masonryShelf), ...(chaletShelf ? [createWorksShade(device, treeShadeMap, chaletShelf.casting)] : []), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), ...[trailShelf, bridgeShelf, masonryShelf, ...(templeCasts ? [templeCasts] : []), ...(chaletShelf ? [chaletShelf.casting] : [])].map((shelved) => createWorksShade(device, treeShadeMap, shelved)), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));

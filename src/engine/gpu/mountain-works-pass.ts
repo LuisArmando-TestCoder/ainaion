@@ -1,8 +1,10 @@
-/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. WORKS_SEEN holds how far off each is drawn. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { slicedAlong, type Standing, standingBall, uprightBall } from '../mesh/measured.ts';
 import { trailWorks } from '../mesh/mountain-works.ts';
+import { placesOf } from '../mesh/packed-work.ts';
+import { shareCorners } from '../mesh/cave/shared-corners.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { seenBy } from '../world/in-view.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
@@ -28,11 +30,6 @@ export interface TempleMasses extends Pick<Temple, 'foot' | 'ahead' | 'shrine'> 
   readonly statue: Float32Array<ArrayBuffer>;
 }
 
-export interface MountainWorks {
-  readonly temple: TempleMasses | undefined;
-  readonly trails: readonly SierraTrail[];
-}
-
 export interface MountainWorksPass {
   readonly draw: (pass: GPURenderPassEncoder, view: Looking) => number;
 }
@@ -45,22 +42,31 @@ export interface StandingWork {
   readonly middle: Vec3;
   readonly within: number;
   readonly reach: number;
-  readonly onlyCasts?: boolean;
 }
 
-interface Work {
+export type CastingWork = Omit<StandingWork, 'within'>;
+
+interface Cast {
   readonly middle: Vec3;
-  readonly within: number;
   readonly reach: number;
   readonly first: number;
   readonly count: number;
-  readonly onlyCasts: boolean;
 }
 
-export interface WorksShelf {
-  readonly works: readonly Work[];
+interface Work extends Cast {
+  readonly within: number;
+}
+
+export interface CastShelf {
+  readonly works: readonly Cast[];
   readonly vertices: GPUBuffer;
+  readonly indices?: GPUBuffer;
+  readonly layout: GPUVertexBufferLayout;
   readonly placed: GPUBuffer;
+}
+
+export interface WorksShelf extends CastShelf {
+  readonly works: readonly Work[];
   readonly relay: (from: number, standing: readonly StandingWork[]) => void;
   readonly moveTo: (index: number, foot: Vec3) => void;
 }
@@ -70,7 +76,19 @@ export const workVertexBuffer: GPUVertexBufferLayout = {
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
 
-const rowOf = ({ foot, ahead, own }: StandingWork): Float32Array<ArrayBuffer> => new Float32Array([...foot, 1, ...ahead, own]);
+const PLACE_FLOATS = 3;
+
+const placeVertexBuffer: GPUVertexBufferLayout = { arrayStride: PLACE_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
+
+const rowOf = ({ foot, ahead, own }: CastingWork): Float32Array<ArrayBuffer> => new Float32Array([...foot, 1, ...ahead, own]);
+
+function placedRows(device: GPUDevice, label: string, standing: readonly CastingWork[]): GPUBuffer {
+  const rows = new Float32Array(Math.max(1, standing.length) * ROCK_INSTANCE_FLOATS);
+  standing.forEach((work, index) => rows.set(rowOf(work), index * ROCK_INSTANCE_FLOATS));
+  const placed = device.createBuffer({ label: `placed ${label}`, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(placed, 0, rows);
+  return placed;
+}
 
 export function shelveWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): WorksShelf {
   const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
@@ -82,14 +100,12 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
     offset += mesh.byteLength;
     return [mesh, range] as const;
   }));
-  const works = standing.map(({ mesh, middle, within, reach, onlyCasts = false }): Work => ({ middle, within, reach, onlyCasts, ...ranges.get(mesh)! }));
-  const rows = new Float32Array(Math.max(1, standing.length) * ROCK_INSTANCE_FLOATS);
-  standing.forEach((work, index) => rows.set(rowOf(work), index * ROCK_INSTANCE_FLOATS));
-  const placed = device.createBuffer({ label: `placed ${label}`, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(placed, 0, rows);
+  const works = standing.map(({ mesh, middle, within, reach }): Work => ({ middle, within, reach, ...ranges.get(mesh)! }));
+  const placed = placedRows(device, label, standing);
   return {
     works,
     vertices,
+    layout: workVertexBuffer,
     placed,
     moveTo: (index, foot) => device.queue.writeBuffer(placed, index * ROCK_INSTANCE_FLOATS * 4, new Float32Array(foot)),
     relay: (from, moved) => moved.forEach((work, index) => {
@@ -101,33 +117,56 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
   };
 }
 
-export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
-  const casting = (whole: TempleMasses['shell'], standing: Standing, own: number): readonly StandingWork[] =>
-    slicedAlong(whole, WORK_VERTEX_FLOATS, WORKS_SEEN.slice).map((mesh) => ({ mesh, ...standing, ...standingBall(mesh, WORK_VERTEX_FLOATS, standing), own, within: 0, onlyCasts: true }));
-  return shelveWorks(device, 'mountain works', [
-    ...(temple ? [...casting(temple.shell, { foot: temple.shrine.floor, ahead: temple.shrine.front }, 0), ...[temple.courts, temple.statue].flatMap((mesh) => casting(mesh, { foot: temple.foot, ahead: temple.ahead }, 1))] : []),
-    ...trails.map((trail): StandingWork => {
-      const mesh = trailWorks(trail);
-      const { height, reach } = uprightBall([{ data: mesh, floats: WORK_VERTEX_FLOATS }]);
-      return { mesh, foot: scale(trail.sierra.up, PLANET.radius), ahead: trail.sierra.ahead, own: 0, middle: scale(trail.sierra.up, PLANET.radius + height), reach, ...WORKS_SEEN.trail };
-    }),
-  ]);
+export function shelveCasts(device: GPUDevice, label: string, standing: readonly CastingWork[]): CastShelf {
+  const places = standing.map(({ mesh }) => placesOf(mesh));
+  const all = new Float32Array(places.reduce((sum, own) => sum + own.length, 0));
+  let first = 0;
+  const works = standing.map(({ middle, reach }, index): Cast => {
+    const own = places[index]!;
+    const work = { middle, reach, first, count: own.length / PLACE_FLOATS };
+    all.set(own, first * PLACE_FLOATS);
+    first += work.count;
+    return work;
+  });
+  const shared = shareCorners(all, PLACE_FLOATS);
+  const filled = (data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: GPUBufferUsageFlags): GPUBuffer => {
+    const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, data);
+    return buffer;
+  };
+  return { works, vertices: filled(shared.vertices, GPUBufferUsage.VERTEX), indices: filled(shared.indices, GPUBufferUsage.INDEX), layout: placeVertexBuffer, placed: placedRows(device, label, standing) };
+}
+
+export function createTempleCasts(device: GPUDevice, { shell, courts, statue, shrine, foot, ahead }: TempleMasses): CastShelf {
+  const casting = (whole: Float32Array<ArrayBuffer>, standing: Standing, own: number): readonly CastingWork[] =>
+    slicedAlong(whole, WORK_VERTEX_FLOATS, WORKS_SEEN.slice).map((mesh) => ({ mesh, ...standing, ...standingBall(mesh, WORK_VERTEX_FLOATS, standing), own }));
+  return shelveCasts(device, 'temple shade', [...casting(shell, { foot: shrine.floor, ahead: shrine.front }, 0), ...[courts, statue].flatMap((mesh) => casting(mesh, { foot, ahead }, 1))]);
+}
+
+export function createTrailShelf(device: GPUDevice, trails: readonly SierraTrail[]): WorksShelf {
+  return shelveWorks(device, 'mountain works', trails.map((trail) => {
+    const mesh = trailWorks(trail);
+    const { height, reach } = uprightBall([{ data: mesh, floats: WORK_VERTEX_FLOATS }]);
+    return { mesh, foot: scale(trail.sierra.up, PLANET.radius), ahead: trail.sierra.ahead, own: 0, middle: scale(trail.sierra.up, PLANET.radius + height), reach, ...WORKS_SEEN.trail };
+  }));
 }
 
 type Looking = Pick<FrameView, 'viewProjection' | 'camera'> & Partial<Pick<FrameView, 'mirror'>>;
 
-export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'> & Partial<Work>) => boolean {
+export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'>) => boolean {
   const sees = seenBy(looking);
   const timesFarther = timesFartherIn(looking);
-  return ({ middle, within, reach, onlyCasts }) => !onlyCasts && (distanceBetween(middle, looking.camera) - reach) * timesFarther < within && sees(middle, reach);
+  return ({ middle, within, reach }) => (distanceBetween(middle, looking.camera) - reach) * timesFarther < within && sees(middle, reach);
 }
 
-function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, isShown: (work: Work) => boolean): number {
+function drawWorks<Kind extends Cast>(pass: GPURenderPassEncoder, { works, vertices, indices }: Omit<CastShelf, 'works'> & { readonly works: readonly Kind[] }, isShown: (work: Kind) => boolean): number {
   let triangles = 0;
   pass.setVertexBuffer(0, vertices);
+  if (indices) pass.setIndexBuffer(indices, 'uint32');
   works.forEach((work, index) => {
     if (!isShown(work)) return;
-    pass.draw(work.count, 1, work.first, index);
+    if (indices) pass.drawIndexed(work.count, 1, work.first, 0, index);
+    else pass.draw(work.count, 1, work.first, index);
     triangles += work.count / 3;
   });
   return triangles;
@@ -172,7 +211,7 @@ export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, '
   };
 }
 
-export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf): ShadeCaster {
+export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: CastShelf): ShadeCaster {
   const label = 'mountain works cast';
   const layout = device.createBindGroupLayout({
     label,
@@ -185,13 +224,13 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [workVertexBuffer] },
+    vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [shelf.layout] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: shelf.placed } }] });
   let around: Vec3 = [0, 0, 0];
-  const castsAt = (at: Vec3) => ({ middle, reach }: Work): boolean => distanceBetween(middle, at) - reach < WORKS_SEEN.castsWithin;
+  const castsAt = (at: Vec3) => ({ middle, reach }: Cast): boolean => distanceBetween(middle, at) - reach < WORKS_SEEN.castsWithin;
   return {
     gather: (at) => {
       around = at;

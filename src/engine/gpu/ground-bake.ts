@@ -17,6 +17,7 @@ export interface GroundPiece {
   readonly center: Vec3;
   readonly angularRadius: number;
   readonly span: GroundSpan;
+  readonly strays?: readonly number[] | undefined;
 }
 
 export interface GroundStore {
@@ -75,6 +76,9 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
       ...tileBounds(shape, tile),
       get span() {
         return spans.of(key) ?? anywhere;
+      },
+      get strays() {
+        return spans.of(key)?.strays;
       },
     };
   };

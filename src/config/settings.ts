@@ -486,7 +486,10 @@ import { ROOTS_SHELTER } from '../engine/world/roots/root-view.ts';
 import { ENTERING } from '../engine/physics/entering.ts';
 import { HIGHLAND } from '../engine/physics/highland.ts';
 import { ROOT_MEADOW } from '../engine/gpu/root-meadow.ts';
-import { LEVEL_GROUND } from '../engine/gpu/terrain-pass.ts';
+import {
+  GROUND_LEVELS,
+  LEVEL_GROUND,
+} from '../engine/gpu/terrain-pass.ts';
 import { RIFT_GROUND } from '../engine/world/roots/out-of-sight.ts';
 import { ROOTS_SEEN } from '../engine/gpu/roots-pass.ts';
 import { ROOT_INK } from '../engine/gpu/shaders/root-writing.wgsl.ts';
@@ -2406,6 +2409,7 @@ export const SETTINGS = {
     GREAT_CAVE_LOOK,
     GROUND_BELOW,
     GROUND_LAY,
+    GROUND_LEVELS,
     GROUND_SAMPLES,
     HALOS,
     HALO_LOOK,

@@ -16,9 +16,9 @@ import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { HIDDEN, type Run, runsWhere } from './runs.ts';
 
 const PATCH = gridIndices(GIANT_PRINT.gridSide);
-const MAX_QUAD_ANGLE = 0.05;
 const MIRRORED_LEVEL = LOD_STRIDES.indexOf(2);
 
+export const GROUND_LEVELS = { quadWithin: 0.05, strayWithin: 0.0005, nearest: 1e-3 } as const;
 export const LEVEL_GROUND = { from: 24, widestQuad: 15, within: 1e-4 } as const;
 
 interface LodRange {
@@ -61,16 +61,26 @@ function rimOf({ center, angularRadius }: GroundPiece): readonly Vec3[] {
   })];
 }
 
-function lodLevel(quad: number, distanceToChunk: number): number {
-  let level = 0;
-  while (level + 1 < LOD_STRIDES.length && (quad * LOD_STRIDES[level + 1]!) / Math.max(distanceToChunk, 1e-3) < MAX_QUAD_ANGLE) level++;
-  return level;
+function coarsestLevel(allows: (stride: number, level: number) => boolean): number {
+  const refused = LOD_STRIDES.findIndex((stride, level) => level > 0 && !allows(stride, level));
+  return refused < 0 ? LOD_STRIDES.length - 1 : refused - 1;
+}
+
+const lodLevel = (quad: number, gap: number): number => coarsestLevel((stride) => (quad * stride) / Math.max(gap, GROUND_LEVELS.nearest) < GROUND_LEVELS.quadWithin);
+
+const quadWidthOf = ({ radius, chunkQuads }: PlanetShape, angularRadius: number): number => (angularRadius * radius * Math.SQRT2) / chunkQuads;
+
+export function tileLevel(shape: PlanetShape, { angularRadius, strays }: Pick<GroundPiece, 'angularRadius' | 'strays'>, gap: number): number {
+  if (!strays) return 0;
+  const quad = quadWidthOf(shape, angularRadius);
+  const isFaithful = (stride: number, level: number): boolean => strays[level]! + (quad * stride) ** 2 / (4 * shape.radius) < GROUND_LEVELS.strayWithin * gap;
+  return Math.min(lodLevel(quad, gap), coarsestLevel(isFaithful));
 }
 
 export const isLevelGround = ({ span: { low, high } }: Pick<GroundPiece, 'span'>): boolean => high - low < LEVEL_GROUND.within;
 
-export function levelGroundStride({ radius, chunkQuads }: PlanetShape, angularRadius: number): number {
-  const quad = (angularRadius * radius * Math.SQRT2) / chunkQuads;
+export function levelGroundStride(shape: PlanetShape, angularRadius: number): number {
+  const quad = quadWidthOf(shape, angularRadius);
   return LOD_STRIDES.reduce((best, stride, level) => (quad * stride <= LEVEL_GROUND.widestQuad ? level : best), 0);
 }
 
@@ -90,14 +100,16 @@ export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: read
 export function createTerrainPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): TerrainPass {
   const { shape } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
-  const levelAt = isTiled(shape) ? (_: number, isMirrored: boolean) => (isMirrored ? MIRRORED_LEVEL : 0) : (gap: number) => lodLevel(quad, gap);
+  const levelAt = isTiled(shape)
+    ? (piece: GroundPiece, gap: number, isMirrored: boolean) => Math.max(tileLevel(shape, piece, gap), isMirrored ? MIRRORED_LEVEL : 0)
+    : (_: GroundPiece, gap: number) => lodLevel(quad, gap);
   const lods = buildLodIndices(shape.chunkQuads);
   const totalIndices = lods.reduce((sum, lod) => sum + lod.indices.length, 0);
-  const indices = device.createBuffer({ label: 'terrain lod indices', size: totalIndices * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  const indices = device.createBuffer({ label: 'terrain lod indices', size: totalIndices * Uint16Array.BYTES_PER_ELEMENT, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   const ranges: LodRange[] = [];
   let offset = 0;
   for (const lod of lods) {
-    device.queue.writeBuffer(indices, offset * 4, lod.indices);
+    device.queue.writeBuffer(indices, offset * Uint16Array.BYTES_PER_ELEMENT, lod.indices);
     ranges.push({ firstIndex: offset, indexCount: lod.indices.length });
     offset += lod.indices.length;
   }
@@ -125,7 +137,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
 
   const open = new WeakMap<GroundPiece, boolean>();
   const strideOf = (piece: GroundPiece, gap: number, isMirrored: boolean): number => {
-    const level = levelAt(gap, isMirrored);
+    const level = levelAt(piece, gap, isMirrored);
     return isLevelGround(piece) && gap > LEVEL_GROUND.from ? Math.max(level, levelGroundStride(shape, piece.angularRadius)) : level;
   };
   const isWhollyOpen = (piece: GroundPiece): boolean => {
@@ -143,7 +155,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
-      pass.setIndexBuffer(indices, 'uint32');
+      pass.setIndexBuffer(indices, 'uint16');
       const distance = Math.hypot(...camera);
       const isClosing = isClosingFrom(plan, camera);
       const nearestFirst = world.ground.pieces()

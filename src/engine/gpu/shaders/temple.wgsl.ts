@@ -1,5 +1,6 @@
 /** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. The floors are the ground of a prairie: dark between the near blades, and dotted with the colours of the flowers where these are too far off to be drawn. Beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { UNFOLDED_NORMAL_WGSL } from '../../mesh/packed-work.ts';
 import { WORK_MATTERS, type WorkMatter } from '../../mesh/work-shapes.ts';
 import { lampFlames } from '../../mesh/temple-courts.ts';
 import { longestCloth } from '../../mesh/temple-hangings.ts';
@@ -51,6 +52,7 @@ ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${INTERLEAVED_WGSL}
 ${WORK_MATERIALS_WGSL}
+${UNFOLDED_NORMAL_WGSL}
 ${biomeWgsl(plan)}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 @group(1) @binding(1) var stained: texture_2d_array<f32>;
@@ -71,9 +73,11 @@ struct TempleOut {
 }
 
 @vertex
-fn templeVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) paint: vec4f, @builtin(instance_index) index: u32) -> TempleOut {
+fn templeVertex(@location(0) placeAndCode: vec4f, @location(1) folded: vec2f, @location(2) paint: vec4f, @builtin(instance_index) index: u32) -> TempleOut {
   let work = works[index];
-  let made = matterOf(paint.w);
+  let at = placeAndCode.xyz;
+  let code = placeAndCode.w;
+  let made = matterOf(code);
   var p = at;
   if (made == ${matter('silk')} && at.y > 1.5) {
     p.x += 0.012 * sin(frame.camera.w * 0.7 + at.y * 2.3 + at.z * 3.0);
@@ -82,7 +86,7 @@ fn templeVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2)
   }
   let ground = work.foot.xyz;
   let world = ground + rockTurned(work, p);
-  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, normal, paint.rgb, at, made, rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, select(1u, 0u, work.ahead.w > 0.5), alongOf(paint.w));
+  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, unfoldedNormal(folded), paint.rgb, at, made, rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, select(1u, 0u, work.ahead.w > 0.5), alongOf(code));
 }
 
 const BLOSSOMS = array<vec3f, ${TEMPLE_FLOWERS.length}>(${TEMPLE_FLOWERS.map(({ petal }) => vec3(linearOf(petal))).join(', ')});
