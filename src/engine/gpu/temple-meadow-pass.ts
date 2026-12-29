@@ -23,8 +23,8 @@ function shownBeds(device: GPUDevice, temple: Temple): Shown {
 const nearTemple = ({ foot }: Temple, pass: GrassPass): GrassPass => {
   const isNear = (walker: Temple['foot']): boolean => distanceBetween(foot, walker) < TEMPLE_MEADOW.reach;
   return {
-    scatter: (encoder, camera, walker, seconds) => {
-      if (isNear(walker)) pass.scatter(encoder, camera, walker, seconds);
+    scatter: (sowing, camera, walker, seconds) => {
+      if (isNear(walker)) pass.scatter(sowing, camera, walker, seconds);
     },
     look: (choosing, camera, walker) => {
       if (isNear(walker)) pass.look(choosing, camera, walker);

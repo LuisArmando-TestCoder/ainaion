@@ -3,6 +3,7 @@ import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import { along, lathe, type Turned } from '../../world/loft.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
+import { turnOf, type PavedRing } from '../../world/sanctuary-paving.ts';
 import { diceOf, floorAt, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing, archPoint, HALLS, hallHalfWidth, hallRibs, rampartOf, slicesOf, spokeSpans, vaultCells, vaultHeight, vaultStands, type Span } from '../../world/sanctuary-plan.ts';
 import type { Hall } from '../../world/sanctuary-maze.ts';
 import { FULL_TURN } from '../../world/turns.ts';
@@ -10,7 +11,6 @@ import { unitOf, type Brush, type Coat } from './brush.ts';
 import { at, backward, DOWN, inward, onward, outward, pick, plus, UP } from './polar.ts';
 
 const STEPS_EACH_SLICE = 3;
-const PAVER = { heart: { deep: 0.56, long: 0.86 }, halls: { deep: 1.05, long: 1.6 } } as const;
 const INLAID_RINGS = [4.4, 9.2, 11.6, 14, 17.9] as const;
 const INLAY_WIDTH = 0.13;
 const SPOKE_STEP = 0.2;
@@ -19,6 +19,8 @@ const RIB = { steps: 7, slim: 0.17, deep: 0.2 } as const;
 const BEDDING_BELOW = 0.03;
 
 const stoneCoat = (dice: Dice, paints: readonly Colour[] = STONE_PAINT.pale): Coat => ({ colour: pick(paints, dice()), stuff: 'stone', own: dice() });
+
+const TURF: Coat = { colour: [0, 0, 0], stuff: 'turf' };
 
 const SAGITTA = 0.003;
 
@@ -31,26 +33,21 @@ function band(brush: Brush, from: number, to: number, inner: number, outer: numb
   brush.face([at(inner, from, height), at(outer, from, height), at(outer, to, height), at(inner, to, height)], UP, coat);
 }
 
-function paveRing(brush: Brush, plan: SanctuaryPlan, [start, end]: readonly [number, number], paver: { readonly deep: number; readonly long: number }, dice: Dice): void {
-  const rows = Math.round((end - start) / paver.deep);
-  for (let row = 0; row < rows; row++) {
-    const [inner, outer] = [start + (row / rows) * (end - start), start + ((row + 1) / rows) * (end - start)];
-    const middle = (inner + outer) / 2;
-    const count = Math.max(6, Math.round((FULL_TURN * middle) / paver.long));
-    const shift = dice();
+function paveRing(brush: Brush, plan: SanctuaryPlan, ring: PavedRing, dice: Dice): void {
+  for (const row of ring) {
+    const { inner, outer, count, isBed } = row;
+    const height = floorAt(plan, (inner + outer) / 2);
     for (let index = 0; index < count; index++) {
-      const [from, to] = [((index + shift) / count) * FULL_TURN, ((index + 1 + shift) / count) * FULL_TURN];
-      const isBed = growsAt(plan, middle, (from + to) / 2, 0);
-      arcBand(brush, from, to, inner, outer, floorAt(plan, middle) - (isBed ? 0.02 : 0.018 * dice()), stoneCoat(dice, isBed ? STONE_PAINT.soil : STONE_PAINT.paver));
+      const grows = isBed(index);
+      arcBand(brush, turnOf(row, index), turnOf(row, index + 1), inner, outer, height - (grows ? 0.02 : 0.018 * dice()), grows ? TURF : stoneCoat(dice, STONE_PAINT.paver));
     }
   }
 }
 
-function layBedding(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
+function layBedding(brush: Brush, plan: SanctuaryPlan): void {
   const disc = (radius: number, top: number): void => {
-    const coat = stoneCoat(dice, STONE_PAINT.soil);
     for (let index = 0; index < ROUNDS; index++) {
-      brush.face([at(0, 0, top - BEDDING_BELOW), at(radius, (index / ROUNDS) * FULL_TURN, top - BEDDING_BELOW), at(radius, ((index + 1) / ROUNDS) * FULL_TURN, top - BEDDING_BELOW)], UP, coat);
+      brush.face([at(0, 0, top - BEDDING_BELOW), at(radius, (index / ROUNDS) * FULL_TURN, top - BEDDING_BELOW), at(radius, ((index + 1) / ROUNDS) * FULL_TURN, top - BEDDING_BELOW)], UP, TURF);
     }
   };
   disc(plan.floorRadius, SANCTUARY.floor);
@@ -299,12 +296,11 @@ function buildDome(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
 
 export type Chore = () => void;
 
-export function stoneChores(brush: Brush, plan: SanctuaryPlan): readonly Chore[] {
+export function stoneChores(brush: Brush, plan: SanctuaryPlan, paving: readonly PavedRing[]): readonly Chore[] {
   const dice = diceOf(plan.seed, 20);
   return [
-    () => layBedding(brush, plan, dice),
-    () => paveRing(brush, plan, [0, SANCTUARY.heartRadius], PAVER.heart, dice),
-    ...plan.halls.map((hall, index) => () => paveRing(brush, plan, [hall.inner, index === plan.halls.length - 1 ? plan.floorRadius : hall.outer], PAVER.halls, dice)),
+    () => layBedding(brush, plan),
+    ...paving.map((ring) => () => paveRing(brush, plan, ring, dice)),
     () => layInlay(brush, plan),
     () => buildStairs(brush, plan, dice),
     () => buildSeats(brush, plan, dice),

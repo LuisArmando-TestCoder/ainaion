@@ -1,4 +1,4 @@
-/** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes, with every bush and fern on ground of its own (SANCTUARY_BEDS); and the resting places of the embers that the tree leaves over the open floor. */
+/** @central What grows in the beds of a sanctuary, thicker than outside, among the grass of lawn.ts: ferns, round bushes and flowers, all laid as strokes, with every bush and fern on ground of its own (SANCTUARY_BEDS); and the resting places of the embers that the tree leaves over the open floor. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, growsAt, isOpenFloor, levelAt, rampartOf, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
@@ -12,13 +12,13 @@ import type { Chore } from './stone.ts';
 import { blossom } from './vines.ts';
 
 export const BEDS = {
-  plantsPerSquareMetre: 3.6,
-  hallPlantsPerSquareMetre: 1.1,
+  plantsPerSquareMetre: 1.73,
+  hallPlantsPerSquareMetre: 0.53,
   triesEachChore: 250,
   embersPerSquareMetre: 0.2,
   embersAbove: [0.25, 1.9],
   embersClear: 0.35,
-  shares: [['grass', 0.52], ['flowers', 0.27], ['fern', 0.12], ['bush', 0.09]],
+  shares: [['flowers', 0.56], ['fern', 0.25], ['bush', 0.19]],
 } as const;
 
 type BedRoom = PlantRoom & { readonly plant: BedPlant };
@@ -29,14 +29,6 @@ const UNSEEN: Strokes = { dab: () => undefined };
 const leaning = (dice: Dice, by: number): Vec3 => unitOf([spread(dice, by), 1, spread(dice, by)]);
 
 const GROW: Readonly<Record<BedPlant, Grow>> = {
-  grass: (brush, root, dice, { greens }) => {
-    for (let blade = 0; blade < 4; blade++) {
-      const heading = leaning(dice, 0.45);
-      const tall = 0.45 + dice() * 0.5;
-      const turn = dice() * FULL_TURN;
-      brush.dab({ at: plus(plus(root, [spread(dice, 0.2), 0, spread(dice, 0.2)]), heading, tall * 0.48), normal: unitOf([Math.cos(turn), 0.7, Math.sin(turn)]), along: heading, wide: 0.095, tall, sway: 0.16 }, { colour: pick(greens, dice()), stuff: 'plant', own: dice() });
-    }
-  },
   flowers: (brush, root, dice, { greens, flowers }) => {
     const colour = pick(flowers, dice());
     for (let stem = 0; stem < 3; stem++) {
@@ -86,7 +78,7 @@ function plantAt(roll: number): BedPlant {
     passed += share;
     if (roll < passed) return plant;
   }
-  return 'grass';
+  return 'flowers';
 }
 
 export function emberChore(brush: Brush, plan: SanctuaryPlan): Chore {

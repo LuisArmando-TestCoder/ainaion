@@ -11,20 +11,7 @@ export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string
 
 export const biomeReadings = ({ cover, grounds = [], clearings, tallGroves }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...(cover.mossed ?? []), ...(cover.shore ? [cover.shore] : []), ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : []), ...(tallGroves ? [tallGroves] : [])];
 
-export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
-  const { terrain, biome: B, cover, meadow, grounds = [], driesToStraw } = recipe;
-  const sandy = driesToStraw ? 0 : 1;
-  const barren = grounds.filter(({ isBare }) => isBare);
-  return `
-${declaredWgsl(biomeReadings(recipe), seed)}
-const MEADOW = ${vec3(meadow.shade)};
-const MEADOW_SUN = ${vec3(meadow.sunny)};
-const STRAW = ${vec3(meadow.straw)};
-const SNOW_LATITUDE = ${f(terrain.snowLatitude)};
-const SNOW_BAND = ${f(B.snowBand)};
-const SEA_LEVEL = ${f(terrain.seaLevel)};
-
-struct Biome {
+export const BIOME_WGSL = `struct Biome {
   rock: f32,
   snow: f32,
   meadow: f32,
@@ -35,7 +22,33 @@ struct Biome {
   kept: f32,
 }
 
-fn coldnessAt(up: vec3f, height: f32) -> f32 {
+`;
+
+export function meadowColorWgsl({ meadow, grounds = [] }: Pick<PlanetRecipe, 'meadow' | 'grounds'>): string {
+  const barren = grounds.filter(({ isBare }) => isBare);
+  return `
+const MEADOW = ${vec3(meadow.shade)};
+const MEADOW_SUN = ${vec3(meadow.sunny)};
+const STRAW = ${vec3(meadow.straw)};
+
+fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
+  let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
+  ${grounds.length > 0 ? 'var' : 'let'} lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
+${grounds.filter(({ isBare }) => !isBare).map(laidWgsl).join('')}  ${barren.length > 0 ? 'lush =' : 'return'} mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
+${barren.length > 0 ? `${barren.map(laidWgsl).join('')}  return lush;\n` : ''}}
+`;
+}
+
+export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
+  const { terrain, biome: B, cover, driesToStraw } = recipe;
+  const sandy = driesToStraw ? 0 : 1;
+  return `
+${declaredWgsl(biomeReadings(recipe), seed)}
+const SNOW_LATITUDE = ${f(terrain.snowLatitude)};
+const SNOW_BAND = ${f(B.snowBand)};
+const SEA_LEVEL = ${f(terrain.seaLevel)};
+
+${BIOME_WGSL}fn coldnessAt(up: vec3f, height: f32) -> f32 {
   return abs(up.y) + ${f(terrain.snowLapse)} * (height - ${f(B.snowReferenceHeight)});
 }
 
@@ -68,12 +81,7 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   );
 }
 
-fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
-  let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
-  ${grounds.length > 0 ? 'var' : 'let'} lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
-${grounds.filter(({ isBare }) => !isBare).map(laidWgsl).join('')}  ${barren.length > 0 ? 'lush =' : 'return'} mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
-${barren.length > 0 ? `${barren.map(laidWgsl).join('')}  return lush;\n` : ''}}
-`;
+${meadowColorWgsl(recipe)}`;
 }
 
 export const broadNormalWgsl = ({ biome }: PlanetRecipe): string => `

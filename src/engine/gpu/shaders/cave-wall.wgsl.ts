@@ -129,11 +129,11 @@ fn wallLit(ground: CaveGround, p: vec3f, smoothed: vec3f, view: vec3f, depth: f3
   return Wall(mix(color, hot * ${f(L.mossGain)} * lush * furred * breath * (0.22 + 0.98 * core * core) * (1.0 - 0.45 * isOwn), moss), stone, baked, moss);
 }
 
-fn withMeadow(color: vec3f, ground: CaveGround, wall: Wall, depth: f32, day: vec3f, open: f32, grass: f32) -> vec3f {
+fn withMeadow(color: vec3f, ground: CaveGround, wall: Wall, depth: f32, day: vec3f, open: f32, grass: f32, lawn: vec3f) -> vec3f {
   let sown = 1.0 - smoothstep(${f(CAVE_MEADOW.thinsFrom)}, ${f(CAVE_MEADOW.goneAt)}, depth + (ground.tone - 0.7) * 0.35);
   let climbs = smoothstep(${f(L.meadow.from)}, ${f(L.meadow.to)}, ground.n.y + (ground.tone - 0.7) * 1.6 + (ground.cushion - 0.5) * 0.3);
   let green = mix(${vec3([...CAVE_LAWN.moss])}, ${vec3([...PLATEAU_LAWN.ground])}, ground.cushion) * (0.45 + 0.9 * ground.cushion);
-  let turf = mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * max(ground.moss, grass)) * (1.0 - ${f(L.hollowed)} * ground.hollow);
+  let turf = mix(mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * ground.moss), lawn, grass) * (1.0 - ${f(L.hollowed)} * ground.hollow);
   let brightest = max(max(wall.baked.r, wall.baked.g), wall.baked.b);
   let light = day * ${f(L.meadow.day)} + ${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit * 0.5)} * brightest) * (0.4 + 0.6 * open);
   return mix(color, turf * light, sown * max(climbs, grass) * (1.0 - wall.moss) * ${f(L.meadow.share)});

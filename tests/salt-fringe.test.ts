@@ -1,7 +1,7 @@
 /** @central The way from the jungle to the great salt flat is long and changes by degrees: no ground gives way to another in a step, the giants stop first and the low rosettes last, the land never dips under the salt it runs down to, and the salt itself is raised into many-sided plates. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tussockAt } from '../src/engine/mesh/roots/root-tufts.ts';
+import { tussockAt } from '../src/engine/mesh/roots/root-lawn.ts';
 import { SALT_GROUND, SALT_GROUND_WGSL } from '../src/engine/gpu/shaders/salt-ground.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { rootsAirWgsl, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';

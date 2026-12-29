@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const MOST_BALD = 0.22;
+const MOST_BALD = 0.15;
 const SIGHTS = {
   gorge: { place: 'gorge', metresUp: 1.7, turn: 0, pitch: -0.3 },
   'gorge-aside': { place: 'gorge', metresUp: 2.6, turn: 1.6, pitch: -0.45 },
@@ -25,10 +25,10 @@ page.on('pageerror', (error) => console.log(`page: ${error.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.lawnStage !== undefined, { timeout: 240000 });
 for (const [name, sight] of Object.entries(SIGHTS).filter(([name]) => !asked || asked.split(',').includes(name))) {
-  const { png, bald, points, errors } = await page.evaluate((from, size) => window.lawnStage.photograph(from, ...size), sight, [Number(width), Number(height)]);
+  const { png, bald, sods, errors } = await page.evaluate((from, size) => window.lawnStage.photograph(from, ...size), sight, [Number(width), Number(height)]);
   const complaints = [...(bald > MOST_BALD ? [`${(bald * 100).toFixed(1)}% of the grass is bald, ${MOST_BALD * 100}% at most`] : []), ...errors.slice(0, 3).map((error) => error.slice(0, 1500))];
   if (complaints.length > 0) process.exitCode = 1;
-  console.log([`${complaints.length > 0 ? 'FAIL' : 'ok'} ${name}, bald ${(bald * 100).toFixed(1)}%, ${points} points`, ...complaints].join('\n  '));
+  console.log([`${complaints.length > 0 ? 'FAIL' : 'ok'} ${name}, bald ${(bald * 100).toFixed(1)}%, ${sods} sods`, ...complaints].join('\n  '));
   if (!folder) continue;
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, `${name}.png`), Buffer.from(png.split(',')[1], 'base64'));

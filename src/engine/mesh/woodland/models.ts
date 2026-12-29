@@ -35,7 +35,7 @@ const stone = (wide: number, tall: number): Build => (parts, dice) => (tall > wi
 const bloom: Build = (parts, dice) => {
   const paint = toned(picked(BLOOMS, dice()), 0.8 + 0.4 * dice());
   const head: Vec3 = [0.08 * (dice() - 0.5), 0.6, 0.08 * (dice() - 0.5)];
-  parts.leaf({ at: GROUND, along: normalize(head), normal: [1, 0, 0], long: 0.6, wide: 0.014, paint: PAINTS.grass, shape: 'blade', sways: 0.5 });
+  parts.leaf({ at: GROUND, along: normalize(head), normal: [1, 0, 0], long: 0.6, wide: 0.014, paint: PAINTS.stalk, shape: 'blade', sways: 0.5 });
   Array.from({ length: 8 }, (_, petal) => petal * (Math.PI / 4)).forEach((angle) => parts.leaf({ at: head, along: normalize([Math.cos(angle), 0.35, Math.sin(angle)]), normal: normalize([-0.35 * Math.cos(angle), 1, -0.35 * Math.sin(angle)]), long: 0.13, wide: 0.08, paint, shape: 'petal', sways: 0.5 }));
 };
 

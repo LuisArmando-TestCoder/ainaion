@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
-import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
+import { caveRockWgsl } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_WALL_WGSL } from '../src/engine/gpu/shaders/cave-wall.wgsl.ts';
 import { rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { CAVE_VERTEX_BYTES } from '../src/engine/mesh/cave/cave-mesh.ts';
@@ -78,5 +78,5 @@ test('the wall of the rift is drawn in to the cave little by little, never in on
 });
 
 test('one paint covers the caves and the rift, so a wall cannot change its stone at the door', () => {
-  assert.ok(CAVE_ROCK_WGSL.includes(CAVE_WALL_WGSL) && rootsStoneWgsl({ recipe: LARGE, seed: 7 }).includes(CAVE_WALL_WGSL));
+  assert.ok(caveRockWgsl({ recipe: LARGE, seed: 7 }).includes(CAVE_WALL_WGSL) && rootsStoneWgsl({ recipe: LARGE, seed: 7 }).includes(CAVE_WALL_WGSL));
 });

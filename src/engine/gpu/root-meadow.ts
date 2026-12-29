@@ -1,51 +1,64 @@
-/** @central Keeps the grass of the root land growing round the eyes. One buffer has a bed for each tile that can be near at once; the nearest unsown tile takes the bed left longest unseen. All that is close is sown at once, the rest a tile a frame. */
+/** @central Keeps the lawns of the root land ready to be sown round a being. One buffer has a bed of sods for each tile that can be near at once; the nearest unlaid tile takes the bed left longest unseen. All that is close is laid at once, the rest a tile a frame. `tend` says whether there is any lawn near at all, so where none is, nothing is sown. It is a `SodField`, so the meadow's own grass finds its ground in it, and the flowers find their plots. */
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { RootTile } from '../mesh/roots/root-load.ts';
-import { type Lawn, type LawnPlot, plotsOf, ROOT_TUFT_FLOATS, ROOT_TUFTS, sowTile } from '../mesh/roots/root-tufts.ts';
+import { type Lawn, lawnSods } from '../mesh/roots/root-lawn.ts';
+import { laySods, type SodPlot, type SodRun, SODS } from '../mesh/strewn/sods.ts';
+import { ROOT_FLOWERS } from '../world/root-flowers.ts';
+import type { SodField } from './sower.ts';
 
-export const ROOT_MEADOW = { beds: 150, atOnce: 34 } as const;
+export const ROOT_MEADOW = { beds: 150, atOnce: 34, room: 1.15 } as const;
 
 interface Bed {
   readonly tile: RootTile | undefined;
-  readonly plots: readonly LawnPlot[];
+  readonly runs: readonly SodRun[];
+  readonly plots: readonly SodPlot[];
   readonly seenAt: number;
 }
 
 export interface RootMeadow {
   readonly buffer: GPUBuffer;
-  readonly tend: (near: readonly { readonly tile: RootTile; readonly metres: number }[]) => void;
-  readonly plotsOn: (tile: RootTile) => readonly LawnPlot[];
+  readonly field: () => Pick<SodField, 'revision' | 'runs'>;
+  readonly plots: () => readonly SodPlot[];
+  readonly tend: (being: Vec3, within: number) => boolean;
 }
 
-export function createRootMeadow(device: GPUDevice, lawn: Lawn): RootMeadow {
-  const bytes = ROOT_TUFTS.most * ROOT_TUFT_FLOATS * 4;
-  const buffer = device.createBuffer({ label: 'root grass', size: ROOT_MEADOW.beds * bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const beds: Bed[] = Array.from({ length: ROOT_MEADOW.beds }, () => ({ tile: undefined, plots: [], seenAt: -1 }));
+const EMPTY: Bed = { tile: undefined, runs: [], plots: [], seenAt: -1 };
+
+export function createRootMeadow(device: GPUDevice, lawn: Lawn, tiles: readonly RootTile[]): RootMeadow {
+  const lawns = tiles.filter((tile) => tile.lawn > 0);
+  const widest = lawns.reduce((most, tile) => Math.max(most, tile.lawn), 0);
+  const sodsEach = Math.ceil((widest / SODS.metres ** 2) * ROOT_MEADOW.room) + SODS.run;
+  const buffer = device.createBuffer({ label: 'root lawns', size: ROOT_MEADOW.beds * sodsEach * SODS.bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const beds: Bed[] = Array.from({ length: ROOT_MEADOW.beds }, () => EMPTY);
   const places = new Map<RootTile, number>();
-  let turn = 0;
-  const sow = (tile: RootTile): void => {
+  let [turn, revision] = [0, 0];
+  const lay = (tile: RootTile): void => {
     const bed = beds.reduce((oldest, { seenAt }, index) => (seenAt < beds[oldest]!.seenAt ? index : oldest), 0);
     const { tile: before, seenAt } = beds[bed]!;
     if (seenAt === turn) return;
     if (before) places.delete(before);
-    const { sown, plots } = plotsOf(sowTile(lawn, tile));
-    if (sown.length > 0) device.queue.writeBuffer(buffer, bed * bytes, sown);
-    beds[bed] = { tile, plots: plots.map((plot) => ({ ...plot, first: plot.first + bed * ROOT_TUFTS.most })), seenAt: turn };
+    const { rows, runs, plots } = laySods(lawnSods(lawn, tile), ROOT_FLOWERS.share);
+    const inBed = <Run extends SodRun>(run: Run): Run => ({ ...run, first: run.first + bed * sodsEach });
+    const fits = ({ first, count }: SodRun): boolean => first + count <= sodsEach;
+    device.queue.writeBuffer(buffer, bed * sodsEach * SODS.bytes, rows, 0, Math.min(rows.byteLength, sodsEach * SODS.bytes));
+    beds[bed] = { tile, runs: runs.filter(fits).map(inBed), plots: plots.filter(fits).map(inBed), seenAt: turn };
     places.set(tile, bed);
+    revision++;
   };
   return {
     buffer,
-    tend: (near) => {
+    field: () => ({ revision, runs: beds.map(({ runs }) => runs) }),
+    plots: () => beds.flatMap(({ plots }) => plots),
+    tend: (being, within) => {
       turn++;
+      const near = lawns.map((tile) => ({ tile, metres: distanceBetween(tile.centre, being) - tile.radius })).filter(({ metres }) => metres < within);
       for (const { tile } of near) {
         const bed = places.get(tile);
         if (bed !== undefined) beds[bed] = { ...beds[bed]!, seenAt: turn };
       }
       const bare = near.filter(({ tile }) => !places.has(tile)).sort((one, other) => one.metres - other.metres);
-      bare.filter(({ metres }, index) => index === 0 || metres < ROOT_MEADOW.atOnce).forEach(({ tile }) => sow(tile));
-    },
-    plotsOn: (tile) => {
-      const bed = places.get(tile);
-      return bed === undefined ? [] : beds[bed]!.plots;
+      bare.filter(({ metres }, index) => index === 0 || metres < ROOT_MEADOW.atOnce).forEach(({ tile }) => lay(tile));
+      return near.length > 0;
     },
   };
 }

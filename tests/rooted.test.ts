@@ -5,20 +5,19 @@ import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
 import { loadCavePatiently } from '../src/engine/mesh/index.ts';
 import { CAVE_VERTEX_BYTES } from '../src/engine/mesh/cave/cave-mesh.ts';
-import { packedSlope, rootedLift, slopeIn, slopeOf } from '../src/engine/world/rooted.ts';
-import { hoveringShare, isRooted, trianglesOf } from './support/hovering.ts';
+import { packedSlope, rootedLift, slopeIn } from '../src/engine/world/rooted.ts';
+import { hoveringShare, isRooted, sodsLaid, trianglesOf } from './support/hovering.ts';
 
 const SHADERS = 'src/engine/gpu/shaders';
 
 test('in the first cave the blades stand in the rock that is drawn', () => {
   const { rock: { vertices, triangles, tiles }, meadow } = hurried(loadCavePatiently());
   const order = tiles.flatMap(({ first, count, baseVertex }) => Array.from(triangles.subarray(first, first + count), (corner) => corner + baseVertex));
-  isRooted(hoveringShare(meadow.tufts, trianglesOf(new Float32Array(vertices), CAVE_VERTEX_BYTES / 4, order)), 'in the cave');
+  isRooted(hoveringShare(sodsLaid(meadow), trianglesOf(new Float32Array(vertices), CAVE_VERTEX_BYTES / 4, order)), 'in the cave');
 });
 
 test('the slope of a triangle comes back out of the one number it is packed into', () => {
-  const slope = slopeOf([0, 0, 0], [1, 0.7, 0], [0, -1.3, 1]);
-  slopeIn(Math.fround(packedSlope(slope))).forEach((share, axis) => assert.ok(Math.abs(share - [0.7, -1.3][axis]!) < 0.005));
+  slopeIn(Math.fround(packedSlope([0.7, -1.3]))).forEach((share, axis) => assert.ok(Math.abs(share - [0.7, -1.3][axis]!) < 0.005));
   assert.deepEqual(slopeIn(packedSlope([0, 0])).map(Math.abs), [0, 0]);
 });
 

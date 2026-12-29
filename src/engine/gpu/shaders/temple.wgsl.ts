@@ -10,7 +10,7 @@ import { SOLIDS } from '../../world/solid-set.ts';
 import { linearOf } from '../../world/colour.ts';
 import { TEMPLE_FIELD, TEMPLE_FLOWERS, TEMPLE_FLOWERS_NEAR } from '../../world/temple-flowers.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
-import { TURF_SHADE } from './terrain.wgsl.ts';
+import { TURF_SHADE } from './turf-ground.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';

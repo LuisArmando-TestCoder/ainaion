@@ -5,6 +5,9 @@ import { diceOf, floorAt, levelAt, SANCTUARY, stoneSpans, type SanctuaryPlan, ty
 import type { Sanctuary } from '../../world/sanctuary-site.ts';
 import { bedChores, emberChore } from './beds.ts';
 import { createBrush, type SanctuaryMesh } from './brush.ts';
+import { laySods, type LaidSods } from '../strewn/sods.ts';
+import { pavingOf } from '../../world/sanctuary-paving.ts';
+import { lawnWork } from './lawn.ts';
 import { seedlingChore } from './seedling.ts';
 import { pourFalls, stoneChores, type Chore } from './stone.ts';
 import { cloudsOf, treeChores } from './tree.ts';
@@ -15,11 +18,13 @@ export { SANCTUARY_VERTEX, STUFFS, type SanctuaryMesh } from './brush.ts';
 export const SHADE_VOLUME = { across: 256, high: 52, cell: 0.55, lowest: -1, channels: 2, leafDensity: 0.55 } as const;
 
 const SHADE_ROWS_EACH_CHORE = 8;
+const NO_LAWN = laySods([], 0);
 const LEAST_SHADE = 1;
 const LOOSE_DAB = { at: [0, 0, 0], normal: [0, 1, 0], along: [0, 0, 1], wide: 1, tall: 1 } as const;
 
 export interface SanctuaryModel {
   readonly mesh: SanctuaryMesh;
+  readonly lawn: LaidSods;
   readonly shade: Uint8Array;
 }
 
@@ -30,20 +35,23 @@ export interface SanctuaryWork {
 
 export function sanctuaryWork({ plan, biome }: Pick<Sanctuary, 'plan' | 'biome'>): SanctuaryWork {
   const brush = createBrush();
+  const paving = pavingOf(plan);
+  const lawn = lawnWork(plan, paving);
   const flora = floraPaintOf(biome);
   const shade = new Uint8Array(SHADE_VOLUME.across ** 2 * SHADE_VOLUME.high * SHADE_VOLUME.channels);
   return {
     chores: [
-      ...stoneChores(brush, plan),
+      ...stoneChores(brush, plan, paving),
       ...treeChores(brush, plan.seed, floorAt(plan, 0), flora),
       seedlingChore(brush, plan, flora),
       ...vineChores(brush, plan, flora),
       ...bedChores(brush, plan, flora),
+      ...lawn.chores,
       emberChore(brush, plan),
       () => pourFalls(brush, plan),
       ...shadeChores(shade, plan),
     ],
-    finished: () => ({ mesh: brush.finished(), shade }),
+    finished: () => ({ mesh: brush.finished(), lawn: lawn.laid(), shade }),
   };
 }
 
@@ -58,7 +66,7 @@ export function loneTreeWork(seed: number, biome: FloraBiome): SanctuaryWork {
   };
   return {
     chores: [...treeChores(brush, seed, 0, floraPaintOf(biome)), () => brush.dab(LOOSE_DAB, { colour: TREE_PAINT.lit[0], stuff: 'petal', own: 0.5 }), () => Array.from({ length: 2 * reach }, (_, row) => shadeRow(across / 2 - reach + row)).length],
-    finished: () => ({ mesh: brush.finished(), shade }),
+    finished: () => ({ mesh: brush.finished(), lawn: NO_LAWN, shade }),
   };
 }
 

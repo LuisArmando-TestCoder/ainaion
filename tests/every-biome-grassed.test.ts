@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
-import { CAVE_GRASS_WGSL, ROOTS_GRASS_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import type { Biome } from '../src/engine/world/biome.ts';
@@ -85,10 +84,6 @@ for (const recipe of PLANETS) {
 test('each ground grows grass of its own colour', () => {
   const colours = [...WILD_GROUNDS.map((ground) => WILD_TURF[ground].sunny), ...PLANETS.map(({ meadow }) => meadow.sunny)];
   colours.forEach((one, index) => colours.slice(index + 1).forEach((other) => assert.ok(distanceBetween(one, other) > 0.12, `${one} and ${other}`)));
-});
-
-test('the grass of the rift and of its caves is the silk of the meadows', () => {
-  for (const shader of [ROOTS_GRASS_WGSL, CAVE_GRASS_WGSL]) for (const rule of [/= leanSeen\(/, /= bladeSpine\(/, /flatToEye\(facing/, /= lawnLie\(/, /= lawnSheen\(/]) assert.match(shader, rule);
 });
 
 test('a planet without coloured ranges carries none of their shader, which was too long for one card', () => {

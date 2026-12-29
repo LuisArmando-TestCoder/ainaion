@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
 import { JUNGLE_ROW_FLOATS, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
-import { ROOT_TUFT_FLOATS, ROOT_TUFTS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { lawnSods } from '../src/engine/mesh/roots/root-lawn.ts';
 import { add, dot, scale } from '../src/engine/math/vec3.ts';
 import { approachOf } from '../src/engine/world/bridges/index.ts';
 import { GREAT_BRIDGE, greatBridgeIn, isBuiltOn } from '../src/engine/world/planets/voluna-ways.ts';
@@ -39,8 +39,8 @@ test('no plant of the jungle stands on the stones of the bridge', () => {
 
 test('no grass grows through the treads', () => {
   const levelAt = (): number => 1;
-  const sown = spotsIn(sowTile({ corners, triangles, levelAt, clue: [0, 0, 0], grassUntil: Infinity }, { first: 0, count: triangles.length }), ROOT_TUFT_FLOATS);
-  assert.ok(sown.length > ROOT_TUFTS.most / 4, `only ${sown.length} tufts`);
+  const sown = lawnSods({ corners, triangles, levelAt, openAt: levelAt, clue: [0, 0, 0], pass: [0, 1e4, 0], grassUntil: Infinity }, { first: 0, count: triangles.length }).map(({ at: [x, , z] }) => [x, z] as const);
+  assert.ok(sown.length > 1000, `only ${sown.length} sods`);
   assert.deepEqual(sown.filter(([x, z]) => onTreads(x, z)), []);
 });
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runsDrawn, skinPatches } from '../src/engine/gpu/fine-skin.ts';
-import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
+import { caveRockWgsl } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_WALL_WGSL } from '../src/engine/gpu/shaders/cave-wall.wgsl.ts';
 import { FINE_SKIN, FINE_SKIN_WGSL } from '../src/engine/gpu/shaders/fine-skin.wgsl.ts';
 import { rootsAirWgsl, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
@@ -15,7 +15,7 @@ import { lightSeen } from '../src/engine/mesh/roots/cave-sight.ts';
 import { withStones } from '../src/engine/mesh/roots/with-stones.ts';
 import { brokenRock } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.ts';
-import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { lawnSods } from '../src/engine/mesh/roots/root-lawn.ts';
 import { SKIN_YIELDS, skinYields } from '../src/engine/mesh/roots/skin-yields.ts';
 import { HOTEL } from '../src/engine/world/hotel/index.ts';
 import { farFloor, toFarTrail } from '../src/engine/world/roots/far-cave.ts';
@@ -32,7 +32,7 @@ const readsCells = /\bgrainAt\(|textureSample\w*\(grain\b/;
 
 test('no wall or floor under the earth is painted with the cells of the clouds, which look like lace', () => {
   assert.doesNotMatch(CAVE_WALL_WGSL, readsCells);
-  assert.doesNotMatch(CAVE_ROCK_WGSL, readsCells);
+  assert.doesNotMatch(caveRockWgsl({ recipe: LARGE, seed: 7 }), readsCells);
   assert.doesNotMatch(FINE_SKIN_WGSL, readsCells);
   const stone = rootsStoneWgsl({ recipe: LARGE, seed: 7 });
   const painting = ['turfAt', 'grainedAlong', 'reliefAt', 'greenInWest', 'carvedShare', 'carvedWall', 'dampOf', 'stoneFragment'];
@@ -134,8 +134,8 @@ test('rocks and ferns lie on the floor of the hall, never on its trails and neve
 });
 
 test('no grass grows on the rocks that were strewn over the skin', () => {
-  const lawn = { ...flatFloor(0, 0, 8, () => 0), levelAt: () => 1, clue: [0, 1e4, 0] as const };
-  const grownOn = (grassUntil: number): number => sowTile({ ...lawn, grassUntil }, { first: 0, count: lawn.triangles.length }).length / ROOT_TUFT_FLOATS;
+  const lawn = { ...flatFloor(0, 0, 8, () => 0), levelAt: () => 1, clue: [0, 1e4, 0] as const, openAt: () => 1, pass: [0, 1e4, 0] as const };
+  const grownOn = (grassUntil: number): number => lawnSods({ ...lawn, grassUntil }, { first: 0, count: lawn.triangles.length }).length;
   assert.ok(grownOn(Infinity) > 100);
   assert.equal(grownOn(0), 0);
 });

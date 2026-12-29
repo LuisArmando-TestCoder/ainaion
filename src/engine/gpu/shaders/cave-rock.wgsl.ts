@@ -4,12 +4,16 @@ import { CAVE_ROCK_LOOK, CAVE_WALL_WGSL, MOSS_ROUND_WGSL } from './cave-wall.wgs
 import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
+import { CAVE_SPACE } from '../../world/cave/cave-space.ts';
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { turfUnderground } from '../../world/turf-plan.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { turfGroundWgsl } from './turf-ground.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 const L = CAVE_ROCK_LOOK;
 
-export const CAVE_ROCK_WGSL = `
+export const caveRockWgsl = (plan: PlanetPlan): string => `
 ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(0) @binding(7) var grit: texture_3d<f32>;
@@ -41,6 +45,7 @@ fn rockVertex(in: RockIn) -> RockOut {
 
 ${MOSS_ROUND_WGSL}
 ${CAVE_WALL_WGSL}
+${turfGroundWgsl(turfUnderground(plan, CAVE_SPACE.radius))}
 fn overPool(local: vec3f) -> f32 {
   let toPool = local - cave.pool.xyz;
   return toPool.y + 40.0 * smoothstep(cave.pool.w, cave.pool.w + 6.0, length(toPool.xz)) + select(0.0, 40.0, cave.pool.w <= 0.0);
@@ -49,6 +54,7 @@ fn overPool(local: vec3f) -> f32 {
 @fragment
 fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let pixel = pixelOf(dpdx(in.world), dpdy(in.world));
+  let metresPerPixel = length(fwidth(in.world));
   if (cutAway(in.world + frame.clip.xyz * ${f(L.runsOn)})) {
     discard;
     return vec4f(0.0);
@@ -77,6 +83,10 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let spill = whiteReach(in.local.z - cave.gallery.z) * smoothstep(0.0, 0.25, square);
   let clean = ${vec3([...L.white])} * (${f(L.whiteLight)} * spill * (0.45 + 0.55 * open) + brightnessOf(wall.baked) * 0.4);
   let color = mix(wall.color + wall.stone * spill * (0.4 + 0.6 * open) * ${f(L.spill)}, clean, white);
-  return vec4f(withMeadow(color, at, wall, depth, day, open, grass), 1.0);
+  var turf = vec3f(0.0);
+  if (grass > 0.0) {
+    turf = turfGround(in.world, metres, metresPerPixel);
+  }
+  return vec4f(withMeadow(color, at, wall, depth, day, open, grass, turf), 1.0);
 }
 `;

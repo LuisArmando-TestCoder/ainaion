@@ -22,7 +22,6 @@ export const LUSH = { green: '#5fa345', deep: '#2f6b3a', bright: '#9ccb52', push
 export const STONE_PAINT = {
   pale: [linearOf('#cbbfae'), linearOf('#b8ab9d'), linearOf('#d6c6b4'), linearOf('#a99fa0')],
   paver: [linearOf('#b5a896'), linearOf('#a3988c'), linearOf('#c4b49f'), linearOf('#968e8c')],
-  soil: [linearOf('#3f4a2a'), linearOf('#4c5a2e'), linearOf('#36442b')],
   inlay: linearOf('#e6cf9a'),
   rust: linearOf('#a5623a'),
   verdigris: linearOf('#5b9088'),

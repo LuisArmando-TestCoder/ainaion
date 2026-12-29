@@ -1,16 +1,17 @@
 /** @central No biome of any planet goes without little flowers. They grow by the same rule as the silky grass, so where every-biome-grassed.test.ts finds grass there are flowers too; these tests hold that each ground has a bouquet of its own that stands out from its grass, that the sowing draws from all of them, that the lawns of the rift and of its caves bear theirs, and that this stays cheap. A new ground without a bouquet fails here. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
+import { caveFlowersWgsl, riftFlowersWgsl } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
 import { distanceBetween } from '../src/engine/math/index.ts';
 import { WILDFLOWER_MESHES } from '../src/engine/mesh/wildflower-mesh.ts';
-import { plotsOf, ROOT_TUFT_FLOATS, ROOT_TUFTS } from '../src/engine/mesh/roots/root-tufts.ts';
+import { flowerRank, laySods, type Sod, SODS } from '../src/engine/mesh/strewn/sods.ts';
 import { BOUQUETS, bouquetSpans, FLOWER_GROUNDS, SURFACE_KINDS } from '../src/engine/world/bouquets.ts';
 import { linearOf, toneOf } from '../src/engine/world/colour.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
+import { hash3 } from '../src/engine/world/noise.ts';
 import { ROOT_FLOWERS } from '../src/engine/world/root-flowers.ts';
 import { WILD_GROUNDS, WILD_TURF } from '../src/engine/world/wild-turf.ts';
 import { FEWEST_PETALS, FLOWERS_NEAR, MOST_PETALS, WILDFLOWER_FIELD, WILDFLOWER_STAGES } from '../src/engine/world/wildflowers.ts';
@@ -62,6 +63,8 @@ for (const recipe of [FIRST_PLANET, VOLUNA_OF_THE_WORLD]) {
   });
 }
 
+const [RIFT_FLOWERS_WGSL, CAVE_FLOWERS_WGSL] = [riftFlowersWgsl(WORLD_SEED), caveFlowersWgsl(WORLD_SEED)];
+
 test('the lawns of the rift and of its caves bear flowers, and only a ray makes them glow', () => {
   for (const shader of [RIFT_FLOWERS_WGSL, CAVE_FLOWERS_WGSL]) {
     assert.match(shader, /fn flowerVertex\(/);
@@ -73,19 +76,21 @@ test('the lawns of the rift and of its caves bear flowers, and only a ray makes 
 });
 
 test('a lawn of the rift bears about as many flowers as a meadow, and they cost little', () => {
-  const perSquare = ROOT_TUFTS.perSquare * ROOT_FLOWERS.share;
+  const perSquare = ROOT_FLOWERS.share / SODS.metres ** 2;
   const { sparsest, densest } = WILDFLOWER_FIELD;
   assert.ok(perSquare >= sparsest / FLOWERS_NEAR.spacing ** 2 && perSquare <= densest / FLOWERS_NEAR.spacing ** 2, `${perSquare}`);
   const [, gone] = ROOT_FLOWERS.fades;
-  const over = (metres: number): number => Math.PI * (metres + ROOT_TUFTS.plotMetres) ** 2 * perSquare;
+  const over = (metres: number): number => Math.PI * (metres + SODS.plot * SODS.metres) ** 2 * perSquare;
   const { bloom, simple } = WILDFLOWER_STAGES;
   const corners = over(bloom.within) * WILDFLOWER_MESHES.bloom.indices.length + over(simple.within) * WILDFLOWER_MESHES.simple.indices.length + over(gone) * WILDFLOWER_MESHES.blot.indices.length;
   assert.ok(corners < 0.5e6, `${corners}`);
 });
 
-test('the flowers of a plot are its first tufts', () => {
-  const ranks = Array.from({ length: 200 }, (_, index) => (index + 0.5) / 200);
-  const { sown, plots } = plotsOf(Float32Array.from(ranks.flatMap((rank, index) => [index % 13, 0, index % 11, 0, 1, 0.5, 1, rank])));
-  for (const { first, tufts, flowers } of plots) for (let tuft = 0; tuft < tufts; tuft++) assert.equal(sown[(first + tuft) * ROOT_TUFT_FLOATS + 7]! < ROOT_FLOWERS.share, tuft < flowers);
-  assert.equal(plots.reduce((sum, { flowers }) => sum + flowers, 0), ranks.filter((rank) => rank < ROOT_FLOWERS.share).length);
+test('the flowers of a plot are its first sods', () => {
+  const sods = Array.from({ length: 4000 }, (_, index): Sod => ({ at: [(index % 50) * SODS.metres, 0, Math.floor(index / 50) * SODS.metres], normal: [0, 1, 0], seed: hash3(index, 1, 2, 3), tall: 1, grows: 1, light: 1 }));
+  const { rows, plots } = laySods(sods, ROOT_FLOWERS.share);
+  const seeds = new Uint32Array(rows);
+  const rankOf = (sod: number): number => flowerRank(seeds[(sod * SODS.bytes) / 4 + 7]!);
+  for (const { first, count, flowers } of plots) for (let sod = 0; sod < count; sod++) assert.equal(rankOf(first + sod) < ROOT_FLOWERS.share, sod < flowers);
+  assert.equal(plots.reduce((sum, { flowers }) => sum + flowers, 0), sods.filter(({ seed }) => flowerRank(seed) < ROOT_FLOWERS.share).length);
 });

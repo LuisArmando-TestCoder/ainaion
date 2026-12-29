@@ -30,6 +30,7 @@ import type { AirLayer } from './air-layer.ts';
 import type { WoodPass } from './wood-pass.ts';
 import type { RiverPass } from './river-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
+import { growAhead } from './scattered-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { MouthPass } from './mouth-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
@@ -264,9 +265,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const prepare = ({ view, level, runs, encoder }: Shot): void => {
     const { centre } = view;
-    if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), view.camera, centre, view.seconds));
     const growsInTemple = runs('temple meadow');
-    if (growsInTemple) level.templeMeadow.forEach((layer) => layer.scatter(encoder(), view.camera, centre, view.seconds));
     if (runs('trees')) level.trees.sort(view);
     if (runs('woods')) level.woods.sort(view);
     if (runs('rocks')) level.rocks.sort(view);
@@ -275,9 +274,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const fillsFog = runs('fog') && !view.mirror?.share;
     const lightsHall = runs('temples');
     stopwatch.part('fog and choosing');
-    const choosing = encoder().beginComputePass({ label: 'sight and fog' });
+    const choosing = encoder().beginComputePass({ label: 'sowing, sight and fog' });
+    if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(choosing, view.camera, centre, view.seconds));
+    if (runs('sanctuaries')) sanctuaries.grow(choosing, view);
     if (looksForBlades) level.blades.forEach((layer) => layer.look(choosing, view.camera, centre));
-    if (growsInTemple) level.templeMeadow.forEach((layer) => layer.look(choosing, view.camera, centre));
+    if (growsInTemple) growAhead(choosing, level.templeMeadow, view);
     if (stirsTrees) level.trees.stir(choosing);
     if (runs('woods')) level.woods.stir(choosing);
     if (fillsFog) fog.fill(choosing);
@@ -503,7 +504,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     land.drawCrystals(encoder(), scene, region);
     return {};
   };
-  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', { look: (view) => caves.look(view, seen), drawSolids: (pass, view) => caves.drawSolids(pass, view, seen) }), traveller, crystals('caves', caves), onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
+  const growingInCaves = (seen: CaveSeen): Stage => ({ view, encoder }) => {
+    caves.grow(encoder(), view, seen);
+    return {};
+  };
+  const inCaves = (seen: CaveSeen): readonly Stage[] => [growingInCaves(seen), hollow('caves', { look: (view) => caves.look(view, seen), drawSolids: (pass, view) => caves.drawSolids(pass, view, seen) }), traveller, crystals('caves', caves), onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
 
   const mist: Stage = ({ view, scene, output, region, runs, encoder }) => {
     stopwatch.part('root air');
@@ -526,12 +531,12 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') && greenNear(view.camera) ? [beyondWings] : [])];
-    growing.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
+    const sown = [...growing, ...(outlook ? roots.lawnRound(seen, mirrors !== undefined) : [])];
     if (showsWoods) beyondWoods.sort(view, mirrors !== undefined);
     const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
-    if (growing.length > 0 || swaysWoods) {
-      const reckoning = encoder().beginComputePass({ label: 'sight beyond the roots' });
-      growing.forEach((layer) => layer.look(reckoning, view.camera, view.centre));
+    if (sown.length > 0 || swaysWoods) {
+      const reckoning = encoder().beginComputePass({ label: 'sowing and sight beyond the roots' });
+      growAhead(reckoning, sown, view);
       if (swaysWoods) beyondWoods.stir(reckoning);
       reckoning.end();
     }
@@ -540,7 +545,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const housed = chalet?.draw(pass, looking) ?? 0;
       if (!outlook) return housed;
       if (outlook !== WHOLE_SCREEN) confine(pass, outlook, scene.color);
-      const stone = roots.drawSolids(pass, seen, mirroredBy(looking));
+      const stone = roots.drawSolids(pass, looking, seen, mirroredBy(looking));
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking) + (runs('boats') ? beyondBoats.draw(pass, looking) : 0);
       if (!showsLand) return stone + built;

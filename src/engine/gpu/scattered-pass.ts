@@ -1,15 +1,15 @@
 /** @central One pass for anything scattered around the walker by a compute shader and drawn as instances: grass blades, grass clumps and flowers all give it their layout and shaders. A shape with solids is drawn from indexed meshes instead of bare vertex numbers: the scatter shader sorts its instances into one equal stretch of the buffer, and one row of draw arguments, for each solid. */
-import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
-import { GRASS, grassPatches, patchKey, type GrassLayout } from '../world/grass-field.ts';
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { GRASS, type GrassLayout } from '../world/grass-field.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { createSight, type SightPlan, type SightRole } from './sight.ts';
+import { patchSower, type Sower } from './sower.ts';
 import type { WorldResources } from './world-resources.ts';
 import { computePipeline, type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 const WORKGROUP = 64;
 const NEAR_AND_FAR: readonly SightRole[] = ['near', 'far'];
-const PARAM_FLOATS = GRASS.maxPatches * 4 + 4;
 
 export const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
@@ -29,6 +29,7 @@ export interface ScatteredShape {
   readonly goneFrom?: number;
   readonly fog?: GPUTextureView;
   readonly place?: PlantedPlace;
+  readonly sower?: Sower;
 }
 
 export interface Shown {
@@ -38,7 +39,7 @@ export interface Shown {
 
 export interface PlantedPlace {
   readonly beds: Shown;
-  readonly air: Shown;
+  readonly air?: Shown | undefined;
 }
 
 export interface Casts {
@@ -61,10 +62,15 @@ export const SOLID_ARGS = 5;
 export const INSTANCE_COUNT_AT = 4;
 
 export interface GrassPass {
-  readonly scatter: (encoder: GPUCommandEncoder, camera: Vec3, walker: Vec3, seconds: number) => void;
+  readonly scatter: (pass: GPUComputePassEncoder, camera: Vec3, walker: Vec3, seconds: number) => void;
   readonly look: (pass: GPUComputePassEncoder, camera: Vec3, walker: Vec3) => void;
   readonly cast: (pass: GPURenderPassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
+}
+
+export function growAhead(pass: GPUComputePassEncoder, layers: readonly GrassPass[], { camera, centre, seconds }: { readonly camera: Vec3; readonly centre: Vec3; readonly seconds: number }): void {
+  layers.forEach((layer) => layer.scatter(pass, camera, centre, seconds));
+  layers.forEach((layer) => layer.look(pass, camera, centre));
 }
 
 export interface ScatteredPass extends GrassPass {
@@ -153,10 +159,11 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
 export function createScatteredPass(device: GPUDevice, world: WorldResources, shape: ScatteredShape): ScatteredPass {
   const { layout } = shape;
   const { layer } = layout;
+  const { sower = patchSower(layout) } = shape;
   const drawing = shape.solids ? solidDrawing(device, shape, shape.solids) : bareDrawing(shape);
   const scatterLabel = `grass scatter ${layer.name}`;
   const drawLabel = `grass ${layer.name}`;
-  const params = device.createBuffer({ label: 'grass params', size: PARAM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const params = device.createBuffer({ label: 'grass params', size: sower.paramBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const blades = device.createBuffer({ label: 'grass blades', size: drawing.plan.sight.radii.length * drawing.plan.sight.each * shape.instanceFloats * 4, usage: GPUBufferUsage.STORAGE });
   const drawArgs = device.createBuffer({ label: 'grass draw args', size: drawing.startArgs.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
   const sight = createSight(device, world.frame, drawing.plan, { instances: blades, args: drawArgs });
@@ -211,7 +218,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   });
   const drawRoles = (pass: GPURenderPassEncoder, roles: readonly SightRole[], pipeline: Late<GPURenderPipeline>): void => {
     pass.setPipeline(pipeline.now);
-    if (place) pass.setBindGroup(2, place.air.group);
+    if (place?.air) pass.setBindGroup(2, place.air.group);
     drawing.prepare(pass);
     roles.flatMap(sight.stretchesOf).forEach((stretch) => {
       pass.setBindGroup(1, groups[stretch]!);
@@ -226,26 +233,20 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   return {
     instances: blades,
     drawArgs,
-    scatter: (encoder, camera, walker, seconds) => {
+    scatter: (compute, camera, walker, seconds) => {
       if (shape.goneFrom !== undefined && !isSeenFrom(camera, walker)) return;
-      const patches = grassPatches(normalize(walker), layout);
-      const key = patchKey(patches);
+      const { key, threads, params: sownBy } = sower.round(walker);
       if (key === scatteredKey && Math.abs(seconds - scatteredAt) < GRASS.refreshSeconds) return;
       scatteredKey = key;
       scatteredAt = seconds;
-      const data = new Int32Array(PARAM_FLOATS);
-      patches.forEach((patch, index) => data.set([patch.face, patch.cellX, patch.cellY, 0], index * 4));
-      const reference = new Float32Array(data.buffer, GRASS.maxPatches * 16, 4);
-      reference.set([...walker, patches.length]);
-      device.queue.writeBuffer(params, 0, data);
+      device.queue.writeBuffer(params, 0, sownBy());
       device.queue.writeBuffer(drawArgs, 0, drawing.startArgs);
-      const compute = encoder.beginComputePass({ label: scatterLabel });
+      if (threads === 0) return;
       compute.setPipeline(scatterPipeline.now);
       compute.setBindGroup(0, world.group);
       compute.setBindGroup(1, scatterGroup);
       if (place) compute.setBindGroup(2, place.beds.group);
-      compute.dispatchWorkgroups(Math.ceil((patches.length * layout.patchSide * layout.patchSide) / WORKGROUP));
-      compute.end();
+      compute.dispatchWorkgroups(Math.ceil(threads / WORKGROUP));
     },
     look: (pass, camera, walker) => {
       if (isSeenFrom(camera, walker)) sight.choose(pass);

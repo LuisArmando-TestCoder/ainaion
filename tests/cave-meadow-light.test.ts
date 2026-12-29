@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { meadowFrame } from '../src/engine/gpu/cave-meadow-pass.ts';
 import { CAVE_LAWN } from '../src/engine/gpu/shaders/cave-wall.wgsl.ts';
-import { CAVE_GRASS_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { CAVE_WEATHER } from '../src/engine/gpu/shaders/lawn-light.wgsl.ts';
 import { FAR_CAVE_LOOK } from '../src/engine/gpu/shaders/far-cave.wgsl.ts';
 import { GREAT_CAVE_LOOK } from '../src/engine/gpu/shaders/great-cave.wgsl.ts';
 
 const SHARES_OF_INWARD = /mix\([^;]*roots\.inward\.w\)/;
 
 test('the mist over the grass of the caves is mixed by a share, so no colour goes below black and is taken for the open door', () => {
-  assert.match(CAVE_GRASS_WGSL, SHARES_OF_INWARD);
+  assert.match(CAVE_WEATHER.light, SHARES_OF_INWARD);
   const open = meadowFrame({ up: [0, 1, 0], inward: [0, 0, 1] }).inward[3]!;
   assert.ok(open >= 0 && open <= 1, `the share is ${open}`);
 });

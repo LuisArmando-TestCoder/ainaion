@@ -138,7 +138,7 @@ function growMeadow(parts: Parts, { fields, isOpen }: ValleyPlan, dice: Dice): v
       const angle = own + (dice() - 0.5) * 6.283 * (1 - MEADOW_GRASS_LOOK.clumpRules) * 2;
       const [least, most] = MEADOW_GRASS_LOOK.leans;
       const lean = least + (most - least) * dice() ** 2;
-      parts.leaf({ at: [x + (dice() - 0.5) * 0.2, valleyHeight(x, z) - 0.02, z + (dice() - 0.5) * 0.2], along: normalize([Math.cos(angle) * lean, 1, Math.sin(angle) * lean]), normal: normalize([Math.cos(angle), 0.5 * lean, Math.sin(angle)]), long: GRASS.bladeMin + (GRASS.bladeMax - GRASS.bladeMin) * (0.55 * dice() + 0.45 * tone) ** 1.6, wide, paint: toned(PAINTS.grass, 0.72 + 0.5 * tone + 0.06 * blade), shape: 'blade', open: 0.8, sways: 0.6 });
+      parts.leaf({ at: [x + (dice() - 0.5) * 0.2, valleyHeight(x, z) - 0.02, z + (dice() - 0.5) * 0.2], along: normalize([Math.cos(angle) * lean, 1, Math.sin(angle) * lean]), normal: normalize([Math.cos(angle), 0.5 * lean, Math.sin(angle)]), long: GRASS.bladeMin + (GRASS.bladeMax - GRASS.bladeMin) * (0.55 * dice() + 0.45 * tone) ** 1.6, wide, paint: toned(PAINTS.stalk, 0.72 + 0.5 * tone + 0.06 * blade), shape: 'blade', open: 0.8, sways: 0.6 });
     });
   }));
   const petals = 38 * 38 * perSquareMetre(flowers);

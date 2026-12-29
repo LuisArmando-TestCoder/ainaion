@@ -11,10 +11,12 @@ import { crownShadeAt } from '../world/tree-growth.ts';
 import { type CastingSanctuary, packShade } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
+import { createSanctuaryLawns, type PlantedLawn } from './sanctuary-lawns.ts';
+import type { SodBall } from './sower.ts';
+import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
-import type { FrameView } from './view.ts';
 import type { SignsShown } from './clue-ink.ts';
 import { createRuinInk, type RuinWriting } from './ruin-ink.ts';
 import { refrainOnRuin } from '../world/clues/refrain.ts';
@@ -46,11 +48,13 @@ export interface RevealingTreeShown {
 export interface SanctuaryPass {
   readonly ink: (signs: SignsShown) => void;
   readonly upload: (shown: readonly SanctuaryShown[], revealing: RevealingTreeShown | undefined, casters: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
+  readonly grow: (pass: GPUComputePassEncoder, view: FrameView) => void;
+  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
 const UNIFORM_FLOATS = 28;
 const LONE_TREE_BIOME = 'meadow';
+const ballOf = ({ up, east, north, lift }: CastingSanctuary): SodBall => ({ up, across: east, inward: north, radius: SEA_RADIUS + lift });
 const NO_GIFT = Array.from({ length: 8 }, () => 0);
 
 interface Plot {
@@ -106,6 +110,7 @@ interface Standing {
   readonly indices: GPUBuffer;
   readonly count: number;
   readonly shade: Uint8Array;
+  readonly lawn: PlantedLawn;
   readonly uniform: GPUBuffer;
   readonly group: GPUBindGroup;
   readonly writing: RuinWriting | undefined;
@@ -141,6 +146,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const ruinInk = createRuinInk(device, world, plan, layout);
+  const lawns = createSanctuaryLawns(device, world, plan);
   const buildings = new Map<object, Building>();
   const standing = new Map<object, Standing>();
   const slots: (object | undefined)[] = Array.from({ length: CASTERS.sanctuaries }, () => undefined);
@@ -151,13 +157,14 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const raise = ({ mesh, shade }: SanctuaryModel, written: readonly Writing[]): Standing => {
+  const raise = ({ mesh, shade, lawn }: SanctuaryModel, written: readonly Writing[]): Standing => {
     const uniform = device.createBuffer({ label: 'sanctuary', size: UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return {
       vertices: filled('sanctuary vertices', mesh.vertices, GPUBufferUsage.VERTEX),
       indices: filled('sanctuary indices', mesh.indices.buffer as ArrayBuffer, GPUBufferUsage.INDEX),
       count: mesh.indices.length,
       shade,
+      lawn: lawns.plant(lawn),
       uniform,
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
       writing: ruinInk.write(written),
@@ -199,23 +206,26 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       }
       drawn.forEach(({ key, uniform }) => device.queue.writeBuffer(standing.get(key)!.uniform, 0, new Float32Array(uniform())));
     },
+    grow: (pass, view) => lawns.grow(pass, view, drawn.filter(({ isHidden }) => !isHidden(view.camera)).map(({ key, shade }) => ({ lawn: standing.get(key)!.lawn, ball: ballOf(shade) }))),
     draw: (pass, view) => {
       const inView = drawn.filter(({ isHidden }) => !isHidden(view.camera));
       if (inView.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
-      const stone = inView.reduce((triangles, { key }) => {
+      const stone = inView.reduce((sum, { key }) => {
         const { vertices, indices, count, group } = standing.get(key)!;
         pass.setBindGroup(1, group);
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         pass.drawIndexed(count);
-        return triangles + count / 3;
+        return sum + count / 3;
       }, 0);
-      return stone + ruinInk.draw(pass, view, inView.flatMap(({ key, worldOf }) => {
+      const ink = ruinInk.draw(pass, view, inView.flatMap(({ key, worldOf }) => {
         const { group, writing } = standing.get(key)!;
         return writing ? [{ group, writing, worldOf }] : [];
       }));
+      lawns.draw(pass, view);
+      return stone + ink;
     },
   };
 }

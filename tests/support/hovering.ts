@@ -1,10 +1,13 @@
 /** @central Whether grass stands in its ground: holds the foot of every blade of a sown stretch against the triangles that are drawn under it, and says what share of the blades hovers. Where two skins overlap at a seam, a foot stands in the higher one. */
 import assert from 'node:assert/strict';
 import type { Vec3 } from '../../src/engine/math/index.ts';
-import { ROOT_TUFT_FLOATS } from '../../src/engine/mesh/index.ts';
-import { footOf } from '../../src/engine/world/rooted.ts';
+import { bladeFoot, type LaidSods, type Sod, SODS } from '../../src/engine/mesh/strewn/sods.ts';
 
-export const JUDGED = { blades: 18, tufts: 1500, tiles: 56, tileMetres: 24, sameFloor: 1.2, hovers: 0.01, mostHovering: 0.015, cell: 1 } as const;
+export const JUDGED = { feetASide: 4, sods: 1500, tiles: 56, tileMetres: 24, sameFloor: 1.2, hovers: 0.01, mostHovering: 0.015, cell: 1 } as const;
+
+const ASIDE = Array.from({ length: JUDGED.feetASide }, (_, foot) => (foot / (JUDGED.feetASide - 1) - 0.5) * SODS.metres);
+const FEET = ASIDE.flatMap((x) => ASIDE.map((z) => [x, z] as const));
+
 type Triangle = readonly [Vec3, Vec3, Vec3];
 
 function groundOver(triangles: readonly Triangle[]): (foot: Vec3) => number | undefined {
@@ -30,19 +33,26 @@ function groundOver(triangles: readonly Triangle[]): (foot: Vec3) => number | un
   };
 }
 
-export function hoveringShare(tufts: Float32Array, triangles: readonly Triangle[]): number {
+type Laid = Pick<Sod, 'at' | 'normal'>;
+
+const signedHalf = (bits: number): number => ((bits << 16) >> 16) / 32767;
+
+export function sodsLaid({ rows }: Pick<LaidSods, 'rows'>): readonly Laid[] {
+  const [metres, bits, words] = [new Float32Array(rows), new Uint32Array(rows), SODS.bytes / 4];
+  return Array.from({ length: metres.length / words }, (_, sod) => {
+    const [x, z] = [signedHalf(bits[sod * words + 4]!), signedHalf(bits[sod * words + 4]! >>> 16)];
+    return { at: [metres[sod * words]!, metres[sod * words + 1]!, metres[sod * words + 2]!], normal: [x, Math.sqrt(1 - x * x - z * z), z] };
+  });
+}
+
+export function hoveringShare(sods: readonly Laid[], triangles: readonly Triangle[]): number {
   const groundAt = groundOver(triangles);
-  const count = tufts.length / ROOT_TUFT_FLOATS;
-  const every = Math.max(1, Math.floor(count / JUDGED.tufts));
-  const gaps: number[] = [];
-  for (let tuft = 0; tuft < count; tuft += every) {
-    const [x, y, z, slope, , seed] = tufts.subarray(tuft * ROOT_TUFT_FLOATS);
-    for (let blade = 0; blade < JUDGED.blades; blade++) {
-      const foot = footOf([x!, y!, z!], slope!, seed!, blade);
-      const ground = groundAt(foot);
-      if (ground !== undefined) gaps.push(foot[1] - ground);
-    }
-  }
+  const every = Math.max(1, Math.floor(sods.length / JUDGED.sods));
+  const gaps = sods.filter((_, index) => index % every === 0).flatMap((sod) => FEET.flatMap((part) => {
+    const foot = bladeFoot(sod, part);
+    const ground = groundAt(foot);
+    return ground === undefined ? [] : [foot[1] - ground];
+  }));
   assert.ok(gaps.length > 1000, `${gaps.length} feet over ground`);
   return gaps.filter((gap) => gap > JUDGED.hovers).length / gaps.length;
 }

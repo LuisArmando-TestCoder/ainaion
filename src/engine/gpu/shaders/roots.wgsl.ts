@@ -19,7 +19,6 @@ import { mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
-import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { MIST, PLATEAU_LAWN, VOLUNA_CROWNS, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
@@ -28,7 +27,6 @@ import { RIFT_HAZE_PAINT_WGSL, RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
 import { FINE_SKIN_WGSL } from './fine-skin.wgsl.ts';
 import { FAR_CAVE_LOOK, FAR_CAVE_WGSL } from './far-cave.wgsl.ts';
-import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { FAR_TEMPLE_WGSL } from './far-temple.wgsl.ts';
 import { CAVE_LAWN, CAVE_ROCK_LOOK, CAVE_WALL_WGSL, FIRST_CAVE_WGSL, MOSS_ROUND_WGSL, MOUTH_DAY_WGSL } from './cave-wall.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
@@ -37,7 +35,7 @@ import { bareLandWgsl } from './bare-land.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { offDryWgsl, SALT_FRINGE } from '../../world/salt-fringe.ts';
+import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { SALT_GROUND, SALT_GROUND_WGSL, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
@@ -55,10 +53,6 @@ import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, 
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
-import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
-import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
-import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
-import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { GRAIN_AT_WGSL } from './grain-at.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
@@ -66,6 +60,8 @@ import { HOTEL, riftSpotOf } from '../../world/hotel/hotel-measures.ts';
 import { HOTEL_WINDOWS } from '../../world/hotel/hotel-plan.ts';
 import { HOTEL_BALL } from '../../world/hotel/hotel-site.ts';
 import { WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
+import { turfOf } from '../../world/turf-plan.ts';
+import { turfGroundWgsl } from './turf-ground.wgsl.ts';
 import { CHORD, chordIn } from '../../world/roots/chord.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -117,7 +113,6 @@ export const ROOTS_LOOK = {
   wood: { ...BARK_LOOK.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
   moss: CAVE_LAWN.moss,
   lawn: PLATEAU_LAWN.ground,
-  tips: PLATEAU_LAWN.tips,
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,
@@ -129,7 +124,7 @@ export const ROOTS_LOOK = {
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.062, 0.066, 0.05], dims: 0.8, clears: 0.55, takesSun: { evenly: 0.45, toward: [-0.2, 0.8] } } },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, pixel: 0.0012, landFrom: 200, landTo: 320 },
-  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
+  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
@@ -137,10 +132,9 @@ export const ROOTS_LOOK = {
   fromAbove: { risen: [GORGE.rim + 5, GORGE.rim + 120], thins: 0.7, lip: [-2, 8], plainFrom: [MOUTH.lip, 3 * MOUTH.lip], farLand: [140, 320] },
   lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
-  grass: { tall: 0.52, wide: 0.0125, widens: 0.13, blades: 18, seen: 80, whole: 7, ownLean: [0.15, 0.45], slims: 0.76, slimsWithin: [2, 6], mistFrom: [0.12, 0.5, 0.77] },
 } as const;
 
-const { mist, grass, jove } = ROOTS_LOOK;
+const { mist, jove } = ROOTS_LOOK;
 const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
 
@@ -150,8 +144,8 @@ const STONE = ROOT_STONE.bounds;
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
-const BY_THE_SALT_WGSL = coastReadWgsl(RIFT_SALT, 'saltCoast', 'grainSampler');
-const NO_SALT_WGSL = `
+export const BY_THE_SALT_WGSL = coastReadWgsl(RIFT_SALT, 'saltCoast', 'grainSampler');
+export const NO_SALT_WGSL = `
 fn saltOn(direction: vec3f) -> f32 {
   return 0.0;
 }
@@ -191,7 +185,7 @@ fn rootsWorld(local: vec3f) -> vec3f {
 }
 `;
 
-const rootsCommonWgsl = (salt: string): string => `
+export const rootsCommonWgsl = (salt: string): string => `
 ${FRAME.wgsl}
 ${ROOTS_FRAME.wgsl}
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -377,8 +371,7 @@ ${MOSS_WGSL}
 ${MATERIALS_WGSL}
 ${CAVE_WALL_WGSL}
 ${FAR_TEMPLE_WGSL}
-${LAWN_SILK_WGSL}
-${LAWN_LIT_FROM_WGSL}
+${turfGroundWgsl(turfOf(beyond))}
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 struct StoneOut {
   @builtin(position) clip: vec4f,
@@ -460,7 +453,7 @@ struct CarvedWall {
   ground: CaveGround,
 }
 
-fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f) -> CarvedWall {
+fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f, turf: vec3f) -> CarvedWall {
   let p = fromMouth(local);
   let green = greenInWest(local, smoothed);
   let ground = caveGroundAt(local, smoothed, pixel, knows.overWater, mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
@@ -468,8 +461,8 @@ fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinK
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
   let grass = grassShare(smoothed.y, knows.overWater, 1.0);
   let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossBesideGrass(mossSparse(mossRound(p, smoothed), farShare(local)), grass), day, open);
-  let grown = withMeadow(wall.color, ground, wall, 0.0, day, open, grass);
-  let lush = turfAt(local, 0.8, 0.2 + 0.8 * ground.cushion) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
+  let grown = withMeadow(wall.color, ground, wall, 0.0, day, open, grass, turf);
+  let lush = mix(turfAt(local, 0.8, 0.2 + 0.8 * ground.cushion), turf, grass) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
   return CarvedWall(mix(grown, lush * day * (0.45 + 0.55 * open), green * ground.moss), ground);
 }
 
@@ -541,11 +534,15 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   }
   let bared = fringe.share * onTop;
   let salt = fringe.salt * onTop;
-  let green = (1.0 - bared) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
-  let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
+  let turfed = grassShare(smoothed.y, knows.overWater, 1.0);
+  let green = (1.0 - bared) * max(turfed, smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged));
   let speckle = (grittyAt(in.local * 0.9) * 0.5 + grittyAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
   let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grittyAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
-  let plants = turfAt(in.local, level, speckle) * mix(1.0, lawnTone(lawnLie(in.local.xz, lawnLitFrom(in.local)).shade), level * (1.0 - smoothstep(${f(LAWN_SILK.seen[0])}, ${f(LAWN_SILK.seen[1])}, away)));
+  var turf = vec3f(0.0);
+  if (turfed > 0.0) {
+    turf = turfGround(in.world, away, metresPerPixel);
+  }
+  let plants = mix(turfAt(in.local, 0.0, speckle), turf, turfed);
   let damp = dampOf(in.local, relief);
   let sunned = sunAt(in.local) * in.open * in.open;
   var made = dampRock(damp);
@@ -556,7 +553,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
   var outside = aboveGround;
   if (carved > 0.0) {
-    let wall = carvedWall(in.local, smoothed, pixel, in.open, knows, lit + above);
+    let wall = carvedWall(in.local, smoothed, pixel, in.open, knows, lit + above, turf);
     outside = mix(aboveGround, wall.color * underBeing(in.local), carved);
     paint = mix(paint, wall.ground.paint, carved);
     n = normalize(mix(n, wall.ground.n, carved));
@@ -565,153 +562,11 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   outside += surfaceGleam(in.local, n, made, sunned, in.open, knows, carved) * mix(1.0, ${f(ROOTS_LOOK.wet.mossy)}, green) * (1.0 - salt) * underCrowns;
   let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grittyAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
   let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
-  let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
-  let floor = mix(turf, fringe.paint, bared);
-  let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), floor * meadowShade(in.world), sunned, underCrowns, metresPerPixel);
+  let floor = mix(turf, fringe.paint * meadowShade(in.world), bared);
+  let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), floor, sunned, underCrowns, metresPerPixel);
   return vec4f(mix(outside, meadow, asMeadow), saltMarked(fringe.relief * onTop));
 }
 `;
-
-export interface GrassLight {
-  readonly from: string;
-  readonly glow: string;
-  readonly day: string;
-  readonly painting: string;
-  readonly painted: string;
-}
-
-const CAVE_BLADE = `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y) * lawnTone(in.shade)`;
-const MIST_FROM = `normalize(${vec3([...grass.mistFrom])})`;
-const LAWN_LIT_FROM_WGSL = `
-fn lawnLitFrom(local: vec3f) -> vec3f {
-  return normalize(mix(${MIST_FROM}, roots.sunWay.xyz, roots.sunlight.w * skyOver(local)));
-}
-`;
-export const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
-const glowOf = (lit: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(${lit}, 1.0))`;
-const MOSS_OVER = (p: string): string => `mossRound(${p}, vec3f(0.0, 1.0, 0.0)).baked.g`;
-const onGrass = (light: string): string => glowOf(`lightOnGrass(vec3f(${light}), 1.0).g`);
-
-export const CAVE_GRASS_LIGHT: GrassLight = {
-  from: MIST_FROM,
-  glow: onGrass(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / ${f(CAVE_MEADOW.shades)}, sownShare(tuft.at.z))`),
-  day: 'dayUnderground(fract(tuft.own.z))',
-  painting: '',
-  painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow) * (1.0 + in.sheen)`,
-};
-
-export const JUNGLE_GRASS_LIGHT: GrassLight = {
-  from: 'lawnLitFrom(tuft.at.xyz)',
-  glow: `${onGrass(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0, UNSHADED) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
-  day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y) * (1.0 - farShare(tuft.at.xyz))`,
-  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
-  painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,
-};
-
-export const lawnBladeCorners = (segments: number): number => segments * 6 - 3;
-
-const lawnWgsl = (salt: string, painting: string): string => `
-${rootsCommonWgsl(salt)}
-${GRASS_LEAN_WGSL}
-${LAWN_SILK_WGSL}
-${ROOTED_WGSL}
-${TUFT_SPREAD_WGSL}
-${painting}
-struct Tuft {
-  at: vec4f,
-  own: vec4f,
-}
-@group(1) @binding(0) var<storage, read> tufts: array<Tuft>;
-
-fn dayUnderground(seen: f32) -> f32 {
-  return min(sqrt(seen) * ${f(ROOTS_LOOK.underground.day)}, 1.0);
-}
-${plantMotionWgsl(PLANT_GAITS.blade)}
-`;
-
-export const RIFT_LAWN_WGSL = lawnWgsl(BY_THE_SALT_WGSL, JUNGLE_GRASS_LIGHT.painting);
-export const CAVE_LAWN_WGSL = lawnWgsl(NO_SALT_WGSL, CAVE_GRASS_LIGHT.painting);
-
-const grassWgsl = (lawn: string, { from, glow, day, painted }: GrassLight): string => `
-${lawn}
-override LAWN_SEGMENTS: u32 = 2;
-
-fn grassKept(away: f32) -> f32 {
-  return clamp(${f(grass.whole)} / max(away, 0.1) + 0.06, 0.0, 1.0) * 1.35;
-}
-
-struct BladeOut {
-  @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-  @location(1) tone: vec2f,
-  @location(2) glow: vec3f,
-  @location(3) @interpolate(flat) day: f32,
-  @location(4) local: vec3f,
-  @location(5) side: vec3f,
-  @location(6) ground: vec3f,
-  @location(7) sheen: f32,
-  @location(8) @interpolate(flat) shade: f32,
-  @location(9) dry: f32,
-}
-
-@vertex
-fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> BladeOut {
-  let tuft = tufts[index];
-  let corners = LAWN_SEGMENTS * 6u - 3u;
-  let blade = vertex / corners;
-  let nth = vertex % corners;
-  let rung = nth / 6u + array<u32, 6>(0u, 0u, 1u, 1u, 0u, 1u)[nth % 6u];
-  let level = f32(rung) / f32(LAWN_SEGMENTS);
-  let corner = vec2f(array<f32, 6>(-1.0, 1.0, -1.0, -1.0, 1.0, 1.0)[nth % 6u] * (1.0 - level * level), level);
-  let turn = bladeTurn(tuft.own.y, f32(blade));
-  let way = vec3f(cos(turn), 0.0, sin(turn));
-  let own = bladeOwn(tuft.own.y, f32(blade));
-  let away = distance(tuft.at.xyz, roots.eye.xyz);
-  let dry = (1.0 - ${offDryWgsl('saltInlandAt(tuft.at.xz)')}) * step(${f(GORGE.rim - GORGE.lip)}, tuft.at.y);
-  let kept = grassKept(away);
-  let shown = (1.0 - smoothstep(kept * 0.75, kept, tuft.own.w)) * (1.0 - smoothstep(${f(grass.seen * 0.7)}, ${f(grass.seen)}, away));
-  let trodden = smoothstep(0.0, 1.0, length((tuft.at.xyz - ${vec3([PASS[0], PASS[1], PASS[2]])}) * vec3f(1.4, 0.6, 1.0)) / 7.0);
-  let light = ${from};
-  let lie = lawnLie(tuft.at.xz, light);
-  let tall = mix(0.18, 1.0, trodden) * ${f(grass.tall)} * tuft.own.x * (0.6 + 0.7 * own) * shown * mix(${f(LAWN_SILK.tall[0])}, ${f(LAWN_SILK.tall[1])}, lie.mound);
-  let apart = tuft.at.xz - roots.being.xz;
-  let pressed = (1.0 - smoothstep(0.1, 0.5, length(apart))) * (1.0 - smoothstep(0.1, 0.6, abs(tuft.at.y - roots.being.y)));
-  let up = vec3f(0.0, 1.0, 0.0);
-  let toEye = normalize(roots.eye.xyz - tuft.at.xyz);
-  let wave = windWave(tuft.at.xyz, frame.camera.w);
-  let blown = lie.combed + way * mix(${f(grass.ownLean[0])}, ${f(grass.ownLean[1])}, own) + leanInWind(rootsWind(tuft.at.xyz), frame.camera.w, own, wave) + partFrom(roots.being.xyz, tuft.at.xyz, up);
-  let bend = leanSeen(blown, toEye, up, wave, own);
-  let facing = normalize(cross(up, bend) + way * 0.35);
-  let wide = ${f(grass.wide)} * (1.0 + away * ${f(grass.widens)}) * mix(${f(grass.slims)}, 1.0, smoothstep(${f(grass.slimsWithin[0])}, ${f(grass.slimsWithin[1])}, away)) * (0.8 + 0.5 * own) * widthSeen(toEye, up);
-  let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
-  let slope = slopeIn(tuft.at.w);
-  let aside = spreadOf(way, own);
-  let deep = rootsReach(length(slope), wide + length(aside) * ${f(ROOTED.sinksAside)});
-  let heap = lie.mound * ${f(LAWN_SILK.heaps)} * trodden * shown * (1.0 - 0.75 * pressed);
-  let foot = tuft.at.xyz + aside + up * (dot(slope, aside.xz) + rootedLift(corner.y, heap, deep * shown));
-  let spine = bladeSpine(up, bend, corner.y) * tall * vec3f(1.0, 1.0 - 0.75 * pressed, 1.0);
-  let local = foot + spine + flatToEye(facing, normalize(up + bend), toEye) * corner.x * wide + bent;
-  let sheen = lawnSheen(up + bend * 2.0 * corner.y, toEye, light, corner.y) * (1.0 - lie.shade) * mix(0.5, 1.4, own);
-  let world = rootsWorld(local);
-  var glow = vec3f(0.0);
-  if (shown > 0.0) {
-    glow = ${glow};
-  }
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), glow, ${day}, local, facing, lie.ground, sheen, lie.shade, dry);
-}
-
-@fragment
-fn grassFragment(in: BladeOut) -> @location(0) vec4f {
-  if (cutAway(in.world)) {
-    discard;
-    return vec4f(0.0);
-  }
-  return vec4f(${painted}, 1.0);
-}
-`;
-
-export const ROOTS_GRASS_WGSL = grassWgsl(RIFT_LAWN_WGSL, JUNGLE_GRASS_LIGHT);
-export const CAVE_GRASS_WGSL = grassWgsl(CAVE_LAWN_WGSL, CAVE_GRASS_LIGHT);
 
 const ROOTS_SUN_LOOKUP: SunLookupPlaces = { group: 0, transmittance: 9, sampler: 10 };
 const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };

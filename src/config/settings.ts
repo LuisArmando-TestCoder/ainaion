@@ -21,8 +21,9 @@ import {
   CAVE_WALLS_AND_ROOFS,
 } from '../engine/world/cave/cave-life.ts';
 import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
-import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
-import { LAWN_SILK } from '../engine/gpu/shaders/lawn-silk.wgsl.ts';
+import { BED_LAWN } from '../engine/mesh/sanctuary/lawn.ts';
+import { LAWN_LIGHT } from '../engine/gpu/shaders/lawn-light.wgsl.ts';
+import { SODS } from '../engine/mesh/strewn/sods.ts';
 import {
   JOINT_SPRINGS,
   LEG_SPRING,
@@ -115,7 +116,7 @@ import {
   ROOT_MESH,
 } from '../engine/mesh/roots/root-mesh.ts';
 import { ROOT_STRANDS } from '../engine/mesh/roots/root-strands.ts';
-import { ROOT_TUFTS } from '../engine/mesh/roots/root-tufts.ts';
+import { ROOT_LAWN } from '../engine/mesh/roots/root-lawn.ts';
 import { RIFT_HAZE } from '../engine/world/roots/rift-haze.ts';
 import { LAND_FOG } from '../engine/world/roots/land-fog.ts';
 import { LAND_FOG_LOOK } from '../engine/gpu/shaders/land-fog.wgsl.ts';
@@ -450,7 +451,6 @@ import { TREE_GROUND } from '../engine/world/tree-ground.ts';
 import { BARK_LOOK } from '../engine/gpu/shaders/jungle-bark.wgsl.ts';
 import {
   FOLIAGE,
-  JUNGLE_LAWN,
 } from '../engine/gpu/shaders/jungle-light.wgsl.ts';
 import { JUNGLE_SOWN } from '../engine/mesh/roots/jungle-sown.ts';
 import {
@@ -715,7 +715,7 @@ import {
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
 import { LONG_SHADOWS } from '../engine/gpu/shaders/terrain-field.wgsl.ts';
-import { TURF_SHADE } from '../engine/gpu/shaders/terrain.wgsl.ts';
+import { TURF_SHADE } from '../engine/gpu/shaders/turf-ground.wgsl.ts';
 import { GIANT_WEATHER } from '../engine/gpu/shaders/giant-weather.wgsl.ts';
 import { VALLEY_MIST } from '../engine/gpu/shaders/valley-mist-look.ts';
 import { TREE_SHADE } from '../engine/gpu/shaders/tree-shade.wgsl.ts';
@@ -1348,7 +1348,6 @@ import {
 import { GRASS_LEAN } from '../engine/world/grass-lean.ts';
 import {
   ROOTED,
-  TUFT_SPREAD,
 } from '../engine/world/rooted.ts';
 import {
   SILK,
@@ -1413,6 +1412,7 @@ export const SETTINGS = {
     AURORA_LINES,
     AURORA_STORM,
     BEDS,
+    BED_LAWN,
     BEHIND_LAND,
     BENDING,
     BIOME,
@@ -1552,7 +1552,6 @@ export const SETTINGS = {
     TREE_ROOM,
     TREE_STORM,
     TREE_VIEW,
-    TUFT_SPREAD,
     TWILIGHT_SHINE,
     VINES,
     VOID_FIGURE,
@@ -2324,7 +2323,6 @@ export const SETTINGS = {
     JUNGLE_CAST,
     JUNGLE_DWELLERS,
     JUNGLE_LAND,
-    JUNGLE_LAWN,
     JUNGLE_LOOK,
     JUNGLE_MATTER,
     JUNGLE_SEEN,
@@ -2336,8 +2334,7 @@ export const SETTINGS = {
     LAND_CLOSES,
     LAND_FOG,
     LAND_FOG_LOOK,
-    LAWN_FROM_AFAR,
-    LAWN_SILK,
+    LAWN_LIGHT,
     LEVEL_GROUND,
     LIANAS,
     LIGHT_GARDEN,
@@ -2369,18 +2366,19 @@ export const SETTINGS = {
     ROOTS_SHELTER,
     ROOT_GROUND,
     ROOT_INK,
+    ROOT_LAWN,
     ROOT_LOAD,
     ROOT_MEADOW,
     ROOT_MESH,
     ROOT_SPACE,
     ROOT_STONE,
     ROOT_STRANDS,
-    ROOT_TUFTS,
     SALAR,
     SANCTUARY_BEDS,
     SIGHT_VEIL,
     SKIN_YIELDS,
     SNOW_THICKET,
+    SODS,
     SPARK_KINDS,
     STONE_BOAT,
     STONE_FIELDS,
@@ -2658,7 +2656,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'CALM',
   'CARRIED',
   'CARRIED_AT',
-  'CAVE_GRASS_LIGHT',
+  'CAVE_WEATHER',
   'CELL_KINDS',
   'CROWNLESS',
   'CRYSTALS_IN_CAVES',
@@ -2689,7 +2687,6 @@ export const NOT_SETTINGS: readonly string[] = [
   'HOTEL_GROWN',
   'HOTEL_LIGHT_OFFSETS',
   'HYDRIDES',
-  'JUNGLE_GRASS_LIGHT',
   'KNITTED',
   'LEFT_ALONE',
   'LEVEL_STAGE',
@@ -2718,6 +2715,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'OPEN_AIR',
   'OPEN_GROUND',
   'OPEN_HANDS',
+  'OPEN_LAND',
   'OPEN_ROUND',
   'OPEN_SIGHT',
   'PAGE_TITLES',
@@ -2733,6 +2731,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'RESTED_MOOD',
   'REST_TOE_OUT',
   'RIFT_FRAME',
+  'RIFT_WEATHER',
   'ROCK_NAMES',
   'SANCTUARY_VERTEX',
   'SETTINGS',
@@ -2741,9 +2740,11 @@ export const NOT_SETTINGS: readonly string[] = [
   'SIERRA_AND_MOUNT',
   'SKY_FRAME',
   'SOLID_LAYERS',
+  'SOWN_RUNS',
   'SQUARE_ON',
   'STILL',
   'STONE_FACES',
+  'TEMPLE_FLOORS',
   'TILE_HEADER',
   'TRAIT_WORDS',
   'TRANSOM',

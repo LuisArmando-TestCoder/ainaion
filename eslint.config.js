@@ -5,6 +5,8 @@ import { noComments } from './lint/no-comments.js';
 import { drawsWhenSeen } from './lint/draws-when-seen.js';
 import { noSnaps } from './lint/no-snaps.js';
 import { oneElement } from './lint/one-element.js';
+import { oneGrass } from './lint/one-grass.js';
+import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { oneGravity } from './lint/one-gravity.js';
 import { oneTechnique } from './lint/one-technique.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
@@ -58,7 +60,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -87,7 +89,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-element': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error' },
+    rules: { 'ainaion/one-technique': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error' },
   },
   {
     files: ['src/config/settings.ts'],

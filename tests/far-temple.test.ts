@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { buildingProblems } from '../src/engine/mesh/roots/buildings.ts';
 import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
 import { withStones } from '../src/engine/mesh/roots/with-stones.ts';
-import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { lawnSods } from '../src/engine/mesh/roots/root-lawn.ts';
 import { FAR_TEMPLE, inTemple, isBareInTemple, TEMPLE_COLUMNS, templePosts } from '../src/engine/world/roots/far-temple.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround } from '../src/engine/world/roots/root-ground.ts';
@@ -21,14 +21,13 @@ const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((su
 const cross = ([ax, ay, az]: number[], [bx, by, bz]: number[]): number[] => [ay! * bz! - az! * by!, az! * bx! - ax! * bz!, ax! * by! - ay! * bx!];
 
 test('grass grows on the floor of the temple and on nothing that was carved', () => {
-  const lawn = { corners: footings.corners, triangles: footings.triangles, levelAt: (corner: number) => footings.normals[corner * 3 + 1]!, rooms: [], clue: [0, 0, 0], grassUntil: Infinity } as const;
-  const tufts = sowTile(lawn, { first: 0, count: footings.triangles.length });
-  const places = Array.from({ length: tufts.length / ROOT_TUFT_FLOATS }, (_, tuft) => inTemple([tufts[tuft * ROOT_TUFT_FLOATS]!, tufts[tuft * ROOT_TUFT_FLOATS + 1]!, tufts[tuft * ROOT_TUFT_FLOATS + 2]!]));
-  assert.ok(places.length > 200, `only ${places.length} tufts on the floor`);
+  const lawn = { corners: footings.corners, triangles: footings.triangles, levelAt: (corner: number) => footings.normals[corner * 3 + 1]!, openAt: () => 1, pass: [0, 1e4, 0], clue: [0, 0, 0], grassUntil: Infinity } as const;
+  const places = lawnSods(lawn, { first: 0, count: footings.triangles.length }).map(({ at }) => inTemple(at));
+  assert.ok(places.length > 200, `only ${places.length} sods on the floor`);
   for (const [x, y, z] of places) {
-    assert.ok(Math.abs(y) < 0.05, `a tuft grows ${y} m over the floor`);
-    assert.ok(Math.max(Math.abs(x), Math.abs(z)) > FAR_TEMPLE.altar.half, 'a tuft grows in the table');
-    for (const [east, north] of TEMPLE_COLUMNS) assert.ok(Math.hypot(x - east, z - north) > FAR_TEMPLE.columns.foot, 'a tuft grows in a column');
+    assert.ok(Math.abs(y) < 0.05, `a sod lies ${y} m over the floor`);
+    assert.ok(Math.max(Math.abs(x), Math.abs(z)) > FAR_TEMPLE.altar.half, 'a sod lies in the table');
+    for (const [east, north] of TEMPLE_COLUMNS) assert.ok(Math.hypot(x - east, z - north) > FAR_TEMPLE.columns.foot, 'a sod lies in a column');
   }
 });
 

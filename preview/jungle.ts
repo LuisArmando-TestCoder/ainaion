@@ -1,19 +1,18 @@
-/** @central A small stage for the jungle alone: a patch of its real hills with the trees, plants and lawn drawn by the very programs of the world, under a plain sky and without the rest of the planet. It exists so that a tree can be judged in seconds. */
+/** @central A small stage for the jungle alone: a patch of its real hills with the trees and plants drawn by the very programs of the world, under a plain sky and without the rest of the planet. It exists so that a tree can be judged in seconds. */
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createJungleDrawer, createJunglePipelines } from '../src/engine/gpu/jungle-drawer.ts';
-import { ROOTS_COMMON_WGSL, ROOTS_GRASS_WGSL, ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { ROOTS_COMMON_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { growJunglePatiently } from '../src/engine/mesh/roots/jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
-import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { joinedLays, layRound } from '../src/engine/world/roots/ground-lay.ts';
 import { JUNGLE, type JungleKind } from '../src/engine/world/roots/jungle.ts';
 import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { OPEN_AIR, openRootsStage, presentStage } from './roots-stage.ts';
 
-const HILLS = { from: [150, -10], cells: 90, metres: 2.5, lawn: 34, scarp: { from: 338, metres: 5, falls: 16 } } as const;
+const HILLS = { from: [150, -10], cells: 90, metres: 2.5, scarp: { from: 338, metres: 5, falls: 16 } } as const;
 
 const landAt = (x: number, z: number): number => plainAt(x, z) - HILLS.scarp.falls * smoothstep(HILLS.scarp.from, HILLS.scarp.from + HILLS.scarp.metres, x);
 
@@ -58,15 +57,12 @@ export interface Shot {
   readonly eye: readonly [x: number, over: number, z: number];
   readonly target: readonly [x: number, over: number, z: number];
   readonly alone?: { readonly kind: JungleKind; readonly forms: number; readonly at?: readonly [x: number, z: number] };
-  readonly hidesGrass?: boolean;
   readonly being?: readonly [x: number, z: number];
 }
 
 async function openStage() {
   const { device, layout, space, drawnBy, filled, shoot: shootStage } = await openRootsStage(OPEN_AIR);
-  const tuftLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const ground = drawnBy('ground', GROUND_WGSL, ['groundVertex', 'groundFragment'], [0, 1].map((shaderLocation): GPUVertexBufferLayout => ({ arrayStride: 12, attributes: [{ shaderLocation, offset: 0, format: 'float32x3' }] })), [layout]);
-  const grass = drawnBy('grass', ROOTS_GRASS_WGSL, ['grassVertex', 'grassFragment'], [], [layout, tuftLayout]);
   const plants = createJunglePipelines(device, layout);
   await compiled(device);
   const hills = growHills();
@@ -75,25 +71,15 @@ async function openStage() {
   const grown = hurried(growJunglePatiently());
   const drawerOf = (sown: Jungle) => createJungleDrawer(device, plants, space, sown, grown);
   const wild = drawerOf(jungle);
-  const lawnRound = ([x, , z]: Vec3): Float32Array<ArrayBuffer> => {
-    const near = Array.from({ length: hills.triangles.length / 3 }, (_, index) => index * 3).filter((at) => Math.hypot(hills.corners[hills.triangles[at]! * 3]! - x, hills.corners[hills.triangles[at]! * 3 + 2]! - z) < HILLS.lawn);
-    return Float32Array.from(near.flatMap((first) => [...sowTile({ ...hills, levelAt: () => 1, clue: [0, 0, 0], grassUntil: Infinity }, { first, count: 3 })]));
-  };
   const standing = ([x, over, z]: Shot['eye']): Vec3 => [x, landAt(x, z) + over, z];
-  const shoot = ({ eye, target, alone, hidesGrass, being }: Shot, width: number, height: number) =>
+  const shoot = ({ eye, target, alone, being }: Shot, width: number, height: number) =>
     shootStage({ from: standing(eye), to: standing(target), being: being && standing([being[0], 0, being[1]]), width, height }, ({ pass, from, planes }) => {
       pass.setPipeline(ground.now);
       pass.setVertexBuffer(0, corners);
       pass.setVertexBuffer(1, normals);
       pass.setIndexBuffer(triangles, 'uint32');
       pass.drawIndexed(hills.triangles.length);
-      const drawn = (alone ? drawerOf(lineUp(alone)) : wild).draw(pass, from, planes);
-      if (hidesGrass) return drawn;
-      const tufts = lawnRound(from);
-      pass.setPipeline(grass.now);
-      pass.setBindGroup(1, device.createBindGroup({ layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: filled(tufts, GPUBufferUsage.STORAGE) } }] }));
-      pass.draw(ROOTS_LOOK.grass.blades * 6, tufts.length / ROOT_TUFT_FLOATS);
-      return drawn;
+      return (alone ? drawerOf(lineUp(alone)) : wild).draw(pass, from, planes);
     });
   return { shoot };
 }

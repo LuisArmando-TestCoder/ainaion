@@ -10,7 +10,7 @@ import { shipInkWgsl } from '../src/engine/gpu/shaders/ship-ink.wgsl.ts';
 import { FLOATING_BOOK_WGSL } from '../src/engine/gpu/shaders/book.wgsl.ts';
 import { heldBookWgsl } from '../src/engine/gpu/shaders/held-book.wgsl.ts';
 import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.ts';
-import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
+import { caveRockWgsl } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { rootWritingWgsl } from '../src/engine/gpu/shaders/root-writing.wgsl.ts';
@@ -31,8 +31,9 @@ import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
 import { LIGHT_TREE_WGSL } from '../src/engine/gpu/shaders/light-tree.wgsl.ts';
 import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
-import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
-import { CAVE_GRASS_WGSL, rootsAirWgsl, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { caveFlowersWgsl, riftFlowersWgsl } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
+import { CAVE_WEATHER, RIFT_WEATHER } from '../src/engine/gpu/shaders/lawn-light.wgsl.ts';
+import { rootsAirWgsl, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
 import { JUNGLE_CAST_WGSL } from '../src/engine/gpu/shaders/jungle-cast.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
@@ -74,6 +75,9 @@ import { type GrassLayer, type GrassLayout, layoutOf } from '../src/engine/world
 import { GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
 import { TEMPLE_FIELD, TEMPLE_FLOWERS_NEAR, TEMPLE_GRASS, templeLayoutOf } from '../src/engine/world/temple-flowers.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
+import { OPEN_LAND, sodsIn, TEMPLE_FLOORS, type Weather } from '../src/engine/gpu/shaders/grass-soils.wgsl.ts';
+import { CAVE_SPACE } from '../src/engine/world/cave/cave-space.ts';
+import { turfOf, turfUnderground } from '../src/engine/world/turf-plan.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
@@ -161,6 +165,11 @@ fn fragmentMain(@builtin(position) at: vec4f) -> @location(0) vec4f {
 }
 `;
 
+const grassOnSods = (name: string, land: PlanetPlan, weather: Weather): Readonly<Record<string, string>> => Object.fromEntries(GRASS_LAYERS.flatMap((layer) => {
+  const layout = layoutOf(layer, land.recipe.shape.radius);
+  return [[`${name} sown: ${layer.name}`, grassScatterWgsl(land, layout, sodsIn(weather))], [`${name}: ${layer.name}`, grassDrawWgsl(land, layout, sodsIn(weather))]];
+}));
+
 export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> => ({
   terrain: terrainWgsl(plan),
   'terrain beyond the rift': terrainWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
@@ -184,7 +193,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'hall shafts': sunShaftsWgsl(plan),
   'hall veils': HALL_VEILS_WGSL,
   'hall daylight': hallDayWgsl(plan),
-  'cave rock': CAVE_ROCK_WGSL,
+  'cave rock': caveRockWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'cave writing': CAVE_WRITING_WGSL,
   'floating book': FLOATING_BOOK_WGSL,
   'held book': heldBookWgsl(plan),
@@ -196,16 +205,17 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'salt coast': coastBakeWgsl(GRADIENT_NOISE_WGSL, RIFT_SALT),
   'stone roots': rootsStoneWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'root writing': rootWritingWgsl(clueOnRoot(planRoots()).at),
-  'root grass': ROOTS_GRASS_WGSL,
+  ...grassOnSods('root grass', turfOf({ recipe: COMPARED.voluna, seed: plan.seed }), RIFT_WEATHER),
   'far garden': FAR_GARDEN_WGSL,
   'root crystals': crystalWgsl(CRYSTALS_UNDER_ROOTS),
   'cave crystals': crystalWgsl(CRYSTALS_IN_CAVES),
   'tree of light': LIGHT_TREE_WGSL,
   'straight tunnel': chordWgsl(RIFT_FRAME),
   'far sparks': FAR_SPARKS_WGSL,
-  'cave grass': CAVE_GRASS_WGSL,
-  'root flowers': RIFT_FLOWERS_WGSL,
-  'cave flowers': CAVE_FLOWERS_WGSL,
+  ...grassOnSods('sanctuary grass', turfOf(plan), OPEN_LAND.weather),
+  ...grassOnSods('cave grass', turfUnderground({ recipe: COMPARED.voluna, seed: plan.seed }, CAVE_SPACE.radius), CAVE_WEATHER),
+  'root flowers': riftFlowersWgsl(plan.seed),
+  'cave flowers': caveFlowersWgsl(plan.seed),
   jungle: JUNGLE_WGSL,
   'jungle cast': JUNGLE_CAST_WGSL,
   'stone cast': STONE_CAST_WGSL,
@@ -314,8 +324,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
     [`grass ${layer.name}`, grassDrawWgsl(plan, laid(plan, layer))],
   ])),
   ...Object.fromEntries(TEMPLE_GRASS.map((layer) => templeLayoutOf(layer, plan.recipe.shape.radius)).flatMap((layout) => [
-    [`${layout.layer.name} scatter`, grassScatterWgsl(plan, layout, 'temple floors')],
-    [layout.layer.name, grassDrawWgsl(plan, layout, 'temple floors')],
+    [`${layout.layer.name} scatter`, grassScatterWgsl(plan, layout, TEMPLE_FLOORS)],
+    [layout.layer.name, grassDrawWgsl(plan, layout, TEMPLE_FLOORS)],
   ])),
   'temple flowers scatter': wildflowerScatterWgsl(plan, templeLayoutOf(TEMPLE_FLOWERS_NEAR, plan.recipe.shape.radius), TEMPLE_FLOWER_PLANTS.shapes.meshes.length, TEMPLE_FIELD),
   'temple flowers': wildflowerDrawWgsl(plan, templeLayoutOf(TEMPLE_FLOWERS_NEAR, plan.recipe.shape.radius), TEMPLE_FIELD),

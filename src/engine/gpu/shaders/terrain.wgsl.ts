@@ -10,10 +10,11 @@ import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan } from '../../world/planet
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
-import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
+import { SILK_WGSL } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
-import { FAR_SWARD, farSwardWgsl } from './far-sward.wgsl.ts';
+import { farSwardWgsl } from './far-sward.wgsl.ts';
+import { TURF_WORN_WGSL } from './turf-ground.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -52,8 +53,6 @@ const fringeShownWgsl = `  let spot = saltPlace(up);
 
 const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
-export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
-
 const GROUND_GLEAMS_WGSL = `
   let stoneGleam = rock * gleamOf(${materialWgsl(MATERIALS.bareRock)}, n, view, sun);
   let snowGleam = snow * gleamOf(${materialWgsl(MATERIALS.freshSnow)}, n, view, sun);
@@ -79,15 +78,14 @@ ${WILD_TURF_WGSL}
 ${SILK_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${farSwardWgsl(plan.recipe.meadow.blades)}
+${TURF_WORN_WGSL}
 
 const SAND = ${vec3(GROUND_COLOURS.sand)};
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = ${vec3(GROUND_COLOURS.rock)};
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = ${vec3(GROUND_COLOURS.snow)};
-const TURF_SHADE_NEAR = ${TURF_SHADE.near.toFixed(2)};
 ${TURF_WARMTH_WGSL}
-const TURF_SHADE_FAR = ${TURF_SHADE.far.toFixed(2)};
 const EARTH = ${vec3(groundColour('grass', plan.recipe.pathEarth))};
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
@@ -467,26 +465,13 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   var gusts = 0.0;
   if (meadow > 0.01) {
     grassColor = turfColor(p, biome, in.wild, meadow, stripes);
-    var tufts = 0.0;
-    if (sward > 0.0) {
-      tufts = tuftsAt(up * PLANET_RADIUS, metresPerPixel) * sward;
-      gusts = gustsOver(p, metresPerPixel);
-    }
-    var silkShade = 0.0;
-    let seenSilk = 1.0 - smoothstep(${f(SILK_LAND.finest)}, ${f(SILK_LAND.coarsest)}, metresPerPixel);
-    if (seenSilk > 0.0) {
-      silkShade = silkLie(up * PLANET_RADIUS + tf.wind * (tufts * ${f(FAR_SWARD.ragged)}), up, up).shade;
-    }
-    let bareTint = mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, silkShade), seenSilk);
-    grassColor *= mix(vec3f(bareTint), swardTint(tufts, mix(${f(FAR_SWARD.meanShade)}, silkShade, 1.0 - smoothstep(${f(FAR_SWARD.silkSeenUntil[0])}, ${f(FAR_SWARD.silkSeenUntil[1])}, metresPerPixel)), gusts), sward);
-    let seenThatch = 1.0 - smoothstep(${f(THATCH.finest)}, ${f(THATCH.coarsest)}, metresPerPixel);
-    if (seenThatch > 0.0) {
-      grassColor *= mix(1.0, thatchAt(up * PLANET_RADIUS), seenThatch);
-    }
+    let worn = turfWorn(p, up, tf.wind, metresPerPixel, sward);
+    grassColor *= worn.tint;
+    gusts = worn.gusts;
   }
   let wildness = wildShare(in.wild);
   let trodEarth = mix(EARTH * (0.8 + 0.4 * tone), (SAND * in.wild.x + SNOW * in.wild.y + rockColor * in.wild.z) / max(wildness, 1e-3), wildness / max(meadow, 1e-3));
-  grassColor = mix(trodEarth, grassColor, grassyFloor(grown)) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, sward);
+  grassColor = mix(trodEarth, grassColor, grassyFloor(grown)) * turfShade(sward);
   let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   var snowColor = SNOW;
   if (detailed && snow > 0.01) {

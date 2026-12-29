@@ -2,6 +2,7 @@
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
+import { growAhead } from '../src/engine/gpu/scattered-pass.ts';
 import { createGrassPass } from '../src/engine/gpu/grass-pass.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
@@ -287,9 +288,8 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   const encoder = device.createCommandEncoder();
   hangCanopy(set, encoder, walker, sun, isUnderCanopy);
   secondsShown += GRASS.refreshSeconds * 2;
-  plants.forEach(({ pass }) => pass.scatter(encoder, camera, walker, secondsShown));
   const choosing = encoder.beginComputePass();
-  plants.forEach(({ pass }) => pass.look(choosing, camera, walker));
+  growAhead(choosing, plants.map(({ pass }) => pass), { camera, centre: walker, seconds: secondsShown });
   choosing.end();
   const baring = encoder.beginRenderPass(target('clear'));
   terrain.draw(baring, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));

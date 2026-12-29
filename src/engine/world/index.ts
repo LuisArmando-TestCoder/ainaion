@@ -114,6 +114,7 @@ export * from './petal.ts';
 export * from './ripple-params.ts';
 export * from './sanctuary-paint.ts';
 export * from './sanctuary-maze.ts';
+export * from './sanctuary-paving.ts';
 export * from './sanctuary-plan.ts';
 export * from './turns.ts';
 export * from './sanctuary-site.ts';

@@ -14,12 +14,12 @@ const varied = ([r, g, b]: Paint, dice: Dice, by = 0.3): Paint => {
 const each = (count: number, make: (index: number) => void): void => Array.from({ length: Math.round(count) }, (_, index) => index).forEach(make);
 
 export const PAINTS = {
-  fern: [0.098, 0.13, 0.024], shadeFern: [0.056, 0.09, 0.027], cover: [0.092, 0.114, 0.02], grass: [0.155, 0.172, 0.03],
+  fern: [0.098, 0.13, 0.024], shadeFern: [0.056, 0.09, 0.027], cover: [0.092, 0.114, 0.02], stalk: [0.155, 0.172, 0.03],
   reed: [0.092, 0.132, 0.036], cattail: [0.13, 0.062, 0.022], broad: [0.066, 0.1, 0.027], moss: [0.142, 0.138, 0.014], ivy: [0.068, 0.086, 0.02], lupin: [0.3, 0.17, 0.52], rose: [0.55, 0.15, 0.24],
   red: [0.5, 0.035, 0.035], white: [0.78, 0.71, 0.6], yellow: [0.85, 0.52, 0.02], heart: [0.04, 0.02, 0.01], amber: [0.5, 0.2, 0.035], gold: [0.36, 0.26, 0.03], litter: [0.17, 0.085, 0.03],
 } as const satisfies Record<string, Paint>;
 
-export type PlantName = 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'grass' | 'broadleaf' | 'cover' | 'reed' | 'bush' | 'amber';
+export type PlantName = 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf' | 'cover' | 'reed' | 'bush' | 'amber';
 export type Grow = (parts: Parts, at: Vec3, size: number, turn: number, dice: Dice) => void;
 
 function fern(paint: Paint): Grow {
@@ -75,7 +75,7 @@ const redbell: Grow = (parts, at, size, turn, dice) => {
 const trillium: Grow = (parts, at, size, turn, dice) => {
   const lean = way(turn, 4);
   const top = add(at, scale(lean, size * 0.8));
-  parts.leaf({ at, along: lean, normal: way(turn, 0), long: size * 0.82, wide: size * 0.045, paint: PAINTS.grass, shape: 'blade' });
+  parts.leaf({ at, along: lean, normal: way(turn, 0), long: size * 0.82, wide: size * 0.045, paint: PAINTS.stalk, shape: 'blade' });
   each(5, (index) => {
     const along = way(turn + index * GOLDEN, 0.3 + dice() * 0.3);
     parts.leaf({ at: add(at, scale(lean, size * 0.3)), along, normal: facing(along), long: size * 0.72, wide: size * 0.3, paint: varied(PAINTS.broad, dice), open: 0.6 });
@@ -102,11 +102,6 @@ const susan: Grow = (parts, at, size, turn, dice) => each(5, (stem) => {
     parts.leaf({ at: top, along, normal: lean, long: size * 0.21, wide: size * 0.075, paint: varied(PAINTS.yellow, dice, 0.2), shape: 'petal', sways: 0.5 });
     parts.leaf({ at: add(top, scale(lean, size * 0.025)), along, normal: lean, long: size * 0.055, wide: size * 0.05, paint: PAINTS.heart, shape: 'petal', sways: 0.5 });
   });
-});
-
-const grass: Grow = (parts, at, size, turn, dice) => each(16, (index) => {
-  const along = way(turn + index * GOLDEN, 1.6 + 3 * dice());
-  parts.leaf({ at: add(at, [Math.cos(index * GOLDEN) * size * 0.12 * dice(), 0, Math.sin(index * GOLDEN) * size * 0.12 * dice()]), along, normal: facing(along), long: size * (0.6 + 0.5 * dice()), wide: size * 0.035, paint: varied(PAINTS.grass, dice), open: 0.75, sways: 0.8, shape: 'blade' });
 });
 
 const broadleaf: Grow = (parts, at, size, turn, dice) => each(9, (index) => {
@@ -156,6 +151,6 @@ function leafy(paint: Paint, count: number, tall: number, long: number): Grow {
 }
 
 export const GROW: Readonly<Record<PlantName, Grow>> = {
-  fern: fern(PAINTS.fern), shadeFern: fern(PAINTS.shadeFern), lupin: spire(PAINTS.lupin), rosy: spire(PAINTS.rose), redbell, trillium, susan, grass, broadleaf, cover, reed,
+  fern: fern(PAINTS.fern), shadeFern: fern(PAINTS.shadeFern), lupin: spire(PAINTS.lupin), rosy: spire(PAINTS.rose), redbell, trillium, susan, broadleaf, cover, reed,
   bush: leafy(PAINTS.ivy, 420, 0.7, 0.13), amber: leafy(PAINTS.amber, 900, 1.15, 0.17),
 };

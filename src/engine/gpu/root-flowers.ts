@@ -1,4 +1,4 @@
-/** @central Draws the little flowers of a lawn of the rift or of its caves, from the very tufts that are bound for its grass: a plot near the eyes in full bloom, one farther off with plain petals, and the rest as blots of colour, by the stages of WILDFLOWER_STAGES. */
+/** @central Draws the little flowers of a lawn of the rift or of its caves, from the very sods its grass is sown on: a plot near the eyes in full bloom, one farther off with plain petals, and the rest as blots of colour, by the stages of WILDFLOWER_STAGES. */
 import { FLOWER_VERTEX_FLOATS } from '../mesh/flower-mesh.ts';
 import { WILDFLOWER_MESHES } from '../mesh/wildflower-mesh.ts';
 import { ROOT_FLOWERS } from '../world/root-flowers.ts';

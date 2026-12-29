@@ -7,7 +7,8 @@ import { blockWithPlants, type CaveCreature, type CavePlant, CAVE_WILD, CREATURE
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
-import { type CaveMeadow, sowMeadow } from './cave-meadow.ts';
+import type { LaidSods } from '../strewn/sods.ts';
+import { sowMeadow } from './cave-meadow.ts';
 import { crystalsOnWalls } from './cave-crystals.ts';
 import { type CrystalField, crystalField } from '../crystal/crystal-field.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
@@ -67,7 +68,7 @@ export interface CaveLoad {
   readonly floor: CaveFloor;
   readonly rock: RockSkin;
   readonly rift: RockSkin;
-  readonly meadow: CaveMeadow;
+  readonly meadow: LaidSods;
   readonly plants: LifeRows;
   readonly crystals: CrystalField;
   readonly creatures: LifeRows;
@@ -191,4 +192,4 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
 }
 
 export const buffersOf = ({ floor, rock, rift, meadow, plants, crystals, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
-  [crystals.rows.buffer, meadow.tufts.buffer, floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];
+  [crystals.rows.buffer, meadow.rows, floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];

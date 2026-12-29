@@ -4,7 +4,7 @@ import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { looseEdges, ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
-import { type Lawn, ROOT_TUFT_FLOATS, ROOT_TUFTS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { type Lawn, lawnSods, ROOT_LAWN } from '../src/engine/mesh/roots/root-lawn.ts';
 import { PLATEAU, VOLUNA_CLOUDS } from '../src/engine/world/planets/voluna.ts';
 import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
@@ -206,11 +206,10 @@ test('neither the stone nor its grass goes on past the land of the roots, and th
   const { corners, triangles } = solid;
   const farthest = triangles.reduce((most, corner) => Math.min(most, metresInside(corners[corner * 3]!, corners[corner * 3 + 2]!)), 0);
   assert.ok(farthest > -ROOT_MESH.farVoxel * 1.5, `the stone reaches ${-farthest} m past the rim`);
-  const lawn = { corners: Float32Array.from([460, 167, 0, 540, 167, 0, 460, 167, 80, 540, 167, 80]), triangles: Uint32Array.from([0, 2, 1, 1, 2, 3]), levelAt: () => 1, clue: [0, 0, 0] as const, grassUntil: Infinity };
-  const sown = sowTile(lawn, { first: 0, count: 6 });
-  const insides = Array.from({ length: sown.length / ROOT_TUFT_FLOATS }, (_, tuft) => metresInside(sown[tuft * ROOT_TUFT_FLOATS]!, sown[tuft * ROOT_TUFT_FLOATS + 2]!));
-  const between = (from: number, to: number): number => insides.filter((metres) => metres >= from && metres < to).length;
-  assert.ok(Math.min(...insides) > PLATEAU.opensWithin.least);
+  const lawn = { corners: Float32Array.from([460, 167, 0, 540, 167, 0, 460, 167, 80, 540, 167, 80]), triangles: Uint32Array.from([0, 2, 1, 1, 2, 3]), levelAt: () => 1, clue: [0, 0, 0] as const, openAt: () => 1, pass: [0, 1e4, 0] as const, grassUntil: Infinity };
+  const sown = lawnSods(lawn, { first: 0, count: 6 }).map(({ at, grows }) => ({ metres: metresInside(at[0], at[2]), grows }));
+  const between = (from: number, to: number): number => sown.filter(({ metres }) => metres >= from && metres < to).reduce((sum, { grows }) => sum + grows, 0);
+  assert.ok(Math.min(...sown.map(({ metres }) => metres)) > PLATEAU.opensWithin.least);
   assert.ok(between(20, 23) < between(23, 26) / 2 && between(23, 26) < between(40, 43) / 1.2);
 });
 
@@ -224,13 +223,13 @@ test('in the land of roots the blades stand in the stone that is drawn, however 
     else tiles.set(key, [at]);
   }
   const levelAt = (corner: number): number => normals[corner * 3 + 1]!;
-  const lawnOver = (own: readonly number[]): Lawn => ({ corners, triangles: Uint32Array.from(own.flatMap((at) => [...triangles.subarray(at, at + 3)])), levelAt, clue: [0, 1e4, 0], grassUntil: Infinity });
-  const isGrassy = (own: readonly number[]): boolean => own.filter((at) => levelAt(triangles[at]!) > ROOT_TUFTS.levelFrom).length > 300;
+  const lawnOver = (own: readonly number[]): Lawn => ({ corners, triangles: Uint32Array.from(own.flatMap((at) => [...triangles.subarray(at, at + 3)])), levelAt, openAt: () => 1, clue: [0, 1e4, 0], pass: [0, 1e4, 0], grassUntil: Infinity });
+  const isGrassy = (own: readonly number[]): boolean => own.filter((at) => levelAt(triangles[at]!) > ROOT_LAWN.levelFrom).length > 300;
   const grassy = [...tiles.values()].filter(isGrassy);
   const every = Math.ceil(grassy.length / JUDGED.tiles);
   const shares = grassy.filter((_, index) => index % every === 0).map(lawnOver).flatMap((lawn) => {
-    const tufts = sowTile(lawn, { first: 0, count: lawn.triangles.length });
-    return tufts.length > 100 * ROOT_TUFT_FLOATS ? [hoveringShare(tufts, trianglesOf(corners, 3, lawn.triangles))] : [];
+    const sods = lawnSods(lawn, { first: 0, count: lawn.triangles.length });
+    return sods.length > 100 ? [hoveringShare(sods, trianglesOf(corners, 3, lawn.triangles))] : [];
   });
   assert.ok(shares.length > JUDGED.tiles / 3, `${shares.length} tiles with grass`);
   console.log(shares.map((s) => (s * 100).toFixed(2)).join(' '));

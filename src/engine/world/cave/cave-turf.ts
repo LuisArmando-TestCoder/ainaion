@@ -2,9 +2,9 @@
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { CaveShape } from './cave-shape.ts';
 
-export const CAVE_MEADOW = { perSquare: 13, levelFrom: 0.42, thinsFrom: 0.12, goneAt: 0.72, closes: 4, shortest: 0.3, troddenUntil: 8, seed: 47, shades: 63 } as const;
+export const CAVE_MEADOW = { levelFrom: 0.42, thinsFrom: 0.12, goneAt: 0.72, closes: 4, shortest: 0.3, troddenUntil: 8, shades: 63 } as const;
 
-export function turfAt(shape: CaveShape, x: number, z: number): number {
+export function turfAt(shape: Pick<CaveShape, 'column'>, x: number, z: number): number {
   const column = shape.column(x, z);
   return column?.square === 0 ? 1 - smoothstep(CAVE_MEADOW.thinsFrom, CAVE_MEADOW.goneAt, column.depth) : 0;
 }

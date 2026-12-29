@@ -28,7 +28,6 @@ export const FLORA = {
 
 export const UNDERGROWTH = {
   ...FLORA,
-  grass: { room: low(0.03, 0.09, 0.5), suits: [], sizes: [0.35, 0.85], perSquare: 16, likes: [awayFrom('toTrail', 0.6, 1.3), likes('light', 0.8, 0.5), inDrifts(3, 0.5, 28)] },
   cover: { room: low(0.02, 0.09, 0.12), suits: [], sizes: [0.24, 0.5], perSquare: 34, likes: [awayFrom('toTrail', 0.35, 1.1)] },
 } as const satisfies Record<string, Species>;
 

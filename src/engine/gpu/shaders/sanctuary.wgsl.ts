@@ -9,6 +9,9 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { POURED_WATER, POURED_WATER_WGSL } from './poured-water.wgsl.ts';
 import { sanctuaryFrameWgsl } from './sanctuary-frame.wgsl.ts';
+import { turfOf } from '../../world/turf-plan.ts';
+import { COURT_BOUNCE } from './lawn-light.wgsl.ts';
+import { turfGroundWgsl } from './turf-ground.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const SANCTUARY_LIFE = {
@@ -79,6 +82,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${POURED_WATER_WGSL}
+${turfGroundWgsl(turfOf(plan))}
 
 ${sanctuaryFrameWgsl(plan)}
 const RUST = ${rgb(STONE_PAINT.rust)};
@@ -94,6 +98,7 @@ const SHOOT = ${stuff('shoot')};
 const SPROUT = ${stuff('sprout')};
 const EMBER = ${stuff('ember')};
 const PETAL = ${stuff('petal')};
+const TURF = ${stuff('turf')};
 const EMBER_LIGHT = ${rgb(SANCTUARY_LOOK.emberLight)};
 
 struct StrokeIn {
@@ -402,6 +407,7 @@ fn fallingWater(in: StrokeOut) -> vec3f {
 
 @fragment
 fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
+  let metresPerPixel = length(fwidth(in.world));
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -435,6 +441,11 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(water * (sunLightAt(in.world, sun, frame.sun.w) * 0.55 + skyAmbient(up, sun) * 1.2), 1.0);
   }
   let n = normalize(in.normal);
+  if (in.stuff == TURF) {
+    let turf = turfGround(in.world, distance(in.world, frame.camera.xyz), metresPerPixel);
+    let thrownBack = skyFacing(n, normalize(in.world), frame.sun.xyz) * ${f(COURT_BOUNCE - 1)};
+    return vec4f(litSurface(in.world, n, turf, 1.0) + turf * thrownBack, 1.0);
+  }
   if (in.stuff == BARK || in.stuff == SHOOT) {
     let grain = 0.5 + 0.5 * gradientNoise3(in.local * vec3f(5.0, 1.3, 5.0), 65u);
     let torn = 0.5 + 0.5 * gradientNoise3(in.local * 2.2, 66u);

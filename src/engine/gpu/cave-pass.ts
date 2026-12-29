@@ -36,10 +36,11 @@ import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-
 import { CAVE_AIR, CAVE_AIR_WGSL, MOST_DROPS } from './shaders/cave-air.wgsl.ts';
 import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
-import { CAVE_ROCK_WGSL } from './shaders/cave-rock.wgsl.ts';
+import { caveRockWgsl } from './shaders/cave-rock.wgsl.ts';
 import { GALLERY_WGSL } from './shaders/gallery.wgsl.ts';
 import { createScriptDrawer } from './script-drawer.ts';
 import type { FrameView } from './view.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const CAVES_SEEN = { rock: 126, plants: 42, crowds: 100, coarseFrom: 12, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90 } as const;
@@ -48,6 +49,7 @@ export interface CavePass {
   readonly fill: (load: CaveLoad) => void;
   readonly isFilled: () => boolean;
   readonly look: (view: FrameView, seen: CaveSeen) => void;
+  readonly grow: (encoder: GPUCommandEncoder, view: FrameView, seen: CaveSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, view: FrameView, seen: CaveSeen) => number;
   readonly drawCrystals: (encoder: GPUCommandEncoder, scene: SceneTargets, region: ScreenRegion | undefined) => number;
   readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
@@ -94,7 +96,7 @@ function cellsOf(plan: GalleryPlan): Uint32Array<ArrayBuffer> {
   return cells;
 }
 
-export function createCavePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, cave: CaveView, works: readonly GalleryWork[], shelf: BookShelf, seed: number): CavePass {
+export function createCavePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, cave: CaveView, works: readonly GalleryWork[], shelf: BookShelf, seed: number, onBeyond: WorldResources, beyond: PlanetPlan): CavePass {
   const label = 'caves';
   const { space, gallery } = cave;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -114,7 +116,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const mirrorCave = uniform(CAVE_FRAME.floats * 4, 'mirrored cave frame');
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('gallery', [...gallery, 0]);
-  const meadow = createCaveMeadowPass(device, world, space);
+  const meadow = createCaveMeadowPass(device, onBeyond, beyond, space);
 
   const repeating = gritSampler(device);
   const smooth = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear' });
@@ -147,7 +149,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  const [rockModule, growthModule, galleryModule, airModule] = [['cave rock', CAVE_ROCK_WGSL], ['cave growth', CAVE_GROWTH_WGSL], ['gallery', GALLERY_WGSL], ['cave air', CAVE_AIR_WGSL]].map(([name, code]) => shaderOf(device, { label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [rockModule, growthModule, galleryModule, airModule] = [['cave rock', caveRockWgsl(beyond)], ['cave growth', CAVE_GROWTH_WGSL], ['gallery', GALLERY_WGSL], ['cave air', CAVE_AIR_WGSL]].map(([name, code]) => shaderOf(device, { label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const solid = (name: string, module: GPUShaderModule, entries: readonly [string, string], layouts: readonly GPUBindGroupLayout[], buffer: GPUVertexBufferLayout): Late<GPURenderPipeline> => renderPipeline(device, {
     label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [...layouts] }),
@@ -341,6 +343,12 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
       if (skin && view.caveMedusas) device.queue.writeBuffer(skin.medusas, 0, view.caveMedusas as Float32Array<ArrayBuffer>);
     },
+    grow: (encoder, view, seen) => {
+      if (!seesCaves(seen)) return;
+      const sowing = encoder.beginComputePass({ label: 'sowing in the caves' });
+      meadow.grow(sowing, view);
+      sowing.end();
+    },
     drawSolids: (pass, view, seen) => {
       if (!skin) return 0;
       let triangles = 0;
@@ -363,7 +371,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         pass.drawIndexed(count, 1, first, baseVertex);
         triangles += count / 3;
       }
-      triangles += meadow.draw(pass, seen.eye, (centre, radius, within) => isShown(seen, centre, radius, within));
+      triangles += meadow.draw(pass, view, seen.eye, (centre, radius, within) => isShown(seen, centre, radius, within));
       pass.setBindGroup(0, caveGroup);
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);

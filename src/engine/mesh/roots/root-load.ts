@@ -33,7 +33,7 @@ import { caveBoulders, strewCavesPatiently } from './cave-strewn.ts';
 import { caveSight, type Sight } from './cave-sight.ts';
 import { skinYields } from './skin-yields.ts';
 import { cutWindows } from './wall-windows.ts';
-import { type Lawn, lawnUnder } from './root-tufts.ts';
+import { type LawnGround, lawnUnder } from './root-lawn.ts';
 import { growStrandsPatiently, type Strands, type StrandTile } from './root-strands.ts';
 
 export const ROOT_LOAD = { tile: 24, run: 8, level: { up: 0.85, bends: 0.95 }, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
@@ -135,7 +135,7 @@ function isLevelIn(faces: readonly Spot[]): boolean {
   return middle[1] > up && faces.every((face) => dot(normalize(face), middle) > bends);
 }
 
-function settledUnderLawns(vertices: ArrayBuffer, lawn: Lawn, tiles: readonly RootTile[]): RootTile[] {
+function settledUnderLawns(vertices: ArrayBuffer, lawn: LawnGround, tiles: readonly RootTile[]): RootTile[] {
   const { triangles } = lawn;
   const shares = new Uint8Array(vertices);
   const yieldPlace = (corner: number): number => corner * ROOT_VERTEX_BYTES + YIELDS_AT;
@@ -218,7 +218,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const windows = cutWindows(hewn);
   const dress = { sightOf: caveSight(shape.stone), yieldsAt: skinYields(shape.plan, windows) };
   const vertices = yield* dressedPatiently(shape, solid, { ...dress, wrought: [grownUntil, grassUntil] });
-  const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, clue: clueOnRoot(shape.plan).at, grassUntil };
+  const green: LawnGround = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, clue: clueOnRoot(shape.plan).at, grassUntil };
   const { sorted, tiles: cut } = tiled(solid, (at) => lawnUnder(green, at), (corner) => corner < grownUntil || corner >= grassUntil);
   const tiles = settledUnderLawns(vertices, { ...green, triangles: sorted }, cut);
   yield;

@@ -100,7 +100,7 @@ function growSoftGrass(parts: Parts, dice: Dice): void {
     const [angle, lean] = [own + (dice() - 0.5) * 3, 0.15 + 0.5 * dice() ** 2];
     const up = normalize([coastHeight(x - 0.5, z) - coastHeight(x + 0.5, z), 1, coastHeight(x, z - 0.5) - coastHeight(x, z + 0.5)]);
     const facing: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
-    const paint = mix(toned(PAINTS.grass, 0.8 + 0.5 * tone), toned(groundPaint([x, 0, z]), 1.4), SOFT.ground);
+    const paint = mix(toned(PAINTS.stalk, 0.8 + 0.5 * tone), toned(groundPaint([x, 0, z]), 1.4), SOFT.ground);
     parts.leaf({ at: over([x, z], -0.02), along: normalize([facing[0] * lean, 1, facing[2] * lean]), normal: normalize(mix(facing, up, SOFT.light)), long: tall * (0.45 + 0.9 * dice() * (0.5 + tone)), wide: blades.width * (0.8 + far / 13), paint, shape: 'blade', open: 0.8, sways: 0.6 });
   }));
 }
@@ -109,7 +109,7 @@ function growBloom(parts: Parts, at: Vec3, size: number, away: number, dice: Dic
   const paint = toned(picked(BLOOMS, 0.5 + 0.9 * gradientNoise3(at[0] / 9, 0.5, at[2] / 9, 61) + 0.4 * (dice() - 0.5)), 0.8 + 0.4 * dice());
   const [tall, petals, wide] = [0.55 * size, away < 22 ? 8 : 4, away < 22 ? 0.055 : 0.1];
   const head = add(at, [0.08 * (dice() - 0.5), tall, 0.08 * (dice() - 0.5)]);
-  if (away < 22) parts.leaf({ at, along: normalize(add(head, toned(at, -1))), normal: [1, 0, 0], long: tall, wide: 0.012, paint: PAINTS.grass, shape: 'blade', sways: 0.5 });
+  if (away < 22) parts.leaf({ at, along: normalize(add(head, toned(at, -1))), normal: [1, 0, 0], long: tall, wide: 0.012, paint: PAINTS.stalk, shape: 'blade', sways: 0.5 });
   const turn = dice() * 6.283;
   Array.from({ length: petals }, (_, petal) => {
     const angle = turn + (petal / petals) * 6.283;
