@@ -293,6 +293,10 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Eight chapters of the book were written by Claude and stood among O's own.** O wants only O's writing there. Never add a chapter to the book or a page to the world with words of your own; ask O for the text. Check: `the book holds the chapters O wrote and no others` in `tests/book-pages.test.ts`.
 - **The arms of a jump went up at one speed, and O saw it.** Every stage had its own soft curve, but the push lasts 0.13 seconds, so the arms crossed 90 degrees at 900 degrees a second and stopped dead, and the landing began a curve of its own. A soft curve squeezed into a short stage still looks straight. Let a limb follow what each stage wants through one critically damped motion that runs on across the stages (`ledArms` in `src/engine/anim/leaping.ts`, paces in `LEAPING.armsLed`). Check: `the arms are raised softly` and `the arms come to rest softly` in `tests/leaping.test.ts` limit the speed of the drawn arm.
 
+## The classroom
+
+- **The throw button did nothing.** From the second question on, `Jectar` needed a number, and with an empty box, or with `18 m/s` written in it, it only tinted the border and threw nothing. A button never stays silent: a throw starts with a first try in its box (`firstTry`, which the types demand of every thrown question), a unit behind the number is read past, and a box without a number is told in words (`NEEDS_NUMBER`). Check: `the button of a throw throws before anything is written` in `tests/classroom.test.ts`.
+
 ## The telescope and its flying lens
 
 - **The flying lens asked for its neighbours after a loop that points leave at different steps.** `fwidth` stood behind a `break`, which browsers refuse, though the offline validator `naga` had called the shader valid. Read whatever needs its neighbours at the top of the function, and never take `naga` alone as proof that a browser will accept a shader. Check: `tests/neighbours-first.test.ts`.

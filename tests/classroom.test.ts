@@ -104,6 +104,17 @@ test('the pull measured by the learner is enough for the circle too', () => {
   assert.ok(verdictOf('circle', one(Math.sqrt(one(facts.gravity) * none(facts.handRadius)))).isRight);
 });
 
+test('the button of a throw throws before anything is written', () => {
+  for (const question of QUESTIONS.filter(({ kind }) => kind === 'thrown')) {
+    assert.ok(question.kind === 'thrown');
+    const written = numberFrom(String(question.firstTry));
+    assert.ok(written !== undefined, question.id);
+    const { stone, verdict } = flownWith(question.id, written);
+    assert.ok(stone.flight.places.length > 2, question.id);
+    assert.equal(verdict.isRight, false, `${question.id} gives its answer away`);
+  }
+});
+
 test('wrong answers are told apart', () => {
   const said = (id: string, answer: number): string => {
     const { isRight, says } = verdictOf(id, answer);
@@ -181,7 +192,9 @@ test('a lesson draws the stone, what is behind it and the throws before, and not
 test('numbers are read with a point or a comma, and nothing else passes for one', () => {
   assert.equal(numberFrom(' 7,85 '), 7.85);
   assert.equal(numberFrom('61.1'), 61.1);
-  for (const written of ['', '  ', 'fast', '-3', '0', '1e999']) assert.equal(numberFrom(written), undefined);
+  assert.equal(numberFrom('18,5 m/s'), 18.5);
+  assert.equal(numberFrom('7.85m/s²'), 7.85);
+  for (const written of ['', '  ', 'fast', '-3', '0', '1e999', '1.2.3', 'm/s']) assert.equal(numberFrom(written), undefined);
 });
 
 test('what was answered is kept, and a browser that refuses does no harm', () => {

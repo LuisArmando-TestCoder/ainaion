@@ -1,7 +1,7 @@
-/** @central The first lesson, on introductory mechanics: five questions about one stone, thrown harder each time from the same edge. The learner's answer is the throw, so the world itself shows whether it was right. A question holds its words, how an answer becomes a throw, and what is said about how the throw ended. Every number in it comes from `Facts`, measured where the learner stands. */
+/** @central The first lesson, on introductory mechanics: five questions about one stone, thrown harder each time from the same edge. The learner's answer is the throw, so the world itself shows whether it was right. The box of a throw already holds a first try, so its button always throws. A question holds its words, how an answer becomes a throw, and what is said about how the throw ended. Every number in it comes from `Facts`, measured where the learner stands. */
 import type { StoneFlight } from '../../engine/physics/index.ts';
 
-export const FIRST_LESSON = { upSpeed: 12, measured: 0.05, predicted: 0.03, hits: 1.5, round: 0.02, justEnough: 0.99, spare: 1.05 } as const;
+export const FIRST_LESSON = { upSpeed: 12, measured: 0.05, predicted: 0.03, hits: 1.5, firstSpeed: 12, firstSeconds: 12, round: 0.02, justEnough: 0.99, spare: 1.05 } as const;
 
 export interface Facts {
   readonly handRadius: number;
@@ -48,6 +48,7 @@ export interface MeasuredQuestion extends Asked {
 export interface ThrownQuestion extends Asked {
   readonly kind: 'thrown';
   readonly aimsAtLight: boolean;
+  readonly firstTry: number;
   readonly throws: (answer: number, facts: Facts) => Throw;
   readonly judge: (answer: number, facts: Facts, landed: Landed) => Verdict;
 }
@@ -96,6 +97,7 @@ export const QUESTIONS: readonly Question[] = [
     idea: 'Cader e volar avante non se disturba mutualmente. Primo trova quante tempore un petra require pro cader de tu mano al solo. Postea trova le velocitate que coperi le distantia in iste tempore.',
     formula: 't = √(2h / g),  v = d / t',
     aimsAtLight: true,
+    firstTry: L.firstSpeed,
     throws: level,
     judge: (_, { away }, { flight, metresAlong }) => {
       if (flight.end !== 'lands') return wrong('Illo ha volate super le lumine e nunquam ha descendite illac. Memora iste velocitate pro le sequente question.');
@@ -115,6 +117,7 @@ export const QUESTIONS: readonly Question[] = [
     idea: 'Pro percurrer un circulo de radio r con velocitate v, alique debe attraher con v² / r verso le centro. Hic le sol attraction es le gravitate, dunque le duo debe esser equal.',
     formula: 'v² / r = g',
     aimsAtLight: false,
+    firstTry: L.firstSpeed,
     throws: level,
     judge: (answer, { circleSpeed, handRadius }, { flight, metresAlong }) => {
       if (flight.end === 'lands') return wrong(`Illo ha cadite al solo post ${metresOf(metresAlong)}. Le solo non se ha curvate satis rapidemente. Jecta plus forte.`);
@@ -133,6 +136,7 @@ export const QUESTIONS: readonly Question[] = [
     idea: 'In un circulo le velocitate nunquam cambia. Trova quanto longe es le torno, e divide lo per le velocitate.',
     formula: 't = 2πr / v',
     aimsAtLight: false,
+    firstTry: L.firstSeconds,
     throws: (_, { circleSpeed }) => level(circleSpeed),
     judge: (answer, { circleSeconds }) => {
       if (isNear(answer, circleSeconds, L.predicted)) return right(`Illo ha durate ${circleSeconds.toFixed(1)} secundas, e tu lo ha sapite ante le petra.`);
@@ -149,6 +153,7 @@ export const QUESTIONS: readonly Question[] = [
     idea: 'Le petra paga le altitude con su energia de movimento. Pro escappar del attraction de tote le mundo, cata kilogramma debe pagar g vices r.',
     formula: '½v² = g r',
     aimsAtLight: false,
+    firstTry: L.firstSpeed,
     throws: level,
     judge: (answer, { escapeSpeed, circleSpeed, handRadius }, { flight, metresAlong }) => {
       if (answer >= escapeSpeed * L.justEnough && answer <= escapeSpeed * L.spare) return right(`Isto es le velocitate de escappamento, ${escapeSpeed.toFixed(1)} m/s. Illo es √2 vices le velocitate del circulo, in iste mundo e in omne altere.`);
@@ -158,5 +163,7 @@ export const QUESTIONS: readonly Question[] = [
     },
   },
 ];
+
+export const NEEDS_NUMBER = wrong('Scribe primo un numero in le quadro, per exemplo 12.');
 
 export const LESSON_ENDS = 'Isto esseva le prime lection. Ora resolve le problemas de movimento, energia e gravitation in University Physics.';

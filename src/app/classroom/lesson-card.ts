@@ -10,6 +10,7 @@ export interface CardShown {
   readonly formula: string;
   readonly shows: 'both' | 'answer';
   readonly answers: string;
+  readonly firstTry: number | undefined;
   readonly answered: readonly boolean[];
 }
 
@@ -22,7 +23,7 @@ export interface CardNow {
 }
 
 export interface CardHands {
-  readonly answer: (value: number) => void;
+  readonly answer: (value: number | undefined) => void;
   readonly show: () => void;
   readonly goTo: (index: number) => void;
   readonly goOn: () => void;
@@ -36,9 +37,11 @@ export interface LessonCard {
   readonly pushesAside: () => number;
 }
 
+const NUMBER_AND_UNIT = /^(\d*[.,]?\d+)\s*[^\d\s]*$/;
+
 export const numberFrom = (written: string): number | undefined => {
-  const value = Number(written.trim().replace(',', '.'));
-  return written.trim() !== '' && Number.isFinite(value) && value > 0 ? value : undefined;
+  const value = Number(NUMBER_AND_UNIT.exec(written.trim())?.[1]?.replace(',', '.'));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
 };
 
 export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: AbortSignal): LessonCard {
@@ -74,8 +77,8 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
     event.preventDefault();
     const value = numberFrom(written.value);
     written.setAttribute('aria-invalid', String(value === undefined));
-    if (value === undefined) return;
-    written.blur();
+    if (value === undefined) written.focus();
+    else written.blur();
     showIdea(false);
     hands.answer(value);
   }, { signal });
@@ -89,7 +92,7 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
     open: (isOpen) => {
       card.hidden = !isOpen;
     },
-    ask: ({ number, title, asks, label, unit, idea: thought, formula, shows, answers, answered }) => {
+    ask: ({ number, title, asks, label, unit, idea: thought, formula, shows, answers, firstTry, answered }) => {
       Object.entries({ title, asks, label, unit, idea: thought, formula, answer: answers }).forEach(([name, words]) => write(name, words));
       steps.forEach((step, index) => {
         step.toggleAttribute('data-done', answered[index] === true);
@@ -98,7 +101,7 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
       });
       write('on', number + 1 === steps.length ? 'Finir' : 'Sequente');
       part('[data-show]').hidden = shows !== 'both';
-      written.value = '';
+      written.value = firstTry === undefined ? '' : String(firstTry);
       written.setAttribute('aria-invalid', 'false');
       showIdea(false);
     },

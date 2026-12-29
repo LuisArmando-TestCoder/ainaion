@@ -3,7 +3,7 @@ import type { CameraPose } from '../../engine/camera/index.ts';
 import type { TracesShown } from '../../engine/gpu/index.ts';
 import { distanceBetween, type Vec3 } from '../../engine/math/index.ts';
 import type { StoneFlight, StoneLand } from '../../engine/physics/index.ts';
-import { LESSON_ENDS, lengthOfTime, type Question, QUESTIONS, type Throw, type Verdict } from './first-lesson.ts';
+import { LESSON_ENDS, lengthOfTime, NEEDS_NUMBER, type Question, QUESTIONS, type Throw, type Verdict } from './first-lesson.ts';
 import { bindLessonCard, type CardNow } from './lesson-card.ts';
 import type { LessonKeep } from './lesson-keep.ts';
 import type { LessonPlace } from './lesson-place.ts';
@@ -54,8 +54,10 @@ export function createClassroom({ page, place, land, keep, standThere, being, no
   const ask = (index: number): void => {
     if (!place) return;
     [number, told, checked, past] = [index, undefined, undefined, []];
-    const { title, asks, label, unit, idea, formula, kind } = question();
-    card.ask({ number, title, asks: asks(place.facts), label, unit, idea, formula, shows: kind === 'measured' ? 'both' : 'answer', answers: kind === 'measured' ? 'Verificar' : 'Jectar', answered: QUESTIONS.map(({ id }) => answered.has(id)) });
+    const asked = question();
+    const { title, asks, label, unit, idea, formula } = asked;
+    const wording = asked.kind === 'measured' ? { shows: 'both', answers: 'Verificar', firstTry: undefined } as const : { shows: 'answer', answers: 'Jectar', firstTry: asked.firstTry } as const;
+    card.ask({ number, title, asks: asks(place.facts), label, unit, idea, formula, ...wording, answered: QUESTIONS.map(({ id }) => answered.has(id)) });
     card.tell(QUIET_CARD);
   };
   const throwIt = (how: Throw, judge?: (stone: Thrown) => Verdict): void => {
@@ -72,8 +74,12 @@ export function createClassroom({ page, place, land, keep, standThere, being, no
     answered = new Set([...answered, id]);
     keep.write([...answered]);
   };
-  const answer = (value: number): void => {
+  const answer = (value: number | undefined): void => {
     if (!place) return;
+    if (value === undefined) {
+      checked = NEEDS_NUMBER;
+      return;
+    }
     const { facts } = place;
     const asked = question();
     if (asked.kind === 'measured') {
