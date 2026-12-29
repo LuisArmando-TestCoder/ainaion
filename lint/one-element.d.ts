@@ -1,6 +1,10 @@
 import type { Rule } from 'eslint';
 
+export type Body = 'rules' | 'steers' | 'gives way' | 'planned' | 'ground' | 'water' | 'air' | 'light' | 'surface' | 'picture';
+
 export interface ElementSystem {
+  readonly body: Body;
+  readonly sown?: string;
   readonly home: readonly string[];
   readonly apart: readonly string[];
   readonly shares?: string;

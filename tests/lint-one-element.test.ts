@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Linter } from 'eslint';
+import { BIOME_RULES } from '../src/engine/world/biome-rules.ts';
 import { DRAWS, ELEMENTS, elementsOf, oneElement, pieceOf } from '../lint/one-element.js';
 
 const STILL_APART = { ground: 1, carvedStone: 2, rocks: 2, trees: 8, grass: 2, flowers: 4, runningWater: 3, stillWater: 3, mist: 5, clouds: 1, sky: 1, lamps: 4, masonry: 3, timber: 1, rooms: 5, writing: 2 } as const;
@@ -26,6 +27,11 @@ test('every file that draws belongs to a type, and every file a type names still
 test('the files of a home that share one core all take it from there', () => {
   const missing = Object.values(ELEMENTS).flatMap(({ home, shares }) => (shares === undefined ? [] : home.filter((piece) => !readFileSync(`src/engine/gpu/shaders/${piece}.wgsl.ts`, 'utf8').includes(`\${${shares}}`))));
   assert.deepEqual(missing, []);
+});
+
+test('every type says why it collides with nothing, and one that says it is sown by rules has them', () => {
+  const ruled = Object.values(BIOME_RULES).flatMap(({ elements }) => Object.keys(elements));
+  assert.deepEqual(Object.entries(ELEMENTS).filter(([, { body, sown }]) => (body === 'rules') !== (sown !== undefined) || (sown !== undefined && !ruled.includes(sown))), []);
 });
 
 test('no file is both the home of a type and apart from it', () => {
