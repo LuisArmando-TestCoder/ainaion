@@ -195,6 +195,14 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
 };
 
+interface HollowLayers {
+  readonly look: (view: FrameView) => void;
+  readonly drawSolids: (pass: GPURenderPassEncoder, view: FrameView) => number;
+  readonly isInhabited?: boolean;
+  readonly drawWaters?: (overGround: () => GPURenderPassEncoder, view: FrameView) => number;
+  readonly drawGlass?: (pass: GPURenderPassEncoder, view: FrameView) => number;
+}
+
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
   const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
@@ -451,37 +459,34 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const hollow = (part: PassName, look: (view: FrameView) => void, drawSolids: (pass: GPURenderPassEncoder, view: FrameView) => number, isInhabited = true, drawWaters: (overGround: () => GPURenderPassEncoder, view: FrameView) => number = () => 0): Stage => (shot) => {
+  const hollow = (part: PassName, { look, drawSolids, isInhabited = true, drawWaters = () => 0, drawGlass = () => 0 }: HollowLayers): Stage => (shot) => {
     const { view, scene, region, runs, encoder } = shot;
     stopwatch.part(part);
     look(view);
-    const pass = encoder().beginRenderPass(cleared(scene));
+    let pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     cutHole(shot, pass);
-    const triangles = drawSolids(pass, view);
+    const solid = drawSolids(pass, view);
     if (runs('glider')) glider.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
     const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (isInhabited && runs('wendigo')) wendigo.draw(pass);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
-    const sum = triangles + giantTriangles;
-    if (view.mirror?.isMirrored) {
-      groundUnderWater.unmeasured(pass);
-      const mirrored = drawWaters(() => pass, view);
+    const openOverGround = (): GPURenderPassEncoder => {
+      if (view.mirror?.isMirrored) {
+        groundUnderWater.unmeasured(pass);
+        return pass;
+      }
       pass.end();
-      return { triangles: sum + mirrored };
-    }
-    pass.end();
-    let wet: GPURenderPassEncoder | undefined;
-    const overGround = (): GPURenderPassEncoder => {
-      if (wet) return wet;
-      wet = groundUnderWater.passOver(encoder(), scene);
-      confine(wet, region, scene.color);
-      return wet;
+      pass = groundUnderWater.passOver(encoder(), scene);
+      confine(pass, region, scene.color);
+      return pass;
     };
-    const waterTriangles = drawWaters(overGround, view);
-    wet?.end();
-    return { triangles: sum + waterTriangles };
+    let wet: GPURenderPassEncoder | undefined;
+    const waters = drawWaters(() => (wet ??= openOverGround()), view);
+    const glass = drawGlass(pass, view);
+    pass.end();
+    return { triangles: solid + giantTriangles + waters + glass };
   };
 
   const caveAir = (seen: CaveSeen): Stage => ({ view, scene, output, region, encoder }) => {
@@ -498,7 +503,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     land.drawCrystals(encoder(), scene, region);
     return {};
   };
-  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, crystals('caves', caves), onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
+  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', { look: (view) => caves.look(view, seen), drawSolids: (pass, view) => caves.drawSolids(pass, view, seen) }), traveller, crystals('caves', caves), onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
 
   const mist: Stage = ({ view, scene, output, region, runs, encoder }) => {
     stopwatch.part('root air');
@@ -530,10 +535,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (swaysWoods) beyondWoods.stir(reckoning);
       reckoning.end();
     }
-    return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
-      const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
+    const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
+    const drawSolids: HollowLayers['drawSolids'] = (pass, looking) => {
       const housed = chalet?.draw(pass, looking) ?? 0;
-      if (!outlook) return housed + (chalet?.drawGlass(pass, looking) ?? 0);
+      if (!outlook) return housed;
       if (outlook !== WHOLE_SCREEN) confine(pass, outlook, scene.color);
       const stone = roots.drawSolids(pass, seen, mirroredBy(looking));
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
@@ -542,8 +547,15 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       if (outlook !== WHOLE_SCREEN) confine(pass, region ?? WHOLE_SCREEN, scene.color);
-      return stone + grown + built + housed + land + (chalet?.drawGlass(pass, looking) ?? 0);
-    }, roots.isInhabited, (overGround, looking) => roots.drawWaters(overGround, seen, mirroredBy(looking)) + (showsLand && !mirrors ? beyondRivers.draw(overGround, looking) : 0))(shot);
+      return stone + grown + built + housed + land;
+    };
+    return hollow('stone roots', {
+      look: (looking) => roots.look(looking, seen),
+      drawSolids,
+      isInhabited: roots.isInhabited,
+      drawWaters: (overGround, looking) => (outlook ? roots.drawWaters(overGround, seen, mirroredBy(looking)) + (showsLand && !mirrors ? beyondRivers.draw(overGround, looking) : 0) : 0),
+      drawGlass: (pass, looking) => chalet?.drawGlass(pass, looking) ?? 0,
+    })(shot);
   };
   const overVoluna = (eye: Spot, view: FrameView): MirrorLevel => {
     const waters = [volunaMirror(eye), riftMirror(eye)];
