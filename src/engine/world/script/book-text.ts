@@ -1,4 +1,5 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTERS, then the story of the civilization before the world, and after it what the one who made the world tells of it. All of it is O's own writing. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title, and no two share one, so the sign is also the name of the chapter. All of them lie about the world as loose pages, and CHAPTER_SIGNS names them; the book that floats in the cave holds none until its pages are found. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTERS, then the story of the civilization before the world, then what an awakened cyborg says of itself, in AWAKENING_CHAPTERS, and after it what the one who made the world tells of it. All of it is O's own writing. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title, and no two share one, so the sign is also the name of the chapter. All of them lie about the world as loose pages, and CHAPTER_SIGNS names them; the book that floats in the cave holds none until its pages are found. */
+import { AWAKENING_CHAPTERS } from './awakening-text.ts';
 import { CIVILISATION_CHAPTERS } from './civilisation-text.ts';
 import { DIARY_CHAPTERS } from './diary-text.ts';
 
@@ -101,6 +102,6 @@ const PLACE_CHAPTER: Chapter = {
 
 export const PLACE_CHAPTERS: readonly Chapter[] = [PLACE_CHAPTER];
 
-export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, ...PLACE_CHAPTERS, ...CIVILISATION_CHAPTERS, ...DIARY_CHAPTERS];
+export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, ...PLACE_CHAPTERS, ...CIVILISATION_CHAPTERS, ...AWAKENING_CHAPTERS, ...DIARY_CHAPTERS];
 
 export const CHAPTER_SIGNS: readonly string[] = BOOK_CHAPTERS.map(({ opensWith }) => opensWith);

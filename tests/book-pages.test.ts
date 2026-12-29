@@ -130,7 +130,7 @@ test('a page without the book is only the sheet that was found, and nothing hold
 });
 
 test('the book holds the chapters O wrote and no others', () => {
-  assert.deepEqual([...CHAPTER_SIGNS].sort(), [...'aefghijkmnoqrsuxyz']);
+  assert.deepEqual([...CHAPTER_SIGNS].sort(), [...'abcefghijklmnopqrstuvwxyz']);
 });
 
 test('which chapters a book holds survives the row of numbers it travels in', () => {

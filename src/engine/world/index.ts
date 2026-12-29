@@ -206,6 +206,7 @@ export * from './cave/page-bend.ts';
 export * from './cave/page-net.ts';
 export * from './cave/shown-book.ts';
 export * from './script/book-text.ts';
+export * from './script/awakening-text.ts';
 export * from './script/diary-text.ts';
 export * from './roots/rift.ts';
 export * from './roots/gorge.ts';

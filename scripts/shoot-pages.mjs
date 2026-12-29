@@ -68,7 +68,7 @@ const gather = async (chapter, name) => {
 await pass(0.5);
 const { lying, waiting } = (await state()).pages;
 console.log('near', lying.length, 'far', waiting.length);
-expect(lying.length + waiting.length === 10, `${lying.length + waiting.length} pages have a place on the first planet, not 10`);
+expect(lying.length + waiting.length === 12, `${lying.length + waiting.length} pages have a place on the first planet, not 12`);
 
 await gather('y', 'garden');
 await press('KeyR', 2.8);

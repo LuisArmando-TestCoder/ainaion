@@ -9,7 +9,7 @@ import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';
 import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/ship-story.ts';
-import { BOOK_CHAPTERS, THOUGHT_CHAPTERS } from '../src/engine/world/index.ts';
+import { AWAKENING_CHAPTERS, BOOK_CHAPTERS, THOUGHT_CHAPTERS } from '../src/engine/world/index.ts';
 import { chemicalName, ELEMENTS } from '../src/engine/matter/index.ts';
 
 const known = new Set(readFileSync('tests/interlingua-words.txt', 'utf8').trim().split('\n'));
@@ -59,8 +59,8 @@ const SPOKEN: Readonly<Record<string, string>> = {
 for (const [place, text] of Object.entries(SPOKEN)) test(`${place}: every word is Interlingua`, () => assert.deepEqual(strangers(text), []));
 
 const FORGETS = /oblid|memoria|perdite le connexion|\bnon (?:\w+ )?(?:sape|rememora|cognosce|comprende)\b/i;
-test('the one who tells the book never says that he forgot or does not know', () => {
-  const told = BOOK_CHAPTERS.slice(THOUGHT_CHAPTERS.length).flatMap(({ title, paragraphs }) => [title, ...paragraphs]);
+test('the one who made the world never says that he forgot or does not know, though the awakened cyborg may', () => {
+  const told = BOOK_CHAPTERS.slice(THOUGHT_CHAPTERS.length).filter((chapter) => !AWAKENING_CHAPTERS.includes(chapter)).flatMap(({ title, paragraphs }) => [title, ...paragraphs]);
   assert.deepEqual(told.filter((text) => FORGETS.test(text)), []);
 });
 
