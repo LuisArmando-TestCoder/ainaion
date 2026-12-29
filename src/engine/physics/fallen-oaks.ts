@@ -1,9 +1,11 @@
 /** @central The fallen oaks as bodies. While the being is near, each one has weight: its two ends and its middle fall, drag over the ground and come to rest on whatever lies under them, a standing trunk stops it, and the stubs of its limbs keep it from rolling. It weighs tonnes, so nothing the being does moves it; it moves the being instead, out of its way and along with it. An oak that lies still, or that nobody is near, costs nothing. */
-import { add, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { turnToBasis } from '../math/quaternion.ts';
+import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { endsOf, logTopAt, type Lying, lyingBetween, nearestOnLog } from '../world/woodland/fallen-oak.ts';
+import { type Heavy, type HeavyThings, solidKilograms } from './heavy-things.ts';
 import type { WalkerState } from './walker.ts';
 
-export const OAK_BODY = { wakesWithin: 16, sleepsBeyond: 24, mostAwake: 4, grip: 0.45, touches: 0.02, bears: 0.15, air: 0.15, still: { speed: 0.05, seconds: 0.6 }, longest: 20, asksEvery: 2, substep: 1 / 90, being: { round: 0.28, tall: 1.7 }, pushes: 3.5, probe: 0.5 } as const;
+export const OAK_BODY = { wakesWithin: 16, sleepsBeyond: 24, mostAwake: 4, grip: 0.45, touches: 0.02, bears: 0.15, air: 0.15, still: { speed: 0.05, seconds: 0.6 }, longest: 20, asksEvery: 2, substep: 1 / 90, being: { round: 0.28, tall: 1.7 }, pushes: 3.5, probe: 0.5, perCubicMetre: 700 } as const;
 
 export interface OakGround {
   readonly groundAt: (up: Vec3) => number;
@@ -30,6 +32,7 @@ export interface FallenOaks {
   readonly topAt: (up: Vec3) => number;
   readonly kept: (walker: WalkerState) => WalkerState;
   readonly awake: () => number;
+  readonly heavies: HeavyThings;
 }
 
 export const atRest = (lying: Lying): OakMotion => ({ lying, speeds: [[0, 0, 0], [0, 0, 0]], shift: [0, 0, 0], stillFor: 0, awakeFor: 0 });
@@ -121,6 +124,19 @@ export function pushedByOak(walker: WalkerState, { lying, speeds, shift }: OakMo
   return { ...walker, position: scale(beside, walker.grounded ? groundAt(beside) : feet) };
 }
 
+export function heavyOak({ lying: { middle, along, half, girth }, speeds: [from, to] }: OakMotion): Heavy {
+  const right = normalize(cross(normalize(middle), along));
+  const box: Vec3 = [girth, girth, half];
+  return {
+    at: middle,
+    turn: turnToBasis(right, cross(along, right), along),
+    half: box,
+    velocity: scale(add(from, to), 0.5),
+    spin: scale(cross(along, sub(to, from)), 1 / (2 * half)),
+    kilograms: solidKilograms(box, OAK_BODY.perCubicMetre),
+  };
+}
+
 export function createFallenOaks<Oak extends object>(oaks: OaksLying<Oak>, ground: OakGround): FallenOaks {
   const moving = new Map<Oak, OakMotion>();
   const settled = new WeakSet<Oak>();
@@ -148,6 +164,7 @@ export function createFallenOaks<Oak extends object>(oaks: OaksLying<Oak>, groun
     },
     topAt: (up) => around.reduce((most, oak) => Math.max(most, logTopAt(oaks.lieOf(oak), up)), Number.NEGATIVE_INFINITY),
     kept: (walker) => [...moving.values()].reduce((pushed, oak) => pushedByOak(pushed, oak, ground.groundAt), walker),
+    heavies: () => [...moving.values()].map(heavyOak),
     awake: () => moving.size,
   };
 }

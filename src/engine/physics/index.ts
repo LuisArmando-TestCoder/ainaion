@@ -77,6 +77,8 @@ export * from './wendigo.ts';
 export * from './wind.ts';
 export * from './star-hunt.ts';
 export * from './stumbling.ts';
+export * from './heavy-things.ts';
+export * from './sprawling.ts';
 export * from './cloth-drape.ts';
 export * from './revelation.ts';
 export * from './loose-petal.ts';

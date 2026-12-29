@@ -7,6 +7,7 @@ import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
 import { type BoardMotion, shovedBoard, stepBoard } from './falling-board.ts';
+import { type HeavyThings, heavyOf, solidKilograms } from './heavy-things.ts';
 import { gravityOf, STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
 export const TIMBER_PLAY = {
@@ -31,6 +32,7 @@ export const TIMBER_PLAY = {
   shoves: { toe: 0.1, ankle: 0.09 },
   quietest: 0.7,
   loudest: 6,
+  perCubicMetre: 620,
 } as const;
 
 export const BRIDGE_SWAY = {
@@ -63,6 +65,7 @@ export interface Timbers {
   readonly sways: () => Float32Array<ArrayBuffer>;
   readonly boards: () => BoardsShown;
   readonly awake: () => number;
+  readonly heavies: HeavyThings;
   readonly fallen: () => readonly Vec3[];
   readonly record: () => readonly FallenBoard[];
   readonly resume: (fallen: readonly FallenBoard[]) => void;
@@ -354,6 +357,10 @@ export function createTimbers(work: Timberwork): Timbers {
     sways: () => swayRows,
     boards: () => ({ rows, count: boards.length, revision }),
     awake: () => moving.size,
+    heavies: () => [...moving].flatMap((index) => {
+      const { stage, motion, piece: { half } } = boards[index]!;
+      return stage === 'falling' ? [heavyOf(motion, half, solidKilograms(half, TIMBER_PLAY.perCubicMetre))] : [];
+    }),
     fallen: () => boards.filter(({ stage }) => stage === 'resting').map(({ motion }) => motion.at),
     record: () => boards.flatMap(({ stage, piece, motion: { at, turn } }, index) => (stage === 'resting' && at !== piece.at ? [{ index, at, turn }] : [])),
     resume: (fallen) => {

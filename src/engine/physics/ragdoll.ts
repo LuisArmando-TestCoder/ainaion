@@ -1,7 +1,7 @@
 import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } from '../body/anatomy.ts';
 import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, bentWithinRange, type MutablePose } from '../body/joint-limits.ts';
-import { add, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { gravityOf, type Ground } from './walker.ts';
 import { offTheSlope, outOfWalls, placedOn, sunkBy, type Place, type PlacedLimb, type Room } from './walls.ts';
 
@@ -18,6 +18,8 @@ export const RAGDOLL = {
   swingsAtMost: 12,
   shovesAtMost: 6,
   slipsAtMost: 4,
+  limp: { damping: 0.12, groundSoaks: 4, friction: 1, tone: 7, flailsAtMost: 9 },
+  inWater: { floats: 1.12, damping: 2.6, sinksOver: 0.2 },
 } as const;
 
 export const MUSCLE: Readonly<Record<Joint, number>> = {
@@ -148,7 +150,16 @@ export function liftedClearOfGround(pose: BodyPose, room: Room): BodyPose {
   return mapJoints((joint) => (sunk === 0 && sunkBy(clear[joint]) <= 0 ? clear[joint].point : onOrAbove(add(clear[joint].point, lift), room.ground)));
 }
 
-export type BodyIs = 'afoot' | 'aloft' | 'landing' | 'rolling' | 'stumbling';
+export type BodyIs = 'afoot' | 'aloft' | 'landing' | 'rolling' | 'stumbling' | 'limp';
+
+export interface Surroundings {
+  readonly pushedOut?: (point: Vec3, radius: number, before: Vec3, after: number, step: number) => Vec3;
+  readonly lifts?: number;
+  readonly shoves?: number;
+  readonly waterRadius?: number | undefined;
+}
+
+const NOTHING_AROUND: Surroundings = {};
 
 interface Carriage {
   readonly point: (point: Vec3) => Vec3;
@@ -170,14 +181,23 @@ interface Handling {
   readonly carriage: ((from: BodyPose, to: BodyPose) => Carriage) | null;
   readonly friction: number;
   readonly isLeashed: boolean;
+  readonly muscles: number;
+  readonly tone: number;
+  readonly damping: number;
+  readonly groundSoaks: number;
+  readonly straysAtMost: number;
+  readonly shovesAtMost: number;
 }
 
+const HELD_BY_MUSCLES = { muscles: 1, tone: 0, damping: RAGDOLL.damping, groundSoaks: 0, straysAtMost: RAGDOLL.straysAtMost, shovesAtMost: RAGDOLL.shovesAtMost } as const;
+
 const HANDLING: Readonly<Record<BodyIs, Handling>> = {
-  afoot: { carriage: null, friction: RAGDOLL.friction, isLeashed: true },
-  aloft: { carriage: withItsPelvis, friction: RAGDOLL.friction, isLeashed: false },
-  landing: { carriage: onItsFeet, friction: 0, isLeashed: true },
-  rolling: { carriage: withItsPelvis, friction: 0, isLeashed: false },
-  stumbling: { carriage: null, friction: 0, isLeashed: true },
+  afoot: { ...HELD_BY_MUSCLES, carriage: null, friction: RAGDOLL.friction, isLeashed: true },
+  aloft: { ...HELD_BY_MUSCLES, carriage: withItsPelvis, friction: RAGDOLL.friction, isLeashed: false },
+  landing: { ...HELD_BY_MUSCLES, carriage: onItsFeet, friction: 0, isLeashed: true },
+  rolling: { ...HELD_BY_MUSCLES, carriage: withItsPelvis, friction: 0, isLeashed: false },
+  stumbling: { ...HELD_BY_MUSCLES, carriage: null, friction: 0, isLeashed: true },
+  limp: { damping: RAGDOLL.limp.damping, groundSoaks: RAGDOLL.limp.groundSoaks, friction: RAGDOLL.limp.friction, tone: RAGDOLL.limp.tone, straysAtMost: Infinity, carriage: null, isLeashed: false, muscles: 0, shovesAtMost: Infinity },
 };
 
 function carried(state: RagdollState, from: BodyPose, carry: Carriage): { readonly state: RagdollState; readonly from: BodyPose } {
@@ -208,13 +228,62 @@ function noWilderThan(velocity: Vec3, led: Vec3, most: number): Vec3 {
   return speed <= most ? velocity : add(led, scale(own, most / speed));
 }
 
-export function stepRagdoll(loose: RagdollState, start: BodyPose, wanted: BodyPose, seconds: number, room: Room, is: BodyIs = 'afoot'): RagdollStep {
-  const { carriage, friction, isLeashed } = HANDLING[is];
+function movedAsOne(velocity: BodyPose, pose: BodyPose, share: number): MutablePose {
+  const [middle, drift] = [heaviness(pose), heaviness(velocity)];
+  const arms = mapJoints((joint) => sub(pose[joint], middle));
+  const momentum = JOINTS.reduce((sum, joint) => add(sum, scale(cross(arms[joint], velocity[joint]), MASS[joint])), ZERO);
+  const size = length(momentum);
+  const axis = size < 1e-6 ? ZERO : scale(momentum, 1 / size);
+  const inertia = JOINTS.reduce((sum, joint) => sum + MASS[joint] * length(cross(axis, arms[joint])) ** 2, 0);
+  const spin = scale(axis, size / Math.max(1e-6, inertia));
+  return mapJoints((joint) => mix(velocity[joint], add(drift, cross(spin, arms[joint])), share));
+}
+
+const livelinessOf = (velocity: BodyPose): number => JOINTS.reduce((sum, joint) => sum + MASS[joint] * dot(velocity[joint], velocity[joint]), 0);
+
+function noLivelier(velocity: MutablePose, allowed: number): MutablePose {
+  const has = livelinessOf(velocity);
+  if (has <= allowed) return velocity;
+  const drift = heaviness(velocity);
+  const drifts = WHOLE_MASS * dot(drift, drift);
+  const keptDrift = scale(drift, Math.min(1, Math.sqrt(allowed / Math.max(1e-9, drifts))));
+  const swings = Math.sqrt(Math.max(0, allowed - drifts) / Math.max(1e-9, has - drifts));
+  return mapJoints((joint) => add(keptDrift, scale(sub(velocity[joint], drift), swings)));
+}
+
+function shovedAside(pose: MutablePose, before: BodyPose, most: number): MutablePose {
+  const middle = heaviness(before);
+  const aside = tangentPart(sub(heaviness(pose), middle), normalize(middle));
+  const surplus = scale(aside, Math.max(0, 1 - most / Math.max(1e-9, length(aside))));
+  return mapJoints((joint) => sub(pose[joint], surplus));
+}
+
+function flailingAtMost(velocity: MutablePose, most: number): MutablePose {
+  const drift = heaviness(velocity);
+  const held = mapJoints((joint) => noWilderThan(velocity[joint], drift, most));
+  const lost = sub(drift, heaviness(held));
+  return mapJoints((joint) => add(held[joint], lost));
+}
+
+function withoutBounce(velocity: MutablePose, fell: Vec3, up: Vec3, lifts: number): MutablePose {
+  const bounce = dot(heaviness(velocity), up) - Math.max(lifts, dot(fell, up));
+  return bounce <= 0 ? velocity : mapJoints((joint) => sub(velocity[joint], scale(up, bounce)));
+}
+
+const sunkShare = (point: Vec3, waterRadius: number): number => Math.max(0, Math.min(1, (waterRadius - length(point)) / RAGDOLL.inWater.sinksOver));
+
+export function stepLimp(limp: RagdollState, seconds: number, room: Room, surroundings: Surroundings): RagdollStep {
+  return stepRagdoll(limp, limp.pose, limp.pose, seconds, room, 'limp', surroundings);
+}
+
+export function stepRagdoll(loose: RagdollState, start: BodyPose, wanted: BodyPose, seconds: number, room: Room, is: BodyIs = 'afoot', { pushedOut, lifts = 0, shoves = 0, waterRadius = -Infinity }: Surroundings = NOTHING_AROUND): RagdollStep {
+  const { carriage, friction, isLeashed, muscles, tone, damping, groundSoaks, straysAtMost, shovesAtMost } = HANDLING[is];
   const to = bentWithinRange(wanted);
   const { state, from } = carriage ? carried(loose, start, carriage(start, to)) : { state: loose, from: start };
   const h = seconds / RAGDOLL.substeps;
-  const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
-  const keep = Math.exp(-RAGDOLL.damping * h);
+  const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-muscles * MUSCLE[joint] * h)])) as Record<Joint, number>;
+  const keepIn = (point: Vec3): number => Math.exp(-(damping + (strongest.size > 0 ? groundSoaks : 0) + RAGDOLL.inWater.damping * sunkShare(point, waterRadius)) * h);
+  const slackens = 1 - Math.exp(-tone * h);
   const asked = mapJoints((joint) => scale(sub(to[joint], from[joint]), 1 / seconds));
   const led = mapJoints((joint) => noWilderThan(asked[joint], asked.pelvis, RAGDOLL.swingsAtMost));
   const gravity = gravityOf(room.ground, start.pelvis);
@@ -226,22 +295,33 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, wanted: BodyPo
   for (let substep = 1; substep <= RAGDOLL.substeps; substep++) {
     const blend = substep / RAGDOLL.substeps;
     const predicted = mapJoints((joint) => {
-      const fall = scale(normalize(pose[joint]), -gravity * h * h);
+      const fall = scale(normalize(pose[joint]), -gravity * (1 - RAGDOLL.inWater.floats * sunkShare(pose[joint], waterRadius)) * h * h);
       const free = add(add(pose[joint], scale(velocity[joint], h)), fall);
       return mix(free, mix(from[joint], to[joint], blend), pull[joint]);
     });
     const before = pose;
+    const free = mapJoints((joint) => scale(sub(predicted[joint], before[joint]), 1 / h));
+    const drifting = heaviness(free);
+    const allowed = livelinessOf(free) + WHOLE_MASS * shoves ** 2;
     const heavy = heaviness(predicted);
     const willed = mapJoints((joint) => predicted[joint]);
     for (let i = 0; i < RAGDOLL.iterations; i++) {
       solveBones(predicted);
       keptInRange(predicted, isLeashed);
+      if (pushedOut) JOINTS.forEach((joint) => (predicted[joint] = pushedOut(predicted[joint], CONTACT_RADIUS[joint], before[joint], substep * h, h)));
       const contacts = collide(before, predicted, room, placeOf, friction, (joint) => -dot(velocity[joint], normalize(before[joint])));
       contacts.forEach((contact) => strongest.set(contact.joint, Math.max(strongest.get(contact.joint) ?? 0, contact.approach)));
     }
-    shovedAtMost(predicted, heavy, RAGDOLL.shovesAtMost * h);
-    const settled = friction > 0 ? predicted : slippedAtMost(predicted, willed, velocity, h);
-    velocity = mapJoints((joint) => noWilderThan(scale(sub(settled[joint], before[joint]), keep / h), led[joint], RAGDOLL.straysAtMost));
+    shovedAtMost(predicted, heavy, shovesAtMost * h);
+    const pushed = shoves > 0 ? shovedAside(predicted, before, Math.max(length(tangentPart(drifting, normalize(before.pelvis))), shoves) * h) : predicted;
+    const settled = friction > 0 ? pushed : slippedAtMost(pushed, willed, velocity, h);
+    velocity = mapJoints((joint) => noWilderThan(scale(sub(settled[joint], before[joint]), keepIn(before[joint]) / h), led[joint], straysAtMost));
+    if (tone > 0) {
+      const up = normalize(settled.pelvis);
+      const fallen = withoutBounce(velocity, drifting, up, lifts);
+      const calmed = noLivelier(fallen, allowed);
+      velocity = movedAsOne(flailingAtMost(calmed, RAGDOLL.limp.flailsAtMost), settled, slackens);
+    }
     pose = settled;
   }
 

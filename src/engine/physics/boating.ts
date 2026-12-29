@@ -9,6 +9,7 @@ import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
 import { add, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { SAILING, thrustOf } from './air-sailing.ts';
+import { type HeavyThings, heavyOf } from './heavy-things.ts';
 import { type Clatter, isGone, letFall, lightOf, rowsOf, tumble, TUMBLING, type TumblingBoat } from './tumbling-boat.ts';
 import type { HullThrust } from '../world/hull-thrust.ts';
 import type { KeptClear, Mooring } from '../world/moorings.ts';
@@ -106,6 +107,7 @@ export interface Boating {
   readonly ride: (walker: WalkerState, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number, climbs?: number) => Ride;
   readonly drift: (elapsed: number, seconds: number, windAt?: WindAt) => readonly Clatter[];
   readonly tumbling: () => readonly TumblingBoat[];
+  readonly heavies: HeavyThings;
   readonly layAgain: () => void;
   readonly nudge: (walker: Pick<WalkerState, 'position' | 'forward' | 'speed'>) => void;
   readonly thrusts: () => readonly HullThrust[];
@@ -122,6 +124,7 @@ type WindAt = (position: Vec3) => Vec3;
 const STILL_AIR: Vec3 = [0, 0, 0];
 const NEARBY_METRES = 6;
 const MOST_FADED = 0.996;
+const STRIKES_UNTIL_FADED = 0.5;
 const isNearby = (boat: BoatState, direction: Vec3): boolean => dot(boat.up, direction) > Math.cos(NEARBY_METRES / boat.radius);
 const isOverhead = ({ aloft, radius }: BoatState, position: Vec3): boolean => aloft !== null && radius - length(position) > SAILING.leavesUnder + ROWBOAT.draft;
 const isBeside = (boat: BoatState, position: Vec3): boolean => isNearby(boat, normalize(position)) && !isOverhead(boat, position) && Math.abs(length(position) - boat.radius) < NEARBY_METRES;
@@ -437,6 +440,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
     },
     drift,
     tumbling: () => falling.flatMap((boat) => boat ?? []),
+    heavies: () => falling.flatMap((boat) => (boat && boat.fading < STRIKES_UNTIL_FADED ? [boat.hull, ...boat.oars].map(({ motion, half, mass }) => heavyOf(motion, half, mass)) : [])),
     layAgain: () => moorings.forEach((mooring, index) => {
       if (boats[index] !== moored[index]) return;
       moored[index] = laid(mooring);

@@ -45,6 +45,7 @@ import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
 import { BED_LAWN } from '../engine/mesh/sanctuary/lawn.ts';
 import { LAWN_LIGHT } from '../engine/gpu/shaders/lawn-light.wgsl.ts';
 import { SODS } from '../engine/mesh/strewn/sods.ts';
+import { GETTING_UP } from '../engine/anim/getting-up.ts';
 import {
   JOINT_SPRINGS,
   LEG_SPRING,
@@ -1042,6 +1043,7 @@ import {
   HANG,
   HEADING_FOR,
   HEADWIND,
+  HEAVY_THINGS,
   HULL,
   HUMAN_BODY,
   LEAN_MOTION,
@@ -1058,6 +1060,7 @@ import {
   SLOPE_EFFORT,
   SLOPE_MOTION,
   SPACEFLIGHT,
+  SPRAWLING,
   STAR_HUNT,
   STROKE,
   STUMBLING,
@@ -1908,9 +1911,11 @@ export const SETTINGS = {
     FOOTHOLD,
     GAIT,
     GAZE,
+    GETTING_UP,
     HANDS_IN_MOTION,
     HANG,
     HEADWIND,
+    HEAVY_THINGS,
     IDLE,
     JOINT_SPRINGS,
     LANDINGS,
@@ -1937,6 +1942,7 @@ export const SETTINGS = {
     SLOPE_EFFORT,
     SLOPE_MOTION,
     SOMERSAULT,
+    SPRAWLING,
     SPRING_CUSHION,
     STAGGERING,
     STEP_RIDE,

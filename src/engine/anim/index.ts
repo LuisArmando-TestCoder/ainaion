@@ -4,6 +4,7 @@ export * from './boarding.ts';
 export * from './counterpoise.ts';
 export * from './dodging.ts';
 export * from './gait.ts';
+export * from './getting-up.ts';
 export * from './gliding-poses.ts';
 export * from './hands.ts';
 export * from './holding.ts';
