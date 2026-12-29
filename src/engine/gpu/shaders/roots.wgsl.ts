@@ -7,7 +7,7 @@ import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { MOUTH } from '../../world/roots/rift-mouth.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
-import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
+import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT } from '../../world/roots/salar.ts';
 import { OVER_WATER } from '../../world/roots/over-water.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
@@ -15,7 +15,7 @@ import { ROOT_SPACE } from '../../world/roots/root-space.ts';
 import { ROOT_STONE } from '../../world/roots/root-shape.ts';
 import { LAND_REACHES_IN_WGSL } from '../../world/planets/voluna.ts';
 import { ALOFT, SEEN_UNTIL } from '../../world/roots/surface-light.ts';
-import { FILM_WGSL, mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
+import { mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
@@ -51,7 +51,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl } from '../../techniques/index.ts';
+import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
@@ -123,7 +123,7 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  salt: { mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
+  salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
   sun: { wallsGive: 36, castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
@@ -824,7 +824,8 @@ fn billows(p: vec3f) -> f32 {
 ${giantSkyWgsl(jove)}
 
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
-${FILM_WGSL}
+${STILL_WATER_WGSL}
+const SALAR_WATER = ${stillWater(STILL_WATERS.salar)};
 ${ringsWgsl()}
 ${mirroredRayWgsl('FILM_RADIUS')}
 const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
@@ -1072,36 +1073,63 @@ fn saltMirrored() -> f32 {
   return select(0.0, frame.mirror.z, abs(frame.mirror.y - FILM_RADIUS) < 0.01);
 }
 
-fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f, relief: f32) -> vec3f {
-  let far = distance(frame.camera.xyz, world);
-  let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
-  let up = normalize(world);
-  let onLevel = 1.0 - smoothstep(0.12 + far * 0.0012, 0.3 + far * 0.0024, abs(local.y - ${f(SALAR.level)}));
-  if (onLevel <= 0.0 || isBeing || isMirrored()) {
+struct Film {
+  at: vec3f,
+  up: vec3f,
+  wet: f32,
+  depth: f32,
+  column: f32,
+}
+
+fn depthUnderWader(local: vec3f) -> f32 {
+  let near = 1.0 - smoothstep(${ROOTS_LOOK.salt.wader.within.map(f).join(', ')}, distance(local.xz, roots.being.xz));
+  let overBed = smoothstep(${ROOTS_LOOK.salt.wader.overBed.map(f).join(', ')}, local.y - roots.being.y);
+  return near * overBed * (${f(FAR_PLAIN)} - roots.being.y);
+}
+
+fn filmBefore(direction: vec3f, world: vec3f, local: vec3f, metres: f32, relief: f32) -> Film {
+  let toFilm = metresToBall(direction, FILM_RADIUS);
+  let isThrough = toFilm > 0.0 && toFilm < metres;
+  let up = normalize(select(world, frame.camera.xyz + direction * toFilm, isThrough));
+  let under = ${f(FAR_PLAIN)} - local.y;
+  let way = rootsWay(up);
+  let laid = saltFilmDeep(way);
+  let slack = ${f(ROOTS_LOOK.salt.slack.metres)} + metres * ${f(ROOTS_LOOK.salt.slack.perMetre)};
+  let lowLand = 1.0 - smoothstep(${ROOTS_LOOK.salt.fillsInland.map(f).join(', ')}, saltInland(way));
+  let filled = max(under - slack, 0.0) * lowLand;
+  let isClear = (1.0 - smoothstep(0.0, slack, -under - slack)) * select(1.0, 0.0, isMirrored());
+  let wet = isClear * max(wetShare(SALAR_WATER, laid - relief * ${f(SALT_GROUND.reliefMetres)}), lowLand * smoothstep(0.0, ${f(ROOTS_LOOK.salt.fillsOver)}, filled));
+  return Film(up * FILM_RADIUS, up, wet, max(max(filled, laid), depthUnderWader(local) * lowLand), select(0.0, filled / max(under, 1e-3) * (metres - toFilm), isThrough));
+}
+
+fn underFilm(seen: vec3f, film: Film) -> vec3f {
+  let daylight = roots.sunlight.rgb * max(roots.sunWay.y, 0.0) + roots.skyFill.rgb;
+  let wetted = seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, film.wet);
+  return mix(wetted, throughWater(SALAR_WATER, wetted, film.column, film.depth, daylight), film.wet);
+}
+
+fn overSalt(seen: vec3f, film: Film, local: vec3f, direction: vec3f, metres: f32) -> vec3f {
+  if (film.wet <= 0.0) {
     return seen;
   }
-  let wet = onLevel * filmWet(saltFilmDeep(rootsWay(up)) - relief * ${f(SALT_GROUND.reliefMetres)}, 1.0);
-  if (wet <= 0.0) {
-    return seen;
-  }
-  let p = up * FILM_RADIUS;
-  let rings = rippleWave(p, up, vec3f(0.0));
+  let up = film.up;
+  let rings = rippleWave(film.at, up, vec3f(0.0));
   let onFilm = vec3f(local.x, frame.camera.w * ${f(ROOTS_LOOK.salt.swell.drifts)}, local.z) / ${f(ROOTS_LOOK.salt.swell.metres)};
-  let swell = vec2f(grainAt(onFilm + vec3f(0.31, 0.0, 0.0)) - grainAt(onFilm - vec3f(0.31, 0.0, 0.0)), grainAt(onFilm + vec3f(0.0, 0.0, 0.31)) - grainAt(onFilm - vec3f(0.0, 0.0, 0.31))) * ${f(ROOTS_LOOK.salt.swell.slope)} / (1.0 + far / ${f(ROOTS_LOOK.salt.swell.calmsBy)});
+  let swell = vec2f(grainAt(onFilm + vec3f(0.31, 0.0, 0.0)) - grainAt(onFilm - vec3f(0.31, 0.0, 0.0)), grainAt(onFilm + vec3f(0.0, 0.0, 0.31)) - grainAt(onFilm - vec3f(0.0, 0.0, 0.31))) * ${f(ROOTS_LOOK.salt.swell.slope)} / (1.0 + metres / ${f(ROOTS_LOOK.salt.swell.calmsBy)});
   let n = normalize(up - rings.slope * ${f(ROOTS_LOOK.salt.rings)} - roots.across.xyz * swell.x - roots.inward.xyz * swell.y);
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(mirrored, up), 0.0));
-  let share = wet * mix(${f(ROOTS_LOOK.salt.mirrors)}, 1.0, filmShare(max(-dot(direction, n), 0.0))) * (1.0 - aloftShare());
+  let share = film.wet * mirrorShare(SALAR_WATER, film.depth, max(-dot(direction, n), 0.0)) * (1.0 - aloftShare());
   var shown = vec3f(0.0);
   let held = saltMirrored();
   if (held < 1.0) {
     shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - held);
   }
   if (held > 0.0) {
-    shown += mirroredAlong(p, toward) * held;
+    shown += mirroredAlong(film.at, toward) * held;
   }
-  let glint = (roots.sunlight.rgb * max(roots.sunWay.y, 0.0) + roots.skyFill.rgb) * max(rings.crest, 0.0) * ${f(SALT_MIRROR.ringLight)} * wet;
-  return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;
+  let glint = (roots.sunlight.rgb * max(roots.sunWay.y, 0.0) + roots.skyFill.rgb) * max(rings.crest, 0.0) * ${f(SALT_MIRROR.ringLight)} * film.wet;
+  return mix(seen, shown, share) + glint;
 }
 
 ${isClosing ? landClosingWgsl(beyond) : ''}
@@ -1209,6 +1237,11 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let risen = smoothstep(${ROOTS_LOOK.fromAbove.risen.map(f).join(', ')}, roots.eye.y);
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
+  var film = Film(vec3f(0.0), vec3f(0.0), 0.0, 0.0, 0.0);
+  if (veils.film > 0.0) {
+    film = filmBefore(direction, world, local, metres, select(saltReliefFrom(scene.a), 0.0, isSky));
+    seen = mix(seen, underFilm(seen, film), veils.film);
+  }
   veils.bank *= 1.0 - risen;
   veils.haze *= 1.0 - risen;
   veils.mist *= 1.0 - max(${f(ROOTS_LOOK.fromAbove.thins)}, step(0.0, offMouth(local.xz))) * risen;
@@ -1236,11 +1269,10 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   seen = mix(seen, haze.rgb, haze.a);
   let hazed = under.over * (1.0 - exp(-min(metres, ${f(ROOTS_LOOK.crowns.reach)}) / ${f(ROOTS_LOOK.crowns.haze.metres)}));
   seen = mix(seen, inSunHue(${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, direction), hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));
-  let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   let isOpenSky = isSky && veils.film <= 0.0 && max(max(veils.mist, veils.sunken), max(veils.bank, haze.a)) < 0.5;
-  seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
+  seen = mix(atMidnight(seen, direction, metres, isOpenSky, veils.film * film.wet > 0.5), seen, shines);
   if (veils.film > 0.0) {
-    seen = mix(seen, overSalt(seen, world, local, direction, select(saltReliefFrom(scene.a), 0.0, isSky)), veils.film);
+    seen = mix(seen, overSalt(seen, film, local, direction, metres), veils.film);
   }
   if (!isSky || toLand > 0.0) {
     seen = mix(seen * clouds.a + clouds.rgb, seen, aloft);

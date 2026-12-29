@@ -1,4 +1,4 @@
-import { SEA_WAVES_WGSL } from '../../techniques/index.ts';
+import { SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { EVENING_SKY, eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
@@ -164,10 +164,8 @@ fn shadedByNeighbours(color: vec3f, pixel: vec2i, limit: f32) -> vec3f {
   return color * mix(openness(pixel, limit), 1.0, kept);
 }
 
-const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
-const WATER_DEEP = vec3f(0.012, 0.075, 0.105);
-const WATER_SHALLOW = vec3f(0.04, 0.26, 0.24);
-const SHORE_SOFTNESS = 0.07;
+${STILL_WATER_WGSL}
+const SEA_WATER = ${stillWater(STILL_WATERS.sea)};
 const REFRACTION_PIXELS = 26.0;
 const REFLECTION_STEPS = 12;
 const REFLECTION_REFINEMENTS = 4;
@@ -306,7 +304,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let slope = waveSlope(p, up, frame.camera.w, footprint) + rings.slope;
   let n = normalize(up - slope);
   let depthHere = (limit - surface) * downward;
-  let shore = smoothstep(0.0, SHORE_SOFTNESS, depthHere);
+  let shore = wetShare(SEA_WATER, depthHere);
 
   let bend = vec2f(dot(slope, tangentsOf(up).east), dot(slope, tangentsOf(up).north)) * REFRACTION_PIXELS * min(depthHere * 2.0, 1.0) * frame.screen.y / (720.0 * max(surface * 0.25, 1.0));
   let bentPixel = clamp(pixel + vec2i(bend), vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
@@ -322,13 +320,10 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let daylight = sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun);
   let depth = column * downward;
   let ripples = caustics(floorPoint, up, frame.camera.w) * exp(-depth * 0.9) * smoothstep(0.02, 0.25, depth);
-  let absorbed = exp(-column * WATER_ABSORPTION);
-  let tint = mix(WATER_SHALLOW, WATER_DEEP, smoothstep(0.0, 2.5, depth));
   let focus = max(1.0 + clamp(rings.crest, -1.0, 1.5) * CREST_FOCUS, 0.0);
-  let body = seabed * (1.0 + ripples * 0.7) * focus * absorbed + tint * daylight * focus * (1.0 - absorbed);
+  let body = throughWater(SEA_WATER, seabed * (1.0 + ripples * 0.7) * focus, column, depth, daylight * focus);
 
-  let facing = max(dot(-direction, n), 0.0);
-  let fresnel = 0.02 + 0.98 * pow(max(1.0 - facing, 0.0), 5.0);
+  let fresnel = mirrorShare(SEA_WATER, depth, max(dot(-direction, n), 0.0));
   let mirrored = reflect(direction, n);
   let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
   let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0 * sunPastClouds(p);

@@ -54,7 +54,7 @@ fn undersideOfTheSea(pixel: vec2i, p: vec3f, direction: vec3f, metres: f32, deep
   let n = normalize(up - slope);
   let facing = select(-n, n, dot(direction, n) > 0.0);
   let hit = tracedScene(p, reflect(direction, facing));
-  let kept = exp(-hit.metres * WATER_ABSORPTION * 1.5) * hit.found;
+  let kept = exp(-hit.metres * SEA_WATER.absorbs * 1.5) * hit.found;
   let mirrored = mix(deep, hit.light, kept * 0.7);
   let leaving = refract(direction, -facing, WATER_TO_AIR);
   if (dot(leaving, leaving) < 0.5) {
@@ -78,13 +78,13 @@ fn shadeFromBelow(pixel: vec2i, lens: vec3f, direction: vec3f, seen: vec3f, limi
   let daylight = sunLightAt(lens, sun, frame.sun.w) * max(dot(up, sun), 0.0) + skyAmbient(up, sun);
   let deepness = depthAt(lens + direction * min(path, 8.0) * 0.6);
   let dimmed = daylight * ${f(UNDERWATER.scatters)} * exp(-deepness * ${f(UNDERWATER.dimsPerMetre)});
-  let tint = mix(WATER_SHALLOW, WATER_DEEP, smoothstep(0.0, ${f(UNDERWATER.deepBelow)}, deepness)) * dimmed;
+  let tint = mix(SEA_WATER.shallow, SEA_WATER.deep, smoothstep(0.0, ${f(UNDERWATER.deepBelow)}, deepness)) * dimmed;
   let end = lens + direction * path;
-  var light = seen * (1.0 + caustics(end, up, frame.camera.w) * exp(-depthAt(end) * 0.5) * 0.7) * exp(-depthAt(end) * WATER_ABSORPTION * 0.6);
+  var light = seen * (1.0 + caustics(end, up, frame.camera.w) * exp(-depthAt(end) * 0.5) * 0.7) * exp(-depthAt(end) * SEA_WATER.absorbs * 0.6);
   if (limit > ceiling) {
     light = undersideOfTheSea(pixel, end, direction, path, tint, sun);
   }
-  let absorbed = exp(-path * WATER_ABSORPTION);
+  let absorbed = exp(-path * SEA_WATER.absorbs);
   let shafts = lightShafts(lens, direction, path, up, sun) * ${f(UNDERWATER.shafts)};
   return light * absorbed + tint * (1.0 + shafts) * (1.0 - absorbed);
 }

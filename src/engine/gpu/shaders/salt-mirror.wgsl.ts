@@ -1,4 +1,5 @@
 /** @central The film of water on the salt flat, painted. It lies as still as laminar water does: no waves, only the rings of whatever steps in it, and those bend what it mirrors. The whole world above it is drawn once more by an eye under the water (salt-mirror.ts), and each point of the film looks up in that picture what its own mirrored ray meets. The planet is small, so the film is round: a ray is followed in growing steps until it passes behind something, and the last step is narrowed down, so feet stay joined to their mirrored feet while the far sky bends with the ground. Under the mirror lies white salt, seen best straight down. That picture already holds its own mist, midnight inks and embers, so it is laid over the finished picture and never inked twice. It has a small program of its own, saltFilmWgsl, because inside the great composite it made the aurora many times slower; the composite only paints the salt under the film. */
+import { STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
@@ -17,27 +18,16 @@ export const SALT_MIRROR = {
   stepGrows: 1.9,
   narrows: 5,
   skyMetres: 4000,
-  leastMirrored: 0.7,
-  mirrorsBy: 2,
   wetSalt: 0.62,
   waterTint: [0.86, 0.95, 1],
   ringStrength: 1.5,
   ringLight: 0.16,
-  shoreDeep: 0.012,
   liftsOffSalt: 0.004,
 } as const;
 
 const M = SALT_MIRROR;
 
-export const FILM_WGSL = `
-fn filmShare(facing: f32) -> f32 {
-  return ${f(M.leastMirrored)} + ${f(1 - M.leastMirrored)} * pow(max(1.0 - facing, 0.0), ${f(M.mirrorsBy)});
-}
-
-fn filmWet(column: f32, facing: f32) -> f32 {
-  return smoothstep(0.0, ${f(M.shoreDeep)}, column * facing);
-}
-`;
+const SALT_WATER_WGSL = `const SALT_WATER = ${stillWater(STILL_WATERS.salt)};`;
 
 export const mirroredRayWgsl = (radius: string): string => `
 const MIRROR_WIDENS = ${f(M.widens)};
@@ -99,14 +89,14 @@ fn mirroredAlong(p: vec3f, toward: vec3f) -> vec3f {
 `;
 
 export const SALT_BED_WGSL = `
-${FILM_WGSL}
+${SALT_WATER_WGSL}
 fn saltUnderFilm(p: vec3f, direction: vec3f, bed: vec3f, column: f32, sun: vec3f) -> vec3f {
   let up = normalize(p);
   let facing = max(-dot(direction, up), 0.0);
   let salt = bed * ${f(M.wetSalt)} * ${vec3(M.waterTint)};
-  let share = filmShare(facing);
+  let share = mirrorShare(SALT_WATER, column * facing, facing);
   let guessed = share * (1.0 - frame.mirror.z) / (1.0 - share * frame.mirror.z + 1e-4);
-  return mix(bed, mix(salt, unseenSky(p, reflect(direction, up), sun), guessed), filmWet(column, facing));
+  return mix(bed, mix(salt, unseenSky(p, reflect(direction, up), sun), guessed), wetShare(SALT_WATER, column * facing));
 }
 `;
 
@@ -125,7 +115,8 @@ ${SEA_WGSL}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
 ${ringsWgsl()}
-${FILM_WGSL}
+${STILL_WATER_WGSL}
+${SALT_WATER_WGSL}
 ${SALT_MARK_WGSL}
 ${mirroredRayWgsl('SEA_RADIUS')}
 
@@ -159,8 +150,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(M.liftsOffSalt)} - dot(mirrored, up), 0.0));
   let relief = saltReliefFrom(textureLoad(sceneColor, pixel, 0).a) * ${f(SALT_GROUND.reliefMetres)};
-  let wet = salt * filmWet((limit - surface) * max(-dot(direction, up), 0.0) - relief, 1.0) * frame.mirror.z;
-  let share = wet * filmShare(max(-dot(direction, n), 0.0));
+  let deep = (limit - surface) * max(-dot(direction, up), 0.0) - relief;
+  let wet = salt * wetShare(SALT_WATER, deep) * frame.mirror.z;
+  let share = wet * mirrorShare(SALT_WATER, deep, max(-dot(direction, n), 0.0));
   let sky = skyAt(pixel, surface);
   let inked = max(frame.midnightDark.w, frame.ember.w);
   let seen = mirroredAlong(p, toward) * mix(sky.transmittance, vec3f(1.0), inked) + sky.light * (1.0 - inked);

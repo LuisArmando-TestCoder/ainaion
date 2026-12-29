@@ -710,6 +710,7 @@ import {
   SEA_WAVES,
   SPEED_BLUR,
   SPORES,
+  STILL_WATERS,
   WING_VAPOUR,
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
@@ -1696,6 +1697,7 @@ export const SETTINGS = {
     ROOM_LIGHT,
     SEA_WAVES,
     SPEED_BLUR,
+    STILL_WATERS,
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,

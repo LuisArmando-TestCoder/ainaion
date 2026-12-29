@@ -110,6 +110,13 @@ const templeView = (n) => {
   const [stand, from, high, to, over] = TEMPLE_VIEWS[n];
   return { stand: on(stand, 0.4), eye: on(from, high), target: on(to, over) };
 };
+const MOUTH_VIEWS = [
+  [0, 3, 0, 0, 2.4],
+  [0, 5, 8, -0.9, 2.6],
+  [1, 1, 11, -1.4, 3],
+  [1, 4, -10, 2.4, 2.2],
+  [1, 6, 0, 0.5, 14],
+];
 const BROOK_VIEWS = [
   { course: CAVE_RIVER, line: 0, at: 0, back: -6, up: 3.2, ahead: 4, high: 6 },
   { course: CAVE_RIVER, line: 0, at: 24, back: 7, up: 3.6, ahead: 24, high: -3 },
@@ -308,6 +315,19 @@ const sceneOf = (name, sun) => {
     const aside = cross(bow, at);
     const over = (ahead, out, tall) => add(scale(at, high + tall), add(scale(bow, ahead), scale(aside, out)));
     return { stand: over(-3.6, -2, 0.3), way: normalize(sub(over(-3.6, 5, 0), over(-3.6, -2, 0))), eye: over(-1.2, 4.6, 2.6), target: over(-3.8, 1.6, 0), isWorld: true, wades: 2.2 };
+  }
+  if (kind === 'mouth') {
+    const [river, back, aside, turn, high] = MOUTH_VIEWS[Number(n)];
+    const { net, placeOf } = volunaRivers().running(WORLD_SEED);
+    const mouths = net().lines.filter((line) => line.at(-1).level < 0.1);
+    const line = mouths[river];
+    const [here, next] = [line.at(-1 - back), line.at(-3 - back) ?? line.at(-2)].map(placeOf);
+    const over = normalize(here);
+    const out = normalize(sub(here, next));
+    const side = cross(out, over);
+    const at = (metres, across, tall) => add(here, add(scale(out, metres), add(scale(side, across), scale(over, tall))));
+    const [ahead, across] = [Math.cos(turn), Math.sin(turn)];
+    return { stand: at(0, aside, 0.4), eye: at(-3.4 * ahead, aside - 3.4 * across, high), target: at(1.6 * ahead, aside + 1.6 * across, 0), isWorld: true };
   }
   if (kind === 'spring') {
     const { net, placeOf } = volunaRivers().running(WORLD_SEED);

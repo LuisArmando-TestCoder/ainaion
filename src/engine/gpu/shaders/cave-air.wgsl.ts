@@ -2,7 +2,7 @@
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
-import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -27,7 +27,7 @@ export const ROOT_MIST = { fades: 24, reach: 90, steps: 8, metres: 52, share: 0.
 const ROOT_MIST_COLOUR = ROOTS_LOOK.mist.deep.map((deep, axis) => ROOTS_LOOK.mist.high[axis]! + (deep - ROOTS_LOOK.mist.high[axis]!) * ROOT_MIST.share);
 
 export const MOST_DROPS = 32;
-export const WATER_FILM = { gleam: 0.3, falls: 3, bends: 0.55, behind: 20, beingTall: 2.1 } as const;
+export const WATER_FILM = { bends: 0.55, behind: 20, beingTall: 2.1 } as const;
 export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
 export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
 
@@ -99,6 +99,9 @@ fn ringsAt(p: vec2f) -> vec2f {
   }
   return slope;
 }
+${STILL_WATER_WGSL}
+const CAVE_POOL = ${stillWater(STILL_WATERS.cavePool)};
+const CAVE_FILM = ${stillWater(STILL_WATERS.caveFilm)};
 
 fn mirrored(origin: vec3f, way: vec3f) -> vec4f {
   var travelled = ${f(CAVE_AIR.mirrorStride)};
@@ -187,7 +190,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       let deep = metres - toWater;
       let bentUv = clamp(uv + slope * 0.35 * min(deep, 1.0) / (1.0 + toWater * 0.2), vec2f(0.001), vec2f(0.999));
       let below = textureSampleLevel(sceneColor, sceneSampler, bentUv, 0.0);
-      let tinted = below.rgb * exp(-deep * vec3f(0.9, 0.45, 0.38)) + caveNeon(cave.inward.w) * 0.035 * (1.0 - exp(-deep * 0.8));
+      let tinted = throughWater(CAVE_POOL, below.rgb, deep, deep, caveNeon(cave.inward.w));
       let bounced = reflect(local, n);
       let way = vec3f(bounced.x, max(bounced.y, 0.02), bounced.z);
       let glow = caveInk(cave.inward.w, 0.3 + 0.12 * way.y) * 0.55;
@@ -199,8 +202,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
         let above = mirrored(wet, right * way.x + up * way.y + ahead * way.z);
         seen = mix(glow, above.rgb, above.a);
       }
-      let gleam = select(0.05, ${f(WATER_FILM.gleam)}, isFilm);
-      let fresnel = gleam + (1.0 - gleam) * pow(1.0 - clamp(dot(-local, n), 0.0, 1.0), select(5.0, ${f(WATER_FILM.falls)}, isFilm));
+      let facing = clamp(dot(-local, n), 0.0, 1.0);
+      let fresnel = select(mirrorShare(CAVE_POOL, deep, facing), mirrorShare(CAVE_FILM, deep, facing), isFilm);
       color = mix(tinted, seen, fresnel) + mix(caveNeon(cave.inward.w), vec3f(0.8), 0.2) * lit / (lit + 0.25) * ${f(POOL_RINGS.glint)};
       mark = max(mark, smoothstep(0.02, 0.25, deep));
       reach = toWater;
