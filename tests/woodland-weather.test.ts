@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { roarLevel, roarPitch } from '../src/app/audio/waterfall-voice.ts';
 import { collisionsIn, problemsOf } from '../src/engine/world/placement-rules.ts';
-import { airLight, bankOf, COAST_RULES, frontierAt, hourShares, isAboveMist, landingOf, MEADOW_RULES, mistOn, oneBiome, toSegment, tubePoint, type Waterfall, watersideAt } from '../src/engine/world/woodland/index.ts';
+import { airLight, bankOf, COAST_RULES, daysUntilMist, frontierAt, hourShares, isAboveMist, landingOf, MEADOW_RULES, MIST_WANTED, mistOn, oneBiome, toSegment, tubePoint, type Waterfall, watersideAt } from '../src/engine/world/woodland/index.ts';
 import { COAST_FRONTIER, planCoast } from '../preview/woodland/coast-land.ts';
 
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -81,4 +81,14 @@ test('water gives way to land in order: stones, moss, ferns, trees, and spray ca
 test('a higher and wider fall roars louder and deeper', () => {
   const [small, great] = [{ half: 1, drop: 4 }, { half: 9, drop: 60 }];
   assert.ok(roarLevel(small) < roarLevel(great) && roarPitch(small) > roarPitch(great));
+});
+
+test('whoever wants the mist waits whole days for it, and not at all when it lies already', () => {
+  for (const seed of [5, 20260717]) {
+    for (let day = 0; day < 60; day += 0.7) {
+      const days = daysUntilMist(day, seed);
+      assert.ok(Number.isInteger(days) && mistOn(day + days, seed) >= MIST_WANTED.least, `no mist from day ${day} on`);
+      for (let earlier = 0; earlier < days; earlier++) assert.ok(mistOn(day + earlier, seed) < MIST_WANTED.least);
+    }
+  }
 });

@@ -1,4 +1,4 @@
-/** @central The mist of a hidden forest and the light that lives in it. Mist comes in micro-seasons, spells of a few days that keep no calendar and ask nothing of the hour. Where the mist lies, a low sun turns the whole air warm; without it the same hour is clear and far-sighted, and only pools of mist stay in the low valleys. The bank has a top, and whoever climbs over it looks down on a sea of clouds. */
+/** @central The mist of a hidden forest and the light that lives in it. Mist comes in micro-seasons, spells of a few days that keep no calendar and ask nothing of the hour. Where the mist lies, a low sun turns the whole air warm; without it the same hour is clear and far-sighted, and only pools of mist stay in the low valleys. Whoever wants the mist asks `daysUntilMist` how many whole days to let pass, so the hour stays as it is. The bank has a top, and whoever climbs over it looks down on a sea of clouds. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { mix, type Vec3 } from '../../math/vec3.ts';
 import { gradientNoise3 } from '../noise.ts';
@@ -32,6 +32,12 @@ export const MISTY_LIGHT = {
 export function mistOn(day: number, seed: number): number {
   const swell = gradientNoise3(day / MIST_SPELLS.days, 0.5, 0.5, seed) + MIST_SPELLS.detail * gradientNoise3((day * 3) / MIST_SPELLS.days, 7.5, 0.5, seed);
   return smoothstep(MIST_SPELLS.arrives, MIST_SPELLS.settles, swell);
+}
+
+export const MIST_WANTED = { least: 0.85, within: 60 } as const;
+
+export function daysUntilMist(day: number, seed: number, { least, within }: { readonly least: number; readonly within: number } = MIST_WANTED): number {
+  return Array.from({ length: within }, (_, days) => days).find((days) => mistOn(day + days, seed) >= least) ?? 0;
 }
 
 export function hourShares(sunHeight: number): Readonly<Record<keyof typeof CLEAR_LIGHT, number>> {

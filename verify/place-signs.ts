@@ -1,0 +1,129 @@
+/** @central What must be near whoever picks a place of the menu, so that no place is ever only a name. Each entry of the menu has one sign, read from the world itself and never from the finder that led there, and the types refuse a place without one. `HAPPENINGS` are the entries that bring something to the being or set it going, and not places on the map. scripts/verify-lands.mjs picks every entry in the real page and asks these signs, and tests/menu-lands.test.ts asks them of every landmark of Voluna. */
+import type { CheatPlace } from '../src/app/cheats.ts';
+import type { CaveLandmarks, DebugState, RootLandmarks } from '../src/app/debug-handle.ts';
+import { sitesOn, type Survey } from '../src/app/survey.ts';
+import { SWIM } from '../src/engine/anim/index.ts';
+import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { biomeAt, caveSpace, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
+import { groveAt } from '../src/engine/world/forest.ts';
+import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
+import { sierrasOf } from '../src/engine/world/sierra.ts';
+import { countryAt, HABITAT, type WoodName } from '../src/engine/world/woodland/habitats.ts';
+import { risesAt } from '../src/engine/world/woodland/thicket.ts';
+
+export const HAPPENINGS = ['sky-fall', 'whale-rays', 'ships', 'ship-formation', 'ship-stunt', 'ship-crash', 'great-ship', 'medusas', 'evening', 'little-giant'] as const satisfies readonly CheatPlace[];
+export type Happening = (typeof HAPPENINGS)[number];
+export type LandPlace = Exclude<CheatPlace, Happening>;
+export type Sign = (at: Vec3) => boolean;
+
+export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, village: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20 } as const;
+const INSIDE = { wood: 5, coast: 5, grove: 0.3, thicket: 0.1, peak: 60 } as const;
+const NO_BOUNDS = { min: [0, 0, 0], max: [0, 0, 0] } as const;
+const LOOKS = { rings: 5, bearings: 16 } as const;
+
+const isIn = <Name extends string>(names: readonly Name[], name: string): name is Name => names.some((each) => each === name);
+export const isHappening = (place: CheatPlace): place is Happening => isIn(HAPPENINGS, place);
+
+const spotsWithin = (up: Vec3, metres: number, radius: number): readonly Vec3[] =>
+  [up, ...Array.from({ length: LOOKS.rings }, (_, ring) => ringAround(up, (((ring + 1) * metres) / LOOKS.rings) * (PLANET.radius / radius), LOOKS.bearings)).flat()];
+
+export type VolunaPlace = Landmark | 'jungle' | 'giant-forest' | 'prairie' | 'salt';
+export type TerraPlace = Place | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'boat' | 'stairs' | 'glider' | 'tree';
+export type SeenPlace = Exclude<LandPlace, VolunaPlace | TerraPlace>;
+
+export function volunaSigns({ recipe, seed }: PlanetPlan, named: NamedPlaces): Readonly<Record<VolunaPlace, Sign>> {
+  const { radius } = recipe.shape;
+  const heightAt = heightOf(recipe);
+  const height = (up: Vec3): number => heightAt(...scale(up, radius), seed);
+  const near = (at: Vec3, metres: number, isSuch: (up: Vec3) => boolean): boolean => spotsWithin(normalize(at), metres, radius).some(isSuch);
+  const closeTo = (at: Vec3, places: readonly Vec3[], metres: number): boolean => places.some((place) => distanceBetween(normalize(at), normalize(place)) * radius < metres);
+  const within = (wood: WoodName, up: Vec3): number => HABITAT[wood].inside!(countryAt(up, radius, seed));
+  const isLake = (up: Vec3): boolean => recipe.cover.salt.some(({ measure }) => measure(up, seed) > 0.5);
+  const isSea = (up: Vec3): boolean => isLake(up) || height(up) < recipe.terrain.seaLevel;
+  const inWood = (wood: WoodName): Sign => (at) => within(wood, normalize(at)) > INSIDE.wood;
+  const bridge = (...levels: readonly string[]): Sign => (at) => recipe.trails!.bridgesOf(seed).some(({ up, long, level }) => levels.includes(level.name) && closeTo(at, [up], long + NEAR.bridge * (level.name === 'fortress' ? 3 : 1)));
+  const lines = recipe.rivers!.netOf(seed).lines.map((line) => line.map(({ at }) => directionIn(recipe.rivers!.country, at)));
+  const byNamed = (name: string): Sign => (at) => closeTo(at, named[name] ? [named[name].up] : [], NEAR.named);
+  return {
+    jungle: byNamed('jungle'),
+    'giant-forest': byNamed('giant-forest'),
+    prairie: (at) => (recipe.grasslands?.measure(normalize(at), seed) ?? 0) > 0,
+    salt: (at) => near(at, NEAR.lake, isLake),
+    fortress: bridge('fortress'),
+    'stone-bridge': bridge('stone'),
+    'arched-bridge': bridge('arched'),
+    'railed-bridge': bridge('railed'),
+    'plank-bridge': bridge('planks'),
+    waterfall: (at) => recipe.rivers!.fallsOf(seed).some(({ lip, drop }) => closeTo(at, [lip], NEAR.fall + 2 * drop)),
+    spring: (at) => closeTo(at, lines.map((line) => line[0]!), NEAR.river),
+    river: (at) => closeTo(at, lines.flat(), NEAR.river),
+    estuary: (at) => closeTo(at, lines.flat(), NEAR.river) && near(at, NEAR.sea, isSea),
+    village: (at) => closeTo(at, recipe.towns!.townsOf(seed).map(({ up }) => up), NEAR.village),
+    'golden-valley': inWood('golden valley'),
+    'autumn-crown': inWood('autumn crown'),
+    'misty-coast': (at) => within('misty coast', normalize(at)) > INSIDE.coast && near(at, NEAR.lake, isLake),
+    thicket: (at) => near(at, NEAR.thicket, (up) => {
+      const [x, y, z] = scale(up, radius);
+      return risesAt({ x, y, z }) > INSIDE.thicket;
+    }),
+    peak: (at) => height(normalize(at)) > INSIDE.peak,
+  };
+}
+
+export function terraSigns(planet: Planet, { rocks, paths, moorings, timber }: Survey): Readonly<Record<TerraPlace, Sign>> {
+  const { seed } = planet;
+  const closeTo = (at: Vec3, places: readonly Vec3[], metres: number): boolean => places.some((place) => distanceBetween(normalize(at), normalize(place)) * PLANET.radius < metres);
+  const near = (at: Vec3, metres: number, isSuch: (up: Vec3) => boolean): boolean => spotsWithin(normalize(at), metres, PLANET.radius).some(isSuch);
+  const ground = (place: Place): Sign => (at) => near(at, NEAR.ground, (up) => isPlace(planet, place, up, SWIM.depth));
+  const { tree } = sitesOn(planet);
+  const strewn = rocks.flat();
+  const rocksOf = (kind: (typeof strewn)[number]['kind']): Sign => (at) => closeTo(at, strewn.filter((rock) => rock.kind === kind).map(({ up }) => up), NEAR.scenery);
+  const steps = paths.flatMap(({ points }) => points);
+  const landAt = (at: Vec3): ReturnType<typeof biomeAt> => {
+    const up = normalize(at);
+    return biomeAt(scale(up, surfaceRadius(planet, up)), up, seed);
+  };
+  const temple = templeOn(planet);
+  return {
+    ...(Object.fromEntries(PLACES.map((place) => [place, ground(place)])) as Readonly<Record<Place, Sign>>),
+    garden: (at) => closeTo(at, gardenSites(seed).map(({ centre }) => centre), NEAR.garden),
+    pillars: (at) => near(at, NEAR.ground, (up) => inPillarField(up, seed)),
+    ruins: (at) => closeTo(at, sanctuariesOf(seed).map(({ up }) => up), NEAR.ruins),
+    wood: (at) => groveAt(normalize(at), seed) > INSIDE.grove,
+    canyon: rocksOf('mesa'),
+    mountain: rocksOf('bluff'),
+    temple: (at) => temple !== null && temple !== undefined && closeTo(at, [temple.up], NEAR.temple),
+    sierra: (at) => closeTo(at, sierrasOf(seed).map(({ up }) => up), NEAR.sierra),
+    path: (at) => closeTo(at, steps, NEAR.path) && landAt(at).meadow > 0.5,
+    'sand-grass': (at) => closeTo(at, steps, NEAR.path) && landAt(at).sand > 0.5,
+    boat: (at) => closeTo(at, moorings.map(({ up }) => up), NEAR.boat),
+    stairs: (at) => closeTo(at, timber.stairs.map(({ rock }) => strewn[rock]!.up), NEAR.scenery),
+    glider: (at) => closeTo(at, timber.lastCanyon ? [timber.lastCanyon.at] : [], NEAR.ground),
+    tree: (at) => closeTo(at, [tree.up], NEAR.tree),
+  };
+}
+
+export interface Seen {
+  readonly state: Pick<DebugState, 'doors' | 'monster' | 'giants' | 'nightwings'>;
+  readonly caves: Pick<CaveLandmarks, 'foot' | 'inward' | 'places' | 'gallery'>;
+  readonly roots: Pick<RootLandmarks, 'foot' | 'inward'>;
+}
+
+export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPlace, Sign>> {
+  const within = (metres: number, at: Vec3, ...places: readonly (Vec3 | undefined)[]): boolean => places.some((place) => place !== undefined && distanceBetween(at, place) < metres);
+  const isBeside = (each: readonly { readonly metres: number }[], most: number): boolean => each.some(({ metres }) => metres < most);
+  const isByDoor: Sign = (at) => within(NEAR.portal, at, state.doors?.near.origin, state.doors?.far.origin);
+  const inCaves = caveSpace(caves, NO_BOUNDS);
+  return {
+    portal: isByDoor,
+    'far-portal': isByDoor,
+    monster: () => isBeside([state.monster], NEAR.creature),
+    giant: () => isBeside(state.giants, NEAR.giant),
+    nightwings: () => isBeside(state.nightwings, NEAR.wings),
+    'nightwing-giant': () => isBeside(state.giants, NEAR.giant) && isBeside(state.nightwings, NEAR.wings),
+    cave: (at) => within(NEAR.cave, at, inCaves.worldOf(caves.places[0]!.at)),
+    gallery: (at) => within(NEAR.gallery, at, inCaves.worldOf(caves.gallery)),
+    rift: (at) => within(NEAR.rift, at, roots.foot),
+    roots: (at) => isInRift(rootSpace(roots).localOf(at)),
+  };
+}

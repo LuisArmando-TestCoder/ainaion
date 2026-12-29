@@ -303,6 +303,7 @@ import {
   MIST_HOURS,
   MIST_POOLS,
   MIST_SPELLS,
+  MIST_WANTED,
   OAKS_KEPT,
   OLD_TREE,
   RIVERSIDE,
@@ -364,6 +365,7 @@ import {
 } from '../engine/world/bridges/bridge-rules.ts';
 import { MATERIAL_BORDERS } from '../engine/world/material-borders.ts';
 import { LANDMARK_VIEW } from '../engine/world/planets/voluna-landmarks.ts';
+import { SHORE_VIEW } from '../engine/world/shore-views.ts';
 import {
   BUILT_GROUND,
   GREAT_BRIDGE,
@@ -2081,6 +2083,7 @@ export const SETTINGS = {
     MIST_HOURS,
     MIST_POOLS,
     MIST_SPELLS,
+    MIST_WANTED,
     MOTES,
     OAKS_KEPT,
     OAK_BODY,
@@ -2553,6 +2556,7 @@ export const SETTINGS = {
     MENU_MOTION,
     POINT_OF_VIEW,
     SANCTUARY_PLAY,
+    SHORE_VIEW,
     SLIDES,
     STEERING,
     WAY_KEEPING,

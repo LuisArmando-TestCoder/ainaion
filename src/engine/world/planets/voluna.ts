@@ -558,7 +558,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed) }),
-    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, towns }),
+    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, metresFromLake: salt.inlandMetres, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, towns }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

@@ -1,10 +1,11 @@
-/** @central The landmarks of Voluna, found in the world itself: the bridges the paths laid, the falls and rivers the water cut, and the woods, thickets and peaks the noise raised. No place is written down here, so whatever another seed or a new bridge brings is a landmark at once. Every kind is a list with the finest first. A landmark says where one stands to see it and what lies ahead; places on a path are free of trees, and places by the water stand on its dry bank. */
+/** @central The landmarks of Voluna, found in the world itself: the bridges the paths laid, the falls and rivers the water cut, and the woods, thickets and peaks the noise raised. No place is written down here, so whatever another seed or a new bridge brings is a landmark at once. Every kind is a list with the finest first. A landmark says where one stands to see it and what lies ahead; places on a path are free of trees, and places by the water stand on its dry bank. The misty coast is where the misty woods come down to the great lake, and one looks out over its water with the woods at one side; the misty woods further inland are not a coast. */
 import { add, cross, distanceBetween, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import type { Bridge, BridgeName } from '../bridges/index.ts';
 import type { NamedPlace } from '../planet-recipe.ts';
 import { directionIn, netOver, type RiverLand } from '../rivers/index.ts';
 import type { TrailLand } from '../trails/index.ts';
+import { shoresPatiently, wayToLeast } from '../shore-views.ts';
 import type { TownsOf } from '../towns.ts';
 import { countryAt, HABITAT } from '../woodland/habitats.ts';
 import { risesAt } from '../woodland/thicket.ts';
@@ -23,7 +24,8 @@ export const LANDMARK_VIEW = {
   townBack: 34,
   meets: 1,
   every: 6,
-  apart: { wood: 320, thicket: 160, peak: 420 },
+  apart: { wood: 320, coast: 320, thicket: 160, peak: 420 },
+  woodFrom: 8,
   most: 6,
   thicketAside: 6,
   thicketFrom: 0.12,
@@ -36,6 +38,7 @@ export interface LandmarkLand {
   readonly radius: number;
   readonly seaLevel: number;
   readonly heightAt: (up: Vec3, seed: number) => number;
+  readonly metresFromLake: (up: Vec3) => number;
   readonly isOpen: (up: Vec3) => boolean;
   readonly rivers: RiverLand;
   readonly trails: TrailLand;
@@ -49,13 +52,12 @@ interface Spot {
 }
 
 const V = LANDMARK_VIEW;
-const TURN = 2 * Math.PI;
 
 function finest(spots: readonly Spot[], apartMetres: number, radius: number): readonly Spot[] {
   return spots.toSorted((one, other) => other.worth - one.worth).reduce<readonly Spot[]>((kept, spot) => (kept.length < V.most && kept.every(({ up }) => distanceBetween(up, spot.up) * radius > apartMetres) ? [...kept, spot] : kept), []);
 }
 
-export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails, towns }: LandmarkLand): (seed: number) => Patient<Landmarks> {
+export function landmarksIn({ radius, seaLevel, heightAt, metresFromLake, isOpen, rivers, trails, towns }: LandmarkLand): (seed: number) => Patient<Landmarks> {
   const moved = (up: Vec3, toward: Vec3, metres: number): Vec3 => normalize(add(scale(up, radius), scale(toward, metres)));
   const headingTo = (from: Vec3, to: Vec3): Vec3 => normalize(tangentPart(sub(to, from), from));
 
@@ -102,7 +104,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
     }, V.stride)).flat();
     const countries = yield* mappedPatiently(onTrails, (spot) => ({ spot, country: countryAt(spot.up, radius, seed) }), V.stride);
     const woods = (worthOf: (country: ReturnType<typeof countryAt>) => number): readonly NamedPlace[] =>
-      finest(countries.map(({ spot, country }) => ({ ...spot, worth: worthOf(country) })).filter(({ worth }) => worth > 0), V.apart.wood, radius).map((spot) => standing(spot));
+      finest(countries.map(({ spot, country }) => ({ ...spot, worth: worthOf(country) })).filter(({ worth }) => worth > V.woodFrom), V.apart.wood, radius).map((spot) => standing(spot));
 
     const beside = (yield* mappedPatiently(onTrails, ({ up, toward }) => [-1, 1].map((side): Spot => {
       const aside = scale(cross(toward, up), side);
@@ -111,14 +113,17 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
     }), V.stride)).flat();
 
     const net = netOver(rivers.country);
-    const downhill = (up: Vec3): Vec3 => {
-      const east = headingTo(up, moved(up, rivers.country.ahead, 1));
-      const north = cross(up, east);
-      const ways = Array.from({ length: V.bearings }, (_, turn) => add(scale(east, Math.cos((TURN * turn) / V.bearings)), scale(north, Math.sin((TURN * turn) / V.bearings))));
-      const drop = (way: Vec3): number => heightAt(moved(up, way, V.slopeLooks), seed);
-      return ways.reduce((lowest, way) => (drop(way) < drop(lowest) ? way : lowest));
-    };
-    const heights = (yield* mappedPatiently(Array.from({ length: net.places }, (_, place) => place), (place) => {
+    const downhill = (up: Vec3): Vec3 => wayToLeast({ up, ahead: rivers.country.ahead, metres: V.slopeLooks, radius, bearings: V.bearings }, (spot) => heightAt(spot, seed));
+    const places = Array.from({ length: net.places }, (_, place) => place);
+    const coasts = yield* shoresPatiently({
+      radius,
+      ahead: rivers.country.ahead,
+      inside: (up) => HABITAT['misty coast'].inside!(countryAt(up, radius, seed)),
+      metresFromWater: metresFromLake,
+      isFree: (up) => isOpen(up) && isDry(up),
+    }, places.map((place) => directionIn(rivers.country, net.flatOf(place))));
+
+    const heights = (yield* mappedPatiently(places, (place) => {
       const up = directionIn(rivers.country, net.flatOf(place));
       return isOpen(up) && isDry(up) ? [{ up, toward: up, worth: heightAt(up, seed) }] : [];
     }, V.stride)).flat();
@@ -136,7 +141,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       village: () => towns.townsOf(seed).map(({ up, ahead }) => standing({ up: moved(up, ahead, -V.townBack), toward: ahead })),
       'golden-valley': () => woods(HABITAT['golden valley'].inside!),
       'autumn-crown': () => woods(HABITAT['autumn crown'].inside!),
-      'misty-coast': () => woods(HABITAT['misty coast'].inside!),
+      'misty-coast': () => finest(coasts, V.apart.coast, radius).map((spot) => standing(spot)),
       thicket: () => finest(beside.filter(({ worth }) => worth > V.thicketFrom), V.apart.thicket, radius).map((spot) => standing(spot)),
       peak: () => finest(heights, V.apart.peak, radius).map(({ up }) => standing({ up, toward: downhill(up) })),
     };
