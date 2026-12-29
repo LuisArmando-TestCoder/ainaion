@@ -64,7 +64,7 @@ interface PurposeLook {
 export const PURPOSES: Readonly<Record<Purpose, PurposeLook>> = {
   fend: { slips: false, over: 0.036, reaches: { frequency: 1.9, damping: 1, response: 0 }, quickest: 17, quickening: 300 },
   brace: { slips: false, over: 0.036, reaches: { frequency: 1.5, damping: 1, response: 0 }, quickest: 10, quickening: 220 },
-  brush: { slips: true, over: 0.054, reaches: { frequency: 0.8, damping: 1, response: 0 }, quickest: 9, quickening: 220 },
+  brush: { slips: true, over: 0.054, reaches: { frequency: 1.1, damping: 1, response: 0 }, quickest: 9, quickening: 220 },
 };
 
 export const TOUCHING = {
@@ -81,6 +81,7 @@ export const TOUCHING = {
   easy: { ahead: 0.55, out: 0.55, inward: 0.5, bend: 1.35, palmDown: 0.7, toPalm: -0.6, toThumb: 0 },
   cares: { ease: 0.14, line: 2.5 },
   freeArmTurns: 14,
+  leastBend: 0.14,
   stretch: { most: 0.955, cushion: 0.12 },
   lifts: { most: 0.08, pushedOut: 24, sinksBack: 12 },
   fingers: { feelsAt: 0.8, liftsToFeel: 0.03, over: 0.06, settles: [9, 13, 11, 9.5, 8] },
@@ -145,6 +146,8 @@ function withinReach(lie: HandLie, shoulder: Vec3): HandLie {
   const reached = cushioned(far, TOUCHING.stretch.most * arm, TOUCHING.stretch.cushion * arm);
   return reached === far ? lie : { ...lie, wrist: add(shoulder, scale(away, reached / far)) };
 }
+
+const keptBent = (turns: ArmTurns): ArmTurns => ({ ...turns, bend: Math.max(turns.bend, TOUCHING.leastBend) });
 
 const eased = (from: Lying, to: Lying, share: number): Lying => ({ at: mix(from.at, to.at, share), normal: normalize(mix(from.normal, to.normal, share)), fingers: normalize(mix(from.fingers, to.fingers, share)) });
 
@@ -261,7 +264,7 @@ export function createTouching(sources: readonly TouchSource[]): Touching {
     const shoulder = body.pose[`shoulder${side}`];
     const lie = withinReach(lieOf(lying, over), shoulder);
     const search = { chest: frameOf(body.pose, 'chest'), shoulder, side, easy: TOUCHING.easy, from: hand.arm.turns, ...TOUCHING.cares, lie };
-    const arm = swungToward(hand.arm, laidArm(search), seconds, { quickest, quickening });
+    const arm = swungToward(hand.arm, keptBent(laidArm(search)), seconds, { quickest, quickening });
     const placed = armOf(body.pose, side, arm.turns);
     return {
       purpose: wish.purpose,

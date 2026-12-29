@@ -54,9 +54,11 @@ export const armAtRest = (turns: ArmTurns): SwingingArm => ({ turns, pace: perTu
 export function swungToward({ turns, pace }: SwingingArm, to: ArmTurns, seconds: number, { quickest, quickening }: SwingLimits): SwingingArm {
   const left = perTurn((turn) => to[turn] - turns[turn]);
   const far = mostTurn(left);
-  const capped = far === 0 ? 0 : Math.min(1 / seconds, quickest / far, Math.sqrt((2 * quickening) / far));
+  const perStep = quickening * seconds;
+  const stopsWithin = (perStep * (Math.sqrt(1 + (8 * far) / (perStep * seconds)) - 1)) / 2;
+  const capped = far === 0 ? 0 : Math.min(1 / seconds, quickest / far, stopsWithin / far);
   const change = perTurn((turn) => left[turn] * capped - pace[turn]);
-  const allowed = Math.min(1, (quickening * seconds) / Math.max(mostTurn(change), Number.MIN_VALUE));
+  const allowed = Math.min(1, perStep / Math.max(mostTurn(change), Number.MIN_VALUE));
   const next = withinRange(perTurn((turn) => turns[turn] + (pace[turn] + change[turn] * allowed) * seconds));
   return { pace: perTurn((turn) => (next[turn] - turns[turn]) / seconds), turns: next };
 }

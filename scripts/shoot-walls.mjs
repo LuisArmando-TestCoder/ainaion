@@ -1,19 +1,33 @@
-/** @central Photographs his hands at the walls of the caves: he walks from the middle of the way into the wall, once met squarely and once at a slant, and is seen from close beside him: npm run shot:walls -- <folder>. Add a place to WALLS to see another wall. */
+/** @central Photographs his hands at walls: he walks from the middle of the way into the wall and fends it off, and along the wall of the great temple and strokes it, and is seen from close beside him: npm run shot:walls -- <folder>. Add a place to WALLS to see another wall. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
 import { add, cross, normalize, rotateAround, scale, sub, tangentPart } from '../src/engine/math/vec3.ts';
+import { buildPlanet, fromShrine, SHRINE, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [folder = 'dist/walls'] = process.argv.slice(2);
 const LOADING_MILLISECONDS = 600000;
 const [WIDTH, HEIGHT, FRAMES] = [640, 480, 2];
 const WALLS = [
-  { name: 'fending', place: 0.95, veers: -0.7, seconds: 5.5 },
-  { name: 'at-a-slant', place: 0.78, veers: 0.7, seconds: 5.5 },
+  { name: 'fending', stand: (way) => inTheCave(way, 0.95, -0.7), seconds: 5.5 },
+  { name: 'stroking', stand: () => besideTheTempleWall(), seconds: 2 },
 ];
-const EYES = { left: { ahead: -0.5, aside: -1.1, up: 1.6 }, right: { ahead: -0.5, aside: 1.1, up: 1.6 } };
+const EYES = { left: { ahead: -0.5, aside: -1.1, up: 1.6 }, right: { ahead: -0.5, aside: 1.1, up: 1.6 }, behind: { ahead: -1.4, aside: 0, up: 1.7 } };
 const CHEST = 1.2;
+
+function inTheCave(way, place, veers) {
+  const from = Math.round(place * (way.length - 2));
+  const up = normalize(way[from]);
+  return { at: way[from], facing: rotateAround(normalize(tangentPart(sub(way[from + 1], way[from]), up)), up, veers) };
+}
+
+function besideTheTempleWall() {
+  const { shrine } = templeOn(buildPlanet(WORLD_SEED));
+  const aside = SHRINE.hall.side - 0.5;
+  const at = fromShrine(shrine, [-7, 0, aside]);
+  return { at, facing: normalize(tangentPart(sub(fromShrine(shrine, [0, 0, aside]), at), normalize(at))) };
+}
 
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
@@ -28,11 +42,10 @@ try {
   await page.waitForFunction(() => window.ainaion?.caves() !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   const { way: spots, across, up: above, inward, radius } = await page.evaluate(() => window.ainaion.caves());
   const way = spots.map(([x, y, z]) => scale(normalize(add(scale(above, radius), add(scale(across, x), scale(inward, z)))), radius + y));
-  for (const { name, place, veers, seconds } of WALLS) {
-    const from = Math.round(place * (way.length - 2));
-    const up = normalize(way[from]);
-    const facing = rotateAround(normalize(tangentPart(sub(way[from + 1], way[from]), up)), up, veers);
-    await page.evaluate((stand, toward) => window.ainaion.perchAt(stand, toward), way[from], facing);
+  for (const { name, stand, seconds } of WALLS) {
+    const { at, facing } = stand(way);
+    const up = normalize(at);
+    await page.evaluate((place, toward) => window.ainaion.perchAt(place, toward), at, facing);
     await page.evaluate(() => window.ainaion.advance(0.5));
     await page.keyboard.down('w');
     await page.evaluate((time) => window.ainaion.advance(time), seconds);

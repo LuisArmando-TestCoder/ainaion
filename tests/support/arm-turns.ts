@@ -7,7 +7,7 @@ import { boneTransforms } from '../../src/engine/body/skinning.ts';
 import { dot, length, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
 
 const DEGREE = Math.PI / 180;
-const TREMBLE = { within: 30 } as const;
+const TREMBLE = { within: 20 } as const;
 
 export interface Shown {
   readonly body: BodyPose;

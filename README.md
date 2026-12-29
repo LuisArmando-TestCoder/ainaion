@@ -253,7 +253,8 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `physics/surface.ts` feels for surfaces in any direction, so the same wishes serve a body that floats. A ground with storeys says what is solid through `Ground.isSolid`. `physics/nearness.ts` asks first whether anything is near, so open land costs next to nothing.
 - `body/finger-rest.ts` folds each finger until its flesh meets the stone. `swungToward` in `anim/holding.ts` limits how fast an arm turns and how fast that may change.
 - `physics/yielding.ts` turns and bends the body through tight places, and keeps the line he walks on at `CLEAR_WAY.radius` from a wall, where the lens of the camera has room. `camera/occluder.ts` keeps the camera off a wall without a jump.
-- Tests: `tests/touching`, `tests/touching-in-caves`, `tests/yielding`, `tests/surface` and `tests/against-walls`. `npm run shot:walls -- <folder>` takes pictures at the walls of the caves.
+- Hands know nothing of kinds of walls. `tests/touching-any-wall` holds shapes and `tests/touching-real-solids` the solids of the world; add each new kind there.
+- Tests: also `tests/touching`, `tests/touching-in-caves`, `tests/yielding`, `tests/surface` and `tests/against-walls`. `npm run shot:walls -- <folder>` takes pictures at a cave wall and at the temple wall.
 
 ## Gravity
 

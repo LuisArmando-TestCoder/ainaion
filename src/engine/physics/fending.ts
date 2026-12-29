@@ -7,13 +7,22 @@ import type { SurfacePoint } from './surface.ts';
 import { WALL_ROOM } from './walker.ts';
 
 export const FENDING = {
-  heights: [1.3, 1.05],
-  apart: LIMB.shoulderHalfWidth + 0.02,
+  spots: [
+    { height: 1.3, aside: 0.19, costs: 0 },
+    { height: 1.18, aside: 0.19, costs: 0.04 },
+    { height: 1.05, aside: 0.19, costs: 0.08 },
+    { height: 1.3, aside: 0.1, costs: 0.05 },
+    { height: 1.18, aside: 0.1, costs: 0.09 },
+    { height: 1.05, aside: 0.1, costs: 0.13 },
+  ],
   sees: { within: 0.42, slowest: 0.3, farthest: 2.2 },
   facing: { least: 0.3, square: 0.82 },
   overhang: 0.7,
-  replants: 0.22,
-  shoulder: { high: 1.33, reach: 0.47 },
+  furtherIn: 0.22,
+  looksFrom: 0.1,
+  stopsAtHeight: 0.5,
+  shoulder: { high: 1.33, leansIn: 0.07, reach: 0.6 },
+  acrossMost: 0.34,
   tooNear: 0.14,
   staysFor: 0.5,
   fingers: { up: 1, in: 0.18 },
@@ -26,22 +35,38 @@ interface Fend {
   readonly idle: number;
 }
 
-function isInReach({ walker }: Feeling, side: Side, { at, normal }: SurfacePoint): boolean {
+function yetToWalk({ walker, feel }: Feeling, to: number): number {
+  if (walker.blocked) return 0;
+  const { up } = standingFrame(walker.position, walker.forward);
+  const foot = feel(add(walker.position, scale(up, FENDING.stopsAtHeight)), walker.forward, FENDING.sees.farthest);
+  return Math.max(0, Math.min(to, foot?.gap ?? to) - WALL_ROOM.ahead);
+}
+
+function isInReach(feeling: Feeling, side: Side, { at, normal }: SurfacePoint): boolean {
+  const { walker } = feeling;
   const { up, right } = standingFrame(walker.position, walker.forward);
-  const shoulder = add(walker.position, add(scale(up, FENDING.shoulder.high), scale(right, sideSign(side) * LIMB.shoulderHalfWidth)));
+  const { shoulder, tooNear, acrossMost } = FENDING;
   const ahead = dot(sub(at, walker.position), walker.forward);
-  return ahead > FENDING.tooNear && (!walker.blocked || distanceBetween(shoulder, wristFor({ at, normal, fingers: up }, 'fend')) < FENDING.shoulder.reach);
+  const stopped = add(walker.position, scale(walker.forward, shoulder.leansIn + yetToWalk(feeling, ahead)));
+  const from = add(stopped, add(scale(up, shoulder.high), scale(right, sideSign(side) * LIMB.shoulderHalfWidth)));
+  if (ahead < tooNear || Math.abs(dot(sub(at, from), right)) > acrossMost) return false;
+  return distanceBetween(from, wristFor({ at, normal, fingers: up }, 'fend')) < shoulder.reach;
+}
+
+function isStillThere({ feel }: Feeling, { at, normal }: SurfacePoint): boolean {
+  const { looksFrom } = FENDING;
+  return feel(add(at, scale(normal, looksFrom)), scale(normal, -1), 2 * looksFrom) !== null;
 }
 
 function aheadOf(feeling: Feeling, side: Side, reach: number): SurfacePoint | undefined {
   const { walker, feel } = feeling;
   const { up, right } = standingFrame(walker.position, walker.forward);
-  const aside = scale(right, sideSign(side) * FENDING.apart);
-  for (const height of FENDING.heights) {
-    const met = feel(add(walker.position, add(scale(up, height), aside)), walker.forward, reach);
-    if (met && Math.abs(dot(met.normal, up)) < FENDING.overhang && -dot(met.normal, walker.forward) > FENDING.facing.least && isInReach(feeling, side, met)) return met;
-  }
-  return undefined;
+  const met = FENDING.spots.flatMap(({ height, aside, costs }) => {
+    const point = feel(add(walker.position, add(scale(up, height), scale(right, sideSign(side) * aside))), walker.forward, reach);
+    const isWall = point !== null && Math.abs(dot(point.normal, up)) < FENDING.overhang && -dot(point.normal, walker.forward) > FENDING.facing.least;
+    return isWall && isInReach(feeling, side, point) ? [{ point, costs: point.gap + costs }] : [];
+  });
+  return met.length === 0 ? undefined : met.reduce((best, next) => (next.costs < best.costs ? next : best)).point;
 }
 
 function sidesToward(met: Readonly<Record<Side, SurfacePoint | undefined>>, forward: Vec3, right: Vec3): readonly Side[] {
@@ -55,19 +80,20 @@ function sidesToward(met: Readonly<Record<Side, SurfacePoint | undefined>>, forw
 
 function fendNext(feeling: Feeling, before: Fend | null): Fend | null {
   const { walker, seconds } = feeling;
-  const { sees, staysFor, replants } = FENDING;
+  const { sees, staysFor, furtherIn } = FENDING;
   const isPushing = walker.blocked && walker.speed >= 0;
   const isClosing = walker.speed > sees.slowest;
   if (!isPushing && !isClosing) return before && before.idle < staysFor ? { ...before, idle: before.idle + seconds } : null;
-  const reach = Math.min(sees.farthest, WALL_ROOM.ahead + (isPushing ? replants : 0) + Math.max(0, walker.speed) * sees.within);
-  const met = { L: aheadOf(feeling, 'L', reach), R: aheadOf(feeling, 'R', reach) };
+  const reach = Math.min(sees.farthest, WALL_ROOM.ahead + (isPushing ? furtherIn : 0) + Math.max(0, walker.speed) * sees.within);
+  const kept = (side: Side): SurfacePoint | undefined => {
+    const was = before?.planted[side];
+    return was && isInReach(feeling, side, was) && isStillThere(feeling, was) ? was : undefined;
+  };
+  const found = (side: Side): SurfacePoint | undefined => kept(side) ?? aheadOf(feeling, side, reach);
+  const met = before ? { L: before.sides.includes('L') ? found('L') : undefined, R: before.sides.includes('R') ? found('R') : undefined } : { L: found('L'), R: found('R') };
   const sides = before?.sides ?? sidesToward(met, walker.forward, standingFrame(walker.position, walker.forward).right);
   if (sides.every((side) => met[side] === undefined)) return before && before.idle < staysFor ? { ...before, idle: before.idle + seconds } : null;
-  const planted = Object.fromEntries(sides.flatMap((side) => {
-    const [was, now] = [before?.planted[side], met[side]];
-    const point = was && isInReach(feeling, side, was) && (!now || distanceBetween(was.at, now.at) < replants) ? was : now;
-    return point ? [[side, point]] : [];
-  }));
+  const planted = Object.fromEntries(sides.flatMap((side) => (met[side] ? [[side, met[side]]] : [])));
   return { sides, planted, idle: 0 };
 }
 

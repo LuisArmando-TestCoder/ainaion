@@ -3,10 +3,12 @@ import { standingFrame } from '../anim/dodging.ts';
 import { LIMB, SIDES, sideSign, type Side } from '../body/anatomy.ts';
 import { add, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3 } from '../world/noise.ts';
+import type { SurfacePoint } from './surface.ts';
 import type { Feeling, TouchWish, TouchSource } from './touching.ts';
 
 export const BRUSHING = {
   high: 1.16,
+  lower: [0, 0.18],
   wanders: { metres: 0.09, everyMetres: 1.6 },
   reach: { starts: 0.58, keeps: 0.68 },
   arm: 0.36,
@@ -49,10 +51,14 @@ function strokeNext({ walker, feel, isFree, seconds }: Feeling, side: Side, befo
   if (!isFree(limb) || still > linger || speed > (before ? pace.keeps : pace.startsBelow)) return null;
   const { up, right } = standingFrame(walker.position, walker.forward);
   const outward = scale(right, sideSign(side));
-  const from = add(walker.position, add(scale(up, heightAt(walker.position)), scale(walker.forward, aheadFor(before?.gap ?? reach.starts))));
-  const met = feel(from, outward, before ? reach.keeps : reach.starts);
-  const isWall = met !== null && Math.abs(dot(met.normal, walker.forward)) < (before ? beside.keeps : beside.starts) && Math.abs(dot(met.normal, up)) < overhang;
-  if (!isWall) return before && before.lost < wavers ? { ...before, still, lost: before.lost + seconds } : null;
+  const ahead = scale(walker.forward, aheadFor(before?.gap ?? reach.starts));
+  const met = BRUSHING.lower.reduce<SurfacePoint | null>((found, lower) => {
+    if (found) return found;
+    const point = feel(add(walker.position, add(scale(up, heightAt(walker.position) - lower), ahead)), outward, before ? reach.keeps : reach.starts);
+    const isWall = point !== null && Math.abs(dot(point.normal, walker.forward)) < (before ? beside.keeps : beside.starts) && Math.abs(dot(point.normal, up)) < overhang;
+    return isWall ? point : null;
+  }, null);
+  if (!met) return before && before.lost < wavers ? { ...before, still, lost: before.lost + seconds } : null;
   const wish: TouchWish = { limb, at: met.at, normal: met.normal, press, purpose: 'brush', fingers: normalize(add(scale(walker.forward, fingers.ahead), scale(up, fingers.up))) };
   return { gap: met.gap, still, lost: 0, wish };
 }

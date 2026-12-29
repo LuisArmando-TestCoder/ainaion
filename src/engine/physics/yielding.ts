@@ -18,7 +18,7 @@ export const YIELDING = {
   bendsPerMetre: 1.6,
   bendsMost: 0.22,
   straightens: 0.03,
-  folds: { perSpeed: 0.4, fastest: 4, pressing: 0.32, room: [0.28, 0.42] },
+  folds: { perSpeed: 0.4, fastest: 4, pressing: 0.32, room: [0.28, 0.42], stretching: 0.45, stretch: [0.42, 0.6], shoulderHigh: 1.33 },
   moves: { frequency: 1.1, damping: 1, response: 0 },
 } as const satisfies Record<string, number | Motion | object>;
 
@@ -86,7 +86,13 @@ export function yieldedTo(gaps: Gaps, leads: Side): Posture {
 function leaningOn(propped: readonly Vec3[], walker: WalkerState): number {
   const [least, most] = YIELDING.folds.room;
   const rooms = propped.map((at) => smoothstep(least, most, dot(sub(at, walker.position), walker.forward)));
-  return (Math.min(1, ...rooms) * propped.length) / SIDES.length;
+  return rooms.length === 0 ? 0 : Math.min(...rooms);
+}
+
+function stretchingTo(propped: readonly Vec3[], { position, forward }: WalkerState): number {
+  const { stretch: [least, most], shoulderHigh } = YIELDING.folds;
+  const away = propped.map((at) => Math.hypot(dot(sub(at, position), forward), dot(sub(at, position), normalize(position)) - shoulderHigh));
+  return smoothstep(least, most, Math.max(0, ...away));
 }
 
 export function createYielding(): Yielding {
@@ -113,8 +119,8 @@ export function createYielding(): Yielding {
       const wanted = isAble ? yieldedTo(gaps, leads) : AT_EASE;
       const leans = isAble && walker.blocked ? leaningOn(propped, walker) : 0;
       const isStopped = leans > 0 && speed > 0;
-      const pressing = leans * folds.pressing;
-      if (isStopped) trunk = { ...trunk, velocity: add(trunk.velocity, [leans * folds.perSpeed * Math.min(folds.fastest, speed), 0, 0]) };
+      const pressing = leans * (folds.pressing + folds.stretching * stretchingTo(propped, walker));
+      if (isStopped) trunk = { ...trunk, velocity: add(trunk.velocity, [((leans * propped.length) / SIDES.length) * folds.perSpeed * Math.min(folds.fastest, speed), 0, 0]) };
       speed = walker.speed;
       trunk = stepSecondOrder(trunk, moves, [pressing, wanted.bend, wanted.twist], seconds);
       hips = stepSecondOrder(hips, moves, [wanted.shift, 0, 0], seconds);
