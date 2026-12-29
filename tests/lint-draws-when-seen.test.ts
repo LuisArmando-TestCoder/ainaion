@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { ASKED_ELSEWHERE, drawsWhenSeen, isBlind } from '../lint/draws-when-seen.js';
 
-const MOST_ASKED_ELSEWHERE = 58;
+const MOST_ASKED_ELSEWHERE = 49;
 const config = [{ files: ['**/*.ts'], plugins: { ainaion: { rules: { 'draws-when-seen': drawsWhenSeen } } }, rules: { 'ainaion/draws-when-seen': 'error' } }] as unknown as Linter.Config[];
 const complaints = (code: string): number => new Linter().verify(code, config, { filename: 'src/engine/gpu/mangrove-pass.ts' }).length;
 
@@ -16,5 +16,6 @@ test('the files that draw without asking only become fewer, and each one listed 
 
 test('a new pass that draws blindly is refused, and one that looks first is not', () => {
   assert.equal(complaints('pass.draw(6, 100);'), 1);
+  assert.equal(complaints('for (const room of seenInHotel(eye, planes, isOpen).rooms) pass.draw(6, 100);'), 0);
   assert.equal(complaints('if (inPicture(view)(middle, reach)) pass.draw(6, 100);'), 0);
 });
