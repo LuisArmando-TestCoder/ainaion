@@ -1,6 +1,6 @@
-/** @central A hand put against the land so that the body does not fall. The legs say when: `legStrain` is how differently the two knees must bend to stand on the ground as it lies here. It is told from the lie of the ground and never from the stride, so a step cannot call for a hand. The walls say so too, any wall that stands within easy reach (`tight-places.ts`), but only to a body that stands or creeps: one that walks lets its hands slide along whatever stands upright beside it (`brushing.ts`) and plants them only where the ground lies back. On a slope one hand is enough; between walls each hand takes its own. A hand that already lies well against something stays there and bears. Otherwise whoever is called looks round the shoulder a few glances at a time for a place that a palm can push against, takes the one that asks least of the arm, and keeps that very point until the arm can no longer hold it; then it steps on to the next, as a foot does. Everything is judged from where the shoulder would be if the body did not lean onto the hand, so leaning never changes what the hand decides. `support` says how far the weight goes over to the hand and where it bears, for the balance of the body. `searchFor` knows only a root, a frame and a reach, so another limb can look for its hold in the same way. BRACING holds the measures. */
+/** @central A hand put against the land so that the body does not fall. The legs say when: `legStrain` is how differently the two knees must bend to stand on the ground as it lies here. It is told from the lie of the ground and never from the stride, so a step cannot call for a hand. The walls say so too, any wall that stands within easy reach (`tight-places.ts`), but only to a body that stands or creeps: one that walks lets its hands slide along whatever stands upright beside it (`brushing.ts`) and plants them only where the ground lies back. On a slope one hand is enough; between walls each hand takes its own. A hand that already lies well against something stays there and bears. Otherwise whoever is called looks round the shoulder a few glances at a time for a place that a palm can push against, takes the one that asks least of the arm, and keeps that very point until the arm can no longer hold it; then it steps on to the next, as a foot does. Everything is judged from where the shoulder would be if the body did not lean onto the hand, so leaning never changes what the hand decides. `support` says how far the weight goes over to the hand and where it bears, for the balance of the body. `searchFor` knows only a root, a frame and a reach, so another limb can look for its hold in the same way. BRACING holds the measures of a grown person; `createBracing` takes any others, so every body can brace in its own way. */
 import { GAIT } from '../anim/gait.ts';
-import { settleAt, stepSecondOrder, type Motion, type SecondOrder } from '../anim/second-order.ts';
+import { settleAt, stepSecondOrder, type SecondOrder } from '../anim/second-order.ts';
 import { standingFrame } from '../anim/dodging.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type Side } from '../body/anatomy.ts';
 import { toLocal, toWorld, type Frame } from '../body/frames.ts';
@@ -38,6 +38,9 @@ export const BRACING = {
   press: 0.35,
 } as const satisfies Record<string, number | object>;
 
+type Loosened<Measure> = Measure extends number ? number : Measure extends readonly number[] ? readonly number[] : { readonly [Name in keyof Measure]: Loosened<Measure[Name]> };
+export type BracingMeasures = Loosened<typeof BRACING>;
+
 export interface Support {
   readonly bears: readonly Vec3[];
   readonly lean: Vec3;
@@ -57,6 +60,7 @@ export interface SearchFrom {
   readonly frame: Frame;
   readonly outward: number;
   readonly speed: number;
+  readonly measures: BracingMeasures;
 }
 
 interface Found extends SurfacePoint {
@@ -96,13 +100,11 @@ const FREE_ARM: Arm = { plant: null, chosenFor: 0, lean: [0, 0, 0], missedFor: 0
 const SQUARE = settleAt([LIMB.shoulderHalfWidth, 0, 0]);
 const UNCALLED: Call = { isOn: false, since: Infinity };
 const AT_EASE: State = { strain: settleAt([0, 0, 0]), round: OPEN_ROUND, shoulders: SQUARE, legs: UNCALLED, walls: { L: UNCALLED, R: UNCALLED }, arms: { L: FREE_ARM, R: FREE_ARM } };
-const LOOKS: readonly Vec3[] = BRACING.looks.around.flatMap((around) => BRACING.looks.up.map((up): Vec3 => [Math.cos(around * DEGREE) * Math.cos(up * DEGREE), Math.sin(up * DEGREE), Math.sin(around * DEGREE) * Math.cos(up * DEGREE)]));
+const looksOf = ({ looks }: BracingMeasures): readonly Vec3[] => looks.around.flatMap((around) => looks.up.map((up): Vec3 => [Math.cos(around * DEGREE) * Math.cos(up * DEGREE), Math.sin(up * DEGREE), Math.sin(around * DEGREE) * Math.cos(up * DEGREE)]));
 const BETWEEN_SHOULDERS = mix(REST_POSE.shoulderL, REST_POSE.shoulderR, 0.5);
-const farthestLook = BRACING.arm.farthest + BRACING.leans.aside * BRACING.leans.shoulderMoves;
+const farthestLook = ({ arm, leans }: BracingMeasures): number => arm.farthest + leans.aside * leans.shoulderMoves;
 const clampBetween = (least: number, most: number, value: number): number => Math.max(least, Math.min(most, value));
 const clamp = (value: number, most: number): number => clampBetween(-most, most, value);
-
-const lookingFor = (glance: number, seconds: number): number => Math.ceil((LOOKS.length - glance) / BRACING.looks.glances) * seconds;
 
 export function kneesApart(rise: number): number {
   return (2 * Math.acos(Math.max(0, 1 - Math.abs(rise) / LEG))) / DEGREE;
@@ -113,9 +115,8 @@ interface Lie {
   readonly slope: number;
 }
 
-export function legStrain({ position, forward }: Pick<WalkerState, 'position' | 'forward'>, footing: Pick<Ground, 'under'>): Lie {
+export function legStrain({ position, forward }: Pick<WalkerState, 'position' | 'forward'>, footing: Pick<Ground, 'under'>, { strain: { probe } }: BracingMeasures = BRACING): Lie {
   const { right, forward: ahead } = standingFrame(position, forward);
-  const { probe } = BRACING.strain;
   const heightAt = (along: Vec3, metres: number): number => footing.under(normalize(add(position, scale(along, metres)))).radius;
   const gradeAlong = (along: Vec3): number => (heightAt(along, probe) - heightAt(along, -probe)) / (2 * probe);
   const slope = gradeAlong(ahead);
@@ -128,7 +129,7 @@ const seenFrom = ({ root, frame, outward }: SearchFrom, point: Vec3): Vec3 => {
 };
 
 export function leanOnto(from: SearchFrom, at: Vec3): Vec3 {
-  const { leans } = BRACING;
+  const { leans } = from.measures;
   const [out, up, ahead] = seenFrom(from, at);
   const flat = Math.hypot(out, ahead);
   const within = Math.sqrt(Math.max(0, leans.armsLength ** 2 - up ** 2));
@@ -138,12 +139,12 @@ export function leanOnto(from: SearchFrom, at: Vec3): Vec3 {
 }
 
 function reachLeft(from: SearchFrom, at: Vec3): number {
-  const leaned = scale(toWorld(from.frame, leanOnto(from, at)), BRACING.leans.shoulderMoves);
+  const leaned = scale(toWorld(from.frame, leanOnto(from, at)), from.measures.leans.shoulderMoves);
   return distanceBetween(at, add(from.root, leaned));
 }
 
 export function costOf(from: SearchFrom, { at, normal }: SurfacePoint): number {
-  const { arm, wants, cares, leastFacing, leastLyingBackWalking, leans } = BRACING;
+  const { arm, wants, cares, leastFacing, leastLyingBackWalking, leans } = from.measures;
   const [out, up, ahead] = seenFrom(from, at);
   const away = Math.hypot(out, up, ahead);
   const facing = dot(normal, normalize(sub(from.root, at)));
@@ -157,33 +158,35 @@ export function costOf(from: SearchFrom, { at, normal }: SurfacePoint): number {
 export function searchFor(from: SearchFrom, looks: readonly Vec3[], feel: Feeling['feel'], isShunned: (point: SurfacePoint) => boolean = () => false): Found | null {
   const { root, frame, outward } = from;
   return looks.reduce<Found | null>((best, [out, up, ahead]) => {
-    const felt = feel(root, toWorld(frame, [out * outward, up, ahead]), farthestLook);
+    const felt = feel(root, toWorld(frame, [out * outward, up, ahead]), farthestLook(from.measures));
     const cost = felt && !isShunned(felt) ? costOf(from, felt) : Infinity;
     return felt && cost < (best?.cost ?? Infinity) ? { at: felt.at, normal: felt.normal, cost } : best;
   }, null);
 }
 
 export function isBeyondHolding(from: SearchFrom, at: Vec3): boolean {
-  const { behind, inward, stretched } = BRACING.letsGo;
+  const { arm, letsGo: { behind, inward, stretched } } = from.measures;
   const [out, , ahead] = seenFrom(from, at);
   const holdsBehind = Math.max(0, Math.min(behind.most, (out - behind.nearest) * behind.perOut));
-  return ahead < -holdsBehind || out < inward || reachLeft(from, at) > BRACING.arm.farthest * stretched;
+  return ahead < -holdsBehind || out < inward || reachLeft(from, at) > arm.farthest * stretched;
 }
 
-function fingersOnward({ normal }: SurfacePoint, { frame, outward }: SearchFrom): Vec3 {
-  const { out, up, ahead } = BRACING.fingers;
+function fingersOnward({ normal }: SurfacePoint, { frame, outward, measures }: SearchFrom): Vec3 {
+  const { out, up, ahead } = measures.fingers;
   return normalize(tangentPart(toWorld(frame, [out * outward, up, ahead]), normal));
 }
 
 const other = (side: Side): Side => (side === 'L' ? 'R' : 'L');
 const eachSide = <Value>(make: (side: Side) => Value): EachSide<Value> => ({ L: make('L'), R: make('R') });
 
-function heard({ isOn, since }: Call, value: number, { calls, eases }: { readonly calls: number; readonly eases: number }, isAble: boolean, seconds: number): Call {
-  const isNow = isAble && (isOn ? value > eases || since < BRACING.keepsFor : value > calls);
+function heard({ isOn, since }: Call, value: number, { calls, eases }: { readonly calls: number; readonly eases: number }, keepsFor: number, isAble: boolean, seconds: number): Call {
+  const isNow = isAble && (isOn ? value > eases || since < keepsFor : value > calls);
   return { isOn: isNow, since: isNow === isOn ? since + seconds : 0 };
 }
 
-export function createBracing(): Bracing {
+export function createBracing(measures: BracingMeasures = BRACING): Bracing {
+  const looks = looksOf(measures);
+  const lookingFor = (glance: number, seconds: number): number => Math.ceil((looks.length - glance) / measures.looks.glances) * seconds;
   let state = AT_EASE;
   const change = (next: Partial<State>): void => {
     state = { ...state, ...next };
@@ -195,7 +198,7 @@ export function createBracing(): Bracing {
     const middle = add(REST_POSE.belly, rotateAround(sub(BETWEEN_SHOULDERS, REST_POSE.belly), [1, 0, 0], lean));
     const shoulder = add(middle, scale(state.shoulders.value, sideSign(side)));
     const frame = standingFrame(position, forward);
-    return { root: add(position, toWorld(frame, shoulder)), frame, outward: sideSign(side), speed };
+    return { root: add(position, toWorld(frame, shoulder)), frame, outward: sideSign(side), speed, measures };
   };
 
   const shoulderIn = (seconds: number, walker: WalkerState, side: Side): SearchFrom => {
@@ -206,14 +209,14 @@ export function createBracing(): Bracing {
   const isCalled = (side: Side): boolean => state.walls[side].isOn || (state.legs.isOn && state.arms[other(side)].plant === null);
 
   const listen = (walker: WalkerState, { footing, isAble: isFree }: StandsOn, seconds: number): void => {
-    const isAble = isFree && Math.abs(walker.speed) < BRACING.fastest;
-    const lie = isAble ? legStrain(walker, footing) : { strain: 0, slope: 0 };
-    const strain = stepSecondOrder(state.strain, BRACING.strain.settles satisfies Motion, [lie.strain, lie.slope, 0], seconds);
+    const isAble = isFree && Math.abs(walker.speed) < measures.fastest;
+    const lie = isAble ? legStrain(walker, footing, measures) : { strain: 0, slope: 0 };
+    const strain = stepSecondOrder(state.strain, measures.strain.settles, [lie.strain, lie.slope, 0], seconds);
     const squeeze = squeezeFelt(state.round);
-    const { startsBelow, keepsBelow } = BRACING.plantsBetweenWalls;
+    const { startsBelow, keepsBelow } = measures.plantsBetweenWalls;
     const isSlow = (side: Side): boolean => Math.abs(walker.speed) < (state.walls[side].isOn ? keepsBelow : startsBelow);
-    const walls = eachSide((side) => heard(state.walls[side], squeeze[side], BRACING.squeeze, isAble && isSlow(side), seconds));
-    change({ strain, legs: heard(state.legs, strain.value[0], BRACING.strain, isAble, seconds), walls });
+    const walls = eachSide((side) => heard(state.walls[side], squeeze[side], measures.squeeze, measures.keepsFor, isAble && isSlow(side), seconds));
+    change({ strain, legs: heard(state.legs, strain.value[0], measures.strain, measures.keepsFor, isAble, seconds), walls });
     SIDES.forEach((side) => {
       if (isCalled(side)) changeArm(side, { rests: Math.max(0, state.arms[side].rests - seconds) });
       else changeArm(side, FREE_ARM);
@@ -222,28 +225,28 @@ export function createBracing(): Bracing {
 
   const feelsShoulders = ({ pose, walker, seconds }: Feeling): void => {
     const across = toLocal(standingFrame(walker.position, walker.forward), scale(sub(pose.shoulderR, pose.shoulderL), 0.5));
-    change({ shoulders: stepSecondOrder(state.shoulders, BRACING.shoulders satisfies Motion, across, seconds) });
+    change({ shoulders: stepSecondOrder(state.shoulders, measures.shoulders, across, seconds) });
   };
 
   const needsPlace = (side: Side, { walker, held, isFree, seconds }: Feeling): boolean => {
     const { plant, chosenFor, missedFor, hasHeld, lean, shuns } = state.arms[side];
     if (!plant) return true;
-    const { miss, holdsOnFor, restsFor, restsWalking } = BRACING.letsGo;
-    const isWalking = walker.speed > BRACING.leans.walking;
+    const { miss, holdsOnFor, restsFor, restsWalking } = measures.letsGo;
+    const isWalking = walker.speed > measures.leans.walking;
     const touch = held(`hand${side}`);
     const hasArrived = touch !== null && touch.share >= 1 && !touch.isStepping;
     const isMissing = hasArrived && touch.miss > miss;
-    const judgedIn = Math.max(lookingFor(0, seconds), BRACING.landsIn - chosenFor);
+    const judgedIn = Math.max(lookingFor(0, seconds), measures.landsIn - chosenFor);
     const isBeyond = isBeyondHolding(shoulderIn(judgedIn, walker, side), plant.at);
     const missed = isMissing || (isBeyond && hasHeld) ? missedFor + seconds : 0;
     const isLost = (isMissing && !hasHeld && !isWalking) || missed > holdsOnFor || !isFree(`hand${side}`);
-    changeArm(side, isLost ? { ...FREE_ARM, lean, rests: isWalking ? restsWalking : restsFor, shuns: [plant.at, ...shuns].slice(0, BRACING.letsGo.shuns.last) } : { chosenFor: chosenFor + seconds, missedFor: missed, hasHeld: hasHeld || (hasArrived && !isMissing) });
+    changeArm(side, isLost ? { ...FREE_ARM, lean, rests: isWalking ? restsWalking : restsFor, shuns: [plant.at, ...shuns].slice(0, measures.letsGo.shuns.last) } : { chosenFor: chosenFor + seconds, missedFor: missed, hasHeld: hasHeld || (hasArrived && !isMissing) });
     return isLost || isMissing || isBeyond;
   };
 
   const keepsWhereItLies = (side: Side, { walker, held }: Feeling): Found | null => {
     const touch = held(`hand${side}`);
-    if (!touch || touch.purpose === 'brace' || touch.share < 1 || touch.isStepping || touch.miss > BRACING.letsGo.miss) return null;
+    if (!touch || touch.purpose === 'brace' || touch.share < 1 || touch.isStepping || touch.miss > measures.letsGo.miss) return null;
     const from = shoulderIn(0, walker, side);
     const cost = costOf(from, touch);
     return cost === Infinity || isBeyondHolding(from, touch.at) ? null : { at: touch.at, normal: touch.normal, cost };
@@ -252,13 +255,13 @@ export function createBracing(): Bracing {
   const looksRound = (side: Side, { walker, feel, isFree, seconds }: Feeling): Found | null => {
     const { glance, best, rests, shuns } = state.arms[side];
     if (rests > 0 || !isFree(`hand${side}`)) return null;
-    const from = shoulderIn(BRACING.landsIn + lookingFor(glance, seconds), walker, side);
-    const next = glance + BRACING.looks.glances;
-    const found = searchFor(from, LOOKS.slice(glance, next), feel, ({ at }) => shuns.some((shunned) => distanceBetween(shunned, at) < BRACING.letsGo.shuns.within));
+    const from = shoulderIn(measures.landsIn + lookingFor(glance, seconds), walker, side);
+    const next = glance + measures.looks.glances;
+    const found = searchFor(from, looks.slice(glance, next), feel, ({ at }) => shuns.some((shunned) => distanceBetween(shunned, at) < measures.letsGo.shuns.within));
     const better = found && found.cost < (best?.cost ?? Infinity) ? found : best;
-    const isDone = next >= LOOKS.length;
+    const isDone = next >= looks.length;
     changeArm(side, isDone ? { glance: 0, best: null } : { glance: next, best: better });
-    return isDone && better && (state.legs.isOn || better.cost < BRACING.asksAtMost) && !isBeyondHolding(from, better.at) ? better : null;
+    return isDone && better && (state.legs.isOn || better.cost < measures.asksAtMost) && !isBeyondHolding(from, better.at) ? better : null;
   };
 
   const plantWhatWasFound = (found: EachSide<Found | null>): void => {
@@ -269,9 +272,9 @@ export function createBracing(): Bracing {
   };
 
   const wishFor = (side: Side, plant: SurfacePoint, walker: WalkerState): TouchWish => {
-    const { calls, full } = BRACING.strain;
-    const asked = Math.max(smoothstep(calls, full, state.strain.value[0]), smoothstep(BRACING.squeeze.calls, 1, squeezeFelt(state.round)[side]));
-    return { limb: `hand${side}`, at: plant.at, normal: plant.normal, fingers: fingersOnward(plant, fromShoulder(walker, side)), purpose: 'brace', press: BRACING.press + (1 - BRACING.press) * asked };
+    const { calls, full } = measures.strain;
+    const asked = Math.max(smoothstep(calls, full, state.strain.value[0]), smoothstep(measures.squeeze.calls, 1, squeezeFelt(state.round)[side]));
+    return { limb: `hand${side}`, at: plant.at, normal: plant.normal, fingers: fingersOnward(plant, fromShoulder(walker, side)), purpose: 'brace', press: measures.press + (1 - measures.press) * asked };
   };
 
   return {
@@ -279,7 +282,7 @@ export function createBracing(): Bracing {
       listen(walker, around, seconds);
       SIDES.forEach((side) => {
         const { plant } = state.arms[side];
-        const lean = plant ? leanOnto(fromShoulder(walker, side), plant.at) : scale(state.arms[side].lean, Math.exp(-BRACING.leans.rightsItself * seconds));
+        const lean = plant ? leanOnto(fromShoulder(walker, side), plant.at) : scale(state.arms[side].lean, Math.exp(-measures.leans.rightsItself * seconds));
         changeArm(side, { lean });
       });
       const { L, R } = state.arms;

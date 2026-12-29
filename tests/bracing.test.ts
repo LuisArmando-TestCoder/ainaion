@@ -6,7 +6,7 @@ import { ARM_RANGE, ARM_TURNS, armExcess, armTurns } from '../src/engine/body/ar
 import { frameOf, toLocal } from '../src/engine/body/frames.ts';
 import type { HandsPose } from '../src/engine/body/hands.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
-import { type Bracing, costOf, createBracing, kneesApart, leanOnto, legStrain, type SearchFrom, searchFor } from '../src/engine/physics/bracing.ts';
+import { BRACING, type Bracing, type BracingMeasures, costOf, createBracing, kneesApart, leanOnto, legStrain, type SearchFrom, searchFor } from '../src/engine/physics/bracing.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { createFeel, solidIn } from '../src/engine/physics/surface.ts';
 import { squeezeOf } from '../src/engine/physics/tight-places.ts';
@@ -199,9 +199,9 @@ test('a wall within easy reach asks for the hand beside it, two walls together a
 });
 
 const FLOATING: readonly SearchFrom[] = [
-  { root: [0, 0, 0], frame: { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1] }, outward: 1, speed: 0 },
-  { root: [0, 0, 0], frame: { right: [0, 1, 0], up: [0, 0, 1], forward: [1, 0, 0] }, outward: 1, speed: 0 },
-  { root: [0, 0, 0], frame: { right: [0, 0, -1], up: [0, -1, 0], forward: [-1, 0, 0] }, outward: 1, speed: 0 },
+  { root: [0, 0, 0], frame: { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1] }, outward: 1, speed: 0, measures: BRACING },
+  { root: [0, 0, 0], frame: { right: [0, 1, 0], up: [0, 0, 1], forward: [1, 0, 0] }, outward: 1, speed: 0, measures: BRACING },
+  { root: [0, 0, 0], frame: { right: [0, 0, -1], up: [0, -1, 0], forward: [-1, 0, 0] }, outward: 1, speed: 0, measures: BRACING },
 ];
 
 test('a limb finds the same hold whichever way up it is, so a floating body can use the search', () => {
@@ -241,4 +241,16 @@ test('looking for a hold and keeping it asks the land only a few times a step', 
 test('what is solid is told by the land itself', () => {
   const isSolid = solidIn(shapedTerrain(() => 0));
   assert.ok(isSolid(scale(ORIGIN, 419.9)) && !isSolid(scale(ORIGIN, 420.1)));
+});
+
+test('every body braces by its own measures', () => {
+  const beside = (measures: BracingMeasures, metres: number): boolean => {
+    const bracing = createBracing(measures);
+    const step = stepping(shapedTerrain(facing(0, metres)), bracing, [bracing]);
+    return Array.from({ length: TICKS }, () => step(0)).some((frame) => bearing(frame, 'R') !== null);
+  };
+  const unwilling: BracingMeasures = { ...BRACING, squeeze: { calls: 2, eases: 2 } };
+  assert.ok(beside(BRACING, 0.42));
+  assert.ok(!beside(unwilling, 0.42));
+  assert.ok(beside(BRACING, 0.42), 'the measures of one body changed another');
 });
