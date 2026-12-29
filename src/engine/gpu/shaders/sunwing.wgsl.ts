@@ -11,6 +11,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
+import { sownCellWgsl } from '../../techniques/index.ts';
 
 const TAU = 2 * Math.PI;
 
@@ -136,26 +137,21 @@ ${SUNWING_STRUCT}
 @group(1) @binding(1) var<storage, read_write> sunwings: array<Sunwing, ${layout.maxBlades}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const MAX_SUNWINGS: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layout.layer.salt}u;
 
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let place = hash3(vec3i(cell, tile.x), SEED + 90u + SALT);
-  let traits = hash3(vec3i(cell, tile.x), SEED + 91u + SALT);
-  let direction = faceDirection(face, (f32(cell.x) + unitOf(place)) * CELL_UV - 1.0, (f32(cell.y) + unitOf(place >> 16u)) * CELL_UV - 1.0);
-  if (dominantFace(direction) != face || unitOf(traits) > ${f(S.share)}) {
+  let cell = site.at;
+  let place = hash3(cell, SEED + 90u + SALT);
+  let traits = hash3(cell, SEED + 91u + SALT);
+  let direction = placeIn(cell, vec2f(unitOf(place), unitOf(place >> 16u)));
+  if (isOffFace(cell, direction) || unitOf(traits) > ${f(S.share)}) {
     return;
   }
   let root = groundPoint(direction);

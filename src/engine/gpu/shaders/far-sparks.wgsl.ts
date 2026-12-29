@@ -1,5 +1,5 @@
 /** @central How the small lights of the far caves are seen: a glowworm as a still, soft dot of teal that is never smaller than a point of the picture, an ember as a warm grain that drifts up and dies, the lamp as a steady flame, and a butterfly as two beating blue wings in a faint light of its own. The mist takes them as it takes the stone, and whatever stands before them hides them. */
-import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
+import { FLAME_LIGHT_WGSL, FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import { SPARK_KINDS } from '../../world/roots/far-sparks.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -32,6 +32,7 @@ struct SparkOut {
 }
 
 ${FLOATING_LIGHT_WGSL}
+${FLAME_LIGHT_WGSL}
 fn throughMist(away: f32) -> f32 {
   return exp(-away * ${f(GREAT_CAVE_LOOK.mist.thick * 0.8)});
 }
@@ -52,7 +53,7 @@ fn dotVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @locati
     local += vec3f(sin(seconds * 0.5 + own.y * 30.0) * 0.5 * life, life * ${f(L.ember.rises)}, cos(seconds * 0.43 + own.z * 30.0) * 0.5 * life);
     light = ${vec3([...L.ember.colour])} * ${f(L.ember.gain)} * smoothstep(0.0, 0.1, life) * (1.0 - life) * (0.7 + 0.3 * sin(seconds * 5.0 + own.y * 50.0));
   } else if (kind == ${SPARK_KINDS.lamp}u) {
-    light = ${vec3([...L.lamp.colour])} * ${f(L.lamp.gain)} * (0.92 + 0.08 * sin(seconds * 3.1) * sin(seconds * 7.7));
+    light = ${vec3([...L.lamp.colour])} * ${f(L.lamp.gain)} * 0.92 * flameWavers(${f(0.08 / 0.92)}, seconds * 3.1, seconds * 7.7);
     wide = ${f(L.lamp.halo)};
   }
   let world = rootsWorld(local);

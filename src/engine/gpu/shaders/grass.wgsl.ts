@@ -1,4 +1,4 @@
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { THROUGH_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -239,8 +239,7 @@ ${sowing.bed}
 @group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${layout.maxBlades}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const FADED_BY = ${f(layer.fadeEnd)};
 const SNAP = ${f(layout.reachMetres - layer.fadeEnd)};
 const INNER = ${layout.innerMetres.toFixed(3)};
@@ -270,25 +269,19 @@ fn clumpAt(root: vec3f) -> vec2f {
 }
 
 fn sow(id: vec3u, storey: u32) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let h = hash3(vec3i(cell, tile.x), SEED + 40u + SALT);
-  let s = (f32(cell.x) + ${strayedWgsl(layer, 'unitOf(h)')}) * CELL_UV - 1.0;
-  let t = (f32(cell.y) + ${strayedWgsl(layer, 'unitOf(h >> 16u)')}) * CELL_UV - 1.0;
-  let direction = faceDirection(face, s, t);
-  if (dominantFace(direction) != face) {
+  let cell = site.at;
+  let h = hash3(cell, SEED + 40u + SALT);
+  let direction = placeIn(cell, vec2f(${strayedWgsl(layer, 'unitOf(h)')}, ${strayedWgsl(layer, 'unitOf(h >> 16u)')}));
+  if (isOffFace(cell, direction)) {
     return;
   }
 ${sowing.isLeftOut}
-  let traits = hash3(vec3i(cell, tile.x), SEED + 41u + SALT);
-  let looks = hash3(vec3i(cell, tile.x), SEED + 42u + SALT);
+  let traits = hash3(cell, SEED + 41u + SALT);
+  let looks = hash3(cell, SEED + 42u + SALT);
   let rank = min(unitOf(looks >> 16u), 0.9999);
   let reference = params.reference.xyz;
   let root = ${sowing.root};

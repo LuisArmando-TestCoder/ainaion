@@ -1,5 +1,5 @@
 /** @central Sows and draws the little flowers of wildflowers.ts on the open land, and by the same rules those of temple-flowers.ts on the floors of the temple. The scatter pass asks each cell whether it holds a flower, wherever silky grass grows, and picks its kind from the bouquet of its ground; the draw pass shapes it by flower-shape.wgsl.ts, lights them with the sun that reaches them, and lets them glow where a ray falls into shade. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { THROUGH_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import { TURF } from '../../world/meadow-paint.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
@@ -74,7 +74,7 @@ function rootingIn(field: FlowerField, plan: PlanetPlan): Rooting {
     return {
       storeys: TEMPLE_MEADOW.storeys,
       bed: TEMPLE_BED_WGSL,
-      isLeftOut: `  if (chance > share || dominantFace(direction) != face) {
+      isLeftOut: `  if (chance > share || isOffFace(cell, direction)) {
     return;
   }
   let bed = bedAt(direction, storey, ${f(field.keepsOff)});
@@ -93,7 +93,7 @@ function rootingIn(field: FlowerField, plan: PlanetPlan): Rooting {
     storeys: 1,
     bed: `${WILD_TURF_WGSL}
 ${BOUQUET_WGSL}`,
-    isLeftOut: `  if (chance > share || dominantFace(direction) != face || gardenAt(flat).x != GARDEN_OUTSIDE) {
+    isLeftOut: `  if (chance > share || isOffFace(cell, direction) || gardenAt(flat).x != GARDEN_OUTSIDE) {
     return;
   }`,
     root: 'groundPoint(direction)',
@@ -131,31 +131,24 @@ ${flowerStructWgsl(field)}
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${room * meshes}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, ${SOLID_ARGS * meshes}>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const REACH = ${f(layout.reachMetres)};
 const INNER = ${f(layout.innerMetres)};
 const ROOM: u32 = ${room}u;
 ${revealedWgsl(F.revealed)}
 fn sow(id: vec3u, storey: u32) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let traits = hash3(vec3i(cell, tile.x), SEED + ${F.salt}u);
+  let cell = site.at;
+  let traits = hash3(cell, SEED + ${F.salt}u);
   let chance = unitOf(traits);
   if (chance > ${f(F.densest)}) {
     return;
   }
-  let h = hash3(vec3i(cell, tile.x), SEED + ${F.salt + 1}u);
-  let s = (f32(cell.x) + unitOf(h)) * CELL_UV - 1.0;
-  let t = (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0;
-  let direction = faceDirection(face, s, t);
+  let h = hash3(cell, SEED + ${F.salt + 1}u);
+  let direction = placeIn(cell, vec2f(unitOf(h), unitOf(h >> 16u)));
   let flat = direction * PLANET_RADIUS;
   let drift = smoothstep(${F.drift.map(f).join(', ')}, gradientNoise3(flat * ${f(1 / F.driftMetres)}, SEED + ${F.salt + 2}u) + 0.25);
   let share = mix(${f(F.sparsest)}, ${f(F.densest)}, drift * drift);
@@ -171,7 +164,7 @@ ${rooting.ground}
   if (chance > share * grows) {
     return;
   }
-  let looks = hash3(vec3i(cell, tile.x), SEED + ${F.salt + 3}u);
+  let looks = hash3(cell, SEED + ${F.salt + 3}u);
   let company = gradientNoise3(flat * ${f(1 / F.companyMetres)}, SEED + ${F.salt + 4}u) * 0.8 + 0.5;
   let species = fract(select(unitOf(looks), company + 0.12 * unitOf(looks), unitOf(looks >> 8u) < ${f(F.keepsCompany)}) + 1.0);
 ${rooting.kind}

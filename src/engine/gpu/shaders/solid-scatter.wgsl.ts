@@ -2,6 +2,7 @@
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { SOLIDS_EACH, type SolidSet } from '../../world/solid-set.ts';
+import { sownCellWgsl } from '../../techniques/index.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 
 const biome = (name: FloraBiome): string => `${FLORA_BIOMES.indexOf(name)}.0`;
@@ -27,8 +28,7 @@ struct SolidParams {
 @group(1) @binding(1) var<storage, read_write> solids: array<Solid, ${SOLIDS_EACH * kinds}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, ${SOLID_ARGS * kinds}>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MOST_OF_A_KIND: u32 = ${SOLIDS_EACH}u;
 const EDGE_SLACK = 0.02;
@@ -46,16 +46,12 @@ fn traitsOf(cell: vec3i) -> u32 {
 }
 
 fn solidCell(thread: u32) -> SolidCell {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = thread / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(thread);
+  if (!site.isSown) {
     return SolidCell(vec3f(0.0), 0u, vec3i(0), false);
   }
-  let tile = params.patches[patchIndex];
-  let local = thread % perPatch;
-  let cell = vec3i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE), tile.x);
-  let direction = faceDirection(u32(tile.x), (f32(cell.x) + 0.5) * CELL_UV - 1.0, (f32(cell.y) + 0.5) * CELL_UV - 1.0);
-  return SolidCell(direction, traitsOf(cell), cell, dominantFace(direction) == u32(tile.x));
+  let direction = placeIn(site.at, vec2f(0.5));
+  return SolidCell(direction, traitsOf(site.at), site.at, !isOffFace(site.at, direction));
 }
 
 fn isInCell(cell: vec3i, direction: vec3f) -> bool {

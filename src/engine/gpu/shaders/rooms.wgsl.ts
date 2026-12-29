@@ -1,5 +1,5 @@
 /** @central How the rooms in the thin roots look: pale clay that dried, one lamp for all their light, bare footprints pressed into the floor, a dry stain of ink, and a ceiling painted with evenings. The chosen evening is painted by the same formula that colours the sky of the world, so it stays the world's own. ROOM_LOOK holds the colours. */
-import { WRITTEN_LINES_WGSL } from '../../techniques/index.ts';
+import { FLAME_LIGHT_WGSL, WRITTEN_LINES_WGSL } from '../../techniques/index.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -72,6 +72,7 @@ fn roomAt(p: vec3f) -> RoomPlace {
   return RoomPlace(-1, 0.0, vec3f(0.0));
 }
 
+${FLAME_LIGHT_WGSL}
 fn lampOn(p: vec3f, n: vec3f) -> f32 {
   var lit = 0.0;
   for (var which = 0; which < ${rooms.length}; which++) {
@@ -82,8 +83,8 @@ fn lampOn(p: vec3f, n: vec3f) -> f32 {
     let toward = ROOM_LAMPS[which].xyz + vec3f(0.0, ${f(L.lamp.up)}, 0.0) - p;
     let square = dot(toward, toward);
     let facing = max(dot(n, toward) / sqrt(square), 0.0) * 0.85 + 0.15 * smoothstep(-0.4, 0.4, dot(n, toward));
-    let flicker = 1.0 + ${f(L.lamp.flicker)} * sin(frame.camera.w * 7.3 + f32(which) * 2.0) * sin(frame.camera.w * 3.1);
-    lit += ${f(L.lamp.gain)} * ROOM_HEARTS[which].w * ROOM_HEARTS[which].w * facing * flicker / (square + 1.8) * (1.0 - smoothstep(reach - ${f(L.lamp.fades)}, reach, distance(p, ROOM_HEARTS[which].xyz)));
+    let flicker = flameWavers(${f(L.lamp.flicker)}, frame.camera.w * 7.3 + f32(which) * 2.0, frame.camera.w * 3.1);
+    lit += flameReaches(${f(L.lamp.gain)} * ROOM_HEARTS[which].w * ROOM_HEARTS[which].w * facing * flicker, square, 1.8) * (1.0 - smoothstep(reach - ${f(L.lamp.fades)}, reach, distance(p, ROOM_HEARTS[which].xyz)));
   }
   return lit;
 }

@@ -1,5 +1,5 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { THROUGH_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { toOklab, type Colour } from '../../world/colour.ts';
 import { COMPANIONS, FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, MAX_PETALS, shadeHue, SPRAY, type FlowerKind } from '../../world/flora.ts';
@@ -106,8 +106,7 @@ ${FLOWER_STRUCT}
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${flowersEach(layout) * FLOWER_DETAILS}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, ${SOLID_ARGS * FLOWER_DETAILS}>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MAX_FLOWERS: u32 = ${flowersEach(layout)}u;
 const FULL_REACH = ${f(FULL_BLOOM.gone + FULL_BLOOM.slack)};
@@ -165,26 +164,20 @@ fn keepOnTemple(which: u32) {
 
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
   if (id.x < ${onTemple.count}u) {
     keepOnTemple(id.x);
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let h = hash3(vec3i(cell, tile.x), SEED + 60u + SALT);
-  let s = (f32(cell.x) + unitOf(h)) * CELL_UV - 1.0;
-  let t = (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0;
-  let direction = faceDirection(face, s, t);
-  if (dominantFace(direction) != face) {
+  let cell = site.at;
+  let h = hash3(cell, SEED + 60u + SALT);
+  let direction = placeIn(cell, vec2f(unitOf(h), unitOf(h >> 16u)));
+  if (isOffFace(cell, direction)) {
     return;
   }
-  let traits = hash3(vec3i(cell, tile.x), SEED + 61u + SALT);
+  let traits = hash3(cell, SEED + 61u + SALT);
   let chance = unitOf(traits);
   let flat = direction * PLANET_RADIUS;
   let drift = smoothstep(${f(FLOWER_DRIFTS.driftFrom)}, ${f(FLOWER_DRIFTS.driftFull)}, gradientNoise3(flat * DRIFT_SCALE, SEED + 62u));
@@ -221,7 +214,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dot(ground, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
-  let looks = hash3(vec3i(cell, tile.x), SEED + 63u + SALT);
+  let looks = hash3(cell, SEED + 63u + SALT);
   let wildSpecies = fract(gradientNoise3(flat * SPECIES_SCALE, SEED + 64u) * 1.7 + 0.5 + 0.3 * unitOf(looks));
   let species = select(wildSpecies, garden.y, bedded);
   let ruling = BIOME_FIRST[biomeIndex] + min(u32(species * f32(BIOME_KINDS[biomeIndex])), BIOME_KINDS[biomeIndex] - 1u);

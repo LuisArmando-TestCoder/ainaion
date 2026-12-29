@@ -14,6 +14,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
+import { sownCellWgsl } from '../../techniques/index.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const SAND = FLORA_BIOMES.indexOf('sand');
@@ -51,8 +52,7 @@ ${LANDMARK_STRUCT}
 @group(1) @binding(1) var<storage, read_write> landmarks: array<Landmark, ${layout.maxBlades}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MAX_LANDMARKS: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layer.salt}u;
@@ -60,23 +60,19 @@ const PROBE = 0.6;
 
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let traits = hash3(vec3i(cell, tile.x), SEED + 81u + SALT);
-  let middle = faceDirection(face, (f32(cell.x) + 0.5) * CELL_UV - 1.0, (f32(cell.y) + 0.5) * CELL_UV - 1.0);
+  let cell = site.at;
+  let traits = hash3(cell, SEED + 81u + SALT);
+  let middle = placeIn(cell, vec2f(0.5));
   let inField = isClearOfCanyon(middle) && gradientNoise3(middle * PLANET_RADIUS * ${f(1 / PILLARS.fieldMetres)}, SEED + ${PILLAR_FIELD_SALT}u) > ${f(PILLARS.fieldAbove)};
   if (!inField || cell.x % ${PILLARS.gridCells} != 0 || cell.y % ${PILLARS.gridCells} != 0 || unitOf(traits) > ${f(PILLARS.standingShare)}) {
     return;
   }
   let direction = middle;
-  if (dominantFace(direction) != face || gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE) {
+  if (isOffFace(cell, direction) || gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE) {
     return;
   }
   if (pathMetresAt(direction, 0.0) < ${f(TREAD.pillarsFrom)}) {
@@ -105,7 +101,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     atomicSub(&drawArgs[1], 1u);
     return;
   }
-  let looks = hash3(vec3i(cell, tile.x), SEED + 84u + SALT);
+  let looks = hash3(cell, SEED + 84u + SALT);
   let tall = unitOf(traits >> 16u);
   let broken = unitOf(looks >> 16u) < ${f(PILLARS.brokenShare)};
   let whole = mix(${f(PILLARS.heightMin)}, ${f(PILLARS.heightMax)}, gradientNoise3(middle * PLANET_RADIUS * ${f(3 / PILLARS.fieldMetres)}, SEED + 85u) * 0.5 + 0.5);

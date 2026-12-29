@@ -1,5 +1,5 @@
 /** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass moves each around its spot, blinks it and draws it as a small glowing disc that faces the viewer. */
-import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FIREFLIES } from '../../world/fireflies.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -35,27 +35,22 @@ ${FIREFLY_STRUCT}
 @group(1) @binding(1) var<storage, read_write> fireflies: array<Firefly, ${layout.maxBlades}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
 
-const PATCH_SIDE: u32 = ${layout.patchSide}u;
-const CELL_UV = ${layout.cellUv};
+${sownCellWgsl(layout)}
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MAX_FIREFLIES: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layout.layer.salt}u;
 
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
-  let perPatch = PATCH_SIDE * PATCH_SIDE;
-  let patchIndex = id.x / perPatch;
-  if (patchIndex >= u32(params.reference.w)) {
+  let site = sownCell(id.x);
+  if (!site.isSown) {
     return;
   }
-  let tile = params.patches[patchIndex];
-  let local = id.x % perPatch;
-  let face = u32(tile.x);
-  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
-  let place = hash3(vec3i(cell, tile.x), SEED + 90u + SALT);
-  let traits = hash3(vec3i(cell, tile.x), SEED + 91u + SALT);
-  let direction = faceDirection(face, (f32(cell.x) + unitOf(place)) * CELL_UV - 1.0, (f32(cell.y) + unitOf(place >> 16u)) * CELL_UV - 1.0);
-  if (dominantFace(direction) != face) {
+  let cell = site.at;
+  let place = hash3(cell, SEED + 90u + SALT);
+  let traits = hash3(cell, SEED + 91u + SALT);
+  let direction = placeIn(cell, vec2f(unitOf(place), unitOf(place >> 16u)));
+  if (isOffFace(cell, direction)) {
     return;
   }
   let tended = gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE;
