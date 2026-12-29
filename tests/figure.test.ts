@@ -123,9 +123,9 @@ test('a walking pose keeps every skinned vertex attached to the body', () => {
   assert.ok(farthest < 0.35, `a vertex drifted ${farthest.toFixed(2)} m from every joint`);
 });
 
-const THIGHS: ReadonlySet<Joint> = new Set(['kneeL', 'kneeR', 'hipL', 'hipR']);
+const SEAT: ReadonlySet<Joint> = new Set(['belly', 'kneeL', 'kneeR', 'hipL', 'hipR']);
 
-test('no triangle ties one limb to another except where the thighs meet, so a hand resting on a thigh cannot drag skin with it', () => {
+test('no triangle ties one limb to another except at the seat, where both thighs meet the trunk, so a hand resting on a thigh cannot drag skin with it', () => {
   const limbOf = (bone: number): string | undefined => {
     const name = FIGURE_BONES[bone]!;
     if (/^(elbow|wrist|hand)/.test(name)) return `arm${name.at(-1)}`;
@@ -134,7 +134,7 @@ test('no triangle ties one limb to another except where the thighs meet, so a ha
   };
   for (let t = 0; t < mesh.indexCount; t += 3) {
     const bones = [0, 1, 2].map((k) => mesh.attributes[mesh.indices[t + k]! * FIGURE_VERTEX_BYTES + 4]!);
-    if (bones.every((bone) => THIGHS.has(FIGURE_BONES[bone]!))) continue;
+    if (bones.every((bone) => SEAT.has(FIGURE_BONES[bone]!))) continue;
     const limbs = bones.map(limbOf).filter((limb) => limb !== undefined);
     assert.ok(new Set(limbs).size <= 1, `triangle ${t / 3} spans ${[...new Set(limbs)].join(' and ')}`);
   }

@@ -9,6 +9,7 @@ const INFLUENCES = 4;
 const FALLOFF = 5;
 const SMOOTHING = 0.5;
 const SMOOTHING_PASSES = 6;
+const HINGES = { elbowL: { below: 'wristL', bendsWithin: 0.045 }, elbowR: { below: 'wristR', bendsWithin: 0.045 } };
 
 const BODIES = {
   male: { stature: 1.72, landmarksPath: 'assets/figure-landmarks.json', outPath: 'assets/figure.bin', rigPath: 'src/engine/body/figure-rig.ts', restName: 'FIGURE_REST' },
@@ -149,7 +150,8 @@ function authoredWeights(skin, vertex, point, joints) {
   }
   const total = weights.reduce((sum, value) => sum + value, 0);
   const shares = weights.map((value) => value / total);
-  return { weights: shares, allowed: allowedBones(shares.indexOf(Math.max(...shares))) };
+  const near = allowedBones(shares.indexOf(Math.max(...shares)));
+  return { weights: shares, allowed: near.map((isNear, bone) => isNear || shares[bone] > 0) };
 }
 
 function weldedIds(positions, count) {
@@ -185,6 +187,22 @@ function diffuse(raw, links) {
     });
   }
   return current;
+}
+
+const smooth = (share) => {
+  const x = Math.max(0, Math.min(1, share));
+  return x * x * (3 - 2 * x);
+};
+
+function hinged(weights, point, joints) {
+  return Object.entries(HINGES).reduce((shares, [joint, { below, bendsWithin }]) => {
+    const along = sub(joints[below], joints[joint]);
+    const past = dot(sub(point, joints[joint]), along) / length(along);
+    const [upper, lower] = [BONE_INDEX[joint], BONE_INDEX[below]];
+    const both = shares[upper] + shares[lower];
+    const toLower = both * smooth(0.5 + past / (2 * bendsWithin));
+    return shares.map((share, bone) => (bone === upper ? both - toLower : bone === lower ? toLower : share));
+  }, weights);
 }
 
 function strongest(weights) {
@@ -258,7 +276,7 @@ const raw = points.map((point, v) => (model.skin ? authoredWeights(model.skin, u
 const welded = weldedIds(points.flat(), uniqueCount);
 const smoothed = diffuse(raw, neighbours(simplified, uniqueCount, welded));
 const coarse = {
-  vertices: points.map((point, v) => ({ point, uv: [0, 1].map((k) => model.uvs[used[v] * 2 + k]), weights: smoothed[welded[v]] })),
+  vertices: points.map((point, v) => ({ point, uv: [0, 1].map((k) => model.uvs[used[v] * 2 + k]), weights: hinged(smoothed[welded[v]], point, joints) })),
   triangles: Array.from({ length: simplified.length / 3 }, (_, t) => Array.from(simplified.subarray(t * 3, t * 3 + 3))),
 };
 const { vertices, triangles: skin } = target.hasCoarseJoints ? withFinerJoints(coarse, joints, TARGET_TRIANGLES) : coarse;
