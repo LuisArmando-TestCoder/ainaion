@@ -11,6 +11,7 @@ import { caught, HANG, isWithinReach, rimAhead, stepHold, type Profile, type Hol
 import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } from './parkour.ts';
 import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type Approach, type LandingState, reachedFor, slowedBy, stepLanding, touchedDown } from './landing.ts';
 import { landingGround, OPEN_GROUND } from './landing-ground.ts';
+import { carriedOn, NO_DRIFT } from './drifting.ts';
 import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './sliding.ts';
 import type { ClimbAsk } from './climbing/climbing.ts';
 import type { FallAsk } from './falling.ts';
@@ -39,6 +40,7 @@ export interface WalkerState {
   readonly position: Vec3;
   readonly forward: Vec3;
   readonly speed: number;
+  readonly drift: Vec3;
   readonly fallSpeed: number;
   readonly pitch: number;
   readonly phase: number;
@@ -165,6 +167,7 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     position: scale(up, hit.radius),
     forward: normalize(tangentPart(heading, up)),
     speed: 0,
+    drift: NO_DRIFT,
     fallSpeed: 0,
     phase: 0,
     blocked: false,
@@ -437,7 +440,9 @@ const withArmsLed = (state: WalkerState, seconds: number): WalkerState => ({ ...
 
 export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, sea = -Infinity): WalkerStep {
   const ground = footingIn(land, sea);
-  return { state: withArmsLed(moved(state, intent, seconds, land, ground, sea), seconds) };
+  const walked = moved(state, intent, seconds, land, ground, sea);
+  const isFree = walked.hold === null && walked.ledge === null;
+  return { state: withArmsLed(isFree ? carriedOn(walked, ground, highestStepFor(walked), seconds) : { ...walked, drift: NO_DRIFT }, seconds) };
 }
 
 function moved(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, ground: Ground, sea: number): WalkerState {
@@ -501,6 +506,7 @@ function moved(state: WalkerState, intent: WalkerIntent, seconds: number, land: 
     position,
     forward: facing,
     speed,
+    drift: state.drift,
     fallSpeed: grounded ? 0 : falling,
     phase: fraction(state.phase + phaseStep(leap, state.phase, speed, gliding || !grounded ? 0 : strides * seconds, seconds)),
     blocked,

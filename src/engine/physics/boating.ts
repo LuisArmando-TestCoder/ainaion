@@ -12,12 +12,13 @@ import { SAILING } from './air-sailing.ts';
 import type { KeptClear, Mooring } from '../world/moorings.ts';
 import { halfBeamAt, sheerAt, OAR, ROWBOAT } from '../world/rowboat.ts';
 import { type FloatWorld, stillWorld } from './floating.ts';
+import { heldBeside, NO_DRIFT, pullOf } from './drifting.ts';
 import { LEFT_ALONE, OAR_AT_REST, wetShare, type OarCommand } from './oar.ts';
 import { acrossSign, airShare, isInFlight, mayLeaveWater, sentAloft, BOAT_SIDES, HULL, bladeAt, bobAt, hullPlaced, isStill, beachedBoat, mooredBoat, NO_LOAD, SEA_AFLOAT, type Load, placedInside, oarPlaced, overHull, placedPoint, placedWithin, PORT, portOf, STARBOARD, stepBoat, surgeOf, swayOf, TILT, type BoatSide, type BoatState, type Dip, type Placed } from './rowboat.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
 export const BOARDING = {
-  reach: 1.7,
+  reach: 2.2,
   oarsOutIn: 1.3,
   besideHull: 0.36,
   footSpread: 0.13,
@@ -91,6 +92,7 @@ export interface Boating {
   readonly inReach: (position: Vec3) => boolean;
   readonly isCrossing: () => boolean;
   readonly berth: (walker: WalkerState) => Berth | null;
+  readonly hold: (walker: Pick<WalkerState, 'position' | 'drift'>, seconds: number) => Vec3;
   readonly board: (walker: WalkerState, elapsed: number) => boolean;
   readonly leave: () => boolean;
   readonly isAloft: () => boolean;
@@ -185,7 +187,7 @@ function carriedWalker(walker: WalkerState, boat: BoatState, side: 1 | -1, share
   const position = mix(stood, sat, share);
   const forward = normalize(tangentPart(rotateAround(boat.bow, boat.up, side * (1 - share) * (Math.PI / 2)), normalize(position)));
   const depth = boat.aloft ? 0 : boat.radius - land.under(beside).radius;
-  return { ...walker, position, forward, speed: surgeOf(boat) * share, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: depth >= SWIM.depth ? 1 - share : 0, wading: Math.max(0, Math.min(1, depth / SWIM.depth)) * (1 - share), air: 0, airJumps: 0, feat: 'none', featProgress: 0, ledge: null, landing: null };
+  return { ...walker, position, forward, speed: surgeOf(boat) * share, drift: scale(boat.velocity, 1 - share), fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: depth >= SWIM.depth ? 1 - share : 0, wading: Math.max(0, Math.min(1, depth / SWIM.depth)) * (1 - share), air: 0, airJumps: 0, feat: 'none', featProgress: 0, ledge: null, landing: null };
 }
 
 const facingAsHeSat = (walker: WalkerState): WalkerState => ({ ...walker, forward: scale(walker.forward, -1) });
@@ -266,6 +268,15 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
     return { L: stood('L'), R: stood('R') };
   };
   const mayRise = (): boolean => aboard !== null && crossing === null && !isLeaving && boats[aboard]!.aloft === null && rowedFor[aboard]! >= SAILING.risesAfter && mayLeaveWater(boats[aboard]!, world);
+  const heldWhileStanding = (now: Crossing, seconds: number): Crossing => {
+    const boat = boats[aboard!]!;
+    if (now.at >= BOARD_KEYS.rides || boat.aloft) return now;
+    const beside = besideAt(boat, now.side, BOARD_KEYS.standsAt, BOARDING.besideHull);
+    const hand = pullOf((boat.radius - groundOf(world, boat).under(beside).radius) / SWIM.depth, scale(beside, boat.radius), world.waterAt);
+    boats[aboard!] = heldBeside(boat, hand, seconds);
+    const along = (foot: Vec3): Vec3 => add(foot, scale(hand, seconds));
+    return now.bottom ? { ...now, bottom: { L: along(now.bottom.L), R: along(now.bottom.R) } } : now;
+  };
   const cross = (now: Crossing, boat: BoatState, seconds: number): Reached => {
     const hull = hullPlaced(boat);
     const inHull = (stood: Readonly<Record<Side, Vec3>>): Readonly<Record<Side, Vec3>> => ({ L: placedInside(hull, stood.L), R: placedInside(hull, stood.R) });
@@ -305,6 +316,13 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       const isRoundTheEnd = Math.abs(z - BOARD_KEYS.standsAt) > BOARDING.goesRound.within && side * x < BOARDING.goesRound.until;
       return { spot: isRoundTheEnd ? normalize(add(scale(boat.up, boat.radius), add(scale(portOf(boat), side * BOARDING.goesRound.to), scale(boat.bow, z)))) : besideAt(boat, side, BOARD_KEYS.standsAt, BOARDING.besideHull), facing: scale(portOf(boat), -side) };
     },
+    hold: ({ position, drift: hand }, seconds) => {
+      const index = nearestTo(position);
+      if (aboard !== null || index === null) return hand;
+      if (settled[index] || boats[index]!.touching) return NO_DRIFT;
+      boats[index] = heldBeside(boats[index]!, hand, seconds);
+      return hand;
+    },
     board: (walker, elapsed) => {
       const index = nearestTo(walker.position);
       if (aboard !== null || index === null) return false;
@@ -341,6 +359,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
     ride: (walker, commands, wind, elapsed, seconds, climbs = 0) => {
       const index = aboard!;
       const wasCrossing = crossing !== null;
+      if (crossing) crossing = heldWhileStanding(crossing, seconds);
       if (!wasCrossing) out[index] = Math.max(0, Math.min(1, out[index]! + ((isLeaving ? -1 : 1) * seconds) / BOARDING.oarsOutIn));
       const isRowing = !wasCrossing && !isLeaving && out[index]! >= 1;
       const dips = moveOn(index, isRowing ? commands : NO_ROWING, wasCrossing ? [0, 0, 0] : wind, elapsed, seconds, isRowing ? climbs : 0);

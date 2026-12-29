@@ -279,6 +279,7 @@ interface Joining {
   readonly spent: number;
   readonly within: number;
   readonly movesWith?: Vec3;
+  readonly keepsPlace?: boolean;
 }
 
 interface Moved {
@@ -399,6 +400,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const berth: Berth | null = goesFor === 'seat' ? seating.berth(walker) : goesFor === 'glider' ? gliding.berth() : (boating?.berth(walker) ?? null);
     comingAlongside = berth === null ? null : comingAlongside! + seconds;
     if (berth === null) return { forward: 0, turn: 0 };
+    if (goesFor === 'boat') walker = { ...walker, drift: boating!.hold(walker, seconds) };
     const away = scale(sub(berth.spot, normalize(walker.position)), Number.isFinite(waters.waterRadius) ? waters.waterRadius : length(walker.position));
     const metres = length(away);
     const isClose = metres < COMING_ALONGSIDE.closeEnough;
@@ -502,12 +504,12 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const cameFrom = walker;
     const strokesBefore = strokesOf(walker);
-    if (comingAlongside !== null && goesFor === 'seat' && asksToMove(intent)) comingAlongside = null;
+    if (comingAlongside !== null && goesFor !== 'glider' && asksToMove(intent)) comingAlongside = null;
     attend(walker);
     const storm = stormAt(stormHeart, walker.position);
     const stormHere = storm.share * (1 - shelter.shutAt(walker.position));
     const headwind = -stormHere * dot(storm.outward, walker.forward);
-    const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
+    const steering = comingAlongside === null ? ((joining && (!joining.movesWith || joining.keepsPlace)) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...stumbling.steers(steering, walker, shown, ground, seconds), headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind, gravityOf(ground, walker.position)), seconds);
     if (walker.hold === null && result.state.hold !== null) {
@@ -577,6 +579,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     attend(walker);
     const ride = boat.ride(walker, oars, wind.at(walker.position), elapsed, seconds, climbs);
     walker = ride.walker;
+    joining = joining && { ...joining, movesWith: joining.movesWith ?? walker.position };
     posedSpeed = walker.speed;
     shield = UNSHIELDED;
     headTurn = idleMotion(elapsed + seconds).headYaw;
@@ -601,7 +604,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const arrived = joined(ride.pose, ride.hands, seconds);
     if (ride.hasLeft) {
       stand(ride.walker);
-      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: COMING_ALONGSIDE.partsIn };
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: COMING_ALONGSIDE.partsIn, movesWith: walker.position, keepsPlace: true };
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'oars', level: ride.effort }], splashes };
   };
@@ -870,7 +873,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (!boating || joining || climbing.isClimbing() || seating.isSeated() || gliding.isFlying() || aloft(walker)) return false;
       if (boating.isAboard()) return boating.leave();
       goesFor = 'boat';
-      comingAlongside = comingAlongside === null && boating.inReach(walker.position) ? 0 : null;
+      hasStoodStill = false;
+      if (comingAlongside === null && boating.inReach(walker.position)) comingAlongside = 0;
       if (comingAlongside !== null) gliding.putAway();
       return comingAlongside !== null;
     },

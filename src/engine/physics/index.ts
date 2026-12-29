@@ -27,6 +27,7 @@ export * from './rail-hands.ts';
 export * from './surface.ts';
 export * from './touching.ts';
 export * from './yielding.ts';
+export * from './drifting.ts';
 export * from './floating.ts';
 export * from './flying-lens.ts';
 export * from './footprints.ts';
