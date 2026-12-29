@@ -8,6 +8,8 @@ export const MOST_SHADES = 12;
 
 export const HOTEL_LIGHTS = { room: 7, corridor: 4.2, hall: 21, sconce: 5, hearth: 5, dining: 8, library: 11, stairs: 9 } as const;
 
+export const HOTEL_HEARTH = { ahead: 1.46, embers: 0.24 } as const;
+
 const PLASTER = 0.03;
 
 const laid = (...blocks: Furnished['blocks']): Furnishing => ({ blocks });
@@ -81,7 +83,7 @@ function hallThings(): Furnished {
     candle([4.75, 1.12, 3.4]),
     standing('bell', { turned: [{ at: [4.6, 1.12, 2.8], paint: 'brass', outline: [[0.08, 0], [0.08, 0.02], [0.07, 0.05], [0.03, 0.08], [0.008, 0.1]] }] }),
     thing('key wall', place([5.1, 5.25], [1.35, 2.55], [3.05, hall], 'keys', 'soft')),
-    hearth(place, 1.46),
+    hearth(place, HOTEL_HEARTH.ahead),
     chair(place, 0.86, -2.4, -1),
     chair(place, 2.26, -2.4, 1),
     laid(place([1.1, 4.4], [0, 0.012], [-1.5, 1.5], 'rug', 'soft')),

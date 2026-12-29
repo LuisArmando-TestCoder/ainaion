@@ -1,7 +1,7 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
 import { SEEN_FROM_AFAR_WGSL } from '../../techniques/seen-from-afar.wgsl.ts';
 import { HOTEL_PAINTS, type HotelPaint } from '../../world/hotel/hotel-paints.ts';
-import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
+import { HOTEL_HEARTH, MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
 import { HOTEL } from '../../world/hotel/hotel-measures.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -415,8 +415,11 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   if ${isPaint('fire')} {
     let q = vec2f(in.spot.x * 2.6, in.spot.y * 1.1 - frame.camera.w * 0.75);
     let tongues = grainAt(vec3f(q, frame.camera.w * 0.12)) * 0.65 + grainAt(vec3f(q * 2.3, frame.camera.w * 0.2)) * 0.35;
-    let hot = tongues - 1.5 * max(in.spot.y - 0.24, 0.0) - 1.1 * abs(in.spot.x - 2.21);
-    if (hot < 0.16) { discard; }
+    let hot = tongues - 1.5 * max(in.spot.y - ${f(HOTEL_HEARTH.embers)}, 0.0) - 1.1 * abs(in.spot.x - ${f(HOTEL_HEARTH.ahead)});
+    if (hot < 0.16) {
+      discard;
+      return vec4f(0.0);
+    }
     return vec4f(mix(vec3f(5.0, 0.9, 0.1), vec3f(24.0, 11.0, 3.0), smoothstep(0.16, 0.5, hot)), 1.0);
   }
   let isOutside = cell == 0u;
