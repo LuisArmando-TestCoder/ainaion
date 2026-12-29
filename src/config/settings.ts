@@ -92,6 +92,8 @@ import {
 import { ROOT_STRANDS } from '../engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFTS } from '../engine/mesh/roots/root-tufts.ts';
 import { RIFT_HAZE } from '../engine/world/roots/rift-haze.ts';
+import { LAND_FOG } from '../engine/world/roots/land-fog.ts';
+import { LAND_FOG_LOOK } from '../engine/gpu/shaders/land-fog.wgsl.ts';
 import { MOUTH } from '../engine/world/roots/rift-mouth.ts';
 import { RIFT_MESH } from '../engine/mesh/roots/rift-mesh.ts';
 import { CARVING } from '../engine/world/roots/carving.ts';
@@ -2269,6 +2271,8 @@ export const SETTINGS = {
     LABYRINTH,
     LAKE_BERTH,
     LAND_CLOSES,
+    LAND_FOG,
+    LAND_FOG_LOOK,
     LAWN_FROM_AFAR,
     LAWN_SILK,
     LEVEL_GROUND,

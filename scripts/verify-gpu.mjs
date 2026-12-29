@@ -11,6 +11,7 @@ const TRAILS = { metresApart: 0.05, coastApart: 0.05, leastNear: 100 };
 const PRINT_TOLERANCE = 2e-3;
 const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
+const FOG_TOLERANCE = 1e-3;
 const MOTES = { chambers: 7, sweptMetresPerSecond: 0.35 };
 const SEEDS = [7, 1, 2024];
 const PLANETS = ['first', 'strange', 'large', 'voluna'];
@@ -49,7 +50,7 @@ function keepFinishTextures() {
   };
 }
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/trail-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/ground-kept.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/trail-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/ground-kept.ts', 'verify/land-fog-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -63,7 +64,7 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureTrailAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function' && typeof window.measureGroundKept === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureTrailAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function' && typeof window.measureGroundKept === 'function' && typeof window.measureLandFogAgreement === 'function');
 let failed = false;
 for (const planet of PLANETS) for (const { shader, errors } of await tab.evaluate((which) => window.compileShaders(which), planet)) {
   failed ||= errors.length > 0;
@@ -81,6 +82,10 @@ const kept = await tab.evaluate(() => window.measureGroundKept());
 const keptOk = kept.leastOfGround > 0.999 && kept.mostOfBarrier < 0.001;
 failed ||= !keptOk;
 console.log(`${keptOk ? 'ok' : 'FAIL'} between the eye and the being the veil keeps ${(100 * kept.leastOfGround).toFixed(1)}% of the ground at ${kept.samples} places, and ${(100 * kept.mostOfBarrier).toFixed(1)}% of what stands before the chest`);
+const fog = await tab.evaluate(() => window.measureLandFogAgreement());
+const fogOk = fog.sharesApart <= FOG_TOLERANCE && fog.partly > fog.samples / 20;
+failed ||= !fogOk;
+console.log(`${fogOk ? 'ok' : 'FAIL'} ${fog.samples} places in and round the fog of the land, ${fog.partly} of them where it ends softly, ${fog.sharesApart.toExponential(2)} of a share apart`);
 const motes = await tab.evaluate(() => window.measureMoteAgreement());
 const motesOk = motes.length === MOTES.chambers && motes.every(({ swept }) => swept <= MOTES.sweptMetresPerSecond);
 failed ||= !motesOk;

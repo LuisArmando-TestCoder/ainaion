@@ -208,7 +208,7 @@ test('no surface among the roots wears the shade of crowns that do not stand ove
 
 test('the air of the roots passes over a pixel once', () => {
   const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe), { isClosing: true }), 'airFragment');
-  for (const called of ['plainToward', 'heavenToward', 'cloudsBefore', 'mistOver', 'bankOver', 'underCrowns', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
+  for (const called of ['plainToward', 'heavenToward', 'cloudsBefore', 'mistOver', 'fogOnLand', 'underCrowns', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
 });
 
 test('the air of the roots asks for nothing its pass does not bind', async () => {

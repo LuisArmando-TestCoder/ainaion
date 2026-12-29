@@ -6,6 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { FAR_PLAIN, RIFT, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, lakeBoat, riverBoats, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
+import { DOLINE } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { chordIn } from '../src/engine/world/roots/chord.ts';
 import { CAVE_RIVER, FAR_LAKE, RIFT_RIVER } from '../src/engine/world/roots/cave-rivers.ts';
@@ -135,6 +136,17 @@ const farView = (n) => {
   const on = ([x, z], up) => [x, Math.max(farFloor(x, z), FAR_LAKE.level) + up, z];
   const eye = on(from, high);
   return { stand: on(stand, 0.5), eye, target: [to[0], eye[1] - high + over, to[1]] };
+};
+const PIT_VIEWS = [
+  [[-34, 104, -20], [40, 150, 34]],
+  [[-34, 146, -20], [40, 122, 34]],
+  [[-66, 178, -20], [30, 112, 20]],
+  [[-20, -58, -24], [30, 10, 30]],
+];
+const pitView = (n) => {
+  const { at: [x, z], foot } = DOLINE;
+  const [eye, target] = PIT_VIEWS[n].map(([aside, y, ahead]) => [x + aside, y, z + ahead]);
+  return { stand: [x, foot + 12, z], eye, target };
 };
 const HOTEL_VIEWS = [
   [[-5, 0, 2], [-30, 5, 4], [0, 6.5, 0]],
@@ -267,8 +279,8 @@ const sceneOf = (name, sun) => {
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'chord') return chordViews(Number(n));
-  if (kind === 'far' || kind === 'brook') {
-    const { stand, eye, target } = (kind === 'far' ? farView : brookView)(Number(n));
+  if (kind === 'far' || kind === 'brook' || kind === 'pit') {
+    const { stand, eye, target } = { far: farView, brook: brookView, pit: pitView }[kind](Number(n));
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'temple') {
