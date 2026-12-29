@@ -10,6 +10,7 @@ import { aloft, sliding, SWIM_TAKES_OVER, swimming, upOf, type Ground, type Walk
 
 export const TURNING = {
   headRate: 9,
+  footGives: 1.5,
   landingSettles: 0.06,
   slidingSettles: 0.07,
   chestRate: 4.5,
@@ -139,7 +140,9 @@ function landed(ground: Ground, arriving: Placement): FootHold {
 function settling(hold: FootHold): Placement {
   if (hold.progress >= 1) return hold.planted;
   const share = smooth(hold.progress);
-  return { ...hold.planted, ankle: mix(hold.from.ankle, hold.planted.ankle, share) };
+  const { from, planted } = hold;
+  const isStretched = distanceBetween(from.ankle, planted.toe) > LIMB.foot * TURNING.footGives;
+  return { ...planted, ankle: mix(from.ankle, planted.ankle, share), toe: isStretched ? mix(from.toe, planted.toe, share) : planted.toe };
 }
 
 function pressedIn(placement: Placement, up: Vec3, depth: number): Placement {
