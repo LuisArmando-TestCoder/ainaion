@@ -5,6 +5,7 @@ import { gardenPart, ownPaint, type GardenPart, type PartPaint } from './garden-
 import type { GrassLayer } from './grass-field.ts';
 import { LAMP_LIGHTS } from './lamp-lights.ts';
 import { along, lathe, type Loft, type Turned } from './loft.ts';
+import type { BiomeRules, ElementRule } from './placement-rules.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
 
@@ -36,6 +37,7 @@ export const SNOW_WILD = {
   thicketFrom: -0.25,
   thicketFull: 0.35,
   sparsest: 0.12,
+  nudge: 1.6,
   leastSize: 0.72,
   mostSize: 1.3,
 } as const;
@@ -52,6 +54,22 @@ export const LEAF_PAINTS = {
   bark: [0.05, 0.043, 0.075],
   berry: [0.95, 0.52, 0.12],
 } as const;
+
+const TRUNK = { pine: 0.26, crown: 0.3, cypress: 0.2, bush: 0.12 } as const;
+const standing = (stem: number, tall: number): ElementRule => ({ room: { stem, spread: stem, from: 0, to: tall }, suits: [({ wet }) => wet === 0] });
+
+export const SNOW_THICKET: BiomeRules = {
+  borders: [],
+  elements: {
+    'violet pine': standing(TRUNK.pine, 5.6),
+    'plum crown': standing(TRUNK.crown, 4.7),
+    'night cypress': standing(TRUNK.cypress, 3),
+    'mauve dome': standing(TRUNK.bush, 0.7),
+    'spear bush': standing(TRUNK.bush, 0.8),
+    'cane bush': standing(TRUNK.bush, 0.5),
+    'berry bush': standing(TRUNK.bush, 0.6),
+  },
+};
 
 type PaintName = keyof typeof LEAF_PAINTS;
 

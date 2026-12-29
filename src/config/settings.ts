@@ -1,4 +1,5 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { SNOW_THICKET } from '../engine/world/snow-flora.ts';
 import { BIOME_RULES } from '../engine/world/biome-rules.ts';
 import { CAVE_BED } from '../engine/world/cave/cave-life.ts';
 import { TOWN_GREEN } from '../engine/world/towns.ts';
@@ -2145,6 +2146,7 @@ export const SETTINGS = {
     ROOT_TUFTS,
     SALAR,
     SIGHT_VEIL,
+    SNOW_THICKET,
     SPARK_KINDS,
     STONE_BOAT,
     STONE_FIELDS,

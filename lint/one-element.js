@@ -14,7 +14,7 @@ const ELEMENTS = {
   clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: ['composite'] },
   sky: { body: 'air', home: ['atmosphere-bake', 'composite'], apart: ['giant-weather'] },
   snowfall: { body: 'air', home: ['snowfall'], apart: [] },
-  lamps: { body: 'planned', home: ['lamp-light', 'solid-draw', 'garden-object'], apart: ['rooms', 'wall-windows', 'far-sparks', 'snow-wild'] },
+  lamps: { body: 'planned', home: ['lamp-light', 'solid-draw', 'garden-object', 'snow-wild'], apart: ['rooms', 'wall-windows', 'far-sparks'] },
   floatingLights: { body: 'light', home: ['rift-spores', 'motes', 'far-sparks', 'cave-air', 'firefly'], shares: ['FLOATING_LIGHT_WGSL'], apart: [] },
   embers: { body: 'light', home: ['ember', 'far-sparks'], shares: ['FLOATING_LIGHT_WGSL'], apart: [] },
   storm: { body: 'air', home: ['storm-debris'], apart: [] },

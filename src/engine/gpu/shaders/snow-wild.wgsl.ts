@@ -57,7 +57,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let basis = tangentBasis(site.direction);
-  let nudge = select((vec2f(own, pick) - 0.5) * 1.6, vec2f(0.0), fire || lamp) / PLANET_RADIUS;
+  let nudge = select((vec2f(own, pick) - 0.5) * ${f(W.nudge)}, vec2f(0.0), fire || lamp) / PLANET_RADIUS;
   let direction = normalize(site.direction + basis[0] * nudge.x + basis[1] * nudge.y);
   let root = groundPoint(direction);
   if (outOfReach(root) || gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE) {

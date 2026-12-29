@@ -7,6 +7,7 @@ import { VOLUNA_BIOMES } from './planets/voluna.ts';
 import { STONE_FIELDS } from './rocks.ts';
 import { LIGHT_GARDEN } from './roots/light-tree.ts';
 import { PILLAR_SAND } from './sand-landmarks.ts';
+import { SNOW_THICKET } from './snow-flora.ts';
 import { TEMPLE_FLOOR } from './temple-flowers.ts';
 import { TOWN_GREEN } from './towns.ts';
 import { STORYBOOK_BIOMES } from './woodland/storybook.ts';
@@ -22,6 +23,7 @@ export const BIOME_RULES: Readonly<Record<string, BiomeRules>> = {
   'town green': TOWN_GREEN,
   'temple floor': TEMPLE_FLOOR,
   'cave floor': CAVE_BED,
+  'snow thicket': SNOW_THICKET,
 };
 
-export const RULES_STILL_OWED = ['open snow', 'gardens', 'sanctuaries', 'cave walls and roofs'] as const;
+export const RULES_STILL_OWED = ['gardens', 'sanctuaries', 'cave walls and roofs'] as const;

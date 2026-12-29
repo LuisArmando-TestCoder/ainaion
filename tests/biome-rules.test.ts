@@ -18,12 +18,14 @@ import { layCaveFloorPatiently, planCave, shapeCave, templeOn, WORLD_SEED } from
 import { hurried } from '../src/engine/math/patience.ts';
 import { mossTufts } from '../src/engine/mesh/temple-moss.ts';
 import { TEMPLE_FLOOR } from '../src/engine/world/temple-flowers.ts';
+import { snowPlantsOf } from '../src/engine/world/snow-clear.ts';
+import { SNOW_THICKET } from '../src/engine/world/snow-flora.ts';
 import { TOWN_GREEN } from '../src/engine/world/towns.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
-const LARGEST_OWED = 4;
+const LARGEST_OWED = 3;
 const HUNG_MAY_SINK = 0.5;
 const FACES = 6;
 
@@ -95,4 +97,12 @@ test('no two cushions of moss sink into each other, in the temple or in the blue
   const cushions = plants.filter(({ kind, on }) => kind === 'cushion' && on === 'floor');
   assert.ok(cushions.length > 0);
   assert.deepEqual(collisionsIn(CAVE_BED, cushions.map(({ at: [x, , z], size }): Placed => ({ kind: 'cushion', spot: [x, 0, z], ground: DRY, size: caveCushionReach(size) }))), []);
+});
+
+test('no trunk of the open snow stands in another trunk or bush', () => {
+  const plantAt = snowPlantsOf(WORLD_SEED);
+  const cells = Array.from({ length: 240 }, (_, index) => index + 100);
+  const plants = cells.flatMap((x) => cells.flatMap((y) => plantAt(x, y, 2) ?? [])).map(({ kind, at, size }): Placed => ({ kind, spot: at, ground: DRY, size }));
+  assert.ok(plants.length > 1000);
+  assert.deepEqual(collisionsIn(SNOW_THICKET, plants), []);
 });
