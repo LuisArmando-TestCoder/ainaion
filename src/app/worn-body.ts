@@ -75,7 +75,7 @@ export function createWornBody(): WornBody {
     },
     atItsHip: (book, being) => {
       const { stage, carried } = being.book;
-      return stage() === 'none' || stage() === 'taking' ? book : moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', stowedShare(carried())));
+      return stage() === 'taking' ? book : moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', stowedShare(carried())));
     },
   };
 }

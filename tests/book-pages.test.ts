@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { leavesInOrder } from '../src/engine/gpu/book-drawer.ts';
+import { pagesShown } from '../src/engine/gpu/book-drawer.ts';
 import { floatingBook } from '../src/engine/gpu/floating-book-drawer.ts';
 import { TEXT_LIES } from '../src/engine/gpu/shaders/book-shape.wgsl.ts';
 import { createFloatingBook } from '../src/engine/life/index.ts';
 import { BOOK_VERTEX_FLOATS, bookBody, PAGE_VERTEX_FLOATS, pageText } from '../src/engine/mesh/cave/book-mesh.ts';
-import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, boundPages, KNITTED, LOOSE_CHAPTERS, packedChapters, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
+import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, CHAPTER_SIGNS, heldPages, heldSheets, KNITTED, packedChapters, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
 
 type Point = readonly [number, number];
 const EDGES: readonly EdgeWay[] = ['trails', 'leads'];
@@ -103,16 +104,29 @@ test('the knitted signs stand on the same pages and lines as the words they turn
 test('a book with some of the chapters opens each beside its own sign, and has no gap where others are missing', () => {
   const whole = pagesOf(BOOK_CHAPTERS);
   for (const chapters of [['d'], ['i', 'p'], ['i', 'p', 'u', 'd'], BOOK_CHAPTERS.map(({ opensWith }) => opensWith)]) {
-    const pages = boundPages(chapters);
+    const pages = heldPages({ chapters, isBound: true });
     assert.equal(pages.length % 2, 0);
     assert.equal(new Set(pages).size, pages.length);
     for (const chapter of chapters) {
-      const first = 2 * sheetOf(chapter, chapters);
+      const first = 2 * sheetOf(chapter, { chapters, isBound: true });
       assert.deepEqual(whole[pages.at(first - 1)!]!.map(({ sign }) => sign), [signOf(KNITTED, chapter)]);
     }
   }
 });
 
+test('a page without the book is only the sheet that was found, and nothing holds more than what was gathered', () => {
+  const whole = pagesOf(BOOK_CHAPTERS);
+  for (const chapter of CHAPTER_SIGNS) {
+    const alone = heldPages({ chapters: [chapter], isBound: false });
+    assert.deepEqual([alone.length, sheetOf(chapter, { chapters: [chapter], isBound: false })], [2, 0]);
+    assert.deepEqual(whole[alone[1]!]!.map(({ sign }) => sign), [signOf(KNITTED, chapter)]);
+    const own = pagesOf([BOOK_CHAPTERS.find(({ opensWith }) => opensWith === chapter)!]);
+    assert.deepEqual(heldPages({ chapters: [chapter], isBound: true }).map((page) => whole[page]), own);
+  }
+  assert.equal(heldSheets({ chapters: ['d', 'u', 'i'], isBound: false }), 3);
+  assert.deepEqual([heldPages({ chapters: [], isBound: true }), pagesShown(2, 1, 0)], [[], []]);
+});
+
 test('which chapters a book holds survives the row of numbers it travels in', () => {
-  for (const chapters of [[], ['a'], ['m', 'n', 'z'], [...LOOSE_CHAPTERS].sort()]) assert.deepEqual(unpackedChapters(...packedChapters(chapters)), chapters);
+  for (const chapters of [[], ['a'], ['m', 'n', 'z'], [...CHAPTER_SIGNS].sort()]) assert.deepEqual(unpackedChapters(...packedChapters(chapters)), chapters);
 });

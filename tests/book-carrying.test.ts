@@ -10,7 +10,7 @@ import { foundIn, placedBy } from '../src/engine/math/pose.ts';
 import { rotateByQuaternion } from '../src/engine/math/dual-quaternion.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
-import { BOOK, heldBook, leavesBent, pagePoint } from '../src/engine/world/index.ts';
+import { CHAPTER_SIGNS, BOOK, heldBook, leavesBent, pagePoint } from '../src/engine/world/index.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
 import { furthestJump, mesa, mostForced, type Outing, outing, STEP, TRUNK_SKIN, UP } from './support/glider-outing.ts';
 
@@ -31,6 +31,7 @@ function withBook(): Outing {
   const { position, forward } = out.simulation.walker();
   assert.ok(out.simulation.takeBook({ pose: { at: add(position, add(scale(UP, 1.35), scale(forward, NEXT_TO))), turn: [0, 0, 0, 1], size: 1 }, open: 1, sheet: 2 }));
   live(out, 1.8);
+  out.simulation.book.give({ isBound: true, sheet: 2, chapters: CHAPTER_SIGNS });
   return out;
 }
 

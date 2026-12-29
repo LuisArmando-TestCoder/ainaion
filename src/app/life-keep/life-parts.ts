@@ -1,7 +1,7 @@
 /** @central Which parts of the world are kept between visits, and the order in which they are put back: the land first, then the being on it, then what carries the being. The little giant waits in the caves, so it comes back once they are open. */
 import type { Vec3 } from '../../engine/math/index.ts';
 import type { Boating, Giants, LittleGiant, Simulation, Timbers } from '../../engine/physics/index.ts';
-import { BOUND_CHAPTERS, type DugVolume, LOOSE_CHAPTERS, type PlanetTurn } from '../../engine/world/index.ts';
+import { CHAPTER_SIGNS, type DugVolume, type PlanetTurn } from '../../engine/world/index.ts';
 import type { Input } from '../input.ts';
 import type { MenuPanel, Switch } from '../menu-panel.ts';
 import type { WornBody } from '../worn-body.ts';
@@ -41,8 +41,8 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
   const hasGlider = (): boolean => !['none', 'waiting', 'taking'].includes(simulation.gliding.stage());
   const resumeBook = ({ belongings, pages = [] }: Life): void => {
     const sheet = belongings?.bookSheet ?? null;
-    const gathered = LOOSE_CHAPTERS.filter((chapter) => pages.includes(chapter));
-    simulation.book.give(sheet === null ? { isBound: false, sheet: 0, chapters: gathered } : { isBound: true, sheet, chapters: [...BOUND_CHAPTERS, ...gathered] });
+    const gathered = CHAPTER_SIGNS.filter((chapter) => pages.includes(chapter));
+    simulation.book.give({ isBound: sheet !== null, sheet: sheet ?? 0, chapters: gathered });
   };
   return {
     record: () => {
@@ -52,7 +52,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       return {
         being: { at, forward, heading: parts.heading(), ...input.looks(), seconds, sunSeconds: planetTurn.sunSeconds(seconds) },
         belongings: { hasGlider: hasGlider(), bookSheet: hasBook() ? simulation.book.sheet() : null },
-        pages: simulation.book.chapters().filter((chapter) => LOOSE_CHAPTERS.includes(chapter)),
+        pages: simulation.book.chapters(),
         giants: { travelled: giants.each[0]!.travelled(), little: littleGiant.isHome() ? 'home' : littleGiant.isFriend() ? 'friend' : 'elsewhere', parent: parent.get() },
         sanctuaries: sanctuaries.record(),
         boats: boating.record(),

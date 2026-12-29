@@ -1,4 +1,4 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTERS, then the story of the civilization before the world, and after it the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title, and no two share one, so the sign is also the name of the chapter. BOUND_CHAPTERS never left the book; LOOSE_CHAPTERS lie about the world as pages. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTERS, then the story of the civilization before the world, and after it the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title, and no two share one, so the sign is also the name of the chapter. All of them lie about the world as loose pages, and CHAPTER_SIGNS names them; the book that floats in the cave holds none until its pages are found. */
 import { CIVILISATION_CHAPTERS } from './civilisation-text.ts';
 import { DIARY_CHAPTERS } from './diary-text.ts';
 
@@ -103,5 +103,4 @@ export const PLACE_CHAPTERS: readonly Chapter[] = [PLACE_CHAPTER];
 
 export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, ...PLACE_CHAPTERS, ...CIVILISATION_CHAPTERS, ...DIARY_CHAPTERS];
 
-export const BOUND_CHAPTERS: readonly string[] = [BOOK_CHAPTERS[0]!, BOOK_CHAPTERS.at(-1)!].map(({ opensWith }) => opensWith);
-export const LOOSE_CHAPTERS: readonly string[] = BOOK_CHAPTERS.map(({ opensWith }) => opensWith).filter((sign) => !BOUND_CHAPTERS.includes(sign));
+export const CHAPTER_SIGNS: readonly string[] = BOOK_CHAPTERS.map(({ opensWith }) => opensWith);

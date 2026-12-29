@@ -3,7 +3,6 @@ import { BOOK_ROW } from '../life/floating-book.ts';
 import { joined, turnAbout } from '../math/quaternion.ts';
 import { RISING_FLOATS, risingSigns } from '../mesh/cave/book-mesh.ts';
 import { WRITING_VERTEX_FLOATS, type WritingMesh } from '../mesh/cave/writing-mesh.ts';
-import { BOUND_CHAPTERS } from '../world/script/book-text.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import { createBookDrawer } from './book-drawer.ts';
 import type { BookShelf } from './book-shelf.ts';
@@ -29,7 +28,7 @@ export function floatingBook(row: Float32Array): ShownBook {
     leaves: [...row.subarray(leaves, leaves + Math.round(row[flying]!))].map((flown) => ({ flown, edge: 'trails' })),
     shown: 1,
     shaded: 1,
-    chapters: BOUND_CHAPTERS,
+    chapters: [],
     isBound: true,
     translated: 1,
   };

@@ -139,7 +139,7 @@ export interface Simulation {
   readonly gliding: Pick<Gliding, 'stage' | 'isFlying' | 'carried' | 'flight' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly falling: Pick<Falling, 'isFalling' | 'now' | 'flow'>;
   readonly nearGlider: () => boolean;
-  readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give' | 'gather' | 'hasBook' | 'chapters' | 'translated'>;
+  readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give' | 'gather' | 'hasBook' | 'chapters' | 'translated' | 'hasLeaves'>;
   readonly takeBook: (found: BookFound) => boolean;
   readonly turnBook: () => boolean;
   readonly turnReading: () => boolean;

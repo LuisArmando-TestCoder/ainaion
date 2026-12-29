@@ -235,9 +235,9 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 
 ## The loose pages of the book
 
-- The book holds only its first and its last chapter. Each of the others is a page that hovers at the place its story belongs to, on either planet. `R` takes a page in reach. Without the book the gathered pages open in the hands like the book, but show only the knitted signs. The book binds them when it is taken, opens at the newest, and the signs turn into words before the reader's eyes. A page gathered later goes straight into the book and turns there.
-- A chapter is known by the sign it opens with, so no two may share one. `BOUND_CHAPTERS` in `world/script/book-text.ts` never left the book. A new chapter also needs a place in `PAGE_PLACES` (`app/page-places.ts`).
-- `physics/page-gathering.ts` moves the pages, and `PAGE_GATHERING` holds its measures. A page is a light body on a spring that gives way to whoever walks into it. `world/clues/page-spot.ts` lays it on free, level, dry ground, or not at all.
+- The book is empty when it is found. Every chapter is a page that hovers at the place its story belongs to, on either planet. `R` takes a page in reach. Without the book a gathered page is that one sheet, in the knitted signs; there is nothing to leaf through until a second page is gathered. The book tells the gathered chapters in full and no others. It binds them when it is taken, opens at the newest, and the signs turn into words before the reader's eyes. A page gathered later goes straight into the book and turns there.
+- A chapter is known by the sign it opens with, so no two may share one. `CHAPTER_SIGNS` in `world/script/book-text.ts` lists them, and `heldPages` in `world/cave/cave-book.ts` says which pages someone holds. A new chapter also needs a place in `PAGE_PLACES` (`app/page-places.ts`).
+- `physics/page-gathering.ts` moves the pages, and `PAGE_GATHERING` holds its measures. A page is a light body on a spring that gives way to whoever walks into it, and a picture between two steps shows it between its two places. `world/clues/page-spot.ts` lays it on free, level, dry ground, or not at all.
 - `gpu/held-book-pass.ts` draws the pages with the drawer of the held book, at most `HELD_SEEN.most` books and pages at once.
 - Nothing says how many pages there are: the book shows no gap for a missing one.
 - `npm run shot:pages -- <folder> <names>` plays it with a real keyboard and takes pictures. Tests: `tests/loose-pages` and `tests/book-pages`.
@@ -250,7 +250,7 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - The being's own right is the side the rig calls `L`, because it faces along +z. `CARRYING_SIDE` is the one place that says so.
 - `gpu/book-shelf.ts` holds the mesh, the text and the signs once for both books. `gpu/floating-book-drawer.ts` draws the one in the cave, `gpu/held-book-pass.ts` the one in the hands, anywhere in the world.
 - `app/book-play.ts` brings the eye to the open page. A drag looks round it and the wheel comes closer.
-- `npm run shot:book -- <folder> carried,opened,turned` plays it all with a real keyboard and takes pictures. It fails if the book is not where the keys should have brought it.
+- `npm run shot:book -- <folder> carried,opened,stowed` plays it with a real keyboard and takes pictures. It fails if the book is not where the keys should have brought it.
 - Tests: `tests/book-carrying` measures the fingers against the edge of the page, the joints against what a person can do, and the book against the body.
 
 ## Hands on walls

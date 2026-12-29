@@ -1,10 +1,11 @@
-/** @central Where the loose pages of the magic book lie. PAGE_PLACES gives every chapter that is not bound in the book the place its story belongs to, by the sign it opens with, and `workWanted` seeks the places of a land, a little at a time, as soon as that land can be stood on. A page itself is laid only when someone comes within `laidWithin` of its place, so no wood is grown for a page nobody is near. The ground itself is chosen by pageSpot in engine/world/clues/page-spot.ts, a few steps before the outlook of the place, so whoever visits the place sees the page. */
+/** @central Where the loose pages of the magic book lie. PAGE_PLACES gives every chapter the place its story belongs to, by the sign it opens with, and `workWanted` seeks the places of a land, a little at a time, as soon as that land can be stood on. A page itself is laid only when someone comes within `laidWithin` of its place, so no wood is grown for a page nobody is near. The ground itself is chosen by pageSpot in engine/world/clues/page-spot.ts, a few steps before the outlook of the place, so whoever visits the place sees the page. */
 import { distanceBetween, normalize, scale, type Patient, type Vec3 } from '../engine/math/index.ts';
 import { type Footing, PAGE_LAYING, pageSpot } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
 import { FOUND_LANDS, type FoundWay, type Outlooks } from './ways.ts';
 
 export const PAGE_PLACES: Readonly<Record<string, FoundWay>> = {
+  i: 'spring',
   n: 'pillars',
   q: 'stone-bridge',
   r: 'canyon',
@@ -29,6 +30,7 @@ export const PAGE_PLACES: Readonly<Record<string, FoundWay>> = {
   t: 'roots',
   m: 'snow',
   v: 'jungle',
+  p: 'estuary',
 };
 
 const PLANET_NAMES = ['terra', 'voluna'] as const satisfies readonly PlanetName[];

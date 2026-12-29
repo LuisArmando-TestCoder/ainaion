@@ -1,4 +1,4 @@
-/** @central The floating book: where it hovers at the end of the farthest white hall, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. `pagesOf` lays the same lines on the same pages in either lettering, so one can turn into the other where it stands, and `boundPages` says which of them a book holds that has only some of the chapters. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
+/** @central The floating book: where it hovers at the end of the farthest white hall, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. `pagesOf` lays the same lines on the same pages in either lettering, so one can turn into the other where it stands, and `heldPages` says which of them are held by who has only some of the chapters: bound in the book a chapter is there in full, and without covers it is the one page that was found, its sign beside the beginning of its text. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
 import { KNITTED, type Lettering, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
 import { BOOK_CHAPTERS, type Chapter } from '../script/book-text.ts';
 import { brokenAt, typeset } from '../script/typeset.ts';
@@ -108,11 +108,17 @@ function wholeBook(): readonly Told[] {
   return toldInFull;
 }
 
-export function boundPages(chapters: readonly string[]): readonly number[] {
-  const bound = wholeBook().filter(({ sign }) => chapters.includes(sign));
-  return bound.flatMap(({ pages }, index) => [...pages, bound[(index + 1) % bound.length]!.opening]);
+export interface HeldChapters {
+  readonly chapters: readonly string[];
+  readonly isBound: boolean;
 }
 
-export const sheetOf = (chapter: string, chapters: readonly string[]): number => boundPages(chapters).indexOf(wholeBook().find(({ sign }) => sign === chapter)!.pages[0]!) / 2;
+export function heldPages({ chapters, isBound }: HeldChapters): readonly number[] {
+  const held = wholeBook().filter(({ sign }) => chapters.includes(sign));
+  return held.flatMap(({ pages }, index) => [...(isBound ? pages : pages.slice(0, 1)), held[(index + 1) % held.length]!.opening]);
+}
+
+export const heldSheets = (held: HeldChapters): number => heldPages(held).length / 2;
+export const sheetOf = (chapter: string, held: HeldChapters): number => heldPages(held).indexOf(wholeBook().find(({ sign }) => sign === chapter)!.pages[0]!) / 2;
 
 export const isInBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) < BOOK.blocks.radius;

@@ -5,7 +5,7 @@ import { createPageLaying, PAGE_PLACES } from '../src/app/page-places.ts';
 import type { Outlooks, Viewpoint } from '../src/app/ways.ts';
 import { add, distanceBetween, hurried, normalize, type Patient, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createPageGathering, newHeldBookRow, PAGE_GATHERING } from '../src/engine/physics/index.ts';
-import { BOOK_CHAPTERS, BOUND_CHAPTERS, heldBook, LOOSE_CHAPTERS, PAGE_LAYING, pageSpot, PLANET } from '../src/engine/world/index.ts';
+import { BOOK_CHAPTERS, CHAPTER_SIGNS, heldBook, PAGE_LAYING, pageSpot, PLANET } from '../src/engine/world/index.ts';
 import { mesa, type Outing, outing, STEP, UP } from './support/glider-outing.ts';
 
 const live = (out: Outing, seconds: number): void => {
@@ -23,11 +23,11 @@ const ready = (): Outing => {
   return out;
 };
 
-test('every chapter has a sign of its own and is either bound in the book or lies at one place of its own', () => {
+test('every chapter has a sign of its own and lies at one place of its own', () => {
   const signs = BOOK_CHAPTERS.map(({ opensWith }) => opensWith);
   assert.equal(new Set(signs).size, signs.length);
-  assert.deepEqual(Object.keys(PAGE_PLACES).sort(), [...LOOSE_CHAPTERS].sort());
-  assert.equal(new Set(Object.values(PAGE_PLACES)).size, LOOSE_CHAPTERS.length);
+  assert.deepEqual(Object.keys(PAGE_PLACES).sort(), [...CHAPTER_SIGNS].sort());
+  assert.equal(new Set(Object.values(PAGE_PLACES)).size, CHAPTER_SIGNS.length);
 });
 
 test('pages gathered without the book stay in the knitted signs however long they are read', () => {
@@ -48,7 +48,7 @@ test('the book binds the pages gathered before it, opens at the newest and turns
   out.simulation.book.gather('u');
   takeBook(out);
   assert.ok(out.simulation.book.hasBook());
-  assert.deepEqual([...shownBy(out).chapters].sort(), [...BOUND_CHAPTERS, 'd', 'u'].sort());
+  assert.deepEqual([...shownBy(out).chapters].sort(), ['d', 'u']);
   assert.equal(out.simulation.book.translated(), 0);
   out.simulation.turnReading();
   live(out, 3);
@@ -62,11 +62,35 @@ test('the book binds the pages gathered before it, opens at the newest and turns
   assert.equal(out.simulation.book.translated(), 0);
 });
 
-test('a book taken with no pages reads at once, and holds only what never left it', () => {
+test('a book taken with no pages is empty, and holds only the chapter that is gathered then', () => {
   const out = ready();
   takeBook(out);
   assert.equal(shownBy(out).translated, 1);
-  assert.deepEqual([...shownBy(out).chapters].sort(), [...BOUND_CHAPTERS].sort());
+  assert.deepEqual(shownBy(out).chapters, []);
+  out.simulation.book.gather('u');
+  assert.deepEqual(shownBy(out).chapters, ['u']);
+});
+
+test('one page alone cannot be leafed through, two can, and the book tells the chapter in full', () => {
+  const out = ready();
+  const turnsOnce = (): boolean => {
+    out.simulation.turnReading();
+    live(out, 2);
+    const isTurned = out.simulation.turnPage(1);
+    live(out, 2);
+    out.simulation.turnReading();
+    live(out, 2);
+    return isTurned;
+  };
+  out.simulation.book.gather('d');
+  assert.ok(!turnsOnce());
+  out.simulation.book.gather('u');
+  assert.ok(turnsOnce());
+  const other = ready();
+  other.simulation.book.gather('g');
+  assert.ok(!other.simulation.book.hasLeaves());
+  takeBook(other);
+  assert.ok(other.simulation.book.hasLeaves());
 });
 
 const GROUND: Vec3 = [0, PLANET.radius, 0];
@@ -82,11 +106,11 @@ test('a page in reach flies to the one who calls it, is handed over once and is 
   assert.ok(pages.isFlying());
   assert.equal(pages.near(BESIDE), undefined);
   const handed: string[] = [];
-  let before = pages.shown(BESIDE, 0)[0]!.at;
+  let before = pages.shown(BESIDE, 1)[0]!.at;
   for (let step = 0; step < 120; step++) {
     const arrived = pages.step(BESIDE, HIP, 1 / 60);
     if (arrived) handed.push(arrived);
-    const now = pages.shown(BESIDE, 0)[0];
+    const now = pages.shown(BESIDE, 1)[0];
     if (!now) continue;
     assert.ok(distanceBetween(now.at, before) < 0.12, 'the page jumps');
     before = now.at;
@@ -94,6 +118,35 @@ test('a page in reach flies to the one who calls it, is handed over once and is 
   assert.ok(distanceBetween(before, HIP.at) < 0.1);
   assert.deepEqual(handed, ['d']);
   assert.deepEqual(pages.lying(), []);
+});
+
+test('between two steps a page is shown on the way from one place to the next, never at two places in turn', () => {
+  const pages = createPageGathering();
+  pages.lay('d', GROUND);
+  const placeAt = (being: Vec3, blend: number): Vec3 => pages.shown(being, blend)[0]!.at;
+  const beings = Array.from({ length: 90 }, (_, step): Vec3 => [-1.5 + step * 0.05, PLANET.radius + 1, 0.1]);
+  let last: Vec3 | undefined;
+  const watched = (being: Vec3): void => {
+    pages.step(being, { ...HIP, at: being }, STEP);
+    if (pages.shown(being, 1).length === 0) return;
+    const [start, middle, end] = [placeAt(being, 0), placeAt(being, 0.5), placeAt(being, 1)];
+    if (last) assert.ok(distanceBetween(start, last) < 1e-9, 'a step does not begin where the last one ended');
+    assert.ok(distanceBetween(middle, scale(add(start, end), 0.5)) < 1e-9, 'it is not half way');
+    last = end;
+  };
+  beings.forEach(watched);
+  pages.gather('d');
+  beings.forEach(watched);
+});
+
+test('a gathered page is drawn by the one who carries it from the very step it arrives', () => {
+  const out = ready();
+  const waits = shownBy(out);
+  out.simulation.book.gather('d');
+  const { at, shown, scale: size } = shownBy(out);
+  assert.equal(shown, 1);
+  assert.ok(distanceBetween(at, waits.at) < 1e-9 && size === waits.scale);
+  assert.ok(distanceBetween(at, out.simulation.walker().position) < 1.5);
 });
 
 test('a rewound life has its pages back where they were', () => {
@@ -119,29 +172,31 @@ test('a page is laid on free and level ground before the outlook, never in water
 test('a page gives way to a body that walks through it, never touches it, and comes back to rest', () => {
   const pages = createPageGathering();
   pages.lay('d', GROUND);
-  const rest = pages.shown(GROUND, 0)[0]!.at;
-  const apart = (being: Vec3): number => Math.hypot(...([0, 2] as const).map((axis) => pages.shown(being, 0)[0]!.at[axis]! - being[axis]!));
+  const rest = pages.shown(GROUND, 1)[0]!.at;
+  const apart = (being: Vec3): number => Math.hypot(...([0, 2] as const).map((axis) => pages.shown(being, 1)[0]!.at[axis]! - being[axis]!));
   let before = rest;
   for (let x = -4; x < 4; x += 5 / 60) {
     const being: Vec3 = [x, PLANET.radius + 1, 0.02];
     pages.step(being, HIP, 1 / 60);
     assert.ok(apart(being) > PAGE_GATHERING.keepsOff - 0.02, `it is ${apart(being)} m from the body`);
-    const now = pages.shown(being, 0)[0]!.at;
+    const now = pages.shown(being, 1)[0]!.at;
     assert.ok(distanceBetween(now, before) < 0.4, 'the page jumps');
     before = now;
   }
   for (let step = 0; step < 240; step++) pages.step([10, PLANET.radius, 0], HIP, 1 / 60);
-  assert.ok(distanceBetween(pages.shown(GROUND, 0)[0]!.at, rest) < 0.12);
+  assert.ok(distanceBetween(pages.shown(GROUND, 1)[0]!.at, rest) < 0.12);
 });
 
 test('the help offers a page in reach, and tells again how to open once a new page has come', () => {
   const hint = createBookHint();
-  const scene = { stage: 'hip', hasBook: false, chapters: 1, near: 'nothing', isFree: true } as const;
+  const scene = { stage: 'hip', hasBook: false, chapters: 1, hasLeaves: false, near: 'nothing', isFree: true } as const;
   assert.equal(hint.step({ ...scene, stage: 'none', chapters: 0, near: 'page' }, 1), 'gather');
   assert.equal(hint.step(scene, 1), 'unfold');
   assert.equal(hint.step(scene, 60), 'none');
   assert.equal(hint.step({ ...scene, chapters: 2 }, 1), 'unfold');
   assert.equal(hint.step({ ...scene, chapters: 2, hasBook: true }, 1), 'open');
+  assert.equal(hint.step({ ...scene, stage: 'reading' }, 1), 'shut');
+  assert.equal(hint.step({ ...scene, stage: 'reading', hasLeaves: true }, 1), 'leaf');
 });
 
 test('a page is laid only when someone comes near its place, one piece of work at a time, and never once it is gathered', () => {

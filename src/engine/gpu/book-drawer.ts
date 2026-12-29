@@ -1,5 +1,5 @@
 /** @central Draws books, each wherever it is, and pages that no covers hold: its body, the text of the pages at rest, then each leaf in flight followed by its own text. The leaves come in the order they lie on one another, so the paper of a leaf covers what is written under it. Which page lies where follows from the chapters a book holds, the sheets already turned and the leaves in flight. While the writing turns from signs into words, both are drawn over each other and the shader lets one give way to the other. */
-import { boundPages } from '../world/cave/cave-book.ts';
+import { heldPages } from '../world/cave/cave-book.ts';
 import { paintsLast } from '../world/cave/page-bend.ts';
 import { BOOK_NUMBERS, bookNumbers, MOST_LEAVES, type ShownBook } from '../world/cave/shown-book.ts';
 import { BOOK_FORMATS, type BookShelf } from './book-shelf.ts';
@@ -37,6 +37,7 @@ const LEAF_FRONTS = 2;
 const LEAF_BACKS = LEAF_FRONTS + MOST_LEAVES;
 
 export function pagesShown(turned: number, flying: number, pages: number): readonly ShownPage[] {
+  if (pages === 0) return [];
   const wrapped = (page: number): number => ((page % pages) + pages) % pages;
   const leaves = Array.from({ length: flying }, (_, leaf) => [
     { page: wrapped(2 * (turned + leaf)), sheet: LEAF_FRONTS + leaf },
@@ -71,7 +72,7 @@ export function createBookDrawer(device: GPUDevice, shelf: BookShelf, scene: GPU
   return {
     program,
     send: (sent) => {
-      books = sent.slice(0, most).map((book) => ({ ...book, pages: boundPages(book.chapters) }));
+      books = sent.slice(0, most).map((book) => ({ ...book, pages: heldPages(book) }));
       books.forEach((book, which) => device.queue.writeBuffer(rows[which]!, 0, bookNumbers(book)));
     },
     draw: (pass, which) => {
