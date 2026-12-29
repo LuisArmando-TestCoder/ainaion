@@ -91,7 +91,7 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   if (in.water.z < 0.0) {
     return fallingStream(in);
   }
-  let isStill = in.ends.y < -0.5;
+  let drift = driftOf(in.place, in.water, in.ends.y);
   let half = in.water.w;
   let toBank = half - abs(in.place.x);
   let share = clamp(abs(in.place.x) / half, 0.0, 1.0);
@@ -100,7 +100,7 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let away = distance(frame.camera.xyz, in.world);
   let up = vec3f(0.0, 1.0, 0.0);
   let aside = cross(in.along, up);
-  let current = currentAt(select(in.place, in.local.xz, isStill), speed, frame.camera.w);
+  let current = currentAt(drift.place, speed, frame.camera.w);
   let lively = (${f(L.lively[0])} + ${f(L.lively[1])} * min(speed, 1.4)) * mix(1.0, 0.25, smoothstep(${L.calmsBy.map(f).join(', ')}, away));
   let rings = rippleWave(in.world, normalize(in.world), rootsTurned(in.along) * speed);
   let ringed = vec3f(dot(rings.slope, roots.across.xyz), 0.0, dot(rings.slope, roots.inward.xyz));
@@ -117,7 +117,7 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let lit = mix(litByMist(n, 0.85), deepLit(in.local, n, 0.85, UNSHADED), deep) + sun * max(dot(n, roots.sunWay.xyz), 0.0) * 0.5 + roots.skyFill.rgb * skyOver(in.local);
   let hides = 1.0 - exp(-depth / ${f(L.hidesBedOver)});
   let froth = smoothstep(${L.froth.map(f).join(', ')}, current.froth + 0.12 * min(speed, 1.2)) * ${f(L.frothShines)};
-  let rapid = rapidFoam(in.water.y, current.froth);
+  let rapid = rapidFoam(drift.white, current.froth);
   let foam = clamp(max(froth, rapid), 0.0, 1.0);
   let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides), ${vec3([...L.foam])}, foam) * lit;
   let wanders = ${f(L.shore.wanders)} * (current.froth - 0.5) + ${f(L.shore.wanders)} * shoreWanders(in.local);

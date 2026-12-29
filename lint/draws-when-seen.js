@@ -8,7 +8,7 @@ const ASKED_ELSEWHERE = [
 ];
 
 const DRAWS = /\.(draw|drawIndexed|drawIndirect|drawIndexedIndirect)\(/;
-const ASKS = /\b(inPicture|isInView|inView|visibleFrom|isOverHorizon|sphereTouches|seenIn[A-Z]\w*)\b|\bsees\(/;
+const ASKS = /\b(inPicture|isInView|inView|visibleFrom|isOverHorizon|sphereTouches|seenIn[A-Z]\w*)\b|\bshownIn\(view\)|\bsees\(/;
 
 const pieceOf = (filename) => /engine\/gpu\/([\w-]+)\.ts$/.exec(filename.replaceAll('\\', '/'))?.[1];
 

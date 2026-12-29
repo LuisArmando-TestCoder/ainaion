@@ -8,7 +8,7 @@ import type { RiverLand } from '../rivers/index.ts';
 import { GORGE, intoWall, plainAt } from '../roots/gorge.ts';
 import { lipHeightAt, RIFT_LIPS } from '../roots/rift-lip.ts';
 import { PLATEAU_BALL, RIFT_FRAME, wayTo } from '../roots/salar.ts';
-import { JOINED_WAY, joinWayPatiently, type TrailLand, trailsIn } from '../trails/index.ts';
+import { JOINED_WAY, joinWayPatiently, type TrailCountry, type TrailLand, trailsIn } from '../trails/index.ts';
 
 export const VOLUNA_TRAILS = { offRoots: 14, overSea: 0.6, shown: 0.97 } as const;
 
@@ -125,7 +125,8 @@ export interface VolunaWays {
   readonly rivers: RiverLand;
   readonly clearings: Reading;
   readonly woodsOpen: Reading;
+  readonly troddenOf: NonNullable<TrailCountry['troddenOf']>;
 }
 
-export const volunaTrails = ({ rift, metresOut, startsAt, rivers, clearings, woodsOpen }: VolunaWays, ground: Pick<PlanetRecipe, 'terrain' | 'landforms'>): TrailLand =>
-  trailsIn({ startsAt, clearings, isShown: (up) => woodsOpen.measure(up, 0) > VOLUNA_TRAILS.shown, isOpen: (up) => metresOut(up) > VOLUNA_TRAILS.offRoots, overHeight: ground.terrain.seaLevel + VOLUNA_TRAILS.overSea, great: { bridge: greatBridgeIn(rift), roads: () => greatRoadsIn(rift) } }, rivers, ground);
+export const volunaTrails = ({ rift, metresOut, startsAt, rivers, clearings, woodsOpen, troddenOf }: VolunaWays, ground: Pick<PlanetRecipe, 'terrain' | 'landforms'>): TrailLand =>
+  trailsIn({ startsAt, clearings, troddenOf, isShown: (up) => woodsOpen.measure(up, 0) > VOLUNA_TRAILS.shown, isOpen: (up) => metresOut(up) > VOLUNA_TRAILS.offRoots, overHeight: ground.terrain.seaLevel + VOLUNA_TRAILS.overSea, great: { bridge: greatBridgeIn(rift), roads: () => greatRoadsIn(rift) } }, rivers, ground);

@@ -1,7 +1,7 @@
 /** @central Every water that runs, and the lakes it rests in, as strips of triangles, cut into pieces so that only what is in view is drawn. A `WaterStage` says how a place of the net becomes a point and which way is up there, so the open land and the caves share one body. A section lies level across the stream; between two points of the net the sections follow a smooth curve, `finer` times as many as the net has, so no bend shows a corner. At its spring the water ends in a half circle, as its bed does. Where a river leaps, several sheets fall one behind the other along arcs that land where the net says, a little clear of the rock, and each bulges toward the one who looks: together they are a body of water and no ribbon. Water that drips from a roof is such a fall too, thin and with one sheet. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, how many metres it has fallen, how far it has already run out where the river ends, and which sheet it belongs to. A lake is a net of squares whose corners know how far the shore is instead, and it carries the sheet STILL_SHEET. */
 import { GRAVITY } from '../gravity/pull.ts';
 import { add, cross, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { directionIn } from '../world/rivers/index.ts';
+import { boxRound, directionIn } from '../world/rivers/index.ts';
 import type { RiverLand, RiverNet, StillWater, Trickle } from '../world/rivers/index.ts';
 
 export const RIVER_MESH = {
@@ -42,7 +42,7 @@ export interface StillShown extends StillWater {
 export interface Waters {
   readonly lines: RiverNet['lines'];
   readonly trickles?: readonly Trickle[];
-  readonly still?: StillShown;
+  readonly stills?: readonly StillShown[];
 }
 
 type Line = RiverNet['lines'][number];
@@ -179,7 +179,9 @@ function writeStill({ level, deep, shelves, speed, past, box: { min, max } }: St
       if (known !== undefined) return known;
       const corner = corners.length / M.floats;
       const across = Math.max(0, shelves + past(x, z));
-      corners.push(...place(x, level, z), across, 0, 0, 1, 0, speed, 0, deep, shelves, 0, STILL_SHEET);
+      const at = place(x, level, z);
+      const ahead = normalize(sub(place(x, level, z + square), at));
+      corners.push(...at, across, ...ahead, z, speed, x, deep, shelves, 0, STILL_SHEET);
       placed.set(key, corner);
       return corner;
     };
@@ -188,16 +190,22 @@ function writeStill({ level, deep, shelves, speed, past, box: { min, max } }: St
       const [a, b, c, d] = [cornerAt(x, z), cornerAt(x + square, z), cornerAt(x, z + square), cornerAt(x + square, z + square)];
       triangles.push(a, b, c, c, b, d);
     }
-    if (triangles.length > first) pieces.push({ middle: place(west + tile / 2, level, south + tile / 2), reach: tile, first, count: triangles.length - first });
+    if (triangles.length > first) pieces.push({ middle: place(west + tile / 2, level, south + tile / 2), reach: tile * Math.SQRT1_2, first, count: triangles.length - first });
   }
 }
 
-export function waterBody({ lines, trickles = [], still }: Waters, stage: WaterStage): RiverBody {
+export function waterBody({ lines, trickles = [], stills = [] }: Waters, stage: WaterStage): RiverBody {
   const writing: Writing = { corners: [], triangles: [], pieces: [] };
   [...lines.flatMap((line) => stripsOf(line, stage)), ...trickles.flatMap((trickle) => trickled(trickle, stage))].forEach((strip) => writeStrip(strip, stage, writing));
-  if (still) writeStill(still, stage, writing);
+  stills.forEach((still) => writeStill(still, stage, writing));
   return { corners: new Float32Array(writing.corners), triangles: new Uint32Array(writing.triangles), pieces: writing.pieces };
 }
 
-export const riverBody = ({ country, netOf }: RiverLand, seed: number): RiverBody =>
-  waterBody({ lines: netOf(seed).lines }, { place: (x, level, z) => scale(directionIn(country, [x, z]), country.radius + level), upAt: normalize });
+export const riverBody = ({ country, netOf, lakesOf, riverAt }: RiverLand, seed: number): RiverBody => waterBody({
+  lines: netOf(seed).lines,
+  stills: lakesOf(seed).map((lake): StillShown => {
+    const [{ deep, speed }] = lake.line as readonly [Line[number]];
+    const shelves = Math.min(...lake.line.map(({ half }) => half));
+    return { level: lake.level, deep, shelves, slope: 0, speed, past: (x, z) => riverAt(directionIn(country, [x, z]), seed)?.toBank ?? Infinity, box: boxRound(lake, M.still.over) };
+  }),
+}, { place: (x, level, z) => scale(directionIn(country, [x, z]), country.radius + level), upAt: normalize });

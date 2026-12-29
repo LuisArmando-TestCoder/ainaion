@@ -223,6 +223,7 @@ certe
 cesium
 cessar
 cessate
+chalet
 chemicals
 chloro
 chromo
@@ -1362,7 +1363,6 @@ video
 vider
 videva
 vidite
-village
 vincer
 violette
 virtual

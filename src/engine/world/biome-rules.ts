@@ -12,7 +12,6 @@ import { PILLAR_SAND } from './sand-landmarks.ts';
 import { SANCTUARY_BEDS } from './sanctuary-beds.ts';
 import { SNOW_THICKET } from './snow-flora.ts';
 import { TEMPLE_FLOOR } from './temple-flowers.ts';
-import { TOWN_GREEN } from './towns.ts';
 import { STORYBOOK_BIOMES } from './woodland/storybook.ts';
 
 export const BIOME_RULES: Readonly<Record<string, BiomeRules>> = {
@@ -24,7 +23,6 @@ export const BIOME_RULES: Readonly<Record<string, BiomeRules>> = {
   gardens: GARDEN_GROUND,
   'hanging wood': HANGING_WOOD,
   'pillar sand': PILLAR_SAND,
-  'town green': TOWN_GREEN,
   'temple floor': TEMPLE_FLOOR,
   'cave floor': CAVE_BED,
   'cave walls and roofs': CAVE_WALLS_AND_ROOFS,

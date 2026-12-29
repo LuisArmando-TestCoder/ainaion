@@ -27,8 +27,6 @@ import { SNOW_THICKET } from '../src/engine/world/snow-flora.ts';
 import { GARDEN_GROUND } from '../src/engine/world/garden-objects.ts';
 import { gardenSites } from '../src/engine/world/garden-sites.ts';
 import { furnitureOf } from './support/garden-furniture.ts';
-import { TOWN_GREEN } from '../src/engine/world/towns.ts';
-import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
@@ -80,13 +78,6 @@ test('no pillar of the sand, broken or whole, lies on another', () => {
   })));
   assert.ok(pillars.length > 0);
   assert.deepEqual(collisionsIn(PILLAR_SAND, pillars), []);
-});
-
-test('the houses of a town stand by the rules of its green', () => {
-  for (const { houses } of VOLUNA_OF_THE_WORLD.towns!.townsOf(WORLD_SEED)) {
-    const placed = houses.map(({ at: [x, z], long, wide }): Placed => ({ kind: 'house', spot: [x, 0, z], ground: DRY, size: Math.hypot(long, wide) }));
-    assert.deepEqual(collisionsIn(TOWN_GREEN, placed), []);
-  }
 });
 
 test('no two cushions of moss sink into each other, in the temple or in the blue caves', () => {

@@ -3,7 +3,7 @@ import type { Patient } from '../math/patience.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
 import type { CliffRock } from './cliff-rock.ts';
-import type { TownsOf } from './towns.ts';
+import type { ChaletOf } from './chalet/index.ts';
 import type { Film } from '../techniques/film.ts';
 import type { Cloudscape } from './cloudscape.ts';
 import type { GroundTone, MeadowPaint, Paint } from './meadow-paint.ts';
@@ -81,6 +81,7 @@ export interface NamedPlace {
 export type NamedPlaces = Readonly<Record<string, NamedPlace>>;
 
 export interface LeafFall {
+  readonly shelteredWgsl?: (seed: number) => string;
   readonly where: Reading;
   readonly paints: readonly (readonly [number, number, number])[];
 }
@@ -126,7 +127,7 @@ export interface PlanetRecipe {
   readonly grasslands?: Reading;
   readonly rivers?: RiverLand;
   readonly trails?: TrailLand;
-  readonly towns?: TownsOf;
+  readonly chalet?: ChaletOf;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 

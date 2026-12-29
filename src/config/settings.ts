@@ -1,4 +1,17 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { BAKED_FACE } from '../engine/gpu/shaders/baked-faces.wgsl.ts';
+import { CHALET_FACES } from '../engine/gpu/shaders/chalet-bake.wgsl.ts';
+import { ROOM_LIGHT } from '../engine/gpu/shaders/chalet-light.wgsl.ts';
+import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
+import { CHALET_SEEN } from '../engine/gpu/chalet-pass.ts';
+import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
+import { CHALET_FINISHES } from '../engine/world/chalet/chalet-finishes.ts';
+import { FURNITURE } from '../engine/world/chalet/chalet-furniture.ts';
+import { CHALET_GROUNDS } from '../engine/world/chalet/chalet-grounds.ts';
+import { CHALET_LIGHT } from '../engine/world/chalet/chalet-light.ts';
+import { CHALET_ROOMS } from '../engine/world/chalet/chalet-rooms.ts';
+import { CHALET_SITE } from '../engine/world/chalet/chalet-site.ts';
+import { LAKES } from '../engine/world/rivers/lakes.ts';
 import { STONE_LATTICE } from '../engine/mesh/roots/stone-lattice.ts';
 import { SANCTUARY_BEDS } from '../engine/world/sanctuary-beds.ts';
 import { SNOW_THICKET } from '../engine/world/snow-flora.ts';
@@ -7,7 +20,6 @@ import {
   CAVE_BED,
   CAVE_WALLS_AND_ROOFS,
 } from '../engine/world/cave/cave-life.ts';
-import { TOWN_GREEN } from '../engine/world/towns.ts';
 import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
 import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
 import { LAWN_SILK } from '../engine/gpu/shaders/lawn-silk.wgsl.ts';
@@ -524,6 +536,7 @@ import {
   CAVE_SITE,
   CAVE_SPACE,
   CAVE_WILD,
+  CHALET,
   CLIMBERS,
   CREATURES,
   DOME_WASH,
@@ -534,10 +547,8 @@ import {
   GALLERY_SIGHT,
   GROWTH,
   HOLLOWS,
-  HOUSE,
   MOSS_IN,
   PLANTING,
-  TOWNS,
 } from '../engine/world/index.ts';
 import {
   AIRBORNE,
@@ -1627,8 +1638,19 @@ export const SETTINGS = {
     WORK_PAINT,
   },
   forest: {
+    BAKED_FACE,
     BANDS,
     BOW,
+    CHALET,
+    CHALET_FACES,
+    CHALET_FINISHES,
+    CHALET_GROUNDS,
+    CHALET_LIGHT,
+    CHALET_LOOK,
+    CHALET_MESH,
+    CHALET_ROOMS,
+    CHALET_SEEN,
+    CHALET_SITE,
     CROWN_SHADE,
     FILM_CHANGE,
     FOREST,
@@ -1636,23 +1658,24 @@ export const SETTINGS = {
     FOREST_LOOK,
     FOREST_PAINT,
     FOREST_WIND,
+    FURNITURE,
     GOLDEN_MIST,
     GOLDEN_MIST_LOOK,
     GREENERY,
     GREENERY_PAINT,
     GREEN_SHAPES,
     GRIT,
-    HOUSE,
     KINDS,
+    LAKES,
     LIT_WINDOWS,
     LONG_SHADOWS,
     MATERIALS,
     MOSS,
     PLAIN_FILM,
     PLANT_GAITS,
+    ROOM_LIGHT,
     SEA_WAVES,
     SPEED_BLUR,
-    TOWNS,
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,
@@ -2326,7 +2349,6 @@ export const SETTINGS = {
     SURFACE_VIEWS,
     TEMPLE_CARVING,
     TEMPLE_FLOOR,
-    TOWN_GREEN,
     TREE_FERN,
     TRUNKS,
     TRUNK_LOOK,
@@ -2608,6 +2630,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FEMALE_REST',
   'FIELD',
   'FIGURE_REST',
+  'FINER_FACE',
   'FLOWER_PART',
   'GAIT_CLIPS',
   'GAIT_CLIP_BODIES',
@@ -2677,6 +2700,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'SOLID_LAYERS',
   'SQUARE_ON',
   'STILL',
+  'STONE_FACES',
   'TILE_HEADER',
   'TRAIT_WORDS',
   'TRANSOM',

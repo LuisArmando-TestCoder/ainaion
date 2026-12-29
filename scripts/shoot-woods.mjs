@@ -1,4 +1,4 @@
-/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page] [detail]. The detail runs from 0, a machine that struggles, to 1. It looks for the deepest place of every wood, for the fullest thicket, seen from its rim and with the being pushing through it, and for the frontier, where the woods begin beyond the stone roots. */
+/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page] [detail] [width] [height]. The detail runs from 0, a machine that struggles, to 1. It looks for the deepest place of every wood, for the fullest thicket, seen from its rim and with the being pushing through it, and for the frontier, where the woods begin beyond the stone roots. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -25,8 +25,15 @@ const PLACES = {
   bridge: { bridge: ['railed', 'arched'], back: 5, up: 1.5, looksUp: 1.2 },
   planks: { bridge: ['planks'], back: 4, up: 1.5, looksUp: 0.8 },
   fortress: { bridge: ['fortress'], back: 42, up: 7, looksUp: 9 },
-  town: { town: 0, back: 46, up: 13, looksUp: 2.5 },
-  street: { town: 0, back: 15, up: 1.7, looksUp: 2.6 },
+  chalet: { chalet: { eye: [33, 2.6, -13], toward: [2, 3.6, 0] } },
+  shore: { chalet: { eye: [14, 2, -15], toward: [2, 3.2, 0] } },
+  jetty: { chalet: { eye: [21.5, 1.6, 4.1], toward: [3, 3.6, 0] } },
+  yard: { chalet: { eye: [-20, 3, -13], toward: [0, 3.6, 0] } },
+  hill: { chalet: { eye: [-46, 24, 30], toward: [8, 0, 0] } },
+  salon: { chalet: { eye: [5.4, 1.65, 3.2], toward: [-0.6, 1.5, -2] } },
+  outlook: { chalet: { eye: [-0.2, 1.6, 0.4], toward: [6, 1.9, -0.6] } },
+  hearth: { chalet: { eye: [3.4, 1.5, -0.4], toward: [-0.5, 1.25, -1.6] } },
+  loft: { chalet: { eye: [-1.6, 4.5, 0.5], toward: [-5.6, 3.5, -0.4] } },
   lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
   hills: { wood: 'autumn crown', wanted: 34, up: 45, looksUp: 42.5 },
   banks: { river: true, up: 1.6, looksUp: 1.2 },
@@ -34,11 +41,12 @@ const PLACES = {
   crest: { fromPeak: 420, up: 40, looksUp: -60 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
-const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1'] = process.argv.slice(2);
-const SIZE = { width: 960, height: 420 };
+const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1', wide = '960', tall = '420'] = process.argv.slice(2);
+const SIZE = { width: Number(wide), height: Number(tall) };
 const LOADING_MILLISECONDS = 600000;
 const SPOTS = 9000;
 const GROWS_FOR = 1;
+const LIGHT_SETTLES = { pictures: 40, width: 32, height: 18 };
 const BEING_BEHIND = 9;
 const BESIDE = 7;
 const THICKETS_LOOKED_AT = 60;
@@ -78,10 +86,10 @@ function lookAround(rift) {
     const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
     return { stand: groundAt(along(-long / 2 - 1), 0.5), facing: ahead, eye: groundAt(along(-long / 2 - back), high), target: groundAt(along(long / 2), looksUp) };
   };
-  const beforeTown = ({ town, back, up: high, looksUp }) => {
-    const { up, ahead } = planet.recipe.towns.townsOf(WORLD_SEED)[town];
-    const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
-    return { stand: groundAt(along(4 - back), 0.3), facing: ahead, eye: groundAt(along(-back), high), target: groundAt(up, looksUp) };
+  const byChalet = ({ eye, toward }) => {
+    const { foot, up, ahead, aside } = planet.recipe.chalet.chaletOf(WORLD_SEED);
+    const placed = ([x, y, z]) => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
+    return { stand: groundAt(normalize(placed([-16, 0, -20])), 0.3), facing: ahead, eye: placed(eye), target: placed(toward) };
   };
   const onLake = ({ wades, up: high, looksUp }) => {
     const saltAt = (up) => mostOf(planet.recipe.cover.salt, up, planet.seed);
@@ -121,7 +129,7 @@ function lookAround(rift) {
   };
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
     if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
-    if (rest.town !== undefined) return beforeTown({ ...rest, up: high, looksUp });
+    if (rest.chalet) return byChalet(rest.chalet);
     if (rest.river) return byRiver({ up: high, looksUp });
     if (rest.fromPeak) return beforePeak({ ...rest, up: high, looksUp });
     if (rest.water) return onLake({ ...rest, up: high, looksUp });
@@ -152,26 +160,29 @@ try {
   await world.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await world.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   console.log(`ready, ${process.uptime().toFixed(0)} s in`);
-  const standpoint = lookAround(await world.evaluate(async () => {
+  const standpoint = lookAround(await world.evaluate(async (needsCave) => {
     const { up, across, inward, open } = window.ainaion.roots();
-    await open();
+    if (needsCave) await open();
     return { up, across, inward };
-  }));
+  }, views.split(',').some((view) => PLACES[view].chalet === undefined)));
+  let isLit = false;
   for (const view of views.split(',')) {
     const { stand, facing, eye, target } = standpoint(PLACES[view]);
     for (const hour of hours.split(',')) {
-      const { picture, triangles } = await world.evaluate(async ({ stand, facing, eye, target, hour, size, seconds, detail }) => {
+      const { picture, triangles } = await world.evaluate(async ({ stand, facing, eye, target, hour, size, seconds, detail, settles }) => {
         window.ainaion.perchAt(stand, facing);
         window.ainaion.advance(1);
         document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
         for (let second = 0; second < seconds; second++) window.ainaion.advance(1);
         window.ainaion.watchFrom(eye, target);
+        for (let picture = 0; picture < (settles?.pictures ?? 0); picture++) await window.ainaion.capture(settles.width, settles.height, detail);
         for (let frame = 0; frame < 2; frame++) {
           window.ainaion.advance(1 / 60);
           await window.ainaion.capture(size.width, size.height, detail);
         }
         return { picture: await window.ainaion.capture(size.width, size.height, detail), triangles: window.ainaion.state().triangles };
-      }, { stand, facing, eye, target, hour, size: SIZE, seconds: GROWS_FOR, detail: Number(detail) });
+      }, { stand, facing, eye, target, hour, size: SIZE, seconds: GROWS_FOR, detail: Number(detail), settles: PLACES[view].chalet && !isLit ? LIGHT_SETTLES : undefined });
+      isLit ||= PLACES[view].chalet !== undefined;
       await writeFile(`${folder}/${view}-${hour}.png`, Buffer.from(picture.split(',')[1], 'base64'));
       console.log(`${view} at ${hour}: ${triangles ?? '?'} triangles, ${process.uptime().toFixed(0)} s in`);
     }

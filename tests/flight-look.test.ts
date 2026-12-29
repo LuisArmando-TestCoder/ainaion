@@ -48,7 +48,7 @@ test('a film goes over to the next within moments, never past it, and stays exac
 });
 
 test('the first planet asks for none of it', () => {
-  const { film, speedBlur, wingVapour, materials, goldenMist, towns } = FIRST_PLANET;
-  assert.deepEqual([film, speedBlur, wingVapour, materials, goldenMist, towns], Array(6).fill(undefined));
+  const { film, speedBlur, wingVapour, materials, goldenMist, chalet } = FIRST_PLANET;
+  assert.deepEqual([film, speedBlur, wingVapour, materials, goldenMist, chalet], Array(6).fill(undefined));
   assert.deepEqual(filmOf(film), PLAIN_FILM);
 });

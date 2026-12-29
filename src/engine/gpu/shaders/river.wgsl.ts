@@ -27,6 +27,7 @@ export const RIVER_LOOK = {
   melts: { over: 0.375, wanders: 0.4 },
   streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
+  mirrorsPaleAtMidnight: 0.85,
   banks: { level: [0.25, 1.1], least: 0.02, calmer: 0.3, shows: 0.16 },
   seenThrough: { from: 45, full: 220, metres: 5 },
 } as const;
@@ -102,7 +103,8 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
     return vec4f(mix(falling, mirrored, glance), clamp(flow.covers * mix(0.72, 1.05, flow.white), 0.0, 1.0));
   }
   let speed = in.water.x;
-  let current = currentAt(in.place, speed, seconds);
+  let drift = driftOf(in.place, vec4f(in.water, in.half), in.ends.y);
+  let current = currentAt(drift.place, speed, seconds);
   let lively = ${f(L.livelier[0])} + ${f(L.livelier[1])} * speed;
   let far = 1.0 - smoothstep(30.0, 160.0, distance(frame.camera.xyz, in.world));
   let rings = rippleWave(in.world, up, ahead * speed);
@@ -114,16 +116,17 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let toBank = in.half - abs(in.place.x) + ${f(L.melts.wanders)} * shoreWanders(in.world);
   let breathing = 0.16 + 0.1 * sin(in.place.y * 0.7 - seconds * 1.3) + 0.35 * (current.froth - 0.5);
   let edge = ${f(L.bankFoam)} * (1.0 - smoothstep(0.0, max(breathing, 0.02), abs(toBank - 0.12))) * smoothstep(0.3, 1.2, speed);
-  let foam = clamp(rapidFoam(in.water.y, current.froth) + edge, 0.0, 1.0);
+  let foam = clamp(rapidFoam(drift.white, current.froth) + edge, 0.0, 1.0);
   let glance = min(0.03 + ${f(L.banks.shows)} * frame.mirror.z + 0.97 * pow(max(1.0 - max(dot(n, toEye), 0.0), 0.0), 5.0), ${f(L.mostMirror)});
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);
   let bounced = reflect(-toEye, n);
   let mirrored = overBanks(in.world, up, reflect(-toEye, calm), skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) + sunLight * pow(max(dot(bounced, sun), 0.0), ${f(L.glitter.sharp)}) * ${f(L.glitter.gain)};
+  let paled = mix(mirrored, vec3f(dot(mirrored, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(L.mirrorsPaleAtMidnight)});
   let lit = sunLight * max(dot(n, sun), 0.0) * 0.6 + skyAmbient(n, sun);
   let hides = 1.0 - exp(-depth / ${f(L.hidesBedOver)});
   let paint = mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth));
   let body = mix(paint, ${vec3(L.foam)}, streak) * lit;
-  let water = lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, mirrored, glance), ${vec3(L.foam)} * (lit + skyAmbient(up, sun) * (${f(L.falls.landing)} - 1.0)), foam);
+  let water = lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, paled, glance), ${vec3(L.foam)} * (lit + skyAmbient(up, sun) * (${f(L.falls.landing)} - 1.0)), foam);
   let covers = max(max(0.3 + 0.7 * hides, glance), foam) * meltsAtShore(toBank) * staysUntil(in.ends.x, across, current.froth);
   return vec4f(water, covers);
 }

@@ -19,7 +19,7 @@ const roundBox = ([x, z]: readonly [number, number], [wide, long]: readonly [num
 
 const waterOf = (course: WaterCourse, box: Box): CaveWater => {
   const net = course.net();
-  return { net, body: waterBody({ lines: net.lines, trickles: course.trickles(), still: { ...course.plan.still, box } }, LEVEL_STAGE) };
+  return { net, body: waterBody({ lines: net.lines, trickles: course.trickles(), stills: [{ ...course.plan.still, box }] }, LEVEL_STAGE) };
 };
 
 export function caveWaters(): CaveWaters {

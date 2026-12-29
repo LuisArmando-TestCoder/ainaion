@@ -142,21 +142,22 @@ export interface WorksBrush {
   readonly fragment: string;
   readonly layout?: readonly GPUBindGroupLayoutEntry[];
   readonly entries?: readonly GPUBindGroupEntry[];
+  readonly blend?: GPUBlendState;
 }
 
 export const createMountainWorksPass = (device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass =>
   createWorksPass(device, world, shelf, { label: 'mountain works', code: mountainWorksWgsl(plan), vertex: 'workVertex', fragment: 'workFragment' });
 
-export function createWorksPass(device: GPUDevice, world: WorldResources, shelf: WorksShelf, { label, code, vertex, fragment, layout: more = [], entries = [] }: WorksBrush): MountainWorksPass {
+export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: WorksShelf, { label, code, vertex, fragment, layout: more = [], entries = [], blend }: WorksBrush): MountainWorksPass {
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });
   const module = shaderOf(device, { label, code });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: { module, entryPoint: vertex, buffers: [workVertexBuffer] },
-    fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !blend, depthCompare: 'greater' },
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }, ...entries] });
   return {

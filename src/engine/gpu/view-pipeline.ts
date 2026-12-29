@@ -49,6 +49,7 @@ import type { CaveSeen } from '../world/cave/cave-view.ts';
 import type { RootsSeen } from '../world/roots/root-view.ts';
 import type { RootsPass } from './roots-pass.ts';
 import type { RowboatPass } from './rowboat-pass.ts';
+import type { ChaletPass } from './chalet-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
 import { type GliderPass, isWingOpen } from './glider-pass.ts';
@@ -80,6 +81,7 @@ export interface ScenePasses {
   readonly beyondWings: GrassPass;
   readonly beyondWoods: WoodPass;
   readonly beyondBridges: MountainWorksPass;
+  readonly beyondChalet: ChaletPass | undefined;
   readonly beyondBoats: RowboatPass;
   readonly beyondRivers: RiverPass;
   readonly beyondMist: AirLayer;
@@ -193,7 +195,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -487,9 +489,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     });
     return {};
   };
+  const fromChalet = (view: FrameView): ScreenRegion | null => (beyondChalet ? beyondChalet.outlook(view) : WHOLE_SCREEN);
   const rootsAhead = (seen: RootsSeen, mirrors?: Mirroring): Stage => (shot) => {
-    const { view, runs, encoder } = shot;
-    const showsLand = mirrors === undefined ? seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder : mirrors !== 'rift';
+    const { view, scene, region, runs, encoder } = shot;
+    const outlook = runs('chalet') ? fromChalet(view) : WHOLE_SCREEN;
+    const showsLand = outlook !== null && (mirrors === undefined ? seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder : mirrors !== 'rift');
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') && greenNear(view.camera) ? [beyondWings] : [])];
@@ -503,18 +507,24 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       reckoning.end();
     }
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
+      const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
+      const housed = chalet?.draw(pass, looking) ?? 0;
+      if (!outlook) return housed + (chalet?.drawGlass(pass, looking) ?? 0);
+      if (outlook !== WHOLE_SCREEN) confine(pass, outlook, scene.color);
       const stone = roots.drawSolids(pass, seen, mirroredBy(looking));
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking) + (runs('boats') ? beyondBoats.draw(pass, looking) : 0);
       if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
-      return stone + grown + built + land + (mirrors ? 0 : beyondRivers.draw(pass, looking));
+      const water = mirrors ? 0 : beyondRivers.draw(pass, looking);
+      if (outlook !== WHOLE_SCREEN) confine(pass, region ?? WHOLE_SCREEN, scene.color);
+      return stone + grown + built + housed + land + water + (chalet?.drawGlass(pass, looking) ?? 0);
     }, roots.isInhabited)(shot);
   };
   const overVoluna = (eye: Spot, view: FrameView): MirrorLevel => {
     const waters = [volunaMirror(eye), riftMirror(eye)];
-    return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(view);
+    return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(view, fromChalet(view));
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {

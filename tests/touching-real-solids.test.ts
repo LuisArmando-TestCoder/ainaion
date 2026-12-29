@@ -1,10 +1,13 @@
 /** @central Hands on the solids that stand in the world: rocks, trees, the great temple and the hotel. He walks into them from a few sides, and wherever stone or wood stands within an arm's length once he has stopped, a hand lies at it and no arm trembles. The judge asks the ground itself, so it knows nothing of the kind of solid. Give every new kind of solid a test here. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { type Ground, planetGround } from '../src/engine/physics/index.ts';
 import { buildPlanet, clearOfGrounds, createForest, createRocks, FIRST_HOME, fromShrine, hotelGround, PLANET, ringAround, rootSpace, SHRINE, templeOn, templeTopAt, TREE_KINDS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
+import { framedChalet } from '../src/engine/world/chalet/index.ts';
 import { hotelFrame, worldOfHotel } from '../src/engine/world/hotel/hotel-site.ts';
+import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { assertHandRests, assertNoArmTrembles, assertRestingHandsLie, assertStrokes, isWallWithinReach, SETTLED_TICKS, type Walked, walked } from './support/wall-walks.ts';
 
 const WALK_TICKS = 330;
@@ -72,4 +75,15 @@ test('into the walls of the hotel: a hand lies at the stone', () => {
   const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, hotel.topUnder(direction, floor, 3)) }), isSolid: hotel.holds };
   const walks = [-6, -3, 3, 6].flatMap((aside) => [-1, 1].map((way) => walked(ground, normalize(worldOfHotel(frame, [6.3, 0, aside])), scale(frame.ahead, way), WALK_TICKS)));
   assertAnswered(walks, 4);
+});
+
+test('into the walls of the chalet: a hand lies at the wood', () => {
+  const chalet = VOLUNA_OF_THE_WORLD.chalet!.chaletOf(WORLD_SEED)!;
+  const { room } = chalet.house.plan;
+  const built = groundOfFrames([framedChalet(chalet)]);
+  const floor = length(chalet.foot);
+  const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, built.topUnder(direction, floor, 0.3)) }), isSolid: built.holds };
+  const from = (x: number, z: number): Vec3 => normalize(add(chalet.foot, add(scale(chalet.ahead, x), scale(chalet.aside, z))));
+  const walks = [[room.back - 2, -2.6], [room.back - 2, 2.6]].map(([x, z]) => walked(ground, from(x!, z!), chalet.ahead, WALK_TICKS));
+  assertAnswered(walks, walks.length);
 });

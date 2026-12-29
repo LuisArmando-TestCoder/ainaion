@@ -32,6 +32,15 @@ fn fallingSheet(place: f32, half: f32, fallen: f32, layer: f32, ahead: vec3f, up
   return FallingSheet(flow, normal, paint);
 }
 
+struct Drift { place: vec2f, white: f32 }
+
+fn driftOf(place: vec2f, water: vec4f, layer: f32) -> Drift {
+  if (layer < -0.5) {
+    return Drift(vec2f(water.y, place.y), 0.0);
+  }
+  return Drift(place, water.y);
+}
+
 fn rapidFoam(white: f32, froth: f32) -> f32 {
   return smoothstep(${f(W.rapids.from)} - white, ${f(W.rapids.to)} - white, froth + ${f(W.rapids.lifts)}) * step(0.02, white);
 }

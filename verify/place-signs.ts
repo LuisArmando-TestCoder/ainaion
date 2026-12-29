@@ -16,7 +16,7 @@ export type Happening = (typeof HAPPENINGS)[number];
 export type LandPlace = Exclude<CheatPlace, Happening>;
 export type Sign = (at: Vec3) => boolean;
 
-export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, village: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20 } as const;
+export const NEAR = { ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20 } as const;
 const INSIDE = { wood: 5, coast: 5, grove: 0.3, thicket: 0.1, peak: 60 } as const;
 const NO_BOUNDS = { min: [0, 0, 0], max: [0, 0, 0] } as const;
 const LOOKS = { rings: 5, bearings: 16 } as const;
@@ -58,7 +58,7 @@ export function volunaSigns({ recipe, seed }: PlanetPlan, named: NamedPlaces): R
     spring: (at) => closeTo(at, lines.map((line) => line[0]!), NEAR.river),
     river: (at) => closeTo(at, lines.flat(), NEAR.river),
     estuary: (at) => closeTo(at, lines.flat(), NEAR.river) && near(at, NEAR.sea, isSea),
-    village: (at) => closeTo(at, recipe.towns!.townsOf(seed).map(({ up }) => up), NEAR.village),
+    chalet: (at) => closeTo(at, [recipe.chalet!.chaletOf(seed)!.up], NEAR.chalet),
     'golden-valley': inWood('golden valley'),
     'autumn-crown': inWood('autumn crown'),
     'misty-coast': (at) => within('misty coast', normalize(at)) > INSIDE.coast && near(at, NEAR.lake, isLake),

@@ -22,7 +22,7 @@ export interface BridgeGround {
   readonly gates: Gates;
 }
 
-function joined(spans: readonly Span[]): readonly Span[] {
+export function joined(spans: readonly Span[]): readonly Span[] {
   return spans.toSorted((one, other) => one.low - other.low).reduce<Span[]>((merged, span) => {
     const last = merged.at(-1);
     if (last && span.low <= last.top + BRIDGE_GROUND.joins) merged[merged.length - 1] = { low: last.low, top: Math.max(last.top, span.top) };

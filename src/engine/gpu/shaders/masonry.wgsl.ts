@@ -6,6 +6,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND, windBend } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { MOON_WAY_WGSL, RIFT_LIGHT, TOWER_LIGHT, towerLightWgsl } from './bridge-light.wgsl.ts';
+import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -94,20 +95,7 @@ fn masonryVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2
   return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), on.xyz, at, stone, made / ${STONE_ORDER.length}u);
 }
 
-struct Grid {
-  right: vec3f,
-  over: vec3f,
-}
-
-fn gridOf(n: vec3f, across: vec3f, down: vec3f, acrossOn: vec2f, downOn: vec2f) -> Grid {
-  let a = cross(down, n);
-  let b = cross(n, across);
-  let right = a * acrossOn.x + b * downOn.x;
-  let over = a * acrossOn.y + b * downOn.y;
-  let size = 1.0 / sqrt(max(max(dot(right, right), dot(over, over)), 1e-20));
-  return Grid(right * size, over * size);
-}
-
+${FACE_GRID_WGSL}
 fn reliefAt(on: vec2f, dx: vec2f, dy: vec2f, view: vec3f, layer: i32, deep: f32) -> vec2f {
   if (deep <= 0.0) {
     return on;

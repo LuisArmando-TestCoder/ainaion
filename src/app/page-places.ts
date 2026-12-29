@@ -15,7 +15,7 @@ export const PAGE_PLACES: Readonly<Record<string, FoundWay>> = {
   f: 'ruins',
   h: 'giant-forest',
   j: 'wood',
-  k: 'village',
+  k: 'chalet',
   y: 'garden',
   z: 'golden-valley',
   d: 'grass',

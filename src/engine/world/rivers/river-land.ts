@@ -1,13 +1,15 @@
-/** @central How rivers lie in the land. `riversIn` finds them on the ground the other landforms leave, once for each seed, and gives a recipe what it needs: `level` digs the bed, lays a low bank beside the water and lets it rise gently until it is the land again, the farther the higher that land stands, but quickly beside a fall and in a carved channel, so their walls are cliffs, and beside the water every stretch nearby has a say in how high the bank lies, so the ground never jumps where one stretch hands over to the next; `cover` bares the bed and a frayed edge of it, `shore` tells how far the water is, for the sand beside it, and `dry` is 0 in and close to the water, for whatever must not grow there. `riverAt` answers for one place: how far the water is, how far the rim of its channel, how deep it is, and where it runs. */
+/** @central How rivers lie in the land. `riversIn` finds them on the ground the other landforms leave, once for each seed, and gives a recipe what it needs: `level` digs the bed, lays a low bank beside the water and lets it rise gently until it is the land again, the farther the higher that land stands, but quickly beside a fall and in a carved channel, so their walls are cliffs, and beside the water every stretch nearby has a say in how high the bank lies, so the ground never jumps where one stretch hands over to the next; `cover` bares the bed and a frayed edge of it, `shore` tells how far the water is, for the sand beside it, and `dry` is 0 in and close to the water, for whatever must not grow there. `riverAt` answers for one place: how far the water is, how far the rim of its channel, how deep it is, and where it runs. A country that asks for `lakes` has them in the same index, so every answer holds for them too; only `netOf`, which tells of what runs, leaves them out. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { hurried, type Patient } from '../../math/patience.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { heightOf, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
+import type { Flat } from '../woodland/stream.ts';
 import { type Country, countryWgsl, directionIn, flatIn } from './country.ts';
 import { type LineIndex, lineIndexOf, type NearLine } from './line-index.ts';
 import { blendsOver, FIELD, linePointsOf, type RiverBanks, shapedBy } from './river-bed.ts';
 import { fallsIn, type RiverFalling, type RunningWater } from './falling.ts';
+import { findLakesPatiently, type Lake } from './lakes.ts';
 import { RIVER_SHORE } from './shore-look.ts';
 import { growRiversPatiently, type RiverNet } from './river-net.ts';
 
@@ -33,6 +35,7 @@ export interface RiverLand {
   readonly rowsOf: (seed: number) => Float32Array<ArrayBuffer>;
   readonly layPatiently: (seed: number) => Patient<unknown>;
   readonly netOf: (seed: number) => RiverNet;
+  readonly lakesOf: (seed: number) => readonly Lake[];
   readonly riverAt: (up: Vec3, seed: number) => AtRiver | undefined;
   readonly running: (seed: number) => RunningWater;
   readonly fallsOf: (seed: number) => readonly RiverFalling[];
@@ -43,23 +46,52 @@ export interface RiverCountry {
   readonly isOpen: (up: Vec3) => boolean;
 }
 
+export interface LakeCountry extends Pick<RiverCountry, 'isOpen'> {
+  readonly most: number;
+  readonly waysPatiently: (seed: number) => Patient<readonly Flat[]>;
+}
+
+type Before = Pick<PlanetRecipe, 'terrain' | 'landforms'>;
+type Waters = Pick<Laid, 'net' | 'lakes'>;
+
 interface Laid {
   readonly net: RiverNet;
+  readonly lakes: readonly Lake[];
   readonly index: LineIndex;
 }
 
 const L = RIVER_LAND;
 const f = (value: number): string => value.toFixed(7);
 
-export function riversIn({ country, isOpen }: RiverCountry, before: Pick<PlanetRecipe, 'terrain' | 'landforms'>): RiverLand {
+const groundOver = (country: Country, isOpen: RiverCountry['isOpen'], before: Before, seed: number) => {
+  const wild = heightOf(before);
+  return { country, seed, isOpen: (at: Flat) => isOpen(directionIn(country, at)), heightAt: (at: Flat) => wild(...scale(directionIn(country, at), country.radius), seed) };
+};
+
+export function riversIn({ country, isOpen }: RiverCountry, before: Before): RiverLand {
+  const { seaLevel } = before.terrain;
+  return watersIn(country, before, function* (seed) {
+    return { net: yield* growRiversPatiently({ ...groundOver(country, isOpen, before, seed), restsAt: (_, height) => (height <= seaLevel ? seaLevel : undefined) }), lakes: [] };
+  });
+}
+
+export function withLakes({ country, layPatiently, netOf }: RiverLand, { isOpen, most, waysPatiently }: LakeCountry, before: Before): RiverLand {
+  return watersIn(country, before, function* (seed) {
+    yield* layPatiently(seed);
+    const net = netOf(seed);
+    return { net, lakes: yield* findLakesPatiently({ ...groundOver(country, isOpen, before, seed), seaLevel: before.terrain.seaLevel, rivers: net, ways: yield* waysPatiently(seed), most }) };
+  });
+}
+
+function watersIn(country: Country, before: Before, findPatiently: (seed: number) => Patient<Waters>): RiverLand {
   const wild = heightOf(before);
   const { radius } = country;
   const kept = new Map<number, Laid>();
   function* layPatiently(seed: number): Patient<Laid> {
     const known = kept.get(seed);
     if (known) return known;
-    const net = yield* growRiversPatiently({ country, seed, restsAt: (_, height) => (height <= before.terrain.seaLevel ? before.terrain.seaLevel : undefined), isOpen: (at) => isOpen(directionIn(country, at)), heightAt: (at) => wild(...scale(directionIn(country, at), radius), seed) });
-    const made = { net, index: lineIndexOf('River', net.lines.map((line) => linePointsOf(line, L)), L.reach, (point) => point[FIELD.half], { takenOff: FIELD.half, means: [FIELD.level, FIELD.walled] }) };
+    const { net, lakes } = yield* findPatiently(seed);
+    const made = { net, lakes, index: lineIndexOf('River', [...net.lines, ...lakes.map(({ line }) => line)].map((line) => linePointsOf(line, L)), L.reach, (point) => point[FIELD.half], { takenOff: FIELD.half, means: [FIELD.level, FIELD.walled] }) };
     kept.set(seed, made);
     return made;
   }
@@ -131,6 +163,7 @@ fn offRivers(up: vec3f) -> f32 {
     rowsOf: (seed) => foundFor(seed).index.rows,
     layPatiently,
     netOf: (seed) => foundFor(seed).net,
+    lakesOf: (seed) => foundFor(seed).lakes,
     level: twin('alongRivers', (height, up, seed) => {
       const near = nearTo(up, seed);
       return near ? shapedBy(L, height, near) : height;

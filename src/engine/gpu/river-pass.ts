@@ -3,6 +3,7 @@ import { distanceBetween, length } from '../math/vec3.ts';
 import { RIVER_MESH, riverBody, type RiverPiece } from '../mesh/river-mesh.ts';
 import { seenBy, type ViewingLens } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { INK_BLEND } from './clue-ink.ts';
 import { createHeldMirror } from './held-mirror.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
@@ -15,7 +16,7 @@ import type { WorldResources } from './world-resources.ts';
 export const RIVERS_SEEN = { within: 1400 } as const;
 
 export interface RiverPass {
-  readonly mirrorsAt: (view: Pick<FrameView, 'viewProjection' | 'camera'>) => MirrorLevel;
+  readonly mirrorsAt: (view: Pick<FrameView, 'viewProjection' | 'camera'>, outlook: ScreenRegion | null) => MirrorLevel;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
   readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
 }
@@ -42,14 +43,14 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const levelOver = riverMirror(rivers, plan);
-  const shownIn = ({ viewProjection, camera }: ViewingLens): readonly RiverPiece[] => {
-    const sees = seenBy({ viewProjection, camera });
+  const shownIn = ({ viewProjection, camera }: ViewingLens, outlook: ScreenRegion = WHOLE_SCREEN): readonly RiverPiece[] => {
+    const sees = seenBy({ viewProjection, camera }, outlook);
     return pieces.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sees(middle, reach));
   };
   return {
-    mirrorsAt: (view) => {
+    mirrorsAt: (view, outlook) => {
       const level = levelOver(view.camera);
-      const isLevelSeen = level.share > 0 && shownIn(view).some(({ middle, reach }) => Math.abs(length(middle) - level.radius) < reach + RIVER_LOOK.banks.level[1]);
+      const isLevelSeen = level.share > 0 && outlook !== null && shownIn(view, outlook).some(({ middle, reach }) => Math.abs(length(middle) - level.radius) < reach + RIVER_LOOK.banks.level[1]);
       return isLevelSeen ? level : { ...level, share: 0 };
     },
     mirrorIn: mirror.mirrorIn,

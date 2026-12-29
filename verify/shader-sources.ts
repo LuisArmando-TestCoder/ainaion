@@ -130,7 +130,12 @@ import { sunShaftsWgsl } from '../src/engine/gpu/shaders/hall-shafts.wgsl.ts';
 import { hallDayWgsl } from '../src/engine/gpu/shaders/hall-day.wgsl.ts';
 import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl.ts';
 import { masonryWgsl } from '../src/engine/gpu/shaders/masonry.wgsl.ts';
-import { STONE_BAKE_WGSL } from '../src/engine/gpu/shaders/stone-bake.wgsl.ts';
+import { faceLeanWgsl } from '../src/engine/gpu/shaders/baked-faces.wgsl.ts';
+import { CHALET_BAKE_WGSL, CHALET_LEAN_WGSL } from '../src/engine/gpu/shaders/chalet-bake.wgsl.ts';
+import { CHALET_LIGHT_WGSL } from '../src/engine/gpu/shaders/chalet-light.wgsl.ts';
+import { chaletOutdoors } from '../src/engine/gpu/shaders/chalet-outdoors.wgsl.ts';
+import { chaletGlassWgsl, chaletWgsl } from '../src/engine/gpu/shaders/chalet.wgsl.ts';
+import { STONE_BAKE_WGSL, STONE_LEAN_WGSL } from '../src/engine/gpu/shaders/stone-bake.wgsl.ts';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
@@ -164,6 +169,13 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'mountain works': mountainWorksWgsl(plan),
   masonry: masonryWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'stone faces': STONE_BAKE_WGSL,
+  'baked leans': faceLeanWgsl([{ relief: 0.01, metres: 1 }]),
+  'stone leans': STONE_LEAN_WGSL,
+  chalet: chaletWgsl(chaletOutdoors(plan)),
+  'chalet glass': chaletGlassWgsl(chaletOutdoors(plan)),
+  'chalet light': CHALET_LIGHT_WGSL,
+  'chalet faces': CHALET_BAKE_WGSL,
+  'chalet leans': CHALET_LEAN_WGSL,
   rivers: riverWgsl(plan),
   temples: templeWgsl(plan),
   'hall shafts': sunShaftsWgsl(plan),

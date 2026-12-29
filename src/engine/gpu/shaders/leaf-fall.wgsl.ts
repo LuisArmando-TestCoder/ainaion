@@ -17,7 +17,7 @@ const L = LEAF_FALL;
 export function leafFallWgsl(plan: PlanetPlan): string | undefined {
   const { leafFall } = plan.recipe;
   if (!leafFall) return undefined;
-  const { where, paints } = leafFall;
+  const { where, paints, shelteredWgsl } = leafFall;
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
@@ -26,6 +26,8 @@ ${SUN_VISIBILITY_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${declaredWgsl([where], plan.seed)}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
+
+${shelteredWgsl?.(plan.seed) ?? 'fn isSheltered(world: vec3f) -> bool { return false; }'}
 
 struct Falling {
   @builtin(position) clip: vec4f,
@@ -58,6 +60,9 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) leaf:
   let beat = (time * ${f(L.swing.beats)} * (0.7 + 0.6 * own.y) + own.z) * ${f(2 * Math.PI)};
   let swing = (ahead * sin(beat) + aside * cos(beat * 0.7) + up * 0.35 * cos(2.0 * beat)) * ${f(L.swing.metres)};
   let centre = lens + (fract(own + (carried - lens) / ${f(L.boxMetres)}) - 0.5) * ${f(L.boxMetres)} + swing;
+  if (isSheltered(centre)) {
+    return Falling(vec4f(0.0, 0.0, -1.0, 1.0), vec2f(0.0), vec3f(0.0), up, vec4f(0.0));
+  }
   let away = distance(centre, lens);
   let grown = mix(${L.size.map(f).join(', ')}, own.y) * (1.0 - smoothstep(${f(L.boxMetres * L.fadesFrom)}, ${f(L.boxMetres * 0.5)}, away)) * smoothstep(${L.nearest.map(f).join(', ')}, away);
   let roll = time * ${f(L.tumbles)} * (own.x - 0.5) * 2.0 + own.z * 20.0;

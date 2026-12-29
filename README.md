@@ -193,6 +193,17 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - All of it is found on whatever relief the recipe has before it, so another relief gives other rivers. `tests/rivers.test.ts` says whether they still hold, and `npm run verify:ways -- <folder>` photographs them.
 - `world/material-borders.ts` is the one table for the thin edge of another colour between two materials, for every planet.
 
+## The chalet by the lake
+
+One house stands on Voluna, at the shore of a lake. Nothing about it is placed by hand, so the same code can set a chalet of any size at any water of any planet.
+
+- `world/rivers/lakes.ts` finds the most level bowl off every river and every path and lays a lake there. The paths are walked first, on the rivers alone, so the lake gives way to them and never they to it. A lake is a river that does not run, so banks, shores, boats, mirrors and trees know it already.
+- `world/chalet/chalet-measures.ts` turns a wish (`CHALET`: length, width, roof, loft, stairs, hearth, deck, jetty) into a plan. `chalet-shell.ts` builds the house from it and `chalet-furniture.ts` holds the objects. `chalet-rooms.ts` tells every object its place by the walls, and leaves out what would touch something or stand in a way through.
+- `chalet-site.ts` asks a `ChaletLand` only for heights, water and free ground, and takes the best bank. `chalet-grounds.ts` keeps the yard bare, leads a walk to the steps from the nearest path and moors a boat at the jetty.
+- `mesh/chalet/chalet-mesh.ts` makes the faces in three sets, so the small things are drawn only from near by. `gpu/shaders/chalet-bake.wgsl.ts` bakes the wood, cloth and metal once. `gpu/chalet-light.ts` bakes how sky, lamps and fire light the rooms, a slice to each picture.
+- `chalet-outlook.ts` tells which part of the picture shows the world from inside, so what the walls hide is not painted.
+- `node scripts/shoot-chalet.mjs folder salon,lake dusk` photographs it alone, from `preview/chalet.html`. `scripts/shoot-woods.mjs` does so in the world. Tests: `tests/chalet` holds six sizes on two kinds of ground to the same promises.
+
 ## Hyperdrive
 
 - `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.

@@ -134,16 +134,17 @@ export function autumnCrown(): Form {
   return joined(ground.form, stood(tree('crown', 23, { boughs: 9, clumps: 9 }), 1.25, ground, 0, -0.05), ...fallingLeaves(9, 0.6, ground));
 }
 
-export function cottages(): Form {
-  const ground = shapedGround((x, z) => 0.05 * Math.sin(2 * x + z));
-  const cottage = (x: number, z: number, half: number, tall: number): Form => {
-    const foot = ground.heightAt(x, z);
-    const square = (high: number, reach: number): Form => strand([[x - reach, foot + high, z - reach], [x + reach, foot + high, z - reach], [x + reach, foot + high, z + reach], [x - reach, foot + high, z + reach]], true);
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
-    const pane = (across: number): Form => strand([[x + across - 0.045, foot + tall * 0.4, z + half], [x + across + 0.045, foot + tall * 0.4, z + half], [x + across + 0.045, foot + tall * 0.75, z + half], [x + across - 0.045, foot + tall * 0.75, z + half]], true);
-    return joined(square(0, half), square(tall, half), square(tall, half * 1.25), ...corners.map(([along, over]) => strand([[x + along * half, foot, z + over * half], [x + along * half, foot + tall, z + over * half], [x + along * half * 1.25, foot + tall, z + over * half * 1.25], [x, foot + tall + half * 1.9, z]])), pane(-half * 0.5), pane(half * 0.5));
-  };
-  return joined(ground.form, cottage(-0.42, -0.2, 0.25, 0.36), cottage(0.38, -0.34, 0.28, 0.5), cottage(0.18, 0.42, 0.22, 0.3));
+export function chaletByLake(): Form {
+  const [half, tall, front, back] = [0.5, 0.95, 0.12, -0.62];
+  const gable = (z: number, wide: number, high: number): Form => strand([[-wide, 0, z], [0, high, z], [wide, 0, z]], true);
+  const beam = (y: number): Form => strand([[-half * 0.84 * (1 - y / tall), y, front], [half * 0.84 * (1 - y / tall), y, front]]);
+  const bars = [-0.24, 0, 0.24].map((x) => strand([[x, 0, front], [x, tall * 0.88 * (1 - Math.abs(x) / (half * 0.88)), front]]));
+  const seams = [0.33, 0.66].flatMap((share) => [-1, 1].map((side) => strand([[side * half * share, tall * (1 - share), front + 0.12], [side * half * share, tall * (1 - share), back]])));
+  const edges = [strand([[0, tall, front + 0.12], [0, tall, back]]), ...[-1, 1].map((side) => strand([[side * half, 0, front + 0.12], [side * half, 0, back]]))];
+  const stack = strand([[0.2, tall * 0.62, -0.3], [0.2, tall + 0.16, -0.3], [0.32, tall + 0.16, -0.3], [0.32, tall * 0.4, -0.3]]);
+  const jetty = joined(...[-0.42, -0.28].map((x) => strand([[x, 0, front + 0.12], [x, 0, 0.86]])), ...listed(6, (share) => strand([[-0.42, 0, 0.26 + 0.6 * share], [-0.28, 0, 0.26 + 0.6 * share]])));
+  const ripples = listed(5, (share, index) => strandMoving((time) => listed(16, (along): Vec3 => [1.5 * (along - 0.5) * (0.6 + 0.4 * scattered(index, 1)), -0.1 + 0.014 * wave(time + along * 2 + index * 0.3), 0.38 + 0.55 * share])));
+  return joined(gable(front + 0.12, half, tall), gable(front, half * 0.88, tall * 0.88), gable(back, half, tall), beam(0.3), ...bars, ...seams, ...edges, stack, jetty, ...ripples);
 }
 
 export function goldenValley(): Form {
