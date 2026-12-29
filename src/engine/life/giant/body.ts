@@ -1,11 +1,11 @@
-/** @central The solid part of a giant at one moment: hips, spine, neck, head, legs. The feet decide everything. The ground under the four feet, smoothed over the step ahead and behind, sets how high and how tilted the body rides, the hips and the chest rise over whichever leg is carrying them, the body sinks far enough, and ahead of time, for the leg that will stretch most in the next moments, and then each leg folds to meet its foot. */
+/** @central The solid part of a giant at one moment: hips, spine, neck, head, legs. The feet decide everything, and a being that climbs is answered by it: the head turns to look and a leg that is climbed is lifted. The ground under the four feet, smoothed over the step ahead and behind, sets how high and how tilted the body rides, the hips and the chest rise over whichever leg is carrying them, the body sinks far enough, and ahead of time, for the leg that will stretch most in the next moments, and then each leg folds to meet its foot. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { keepTuples } from '../../math/packed.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout } from '../../math/quaternion.ts';
 import { add, dot, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createSteps, cycleOf, type Foot, frameTurn, type GiantTerrain, heading, type Steps, wave } from './gait.ts';
 import { createLeg, foldLeg, type Leg } from './leg.ts';
-import { GIANT, GIANT_REST, LEG_NAMES, type LegName, strideMetres } from './plan.ts';
+import { GIANT, GIANT_ANSWERS, GIANT_REST, LEG_NAMES, type LegName, strideMetres } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
 import type { Route, RouteFrame } from './route.ts';
 
@@ -23,9 +23,12 @@ export interface Bearing {
   readonly stands: number;
   readonly attends: Vec3 | null;
   readonly rolls: number;
+  readonly headRolls: number;
+  readonly watches: { readonly at: Vec3; readonly share: number } | null;
+  readonly lifts: { readonly leg: LegName; readonly share: number; readonly kick: number } | null;
 }
 
-export const WALKING: Bearing = { stands: 0, attends: null, rolls: 0 };
+export const WALKING: Bearing = { stands: 0, attends: null, rolls: 0, headRolls: 0, watches: null, lifts: null };
 
 export interface GiantBody {
   readonly steps: Steps;
@@ -41,7 +44,7 @@ const UP: Vec3 = [0, 1, 0];
 const ACROSS: Vec3 = [0, 0, 1];
 const BENDS = { hind: [-1, 1.25], fore: [0.55, -1.2] } as const;
 const H = GIANT.height;
-const THROE = { headRolls: 1.6, sinksFrom: 0.03 } as const;
+const SINKS_FROM = 0.03;
 export const GLIDE = { nodes: 7, looks: 4, kept: 64 } as const;
 
 const perLeg = <Value>(make: (leg: LegName) => Value): PerLeg<Value> => Object.fromEntries(LEG_NAMES.map((leg) => [leg, make(leg)])) as PerLeg<Value>;
@@ -109,7 +112,18 @@ export function createGiantBody(asset: GiantAsset, route: Route, terrain: GiantT
     placed.turns[child] = turn;
   };
 
-  const lookingAt = (frame: RouteFrame, { attends, stands }: Bearing, walking: number, seconds: number): { readonly aside: number; readonly up: number } => {
+  const lookingAt = (frame: RouteFrame, bearing: Bearing, walking: number, seconds: number): { readonly aside: number; readonly up: number } => {
+    const onward = lookingAbout(frame, bearing, walking, seconds);
+    if (!bearing.watches) return onward;
+    const { at: seen, share } = bearing.watches;
+    const away = sub(seen, scale(frame.up, terrain.waterRadius));
+    const aside = Math.max(-GIANT_REST.looksAside, Math.min(GIANT_REST.looksAside, Math.atan2(dot(away, frame.right), dot(away, frame.ahead))));
+    const { most, perRise } = GIANT_ANSWERS.watches;
+    const up = Math.max(-most, Math.min(most, (dot(away, frame.up) / H - at('hips')[1]) * perRise));
+    return { aside: onward.aside + (aside - onward.aside) * share, up: onward.up + (up - onward.up) * share };
+  };
+
+  const lookingAbout = (frame: RouteFrame, { attends, stands }: Bearing, walking: number, seconds: number): { readonly aside: number; readonly up: number } => {
     if (!attends || stands === 0) return { aside: walking, up: 0 };
     const away = sub(attends, scale(frame.up, terrain.waterRadius));
     const aside = Math.max(-GIANT_REST.looksAside, Math.min(GIANT_REST.looksAside, Math.atan2(dot(away, frame.right), dot(away, frame.ahead))));
@@ -138,7 +152,7 @@ export function createGiantBody(asset: GiantAsset, route: Route, terrain: GiantT
     const gaze = GIANT.gazeRadians * Math.sin((2 * Math.PI * seconds) / GIANT.gazeSeconds) * Math.sin((2 * Math.PI * seconds) / (GIANT.gazeSeconds * 0.37));
     const nod = GIANT.nod * wave(travelled / strideMetres + 0.1, 2);
     const looks = lookingAt(frame, bearing, turning + gaze, seconds);
-    const headTurn = joined(joined(frameTurn(frame), twisted(0, pitch * 0.4, 0)), twisted(looks.aside, nod + looks.up, bearing.rolls * THROE.headRolls));
+    const headTurn = joined(joined(frameTurn(frame), twisted(0, pitch * 0.4, 0)), twisted(looks.aside, nod + looks.up, bearing.headRolls));
     neck.forEach((each, index) => {
       const share = Math.min(1, (index + 1) / 4);
       placeChild(placed, each, blendedTurn([chestTurn, headTurn], [1 - share, share]));
@@ -170,13 +184,19 @@ export function createGiantBody(asset: GiantAsset, route: Route, terrain: GiantT
     return { ...foot, toe: add(foot.toe, lowered), ankle: add(foot.ankle, lowered) };
   };
 
+  const lifted = (foot: Foot, leg: LegName, { lifts }: Bearing, frame: RouteFrame): Foot => {
+    if (lifts?.leg !== leg) return foot;
+    const raised = scale(add(scale(frame.up, GIANT_ANSWERS.lifts.metres), scale(frame.ahead, GIANT_ANSWERS.lifts.ahead + GIANT_ANSWERS.lifts.kicks.metres * lifts.kick)), lifts.share);
+    return { ...foot, toe: add(foot.toe, raised), ankle: add(foot.ankle, raised) };
+  };
+
   const pose = (travelled: number, seconds: number, bearing: Bearing = WALKING): PlacedGiant => {
     const frame = route.at(travelled);
-    const feet = perLeg((leg) => putDown(steps.foot(leg, travelled), leg, bearing.stands));
+    const feet = perLeg((leg) => lifted(putDown(steps.foot(leg, travelled), leg, bearing.stands), leg, bearing, frame));
     const placed = emptyGiant(bones.length);
     layTrunk(placed, frame, travelled, seconds, bearing);
     const held = glidedOver(sinkHeldAt, travelled)[0]!;
-    const settles = Math.max(bearing.stands, Math.min(1, Math.abs(bearing.rolls) / THROE.sinksFrom));
+    const settles = Math.max(bearing.stands, Math.min(1, Math.abs(bearing.rolls) / SINKS_FROM));
     const needed = settles > 0 ? Math.max(held, ...LEG_NAMES.map((leg) => strainOn(placed, leg, feet[leg], frame.up))) : held;
     const sunk = scale(frame.up, -(held + (needed - held) * settles));
     solidBones.forEach((each) => {

@@ -1,11 +1,12 @@
-/** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Until the pictures arrive a giant is plain white. */
+/** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Close by, the down of its coat is drawn over the finest level in shells. Until the pictures arrive a giant is plain white. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { GIANT } from '../life/giant/plan.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
+import { coatedTriangles } from './coated-triangles.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { GIANT_BONES, GIANT_COUNT, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
+import { GIANT_BONES, GIANT_COUNT, GIANT_DOWN, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
 import type { HallAir } from './hall-air.ts';
 import type { GiantShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -34,6 +35,8 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   };
   const vertices = filled(asset.vertices, GPUBufferUsage.VERTEX);
   const indices = filled(asset.indices, GPUBufferUsage.INDEX);
+  const coated = coatedTriangles(asset);
+  const down = filled(coated, GPUBufferUsage.INDEX);
   const bones = device.createBuffer({ label, size: BONE_BYTES * GIANT_COUNT, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const drawData = new Float32Array(GIANT_DRAW_FLOATS * GIANT_DRAWS);
   const draws = device.createBuffer({ label, size: drawData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -50,12 +53,12 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
     ],
   });
   const module = shaderOf(device, { label, code: giantWgsl(plan, GIANT.height) });
-  const pipeline = renderPipeline(device, {
-    label,
+  const drawnBy = (vertexEntry: string, fragmentEntry: string) => renderPipeline(device, {
+    label: vertexEntry,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout, air.layout] }),
     vertex: {
       module,
-      entryPoint: 'giantVertex',
+      entryPoint: vertexEntry,
       buffers: [{
         arrayStride: GIANT_VERTEX_BYTES,
         attributes: [
@@ -67,10 +70,12 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
         ],
       }],
     },
-    fragment: { module, entryPoint: 'giantFragment', targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint: fragmentEntry, targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const pipeline = drawnBy('giantVertex', 'giantFragment');
+  const downPipeline = drawnBy('giantDownVertex', 'giantDownFragment');
   const groupWith = (colour: GPUTexture, relief: GPUTexture): GPUBindGroup =>
     device.createBindGroup({
       label,
@@ -81,11 +86,11 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   void Promise.all([decodedTexture(device, 'rgba8unorm-srgb', asset.colour, SHEET_SIZES), decodedTexture(device, 'rgba8unorm', asset.relief, SHEET_SIZES)]).then(([colour, relief]) => {
     group = groupWith(colour, relief);
   });
-  let shown: readonly { readonly level: number; readonly isInHalls: boolean }[] = [];
+  let shown: readonly { readonly level: number; readonly isInHalls: boolean; readonly isGreat: boolean }[] = [];
   return {
     upload: (giants) => {
       const wanted = giants.flatMap(({ levels, ...own }, giant) => levels.map((shown) => ({ ...shown, ...own, giant }))).slice(0, GIANT_DRAWS);
-      shown = wanted.map(({ level, hall }) => ({ level, isInHalls: hall !== null }));
+      shown = wanted.map(({ level, hall, height }) => ({ level, isInHalls: hall !== null, isGreat: height === GIANT.height }));
       if (wanted.length === 0) return;
       giants.forEach(({ bones: turns, levels }, giant) => {
         if (levels.length > 0) device.queue.writeBuffer(bones, giant * BONE_BYTES, turns as Float32Array<ArrayBuffer>);
@@ -94,7 +99,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       device.queue.writeBuffer(draws, 0, drawData);
     },
     draw: (pass, where) => {
-      const here = shown.flatMap(({ level, isInHalls }, draw) => (isInHalls === (where === 'halls') ? [{ ...asset.levels[level]!, draw }] : []));
+      const here = shown.flatMap(({ level, isInHalls, isGreat }, draw) => (isInHalls === (where === 'halls') ? [{ ...asset.levels[level]!, draw, hasDown: isGreat && level === 0 && !isInHalls }] : []));
       if (here.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
@@ -103,7 +108,13 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint32');
       here.forEach(({ count, first, draw }) => pass.drawIndexed(count, 1, first, 0, draw));
-      return here.reduce((sum, { count }) => sum + count / 3, 0);
+      const downy = here.filter(({ hasDown }) => hasDown);
+      if (downy.length > 0) {
+        pass.setPipeline(downPipeline.now);
+        pass.setIndexBuffer(down, 'uint32');
+        downy.forEach(({ draw }) => pass.drawIndexed(coated.length, GIANT_DOWN.shells, 0, 0, draw * GIANT_DOWN.shells));
+      }
+      return here.reduce((sum, { count }) => sum + count / 3, 0) + (downy.length * GIANT_DOWN.shells * coated.length) / 3;
     },
   };
 }

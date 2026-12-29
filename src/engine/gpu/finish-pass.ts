@@ -3,7 +3,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import type { Clearing } from '../world/roots/rift-haze.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { type Film, filmRow, goneOver, speedStreaks } from '../techniques/index.ts';
+import { type Film, filmRow, goneOver, speedStreaks, sweepStreaks } from '../techniques/index.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
@@ -36,6 +36,7 @@ export interface FinishShot {
   readonly haze: number;
   readonly cleared: Clearing;
   readonly streaksWithSpeed: boolean;
+  readonly sweep: number;
   readonly film: Film;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
@@ -108,10 +109,11 @@ export function treeOnScreen(viewProjection: Mat4, base: Vec3, rage: number): re
   return [x, y, rage * Math.max(0, 1 - beyondEdge / (FLARES_PAST_EDGE.calm + (FLARES_PAST_EDGE.raging - FLARES_PAST_EDGE.calm) * rage))];
 }
 
-function streaksOf({ streaksWithSpeed, camera, seconds }: FinishShot, before: Past | undefined): number {
-  if (!streaksWithSpeed || !before || !sameShot(before.camera, camera)) return 0;
+function streaksOf({ streaksWithSpeed, sweep, camera, seconds }: FinishShot, before: Past | undefined): number {
+  if ((!streaksWithSpeed && sweep <= 0) || !before || !sameShot(before.camera, camera)) return 0;
   const passed = seconds - before.seconds;
-  return speedStreaks(distanceBetween(before.camera, camera) / Math.max(passed, 1e-3), passed);
+  const pace = distanceBetween(before.camera, camera) / Math.max(passed, 1e-3);
+  return Math.max(streaksWithSpeed ? speedStreaks(pace, passed) : 0, sweep * sweepStreaks(pace, passed));
 }
 
 export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {

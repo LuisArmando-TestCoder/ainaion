@@ -160,7 +160,7 @@ export interface Simulation {
   readonly turnReading: () => boolean;
   readonly turnPage: (way: Way) => boolean;
   readonly seating: Pick<Seating, 'isSeated' | 'share' | 'faces'>;
-  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'letGo'>;
+  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'letGo' | 'limbs'>;
   readonly nearHold: () => 'beast' | 'stone' | null;
   readonly mount: (being: string) => boolean;
   readonly nearSeat: () => boolean;

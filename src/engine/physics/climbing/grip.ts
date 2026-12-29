@@ -1,4 +1,4 @@
-/** @central The strength of the grip, worked out as the statics of a body on a wall. The feet carry what they can and the hands must take up the rest: against tipping off, against sliding down and against whatever the surface does when it swings or halts. So an upright wall costs little, every degree of overhang costs more, a roof costs half the weight, and a gentle slope is a place to rest, with no list of resting places anywhere. Hands that hold less than their critical share recover, as the muscles of a forearm do. */
+/** @central The strength of the grip, worked out as the statics of a body on a wall. The feet carry what they can and the hands must take up the rest: against tipping off, against sliding down and against whatever the surface does when it swings or halts. So an upright wall costs little, every degree of overhang costs more, a roof costs half the weight, and a gentle slope is a place to rest, with no list of resting places anywhere. A thick coat is easier to hold than bare hide. Hands that hold less than their critical share recover, as the muscles of a forearm do. */
 import { add, dot, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { CLIMBING } from './plan.ts';
 
@@ -29,13 +29,14 @@ export function loadOnHands({ up, normal, gravity, quickening, footing }: Felt):
   return Math.sqrt(tipping ** 2 + slipping ** 2);
 }
 
+export const strainOn = (coat: number | null): number => (coat === null ? 1 : GRIP.coat.bare + (GRIP.coat.thick - GRIP.coat.bare) * coat);
 export const shareOfStrength = (load: number): number => load / GRIP.strength;
 export const isTiring = (load: number): boolean => shareOfStrength(load) > GRIP.critical;
 
 export function gripAfter(grip: number, load: number, { isMoving, isFast, isShaking, shakesOut }: Straining, seconds: number): number {
   const works = isMoving ? (isFast ? GRIP.fast : GRIP.moving) : 1;
   const over = shareOfStrength(load) * works - GRIP.critical;
-  const spent = isShaking ? Math.max(0, over) * GRIP.spends + GRIP.shaken : over > 0 ? over * GRIP.spends : (over / GRIP.critical / GRIP.recovers) * (shakesOut ? SHAKES_OUT.restores : 1);
+  const spent = isShaking ? Math.max(0, over) * GRIP.spends + GRIP.shaken * (isMoving ? 1 : GRIP.braced) : over > 0 ? over * GRIP.spends : (over / GRIP.critical / GRIP.recovers) * (shakesOut ? SHAKES_OUT.restores : 1);
   return Math.max(0, Math.min(1, grip - spent * seconds));
 }
 

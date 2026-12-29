@@ -10,7 +10,12 @@ import { createGiantPair } from '../src/engine/life/giant/pair.ts';
 import { planRoute } from '../src/engine/life/giant/route.ts';
 import { add, distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { CLIMBING, createSimulation, giantsToClimb, type Ground, NO_CLIMB_ASK, type Simulation, type WalkerIntent, whalesToClimb } from '../src/engine/physics/index.ts';
-import { loadOnHands } from '../src/engine/physics/climbing/grip.ts';
+import { bodiesBetween } from '../src/engine/camera/index.ts';
+import { giantCoatAt } from '../src/engine/world/giant-coat.ts';
+import { rollOf } from '../src/engine/math/throe.ts';
+import { gripAfter, loadOnHands, strainOn } from '../src/engine/physics/climbing/grip.ts';
+import { NATURES } from '../src/engine/physics/climbing/plan.ts';
+import { NO_SWING, stepSwing } from '../src/engine/physics/climbing/swinging.ts';
 import type { Throe } from '../src/engine/math/throe.ts';
 import { parseWhale, PLANET, WHALES } from '../src/engine/world/index.ts';
 
@@ -72,6 +77,11 @@ function jumpsOn({ simulation, pass }: Pick<Meeting, 'simulation' | 'pass'>, key
   assert.ok(simulation.climbing.isClimbing(), 'the jump met nothing to hold');
 }
 
+function climbsAbove(metres: number, { simulation, pass, height }: Meeting, each: () => void = () => undefined): void {
+  for (let waited = 0; waited < 40 && height() < metres && simulation.climbing.isClimbing(); waited += STEP) pass(STEP, { ahead: 1 }, each);
+  assert.ok(simulation.climbing.isClimbing() && height() >= metres, `only ${height().toFixed(1)} m up`);
+}
+
 function watched({ simulation }: Pick<Meeting, 'simulation'>): () => void {
   let before = simulation.body();
   return () => {
@@ -93,7 +103,7 @@ test('from afar nothing of a great being is worked out', () => {
   const wakes = (): never => {
     throw new Error('woken from afar');
   };
-  simulation.climbing.meet([{ name: 'far', metres: 10, nature: { reach: 1, temper: { lasts: 1, turns: 0, every: 1 }, calm: [1, 2], footing: 1, isGround: false, perch: { across: 0, along: 0 } }, hide: { grow: wakes }, perch: wakes, isAwake: () => true, middle: () => ((asked += 1), [0, FLOOR + CLIMBING.wakesWithin + 20, 0]), bones: wakes, stir: wakes }]);
+  simulation.climbing.meet([{ name: 'far', metres: 10, nature: { reach: 1, moods: null, footing: 1, isGround: false, perch: { across: 0, along: 0 } }, hide: { grow: wakes }, perch: wakes, isAwake: () => true, middle: () => ((asked += 1), [0, FLOOR + CLIMBING.wakesWithin + 20, 0]), bones: wakes, zoneOf: wakes, stir: wakes, notices: wakes, limbs: wakes, coatAt: wakes }]);
   for (let step = 0; step < 60; step++) simulation.step({ forward: 0, turn: 0 }, STEP);
   assert.equal(asked, 60);
   assert.ok(!simulation.nearHold());
@@ -105,8 +115,7 @@ test('the being jumps onto a leg, climbs it, and falls onto its feet when it let
   atTheLeg(met);
   jumpsOn(met);
   const watch = watched(met);
-  pass(12, { ahead: 1 }, watch);
-  assert.ok(simulation.climbing.isClimbing() && height() > 6, `only ${height().toFixed(1)} m up`);
+  climbsAbove(6, met, watch);
   assert.ok(simulation.climbing.grip() < 1, 'hanging on a wall costs nothing');
   assert.ok(simulation.climbing.letGo());
   pass(0.1, {}, watch);
@@ -135,9 +144,9 @@ test('a grip that is spent gives way, and it comes back on the ground', () => {
   const { simulation, pass, height } = met;
   atTheLeg(met);
   jumpsOn(met);
-  pass(14, { ahead: 1 });
+  climbsAbove(8, met);
   let highest = 0;
-  pass(SPENT_AFTER, {}, () => {
+  for (let waited = 0; waited < SPENT_AFTER; waited += 2) pass(2, { aside: waited % 4 === 0 ? 1 : -1 }, () => {
     if (simulation.climbing.isClimbing() && simulation.climbing.grip() < 0.02) highest = height();
   });
   assert.ok(highest > 6 && height() < 3, `still holds on with ${simulation.climbing.grip().toFixed(2)}`);
@@ -264,4 +273,86 @@ test('a giant halts for whoever comes on foot, waits only so long, and walks on 
   assert.ok(heedsFor({ ...near, isClimbing: true }, 1));
   assert.ok(!heedsFor({ ...near, isClimbing: true }, heeds.holdsStillFor));
   assert.ok(heedsFor(near, 1));
+});
+
+const HANGING = { normal: [1, 0, 0], ahead: [0, 1, 0], up: [0, 1, 0], gravity: 9.8, upright: 0, flies: false } as const;
+
+test('a body thrown about swings from its hands with its legs behind, less when it braces, and comes to rest', () => {
+  const thrown = (braces: boolean): { readonly trunk: number; readonly legs: number; readonly rests: number } => {
+    let swing = NO_SWING;
+    const farthest = { trunk: 0, legs: 0 };
+    for (let step = 0; step < 10 / STEP; step++) {
+      const seconds = step * STEP;
+      swing = stepSwing(swing, { ...HANGING, braces, quickening: [0, 0, seconds < 4 ? 13 * Math.sin(3 * seconds) : 0] }, STEP);
+      farthest.trunk = Math.max(farthest.trunk, Math.abs(swing.trunk[0]));
+      farthest.legs = Math.max(farthest.legs, Math.abs(swing.legs[0]));
+    }
+    return { ...farthest, rests: Math.abs(swing.trunk[0]) + Math.abs(swing.legs[0]) + swing.loose };
+  };
+  const [loose, braced] = [thrown(false), thrown(true)];
+  assert.ok(loose.trunk > 0.3 && loose.legs > loose.trunk, JSON.stringify(loose));
+  assert.ok(braced.trunk < loose.trunk * 0.8, JSON.stringify(braced));
+  assert.ok(loose.rests < 0.02 && braced.rests < 0.02);
+});
+
+test('Space held longer leaps farther to a hold where the keys point, and Space alone jumps off', () => {
+  const leapt = (held: number, keys: Keys): { readonly metres: number; readonly holds: boolean } => {
+    const { simulation, pass, pelvis } = inRoom();
+    jumpsOn({ simulation, pass });
+    pass(0.5);
+    const from = pelvis();
+    const watch = watched({ simulation });
+    pass(held, { leaps: true }, watch);
+    pass(STEP, keys, watch);
+    pass(1.2, {}, watch);
+    return { metres: distanceBetween(pelvis(), from), holds: simulation.climbing.isClimbing() };
+  };
+  const [short, long, away] = [leapt(0.1, { aside: 1 }), leapt(1, { aside: 1 }), leapt(0.4, {})];
+  assert.ok(short.holds && long.holds && short.metres > 0.8 && long.metres > short.metres + 1.5, `${short.metres.toFixed(1)} m and ${long.metres.toFixed(1)} m`);
+  assert.ok(!away.holds);
+});
+
+test('a beast leans slowly away before it shakes, and holding still through it saves the grip', () => {
+  for (const { moods } of [NATURES.giant, NATURES.whale]) for (const { temper } of Object.values(moods)) {
+    const throe = { ...temper, begins: 0 };
+    const fastestWithin = (from: number, to: number): number => Math.max(...Array.from({ length: 400 }, (_, look) => from + ((to - from) * look) / 400).map((at) => Math.abs(rollOf(throe, at + STEP) - rollOf(throe, at)) / STEP));
+    assert.ok(temper.tenses >= 1 && fastestWithin(0, temper.tenses) < fastestWithin(temper.tenses, temper.tenses + temper.lasts) / 3);
+  }
+  const shaken = (isMoving: boolean): number => gripAfter(1, 0.2, { isMoving, isFast: false, isShaking: true, shakesOut: false }, 1);
+  assert.ok(1 - shaken(false) < 0.6 * (1 - shaken(true)));
+});
+
+test('a leg that is climbed is lifted with whoever holds on to it and is put down again', () => {
+  const met = meet();
+  const { simulation, pass, height, legs } = met;
+  atTheLeg(met);
+  jumpsOn(met);
+  pass(3, { ahead: 1 });
+  assert.equal(simulation.climbing.now()!.zone, 'limb');
+  const [from, highest, lifted] = [height(), { climber: 0 }, new Set<number>()];
+  const stood = legs().map(length);
+  const watch = watched(met);
+  pass(26, {}, () => {
+    watch();
+    highest.climber = Math.max(highest.climber, height() - from);
+    legs().forEach((foot, leg) => length(foot) - stood[leg]! > 3 && lifted.add(leg));
+  });
+  assert.ok(simulation.climbing.isClimbing() && highest.climber > 5, `${highest.climber.toFixed(1)} m`);
+  assert.equal(lifted.size, 1);
+});
+
+test('the camera stops before a limb that stands in the way, but not for the limb that is held', () => {
+  const [held, other] = [{ from: [0, -9, 0], to: [0, 9, 0], radius: 2 }, { from: [10, -9, 0], to: [10, 9, 0], radius: 2 }] as const;
+  assert.equal(bodiesBetween([held], [2.3, 0, 0], [14, 0, 0]), 1);
+  const share = bodiesBetween([held, other], [2.3, 0, 0], [14, 0, 0]);
+  assert.ok(Math.abs(share - 5.7 / 11.7) < 0.03, share.toFixed(2));
+});
+
+test('down is held with less strength than bare hide, and both are found all over the legs', () => {
+  assert.ok(strainOn(1) < strainOn(null) && strainOn(null) < strainOn(0));
+  const shins = giantAsset.bones.filter(({ name }) => /(lower|middle)$/.test(name));
+  for (const { at, name } of shins) {
+    const around = Array.from({ length: 200 }, (_, look) => giantCoatAt([at[0] + 0.06 * Math.sin(look * 2.4), at[1] + 0.06 * Math.cos(look * 1.7), at[2] + 0.03 * Math.sin(look)]));
+    assert.ok(around.some((coat) => coat > 0.9) && around.some((coat) => coat < 0.1), name);
+  }
 });

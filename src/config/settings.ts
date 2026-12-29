@@ -703,6 +703,7 @@ import { LOOSE_PETAL } from '../engine/physics/loose-petal.ts';
 import { MADE_PORTAL } from '../engine/world/made-portals.ts';
 import { REVEALING_TREE } from '../engine/world/revealing-tree.ts';
 import {
+  BODIES_BETWEEN,
   CAMERA_PROFILES,
   PITCH_TURNING,
 } from '../engine/camera/index.ts';
@@ -722,7 +723,10 @@ import { OTHERS } from '../app/company.ts';
 import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
-import { GIANT_LOOK } from '../engine/gpu/shaders/giant.wgsl.ts';
+import {
+  GIANT_DOWN,
+  GIANT_LOOK,
+} from '../engine/gpu/shaders/giant.wgsl.ts';
 import { BUTTERFLY_LOOK } from '../engine/gpu/shaders/butterfly.wgsl.ts';
 import {
   SUNNY_MEADOW,
@@ -925,6 +929,8 @@ import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
 import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { SHED_LOOK } from '../engine/gpu/shaders/shed-water.wgsl.ts';
 import { SHED_WATER } from '../engine/life/giant/shed-water.ts';
+import { GIANT_COAT } from '../engine/world/giant-coat.ts';
+import { GIANT_ANSWERS } from '../engine/life/giant/plan.ts';
 import { GIANT_TRAIL } from '../engine/life/giant/trail.ts';
 import { POURED_WATER } from '../engine/gpu/shaders/poured-water.wgsl.ts';
 import {
@@ -1921,6 +1927,8 @@ export const SETTINGS = {
     FLUTTER,
     FORMATION,
     GIANT,
+    GIANT_ANSWERS,
+    GIANT_COAT,
     GIANT_GIRTH,
     GIANT_LEVELS,
     GIANT_MEETING,
@@ -2016,6 +2024,7 @@ export const SETTINGS = {
     WAKE,
   },
   climbing: {
+    BODIES_BETWEEN,
     CLIMBING,
     CLIMB_PLAY,
     HIDE,
@@ -2594,6 +2603,7 @@ export const SETTINGS = {
     FINISH,
     FLARE,
     FOG,
+    GIANT_DOWN,
     GIANT_LOOK,
     HUMAN_LOOK,
     INK_LOOK,
@@ -2823,6 +2833,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_SHIP',
   'NO_SKID',
   'NO_SWELLS',
+  'NO_SWING',
   'NO_WOODS',
   'OAR_AT_REST',
   'ON_THE_GROUND',

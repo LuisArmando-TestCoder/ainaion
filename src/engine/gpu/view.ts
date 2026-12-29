@@ -85,6 +85,7 @@ export interface FrameView {
   readonly telescope: TelescopeShown | undefined;
   readonly flyingLens: Float32Array | undefined;
   readonly treeRage: number;
+  readonly sweep: number;
   readonly whiteness: number;
   readonly rush: Rush;
   readonly caves: CaveView | undefined;

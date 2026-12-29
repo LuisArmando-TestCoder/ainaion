@@ -94,7 +94,7 @@ export function* createHidePatiently({ vertices, indices, metres, bones, mayHold
   const normalOf = (contact: SkinSpot): Vec3 => normalize(mixedBy(contact.shares, cornersIn(normals, contact.triangle)));
 
   const contactAt = (spot: SkinSpot): Contact => {
-    const contact: Contact = { rest: { at: mixedBy(spot.shares, cornersIn(places, spot.triangle)), normal: normalOf(spot) }, nowOn: (now) => touched(spot, contact, now) };
+    const contact: Contact = { rest: { at: mixedBy(spot.shares, cornersIn(places, spot.triangle)), normal: normalOf(spot) }, bone: heaviestBone(mesh, corner(spot.triangle, spot.shares.indexOf(Math.max(...spot.shares)))), nowOn: (now) => touched(spot, contact, now) };
     return contact;
   };
 

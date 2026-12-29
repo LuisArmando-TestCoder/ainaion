@@ -12,7 +12,7 @@ export const STONE_HOLDS = { lift: 0.22, deepest: 0.35, wraps: 0.12, corners: 2,
 const WAYS: readonly (readonly [ahead: number, up: number])[] = [[1, 0], [0.7, 0.7], [0, 1], [0.8, -0.6]];
 
 function resting({ at, normal }: Pick<SurfacePoint, 'at' | 'normal'>): Touched {
-  const touched: Touched = { contact: { rest: { at, normal }, nowOn: () => touched }, at, normal, turn: NO_TURN };
+  const touched: Touched = { contact: { rest: { at, normal }, bone: 0, nowOn: () => touched }, at, normal, turn: NO_TURN };
   return touched;
 }
 
@@ -55,5 +55,5 @@ export function createStoneHide(ground: Pick<Ground, 'under' | 'isSolid'>): Hide
 
 export function stoneToClimb(ground: Pick<Ground, 'under' | 'isSolid'>): Climbable {
   const hide = createStoneHide(ground);
-  return { name: 'stone', metres: 0, nature: NATURES.stone, hide: { grow: () => hide }, perch: () => null, isAwake: () => true, middle: () => [0, 0, 0], bones: () => [], stir: () => undefined };
+  return { name: 'stone', metres: 0, nature: NATURES.stone, zoneOf: () => 'back', notices: () => undefined, limbs: () => [], coatAt: () => null, hide: { grow: () => hide }, perch: () => null, isAwake: () => true, middle: () => [0, 0, 0], bones: () => [], stir: () => undefined };
 }

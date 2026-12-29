@@ -1,7 +1,9 @@
 /** @central What climbing needs to know of a great being, and the giants and the space whales told in those words. `middle` is cheap and is all that is ever asked from afar; the bones and the hide are only worked out for a being that is near. Beings of one kind share one hide, laid bit by bit so that no step waits for it. Any new being that can be climbed is one more list of `Climbable`. */
+import { giantCoatAt } from '../../world/giant-coat.ts';
 import type { Giant } from '../../life/giant/pair.ts';
-import { GIANT } from '../../life/giant/plan.ts';
+import { GIANT, LEG_NAMES } from '../../life/giant/plan.ts';
 import type { GiantAsset } from '../../life/giant/rig.ts';
+import type { Capsule } from '../../math/capsule.ts';
 import { type DualQuaternion, dualQuaternionFromTurn, rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import type { Patient } from '../../math/patience.ts';
 import { joined, turnToBasis } from '../../math/quaternion.ts';
@@ -13,7 +15,7 @@ import type { WhaleAsset } from '../../world/whale-rig.ts';
 import { swumBones } from '../../world/whale-swim.ts';
 import { createHidePatiently, type HideMaking, type SkinHide } from './hide.ts';
 import type { Bones, Hide, Touched } from './hold.ts';
-import { type Nature, NATURES } from './plan.ts';
+import { type Nature, NATURES, type Zone } from './plan.ts';
 
 export interface HideShelf {
   readonly grow: () => SkinHide | null;
@@ -35,7 +37,11 @@ export interface Climbable {
   readonly isAwake: () => boolean;
   readonly middle: (seconds: number) => Vec3;
   readonly bones: (seconds: number) => Bones;
-  readonly stir: (temper: Temper, seconds: number) => void;
+  readonly zoneOf: (bone: number) => Zone;
+  readonly stir: (temper: Temper, seconds: number, lifted: number | null) => void;
+  readonly notices: (climber: Vec3 | null) => void;
+  readonly limbs: () => readonly Capsule[];
+  readonly coatAt: (rest: Vec3) => number | null;
 }
 
 export function createHideShelf(making: () => HideMaking): HideShelf {
@@ -66,10 +72,18 @@ const perchOn = (shelf: HideShelf, metres: number, { perch }: Nature, bones: (se
 };
 
 const HANGS_LOOSE = /^strand/;
+const GIANT_ZONES: readonly (readonly [RegExp, Zone])[] = [[/^(neck|head|beak)/, 'head'], [/^tail/, 'tail'], [/^(fore|hind)/, 'limb']];
+const WHALE_ZONES: readonly (readonly [RegExp, Zone])[] = [[/^spine [0-4]$/, 'head'], [/^(tail|fluke|spine 1[3-7]$)/, 'tail'], [/fin/, 'limb']];
+
+const zonesOf = (bones: readonly { readonly name: string }[], zones: readonly (readonly [RegExp, Zone])[]) => {
+  const found = bones.map(({ name }) => zones.find(([names]) => names.test(name))?.[1] ?? 'back');
+  return (bone: number): Zone => found[bone]!;
+};
 
 export function giantsToClimb(asset: GiantAsset, giants: readonly Giant[]): readonly Climbable[] {
   const [finest] = asset.levels;
   const { height: metres } = GIANT;
+  const zoneOf = zonesOf(asset.bones, GIANT_ZONES);
   const seats = asset.bones.map(({ at }) => scale(at, metres));
   const hide = createHideShelf(() => ({ vertices: asset.vertices, indices: asset.indices.subarray(finest!.first, finest!.first + finest!.count), metres, bones: asset.bones, mayHold: (bone) => !HANGS_LOOSE.test(asset.bones[bone]!.name) }));
   return giants.map((giant, index) => {
@@ -86,12 +100,17 @@ export function giantsToClimb(asset: GiantAsset, giants: readonly Giant[]): read
       middle: giant.middle,
       bones,
       perch: perchOn(hide, metres, NATURES.giant, bones),
-      stir: giant.stir,
+      zoneOf,
+      stir: (temper, _, lifted) => giant.stir(temper, lifted === null ? null : (LEG_NAMES.find((leg) => asset.bones[lifted]!.name.startsWith(leg)) ?? null)),
+      notices: giant.notice,
+      coatAt: (rest) => giantCoatAt(scale(rest, 1 / metres)),
+      limbs: () => giant.capsules().map(({ from, to, fromRadius, toRadius }) => ({ from, to, radius: Math.max(fromRadius, toRadius) })),
     };
   });
 }
 
 export function whalesToClimb({ bones, vertices, indices }: WhaleAsset, herd: Pick<WhaleHerd, 'whales' | 'stir'>): readonly Climbable[] {
+  const zoneOf = zonesOf(bones, WHALE_ZONES);
   return herd.whales.map((whale, index) => {
     const metres = whale.lengthMetres;
     const hide = createHideShelf(() => ({ vertices, indices, metres, bones, mayHold: () => true }));
@@ -110,6 +129,10 @@ export function whalesToClimb({ bones, vertices, indices }: WhaleAsset, herd: Pi
       middle: (seconds) => whalePlace(whale, seconds),
       bones: bonesAt,
       perch: perchOn(hide, metres, NATURES.whale, bonesAt),
+      zoneOf,
+      notices: () => undefined,
+      limbs: () => [],
+      coatAt: () => null,
       stir: (temper, seconds) => herd.stir(index, temper, seconds),
     };
   });

@@ -18,6 +18,7 @@ export interface CameraIntent {
   readonly gliding?: boolean;
   readonly fallsBy?: Vec3 | undefined;
   readonly carriedBy?: Vec3 | undefined;
+  readonly isOnColossus?: boolean;
   readonly overSteps?: number;
   readonly seated?: boolean;
 }
@@ -85,6 +86,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       stack.sync('glide', intent.gliding === true);
       stack.sync('fall', fallsBy !== undefined);
       stack.sync('climb', carriedBy !== undefined);
+      stack.sync('colossus', intent.isOnColossus === true);
       stack.sync('seat', intent.seated === true);
       stack.sync('space', zoom > SPACE_ENTER_ZOOM);
       const profile = settleNext ? stack.settle() : stack.update(seconds);

@@ -21,12 +21,15 @@ export interface ClimbingBody {
   readonly frees: Readonly<Record<Side, number>>;
   readonly hangs: number;
   readonly settled: number;
+  readonly gathers: number;
   readonly shaken: number;
   readonly speed: number;
   readonly spots: Readonly<Record<Holder, HeldSpot>>;
+  readonly hips: Vec3;
+  readonly dangles: { readonly share: number; readonly along: Vec3 };
 }
 
-const { body: BODY, hands: HANDS, hanging: HANGING, shakesOut: SHAKES_OUT } = CLIMBING;
+const { body: BODY, hands: HANDS, hanging: HANGING, shakesOut: SHAKES_OUT, swing: SWING, leaps: LEAPS } = CLIMBING;
 const AHEAD: Vec3 = [0, 0, 1];
 const FLAT_TOES = normalize(sub(REST_POSE.toeR, REST_POSE.ankleR));
 const LEG = LIMB.thigh + LIMB.shin;
@@ -44,9 +47,9 @@ function standsOver(foot: Vec3, frame: Placed, up: Vec3): number {
   return height + LIMB.ankleHeight + Math.sqrt(Math.max(LOWEST ** 2, (LEG * BODY.legs) ** 2 - beside ** 2));
 }
 
-export function hipsOver({ frame, up, normal, ahead, aside, upright, settled, spots }: Pick<ClimbingBody, 'frame' | 'up' | 'normal' | 'ahead' | 'aside' | 'upright' | 'settled' | 'spots'>): Vec3 {
+export function hipsOver({ frame, up, normal, ahead, aside, upright, settled, gathers, spots }: Pick<ClimbingBody, 'frame' | 'up' | 'normal' | 'ahead' | 'aside' | 'upright' | 'settled' | 'gathers' | 'spots'>): Vec3 {
   const highestFoot = Math.min(...SIDES.map((side) => dot(sub(frame.at, spots[`foot${side}`].at), ahead)));
-  const below = Math.max(BODY.below.least, Math.min(mixed(BODY.below.moving, BODY.below.resting, settled), highestFoot - BODY.crouches));
+  const below = Math.max(BODY.below.least, Math.min(mixed(BODY.below.moving, BODY.below.resting, settled) + LEAPS.sinks * gathers, highestFoot - BODY.crouches + LEAPS.coils * gathers));
   const onWall = add(scale(normal, BODY.off), scale(ahead, -below));
   const standing = scale(up, Math.min(BODY.hips, ...SIDES.map((side) => standsOver(spots[`foot${side}`].at, frame, up))));
   const sway = BODY.sways * (swingOf(spots.footL) - swingOf(spots.footR));
@@ -64,9 +67,12 @@ function footOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, a
   const dug = normalize(mix(add(scale(normal, -1), scale(ahead, 0.4)), add(scale(aside, out), scale(normal, 0.35)), hooks));
   const toes = normalize(mix(dug, flat, upright));
   const wall = add(at, mix(add(scale(dug, -LIMB.foot * 0.92), scale(normal, 0.02)), scale(normal, LIMB.ankleHeight), hooks));
-  const ankle = mix(wall, add(at, scale(normal, LIMB.ankleHeight)), upright);
-  const [x, y, z] = mix(SPLAYED, STRIDING, upright);
-  return { ankle: within(ankle), toes: along(toes), knee: [out * x, y, z] };
+  const stands = mix(wall, add(at, scale(normal, LIMB.ankleHeight)), upright);
+  const { share: dangles, along: legs } = body.dangles;
+  const hanging = add(add(body.hips, scale(legs, LEG * SWING.legsHang)), scale(aside, out * SWING.apart));
+  const ankle = mix(stands, hanging, dangles);
+  const [x, y, z] = mix(mix(SPLAYED, STRIDING, upright), STRIDING, dangles);
+  return { ankle: within(ankle), toes: along(normalize(mix(toes, legs, dangles * SWING.toesDrop))), knee: [out * x, y, z] };
 }
 
 function handOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, along: (world: Vec3) => Vec3): HandPlan {
@@ -88,5 +94,5 @@ export function climbingPose(body: ClimbingBody): Reached {
   const lean = BODY.lean.wall * (1 - upright) + BODY.lean.running * upright * Math.min(1, speed / CLIMBING.speed.backFast);
   const turn = BODY.turns * (1 - upright) * (swingOf(body.spots.handL) - swingOf(body.spots.handR));
   const [feet, hands] = [footOn, handOn].map((limb) => Object.fromEntries(SIDES.map((side) => [side, limb(side, body, within, along)]))) as unknown as [Record<Side, FootGoal>, Record<Side, HandPlan>];
-  return inTheWorld(reachedPose({ hips: within(hipsOver(body)), facing: AHEAD, lean, turn, hipShare: 0.4, headShare: 0.2, feet, hands }), frame);
+  return inTheWorld(reachedPose({ hips: within(body.hips), facing: AHEAD, lean, turn, hipShare: 0.4, headShare: 0.2, feet, hands }), frame);
 }

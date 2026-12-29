@@ -1,4 +1,4 @@
-/** @central Every number of climbing, in metres, seconds and radians. `CLIMBING` is how the being climbs and tires, the same on any great being; `NATURES` is what each kind of great being is like to climb: how far its body reaches, how often it loses patience, how hard it shakes, how much of the weight its surface lets the feet carry, and where on its back one is set down. Standing stone is one of them. `statics` are the lever arms of a body on a wall: how far its weight hangs off the wall, how far the hands are above the feet, and where between them the weight lies. `grip.strength` is what two hands can hold in body weights and `critical` the share of it they can hold for ever, both as measured on climbers. */
+/** @central Every number of climbing, in metres, seconds and radians. `CLIMBING` is how the being climbs and tires, the same on any great being; `NATURES` is what each kind of great being is like to climb: how far its body reaches, how it answers whoever climbs it, how much of the weight its surface lets the feet carry, and where on its back one is set down. Standing stone is one of them. `moods` say, for every zone of a body, how long it stays calm, how it shakes, whether it lifts the limb that is climbed and whether it turns its head to look. `statics` are the lever arms of a body on a wall: how far its weight hangs off the wall, how far the hands are above the feet, and where between them the weight lies. `grip.strength` is what two hands can hold in body weights and `critical` the share of it they can hold for ever, both as measured on climbers. */
 import type { Temper } from '../../math/throe.ts';
 
 export const CLIMBING = {
@@ -16,25 +16,63 @@ export const CLIMBING = {
   steps: { half: { wall: 0.21, back: 0.6 }, seconds: [0.17, 0.38], idles: 0.13, reach: 0.9, aimsUntil: 0.6, corrects: 0.08, follows: 0.45 },
   hanging: { from: -0.35, aligned: 0.8, hooks: [0.35, 0.8], leads: [-0.1, 0.25] },
   statics: { off: 0.33, tall: 1.22, high: 0.53, friction: 0.7, mostPush: 12 },
-  grip: { strength: 1.55, critical: 0.2, spends: 0.04, moving: 1.5, fast: 2.2, recovers: 8, shaken: 0.045, tires: 0.25, feels: 9, catches: 0.05, jolt: { from: 6, full: 26 } },
+  grip: { strength: 1.55, critical: 0.2, spends: 0.04, moving: 1.5, fast: 2.2, recovers: 8, shaken: 0.045, braced: 0.45, tires: 0.25, feels: 9, catches: 0.05, coat: { bare: 1.7, thick: 0.55 }, jolt: { from: 6, full: 26 } },
   shakesOut: { after: 1.6, every: 3, below: 0.97, restores: 1.6, swings: 0.05, perSecond: 3.2 },
+  swing: {
+    throwsOff: [0.35, 1.15], flies: 0.8, braced: 0.5, letsGo: 5, takesUp: 1.6, mostPush: 15, bounces: 0.25,
+    trunkMetres: 1.15, legMetres: 0.75, farthest: { trunk: 0.8, legs: 1.15 },
+    held: { beat: 15, damping: 1 }, hanging: { damping: 0.2 }, arms: { beat: 13, damping: 0.3, gives: 0.07 },
+    catches: { from: 1.5, full: 6, loosest: 0.85, fastest: 3, legsTrail: 1.3, stretches: 1.2 },
+    legsHang: 0.93, toesDrop: 0.75, apart: 0.09,
+  },
+  leaps: {
+    gathersIn: 0.75, nearest: 1.3, farthest: 4.6, underRoof: 0.55, leastAim: 0.2, tries: [1, 0.8, 0.6, 0.45], lands: 0.9, worthwhile: 0.6, strides: 0.7, facesAlike: 0.25,
+    arc: { least: 0.12, perMetre: 0.09 }, lasts: { least: 0.3, perMetre: 0.095 }, slowsBy: 1.7, costs: [0.03, 0.12], landsWith: 0.55,
+    sinks: 0.2, coils: 0.14, onBack: 0.5,
+  },
   clears: { heights: [0, 0.35, 0.7, 0.9], by: 0.07, most: 6, perSecond: 7 },
   ground: { stands: 0.75, upright: 0.5 },
-  leaves: { slips: 1.1, leaps: { out: 2.6, up: 3.7, ahead: 1.8 } },
+  leaves: { slips: 1.1, leaps: { out: 2.6, up: 3.7, ahead: 1.8, least: 0.65 } },
   joins: { takes: 0.4, leaves: 0.45 },
 } as const;
 
+export type Zone = 'back' | 'limb' | 'head' | 'tail';
+
+export interface Mood {
+  readonly temper: Temper;
+  readonly calm: readonly [least: number, most: number];
+  readonly lifts: boolean;
+  readonly watches: boolean;
+}
+
 export interface Nature {
   readonly reach: number;
-  readonly temper: Temper | null;
-  readonly calm: readonly [least: number, most: number];
+  readonly moods: Readonly<Record<Zone, Mood>> | null;
   readonly footing: number;
   readonly isGround: boolean;
   readonly perch: { readonly across: number; readonly along: number };
 }
 
 export const NATURES = {
-  giant: { reach: 0.8, temper: { lasts: 5, turns: 0.075, every: 1.9 }, calm: [16, 30], footing: 0.5, isGround: false, perch: { across: 0.05, along: 0 } },
-  whale: { reach: 0.75, temper: { lasts: 7, turns: 0.3, every: 3.4 }, calm: [20, 38], footing: 0.5, isGround: false, perch: { across: 0, along: 0.38 } },
-  stone: { reach: 0, temper: null, calm: [0, 0], footing: 0.9, isGround: true, perch: { across: 0, along: 0 } },
+  giant: {
+    reach: 0.8,
+    moods: {
+      back: { temper: { tenses: 1.6, lasts: 5, turns: 0.075, every: 1.9, head: 1.6 }, calm: [16, 30], lifts: false, watches: true },
+      limb: { temper: { tenses: 1.3, lasts: 6.2, turns: 0.02, every: 1.6, head: 2 }, calm: [9, 15], lifts: true, watches: true },
+      head: { temper: { tenses: 1.1, lasts: 4, turns: 0.03, every: 1.7, head: 5 }, calm: [10, 18], lifts: false, watches: false },
+      tail: { temper: { tenses: 1.2, lasts: 4, turns: 0.06, every: 1.5, head: 1.6 }, calm: [13, 24], lifts: false, watches: true },
+    },
+    footing: 0.5, isGround: false, perch: { across: 0.05, along: 0 },
+  },
+  whale: {
+    reach: 0.75,
+    moods: {
+      back: { temper: { tenses: 2, lasts: 7, turns: 0.3, every: 3.4, head: 1 }, calm: [20, 38], lifts: false, watches: false },
+      limb: { temper: { tenses: 1.6, lasts: 5, turns: 0.22, every: 2.9, head: 1 }, calm: [14, 26], lifts: false, watches: false },
+      head: { temper: { tenses: 2.6, lasts: 9, turns: 0.38, every: 4.6, head: 1 }, calm: [24, 40], lifts: false, watches: false },
+      tail: { temper: { tenses: 1.4, lasts: 5, turns: 0.2, every: 2.5, head: 1 }, calm: [12, 22], lifts: false, watches: false },
+    },
+    footing: 0.5, isGround: false, perch: { across: 0, along: 0.38 },
+  },
+  stone: { reach: 0, moods: null, footing: 0.9, isGround: true, perch: { across: 0, along: 0 } },
 } as const satisfies Record<string, Nature>;

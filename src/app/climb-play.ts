@@ -7,13 +7,15 @@ import type { CheatPlace } from './cheats.ts';
 export const CLIMB_PLAY = {
   shownFor: { climb: 14, grabStone: 8 },
   tiredBelow: 0.3,
+  bare: { coat: 0.3, gripBelow: 0.75 },
   mounts: { 'whale-back': 'whale 0', 'giant-back': 'giant 0' },
   lookUp: -0.12,
   before: { ahead: 70, aside: 9, lookUp: 0.3 },
+  camera: { clingsBelow: 0.5, trembles: { tensing: 0.0035, shaking: 0.006, swinging: 0.012 } },
   heeds: { within: 55, waits: 45, thenLeaves: 40, holdsStillFor: 5 },
 } as const;
 
-export type ClimbHelp = 'none' | 'grab' | 'climb' | 'tired' | 'shaking';
+export type ClimbHelp = 'none' | 'grab' | 'climb' | 'tired' | 'bare' | 'tensing' | 'shaking';
 export type MountPlace = keyof typeof CLIMB_PLAY.mounts;
 
 export const isMount = (place: CheatPlace): place is MountPlace => place in CLIMB_PLAY.mounts;
@@ -32,11 +34,20 @@ export function createClimbHint(): ClimbHint {
       climbedFor = climb ? climbedFor + seconds : 0;
       if (!climb && inReach === 'stone') besideStoneFor += seconds;
       if (!climb) return inReach === 'beast' || (inReach === 'stone' && besideStoneFor < CLIMB_PLAY.shownFor.grabStone) ? 'grab' : 'none';
+      if (climb.isTensing) return 'tensing';
       if (climb.isShaking) return 'shaking';
       if (climb.isTiring && climb.grip < CLIMB_PLAY.tiredBelow) return 'tired';
+      if (climb.isTiring && climb.coat !== null && climb.coat < CLIMB_PLAY.bare.coat && climb.grip < CLIMB_PLAY.bare.gripBelow) return 'bare';
       return climbedFor < CLIMB_PLAY.shownFor.climb ? 'climb' : 'none';
     },
   };
+}
+
+export const isOnColossus = (climb: ClimbReading | null | undefined): boolean => climb != null && !climb.isStone && climb.upright < CLIMB_PLAY.camera.clingsBelow;
+
+export function tremblingOf(climb: ClimbReading | null): number {
+  const { tensing, shaking, swinging } = CLIMB_PLAY.camera.trembles;
+  return climb && !climb.isStone ? (climb.isTensing ? tensing : 0) + (climb.isShaking ? shaking : 0) + swinging * climb.swings * Number(climb.isShaking) : 0;
 }
 
 export interface HeedScene {

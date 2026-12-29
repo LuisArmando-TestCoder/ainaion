@@ -7,7 +7,7 @@ import { type Bearing, createGiantBody, keepPlaced, type PlacedGiant, WALKING } 
 import { packGiantBones } from './bones.ts';
 import { cycleOf, type Foot, type Footfall, type GiantTerrain } from './gait.ts';
 import { createLooseParts } from './loose.ts';
-import { GIANT, GIANT_REST, giantSpeed, LEG_NAMES, type LegName } from './plan.ts';
+import { GIANT, GIANT_ANSWERS, GIANT_REST, giantSpeed, LEG_NAMES, type LegName } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
 import { mirroredRoute, type Route } from './route.ts';
 import { createGiantShape, type GiantCapsule } from './shape.ts';
@@ -47,7 +47,8 @@ export interface Giant {
   readonly footAgo: (leg: LegName, seconds: number) => Foot;
   readonly footfall: (leg: LegName, step: number) => Footfall;
   readonly isAwake: () => boolean;
-  readonly stir: (temper: Temper) => void;
+  readonly stir: (temper: Temper, lifts: LegName | null) => void;
+  readonly notice: (climber: Vec3 | null) => void;
   readonly placed: () => PlacedGiant | undefined;
   readonly capsules: () => readonly GiantCapsule[];
   readonly skinBlocks: () => readonly Block[];
@@ -70,6 +71,7 @@ export function hiddenByPlanet(middle: Vec3, eye: Vec3): boolean {
 }
 
 interface WalkingGiant extends Giant {
+  readonly wantsToStand: () => boolean;
   readonly skip: (metres: number) => void;
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[], rest: Rest) => void;
   readonly keep: () => Restore;
@@ -82,7 +84,7 @@ export interface Rest extends Bearing {
 const ON_THE_WAY: Rest = { ...WALKING, pace: 1 };
 const easedIn = (share: number): number => share * share * (3 - 2 * share);
 
-export function createRest(): { readonly attend: (to: Vec3 | null) => void; readonly step: (seconds: number) => Rest; readonly keep: () => Restore } {
+export function createRest(): { readonly attend: (to: Vec3 | null) => void; readonly step: (seconds: number, isHeld?: boolean) => Rest; readonly keep: () => Restore } {
   let attends: Vec3 | null = null;
   let isCalled = false;
   let slowed = 0;
@@ -92,8 +94,8 @@ export function createRest(): { readonly attend: (to: Vec3 | null) => void; read
       isCalled = to !== null;
       attends = to ?? attends;
     },
-    step: (seconds) => {
-      if (isCalled) {
+    step: (seconds, isHeld = false) => {
+      if (isCalled || isHeld) {
         slowed = Math.min(1, slowed + seconds / GIANT_REST.slowsSeconds);
         if (slowed === 1) settled = Math.min(1, settled + seconds / GIANT_REST.settlesSeconds);
       } else {
@@ -101,7 +103,7 @@ export function createRest(): { readonly attend: (to: Vec3 | null) => void; read
         if (settled === 0) slowed = Math.max(0, slowed - seconds / GIANT_REST.slowsSeconds);
       }
       if (slowed === 0) return ON_THE_WAY;
-      return { pace: 1 - easedIn(slowed), stands: easedIn(settled), attends, rolls: 0 };
+      return { ...WALKING, pace: 1 - easedIn(slowed), stands: easedIn(settled), attends };
     },
     keep: () => {
       const kept = { attends, isCalled, slowed, settled };
@@ -118,6 +120,33 @@ function whereItCrosses(chain: readonly Vec3[], radius: number): Vec3 | undefine
   return scale(normalize(mix(chain[above]!, chain[above + 1]!, heights[above]! / (heights[above]! - heights[above + 1]!))), radius);
 }
 
+interface Lifting {
+  readonly leg: LegName;
+  readonly share: number;
+  readonly heldFor: number;
+  readonly waits: number;
+}
+
+interface Watching {
+  readonly at: Vec3 | null;
+  readonly isWatching: boolean;
+  readonly share: number;
+}
+
+function liftedOn(lifting: Lifting, mayLift: boolean, seconds: number): Lifting | null {
+  const { seconds: lasts, holds } = GIANT_ANSWERS.lifts;
+  const { share, heldFor } = lifting;
+  if (heldFor >= holds) return share <= seconds / lasts ? null : { ...lifting, share: share - seconds / lasts };
+  if (share >= 1) return { ...lifting, heldFor: heldFor + seconds };
+  if (lifting.waits > 0) return { ...lifting, waits: lifting.waits - seconds };
+  return mayLift ? { ...lifting, share: Math.min(1, share + seconds / lasts) } : lifting;
+}
+
+function kickOf({ heldFor }: Lifting): number {
+  const { every, lasts } = GIANT_ANSWERS.lifts.kicks;
+  return heldFor < lasts ? Math.sin((Math.PI * heldFor) / lasts) * Math.sin((2 * Math.PI * heldFor) / every) : 0;
+}
+
 function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blocksOn: (placed: PlacedGiant) => readonly Block[]): WalkingGiant {
   const body = createGiantBody(asset, route, terrain);
   const loose = createLooseParts(asset);
@@ -131,6 +160,8 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
   let stands = 0;
   let pace = 1;
   let throe: Throe | null = null;
+  let lifts: Lifting | null = null;
+  let watching: Watching = { at: null, isWatching: false, share: 0 };
   const beakBone = giantBone(asset, 'beak');
 
   const middle = (): Vec3 => {
@@ -172,9 +203,14 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
     footAgo: (leg, seconds) => body.steps.foot(leg, travelled - seconds * giantSpeed),
     footfall: (leg, step) => body.steps.footfall(leg, step, travelled),
     isAwake: () => placed !== undefined,
-    stir: (temper) => {
+    stir: (temper, leg) => {
       throe = { ...temper, begins: elapsed };
+      if (leg && !lifts) lifts = { leg, share: 0, heldFor: 0, waits: temper.tenses };
     },
+    notice: (climber) => {
+      watching = { ...watching, at: climber ?? watching.at, isWatching: climber !== null };
+    },
+    wantsToStand: () => lifts !== null,
     placed: () => placed,
     capsules: () => (placed ? shape(placed) : []),
     skinBlocks: () => (placed ? blocksOn(placed) : []),
@@ -197,18 +233,27 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
         legs = [];
         return;
       }
-      const now = body.pose(travelled, elapsed, { ...rest, rolls: rollOf(throe, elapsed) });
+      const rolls = rollOf(throe, elapsed);
+      const liftedBefore = lifts;
+      lifts = lifts && liftedOn(lifts, rest.stands === 1, seconds);
+      if (liftedBefore && (lifts === null || liftedBefore.share === 0) && lifts?.share !== 0) steps = [...steps, { leg: liftedBefore.leg, kind: lifts ? 'lifts' : 'lands', at: body.steps.foot(liftedBefore.leg, travelled).toe }];
+      watching = { ...watching, share: Math.max(0, Math.min(1, watching.share + ((watching.isWatching ? 1 : -1) * seconds) / GIANT_ANSWERS.watches.seconds)) };
+      const now = body.pose(travelled, elapsed, {
+        ...rest, rolls, headRolls: rolls * (throe?.head ?? 1),
+        watches: watching.at && watching.share > 0 ? { at: watching.at, share: easedIn(watching.share) } : null,
+        lifts: lifts && { leg: lifts.leg, share: easedIn(lifts.share), kick: kickOf(lifts) },
+      });
       if (placed) loose.step(now, windAt(centre), seconds);
       else loose.settle(now);
       legs = wade(now, placed, seconds);
       placed = now;
     },
     keep: () => {
-      const kept = { travelled, elapsed, legs, stands, pace, throe };
+      const kept = { travelled, elapsed, legs, stands, pace, throe, lifts, watching };
       const placedKept = placed && keepPlaced(placed);
       const restoreLoose = placed && loose.keep();
       return () => {
-        ({ travelled, elapsed, legs, stands, pace, throe } = kept);
+        ({ travelled, elapsed, legs, stands, pace, throe, lifts, watching } = kept);
         placed = placedKept?.();
         steps = [];
         restoreLoose?.();
@@ -226,7 +271,7 @@ export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, route:
     attend: rest.attend,
     skip: (metres) => giants.forEach((giant) => giant.skip(metres)),
     step: (seconds, windAt, eyes) => {
-      const now = rest.step(seconds);
+      const now = rest.step(seconds, giants.some((giant) => giant.wantsToStand()));
       giants.forEach((giant) => giant.step(seconds, windAt, eyes, now));
     },
     keep: () => {
