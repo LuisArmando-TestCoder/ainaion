@@ -2,7 +2,7 @@
 import { distanceBetween } from '../../math/vec3.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { groundCellsOf } from '../../world/roots/root-ground.ts';
-import { withStones } from './room-bench.ts';
+import { withStones } from './with-stones.ts';
 import type { RootSolid } from './root-mesh.ts';
 import type { StrandTile } from './root-strands.ts';
 

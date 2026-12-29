@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildingProblems } from '../src/engine/mesh/roots/buildings.ts';
 import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
-import { withStones } from '../src/engine/mesh/roots/room-bench.ts';
+import { withStones } from '../src/engine/mesh/roots/with-stones.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { FAR_TEMPLE, inTemple, isBareInTemple, TEMPLE_COLUMNS, templePosts } from '../src/engine/world/roots/far-temple.ts';
 import { GORGE } from '../src/engine/world/roots/gorge.ts';

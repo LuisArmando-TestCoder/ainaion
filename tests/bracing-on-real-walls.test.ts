@@ -12,7 +12,7 @@ import { solidIn } from '../src/engine/physics/surface.ts';
 import { createTouching } from '../src/engine/physics/touching.ts';
 import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
-import { floorOf, hotelFrame, hotelGround, worldOfHotel } from '../src/engine/world/hotel/index.ts';
+import { cellNamed, hotelFrame, hotelGround, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
 
 const TICK = 1 / 60;
@@ -51,12 +51,15 @@ function inTheCaves(place: number): Setting {
   return { land: bare, beneath, from: space.worldOf([x, caveFloorAt(floor, x, z) ?? y, z]), toward: space.across };
 }
 
-function inTheHotel(ahead: number, storey: number, aside: number, turn: Vec3): Setting {
+function inTheHotel(name: string): Setting {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
   const highland = createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space)));
   const frame = hotelFrame(space);
-  const from = worldOfHotel(frame, [ahead, floorOf(storey) + 0.02, aside]);
-  return { land: bare, beneath: withHighland(NO_CAVES, highland), from, toward: outward(worldOfHotel(frame, [ahead + turn[0], floorOf(storey), aside + turn[2]]), from) };
+  const { low, high } = cellNamed(name);
+  const middle: HotelSpot = [(low[0] + high[0]) / 2, low[1] + 0.02, (low[2] + high[2]) / 2];
+  const isLongAhead = high[0] - low[0] > high[2] - low[2];
+  const from = worldOfHotel(frame, middle);
+  return { land: bare, beneath: withHighland(NO_CAVES, highland), from, toward: outward(worldOfHotel(frame, [middle[0] + (isLongAhead ? 0 : 1), middle[1], middle[2] + (isLongAhead ? 1 : 0)]), from) };
 }
 
 function atARock(kind: string): Setting {
@@ -84,8 +87,8 @@ function atASanctuary(): Setting {
 }
 
 const WALLS: Readonly<Record<string, () => Setting>> = {
-  'the wall of a corridor of the hotel': () => inTheHotel(6.3, 1, 4, [1, 0, 0]),
-  'the wall of a room of the hotel': () => inTheHotel(3.4, 2, 4, [0, 0, 1]),
+  'the wall of a hallway of the hotel': () => inTheHotel('hallway 0.4'),
+  'the wall of a room of the hotel': () => inTheHotel('the tea room'),
   'the wall of the caves': () => inTheCaves(0.4),
   'the wall of the caves further in': () => inTheCaves(0.78),
   'a mesa': () => atARock('mesa'),

@@ -1,5 +1,5 @@
 /** @central Lays the movement of the being onto the body it wears. The world, its physics and every motion know one skeleton, the one of figure-rig.ts. Another body turns each of its bones exactly as that skeleton does, with its own lengths, and then keeps what the skeleton touches: its soles stand where the skeleton's soles stand, a hand that holds something holds it at the same place, two fingers that pinch something meet at the same point, each body with the fingers it has, and where a limb would be too short the whole body comes nearer. Whatever is taught to the skeleton is therefore taught to every body. */
-import { add, distanceBetween, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { buildOf, LIMB, SIDES, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { BODIES, type Physique } from './bodies.ts';
 import { handSpace, PINCHING, pinchOf } from './book-grip.ts';

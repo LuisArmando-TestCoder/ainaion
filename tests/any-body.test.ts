@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { standingFrame } from '../src/engine/anim/dodging.ts';
 import { targetPose } from '../src/engine/anim/gait.ts';
 import { type BodyPose, type Build, buildOf, FIGURE, type Joint, PARENT, SIDES } from '../src/engine/body/anatomy.ts';
+import { BODIES } from '../src/engine/body/bodies.ts';
 import { createFitting } from '../src/engine/body/fitted-body.ts';
 import { toWorld } from '../src/engine/body/frames.ts';
 import { HAND_SHAPES } from '../src/engine/body/hands.ts';
@@ -79,7 +80,7 @@ function handHeld(build: Build, source: TouchSource, own: Partial<TouchingBody>)
 
 for (const [name, build] of Object.entries(BUILDS)) {
   test(`${name} walks on its own legs`, () => {
-    const fit = createFitting(build);
+    const fit = createFitting({ ...BODIES.male, rest: build.rest });
     for (const speed of [0, 1.3, 3]) for (const phase of PHASES) {
       const stride = targetPose(phase, speed);
       const pose = fit(stride, { hands: { L: 0, R: 0 }, feet: 1 });

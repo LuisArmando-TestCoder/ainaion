@@ -351,7 +351,7 @@ function giveOnPlane(kind: LandingKind, lead: Side, across: number, along: numbe
   if (before) return before;
   const { grid } = ALIGHTING.slopes;
   const plane: FootGround = (side, forward) => grid * (across * side * LIMB.hipHalfWidth + along * forward);
-  const motion: AlightMotion = { kind, lead, formed: 1, arrived: 1, risen: 0, looksUp: 0, centre: -shapeOf(kind).sinks, turned: 0, isDown: true };
+  const motion: AlightMotion = { kind, lead, formed: 1, arrived: 1, armsArrived: 1, risen: 0, looksUp: 0, centre: -shapeOf(kind).sinks, turned: 0, isDown: true };
   const isFlat = across === 0 && along === 0;
   const give = isFlat ? NO_GIVE : fitted(shapedOn(STANDING, { motion, kept: 1, armsKept: 1, springs: RELAXED }, plane), carriesOn(shapeOf(kind), lead), (x, z) => heightUnder(plane, x, z), giveOnPlane(kind, lead, ...nearerFlat(across, along)));
   known.set(key, give);
