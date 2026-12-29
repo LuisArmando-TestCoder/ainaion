@@ -11,7 +11,7 @@ export const HOTEL_LOOK = {
   corners: { reach: [0.18, 0.7], dark: [0.45, 0.35] },
   dusk: { share: 0.5, metres: 1.8 },
   outside: 0.85,
-  throughWindows: { gain: 2.4, from: [1, 14] },
+  throughWindows: { gain: 3.4, from: [1, 14] },
   boards: { wide: 0.17, long: 2.3, gap: 0.0035, knot: 0.05, nail: 0.0045, colour: [0.34, 0.185, 0.085] },
   parquet: { wide: 0.09, long: 0.45, colour: [0.36, 0.2, 0.09] },
   paving: { wide: 0.72, joint: 0.009, colour: [0.27, 0.235, 0.2], inlay: [0.1, 0.13, 0.13] },

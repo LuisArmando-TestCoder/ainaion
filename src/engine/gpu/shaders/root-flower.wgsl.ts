@@ -1,9 +1,10 @@
-/** @central The little flowers of the rift and of the mouth of its caves. The first sods of every plot of the lawn, ROOT_FLOWERS.share of them all, bear one each, so a flower stands in the grass, keeps its place and needs no sowing of its own. It has the shape, the thinning and the manners of the meadow flowers: it leans in the same wind, parts before the being, and glows only when a shaft of sun touches it among shade. Its light is that of the lawn round it. */
+/** @central The little flowers of the rift and of the mouth of its caves. The first sods of every plot of the lawn, ROOT_FLOWERS.share of them all, bear one each, so a flower stands in the grass, keeps its place and needs no sowing of its own. It has the shape, the thinning and the manners of the meadow flowers: it leans in the same wind, parts before the being, and glows only when a shaft of sun touches it among shade. Its light is that of the lawn round it. The white flowers that lead through the rift are drawn here too, but all of them stand at every distance, and they glow of themselves, most in the dark. */
 import { EAST_OF_WGSL } from '../../techniques/index.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BOUQUETS } from '../../world/bouquets.ts';
+import { LIGHT_FLOWER, LIGHT_FLOWERS } from '../../world/roots/light-flowers.ts';
 import { ROOT_FLOWERS } from '../../world/root-flowers.ts';
-import { REVEALED, SMALLEST_DOT, SUN_TOUCH, WILDFLOWER_FIELD } from '../../world/wildflowers.ts';
+import { REVEALED, SMALLEST_DOT, SUN_TOUCH, type Wildflower, WILDFLOWER_FIELD } from '../../world/wildflowers.ts';
 import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, revealedWgsl } from './flower-shape.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { SILK, SILK_WGSL } from '../../world/silk.ts';
@@ -13,7 +14,10 @@ import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SOD_STRUCT_WGSL } from './sods.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-interface FlowerLight {
+interface FlowerLook {
+  readonly kinds: readonly Wildflower[];
+  readonly stands: string;
+  readonly glow: number;
   readonly ray: string;
   readonly lit: string;
 }
@@ -33,7 +37,7 @@ fn sunAmongShade(local: vec3f) -> f32 {
 }
 `;
 
-const rootFlowerWgsl = (lawn: string, seed: number, { ray, lit }: FlowerLight): string => `
+const rootFlowerWgsl = (lawn: string, seed: number, { kinds, stands, glow, ray, lit }: FlowerLook): string => `
 ${lawn}
 const SEED: u32 = ${seed >>> 0}u;
 ${GRADIENT_NOISE_WGSL}
@@ -42,7 +46,7 @@ ${plantMotionWgsl(PLANT_GAITS.blade)}
 ${SOD_STRUCT_WGSL}
 @group(1) @binding(0) var<storage, read> sods: array<Sod>;
 const PI = 3.14159265;
-${flowerKindsWgsl(BOUQUETS.rift)}
+${flowerKindsWgsl(kinds)}
 ${EAST_OF_WGSL}
 ${FLOWER_SHAPE_WGSL}
 ${revealedWgsl(REVEALED)}
@@ -63,21 +67,29 @@ fn companyAt(spot: vec2f) -> f32 {
   return 0.5 + 0.5 * sin(spot.x * 0.61 + 1.9 * sin(spot.y * 0.47 + 0.2 * spot.x));
 }
 
-@vertex
-fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) index: u32) -> FlowerOut {
-  let sod = sods[index];
+struct Grown {
+  stand: Stand,
+  kind: Wildflower,
+  share: f32,
+  touched: f32,
+  breath: f32,
+}
+
+const NOT_GROWN = Grown();
+
+fn grownOn(sod: Sod) -> Grown {
   let seed = f32(sod.seed >> 1u) / 2147483648.0;
   let away = distance(sod.at, roots.eye.xyz);
-  let stands = 1.0 - smoothstep(1.0, ${f(REVEALED.fadesOver)}, f32(sod.seed >> 16u) / 65536.0 / (${f(ROOT_FLOWERS.share)} * revealedShare(away)));
+  let stands = ${stands};
   let grown = stands * (1.0 - smoothstep(${ROOT_FLOWERS.fades.map(f).join(', ')}, away));
   if (grown < 0.02) {
-    return FlowerOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec4f(0.0), vec3f(0.0), 0.0, vec2f(0.0));
+    return NOT_GROWN;
   }
   let up = vec3f(0.0, 1.0, 0.0);
   let looks = fract(vec4f(seed) * vec4f(17.31, 41.17, 73.93, 113.7));
   let company = companyAt(sod.at.xz) + 0.12 * looks.x;
   let species = fract(select(looks.x, company, looks.y < ${f(WILDFLOWER_FIELD.keepsCompany)}));
-  let kind = KINDS[min(u32(species * ${f(BOUQUETS.rift.length)}), ${BOUQUETS.rift.length - 1}u)];
+  let kind = KINDS[min(u32(species * ${f(kinds.length)}), ${kinds.length - 1}u)];
   let lens = vec3f(frame.viewProjection[0].y, frame.viewProjection[1].y, frame.viewProjection[2].y);
   let pixel = 2.0 * away / (length(lens) * frame.screen.y);
   let own = mix(${WILDFLOWER_FIELD.sizes.map(f).join(', ')}, looks.z);
@@ -95,10 +107,21 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) index: u32) 
   let breath = 1.0 + ${f(SUN_TOUCH.breathes)} * sin(frame.camera.w * ${f((2 * Math.PI) / SUN_TOUCH.breathSeconds)} + turn * 5.0);
   let size = own * seenLarger * grown;
   let stand = Stand(sod.at, up, bend, top, axis, turn, looks.z, tall, size, headOf(kind) * size * (1.0 + ${f(SUN_TOUCH.swells)} * touched));
-  let part = bloomPart(place, kind, stand, roots.eye.xyz, ${f(ROOT_FLOWERS.stem)} * grown);
+  return Grown(stand, kind, grown, touched, breath);
+}
+
+@vertex
+fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) index: u32) -> FlowerOut {
+  let sod = sods[index];
+  let flower = grownOn(sod);
+  if (flower.share <= 0.0) {
+    return FlowerOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec4f(0.0), vec3f(0.0), 0.0, vec2f(0.0));
+  }
+  let kind = flower.kind;
+  let part = bloomPart(place, kind, flower.stand, roots.eye.xyz, ${f(ROOT_FLOWERS.stem)} * flower.share);
   let world = rootsWorld(part.leaf.world);
   let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world, 1.0), part.leaf.shown > 0.5);
-  return FlowerOut(clip, world, part.leaf.world, part.leaf.normal, part.petal, kind.heart.rgb, vec4f(place.y, place.z, part.which, looks.z), lawnGlow(sod.at, sod.light), lawnDay(sod.at, sod.light), vec2f(touched * breath, select(1.0, 0.0, kind.form.y == OPEN_FLOWER)));
+  return FlowerOut(clip, world, part.leaf.world, part.leaf.normal, part.petal, kind.heart.rgb, vec4f(place.y, place.z, part.which, flower.stand.seed), lawnGlow(sod.at, sod.light), lawnDay(sod.at, sod.light), vec2f(flower.touched * flower.breath, select(1.0, 0.0, kind.form.y == OPEN_FLOWER)));
 }
 
 @fragment
@@ -117,16 +140,56 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   }
   let bloom = bloomPaint(in.leaf, in.petal, in.heart, in.light.y, seen);
   let paint = bloom.paint;
-  return vec4f(${lit} + mix(paint, vec3f(1.0), ${f(SUN_TOUCH.whitens)}) * in.light.x * ${f(ROOT_FLOWERS.glow)}, 1.0);
+  return vec4f(${lit} + mix(paint, vec3f(1.0), ${f(SUN_TOUCH.whitens)}) * in.light.x * ${f(glow)}, 1.0);
 }
 `;
 
+const SOWN_AMONG_GRASS = { kinds: BOUQUETS.rift, glow: ROOT_FLOWERS.glow, stands: `1.0 - smoothstep(1.0, ${f(REVEALED.fadesOver)}, f32(sod.seed >> 16u) / 65536.0 / (${f(ROOT_FLOWERS.share)} * revealedShare(away)))` } as const;
+const IN_THE_RIFT = `paint * mix(in.glow, foliageLight(n, in.local, ${f(ROOT_FLOWERS.lets)}, sunAt(in.local)), in.day)`;
+
 export const riftFlowersWgsl = (seed: number): string => rootFlowerWgsl(`${RIFT_LAWN_WGSL}${FOLIAGE_WGSL}${SUN_AMONG_SHADE_WGSL}`, seed, {
+  ...SOWN_AMONG_GRASS,
   ray: 'sunAmongShade(top)',
-  lit: `paint * mix(in.glow, foliageLight(n, in.local, ${f(ROOT_FLOWERS.lets)}, sunAt(in.local)), in.day)`,
+  lit: IN_THE_RIFT,
 });
 
+const FLOWER_HALO_WGSL = `
+struct HaloOut {
+  @builtin(position) clip: vec4f,
+  @location(0) spot: vec2f,
+  @location(1) @interpolate(flat) light: f32,
+}
+
+const HALO_CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+
+@vertex
+fn haloVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> HaloOut {
+  let flower = grownOn(sods[index]);
+  let toEye = normalize(roots.eye.xyz - flower.stand.top);
+  let side = normalize(cross(vec3f(0.0, 1.0, 0.0), toEye));
+  let corner = HALO_CORNERS[vertex];
+  let world = rootsWorld(flower.stand.top + (side * corner.x + cross(toEye, side) * corner.y + toEye * 0.3) * ${f(LIGHT_FLOWERS.halo.wide)});
+  let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world, 1.0), flower.share > 0.0 && !cutAway(world));
+  return HaloOut(clip, corner, flower.share * flower.touched * flower.breath * ${f(LIGHT_FLOWERS.halo.gain)});
+}
+
+@fragment
+fn haloFragment(in: HaloOut) -> @location(0) vec4f {
+  let off = min(dot(in.spot, in.spot), 1.0);
+  return vec4f(${vec3([...LIGHT_FLOWERS.colour])} * in.light * (1.0 - off) * (1.0 - off) * exp(-3.0 * off), 0.0);
+}
+`;
+
+export const lightFlowersWgsl = (seed: number): string => `${rootFlowerWgsl(`${RIFT_LAWN_WGSL}${FOLIAGE_WGSL}`, seed, {
+  kinds: [LIGHT_FLOWER],
+  stands: '1.0',
+  glow: LIGHT_FLOWERS.glow,
+  ray: `mix(1.0, ${f(LIGHT_FLOWERS.byDay)}, roots.across.w * lawnDay(sod.at, sod.light))`,
+  lit: IN_THE_RIFT,
+})}${FLOWER_HALO_WGSL}`;
+
 export const caveFlowersWgsl = (seed: number): string => rootFlowerWgsl(CAVE_LAWN_WGSL, seed, {
+  ...SOWN_AMONG_GRASS,
   ray: '0.0',
   lit: `paint * (${CAVE_SKY} * in.day + in.glow)`,
 });

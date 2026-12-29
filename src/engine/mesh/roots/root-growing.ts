@@ -58,7 +58,7 @@ function* growRoots(shape: RootShape, announce: Announce): Growing<RootLoad> {
     asked: inRanges(slabsIn(box, voxel), GROWING.slabs).map((range) => early<'cubes'>({ does: 'cubes', box, voxel, slabs: range })),
   }));
   const grown = early<'grown'>({ does: 'grown' });
-  const sparks = early<'sparks'>({ does: 'sparks' });
+  const lights = early<'lights'>({ does: 'lights' });
   const built = early<'built'>({ does: 'built' });
   const lightTree = early<'lightTree'>({ does: 'lightTree' });
   const signs = early<'signs'>({ does: 'signs' });
@@ -127,7 +127,7 @@ function* growRoots(shape: RootShape, announce: Announce): Growing<RootLoad> {
     garden,
     crystals,
     lightTree: yield* answerTo(lightTree),
-    sparks: yield* answerTo(sparks),
+    ...(yield* answerTo(lights)),
   };
 }
 

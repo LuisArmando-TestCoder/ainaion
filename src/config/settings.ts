@@ -171,6 +171,7 @@ import { FAR_TEMPLE_LOOK } from '../engine/gpu/shaders/far-temple.wgsl.ts';
 import { MASONRY_CARVING } from '../engine/mesh/roots/carved-stone.ts';
 import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
+import { LIGHT_FLOWERS } from '../engine/world/roots/light-flowers.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
 import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
@@ -2373,6 +2374,7 @@ export const SETTINGS = {
     LAWN_LIGHT,
     LEVEL_GROUND,
     LIANAS,
+    LIGHT_FLOWERS,
     LIGHT_GARDEN,
     LIGHT_TREE,
     LIGHT_TREE_LOOK,

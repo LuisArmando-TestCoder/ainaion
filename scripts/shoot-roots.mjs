@@ -180,6 +180,14 @@ const HOTEL_VIEWS = HOTELS.flatMap(({ inRift }) => [
   [[0.2, -4.32, 9.4], [0.2, -2.6, 9.6], [4.6, -3.2, 5.8]],
   [[-5, 0, 2], [-46, 4, -26], [0, 6, 2]],
 ].map((spots) => spots.map(inRift))).concat(planRoots().toHotels.map(({ points }) => [points[1].at, points[0].at, points.at(-1).at].map(([x, y, z]) => [x, y + 5, z])));
+const PANE_VIEWS = HOTELS.flatMap(({ windows, cells, inRift }) => [0, Math.floor(windows.length / 2)].flatMap((nth) => {
+  const { at: [ahead, up, aside], cell } = windows[nth];
+  const inside = cells.find(({ name }) => name === cell).low[0] + 1.2;
+  return [
+    [[inside, up, aside], [inside, up + 0.7, aside + 0.3], [ahead - 8, up + 0.4, aside - 1]],
+    [[inside, up, aside], [ahead - 3, up + 1, aside + 1], [ahead + 3, up + 0.6, aside - 0.4]],
+  ].map((spots) => spots.map(inRift));
+}));
 const chordViews = (n) => {
   const chord = chordIn({ across, up, inward });
   const at = (along, over, aside = 0) => chord.worldOf({ aside, over, along });
@@ -199,7 +207,7 @@ const chordViews = (n) => {
   return { stand, eye, target, isWorld: true };
 };
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
-const SPOT_VIEWS = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS, brink: BRINK_VIEWS };
+const SPOT_VIEWS = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS, pane: PANE_VIEWS, brink: BRINK_VIEWS };
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
   if (kind === 'sunwood') {

@@ -1,6 +1,7 @@
-/** @central How the small lights of the far caves are seen: a glowworm as a still, soft dot of teal that is never smaller than a point of the picture, an ember as a warm grain that drifts up and dies, the lamp as a steady flame, and a butterfly as two beating blue wings in a faint light of its own. The mist takes them as it takes the stone, and whatever stands before them hides them. */
+/** @central How the small lights of the far caves are seen: a glowworm as a still, soft dot of teal that is never smaller than a point of the picture, an ember as a warm grain that drifts up and dies, the lamp as a steady flame, the light over a tuft of white flowers as a pale breath that is stronger by night, and a butterfly as two beating blue wings in a faint light of its own. The mist takes them as it takes the stone, and whatever stands before them hides them. */
 import { FLAME_LIGHT_WGSL, FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import { SPARK_KINDS } from '../../world/roots/far-sparks.ts';
+import { LIGHT_FLOWERS } from '../../world/roots/light-flowers.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -11,6 +12,7 @@ export const FAR_SPARKS_LOOK = {
   worm: { colour: [0.12, 0.95, 0.85], gain: 2.6, halo: 2.4, leastPixels: 0.9, breathes: 0.18 },
   ember: { colour: [1, 0.42, 0.1], gain: 5, rises: 2.6, seconds: 9 },
   lamp: { colour: [1, 0.55, 0.2], gain: 6, halo: 2.4 },
+  bloom: { gain: 1.5, halo: 2.4, breathes: 0.22 },
   butterfly: { deep: [0.03, 0.2, 1], bright: [0.25, 0.75, 1.2], gain: 2.4, halo: 0.16, haloWide: 6, strays: 3.4, high: [0.7, 2.6], bobs: 0.35, flaps: 7, turns: 0.13, seen: [130, 170] },
 } as const;
 
@@ -55,6 +57,9 @@ fn dotVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @locati
   } else if (kind == ${SPARK_KINDS.lamp}u) {
     light = ${vec3([...L.lamp.colour])} * ${f(L.lamp.gain)} * 0.92 * flameWavers(${f(0.08 / 0.92)}, seconds * 3.1, seconds * 7.7);
     wide = ${f(L.lamp.halo)};
+  } else if (kind == ${SPARK_KINDS.bloom}u) {
+    light = ${vec3([...LIGHT_FLOWERS.colour])} * ${f(L.bloom.gain)} * (1.0 - ${f(L.bloom.breathes)} * (0.5 + 0.5 * sin(seconds * 0.9 + own.y * 40.0))) * mix(1.0, ${f(LIGHT_FLOWERS.byDay)}, roots.across.w) * smoothstep(${LIGHT_FLOWERS.afar.from.map(f).join(', ')}, distance(local, roots.eye.xyz));
+    wide = ${f(L.bloom.halo)};
   }
   let world = rootsWorld(local);
   let away = distance(world, frame.camera.xyz);

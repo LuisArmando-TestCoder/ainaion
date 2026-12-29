@@ -2,6 +2,7 @@
 import { HOTEL } from '../hotel/hotel-measures.ts';
 import { HOTEL_PLANS } from '../hotel/hotel-plan.ts';
 import { apart, type Spot, type Thread, topOf } from '../nets/thread.ts';
+import { SPARK_KINDS } from './far-sparks.ts';
 import { HOTEL_WAYS } from './rift-nets.ts';
 import type { RootPlan } from './root-plan.ts';
 
@@ -11,24 +12,39 @@ export const LIT_WAYS = {
   beside: 0.8,
   lamp: { up: 2.05, halo: 0.34 },
   door: { halo: 0.62 },
-  ground: { over: 1.5, under: 1.5, step: 0.05 },
+  ground: { over: 3, under: 1.5, step: 0.25, halvings: 4 },
   room: 3,
   apart: 6,
   girth: 0.14,
 } as const;
 
-type Stone = (x: number, y: number, z: number) => number;
+export type Stone = (x: number, y: number, z: number) => number;
 
 const L = LIT_WAYS;
 
-function footOn(stone: Stone, [x, top, z]: Spot): Spot | undefined {
-  const { over, under, step } = L.ground;
-  if (stone(x, top + L.room, z) > 0 || stone(x, top + over, z) > 0) return undefined;
-  for (let y = top + over; y > top - under; y -= step) if (stone(x, y, z) > 0) return [x, y, z];
-  return undefined;
+export function footOn(stone: Stone, [x, top, z]: Spot): Spot | undefined {
+  const { over, under, step, halvings } = L.ground;
+  if (stone(x, top + over, z) > 0) return undefined;
+  let [open, shut] = [top + over, top + over - step];
+  while (stone(x, shut, z) <= 0) {
+    if (shut < top - under) return undefined;
+    [open, shut] = [shut, shut - step];
+  }
+  for (let halving = 0; halving < halvings; halving++) {
+    const middle = (open + shut) / 2;
+    if (stone(x, middle, z) > 0) shut = middle;
+    else open = middle;
+  }
+  return stone(x, shut + L.room, z) > 0 ? undefined : [x, shut, z];
 }
 
-function edgesOf({ points, lawn }: Thread, every: number, starts: number): readonly Spot[] {
+export interface Rhythm {
+  readonly every: number;
+  readonly starts: number;
+  readonly beside: number;
+}
+
+export function edgesOf({ points, lawn }: Thread, { every, starts, beside }: Rhythm): readonly Spot[] {
   const edges: Spot[] = [];
   let [metres, side] = [every - starts, 1];
   points.slice(1).forEach((point, index) => {
@@ -38,7 +54,7 @@ function edgesOf({ points, lawn }: Thread, every: number, starts: number): reado
     metres = 0;
     side = -side;
     const [ahead, inward] = [point.at[0] - before.at[0], point.at[2] - before.at[2]];
-    const out = (side * point.girth * L.beside) / Math.hypot(ahead, inward);
+    const out = (side * point.girth * beside) / Math.hypot(ahead, inward);
     edges.push([point.at[0] - inward * out, topOf(point, lawn), point.at[2] + ahead * out]);
   });
   return edges;
@@ -53,7 +69,7 @@ function untilPath(way: Thread, path: Thread): Thread {
 export function lanternsOn(plan: RootPlan, stone: Stone): readonly Spot[] {
   const edges = HOTEL_PLANS.flatMap(({ name }, nth) => {
     const path = plan.toHotels[nth]!;
-    return [...edgesOf(path, L.every.path, L.every.path), ...edgesOf(untilPath(plan[HOTEL_WAYS[name].leaves], path), L.every.way, L.starts)];
+    return [...edgesOf(path, { every: L.every.path, starts: L.every.path, beside: L.beside }), ...edgesOf(untilPath(plan[HOTEL_WAYS[name].leaves], path), { every: L.every.way, starts: L.starts, beside: L.beside })];
   });
   return edges.map((edge) => footOn(stone, edge)).filter((foot) => foot !== undefined).reduce<readonly Spot[]>((stood, foot) => (stood.some((other) => apart(other, foot) < L.apart) ? stood : [...stood, foot]), []);
 }
@@ -61,12 +77,13 @@ export function lanternsOn(plan: RootPlan, stone: Stone): readonly Spot[] {
 export interface WayLamp {
   readonly at: Spot;
   readonly halo: number;
+  readonly kind: (typeof SPARK_KINDS)['lamp' | 'bloom'];
 }
 
 const DOOR_LAMPS: readonly WayLamp[] = HOTEL_PLANS.flatMap(({ inRift }) => {
   const { out, up, aside } = HOTEL.porch.lanterns;
-  return [-1, 1].map((side) => ({ at: inRift([-out, up, side * aside]), halo: L.door.halo }));
+  return [-1, 1].map((side) => ({ at: inRift([-out, up, side * aside]), halo: L.door.halo, kind: SPARK_KINDS.lamp }));
 });
 
-export const lampsOf = (lanterns: readonly Spot[]): readonly WayLamp[] => [...lanterns.map(([x, y, z]) => ({ at: [x, y + L.lamp.up, z] as const, halo: L.lamp.halo })), ...DOOR_LAMPS];
+export const lampsOf = (lanterns: readonly Spot[]): readonly WayLamp[] => [...lanterns.map(([x, y, z]) => ({ at: [x, y + L.lamp.up, z] as const, halo: L.lamp.halo, kind: SPARK_KINDS.lamp })), ...DOOR_LAMPS];
 export const lanternPosts = (lanterns: readonly Spot[]): readonly (readonly number[])[] => lanterns.map((foot) => [...foot, L.girth]);

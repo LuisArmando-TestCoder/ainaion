@@ -2,6 +2,7 @@
 import type { Patient } from '../../math/patience.ts';
 import { type FarSparks, sowFarSparks } from '../../world/roots/far-sparks.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
+import { lightsOver } from '../../world/roots/light-flowers.ts';
 import { lampsOf, lanternsOn } from '../../world/roots/lit-ways.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { shapeRoots } from '../../world/roots/root-shape.ts';
@@ -12,6 +13,7 @@ import { caveSight } from './cave-sight.ts';
 import { farTemple } from './far-temple-stones.ts';
 import { growJunglePatiently, type GrownJungle } from './jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
+import { layLightTrails, type LightFlowers } from './light-trails.ts';
 import { growLightTree, type LightTreeBody } from './light-tree-body.ts';
 import { builtPatiently, type BuiltStones, dressedPatiently, type RootDress, type RootTile, tiled } from './root-load.ts';
 import { type RootSolid, skinAfarPatiently } from './root-mesh.ts';
@@ -35,7 +37,7 @@ interface Work {
   readonly grown: { readonly asks: object; readonly gives: GrownJungle };
   readonly signs: { readonly asks: object; readonly gives: SignAtlas };
   readonly lightTree: { readonly asks: object; readonly gives: LightTreeBody };
-  readonly sparks: { readonly asks: object; readonly gives: FarSparks };
+  readonly lights: { readonly asks: object; readonly gives: { readonly sparks: FarSparks; readonly lightFlowers: LightFlowers } };
 }
 
 export type ChoreName = keyof Work;
@@ -72,9 +74,11 @@ export function rootWorker(): (chore: RootChore) => Patient<unknown> {
       yield;
       return growLightTree();
     },
-    *sparks() {
+    *lights() {
       yield;
-      return sowFarSparks(shape.stone, lampsOf(lanternsOn(shape.plan, shape.stone)));
+      const { flowers: lightFlowers, tufts } = layLightTrails(shape.plan, shape.stone);
+      yield;
+      return { sparks: sowFarSparks(shape.stone, [...lampsOf(lanternsOn(shape.plan, shape.stone)), ...lightsOver(tufts)]), lightFlowers };
     },
   };
   return (chore) => (doers[chore.does] as (chore: RootChore) => Patient<unknown>)(chore);

@@ -1,4 +1,4 @@
-/** @central Every small light of the far caves, sown once. The glowworms are dots of shining silk on the bare ceiling: a few over the river, more in the passages, and a whole sky of them in the long gallery, gathered in drifts as real ones are. The butterflies are tiny, blue and few, and fly low over the grass of the mountain and the shore of the lake. The embers glow warm where the way comes to the water, and the lamp burns in the small temple. After them come the lamps by the ways of the rift, which lit-ways.ts places. A spark is where it is, how large it is, and three numbers of its own. */
+/** @central Every small light of the far caves, sown once. The glowworms are dots of shining silk on the bare ceiling: a few over the river, more in the passages, and a whole sky of them in the long gallery, gathered in drifts as real ones are. The butterflies are tiny, blue and few, and fly low over the grass of the mountain and the shore of the lake. The embers glow warm where the way comes to the water, and the lamp burns in the small temple. After them come the lamps by the ways of the rift, which lit-ways.ts places, and the lights over its white flowers, from light-flowers.ts. A spark is where it is, how large it is, and three numbers of its own. */
 import { gradientNoise3 } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { FAR_CAVE, farFloor, ROUTE } from './far-cave.ts';
@@ -27,7 +27,7 @@ export interface FarSparks {
   readonly lamps: number;
 }
 
-export const SPARK_KINDS = { worm: 0, ember: 1, lamp: 2, butterfly: 3 } as const;
+export const SPARK_KINDS = { worm: 0, ember: 1, lamp: 2, butterfly: 3, bloom: 4 } as const;
 
 type Stone = (x: number, y: number, z: number) => number;
 type Row = readonly number[];
@@ -105,6 +105,6 @@ function embers(): Row[] {
 export function sowFarSparks(stone: Stone, wayLamps: readonly WayLamp[]): FarSparks {
   const dots = [...worms(stone), ...embers(), [...FAR_TEMPLE.lamp, S.lamp, SPARK_KINDS.lamp, 0, 1, 0]];
   const flying = butterflies();
-  const lamps = wayLamps.map(({ at, halo }, nth): Row => [...at, halo, SPARK_KINDS.lamp, (nth * 0.618034) % 1, 1, 0]);
+  const lamps = wayLamps.map(({ at, halo, kind }, nth): Row => [...at, halo, kind, (nth * 0.618034) % 1, 1, 0]);
   return { rows: Float32Array.from([...dots, ...flying, ...lamps].flat()), dots: dots.length, butterflies: flying.length, lamps: lamps.length };
 }

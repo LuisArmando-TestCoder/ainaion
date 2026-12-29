@@ -1,4 +1,4 @@
-/** @central Draws the little flowers of a lawn of the rift or of its caves, from the very sods its grass is sown on: a plot near the eyes in full bloom, one farther off with plain petals, and the rest as blots of colour, by the stages of WILDFLOWER_STAGES. */
+/** @central Draws the little flowers of a lawn of the rift or of its caves, from the very sods its grass is sown on: a plot near the eyes in full bloom, one farther off with plain petals, and the rest as blots of colour, by the stages of WILDFLOWER_STAGES unless the caller has others. */
 import { FLOWER_VERTEX_FLOATS } from '../mesh/flower-mesh.ts';
 import { WILDFLOWER_MESHES } from '../mesh/wildflower-mesh.ts';
 import { ROOT_FLOWERS } from '../world/root-flowers.ts';
@@ -19,10 +19,16 @@ export interface RootFlowers {
 const SHAPES = [WILDFLOWER_MESHES.bloom, WILDFLOWER_MESHES.simple, WILDFLOWER_MESHES.blot] as const;
 const [, GONE] = ROOT_FLOWERS.fades;
 
-const shapeAt = (metres: number): number => (metres < WILDFLOWER_STAGES.bloom.within ? 0 : metres < WILDFLOWER_STAGES.simple.within ? 1 : 2);
+export interface PetalsSeen {
+  readonly bloom: number;
+  readonly simple: number;
+}
 
-export function createRootFlowers(device: GPUDevice, code: string, bindGroupLayouts: GPUBindGroupLayout[]): RootFlowers {
+const AMONG_GRASS: PetalsSeen = { bloom: WILDFLOWER_STAGES.bloom.within, simple: WILDFLOWER_STAGES.simple.within };
+
+export function createRootFlowers(device: GPUDevice, code: string, bindGroupLayouts: GPUBindGroupLayout[], seen: PetalsSeen = AMONG_GRASS): RootFlowers {
   const label = 'root flowers';
+  const shapeAt = (metres: number): number => (metres < seen.bloom ? 0 : metres < seen.simple ? 1 : 2);
   const module = shaderOf(device, { label, code });
   const filled = (data: ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });

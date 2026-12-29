@@ -17,7 +17,7 @@ export const WALL_WINDOWS = {
   comesForward: { from: 60, to: 125, metres: 2.5 },
   shines: { reach: 5.5, rock: [0.2, 0.17, 0.14], pane: 5.5, beam: 3.4, lampWide: 0.09, evenly: 0.22, nearest: 0.12 },
   throughHaze: { share: 0.6, before: 3 },
-  haze: { steps: 5, stepsAfar: 3, afar: 18, pane: 0.22, beam: 0.09, evenly: 0.16, clearNear: { share: 0.3, within: [2, 14] } },
+  haze: { steps: 5, stepsAfar: 3, afar: 18, pane: 0.22, beam: 0.09, evenly: 0.16, clearNear: { share: 0.3, ofHotels: { near: 0.06, afar: 0.5 }, within: [2, 14] } },
 } as const;
 
 const W = WALL_WINDOWS;
@@ -135,6 +135,7 @@ struct ShineOut {
   @location(2) @interpolate(flat) aside: vec2f,
   @location(3) @interpolate(flat) passes: f32,
   @location(4) @interpolate(flat) burns: f32,
+  @location(5) @interpolate(flat) veil: f32,
 }
 
 struct WindowRow {${ROW_WGSL}
@@ -142,6 +143,11 @@ struct WindowRow {${ROW_WGSL}
 
 const WINDOW_MEAN = ${vec3(WINDOW_ROOM.mean)} / ${vec3(LIT_WINDOWS.warm)};
 const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+
+fn veilBefore(isHotel: bool, away: f32, outside: f32) -> f32 {
+  let veils = select(vec2f(${f(haze.clearNear.share)}, 1.0), vec2f(${f(haze.clearNear.ofHotels.near)}, ${f(haze.clearNear.ofHotels.afar)}), isHotel);
+  return select(1.0, 0.0, isHotel && outside < 0.0) * mix(veils.x, veils.y, smoothstep(${haze.clearNear.within.map(f).join(', ')}, away));
+}
 
 fn openingFace(at: vec4f, face: vec4f) -> vec3f {
   return at.xyz + vec3f(face.x, 0.0, face.y) * face.w;
@@ -160,7 +166,10 @@ fn shineVertex(@builtin(vertex_index) vertex: u32, row: WindowRow) -> ShineOut {
   let nearer = facing * min(${f(shines.reach)}, 0.8 * away);
   let passes = exp(-${f(W.throughHaze.share)} * hazeBefore(middle)) * (1.0 - smoothstep(${f(W.seen * 0.8)}, ${f(W.seen)}, away)) * select(1.0, 0.0, cutAway(world));
   let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + nearer + right * corner.x + over * corner.y, 1.0), passes > 0.01);
-  return ShineOut(clip, row.at, row.face, row.room.yz, passes, select(1.0, mix(${f(W.ofHotels.near)}, ${f(W.ofHotels.afar)}, smoothstep(${W.ofHotels.from.map(f).join(', ')}, away)), row.room.w > 0.5));
+  let isHotel = row.room.w > 0.5;
+  let burns = select(1.0, mix(${f(W.ofHotels.near)}, ${f(W.ofHotels.afar)}, smoothstep(${W.ofHotels.from.map(f).join(', ')}, away)), isHotel);
+  let outside = dot((rootsLocal(frame.camera.xyz) - middle).xz, row.face.xy);
+  return ShineOut(clip, row.at, row.face, row.room.yz, passes, burns, veilBefore(isHotel, away, outside));
 }
 
 fn fadesOut(square: f32) -> f32 {
@@ -234,7 +243,7 @@ fn shineFragment(in: ShineOut) -> @location(0) vec4f {
         let p = eye + toward * (begins + stride * (f32(nth) + starts));
         gathered += paneToward(room, p, ${f(haze.evenly)}).w * ${f(haze.pane)} + lanternToward(room, p).w * ${f(haze.beam)};
       }
-      light += vec3f(gathered * stride * mix(${f(haze.clearNear.share)}, 1.0, smoothstep(${haze.clearNear.within.map(f).join(', ')}, length(eye))));
+      light += vec3f(gathered * stride * in.veil);
     }
   }
   return vec4f(light * burns * in.passes, 0.0);

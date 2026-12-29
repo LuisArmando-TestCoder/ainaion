@@ -57,6 +57,7 @@ import { createCrystalDrawer } from './crystal-drawer.ts';
 import { crystalWgsl } from './shaders/crystal.wgsl.ts';
 import { CRYSTALS_UNDER_ROOTS } from './shaders/crystal-places.wgsl.ts';
 import { createFarGardenDrawer } from './far-garden-drawer.ts';
+import { createLightFlowerDrawer } from './light-flower-drawer.ts';
 import { createLightTreeDrawer } from './light-tree-drawer.ts';
 import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
 import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
@@ -163,6 +164,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const stream = createStreamDrawer(device, ownLayout, repeating, space);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const crystals = createCrystalDrawer(device, { label: 'root crystals', code: crystalWgsl(CRYSTALS_UNDER_ROOTS), layout: ownLayout, worldOf: space.worldOf });
+  const lightFlowers = createLightFlowerDrawer(device, beyond.seed, ownLayout, sodLayout, space);
   const lightTree = createLightTreeDrawer(device, ownLayout, space);
   const chord = createChordDrawer(device, ownLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
@@ -254,11 +256,12 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       crystals.forget(scene);
     },
     drawCrystals: (encoder, scene, region) => crystals.drawLarge(encoder, scene, region, own),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, lightTree: tree, crystals: grownCrystals, sparks }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, lightTree: tree, crystals: grownCrystals, sparks, lightFlowers: trails }) => {
       crystals.fill(grownCrystals);
       stream.fill(waters);
       farGarden.fill(garden, sparks);
       lightTree.fill(tree);
+      lightFlowers.fill(trails);
       const signed = new Int8Array(vertices);
       const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
       const signedAt = (corner: number, byte: number): number => signed[corner * ROOT_VERTEX_BYTES + byte]! / 127;
@@ -370,6 +373,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setBindGroup(1, shown.sods);
       const plots = shown.meadow.plots().map((plot) => ({ ...plot, metres: metresTo(plot) })).filter(({ centre, radius, metres }) => metres < FLOWERS_GONE && sphereTouches(planes, space.worldOf(centre), radius + ROOT_FLOWERS.standsUnder));
       triangles += flowers.draw(pass, plots);
+      triangles += lightFlowers.draw(pass, eye, planes);
       for (const { centre, radius, first, count } of shown.runs) {
         if (distanceBetween(centre, eye) > ROOTS_SEEN.writing || !sphereTouches(planes, space.worldOf(centre), radius)) continue;
         pass.setPipeline(writing.now);
