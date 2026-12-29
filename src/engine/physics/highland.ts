@@ -11,6 +11,7 @@ import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Solid } from '../world/voxel-volume.ts';
 import type { Caverns, Underground } from './caverns.ts';
+import { solidIn } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
@@ -133,6 +134,14 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     return blocked < 0 ? 1 : blocked / steps;
   };
 
+  const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
+    const [x, y, z] = space.localOf(point);
+    if (trunks.holds([x, y, z]) || bridges.holds(point)) return true;
+    if (space.chord.isAir(point)) return false;
+    if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
+    return ground?.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top) ?? false;
+  };
+
   const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;
   const filmOver = (standing: Vec3): number => {
     const [x, y, z] = space.localOf(standing);
@@ -168,6 +177,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     isInside: () => isInside,
     withRoots: (land, standing) => {
       const isHere = (): boolean => (standing ? space.holds(standing()) : isInside);
+      const isSolidOutside = solidIn({ under: (direction) => ({ radius: landUnder(direction, land.under(direction).radius) }) });
       return {
         ...land,
         get sea() {
@@ -180,6 +190,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
           return isHere() && space.chord.isAir(add(position, normalize(position))) && along > CHORD.begins ? { share: space.chord.slickAt(along), swiftest: space.chord.swiftestAt(along) } : land.slickAt?.(position);
         },
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
+        isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         kindAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? 'rock' : 'grass';
           const bare = land.under(direction).radius;

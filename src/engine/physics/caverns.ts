@@ -10,6 +10,7 @@ import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/g
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Halls } from '../life/monster.ts';
+import { solidIn } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { VOLUNA_MASS } from '../world/planets/voluna.ts';
@@ -90,6 +91,12 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     return pool ? CAVE_SPACE.radius + pool.at[1] : -Infinity;
   };
 
+  const isRockIn = ([x, y, z]: Spot): boolean => {
+    if (inRooms(x, z)) return !isAir(x, y, z) || isBookAt(x, z);
+    const column = shape.column(x, z);
+    return column === undefined || shape.rock(column, y) > 0;
+  };
+
   const isAir = (x: number, y: number, z: number): boolean => {
     const room = inRooms(x, z);
     if (room) return y > plan.gallery[1] && y < plan.gallery[1] + ceilingOver(room[2]) && galleryClearance(gallery, room[0], room[2]) > 0;
@@ -126,6 +133,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     falling: (sinceStep) => (isBeneath ? drips?.falling(sinceStep) : undefined),
     withCaves: (land, standing) => {
       const isUnder = (): boolean => (standing ? space.holds(standing()) : isBeneath);
+      const isSolidOnLand = solidIn(land);
       const levelNow = (): number => (standing ? levelOver(space.localOf(standing())) : waterLevel);
       return {
         ...land,
@@ -135,6 +143,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         under: (direction) => (isUnder() ? { radius: beneath(direction) } : land.under(direction)),
         pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
+        isSolid: (point) => (isUnder() ? isRockIn(space.localOf(point)) : isSolidOnLand(point)),
         kindAt: (direction) => (isUnder() ? 'rock' : (land.kindAt?.(direction) ?? 'rock')),
       };
     },

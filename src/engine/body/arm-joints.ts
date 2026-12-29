@@ -181,8 +181,8 @@ export function reachedArm({ bar, ...search }: ArmReach): ArmTurns {
   });
 }
 
-export function laidArm({ lie, ...search }: ArmSearch & { readonly lie: HandLie }): ArmTurns {
-  const { place, line } = REACHING_ARM.cares;
+export function laidArm({ lie, line = REACHING_ARM.cares.line, ...search }: ArmSearch & { readonly lie: HandLie; readonly line?: number }): ArmTurns {
+  const { place } = REACHING_ARM.cares;
   return searchedArm(search, ({ wrist, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line)]);
 }
 

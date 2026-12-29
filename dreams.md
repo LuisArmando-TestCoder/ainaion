@@ -44,6 +44,20 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A landing meant for open ground was used beside a cliff.** A roll started into the wall, and a crouch had one foot on a ledge. The choice now asks what the ground is like first (`src/engine/physics/landing-ground.ts`). Check: `tests/against-walls.test.ts`.
 - **Only the new tests were run at first, and older ones held four real faults.** A change to how he comes down also changes every jump. After a change to `walker.ts`, `ragdoll.ts` or `posture.ts` run `against-walls`, `hanging`, `limb-jumps`, `parkour`, `joint-speeds` and `leaping` before anything else. No check yet.
 
+## Bodies and touch
+
+- **The hand went to the wall on the wrong side.** `rightOf(walker)` and the right of the body point opposite ways. For limbs ask `standingFrame(position, forward).right`. Check: `both hands meet a wall` and `only the hand next to it goes out` in `tests/touching.test.ts`.
+- **A hand on a wall never got there, and leapt half a metre when a jump ended at the wall.** The simulation took the hands it had just moved for the hands it started from, so the touch saw its own hand as busy. Keep the body as it was before a layer (`untouched`) and feed that back, never the layer's own result. Check: `tests/against-walls.test.ts` and `tests/touching.test.ts`.
+- **A hand leapt half a metre when he caught a ledge, and one dipped into the ground when he slid.** What limits the speed of the body still remembered the arms from before the touch, and the touch let go too slowly for a sudden move. Whoever starts from the shown body hands that same body to the limiter, and a touch that is cut short lets go at once (`breaksOff`). Check: `tests/hanging.test.ts` and `tests/parkour.test.ts`.
+- **A hand that had arrived never let go.** The spring was clamped at its goal without asking which goal. Clamp only toward the goal that is wanted. Check: `come home when he stops pushing` in `tests/touching.test.ts`.
+- **The arm whipped round when the elbow was all but straight, and jerked when its goal jumped.** Keep a little bend, and let an arm that follows something through `swungToward`, which limits its pace and the change of its pace. Check: `no arm is whipped around` in `tests/touching.test.ts`.
+- **A flicker was counted that nobody could see.** The hinge angle of an arm that is turned far round changes its sign. Measure what is drawn. Check: `tests/support/arm-turns.ts` does so for every touch test.
+- **On flat test walls all was well, in the real caves hands hung in the air.** The walls there slant and hang over. Test on the real land too, not only on shapes made for the test. Check: `tests/touching-in-caves.test.ts`.
+- **Leaning in from the hips made the knees tremble.** Moving the hips solves both legs again. Lean from the waist when the feet stand still. Check: `tests/against-walls.test.ts`.
+- **Feeling for walls cost 200 questions to the ground in every step of open land.** Ask one cheap question first, whether anything is near (`src/engine/physics/nearness.ts`). Check: `tests/perf-budget.test.ts`.
+- **The camera leapt by up to 35 cm beside a rough wall.** Its distance from the wall was taken off only once the wall was touched, all at once. Look past the place by that distance (`keepingOff`). Check: `the camera never leaps` in `tests/yielding.test.ts`. In the caves the view can still be cut short by up to 33 cm in one frame when a corner comes between; that was so before and has no check yet.
+- **A run of the whole suite told nothing.** Files were changed while it ran, so half of it tested other code. Run the suite on a copy of its own (`git worktree add`), and go on working in yours.
+
 ## Sound and story
 
 - **Wind was heard at the bottom of the great cave.** The sound asked for the air of the land overhead. Ask at the being's own height, not only at its place on the map. Check: `tests/great-cave.test.ts`.

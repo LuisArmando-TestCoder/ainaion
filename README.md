@@ -227,6 +227,14 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `npm run shot:book -- <folder> carried,opened,turned` plays it all with a real keyboard and takes pictures. It fails if the book is not where the keys should have brought it.
 - Tests: `tests/book-carrying` measures the fingers against the edge of the page, the joints against what a person can do, and the book against the body.
 
+## Hands on walls
+
+- `physics/touching.ts` is the one owner of every hand on a surface. Sources only wish: `physics/fending.ts` puts hands out before he strikes a wall, `physics/brushing.ts` strokes a wall he walks along. A new way to touch is a new source and a line in `PURPOSES`, whose order says who goes first.
+- `physics/surface.ts` feels for surfaces in any direction, so the same wishes serve a body that floats. A ground with storeys says what is solid through `Ground.isSolid`. `physics/nearness.ts` asks first whether anything is near, so open land costs next to nothing.
+- `body/finger-rest.ts` folds each finger until its flesh meets the stone. `swungToward` in `anim/holding.ts` limits how fast an arm turns and how fast that may change.
+- `physics/yielding.ts` turns and bends the body through tight places, and keeps the line he walks on at `CLEAR_WAY.radius` from a wall, where the lens of the camera has room. `camera/occluder.ts` keeps the camera off a wall without a jump.
+- Tests: `tests/touching`, `tests/touching-in-caves`, `tests/yielding`, `tests/surface` and `tests/against-walls`. `npm run shot:walls -- <folder>` takes pictures at the walls of the caves.
+
 ## Gravity
 
 There is one law of gravity, in `src/engine/gravity/pull.ts`, for every planet and for space. A body is a `Mass`: a place, a radius and kilograms.

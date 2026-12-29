@@ -1,0 +1,78 @@
+/** @central A hand that strokes the wall he walks along. When a wall comes within an easy reach beside him the hand on that side goes out to it and glides over it, a little ahead of the shoulder, now somewhat higher and now lower; how it clings and trails is the friction's doing, in touching.ts. It is an idle pleasure: nobody does it at a run, a wall he would have to stretch for is let be, and once he has stood still for a while the hand comes home. What starts it is always narrower than what keeps it, so a hand never hesitates between the two. */
+import { standingFrame } from '../anim/dodging.ts';
+import { LIMB, SIDES, sideSign, type Side } from '../body/anatomy.ts';
+import { add, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { gradientNoise3 } from '../world/noise.ts';
+import type { Feeling, TouchWish, TouchSource } from './touching.ts';
+
+export const BRUSHING = {
+  high: 1.16,
+  wanders: { metres: 0.09, everyMetres: 1.6 },
+  reach: { starts: 0.58, keeps: 0.68 },
+  arm: 0.36,
+  ahead: { least: 0.1, most: 0.26 },
+  pace: { starts: 0.2, keeps: 2.1, startsBelow: 1.7 },
+  beside: { starts: 0.55, keeps: 0.75 },
+  overhang: 0.75,
+  linger: 2.5,
+  wavers: 0.12,
+  fingers: { ahead: 0.8, up: 0.75 },
+  press: 0.05,
+} as const;
+
+interface Stroke {
+  readonly gap: number;
+  readonly still: number;
+  readonly lost: number;
+  readonly wish: TouchWish;
+}
+
+type Strokes = Readonly<Record<Side, Stroke | null>>;
+
+const NONE: Strokes = { L: null, R: null };
+
+function aheadFor(gap: number): number {
+  const aside = Math.max(0, gap - LIMB.shoulderHalfWidth);
+  return Math.max(BRUSHING.ahead.least, Math.min(BRUSHING.ahead.most, Math.sqrt(Math.max(0, BRUSHING.arm ** 2 - aside ** 2))));
+}
+
+function heightAt(place: Vec3): number {
+  const { metres, everyMetres } = BRUSHING.wanders;
+  return BRUSHING.high + metres * gradientNoise3(place[0] / everyMetres, place[1] / everyMetres, place[2] / everyMetres, 1);
+}
+
+function strokeNext({ walker, feel, isFree, seconds }: Feeling, side: Side, before: Stroke | null): Stroke | null {
+  const { reach, pace, beside, overhang, linger, wavers, fingers, press } = BRUSHING;
+  const limb = `hand${side}` as const;
+  const speed = Math.abs(walker.speed);
+  const still = speed < pace.starts ? (before?.still ?? linger) + seconds : 0;
+  if (!isFree(limb) || still > linger || speed > (before ? pace.keeps : pace.startsBelow)) return null;
+  const { up, right } = standingFrame(walker.position, walker.forward);
+  const outward = scale(right, sideSign(side));
+  const from = add(walker.position, add(scale(up, heightAt(walker.position)), scale(walker.forward, aheadFor(before?.gap ?? reach.starts))));
+  const met = feel(from, outward, before ? reach.keeps : reach.starts);
+  const isWall = met !== null && Math.abs(dot(met.normal, walker.forward)) < (before ? beside.keeps : beside.starts) && Math.abs(dot(met.normal, up)) < overhang;
+  if (!isWall) return before && before.lost < wavers ? { ...before, still, lost: before.lost + seconds } : null;
+  const wish: TouchWish = { limb, at: met.at, normal: met.normal, press, purpose: 'brush', fingers: normalize(add(scale(walker.forward, fingers.ahead), scale(up, fingers.up))) };
+  return { gap: met.gap, still, lost: 0, wish };
+}
+
+export function createBrushing(): TouchSource {
+  let strokes = NONE;
+  return {
+    wishes: (feeling) => {
+      strokes = Object.fromEntries(SIDES.map((side) => [side, strokeNext(feeling, side, strokes[side])])) as unknown as Strokes;
+      return SIDES.flatMap((side) => strokes[side]?.wish ?? []);
+    },
+    carry: () => {
+      strokes = NONE;
+    },
+    keep: () => {
+      const kept = strokes;
+      return () => {
+        strokes = kept;
+      };
+    },
+  };
+}
+

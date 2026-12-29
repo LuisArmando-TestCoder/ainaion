@@ -1,4 +1,4 @@
-/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. */
+/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near and comes back only slowly, so a rough wall that he walks along does not shake it, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. */
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { elevationOf, levelOf, topOver } from './pitch.ts';
@@ -63,6 +63,7 @@ export function createCameraRig(): CameraRig {
   let focus: Vec3 | undefined;
   let distance: number | undefined;
   let lift = 0;
+  let beside = 1;
   let snapNext = true;
 
   return {
@@ -81,7 +82,9 @@ export function createCameraRig(): CameraRig {
       const follow = snapNext ? 1 : 1 - Math.exp(-profile.focusRate * seconds);
       focus = focus ? add(goal, atMost(scale(sub(focus, goal), 1 - follow), FARTHEST_LAG)) : goal;
       const chest = add(input.anchor, scale(up, profile.targetHeight));
-      const target = mix(chest, focus, occluder(chest, focus));
+      const room = occluder(chest, focus);
+      beside = snapNext ? room : Math.min(room, beside + (room - beside) * (1 - Math.exp(-RECOVER_RATE * seconds)));
+      const target = mix(chest, focus, beside);
 
       const level = levelOf(input.pitchOffset, profile);
       const steepest = Math.max(level, STEEP_PITCH);
@@ -137,7 +140,7 @@ export function createCameraRig(): CameraRig {
       const [shakeX, shakeY] = shake.update(seconds);
       const still = add(target, scale(offset, distance));
       const shaken = add(add(still, scale(across, shakeX)), scale(up, shakeY));
-      const eye = occluder(still, shaken) === 1 ? shaken : still;
+      const eye = mix(still, shaken, occluder(still, shaken));
       return { eye, target, up: Math.abs(pitch) <= STEEP_PITCH ? up : topOver(pitch, back, up), fieldOfView: profile.fieldOfView };
     },
   };

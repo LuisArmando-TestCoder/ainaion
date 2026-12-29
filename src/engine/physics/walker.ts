@@ -25,6 +25,7 @@ export interface Ground {
   readonly kindAt?: (direction: Vec3) => GroundKind;
   readonly shelter?: Shelter;
   readonly slickAt?: (position: Vec3) => Slick | undefined;
+  readonly isSolid?: (point: Vec3) => boolean;
 }
 
 export interface WalkerState {

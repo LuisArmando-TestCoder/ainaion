@@ -1,0 +1,65 @@
+/** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. */
+import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { Ground } from './walker.ts';
+
+export const FEELING = { step: 0.1, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3 } as const;
+
+export interface SurfacePoint {
+  readonly at: Vec3;
+  readonly normal: Vec3;
+  readonly gap: number;
+}
+
+export type Solid = (point: Vec3) => boolean;
+export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | null;
+
+export const solidIn = (ground: Pick<Ground, 'under' | 'isSolid'>): Solid => ground.isSolid ?? ((point) => length(point) < ground.under(normalize(point)).radius);
+
+export function gapToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
+  if (isSolid(from)) return null;
+  const steps = Math.max(1, Math.ceil(reach / FEELING.step));
+  const stride = reach / steps;
+  for (let step = 1; step <= steps; step++) {
+    if (!isSolid(add(from, scale(toward, step * stride)))) continue;
+    let [open, shut] = [(step - 1) * stride, step * stride];
+    for (let halving = 0; halving < FEELING.halvings; halving++) {
+      const middle = (open + shut) / 2;
+      if (isSolid(add(from, scale(toward, middle)))) shut = middle;
+      else open = middle;
+    }
+    return open;
+  }
+  return null;
+}
+
+function slopeAcross(before: number | null, middle: number, after: number | null): number {
+  if (before !== null && after !== null) return (after - before) / (2 * FEELING.palm);
+  if (after !== null) return (after - middle) / FEELING.palm;
+  return before === null ? 0 : (middle - before) / FEELING.palm;
+}
+
+export function createFeel(isSolid: Solid): Feel {
+  return (from, toward, reach) => {
+    const middle = gapToward(isSolid, from, toward, reach);
+    if (middle === null) return null;
+    const across = anyPerpendicular(toward);
+    const along = cross(toward, across);
+    const close = Math.max(0, middle - FEELING.uneven);
+    const beside = (axis: Vec3, by: number): number | null => {
+      const gap = gapToward(isSolid, add(add(from, scale(axis, by)), scale(toward, close)), toward, 2 * FEELING.uneven);
+      return gap === null ? null : close + gap;
+    };
+    const { palm, fewest } = FEELING;
+    const [left, right, below, above] = [beside(across, -palm), beside(across, palm), beside(along, -palm), beside(along, palm)] as const;
+    const met = [left, right, below, above].filter((gap) => gap !== null);
+    if (met.length < fewest) return null;
+    const tangents = [add(across, scale(toward, slopeAcross(left, middle, right))), add(along, scale(toward, slopeAcross(below, middle, above)))] as const;
+    const facing = normalize(cross(tangents[0], tangents[1]));
+    const gap = [middle, ...met].reduce((sum, each) => sum + each, 0) / (met.length + 1);
+    return { at: add(from, scale(toward, gap)), normal: dot(facing, toward) > 0 ? scale(facing, -1) : facing, gap };
+  };
+}
+
+export const alongSurface = (v: Vec3, normal: Vec3): Vec3 => tangentPart(v, normal);
+
+export const metresOver = (point: Vec3, { at, normal }: Pick<SurfacePoint, 'at' | 'normal'>): number => dot(sub(point, at), normal);

@@ -8,6 +8,7 @@ export * from './effort.ts';
 export * from './female-rig.ts';
 export * from './figure-mesh.ts';
 export * from './figure-rig.ts';
+export * from './finger-rest.ts';
 export * from './fitted-body.ts';
 export * from './frames.ts';
 export * from './grip.ts';

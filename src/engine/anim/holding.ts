@@ -1,6 +1,6 @@
-/** @central Arms that leave whatever they were doing to hold something. The rest of the body keeps its own pose, so the being can walk, run or jump with a staff in its hand. An arm is moved by its joints, never by its points: from hanging free to holding, and from one hold to the next, each joint turns from its one angle to its other, so everything on the way is a pose an arm can take. `share` says how far the arm has come: at 0 it is untouched, at 1 it is where the hold puts it. */
+/** @central Arms that leave whatever they were doing to hold something. The rest of the body keeps its own pose, so the being can walk, run or jump with a staff in its hand. An arm is moved by its joints, never by its points: from hanging free to holding, and from one hold to the next, each joint turns from its one angle to its other, so everything on the way is a pose an arm can take. `share` says how far the arm has come: at 0 it is untouched, at 1 it is where the hold puts it. `swungToward` is for an arm that follows something that moves: it can neither turn nor change its pace faster than its limits, so it slows down before it arrives and never jerks. */
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
-import { ARM_TURNS, armTurns, mixedTurns, placedArm, reachedArm, withArm, type ArmTurns, type PlacedArm } from '../body/arm-joints.ts';
+import { ARM_TURNS, armTurns, mixedTurns, placedArm, reachedArm, withArm, withinRange, type ArmTurns, type PlacedArm } from '../body/arm-joints.ts';
 import { frameOf } from '../body/frames.ts';
 import type { BarToHold } from '../body/grip.ts';
 import { blendedShape, HAND_SHAPES, type HandShape } from '../body/hands.ts';
@@ -14,6 +14,7 @@ export interface ArmHold {
   readonly share: number;
   readonly shape: HandShape;
   readonly opens: number;
+  readonly from?: ArmTurns;
 }
 
 export type ArmHolds = Readonly<Record<Side, ArmHold | null>>;
@@ -30,9 +31,34 @@ export function turnsHolding(pose: BodyPose, side: Side, bar: BarToHold, easy: A
   return reachedArm({ chest: frameOf(pose, 'chest'), shoulder: pose[`shoulder${side}`], side, bar, easy, ...(from && { from }) });
 }
 
-export function turnedToward(from: ArmTurns, to: ArmTurns, seconds: number): ArmTurns {
+export function turnedToward(from: ArmTurns, to: ArmTurns, seconds: number, quickest: number = HOLDING.quickest): ArmTurns {
   const furthest = Math.max(...ARM_TURNS.map((turn) => Math.abs(to[turn] - from[turn])));
-  return furthest <= HOLDING.quickest * seconds ? to : mixedTurns(from, to, (HOLDING.quickest * seconds) / furthest);
+  return furthest <= quickest * seconds ? to : mixedTurns(from, to, (quickest * seconds) / furthest);
+}
+
+export interface SwingingArm {
+  readonly turns: ArmTurns;
+  readonly pace: ArmTurns;
+}
+
+export interface SwingLimits {
+  readonly quickest: number;
+  readonly quickening: number;
+}
+
+const perTurn = (of: (turn: (typeof ARM_TURNS)[number]) => number): ArmTurns => Object.fromEntries(ARM_TURNS.map((turn) => [turn, of(turn)])) as unknown as ArmTurns;
+const mostTurn = (turns: ArmTurns): number => Math.max(...ARM_TURNS.map((turn) => Math.abs(turns[turn])));
+
+export const armAtRest = (turns: ArmTurns): SwingingArm => ({ turns, pace: perTurn(() => 0) });
+
+export function swungToward({ turns, pace }: SwingingArm, to: ArmTurns, seconds: number, { quickest, quickening }: SwingLimits): SwingingArm {
+  const left = perTurn((turn) => to[turn] - turns[turn]);
+  const far = mostTurn(left);
+  const capped = far === 0 ? 0 : Math.min(1 / seconds, quickest / far, Math.sqrt((2 * quickening) / far));
+  const change = perTurn((turn) => left[turn] * capped - pace[turn]);
+  const allowed = Math.min(1, (quickening * seconds) / Math.max(mostTurn(change), Number.MIN_VALUE));
+  const next = withinRange(perTurn((turn) => turns[turn] + (pace[turn] + change[turn] * allowed) * seconds));
+  return { pace: perTurn((turn) => (next[turn] - turns[turn]) / seconds), turns: next };
 }
 
 export function onTheWay(from: ArmTurns, over: ArmTurns, to: ArmTurns, share: number): ArmTurns {
@@ -43,8 +69,8 @@ export function withArmsHolding(body: Reached, holds: ArmHolds): Reached {
   return SIDES.reduce<Reached>((held, side) => {
     const hold = holds[side];
     if (!hold || hold.share <= 0) return held;
-    const { turns, share, shape, opens } = hold;
-    const arm = armOf(held.pose, side, share < 1 ? mixedTurns(turnsOf(body, side), turns, share) : turns);
+    const { turns, share, shape, opens, from: free = turnsOf(body, side) } = hold;
+    const arm = armOf(held.pose, side, share < 1 ? mixedTurns(free, turns, share) : turns);
     const [from, to] = HOLDING.closes;
     const closed = clamp01((share - from) / (to - from)) * (1 - opens);
     const reaching = blendedShape(body.hands[side].shape, HAND_SHAPES.open, clamp01(share / from));

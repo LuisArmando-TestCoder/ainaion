@@ -26,6 +26,7 @@
     "verify:ship": "node scripts/verify-ship.mjs",
     "verify:pictures": "node scripts/verify-pictures.mjs",
     "pictures": "node scripts/show-pictures.mjs",
+    "shot:walls": "node scripts/shoot-walls.mjs",
     "shot:menu": "node scripts/shoot-menu.mjs",
     "profile:loading": "node scripts/profile-loading.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
