@@ -74,6 +74,7 @@ export interface WalkerIntent {
   readonly aim?: number;
   readonly headwind?: number;
   readonly oars?: OarCommands;
+  readonly climbs?: number;
   readonly flyer?: FlyerAsk;
   readonly faller?: FallAsk;
   readonly climber?: ClimbAsk;

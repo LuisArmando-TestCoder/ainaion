@@ -363,10 +363,10 @@ test('the oar on the left of the picture answers the left keys, and a turning ca
 
 test('the help shows beside a boat and fades once the rowing is under way', () => {
   const hint = createBoatHint();
-  assert.equal(hint.step(false, false, STEP), 'none');
-  assert.equal(hint.step(false, true, STEP), 'board');
-  assert.equal(hint.step(true, false, STEP), 'row');
-  assert.equal(hint.step(true, false, 60), 'none');
+  assert.equal(hint.step({ isAboard: false, isInReach: false }, STEP), 'none');
+  assert.equal(hint.step({ isAboard: false, isInReach: true }, STEP), 'board');
+  assert.equal(hint.step({ isAboard: true, isInReach: false }, STEP), 'row');
+  assert.equal(hint.step({ isAboard: true, isInReach: false }, 60), 'none');
 });
 
 test('in first person the eyes go with the rower and face the stern', () => {

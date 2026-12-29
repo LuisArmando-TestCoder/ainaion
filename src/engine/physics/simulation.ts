@@ -149,6 +149,7 @@ export interface Simulation {
   readonly isAboard: () => boolean;
   readonly isBoarding: () => boolean;
   readonly stepAboard: () => boolean;
+  readonly sailing: Pick<Boating, 'isAloft' | 'mayRise'>;
   readonly gliding: Pick<Gliding, 'stage' | 'isFlying' | 'carried' | 'flight' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly stumbling: Pick<Stumbling, 'share' | 'isStaggering'>;
   readonly falling: Pick<Falling, 'isFalling' | 'now' | 'flow'>;
@@ -169,6 +170,7 @@ export interface Simulation {
   readonly turnStaff: () => boolean;
 }
 
+const NO_SAILING: Simulation['sailing'] = { isAloft: () => false, mayRise: () => false };
 const QUIETEST_STEP = 0.4;
 const POSE_PACE_CHANGE = 22;
 const HERD_SEED = 1;
@@ -569,15 +571,16 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return { ...touched, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carrying.pose, footing, elapsed) };
   };
 
-  const row = (boat: Boating, { oars = NO_ROWING }: WalkerIntent, seconds: number): Moved => {
-    const ride = boat.ride(walker, oars, wind.at(walker.position), elapsed, seconds);
+  const row = (boat: Boating, { oars = NO_ROWING, climbs = 0 }: WalkerIntent, seconds: number): Moved => {
+    attend(walker);
+    const ride = boat.ride(walker, oars, wind.at(walker.position), elapsed, seconds, climbs);
     walker = ride.walker;
     posedSpeed = walker.speed;
     shield = UNSHIELDED;
     headTurn = idleMotion(elapsed + seconds).headYaw;
     impacts = [];
     sinceWake += Math.abs(walker.speed) * seconds;
-    if (sinceWake > WAKE.everyMetres && Math.abs(walker.speed) > WAKE.from) {
+    if (!ride.isAloft && sinceWake > WAKE.everyMetres && Math.abs(walker.speed) > WAKE.from) {
       sinceWake = 0;
       const bow = normalize(add(walker.position, scale(walker.forward, Math.sign(walker.speed) * 1.5)));
       ripples.addFromHull('push', scale(bow, ride.radius), elapsed, Math.min(1.3, (Math.abs(walker.speed) / WAKE.full) ** 2));
@@ -585,7 +588,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     sinceSwell += seconds;
     swayed = Math.max(swayed, ride.sway + Math.abs(walker.speed) * WAKE.surgeSways);
     if (sinceSwell > WAKE.everySeconds) {
-      if (swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, ride.radius), elapsed, Math.min(1, swayed / WAKE.swayFull));
+      if (!ride.isAloft && swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, ride.radius), elapsed, Math.min(1, swayed / WAKE.swayFull));
       [sinceSwell, swayed] = [0, 0];
     }
     const dips = ride.dips.filter(({ at }) => waterDepthOver(at, waters) > 0);
@@ -872,6 +875,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     gliding,
     falling,
     stumbling,
+    sailing: boating ?? NO_SAILING,
     nearGlider: () => gliding.inReach(walker.position) && boating?.isAboard() !== true,
     climbing,
     nearHold: () => (mayTakeHold() ? climbing.inReach() : null),
@@ -893,7 +897,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       return true;
     },
     turnWings: () => {
-      if (boating?.isAboard() || climbing.isClimbing() || seating.isSeated()) return false;
+      if (boating?.isAboard()) return boating.turnAloft();
+      if (climbing.isClimbing() || seating.isSeated()) return false;
       if (falling.isFalling() && gliding.isStowed()) {
         opensOnceUpright = gliding.stage() === 'back';
         return opensOnceUpright;

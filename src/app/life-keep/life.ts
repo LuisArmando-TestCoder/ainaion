@@ -76,7 +76,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   pages: listOf(isText),
   giants: shapeOf<GiantsRecord>({ travelled: isNumber, little: oneOf('elsewhere', 'friend', 'home'), parent: orNull(isPlace) }),
   sanctuaries: listOf(shapeOf<Waking>({ risen: isNumber, pour: isNumber, wet: isNumber, isAwake: isBoolean, age: isNumber, isArmed: isBoolean })),
-  boats: shapeOf<BoatsRecord>({ moved: listOf(shapeOf<BoatsRecord['moved'][number]>({ index: isPlace, up: isDirection, bow: isDirection })), aboard: orNull(isPlace) }),
+  boats: shapeOf<BoatsRecord>({ moved: listOf(shapeOf<BoatsRecord['moved'][number]>({ index: isPlace, up: isDirection, bow: isDirection, radius: orAbsent(isNumber), isAloft: orAbsent(isBoolean) })), aboard: orNull(isPlace) }),
   boards: listOf(shapeOf<FallenBoard>({ index: isPlace, at: isDirection, turn: isQuaternion })),
   dug: listOf(shapeOf<DugBrick>({ at: isVec3, cells: isText })),
   ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany }),

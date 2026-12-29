@@ -2,6 +2,7 @@
 export * from './awakening.ts';
 export * from './balancing.ts';
 export { GAZE } from './gazing.ts';
+export * from './air-sailing.ts';
 export * from './boating.ts';
 export * from './body-lean.ts';
 export * from './cave-drips.ts';
@@ -49,6 +50,7 @@ export * from './posture.ts';
 export * from './ragdoll.ts';
 export * from './fall-waves.ts';
 export * from './ripples.ts';
+export * from './ridge-lift.ts';
 export * from './rowboat.ts';
 export * from './sand-feed.ts';
 export * from './seating.ts';

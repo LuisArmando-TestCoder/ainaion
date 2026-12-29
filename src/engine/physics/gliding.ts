@@ -16,6 +16,7 @@ import { inTheWorld } from './boating.ts';
 import { guidedShare, launched, readingOf, stepFlight, wingAxes, type FlightReading, type FlightState, type FlyerAsk } from './glider-flight.ts';
 import { placedPoint, type Placed } from './rowboat.ts';
 import { isDown } from './landing.ts';
+import { ridgeLift } from './ridge-lift.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
 const DEGREE = Math.PI / 180;
@@ -70,7 +71,6 @@ export const GLIDING = {
   followsDown: 3,
   walls: 0.9,
   touchesWater: 0.75,
-  ridge: { across: 7, fades: 26, most: 3.2 },
   restsUnder: 0.7,
   restsFor: 0.35,
   staffShades: 0.45,
@@ -243,15 +243,6 @@ export function heldGliding(state: FlightState, prone: number, sway: number, spr
   const middle = scale(add(grips.L.at, grips.R.at), 0.5);
   const shift = scale(sub(middle, [0, GLIDER.bar.at[1], GLIDER.bar.at[2]]), 0.6);
   return inTheWorld(reachedPose(glidingStance({ prone, sway, shift, grips })), frame);
-}
-
-function ridgeLift(at: Vec3, wind: Vec3, feetAbove: number, land: Ground): number {
-  const speed = length(wind);
-  if (speed < 0.5) return 0;
-  const { across, fades, most } = GLIDING.ridge;
-  const along = scale(wind, across / speed);
-  const rises = (land.under(normalize(add(at, along))).radius - land.under(normalize(sub(at, along))).radius) / (2 * across);
-  return Math.min(most, Math.max(0, rises) * speed * Math.exp(-Math.max(0, feetAbove) / fades));
 }
 
 export function createGliding(waits: LastCanyon | null): Gliding {

@@ -1,4 +1,4 @@
-/** @central Between the controls and the oars. The left hand on the keys works the oar on the left of the picture and the right hand the one on the right, whichever way the camera looks; a side stays with its oar for as long as any oar is worked, so turning the camera in the middle of a stroke never swaps them. Shows the short help beside the boat, and lets the rower look around in first person. */
+/** @central Between the controls and the oars. The left hand on the keys works the oar on the left of the picture and the right hand the one on the right, whichever way the camera looks; a side stays with its oar for as long as any oar is worked, so turning the camera in the middle of a stroke never swaps them. In the air the hand that brakes on the water lifts the boat instead. Shows the short help beside the boat, and lets the rower look around in first person. */
 import { distanceBetween, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { type OarCommands, type WalkerState } from '../engine/physics/index.ts';
 import { POINT_OF_VIEW } from './point-of-view.ts';
@@ -12,9 +12,10 @@ export interface HandsCommand {
   readonly right: number;
   readonly hard: boolean;
   readonly hold: boolean;
+  readonly climbs: number;
 }
 
-export const HANDS_STILL: HandsCommand = { left: 0, right: 0, hard: false, hold: false };
+export const HANDS_STILL: HandsCommand = { left: 0, right: 0, hard: false, hold: false, climbs: 0 };
 
 const clampOne = (value: number): number => Math.max(-1, Math.min(1, value));
 
@@ -76,19 +77,34 @@ export function createRowersEyes(): RowersEyes {
   };
 }
 
-export type BoatHelp = 'none' | 'board' | 'row';
+export type BoatHelp = 'none' | 'board' | 'row' | 'rise' | 'sail';
+
+export interface BoatScene {
+  readonly isAboard: boolean;
+  readonly isInReach: boolean;
+  readonly isAloft?: boolean;
+  readonly mayRise?: boolean;
+}
 
 export interface BoatHint {
-  readonly step: (isAboard: boolean, isInReach: boolean, seconds: number) => BoatHelp;
+  readonly step: (scene: BoatScene, seconds: number) => BoatHelp;
+}
+
+function helpFor({ isAboard, isInReach, isAloft = false, mayRise = false }: BoatScene): BoatHelp {
+  if (!isAboard) return isInReach ? 'board' : 'none';
+  if (isAloft) return 'sail';
+  return mayRise ? 'rise' : 'row';
 }
 
 export function createBoatHint(): BoatHint {
-  let aboardFor = 0;
+  let last: BoatHelp = 'none';
+  let shownFor = 0;
   return {
-    step: (isAboard, isInReach, seconds) => {
-      aboardFor = isAboard ? aboardFor + seconds : 0;
-      if (isAboard) return aboardFor < ROWING_HELP.shownFor ? 'row' : 'none';
-      return isInReach ? 'board' : 'none';
+    step: (scene, seconds) => {
+      const help = helpFor(scene);
+      shownFor = help === last ? shownFor + seconds : seconds;
+      last = help;
+      return help === 'board' || shownFor < ROWING_HELP.shownFor ? help : 'none';
     },
   };
 }

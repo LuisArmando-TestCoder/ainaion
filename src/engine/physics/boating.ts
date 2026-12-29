@@ -1,4 +1,4 @@
-/** @central The being and the boats together: which boat is in reach, the climb in and out, the ride itself, and where every boat and oar stands for the picture. The rower sits facing the stern as in a real rowing boat, so in the pose the right hand holds the starboard oar. Every boat waits on a shore until somebody pushes it off or steps into it. From then on it floats: left alone it goes with the current and the wind, and rests again only on still water or where a shore holds it. */
+/** @central The being and the boats together: which boat is in reach, the climb in and out, the ride itself, and where every boat and oar stands for the picture. The rower sits facing the stern as in a real rowing boat, so in the pose the right hand holds the starboard oar. Every boat waits on a shore until somebody pushes it off or steps into it. After it has been rowed for a while it may leave the water and sail the air by the same oars, and whoever leaves it there leaves it to come down by itself. From then on it floats: left alone it goes with the current and the wind, and rests again only on still water or where a shore holds it. */
 import { boardingAt, BOARD_KEYS, eased, leadOf, paceOfPress } from '../anim/boarding.ts';
 import { reachedPose, type HeldBar, type Reached } from '../anim/reaching.ts';
 import { rowerLean, rowerStance, ROWER, type RowerReach } from '../anim/row.ts';
@@ -8,11 +8,12 @@ import type { HandsPose } from '../body/hands.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
 import { add, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { SAILING } from './air-sailing.ts';
 import type { KeptClear, Mooring } from '../world/moorings.ts';
 import { halfBeamAt, sheerAt, OAR, ROWBOAT } from '../world/rowboat.ts';
 import { type FloatWorld, stillWorld } from './floating.ts';
 import { LEFT_ALONE, OAR_AT_REST, wetShare, type OarCommand } from './oar.ts';
-import { acrossSign, BOAT_SIDES, HULL, bladeAt, bobAt, hullPlaced, isStill, beachedBoat, NO_LOAD, SEA_AFLOAT, type Load, placedInside, oarPlaced, overHull, placedPoint, placedWithin, PORT, portOf, STARBOARD, stepBoat, surgeOf, swayOf, TILT, type BoatSide, type BoatState, type Dip, type Placed } from './rowboat.ts';
+import { acrossSign, airShare, isInFlight, mayLeaveWater, sentAloft, BOAT_SIDES, HULL, bladeAt, bobAt, hullPlaced, isStill, beachedBoat, mooredBoat, NO_LOAD, SEA_AFLOAT, type Load, placedInside, oarPlaced, overHull, placedPoint, placedWithin, PORT, portOf, STARBOARD, stepBoat, surgeOf, swayOf, TILT, type BoatSide, type BoatState, type Dip, type Placed } from './rowboat.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
 export const BOARDING = {
@@ -58,6 +59,7 @@ export interface Ride {
   readonly middle: Vec3;
   readonly radius: number;
   readonly sway: number;
+  readonly isAloft: boolean;
 }
 
 export interface HullCapsule {
@@ -74,7 +76,7 @@ export interface Berth {
 }
 
 export interface BoatsRecord {
-  readonly moved: readonly { readonly index: number; readonly up: Vec3; readonly bow: Vec3 }[];
+  readonly moved: readonly { readonly index: number; readonly up: Vec3; readonly bow: Vec3; readonly radius?: number; readonly isAloft?: boolean }[];
   readonly aboard: number | null;
 }
 
@@ -89,8 +91,11 @@ export interface Boating {
   readonly berth: (walker: WalkerState) => Berth | null;
   readonly board: (walker: WalkerState, elapsed: number) => boolean;
   readonly leave: () => boolean;
+  readonly isAloft: () => boolean;
+  readonly mayRise: () => boolean;
+  readonly turnAloft: () => boolean;
   readonly abandon: () => void;
-  readonly ride: (walker: WalkerState, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number) => Ride;
+  readonly ride: (walker: WalkerState, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number, climbs?: number) => Ride;
   readonly drift: (elapsed: number, seconds: number, windAt?: WindAt) => void;
   readonly layAgain: () => void;
   readonly nudge: (walker: Pick<WalkerState, 'position' | 'forward' | 'speed'>) => void;
@@ -107,7 +112,8 @@ type WindAt = (position: Vec3) => Vec3;
 const STILL_AIR: Vec3 = [0, 0, 0];
 const NEARBY_METRES = 6;
 const isNearby = (boat: BoatState, direction: Vec3): boolean => dot(boat.up, direction) > Math.cos(NEARBY_METRES / boat.radius);
-const isBeside = (boat: BoatState, position: Vec3): boolean => isNearby(boat, normalize(position)) && Math.abs(length(position) - boat.radius) < NEARBY_METRES;
+const isOverhead = ({ aloft, radius }: BoatState, position: Vec3): boolean => aloft !== null && radius - length(position) > SAILING.leavesUnder + ROWBOAT.draft;
+const isBeside = (boat: BoatState, position: Vec3): boolean => isNearby(boat, normalize(position)) && !isOverhead(boat, position) && Math.abs(length(position) - boat.radius) < NEARBY_METRES;
 const sideOfHand = (hand: Side): BoatSide => (hand === 'R' ? STARBOARD : PORT);
 
 function shippedOar(side: BoatSide): Placed {
@@ -157,7 +163,7 @@ interface Crossing {
 const isBeached = ({ heave, pitch }: BoatState): boolean => heave.at > 0.06 || Math.abs(pitch.at) > 0.05;
 
 function bobbing(boat: BoatState, elapsed: number): BoatState {
-  if (isBeached(boat)) return boat;
+  if (boat.aloft || isBeached(boat)) return boat;
   const { heave, pitch, roll } = bobAt(boat.up, elapsed);
   return { ...boat, heave: { at: heave + TILT.lightBoatRides, speed: 0 }, pitch: { at: pitch, speed: 0 }, roll: { at: roll, speed: 0 } };
 }
@@ -176,7 +182,7 @@ function carriedWalker(walker: WalkerState, boat: BoatState, side: 1 | -1, share
   const sat = scale(normalize(rowerSeat(boat)), boat.radius + BOARDING.followedOverSea);
   const position = mix(stood, sat, share);
   const forward = normalize(tangentPart(rotateAround(boat.bow, boat.up, side * (1 - share) * (Math.PI / 2)), normalize(position)));
-  const depth = boat.radius - land.under(beside).radius;
+  const depth = boat.aloft ? 0 : boat.radius - land.under(beside).radius;
   return { ...walker, position, forward, speed: surgeOf(boat) * share, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: depth >= SWIM.depth ? 1 - share : 0, wading: Math.max(0, Math.min(1, depth / SWIM.depth)) * (1 - share), air: 0, airJumps: 0, feat: 'none', featProgress: 0, ledge: null, landing: null };
 }
 
@@ -194,6 +200,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
   const out = boats.map(() => 0);
   const settled = boats.map(() => true);
   const ashore = boats.map(() => 0);
+  const underWay = boats.map(() => 0);
   let aboard: number | null = null;
   let swing = 0;
   let crossing: Crossing | null = null;
@@ -201,11 +208,11 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
   let shove = 0;
   let isLeaving = false;
 
-  const resumed = (index: number, up: Vec3, bow: Vec3): BoatState => {
-    const known = moored[index]!.radius;
+  const resumed = ({ index, up, bow, radius: kept, isAloft }: BoatsRecord['moved'][number]): BoatState => {
+    const known = kept ?? moored[index]!.radius;
+    if (isAloft) return sentAloft(mooredBoat({ up, bow, radius: known }), 'free');
     const radius = world.waterAt(scale(up, known))?.radius ?? known;
     const mooring = { up, bow, radius };
-    settled[index] = false;
     return beachedBoat(mooring, world.groundAt(scale(up, radius)));
   };
   const nearestTo = (position: Vec3): number | null => {
@@ -217,15 +224,16 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
     });
     return best;
   };
-  const moveOn = (index: number, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number): readonly Dip[] => {
+  const moveOn = (index: number, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number, climbs = 0): readonly Dip[] => {
     const isManned = index === aboard && !(crossing && load.share < 0.5);
     const others = boats.filter((other, at) => at !== index && isBeside(other, scale(boats[index]!.up, boats[index]!.radius)));
-    const step = stepBoat(boats[index]!, { commands, swing: index === aboard ? swing : 0, isManned, load: index === aboard ? load : NO_LOAD, shove: index === aboard ? shove : 0, wind, seconds: elapsed }, world, [...(Math.abs(boats[index]!.radius - SEA_AFLOAT) < 1 ? kept : []), ...keptFrom(others)], seconds);
+    const step = stepBoat(boats[index]!, { commands, swing: index === aboard ? swing : 0, isManned, climbs, load: index === aboard ? load : NO_LOAD, shove: index === aboard ? shove : 0, wind, seconds: elapsed }, world, [...(Math.abs(boats[index]!.radius - SEA_AFLOAT) < 1 ? kept : []), ...keptFrom(others)], seconds);
     boats[index] = step.boat;
+    if (isManned && Math.abs(surgeOf(step.boat)) > SAILING.underWayFrom) underWay[index]! += seconds;
     return step.dips;
   };
   const bladesOf = (boat: BoatState): readonly Blade[] =>
-    BOAT_SIDES.map((side) => ({ side, at: bladeAt(boat, side), under: Math.max(0, OAR.bladeHalfWide - boat.oars[side].height), isWet: wetShare(boat.oars[side]) > 0 }));
+    BOAT_SIDES.map((side) => ({ side, at: bladeAt(boat, side), under: boat.aloft ? 0 : Math.max(0, OAR.bladeHalfWide - boat.oars[side].height), isWet: !boat.aloft && wetShare(boat.oars[side]) > 0 }));
   const drift = (elapsed: number, seconds: number, windAt?: WindAt): void => {
     boats.forEach((boat, index) => {
       if (index === aboard || settled[index]) return;
@@ -233,7 +241,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
       moveOn(index, NO_ROWING, windAt?.(scale(boat.up, boat.radius)) ?? STILL_AIR, elapsed, seconds);
       const moved = boats[index]!;
       ashore[index] = moved.touching ? ashore[index]! + seconds : 0;
-      if (out[index]! > 0 || !(isStill(boat) || ashore[index]! > BOARDING.waitsAshore)) return;
+      if (out[index]! > 0 || isInFlight(moved) || !(isStill(boat) || ashore[index]! > BOARDING.waitsAshore)) return;
       [settled[index], ashore[index]] = [true, 0];
       boats[index] = { ...moved, velocity: STILL_AIR, yawRate: 0, oars: [OAR_AT_REST, OAR_AT_REST] };
     });
@@ -252,6 +260,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
     };
     return { L: stood('L'), R: stood('R') };
   };
+  const mayRise = (): boolean => aboard !== null && crossing === null && !isLeaving && boats[aboard]!.aloft === null && underWay[aboard]! >= SAILING.risesAfter;
   const cross = (now: Crossing, boat: BoatState, seconds: number): Reached => {
     const hull = hullPlaced(boat);
     const inHull = (stood: Readonly<Record<Side, Vec3>>): Readonly<Record<Side, Vec3>> => ({ L: placedInside(hull, stood.L), R: placedInside(hull, stood.R) });
@@ -305,18 +314,31 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
     },
     leave: () => {
       if (aboard === null || crossing !== null || isLeaving) return false;
-      isLeaving = sideFree(boats[aboard]!) !== null;
+      const boat = boats[aboard]!;
+      if (boat.aloft && boat.aloft.above > SAILING.leavesUnder) return false;
+      isLeaving = sideFree(boat) !== null;
+      if (isLeaving && boat.aloft) boats[aboard] = sentAloft(boat, 'settle');
       return isLeaving;
+    },
+    isAloft: () => aboard !== null && boats[aboard]!.aloft !== null,
+    mayRise,
+    turnAloft: () => {
+      if (aboard === null) return false;
+      const boat = boats[aboard]!;
+      if (boat.aloft && !isLeaving) boats[aboard] = sentAloft(boat, boat.aloft.goal === 'settle' ? 'rise' : 'settle');
+      else if (mayRise() && mayLeaveWater(boat, world)) boats[aboard] = sentAloft(boat, 'rise');
+      else return false;
+      return true;
     },
     abandon: () => {
       [aboard, crossing, isLeaving, load, shove] = [null, null, false, NO_LOAD, 0];
     },
-    ride: (walker, commands, wind, elapsed, seconds) => {
+    ride: (walker, commands, wind, elapsed, seconds, climbs = 0) => {
       const index = aboard!;
       const wasCrossing = crossing !== null;
       if (!wasCrossing) out[index] = Math.max(0, Math.min(1, out[index]! + ((isLeaving ? -1 : 1) * seconds) / BOARDING.oarsOutIn));
       const isRowing = !wasCrossing && !isLeaving && out[index]! >= 1;
-      const dips = moveOn(index, isRowing ? commands : NO_ROWING, wasCrossing ? [0, 0, 0] : wind, elapsed, seconds);
+      const dips = moveOn(index, isRowing ? commands : NO_ROWING, wasCrossing ? [0, 0, 0] : wind, elapsed, seconds, isRowing ? climbs : 0);
       const boat = boats[index]!;
       if (!wasCrossing && isLeaving && out[index]! <= 0) {
         const side = sideFree(boat) ?? 1;
@@ -324,7 +346,7 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
         crossing = { way: -1, side, at: BOARD_KEYS.seconds, bottom: null, across: 0 };
       }
       const effort = Math.max(...commands.map(({ pull, hold }) => (hold ? 0.4 : Math.abs(pull)))) * (commands.some(({ hard }) => hard) ? 0.85 : 0.42);
-      const shared = { middle: boat.up, radius: boat.radius, sway: swayOf(boat), dips, blades: bladesOf(boat), hasLeft: false };
+      const shared = { middle: boat.up, radius: boat.radius, sway: swayOf(boat), dips, blades: bladesOf(boat), hasLeft: false, isAloft: airShare(boat) > 0 };
       if (crossing) {
         const now = crossing;
         const reached = cross(now, boat, seconds);
@@ -380,9 +402,12 @@ export function createBoating(moorings: readonly Mooring[], around: Ground | Flo
       });
       return target;
     },
-    record: () => ({ moved: boats.flatMap(({ up, bow }, index) => (boats[index] === moored[index] ? [] : [{ index, up, bow }])), aboard }),
+    record: () => ({ moved: boats.flatMap(({ up, bow, radius, aloft }, index) => (boats[index] === moored[index] ? [] : [{ index, up, bow, radius, isAloft: aloft !== null }])), aboard }),
     resume: (record) => {
-      record.moved.filter(({ index }) => index in boats).forEach(({ index, up, bow }) => (boats[index] = resumed(index, normalize(up), normalize(tangentPart(bow, up)))));
+      record.moved.filter(({ index }) => index in boats).forEach(({ index, up, bow, ...rest }) => {
+        settled[index] = false;
+        boats[index] = resumed({ ...rest, index, up: normalize(up), bow: normalize(tangentPart(bow, up)) });
+      });
       if (record.aboard === null || !(record.aboard in boats)) return;
       [aboard, crossing, isLeaving, load, shove] = [record.aboard, null, false, NO_LOAD, 0];
       [settled[aboard], out[aboard]] = [false, 0];

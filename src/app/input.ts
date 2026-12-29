@@ -237,6 +237,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         ...handsFrom(both, axis(LEFT_OAR_KEYS, LEFT_KEYS) + pad.move[0] + pad.oars[0], axis(RIGHT_OAR_KEYS, RIGHT_KEYS) - pad.move[0] + pad.oars[1]),
         hard: sprintLocked || sprintLatched || anyHeld(SPRINT_KEYS),
         hold: move.jumping,
+        climbs: clampStick(axis(JUMP_KEYS, SLIDE_KEYS) + Number(pad.jumping) - Number(pad.boosting)),
       };
       const asked = { boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits, recalls };
       [boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits, recalls] = [false, false, false, false, false, false, false, false, 0, false, false];

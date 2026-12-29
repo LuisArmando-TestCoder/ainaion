@@ -427,8 +427,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const isClearOfPlants: typeof openGround = (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres);
   const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction), temple ? templeTopAt(temple, direction) : -Infinity, woods.topAt(direction), trunkTop(direction)) })), shelter };
   const berths = [...moorings.map((mooring) => strandedOn(planet, mooring)), ...riverBerths, lakeBoat(rootsRoom)];
-  const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(land, () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
   const timbers = createTimbers(withGalleries(timberwork, temple));
+  const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(timbers.withDecksUnder(land, () => position), () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
   const dodging = createDodging();
   const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), beneath, createSeating(restingPlacesOf(temple)), planetTurn, dodging);
   let telescope = undefined as TelescopePlay | undefined;
@@ -847,7 +847,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const boatElement = document.getElementById('boat');
   boatElement?.addEventListener('click', () => {
-    input.stepAboard();
+    if (boatElement.dataset.shows === 'rise') input.turnWings();
+    else input.stepAboard();
     boatElement.blur();
   }, { signal });
   const showBoatHelp = (help: BoatHelp): void => {
@@ -1475,7 +1476,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const isFlying = !adventure.isSeated() && (simulation.gliding.isFlying() || fall !== null);
     const isSeated = !adventure.isSeated() && simulation.seating.isSeated();
     const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, highland.isInside() ? zoomOverVoluna(pointOfView.zoom(controls.zoom)) : pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, carriedBy: (adventure.isSeated() ? null : simulation.climbing.now())?.carriedBy, fallsBy: fall ? scaled(fall.velocity, seconds) : undefined, gliding: (isFlying && !fall) || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, highland.isInside() ? zoomOverVoluna(pointOfView.zoom(controls.zoom)) : pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, carriedBy: (adventure.isSeated() ? null : simulation.climbing.now())?.carriedBy, fallsBy: fall ? scaled(fall.velocity, seconds) : undefined, gliding: (isFlying && !fall) || simulation.sailing.isAloft() || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated, facesAhead: isFlying || isSeated, looksLevel: isSeated };
     camera.look(pointOfView.view(camera.pose(), wornBody.eyesOver(rowersEyes.standing(rower, seconds)), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
     camera.look(readingEye.view(camera.pose(), simulation.book, followed.walker, { turned: controls.turned, zoom: controls.zoom }));
@@ -1603,12 +1604,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       }
       if (controls.reads) remembering.turn();
       const flyer = { bank: controls.move.aside, pitch: controls.move.ahead };
-      const oars = hands.oars(controls.hands, cameraForward, simulation.walker().forward);
+      const isAloft = simulation.sailing.isAloft();
+      const oars = hands.oars({ ...controls.hands, hold: controls.hands.hold && !isAloft }, cameraForward, simulation.walker().forward);
+      const climbs = isAloft ? controls.hands.climbs : 0;
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       openRootsNear(onlooker());
       if (highland.isInside()) fallenOaks.step(simulation.walker().position, seconds);
-      simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
+      simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, climbs, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
       wornBody.step(simulation, seconds);
       fallTape.record({ walker: simulation.walker(), body: simulation.body(), hands: simulation.hands(), fall: simulation.falling.now() }, seconds);
       arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);
@@ -1616,7 +1619,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     document.body.toggleAttribute('data-aboard', isPiloting);
     const isRowing = simulation.isAboard();
     const isCarried = isPiloting || isRowing;
-    showBoatHelp(boatHint.step(isRowing, !isPiloting && ending.phase() === 'free' && boating.inReach(simulation.walker().position), seconds));
+    showBoatHelp(boatHint.step({ isAboard: isRowing, isInReach: !isPiloting && ending.phase() === 'free' && boating.inReach(simulation.walker().position), isAloft: simulation.sailing.isAloft(), mayRise: simulation.sailing.mayRise() }, seconds));
     const fall = isPiloting ? null : simulation.falling.now();
     const isFlying = !isPiloting && (simulation.gliding.isFlying() || fall !== null);
     const mayFall = !isCarried && ending.phase() === 'free' && !arrival;
