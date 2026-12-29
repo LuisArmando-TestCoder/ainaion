@@ -611,6 +611,7 @@ import {
   JOINT_TOP_SPEED,
   REACHING_ARM,
   SHOULDER_GIRDLE,
+  WARDROBE,
 } from '../engine/body/index.ts';
 import {
   ARM_LIMITS,
@@ -920,6 +921,7 @@ import {
   LITTLE_GAIT,
   LITTLE_GIANT,
   LOOSE,
+  METAMORPHOSIS,
   MONSTER,
   NEWT,
   NEWT_LIFE,
@@ -962,8 +964,10 @@ import {
   GIANT_OBSTACLES,
   GIANT_WAVES,
   HANG,
+  HEADING_FOR,
   HEADWIND,
   HULL,
+  HUMAN_BODY,
   LEAN_MOTION,
   LEAP,
   MASS,
@@ -1148,6 +1152,8 @@ import { UNDERWATER } from '../engine/gpu/shaders/underwater.wgsl.ts';
 import { SHIP_LOOK } from '../engine/gpu/shaders/ship.wgsl.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
+import { HUMAN_LOOK } from '../engine/gpu/shaders/human.wgsl.ts';
+import { COAT_LOOK } from '../engine/gpu/shaders/coat.wgsl.ts';
 import {
   MEDUSA_DETAIL,
   MEDUSA_LEVELS,
@@ -1201,6 +1207,7 @@ import { NIGHTWING_VIEW } from '../app/nightwing-view.ts';
 import { NIGHTWING_NIGHTS } from '../app/nightwings.ts';
 import { CHEAT_SUN } from '../app/cheats.ts';
 import { ENDING } from '../app/ending.ts';
+import { REMEMBERING } from '../app/remembering.ts';
 import { MENU_MOTION } from '../app/menu-motion.ts';
 import { SLIDES } from '../app/slides.ts';
 import { GALLERY_SWAY } from '../app/sway.ts';
@@ -1220,7 +1227,6 @@ import {
   RAIN,
 } from '../app/audio/lake-crash.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
-import { WORN_BODY } from '../app/worn-body.ts';
 import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
 import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
@@ -1865,13 +1871,16 @@ export const SETTINGS = {
     GIANT_WAVES,
     GLIDE,
     GUIDE_PILOT,
+    HEADING_FOR,
     HEEL,
     HERD,
     HOMECOMING,
+    HUMAN_BODY,
     LITTLE_GAIT,
     LITTLE_GIANT,
     LITTLE_SHOWN,
     LOOSE,
+    METAMORPHOSIS,
     MONSTER,
     NIGHTWING_CROSSING,
     NIGHTWING_CRUISE,
@@ -1898,6 +1907,7 @@ export const SETTINGS = {
     TOGETHER,
     TRAIL_LIGHT,
     WADE,
+    WARDROBE,
     WENDIGO,
     WING_BREATH,
   },
@@ -2488,12 +2498,14 @@ export const SETTINGS = {
     CLOUD_RENEWAL,
     CLOUD_SHELL,
     COAST,
+    COAT_LOOK,
     CREATURE_GROUND_SHADE,
     EMBER_LOOK,
     FINISH,
     FLARE,
     FOG,
     GIANT_LOOK,
+    HUMAN_LOOK,
     INK_LOOK,
     MIRROR_SEEN,
     NIGHTWING_LOOK,
@@ -2627,12 +2639,12 @@ export const SETTINGS = {
     LIFE_KEEP,
     MENU_MOTION,
     POINT_OF_VIEW,
+    REMEMBERING,
     SANCTUARY_PLAY,
     SHORE_VIEW,
     SLIDES,
     STEERING,
     WAY_KEEPING,
-    WORN_BODY,
   },
   menuPictures: {
     LINE_LOOK,

@@ -65,6 +65,7 @@ export interface DebugHandle {
   readonly roots: () => RootLandmarks;
   readonly sounds: () => FinalMix;
   readonly befriendLittleGiant: () => void;
+  readonly rememberAll: () => void;
   readonly rests: () => readonly RestingPlace[];
   readonly sit: () => boolean;
   readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
@@ -156,6 +157,7 @@ export interface DebugHooks {
   readonly rests: DebugHandle['rests'];
   readonly sit: DebugHandle['sit'];
   readonly befriendLittleGiant: DebugHandle['befriendLittleGiant'];
+  readonly rememberAll: DebugHandle['rememberAll'];
   readonly drawInto: (output: GPUTexture, detail: number) => number | undefined;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
@@ -192,6 +194,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     rests: hooks.rests,
     sit: hooks.sit,
     befriendLittleGiant: hooks.befriendLittleGiant,
+    rememberAll: hooks.rememberAll,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,

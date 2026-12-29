@@ -1,8 +1,8 @@
 /** @central How the being comes into the first picture. The camera already stands where it will stay, looking at an empty point on the floor. The being walks in from behind it, close past the lens, to that point, and the camera lifts its gaze towards where the whales will be. Once the being stands still there, the person is given control. */
 import { cross, distanceBetween, dot, normalize, add, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import type { WalkerIntent, WalkerState } from '../engine/physics/index.ts';
+import { intentToward, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import type { CameraPose } from './follow-camera.ts';
-import { intentToward, type Look } from './steering.ts';
+import { type Look } from './steering.ts';
 
 export const ENTRANCE = {
   behind: 6.2,

@@ -8,14 +8,14 @@ import lineModelBytes from '../../assets/line-models.bin';
 import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
-import { type BodyPose, DRAWN_BONES, lungFill, massCentre, parseFigureMesh } from '../engine/body/index.ts';
+import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { weightAt } from '../engine/gravity/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents, wavesOfFalls } from '../engine/physics/index.ts';
-import { daysUntilMist, DAY_SECONDS, planetMass, pullInSpace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, heldBook, CHALET_GROUNDS } from '../engine/world/index.ts';
+import { CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, planetMass, pullInSpace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, heldBook, CHALET_GROUNDS } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -87,6 +87,7 @@ import { landingDust } from './landing-dust.ts';
 import { createLookingRound } from './looking-round.ts';
 import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
+import { createRemembering } from './remembering.ts';
 import { createViewHeading, isMoving } from './view-heading.ts';
 import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
@@ -479,7 +480,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   wrecks = adventure;
   const marks = createFlightMarks(document.getElementById('marks'));
   const words = createShipWords(document.getElementById('journey'));
-  const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.groundUnder(() => simulation.monster().at));
+  const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.groundUnder(() => simulation.monster().at), {
+    wears: () => otherBody(wornBody.name()),
+    wind: simulation.wind,
+    ripples: simulation.ripples,
+    seconds: simulation.seconds,
+    stormHeart: treeSite.base,
+  });
+  simulation.lendLegs(wendigo.legs);
   const host = createWendigo(wendigoAsset, room.simulation.monster(), room.simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
@@ -768,6 +776,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     keptOff: doors.map(({ portal }) => ({ at: portal.origin, metres: PORTAL.width })),
     wakeAt: arriveAt,
   });
+  const remembering = createRemembering({ simulation, phase: ending.phase, memories: CHAPTER_SIGNS });
   const stormHere = (): Storm => stormAt(treeSite.base, simulation.walker().position);
   const crossingAhead = (): WhaleCrossing | null => {
     const crossing = nextCrossing(planet, normalize(simulation.walker().position), planetTurn.sunSeconds(simulation.seconds()), { skyline, isOpen: (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
@@ -845,7 +854,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const bookElement = document.getElementById('book');
   bookElement?.addEventListener('click', () => {
-    if (simulation.book.stage() === 'reading') input.turnOn();
+    if (simulation.book.stage() === 'reading' && !remembering.mayTurn()) input.turnOn();
     else input.takeBook();
     bookElement.blur();
   }, { signal });
@@ -1300,7 +1309,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         whales: whales.map(({ at }) => at),
         ship: ships[0]?.at ?? null,
         formation: formation.shape,
-        wendigo: monster.errand === 'sink' ? null : add(monster.at, scaled(normalize(monster.at), MONSTER_EYES)),
+        wendigo: monster.errand === 'sink' || monster.form === 'human' ? null : add(monster.at, scaled(normalize(monster.at), MONSTER_EYES)),
       },
       {
         sun: simulation.sun(),
@@ -1310,7 +1319,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         openness: closeness.openness,
         whales: Math.max(0, ...hearWhales(whales, ears.eye).map(({ loudness }) => loudness)),
         risen: sanctuaries.risen(),
-        happened: adventure.heard().events.map(({ kind }) => kind),
+        happened: [...adventure.heard().events.map(({ kind }) => kind), ...remembering.happened()],
         passages,
         isCameraBehind: travel.lag() !== null,
         meeting,
@@ -1466,6 +1475,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         minds(controls);
         if (controls.sits && !adventure.hasAtHand()) simulation.turnSeat();
       }
+      if (controls.reads) remembering.turn();
       const flyer = { bank: controls.move.aside, pitch: controls.move.ahead };
       const oars = hands.oars(controls.hands, cameraForward, simulation.walker().forward);
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
@@ -1488,10 +1498,12 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     showAltitude(fall && fall.above > FALL_PLAY.counts ? fall.above : null);
     if (controls.again && mayFall && simulation.walker().grounded) beginFallAgain();
     showGliderHelp(gliderHint.step(simulation.gliding.stage(), simulation.nearGlider(), !isCarried && ending.phase() === 'free', seconds));
-    showBookHelp(bookHint.step({ stage: simulation.book.stage(), hasBook: simulation.book.hasBook(), chapters: simulation.book.chapters().length, hasLeaves: simulation.book.hasLeaves(), near: pageInReach() ? 'page' : nearBook() ? 'book' : 'nothing', isFree: !isCarried && !isFlying && ending.phase() === 'free' }, seconds));
+    remembering.step();
+    showBookHelp(remembering.mayTurn() ? 'remember' : bookHint.step({ stage: simulation.book.stage(), hasBook: simulation.book.hasBook(), chapters: simulation.book.chapters().length, hasLeaves: simulation.book.hasLeaves(), near: pageInReach() ? 'page' : nearBook() ? 'book' : 'nothing', isFree: !isCarried && !isFlying && ending.phase() === 'free' }, seconds));
     const isSeated = !isPiloting && simulation.seating.isSeated();
     showSeatHelp(seatHint.step(isSeated, !isCarried && ending.phase() === 'free' && !adventure.hasAtHand() && simulation.nearSeat(), seconds));
     document.body.dataset.ending = ending.phase();
+    document.body.toggleAttribute('data-remembers', remembering.isComplete());
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
     stepLife(seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds, isFlying, isPiloting ? null : simulation.seating.faces());
@@ -1518,7 +1530,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
     followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds), seconds);
-    const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
+    const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake() + remembering.quake();
     const trembling = fall ? FALL_PLAY.trembles * (fall.press / FALL_PLAY.tremblesAt) ** 2 : 0;
     if (quake + trembling > 0) camera.quake(quake + trembling);
     followWithCamera(controls, seconds);
@@ -1675,6 +1687,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     rests: () => restingPlacesOf(temple),
     sit: simulation.turnSeat,
     befriendLittleGiant: littleGiant.befriend,
+    rememberAll: () => {
+      simulation.book.give({ isBound: true, sheet: 0, chapters: CHAPTER_SIGNS });
+      arriveAt(normalize(treeSite.base));
+    },
     timber: () => ({ decks: timberwork.decks.map(({ at }) => at), lastCanyon: survey.timber.lastCanyon, awake: timbers.awake(), fallen: timbers.fallen().length }),
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);

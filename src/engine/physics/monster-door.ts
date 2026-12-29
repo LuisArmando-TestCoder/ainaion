@@ -7,6 +7,7 @@ import { clipPlaneOf, OPEN_SPACE, type Passage, passageThrough, type Plane, port
 
 export interface ShownBody {
   readonly seat: Seat;
+  readonly through: Passage | null;
   readonly clip: Plane;
   readonly capsules: readonly Capsule[];
 }
@@ -32,11 +33,11 @@ export function throughDoor(door: Door): Passage {
 }
 
 const isInFront = (plane: Plane, { from, to }: Capsule): boolean => dot([plane[0], plane[1], plane[2]], mix(from, to, 0.5)) + plane[3] > 0;
-const cut = (seat: Seat, clip: Plane, capsules: readonly Capsule[]): ShownBody => ({ seat, clip, capsules: capsules.filter((capsule) => isInFront(clip, capsule)) });
+const cut = (seat: Seat, through: Passage | null, clip: Plane, capsules: readonly Capsule[]): ShownBody => ({ seat, through, clip, capsules: capsules.filter((capsule) => isInFront(clip, capsule)) });
 
 export function bodiesShown({ door, at }: Monster, seat: Seat, capsules: readonly Capsule[]): readonly ShownBody[] {
-  if (!door || distanceBetween(at, door.here.ground) > STRADDLES_WITHIN) return [cut(seat, OPEN_SPACE, capsules)];
+  if (!door || distanceBetween(at, door.here.ground) > STRADDLES_WITHIN) return [cut(seat, null, OPEN_SPACE, capsules)];
   const passage = throughDoor(door);
   const beyond = capsules.map((capsule) => ({ ...capsule, from: passage.point(capsule.from), to: passage.point(capsule.to) }));
-  return [cut(seat, clipPlaneOf(doorAt(door.here)), capsules), cut(carriedSeat(seat, passage), clipPlaneOf(doorAt(door.there)), beyond)];
+  return [cut(seat, null, clipPlaneOf(doorAt(door.here)), capsules), cut(carriedSeat(seat, passage), passage, clipPlaneOf(doorAt(door.there)), beyond)];
 }

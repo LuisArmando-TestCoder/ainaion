@@ -25,7 +25,7 @@ export const BOOK_GLIDES = {
   held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge, firstChapters, lastChapters, bound, shown], from: sheet, to: floats } },
 } as const satisfies Record<string, Layout>;
 
-export type BookHelp = 'none' | 'take' | 'gather' | 'open' | 'unfold' | 'read' | 'leaf' | 'shut';
+export type BookHelp = 'none' | 'take' | 'gather' | 'open' | 'unfold' | 'read' | 'leaf' | 'shut' | 'remember';
 
 export interface BookScene {
   readonly stage: BookStage;
@@ -45,7 +45,7 @@ const HELP_WITH_PAGES: Partial<Readonly<Record<BookStage, BookHelp>>> = { hip: '
 const HELP_NEAR = { book: 'take', page: 'gather' } as const;
 
 export function createBookHint(): BookHint {
-  const spent = { none: 0, take: 0, gather: 0, open: 0, unfold: 0, read: 0, leaf: 0, shut: 0 };
+  const spent = { none: 0, take: 0, gather: 0, open: 0, unfold: 0, read: 0, leaf: 0, shut: 0, remember: 0 };
   let known = 0;
   return {
     step: ({ stage, hasBook, chapters, hasLeaves, near, isFree }, seconds) => {

@@ -2,10 +2,10 @@
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { type DoorSpot, type Monster, MONSTER, riseShare } from '../engine/life/index.ts';
 import { QUIET, type Told } from '../engine/music/index.ts';
-import { doorPair, type Ground, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { intentToward, doorPair, type Ground, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { letsThrough } from '../engine/world/index.ts';
 import type { Controls } from './input.ts';
-import { intentToward, type Look, STILL } from './steering.ts';
+import { type Look, STILL } from './steering.ts';
 
 export const MEETING = {
   risesAt: 14,

@@ -1,4 +1,4 @@
-/** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. */
+/** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. Whoever poses other people brings their own bones and draws either body with `drawCopies`. */
 import type { BodyName } from '../body/bodies.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
@@ -10,6 +10,7 @@ export interface FigureShape {
   readonly wear: (body: BodyName) => void;
   readonly pose: (bones: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly drawCopies: (pass: GPURenderPassEncoder, body: BodyName, copies: number) => void;
 }
 
 interface Uploaded {
@@ -49,6 +50,11 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
     };
   };
   const bodies: Readonly<Record<BodyName, Uploaded>> = { female: uploaded('female'), male: uploaded('male') };
+  const drawn = (pass: GPURenderPassEncoder, { vertices, indices, format, count }: Uploaded, copies: number): void => {
+    vertices.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
+    pass.setIndexBuffer(indices, format);
+    pass.drawIndexed(count, copies);
+  };
   let worn = bodies[first];
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boneLayout = device.createBindGroupLayout({ label: 'figure bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
@@ -60,10 +66,7 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
       worn = bodies[body];
     },
     pose: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
-    draw: (pass) => {
-      worn.vertices.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
-      pass.setIndexBuffer(worn.indices, worn.format);
-      pass.drawIndexed(worn.count);
-    },
+    draw: (pass) => drawn(pass, worn, 1),
+    drawCopies: (pass, body, copies) => drawn(pass, bodies[body], copies),
   };
 }

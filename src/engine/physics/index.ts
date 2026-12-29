@@ -61,6 +61,8 @@ export * from './landing-dents.ts';
 export * from './turning.ts';
 export * from './walker.ts';
 export * from './walls.ts';
+export * from './heading-for.ts';
+export * from './human-body.ts';
 export * from './wendigo.ts';
 export * from './wind.ts';
 export * from './star-hunt.ts';

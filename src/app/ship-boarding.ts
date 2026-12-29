@@ -1,8 +1,7 @@
 /** @central Getting into the great ship and out of it on one's own feet. The hatch in the tail comes down first; the being finds its way round the legs to the foot of the ramp, climbs in, and the hatch shuts behind it. Going out is the same the other way. The being is steered, never dragged: it walks with its own legs on the ramp, which is ground for it only while it is led. */
 import { distanceBetween, dot, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { PACES, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { intentToward, PACES, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { DECK, deckFloor, type DeckSpot, HATCH_DROP, wayToFoot } from '../engine/world/index.ts';
-import { intentToward } from './steering.ts';
 
 export const SHIP_BOARDING = {
   hatchSeconds: 2.8,

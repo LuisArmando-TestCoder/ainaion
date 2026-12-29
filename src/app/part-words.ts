@@ -11,6 +11,7 @@ const WORDS = {
   'figure': 'figura',
   'creatures': 'creaturas',
   'wendigo': 'wendigo',
+  'human': 'persona',
   'giants': 'gigantes',
   'brea': 'pice',
   'embers': 'brasas',

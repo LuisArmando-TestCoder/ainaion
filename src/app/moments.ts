@@ -9,6 +9,7 @@ export const MOMENTS = {
   takesOff: { power: 1, holds: 12 },
   leaps: { power: 1, holds: 14 },
   staysBeyond: { power: 0.8, holds: 6 },
+  wendigoTurns: { power: 1, holds: 10 },
   looksThrough: { power: 0.6, holds: 4 },
 } as const satisfies Record<string, { readonly power: number; readonly holds: number }>;
 

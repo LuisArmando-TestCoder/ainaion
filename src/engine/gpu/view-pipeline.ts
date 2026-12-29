@@ -13,6 +13,7 @@ import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
+import type { HumanPass } from './human-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
 import type { NightwingPass } from './nightwing-pass.ts';
@@ -110,6 +111,7 @@ export interface ScenePasses {
   readonly glider: GliderPass;
   readonly heldBook: HeldBookPass;
   readonly wendigo: WendigoPass;
+  readonly human: HumanPass;
   readonly giants: GiantPass;
   readonly giantWater: GiantWaterPass;
   readonly brea: BreaPass;
@@ -205,7 +207,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -333,6 +335,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
     const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
     if (runs('wendigo')) wendigo.draw(pass);
+    if (runs('human')) human.draw(pass);
     const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass, view) : 0));
     const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
@@ -472,6 +475,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('held book')) heldBook.draw(pass, view);
     const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (isInhabited && runs('wendigo')) wendigo.draw(pass);
+    if (isInhabited && runs('human')) human.draw(pass);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     const openOverGround = (): GPURenderPassEncoder => {
       if (view.mirror?.isMirrored) {

@@ -1,9 +1,9 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, sky and wind. Portal rules are added afterwards by portal-views.ts. */
-import { type BodyPose, capsulesOf, type HandsPose } from '../engine/body/index.ts';
+import { type BodyPose, capsulesOf, DRAWN_BONES, type HandsPose } from '../engine/body/index.ts';
 import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, rodsCasting, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
-import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
+import { type ShownForm, type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import type { AdventureShown } from './ship-adventure.ts';
@@ -18,8 +18,9 @@ const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 const blots = new Float32Array(MOST_BLOTS * BLOT_FLOATS);
-const wendigoBones = Array.from({ length: WENDIGO_COPIES }, () => new Float32Array(WENDIGO_BONES * DUAL_QUATERNION_FLOATS));
-const wendigoGlides = Array.from({ length: WENDIGO_COPIES }, () => createInBetween(WENDIGO_BONES * DUAL_QUATERNION_FLOATS, { stride: DUAL_QUATERNION_FLOATS, turnsAt: 0, farthestMove: 12 }));
+const LIMBS = { wendigo: WENDIGO_BONES, female: DRAWN_BONES.length, male: DRAWN_BONES.length } as const satisfies Record<ShownForm, number>;
+const glidesOf = (bones: number) => Array.from({ length: WENDIGO_COPIES }, () => ({ bones: new Float32Array(bones * DUAL_QUATERNION_FLOATS), glide: createInBetween(bones * DUAL_QUATERNION_FLOATS, { stride: DUAL_QUATERNION_FLOATS, turnsAt: 0, farthestMove: 12 }) }));
+const formGlides = { wendigo: glidesOf(LIMBS.wendigo), female: glidesOf(LIMBS.female), male: glidesOf(LIMBS.male) } as const;
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 const creaturesGlide = createInBetween(MOST_CAPSULES * CAPSULE_FLOATS, { stride: CAPSULE_FLOATS, farthestMove: 1 });
 
@@ -52,13 +53,19 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);
   const monster = wendigo.shown();
+  const form = wendigo.form();
+  const copies = monster.map((shown, copy) => {
+    const { bones, glide } = formGlides[form][copy]!;
+    return { bones: glide.mix(wendigo.bonesOf(shown, bones), LIMBS[form], monsterSeconds, blend), clip: shown.clip, coated: wendigo.coated() };
+  });
   const creatureCapsuleCount = packCapsules(animals.flat(), capsules);
   return {
     viewProjection,
     inverseViewProjection,
     detail,
     casting: [shadowCasters(body), ...rodsCasting([...simulation.gliding.rods(), ...simulation.book.rods()]), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
-    wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigoGlides[copy]!.mix(wendigo.bonesOn(seat, wendigoBones[copy]!), WENDIGO_BONES, monsterSeconds, blend), clip, coated: wendigo.coated() })),
+    wendigo: form === 'wendigo' ? copies : [],
+    humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
     shedding: giants.shedding((1 - blend) * span),
     blots,

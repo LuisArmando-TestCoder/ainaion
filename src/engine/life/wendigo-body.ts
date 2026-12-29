@@ -97,6 +97,8 @@ const eased = (share: number): number => share * share * (3 - 2 * share);
 const yawFrom = (from: Vec3, to: Vec3, up: Vec3): number => Math.atan2(dot(cross(from, to), up), dot(from, to));
 const wrapped = (share: number): number => share - Math.round(share);
 
+export const buriedMetres = (monster: Monster): number => (1 - eased(clamped(riseShare(monster) / WENDIGO.surfacesBy, 0, 1))) * WENDIGO.buriedMetres;
+
 export function seatOf(at: Vec3, heading: Vec3): Seat {
   const up = normalize(at);
   const ahead = normalize(tangentPart(heading, up));
@@ -114,7 +116,7 @@ const toModel = ({ origin, right, up, ahead }: Seat, world: Vec3): Vec3 => {
 };
 
 function goalWeights(monster: Monster): Weights {
-  const isBuried = monster.errand === 'rise' || monster.errand === 'sink';
+  const isBuried = monster.errand === 'rise' || monster.errand === 'sink' || monster.errand === 'turn';
   const isSneaky = monster.errand === 'summon' || monster.errand === 'enter' || monster.errand === 'leave' || monster.errand === 'close';
   return { sad: isBuried || isSneaky ? 0 : 1, sneaky: isSneaky ? 1 : 0, rise: isBuried ? 1 : 0 };
 }
@@ -323,8 +325,7 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
     face = turnedToward(face, looksAt, up, WENDIGO.headTurnRate * seconds);
     const yaw = clamped(yawFrom(seat.ahead, face, up), -WENDIGO.headTurnLimit, WENDIGO.headTurnLimit);
     const pose = trailed(poseNow(now), yaw);
-    const surfaced = eased(clamped(riseShare(now) / WENDIGO.surfacesBy, 0, 1));
-    const buried = (1 - surfaced) * WENDIGO.buriedMetres;
+    const buried = buriedMetres(now);
     const placed = placedBones(skeleton, { ...pose, hips: [pose.hips[0], pose.hips[1] - buried, pose.hips[2]] });
     if (buried > 0.01) {
       bones = placed;

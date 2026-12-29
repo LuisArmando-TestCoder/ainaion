@@ -109,6 +109,7 @@ import { sandPillarScatterWgsl } from '../src/engine/gpu/shaders/sand-pillar.wgs
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { FLOWER_FIELDS, TEMPLE_FLOWER_PLANTS } from '../src/engine/gpu/wildflower-pass.ts';
 import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
+import { humanWgsl } from '../src/engine/gpu/shaders/human.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { GIANT } from '../src/engine/life/giant/plan.ts';
 import { shedWaterWgsl } from '../src/engine/gpu/shaders/shed-water.wgsl.ts';
@@ -250,6 +251,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   timber: timberWgsl(plan),
   'timber cast': TIMBER_CAST_WGSL,
   wendigo: wendigoWgsl(plan),
+  human: humanWgsl(plan, FIGURE_BONES.length),
   embers: emberWgsl(plan, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
   medusas: medusaWgsl(),
   'medusa sway': medusaStepWgsl(),

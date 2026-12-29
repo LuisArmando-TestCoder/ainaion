@@ -324,6 +324,7 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
     const begins: readonly (readonly [boolean, MomentName])[] = [
       [happened.includes('blast'), 'collision'],
       [happened.includes('whole'), 'shipIsWhole'],
+      [happened.includes('turned'), 'wendigoTurns'],
       [isLiftingOff, 'takesOff'],
       [voyage.isLeaping && !wasLeaping, 'leaps'],
       [risesNow, 'sanctuaryRises'],

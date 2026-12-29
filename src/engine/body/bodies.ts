@@ -14,6 +14,8 @@ export interface Physique {
 export const BODY_NAMES = ['female', 'male'] as const;
 export type BodyName = (typeof BODY_NAMES)[number];
 export const FIRST_BODY: BodyName = 'female';
+const OTHER_BODY = { female: 'male', male: 'female' } as const satisfies Record<BodyName, BodyName>;
+export const otherBody = (body: BodyName): BodyName => OTHER_BODY[body];
 
 export const BODIES: Readonly<Record<BodyName, Physique>> = {
   female: { rest: FEMALE_REST, hands: FEMALE_HANDS, flesh: FEMALE_FLESH, stature: 1.62 },

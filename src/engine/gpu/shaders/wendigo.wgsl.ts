@@ -1,5 +1,6 @@
 /** @central The Wendigo's skin: bones as dual quaternions, one run per copy so it can stand on both sides of a portal, its own colour and relief textures, and brea that still clings to it while it rises. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { coatWgsl } from './coat.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BONE_BLEND_WGSL, DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -7,7 +8,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const WENDIGO_BONES = 65;
 export const WENDIGO_COPIES = 2;
-export const WENDIGO_LOOK = { relief: 1.3, coatRunsMetres: 0.55, tallest: 3, lift: 1.25 } as const;
+export const WENDIGO_LOOK = { relief: 1.3, tallest: 3, lift: 1.25 } as const;
 
 const f = (value: number): string => value.toFixed(3);
 
@@ -19,6 +20,7 @@ ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${DUAL_QUATERNION_WGSL}
 ${BONE_BLEND_WGSL}
+${coatWgsl(WENDIGO_LOOK.tallest)}
 
 struct Copy {
   clip: vec4f,
@@ -78,10 +80,7 @@ fn wendigoFragment(in: SkinOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let running = gradientNoise3(in.rest * vec3f(9.0, 2.2, 9.0), 131u) * ${f(WENDIGO_LOOK.coatRunsMetres)};
-  let coatedTo = copy.look.x * (${f(WENDIGO_LOOK.tallest)} + ${f(2 * WENDIGO_LOOK.coatRunsMetres)}) - ${f(WENDIGO_LOOK.coatRunsMetres)};
-  let coat = smoothstep(-0.03, 0.03, coatedTo + running - in.rest.y);
-  return vec4f(litSurface(in.world, n, base, 1.0) * (1.0 - coat), 1.0);
+  return vec4f(litSurface(in.world, n, base, 1.0) * (1.0 - coatOver(in.rest, copy.look.x)), 1.0);
 }
 `;
 }

@@ -23,3 +23,4 @@ export * from './shapes.ts';
 export * from './shoulder-girdle.ts';
 export * from './skinning.ts';
 export * from './two-bone.ts';
+export * from './wardrobe.ts';

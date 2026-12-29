@@ -1,4 +1,5 @@
 /** @central How the white room looks. The endless floor is drawn by meeting each ray with a plane under the being, so it needs no mesh; its lines are fixed to the ground the being has walked, stay finer than a pixel, and fade into the haze before they could flicker. The being is painted from a mask of where it stands, black with its golden line. While the world is still loading that is everything there is; later the room is laid over the graded picture of the white side, where its paper shows: brea darkens it, the light of a door is painted on it, and whatever stands in the room or shows through a door is left as it is. */
+import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import { WHITE_ROOM_LOOK, WHITE_ROOM_WGSL } from '../../world/white-room.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
@@ -153,6 +154,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 export function whiteRoomFigureWgsl(boneCount: number): string {
   return `
 ${ROOM_WGSL}
+${TURNED_BY_WGSL}
 ${figureSkinWgsl(boneCount)}
 @vertex
 fn vertexMain(in: VertexIn) -> @builtin(position) vec4f {

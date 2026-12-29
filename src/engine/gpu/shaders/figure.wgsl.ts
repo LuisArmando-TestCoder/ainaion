@@ -1,3 +1,4 @@
+import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
@@ -10,6 +11,7 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${VOID_MARK_WGSL}
 ${INTERLEAVED_WGSL}
+${TURNED_BY_WGSL}
 ${figureSkinWgsl(boneCount)}
 
 const JUST_BEFORE = 0.995;

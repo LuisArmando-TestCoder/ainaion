@@ -11,7 +11,7 @@ import type { Ways } from '../ways.ts';
 import type { Life } from './life.ts';
 
 export interface LifeParts {
-  readonly simulation: Pick<Simulation, 'walker' | 'seconds' | 'gliding' | 'book'>;
+  readonly simulation: Pick<Simulation, 'walker' | 'seconds' | 'gliding' | 'book' | 'monster' | 'resumeMonster'>;
   readonly planetTurn: Pick<PlanetTurn, 'sunSeconds'>;
   readonly giants: Pick<Giants, 'skip' | 'each'>;
   readonly littleGiant: Pick<LittleGiant, 'befriend' | 'call' | 'goHome' | 'isFriend' | 'isHome'>;
@@ -48,6 +48,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
     record: () => {
       const { position: at, forward } = simulation.walker();
       const seconds = simulation.seconds();
+      const monster = simulation.monster();
       const ship = adventure.record();
       return {
         being: { at, forward, heading: parts.heading(), ...input.looks(), seconds, sunSeconds: planetTurn.sunSeconds(seconds) },
@@ -60,6 +61,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
         dug: dug.record(),
         ...(ship && { ship }),
         body: wornBody.name(),
+        wendigo: monster.becomes ?? monster.form,
         switches: menu.pressed(),
         visits: ways.record(),
       };
@@ -74,6 +76,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       if (life.belongings?.hasGlider) simulation.gliding.give();
       resumeBook(life);
       if (life.body) menu.wear(life.body);
+      if (life.wendigo) simulation.resumeMonster(life.wendigo);
       if (life.switches) Object.entries(life.switches).forEach(([name, isOn]) => menu.press(name as Switch, isOn));
       parts.stand(at, forward, heading);
       input.lookTo(orbit, -pitch);

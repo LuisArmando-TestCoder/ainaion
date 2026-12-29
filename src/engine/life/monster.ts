@@ -1,4 +1,4 @@
-/** @central The Wendigo's mind. It rises from brea, walks sadly, stops to regard the character, and leaves through a door it opens in front of itself, sooner if the character comes close. Left alone on the far side it sinks into brea again, sleeps, and rises near the character. With a friend beside it nothing startles it, it strolls longer, and it holds each door open until the friend has come through. ERRANDS says what follows what. As a host it does none of this: it walks up to its guest, opens the one door it was given, lets the guest go through alone, and closes it. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its body is wendigo-body.ts, its brea is brea.ts. */
+/** @central The Wendigo's mind. It rises from brea, walks sadly, stops to regard the character, and leaves through a door it opens in front of itself, sooner if the character comes close. Left alone on the far side it sinks into brea again, sleeps, and rises near the character. With a friend beside it nothing startles it, it strolls longer, and it holds each door open until the friend has come through. ERRANDS says what follows what. As a host it does none of this: it walks up to its guest, opens the one door it was given, lets the guest go through alone, and closes it. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its body is wendigo-body.ts, its brea is brea.ts. `turnedInto` gives it another form: it drops into brea and bursts out changed, as fast as METAMORPHOSIS says. Its mind stays the same in either form. The mind only wishes, with a `Plan`; `smoothLegs` carry the Wendigo, and whoever has a body of its own brings its own `Legs`. */
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { findPath, type Path, type Terrain } from './pathfinding.ts';
@@ -48,7 +48,12 @@ export const MONSTER = {
   wakesAround: [26, 34, 44, 60],
 } as const;
 
-export type Errand = 'rise' | 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close' | 'sink' | 'approach' | 'host';
+export const METAMORPHOSIS = { sinksIn: 0.7, burstsIn: 0.9, standsFor: 3 } as const;
+
+export const FORMS = ['wendigo', 'human'] as const;
+export type Form = (typeof FORMS)[number];
+
+export type Errand = 'rise' | 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close' | 'sink' | 'approach' | 'host' | 'turn';
 
 export interface DoorSpot {
   readonly ground: Vec3;
@@ -81,6 +86,8 @@ export interface Monster {
   readonly waypoint: number;
   readonly door: Door | null;
   readonly isAtEase?: boolean;
+  readonly form: Form;
+  readonly becomes: Form | null;
   readonly rng: Rng;
 }
 
@@ -107,7 +114,17 @@ export interface MonsterWorld {
   readonly guest?: Guest | undefined;
   readonly hides?: ((spot: DoorSpot) => boolean) | undefined;
   readonly through: (door: Door) => Carriage;
+  readonly legs?: Legs | undefined;
 }
+
+export interface Plan {
+  readonly toward: Vec3 | null;
+  readonly speed: number;
+  readonly gaze: Vec3 | null;
+}
+
+export type Stance = Pick<Monster, 'at' | 'heading' | 'speed'>;
+export type Legs = (monster: Monster, plan: Plan, world: MonsterWorld, seconds: number) => Stance;
 
 const TAU = 2 * Math.PI;
 const NO_PATH = { path: null, waypoint: 0 } as const;
@@ -202,12 +219,6 @@ function openedDoor(monster: Monster, world: MonsterWorld): Door | null {
   return here && there ? { here: here.spot, there: there.spot, openness: 0 } : null;
 }
 
-interface Plan {
-  readonly toward: Vec3 | null;
-  readonly speed: number;
-  readonly gaze: Vec3 | null;
-}
-
 const asideOf = ({ here: { ground, facing } }: Door): Vec3 => add(ground, add(scale(facing, MONSTER.leavesMetres), scale(cross(normalize(ground), facing), MONSTER.leavesAside)));
 const headHeight = (ground: Vec3): Vec3 => add(ground, scale(normalize(ground), 1.6));
 const intoDoor = (door: Door, metres: number): Vec3 => add(door.here.ground, scale(door.here.facing, metres));
@@ -219,6 +230,7 @@ const STILL_PLAN: Plan = { toward: null, speed: 0, gaze: null };
 function planOf(monster: Monster, world: MonsterWorld): Plan {
   const { errand, door, path, waypoint, at } = monster;
   if (errand === 'rise' || errand === 'sink') return STILL_PLAN;
+  if (errand === 'turn') return { ...STILL_PLAN, gaze: headHeight(world.stranger) };
   if (errand === 'roam') {
     const goal = path?.waypoints[waypoint];
     return { toward: goal ? sub(goal, at) : null, speed: goal ? MONSTER.sadPace : 0, gaze: null };
@@ -298,7 +310,17 @@ export function risingAt(monster: Monster, at: Vec3, toward: Vec3): Monster {
 
 export const lulled = (monster: Monster): Monster => ({ ...begun(monster, 'sink'), door: null, well: null, speed: 0, spent: RISEN_SECONDS });
 
+export const mayTurnInto = ({ form, errand, door }: Monster, wanted: Form): boolean => form !== wanted && door === null && (errand === 'roam' || errand === 'regard');
+
+export const turnedInto = (monster: Monster, wanted: Form): Monster => (mayTurnInto(monster, wanted) ? newWell({ ...begun(monster, 'turn'), speed: 0, becomes: wanted }) : monster);
+
+const turnShare = (spent: number): number => {
+  const { sinksIn, burstsIn } = METAMORPHOSIS;
+  return spent < sinksIn ? 1 - spent / sinksIn : clamped((spent - sinksIn) / burstsIn, 0, 1);
+};
+
 export function riseShare({ errand, spent }: Monster): number {
+  if (errand === 'turn') return turnShare(spent);
   const emerged = clamped((spent - MONSTER.emergesAfter) / MONSTER.emergeSeconds, 0, 1);
   return errand === 'rise' ? emerged : errand === 'sink' ? 1 - emerged : 1;
 }
@@ -316,6 +338,12 @@ const openedAfter = (seconds: number): number => clamped((seconds - (MONSTER.sum
 type Turn = (monster: Monster, world: MonsterWorld) => Monster;
 
 const ERRANDS: Readonly<Record<Errand, Turn>> = {
+  turn: (monster, world) => {
+    const { becomes, spent, at } = monster;
+    const { sinksIn, burstsIn, standsFor } = METAMORPHOSIS;
+    if (becomes && spent >= sinksIn) return { ...monster, form: becomes, becomes: null, heading: level(sub(world.stranger, at), normalize(at)) };
+    return spent > sinksIn + burstsIn + standsFor ? strolling(monster, world) : monster;
+  },
   rise: (monster, world) => {
     if (monster.spent <= RISEN_SECONDS + MONSTER.standsSeconds) return monster;
     return risen(monster, world);
@@ -374,7 +402,7 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
 export function createMonster(around: Vec3, terrain: Terrain, seed: number): Monster {
   const at = onSurface(terrain, around);
   const heading = anyPerpendicular(normalize(at));
-  return { at, heading, speed: 0, gaze: null, well: null, errand: 'sink', spent: RISEN_SECONDS + MONSTER.sleepSeconds - MONSTER.firstSleepSeconds, patience: MONSTER.roamSeconds[0], held: 0, ...NO_PATH, door: null, rng: createRng(seed) };
+  return { at, heading, speed: 0, gaze: null, well: null, errand: 'sink', spent: RISEN_SECONDS + MONSTER.sleepSeconds - MONSTER.firstSleepSeconds, patience: MONSTER.roamSeconds[0], held: 0, ...NO_PATH, door: null, form: 'wendigo', becomes: null, rng: createRng(seed) };
 }
 
 const FULL_AHEAD = 0.85;
@@ -385,12 +413,17 @@ function doorPace({ door, errand }: Monster, { stranger }: MonsterWorld): number
   return isOpening && distanceBetween(stranger, door.here.ground) < MONSTER.hurriesWithin ? MONSTER.hurriedPace : 1;
 }
 
-export function stepMonster(before: Monster, world: MonsterWorld, seconds: number): Monster {
-  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds * doorPace(before, world), well: aged(before.well, seconds) }, world);
-  const { toward, speed: wanted, gaze } = planOf(monster, world);
+export const smoothLegs: Legs = (monster, { toward, speed: wanted }, world, seconds) => {
   const up = normalize(monster.at);
   const heading = toward ? turnedToward(monster.heading, toward, up, MONSTER.turnRate * seconds) : level(monster.heading, up);
   const aligned = toward ? clamped(dot(heading, level(toward, up)) / FULL_AHEAD, 0, 1) ** 2 : 0;
   const speed = nearing(monster.speed, wanted * aligned, MONSTER.acceleration * seconds);
-  return { ...monster, at: onSurface(terrainAt(world, monster.at), add(monster.at, scale(heading, speed * seconds))), heading, speed, gaze };
+  return { at: onSurface(terrainAt(world, monster.at), add(monster.at, scale(heading, speed * seconds))), heading, speed };
+};
+
+export function stepMonster(before: Monster, world: MonsterWorld, seconds: number): Monster {
+  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds * doorPace(before, world), well: aged(before.well, seconds) }, world);
+  const plan = planOf(monster, world);
+  const legs = (monster.form === 'human' && world.legs) || smoothLegs;
+  return { ...monster, ...legs(monster, plan, world, seconds), gaze: plan.gaze };
 }

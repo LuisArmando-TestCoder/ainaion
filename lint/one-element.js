@@ -39,7 +39,7 @@ const ELEMENTS = {
   whiteRoom: { body: 'picture', home: ['white-room', 'white-side'], apart: [] },
   writing: { body: 'surface', home: ['cave-writing', 'root-writing', 'ship-ink', 'ruin-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
   books: { body: 'planned', home: ['book', 'held-book'], apart: [] },
-  beings: { body: 'steers', home: ['figure', 'creature', 'giant', 'wendigo', 'bat', 'floating'], apart: [] },
+  beings: { body: 'steers', home: ['figure', 'creature', 'giant', 'wendigo', 'human', 'bat', 'floating'], apart: [] },
   medusas: { body: 'steers', home: ['medusa', 'medusa-step'], apart: [] },
   whales: { body: 'steers', home: ['space-whale', 'whale-fluid', 'whale-nebula', 'sun-rays'], apart: [] },
   brea: { body: 'steers', home: ['brea'], apart: [] },

@@ -1,5 +1,5 @@
 import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { PACES, rightOf, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { intentToward, PACES, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 
 export interface MoveCommand {
   readonly ahead: number;
@@ -22,8 +22,6 @@ export const STEERING = {
   deadZone: 0.18,
   strollTilt: 0.45,
   walkTilt: 0.8,
-  turnGain: 4,
-  quickestTurn: 2.2,
 } as const;
 
 export function withoutDeadZone(x: number, y: number): readonly [number, number] {
@@ -44,12 +42,6 @@ export function paceOf(command: MoveCommand): number {
   if (tilt === 0) return 0;
   if (command.sprinting) return PACES.sprint;
   return command.walking ? Math.min(tiltPace(tilt), PACES.walk) : tiltPace(tilt);
-}
-
-export function intentToward(wanted: Vec3, pace: number, walker: WalkerState): Pick<WalkerIntent, 'forward' | 'turn'> {
-  const error = Math.atan2(dot(wanted, rightOf(walker)), dot(wanted, walker.forward));
-  const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
-  return { forward: pace * Math.max(0, Math.cos(error)), turn };
 }
 
 export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState, bent: (wanted: Vec3) => Vec3 = (wanted) => wanted): WalkerIntent {

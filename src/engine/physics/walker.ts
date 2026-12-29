@@ -139,7 +139,7 @@ export function paceOnSlope(grade: number): number {
   return 1 / (1 + (grade > 0 ? SLOPE_EFFORT.climbing : -SLOPE_EFFORT.descending) * grade);
 }
 
-function gradeAlong(position: Vec3, along: Vec3, ground: Ground): number {
+export function gradeAlong(position: Vec3, along: Vec3, ground: Ground): number {
   const radiusAt = (distance: number): number => ground.under(normalize(add(position, scale(along, distance)))).radius;
   const grade = (radiusAt(GAIT.slopeProbe) - radiusAt(-GAIT.slopeProbe)) / (2 * GAIT.slopeProbe);
   return Math.max(-1, Math.min(1, grade));

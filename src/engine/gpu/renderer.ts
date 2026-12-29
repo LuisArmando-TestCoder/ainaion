@@ -91,6 +91,7 @@ import { createFinishPass, meadowFinish, noonUnder, NO_MEADOW } from './finish-p
 import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
+import { createHumanPass } from './human-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createNightwingPass } from './nightwing-pass.ts';
@@ -130,7 +131,7 @@ import { createSandPass } from './sand-pass.ts';
 import { cellsPerRadius } from '../world/wind-params.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
-import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats, worldSideOf } from './view.ts';
+import { ARRIVE_LAST, ARRIVE_LATER, type FrameView, type PassName, type RenderStats, worldSideOf } from './view.ts';
 import { createWhiteSidePass } from './white-side-pass.ts';
 import { WHITE_SIDE } from './shaders/white-side.wgsl.ts';
 import { createStopwatch, type PartCosts } from './stopwatch.ts';
@@ -194,7 +195,7 @@ const shadeSeenIn = ({ centre, sun, camera, viewProjection }: FrameView, height:
 export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways, trails: readonly SierraTrail[] = [], temple?: Temple & { readonly cloths: readonly Drape[] }): Patient<Renderer> {
   const { seed } = planet;
   const farFromTheStart = ways.farFromTheStart ?? NOWHERE_FAR;
-  const turnOf = (name: PassName): typeof partOf => (farFromTheStart.has(name) ? partLast : ARRIVE_LATER.has(name) ? partLater : partOf);
+  const turnOf = (name: PassName): typeof partOf => (farFromTheStart.has(name) || ARRIVE_LAST.has(name) ? partLast : ARRIVE_LATER.has(name) ? partLater : partOf);
   const part = <Built>(name: PassName, build: () => Built): Built => turnOf(name)(device, name, build);
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
@@ -285,6 +286,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
+  const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure));
   yield;
   const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant));
   const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
@@ -395,7 +397,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, beyondPlumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -425,6 +427,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
+    human.upload(view.humans);
     giants.upload(view.giants);
     giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);

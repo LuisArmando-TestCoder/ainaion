@@ -1,4 +1,3 @@
-import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 
 export const DUAL_QUATERNION_WGSL = `
@@ -15,12 +14,11 @@ fn translationOf(dq: DualQuaternion) -> vec3f {
 }
 `;
 
-export function figureSkinWgsl(boneCount: number): string {
+export function figureSkinWgsl(boneCount: number, copies = 1): string {
   return `
 const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
-${TURNED_BY_WGSL}
 ${DUAL_QUATERNION_WGSL}
-@group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
+@group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2 * copies}>;
 
 fn blendBones(joints: vec4u, weights: vec4f) -> DualQuaternion {
   let pivot = bones[joints.x * 2u];
@@ -50,11 +48,16 @@ struct Skinned {
 }
 
 fn skinned(in: VertexIn) -> Skinned {
-  let skin = blendBones(in.joints, in.weights);
+  return skinnedAs(in, 0u);
+}
+
+fn skinnedAs(in: VertexIn, copy: u32) -> Skinned {
+  let joints = in.joints + copy * ${boneCount}u;
+  let skin = blendBones(joints, in.weights);
   let bulging = turnedBy(skin.real, in.position) + translationOf(skin);
   var collapsing = vec3f(0.0);
   for (var k = 0u; k < 4u; k++) {
-    let bone = DualQuaternion(bones[in.joints[k] * 2u], bones[in.joints[k] * 2u + 1u]);
+    let bone = DualQuaternion(bones[joints[k] * 2u], bones[joints[k] * 2u + 1u]);
     collapsing += (turnedBy(bone.real, in.position) + translationOf(bone)) * in.weights[k];
   }
   return Skinned(mix(collapsing, bulging, DUAL_QUATERNION_SHARE), normalize(turnedBy(skin.real, in.normal)));
