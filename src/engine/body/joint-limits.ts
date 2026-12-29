@@ -44,7 +44,7 @@ type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit;
 
 const sided = (side: Side): LimitSpec[] => [
   { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 35, outward: 45, inward: 25 },
-  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: 10, parentShare: 0 },
+  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: 10, parentShare: 0.6 },
   { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, belowRest: 55, aboveRest: 25, lateral: 38, parentShare: 0.7 },
   { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
   { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, belowRest: 16, aboveRest: 140, lateral: 40, parentShare: 0 },
@@ -58,6 +58,7 @@ const LIMIT_SPECS: readonly LimitSpec[] = [
 ];
 
 const DEGREE = Math.PI / 180;
+const FULL_TURN = 360;
 const DEGENERATE = 0.3;
 
 function direction(pose: BodyPose, from: Joint, to: Joint): Vec3 {
@@ -121,6 +122,8 @@ interface Hinge {
   readonly inPlane: Vec3;
 }
 
+const turnedNearest = (degrees: number, to: number): number => degrees - FULL_TURN * Math.round((degrees - to) / FULL_TURN);
+
 function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
   const upper = direction(pose, limit.parent, limit.pivot);
   const lower = direction(pose, limit.pivot, limit.child);
@@ -128,8 +131,8 @@ function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
   if (length(axisRaw) < DEGENERATE) return null;
   const axis = normalize(axisRaw);
   const inPlane = normalize(orthogonalTo(lower, axis));
-  const bend = limit.sign * Math.atan2(dot(cross(upper, inPlane), axis), dot(upper, inPlane));
-  return { bend: bend / DEGREE, lateral: Math.asin(Math.max(-1, Math.min(1, dot(lower, axis)))) / DEGREE, axis, inPlane };
+  const bend = (limit.sign * Math.atan2(dot(cross(upper, inPlane), axis), dot(upper, inPlane))) / DEGREE;
+  return { bend: turnedNearest(bend, (limit.min + limit.max) / 2), lateral: Math.asin(Math.max(-1, Math.min(1, dot(lower, axis)))) / DEGREE, axis, inPlane };
 }
 
 export function hingeBend(pose: BodyPose, limit: HingeLimit): number | null {
@@ -223,6 +226,19 @@ export function enforceLimits(pose: MutablePose, yielding = false): void {
     else if (limit.kind === 'hinge') enforceHinge(pose, limit, yielding);
     else enforceCone(pose, limit);
   });
+}
+
+export function bentWithinRange(pose: BodyPose): BodyPose {
+  const jointed = { ...pose };
+  enforceLimits(jointed);
+  return jointed;
+}
+
+const RANGE_COMES_FIRST = 1;
+
+export function bentNoFurther(pose: BodyPose, than: BodyPose): BodyPose {
+  const excess = worstExcess(pose).degrees;
+  return excess > RANGE_COMES_FIRST && excess > worstExcess(than).degrees ? bentWithinRange(pose) : pose;
 }
 
 function centredOnRest(spec: LimitSpec): JointLimit {

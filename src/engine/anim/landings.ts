@@ -12,7 +12,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { add, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { GAIT, targetPose, type FootGround } from './gait.ts';
 import { RELAXED, type JointSprings } from './joint-springs.ts';
-import { swungArm } from './leaping.ts';
+import { swungArm, swungBetween, type ArmSwing } from './leaping.ts';
 
 interface Footing {
   readonly aside: number;
@@ -20,12 +20,6 @@ interface Footing {
   readonly lifts: number;
   readonly dips: number;
   readonly knee: Vec3;
-}
-
-interface Swung {
-  readonly swing: number;
-  readonly bend: number;
-  readonly aside: number;
 }
 
 interface Planted {
@@ -39,7 +33,7 @@ export interface Form {
   readonly tilt: number;
   readonly nod: number;
   readonly feet: { readonly lead: Footing; readonly other: Footing };
-  readonly arms: { readonly lead: Swung | Planted; readonly other: Swung | Planted };
+  readonly arms: { readonly lead: ArmSwing | Planted; readonly other: ArmSwing | Planted };
 }
 
 export interface LandingShape {
@@ -73,7 +67,7 @@ export const ALIGHTING = {
 const AHEAD: Vec3 = [0, 0.1, 1];
 const flat = (aside: number, ahead: number, knee: Vec3 = AHEAD): Footing => ({ aside, ahead, lifts: 0, dips: 0, knee });
 const onToes = (aside: number, ahead: number, dips: number, knee: Vec3 = AHEAD, lifts = 0): Footing => ({ aside, ahead, lifts, dips, knee });
-const swung = (swing: number, bend: number, aside: number): Swung => ({ swing, bend, aside });
+const swung = (swing: number, bend: number, aside: number): ArmSwing => ({ swing, bend, aside });
 const planted = (aside: number, ahead: number): Planted => ({ plants: [aside, ahead] });
 const both = <T>(each: T): { readonly lead: T; readonly other: T } => ({ lead: each, other: each });
 
@@ -167,6 +161,7 @@ export interface AlightMotion {
   readonly lead: Side;
   readonly formed: number;
   readonly arrived: number;
+  readonly armsArrived: number;
   readonly risen: number;
   readonly looksUp: number;
   readonly centre: number;
@@ -223,10 +218,16 @@ interface Posed {
   readonly feet: Readonly<Record<Side, FootPlace>>;
   readonly knees: Readonly<Record<Side, Vec3>>;
   readonly arms: (pose: BodyPose, side: Side) => ArmBones;
+  readonly swings: Readonly<Record<Side, ArmSwing | null>>;
   readonly trunk: Pick<Form, 'ahead' | 'lean' | 'twist' | 'tilt' | 'nod'>;
 }
 
 const eachSide = <T>(make: (side: Side) => T): Readonly<Record<Side, T>> => ({ L: make('L'), R: make('R') });
+
+function swingIn({ arms }: Form, side: Side, lead: Side): ArmSwing | null {
+  const own = side === lead ? arms.lead : arms.other;
+  return 'plants' in own ? null : own;
+}
 
 function posedIn(form: Form, lead: Side, ground: FootGround): Posed {
   const mirrored = sideSign(lead);
@@ -237,29 +238,32 @@ function posedIn(form: Form, lead: Side, ground: FootGround): Posed {
       return [sideSign(side) * x, y, z];
     }),
     arms: (pose, side) => armIn(form, pose, side, lead, ground),
+    swings: eachSide((side) => swingIn(form, side, lead)),
     trunk: { ahead: form.ahead, lean: form.lean, nod: form.nod, twist: form.twist * mirrored, tilt: form.tilt * mirrored },
   };
 }
 
-function between(from: Posed, to: Posed, share: number): Posed {
+function between(from: Posed, to: Posed, share: number, armsShare = share): Posed {
   if (share <= 0) return from;
-  if (share >= 1) return to;
+  if (share >= 1 && armsShare >= 1) return to;
+  const swings = eachSide((side) => from.swings[side] && to.swings[side] && swungBetween(from.swings[side], to.swings[side], armsShare));
   const trunk = (part: keyof Posed['trunk']): number => mixed(from.trunk[part], to.trunk[part], share);
   return {
     feet: eachSide((side) => mixedFoot(from.feet[side], to.feet[side], share)),
     knees: eachSide((side) => mix(from.knees[side], to.knees[side], share)),
-    arms: (pose, side) => mixedArm(from.arms(pose, side), to.arms(pose, side), share),
+    arms: (pose, side) => (swings[side] ? swungArm(side, swings[side]) : mixedArm(from.arms(pose, side), to.arms(pose, side), share)),
+    swings,
     trunk: { ahead: trunk('ahead'), lean: trunk('lean'), nod: trunk('nod'), twist: trunk('twist'), tilt: trunk('tilt') },
   };
 }
 
 const foldedAt = (share: number): number => smoothstep(0, ALIGHTING.foldsBy, share) * (1 - smoothstep(ALIGHTING.unfoldsFrom, 1, share));
 
-function takenBy({ kind, lead, arrived, turned }: AlightMotion, ground: FootGround): Posed {
+function takenBy({ kind, lead, arrived, armsArrived, turned }: AlightMotion, ground: FootGround): Posed {
   const { reaching, landed, tucked }: LandingShape = LANDINGS[kind];
   const down = posedIn(landed, lead, ground);
   const folds = tucked ? between(down, posedIn(tucked, lead, ground), foldedAt(turned / FULL_TURN)) : down;
-  return between(posedIn(reaching, lead, ground), folds, arrived);
+  return between(posedIn(reaching, lead, ground), folds, arrived, armsArrived);
 }
 
 function steppedHome(from: FootPlace, home: FootPlace, risen: number, isFirst: boolean): FootPlace {

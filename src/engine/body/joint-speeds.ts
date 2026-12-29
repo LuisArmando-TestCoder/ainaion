@@ -2,7 +2,7 @@
 import { cross, dot, length, normalize, scale, sub, add, type Vec3 } from '../math/vec3.ts';
 import type { BodyPose, Joint } from './anatomy.ts';
 import { frameOf, toLocal, toWorld } from './frames.ts';
-import { bendHingeBy, enforceLimits, hingeBend, limitExcess, worstExcess, JOINT_LIMITS, rotateSubtree, turnSubtree, type JointLimit, type MutablePose, type SwingLimit } from './joint-limits.ts';
+import { bendHingeBy, bentNoFurther, hingeBend, limitExcess, JOINT_LIMITS, rotateSubtree, turnSubtree, type JointLimit, type MutablePose, type SwingLimit } from './joint-limits.ts';
 
 export const JOINT_TOP_SPEED = {
   belly: 360,
@@ -150,8 +150,6 @@ export function flickeringJoints(first: BodyPose, second: BodyPose, third: BodyP
   }).map((limit) => limit.pivot);
 }
 
-const RANGE_COMES_FIRST = 1;
-
 export function heldSteady(earlier: BodyPose, previous: BodyPose, next: BodyPose, seconds: number): BodyPose {
   const pose = { ...next } as MutablePose;
   JOINT_LIMITS.forEach((limit) => {
@@ -159,6 +157,5 @@ export function heldSteady(earlier: BodyPose, previous: BodyPose, next: BodyPose
     if (limit.kind === 'swing') holdSwing(earlier, previous, pose, limit, allowance);
     else holdBend(earlier, previous, pose, limit, allowance);
   });
-  if (worstExcess(pose).degrees > RANGE_COMES_FIRST && worstExcess(next).degrees <= RANGE_COMES_FIRST) enforceLimits(pose);
-  return pose;
+  return bentNoFurther(pose, next);
 }

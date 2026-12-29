@@ -19,7 +19,7 @@ import { gravityOf, upOf, type Ground, type WalkerState } from './walker.ts';
 
 const CLOSE_TO_THE_GROUND = 0.3;
 
-function bodyToWorld(walker: WalkerState): (point: Vec3) => Vec3 {
+export function bodyToWorld(walker: WalkerState): (point: Vec3) => Vec3 {
   const up = upOf(walker);
   const right = cross(up, walker.forward);
   return (point) => add(add(add(walker.position, scale(right, point[0])), scale(up, point[1])), scale(walker.forward, point[2]));

@@ -20,4 +20,6 @@ export * from './second-order.ts';
 export * from './shield.ts';
 export * from './sitting.ts';
 export * from './somersault.ts';
+export * from './staggering.ts';
 export * from './swim.ts';
+export * from './carried-over.ts';

@@ -63,7 +63,7 @@ function felled(kind: LandingKind, { down, ahead, slope, pitch = 0, forward = 0 
 
 const landingsIn = (frames: readonly Frame[]): ReadonlySet<LandingKind> => new Set(frames.flatMap(({ walker }) => (walker.landing ? [walker.landing.kind] : [])));
 
-const landed = (kind: LandingKind, lead: Side): AlightMotion => ({ kind, lead, formed: 1, arrived: 1, risen: 0, looksUp: 0, centre: -shapeOf(kind).sinks, turned: 0, isDown: true });
+const landed = (kind: LandingKind, lead: Side): AlightMotion => ({ kind, lead, formed: 1, arrived: 1, armsArrived: 1, risen: 0, looksUp: 0, centre: -shapeOf(kind).sinks, turned: 0, isDown: true });
 
 const groundOf = (slope: number) => (_: number, forward: number): number => slope * forward;
 

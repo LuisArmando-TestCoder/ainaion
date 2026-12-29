@@ -1,6 +1,7 @@
 /** @central How the body rides over steps. The ground of a stair jumps from tread to tread, but the hips do not: they follow the line the treads lie on, low enough that both feet reach their own step, and a swinging foot is raised before the next edge instead of at it. On even ground, in water and in the air the pose is left as it is; a height still held when the being leaves the ground fades out over STEP_RIDE.fades. */
 import { GAIT, stanceFractionAt, walkingPhase } from '../anim/gait.ts';
 import { JOINTS, LIMB, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { frameOf } from '../body/frames.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { turnBetween } from '../math/quaternion.ts';
@@ -11,6 +12,7 @@ import { metresToLanding, swingProgress } from './turning.ts';
 import { aloft, sliding, STEP_DOWN, swimming, upOf, type Ground, type WalkerState } from './walker.ts';
 
 export const STEP_RIDE = {
+  kneesAhead: 0.02,
   looks: 0.6,
   samples: 6,
   edge: { from: 0.05, full: 0.1 },
@@ -70,7 +72,8 @@ export function lineOfSteps(walker: WalkerState, ground: Ground): { readonly hei
 
 function relegged(pose: BodyPose, side: Side, hip: Vec3, ankle: Vec3, foot: Vec3): Partial<Record<Joint, Vec3>> {
   const middle = scale(add(pose[`hip${side}`], pose[`ankle${side}`]), 0.5);
-  const leg = solveTwoBone(hip, ankle, LIMB.thigh, LIMB.shin, sub(pose[`knee${side}`], middle));
+  const bends = add(sub(pose[`knee${side}`], middle), scale(frameOf(pose, 'pelvis').forward, STEP_RIDE.kneesAhead));
+  const leg = solveTwoBone(hip, ankle, LIMB.thigh, LIMB.shin, bends);
   return { [`knee${side}`]: leg.middle, [`ankle${side}`]: leg.end, [`toe${side}`]: add(leg.end, foot) };
 }
 

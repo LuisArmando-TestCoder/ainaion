@@ -19,7 +19,7 @@ export interface LeapMotion {
   readonly running: number;
 }
 
-interface ArmSwing {
+export interface ArmSwing {
   readonly swing: number;
   readonly bend: number;
   readonly aside: number;
@@ -60,7 +60,7 @@ export const LEAPING = {
 
 const RIGHT: Vec3 = [1, 0, 0];
 const mixed = (from: number, to: number, share: number): number => from + (to - from) * share;
-const swungBetween = (from: ArmSwing, to: ArmSwing, share: number): ArmSwing => ({ swing: mixed(from.swing, to.swing, share), bend: mixed(from.bend, to.bend, share), aside: mixed(from.aside, to.aside, share) });
+export const swungBetween = (from: ArmSwing, to: ArmSwing, share: number): ArmSwing => ({ swing: mixed(from.swing, to.swing, share), bend: mixed(from.bend, to.bend, share), aside: mixed(from.aside, to.aside, share) });
 const eased = (share: number): number => smoothstep(0, 1, share);
 
 export function swungArm(side: Side, { swing, bend, aside }: ArmSwing): ArmBones {

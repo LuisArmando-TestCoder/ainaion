@@ -32,6 +32,7 @@ interface Manner {
 
 export const COMING_DOWN = {
   from: 5.5,
+  armsSwingIn: 0.24,
   reachesFor: 0.35,
   bearable: 12,
   hardest: 90,
@@ -152,6 +153,10 @@ export function touchedDown(reaching: LandingState | null, approach: Approach, l
   return { kind, stage: 'absorbing', seconds: 0, held: 0, lead: reaching?.lead ?? lead, from, into, shock: shockOf(into, from + shape.sinks), turned: shape.arrivesPitched };
 }
 
+export function cameDown(kind: LandingKind, { from, into, lead }: Pick<LandingState, 'from' | 'into' | 'lead'>): LandingState {
+  return { kind, stage: 'absorbing', seconds: 0, held: 0, lead, from, into, shock: 0, turned: 0 };
+}
+
 export function keptAhead(kind: LandingKind, approach: Approach): number {
   const { into, along } = metOn(approach);
   if (rolls(kind)) return along;
@@ -237,13 +242,14 @@ export function loadIn(landing: LandingState | null, seconds: number): number {
 export function alightMotion(landing: LandingState, landsIn: number, centre: number): AlightMotion {
   const { kind, stage, seconds, held, lead, turned } = landing;
   const { looksUp } = shapeOf(kind);
-  const { looksUpFrom, looksUpIn, reachesFor } = COMING_DOWN;
+  const { looksUpFrom, looksUpIn, reachesFor, armsSwingIn } = COMING_DOWN;
   const isReaching = stage === 'reaching';
   return {
     kind,
     lead,
     formed: isReaching ? smoothstep(0, 1, seconds / Math.max(1e-6, Math.min(reachesFor, seconds + landsIn))) : 1,
     arrived: isReaching ? 0 : stage === 'absorbing' ? smoothstep(0, takenIn(landing), seconds) : 1,
+    armsArrived: isReaching ? 0 : smoothstep(0, Math.max(takenIn(landing), armsSwingIn), (stage === 'absorbing' ? 0 : takenIn(landing)) + (stage === 'absorbing' ? seconds : held)),
     risen: risenIn(landing),
     looksUp: looksUp * smoothstep(looksUpFrom, looksUpFrom + looksUpIn, held),
     centre: isReaching ? centre : heightIn(landing),
