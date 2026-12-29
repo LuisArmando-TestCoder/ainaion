@@ -52,6 +52,7 @@ import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
 import { FREE_SPOT, freeSpotNear, isFreeSpot, isLandmark, landmarksPatiently, placeOnVoluna, volunaOutlooks } from './voluna-outlooks.ts';
 import { createPageLaying } from './page-places.ts';
+import { passesByPlace } from './pass-places.ts';
 import { createWays, FOUND_LANDS, FOUND_WAYS, outlookFrom, type Outlooks, type Standing, type Viewpoint, type Way } from './ways.ts';
 import type { Footing } from '../engine/world/index.ts';
 import { createShipAdventure } from './ship-adventure.ts';
@@ -140,6 +141,7 @@ const SANCTUARY_WATER_METRES = 3;
 const WORK_MILLISECONDS = { underTheStory: 8, inTheRoom: 14, inTheWorld: 4 } as const;
 const LESSON_VIEW = { lookUp: -0.12, zoom: 1.3 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
+const isLittleGiantAbout = ({ giants }: Life): boolean => giants !== undefined && giants.little !== 'elsewhere';
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 function showFailure(message: string): void {
@@ -351,7 +353,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction), overTemple(direction)), closed: [trunkRoom(treeSite)], sunAt: planetTurn.sunAt }, scaled(start, surfaceRadius(planet, start)), 0)));
   const visit = createMedusaVisit(temple?.shrine, planetTurn.sunSeconds, 0);
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas] }, treeSite, rocks, { groundMap, butterflies, woods, timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const startsAt: Vec3 = life?.being.at ?? scaled(start, PLANET.radius);
+  const passPlaces = passesByPlace({ temple: temple?.foot, caveMouth: caveSite.foot, rift: rootsRoom.riftFoot, isInCaves: caverns.holds, isAmongRoots: rootsRoom.reaches });
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;
@@ -1143,7 +1147,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     showWorld();
   };
   const goOnWith = async (kept: Life): Promise<void> => {
-    if (caverns.holds(kept.being.at)) await awaited;
+    if (caverns.holds(kept.being.at) || isLittleGiantAbout(kept)) await awaited;
     if (rootsRoom.reaches(kept.being.at)) await openRoots();
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
@@ -1761,14 +1765,26 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return;
   }
   let isWhole = false;
+  let isMeshed = false;
+  meshing.then(() => {
+    isMeshed = true;
+  }).catch(failed);
   Promise.all([meshing, marking('caves', awaited), marking('shaders', compiled(gpu.device))]).then(() => {
     isWhole = true;
     reached('ready');
   }).catch(failed);
+  const isNearWhole = (): boolean => isWhole || (isMeshed && passPlaces.isNearHeld(startsAt, renderer.hasArrived));
   const hasEveryPassArrived = (): boolean => [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
-  isEverythingReady = () => isWhole && room.isInhabited() && hasEveryPassArrived();
+  isEverythingReady = () => isNearWhole() && room.isInhabited() && hasEveryPassArrived();
   const canOpen = (): boolean => (life ? isEverythingReady() : storyteller.hasEnded() && roomScene.isBeingSteered() && hasEveryPassArrived());
-  while (!signal.aborted && !canOpen()) await nextFrame();
+  let isNearMarked = false;
+  while (!signal.aborted && !canOpen()) {
+    if (!isNearMarked && isNearWhole()) {
+      isNearMarked = true;
+      reached('near');
+    }
+    await nextFrame();
+  }
   if (signal.aborted) return;
   reached('open');
   if (life) {

@@ -2,7 +2,7 @@
 import type { Patient } from '../math/patience.ts';
 import { filmOf } from '../techniques/index.ts';
 import type { FigureShape } from './figure-shape.ts';
-import { isReady, partLater, partOf } from './late-pipeline.ts';
+import { isReady, partLast, partLater, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
@@ -161,7 +161,10 @@ export interface Renderer {
   readonly partCosts: () => PartCosts;
 }
 
+const NOWHERE_FAR: ReadonlySet<PassName> = new Set();
+
 export interface Ways {
+  readonly farFromTheStart?: ReadonlySet<PassName>;
   readonly groundMap: Pick<GroundMap, 'texels'>;
   readonly butterflies: Float32Array<ArrayBuffer>;
   readonly woods: PlanetWoods;
@@ -188,7 +191,9 @@ const shadeSeenIn = ({ centre, sun, camera, viewProjection }: FrameView, height:
 
 export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways, trails: readonly SierraTrail[] = [], temple?: Temple & { readonly cloths: readonly Drape[] }): Patient<Renderer> {
   const { seed } = planet;
-  const part = <Built>(name: PassName, build: () => Built): Built => (ARRIVE_LATER.has(name) ? partLater : partOf)(device, name, build);
+  const farFromTheStart = ways.farFromTheStart ?? NOWHERE_FAR;
+  const turnOf = (name: PassName): typeof partOf => (farFromTheStart.has(name) ? partLast : ARRIVE_LATER.has(name) ? partLater : partOf);
+  const part = <Built>(name: PassName, build: () => Built): Built => turnOf(name)(device, name, build);
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   yield;
@@ -390,6 +395,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     planet.seed,
     stopwatch,
     describe,
+    farFromTheStart,
   );
 
   const hasArrived = (name: PassName): boolean => {

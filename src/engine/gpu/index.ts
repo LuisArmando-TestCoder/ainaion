@@ -60,6 +60,7 @@ export * from './cave-pass.ts';
 export * from './jungle-drawer.ts';
 export * from './roots-pass.ts';
 export * from './cave-mouth-pass.ts';
+export { TEMPLES_SEEN } from './temple-pass.ts';
 export * from './gallery-works.ts';
 export { type ViewLook, VIEW_LOOKS } from './shaders/gallery-view.wgsl.ts';
 export { type CloudShadePass, createCloudShadePass, createPassingShadeMaps, shadeLens } from './passing-shade.ts';

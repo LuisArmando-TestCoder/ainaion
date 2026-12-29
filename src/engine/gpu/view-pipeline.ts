@@ -8,7 +8,7 @@ import type { FogPass } from './fog-pass.ts';
 import type { HyperdrivePass } from './hyperdrive-pass.ts';
 import { isRushing } from '../world/hyperdrive.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
-import { isReady, partLater } from './late-pipeline.ts';
+import { isReady, partLast, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
@@ -192,7 +192,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
 };
 
-export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
+export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
   const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
@@ -220,7 +220,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const templeMeadow = yield* plants(parts.templeMeadow, 'temple meadow');
     return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], templeMeadow, solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
-  const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
+  const levels: Level[] = [yield* createLevel((name, build) => (farFromTheStart.has(name) ? partLast : partLater)(device, name, build))];
   const wormhole = partLater(device, WINDOWS, parts.wormhole);
   const levelAt = (depth: number): Level => levels[depth]!;
   const deepest = (): number => (isReady(device, WINDOWS) ? levels.length - 1 : 0);

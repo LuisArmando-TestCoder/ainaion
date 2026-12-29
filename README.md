@@ -104,6 +104,15 @@ While the page arrives, and before any script has run, the whole story of this w
 - The thread that works out the caves starts before anything else is built, since it needs nothing from the world.
 - `tests/loading-profile.test.ts` holds both, and how the profile names a freeze.
 
+### What is near comes first
+
+A thing that belongs to a place is made ready when somebody is near it, and the rest follows afterwards. `src/engine/world/near-first.ts` is the one order for that: every stock has a name, a reach and a way to measure how far a spot is from it, and the order knows nothing else about it, so the same part serves passes, sounds, models or whole lands, on any planet. Asked about a spot, it says what is near (nearest first) and what is far, and whether everything near is held. The spot may be where the play begins or where a journey ends.
+
+- `src/app/pass-places.ts` gives the temple, the cave mouths, the caves and the stone roots their places. Every other pass is wanted everywhere.
+- Whatever is far from where the play begins is compiled in the last turn (`partLast` in `late-pipeline.ts`), behind everything the first picture needs.
+- Somebody who comes back to a kept life is let in when everything near them is held. The mark `ainaion near` says when that was, and `ainaion ready` when everything was.
+- `tests/near-first.test.ts` holds the order, the places and the turns.
+
 ## Menu pictures
 
 Every entry of the menu is a tile without a border that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.

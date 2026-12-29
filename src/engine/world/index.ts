@@ -97,6 +97,7 @@ export * from './moorings.ts';
 export * from './river-moorings.ts';
 export * from './noise.ts';
 export * from './places.ts';
+export * from './near-first.ts';
 export * from './planet.ts';
 export * from './portal.ts';
 export * from './in-view.ts';

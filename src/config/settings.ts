@@ -32,6 +32,7 @@ import { GROUND_FIT } from '../engine/body/fitted-to-ground.ts';
 import { LANDING_DENT } from '../engine/physics/landing-dents.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
 import { LANDING_DUST } from '../app/landing-dust.ts';
+import { PASS_REACH } from '../app/pass-places.ts';
 import { AT_THE_CORE } from '../engine/gravity/pull.ts';
 import { CABIN } from '../app/ship-cabin.ts';
 import { SHIP_BOARDING } from '../app/ship-boarding.ts';
@@ -2032,6 +2033,7 @@ export const SETTINGS = {
     NEWT,
     NEWT_JOINTS,
     NEWT_LIFE,
+    PASS_REACH,
     PLANTING,
     POOL_RINGS,
     ROOT_MIST,
