@@ -1,4 +1,5 @@
 /** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass moves each around its spot, blinks it and draws it as a small glowing disc that faces the viewer. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FIREFLIES } from '../../world/fireflies.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -87,8 +88,7 @@ ${FIREFLY_STRUCT}
 
 const FADE_START = ${layer.fadeStart.toFixed(2)};
 const FADE_END = ${layer.fadeEnd.toFixed(2)};
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-const GLOW = vec3f(${FIREFLIES.glow.map(f).join(', ')});
+${FLOATING_LIGHT_WGSL}const GLOW = vec3f(${FIREFLIES.glow.map(f).join(', ')});
 
 struct FireflyOut {
   @builtin(position) clip: vec4f,
@@ -111,14 +111,12 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let near = 1.0 - smoothstep(FADE_START, FADE_END, distance(fly.root.xyz, frame.centre.xyz));
   let bright = night * flash * near;
   let toEye = normalize(frame.camera.xyz - centre);
-  let across = normalize(cross(up, toEye));
-  let upward = cross(toEye, across);
-  let corner = CORNERS[vertex];
+  let corner = FACING_CORNERS[vertex];
   let away = distance(centre, frame.camera.xyz);
   let widened = max(${f(FIREFLIES.size)}, away * ${f(FIREFLIES.leastAngle)});
   let spread = ${f(FIREFLIES.size)} / widened;
   let reach = pow(1.0 - smoothstep(${f(FIREFLIES.dimsFromMetres)}, FADE_END, away), ${f(FIREFLIES.dimsSharpness)});
-  let world = centre + (across * corner.x + upward * corner.y) * widened;
+  let world = centre + facingEye(toEye, up, corner) * widened;
   var out: FireflyOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (bright < 0.03 || cutAway(centre)) {

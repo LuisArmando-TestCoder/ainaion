@@ -1,5 +1,5 @@
 /** @central The spores of the rift, the same that drift in the giant hallway of the caves. They float through the open air between the walls. By day they show only inside the rays, near the eyes and in every beam far off, of the sun between arches and crowns or of the day through the holes of the great cave, and in the colour of that light; the patches between stay empty. As midnight comes all of them show, in the blue of midnight. The pillars of day in the great cave keep spores of their own, so these show from the far end of it. The haze takes them as it takes the stone. */
-import { FARTHEST_SHELL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL } from '../../techniques/index.ts';
+import { FARTHEST_SHELL, FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL } from '../../techniques/index.ts';
 import { MIDNIGHT_INKS } from '../../world/midnight-look.ts';
 import { linearOf } from '../../world/colour.ts';
 import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
@@ -39,8 +39,7 @@ struct SporeOut {
   @location(1) @interpolate(flat) light: vec4f,
 }
 
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-
+${FLOATING_LIGHT_WGSL}
 fn lightInRift(local: vec3f, toward: vec3f) -> vec3f {
   let against = pow(max(dot(toward, roots.sunWay.xyz), 0.0), ${f(S.narrow)});
   let sun = roots.sunlight.rgb * smoothstep(${S.inRay.map(f).join(', ')}, sunAt(local)) * (${f(S.sun)} + ${f(S.againstSun)} * against);
@@ -62,7 +61,7 @@ fn sporeInPillar(own: vec3f, index: u32, seconds: f32) -> vec4f {
 
 @vertex
 fn sporeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> SporeOut {
-  let corner = CORNERS[vertex];
+  let corner = FACING_CORNERS[vertex];
   let seconds = frame.camera.w;
   let own = sporeOwn(index);
   let isInPillar = index >= ${FARTHEST_SHELL.until}u;
@@ -77,15 +76,13 @@ fn sporeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let world = rootsWorld(local);
   let away = distance(world, frame.camera.xyz);
   let facing = (frame.camera.xyz - world) / max(away, 1e-3);
-  let right = normalize(cross(roots.up.xyz, facing));
-  let over = cross(facing, right);
   let size = sporeSize(${f(S.size)}, own, wide, away, frame.screen.y);
   let shown = select(sporeFades(start, away, wide), pillar.w, isInPillar) * sporeTakesOver(away, begins) * max(inRift(local), farShare(local)) * (1.0 - smoothstep(${f(GORGE.rim - S.underRim[1])}, ${f(GORGE.rim - S.underRim[0])}, local.y)) * sporeTwinkle(own, seconds) * sporeFaint(${f(S.size)}, own, wide, away, frame.screen.y) * exp(-${f(S.pierces)} * hazeBefore(local) - ${f(GREAT_CAVE_LOOK.mist.thick)} * deepShare(local) * away) * select(1.0, 0.0, cutAway(world));
   var light = vec3f(0.0);
   if (shown > 0.0) {
     light = lightInRift(local, normalize(start)) * ${f(S.gain)} * shown;
   }
-  let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + (right * corner.x + over * corner.y) * size, 1.0), any(light > vec3f(0.0)));
+  let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + facingEye(facing, roots.up.xyz, corner) * size, 1.0), any(light > vec3f(0.0)));
   return SporeOut(clip, corner, vec4f(light, away));
 }
 

@@ -1,4 +1,5 @@
 /** @central Draws the medusas. The bell is two thin shells, clear jelly outside and a coloured veil inside, both lit where the eye looks along them. The arms are wings whose edge is longer than their spine, so they fold, with small folds on the big ones. The threads are strips that face the eye. Light is given in rgb and cover in alpha, already multiplied. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import { MEDUSA } from '../../world/medusa.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -359,10 +360,10 @@ fn cornerOf(vertex: u32) -> vec2f {
   return vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
 }
 
-fn facingEye(centre: vec3f, corner: vec2f, reach: f32, up: vec3f) -> vec3f {
+${FLOATING_LIGHT_WGSL}
+fn glowTurned(centre: vec3f, corner: vec2f, reach: f32, up: vec3f) -> vec3f {
   let toEye = normalize(frame.camera.xyz - centre);
-  let across = normalize(cross(up, toEye) + vec3f(1e-6));
-  return centre + (across * corner.x + cross(toEye, across) * corner.y) * reach;
+  return centre + facingEye(toEye, up, corner) * reach;
 }
 
 @vertex
@@ -387,7 +388,7 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
   let twinkle = 0.55 + 0.45 * sin(time * (0.8 + 2.0 * a) + b * 50.0);
   let tint = mix(body.rim.rgb, body.veil.rgb + body.rim.rgb * 0.4, step(0.72, a)) + vec3f(0.12);
   var out: GlowOut;
-  out.clip = frame.viewProjection * vec4f(facingEye(centre, cornerOf(vertex), wide * 2.0, body.axis.xyz), 1.0);
+  out.clip = frame.viewProjection * vec4f(glowTurned(centre, cornerOf(vertex), wide * 2.0, body.axis.xyz), 1.0);
   if (cutAway(centre)) {
     out.clip = HIDDEN;
   }
@@ -409,7 +410,7 @@ fn haloVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i: u3
   let body = medusas[i];
   let centre = body.place.xyz - body.axis.xyz * body.place.w * 0.15;
   var out: GlowOut;
-  out.clip = frame.viewProjection * vec4f(facingEye(centre, cornerOf(vertex), body.place.w * ${f(L.haloReach)}, body.axis.xyz), 1.0);
+  out.clip = frame.viewProjection * vec4f(glowTurned(centre, cornerOf(vertex), body.place.w * ${f(L.haloReach)}, body.axis.xyz), 1.0);
   if (cutAway(centre)) {
     out.clip = HIDDEN;
   }

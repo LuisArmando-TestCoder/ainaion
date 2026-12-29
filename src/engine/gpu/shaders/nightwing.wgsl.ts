@@ -1,4 +1,5 @@
 /** @central Draws the night butterflies: two flat wings that beat about the body, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -45,8 +46,7 @@ struct Nightwing {
 
 const HEART = ${vec3(COLOURS.heart)};
 const RIM = ${vec3(COLOURS.rim)};
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-
+${FLOATING_LIGHT_WGSL}
 struct NightwingOut {
   @builtin(position) clip: vec4f,
   @location(0) local: vec2f,
@@ -74,14 +74,13 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let widened = max(1.0, away * ${f(LOOK.leastAngle)} / (${f(LOOK.span)} * size));
   let night = 1.0 - smoothstep(${f(NIGHTWINGS.fullBelowSun)}, ${f(NIGHTWINGS.showsBelowSun)}, dot(frame.sun.xyz, up));
   let reach = 1.0 - smoothstep(${f(LOOK.fadeStart)}, ${f(LOOK.fadeEnd)}, away);
-  let corner = CORNERS[vertex % 6u];
+  let corner = FACING_CORNERS[vertex % 6u];
   let part = vertex / 6u;
   var out: NightwingOut;
   var world: vec3f;
   if (part == 0u) {
     let toEye = (frame.camera.xyz - centre) / max(away, 0.001);
-    let across = normalize(cross(up, toEye));
-    world = centre + (across * corner.x + cross(toEye, across) * corner.y) * ${f(LOOK.span * LOOK.haloReach)} * size * sqrt(widened);
+    world = centre + facingEye(toEye, up, corner) * ${f(LOOK.span * LOOK.haloReach)} * size * sqrt(widened);
     out.local = corner;
   } else {
     let side = select(-1.0, 1.0, part == 1u);

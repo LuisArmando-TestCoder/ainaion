@@ -1,5 +1,5 @@
 /** @central Draws the vapour of the staff glider: a thin sheet that forms over the wings and is gone behind them, and a thread from each wing tip that widens and thins as it is left behind. Every puff is a soft round picture that hides behind whatever stands nearer, and lets the lens see through it when it comes close. */
-import { mistPhaseWgsl, WING_VAPOUR_WGSL } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, mistPhaseWgsl, WING_VAPOUR_WGSL } from '../../techniques/index.ts';
 import { GLIDER } from '../../world/glider.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -36,8 +36,7 @@ struct Puff {
   @location(2) @interpolate(flat) thick: f32,
 }
 
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-const NO_PUFF = Puff(vec4f(0.0, 0.0, -1.0, 1.0), vec2f(0.0), vec3f(0.0), 0.0);
+${FLOATING_LIGHT_WGSL}const NO_PUFF = Puff(vec4f(0.0, 0.0, -1.0, 1.0), vec2f(0.0), vec3f(0.0), 0.0);
 
 fn outOfSail(v: vec3f) -> vec3f {
   let q = casters.sail.turn;
@@ -83,10 +82,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) puff:
   let centre = sail.at.xyz + outOfSail(laid[0].xyz);
   let toEye = frame.camera.xyz - centre;
   let away = length(toEye);
-  let right = normalize(cross(toEye, normalize(centre)));
-  let over = normalize(cross(right, toEye));
-  let corner = CORNERS[vertex];
-  let world = centre + (right * corner.x + over * corner.y) * laid[0].w;
+  let corner = FACING_CORNERS[vertex];
+  let world = centre + facingEye(toEye / max(away, 1e-3), normalize(centre), corner * vec2f(-1.0, 1.0)) * laid[0].w;
   return Puff(frame.viewProjection * vec4f(world, 1.0), corner, world, laid[1].x * white * smoothstep(${pair(L.clearNear)}, away));
 }
 

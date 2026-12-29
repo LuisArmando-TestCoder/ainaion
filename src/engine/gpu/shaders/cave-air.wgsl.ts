@@ -2,7 +2,7 @@
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
-import { SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -245,17 +245,15 @@ struct HaloOut {
   @location(1) @interpolate(flat) light: vec4f,
 }
 
+${FLOATING_LIGHT_WGSL}
 fn haloQuad(vertex: u32, local: vec3f, reach: f32, light: vec3f) -> HaloOut {
-  let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
   let world = caveWorld(local);
   let away = distance(world, frame.camera.xyz);
   let facing = normalize(frame.camera.xyz - world);
-  let right = normalize(cross(cave.up.xyz, facing));
-  let over = cross(facing, right);
   let wide = reach * 1.05 * max(1.0, away / sqrt(max(away * away - reach * reach, 0.05 * away * away)));
-  let corner = corners[vertex];
+  let corner = FACING_CORNERS[vertex];
   var out: HaloOut;
-  out.clip = frame.viewProjection * vec4f(world + (right * corner.x + over * corner.y) * wide, 1.0);
+  out.clip = frame.viewProjection * vec4f(world + facingEye(facing, cave.up.xyz, corner) * wide, 1.0);
   if (away < reach * 1.3) {
     out.clip = vec4f(corner, 0.0, 1.0);
   }
@@ -312,8 +310,7 @@ ${SPORE_PLACE_WGSL}
 ${SPORE_LOOK_WGSL}
 @vertex
 fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> MoteOut {
-  let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-  let corner = corners[vertex];
+  let corner = FACING_CORNERS[vertex];
   let seconds = frame.camera.w;
   let own = sporeOwn(index);
   let wide = sporeWide(index);
@@ -322,13 +319,12 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let world = caveWorld(local);
   let away = distance(world, frame.camera.xyz);
   let facing = (frame.camera.xyz - world) / max(away, 1e-3);
-  let right = normalize(cross(cave.up.xyz, facing));
   let size = sporeSize(cave.fall.w, own, wide, away, frame.screen.y);
   let tall = size * cave.fall.z;
-  let over = select(cross(facing, right), cave.up.xyz, cave.fall.z > 1.2);
+  let square = select(facingEye(facing, cave.up.xyz, corner * vec2f(size, tall)), facingEye(facing, cave.up.xyz, vec2f(corner.x * size, 0.0)) + cave.up.xyz * corner.y * tall, cave.fall.z > 1.2);
   let shown = sporeFades(start, away, wide) * (1.0 - cave.eye.w) * sporeTwinkle(own, seconds) * select(1.0, 0.0, cutAway(world));
   var out: MoteOut;
-  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + right * corner.x * size + over * corner.y * tall, 1.0), shown > 0.0 && f32(index) < cave.air.x * ${f(SPORES.close)});
+  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + square, 1.0), shown > 0.0 && f32(index) < cave.air.x * ${f(SPORES.close)});
   out.spot = corner;
   out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(0.7), 0.1) * cave.air.y * ${f(CAVE_AIR.moteGlow)} * shown, away);
   return out;
@@ -336,17 +332,15 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
 
 @vertex
 fn dropVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> MoteOut {
-  let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-  let corner = corners[vertex];
+  let corner = FACING_CORNERS[vertex];
   let drop = falling[index];
   let centre = caveWorld(drop.xyz);
   let away = distance(centre, frame.camera.xyz);
-  let right = normalize(cross(cave.up.xyz, (frame.camera.xyz - centre) / max(away, 1e-3)));
   let swollen = clamp(1.0 + drop.w, 0.0, 1.0);
   let size = max(${f(FALLING_DROP.wide)} * swollen, away / frame.screen.y * 1.1);
   let tall = max(size, max(drop.w - 1.0, 0.0) * 0.5);
   var out: MoteOut;
-  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(centre + right * corner.x * size + cave.up.xyz * (corner.y + 1.0) * tall, 1.0), !cutAway(centre));
+  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(centre + facingEye((frame.camera.xyz - centre) / max(away, 1e-3), cave.up.xyz, vec2f(corner.x * size, 0.0)) + cave.up.xyz * (corner.y + 1.0) * tall, 1.0), !cutAway(centre));
   out.spot = corner;
   out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(1.0), 0.45) * ${f(FALLING_DROP.shine)} * swollen, away);
   return out;

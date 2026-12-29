@@ -1,4 +1,5 @@
 /** @central How the small lights of the far caves are seen: a glowworm as a still, soft dot of teal that is never smaller than a point of the picture, an ember as a warm grain that drifts up and dies, the lamp as a steady flame, and a butterfly as two beating blue wings in a faint light of its own. The mist takes them as it takes the stone, and whatever stands before them hides them. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import { SPARK_KINDS } from '../../world/roots/far-sparks.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -30,16 +31,13 @@ struct SparkOut {
   @location(2) @interpolate(flat) isWing: f32,
 }
 
-const SQUARE = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-
+${FLOATING_LIGHT_WGSL}
 fn throughMist(away: f32) -> f32 {
   return exp(-away * ${f(GREAT_CAVE_LOOK.mist.thick * 0.8)});
 }
 
 fn towardEye(world: vec3f, corner: vec2f, size: f32) -> vec3f {
-  let facing = normalize(frame.camera.xyz - world);
-  let right = normalize(cross(roots.up.xyz, facing));
-  return world + (right * corner.x + cross(facing, right) * corner.y) * size;
+  return world + facingEye(normalize(frame.camera.xyz - world), roots.up.xyz, corner) * size;
 }
 
 @vertex
@@ -62,8 +60,8 @@ fn dotVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @locati
   let size = at.w * wide;
   let least = away / frame.screen.y * ${f(L.worm.leastPixels)} * wide;
   let drawn = max(size, least);
-  let clip = frame.viewProjection * vec4f(towardEye(world, SQUARE[vertex], drawn), 1.0);
-  return SparkOut(clip, SQUARE[vertex] * wide, light * throughMist(away) * min(1.0, sqrt(size / drawn) * 1.2) * select(1.0, 0.0, cutAway(world)), 0.0);
+  let clip = frame.viewProjection * vec4f(towardEye(world, FACING_CORNERS[vertex], drawn), 1.0);
+  return SparkOut(clip, FACING_CORNERS[vertex] * wide, light * throughMist(away) * min(1.0, sqrt(size / drawn) * 1.2) * select(1.0, 0.0, cutAway(world)), 0.0);
 }
 
 fn flownTo(at: vec3f, own: vec4f, seconds: f32) -> vec3f {
@@ -80,7 +78,7 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @
   let world = rootsWorld(local);
   let away = distance(world, frame.camera.xyz);
   let shown = throughMist(away) * (1.0 - smoothstep(${L.butterfly.seen.map(f).join(', ')}, away)) * select(1.0, 0.0, cutAway(world));
-  let corner = SQUARE[vertex % 6u];
+  let corner = FACING_CORNERS[vertex % 6u];
   let size = max(at.w, away / frame.screen.y * 0.9);
   if (vertex >= 12u) {
     let halo = size * ${f(L.butterfly.haloWide)};

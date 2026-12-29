@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { DRAWS, ELEMENTS, elementsOf, oneElement, pieceOf } from '../lint/one-element.js';
 
-const STILL_APART = { ground: 1, carvedStone: 2, rocks: 2, trees: 8, grass: 2, flowers: 4, runningWater: 3, stillWater: 3, mist: 5, clouds: 1, sky: 1, lamps: 4, floatingLights: 4, embers: 1, masonry: 3, timber: 1, rooms: 5, writing: 2 } as const;
+const STILL_APART = { ground: 1, carvedStone: 2, rocks: 2, trees: 8, grass: 2, flowers: 4, runningWater: 3, stillWater: 3, mist: 5, clouds: 1, sky: 1, lamps: 4, masonry: 3, timber: 1, rooms: 5, writing: 2 } as const;
 
 const config = [{ files: ['**/*.ts'], plugins: { ainaion: { rules: { 'one-element': oneElement } } }, rules: { 'ainaion/one-element': 'error' } }] as unknown as Linter.Config[];
 const complaints = (code: string, filename: string): readonly string[] => new Linter().verify(code, config, { filename }).map(({ message }) => message);
@@ -24,7 +24,7 @@ test('every file that draws belongs to a type, and every file a type names still
 });
 
 test('the files of a home that share one core all take it from there', () => {
-  const missing = Object.values(ELEMENTS).flatMap(({ home, shares }) => (shares === undefined ? [] : home.filter((piece) => !readFileSync(`src/engine/gpu/shaders/${piece}.wgsl.ts`, 'utf8').includes(`from './${shares}.wgsl.ts'`))));
+  const missing = Object.values(ELEMENTS).flatMap(({ home, shares }) => (shares === undefined ? [] : home.filter((piece) => !readFileSync(`src/engine/gpu/shaders/${piece}.wgsl.ts`, 'utf8').includes(`\${${shares}}`))));
   assert.deepEqual(missing, []);
 });
 

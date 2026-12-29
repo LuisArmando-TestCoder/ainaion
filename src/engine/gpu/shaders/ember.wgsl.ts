@@ -1,4 +1,5 @@
 /** @central Draws the clouds of embers of the ember dusk. Every cloud is a swept, curling streak: its embers are placed by hashing alone, so nothing is simulated or stored, and slow eddies fold them into flames. A wide soft glow behind each cloud is the fog it lights. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -66,10 +67,9 @@ fn eddy(p: vec3f, seconds: f32) -> vec3f {
   return wide + 0.5 * vec3f(sin(r.y - t), sin(r.z + t), sin(r.x));
 }
 
-fn facingViewer(centre: vec3f, corner: vec2f, reach: f32) -> vec3f {
-  let toEye = normalize(frame.camera.xyz - centre);
-  let across = normalize(cross(normalize(centre), toEye));
-  return centre + (across * corner.x + cross(toEye, across) * corner.y) * reach;
+${FLOATING_LIGHT_WGSL}
+fn turnedToEye(centre: vec3f, corner: vec2f, reach: f32) -> vec3f {
+  return centre + facingEye(normalize(frame.camera.xyz - centre), normalize(centre), corner) * reach;
 }
 
 @vertex
@@ -96,7 +96,7 @@ fn emberVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let flicker = 0.6 + 0.4 * sin(frame.camera.w * ${f(EMBER_LOOK.flickersPerSecond)} * 6.2831853 * (0.6 + own.y) + place.y * 40.0);
   let heat = pow(max(own.y, 0.0), 3.0);
   var out: EmberOut;
-  out.clip = frame.viewProjection * vec4f(facingViewer(centre, cornerOf(vertex), widened), 1.0);
+  out.clip = frame.viewProjection * vec4f(turnedToEye(centre, cornerOf(vertex), widened), 1.0);
   if (cutAway(centre) || length(centre) < SEA_RADIUS) {
     out.clip = HIDDEN;
   }
@@ -119,7 +119,7 @@ fn hazeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
   let away = distance(centre, frame.camera.xyz);
   let reach = cloud.along.w * ${f(EMBER_LOOK.hazeReach)};
   var out: EmberOut;
-  out.clip = frame.viewProjection * vec4f(facingViewer(centre, cornerOf(vertex), reach), 1.0);
+  out.clip = frame.viewProjection * vec4f(turnedToEye(centre, cornerOf(vertex), reach), 1.0);
   if (cutAway(centre)) {
     out.clip = HIDDEN;
   }

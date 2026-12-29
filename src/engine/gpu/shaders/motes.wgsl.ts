@@ -1,4 +1,5 @@
 /** @central The white dust in the air under the crowns: a great many tiny motes that drift slowly and turn in small eddies around the eye. A mote shows only where crowns stand over it and a ray of the sun comes through them, so the dust draws the rays, and each mote lights up and goes out as it drifts through one. Nothing is stored. Every mote has its own place in a box that repeats through the world, and only the box around the eye is drawn, in the pass that lays the air. */
+import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -30,8 +31,7 @@ struct Mote {
   @location(2) @interpolate(flat) bright: f32,
 }
 
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
-
+${FLOATING_LIGHT_WGSL}
 fn chance(mote: u32, which: i32) -> f32 {
   return f32(hash3(vec3i(i32(mote), which, 7), 131u) & 0xffffu) / 65536.0;
 }
@@ -53,10 +53,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) mote:
   let wide = max(size, away * ${f(P.leastAngle)}) + ${f(P.blur)} * max(0.0, 1.0 - away / ${f(P.blurWithin)});
   let fades = (1.0 - smoothstep(${f(P.boxMetres * P.fadesFrom)}, ${f(P.boxMetres * 0.5)}, away)) * smoothstep(${P.nearest.map(f).join(', ')}, away);
   let toEye = (lens - centre) / max(away, 1e-3);
-  let across = normalize(cross(up, toEye));
-  let over = cross(toEye, across);
-  let corner = CORNERS[vertex];
-  let world = centre + (across * corner.x + over * corner.y) * wide;
+  let corner = FACING_CORNERS[vertex];
+  let world = centre + facingEye(toEye, up, corner) * wide;
   return Mote(frame.viewProjection * vec4f(world, 1.0), corner, centre, fades * smoothstep(${P.leastCrowns.map(f).join(', ')}, crownsOver(centre)) * min(1.0, size / wide));
 }
 

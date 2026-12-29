@@ -1,5 +1,5 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
-import { mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
@@ -225,15 +225,9 @@ fn emberOf(rest: vec3f, own: f32) -> Ember {
   return Ember(place + drift, smoothstep(0.0, 0.15, share) * (0.7 + 0.3 * sin(beat * 2.1)));
 }
 
-struct Facing {
-  right: vec3f,
-  upward: vec3f,
-}
-
-fn facingEye(world: vec3f) -> Facing {
-  let toEye = normalize(frame.camera.xyz - world);
-  let right = normalize(cross(normalize(world), toEye));
-  return Facing(right, cross(toEye, right));
+${FLOATING_LIGHT_WGSL}
+fn turnedToEye(world: vec3f, spot: vec2f) -> vec3f {
+  return facingEye(normalize(frame.camera.xyz - world), normalize(world), spot);
 }
 
 fn turned(v: vec3f, angle: f32) -> vec3f {
@@ -312,31 +306,28 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   var world = worldOf(local);
   var middle = worldOf(standsAt + raised);
   if (turnsToEye > 0.0) {
-    let facing = facingEye(middle);
     let half = length(offset);
     let least = select(0.0, distance(middle, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}, half > 1e-4);
     let tumbles = in.paint.a * 40.0 + turnsToEye * gone() * ${f(SANCTUARY_LIFE.tumbles)} * (in.paint.a - 0.5);
     let petal = (corner - 0.5) * vec2f(${f(SANCTUARY_LIFE.petalSlim)}, 1.0);
     let spun = vec2f(petal.x * cos(tumbles) - petal.y * sin(tumbles), petal.x * sin(tumbles) + petal.y * cos(tumbles));
-    let faced = middle + (facing.right * spun.x + facing.upward * spun.y) * max(half * 1.7, least);
+    let faced = middle + turnedToEye(middle, spun) * max(half * 1.7, least);
     world = mix(world, faced, turnsToEye);
   }
   if (kind == PETAL) {
     middle = worldOf(sanctuary.petal.xyz + raised);
-    let facing = facingEye(middle);
     let tall = max(${f(GIFT.tall)}, distance(middle, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}) * sanctuary.petal.w;
     let tilt = sanctuary.gift.x;
     let petal = (corner - 0.5) * vec2f(${f(GIFT.slim)} * mix(${f(GIFT.edgeOn)}, 1.0, cos(tilt)), 1.0) * tall;
-    world = middle + facing.right * (petal.x * cos(tilt) - petal.y * sin(tilt)) + facing.upward * (petal.x * sin(tilt) + petal.y * cos(tilt));
+    world = middle + turnedToEye(middle, vec2f(petal.x * cos(tilt) - petal.y * sin(tilt), petal.x * sin(tilt) + petal.y * cos(tilt)));
     turnsToEye = 1.0;
     out.light.y = ${f(GIFT.petalGlow)};
   }
   if (kind == EMBER) {
     let ember = emberOf(in.middle, in.paint.a);
     let place = worldOf(ember.middle + raised);
-    let facing = facingEye(place);
     let wide = max(${f(SANCTUARY_LIFE.emberMetres)}, distance(place, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}) * smoothstep(0.0, 0.2, ember.bright);
-    world = place + (facing.right * (corner.x - 0.5) + facing.upward * (corner.y - 0.5)) * wide;
+    world = place + turnedToEye(place, corner - 0.5) * wide;
     out.light.y = ember.bright;
   } else if (isStroke(kind)) {
     world = mix(middle, world, smoothstep(${f(SANCTUARY_LIFE.goneByLens)}, ${f(SANCTUARY_LIFE.clearOfLens)}, distance(middle, frame.camera.xyz)));
