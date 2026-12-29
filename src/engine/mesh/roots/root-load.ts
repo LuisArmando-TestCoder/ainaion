@@ -14,6 +14,7 @@ import type { RockSkin } from '../cave/cave-load.ts';
 import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
 import { joinedWriting } from '../script/flat-ink.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
+import { refrainInRooms } from '../../world/clues/refrain.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { LIGHT_TREE, lightTreePosts } from '../../world/roots/light-tree.ts';
 import { withBenches, withStones } from './room-bench.ts';
@@ -212,7 +213,8 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   yield;
   const written = shape.plan.rooms.map((room) => layWriting(writeInRoom(room), wallsNear(room.hollow.heart, room.hollow.radius + 4, solid)));
   const { at } = clueOnRoot(shape.plan);
-  const writing = joinedWriting([...written, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
+  const refrain = refrainInRooms(shape, shape.plan.rooms.flatMap(writeInRoom)).map(({ signs, centre, wide }) => layWriting(signs, wallsNear(centre, wide + 4, solid)));
+  const writing = joinedWriting([...written, ...refrain, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
   const strands = yield* growStrandsPatiently(shape, hewn);
   const jungle = yield* sowJunglePatiently(hewn, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();

@@ -1,5 +1,6 @@
 /** @central Everything about the caves that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the walkable floor, the lit rock in tiles, the outcrop on the land, and the rows of plants, creatures and moss lights. */
 import type { Patient } from '../../math/patience.ts';
+import { add } from '../../math/vec3.ts';
 import { caveFloorAt, layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
 import { MEDUSA_PARTING } from '../../world/cave/medusa-parting.ts';
 import { blockWithPlants, type CaveCreature, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch } from '../../world/cave/cave-life.ts';
@@ -21,6 +22,7 @@ import { shadowOnFlat, layWriting, type WritingMesh } from './writing-mesh.ts';
 import { joinedWriting, layFlat } from '../script/flat-ink.ts';
 import { planGallery } from '../../world/cave/gallery-plan.ts';
 import { writeInGallery } from '../../world/clues/clue-walls.ts';
+import { refrainInCaves, refrainInGallery } from '../../world/clues/refrain.ts';
 
 export const LIFE_ROW_FLOATS = { plants: 16, creatures: 12 } as const;
 export const TORCH_ROW_FLOATS = 8;
@@ -90,6 +92,7 @@ function joined(tiles: readonly CaveTile[]): RockSkin {
   return { vertices: vertices.buffer, triangles, tiles: placed };
 }
 
+const NOWHERE: Spot = [0, 0, 0];
 const MEDUSA_LAYER_METRES = 3;
 const STRAYS_METRES = 1.6;
 
@@ -136,8 +139,10 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const story = writeStory(shape);
   const isOnRoughWall = ({ at }: WallSign): boolean => shape.column(at[0], at[2])!.roughness > SMOOTH_WALL.roughest;
   yield;
-  const moss = mossBesideWriting(spread, written);
-  const plants = clearOfWriting(grown, [...written, ...story]).filter(({ at }) => isClearOfLittleOne(shape, at));
+  const refrain = refrainInCaves(shape, [...written, ...story]).map(({ signs }) => signs);
+  yield;
+  const moss = mossBesideWriting(spread, [...written, ...refrain.flat()]);
+  const plants = clearOfWriting(grown, [...written, ...story, ...refrain.flat()]).filter(({ at }) => isClearOfLittleOne(shape, at));
   yield;
   const deepest = CHAMBERS.length - 1;
   const near = gathered(moss);
@@ -169,7 +174,10 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   const dens = layDens(creatures, rock, floor);
   yield;
-  const writing = joinedWriting([layWriting([...written, ...story.filter(isOnRoughWall)], rock), layOnSmoothWall(story.filter((sign) => !isOnRoughWall(sign)), shape), layFlat(writeInGallery(planGallery(), shape.plan.gallery))]);
+  const gallery = planGallery();
+  const inGallery = [writeInGallery(gallery, NOWHERE), ...refrainInGallery(gallery, writeInGallery(gallery, NOWHERE)).map(({ signs }) => signs)];
+  const hung = inGallery.map((signs) => layFlat(signs.map((sign) => ({ ...sign, at: add(shape.plan.gallery, sign.at) }))));
+  const writing = joinedWriting([layWriting([...written, ...story.filter(isOnRoughWall)], rock), ...refrain.map((signs) => layWriting(signs, rock)), layOnSmoothWall(story.filter((sign) => !isOnRoughWall(sign)), shape), ...hung]);
   const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow);
   const signs = yield* bakeSignsPatiently();
   return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };

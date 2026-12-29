@@ -310,7 +310,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const land = outside(() => {
       const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('woods') ? level.woods.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
       const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
-      const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
+      const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view) : 0) + (runs('pits') ? pits.draw(pass) : 0);
       return { chunks: drawn.chunks, triangles: wood + drawn.triangles + stone };
     });
     if (runs('creatures')) creatures.draw(pass);

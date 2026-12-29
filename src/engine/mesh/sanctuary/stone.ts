@@ -3,9 +3,9 @@ import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import { along, lathe, type Turned } from '../../world/loft.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing, archPoint, HALLS, hallHalfWidth, rampartOf, slicesOf, soundnessAt, spokeSpans, vaultCells, vaultHeight, vaultStands, type Span } from '../../world/sanctuary-plan.ts';
+import { diceOf, floorAt, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing, archPoint, HALLS, hallHalfWidth, hallRibs, rampartOf, slicesOf, spokeSpans, vaultCells, vaultHeight, vaultStands, type Span } from '../../world/sanctuary-plan.ts';
 import type { Hall } from '../../world/sanctuary-maze.ts';
-import { angleApart, FULL_TURN } from '../../world/turns.ts';
+import { FULL_TURN } from '../../world/turns.ts';
 import { unitOf, type Brush, type Coat } from './brush.ts';
 import { at, backward, DOWN, inward, onward, outward, pick, plus, UP } from './polar.ts';
 
@@ -259,20 +259,12 @@ function buildVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): 
 }
 
 function buildRibs(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): void {
-  const count = Math.round((FULL_TURN * hall.middle) / HALLS.ribEveryMetres);
   const half = hallHalfWidth(hall);
-  const doors = plan.walls.filter(({ radius }) => Math.abs(radius - hall.middle) < half + SANCTUARY.ringThick).flatMap(({ openings }) => openings.filter(({ sill }) => sill === 0));
-  for (let rib = 0; rib < count; rib++) {
-    const angle = ((rib + 0.5) / count) * FULL_TURN;
-    const isByDoor = doors.some((door) => Math.abs(angleApart(angle, door.at)) * hall.middle < door.halfWidth + 0.5);
-    for (const side of [-1, 1]) {
-      const soundness = soundnessAt(plan, hall.middle + side * half * 0.6, angle);
-      if (soundness < HALLS.ribStandsFrom) continue;
-      const reach = soundness > HALLS.vaultNeedsWallsFrom ? 0.5 : 0.12 + 0.3 * dice();
-      const arc = Array.from({ length: RIB.steps + 1 }, (_, index) => archPoint(half - RIB.slim / 2, (index / RIB.steps) * reach)).map(({ aside, height }) => [aside, HALLS.vaultSpring + height - RIB.deep / 2] as const);
-      const pier = isByDoor ? [] : [[half - RIB.slim / 2, 0] as const];
-      brush.solid(along([...pier, ...arc].map(([aside, height]) => ({ at: at(hall.middle + side * aside, angle, SANCTUARY.floor + height), wide: RIB.slim, tall: RIB.deep, square: 0.9 })), 8, onward(angle)), stoneCoat(dice));
-    }
+  for (const { angle, side, soundness, hasPier } of hallRibs(plan, hall)) {
+    const reach = soundness > HALLS.vaultNeedsWallsFrom ? 0.5 : 0.12 + 0.3 * dice();
+    const arc = Array.from({ length: RIB.steps + 1 }, (_, index) => archPoint(half - RIB.slim / 2, (index / RIB.steps) * reach)).map(({ aside, height }) => [aside, HALLS.vaultSpring + height - RIB.deep / 2] as const);
+    const pier = hasPier ? [[half - RIB.slim / 2, 0] as const] : [];
+    brush.solid(along([...pier, ...arc].map(([aside, height]) => ({ at: at(hall.middle + side * aside, angle, SANCTUARY.floor + height), wide: RIB.slim, tall: RIB.deep, square: 0.9 })), 8, onward(angle)), stoneCoat(dice));
   }
 }
 

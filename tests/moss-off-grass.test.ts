@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { CAVE_LAWN, CAVE_PATCHES, MOSS_OFF_GRASS, MOSS_ROUND_WGSL } from '../src/engine/gpu/shaders/cave-wall.wgsl.ts';
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GRASS_LIGHT, JUNGLE_GRASS_LIGHT, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
-import { CAVE_MEADOW } from '../src/engine/mesh/cave/cave-meadow.ts';
+import { CAVE_MEADOW } from '../src/engine/world/cave/cave-turf.ts';
 import { ROOT_TUFTS } from '../src/engine/mesh/roots/root-tufts.ts';
 import { evenCover } from '../src/engine/mesh/strewn/even-cover.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';

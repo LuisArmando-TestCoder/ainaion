@@ -1,12 +1,12 @@
 /** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { scale, type Vec3 } from '../math/vec3.ts';
+import { add, scale, type Vec3 } from '../math/vec3.ts';
 import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
 import type { PetalShown } from '../world/petal.ts';
 import { floraPaintOf } from '../world/sanctuary-paint.ts';
 import { frameOfTree, isTreeBelowHorizon, type RevealingTree } from '../world/revealing-tree.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
-import { isBelowHorizon, SEA_RADIUS, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
+import { fromSanctuary, isBelowHorizon, SEA_RADIUS, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
 import { crownShadeAt } from '../world/tree-growth.ts';
 import { type CastingSanctuary, packShade } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
@@ -14,6 +14,11 @@ import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
+import type { FrameView } from './view.ts';
+import type { SignsShown } from './clue-ink.ts';
+import { createRuinInk, type RuinWriting } from './ruin-ink.ts';
+import { refrainOnRuin } from '../world/clues/refrain.ts';
+import type { Writing } from '../world/writing/bare-walls.ts';
 
 export interface SanctuaryShown {
   readonly sanctuary: Sanctuary;
@@ -39,8 +44,9 @@ export interface RevealingTreeShown {
 }
 
 export interface SanctuaryPass {
+  readonly ink: (signs: SignsShown) => void;
   readonly upload: (shown: readonly SanctuaryShown[], revealing: RevealingTreeShown | undefined, casters: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder, eye: Vec3) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
 }
 
 const UNIFORM_FLOATS = 28;
@@ -50,6 +56,8 @@ const NO_GIFT = Array.from({ length: 8 }, () => 0);
 interface Plot {
   readonly key: object;
   readonly work: () => SanctuaryWork;
+  readonly written: () => readonly Writing[];
+  readonly worldOf: (local: Vec3) => Vec3;
   readonly isStirring: boolean;
   readonly isUp: boolean;
   readonly isHidden: (eye: Vec3) => boolean;
@@ -62,6 +70,8 @@ function sanctuaryPlot({ sanctuary, lift, gone, pour, wet, growth, still, embers
   return {
     key: sanctuary,
     work: () => sanctuaryWork(sanctuary),
+    written: () => refrainOnRuin(sanctuary.plan),
+    worldOf: ([x, y, z]) => fromSanctuary(sanctuary, [x, y + lift, z]),
     isStirring,
     isUp: lift > -SANCTUARY.sunk,
     isHidden: (eye) => isBelowHorizon(sanctuary, eye),
@@ -77,6 +87,8 @@ export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
   return {
     key: tree,
     work: () => loneTreeWork(seed, LONE_TREE_BIOME),
+    written: () => [],
+    worldOf: ([x, y, z]) => add(scale(up, floor + y), add(scale(east, x), scale(north, z))),
     isStirring: false,
     isUp: true,
     isHidden: (eye) => isTreeBelowHorizon(tree, eye),
@@ -96,6 +108,7 @@ interface Standing {
   readonly shade: Uint8Array;
   readonly uniform: GPUBuffer;
   readonly group: GPUBindGroup;
+  readonly writing: RuinWriting | undefined;
 }
 
 interface Building {
@@ -127,6 +140,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const ruinInk = createRuinInk(device, world, plan, layout);
   const buildings = new Map<object, Building>();
   const standing = new Map<object, Standing>();
   const slots: (object | undefined)[] = Array.from({ length: CASTERS.sanctuaries }, () => undefined);
@@ -137,7 +151,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const raise = ({ mesh, shade }: SanctuaryModel): Standing => {
+  const raise = ({ mesh, shade }: SanctuaryModel, written: readonly Writing[]): Standing => {
     const uniform = device.createBuffer({ label: 'sanctuary', size: UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return {
       vertices: filled('sanctuary vertices', mesh.vertices, GPUBufferUsage.VERTEX),
@@ -146,6 +160,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       shade,
       uniform,
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
+      writing: ruinInk.write(written),
     };
   };
   const buildSome = (shown: readonly Plot[]): void => {
@@ -158,7 +173,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     const until = isStirring ? chores.length : building.next + 1;
     while (building.next < until) chores[building.next++]!();
     if (building.next < chores.length) return;
-    standing.set(key, raise(finished()));
+    standing.set(key, raise(finished(), wanted.written()));
     buildings.delete(key);
     if (isStirring) buildSome(shown);
   };
@@ -170,6 +185,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
   };
 
   return {
+    ink: ruinInk.ink,
     upload: (shown, revealing, casters) => {
       const gardens = shown.map(sanctuaryPlot);
       const lone = revealing ? [loneTreePlot(revealing)] : [];
@@ -183,12 +199,12 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       }
       drawn.forEach(({ key, uniform }) => device.queue.writeBuffer(standing.get(key)!.uniform, 0, new Float32Array(uniform())));
     },
-    draw: (pass, eye) => {
-      const inView = drawn.filter(({ isHidden }) => !isHidden(eye));
+    draw: (pass, view) => {
+      const inView = drawn.filter(({ isHidden }) => !isHidden(view.camera));
       if (inView.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
-      return inView.reduce((triangles, { key }) => {
+      const stone = inView.reduce((triangles, { key }) => {
         const { vertices, indices, count, group } = standing.get(key)!;
         pass.setBindGroup(1, group);
         pass.setVertexBuffer(0, vertices);
@@ -196,6 +212,10 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
         pass.drawIndexed(count);
         return triangles + count / 3;
       }, 0);
+      return stone + ruinInk.draw(pass, view, inView.flatMap(({ key, worldOf }) => {
+        const { group, writing } = standing.get(key)!;
+        return writing ? [{ group, writing, worldOf }] : [];
+      }));
     },
   };
 }

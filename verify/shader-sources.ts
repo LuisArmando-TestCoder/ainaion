@@ -60,6 +60,7 @@ import { underSky, UNDER_STONE } from '../src/engine/gpu/shaders/boat-light.wgsl
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
+import { ruinInkWgsl } from '../src/engine/gpu/shaders/ruin-ink.wgsl.ts';
 import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
 import { WHITE_FLOOR_WGSL, WHITE_SHOWN_WGSL } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
@@ -246,6 +247,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(plan),
   sanctuary: sanctuaryWgsl(plan),
+  'ruin writing': ruinInkWgsl(plan),
   forest: forestDrawWgsl(plan),
   'far woods': farWoodsWgsl(plan),
   woods: woodDrawWgsl(plan),

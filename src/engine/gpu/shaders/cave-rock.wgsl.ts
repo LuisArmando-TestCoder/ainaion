@@ -1,7 +1,7 @@
 /** @central The rock of the caves, painted by the one wall that cave-wall gives. The light was baked when the rock was carved, and near the door it hands over to the patches of moss that grow on through the rift. Where the last hall squares itself the rock turns to clean white plaster in patches, until it is a wall of the gallery. */
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CAVE_ROCK_LOOK, CAVE_WALL_WGSL, MOSS_ROUND_WGSL } from './cave-wall.wgsl.ts';
-import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
+import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';

@@ -1,7 +1,7 @@
 /** @central The wall of a cave, as one paint for the caves and for the rift they are carved out of: the same stone, cracks, wet shine, glowing moss and grass, worked out from metres before and behind the door, so both sides give the same colour where they meet. The deep caves know their moss from what was sown and baked. Near the door and all through the rift it is mossRound that says where a patch glows and how much light it throws, one patch at most for every cell of CAVE_PATCHES. What the ground is made of comes from cave-ground. Whoever takes this in brings what that needs, MATERIALS_WGSL, paintOf and the light of the caves. */
 import { CHAMBERS, lightOf } from '../../world/cave/cave-look.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
-import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
+import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { PLATEAU_LAWN } from '../../world/planets/voluna.ts';
 import { linearOf } from '../../world/colour.ts';
 import { CAVE_INK_WGSL, CAVE_LIGHT } from './cave-light.wgsl.ts';

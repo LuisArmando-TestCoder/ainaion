@@ -15,7 +15,6 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'gpu/shaders/rock.wgsl.ts',
   'gpu/shaders/roots.wgsl.ts',
   'gpu/shaders/salt-mirror.wgsl.ts',
-  'gpu/shaders/sanctuary.wgsl.ts',
   'gpu/shaders/sand.wgsl.ts',
   'gpu/shaders/sea-surface.wgsl.ts',
   'gpu/shaders/shed-water.wgsl.ts',

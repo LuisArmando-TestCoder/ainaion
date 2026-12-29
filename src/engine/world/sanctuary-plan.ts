@@ -365,6 +365,30 @@ export const hallHalfWidth = (hall: Hall): number => (hall.outer - hall.inner - 
 export const vaultHeight = (hall: Hall, radius: number): number => HALLS.vaultSpring + pointedOver(hallHalfWidth(hall) + 0.02, Math.min(hallHalfWidth(hall), Math.abs(radius - hall.middle)));
 export const vaultCells = (hall: Hall): number => Math.round((FULL_TURN * hall.middle) / HALLS.vaultCellMetres);
 
+export interface HallRib {
+  readonly angle: number;
+  readonly side: number;
+  readonly soundness: number;
+  readonly hasPier: boolean;
+}
+
+export function hallRibs(plan: SanctuaryPlan, hall: Hall): readonly HallRib[] {
+  const count = Math.round((FULL_TURN * hall.middle) / HALLS.ribEveryMetres);
+  const half = hallHalfWidth(hall);
+  const doors = plan.walls.filter(({ radius }) => Math.abs(radius - hall.middle) < half + SANCTUARY.ringThick).flatMap(({ openings }) => openings.filter(({ sill }) => sill === 0));
+  return Array.from({ length: count }, (_, rib) => ((rib + 0.5) / count) * FULL_TURN).flatMap((angle) => {
+    const hasPier = !doors.some((door) => Math.abs(angleApart(angle, door.at)) * hall.middle < door.halfWidth + 0.5);
+    return [-1, 1].map((side) => ({ angle, side, soundness: soundnessAt(plan, hall.middle + side * half * 0.6, angle), hasPier })).filter(({ soundness }) => soundness >= HALLS.ribStandsFrom);
+  });
+}
+
+export function pierStandsNear(plan: SanctuaryPlan, radius: number, angle: number, metres: number): boolean {
+  const hall = hallAt(plan, radius);
+  if (!hall) return false;
+  const side = Math.sign(radius - hall.middle);
+  return hallRibs(plan, hall).some((rib) => rib.hasPier && rib.side === side && Math.abs(angleApart(angle, rib.angle)) * radius < metres);
+}
+
 function moodOf(plan: SanctuaryPlan, hall: Hall, angle: number): number {
   const sector = Math.floor(turnOf(angle - NORTH + Math.PI / hall.sectors) * hall.sectors);
   return HALLS.vaultMoods * (unitAt(plan.seed, 90 + plan.halls.indexOf(hall), sector) - 0.5) * 2;

@@ -1,12 +1,14 @@
-/** @central Enredaderas: climbing plants in strands. A climber follows the ivy rule: each step leans on the way it was going, is drawn up towards light, strays a little at random and keeps to the wall, and where the wall ends it spills over and hangs. A hanging strand is a stem with leaves in pairs, a blossom here and there, and it sways more the further down it reaches. Flower arcs wind the same leaves and many blossoms around an arch. */
+/** @central Enredaderas: climbing plants in strands. A climber follows the ivy rule: each step leans on the way it was going, is drawn up towards light, strays a little at random and keeps to the wall, stops where the wall is written on, and where the wall ends it spills over and hangs. A hanging strand is a stem with leaves in pairs, a blossom here and there, and it sways more the further down it reaches. Flower arcs wind the same leaves and many blossoms around an arch. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import type { Hall } from '../../world/sanctuary-maze.ts';
 import { archPoint, crownOf, diceOf, floorAt, hallHalfWidth, HALLS, rampartOf, vaultCells, vaultHeight, vaultStands, ribAt, SANCTUARY, wallSpans, wallTop, type Dice, type Lintel, type SanctuaryPlan, type WallRing } from '../../world/sanctuary-plan.ts';
+import { refrainOnRuin } from '../../world/clues/refrain.ts';
+import { isBefore } from '../../world/writing/bare-walls.ts';
 import { FULL_TURN, angleApart } from '../../world/turns.ts';
 import { unitOf, type Brush, type Strokes, type Stuff } from './brush.ts';
-import { at, inward, outward, pick, plus, spread, UP } from './polar.ts';
+import { at, DOWN, inward, outward, pick, plus, spread, UP } from './polar.ts';
 import { hoopArcs, type Chore } from './stone.ts';
 
 export const VINES = {
@@ -26,6 +28,8 @@ export const VINES = {
   strandsPerVaultEdge: 0.16,
   climbersEachChore: 8,
   strandsPerRib: 7,
+  shortest: 0.3,
+  clearOfWords: { margin: 0.35, before: 0.6 },
 } as const;
 
 export interface StrandPaint {
@@ -74,6 +78,15 @@ interface Climber {
   readonly way: number;
 }
 
+const isWrittenOn = (plan: SanctuaryPlan, spot: Vec3): boolean => refrainOnRuin(plan).some((writing) => isBefore(writing, spot, VINES.clearOfWords));
+
+function hangClear(brush: Brush, plan: SanctuaryPlan, from: Vec3, length: number, dice: Dice, paint: StrandPaint): void {
+  const steps = Math.ceil(length / VINES.leafStep);
+  const written = Array.from({ length: steps }, (_, step) => step * VINES.leafStep).find((down) => isWrittenOn(plan, plus(from, DOWN, down)));
+  const free = written ?? length;
+  if (free > VINES.shortest) hangStrand(brush, from, free, dice, paint);
+}
+
 function climb(brush: Brush, plan: SanctuaryPlan, wall: WallRing, side: 1 | -1, from: Climber, dice: Dice, paint: StrandPaint, left: number): void {
   const face = wall.radius + side * (wall.thick / 2 + 0.05);
   const base = floorAt(plan, wall.radius);
@@ -89,13 +102,14 @@ function climb(brush: Brush, plan: SanctuaryPlan, wall: WallRing, side: 1 | -1, 
     }
     if (next.height > wallTop(plan, wall, next.angle)) {
       const overhang = Math.min(height - (dice() < 0.4 ? 0.6 : 1.6), 1 + dice() * 3.4);
-      if (overhang > 0.7) hangStrand(brush, at(wall.radius - side * (wall.thick / 2 + 0.09), next.angle, base + height), overhang, dice, paint);
+      if (overhang > 0.7) hangClear(brush, plan, at(wall.radius - side * (wall.thick / 2 + 0.09), next.angle, base + height), overhang, dice, paint);
       return;
     }
     if (!wallSpans(plan, wall, next.angle).some(([bottom, top]) => next.height > bottom && next.height < top)) {
-      if (height > VINES.clearOfHeads + 1) hangStrand(brush, at(face, angle, base + height), 0.5 + dice() * 1.1, dice, paint);
+      if (height > VINES.clearOfHeads + 1) hangClear(brush, plan, at(face, angle, base + height), 0.5 + dice() * 1.1, dice, paint);
       return;
     }
+    if (isWrittenOn(plan, at(face, next.angle, base + next.height))) return;
     ({ angle, height } = next);
     const spot = at(face, angle, base + height);
     const normal = normalAt(angle);
@@ -153,7 +167,7 @@ function curtainOpenings(brush: Brush, plan: SanctuaryPlan, wall: WallRing, dice
     if (!isCrowned || isGate) continue;
     for (let strand = 0; strand < 3; strand++) {
       const from = at(wall.radius + spread(dice, wall.thick * 0.3), opening.at + spread(dice, opening.halfWidth * 0.7) / wall.radius, base + crownOf(opening) - 0.12);
-      hangStrand(brush, from, Math.min(crownOf(opening) - VINES.clearOfHeads + 0.3, 0.4 + dice() * 1.1), dice, paint);
+      hangClear(brush, plan, from, Math.min(crownOf(opening) - VINES.clearOfHeads + 0.3, 0.4 + dice() * 1.1), dice, paint);
     }
   }
 }
@@ -164,7 +178,7 @@ function drapeLintel(brush: Brush, plan: SanctuaryPlan, lintel: Lintel, dice: Di
     const [angle, side] = [lintel.from + dice() * lintel.sweep, dice() < 0.5 ? -1 : 1];
     const isOnPath = plan.gates.some((gate) => Math.abs(angleApart(angle, gate)) * lintel.radius < SANCTUARY.pathHalfWidth);
     const length = isOnPath ? Math.max(0.4, lintel.top - VINES.clearOfHeads) * dice() : (0.35 + 0.55 * dice()) * lintel.top;
-    hangStrand(brush, at(lintel.radius + side * (lintel.thick / 2 + 0.04), angle, floorAt(plan, lintel.radius) + lintel.top), length, dice, paint);
+    hangClear(brush, plan, at(lintel.radius + side * (lintel.thick / 2 + 0.04), angle, floorAt(plan, lintel.radius) + lintel.top), length, dice, paint);
   }
 }
 
@@ -174,13 +188,13 @@ function drapeDome(brush: Brush, plan: SanctuaryPlan, dice: Dice, paint: StrandP
   for (const rib of plan.ribs) {
     for (let strand = 0; strand < VINES.strandsPerRib; strand++) {
       const spot = ribAt(plan, (0.12 + 0.88 * dice()) * rib.reach);
-      hangStrand(brush, at(spot.radius, rib.angle, spot.height - 0.1), overheadLength(spot.height, dice), dice, paint);
+      hangClear(brush, plan, at(spot.radius, rib.angle, spot.height - 0.1), overheadLength(spot.height, dice), dice, paint);
     }
   }
   for (const { from, sweep, share } of hoopArcs(plan)) {
     const hoop = ribAt(plan, share);
     const strands = Math.round(sweep * hoop.radius * 0.7);
-    for (let strand = 0; strand < strands; strand++) hangStrand(brush, at(hoop.radius, from + dice() * sweep, hoop.height), overheadLength(hoop.height, dice), dice, paint);
+    for (let strand = 0; strand < strands; strand++) hangClear(brush, plan, at(hoop.radius, from + dice() * sweep, hoop.height), overheadLength(hoop.height, dice), dice, paint);
   }
 }
 
@@ -192,7 +206,7 @@ function drapeVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice, p
       if (!isEdge || dice() > VINES.strandsPerVaultEdge) continue;
       const radius = hall.middle - half + ((part + dice()) / HALLS.vaultParts) * 2 * half;
       const height = vaultHeight(hall, radius);
-      hangStrand(brush, at(radius, ((cell + 1) / cells) * FULL_TURN, SANCTUARY.floor + height), overheadLength(height, dice), dice, paint);
+      hangClear(brush, plan, at(radius, ((cell + 1) / cells) * FULL_TURN, SANCTUARY.floor + height), overheadLength(height, dice), dice, paint);
     }
   }
 }

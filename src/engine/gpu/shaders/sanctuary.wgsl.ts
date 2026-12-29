@@ -8,6 +8,7 @@ import { TREE_GROWTH } from '../../world/tree-growth.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { POURED_WATER, POURED_WATER_WGSL } from './poured-water.wgsl.ts';
+import { sanctuaryFrameWgsl } from './sanctuary-frame.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const SANCTUARY_LIFE = {
@@ -79,18 +80,7 @@ ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${POURED_WATER_WGSL}
 
-struct Sanctuary {
-  up: vec4f,
-  east: vec4f,
-  north: vec4f,
-  moss: vec4f,
-  tree: vec4f,
-  petal: vec4f,
-  gift: vec4f,
-}
-
-@group(1) @binding(0) var<uniform> sanctuary: Sanctuary;
-
+${sanctuaryFrameWgsl(plan)}
 const RUST = ${rgb(STONE_PAINT.rust)};
 const VERDIGRIS = ${rgb(STONE_PAINT.verdigris)};
 const STONE = ${stuff('stone')};
@@ -126,10 +116,6 @@ struct StrokeOut {
   @location(6) @interpolate(flat) own: f32,
   @location(7) @interpolate(flat) stuff: u32,
   @location(8) loose: f32,
-}
-
-fn lift() -> f32 {
-  return sanctuary.up.w;
 }
 
 fn gone() -> f32 {
@@ -234,15 +220,6 @@ fn turned(v: vec3f, angle: f32) -> vec3f {
   let c = cos(angle);
   let s = sin(angle);
   return vec3f(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
-}
-
-fn worldOf(local: vec3f) -> vec3f {
-  let direction = normalize(sanctuary.up.xyz * SEA_RADIUS + sanctuary.east.xyz * local.x + sanctuary.north.xyz * local.z);
-  return direction * (SEA_RADIUS + local.y);
-}
-
-fn worldDirection(local: vec3f) -> vec3f {
-  return normalize(sanctuary.east.xyz * local.x + sanctuary.up.xyz * local.y + sanctuary.north.xyz * local.z);
 }
 
 fn sprayed(in: StrokeIn) -> vec3f {

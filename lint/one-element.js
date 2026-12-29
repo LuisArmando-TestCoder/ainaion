@@ -35,7 +35,7 @@ const ELEMENTS = {
   whiteMaze: { body: 'planned', home: ['gallery'], apart: [] },
   paintings: { body: 'surface', home: ['gallery-work', 'gallery-view'], shares: ['PAINTED_NOISE_WGSL'], apart: [] },
   whiteRoom: { body: 'picture', home: ['white-room', 'white-side'], apart: [] },
-  writing: { body: 'surface', home: ['cave-writing', 'rooms', 'ship-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
+  writing: { body: 'surface', home: ['cave-writing', 'rooms', 'ship-ink', 'ruin-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
   books: { body: 'planned', home: ['book', 'held-book'], apart: [] },
   beings: { body: 'steers', home: ['figure', 'creature', 'giant', 'wendigo', 'bat', 'floating'], apart: [] },
   medusas: { body: 'steers', home: ['medusa', 'medusa-step'], apart: [] },

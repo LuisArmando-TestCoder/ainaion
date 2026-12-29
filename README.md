@@ -228,6 +228,9 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - All of them are on the walls of the pink cave, together with the rest of the story. No stone tablets stand on the land. `tests/story-writing` fails when a clue is missing from the walls.
 - `world/clues/clue-walls.ts` holds the clues that are also written elsewhere: on the broad stone root, on three white walls of the gallery and on the plates of the great ship. One of the ship's comes out only once the ship has risen. The one on the rock of the giant hallway is written by `world/cave/cave-writing.ts`.
 - To add a clue: its words in `clue-messages.ts` and `clue-messages.txt`.
+- One sentence comes back in many places: `REFRAIN` in `world/script/refrain.ts`, "Rememora qui tu es" (remember who you are). No place is named for it. `world/writing/bare-walls.ts` writes any text on any bare wall it finds. It knows no part of the world: a `WallContext` tells it what is solid, what is already taken and where people stand, and `WRITING_RULES` hold the measures (letters, margin, height, how many, how far apart, seed). The lint keeps that folder from importing any place.
+- `world/clues/refrain.ts` holds one context for each kind of place (ruins, caves, gallery, rooms of the stone roots), and `REFRAIN_PLACES` in `world/clues/refrain-places.ts` holds what each kind wants otherwise. A new kind of place needs one context and one line there.
+- `gpu/ruin-ink.ts` draws the writing of a ruin, and climbing plants stop before it. `tests/bare-walls` holds the finder in shapes that no world has, `tests/refrain` holds the real places, and `npm run shot:refrain -- <folder>` takes pictures.
 
 ## The loose pages of the book
 

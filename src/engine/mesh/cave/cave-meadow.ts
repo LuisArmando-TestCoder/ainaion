@@ -1,5 +1,6 @@
 /** @central The grass of the land of roots where it grows on into the first cave. It is sown on every face of the rock that looks up, as thick as outside by the mouth, and it thins and shortens until none is left before the next cave begins. */
 import { smoothstep } from '../../math/smoothstep.ts';
+import { CAVE_MEADOW, turfAt } from '../../world/cave/cave-turf.ts';
 import type { CaveShape } from '../../world/cave/cave-shape.ts';
 import type { Spot } from '../../world/cave/cave-plan.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
@@ -9,7 +10,6 @@ import { packedSlope, slopeOf } from '../../world/rooted.ts';
 import type { RockSkin, RockTile } from './cave-load.ts';
 import { CAVE_MESH, CAVE_VERTEX_BYTES } from './cave-mesh.ts';
 
-export const CAVE_MEADOW = { perSquare: 13, levelFrom: 0.42, thinsFrom: 0.12, goneAt: 0.72, closes: 4, shortest: 0.3, troddenUntil: 8, seed: 47, shades: 63 } as const;
 export const MEADOW_TUFT_FLOATS = 8;
 
 export interface MeadowBed {
@@ -25,8 +25,6 @@ export interface CaveMeadow {
   readonly beds: readonly MeadowBed[];
 }
 
-export const meadowShare = (depth: number): number => 1 - smoothstep(CAVE_MEADOW.thinsFrom, CAVE_MEADOW.goneAt, depth);
-
 export function sowMeadow(shape: CaveShape, { vertices, triangles, tiles }: RockSkin): CaveMeadow {
   const dice = diceOf(CAVE_MEADOW.seed, 3);
   const [metres, signed, bytes, stride] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices), CAVE_VERTEX_BYTES / 4];
@@ -41,8 +39,7 @@ export function sowMeadow(shape: CaveShape, { vertices, triangles, tiles }: Rock
       const level = corners.reduce((sum, corner) => sum + signed[corner * CAVE_VERTEX_BYTES + 13]! / 381, 0);
       if (level < CAVE_MEADOW.levelFrom) continue;
       const [a, b, c] = corners.map(placeOf) as [Spot, Spot, Spot];
-      const column = shape.column(a[0], a[2]);
-      const share = column && column.square === 0 ? meadowShare(column.depth) : 0;
+      const share = turfAt(shape, a[0], a[2]);
       if (share <= 0) continue;
       const lit = Math.floor(Math.min(1, corners.reduce((sum, corner) => sum + litAt(corner), 0) / 3) * CAVE_MEADOW.shades);
       const day = Math.min(0.99, corners.reduce((sum, corner) => sum + dayAt(corner), 0) / 3);

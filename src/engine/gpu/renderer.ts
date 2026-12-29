@@ -440,6 +440,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       caves.fill(load);
       const signs = { picture: bookShelf.signs()!, sampler: bookShelf.sampler };
       interior.ink(signs);
+      sanctuaries.ink(signs);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     liftGates: masonryShelf.liftGates,

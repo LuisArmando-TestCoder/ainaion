@@ -3,6 +3,8 @@ import { KNITTED, SIGNS } from '../script/lettering.ts';
 import { brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
 import { TOWER_PHRASES } from '../script/messages.ts';
 import { CLUE_CHAMBER, CLUE_MESSAGES } from '../script/clue-messages.ts';
+import { REFRAIN } from '../script/refrain.ts';
+import type { WallSign } from '../script/wall-sign.ts';
 import { CHAMBERS } from './cave-look.ts';
 import type { CavePlant, MossTorch } from './cave-life.ts';
 import { type CavePlace, type Spot, spotIn } from './cave-plan.ts';
@@ -26,16 +28,7 @@ export const WALL_WRITING = {
 
 export const TOWER_WRITING = { from: 1.6, apart: 5.8, letter: [0.5, 1.05], heights: [0, 1.5, 0.5, 1.8], turnedPerRing: 0.55, looksAside: 0.06, tries: 48, aside: 0.8, unevenWall: 0.9, clearOfMoss: 0.5 } as const;
 
-export interface WallSign {
-  readonly sign: string;
-  readonly at: Spot;
-  readonly across: Spot;
-  readonly up: Spot;
-  readonly out: Spot;
-  readonly size: number;
-  readonly phase: number;
-  readonly message: string;
-}
+export type { WallSign } from '../script/wall-sign.ts';
 
 interface WallPoint {
   readonly x: number;
@@ -288,7 +281,7 @@ export function clearOfWriting(plants: readonly CavePlant[], signs: readonly Wal
 
 export function mossBesideWriting(moss: readonly MossTorch[], signs: readonly WallSign[]): MossTorch[] {
   const { clearOfMoss } = TOWER_WRITING;
-  const phrases = new Set(TOWER_PHRASES.flat());
-  const tower = signs.filter(({ message }) => phrases.has(message));
-  return moss.filter(({ at, reach }) => reach === 0 || !tower.some(({ at: foot, size }) => Math.hypot(at[0] - foot[0], at[1] - foot[1] - size / 2, at[2] - foot[2]) < reach + size / 2 + clearOfMoss));
+  const phrases = new Set([...TOWER_PHRASES.flat(), REFRAIN]);
+  const kept = signs.filter(({ message }) => phrases.has(message));
+  return moss.filter(({ at, reach }) => reach === 0 || !kept.some(({ at: foot, size }) => Math.hypot(at[0] - foot[0], at[1] - foot[1] - size / 2, at[2] - foot[2]) < reach + size / 2 + clearOfMoss));
 }

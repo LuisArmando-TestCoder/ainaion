@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
 import { loadCavePatiently, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
-import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, planGallery, shapeCave, SIGNS, STORY_PASSAGES, type WallSign, WRITTEN_DOME, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
+import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, planGallery, refrainInCaves, refrainInGallery, shapeCave, SIGNS, STORY_PASSAGES, type WallSign, WRITTEN_DOME, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const signs = writeOnDome(shape);
@@ -53,10 +53,14 @@ test('the dome keeps most of its lianas after room is made for the passages', ()
 
 test('the paint of all the writing lies on the drawn rock, in few pieces, and stays cheap', () => {
   const { writing, bookShadow } = hurried(loadCavePatiently());
-  const written = [...writeUpTower(shape), ...writeInHallway(shape), ...signs, ...writeInGallery(planGallery(), shape.plan.gallery), ...writeStory(shape)];
-  const texts = new Set(written.map(({ message }) => message)).size;
+  const gallery = planGallery();
+  const first = [...writeUpTower(shape), ...writeInHallway(shape), ...signs, ...writeInGallery(gallery, shape.plan.gallery), ...writeStory(shape)];
+  const refrains = [...refrainInCaves(shape, first), ...refrainInGallery(gallery, writeInGallery(gallery, [0, 0, 0]))];
+  const written = [...first, ...refrains.flatMap((refrain) => refrain.signs)];
+  const texts = new Set(first.map(({ message }) => message)).size + refrains.length;
   assert.ok(writing.runs.length >= texts && writing.runs.length <= texts + STORY_PASSAGES.length, 'a text is drawn in more pieces than it needs');
   assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 12 * written.length);
+  for (const { centre } of refrainInCaves(shape, first)) assert.ok(writing.runs.some((run) => Math.hypot(...run.centre.map((value, axis) => value - centre[axis]!)) < 1.5 && run.radius < 6), 'a refrain is not a small thing of its own to draw');
   assert.ok(writing.vertices.every(Number.isFinite) && bookShadow.length > 0);
   for (let at = 0; at < writing.vertices.length; at += WRITING_VERTEX_FLOATS * 101) {
     const [x, y, z] = writing.vertices.subarray(at, at + 3) as unknown as [number, number, number];

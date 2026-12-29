@@ -503,7 +503,7 @@ import { PAINT } from '../engine/world/script/ink-field.ts';
 import { RIBBON } from '../engine/world/script/strands.ts';
 import { CAVE_DENS } from '../engine/mesh/cave/cave-dens.ts';
 import { NEWT_JOINTS } from '../engine/mesh/cave/cave-growth.ts';
-import { CAVE_MEADOW } from '../engine/mesh/cave/cave-meadow.ts';
+import { CAVE_MEADOW } from '../engine/world/cave/cave-turf.ts';
 import { CAVE_MESH } from '../engine/mesh/cave/cave-mesh.ts';
 import { WORK_FRAME } from '../engine/mesh/cave/gallery-mesh.ts';
 import { CAVE_DRIPS } from '../engine/physics/cave-drips.ts';
@@ -1353,6 +1353,9 @@ import {
   INK_CORNER,
 } from '../engine/gpu/clue-ink.ts';
 import { CLUE_INK } from '../engine/gpu/shaders/clue-ink.wgsl.ts';
+import { RUIN_INK } from '../engine/gpu/shaders/ruin-ink.wgsl.ts';
+import { WRITING_RULES } from '../engine/world/writing/bare-walls.ts';
+import { REFRAIN_PLACES } from '../engine/world/clues/refrain-places.ts';
 import { SHIP_INK } from '../engine/gpu/shaders/ship-ink.wgsl.ts';
 import {
   GALLERY_CLUES,
@@ -1535,8 +1538,11 @@ export const SETTINGS = {
     GALLERY_CLUES,
     INK_BLEND,
     INK_CORNER,
+    REFRAIN_PLACES,
     ROOT_CLUE,
+    RUIN_INK,
     SHIP_INK,
+    WRITING_RULES,
   },
   paths: {
     BUTTERFLIES,
