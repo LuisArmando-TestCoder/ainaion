@@ -3,40 +3,26 @@ import { cross, distanceBetween, dot, normalize, sub } from '../../math/vec3.ts'
 import type { Patient } from '../../math/patience.ts';
 import { wetShareAt } from '../../world/roots/over-water.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
-import { type GroundCells, groundCellsOf, type RootSkin } from '../../world/roots/root-ground.ts';
-import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
-import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
-import { greatWaySpots } from '../../world/planets/voluna-ways.ts';
+import type { GroundCells, RootSkin } from '../../world/roots/root-ground.ts';
+import type { RootShape } from '../../world/roots/root-shape.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { CAVE_MESH, CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
 import type { RockSkin } from '../cave/cave-load.ts';
-import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
-import { joinedWriting } from '../script/flat-ink.ts';
-import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
-import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
-import { crystalClusters, lightTreePosts } from '../../world/roots/light-tree.ts';
-import { withStones } from './with-stones.ts';
-import { templePosts } from '../../world/roots/far-temple.ts';
+import type { WritingMesh } from '../cave/writing-mesh.ts';
+import type { SignAtlas } from '../script/sign-atlas.ts';
 import { type Building, type BuildingTile, joinedBuildings } from './buildings.ts';
-import { farTemple } from './far-temple-stones.ts';
-import { type CrystalField, crystalField } from '../crystal/crystal-field.ts';
-import { type FarGarden, growFarGarden } from './far-garden.ts';
-import { growLightTree, type LightTreeBody } from './light-tree-body.ts';
-import { caveWaterBuffers, caveWaters, type CaveWaters } from './stream-mesh.ts';
-import { type FarSparks, sowFarSparks } from '../../world/roots/far-sparks.ts';
-import { bodiesOf, growJunglePatiently, type GrownJungle } from './jungle-grown.ts';
-import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
-import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
+import type { CrystalField } from '../crystal/crystal-field.ts';
+import type { FarGarden } from './far-garden.ts';
+import type { LightTreeBody } from './light-tree-body.ts';
+import { caveWaterBuffers, type CaveWaters } from './stream-mesh.ts';
+import type { FarSparks } from '../../world/roots/far-sparks.ts';
+import { bodiesOf, type GrownJungle } from './jungle-grown.ts';
+import type { Jungle } from './jungle-sown.ts';
+import type { RootSolid } from './root-mesh.ts';
 import { CAVE_BOULDERS } from './cave-boulders.ts';
-import { withCavePlants } from './cave-plants.ts';
-import { caveBoulders, strewCavesPatiently } from './cave-strewn.ts';
-import { caveSight, type Sight } from './cave-sight.ts';
-import { skinYields } from './skin-yields.ts';
-import { wayLantern } from './way-lantern.ts';
-import { lampsOf, lanternPosts, lanternsOn } from '../../world/roots/lit-ways.ts';
-import { cutWindows } from './wall-windows.ts';
+import type { Sight } from './cave-sight.ts';
 import { type LawnGround, lawnUnder } from './root-lawn.ts';
-import { growStrandsPatiently, type Strands, type StrandTile } from './root-strands.ts';
+import type { Strands, StrandTile } from './root-strands.ts';
 
 export const ROOT_LOAD = { tile: 24, run: 8, level: { up: 0.85, bends: 0.95 }, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
 export const ROOT_VERTEX_BYTES = 20;
@@ -87,13 +73,13 @@ export function opennessAt({ stone, plan: { pass } }: RootShape, [x, y, z]: Spot
   }, 0);
 }
 
-interface Dress {
+export interface RootDress {
   readonly sightOf: (corner: Spot, normal: Spot) => Sight;
   readonly yieldsAt: (corner: Spot) => number;
   readonly wrought: readonly [from: number, to: number];
 }
 
-function* dressedPatiently(shape: RootShape, { corners, normals }: RootSolid, { sightOf, yieldsAt, wrought }: Dress): Patient<ArrayBuffer> {
+export function* dressedPatiently(shape: RootShape, { corners, normals }: Pick<RootSolid, 'corners' | 'normals'>, { sightOf, yieldsAt, wrought }: RootDress): Patient<ArrayBuffer> {
   const count = corners.length / 3;
   const vertices = new ArrayBuffer(count * ROOT_VERTEX_BYTES);
   const metres = new Float32Array(vertices);
@@ -113,7 +99,7 @@ function* dressedPatiently(shape: RootShape, { corners, normals }: RootSolid, { 
   return vertices;
 }
 
-function wallsNear([x, y, z]: Spot, reach: number, { corners, triangles }: RootSolid): RockSkin {
+export function wallsNear([x, y, z]: Spot, reach: number, { corners, triangles }: RootSolid): RockSkin {
   const isNear = (corner: number): boolean => Math.hypot(corners[corner * 3]! - x, corners[corner * 3 + 1]! - y, corners[corner * 3 + 2]! - z) < reach;
   const own = new Map<number, number>();
   const kept: number[] = [];
@@ -137,7 +123,7 @@ function isLevelIn(faces: readonly Spot[]): boolean {
   return middle[1] > up && faces.every((face) => dot(normalize(face), middle) > bends);
 }
 
-function settledUnderLawns(vertices: ArrayBuffer, lawn: LawnGround, tiles: readonly RootTile[]): RootTile[] {
+export function settledUnderLawns(vertices: ArrayBuffer, lawn: LawnGround, tiles: readonly RootTile[]): RootTile[] {
   const { triangles } = lawn;
   const shares = new Uint8Array(vertices);
   const yieldPlace = (corner: number): number => corner * ROOT_VERTEX_BYTES + YIELDS_AT;
@@ -201,53 +187,9 @@ export function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: numb
   return { sorted, tiles };
 }
 
-function* builtPatiently(shape: RootShape, buildings: readonly Building[], dress: Pick<Dress, 'sightOf' | 'yieldsAt'>): Patient<BuiltStones> {
+export function* builtPatiently(shape: RootShape, buildings: readonly Building[], dress: Pick<RootDress, 'sightOf' | 'yieldsAt'>): Patient<BuiltStones> {
   const { solid, tiles } = joinedBuildings(buildings);
   return { vertices: yield* dressedPatiently(shape, solid, { ...dress, wrought: [0, Infinity] }), triangles: Uint32Array.from(solid.triangles), tiles };
-}
-
-export function* loadRootsPatiently(): Patient<RootLoad> {
-  const shape = shapeRoots();
-  const bare = yield* skinRootsPatiently(shape);
-  const lanterns = lanternsOn(shape.plan, shape.stone);
-  const buildings = [farTemple(), ...lanterns.map(wayLantern)];
-  const hewn = withStones(bare, buildings.map(({ footings }) => footings));
-  const [grownUntil, grassUntil] = [bare, hewn].map((stones) => stones.corners.length / 3) as [number, number];
-  yield;
-  const strewn = yield* strewCavesPatiently(shape.plan, bare);
-  const solid = withStones(hewn, [caveBoulders(strewn)]);
-  yield;
-  const { corners, normals, triangles } = solid;
-  const windows = cutWindows(hewn);
-  const dress = { sightOf: caveSight(shape.stone), yieldsAt: skinYields(shape.plan, windows) };
-  const vertices = yield* dressedPatiently(shape, solid, { ...dress, wrought: [grownUntil, grassUntil] });
-  const green: LawnGround = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, clue: clueOnRoot(shape.plan).at, grassUntil };
-  const { sorted, tiles: cut } = tiled(solid, (at) => lawnUnder(green, at), (corner) => corner < grownUntil || corner >= grassUntil);
-  const tiles = settledUnderLawns(vertices, { ...green, triangles: sorted }, cut);
-  yield;
-  const distant = yield* skinAfarPatiently(shape);
-  const far = tiled(distant, () => 0);
-  const afar: Strands = { vertices: yield* dressedPatiently(shape, distant, { ...dress, wrought: [Infinity, Infinity] }), triangles: far.sorted, tiles: far.tiles };
-  yield;
-  const built = yield* builtPatiently(shape, buildings, dress);
-  yield;
-  const { at } = clueOnRoot(shape.plan);
-  const writing = joinedWriting([layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
-  const strands = yield* growStrandsPatiently(shape, hewn);
-  const jungle = yield* sowJunglePatiently(hewn, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
-  const signs = yield* bakeSignsPatiently();
-  const grown = yield* growJunglePatiently();
-  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth]), ...templePosts().flat(), ...lanternPosts(lanterns).flat()]);
-  const waters = caveWaters();
-  yield;
-  const garden = growFarGarden();
-  const crystals = crystalField(crystalClusters());
-  yield;
-  const lightTree = growLightTree();
-  yield;
-  const sparks = sowFarSparks(shape.stone, lampsOf(lanterns));
-  const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, grassUntil, ...(solid.parts && { parts: solid.parts }) };
-  return { skin, vertices, tiles, signs, writing, strands, afar, built, jungle: { ...withCavePlants(jungle, strewn), trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows, waters, garden, crystals, lightTree, sparks };
 }
 
 export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, built, jungle, grown, cells, windows, waters, garden, crystals, lightTree, sparks }: RootLoad): ArrayBuffer[] => [crystals.rows.buffer, built.vertices, built.triangles.buffer, ...caveWaterBuffers(waters), ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, jungle.lays.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

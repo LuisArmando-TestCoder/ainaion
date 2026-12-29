@@ -13,6 +13,8 @@ export * from './roots/jungle-trees.ts';
 export * from './roots/jungle-sown.ts';
 export * from './roots/jungle-grown.ts';
 export * from './roots/root-load.ts';
+export * from './roots/root-growing.ts';
+export * from './roots/root-chores.ts';
 export * from './roots/root-mesh.ts';
 export * from './roots/root-strands.ts';
 export * from './roots/root-lawn.ts';

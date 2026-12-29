@@ -17,7 +17,17 @@ export interface StoneCube {
   readonly size: number;
 }
 
-export function* stoneCubes({ stone, techniqueIn }: Pick<RootShape, 'stone' | 'techniqueIn'>, { min, max }: Box, voxel: number): Generator<StoneCube | undefined, void> {
+export type Slabs = readonly [from: number, until: number];
+const EVERY_SLAB: Slabs = [0, Infinity];
+
+export const slabsIn = ({ min, max }: Box, voxel: number): number => Math.ceil((max[2] - min[2]) / (STONE_LATTICE.cells * voxel));
+
+export const isMixed = ({ values }: Pick<StoneCube, 'values'>): boolean => {
+  const isSolid = values[0]! > 0;
+  return !values.every((value) => value > 0 === isSolid);
+};
+
+export function* stoneCubes({ stone, techniqueIn }: Pick<RootShape, 'stone' | 'techniqueIn'>, { min, max }: Box, voxel: number, [fromSlab, untilSlab]: Slabs = EVERY_SLAB): Generator<StoneCube | undefined, void> {
   const { cells, coarse, looksNear } = STONE_LATTICE;
   const cube = cells * voxel;
   const [across, tall, long] = [0, 1, 2].map((axis) => Math.ceil((max[axis]! - min[axis]!) / cube) * cells + LAPS) as [number, number, number];
@@ -70,7 +80,7 @@ export function* stoneCubes({ stone, techniqueIn }: Pick<RootShape, 'stone' | 't
 
   const reach = (SIZE - 1) * voxel;
   const step = cells / coarse;
-  for (let z = min[2], away = 0; z < max[2]; z += cube, away++) {
+  for (let z = min[2] + fromSlab * cube, away = fromSlab; z < max[2] && away < untilSlab; z += cube, away++) {
     for (let y = min[1], up = 0; y < max[1]; y += cube, up++) {
       for (let x = min[0], over = 0; x < max[0]; x += cube, over++) {
         if (techniqueIn({ min: [x, y, z], max: [x + reach, y + reach, z + reach] }) === 'height') fromHeights(x, y, z);
