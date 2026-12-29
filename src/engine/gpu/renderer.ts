@@ -244,7 +244,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
   const worksShelf = createWorksShelf(device, { temple: masses, trails });
   yield;
-  const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roads ?? [], seed);
+  const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? [], seed);
   const boatShelf = createRowboatShelf(device);
   const beyondBoats = part('boats', () => boatShelf.drawnIn({ label: 'rowboats beyond the roots', light: underSky(ways.beyondRoots), layout: onVoluna.layout, group: onVoluna.group, holds: (middle) => !isUnderStone(ways.roots.space, middle) }));
   const beyondRivers = part('rivers', () => createRiverPass(device, onVoluna, ways.beyondRoots));
@@ -446,7 +446,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     liftGates: masonryShelf.liftGates,
     openRoots: (load, restOn) => {
       roots.fill(load);
-      bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roads ?? []).map((line) => line.map(restOn)));
+      bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? []).map((line) => line.map(restOn)));
     },
     areRootsOpen: () => hasArrived('stone roots') && roots.isFilled(),
     carry: finish.carry,

@@ -1,9 +1,9 @@
-/** @central The road to a great bridge: flat stones pressed into the lawn along its line, each a little turned and none of them alike, so the grass stands between them. */
+/** @central The road to a great bridge: flat stones pressed into the lawn along its line, each a little turned and none of them alike, so the grass stands between them. Here and there one is missing, but never within ROAD.whole steps of either end, where the road has to be seen to arrive. */
 import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { block, finished, type Paint, type Place, WORK_PAINT, type Works } from '../work-shapes.ts';
 
-export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, buried: 0.45, frays: 0.14, shade: [0.28, 0.48] } as const;
+export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, buried: 0.45, frays: 0.14, whole: 8, shade: [0.28, 0.48] } as const;
 
 export interface RoadPiece {
   readonly mesh: Float32Array<ArrayBuffer>;
@@ -11,7 +11,14 @@ export interface RoadPiece {
   readonly ahead: Vec3;
 }
 
-export function roadPiece(line: readonly Vec3[], seed: number): RoadPiece {
+export interface RoadStretch {
+  readonly from: number;
+  readonly to: number;
+}
+
+export function roadPiece(road: readonly Vec3[], { from: first, to: last }: RoadStretch, seed: number): RoadPiece {
+  const line = road.slice(first, last + 1);
+  const isWhole = (step: number): boolean => Math.min(first + step, road.length - 2 - first - step) < ROAD.whole;
   const works: Works = { data: [] };
   const dice = diceOf(seed, line.length);
   const foot = line[Math.floor(line.length / 2)]!;
@@ -26,7 +33,7 @@ export function roadPiece(line: readonly Vec3[], seed: number): RoadPiece {
     const from = line[index]!;
     const along = normalize(sub(to, from));
     const beside = normalize(cross(along, normalize(to)));
-    Array.from({ length: ROAD.stones }, (_, stone) => stone).filter(() => dice() > ROAD.frays).forEach((stone) => {
+    Array.from({ length: ROAD.stones }, (_, stone) => stone).filter(() => dice() > ROAD.frays || isWhole(index)).forEach((stone) => {
       const aim = ((stone + 0.5) / ROAD.stones - 0.5) * ROAD.wide * 2 * (0.94 + 0.12 * dice()) * 0.6;
       const at = add(add(from, scale(along, (stone % 2) * 0.45 + 0.2 * dice())), scale(beside, aim));
       const turn = 0.5 * (dice() - 0.5);

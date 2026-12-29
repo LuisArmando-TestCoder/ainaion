@@ -8,7 +8,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 
 const MOST = { built: 130000, wet: 40000 };
 const OF_WATER = ['fall', 'lip', 'source', 'river', 'mouth', 'above'];
-const OF_BRIDGES = ['planks', 'railed', 'arched', 'stone', 'fortress', 'gate', 'span', 'walk', 'merlons', 'pier', 'tower', 'stairway', 'well', 'curtain'];
+const OF_BRIDGES = ['planks', 'railed', 'arched', 'stone', 'fortress', 'gate', 'setsOut', 'goesOn', 'meetsPath', 'span', 'walk', 'merlons', 'pier', 'tower', 'stairway', 'well', 'curtain'];
 const SIZE = [960, 480];
 const [folder, asked] = process.argv.slice(2);
 

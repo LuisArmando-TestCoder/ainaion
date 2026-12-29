@@ -58,7 +58,7 @@ Object.entries({ 'the world': VOLUNA_OF_THE_WORLD, 'another rift': volunaAt(RIFT
     toWater: (up) => rivers!.riverAt(up, WORLD_SEED)?.toBank ?? Infinity,
     toRim: (up) => rivers!.riverAt(up, WORLD_SEED)?.toRim ?? Infinity,
     falls: rivers!.fallsOf(WORLD_SEED).map(({ lip }) => scale(lip, 1 / length(lip))),
-    paths: [...trails!.pathsOf(WORLD_SEED), ...trails!.roads.map((road) => road.map(normalize))],
+    paths: [...trails!.pathsOf(WORLD_SEED), ...trails!.roadsOf(WORLD_SEED).map((road) => road.map(normalize))],
   };
   const bridges = trails!.bridgesOf(WORLD_SEED);
   const broken = bridges.slice(0, -1).flatMap((bridge, index) => brokenRules(bridge, bridges, land).map((rule) => `bridge ${index} (${bridge.level.name}): ${rule}`));

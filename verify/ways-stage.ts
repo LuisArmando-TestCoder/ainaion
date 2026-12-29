@@ -104,6 +104,16 @@ function onGreat([x, y, z]: Vec3, [tx, ty, tz]: Vec3): Sight {
   return { eye: placed(x, y, z), target: placed(tx, ty, tz) };
 }
 
+function onApproach(end: number): Sight {
+  const { long } = trails.bridgesOf(SEED).at(-1)!;
+  return onGreat([end * (long / 2 + 34), 15, 9], [end * (long / 2 + 12), 0, 0]);
+}
+
+function onRoadEnd(): Sight {
+  const [before, last] = trails.roadsOf(SEED)[0]!.slice(-20).filter((_, index) => index % 19 === 0) as [Vec3, Vec3];
+  return sightFrom(last, sub(last, before), [-24, 6, 14], [2, 0, 0]);
+}
+
 const besideBridge = (long: number): Along => [-0.62 * long, 0.4 * long, 2 + 0.08 * long];
 
 const SIGHTS: Readonly<Record<string, () => Sight>> = {
@@ -136,6 +146,9 @@ const SIGHTS: Readonly<Record<string, () => Sight>> = {
   stairway: () => onGreat([-3.4, 14.4, 9.2], [3.6, 15.6, 12.8]),
   well: () => onGreat([1.2, 6, 11.9], [-1.4, 22, 9.6]),
   curtain: () => onGreat([-215, 9, -32], [-178, 4, -14]),
+  setsOut: () => onApproach(-1),
+  goesOn: () => onApproach(1),
+  meetsPath: () => onRoadEnd(),
   gate: () => onBridge('fortress', (long) => [-0.5 * long - 42, 5, 2], [-150, 0, 11]),
 };
 
@@ -158,7 +171,7 @@ async function setTheStage() {
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
   const terrain = createTerrainPass(device, world, planet);
-  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), [], SEED)))]);
+  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roadsOf(SEED), SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), [], SEED)))]);
   const water = createRiverPass(device, world, planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());

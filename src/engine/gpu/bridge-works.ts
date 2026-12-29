@@ -52,7 +52,7 @@ function* townWorksPatiently(town: Town, seed: number): Patient<readonly Standin
 function roadWorks(line: readonly Vec3[], seed: number): readonly StandingWork[] {
   const { roadStones, road } = BRIDGES_SEEN;
   return Array.from({ length: Math.ceil((line.length - 1) / roadStones) }, (_, index): StandingWork => {
-    const { mesh, foot, ahead } = roadPiece(line.slice(index * roadStones, (index + 1) * roadStones + 1), seed + index);
+    const { mesh, foot, ahead } = roadPiece(line, { from: index * roadStones, to: (index + 1) * roadStones }, seed + index);
     return { mesh, foot, ahead, own: 0, middle: foot, within: road, reach: roadStones };
   });
 }

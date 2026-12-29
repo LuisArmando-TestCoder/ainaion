@@ -503,7 +503,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   const forestEdge = (seed: number): NamedPlaces => forestEdgeIn(rift, salt, level, seed);
   const glades = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
   const tallGroves = tallGrovesOn(VOLUNA_SHAPE.radius);
-  const trails = volunaTrails({ rift, clearings: glades, metresOut, rivers, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
+  const trails = volunaTrails({ rift, clearings: glades, woodsOpen, metresOut, rivers, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
   const settled = heightOf({ terrain: VOLUNA_TERRAIN, landforms });
   const settledAt = (up: Vec3, seed: number): number => settled(...scale(up, VOLUNA_SHAPE.radius), seed);
   const towns = townsIn({

@@ -381,6 +381,7 @@ import {
 import { RIVER_EARS } from '../engine/world/rivers/river-ears.ts';
 import { RIVER_LAND } from '../engine/world/rivers/river-land.ts';
 import { RIVERS } from '../engine/world/rivers/river-net.ts';
+import { JOINED_WAY } from '../engine/world/trails/joined-way.ts';
 import { TRAIL_LAND } from '../engine/world/trails/trail-land.ts';
 import { TRAIL_LOOPS } from '../engine/world/trails/trail-loops.ts';
 import { WATERFALL_SOUND } from '../app/audio/waterfall-voice.ts';
@@ -2153,6 +2154,7 @@ export const SETTINGS = {
     GATES,
     GREAT_BRIDGE,
     GREAT_ROAD,
+    JOINED_WAY,
     LINE_INDEX,
     LINE_ROWS,
     MASONRY,
