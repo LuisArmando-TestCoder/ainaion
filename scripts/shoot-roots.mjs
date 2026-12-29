@@ -6,6 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
+import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { FAR_WATER } from '../src/engine/world/roots/far-water.ts';
 import { riftSpotOf } from '../src/engine/world/hotel/hotel-measures.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
@@ -84,6 +85,19 @@ const FAR_VIEWS = [
   [[-343, 372], [-344, 356], 6, [-343, 430], 70],
   [[-343, 418], [-343, 410], 5, [-350, 470], 120],
 ];
+const TEMPLE_VIEWS = [
+  [[0, -9], [0, -15], 1.8, [0, 0], 3],
+  [[1.6, -2.4], [2.6, -5.4], 2.1, [-0.2, 0.2], 0.9],
+  [[0, -1.6], [-1.6, -2.7], 1.75, [0.5, 0.3], 0.8],
+  [[0, -2.2], [-2.3, -3.8], 0.9, [1.4, 1.4], 3.2],
+  [[0, -9], [-13, -13], 6, [0, 0], 4.5],
+];
+const templeView = (n) => {
+  const { at, floor, looks: [ahead, aside] } = FAR_TEMPLE;
+  const on = ([x, z], up) => [at[0] + x * aside + z * ahead, floor + up, at[1] - x * ahead + z * aside];
+  const [stand, from, high, to, over] = TEMPLE_VIEWS[n];
+  return { stand: on(stand, 0.4), eye: on(from, high), target: on(to, over) };
+};
 const farView = (n) => {
   const [stand, from, high, to, over] = FAR_VIEWS[n];
   const on = ([x, z], up) => [x, Math.max(farFloor(x, z), FAR_WATER.level) + up, z];
@@ -197,6 +211,10 @@ const sceneOf = (name, sun) => {
   }
   if (kind === 'far') {
     const { stand, eye, target } = farView(Number(n));
+    return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
+  }
+  if (kind === 'temple') {
+    const { stand, eye, target } = templeView(Number(n));
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'edge') {

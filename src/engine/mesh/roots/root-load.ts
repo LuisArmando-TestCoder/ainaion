@@ -15,6 +15,7 @@ import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { LIGHT_TREE, lightTreePosts } from '../../world/roots/light-tree.ts';
 import { withBenches, withStones } from './room-bench.ts';
+import { templePosts } from '../../world/roots/far-temple.ts';
 import { templeStones } from './far-temple-stones.ts';
 import { type FarGarden, growFarGarden } from './far-garden.ts';
 import { farRiverMesh, type StreamMesh } from './stream-mesh.ts';
@@ -141,7 +142,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const jungle = yield* sowJunglePatiently(solid, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
   const grown = yield* growJunglePatiently();
-  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(([x, z, girth]) => [x, LIGHT_TREE.foot, z, girth])]);
+  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(([x, z, girth]) => [x, LIGHT_TREE.foot, z, girth]), ...templePosts().flat()]);
   const farRiver = farRiverMesh();
   yield;
   const garden = growFarGarden();

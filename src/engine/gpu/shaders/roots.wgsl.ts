@@ -26,6 +26,7 @@ import { RIFT_HAZE_PAINT_WGSL, RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
 import { FAR_CAVE_LOOK, FAR_CAVE_WGSL } from './far-cave.wgsl.ts';
 import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
+import { FAR_TEMPLE_WGSL } from './far-temple.wgsl.ts';
 import { CAVE_LAWN, CAVE_ROCK_LOOK, CAVE_WALL_WGSL, FIRST_CAVE_WGSL, MOSS_ROUND_WGSL, MOUTH_DAY_WGSL } from './cave-wall.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
@@ -335,6 +336,7 @@ ${LAND_REACHES_IN_WGSL}
 ${FIRST_CAVE_WGSL}
 ${CAVE_WALL_WGSL}
 ${MATERIALS_WGSL}
+${FAR_TEMPLE_WGSL}
 ${LAWN_SILK_WGSL}
 ${LAWN_LIT_FROM_WGSL}
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
@@ -440,6 +442,10 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(entered, metresInBox(entered), closes, length(frame.camera.xyz) - FILM_RADIUS)) {
     discard;
     return vec4f(0.0);
+  }
+  let inTemple = templeSpot(in.local);
+  if (isTemple(inTemple)) {
+    return vec4f(templeLit(in.local, inTemple, smoothed, in.open, metresPerPixel) * underBeing(in.local), 1.0);
   }
   let close = 1.0 - smoothstep(12.0, 55.0, away);
   var n = smoothed;

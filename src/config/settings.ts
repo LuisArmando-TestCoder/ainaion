@@ -113,9 +113,11 @@ import {
   LOTUSES,
 } from '../engine/world/roots/light-tree.ts';
 import { FAR_GARDEN } from '../engine/mesh/roots/far-garden.ts';
-import { TEMPLE_STONES } from '../engine/mesh/roots/far-temple-stones.ts';
+import { TEMPLE_CARVING } from '../engine/mesh/roots/far-temple-stones.ts';
 import { FAR_GARDEN_SEEN } from '../engine/gpu/far-garden-drawer.ts';
 import { FAR_CAVE_LOOK } from '../engine/gpu/shaders/far-cave.wgsl.ts';
+import { FAR_TEMPLE_LOOK } from '../engine/gpu/shaders/far-temple.wgsl.ts';
+import { MASONRY_CARVING } from '../engine/mesh/roots/carved-stone.ts';
 import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
 import { HOLLOW } from '../engine/world/roots/hollow.ts';
@@ -2091,6 +2093,7 @@ export const SETTINGS = {
     FAR_SPARKS,
     FAR_SPARKS_LOOK,
     FAR_TEMPLE,
+    FAR_TEMPLE_LOOK,
     FAR_WATER,
     FAR_ZONE,
     FLIGHTS,
@@ -2129,6 +2132,7 @@ export const SETTINGS = {
     LIGHT_TREE,
     LIMBS,
     LOTUSES,
+    MASONRY_CARVING,
     MEADOW_WOOD,
     MIST,
     MOUTH,
@@ -2170,8 +2174,8 @@ export const SETTINGS = {
     STONE_LATTICE,
     SURFACE_LIGHT,
     SURFACE_VIEWS,
+    TEMPLE_CARVING,
     TEMPLE_FLOOR,
-    TEMPLE_STONES,
     TOWN_GREEN,
     TREE_FERN,
     TRUNKS,

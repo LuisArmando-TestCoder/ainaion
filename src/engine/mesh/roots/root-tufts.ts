@@ -11,6 +11,7 @@ import { saltInland } from '../../world/roots/salar.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { flowersAmong } from '../../world/root-flowers.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
+import { isBareInTemple } from '../../world/roots/far-temple.ts';
 import { isUnderFarWater } from '../../world/roots/far-water.ts';
 import { isUnderWater } from '../../world/roots/rift-water.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
@@ -80,7 +81,7 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
       const isOnTop = row[1]! > GORGE.rim - GORGE.lip;
       const bunch = isOnTop ? tussockAt(row[0]!, row[2]!) : undefined;
       if (bunch) row[4]! *= bunch.taller;
-      if (row[7]! < grownShare(row[0]!, row[2]!) && dice() < (bunch?.share ?? 1) && !(row[1]! > GORGE.rim - GORGE.lip && isBuiltOn(row[0]!, row[2]!, ROOT_TUFTS.keepsFromStones))) rows.push(row);
+      if (row[7]! < grownShare(row[0]!, row[2]!) && dice() < (bunch?.share ?? 1) && !isBareInTemple([row[0]!, row[1]!, row[2]!]) && !(row[1]! > GORGE.rim - GORGE.lip && isBuiltOn(row[0]!, row[2]!, ROOT_TUFTS.keepsFromStones))) rows.push(row);
     }
   }
   rows.sort((one, other) => one[7]! - other[7]!);
