@@ -62,6 +62,7 @@ export * from './temple-ground.ts';
 export * from './ship-company.ts';
 export * from './spaceflight.ts';
 export * from './falling-board.ts';
+export * from './tumbling-boat.ts';
 export * from './fallen-oaks.ts';
 export * from './timbers.ts';
 export * from './touchdowns.ts';

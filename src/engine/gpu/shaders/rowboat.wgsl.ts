@@ -18,6 +18,7 @@ export const ROWBOAT_LOOK = {
   skyGain: 0.03,
   silvers: 0.68,
   ownTint: 0.12,
+  rim: { wide: 0.07, light: [1.5, 1.9, 2.4] },
 } as const;
 
 const paints = Object.values(BOAT_PAINTS);
@@ -57,13 +58,14 @@ struct VertexOut {
   @location(4) @interpolate(flat) paint: u32,
   @location(5) @interpolate(flat) own: f32,
   @location(6) over: f32,
+  @location(7) @interpolate(flat) faded: f32,
 }
 
 @vertex
 fn vertexMain(in: VertexIn, @builtin(instance_index) index: u32) -> VertexOut {
   let place = placed[index];
   let world = place.at.xyz + turnedBy(place.turn, in.at.xyz);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, u32(in.at.w), place.at.w, in.at.y);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, u32(in.at.w), floor(place.at.w), in.at.y, fract(place.at.w));
 }
 
 @fragment
@@ -72,6 +74,13 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
+  let crumbles = 0.5 + 0.5 * gradientNoise3(vec3f(in.grain * vec2f(7.0, 31.0), in.own + f32(in.paint)), 317u);
+  let left = crumbles - in.faded * 1.1;
+  if (in.faded > 0.0 && left < 0.0) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  let rim = step(1e-4, in.faded) * (1.0 - smoothstep(0.0, ${f(ROWBOAT_LOOK.rim.wide)}, left));
   let paint = PAINTS[in.paint];
   let grain = GRAINS[in.paint];
   let place = vec3f(in.grain.x * ${f(ROWBOAT_LOOK.grainAlong)}, in.grain.y * ${f(ROWBOAT_LOOK.grainAcross)}, in.own * 7.3 + f32(in.paint));
@@ -95,7 +104,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let shine = sunOnBoat(in.world) * pow(max(dot(n, normalize(sun + view)), 0.0), ${f(ROWBOAT_LOOK.shine)}) * paint.a * mix(0.55, ${f(ROWBOAT_LOOK.shineGain)}, isWood);
   let seen = clamp(dot(lit, vec3f(0.333)) / max(dot(albedo, vec3f(0.333)), 0.01), 0.0, 6.0);
   let skyShine = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * paint.a * mix(0.22, ${f(ROWBOAT_LOOK.skyGain)}, isWood) * in.open;
-  return vec4f(lit + shine * seen * vec3f(1.0, 0.92, 0.8) + skyShine * boatMirrors(in.world, reflect(-view, n)), select(1.0, ${f(DRY_MARK)}, in.open < 0.99));
+  return vec4f(lit + shine * seen * vec3f(1.0, 0.92, 0.8) + skyShine * boatMirrors(in.world, reflect(-view, n)) + ${vec3(ROWBOAT_LOOK.rim.light)} * rim, select(1.0, ${f(DRY_MARK)}, in.open < 0.99));
 }
 `;
 }

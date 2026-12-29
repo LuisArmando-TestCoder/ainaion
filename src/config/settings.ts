@@ -1062,6 +1062,7 @@ import {
   STROKE,
   STUMBLING,
   TILT,
+  TUMBLING,
   TURNING,
   WAKE,
   WALLS,
@@ -2057,6 +2058,7 @@ export const SETTINGS = {
     SAILING,
     STROKE,
     TILT,
+    TUMBLING,
     WAKE,
   },
   climbing: {

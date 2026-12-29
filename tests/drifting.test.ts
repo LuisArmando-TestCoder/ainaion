@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { STILL, steerIntent } from '../src/app/steering.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createBoating } from '../src/engine/physics/boating.ts';
+import { carriedOn } from '../src/engine/physics/drifting.ts';
 import { flowingWorld } from '../src/engine/physics/floating.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
@@ -54,4 +55,9 @@ test('a boat adrift can be boarded from water one swims in and from water one st
     for (let t = 0; t < 14 && simulation.isBoarding(); t += STEP) wait(STEP / 2);
     assert.ok(simulation.isAboard(), `nobody got in at ${deep} m and ${pace} m/s`);
   }
+});
+
+test('a drift of nothing leaves a body where it is', () => {
+  const body = { position: scale(UP, RADIUS + 1), forward: WAYS[0]!, drift: [0, 0, 0] as Vec3, grounded: false, wading: 0 };
+  assert.deepEqual(carriedOn(body, river(2, [0, 1, 0]), 0.3, STEP).position, body.position);
 });

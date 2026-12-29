@@ -38,7 +38,7 @@ export function drawnAlong({ position, drift, grounded, wading }: Adrift, { flow
 
 export function carriedOn<Body extends Adrift>(body: Body, bed: Bed, highestStep: number, seconds: number): Body {
   const drift = drawnAlong(body, bed, seconds);
-  if (drift === NO_DRIFT) return body.drift === NO_DRIFT ? body : { ...body, drift };
+  if (length(drift) < DRIFTING.still) return body.drift === NO_DRIFT ? body : { ...body, drift: NO_DRIFT };
   const height = length(body.position);
   const past = (metres: number): Vec3 => normalize(add(body.position, scale(drift, seconds + metres / length(drift))));
   if (bed.under(past(DRIFTING.room)).radius > height + highestStep) return { ...body, drift: NO_DRIFT };

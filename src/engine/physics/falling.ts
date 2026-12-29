@@ -40,6 +40,7 @@ export const FREE_FALLING = {
   offCourse: 0.75,
   quickensBy: 0.7,
   arrives: 0.12,
+  dive: { landsIn: 0.95, pitch: 150 * DEGREE, tips: 1.9, grips: 0.85, opensUntil: 1.3, closesFrom: 1.1, enters: 0.02 },
   steersBy: { arms: 0.0016, legs: 0.0009, most: 0.34 },
 } as const;
 
@@ -89,6 +90,7 @@ export interface Falling {
   readonly now: () => FallReading | null;
   readonly flow: () => Flow;
   readonly leavesGround: (walker: WalkerState, body: BodyPose, land: Ground) => boolean;
+  readonly dive: (walker: WalkerState, land: Ground) => boolean;
   readonly footing: () => Vec3;
   readonly fall: (walker: WalkerState, ask: FallAsk, wind: Vec3, land: Ground, seconds: number) => Fell;
   readonly carry: (passage: Passage) => void;
@@ -114,6 +116,7 @@ interface FallState {
   readonly performing: Performing | null;
   readonly isHeld: boolean;
   readonly arms: Arms;
+  readonly isDiving: boolean;
 }
 
 const isPast = ({ fallSpeed, leap }: WalkerState, least: { readonly fallSpeed: number; readonly landsIn: number }): boolean => fallSpeed >= least.fallSpeed && leap.landsIn >= least.landsIn;
@@ -180,6 +183,14 @@ function pitchAsked({ pitch, arrow }: FallAsk): number {
 const ON_THE_FEET = { pitch: FREE_FALLING.pitch.upright, shape: 'ready' } as const;
 const OVER_THE_HANDS = { pitch: LANDINGS.diveRoll.arrivesPitched, shape: 'layout' } as const;
 const arrivalFor = ({ pitch, stands }: FallAsk): { readonly pitch: number; readonly shape: FallShapeName } => (pitch > 0 && !stands ? OVER_THE_HANDS : ON_THE_FEET);
+
+const isLeftAlone = ({ bank, pitch, arrow, performs, stands }: FallAsk): boolean => bank === 0 && pitch === 0 && !arrow && !performs && !stands;
+const OVER_THE_EDGE: FallAsk = { ...NO_FALL_ASK, pitch: 1 };
+
+function diversShape({ seconds, landsIn }: Pick<FallState, 'seconds' | 'landsIn'>): FallShapeName {
+  const { opensUntil, closesFrom } = FREE_FALLING.dive;
+  return seconds < opensUntil && landsIn > closesFrom ? 'swan' : 'layout';
+}
 
 function shapeFor({ performing, pitch, flow }: { readonly performing: Performing | null; readonly pitch: number; readonly flow: Flow }, uprights: number, ask: FallAsk): FallShapeName {
   if (uprights > 0.3) return arrivalFor(ask).shape;
@@ -259,24 +270,45 @@ export function createFalling(): Falling {
       state = {
         body: { at, velocity: sub(scale(walker.forward, walker.speed), scale(up, walker.fallSpeed)), turn: turnToBasis(right, along, forward), spin: [0, 0, 0] },
         heading: walker.forward, pitch: FREE_FALLING.pitch.upright, bank: 0, springs, shape, loads: [], press: 0, density: land.airAt?.(at) ?? AIR.atTheSea, twist: [0, 0, 0],
-        quickening: gravityOf(land, at), seconds: 0, landsIn: walker.leap.landsIn, above: Infinity, performing: null, isHeld: true, arms: armsOf(shape),
+        quickening: gravityOf(land, at), seconds: 0, landsIn: walker.leap.landsIn, above: Infinity, performing: null, isHeld: true, arms: armsOf(shape), isDiving: false,
+      };
+      return true;
+    },
+    dive: (walker, land) => {
+      if (state || land.isOpenAir?.(walker.position) === false) return false;
+      const up = normalize(walker.position);
+      const at = add(walker.position, scale(up, FREE_FALLING.stands));
+      const above = length(walker.position) - floorUnder(land, walker.position);
+      const quickening = gravityOf(land, at);
+      const landsIn = timeToGround(above, walker.fallSpeed, quickening);
+      if (landsIn < FREE_FALLING.dive.landsIn) return false;
+      const springs = settledShape(anglesOf('ready'));
+      const shape = shapedBody(shownAngles(springs));
+      const { forward: heading } = walker;
+      state = {
+        body: { at, velocity: sub(scale(heading, walker.speed), scale(up, walker.fallSpeed)), turn: leaning(up, heading, FREE_FALLING.pitch.upright, 0), spin: scale(cross(up, heading), FREE_FALLING.dive.tips) },
+        heading, pitch: FREE_FALLING.pitch.upright, bank: 0, springs, shape, loads: [], press: 0, density: land.airAt?.(at) ?? AIR.atTheSea, twist: [0, 0, 0],
+        quickening, seconds: 0, landsIn, above: Infinity, performing: null, isHeld: true, arms: armsOf(shape), isDiving: true,
       };
       return true;
     },
     footing: () => standingUnder(state!.body.at),
-    fall: (walker, ask, wind, land, seconds) => {
+    fall: (walker, asked, wind, land, seconds) => {
       const before = state!;
+      const isDiving = before.isDiving && isLeftAlone(asked);
+      const ask = isDiving ? OVER_THE_EDGE : asked;
       const { body } = before;
       const up = normalize(body.at);
       const { uprights, opens, startsMoveWith } = FREE_FALLING;
-      const rights = ask.stands ? 1 : 1 - smoothstep(uprights.to, uprights.from, before.landsIn);
+      const entersWater = isDiving && land.sea !== undefined && floorUnder(land, body.at) === land.sea;
+      const rights = ask.stands ? 1 : entersWater ? 0 : 1 - smoothstep(uprights.to, uprights.from, before.landsIn);
       const grip = Math.min(1, before.press / FREE_FALLING.gripsFully);
       const isOpen = before.seconds > opens.after && before.landsIn > startsMoveWith;
       const begun = performed(before, ask, isOpen);
       const steers = rights > 0.3 ? 0 : ask.bank;
       const heading = normalize(tangentPart(rotateAround(before.heading, up, -steers * grip * FREE_FALLING.turnsPerSecond * seconds), up));
-      const wantedPitch = begun ? AIR_MOVES[begun.name].pitch : pitchAsked(ask);
-      const leans = FREE_FALLING.leansPerSecond * Math.max(0.12, grip) * seconds;
+      const wantedPitch = begun ? AIR_MOVES[begun.name].pitch : isDiving ? FREE_FALLING.dive.pitch : pitchAsked(ask);
+      const leans = FREE_FALLING.leansPerSecond * Math.max(isDiving ? FREE_FALLING.dive.grips : 0.12, grip) * seconds;
       const pitch = toward(before.pitch, wantedPitch * (1 - rights) + arrivalFor(ask).pitch * rights, leans);
       const bank = toward(before.bank, begun ? 0 : steers * FREE_FALLING.bank, leans);
       const base = leaning(up, heading, pitch, bank);
@@ -285,7 +317,7 @@ export function createFalling(): Falling {
       const performing = begun && hurried(begun, body, before.shape, before.press, isOnCourse, seconds);
       const goal = road(performing);
       const spin = performing && begun ? scale(turnedApart(road(begun), goal), 1 / seconds) : ([0, 0, 0] as const);
-      const shown = shapeFor({ performing, pitch, flow }, rights, ask);
+      const shown = isDiving ? diversShape(before) : shapeFor({ performing, pitch, flow }, rights, ask);
       const springs = stepShape(before.springs, movedAngles(anglesOf(shown), steeringLimbs(before.twist, body.turn)), seconds);
       const angles = shownAngles(springs);
       const still = turnedPose(before.shape, body.turn);
@@ -310,7 +342,7 @@ export function createFalling(): Falling {
       flow = waited(flow, seconds);
       if (performing) flow = { ...flow, since: Math.min(flow.since, AIR_FLOW.joinsWithin / 2) };
       if (isDone) flow = flownClean(flow, performing.name);
-      const hasArrived = timeToGround(above, closing, Math.max(0, quickening)) < FREE_FALLING.handsBack || above <= 0 || land.isOpenAir?.(at) === false;
+      const hasArrived = timeToGround(above, closing, Math.max(0, quickening)) < (entersWater ? FREE_FALLING.dive.enters : FREE_FALLING.handsBack) || above <= 0 || land.isOpenAir?.(at) === false;
       const settled: WalkerState = {
         ...walker, position: standingUnder(at), forward: normalize(tangentPart(heading, nextUp)), speed: Math.max(0, dot(across, heading)), fallSpeed,
         pitch: pitchOf(flown.turn, nextUp), blocked: false, grounded: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 1, airJumps: 0, jumpHeld: true,
@@ -321,7 +353,7 @@ export function createFalling(): Falling {
       const opened = smoothstep(4, 30, length(velocity)) * (performing && shown === 'tuck' ? 0.2 : 1);
       state = hasArrived ? null : {
         body: flown, heading: settled.forward, pitch, bank, springs, shape, loads: fallen.loads, press: fallen.press, density, twist: fallen.twist, quickening, seconds: before.seconds + seconds, landsIn, above,
-        performing: isDone ? null : performing, isHeld: ask.performs, arms,
+        performing: isDone ? null : performing, isHeld: ask.performs, arms, isDiving,
       };
       return { pose: placed, hands: palmsHeld(blendedHands(EASY_HANDS, OPEN_HANDS, opened), held.palms, flown.turn), walker: settled, hasArrived, effort: performing ? 0.55 : 0.18 };
     },

@@ -66,13 +66,15 @@ export function givesWay(turn: Quaternion, half: Vec3, arm: Vec3, toward: Vec3):
   return 1 + dot(cross(turnedEasily(turn, half, cross(arm, toward)), arm), toward);
 }
 
-const speedAt = ({ velocity, spin }: BoardMotion, arm: Vec3): Vec3 => add(velocity, cross(spin, arm));
+export const speedAt = ({ velocity, spin }: BoardMotion, arm: Vec3): Vec3 => add(velocity, cross(spin, arm));
 
 function contactsOf({ at, turn }: BoardMotion, half: Vec3, floorUnder: FloorUnder): readonly Contact[] {
   const up = normalize(at);
   if (length(at) - length(half) > floorUnder(at)) {
-    const ends = [-1, 1].map((side) => add(at, rotateByQuaternion(turn, [side * half[0], 0, 0])));
-    if (ends.every((end) => length(end) - half[1] - half[2] > floorUnder(end))) return [];
+    const longest = Math.max(...half);
+    const along = half.map((reach) => (reach === longest ? reach : 0)) as unknown as Vec3;
+    const ends = [-1, 1].map((side) => add(at, rotateByQuaternion(turn, scale(along, side))));
+    if (ends.every((end) => length(end) - (half[0] + half[1] + half[2] - longest) > floorUnder(end))) return [];
   }
   return CORNERS.flatMap((corner) => {
     const arm = rotateByQuaternion(turn, [corner[0] * half[0], corner[1] * half[1], corner[2] * half[2]]);

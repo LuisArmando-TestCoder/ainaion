@@ -5,6 +5,7 @@ import { insideAt, keelAt, ROWBOAT, sectionPoint, sheerAt } from './rowboat.ts';
 export interface HullThrust {
   readonly boat: number;
   readonly lift: number;
+  readonly sheds: number;
   readonly surface: number;
 }
 

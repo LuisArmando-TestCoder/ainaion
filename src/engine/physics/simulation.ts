@@ -270,7 +270,7 @@ export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, cl
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const UPRIGHT_ENOUGH = 0.35;
-const FALL_JOINS = { lettingGo: 1.1, landing: 0.3 } as const;
+const FALL_JOINS = { lettingGo: 1.1, landing: 0.3, leapingOff: 0.7 } as const;
 const NO_ASK = { bank: 0, pitch: 0 } as const;
 
 interface Joining {
@@ -626,6 +626,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'glider', level: flown.effort }], splashes: [] };
   };
+  const leapOff = (boat: Boating): boolean => {
+    const leapt = boat.leapOff(walker);
+    if (!leapt) return false;
+    stand(leapt);
+    const isDiving = gliding.isStowed() && falling.dive(leapt, ground);
+    joining = { from: shown, hands, spent: 0, within: FALL_JOINS.leapingOff, movesWith: isDiving ? falling.footing() : walker.position };
+    return true;
+  };
   const plunge = ({ faller = NO_FALL_ASK }: WalkerIntent, seconds: number): Moved => {
     attend(walker);
     const handles = opensOnceUpright || !gliding.isStowed();
@@ -741,7 +749,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding || isFalling) book.hang(moved.pose);
       if (isOnFoot && comingAlongside === null) boating?.nudge(walker);
-      boating?.drift(elapsed, seconds, wind.at);
+      const clatter = boating?.drift(elapsed, seconds, wind.at) ?? [];
       const knocks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       [shownBefore, shown] = [shown, moved.pose];
       hands = moved.hands;
@@ -764,6 +772,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         ...(moved.struck?.touchdown ? [noiseAt('thud', moved.struck.touchdown.at, moved.struck.thud, true, waters)] : []),
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...knocks.map(({ at, strength }) => noiseAt('plank', at, strength, false, waters)),
+        ...clatter.map(({ kind, at, strength }) => noiseAt(kind, at, strength, false, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
       const drips = (caverns?.dripped(walker.position, seconds) ?? []).filter(({ strength }) => strength > 0);
@@ -871,7 +880,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     isBoarding: () => comingAlongside !== null || boating?.isCrossing() === true,
     stepAboard: () => {
       if (!boating || joining || climbing.isClimbing() || seating.isSeated() || gliding.isFlying() || aloft(walker)) return false;
-      if (boating.isAboard()) return boating.leave();
+      if (boating.isAboard()) return boating.leave() || leapOff(boating);
       goesFor = 'boat';
       hasStoodStill = false;
       if (comingAlongside === null && boating.inReach(walker.position)) comingAlongside = 0;

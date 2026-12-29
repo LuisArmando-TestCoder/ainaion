@@ -42,6 +42,7 @@ const MOST_FLUID_STEPS = 2;
 const FASTEST_HULL = 25;
 const LONGEST_LIFE = HULL_DUST.lives[1];
 const REACH = 14;
+const lightFrom = ({ lift, sheds }: HullThrust): number => Math.max(lift, sheds);
 const STANDING: Moving = { velocity: [0, 0, 0], turning: [0, 0, 0], strokes: [[0, 0, 0], [0, 0, 0]] };
 
 function stoodIn(rows: Float32Array, boat: number): Stood {
@@ -145,6 +146,7 @@ export function createHullDust(device: GPUDevice, world: WorldResources): HullDu
   let beats = 0;
   let frames = 0;
   let isFirstPick = true;
+  let trails = 0;
 
   const isGlowing = (): boolean => clock < glowsUntil;
   const compute = (encoder: GPUCommandEncoder, pipeline: ReturnType<typeof computes>, group: GPUBindGroup, groups: number): void => {
@@ -154,17 +156,18 @@ export function createHullDust(device: GPUDevice, world: WorldResources): HullDu
     pass.dispatchWorkgroups(groups);
     pass.end();
   };
-  const strongest = (thrusts: readonly HullThrust[]): HullThrust | undefined => thrusts.reduce<HullThrust | undefined>((best, each) => (each.lift > (best?.lift ?? 0) ? each : best), undefined);
+  const strongest = (thrusts: readonly HullThrust[]): HullThrust | undefined => thrusts.reduce<HullThrust | undefined>((best, each) => (lightFrom(each) > (best ? lightFrom(best) : 0) ? each : best), undefined);
 
   const describe = (now: Stood, moving: Moving, seconds: number): void => {
     const into = (way: Vec3): Vec3 => rotateByQuaternion(undone(now.turn), way);
     const lift = flying?.lift ?? 0;
     const surface = flying?.surface ?? 0;
     const works = moving.strokes.map((pace) => (lift > 0 ? smoothstep(stroke.from, stroke.full, length(sub(pace, moving.velocity))) : 0));
-    const rates = [perSecond.lift * lift, (perSecond.stroke * (works[0]! + works[1]!)) / 2] as const;
+    const rates = [perSecond.lift * (flying ? lightFrom(flying) : 0), (perSecond.stroke * (works[0]! + works[1]!)) / 2] as const;
     owed += (rates[0] + rates[1]) * seconds;
     const count = Math.floor(owed);
     owed -= count;
+    trails = Math.max(trails - FASTEST_HULL * seconds, length(moving.velocity) * LONGEST_LIFE);
     if (count > 0) glowsUntil = clock + LONGEST_LIFE;
     put('turn', now.turn);
     put('at', [...now.at, lift]);
@@ -187,7 +190,7 @@ export function createHullDust(device: GPUDevice, world: WorldResources): HullDu
       const strong = strongest(thrusts);
       if (strong && strong.boat !== flying?.boat) before = undefined;
       const boat = strong?.boat ?? flying?.boat;
-      flying = strong ?? (flying && { ...flying, lift: 0 });
+      flying = strong ?? (flying && { ...flying, lift: 0, sheds: 0 });
       clock = clocked;
       if (boat === undefined || !flying || !(seconds > 0) || (!strong && !isGlowing())) {
         before = undefined;
@@ -205,7 +208,7 @@ export function createHullDust(device: GPUDevice, world: WorldResources): HullDu
     draw: (encoder, view, scene, output, region) => {
       if (!before || !isGlowing()) return;
       const sees = seenBy(view);
-      if (length(sub(before.at, view.camera)) > HULL_DUST.seenWithin || !sees(before.at, REACH)) return;
+      if (length(sub(before.at, view.camera)) > HULL_DUST.seenWithin + trails || !sees(before.at, REACH + trails)) return;
       if (!region && !view.mirror?.isMirrored) {
         compute(encoder, pick, device.createBindGroup({ label, layout: pickLayout, entries: [{ binding: 0, resource: { buffer: air } }, { binding: 1, resource: output.createView() }, { binding: 2, resource: { buffer: picked } }] }), 1);
         isFirstPick = false;

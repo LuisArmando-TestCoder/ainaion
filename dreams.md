@@ -386,3 +386,9 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **`from` is a word WGSL keeps for itself,** and neither the types nor the lint know that. Read a new shader in a real browser before handing it over.
 - **The first jet hardly blew: the dust fell at 0.28 metres a second.** Pressure takes back most of a push that the grid cannot let through. Measure how fast the specks move before calling a force strong.
 - **A new lint rule was tried only on the files of the patch, and refused an old one.** A rule speaks about every file, so lint them all when a rule is new.
+
+## Leaving a boat in the air
+
+- **B did nothing up there.** The way out of a boat was only refused at a height, and O jumped anyway. Whatever a key cannot do in one state gets its own answer there: the being dives (`dive` in `src/engine/physics/falling.ts`) and the boat is weight again (`src/engine/physics/tumbling-boat.ts`). Check: `tests/tumbling-boat.test.ts`.
+- **A body with a drift of nothing was nowhere.** `carriedOn` asked if the drift was the very value `NO_DRIFT`, and another zero made it divide by its length. Never tell nothing by which object it is; measure it. Check: `a drift of nothing leaves a body where it is` in `tests/drifting.test.ts`.
+- **The diver lay flat just before the water.** A fall gives the body back to the walker a third of a second early, so that the legs can get ready, and rights it for the landing. Water needs neither: over water a dive stays head first until the hands are in. Check: `a diver meets the water head first` in `tests/tumbling-boat.test.ts`.
