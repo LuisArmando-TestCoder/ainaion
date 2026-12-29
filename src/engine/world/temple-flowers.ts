@@ -26,6 +26,15 @@ const known = (name: string): Wildflower => {
   if (!kind) throw new Error(`no flower is called ${name}`);
   return kind;
 };
+import type { BiomeRules } from './placement-rules.ts';
+
+const MOSS_APART = 0.62;
+
+export const TEMPLE_FLOOR: BiomeRules = {
+  borders: [],
+  elements: { 'moss cushion': { room: { stem: MOSS_APART / 2, spread: MOSS_APART / 2, from: 0, to: 1 }, suits: [] } },
+};
+
 export const TEMPLE_FLOWERS: readonly Wildflower[] = RAINBOW.map(known);
 
 export const TEMPLE_FIELD: FlowerField = {

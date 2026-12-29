@@ -2,6 +2,8 @@
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3 } from '../world/noise.ts';
 import { flightsOf, onTemple, seatsOf, TEMPLE, type Temple, templeTopAt, toriiOnStair } from '../world/temple.ts';
+import { apartIn } from '../world/placement-rules.ts';
+import { TEMPLE_FLOOR } from '../world/temple-flowers.ts';
 import { summitRadius } from '../world/mount.ts';
 import { courtMasses } from './temple-courts.ts';
 import { matterOf, triangle, WORK_VERTEX_FLOATS, type Works } from './work-shapes.ts';
@@ -13,7 +15,6 @@ export const TEMPLE_MOSS = {
   onGround: 150,
   onRoofs: 120,
   highest: 9.5,
-  apart: 0.62,
   reach: [0.17, 0.44],
   rises: 0.24,
   mostSunk: 0.16,
@@ -23,6 +24,9 @@ export const TEMPLE_MOSS = {
   flowersEach: 4,
   flowerTall: [0.13, 0.32],
 } as const;
+
+const MOSS_CUSHION = { kind: 'moss cushion', size: 1 } as const;
+const cushionsApart = apartIn(TEMPLE_FLOOR)(MOSS_CUSHION, MOSS_CUSHION);
 
 export interface Tuft {
   readonly at: Vec3;
@@ -123,7 +127,7 @@ export function mossTufts(temple: Temple): readonly Tuft[] {
     const [a, b, c] = [cornerOf(index, 0), cornerOf(index, 1), cornerOf(index, 2)];
     const [u, v] = [Math.sqrt(chance(turn, 1)), chance(turn, 2)];
     const at = add(scale(a, 1 - u), add(scale(b, u * (1 - v)), scale(c, u * v)));
-    if (mossiness(at) < TEMPLE_MOSS.settlesFrom || tufts.some((tuft) => distanceBetween(tuft.at, at) < TEMPLE_MOSS.apart)) continue;
+    if (mossiness(at) < TEMPLE_MOSS.settlesFrom || tufts.some((tuft) => distanceBetween(tuft.at, at) < cushionsApart)) continue;
     if (!isRoof && !isSheltered(temple, at)) continue;
     const out = normalize(cross(sub(b, a), sub(c, a)));
     const own = chance(turn, 3);

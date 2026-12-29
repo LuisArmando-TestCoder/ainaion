@@ -1,5 +1,6 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { BIOME_RULES } from '../engine/world/biome-rules.ts';
+import { CAVE_BED } from '../engine/world/cave/cave-life.ts';
 import { TOWN_GREEN } from '../engine/world/towns.ts';
 import { PILLAR_SAND } from '../engine/world/sand-landmarks.ts';
 import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
@@ -649,6 +650,7 @@ import { TEMPLE_FLOWER_PLANTS } from '../engine/gpu/wildflower-pass.ts';
 import { HALL_FLOOR_THINGS } from '../engine/world/hall-floor-things.ts';
 import {
   TEMPLE_FIELD,
+  TEMPLE_FLOOR,
   TEMPLE_FLOWERS_NEAR,
   TEMPLE_FLOWER_STAGES,
 } from '../engine/world/temple-flowers.ts';
@@ -2053,6 +2055,7 @@ export const SETTINGS = {
     BIOME_RULES,
     CARVING,
     CARVING_PLAY,
+    CAVE_BED,
     CHIMNEY,
     CROWN_LEAVES,
     CRYSTALS,
@@ -2147,6 +2150,7 @@ export const SETTINGS = {
     STONE_FIELDS,
     SURFACE_LIGHT,
     SURFACE_VIEWS,
+    TEMPLE_FLOOR,
     TEMPLE_STONES,
     TOWN_GREEN,
     TREE_FERN,

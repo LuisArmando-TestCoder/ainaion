@@ -1,5 +1,6 @@
 /** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. */
 import { CAVE_MOUTH } from './cave-mouth.ts';
+import { apartIn, type BiomeRules } from '../placement-rules.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { linearOf, type Colour } from '../colour.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
@@ -311,11 +312,11 @@ function restIn(plan: CavePlan, floor: CaveFloor, dice: Dice): Pick<CaveLife, 'm
   return { moss, plants };
 }
 
-function crowd(apart: number): (x: number, z: number, radius: number) => boolean {
+function cushionsApart(): (x: number, z: number, radius: number) => boolean {
   const cells = new Map<string, (readonly [number, number, number])[]>();
   return (x, z, radius) => {
     const [column, row] = [Math.floor(x), Math.floor(z)];
-    for (let down = -1; down <= 1; down++) for (let across = -1; across <= 1; across++) for (const [ox, oz, other] of cells.get(`${column + across},${row + down}`) ?? []) if (Math.hypot(ox - x, oz - z) < (radius + other) * (1 - apart)) return false;
+    for (let down = -1; down <= 1; down++) for (let across = -1; across <= 1; across++) for (const [ox, oz, other] of cells.get(`${column + across},${row + down}`) ?? []) if (Math.hypot(ox - x, oz - z) < metresApart(cushionOf(radius), cushionOf(other))) return false;
     const own = cells.get(`${column},${row}`);
     if (own) own.push([x, z, radius]);
     else cells.set(`${column},${row}`, [[x, z, radius]]);
@@ -326,7 +327,7 @@ function crowd(apart: number): (x: number, z: number, radius: number) => boolean
 function plantsIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice): CavePlant[] {
   const plants: CavePlant[] = [];
   const way = wayPoints(plan);
-  const isFree = crowd(PLANTING.cushion.apart);
+  const isFree = cushionsApart();
   const waves = Array.from({ length: 4 }, () => [dice() * 7, dice() * 7] as const);
   const lushness = (x: number, z: number): number => waves.reduce((sum, [a, b], index) => sum + Math.sin((x * Math.cos(a) + z * Math.sin(a)) / (PLANTING.cushion.clump * (0.5 + index * 0.35)) + b), 0) / 4;
   const stand = (growth: Growth, place: CavePlace, look: ChamberLook): void => {
@@ -340,7 +341,7 @@ function plantsIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice
       if (low === undefined || high === undefined || high - low < 2) continue;
       const share = dice() ** (isCushion ? 1.7 : growth.kind === 'liana' || growth.kind === 'spire' ? 1 : 2.2);
       let size = Math.min((high - low) * (growth.on === 'roof' ? 0.9 : 0.5), between(() => share, growth.size));
-      const [toWay, reach] = [metresToWay(way, x, z), size * (isCushion ? PLANTING.cushion.wide : 0.27)];
+      const [toWay, reach] = [metresToWay(way, x, z), isCushion ? caveCushionReach(size) : size * 0.27];
       if (growth.on === 'floor') {
         const clear = place.nook === undefined ? look.clear : 1.6;
         if (toWay < clear + reach || (place.nook !== undefined && Math.hypot(x - place.heart[0], z - place.heart[2]) < PLANTING.heartClear) || (look.climate === 'frost' && Math.hypot(x - place.at[0], z - place.at[2]) < PLANTING.bookClear)) continue;
@@ -426,6 +427,21 @@ const medusaLights = (medusas: readonly CaveCreature[]): MossTorch[] =>
     .filter((_, index) => index % MEDUSA_TOWER.shines.every === 0)
     .map(({ home, depth }) => ({ at: home, out: DOWN, reach: 0, power: MEDUSA_TOWER.shines.power, colour: paintsAt(depth).light, depth, hasHalo: false }));
 
+export const CAVE_BED: BiomeRules = {
+  borders: [],
+  elements: {
+    cushion: { room: { stem: 0, spread: 1 - PLANTING.cushion.apart, from: 0, to: 1 }, suits: [] },
+    'climbing newt': { room: { stem: CLIMBERS.apart / 2, spread: CLIMBERS.apart / 2, from: 0, to: 1 }, suits: [] },
+  },
+};
+
+export const caveCushionReach = (size: number): number => size * PLANTING.cushion.wide;
+
+const metresApart = apartIn(CAVE_BED);
+const CLIMBING_NEWT = { kind: 'climbing newt', size: 1 } as const;
+const newtsApart = metresApart(CLIMBING_NEWT, CLIMBING_NEWT);
+const cushionOf = (size: number): { readonly kind: string; readonly size: number } => ({ kind: 'cushion', size });
+
 const WIDEST_ROAM = 4.8;
 
 function creaturesIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice): CaveCreature[] {
@@ -455,7 +471,7 @@ function climbersIn(place: CavePlace, shape: CaveShape, dice: Dice): CaveCreatur
   for (let attempt = 0; attempt < CLIMBERS.count * 20 && climbers.length < CLIMBERS.count; attempt++) {
     const rise = CLIMBERS.rises[0] + (CLIMBERS.rises[1] - CLIMBERS.rises[0]) * ((climbers.length + dice()) / CLIMBERS.count);
     const wall = wallOf(shape, place, height, [rise, rise], dice);
-    if (!wall || metresToAxis(place, wall.at[0], wall.at[2]) > place.radius * 1.05 || climbers.some(({ home }) => Math.hypot(home[0] - wall.at[0], home[1] - wall.at[1], home[2] - wall.at[2]) < CLIMBERS.apart)) continue;
+    if (!wall || metresToAxis(place, wall.at[0], wall.at[2]) > place.radius * 1.05 || climbers.some(({ home }) => Math.hypot(home[0] - wall.at[0], home[1] - wall.at[1], home[2] - wall.at[2]) < newtsApart)) continue;
     const size = between(dice, CLIMBERS.size);
     climbers.push({ kind: 'newt', home: wall.at, out: wall.out, roams: between(dice, CLIMBERS.roams), size, pace: size * between(dice, CLIMBERS.pacePerSize), phase: dice(), depth: place.depth });
   }

@@ -1,10 +1,9 @@
-/** @central Holds that the rules of every biome agree with one another, and that what is really sown keeps them: the trees, the stones, the trees that hang on them and the sand pillars of the first planet, the garden round the tree of light and the towns of Voluna. */
+/** @central Holds that the rules of every biome agree with one another, and that what is really sown keeps them: the trees, the stones, the trees that hang on them and the sand pillars of the first planet, the garden round the tree of light, the towns of Voluna, the moss of the temple and the cushions of the blue caves. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BIOME_RULES, RULES_STILL_OWED } from '../src/engine/world/biome-rules.ts';
 import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
-import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { clearOfGrounds, createForest, MEADOW_WOOD } from '../src/engine/world/forest.ts';
 import { biomeAt } from '../src/engine/world/biome.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
@@ -14,12 +13,17 @@ import { bladeDirection, layoutOf, ownsBlade } from '../src/engine/world/grass-f
 import { HANGING_WOOD, hangingWoods } from '../src/engine/world/hanging-wood.ts';
 import { distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { inPillarField, LANDMARK_GROUND, LANDMARKS, PILLAR_SAND, PILLARS } from '../src/engine/world/sand-landmarks.ts';
+import { caveCushionReach, CAVE_BED, growCaveLife } from '../src/engine/world/cave/cave-life.ts';
+import { layCaveFloorPatiently, planCave, shapeCave, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { hurried } from '../src/engine/math/patience.ts';
+import { mossTufts } from '../src/engine/mesh/temple-moss.ts';
+import { TEMPLE_FLOOR } from '../src/engine/world/temple-flowers.ts';
 import { TOWN_GREEN } from '../src/engine/world/towns.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
-const LARGEST_OWED = 5;
+const LARGEST_OWED = 4;
 const HUNG_MAY_SINK = 0.5;
 const FACES = 6;
 
@@ -79,4 +83,16 @@ test('the houses of a town stand by the rules of its green', () => {
     const placed = houses.map(({ at: [x, z], long, wide }): Placed => ({ kind: 'house', spot: [x, 0, z], ground: DRY, size: Math.hypot(long, wide) }));
     assert.deepEqual(collisionsIn(TOWN_GREEN, placed), []);
   }
+});
+
+test('no two cushions of moss sink into each other, in the temple or in the blue caves', () => {
+  const temple = templeOn(buildPlanet(WORLD_SEED))!;
+  const tufts = mossTufts(temple).map(({ at }): Placed => ({ kind: 'moss cushion', spot: at, ground: DRY, size: 1 }));
+  assert.ok(tufts.length > 0);
+  assert.deepEqual(collisionsIn(TEMPLE_FLOOR, tufts), []);
+  const shape = shapeCave(planCave());
+  const { plants } = growCaveLife(shape, hurried(layCaveFloorPatiently(shape)));
+  const cushions = plants.filter(({ kind, on }) => kind === 'cushion' && on === 'floor');
+  assert.ok(cushions.length > 0);
+  assert.deepEqual(collisionsIn(CAVE_BED, cushions.map(({ at: [x, , z], size }): Placed => ({ kind: 'cushion', spot: [x, 0, z], ground: DRY, size: caveCushionReach(size) }))), []);
 });
