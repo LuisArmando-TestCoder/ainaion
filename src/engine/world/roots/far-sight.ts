@@ -34,8 +34,8 @@ export function hiddenFromChord(along: number): HidesBall {
 
 export function hiddenFromFar(eye: Spot): HidesBall {
   const [x, y, z] = eye;
+  if (fromChimney(eye) < S.chimney.sees && y > halls.lids.west) return HIDES_NOTHING;
   if (farShareAt(eye) <= 0) {
-    if (fromChimney(eye) < S.chimney.sees && y > halls.lids.west) return HIDES_NOTHING;
     const overDoline = Math.hypot(x - DOLINE.at[0], z - DOLINE.at[1]) < S.overLip && y > GORGE.rim - 60;
     const byGate = isByGate(eye);
     return (centre, radius) => {

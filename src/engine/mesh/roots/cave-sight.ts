@@ -6,8 +6,9 @@ import { farShareAt } from '../../world/roots/far-zone.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import { LIGHT_TREE } from '../../world/roots/light-tree.ts';
+import { GREAT_SKYLIGHTS } from '../../world/roots/skylights.ts';
 
-export const CAVE_SIGHT = { lattice: 3, chunk: 8, starts: 0.9, least: 0.8, strides: 0.85, most: 90, narrowest: 0.5, tree: 9, chimney: 7, arch: 26, facesAway: -0.35, tooFaint: 0.02, holes: -163, greatUnder: -157, clearOfTree: 10 } as const;
+export const CAVE_SIGHT = { lattice: 3, chunk: 8, starts: 0.9, least: 0.8, strides: 0.85, most: 90, narrowest: 0.5, tree: 9, chimney: 7, arch: 26, facesAway: -0.35, tooFaint: 0.02, greatUnder: -157, clearOfTree: 10 } as const;
 
 export interface CaveLight {
   readonly at: Vec3;
@@ -25,9 +26,9 @@ type Stone = (x: number, y: number, z: number) => number;
 const S = CAVE_SIGHT;
 const KEYS = 2 ** 12;
 const HALF_KEYS = KEYS / 2;
-const { skylights, box } = GREAT_CAVE;
+const { box } = GREAT_CAVE;
 const TREE: CaveLight = { at: [LIGHT_TREE.at[0], LIGHT_TREE.foot + LIGHT_TREE.heart, LIGHT_TREE.at[1]], wide: S.tree, shines: 1 };
-const HOLES: readonly CaveLight[] = skylights.map(({ at: [x, z], radius }) => ({ at: [x, S.holes, z], wide: radius * 0.6, shines: radius }));
+const HOLES: readonly CaveLight[] = GREAT_SKYLIGHTS.map(({ at: [x, z], radius, foot }) => ({ at: [x, foot, z], wide: radius * 0.6, shines: radius }));
 const FAR_SKIES: readonly CaveLight[] = [
   { at: [CHIMNEY.at[0], CHIMNEY.foot, CHIMNEY.at[1]], wide: S.chimney, shines: 34 },
   { at: [DOLINE.at[0], GORGE.rim, DOLINE.at[1]], wide: DOLINE.radius * 0.7, shines: DOLINE.radius },

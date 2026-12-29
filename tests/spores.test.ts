@@ -7,7 +7,7 @@ import { FARTHEST_SHELL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../sr
 import { climateAt } from '../src/engine/world/index.ts';
 import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
-import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
+import { SKYLIGHTS } from '../src/engine/world/roots/skylights.ts';
 import { CHAMBERS } from '../src/engine/world/cave/cave-look.ts';
 
 const FIRST_SIZE = 0.036;
@@ -66,7 +66,7 @@ test('far spores are 70% smaller, eased in from where the near ones end, and the
 });
 
 test('the pillars of day in the great cave keep spores of their own, lit as they light its mist', () => {
-  assert.equal(RIFT_SPORES.grains, FARTHEST_SHELL.until + RIFT_SPORES.pillars.grains * GREAT_CAVE.skylights.length);
-  assert.match(shaders.rift, /greatDay\(\) \* greatBeam\(local\)/);
-  assert.match(SHADERS['root mist']!, /greatPillar\(p, hole, down, \(wisp - 0\.5\) \* 0\.5\)/);
+  assert.equal(RIFT_SPORES.grains, FARTHEST_SHELL.until + RIFT_SPORES.pillars.grains * SKYLIGHTS.length);
+  assert.match(shaders.rift, /skylightDay\(\) \* skylightBeams\(local\)/);
+  assert.match(SHADERS['root mist']!, /gathered \+= beamShare\(eye \+ way \* there, hole, lean\)/);
 });

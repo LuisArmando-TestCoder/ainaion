@@ -149,6 +149,12 @@ import {
 } from '../engine/world/roots/great-cave.ts';
 import { GREAT_CAVE_LOOK } from '../engine/gpu/shaders/great-cave.wgsl.ts';
 import {
+  CHIMNEY_SKYLIGHT,
+  GREAT_SKYLIGHTS,
+  SKYLIGHTS,
+} from '../engine/world/roots/skylights.ts';
+import { SKYLIGHT_LOOK } from '../engine/gpu/shaders/skylight.wgsl.ts';
+import {
   CHIMNEY,
   DOLINE,
   FAR_CAVE,
@@ -2406,6 +2412,7 @@ export const SETTINGS = {
     CAVE_SPRINGS,
     CAVE_WALLS_AND_ROOFS,
     CHIMNEY,
+    CHIMNEY_SKYLIGHT,
     CHORD,
     CHORD_LOOK,
     CHORD_MOUTH,
@@ -2444,6 +2451,7 @@ export const SETTINGS = {
     GORGE,
     GREAT_CAVE,
     GREAT_CAVE_LOOK,
+    GREAT_SKYLIGHTS,
     GROUND_BELOW,
     GROUND_LAY,
     GROUND_LEVELS,
@@ -2513,6 +2521,8 @@ export const SETTINGS = {
     SANCTUARY_BEDS,
     SIGHT_VEIL,
     SKIN_YIELDS,
+    SKYLIGHTS,
+    SKYLIGHT_LOOK,
     SNOW_THICKET,
     SODS,
     SPARK_KINDS,

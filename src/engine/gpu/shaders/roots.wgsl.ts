@@ -819,10 +819,16 @@ fn mistOutside(direction: vec3f, metres: f32) -> vec4f {
   }
   let turns = select(select(0.0, metres, isBelow), toLevel, crosses);
   let jitter = mistJitter(direction);
-  let near = select(riftMist(direction, 0.0, turns), greatMist(roots.eye.xyz, way, 0.0, turns, jitter), isBelow);
+  if (!isBelow) {
+    return overMist(riftMist(direction, 0.0, turns), greatMist(roots.eye.xyz, way, turns, metres, jitter));
+  }
   let above = riftMist(direction, turns, metres);
   let gathers = ${f(GREAT_CAVE_LOOK.mist.mouth.covers)} * smoothstep(0.0, ${f(GREAT_CAVE_LOOK.mist.mouth.soft)}, metres - turns) * smoothstep(0.0, ${f(GREAT_CAVE_LOOK.mist.mouth.soft)}, level - roots.eye.y);
-  let far = select(greatMist(roots.eye.xyz, way, turns, metres, jitter), vec4f(mix(above.rgb, greatDay() * ${f(GREAT_CAVE_LOOK.mist.mouth.light)}, ${f(GREAT_CAVE_LOOK.mist.mouth.share)} * gathers / ${f(GREAT_CAVE_LOOK.mist.mouth.covers)}), max(above.a, gathers)), isBelow);
+  let mouth = vec4f(mix(above.rgb, skylightDay() * ${f(GREAT_CAVE_LOOK.mist.mouth.light)}, ${f(GREAT_CAVE_LOOK.mist.mouth.share)} * gathers / ${f(GREAT_CAVE_LOOK.mist.mouth.covers)}), max(above.a, gathers));
+  return overMist(greatMist(roots.eye.xyz, way, 0.0, turns, jitter), mouth);
+}
+
+fn overMist(near: vec4f, far: vec4f) -> vec4f {
   let share = 1.0 - (1.0 - near.a) * (1.0 - far.a);
   return vec4f((near.rgb * near.a + far.rgb * far.a * (1.0 - near.a)) / max(share, 1e-4), share);
 }
