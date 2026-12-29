@@ -3,10 +3,9 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { EVENING_SKY, eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
-import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
-import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
+import { CLOUD_LAYER, THIN_CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { cloudscapeWgsl } from './cloudscape.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { airBeforeHeavensWgsl, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
@@ -26,67 +25,6 @@ import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_SHADE_BINDING = 14;
 const EVENING_LEAVES_WITHIN = 120;
-
-const THIN_CLOUDS_WGSL = `
-fn cloudDab(p: vec3f) -> f32 {
-  return (textureSampleLevel(cloudShape, cloudSampler, p * 0.013 + frame.clouds.xyz * 1.7, 0.0).g - 0.5) * ${IMPRESSION_REACH.cloudDab.toFixed(3)};
-}
-
-${CLOUDS_WGSL}
-fn cloudLightMarch(p: vec3f, sun: vec3f) -> f32 {
-  let exit = raySphere(p, sun, CLOUD_TOP).y;
-  let stepLength = max(exit, 0.0) / ${SKY.cloudLightSteps.toFixed(1)};
-  var depth = 0.0;
-  for (var i = 0; i < ${SKY.cloudLightSteps}; i++) {
-    depth += cloudDensity(p + sun * (f32(i) + 0.5) * stepLength) * stepLength;
-  }
-  return exp(-depth * 1.2);
-}
-
-struct Layer {
-  light: vec3f,
-  transmittance: f32,
-}
-
-fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: f32) -> Layer {
-  let outer = raySphere(origin, direction, CLOUD_TOP);
-  let inner = raySphere(origin, direction, CLOUD_BOTTOM);
-  var start = max(outer.x, 0.0);
-  var end = min(outer.y, limit);
-  let inside = length(origin) < CLOUD_BOTTOM;
-  if (inside) {
-    start = max(inner.y, 0.0);
-  } else if (inner.x > 0.0 && inner.x < 1e8) {
-    end = min(end, inner.x);
-  }
-  var layer = Layer(vec3f(0.0), 1.0);
-  if (end <= start) {
-    return layer;
-  }
-  let steps = ${SKY.cloudSteps};
-  let stepLength = (end - start) / f32(steps);
-  let cosine = dot(direction, sun);
-  let phase = mix(henyeyGreenstein(cosine, 0.7), henyeyGreenstein(cosine, -0.2), 0.35);
-  let evening = eveningShare(origin, sun);
-  for (var i = 0; i < ${SKY.cloudSteps}; i++) {
-    let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
-    let density = cloudDensity(p);
-    if (density > 0.0) {
-      let reached = cloudLightMarch(p, sun);
-      let sunlight = sunLightAt(p, sun, frame.sun.w) * reached;
-      let powder = 1.0 - exp(-density * stepLength * 2.0);
-      let lit = cloudLight(sunlight, phase * (0.3 + 0.7 * powder), skyAmbient(normalize(p), sun), reached + cloudDab(p), evening);
-      let absorbed = exp(-density * stepLength);
-      layer.light += lit * layer.transmittance * (1.0 - absorbed);
-      layer.transmittance *= absorbed;
-      if (layer.transmittance < 0.02) {
-        break;
-      }
-    }
-  }
-  return layer;
-}
-`;
 
 const cloudsOver = (plan: PlanetPlan): string => (plan.recipe.clouds ? cloudscapeWgsl(plan.recipe.clouds, plan) : THIN_CLOUDS_WGSL);
 

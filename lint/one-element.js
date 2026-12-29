@@ -11,7 +11,7 @@ const ELEMENTS = {
   runningWater: { body: 'water', home: ['river'], apart: ['rift-stream', 'shed-water', 'sanctuary'] },
   stillWater: { body: 'water', home: ['salt-mirror'], apart: ['composite', 'cave-air', 'rift-stream'] },
   mist: { body: 'air', home: ['fog', 'valley-mist', 'wood-mist', 'golden-mist', 'fall-mist'], shares: ['mistPhaseWgsl', 'mistWalkWgsl'], apart: ['roots', 'cave-air'] },
-  clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: ['composite'] },
+  clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: [] },
   sky: { body: 'air', home: ['atmosphere-bake', 'composite'], apart: ['giant-weather'] },
   snowfall: { body: 'air', home: ['snowfall'], apart: [] },
   lamps: { body: 'planned', home: ['lamp-light', 'solid-draw', 'garden-object', 'snow-wild'], apart: ['rooms', 'wall-windows', 'far-sparks'] },
