@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HANDS_IN_MOTION, handsInMotion } from '../src/engine/anim/hands.ts';
-import { REST_POSE, SIDES } from '../src/engine/body/anatomy.ts';
+import { LIMB, REST_POSE, SIDES } from '../src/engine/body/anatomy.ts';
 import { parseFigureMesh, FIGURE_VERTEX_BYTES } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { gripAround } from '../src/engine/body/grip.ts';
 import { DRAWN_BONES, FINGER_FLESH, FINGERS, fingerBone, HAND_REST, PHALANGES } from '../src/engine/body/hand-rig.ts';
 import { blendedShape, foldedFinger, HAND_SHAPES, movedBy, OPEN_HANDS } from '../src/engine/body/hands.ts';
 import { boneTransforms } from '../src/engine/body/skinning.ts';
-import { add, cross, distanceBetween, dot, length, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
 const mesh = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
 
@@ -57,8 +57,8 @@ test('a held hand is drawn exactly where its joints are, though the shoulders sh
   for (const side of SIDES) {
     const out = side === 'R' ? 1 : -1;
     const away = Math.sign(REST_POSE[`shoulder${side}`][0]) || out;
-    reaching[`elbow${side}`] = add(REST_POSE[`shoulder${side}`], [away * 0.08, -0.12, 0.24]);
-    reaching[`wrist${side}`] = add(reaching[`elbow${side}`], [0, 0.06, 0.25]);
+    reaching[`elbow${side}`] = add(REST_POSE[`shoulder${side}`], scale(normalize([away * 0.08, -0.12, 0.24]), LIMB.upperArm));
+    reaching[`wrist${side}`] = add(reaching[`elbow${side}`], scale(normalize([0, 0.06, 0.25]), LIMB.forearm));
     reaching[`hand${side}`] = add(reaching[`wrist${side}`], [0, 0, 0.08]);
   }
   const held = { L: { ...OPEN_HANDS.L, held: 1 }, R: { ...OPEN_HANDS.R, held: 1 } };

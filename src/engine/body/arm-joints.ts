@@ -29,7 +29,7 @@ export const REACHING_ARM = {
   damping: 1e-3,
   bold: 0.5,
   cares: { place: 60, line: 8, ease: 0.12, pivots: 1, clear: 120, facing: 5, strained: 4, raised: 40 },
-  strainedFrom: 0.65,
+  strainedFrom: { ahead: 0.65, out: 0.65, inward: 0.65, bend: 0.65, palmDown: 0.65, toPalm: 0.65, toThumb: 0.3 },
   startsAfresh: { above: 0.8, easierBy: 0.6 },
   elbowClear: 0.06,
   elbowInward: 0.08,
@@ -210,7 +210,7 @@ export function laidArm({ lie, line = REACHING_ARM.cares.line, ...search }: ArmS
   return searchedArm(search, ({ wrist, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line)]);
 }
 
-const strainOf = (turns: ArmTurns): readonly number[] => ARM_TURNS.map((turn) => Math.max(0, turns[turn] / ARM_RANGE[turn][turns[turn] < 0 ? 0 : 1] - REACHING_ARM.strainedFrom));
+const strainOf = (turns: ArmTurns): readonly number[] => ARM_TURNS.map((turn) => Math.max(0, turns[turn] / ARM_RANGE[turn][turns[turn] < 0 ? 0 : 1] - REACHING_ARM.strainedFrom[turn]));
 
 export function pressedArm({ press: { at, palmAt, fingers: aim, palm: facing, wall }, isSettled, ...search }: ArmSearch & { readonly press: PalmPress; readonly isSettled: boolean }): ArmTurns {
   const { cares: { place, facing: flat, pivots, clear, strained, raised }, elbowClear, elbowInward, straightest, startsAfresh } = REACHING_ARM;

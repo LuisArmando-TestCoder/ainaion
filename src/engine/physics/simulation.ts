@@ -244,7 +244,7 @@ function bladesAsLimbs(blades: readonly Blade[], before: readonly Blade[], feet:
   return [...feet.map((foot) => ({ ...foot, under: 0, waterDepth: 0, crossing: null })), ...oars];
 }
 
-export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, closeEnough: 0.09, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.44, partsIn: 1.1 } as const;
+export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, closeEnough: 0.09, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.64, partsIn: 1.1 } as const;
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const UPRIGHT_ENOUGH = 0.35;

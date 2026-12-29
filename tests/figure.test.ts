@@ -7,7 +7,7 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { parseFigureMesh, FIGURE_VERTEX_BYTES } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { DRAWN_BONES } from '../src/engine/body/hand-rig.ts';
-import { withShoulderGirdle } from '../src/engine/body/shoulder-girdle.ts';
+import { breastboneOf, withShoulderGirdle } from '../src/engine/body/shoulder-girdle.ts';
 import { boneDualQuaternions, boneTransforms, skinVertex, type Influence } from '../src/engine/body/skinning.ts';
 import { DUAL_QUATERNION_FLOATS } from '../src/engine/math/dual-quaternion.ts';
 import { bent, RANGE_OF_MOTION, standing } from './support/range-of-motion.ts';
@@ -103,12 +103,15 @@ test('each bone carries its rest joints onto the drawn joints, the posed ones wi
   const posed = targetPose(0.3, 1.2, (_side, forward) => 0.3 * forward);
   const frames = boneDualQuaternions(posed);
   const pose = withShoulderGirdle(posed);
+  const collarboneOf = (child: Joint) => SIDES.find((side) => child === `shoulder${side}`);
   FIGURE_BONES.forEach((child, bone) => {
-    const parent = PARENT[child]!;
+    const side = collarboneOf(child);
+    const startOf = (drawn: BodyPose, fixed: BodyPose): Vec3 => (side ? breastboneOf(fixed, side) : drawn[PARENT[child]!]);
+    const [start, end] = [startOf(FIGURE_REST, FIGURE_REST), startOf(pose, posed)];
     const only: Influence = { bones: [bone], weights: [1] };
-    assert.ok(length(sub(skinVertex(frames, only, FIGURE_REST[parent]), pose[parent])) < 1e-5, `${child} start`);
-    const restLength = length(sub(FIGURE_REST[child], FIGURE_REST[parent]));
-    const expected = add(pose[parent], scale(normalize(sub(pose[child], pose[parent])), restLength));
+    assert.ok(length(sub(skinVertex(frames, only, start), end)) < 1e-5, `${child} start`);
+    const restLength = length(sub(FIGURE_REST[child], start));
+    const expected = add(end, scale(normalize(sub(pose[child], end)), restLength));
     assert.ok(length(sub(skinVertex(frames, only, FIGURE_REST[child]), expected)) < 1e-5, `${child} end`);
   });
 });

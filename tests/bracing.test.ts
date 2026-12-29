@@ -21,7 +21,7 @@ const TICKS = 360;
 const SETTLED = 100;
 const FROM_THE_START = 3;
 const DEGREE = Math.PI / 180;
-const MOST = { strays: 0.002, misses: 0.1, meanMiss: 0.07, handMoves: 0.13, sinks: 0.06, shakes: 2, beyondRange: 1, wrung: 0.45, cutsThrough: 0.08, lookups: 320 } as const;
+const MOST = { strays: 0.002, misses: 0.1, meanMiss: 0.07, handMoves: 0.13, sinks: 0.06, shakes: 2, beyondRange: 1, wrung: 0.45, sideways: 20, cutsThrough: 0.08, lookups: 320 } as const;
 const FINELY = 0.005;
 const WRUNG_FROM = 0.65;
 const SHAKE = { leastTurn: 4 * DEGREE, reversal: 0.5 } as const;
@@ -167,6 +167,10 @@ for (const [name, { shape, braces, bracesWalking }] of Object.entries(GROUNDS)) 
       assert.ok(elbowOut > 0, `the ${side} elbow crosses the body`);
     }));
     standing.slice(SETTLED).forEach((frame) => braces.forEach((side) => assert.ok(wrungBy(frame, side) < MOST.wrung, `the ${side} arm is wrung by ${wrungBy(frame, side).toFixed(2)}`)));
+    standing.slice(SETTLED).forEach(({ body, hands }) => braces.forEach((side) => {
+      const sideways = Math.abs(armTurns(body, side, hands[side].palm).toThumb) * (180 / Math.PI);
+      assert.ok(sideways < MOST.sideways, `the ${side} wrist is bent ${sideways.toFixed(0)} degrees sideways`);
+    }));
   });
 
   test(`a hand that bears on ${name} lies on the land and not in it`, () => {

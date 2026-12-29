@@ -33,7 +33,7 @@ export const BRACING = {
   shoulders: { frequency: 1.4, damping: 1, response: 0 },
   leans: { armsLength: 0.5, shoulderMoves: 1.45, aside: 0.3, ahead: 0.14, walking: 0.6, rightsItself: 5 },
   landsIn: 0.34,
-  fingers: { out: 1, up: 0.6, ahead: 0.45 },
+  fingers: { out: 0.5, up: 1, ahead: 0.45 },
   press: 0.35,
 } as const satisfies Record<string, number | object>;
 

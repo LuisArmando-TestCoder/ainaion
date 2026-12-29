@@ -7,7 +7,7 @@ import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
 import { DRAWN_BONES, HAND_SIDES } from './hand-rig.ts';
 import { createFingerFolding, EASY_HANDS, fingersOf, palmOf, turnedBy as apply, type HandPose, type HandsPose, type Rigid } from './hands.ts';
 import { armTwist } from './arm-joints.ts';
-import { createShoulderGirdle } from './shoulder-girdle.ts';
+import { breastboneOf, createShoulderGirdle } from './shoulder-girdle.ts';
 import { bentToward, solveTwoBone } from './two-bone.ts';
 
 const PELVIS_BONES: ReadonlySet<Joint> = new Set(['belly', 'hipL', 'kneeL', 'ankleL', 'toeL', 'hipR', 'kneeR', 'ankleR', 'toeR']);
@@ -17,6 +17,13 @@ type Basis = readonly [Vec3, Vec3, Vec3];
 
 function parentOf(child: Joint): Joint {
   return PARENT[child]!;
+}
+
+const COLLARBONE_OF: Readonly<Partial<Record<Joint, Side>>> = { shoulderL: 'L', shoulderR: 'R' };
+
+function rootOf(pose: BodyPose, child: Joint, frames: BodyPose): Vec3 {
+  const side = COLLARBONE_OF[child];
+  return side ? breastboneOf(frames, side) : pose[parentOf(child)];
 }
 
 function frameFor(child: Joint): FrameName {
@@ -30,7 +37,7 @@ function referenceAxis(pose: BodyPose, child: Joint, useUp: boolean): Vec3 {
 
 const USES_UP: ReadonlyMap<Joint, boolean> = new Map(
   FIGURE_BONES.map((child) => {
-    const along = normalize(sub(FIGURE_REST[child], FIGURE_REST[parentOf(child)]));
+    const along = normalize(sub(FIGURE_REST[child], rootOf(FIGURE_REST, child, FIGURE_REST)));
     return [child, Math.abs(dot(along, frameOf(FIGURE_REST, frameFor(child)).right)) > PARALLEL];
   }),
 );
@@ -58,7 +65,7 @@ function limbBasis(pose: BodyPose, child: Joint, frames: BodyPose): Basis {
 
 function boneBasis(pose: BodyPose, child: Joint, headTurn = 0, frames: BodyPose = pose): Basis {
   if (CARRIES_ITS_PARENTS_TWIST.has(child)) return limbBasis(pose, child, frames);
-  const along = normalize(sub(pose[child], pose[parentOf(child)]));
+  const along = normalize(sub(pose[child], rootOf(pose, child, frames)));
   const reference = normalize(orthogonalTo(referenceAxis(frames, child, USES_UP.get(child)!), along));
   const side = rotateAround(reference, along, headTurn * (HEAD_TURN_SHARE[child] ?? 0));
   return [along, side, cross(along, side)];
@@ -118,7 +125,7 @@ export function createSkinning({ rest, hands: handRest }: Pick<Physique, 'rest' 
     const swelling = add(scale(chest.forward, chestSwell), scale(chest.up, chestSwell * SWELL_LIFT));
     const placedAs = (child: Joint, basis: Basis): BoneTransform => {
       const rotation = turnFrom(child, basis);
-      const placed = sub(pose[parentOf(child)], apply(rotation, rest[parentOf(child)]));
+      const placed = sub(rootOf(pose, child, posed), apply(rotation, rootOf(rest, child, rest)));
       return { rotation, translation: add(placed, scale(swelling, CHEST_SWELL_SHARE[child] ?? 0)) };
     };
     const body = FIGURE_BONES.map((child) => placedAs(child, boneBasis(pose, child, headTurn, posed)));
