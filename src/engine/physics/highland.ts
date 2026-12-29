@@ -262,7 +262,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
           const spot = add(from, scale(sub(to, from), share));
           if (bridges.holds(spot)) return (step - 1) / steps;
           if (bridges.isHollow(spot)) continue;
-          if (y > HIGHLAND.canopy && b[1] >= y) return 1;
+          if (!isUnderRoof && y > HIGHLAND.canopy && b[1] >= y) return 1;
           const [x, z] = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
           if (isPast(x, z)) {
             if (y < FAR_PLAIN) return (step - 1) / steps;

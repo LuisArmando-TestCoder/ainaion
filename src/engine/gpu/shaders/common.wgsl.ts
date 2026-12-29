@@ -1,5 +1,6 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
+import { OPEN_TO_THE_SUN_WGSL } from '../../world/airship/index.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { SKY_LIGHT } from '../../world/sky-light.ts';
 import { TO_SATURN } from '../../world/saturn.ts';
@@ -25,8 +26,8 @@ fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
 }
 `;
 
-export const skyWgsl = ({ recipe: { sunlight } }: PlanetPlan): string => `
-const SUN_COLOR = ${vec3(sunlight)};${SKY_WGSL}`;
+export const skyWgsl = ({ recipe: { sunlight, airship }, seed }: PlanetPlan): string => `
+const SUN_COLOR = ${vec3(sunlight)};${airship?.shadeWgsl(seed) ?? OPEN_TO_THE_SUN_WGSL}${SKY_WGSL}`;
 
 export const AMBIENT_WGSL = `
 fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {

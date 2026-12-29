@@ -66,6 +66,7 @@ export * from './garden.ts';
 export * from './ground.ts';
 export * from './cloudscape.ts';
 export { type Chalet, CHALET, CHALET_GROUNDS } from './chalet/index.ts';
+export { type Airship, AIRSHIP } from './airship/index.ts';
 export { besideOther, NO_BRIDGES } from './bridges/index.ts';
 export * from './planet-recipe.ts';
 export * from './plant-spacing.ts';

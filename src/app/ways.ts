@@ -41,6 +41,7 @@ export const FOUND_LANDS = {
   estuary: { planet: 'voluna', reach: 60 },
   'golden-valley': { planet: 'voluna', reach: 100 },
   chalet: { planet: 'voluna', reach: 60 },
+  airship: { planet: 'voluna', reach: 400 },
   'autumn-crown': { planet: 'voluna', reach: 60 },
   'misty-coast': { planet: 'voluna', reach: 100 },
   thicket: { planet: 'voluna', reach: 25 },

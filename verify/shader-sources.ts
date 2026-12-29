@@ -142,6 +142,7 @@ import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl
 import { masonryWgsl } from '../src/engine/gpu/shaders/masonry.wgsl.ts';
 import { faceLeanWgsl } from '../src/engine/gpu/shaders/baked-faces.wgsl.ts';
 import { CHALET_BAKE_WGSL, CHALET_LEAN_WGSL } from '../src/engine/gpu/shaders/chalet-bake.wgsl.ts';
+import { airshipWgsl } from '../src/engine/gpu/shaders/airship.wgsl.ts';
 import { CHALET_LIGHT_WGSL } from '../src/engine/gpu/shaders/chalet-light.wgsl.ts';
 import { chaletOutdoors } from '../src/engine/gpu/shaders/chalet-outdoors.wgsl.ts';
 import { chaletGlassWgsl, chaletWgsl } from '../src/engine/gpu/shaders/chalet.wgsl.ts';
@@ -155,6 +156,8 @@ import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
 const clouded = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, clouds: SUNSET_TOWERS } });
+
+const AIRSHIP_OVER: PlanetPlan = { recipe: COMPARED.voluna, seed: SEED };
 
 const laid = ({ recipe }: PlanetPlan, layer: GrassLayer): GrassLayout => layoutOf(layer, recipe.shape.radius);
 
@@ -188,6 +191,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'stone leans': STONE_LEAN_WGSL,
   chalet: chaletWgsl(chaletOutdoors(plan)),
   'chalet glass': chaletGlassWgsl(chaletOutdoors(plan)),
+  airship: airshipWgsl(AIRSHIP_OVER, AIRSHIP_OVER.recipe.airship!.airshipOf(AIRSHIP_OVER.seed)),
   'chalet light': CHALET_LIGHT_WGSL,
   'chalet faces': CHALET_BAKE_WGSL,
   'chalet leans': CHALET_LEAN_WGSL,

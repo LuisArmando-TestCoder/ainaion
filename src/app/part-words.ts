@@ -48,6 +48,7 @@ const WORDS = {
   'hyperdrive': 'hypersalto',
   'mountain works': 'obras del montania',
   'chalet': 'chalet',
+  'airship': 'palatio volante',
   rivers: 'aqua currente',
   'temples': 'templos',
   'caves': 'cavernas',

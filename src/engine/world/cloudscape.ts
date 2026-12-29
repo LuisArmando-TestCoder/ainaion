@@ -9,7 +9,7 @@ export interface Cloudscape {
   readonly towers: { readonly apart: number; readonly share: number; readonly tall: readonly [number, number]; readonly stout: readonly [number, number]; readonly leans: number };
   readonly deck: { readonly apart: number; readonly share: number; readonly tall: readonly [number, number]; readonly stout: readonly [number, number] };
   readonly thickness: number;
-  readonly partsOver?: (up: Vec3) => number;
+  readonly partsOver?: (up: Vec3, seed: number) => number;
 }
 
 export const SUNSET_TOWERS: Cloudscape = {
@@ -113,7 +113,7 @@ export function heapsOf({ bottom, top, towers, deck, partsOver = () => 0 }: Clou
   const grown = (kind: Cloudscape['deck'], leans: number, salt: number): readonly Ball[] => sites(shell, kind.apart, seed + SALT + salt).flatMap(({ up, chance }) => {
     const threshold = 1 - kind.share;
     const strength = smoothstep(threshold - GATHERING.softness, threshold + GATHERING.softness, gathered(up, shell, seed + SALT));
-    if (chance(2) > strength * (1 - partsOver(up))) return [];
+    if (chance(2) > strength * (1 - partsOver(up, seed))) return [];
     const stout = within(kind.stout, chance(3));
     const tall = Math.min(within(kind.tall, chance(4) * (0.35 + 0.65 * strength)), top - bottom - 2);
     return heaped(scale(up, shell), up, tall, stout, leans, chance);

@@ -19,7 +19,7 @@ export type Happening = (typeof HAPPENINGS)[number];
 export type LandPlace = Exclude<CheatPlace, Happening>;
 export type Sign = (at: Vec3) => boolean;
 
-export const NEAR = { aloft: 100, ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20, hall: 13, street: 14, dome: 42, hotel: 10, skylight: 62, 'blue-tree': 75, shrine: 16, hull: 42, worms: 40, tunnel: 30 } as const;
+export const NEAR = { aloft: 100, ground: 14, wood: 12, garden: 60, ruins: 90, tree: 200, scenery: 130, temple: 50, sierra: 190, path: 8, boat: 14, bridge: 20, fall: 50, river: 34, chalet: 60, airship: 1400, portal: 14, creature: 60, giant: 140, wings: 120, cave: 30, gallery: 40, rift: 80, lake: 60, sea: 110, thicket: 14, named: 20, hall: 13, street: 14, dome: 42, hotel: 10, skylight: 62, 'blue-tree': 75, shrine: 16, hull: 42, worms: 40, tunnel: 30 } as const;
 const INSIDE = { wood: 5, coast: 5, grove: 0.3, thicket: 0.1, peak: 60 } as const;
 const WORM_GALLERY = { half: 15, tall: 18 } as const;
 const NO_BOUNDS = { min: [0, 0, 0], max: [0, 0, 0] } as const;
@@ -63,6 +63,7 @@ export function volunaSigns({ recipe, seed }: PlanetPlan, named: NamedPlaces): R
     river: (at) => closeTo(at, lines.flat(), NEAR.river),
     estuary: (at) => closeTo(at, lines.flat(), NEAR.river) && near(at, NEAR.sea, isSea),
     chalet: (at) => closeTo(at, [recipe.chalet!.chaletOf(seed)!.up], NEAR.chalet),
+    airship: (at) => closeTo(at, [recipe.airship!.airshipOf(seed).up], NEAR.airship),
     'golden-valley': inWood('golden valley'),
     'autumn-crown': inWood('autumn crown'),
     'misty-coast': (at) => within('misty coast', normalize(at)) > INSIDE.coast && near(at, NEAR.lake, isLake),

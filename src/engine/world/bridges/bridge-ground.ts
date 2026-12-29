@@ -31,8 +31,7 @@ export function joined(spans: readonly Span[]): readonly Span[] {
   }, []);
 }
 
-export function columnsOf(parts: readonly Part[]): PartColumns {
-  const { cell } = BRIDGE_GROUND;
+export function columnsOf(parts: readonly Part[], cell: number = BRIDGE_GROUND.cell): PartColumns {
   const cells = new Map<number, Part[]>();
   const keyOf = (column: number, row: number): number => (column + 4096) * 8192 + row + 4096;
   parts.filter(({ isSoft }) => !isSoft).forEach((part) => {

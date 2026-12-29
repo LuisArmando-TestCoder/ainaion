@@ -78,7 +78,7 @@ import { createSodGrass, createSodLayout, type SodLawn, sodReach } from './sod-g
 import type { SodBall } from './sower.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, fittings: 60, writing: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { shipShades: 30, stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, fittings: 60, writing: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -333,7 +333,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const height = dot(up, sun);
       const [across, inward] = [space.across, space.inward].map((axis) => normalize(tangentPart(axis, up))) as [Vec3, Vec3];
       const turned = (way: Vec3): Vec3 => [dot(way, across), dot(way, up), dot(way, inward)];
-      const strength = view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height);
+      const underShip = beyond.recipe.airship?.sunPast(space.riftFoot, sun, beyond.seed) ?? 1;
+      const isBelow = 1 - smoothstep(GORGE.rim - ROOTS_SEEN.shipShades, GORGE.rim, seen.eye[1]);
+      const strength = view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height) * (1 - isBelow * (1 - underShip));
       const light = sunThroughAir(height).map((passes, channel) => passes * beyond.recipe.sunlight[channel]! * strength);
       put('sunWay', [...turned(sun), midnightReign(up, sun)]);
       const pole = tangentPart(SKY_FRAME.axis, sun);

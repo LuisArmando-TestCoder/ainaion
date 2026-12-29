@@ -1,5 +1,14 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { BAKED_FACE } from '../engine/gpu/shaders/baked-faces.wgsl.ts';
+import { AIRSHIP } from '../engine/world/airship/airship-measures.ts';
+import { AIRSHIP_GROUND } from '../engine/world/airship/airship-ground.ts';
+import { AIRSHIP_LOOK } from '../engine/gpu/shaders/airship.wgsl.ts';
+import { AIRSHIP_MOORING } from '../engine/world/airship/airship-moorings.ts';
+import { AIRSHIP_SEEN } from '../engine/gpu/airship-pass.ts';
+import { AIRSHIP_SHADE } from '../engine/world/airship/airship-shade.ts';
+import { HALL_LOOK } from '../engine/world/airship/airship-halls.ts';
+import { HULL_MESH } from '../engine/mesh/airship/airship-hull-mesh.ts';
+import { PIECE_MESH } from '../engine/mesh/airship/airship-pieces-mesh.ts';
 import { CHALET_FACES } from '../engine/gpu/shaders/chalet-bake.wgsl.ts';
 import { ROOM_LIGHT } from '../engine/gpu/shaders/chalet-light.wgsl.ts';
 import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
@@ -1703,6 +1712,12 @@ export const SETTINGS = {
     WORK_PAINT,
   },
   forest: {
+    AIRSHIP,
+    AIRSHIP_GROUND,
+    AIRSHIP_LOOK,
+    AIRSHIP_MOORING,
+    AIRSHIP_SEEN,
+    AIRSHIP_SHADE,
     BAKED_FACE,
     BANDS,
     BOW,
@@ -1730,12 +1745,15 @@ export const SETTINGS = {
     GREENERY_PAINT,
     GREEN_SHAPES,
     GRIT,
+    HALL_LOOK,
+    HULL_MESH,
     KINDS,
     LAKES,
     LIT_WINDOWS,
     LONG_SHADOWS,
     MATERIALS,
     MOSS,
+    PIECE_MESH,
     PLAIN_FILM,
     PLANT_GAITS,
     ROOM_LIGHT,

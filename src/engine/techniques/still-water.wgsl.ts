@@ -28,6 +28,7 @@ export const STILL_WATERS = {
   sea: { absorbs: [0.42, 0.11, 0.07], shallow: [0.04, 0.26, 0.24], deep: [0.012, 0.075, 0.105], deepens: [0, 2.5], wetsBy: 0.07, thin: OPEN, thick: OPEN, thickens: [0, 1] },
   salt: { absorbs: [0.42, 0.11, 0.07], shallow: [0.04, 0.26, 0.24], deep: [0.012, 0.075, 0.105], deepens: [0, 2.5], wetsBy: 0.012, thin: SALT, thick: SALT, thickens: [0, 1] },
   salar: { absorbs: [3.4, 2.7, 2.9], shallow: [0.05, 0.16, 0.13], deep: [0.008, 0.052, 0.06], deepens: [0.1, 1.3], wetsBy: 0.012, thin: { least: 0.979, by: 2 }, thick: { least: 0.19, by: 5 }, thickens: [0.04, 0.3] },
+  lagoon: { absorbs: [0.75, 0.13, 0.1], shallow: [0.1, 0.46, 0.45], deep: [0.03, 0.24, 0.28], deepens: [0, 3], wetsBy: 0.03, thin: POOL, thick: POOL, thickens: [0, 1] },
   cavePool: { ...CAVE, thin: POOL, thick: POOL },
   caveFilm: { ...CAVE, thin: CAVE_FILM, thick: CAVE_FILM },
 } as const satisfies Record<string, StillWater>;

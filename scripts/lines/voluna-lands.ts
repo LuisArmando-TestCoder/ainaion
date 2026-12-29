@@ -147,6 +147,22 @@ export function chaletByLake(): Form {
   return joined(gable(front + 0.12, half, tall), gable(front, half * 0.88, tall * 0.88), gable(back, half, tall), beam(0.3), ...bars, ...seams, ...edges, stack, jetty, ...ripples);
 }
 
+export function palaceAloft(): Form {
+  const [nose, tail, high, middle] = [1.05, -0.95, 0.24, 0.42];
+  const half = (along: number): number => (along > 0.2 ? Math.sqrt(1 - ((along - 0.2) / (nose - 0.2)) ** 2) : 0.08 + 0.92 * (1 - ((0.2 - along) / (0.2 - tail)) ** 1.7));
+  const line = (turn: number): Form => strand(listed(32, (share): Vec3 => {
+    const along = tail + (nose - tail) * share;
+    return [along, middle + high * half(along) * Math.sin(turn), high * 1.4 * half(along) * Math.cos(turn)];
+  }));
+  const hoop = (along: number): Form => strand(listed(24, (share): Vec3 => [along, middle + high * half(along) * Math.sin(TURN * share), high * 1.4 * half(along) * Math.cos(TURN * share)]), true);
+  const loop = strand(listed(28, (share): Vec3 => [-1.12 - 0.06 * Math.cos(TURN * share), middle + 0.2 + 0.24 * Math.cos(TURN * share), 0.32 * Math.sin(TURN * share)]), true);
+  const blades = listed(6, (share) => strandMoving((time) => [[-1.12, middle + 0.2, 0], [-1.12, middle + 0.2 + 0.17 * Math.cos(TURN * (share + time)), 0.17 * Math.sin(TURN * (share + time))]]));
+  const gondola = [-1, 1].map((side) => strand([[-0.2, middle - 0.27, side * 0.08], [0.5, middle - 0.27, side * 0.08], [0.55, middle - 0.36, side * 0.06], [-0.24, middle - 0.36, side * 0.06]], true));
+  const fins = [-1, 1].map((side) => strand([[-0.05, middle - 0.1, side * 0.3], [-0.75, middle - 0.24, side * 0.72], [-0.4, middle - 0.1, side * 0.26]]));
+  const land = moving(sea({ rings: 3, tall: 0.03 }), () => ([x, y, z]) => [x, y - 0.35, z]);
+  return joined(...[0, 0.13, 0.25, 0.37, 0.5, 0.75].map((share) => line(TURN * share)), ...[-0.5, -0.1, 0.3, 0.7].map(hoop), loop, ...blades, ...gondola, ...fins, land);
+}
+
 export function goldenValley(): Form {
   const ground = shapedGround((x) => 0.5 * Math.min(1, Math.abs(x)) ** 1.8 - 0.16);
   const trees = [[-0.68, -0.1, 0.8], [0.7, -0.3, 0.86], [0.56, 0.5, 0.6], [-0.52, 0.56, 0.56]] as const;

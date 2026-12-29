@@ -2,8 +2,9 @@
 import { GRAVITY } from '../../gravity/pull.ts';
 import { planetMass } from '../masses.ts';
 import { clearingsIn } from '../clearings.ts';
-import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { CliffRock } from '../cliff-rock.ts';
+import { airshipIn } from '../airship/index.ts';
 import { chaletIn } from '../chalet/index.ts';
 import type { Film } from '../../techniques/film.ts';
 import type { Cloudscape } from '../cloudscape.ts';
@@ -480,6 +481,11 @@ function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: reado
   return riversIn({ country: { up, ahead: cross(aside, up), aside, radius: VOLUNA_SHAPE.radius, half, step }, isOpen: (at) => metresOut(at) > offRoots }, { terrain: VOLUNA_TERRAIN, landforms });
 }
 
+const facingGiant = ({ across, up, inward }: Frame): Vec3 => {
+  const [x, y, z] = VOLUNA_SKY.globe.toward;
+  return add(scale(across, x), add(scale(up, y), scale(inward, z)));
+};
+
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
@@ -514,6 +520,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     isFree: (up, metres, seed) => metresOut(up) > VOLUNA_RIVERS.offRoots + metres && settledAt(up, seed) > VOLUNA_TERRAIN.seaLevel,
     watersOf: (seed) => rivers.lakesOf(seed).map(({ middle }) => directionIn(rivers.country, middle)),
   });
+  const airship = airshipIn({ radius: VOLUNA_SHAPE.radius, heightAt: settledAt, seenFrom: places.jungle!.up, looksAt: facingGiant(rift) });
   const trails: TrailLand = volunaTrails({ rift, clearings: glades, woodsOpen, metresOut, rivers: running, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up, troddenOf: chalet.troddenOf }, { terrain: VOLUNA_TERRAIN, landforms: [...wild, running.level, salt.openMouths, chord.level] });
   return {
     name: 'Voluna',
@@ -527,6 +534,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     rivers,
     trails,
     chalet,
+    airship,
     cover: { bare: [rivers.cover, mudBySalt], mossed: [rivers.mossed], shore: rivers.shore, dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
@@ -550,11 +558,11 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     speedBlur: true,
     wingVapour: true,
     leafFall: { shelteredWgsl: chalet.shelteredWgsl, where: shareOfBoth('leavesFall', shareOfBoth('crownStands', underCrown(VOLUNA_SHAPE.radius), woodsOpen), grasslands.offSwells), paints: FALLING_LEAVES },
-    clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
+    clouds: { ...VOLUNA_CLOUDS, partsOver: (up, seed) => Math.max(overMist(up), airship.partsClouds(up, seed)) },
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed) }),
-    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, metresFromLake: salt.inlandMetres, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, chalet }),
+    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, metresFromLake: salt.inlandMetres, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, chalet, airship }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

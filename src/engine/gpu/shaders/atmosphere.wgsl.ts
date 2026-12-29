@@ -125,7 +125,7 @@ fn lightAt(p: vec3f, toLight: vec3f) -> vec3f {
 `;
 
 const SUN_LIGHT_WGSL = `fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
-  return SUN_COLOR * intensity * lightAt(p, sun);
+  return SUN_COLOR * intensity * lightAt(p, sun) * airshipLeaves(p, sun);
 }
 
 `;

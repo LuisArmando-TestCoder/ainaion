@@ -11,7 +11,7 @@ import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, 
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
 import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
-import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
+import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, palaceAloft, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
@@ -415,6 +415,7 @@ export const PICTURES = {
     estuary: () => picture(meeting(), { ...land, pitch: 0.6 }),
     'golden-valley': () => picture(goldenValley(), { ...land, sways: true }),
     chalet: () => picture(chaletByLake(), { ...land, sways: true }),
+    airship: () => picture(palaceAloft(), { ...land, sways: true }),
     'autumn-crown': () => picture(autumnCrown(), { ...land, sways: true }),
     'misty-coast': () => picture(coastInMist(), { ...land, sways: true }),
     thicket: () => picture(tangle(), land),

@@ -326,7 +326,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const isOffBerths = clearOfBerths(riverBerths);
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), pullAt: (at) => weightAt(volunaMass, length(at)), isBlocked: (up) => volunaWoods.trunkAt(up) !== undefined });
-  const bridgeGround = [voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES);
+  const bridgeGround = [voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES);
   const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), bridgeGround, openWaterOf(voluna));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
@@ -954,6 +954,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const standpointBefore = (name: Landmark): Standpoint | undefined => {
     const landmark = nextOf(name, volunaLand.landmarks[name]);
     if (!landmark) return undefined;
+    if (landmark.isAloft) return { at: placeOnVoluna(landmark, volunaLand), facing: landmark.toward };
     for (const plot of volunaWoods.plotsNear(landmark.up, FREE_SPOT.grown)) volunaWoods.plotAt(plot, 'standing');
     const up = freeSpotNear(landmark.up, volunaLand.radius, standsFree);
     return { at: scaled(up, surfaceRadius(voluna, up) + LANDMARK_VIEW.overGround), facing: landmark.toward };

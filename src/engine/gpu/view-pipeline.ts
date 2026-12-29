@@ -51,6 +51,7 @@ import type { CaveSeen } from '../world/cave/cave-view.ts';
 import type { RootsSeen } from '../world/roots/root-view.ts';
 import type { RootsPass } from './roots-pass.ts';
 import type { RowboatPass } from './rowboat-pass.ts';
+import type { AirshipPass } from './airship-pass.ts';
 import type { ChaletPass } from './chalet-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
@@ -86,6 +87,7 @@ export interface ScenePasses {
   readonly beyondWoods: WoodPass;
   readonly beyondBridges: MountainWorksPass;
   readonly beyondChalet: ChaletPass | undefined;
+  readonly beyondAirship: AirshipPass | undefined;
   readonly beyondBoats: RowboatPass;
   readonly beyondRivers: RiverPass;
   readonly beyondMist: AirLayer;
@@ -209,7 +211,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -552,6 +554,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       reckoning.end();
     }
     const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
+    const airship = showsLand && runs('airship') ? beyondAirship : undefined;
     const drawSolids: HollowLayers['drawSolids'] = (pass, looking) => {
       const housed = chalet?.draw(pass, looking) ?? 0;
       if (!outlook) return housed;
@@ -560,17 +563,18 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const grown = showsWoods ? beyondWoods.draw(pass) : 0;
       const built = beyondBridges.draw(pass, looking) + (runs('boats') ? beyondBoats.draw(pass, looking) : 0);
       if (!showsLand) return stone + built;
+      const aloft = airship?.draw(pass, looking) ?? 0;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       if (outlook !== WHOLE_SCREEN) confine(pass, region ?? WHOLE_SCREEN, scene.color);
-      return stone + grown + built + housed + land;
+      return stone + grown + built + housed + aloft + land;
     };
     return hollow('stone roots', {
       look: (looking) => roots.look(looking, seen),
       drawSolids,
       isInhabited: roots.isInhabited,
       drawWaters: (overGround, looking) => (outlook ? roots.drawWaters(overGround, seen, mirroredBy(looking)) + (showsLand && !mirrors ? beyondRivers.draw(overGround, looking) : 0) : 0),
-      drawGlass: (pass, looking) => chalet?.drawGlass(pass, looking) ?? 0,
+      drawGlass: (pass, looking) => (chalet?.drawGlass(pass, looking) ?? 0) + (outlook === WHOLE_SCREEN ? (airship?.drawGlass(pass, looking) ?? 0) : 0),
     })(shot);
   };
   const overVoluna = (eye: Spot, view: FrameView): MirrorLevel => {
