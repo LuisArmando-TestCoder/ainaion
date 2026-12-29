@@ -27,9 +27,10 @@ export const BRACING = {
   arm: { nearest: 0.13, easy: 0.42, farthest: 0.54 },
   wants: { aheadPerOut: 0.6, foldedWithin: 0.2, aheadMost: 0.12, noRoomFor: { elbowsWithin: 0.14, ahead: 0.42 }, aheadPerSpeed: 0.24, up: 0.05 },
   cares: { distance: 1, folding: 0.3, stretching: 1.5, ahead: 1, up: 0.35, facing: 0.35 },
+  asksAtMost: 1,
   leastFacing: 0.18,
   leastLyingBackWalking: 0.42,
-  letsGo: { behind: { most: 0.32, perOut: 1.6, nearest: 0.2 }, inward: -0.06, stretched: 1.04, miss: 0.1, holdsOnFor: 0.18, restsFor: 0.8, restsWalking: 0, shuns: { within: 0.14, last: 3 } },
+  letsGo: { behind: { most: 0.32, perOut: 1.6, nearest: 0.2 }, inward: -0.06, stretched: 1.04, miss: 0.06, holdsOnFor: 0.18, restsFor: 0.8, restsWalking: 0, shuns: { within: 0.14, last: 3 } },
   shoulders: { frequency: 1.4, damping: 1, response: 0 },
   leans: { armsLength: 0.5, shoulderMoves: 1.45, aside: 0.3, ahead: 0.14, walking: 0.6, rightsItself: 5 },
   landsIn: 0.34,
@@ -69,6 +70,7 @@ interface Call {
 
 interface Arm {
   readonly plant: SurfacePoint | null;
+  readonly chosenFor: number;
   readonly lean: Vec3;
   readonly missedFor: number;
   readonly hasHeld: boolean;
@@ -90,7 +92,7 @@ interface State {
 }
 
 const LEG = LIMB.thigh + LIMB.shin;
-const FREE_ARM: Arm = { plant: null, lean: [0, 0, 0], missedFor: 0, hasHeld: false, rests: 0, glance: 0, best: null, shuns: [] };
+const FREE_ARM: Arm = { plant: null, chosenFor: 0, lean: [0, 0, 0], missedFor: 0, hasHeld: false, rests: 0, glance: 0, best: null, shuns: [] };
 const SQUARE = settleAt([LIMB.shoulderHalfWidth, 0, 0]);
 const UNCALLED: Call = { isOn: false, since: Infinity };
 const AT_EASE: State = { strain: settleAt([0, 0, 0]), round: OPEN_ROUND, shoulders: SQUARE, legs: UNCALLED, walls: { L: UNCALLED, R: UNCALLED }, arms: { L: FREE_ARM, R: FREE_ARM } };
@@ -224,17 +226,18 @@ export function createBracing(): Bracing {
   };
 
   const needsPlace = (side: Side, { walker, held, isFree, seconds }: Feeling): boolean => {
-    const { plant, missedFor, hasHeld, lean, shuns } = state.arms[side];
+    const { plant, chosenFor, missedFor, hasHeld, lean, shuns } = state.arms[side];
     if (!plant) return true;
     const { miss, holdsOnFor, restsFor, restsWalking } = BRACING.letsGo;
     const isWalking = walker.speed > BRACING.leans.walking;
     const touch = held(`hand${side}`);
     const hasArrived = touch !== null && touch.share >= 1 && !touch.isStepping;
     const isMissing = hasArrived && touch.miss > miss;
-    const isBeyond = isBeyondHolding(shoulderIn(lookingFor(0, seconds), walker, side), plant.at);
+    const judgedIn = Math.max(lookingFor(0, seconds), BRACING.landsIn - chosenFor);
+    const isBeyond = isBeyondHolding(shoulderIn(judgedIn, walker, side), plant.at);
     const missed = isMissing || (isBeyond && hasHeld) ? missedFor + seconds : 0;
     const isLost = (isMissing && !hasHeld && !isWalking) || missed > holdsOnFor || !isFree(`hand${side}`);
-    changeArm(side, isLost ? { ...FREE_ARM, lean, rests: isWalking ? restsWalking : restsFor, shuns: [plant.at, ...shuns].slice(0, BRACING.letsGo.shuns.last) } : { missedFor: missed, hasHeld: hasHeld || (hasArrived && !isMissing) });
+    changeArm(side, isLost ? { ...FREE_ARM, lean, rests: isWalking ? restsWalking : restsFor, shuns: [plant.at, ...shuns].slice(0, BRACING.letsGo.shuns.last) } : { chosenFor: chosenFor + seconds, missedFor: missed, hasHeld: hasHeld || (hasArrived && !isMissing) });
     return isLost || isMissing || isBeyond;
   };
 
@@ -255,13 +258,13 @@ export function createBracing(): Bracing {
     const better = found && found.cost < (best?.cost ?? Infinity) ? found : best;
     const isDone = next >= LOOKS.length;
     changeArm(side, isDone ? { glance: 0, best: null } : { glance: next, best: better });
-    return isDone && better && !isBeyondHolding(from, better.at) ? better : null;
+    return isDone && better && (state.legs.isOn || better.cost < BRACING.asksAtMost) && !isBeyondHolding(from, better.at) ? better : null;
   };
 
   const plantWhatWasFound = (found: EachSide<Found | null>): void => {
     const sides = [...SIDES].sort((a, b) => (found[a]?.cost ?? Infinity) - (found[b]?.cost ?? Infinity));
     sides.forEach((side) => {
-      if (found[side] && isCalled(side)) changeArm(side, { plant: found[side], missedFor: 0, hasHeld: false });
+      if (found[side] && isCalled(side)) changeArm(side, { plant: found[side], chosenFor: 0, missedFor: 0, hasHeld: false });
     });
   };
 

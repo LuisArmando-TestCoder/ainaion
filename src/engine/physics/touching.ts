@@ -5,7 +5,7 @@ import { reachOfFinger, restingHand, type FingerDepths } from '../body/finger-re
 import { frameOf, toLocal, type Frame } from '../body/frames.ts';
 import { FINGERS, HAND_REST, type Finger } from '../body/hand-rig.ts';
 import { WRIST_AT_REST } from '../body/hands.ts';
-import { armAtRest, armOf, type SwingingArm, swungToward, turnedToward, turnsOf, withArmsHolding, type ArmHold } from '../anim/holding.ts';
+import { armAtRest, armOf, type SwingingArm, swungBy, swungToward, turnedToward, turnsOf, withArmsHolding, type ArmHold } from '../anim/holding.ts';
 import type { Reached } from '../anim/reaching.ts';
 import { settleAt, stepSecondOrder, type Motion, type SecondOrder } from '../anim/second-order.ts';
 import { cushioned } from '../math/cushion.ts';
@@ -62,12 +62,13 @@ interface PurposeLook {
   readonly steps: { readonly least: number; readonly perMetre: number };
   readonly quickest: number;
   readonly quickening: number;
+  readonly standingTakes: number;
 }
 
 export const PURPOSES: Readonly<Record<Purpose, PurposeLook>> = {
-  fend: { slips: false, pivots: false, steps: { least: 0.26, perMetre: 0.5 }, over: 0.036, reaches: { frequency: 1.9, damping: 1, response: 0 }, quickest: 17, quickening: 300 },
-  brace: { slips: false, pivots: true, steps: { least: 0.24, perMetre: 0.15 }, over: 0.036, reaches: { frequency: 1.9, damping: 1, response: 0 }, quickest: 14, quickening: 300 },
-  brush: { slips: true, pivots: false, steps: { least: 0.26, perMetre: 0.5 }, over: 0.054, reaches: { frequency: 1.1, damping: 1, response: 0 }, quickest: 9, quickening: 220 },
+  fend: { slips: false, pivots: false, steps: { least: 0.26, perMetre: 0.5 }, over: 0.036, reaches: { frequency: 1.9, damping: 1, response: 0 }, quickest: 17, quickening: 300, standingTakes: 1 },
+  brace: { slips: false, pivots: true, steps: { least: 0.24, perMetre: 0.15 }, over: 0.036, reaches: { frequency: 1.9, damping: 1, response: 0 }, quickest: 14, quickening: 300, standingTakes: 2 },
+  brush: { slips: true, pivots: false, steps: { least: 0.26, perMetre: 0.5 }, over: 0.054, reaches: { frequency: 1.1, damping: 1, response: 0 }, quickest: 9, quickening: 220, standingTakes: 1 },
 };
 
 const EASY_REACH: ArmTurns = { ahead: 0.55, out: 0.55, inward: 0.5, bend: 1.35, palmDown: 0.7, toPalm: -0.6, toThumb: 0 };
@@ -96,6 +97,8 @@ export const TOUCHING = {
   presses: { lying: 0.12, flying: 0.9, within: 0.3, settledWithin: 0.025 },
   freeArmTurns: 14,
   leastBend: 0.14,
+  walksFrom: 0.6,
+  takesOverSooner: 0.8,
   takenOver: { calmed: 0.12, lasts: 0.5 },
   stretch: { most: 0.955, cushion: 0.12 },
   lifts: { most: 0.08, pushedOut: 24, sinksBack: 12 },
@@ -188,7 +191,6 @@ function withinReach(lie: HandLie, shoulder: Vec3): HandLie {
   return reached === far ? lie : { ...lie, wrist: add(shoulder, scale(away, reached / far)) };
 }
 
-const keptBent = (turns: ArmTurns): ArmTurns => ({ ...turns, bend: Math.max(turns.bend, TOUCHING.leastBend) });
 
 const eased = (from: Lying, to: Lying, share: number): Lying => ({ at: mix(from.at, to.at, share), normal: normalize(mix(from.normal, to.normal, share)), fingers: normalize(mix(from.fingers, to.fingers, share)) });
 
@@ -232,14 +234,16 @@ interface Turned {
   readonly step: HandStep | null;
 }
 
-function placedNext(hand: TouchingHand, purpose: Purpose, wish: Lying, feel: Feel, seconds: number): Turned {
+const unhurriedBy = (purpose: Purpose, { speed }: WalkerState): number => PURPOSES[purpose].standingTakes + (1 - PURPOSES[purpose].standingTakes) * smoothstep(0, TOUCHING.walksFrom, Math.abs(speed));
+
+function placedNext(hand: TouchingHand, purpose: Purpose, wish: Lying, feel: Feel, unhurried: number, seconds: number): Turned {
   const { steps, stays } = TOUCHING;
   const { slips, pivots, steps: paced } = PURPOSES[purpose];
   const jump = distanceBetween(hand.place.at, wish.at);
   const isNewPlace = jump > (slips && purpose === hand.purpose ? steps.from : stays);
   const place = slips && !isNewPlace ? slidOver(hand.place, wish, feel, seconds) : wish;
   if (shareOf(hand) < steps.freelyBelow && !pivots) return { place, step: null };
-  if (isNewPlace) return { place, step: { from: hand.lying, spent: 0, lasts: paced.least + paced.perMetre * jump } };
+  if (isNewPlace) return { place, step: { from: hand.lying, spent: 0, lasts: unhurried * (paced.least + paced.perMetre * jump) } };
   const spent = (hand.step?.spent ?? 0) + seconds;
   return { place, step: hand.step && spent < hand.step.lasts ? { ...hand.step, spent } : null };
 }
@@ -304,20 +308,21 @@ export function createTouching(sources: readonly TouchSource[]): Touching {
     return { purpose: wish.purpose, press: wish.press, lying, place: lying, step: null, share: settleAt([0, 0, 0]), arm: armAtRest(free), free, depths: RESTING, lift: 0, miss: Infinity, sinceTakenOver: Infinity };
   };
 
-  const laid = (body: Reached, side: Side, hand: TouchingHand, wish: TouchWish, isSolid: Solid, feel: Feel, seconds: number): TouchingHand => {
+  const laid = (body: Reached, side: Side, hand: TouchingHand, wish: TouchWish, isSolid: Solid, feel: Feel, walker: WalkerState, seconds: number): TouchingHand => {
     const { over: clearance, pivots, reaches, quickest, quickening } = PURPOSES[wish.purpose];
     const over = clearance + hand.lift;
     const wished: Lying = { at: wish.at, normal: wish.normal, fingers: wish.fingers ?? hand.place.fingers };
-    const { place, step } = placedNext(hand, wish.purpose, wished, feel, seconds);
+    const unhurried = unhurriedBy(wish.purpose, walker);
+    const { place, step } = placedNext(hand, wish.purpose, wished, feel, unhurried, seconds);
     const lying = step ? arcedOver(step, place) : place;
     const shoulder = body.pose[`shoulder${side}`];
-    const search = { chest: frameOf(body.pose, 'chest'), shoulder, side, easy: TOUCHING.easy, from: hand.arm.turns };
+    const search = { chest: frameOf(body.pose, 'chest'), shoulder, side, easy: TOUCHING.easy, from: hand.arm.turns, leastBend: TOUCHING.leastBend };
     const sought = pivots ? pressedArm({ ...search, easy: easyTurnsFor(place.at, shoulder, search.chest, side), ease: easeOf(distanceBetween(lying.at, place.at)), press: pressOf(lying, place, over), isSettled: step === null && hand.miss < TOUCHING.presses.settledWithin }) : laidArm({ ...search, ...TOUCHING.cares, lie: withinReach(lieOf(lying, over), shoulder) });
     const sinceTakenOver = step === null && hand.purpose !== wish.purpose && Number.isFinite(hand.miss) ? 0 : hand.sinceTakenOver + seconds;
     const { calmed, lasts } = TOUCHING.takenOver;
     const calm = calmed + (1 - calmed) * smoothstep(0, lasts, sinceTakenOver);
-    const swung = swungToward(hand.arm, keptBent(sought), seconds, { quickest, quickening: quickening * calm });
-    const arm = pivots ? { ...swung, turns: clearedArm(search, swung.turns, { at: place.at, normal: place.normal }) } : swung;
+    const swung = swungToward(hand.arm, sought, seconds, { quickest: quickest / unhurried, quickening: quickening * calm });
+    const arm = pivots ? swungBy(hand.arm, clearedArm(search, swung.turns, { at: place.at, normal: place.normal }), seconds) : swung;
     const placed = armOf(body.pose, side, arm.turns);
     return {
       purpose: wish.purpose,
@@ -325,7 +330,7 @@ export function createTouching(sources: readonly TouchSource[]): Touching {
       lying,
       place,
       step,
-      share: shareNext(hand.share, true, reaches, seconds),
+      share: shareNext(hand.share, true, { ...reaches, frequency: reaches.frequency / unhurried ** TOUCHING.takesOverSooner }, seconds),
       arm,
       free: hand.free,
       ...fingersLaid(isSolid, placed, side, hand, seconds),
@@ -349,7 +354,7 @@ export function createTouching(sources: readonly TouchSource[]): Touching {
         const before = hands[side];
         const hand = before && { ...before, free: turnedToward(before.free, turnsOf(body, side), seconds, TOUCHING.freeArmTurns) };
         const wish = isFree(limbOf(side)) ? bestWish(wishes, limbOf(side)) : undefined;
-        if (wish) return [side, laid(body, side, hand ?? taken(body, side, wish), wish, isSolid, feel, seconds)] as const;
+        if (wish) return [side, laid(body, side, hand ?? taken(body, side, wish), wish, isSolid, feel, walker, seconds)] as const;
         return [side, hand && lettingGo(hand, isAble ? TOUCHING.letsGo : TOUCHING.breaksOff, seconds)] as const;
       });
       hands = Object.fromEntries(next) as unknown as Hands;

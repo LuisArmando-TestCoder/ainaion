@@ -51,7 +51,10 @@ const mostTurn = (turns: ArmTurns): number => Math.max(...ARM_TURNS.map((turn) =
 
 export const armAtRest = (turns: ArmTurns): SwingingArm => ({ turns, pace: perTurn(() => 0) });
 
-export function swungToward({ turns, pace }: SwingingArm, to: ArmTurns, seconds: number, { quickest, quickening }: SwingLimits): SwingingArm {
+export const swungBy = (from: SwingingArm, turns: ArmTurns, seconds: number): SwingingArm => ({ pace: perTurn((turn) => (turns[turn] - from.turns[turn]) / seconds), turns });
+
+export function swungToward(arm: SwingingArm, to: ArmTurns, seconds: number, { quickest, quickening }: SwingLimits): SwingingArm {
+  const { turns, pace } = arm;
   const left = perTurn((turn) => to[turn] - turns[turn]);
   const far = mostTurn(left);
   const perStep = quickening * seconds;
@@ -59,8 +62,7 @@ export function swungToward({ turns, pace }: SwingingArm, to: ArmTurns, seconds:
   const capped = far === 0 ? 0 : Math.min(1 / seconds, quickest / far, stopsWithin / far);
   const change = perTurn((turn) => left[turn] * capped - pace[turn]);
   const allowed = Math.min(1, perStep / Math.max(mostTurn(change), Number.MIN_VALUE));
-  const next = withinRange(perTurn((turn) => turns[turn] + (pace[turn] + change[turn] * allowed) * seconds));
-  return { pace: perTurn((turn) => (next[turn] - turns[turn]) / seconds), turns: next };
+  return swungBy(arm, withinRange(perTurn((turn) => turns[turn] + (pace[turn] + change[turn] * allowed) * seconds)), seconds);
 }
 
 export function onTheWay(from: ArmTurns, over: ArmTurns, to: ArmTurns, share: number): ArmTurns {

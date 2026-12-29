@@ -1,8 +1,8 @@
-/** @central Hands on every shape of wall. Low, stepped, leaning, round, broken and thin walls: whatever stops him, a hand lies at it, whatever runs beside him, the near hand strokes it, and no arm trembles. Add every new shape of wall to SHAPES or BESIDE. */
+/** @central Hands on every shape of wall. Low, stepped, leaning, round, broken and thin walls: whatever stops him, a hand lies at it, whatever runs beside him, the near hand strokes it, or steps along it where it is steep ground, and no arm trembles. Add every new shape of wall to SHAPES or BESIDE. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EAST, type Local, ORIGIN, shapedTerrain } from './support/terrains.ts';
-import { assertFendsOff, assertNoArmTrembles, assertStrokes, walked } from './support/wall-walks.ts';
+import { assertFendsOff, assertNoArmTrembles, assertStepsAlong, assertStrokes, walked } from './support/wall-walks.ts';
 
 const WALK_TICKS = 420;
 
@@ -27,7 +27,6 @@ const BESIDE: Readonly<Record<string, Shape>> = {
   'a chest-high wall': ({ north }) => (north > 0.45 ? 1.2 : 0),
   'a stepped wall': ({ north }) => (north > 0.6 ? 4 : north > 0.45 ? 1 : 0),
   'a leaning wall': ({ north }) => Math.max(0, (north - 0.1) * 2.75),
-  'a slope of sixty degrees': ({ north }) => Math.max(0, north * 1.73),
   masonry: ({ east, north }) => (north > 0.45 + (Math.floor(east * 2.5) % 2 ? 0.04 : 0) ? 4 : 0),
 };
 
@@ -46,3 +45,9 @@ for (const [name, shape] of Object.entries(BESIDE)) {
     assertStrokes(walk);
   });
 }
+
+test('along a slope of sixty degrees: the near hand steps from hold to hold and lands on each, and no arm trembles', () => {
+  const walk = walked(shapedTerrain(({ north }) => Math.max(0, north * 1.73)), ORIGIN, EAST, WALK_TICKS);
+  assertNoArmTrembles(walk);
+  assertStepsAlong(walk);
+});

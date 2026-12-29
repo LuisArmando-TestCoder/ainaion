@@ -170,6 +170,7 @@ export interface ArmSearch {
   readonly easy: ArmTurns;
   readonly from?: ArmTurns;
   readonly ease?: number;
+  readonly leastBend?: number;
 }
 
 export interface ArmReach extends ArmSearch {
@@ -237,18 +238,20 @@ type MissedBy = (arm: PlacedArm, turns: ArmTurns) => readonly number[];
 
 const searchedArm = (search: ArmSearch, missedBy: MissedBy): ArmTurns => searchArm(search, missedBy).turns;
 
-function searchArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_ARM.cares.ease }: ArmSearch, missedBy: MissedBy): { readonly turns: ArmTurns; readonly cost: number } {
+function searchArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_ARM.cares.ease, leastBend = ARM_RANGE.bend[0] }: ArmSearch, missedBy: MissedBy): { readonly turns: ArmTurns; readonly cost: number } {
   const { steps, nudge, damping, bold } = REACHING_ARM;
   const missesOf = (turns: ArmTurns): number[] => [...missedBy(placedArm(chest, shoulder, side, turns), turns), ...ARM_TURNS.map((turn) => ((turns[turn] - easy[turn]) / HALF_RANGE[turn]) * ease)];
   const costOf = (misses: readonly number[]): number => misses.reduce((sum, miss) => sum + miss * miss, 0);
-  let turns = withinRange(from);
+  const allowed = (turns: ArmTurns): ArmTurns => ({ ...withinRange(turns), bend: clamp(turns.bend, leastBend, ARM_RANGE.bend[1]) });
+  const rangeOf = (turn: ArmTurn): readonly [least: number, most: number] => (turn === 'bend' ? [leastBend, ARM_RANGE.bend[1]] : ARM_RANGE[turn]);
+  let turns = allowed(from);
   let misses = missesOf(turns);
   let damped: number = damping;
   for (let step = 0; step < steps; step++) {
     const slopes = ARM_TURNS.map((turn) => missesOf({ ...turns, [turn]: turns[turn] + nudge }).map((miss, index) => (miss - misses[index]!) / nudge));
     const downhill = slopes.map((slope) => -slope.reduce((sum, value, index) => sum + value * misses[index]!, 0));
     const free = ARM_TURNS.map((_, index) => index).filter((index) => {
-      const [least, most] = ARM_RANGE[ARM_TURNS[index]!];
+      const [least, most] = rangeOf(ARM_TURNS[index]!);
       const value = turns[ARM_TURNS[index]!];
       return !((value <= least + 1e-9 && downhill[index]! < 0) || (value >= most - 1e-9 && downhill[index]! > 0));
     });
@@ -258,7 +261,7 @@ function searchArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_A
     const gentle = Math.min(1, bold / largest);
     const moved: Record<ArmTurn, number> = { ...turns };
     free.forEach((index, order) => { moved[ARM_TURNS[index]!] += move[order]! * gentle; });
-    const next = withinRange(moved);
+    const next = allowed(moved);
     const missed = missesOf(next);
     if (costOf(missed) < costOf(misses)) {
       [turns, misses, damped] = [next, missed, damped / 4];

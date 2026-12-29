@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { type Side, SIDES, sideSign } from '../../src/engine/body/anatomy.ts';
 import { standingFrame } from '../../src/engine/anim/dodging.ts';
-import { add, scale, type Vec3 } from '../../src/engine/math/index.ts';
+import { add, distanceBetween, scale, type Vec3 } from '../../src/engine/math/index.ts';
 import { createBracing } from '../../src/engine/physics/bracing.ts';
 import { createBrushing } from '../../src/engine/physics/brushing.ts';
 import { createFending } from '../../src/engine/physics/fending.ts';
@@ -16,6 +16,8 @@ export const SETTLED_TICKS = 120;
 const JUDGED = { heights: [1.1, 1.3], asides: [0.05, 0.12, 0.2], within: 0.45 } as const;
 const LEAST_STROKED = 0.6;
 const MOST_MISSED = 0.05;
+const SAME_HOLD = 0.002;
+const LEAST_STEPS = 4;
 
 export interface Walked {
   readonly frames: readonly ArmFrame[];
@@ -71,4 +73,12 @@ export function assertFendsOff(walk: Walked): void {
 export function assertStrokes({ held }: Walked): void {
   const stroked = held.filter((hands) => SIDES.some((side) => hands[side] !== null && hands[side].share >= 1 && hands[side].miss < MOST_MISSED));
   assert.ok(stroked.length > LEAST_STROKED * held.length, `${stroked.length} of ${held.length} frames`);
+}
+
+export function assertStepsAlong({ held }: Walked): void {
+  const rests = SIDES.flatMap((side) => held.map((hands) => hands[side]).filter((touch) => touch !== null && touch.purpose === 'brace').map((touch) => touch!));
+  const places = rests.filter((touch, index) => index === 0 || distanceBetween(touch.at, rests[index - 1]!.at) > SAME_HOLD);
+  const landedOn = places.filter(({ at }) => rests.some((touch) => !touch.isStepping && touch.share >= 1 && touch.miss < MOST_MISSED && distanceBetween(touch.at, at) < SAME_HOLD));
+  assert.ok(places.length >= LEAST_STEPS, `only ${places.length} holds`);
+  assert.ok(landedOn.length >= places.length - 1, `landed on ${landedOn.length} of ${places.length} holds`);
 }
