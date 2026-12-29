@@ -14,6 +14,7 @@ export interface ArmHold {
   readonly share: number;
   readonly shape: HandShape;
   readonly opens: number;
+  readonly pinches?: number;
   readonly from?: ArmTurns;
 }
 
@@ -73,12 +74,12 @@ export function withArmsHolding(body: Reached, holds: ArmHolds, limb?: ArmLength
   return SIDES.reduce<Reached>((held, side) => {
     const hold = holds[side];
     if (!hold || hold.share <= 0) return held;
-    const { turns, share, shape, opens, from: free = turnsOf(body, side) } = hold;
+    const { turns, share, shape, opens, pinches = 0, from: free = turnsOf(body, side) } = hold;
     const arm = armOf(held.pose, side, share < 1 ? mixedTurns(free, turns, share) : turns, limb);
     const [from, to] = HOLDING.closes;
     const closed = clamp01((share - from) / (to - from)) * (1 - opens);
     const reaching = blendedShape(body.hands[side].shape, HAND_SHAPES.open, clamp01(share / from));
-    const hand = { shape: blendedShape(reaching, shape, closed), palm: arm.palm, held: Math.max(body.hands[side].held, clamp01(share / HOLDING.keepsFrom)) };
+    const hand = { shape: blendedShape(reaching, shape, closed), palm: arm.palm, held: Math.max(body.hands[side].held, clamp01(share / HOLDING.keepsFrom)), pinches };
     return { pose: withArm(held.pose, side, arm), hands: { ...held.hands, [side]: hand } };
   }, body);
 }

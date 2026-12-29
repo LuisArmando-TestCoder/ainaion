@@ -22,7 +22,7 @@ export const BOOK_PLAY = {
 const { floats, sheet, flying, edge, firstChapters, lastChapters, bound, shown } = HELD_BOOK_ROW;
 export const BOOK_GLIDES = {
   floating: { stride: BOOK_ROW.floats, farthestMove: 0.5, sameWhile: { named: [BOOK_ROW.sheet, BOOK_ROW.flying], from: BOOK_ROW.sheet, to: BOOK_ROW.floats } },
-  held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge, firstChapters, lastChapters, bound, shown], from: sheet, to: shown + 1 } },
+  held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge, firstChapters, lastChapters, bound, shown], from: sheet, to: floats } },
 } as const satisfies Record<string, Layout>;
 
 export type BookHelp = 'none' | 'take' | 'gather' | 'open' | 'unfold' | 'read' | 'leaf' | 'shut';

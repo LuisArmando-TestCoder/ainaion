@@ -1,5 +1,5 @@
 import type { BodyPose } from './anatomy.ts';
-import type { HandRest } from './hand-rig.ts';
+import type { HandFlesh, HandRest } from './hand-rig.ts';
 
 export const FEMALE_REST: BodyPose = {
   pelvis: [0.0000, 0.9018, 0.0158],
@@ -31,4 +31,12 @@ export const FEMALE_HANDS: HandRest = {
   middle: [[0.6983, 1.2548, -0.0301], [0.7281, 1.2517, -0.0301], [0.7565, 1.2447, -0.0292], [0.7849, 1.2377, -0.0283]],
   ring: [[0.6983, 1.2526, -0.0471], [0.7241, 1.2522, -0.0489], [0.7482, 1.2460, -0.0493], [0.7700, 1.2405, -0.0497]],
   pinky: [[0.6786, 1.2430, -0.0616], [0.7049, 1.2412, -0.0624], [0.7268, 1.2373, -0.0616], [0.7488, 1.2333, -0.0607]],
+};
+
+export const FEMALE_FLESH: HandFlesh = {
+  thumb: [0.0165, 0.0118, 0.0115],
+  index: [0.0144, 0.0105, 0.0083],
+  middle: [0.0144, 0.0105, 0.0083],
+  ring: [0.0144, 0.0105, 0.0083],
+  pinky: [0.0125, 0.01, 0.0068],
 };

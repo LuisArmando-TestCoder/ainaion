@@ -1,8 +1,8 @@
 /** @central Taking hold of a round bar. `gripAround` lays the bar across the roots of the fingers and folds every finger, joint by joint, until its flesh touches the bar, so a hand never sinks into what it holds and never floats off it. `handOnBar` then says where the wrist must be for a hand to hold a bar at a point, choosing how far round the bar the hand sits so that the wrist stays as straight as it can. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { sideSign, type Side } from './anatomy.ts';
-import { FINGER_FLESH, FINGERS, HAND_REST, type Finger } from './hand-rig.ts';
-import { foldedFinger, HAND_SHAPES, movedBy, WRIST_AT_REST, type HandShape } from './hands.ts';
+import { FINGER_FLESH, FINGERS, HAND_REST, type Finger, type HandFlesh, type HandRest } from './hand-rig.ts';
+import { createFingerFolding, foldedFinger, type FingerFolding, HAND_SHAPES, movedBy, WRIST_AT_REST, type HandShape } from './hands.ts';
 
 export const GRIPPING = {
   barFromWrist: 0.119,
@@ -65,8 +65,17 @@ export interface Fleshed {
   readonly radius: number;
 }
 
-export function fleshed(finger: Finger, shape: HandShape): readonly Fleshed[] {
-  return foldedFinger(finger, shape).map((bone, phalanx) => ({ from: movedBy(bone, HAND_REST[finger][phalanx]!), to: movedBy(bone, HAND_REST[finger][phalanx + 1]!), radius: FINGER_FLESH[finger][phalanx]! }));
+export interface FleshedHand {
+  readonly rest: HandRest;
+  readonly flesh: HandFlesh;
+  readonly folded: FingerFolding;
+}
+
+export const fleshedHand = (rest: HandRest, flesh: HandFlesh): FleshedHand => ({ rest, flesh, folded: createFingerFolding(rest) });
+const SKELETON_HAND: FleshedHand = { rest: HAND_REST, flesh: FINGER_FLESH, folded: foldedFinger };
+
+export function fleshed(finger: Finger, shape: HandShape, { rest, flesh, folded }: FleshedHand = SKELETON_HAND): readonly Fleshed[] {
+  return folded(finger, shape).map((bone, phalanx) => ({ from: movedBy(bone, rest[finger][phalanx]!), to: movedBy(bone, rest[finger][phalanx + 1]!), radius: flesh[finger][phalanx]! }));
 }
 
 function segmentsApart(a: Fleshed, b: Fleshed): number {

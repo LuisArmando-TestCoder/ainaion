@@ -20,6 +20,9 @@ import {
   ALIGHTING,
   LANDINGS,
 } from '../engine/anim/landings.ts';
+import { PAGE_PAPER } from '../engine/physics/page-paper.ts';
+import { SHEET_STEPS } from '../engine/physics/thin-sheet.ts';
+import { PAPER_NET } from '../engine/world/cave/page-net.ts';
 import { LANDING_GROUND } from '../engine/physics/landing-ground.ts';
 import {
   COMING_DOWN,
@@ -2386,8 +2389,11 @@ export const SETTINGS = {
     IN_HANDS,
     PAGE_GATHERING,
     PAGE_LAYING,
+    PAGE_PAPER,
     PAGE_PLACES,
     PAGE_TURNING,
+    PAPER_NET,
+    SHEET_STEPS,
     TRANSLATING,
   },
   gallery: {
@@ -2601,6 +2607,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'EASY_HANDS',
   'EYES_LEFT_ALONE',
   'FAR_SKY_GIANT',
+  'FEMALE_FLESH',
   'FEMALE_HANDS',
   'FEMALE_REST',
   'FIELD',

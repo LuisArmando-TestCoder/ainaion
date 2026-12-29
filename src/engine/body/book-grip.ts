@@ -1,16 +1,17 @@
-/** @central How a hand holds a book and a page. Measured on the resting right hand, palm down: `CARRYING` hooks the fingers under the spine of a shut book that lies against the palm, `SUPPORTING` lays them beneath one open cover with the thumb over its edge, and `PINCHING` presses the thumb on the side of the bent index with one page between them, as one holds a card. Every finger folds until its flesh meets the book, so none sinks in and none floats. BOOK_GRIPS holds the measures. */
+/** @central How a hand holds a book and a page. Measured on the resting right hand, palm down: `CARRYING` hooks the fingers under the spine of a shut book that lies against the palm, `SUPPORTING` lays them beneath one open cover with the thumb over its edge, and `PINCHING` presses the thumb on the side of the bent index with one page between them, as one holds a card. `pinchOf` finds that pinch for any hand by its own bones and flesh. Every finger folds until its flesh meets the book, so none sinks in and none floats. BOOK_GRIPS holds the measures. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { sideSign, type Side } from './anatomy.ts';
+import { BODIES, type Physique } from './bodies.ts';
 import type { HandLie } from './arm-joints.ts';
-import { fleshed, fleshOver, foldedOnto, type GapTo, thumbAtEase } from './grip.ts';
-import { FINGER_FLESH } from './hand-rig.ts';
+import { fleshed, fleshedHand, fleshOver, foldedOnto, type GapTo, thumbAtEase } from './grip.ts';
+import type { Finger } from './hand-rig.ts';
 import { HAND_SHAPES, WRIST_AT_REST, type HandShape } from './hands.ts';
 
 export const BOOK_GRIPS = {
   palmAt: 1.304,
   spineAt: 0.728,
   supports: { turned: 1.15, edgeAt: [0.7, 1.304, 0.034] },
-  pinches: { index: [1, 0.6, 0.3], middle: [1.1, 0.8, 0.4], ring: [1.2, 0.9, 0.45], pinky: [1.25, 0.9, 0.45], holds: 0.0012 },
+  pinches: { index: [[1, 0.6, 0.3], [0.8, 1, 0.3]], middle: [1.1, 0.8, 0.4], ring: [1.2, 0.9, 0.45], pinky: [1.25, 0.9, 0.45], holds: 0.0012 },
   thumbCares: { sinking: 60, touching: 6, resting: 0.0004, faces: 0.0006 },
 } as const;
 
@@ -72,19 +73,34 @@ export interface Pinch {
   readonly thumbward: Vec3;
 }
 
-function pinching(): Pinch {
-  const { index, middle, ring, pinky, holds } = BOOK_GRIPS.pinches;
-  const folded: HandShape = { ...HAND_SHAPES.open, index, middle, ring, pinky };
-  const under = fleshed('index', folded)[2]!.to;
-  const apart = FINGER_FLESH.index[2] + FINGER_FLESH.thumb[2] + holds;
-  const onTop = add(under, [0, 0, apart]);
-  const shape = thumbAtEase(folded, (held, lie) => length(sub(fleshed('thumb', held)[2]!.to, onTop)) ** 2 + 1e-7 * lie.reduce((sum, turn) => sum + turn ** 2, 0));
-  const thumbward = normalize(sub(fleshed('thumb', shape)[2]!.to, under));
-  return { shape, at: sub(add(under, scale(thumbward, FINGER_FLESH.index[2] + holds / 2)), WRIST_AT_REST), thumbward };
+type Pincher = Pick<Physique, 'rest' | 'hands' | 'flesh'>;
+
+function pinching({ rest, hands, flesh }: Pincher): Pinch {
+  const { index: folds, holds, ...others } = BOOK_GRIPS.pinches;
+  const hand = fleshedHand(hands, flesh);
+  const tipOf = (finger: Finger, shape: HandShape): Vec3 => fleshed(finger, shape, hand)[2]!.to;
+  const pinches = folds.map((index) => {
+    const folded: HandShape = { ...HAND_SHAPES.open, ...others, index };
+    const under = tipOf('index', folded);
+    const onTop = add(under, [0, 0, flesh.index[2] + flesh.thumb[2] + holds]);
+    const missedBy = (held: HandShape): number => length(sub(tipOf('thumb', held), onTop));
+    const shape = thumbAtEase(folded, (held, lie) => missedBy(held) ** 2 + 1e-7 * lie.reduce((sum, turn) => sum + turn ** 2, 0));
+    return { shape, under, missed: missedBy(shape) };
+  });
+  const { shape, under } = pinches.reduce((best, next) => (next.missed < best.missed ? next : best));
+  const thumbward = normalize(sub(tipOf('thumb', shape), under));
+  return { shape, at: sub(add(under, scale(thumbward, flesh.index[2] + holds / 2)), rest.wristR), thumbward };
 }
 
-let pinched: Pinch | undefined;
-export const PINCHING = (): Pinch => (pinched ??= pinching());
+const pinches = new WeakMap<Pincher['hands'], Pinch>();
+
+export function pinchOf(body: Pincher): Pinch {
+  const pinch = pinches.get(body.hands) ?? pinching(body);
+  pinches.set(body.hands, pinch);
+  return pinch;
+}
+
+export const PINCHING = (): Pinch => pinchOf(BODIES.male);
 
 export function handHolding(at: Vec3, thumbward: Vec3, pointing: Vec3, side: Side): HandLie {
   const pinch = PINCHING();

@@ -17,7 +17,9 @@ export const HAND_REST: HandRest = {
   pinky: [[0.732, 1.318, -0.0495], [0.771, 1.306, -0.0543], [0.792, 1.292, -0.0553], [0.811, 1.285, -0.0577]],
 };
 
-export const FINGER_FLESH: Readonly<Record<Finger, readonly [number, number, number]>> = {
+export type HandFlesh = Readonly<Record<Finger, readonly [number, number, number]>>;
+
+export const FINGER_FLESH: HandFlesh = {
   thumb: [0.0165, 0.0135, 0.0115],
   index: [0.0155, 0.0122, 0.011],
   middle: [0.016, 0.0125, 0.011],

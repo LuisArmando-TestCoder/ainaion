@@ -1,4 +1,4 @@
-/** @central The being and its magic book together. One number, `carried`, says where the book is: 0 small at the hip, 1 shut in the right hand, 2 open before the chest in both hands, and everything between is the way from one to the next, the same in both directions. `wish` is where the being wants it. In the hand it needs nothing held down: the arm keeps a quiet swing of its own and tucks the book to the ribs in a run. While it is open a page is turned by the fingers, one at a time, and pages asked for meanwhile wait their turn. Before the book is found, the pages of it that were gathered are carried the same way, with no covers round them. Without the book a gathered chapter is only the one page that was found, so there is nothing to leaf through until a second page has come; the book holds the gathered chapters in full and no others. Loose pages show the knitted signs, and once the book binds them the signs turn into words before the reader's eyes, each time new pages have come. BOOK_CARRYING holds the times and the arms. */
+/** @central The being and its magic book together. One number, `carried`, says where the book is: 0 small at the hip, 1 shut in the right hand, 2 open before the chest in both hands, and everything between is the way from one to the next, the same in both directions. `wish` is where the being wants it. In the hand it needs nothing held down: the arm keeps a quiet swing of its own and tucks the book to the ribs in a run. While it is open a page is turned by the fingers, one at a time, and moves as the paper of page-paper.ts; and pages asked for meanwhile wait their turn. Before the book is found, the pages of it that were gathered are carried the same way, with no covers round them. Without the book a gathered chapter is only the one page that was found, so there is nothing to leaf through until a second page has come; the book holds the gathered chapters in full and no others. Loose pages show the knitted signs, and once the book binds them the signs turn into words before the reader's eyes, each time new pages have come. BOOK_CARRYING holds the times and the arms. */
 import { type ArmHold, type ArmHolds, armOf, onTheWay, turnedToward, turnsOf, withArmsHolding } from '../anim/holding.ts';
 import type { Reached } from '../anim/reaching.ts';
 import type { BodyPose, Side } from '../body/anatomy.ts';
@@ -19,6 +19,8 @@ import type { Passage } from '../world/portal.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, IN_HANDS, pinchLie, readingPose, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
 import type { GliderRod } from './gliding.ts';
 import { leafOf, PAGE_TURNING, type PageTurn, turningHand, type Way } from './page-turning.ts';
+import { bends, startedPaper, steppedPaper } from './page-paper.ts';
+import type { SheetState } from './thin-sheet.ts';
 import { isDown } from './landing.ts';
 import { swimming, type WalkerState } from './walker.ts';
 
@@ -114,6 +116,7 @@ interface CarryState {
   readonly isHurried: boolean;
   readonly sheet: number;
   readonly turning: PageTurn | null;
+  readonly paper: SheetState | null;
   readonly waiting: number;
   readonly placed: Pose;
   readonly open: number;
@@ -121,7 +124,7 @@ interface CarryState {
 }
 
 const NO_HOLDS: ArmHolds = { L: null, R: null };
-const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isBound: false, chapters: [], translated: 0, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS };
+const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isBound: false, chapters: [], translated: 0, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, paper: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS };
 const SUPPORTING: Side = CARRYING_SIDE === 'L' ? 'R' : 'L';
 const HALF_OF: Readonly<Record<Side, number>> = { [CARRYING_SIDE]: 1, [SUPPORTING]: -1 } as Readonly<Record<Side, number>>;
 
@@ -206,7 +209,7 @@ export function createBookCarrying(): BookCarrying {
     const pinching = armLaid(body, side, pinchLie(book, leavesBent([leafOf(turn)], 1)[0]!, side).lie, BOOK_ARMS.pinching);
     const turns = returned > 0 ? onTheWay(state.arms[side]?.turns ?? pinching, BOOK_ARMS.besideThePage, rest.turns, returned) : onTheWay(rest.turns, BOOK_ARMS.besideThePage, pinching, reached);
     const empty = blendedShape(rest.shape, HAND_SHAPES.open, Math.max(0, during(reached, [0, 0.3]) - returned));
-    return { turns, share: 1, shape: blendedShape(empty, PINCHING().shape, pinched), opens: 0 };
+    return { turns, share: 1, shape: blendedShape(empty, PINCHING().shape, pinched), opens: 0, pinches: pinched };
   };
 
   const readOrLifted = (body: Reached, walker: WalkerState, seconds: number): Reached => {
@@ -228,7 +231,10 @@ export function createBookCarrying(): BookCarrying {
     const main: ArmHold = risen >= 1 ? first : { ...first, turns: onTheWay(carrying, BOOK_ARMS.lifting, first.turns, risen), shape: blendedShape(hooked(), first.shape, risen) };
     const second: ArmHold = { ...holdOf(SUPPORTING), share: during(lifted, secondHand) };
     change({ placed: book, open });
-    return withHolds({ ...body, pose }, { [CARRYING_SIDE]: main, [SUPPORTING]: second } as unknown as ArmHolds, seconds);
+    const held = withHolds({ ...body, pose }, { [CARRYING_SIDE]: main, [SUPPORTING]: second } as unknown as ArmHolds, seconds);
+    const { turning, paper } = state;
+    if (turning && turningSide) change({ paper: steppedPaper(paper ?? startedPaper(turning), { turn: turning, book, up: normalize(walker.position), body: held, side: turningSide }, seconds) });
+    return held;
   };
 
   const turnPages = (seconds: number): void => {
@@ -241,7 +247,7 @@ export function createBookCarrying(): BookCarrying {
     const isHurried = waiting !== 0 || state.wish !== CARRIED_AT.reading;
     const spent = turning.spent + (seconds / PAGE_TURNING.seconds) * (isHurried ? PAGE_TURNING.hurries : 1);
     if (spent < 1) change({ turning: { ...turning, spent } });
-    else change({ turning: null, sheet: turning.way > 0 ? sheet + 1 : sheet });
+    else change({ turning: null, paper: null, sheet: turning.way > 0 ? sheet + 1 : sheet });
   };
 
   const hasLeaves = (): boolean => heldSheets(state) > 1;
@@ -321,7 +327,7 @@ export function createBookCarrying(): BookCarrying {
     },
     hang: (body) => {
       const { turning, sheet } = state;
-      change({ taking: null, found: null, carried: 0, wish: 0, turning: null, waiting: 0, sheet: turning && turning.way > 0 ? sheet + 1 : sheet, arms: NO_HOLDS, open: 0, isHidden: false, placed: onTheHip(body) });
+      change({ taking: null, found: null, carried: 0, wish: 0, turning: null, paper: null, waiting: 0, sheet: turning && turning.way > 0 ? sheet + 1 : sheet, arms: NO_HOLDS, open: 0, isHidden: false, placed: onTheHip(body) });
     },
     hide: () => change({ isHidden: true }),
     carry: (passage) => {
@@ -337,10 +343,11 @@ export function createBookCarrying(): BookCarrying {
     },
     placed: () => state.placed,
     pack: (out, shaded) => {
-      const { placed, open, turning, isOwned, taking, found, isHidden } = state;
+      const { placed, open, turning, paper, isOwned, taking, found, isHidden } = state;
       const { sheet, chapters, isBound, translated } = found ? { sheet: found.sheet, chapters: [], isBound: true, translated: 1 } : state;
       const leaf = turning && leafOf(turning);
-      out.set([...placed.turn, ...placed.at, placed.size, open, sheet, leaf ? 1 : 0, leaf?.flown ?? 0, leaf?.edge === 'leads' ? 1 : 0, ...packedChapters(chapters), Number(isBound), !isHidden && (isOwned || taking !== null) ? 1 : 0, shaded, translated], HELD_BOOK_ROW.turn);
+      out.set([...placed.turn, ...placed.at, placed.size, open, shaded, translated, sheet, leaf ? 1 : 0, leaf?.flown ?? 0, leaf?.edge === 'leads' ? 1 : 0, ...packedChapters(chapters), Number(isBound), !isHidden && (isOwned || taking !== null) ? 1 : 0], HELD_BOOK_ROW.turn);
+      if (turning && paper) out.set(bends(paper, turning), HELD_BOOK_ROW.paper);
       return out;
     },
     rods: () => {

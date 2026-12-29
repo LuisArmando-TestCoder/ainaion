@@ -1,5 +1,5 @@
 /** @central Which body the being wears, and everything the screen shows of it. The simulation moves one skeleton and knows nothing of this; what it gives is laid onto the worn body here, before anything is drawn. While the being hangs from an edge or flies, its hands carry it and its feet are free, and `step` eases from one to the other. Whatever rides on the body, the staff on the back and the book at the hip, moves with it. */
-import { BODIES, type BodyName, type BodyPose, createFitting, createSkinning, FIRST_BODY, type Fitting, type HandsPose, type Skinning, STATURE } from '../engine/body/index.ts';
+import { BODIES, type BodyName, type BodyPose, createFitting, createHandsFitting, createSkinning, FIRST_BODY, type Fitting, type HandsFitting, type HandsPose, type Skinning, STATURE } from '../engine/body/index.ts';
 import type { FigureShape } from '../engine/gpu/index.ts';
 import { add, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import type { Simulation } from '../engine/physics/index.ts';
@@ -25,13 +25,14 @@ export interface WornBody {
 
 interface Tailored {
   readonly fit: Fitting;
+  readonly fitHands: HandsFitting;
   readonly skinning: Skinning;
   readonly eyesLower: number;
 }
 
 function tailored(name: BodyName): Tailored {
   const body = BODIES[name];
-  return { fit: createFitting(body), skinning: createSkinning(body), eyesLower: POINT_OF_VIEW.eyeHeight * (1 - body.stature / STATURE) };
+  return { fit: createFitting(body), fitHands: createHandsFitting(body), skinning: createSkinning(body), eyesLower: POINT_OF_VIEW.eyeHeight * (1 - body.stature / STATURE) };
 }
 
 function moved(row: Float32Array, at: number, by: Vec3): Float32Array {
@@ -48,7 +49,7 @@ export function createWornBody(): WornBody {
   let hangs = 0;
   const fitted: WornBody['fitted'] = (being) => {
     const hands = being.hands();
-    return wardrobe[worn].fit(being.body(), { hands: { L: Math.max(hands.L.held, hangs), R: Math.max(hands.R.held, hangs) }, feet: 1 - hangs });
+    return wardrobe[worn].fit(being.body(), { hands: { L: Math.max(hands.L.held, hangs), R: Math.max(hands.R.held, hangs) }, feet: 1 - hangs, pinching: hands });
   };
   const shiftOf = (being: Wearer, joint: 'neck' | 'pelvis', share: number): Vec3 => scale(sub(fitted(being)[joint], being.body()[joint]), share);
   return {
@@ -66,7 +67,7 @@ export function createWornBody(): WornBody {
       hangs += (wanted - hangs) * (1 - Math.exp(-WORN_BODY.handsTakeOver * seconds));
     },
     fitted,
-    bones: (body, being, hands) => wardrobe[worn].skinning.boneDualQuaternions(body, being.headTurn(), being.chestSwell(), hands),
+    bones: (body, being, hands) => wardrobe[worn].skinning.boneDualQuaternions(body, being.headTurn(), being.chestSwell(), hands && wardrobe[worn].fitHands(hands)),
     eyesOver: (feet) => add(feet, scale(normalize(feet), -wardrobe[worn].eyesLower)),
     onItsBack: (staff, being) => {
       const { stage, carried } = being.gliding;

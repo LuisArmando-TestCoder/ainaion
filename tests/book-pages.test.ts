@@ -6,7 +6,7 @@ import { floatingBook } from '../src/engine/gpu/floating-book-drawer.ts';
 import { TEXT_LIES } from '../src/engine/gpu/shaders/book-shape.wgsl.ts';
 import { createFloatingBook } from '../src/engine/life/index.ts';
 import { BOOK_VERTEX_FLOATS, bookBody, PAGE_VERTEX_FLOATS, pageText } from '../src/engine/mesh/cave/book-mesh.ts';
-import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, CHAPTER_SIGNS, heldPages, heldSheets, KNITTED, packedChapters, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
+import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, CHAPTER_SIGNS, heldPages, heldSheets, KNITTED, packedChapters, PAPER_FLOATS, PAPER_NUMBERS, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
 
 type Point = readonly [number, number];
 const EDGES: readonly EdgeWay[] = ['trails', 'leads'];
@@ -78,7 +78,9 @@ test('leaves are painted from the lowest to the highest on either side', () => {
 
 test('the picture is told of every bend, and a place on a page lies on it', () => {
   const book = { turn: [0, 0, 0, 1], at: [0, 0, 0], scale: 1, open: 1, sheet: 0, leaves: [{ flown: 0.4, edge: 'leads' }], shown: 1, shaded: 0, chapters: ['i'], isBound: true, translated: 1 } as const;
-  assert.equal(bookNumbers(book).length, BOOK_NUMBERS);
+  const paper = new Float32Array(PAPER_FLOATS);
+  assert.equal(bookNumbers({ ...book, paper }).length, BOOK_NUMBERS);
+  assert.equal(bookNumbers(book).length, BOOK_NUMBERS - PAPER_NUMBERS, 'a book whose pages lie hands over no paper');
   const curve = leavesBent(book.leaves, 1)[0]!;
   for (const share of [0.03, 0.4, 0.97]) {
     const { out, high } = pagePoint(curve, share);

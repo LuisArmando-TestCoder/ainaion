@@ -1,9 +1,10 @@
-/** @central Lays the movement of the being onto the body it wears. The world, its physics and every motion know one skeleton, the one of figure-rig.ts. Another body turns each of its bones exactly as that skeleton does, with its own lengths, and then keeps what the skeleton touches: its soles stand where the skeleton's soles stand, a hand that holds something holds it at the same place, and where a limb would be too short the whole body comes nearer. Whatever is taught to the skeleton is therefore taught to every body. */
-import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+/** @central Lays the movement of the being onto the body it wears. The world, its physics and every motion know one skeleton, the one of figure-rig.ts. Another body turns each of its bones exactly as that skeleton does, with its own lengths, and then keeps what the skeleton touches: its soles stand where the skeleton's soles stand, a hand that holds something holds it at the same place, two fingers that pinch something meet at the same point, each body with the fingers it has, and where a limb would be too short the whole body comes nearer. Whatever is taught to the skeleton is therefore taught to every body. */
+import { add, distanceBetween, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { buildOf, LIMB, SIDES, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { BODIES, type Physique } from './bodies.ts';
+import { handSpace, PINCHING, pinchOf } from './book-grip.ts';
 import { frameOf, toLocal, toWorld, type FrameName } from './frames.ts';
-import { turnedBy } from './hands.ts';
+import { type HandPose, type HandsPose, exchangedShape, turnedBy } from './hands.ts';
 import { turnOf } from './skinning.ts';
 import { bentToward, solveTwoBone } from './two-bone.ts';
 
@@ -18,6 +19,7 @@ export const FITTING = {
 export interface Touching {
   readonly hands: Readonly<Record<Side, number>>;
   readonly feet: number;
+  readonly pinching?: Readonly<Record<Side, Pick<HandPose, 'palm' | 'pinches'>>>;
 }
 
 export type Fitting = (pose: BodyPose, touching: Touching) => BodyPose;
@@ -45,7 +47,16 @@ function nearer(reaches: readonly Reach[]): Vec3 {
   return moved;
 }
 
-export function createFitting({ rest }: Pick<Physique, 'rest'>): Fitting {
+export type HandsFitting = (hands: HandsPose) => HandsPose;
+
+export function createHandsFitting(body: Physique): HandsFitting {
+  if (body === BODIES.male) return (hands) => hands;
+  const ownFingers = (hand: HandPose): HandPose => (hand.pinches ? { ...hand, shape: exchangedShape(hand.shape, PINCHING().shape, pinchOf(body).shape, hand.pinches) } : hand);
+  return ({ L, R }) => ({ L: ownFingers(L), R: ownFingers(R) });
+}
+
+export function createFitting(body: Physique): Fitting {
+  const { rest } = body;
   const skeleton = BODIES.male.rest;
   if (rest === skeleton) return (pose) => pose;
   const between = (from: Joint, to: Joint): Vec3 => sub(rest[to], rest[from]);
@@ -74,7 +85,10 @@ export function createFitting({ rest }: Pick<Physique, 'rest'>): Fitting {
       const [knee, elbow] = [next(`hip${side}`, `knee${side}`, hip), next(`shoulder${side}`, `elbow${side}`, shoulder)];
       const [ankle, wrist] = [next(`knee${side}`, `ankle${side}`, knee), next(`elbow${side}`, `wrist${side}`, elbow)];
       const stands = add(soleOf(side), turned(`toe${side}`, [-sideSign(side) * closer, rest.ankleR[1], 0]));
-      const holds = add(pose[`wrist${side}`], scale(normalize(sub(pose[`hand${side}`], pose[`wrist${side}`])), palmsNearer));
+      const [wristThere, fingers] = [pose[`wrist${side}`], normalize(sub(pose[`hand${side}`], pose[`wrist${side}`]))];
+      const pinching = touching.pinching?.[side];
+      const grasps = add(wristThere, scale(fingers, palmsNearer));
+      const holds = pinching?.pinches ? mix(grasps, handSpace({ wrist: wristThere, fingers, palm: pinching.palm }, side).toWorld(sub(PINCHING().at, pinchOf(body).at)), pinching.pinches) : grasps;
       return { side, hip, knee, ankle, stands, shoulder, elbow, wrist, holds };
     });
     const moved = nearer([

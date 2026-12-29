@@ -2,6 +2,7 @@
 import { KNITTED, LATIN, signOf } from '../../world/script/lettering.ts';
 import { BOOK, type PageSign } from '../../world/cave/cave-book.ts';
 import { knotAt, PAGE_BEND, PAGE_KNOTS } from '../../world/cave/page-bend.ts';
+import { PAPER_NET } from '../../world/cave/page-net.ts';
 import { signFrame, signPlace } from '../script/sign-atlas.ts';
 
 export const BOOK_PARTS = ['cover', 'spine', 'block', 'leaf'] as const;
@@ -48,7 +49,7 @@ function pageBlock(half: number): number[] {
 
 export function bookBody(): { readonly vertices: Float32Array<ArrayBuffer>; readonly still: number; readonly leaf: number } {
   const still = [...HALVES.flatMap((half) => [...boxed('cover', half), ...pageBlock(half)]), ...boxed('spine', 1)];
-  const leaf = sheet('leaf', 1, 'toReader', along, 1, (s, v) => [knotAt(s * along), v, 1]);
+  const leaf = sheet('leaf', 1, 'toReader', along, PAPER_NET.rows, (s, v) => [knotAt(s * along), v, 1]);
   return { vertices: new Float32Array([...still, ...leaf]), still: still.length / BOOK_VERTEX_FLOATS, leaf: leaf.length / BOOK_VERTEX_FLOATS };
 }
 
@@ -65,13 +66,22 @@ export function cutAtKnots(from: number, to: number, isBack: boolean): readonly 
   return cuts.slice(1).map((cut, index) => [cuts[index]!, cut] as const);
 }
 
+export function cutAtRows(from: number, to: number): readonly (readonly [number, number])[] {
+  const { rows } = PAPER_NET;
+  if (to - from <= 1 / rows) return [[from, to]];
+  const cuts = [from, ...Array.from({ length: rows + 1 }, (_, row) => row / rows).filter((row) => row > from && row < to), to];
+  return cuts.slice(1).map((cut, index) => [cuts[index]!, cut] as const);
+}
+
 function signCorners({ sign, x, y, size: letter }: PageSign, isBack: boolean): number[] {
   const { left, right, top, bottom } = signPlace(sign);
   const frame = signFrame(sign);
   const from = (x - frame.aside * letter) / BOOK.page.wide;
   const wide = (frame.wide * letter) / BOOK.page.wide;
-  const corner = (on: number, up: number): readonly number[] => [on, (y + (up ? frame.top : frame.bottom) * letter) / BOOK.page.tall, left + ((right - left) * (on - from)) / wide, up ? top : bottom];
-  return cutAtKnots(from, from + wide, isBack).flatMap(([a, b]) => [...corner(a, 0), ...corner(b, 0), ...corner(b, 1), ...corner(a, 0), ...corner(b, 1), ...corner(a, 1)]);
+  const [foot, head] = [(y + frame.bottom * letter) / BOOK.page.tall, (y + frame.top * letter) / BOOK.page.tall];
+  const corner = (on: number, up: number): readonly number[] => [on, up, left + ((right - left) * (on - from)) / wide, bottom + ((top - bottom) * (up - foot)) / (head - foot)];
+  const rows = cutAtRows(foot, head);
+  return cutAtKnots(from, from + wide, isBack).flatMap(([a, b]) => rows.flatMap(([low, high]) => [...corner(a, low), ...corner(b, low), ...corner(b, high), ...corner(a, low), ...corner(b, high), ...corner(a, high)]));
 }
 
 export function pageText(pages: readonly (readonly PageSign[])[]): { readonly vertices: Float32Array<ArrayBuffer>; readonly runs: readonly PageRun[] } {

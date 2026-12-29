@@ -200,6 +200,7 @@ export * from './script/dome-text.ts';
 export * from './script/typeset.ts';
 export * from './cave/cave-book.ts';
 export * from './cave/page-bend.ts';
+export * from './cave/page-net.ts';
 export * from './cave/shown-book.ts';
 export * from './script/book-text.ts';
 export * from './script/diary-text.ts';

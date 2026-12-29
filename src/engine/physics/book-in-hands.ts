@@ -18,7 +18,7 @@ export const IN_HANDS = {
   reading: { high: -0.06, ahead: 0.37, tilt: 52 * DEGREE },
   hip: { at: [-0.2, -0.04, 0.02], leans: 12 * DEGREE },
   supports: { up: 0.3 },
-  pinches: { share: 0.96, up: 0.65, points: 90 * DEGREE, rolls: [42 * DEGREE, 70 * DEGREE], yields: 9 * DEGREE },
+  pinches: { share: 0.96, up: 0.65, points: 52 * DEGREE, rolls: [42 * DEGREE, 70 * DEGREE], yields: 9 * DEGREE },
 } as const;
 
 export const CARRYING_SIDE: Side = 'L';

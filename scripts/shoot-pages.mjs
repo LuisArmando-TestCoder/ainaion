@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, normalize, scale } from '../src/engine/math/vec3.ts';
 
-const [folder = 'dist/pages', chosen = 'grass,grass-behind,grass-flies,unfolded,in-hand,temple,temple-behind,signs,turning,words,leafed', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
+const [folder = 'dist/pages', chosen = 'grass,grass-behind,grass-flies,unfolded,in-hand,temple,temple-behind,signs,turning,words,leafed,lifted,carried,over,falling,back', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -26,8 +26,9 @@ const press = async (key, seconds) => {
 };
 const expect = (isSo, what) => isSo || failures.push(what);
 const help = () => page.evaluate(() => document.getElementById('book').dataset.help);
+const names = new Set(chosen.split(','));
 const shoot = async (name, eye, target) => {
-  if (!chosen.split(',').includes(name)) return;
+  if (!names.has(name)) return;
   await page.evaluate((from, to) => window.ainaion.watchFrom(from, to), eye ?? null, target ?? [0, 0, 0]);
   const image = await page.evaluate(async (shot) => {
     for (let frame = 0; frame < shot.frames; frame++) await window.ainaion.capture(shot.width, shot.height);
@@ -98,6 +99,31 @@ const { sheet } = (await state()).book;
 await press('ArrowRight', 2);
 expect((await state()).book.sheet === sheet + 1, 'the book could not be leafed through');
 await shoot('leafed');
+
+const TURN_SECONDS = 1.7;
+const besideBook = async () => {
+  const { position } = await state();
+  const top = normalize(position);
+  const book = add(position, add(scale(top, 1.12), scale(inward, 0.38)));
+  return [0.5, -0.5].map((aside) => [add(book, add(scale(across, aside), add(scale(top, 0.2), scale(inward, -0.3)))), book]);
+};
+const turnedThrough = async (key, stops) => {
+  await page.keyboard.press(key);
+  let spent = 0;
+  for (const [name, share] of stops) {
+    await pass((share - spent) * TURN_SECONDS);
+    spent = share;
+    await shoot(name, null);
+    const sides = await besideBook();
+    for (const [index, [eye, target]] of sides.entries()) if (names.has(name)) {
+      names.add(`${name}-${index}`);
+      await shoot(`${name}-${index}`, eye, target);
+    }
+  }
+  await pass(TURN_SECONDS);
+};
+await turnedThrough('ArrowRight', [['lifted', 0.34], ['carried', 0.5], ['over', 0.64], ['falling', 0.8]]);
+await turnedThrough('ArrowLeft', [['back', 0.5]]);
 if ((await page.evaluate(() => document.body.dataset.state)) === 'failed') failures.push(await page.evaluate(() => document.getElementById('notice').textContent));
 failures.forEach((failure) => console.log(`[failed] ${failure}`));
 browser.process().kill();

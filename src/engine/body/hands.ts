@@ -1,4 +1,4 @@
-/** @central How the hands are held. A hand has a shape, how far each finger is folded at each of its three joints and how the thumb lies across the palm, and a palm that may be asked to face a way, which rolls the hand at the wrist and turns the forearm with it as the two forearm bones do. A held hand is drawn exactly where the body's joints put it, whatever the collarbone does to the arm above it. The joints themselves know nothing of this: they say where a hand is, and this says what it does there. */
+/** @central How the hands are held. A hand has a shape, how far each finger is folded at each of its three joints and how the thumb lies across the palm, and a palm that may be asked to face a way, which rolls the hand at the wrist and turns the forearm with it as the two forearm bones do. A held hand is drawn exactly where the body's joints put it, whatever the collarbone does to the arm above it. `pinches` says how far it has closed on something thin, which every body does with its own fingers. The joints themselves know nothing of this: they say where a hand is, and this says what it does there. */
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Side } from './anatomy.ts';
 import { FIGURE_REST } from './figure-rig.ts';
@@ -11,6 +11,7 @@ export interface HandPose {
   readonly shape: HandShape;
   readonly palm: Vec3;
   readonly held: number;
+  readonly pinches?: number;
 }
 
 export type HandsPose = Readonly<Record<Side, HandPose>>;
@@ -94,11 +95,18 @@ export function blendedShape(from: HandShape, to: HandShape, share: number): Han
   return { ...Object.fromEntries(folds), across: between(from.across, to.across) } as HandShape;
 }
 
+export function exchangedShape(shape: HandShape, from: HandShape, to: HandShape, share: number): HandShape {
+  const moved = (at: number, before: number, after: number): number => at + (after - before) * share;
+  const folds = FINGERS.map((finger) => [finger, PHALANGES.map((k) => moved(shape[finger][k]!, from[finger][k]!, to[finger][k]!))]);
+  return { ...Object.fromEntries(folds), across: moved(shape.across, from.across, to.across) } as HandShape;
+}
+
 export function blendedHand(from: HandPose, to: HandPose, share: number): HandPose {
   if (share <= 0) return from;
   if (share >= 1) return to;
   const facing = from.held <= 0 ? to.palm : to.held <= 0 ? from.palm : mix(from.palm, to.palm, share);
-  return { shape: blendedShape(from.shape, to.shape, share), palm: normalize(facing), held: from.held + (to.held - from.held) * share };
+  const [before, after] = [from.pinches ?? 0, to.pinches ?? 0];
+  return { shape: blendedShape(from.shape, to.shape, share), palm: normalize(facing), held: from.held + (to.held - from.held) * share, pinches: before + (after - before) * share };
 }
 
 export function blendedHands(from: HandsPose, to: HandsPose, share: number): HandsPose {

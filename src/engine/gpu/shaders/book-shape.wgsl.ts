@@ -2,6 +2,7 @@
 import { BOOK_FACES, BOOK_PARTS, type BookFace, type BookPart } from '../../mesh/cave/book-mesh.ts';
 import { BOOK } from '../../world/cave/cave-book.ts';
 import { PAGE_BEND } from '../../world/cave/page-bend.ts';
+import { NET_FLOATS, PAPER_NET } from '../../world/cave/page-net.ts';
 import { MOST_LEAVES } from '../../world/cave/shown-book.ts';
 import { f } from './wgsl-values.ts';
 
@@ -17,7 +18,7 @@ const face = faceWgsl;
 const POINTS = PAGE_BEND.knots + 1;
 
 export const BOOK_SHAPE_WGSL = `
-struct Book { turn: vec4f, at: vec4f, state: vec4f, writing: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}> }
+struct Book { turn: vec4f, at: vec4f, state: vec4f, writing: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}>, net: array<vec4f, ${(POINTS * (PAPER_NET.rows + 1) * NET_FLOATS) / 4}> }
 @group(1) @binding(0) var signs: texture_2d<f32>;
 @group(1) @binding(1) var signSampler: sampler;
 @group(1) @binding(2) var<uniform> book: Book;
@@ -34,13 +35,45 @@ fn knotShare(knot: u32) -> f32 {
   return pow(max(f32(knot) / ${f(PAGE_BEND.knots)}, 0.0), ${f(PAGE_BEND.crowdsTheSpine)});
 }
 
+fn knotUnder(share: f32) -> u32 {
+  return min(u32(${f(PAGE_BEND.knots)} * pow(clamp(share, 0.0, 1.0), ${f(1 / PAGE_BEND.crowdsTheSpine)}) + 0.001), ${PAGE_BEND.knots - 1}u);
+}
+
 fn onCurve(curve: u32, share: f32) -> Bent {
-  let knot = min(u32(${f(PAGE_BEND.knots)} * pow(clamp(share, 0.0, 1.0), ${f(1 / PAGE_BEND.crowdsTheSpine)}) + 0.001), ${PAGE_BEND.knots - 1}u);
+  let knot = knotUnder(share);
   let start = knotShare(knot);
   let along = (share - start) / (knotShare(knot + 1u) - start);
   let first = curve * ${POINTS}u + knot;
   let point = mix(book.curves[first], book.curves[first + 1u], along);
   return Bent(point.xy, normalize(point.zw));
+}
+
+struct Papered { at: vec3f, front: vec3f }
+
+fn netPoint(knot: u32, row: u32) -> Papered {
+  let first = 2u * (row * ${POINTS}u + knot);
+  return Papered(book.net[first].xyz, book.net[first + 1u].xyz);
+}
+
+fn leaned(corner: Papered, along: Papered, far: Papered, x: f32, y: f32) -> Papered {
+  return Papered(corner.at * (1.0 - x) + along.at * (x - y) + far.at * y, corner.front * (1.0 - x) + along.front * (x - y) + far.front * y);
+}
+
+fn onPaper(share: f32, up: f32) -> Papered {
+  let knot = knotUnder(share);
+  let start = knotShare(knot);
+  let x = clamp((share - start) / (knotShare(knot + 1u) - start), 0.0, 1.0);
+  let high = clamp(up, 0.0, 1.0) * ${f(PAPER_NET.rows)};
+  let row = min(u32(high + 0.001), ${PAPER_NET.rows - 1}u);
+  let y = clamp(high - f32(row), 0.0, 1.0);
+  let corner = netPoint(knot, row);
+  let far = netPoint(knot + 1u, row + 1u);
+  if (x >= y) { return leaned(corner, netPoint(knot + 1u, row), far, x, y); }
+  return leaned(corner, netPoint(knot, row + 1u), far, y, x);
+}
+
+fn isPapered() -> bool {
+  return book.writing.z > 0.5;
 }
 
 fn inBlock(share: f32, deep: f32) -> Bent {
@@ -91,7 +124,13 @@ fn bookCorner(place: vec3f, kind: vec3f, index: u32) -> BookOut {
   if (kind.z == ${face('inward')}) { normal = -across; }
   if (kind.z == ${face('up')}) { normal = vec3f(0.0, 1.0, 0.0); }
   if (kind.z == ${face('down')}) { normal = vec3f(0.0, -1.0, 0.0); }
-  let local = placed(vec3f(bent.at.x * half, height, bent.at.y));
+  var at = vec3f(bent.at.x * half, height, bent.at.y);
+  if (kind.x == ${part('leaf')} && isPapered()) {
+    let paper = onPaper(place.x, place.y);
+    at = paper.at;
+    normal = normalize(paper.front);
+  }
+  let local = placed(at);
   let world = stageWorld(local);
   let isPaper = kind.x == ${part('leaf')} || (kind.x == ${part('block')} && kind.z == ${face('toReader')});
   let clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(world, 1.0), isPaper || book.writing.x > 0.5);
@@ -116,12 +155,13 @@ fn textCorner(on: vec2f, place: vec2f, written: u32) -> TextOut {
   let isBack = sheet == 1u || sheet >= ${2 + MOST_LEAVES}u;
   let share = select(on.x, 1.0 - on.x, isBack);
   let bent = onCurve(select(${BOOK_CURVES.top}u, ${BOOK_CURVES.leaves}u + (sheet - 2u) % ${MOST_LEAVES}u, isLeaf), share);
-  let toReader = vec2f(-bent.tangent.y, bent.tangent.x) * select(1.0, -1.0, isLeaf && isBack);
   let half = select(1.0, -1.0, isBack && !isLeaf);
-  let at = bent.at + toReader * ${f(TEXT_LIES.above)};
-  let local = placed(vec3f(at.x * half, (on.y - 0.5) * TALL, at.y));
+  var paper = Papered(vec3f(bent.at.x * half, (on.y - 0.5) * TALL, bent.at.y), vec3f(-bent.tangent.y * half, 0.0, bent.tangent.x));
+  if (isLeaf && isPapered()) { paper = onPaper(share, on.y); }
+  let toReader = normalize(paper.front) * select(1.0, -1.0, isLeaf && isBack);
+  let local = placed(paper.at + toReader * ${f(TEXT_LIES.above)});
   let world = stageWorld(local);
-  let facing = dot(spun(vec3f(toReader.x * half, 0.0, toReader.y)), normalize(stageEye() - local));
+  let facing = dot(spun(toReader), normalize(stageEye() - local));
   return TextOut(frame.viewProjection * vec4f(world, 1.0), place, strength, world, facing, 4.0 * turned * (1.0 - turned) * ${f(TRANSLATING.glows)});
 }
 `;
