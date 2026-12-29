@@ -2,11 +2,9 @@
 import { distanceBetween, normalize, sub, type Vec3 } from '../../math/vec3.ts';
 import { middleOf } from '../burrow/index.ts';
 import type { RootSpace } from '../roots/root-space.ts';
-import { HOTEL_FURNITURE } from './hotel-furniture.ts';
-import { HOTEL_RECIPE, type HotelSpot } from './hotel-measures.ts';
-import { cellNamed, HOTEL_WINDOWS } from './hotel-plan.ts';
-import { hotelFrame, worldOfHotel } from './hotel-site.ts';
+import type { HotelSpot } from './hotel-measures.ts';
 import { TELESCOPE } from './hotel-wonders.ts';
+import { HOTELS, worldOfHotel } from './hotels.ts';
 
 export const TELESCOPE_SITE = { before: 0.85, eyeUp: 0.2, eyeBehind: 0.5, lensOut: 1.6, lensUp: 0.55 } as const;
 
@@ -19,18 +17,18 @@ export interface TelescopeSite {
 
 export function telescopeOfHotel(space: Pick<RootSpace, 'worldOf' | 'across' | 'inward'>): TelescopeSite | undefined {
   const { before, eyeUp, eyeBehind, lensOut, lensUp } = TELESCOPE_SITE;
-  const [found] = [...HOTEL_FURNITURE].flatMap(([room, { stands }]) => stands.filter(({ name }) => name === TELESCOPE).map((stand) => ({ room, stand })));
+  const [found] = HOTELS.flatMap((hotel) => [...hotel.furniture].flatMap(([room, { stands }]) => stands.filter(({ name }) => name === TELESCOPE).map((stand) => ({ hotel, room, stand }))));
   if (!found) return undefined;
-  const { room, stand } = found;
+  const { hotel, room, stand } = found;
   const [ahead, aside] = [middleOf(stand, 0), middleOf(stand, 2)];
-  const [window] = HOTEL_WINDOWS.filter(({ cell }) => cell === room).sort((one, other) => Math.abs(one.at[2] - aside) - Math.abs(other.at[2] - aside));
+  const [window] = hotel.windows.filter(({ cell }) => cell === room).sort((one, other) => Math.abs(one.at[2] - aside) - Math.abs(other.at[2] - aside));
   if (!window) return undefined;
-  const frame = hotelFrame(space);
+  const frame = hotel.frameIn(space);
   const place = (spot: HotelSpot): Vec3 => worldOfHotel(frame, spot);
   const inward = Math.sign(ahead - window.at[0]);
   const eyepiece = place([ahead + inward * eyeBehind, stand.low[1] + eyeUp, aside]);
-  const outside = place([window.at[0] - inward * lensOut, window.at[1] + HOTEL_RECIPE.window.tall * lensUp, window.at[2]]);
-  return { foot: place([ahead + inward * before, cellNamed(room).low[1], aside]), eyepiece, looks: normalize(sub(place([ahead - inward, stand.low[1] + eyeUp, aside]), place([ahead, stand.low[1] + eyeUp, aside]))), lens: outside };
+  const outside = place([window.at[0] - inward * lensOut, window.at[1] + hotel.recipe.window.tall * lensUp, window.at[2]]);
+  return { foot: place([ahead + inward * before, hotel.cellNamed(room).low[1], aside]), eyepiece, looks: normalize(sub(place([ahead - inward, stand.low[1] + eyeUp, aside]), place([ahead, stand.low[1] + eyeUp, aside]))), lens: outside };
 }
 
 export const isAtTelescope = ({ foot }: TelescopeSite, feet: Vec3, reach: number): boolean => distanceBetween(foot, feet) < reach;

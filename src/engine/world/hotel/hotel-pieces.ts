@@ -242,10 +242,11 @@ export const frame = (place: Placed, ahead: Reach, up: Reach, wall: number, pain
 
 export const carpetOf = (place: Placed, ahead: Reach, aside: Reach): Solid => place(ahead, [0, 0.012], aside, 'rug', 'soft');
 
-export const vase = (at: HotelSpot, tall: number, paint: HotelPaint): Furnished => standing('vase', {
-  turned: [{ at, paint, outline: [[0.1, 0], [0.13, 0.04], [0.24, tall * 0.4], [0.2, tall * 0.65], [0.08, tall * 0.85], [0.13, tall]] }],
-  bodies: [bodyAround(at, 0.17, tall)],
-});
+export function vase(at: HotelSpot, tall: number, paint: HotelPaint): Furnished {
+  const wide = Math.min(1, 0.35 + tall);
+  const outline: Turned['outline'] = [[0.1, 0], [0.13, 0.04], [0.24, tall * 0.4], [0.2, tall * 0.65], [0.08, tall * 0.85], [0.13, tall]];
+  return standing('vase', { turned: [{ at, paint, outline: outline.map(([radius, up]) => [radius * wide, up]) }], bodies: [bodyAround(at, 0.17 * wide, tall)] });
+}
 
 export function chandelier([ahead, up, aside]: HotelSpot, wide: number, cord: number, power: number): Furnished {
   const { candles, bar } = HOTEL_PIECES.chandelier;

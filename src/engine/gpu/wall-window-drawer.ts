@@ -1,4 +1,4 @@
-/** @central Draws the windows of the villages in the walls of the rift: their stone and the rooms behind them with the solid things, a village at a time and only those in sight, and, once the haze lies over the picture, the light that comes out of them. */
+/** @central Draws the windows of the villages in the walls of the rift and of the hotels: their stone and the rooms behind them with the solid things, a village at a time and only those in sight, and, once the haze lies over the picture, the light that comes out of them. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import { WALL_WINDOW_FLOATS } from '../mesh/roots/wall-windows.ts';
@@ -61,7 +61,7 @@ export function createWallWindowPipelines(device: GPUDevice, layout: GPUBindGrou
   };
 }
 
-export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: ReturnType<typeof createWallWindowPipelines>, space: RootSpace, inWalls: Float32Array<ArrayBuffer>, ofHotel: Float32Array<ArrayBuffer>): WallWindowDrawer {
+export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: ReturnType<typeof createWallWindowPipelines>, space: RootSpace, inWalls: Float32Array<ArrayBuffer>, ofHotels: readonly Float32Array<ArrayBuffer>[]): WallWindowDrawer {
   const filled = (data: Float32Array<ArrayBuffer>): GPUBuffer => {
     const buffer = device.createBuffer({ label: 'wall windows', size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
@@ -69,12 +69,9 @@ export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: Retu
   };
   const shape = windowFrame();
   const corners = shape.length / WINDOW_FRAME.floats;
-  const rows = new Float32Array(inWalls.length + ofHotel.length);
-  rows.set(inWalls);
-  rows.set(ofHotel, inWalls.length);
+  const rows = Float32Array.from([inWalls, ...ofHotels].flatMap((part) => [...part]));
   const [laid, body] = [filled(rows), filled(shape)];
-  const before = inWalls.length / WALL_WINDOW_FLOATS;
-  const villages = [...villagesOf(inWalls), villageOf(ofHotel, before)];
+  const villages = ofHotels.reduce<readonly Village[]>((before, own) => [...before, villageOf(own, before.reduce((sum, { count }) => sum + count, 0))], villagesOf(inWalls));
   const inSight = (eye: Spot, planes: readonly Plane[], reach: number): readonly Village[] => villages.filter(({ centre, radius }) => distanceBetween(centre, eye) - radius < WALL_WINDOWS.seen && sphereTouches(planes, space.worldOf(centre), radius + reach));
   return {
     draw: (pass, eye, planes) => {

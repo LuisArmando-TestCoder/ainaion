@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planRoots, RIFT, type Root, ROOTS, type Spot } from '../src/engine/world/index.ts';
 import { intoWall } from '../src/engine/world/roots/gorge.ts';
+import { HOTEL_NAMES } from '../src/engine/world/hotel/hotel-measures.ts';
 import { metresToHotel } from '../src/engine/world/hotel/hotel-mouth.ts';
 import { gyroidLattice, LIMB_SHARE } from '../src/engine/world/nets/gyroid.ts';
 import { walkedOn } from '../src/engine/world/nets/thread.ts';
-import { HOTEL_DOOR, HOTEL_PATH, LABYRINTH, RIFT_CLEAR } from '../src/engine/world/roots/rift-nets.ts';
+import { doorOf, HOTEL_PATH, HOTEL_WAYS, LABYRINTH, RIFT_CLEAR } from '../src/engine/world/roots/rift-nets.ts';
 import { CROSSES_ITSELF_FROM, windingWay } from '../src/engine/world/roots/winding-way.ts';
 import { floorUnder } from '../src/engine/world/roots/root-plan.ts';
 
-const { roots, way, climb, descent, pass } = planRoots();
+const { roots, toHotels, way, climb, descent, pass } = planRoots();
 const limbs = roots.filter(({ kind }) => kind === 'limb');
 const walked = roots.filter(({ kind }) => kind === 'way' || kind === 'strand');
 const apart = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -59,16 +60,19 @@ test('no limb crosses a way, or stands before the caves', () => {
   }
 });
 
-test('a root path leads from the way up to the door of the hotel, gently and with nothing in the way', () => {
-  const path = roots.find(({ kind }) => kind === 'strand')!;
-  assert.ok(climb.points.some(({ at }) => apart(at, path.points[0]!.at) < ROOTS.terrace.rise));
-  assert.ok(apart(path.points.at(-1)!.at, HOTEL_DOOR.sill) < ROOTS.terrace.rise);
-  for (const [index, { at }] of path.points.slice(1).entries()) {
-    const before = path.points[index]!.at;
-    const steep = Math.abs(at[1] - before[1]) / Math.hypot(at[0] - before[0], at[2] - before[2]);
-    assert.ok(steep < HOTEL_PATH.steepest + 0.02, `${steep.toFixed(2)} steep at ${at.map(Math.round).join()}`);
-  }
-  for (const { points } of limbs) for (const { at } of points) assert.ok(metresToHotel(at) >= RIFT_CLEAR.hotel.limbs, `a limb before the hotel at ${at.map(Math.round).join()}`);
+test('a root path leads from a way to the door of every hotel, gently and with nothing in the way', () => {
+  toHotels.forEach(({ points }, nth) => {
+    const hotel = HOTEL_NAMES[nth]!;
+    const leaves = { way, climb }[HOTEL_WAYS[hotel].leaves];
+    assert.ok(leaves.points.some(({ at }) => apart(at, points[0]!.at) < ROOTS.terrace.rise));
+    assert.ok(apart(points.at(-1)!.at, doorOf(hotel).sill) < ROOTS.terrace.rise);
+    for (const [index, { at }] of points.slice(1).entries()) {
+      const before = points[index]!.at;
+      const steep = Math.abs(at[1] - before[1]) / Math.hypot(at[0] - before[0], at[2] - before[2]);
+      assert.ok(steep < HOTEL_PATH.steepest + 0.02, `${steep.toFixed(2)} steep at ${at.map(Math.round).join()}`);
+    }
+  });
+  for (const { points } of limbs) for (const { at } of points) assert.ok(metresToHotel(at) >= RIFT_CLEAR.hotel.limbs, `a limb before a hotel at ${at.map(Math.round).join()}`);
 });
 
 test('wherever one walks down, limbs arch overhead and stand on every side as far as the haze lets one see', () => {

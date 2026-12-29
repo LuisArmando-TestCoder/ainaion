@@ -13,12 +13,12 @@ import { createHotelDrawer, createHotelPipeline, hotelWindowRows } from '../src/
 import { createWallWindowDrawer, createWallWindowPipelines } from '../src/engine/gpu/wall-window-drawer.ts';
 import { aheadPlane, sidePlanes } from '../src/engine/math/frustum.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
-import { add, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { surfaceNet } from '../src/engine/mesh/cave/surface-net.ts';
 import { cutWindows, WALL_WINDOW_FLOATS } from '../src/engine/mesh/roots/wall-windows.ts';
 import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
-import { HOTEL, HOTEL_WINDOWS, hotelFrame, type HotelSpot, riftSpotOf } from '../src/engine/world/hotel/index.ts';
+import { type Hotel, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { villagePlaces } from '../src/engine/world/roots/wall-villages.ts';
 
 const STAGE = { voxel: 1.75, cells: [40, 28, 60], seconds: 12, near: 0.05, exposure: 0.42, sunWay: [0.3, 0.6, 0.5] } as const;
@@ -79,10 +79,10 @@ export interface Shot {
   readonly spread: number;
 }
 
-const HOTEL_WALL = { side: -1, y: HOTEL.sill[1] + 6, z: HOTEL.sill[2] + 2 } as const;
+const LIES_IN = 170;
 
-function holdHotelWindows({ from, to }: { readonly from: Vec3; readonly to: Vec3 }): void {
-  const outside = HOTEL_WINDOWS.filter(({ at }) => riftSpotOf(at).some((metres, axis) => metres < from[axis]! + STAGE.voxel || metres > to[axis]! - STAGE.voxel));
+function holdWindows({ windows, inRift }: Hotel, { from, to }: { readonly from: Vec3; readonly to: Vec3 }): void {
+  const outside = windows.filter(({ at }) => inRift(at).some((metres, axis) => metres < from[axis]! + STAGE.voxel || metres > to[axis]! - STAGE.voxel));
   if (outside.length > 0) throw new Error(`the stage ends before the windows of ${outside.map(({ cell }) => cell).join(', ')}`);
 }
 
@@ -90,16 +90,19 @@ interface WallPlace {
   readonly side: number;
   readonly y: number;
   readonly z: number;
+  readonly hotel?: Hotel;
 }
 
+const wallWith = (hotel: Hotel): WallPlace => ({ side: hotel.site.side, y: hotel.site.sill[1] + 6, z: hotel.site.sill[2] + 2, hotel });
+
 function wallOf(place: WallPlace) {
-  const { side, y, z } = place;
+  const { side, y, z, hotel } = place;
   const { stone } = shapeRoots();
   const { voxel, cells: [across, tall, away] } = STAGE;
-  const from = [side < 0 ? -170 : 100, y - (tall * voxel) / 2, z - (away * voxel) / 2] as const;
+  const from = [side < 0 ? -LIES_IN : LIES_IN - across * voxel, y - (tall * voxel) / 2, z - (away * voxel) / 2] as const;
   const values = new Float32Array(across * tall * away);
   for (let k = 0; k < away; k++) for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) values[i + (j + k * tall) * across] = stone(from[0] + i * voxel, from[1] + j * voxel, from[2] + k * voxel);
-  if (place === HOTEL_WALL) holdHotelWindows({ from, to: [from[0] + across * voxel, from[1] + tall * voxel, from[2] + away * voxel] });
+  if (hotel) holdWindows(hotel, { from, to: [from[0] + across * voxel, from[1] + tall * voxel, from[2] + away * voxel] });
   const net = surfaceNet({ across, tall, away, values });
   return { ...net, corners: net.corners.map((cell, at) => from[at % 3]! + cell * voxel) };
 }
@@ -157,16 +160,15 @@ async function openStage() {
     Object.entries(values).forEach(([name, value]) => data.set(value, struct.offsets[name]));
     device.queue.writeBuffer(buffer, 0, data);
   };
-  const raise = (place: Parameters<typeof wallOf>[0]) => {
+  const raise = (place: WallPlace) => {
     const skin = wallOf(place);
     const rows = cutWindows(skin);
-    const drawer = createWallWindowDrawer(device, pipelines, space, rows, hotelWindowRows(space));
+    const drawer = createWallWindowDrawer(device, pipelines, space, rows, HOTELS.map((each) => hotelWindowRows(each, space)));
     const hotel = createHotelDrawer(device, hotelPipeline, space, Infinity);
     const [corners, normals, triangles] = [filled(skin.corners, GPUBufferUsage.VERTEX), filled(skin.normals, GPUBufferUsage.VERTEX), filled(skin.triangles, GPUBufferUsage.INDEX)];
     const inHotel = ({ eye, toward, spread }: HotelShot): Looking => {
-      const { foot, up, ahead, aside } = hotelFrame(space);
-      const placed = ([x, y, z]: HotelSpot): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
-      return { world: placed(eye), at: placed(toward), spread };
+      const frame = place.hotel!.frameIn(space);
+      return { world: worldOfHotel(frame, eye), at: worldOfHotel(frame, toward), spread };
     };
     const beforeWindow = ({ window: which = 0, aside, over, before, spread }: Shot): Looking => {
       const [x, y, z, , outX, outZ, size, face] = [...rows.subarray(which * WALL_WINDOW_FLOATS, (which + 1) * WALL_WINDOW_FLOATS)] as [number, number, number, number, number, number, number, number];
@@ -180,7 +182,7 @@ async function openStage() {
       const view = multiply(perspectiveReversedInfinite(spread, width / height, STAGE.near), lookAt(world, at, normalize(world)));
       const planes = [...sidePlanes(view), aheadPlane(view)];
       write(FRAME, frame, { viewProjection: [...view], inverseViewProjection: [...invert(view)], camera: [...world, STAGE.seconds], clip: [0, 0, 0, 1], screen: [width, height, 0, 0] });
-      const { cells } = hotel.look(world, planes, world);
+      const cells = hotel.look(world, planes, world);
       write(ROOTS_FRAME, roots, { pierced: hotel.pierced(), up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 0.8], inward: [...space.inward, 1], eye: [...eye, 0], sunWay: [...normalize(STAGE.sunWay), 0], sunAcross: [1, 0, 0, 0] });
       const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
       const [color, hazed, depth, output] = [target(SCENE_FORMAT), target(SCENE_FORMAT), target(DEPTH_FORMAT), createCaptureTexture(device, 'rgba8unorm', width, height)];
@@ -219,7 +221,8 @@ async function openStage() {
 
 try {
   const { raise } = await openStage();
-  const shoot = raise(new URLSearchParams(location.search).get('wall') === 'hotel' ? HOTEL_WALL : villagePlaces()[0]!);
+  const chosen = HOTELS.find(({ name }) => name === new URLSearchParams(location.search).get('hotel'));
+  const shoot = raise(chosen ? wallWith(chosen) : villagePlaces()[0]!);
   Object.assign(window, { windows: { shoot } });
   document.body.dataset.state = 'ready';
 } catch (problem) {

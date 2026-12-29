@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fieldOfViewAt, flashAt, TELESCOPE_PLAY, tubeAt } from '../src/app/telescope-play.ts';
 import { distanceBetween, dot, length, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createFlyingLens, FLYING_LENS, type LensAir, LENS_LEFT_ALONE, type LensHands, paceAt } from '../src/engine/physics/index.ts';
-import { DESK_TELESCOPE, HOTEL_FURNITURE, isInHotel, riftSpotOf, spotInHotel, hotelFrame, telescopeOfHotel } from '../src/engine/world/hotel/index.ts';
+import { DESK_TELESCOPE, HOTELS, isInHotel, spotInHotel, telescopeOfHotel } from '../src/engine/world/hotel/index.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 
@@ -80,13 +80,14 @@ test('the eyes are swapped while the tube is closed, and it is open before and a
 test('the telescope stands on its desk, and its lens is let go in the open air before a window', () => {
   const space = rootSpace({ foot: [0, 421, 30], inward: [1, 0, 0] });
   const site = telescopeOfHotel(space)!;
-  const stands = [...HOTEL_FURNITURE.values()].flatMap((furniture) => furniture.stands);
+  const hotel = HOTELS.find(({ furniture }) => [...furniture.values()].some(({ stands }) => stands.some(({ name }) => name === 'telescope')))!;
+  const stands = [...hotel.furniture.values()].flatMap((furniture) => furniture.stands);
   const telescope = stands.find(({ name }) => name === 'telescope')!;
   const middle = (telescope.low[2] + telescope.high[2]) / 2;
   assert.ok(stands.some(({ name, low, high }) => name === 'table' && Math.abs(high[1] - telescope.low[1]) < 0.05 && low[2] < middle && middle < high[2]));
-  const lens = spotInHotel(hotelFrame(space), site.lens);
+  const lens = hotel.inRift(spotInHotel(hotel.frameIn(space), site.lens));
   assert.ok(!isInHotel(lens));
-  assert.ok(shapeRoots().stone(...riftSpotOf(lens)) < -FLYING_LENS.room);
+  assert.ok(shapeRoots().stone(...lens) < -FLYING_LENS.room);
   assert.ok(Math.abs(length(site.looks) - 1) < 1e-9 && Math.abs(dot(site.looks, normalize(site.eyepiece))) < 0.1);
   assert.ok(DESK_TELESCOPE.long < 1);
 });

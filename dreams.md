@@ -233,6 +233,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A room behind a painted front could not be entered.** Every window now belongs to a room that a body can walk to. Check: `tests/hotel.test.ts` walks to each from the root path.
 - **The hotel's windows showed a painted stand-in from outside, and O took them for floating pictures.** A window of a place one can enter is an opening onto that place. Check: `tests/hotel.test.ts` looks through every window from outside, and keeps the painted villages off the hotel's wall.
 - **A picture of the hotel ended before its wall did, so real windows hung in the air.** Check: `preview/windows.ts` refuses a stage that ends before a window.
+- **O looked for the door of the hotel and could not find it, and took a painted village across the rift for it.** A place one can enter must show the way to its door from where one comes in. Every hotel has a lit way from the mouth of the rift, laid from its own path. Check: `tests/lit-ways.test.ts` walks from lantern to lantern.
+- **A second hotel could not be added, because every part of the first hung on one set of constants.** Whatever may exist twice is made from a named site and kept in a list, and everything that draws, walks or measures goes over that list. Check: the types ask every name in `HOTEL_SITES` for a style, a way to its door and what grew there.
 
 ## Pages and small things
 

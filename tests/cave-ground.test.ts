@@ -17,7 +17,7 @@ import { brokenRock } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.ts';
 import { lawnSods } from '../src/engine/mesh/roots/root-lawn.ts';
 import { SKIN_YIELDS, skinYields } from '../src/engine/mesh/roots/skin-yields.ts';
-import { HOTEL } from '../src/engine/world/hotel/index.ts';
+import { HOTEL_SITES } from '../src/engine/world/hotel/index.ts';
 import { farFloor, toFarTrail } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { collisionsIn } from '../src/engine/world/placement-rules.ts';
@@ -147,7 +147,7 @@ test('the skin keeps its measure where people made or wrote something, and gives
   assert.equal(yieldsWith([...at, 0, 1, 0, 1, 0, 0, 0, 0, 0])(at), 0);
   assert.equal(yieldsWith([])(plan.pass), 0);
   assert.equal(yieldsWith([])([FAR_TEMPLE.at[0], FAR_TEMPLE.floor, FAR_TEMPLE.at[1]]), 0);
-  assert.equal(yieldsWith([])(HOTEL.sill), 0);
+  for (const { sill } of Object.values(HOTEL_SITES)) assert.equal(yieldsWith([])(sill), 0);
   assert.ok(SKIN_YIELDS.door[0] > 4);
 });
 

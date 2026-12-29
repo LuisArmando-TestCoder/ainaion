@@ -11,6 +11,7 @@ export const HOTEL_LOOK = {
   corners: { reach: [0.18, 0.7], dark: [0.45, 0.35] },
   dusk: { share: 0.5, metres: 1.8 },
   outside: 0.85,
+  throughWindows: { gain: 2.4, from: [1, 14] },
   boards: { wide: 0.17, long: 2.3, gap: 0.0035, knot: 0.05, nail: 0.0045, colour: [0.34, 0.185, 0.085] },
   parquet: { wide: 0.09, long: 0.45, colour: [0.36, 0.2, 0.09] },
   paving: { wide: 0.72, joint: 0.009, colour: [0.27, 0.235, 0.2], inlay: [0.1, 0.13, 0.13] },
@@ -619,7 +620,7 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   let n = select(flat, bent, abs(whole) > 1e-9);
   let dim = select(cornersDim(cell, in.spot, flat), 1.0, isOutside);
   var seen = litInHotel(cell, in.spot, n, toEye, laid) * dim;
-  let local = vec3f(-n.x, n.y, n.z);
+  let local = rootsWay(site.ahead.xyz * n.x + site.up.xyz * n.y + site.aside.xyz * n.z);
   if (isOutside) {
     let place = rootsLocal(in.world);
     seen += laid.colour * (litByMist(local, ${f(L.outside)}) + litFromAbove(local, place, ${f(L.outside)}, 0.0));
@@ -627,6 +628,7 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
     seen += laid.colour * litByMist(local, 0.4) * ${f(L.dusk.share)} * exp(-max(in.spot.x - lights[cell].low.x, 0.0) / ${f(L.dusk.metres)}) * max(0.25 - flat.x, 0.0) * dim * lights[cell].lamp.w;
   }
   seen += glowsAt(paint, cell, in.painted, flat, wide);
-  return vec4f(seen, 1.0);
+  let outBefore = (lights[cell].low.x - eye.x) * lights[cell].lamp.w;
+  return vec4f(seen * mix(1.0, ${f(L.throughWindows.gain)}, smoothstep(${L.throughWindows.from.map(f).join(', ')}, outBefore)), 1.0);
 }
 `;

@@ -4,7 +4,7 @@ import { metresToHotel } from '../hotel/hotel-mouth.ts';
 import type { Spot } from './root-plan.ts';
 
 export const WALL_VILLAGES = {
-  places: [[-1, -62, 96], [1, -28, 58], [1, 48, 232], [1, -84, 150], [-1, -20, -70], [1, 16, -130], [-1, 70, 300], [1, -40, 330], [-1, 10, 430]],
+  places: [[-1, -62, 96], [1, 48, 232], [1, -84, 150], [-1, -20, -70], [1, 16, -130], [-1, 70, 300], [1, -40, 330], [-1, 10, 430]],
   reach: [11, 26],
   windows: 15,
   steepest: 0.42,

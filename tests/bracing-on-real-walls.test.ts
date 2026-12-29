@@ -12,7 +12,7 @@ import { solidIn } from '../src/engine/physics/surface.ts';
 import { createTouching } from '../src/engine/physics/touching.ts';
 import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
-import { cellNamed, hotelFrame, hotelGround, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
+import { hotelGround, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
 
 const TICK = 1 / 60;
@@ -54,8 +54,9 @@ function inTheCaves(place: number): Setting {
 function inTheHotel(name: string): Setting {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
   const highland = createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space)));
-  const frame = hotelFrame(space);
-  const { low, high } = cellNamed(name);
+  const [hotel] = HOTELS;
+  const frame = hotel!.frameIn(space);
+  const { low, high } = hotel!.cellNamed(name);
   const middle: HotelSpot = [(low[0] + high[0]) / 2, low[1] + 0.02, (low[2] + high[2]) / 2];
   const isLongAhead = high[0] - low[0] > high[2] - low[2];
   const from = worldOfHotel(frame, middle);

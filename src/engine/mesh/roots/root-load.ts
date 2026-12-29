@@ -32,6 +32,8 @@ import { withCavePlants } from './cave-plants.ts';
 import { caveBoulders, strewCavesPatiently } from './cave-strewn.ts';
 import { caveSight, type Sight } from './cave-sight.ts';
 import { skinYields } from './skin-yields.ts';
+import { wayLantern } from './way-lantern.ts';
+import { lampsOf, lanternPosts, lanternsOn } from '../../world/roots/lit-ways.ts';
 import { cutWindows } from './wall-windows.ts';
 import { type LawnGround, lawnUnder } from './root-lawn.ts';
 import { growStrandsPatiently, type Strands, type StrandTile } from './root-strands.ts';
@@ -207,7 +209,8 @@ function* builtPatiently(shape: RootShape, buildings: readonly Building[], dress
 export function* loadRootsPatiently(): Patient<RootLoad> {
   const shape = shapeRoots();
   const bare = yield* skinRootsPatiently(shape);
-  const buildings = [farTemple()];
+  const lanterns = lanternsOn(shape.plan, shape.stone);
+  const buildings = [farTemple(), ...lanterns.map(wayLantern)];
   const hewn = withStones(bare, buildings.map(({ footings }) => footings));
   const [grownUntil, grassUntil] = [bare, hewn].map((stones) => stones.corners.length / 3) as [number, number];
   yield;
@@ -234,7 +237,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const jungle = yield* sowJunglePatiently(hewn, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
   const grown = yield* growJunglePatiently();
-  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth]), ...templePosts().flat()]);
+  const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth]), ...templePosts().flat(), ...lanternPosts(lanterns).flat()]);
   const waters = caveWaters();
   yield;
   const garden = growFarGarden();
@@ -242,7 +245,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   yield;
   const lightTree = growLightTree();
   yield;
-  const sparks = sowFarSparks(shape.stone);
+  const sparks = sowFarSparks(shape.stone, lampsOf(lanterns));
   const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, grassUntil, ...(solid.parts && { parts: solid.parts }) };
   return { skin, vertices, tiles, signs, writing, strands, afar, built, jungle: { ...withCavePlants(jungle, strewn), trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows, waters, garden, crystals, lightTree, sparks };
 }

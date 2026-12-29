@@ -1,0 +1,80 @@
+/** @central The hotels, whole: each with its stone, its front, its furniture and the ball round it, where it stands in the world, and how the feet, the head and the camera meet it: by its frame on the ball of the roots, its walls, floors and stairs as the same kind of ground the great bridges are, and the air of its cells, in which the rock round it does not count. */
+import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle } from '../bridges/index.ts';
+import { type Ball, ballRound, boundsOf, type Block, type BurrowStone, type Cell, grown, inBlock, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
+import type { Spot } from '../roots/root-plan.ts';
+import type { RootSpace } from '../roots/root-space.ts';
+import { frontOf, type HotelFront } from './hotel-front.ts';
+import { furnitureOf, MOST_SHADES, wearOf } from './hotel-furniture.ts';
+import { HOTEL_STAIRS, type HotelSpot } from './hotel-measures.ts';
+import type { Wear } from './hotel-paints.ts';
+import type { Furnished } from './hotel-pieces.ts';
+import { HOTEL_PLANS, type HotelPlan } from './hotel-plan.ts';
+
+export interface Hotel extends HotelPlan {
+  readonly stone: BurrowStone;
+  readonly walls: readonly Stone[];
+  readonly solids: readonly Block[];
+  readonly ball: Ball;
+  readonly front: HotelFront;
+  readonly furniture: ReadonlyMap<string, Furnished>;
+  readonly wearOf: (cell: Cell) => Wear;
+  readonly shadesOf: (cell: Cell) => readonly Block[];
+  readonly holds: (spot: HotelSpot) => boolean;
+  readonly frameIn: (space: Pick<RootSpace, 'worldOf' | 'across' | 'inward'>) => BuiltFrame;
+}
+
+const HEAD_ROOM = 0.05;
+
+function holderOf(passages: readonly Block[]): Hotel['holds'] {
+  const whole = boundsOf(passages);
+  return (spot) => inBlock(whole, spot, HEAD_ROOM) && passages.some((passage) => inBlock(passage, spot, HEAD_ROOM));
+}
+
+function hotelOf(plan: HotelPlan): Hotel {
+  const { cells, doorways, recipe, site: { side, sill } } = plan;
+  const stone = stoneOf(plan, recipe, HOTEL_STAIRS);
+  const walls = [...stone.ofCell.values(), ...stone.ofDoorway.values()].flat().filter(({ isSoft }) => !isSoft);
+  const front = frontOf(plan);
+  const furniture = furnitureOf(plan);
+  const bodies = [front.furnished, ...furniture.values()].flatMap(({ blocks, bodies: own }) => [...blocks.filter(({ isSoft }) => !isSoft), ...own]);
+  return {
+    ...plan,
+    stone,
+    walls,
+    solids: [...walls, ...front.built, ...bodies],
+    ball: ballRound([...cells.map((cell) => grown(cell, recipe.wall)), ...front.built]),
+    front,
+    furniture,
+    wearOf: (cell) => wearOf(plan, cell),
+    shadesOf: ({ name }) => furniture.get(name)!.blocks.filter(({ shades }) => shades).slice(0, MOST_SHADES),
+    holds: holderOf([...cells, ...doorways.filter(({ closes }) => closes !== 'glass')]),
+    frameIn: ({ worldOf, across, inward }) => {
+      const foot = worldOf(sill);
+      const up = normalize(foot);
+      const ahead = normalize(tangentPart(scale(across, side), up));
+      const beside = cross(up, ahead);
+      return { foot, up, ahead, aside: dot(beside, inward) * side < 0 ? beside : scale(beside, -1) };
+    },
+  };
+}
+
+export const HOTELS: readonly Hotel[] = HOTEL_PLANS.map(hotelOf);
+
+export const isInHotel = (spot: Spot): boolean => HOTELS.some(({ holds, inHotel }) => holds(inHotel(spot)));
+
+const partOf = (solid: Block): Part => prism({ at: [middleOf(solid, 0), solid.low[1], middleOf(solid, 2)], plan: rectangle((solid.high[0] - solid.low[0]) / 2, (solid.high[2] - solid.low[2]) / 2), tall: solid.high[1] - solid.low[1], stone: 'ashlar', seen: 'whole' });
+
+export const spotInHotel = ({ foot, ahead, up, aside }: BuiltFrame, world: Vec3): HotelSpot => {
+  const away = sub(world, foot);
+  return [dot(away, ahead), dot(away, up), dot(away, aside)];
+};
+
+export const worldOfHotel = ({ foot, ahead, up, aside }: BuiltFrame, spot: HotelSpot): Vec3 => add(foot, add(scale(ahead, spot[0]), add(scale(up, spot[1]), scale(aside, spot[2]))));
+
+export const hotelGround = (space: RootSpace): FramedGround => framedGround(HOTELS.map(({ solids, ball, holds, frameIn }) => ({
+  ...frameIn(space),
+  parts: solids.map(partOf),
+  reach: Math.hypot(...ball.centre) + ball.radius,
+  isHollow: holds,
+})));

@@ -1,4 +1,4 @@
-/** @central The windows of the villages in the walls of the rift. The stone round each is cut and laid, and its opening shows the room behind it. What shines out of it is measured from that room: the open window lights what stands before it as evenly as a pane of its size would, the lantern throws the shape of the window as far as nothing hides it, and both light up the haze on their way. A lit pane carries farther through the haze than bare stone, so a village is found from afar by its windows. Behind the face of a window it lights nothing. The light is that of the lit windows of every planet; deep in the rift it is dusk all day, so the lanterns never go out there. */
+/** @central The windows of the villages in the walls of the rift. The stone round each is cut and laid, and its opening shows the room behind it. What shines out of it is measured from that room: the open window lights what stands before it as evenly as a pane of its size would, the lantern throws the shape of the window as far as nothing hides it, and both light up the haze on their way. A lit pane carries farther through the haze than bare stone, so a village is found from afar by its windows. A window of a hotel burns brighter the farther one stands from it, so its room stays clear to the eye that looks in. Behind the face of a window it lights nothing. The light is that of the lit windows of every planet; deep in the rift it is dusk all day, so the lanterns never go out there. */
 import { LIT_WINDOWS, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { WINDOW_PART } from '../../mesh/roots/window-frame.ts';
 import { WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
@@ -12,6 +12,7 @@ export const WALL_WINDOWS = {
   duskAt: 0.1,
   dimmest: 0.45,
   seen: 210,
+  ofHotels: { near: 0.6, afar: 2.4, from: [5, 32] },
   stone: { colour: [0.125, 0.115, 0.1], blocks: 7, courses: 3, joint: 0.012, open: 0.8 },
   comesForward: { from: 60, to: 125, metres: 2.5 },
   shines: { reach: 5.5, rock: [0.2, 0.17, 0.14], pane: 5.5, beam: 3.4, lampWide: 0.09, evenly: 0.22, nearest: 0.12 },
@@ -133,6 +134,7 @@ struct ShineOut {
   @location(1) @interpolate(flat) face: vec4f,
   @location(2) @interpolate(flat) aside: vec2f,
   @location(3) @interpolate(flat) passes: f32,
+  @location(4) @interpolate(flat) burns: f32,
 }
 
 struct WindowRow {${ROW_WGSL}
@@ -158,7 +160,7 @@ fn shineVertex(@builtin(vertex_index) vertex: u32, row: WindowRow) -> ShineOut {
   let nearer = facing * min(${f(shines.reach)}, 0.8 * away);
   let passes = exp(-${f(W.throughHaze.share)} * hazeBefore(middle)) * (1.0 - smoothstep(${f(W.seen * 0.8)}, ${f(W.seen)}, away)) * select(1.0, 0.0, cutAway(world));
   let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + nearer + right * corner.x + over * corner.y, 1.0), passes > 0.01);
-  return ShineOut(clip, row.at, row.face, row.room.yz, passes);
+  return ShineOut(clip, row.at, row.face, row.room.yz, passes, select(1.0, mix(${f(W.ofHotels.near)}, ${f(W.ofHotels.afar)}, smoothstep(${W.ofHotels.from.map(f).join(', ')}, away)), row.room.w > 0.5));
 }
 
 fn fadesOut(square: f32) -> f32 {
@@ -194,7 +196,7 @@ fn shineFragment(in: ShineOut) -> @location(0) vec4f {
   let eye = (frame.camera.xyz - opening) * axes;
   let toward = way * axes;
   let room = windowRoom(in.at.w, in.face.z, in.aside);
-  let burns = lanternBurns(in.at.w);
+  let burns = lanternBurns(in.at.w) * in.burns;
   let metres = select(1e6, length(met), depth > 0.0);
   var light = vec3f(0.0);
   if (depth > 0.0) {

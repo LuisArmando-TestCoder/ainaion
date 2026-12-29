@@ -6,7 +6,7 @@ import { type Furnished, HOTEL_PIECES, type Placed, type Room, standing, type Tu
 
 const TURN = 2 * Math.PI;
 export const TELESCOPE = 'telescope';
-const bodyOf = ([ahead, up, aside]: HotelSpot, half: number, tall: number): Furnished['bodies'][number] => ({ low: [ahead - half, up, aside - half], high: [ahead + half, up + tall, aside + half] });
+export const bodyOf = ([ahead, up, aside]: HotelSpot, half: number, tall: number): Furnished['bodies'][number] => ({ low: [ahead - half, up, aside - half], high: [ahead + half, up + tall, aside + half] });
 
 export const DESK_TELESCOPE = { pieces: 11, long: 0.94, rises: 0.4, middle: 0.4, wide: 0.085, flares: 0.06, eyepiece: 0.035 } as const;
 

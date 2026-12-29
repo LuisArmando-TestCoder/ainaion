@@ -103,7 +103,7 @@ test('every wall one can see from the way lies inside a box that is given a skin
 });
 
 test('the glowworms hang in open air a hand under the rock, and are thickest in the gallery', () => {
-  const { rows, dots, butterflies } = sowFarSparks(stone);
+  const { rows, dots, butterflies } = sowFarSparks(stone, []);
   const worms = Array.from({ length: dots }, (_, index) => rows.subarray(index * SPARK_FLOATS, (index + 1) * SPARK_FLOATS)).filter((row) => row[4] === SPARK_KINDS.worm);
   for (const [x, y, z] of worms) assert.ok(stone(x!, y!, z!) < 0.05 && stone(x!, y!, z!) > -1.2, `a dot floats at ${x}, ${y}, ${z}`);
   assert.ok(worms.filter(([x]) => x! < -300).length > worms.length * 0.6);

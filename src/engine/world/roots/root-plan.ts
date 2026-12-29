@@ -4,7 +4,7 @@ import { greatDescent, greatDryFloor, greatVines } from './great-cave.ts';
 import type { Spot, Thread, ThreadPoint } from '../nets/thread.ts';
 import { type Winding, windingWay } from './winding-way.ts';
 import { RIFT } from './rift.ts';
-import { growRiftNets } from './rift-nets.ts';
+import { growRiftNets, type RiftNets } from './rift-nets.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
 export type { Spot };
@@ -37,6 +37,7 @@ export interface RootPlan {
   readonly climb: Root;
   readonly descent: Root;
   readonly pass: Spot;
+  readonly toHotels: readonly Root[];
 }
 
 type Dice = () => number;
@@ -192,16 +193,19 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const pass: Spot = [x, greatDryFloor(x, end), end];
   const descent = greatDescent(way.points.at(-1)!.at);
   const old = [descent, ...greatVines(diceOf(seed, 74)), buttress, way, climb, ...ribs(dice)];
+  let grown: RiftNets | undefined;
+  const nets = (): RiftNets => (grown ??= growRiftNets({ way, climb, descent, pass }, floorUnder, terraced));
   let whole: readonly Root[] | undefined;
   return {
     way,
     climb,
     descent,
     pass,
+    get toHotels() {
+      return nets().toHotels;
+    },
     get roots() {
-      if (whole) return whole;
-      whole = [...old, ...growRiftNets({ walked: [way, climb], climb, descent, pass }, floorUnder, terraced)];
-      return whole;
+      return (whole ??= [...old, ...nets().roots]);
     },
   };
 }

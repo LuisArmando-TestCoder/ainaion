@@ -171,12 +171,14 @@ import { FAR_TEMPLE_LOOK } from '../engine/gpu/shaders/far-temple.wgsl.ts';
 import { MASONRY_CARVING } from '../engine/mesh/roots/carved-stone.ts';
 import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
+import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
+import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { GORGE } from '../engine/world/roots/gorge.ts';
 import { RIFT_LIPS } from '../engine/world/roots/rift-lip.ts';
 import {
-  HOTEL_DOOR,
   HOTEL_PATH,
+  HOTEL_WAYS,
   LABYRINTH,
   MYCELIUM,
   RIFT_CLEAR,
@@ -240,6 +242,7 @@ import {
   HOTEL_MOUTH,
   HOTEL_PIECES,
   HOTEL_RECIPE,
+  HOTEL_SITES,
   HOTEL_STAIRS,
 } from '../engine/world/hotel/index.ts';
 import { BURROW_SIGHT } from '../engine/world/burrow/index.ts';
@@ -2167,6 +2170,7 @@ export const SETTINGS = {
     HOTEL_MOUTH,
     HOTEL_PIECES,
     HOTEL_RECIPE,
+    HOTEL_SITES,
     HOTEL_STAIRS,
     JOINS,
     LEAF_FALL,
@@ -2350,8 +2354,8 @@ export const SETTINGS = {
     HANGING_WOOD,
     HAZE_BELT,
     HIGHLAND,
-    HOTEL_DOOR,
     HOTEL_PATH,
+    HOTEL_WAYS,
     JUNGLE,
     JUNGLE_CAST,
     JUNGLE_DWELLERS,
@@ -2374,6 +2378,7 @@ export const SETTINGS = {
     LIGHT_TREE_LOOK,
     LIGHT_TREE_SEEN,
     LIMBS,
+    LIT_WAYS,
     LOTUSES,
     MASONRY_CARVING,
     MEADOW_WOOD,
@@ -2431,6 +2436,7 @@ export const SETTINGS = {
     VOLUNA_SKY,
     VOLUNA_SUN,
     VOLUNA_TERRAIN,
+    WAY_LANTERN,
     WHOLE_STONE,
     WOODS_BEYOND,
   },

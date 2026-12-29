@@ -4,7 +4,7 @@ import type { CaveLandmarks, DebugState, RootLandmarks } from '../src/app/debug-
 import { sitesOn, type Survey } from '../src/app/survey.ts';
 import { SWIM } from '../src/engine/anim/index.ts';
 import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTEL, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
+import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTELS, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
 import { DOLINE, FAR_CAVE, STONE_BOAT } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { LIGHT_TREE } from '../src/engine/world/roots/light-tree.ts';
@@ -136,7 +136,7 @@ export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPl
     cave: (at) => within(NEAR.cave, at, inCaves.worldOf(caves.places[0]!.at)),
     gallery: (at) => within(NEAR.gallery, at, inCaves.worldOf(caves.gallery)),
     'story-dome': (at) => within(NEAR.dome, at, inCaves.worldOf(caves.places.find(({ chamber }) => chamber === chamberNamed('painted'))!.at)),
-    hotel: (at) => within(NEAR.hotel, at, inRoots.worldOf(HOTEL.sill)),
+    hotel: (at) => within(NEAR.hotel, at, ...HOTELS.map(({ site: { sill } }) => inRoots.worldOf(sill))),
     'great-cave': (at) => GREAT_CAVE.skylights.some((hole) => besideIn(at, hole.at, NEAR.skylight, GREAT_CAVE.box.min[1], GREAT_CAVE.box.max[1])),
     'blue-tree': (at) => besideIn(at, LIGHT_TREE.at, NEAR['blue-tree'], -Infinity, underLand),
     'cave-temple': (at) => within(NEAR.shrine, at, inRoots.worldOf([FAR_TEMPLE.at[0], FAR_TEMPLE.floor, FAR_TEMPLE.at[1]])),

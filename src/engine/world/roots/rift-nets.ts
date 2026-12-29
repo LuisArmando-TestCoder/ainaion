@@ -1,5 +1,5 @@
-/** @central How the nets of world/nets grow in the rift. Here stand all the measures of its labyrinth and of the mycelium that leads off from its ways, the path to the door of the hotel, and everything that is to stay clear of them: the pass into the caves, the hole over the great cave, the stream and the hotel. The nets themselves know none of these, and another land grows its own by writing a file like this one. */
-import { HOTEL } from '../hotel/hotel-measures.ts';
+/** @central How the nets of world/nets grow in the rift. Here stand all the measures of its labyrinth and of the mycelium that leads off from its ways, the paths to the doors of the hotels, and everything that is to stay clear of them: the pass into the caves, the hole over the great cave, the stream and the hotels. The nets themselves know none of these, and another land grows its own by writing a file like this one. */
+import { HOTEL_NAMES, HOTEL_SITES, type HotelName, type HotelSite } from '../hotel/hotel-measures.ts';
 import { metresToHotel } from '../hotel/hotel-mouth.ts';
 import { growLabyrinth, type LabyrinthRecipe, linkThreads } from '../nets/labyrinth.ts';
 import { growMycelium, type MyceliumRecipe } from '../nets/mycelium.ts';
@@ -49,7 +49,16 @@ export const MYCELIUM = {
   lawn: 0.34,
 } as const satisfies MyceliumRecipe;
 
-export const HOTEL_DOOR = { name: 'the hotel', sill: [HOTEL.sill[0] + 6.6, HOTEL.sill[1], HOTEL.sill[2] + 0.4], toward: [0.87, 0.49], straight: 14, rises: 0 } as const satisfies Door;
+export const HOTEL_WAYS = {
+  dusk: { leaves: 'climb', out: 6.6, along: 0.4, toward: [0.87, 0.49], straight: 14, rises: 0 },
+  dawn: { leaves: 'way', out: 6.6, along: 0, toward: [-1, 0], straight: 14, rises: 0 },
+} as const satisfies Readonly<Record<HotelName, Omit<Door, 'name' | 'sill'> & { readonly leaves: 'way' | 'climb'; readonly out: number; readonly along: number }>>;
+
+export function doorOf(hotel: HotelName): Door {
+  const { side, sill: [x, y, z] }: HotelSite = HOTEL_SITES[hotel];
+  const { out, along, toward, straight, rises } = HOTEL_WAYS[hotel];
+  return { name: `the hotel ${hotel}`, sill: [x - side * out, y, z + along], toward, straight, rises };
+}
 
 export const HOTEL_PATH = {
   girth: { atWay: 4.6, atDoor: 3.3 },
@@ -71,24 +80,30 @@ export const RIFT_CLEAR = {
 } as const;
 
 const R = RIFT_CLEAR;
-const clearOfHotel = (metres: number): KeptClear => ({ name: 'the openings of the hotel', holds: (at) => metresToHotel(at) < metres });
+const clearOfHotel = (metres: number): KeptClear => ({ name: 'the openings of the hotels', holds: (at) => metresToHotel(at) < metres });
 const rooted = (kind: RootKind, threads: readonly Thread[]): readonly Root[] => threads.map((thread) => ({ kind, ...thread }));
 
 export interface RiftWays {
-  readonly walked: readonly Root[];
+  readonly way: Root;
   readonly climb: Root;
   readonly descent: Root;
   readonly pass: Spot;
 }
 
-export function growRiftNets({ walked, climb, descent, pass }: RiftWays, floorUnder: Ground['floorUnder'], stepped: (y: number) => number): readonly Root[] {
+export interface RiftNets {
+  readonly toHotels: readonly Root[];
+  readonly roots: readonly Root[];
+}
+
+export function growRiftNets({ way, climb, descent, pass }: RiftWays, floorUnder: Ground['floorUnder'], stepped: (y: number) => number): RiftNets {
   const ground: Ground = { intoWall, floorUnder };
   const forThreads: Surroundings = { ground, keptClear: [clearPillar('the mouth', [0, 0], R.mouth), clearPillar('the pass', [pass[0], pass[2]], R.pass.threads), clearOfHotel(R.hotel.threads)] };
   const forLimbs: Surroundings = { ground, keptClear: [clearBall('the pass', pass, R.pass.limbs), clearPillar('the hole', R.hole.at, R.hole.radius, R.hole.below), clearOfHotel(R.hotel.limbs), clearWater('the stream', RIFT_RIVER.plan.still.level, RIFT_RIVER.toBank, R.stream)] };
-  const toHotel = pathToDoor(HOTEL_PATH, HOTEL_DOOR, [climb], forThreads);
-  const paths = [...walked, toHotel];
+  const toHotels = HOTEL_NAMES.map((hotel) => pathToDoor(HOTEL_PATH, doorOf(hotel), [{ climb, way }[HOTEL_WAYS[hotel].leaves]], forThreads));
+  const paths = [way, climb, ...toHotels];
   const threads = growMycelium(MYCELIUM, paths, forThreads);
   const limbs = growLabyrinth(LABYRINTH, [descent, ...paths, ...threads], forLimbs, stepped);
   const links = linkThreads(LABYRINTH, threads, limbs, [descent, ...paths], forLimbs);
-  return [...rooted('strand', [toHotel, ...threads]), ...rooted('limb', limbs), ...rooted('link', links)];
+  const strands = rooted('strand', [...toHotels, ...threads]);
+  return { toHotels: strands.slice(0, toHotels.length), roots: [...strands, ...rooted('limb', limbs), ...rooted('link', links)] };
 }

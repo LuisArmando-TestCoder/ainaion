@@ -6,7 +6,7 @@ import { type Ground, planetGround } from '../src/engine/physics/index.ts';
 import { buildPlanet, clearOfGrounds, createForest, createRocks, FIRST_HOME, fromShrine, hotelGround, PLANET, ringAround, rootSpace, SHRINE, templeOn, templeTopAt, TREE_KINDS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
 import { framedChalet } from '../src/engine/world/chalet/index.ts';
-import { hotelFrame, worldOfHotel } from '../src/engine/world/hotel/hotel-site.ts';
+import { HOTELS, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { assertHandRests, assertNoArmTrembles, assertRestingHandsLie, assertStrokes, isWallWithinReach, SETTLED_TICKS, type Walked, walked } from './support/wall-walks.ts';
 
@@ -70,7 +70,7 @@ test('into and along the walls of the great temple: a hand lies at the stone and
 test('into the walls of the hotel: a hand lies at the stone', () => {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
   const hotel = hotelGround(space);
-  const frame = hotelFrame(space);
+  const frame = HOTELS[0]!.frameIn(space);
   const floor = length(frame.foot);
   const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, hotel.topUnder(direction, floor, 3)) }), isSolid: hotel.holds };
   const walks = [-6, -3, 3, 6].flatMap((aside) => [-1, 1].map((way) => walked(ground, normalize(worldOfHotel(frame, [6.3, 0, aside])), scale(frame.ahead, way), WALK_TICKS)));

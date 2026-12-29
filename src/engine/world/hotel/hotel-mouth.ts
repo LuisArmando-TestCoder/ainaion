@@ -1,9 +1,10 @@
-/** @central The mouth of the hotel: a short cave that leads from the open rift to its front door, as air taken out of the stone of the rift. Its floor is level with the door, its walls are as uneven as the rock they are cut in, and it widens towards the open. Nothing else of the hotel is taken out of the rift, because rooms behind closed rock need no hollow of their own. */
+/** @central The mouth of every hotel: a short cave that leads from the open rift to its front door, as air taken out of the stone of the rift. Its floor is level with the door, its walls are as uneven as the rock they are cut in, and it widens towards the open. Nothing else of a hotel is taken out of the rift, because rooms behind closed rock need no hollow of their own. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3, smoothMin } from '../noise.ts';
 import type { Carver } from '../density/density-field.ts';
-import { HOTEL, type HotelSpot, hotelSpotOf, riftSpotOf } from './hotel-measures.ts';
-import { HOTEL_WINDOWS } from './hotel-plan.ts';
+import type { Spot } from '../roots/root-plan.ts';
+import { HOTEL, type HotelSpot } from './hotel-measures.ts';
+import { HOTEL_PLANS, type HotelPlan } from './hotel-plan.ts';
 
 export const HOTEL_MOUTH = { half: 3, tall: 4.6, widens: [0.12, 0.2], until: 7.5, into: 1, sunk: [0.45, 4, 6], springs: 1.4, uneven: { metres: 2.6, by: 0.55, seed: 61 }, soft: 0.5, blends: 0.8, beyond: 4 } as const;
 
@@ -22,13 +23,16 @@ function mouthAir([ahead, up, aside]: HotelSpot): number {
 }
 
 const [half, tall] = [M.half + M.widens[0] * M.until + M.beyond, M.tall + M.widens[1] * M.until + M.beyond];
-const [min, max] = [riftSpotOf([M.into + M.beyond, -M.beyond, -half]), riftSpotOf([-M.until - M.beyond, tall, half])] as const;
+const [INNER, OUTER]: readonly HotelSpot[] = [[M.into + M.beyond, -M.beyond, -half], [-M.until - M.beyond, tall, half]];
 
-export const HOTEL_CARVER: Carver = { name: 'hotel', box: { min, max }, air: (x, y, z) => mouthAir(hotelSpotOf([x, y, z])), soft: M.soft };
+function carverOf({ name, inRift, inHotel }: HotelPlan): Carver {
+  const [one, other] = [inRift(INNER!), inRift(OUTER!)];
+  const box = { min: one.map((metres, axis) => Math.min(metres, other[axis]!)) as unknown as Spot, max: one.map((metres, axis) => Math.max(metres, other[axis]!)) as unknown as Spot };
+  return { name: `hotel ${name}`, box, air: (x, y, z) => mouthAir(inHotel([x, y, z])), soft: M.soft };
+}
 
-const OPENINGS: readonly HotelSpot[] = [[-M.until / 2, M.tall / 2, 0], ...HOTEL_WINDOWS.map(({ at }): HotelSpot => [at[0], at[1] + HOTEL.windowSize / 2, at[2]])];
+export const HOTEL_CARVERS: readonly Carver[] = HOTEL_PLANS.map(carverOf);
 
-export const metresToHotel = (spot: readonly [number, number, number]): number => {
-  const at = hotelSpotOf(spot);
-  return Math.min(...OPENINGS.map((opening) => Math.hypot(at[0] - opening[0], at[1] - opening[1], at[2] - opening[2])));
-};
+const OPENINGS: readonly Spot[] = HOTEL_PLANS.flatMap(({ windows, inRift }) => [inRift([-M.until / 2, M.tall / 2, 0]), ...windows.map(({ at }) => inRift([at[0], at[1] + HOTEL.windowSize / 2, at[2]]))]);
+
+export const metresToHotel = ([x, y, z]: Spot): number => Math.min(...OPENINGS.map((opening) => Math.hypot(x - opening[0], y - opening[1], z - opening[2])));

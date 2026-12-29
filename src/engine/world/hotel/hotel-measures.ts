@@ -1,4 +1,4 @@
-/** @central The measures of the hotel inside the wall of the rift, and where its entrance lies. How it is cut is a recipe for world/burrow, whose space it uses: ahead goes into the wall, up is up, and aside runs along the wall, all in metres from the sill of the front door. */
+/** @central The measures of the hotels inside the walls of the rift, and where each of them lies: `side` is the wall it is cut in, `sill` the middle of its front door, and `recipe` what it wishes otherwise than the others. How a hotel is cut is a recipe for world/burrow, whose space it uses: ahead goes into the wall, up is up, and aside runs along the wall, all in metres from the sill of the front door. */
 import type { BurrowRecipe, BurrowSpot, StairMeasures } from '../burrow/index.ts';
 import type { Spot } from '../roots/root-plan.ts';
 import { WINDOW_SHAPE } from '../roots/window-shape.ts';
@@ -7,7 +7,6 @@ const WINDOW_SIZE = 1.45;
 const CLEARS_THE_SKIN = 0.35;
 
 export const HOTEL = {
-  sill: [-159, 35, 161],
   windowSize: WINDOW_SIZE,
   porch: { half: 4.4, from: -0.9, to: 6.4, paved: { half: 2.2, out: 4.6, thick: 0.3 }, lanterns: { aside: 1.62, up: 2.3, out: 0.42 } },
 } as const;
@@ -37,6 +36,31 @@ export const HOTEL_STAIRS = { steps: 12, tread: 0.3, landing: 1.3, gap: 0.12, th
 
 export type HotelSpot = BurrowSpot;
 
-const [X, Y, Z] = HOTEL.sill;
-export const hotelSpotOf = ([x, y, z]: Spot): HotelSpot => [X - x, y - Y, z - Z];
-export const riftSpotOf = ([ahead, up, aside]: HotelSpot): Spot => [X - ahead, Y + up, Z + aside];
+export interface HotelSite {
+  readonly side: 1 | -1;
+  readonly sill: Spot;
+  readonly recipe: Partial<BurrowRecipe>;
+}
+
+export const HOTEL_SITES = {
+  dusk: { side: -1, sill: [-159, 35, 161], recipe: {} },
+  dawn: { side: 1, sill: [128, -46, 76], recipe: { seed: 11, into: [-20, 14] } },
+} as const satisfies Readonly<Record<string, HotelSite>>;
+
+export type HotelName = keyof typeof HOTEL_SITES;
+export const HOTEL_NAMES = Object.keys(HOTEL_SITES) as readonly HotelName[];
+
+export const recipeOf = (name: HotelName): BurrowRecipe => ({ ...HOTEL_RECIPE, ...HOTEL_SITES[name].recipe });
+
+export interface HotelPlacing {
+  readonly inHotel: (spot: Spot) => HotelSpot;
+  readonly inRift: (spot: HotelSpot) => Spot;
+}
+
+export function placingOf(name: HotelName): HotelPlacing {
+  const { side, sill: [x, y, z] }: HotelSite = HOTEL_SITES[name];
+  return {
+    inHotel: (spot) => [side * (spot[0] - x), spot[1] - y, side * (z - spot[2])],
+    inRift: ([ahead, up, aside]) => [x + side * ahead, y + up, z - side * aside],
+  };
+}

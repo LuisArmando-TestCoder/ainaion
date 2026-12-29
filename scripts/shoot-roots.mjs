@@ -10,7 +10,7 @@ import { DOLINE } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { chordIn } from '../src/engine/world/roots/chord.ts';
 import { CAVE_RIVER, FAR_LAKE, RIFT_RIVER } from '../src/engine/world/roots/cave-rivers.ts';
-import { hotelSpotOf, isInHotel, riftSpotOf } from '../src/engine/world/hotel/index.ts';
+import { HOTELS, isInHotel } from '../src/engine/world/hotel/index.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { midnightReign } from '../src/engine/world/midnight-look.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
@@ -43,7 +43,7 @@ const highestFalls = (() => {
   return () => (falls ??= [...volunaRivers().fallsOf(WORLD_SEED)].sort((one, other) => other.drop - one.drop));
 })();
 const { stone, plan: { way } } = shapeRoots();
-const isInStone = (eye) => stone(...localOf(eye)) > 0 && !isInHotel(hotelSpotOf(localOf(eye)));
+const isInStone = (eye) => stone(...localOf(eye)) > 0 && !isInHotel(localOf(eye));
 const along = (share) => { const i = Math.floor(share * (way.points.length - 2)); return [way.points[i].at, way.points[i + 1].at]; };
 const BRIDGE_VIEWS = [
   [[-226, 19, 20], [-176, 10, -1], [-200, 5, 0]],
@@ -173,13 +173,13 @@ const pitView = (n) => {
   const [eye, target] = PIT_VIEWS[n].map(([aside, y, ahead]) => [x + aside, y, z + ahead]);
   return { stand: [x, foot + 12, z], eye, target };
 };
-const HOTEL_VIEWS = [
+const HOTEL_VIEWS = HOTELS.flatMap(({ inRift }) => [
   [[-5, 0, 2], [-24, 5, 5], [0, 6, 0]],
   [[-3, 0, 1], [-7, 1.9, 2.4], [0, 1.9, 0]],
   [[2, 0, 0.6], [1.4, 1.75, 0.6], [8, 2.6, -0.6]],
   [[0.2, -4.32, 9.4], [0.2, -2.6, 9.6], [4.6, -3.2, 5.8]],
   [[-5, 0, 2], [-46, 4, -26], [0, 6, 2]],
-].map((spots) => spots.map(riftSpotOf));
+].map((spots) => spots.map(inRift))).concat(planRoots().toHotels.map(({ points }) => [points[1].at, points[0].at, points.at(-1).at].map(([x, y, z]) => [x, y + 5, z])));
 const chordViews = (n) => {
   const chord = chordIn({ across, up, inward });
   const at = (along, over, aside = 0) => chord.worldOf({ aside, over, along });

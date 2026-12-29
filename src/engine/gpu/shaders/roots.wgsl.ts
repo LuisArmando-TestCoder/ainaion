@@ -56,13 +56,14 @@ import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { GRAIN_AT_WGSL } from './grain-at.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
-import { HOTEL, riftSpotOf } from '../../world/hotel/hotel-measures.ts';
-import { HOTEL_WINDOWS } from '../../world/hotel/hotel-plan.ts';
-import { HOTEL_BALL } from '../../world/hotel/hotel-site.ts';
+import { HOTEL } from '../../world/hotel/hotel-measures.ts';
+import { HOTELS } from '../../world/hotel/hotels.ts';
 import { WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
 import { turfOf } from '../../world/turf-plan.ts';
 import { turfGroundWgsl } from './turf-ground.wgsl.ts';
 import { CHORD, chordIn } from '../../world/roots/chord.ts';
+
+const HOTEL_WINDOWS = HOTELS.reduce((sum, { windows }) => sum + windows.length, 0);
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'up', type: 'vec4f' },
@@ -75,7 +76,7 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'sunlight', type: 'vec4f' },
   { name: 'skyFill', type: 'vec4f' },
   { name: 'caveDay', type: 'vec4f' },
-  { name: 'pierced', type: `array<vec4f, ${HOTEL_WINDOWS.length}>` },
+  { name: 'pierced', type: `array<vec4f, ${HOTEL_WINDOWS}>` },
 ]);
 
 export const PIERCED = { deep: 4, frame: 0.5, within: 3, gate: { before: 0.12, behind: 3 } } as const;
@@ -83,16 +84,19 @@ export const PIERCED = { deep: 4, frame: 0.5, within: 3, gate: { before: 0.12, b
 const { half: PORCH, from: PORCH_FROM, to: PORCH_TO } = HOTEL.porch;
 
 export const PIERCED_WGSL = `
+fn isByGate(off: vec3f, side: f32) -> bool {
+  let ahead = off.x * side;
+  return abs(off.z) < ${f(PORCH)} && ahead > -${f(PIERCED.gate.before)} && ahead < ${f(PIERCED.gate.behind)} && off.y > ${f(PORCH_FROM)} && off.y < ${f(PORCH_TO)};
+}
+
 fn isPierced(local: vec3f) -> bool {
-  let fromMiddle = local - ${vec3([...riftSpotOf(HOTEL_BALL.centre)])};
-  if (dot(fromMiddle, fromMiddle) > ${f((HOTEL_BALL.radius + PIERCED.within) ** 2)}) {
+  if (!(${HOTELS.map(({ ball, inRift }) => `distance(local, ${vec3([...inRift(ball.centre)])}) < ${f(ball.radius + PIERCED.within)}`).join(' || ')})) {
     return false;
   }
-  let byGate = local - ${vec3([...HOTEL.sill])};
-  if (abs(byGate.z) < ${f(PORCH)} && byGate.x < ${f(PIERCED.gate.before)} && byGate.x > -${f(PIERCED.gate.behind)} && byGate.y > ${f(PORCH_FROM)} && byGate.y < ${f(PORCH_TO)}) {
+  if (${HOTELS.map(({ site: { side, sill } }) => `isByGate(local - ${vec3([...sill])}, ${f(side)})`).join(' || ')}) {
     return true;
   }
-  for (var nth = 0; nth < ${HOTEL_WINDOWS.length}; nth++) {
+  for (var nth = 0; nth < ${HOTEL_WINDOWS}; nth++) {
     let opening = roots.pierced[nth];
     if (opening.w <= 0.0) {
       break;

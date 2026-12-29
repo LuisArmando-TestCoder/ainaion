@@ -1,6 +1,6 @@
-/** @central The places of interest under the plateau of Voluna that a menu may lead to: the hotel in the wall of the rift, the great cave after Hang Son Doong, and what the far caves behind it hold. Nothing is placed here. Each kind asks the plan that made the place where it lies, so a place that moves takes its view along, and a kind with several of them lists them all, to be gone round one after another. `deepRoom` tells standing-views.ts what is floor, water and rock there. A new place is a name in DEEP_PLACES and its wishes in `deepWishes`; the types ask for the rest. */
+/** @central The places of interest under the plateau of Voluna that a menu may lead to: the hotels in the walls of the rift, the great cave after Hang Son Doong, and what the far caves behind it hold. Nothing is placed here. Each kind asks the plan that made the place where it lies, so a place that moves takes its view along, and a kind with several of them lists them all, to be gone round one after another. `deepRoom` tells standing-views.ts what is floor, water and rock there. A new place is a name in DEEP_PLACES and its wishes in `deepWishes`; the types ask for the rest. */
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { HOTEL, hotelFrame, worldOfHotel } from './hotel/index.ts';
+import { HOTEL, HOTELS, worldOfHotel } from './hotel/index.ts';
 import { CAVE_RIVER, isUnder, RIFT_RIVER } from './roots/cave-rivers.ts';
 import { CHORD } from './roots/chord.ts';
 import { DOLINE, FAR_CAVE, farFloor, STONE_BOAT } from './roots/far-cave.ts';
@@ -38,10 +38,9 @@ export function deepWishes(space: RootSpace): Readonly<Record<DeepPlace, readonl
     return { stands: over(greatFloor, [passageAt(away).x, away]), looks: over(greatFloor, [x, z], V['great-cave'].looksUp) };
   };
   const before = ([x, z]: Flat, [ahead, aside]: Flat, metres: number): Flat => [x + ahead * metres, z + aside * metres];
-  const frame = hotelFrame(space);
   const alongTunnel = (along: number): Vec3 => space.chord.worldOf({ aside: 0, over: -CHORD.trough.under, along });
   return {
-    hotel: [{ stands: worldOfHotel(frame, [V.hotel.insideEdge - HOTEL.porch.paved.out, 0, 0]), looks: worldOfHotel(frame, [0, V.hotel.looksUp, 0]) }],
+    hotel: HOTELS.map(({ frameIn }) => frameIn(space)).map((frame) => ({ stands: worldOfHotel(frame, [V.hotel.insideEdge - HOTEL.porch.paved.out, 0, 0]), looks: worldOfHotel(frame, [0, V.hotel.looksUp, 0]) })),
     'great-cave': GREAT_CAVE.skylights.map(underSkylight),
     'blue-tree': [{ stands: over(farFloor, FAR_CAVE.trails[1][0]), looks: space.worldOf([LIGHT_TREE.at[0], LIGHT_TREE.foot + LIGHT_TREE.heart, LIGHT_TREE.at[1]]) }],
     'cave-temple': [inFar(before(FAR_TEMPLE.at, FAR_TEMPLE.looks, V['cave-temple'].before), FAR_TEMPLE.at, V['cave-temple'].looksUp)],

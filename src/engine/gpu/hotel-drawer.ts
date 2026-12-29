@@ -1,9 +1,9 @@
-/** @central Draws the hotel in the wall of the rift. Its front is there from as far as its windows are. A room is made on the graphics card the first time a look can reach it, is drawn only while one does, and is given back once nobody is near any more; what lies behind a shut door or round a bend of the hallway is neither made nor drawn. `pierced` names the windows close by, in whose openings the skin of the rock is left out. `showsRift` tells whether anything of the world outside can be seen, so that nobody draws the rift for an eye that looks at a wall. */
+/** @central Draws the hotels in the walls of the rift, each by itself and all of them as one. The front of a hotel is there from as far as its windows are. A room is made on the graphics card the first time a look can reach it, is drawn only while one does, and is given back once nobody is near any more; what lies behind a shut door or round a bend of the hallway is neither made nor drawn. `pierced` names the windows close by, in whose openings the skin of the rock is left out. `showsRift` tells whether anything of the world outside can be seen, so that nobody draws the rift for an eye that looks at a wall. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, sub, type Vec3 } from '../math/vec3.ts';
 import { type DoorLeaf, HOTEL_MESH, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
 import { type BurrowSeen, type Doorway, inBlock, OUTSIDE } from '../world/burrow/index.ts';
-import { cellNamed, FRONT_FURNISHED, HOTEL, HOTEL_BALL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_FURNITURE, HOTEL_WINDOWS, hotelFrame, MOST_LAMPS, openness, seenInHotel, shadesOf, SILKS, spotInHotel, wearOf, worldOfHotel } from '../world/hotel/index.ts';
+import { type Hotel, HOTEL, HOTELS, MOST_LAMPS, openness, SILKS, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { ROOM_BEHIND, WINDOW_SHAPE } from '../world/roots/window-shape.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
@@ -14,7 +14,7 @@ import { HOTEL_LIGHT_FLOATS, HOTEL_LIGHT_OFFSETS, HOTEL_LOOK, HOTEL_SITE_FLOATS,
 export const HOTEL_DRAWN = { front: 230, given: 24, made: 1 } as const;
 
 export interface HotelDrawer {
-  readonly look: (camera: Vec3, planes: readonly Plane[], being: Vec3) => BurrowSeen;
+  readonly look: (camera: Vec3, planes: readonly Plane[], being: Vec3) => ReadonlySet<string>;
   readonly draw: (pass: GPURenderPassEncoder) => number;
   readonly showsRift: () => boolean;
   readonly isInside: () => boolean;
@@ -30,38 +30,39 @@ interface Made {
 const TURNED_FLOATS = 4;
 const SHOWS_ITS_ROOM = 1;
 const PIERCED_FLOATS = 4;
-const BEHIND_GLASS: ReadonlySet<string> = new Set(HOTEL_WINDOWS.map(({ cell }) => cell));
-const NAMES = [OUTSIDE, ...HOTEL_CELLS.map(({ name }) => name)];
 
-const windowPlaces = (space: RootSpace): readonly Spot[] => {
-  const frame = hotelFrame(space);
-  return HOTEL_WINDOWS.map(({ at }) => space.localOf(worldOfHotel(frame, at)));
+const namesOf = ({ cells }: Hotel): readonly string[] => [OUTSIDE, ...cells.map(({ name }) => name)];
+
+const windowPlaces = ({ windows, frameIn }: Hotel, space: RootSpace): readonly Spot[] => {
+  const frame = frameIn(space);
+  return windows.map(({ at }) => space.localOf(worldOfHotel(frame, at)));
 };
 
-export function hotelWindowRows(space: RootSpace): Float32Array<ArrayBuffer> {
+export function hotelWindowRows(hotel: Hotel, space: RootSpace): Float32Array<ArrayBuffer> {
   const { aside: [least, most] } = ROOM_BEHIND;
   const reach = (metres: number): number => Math.max(least, Math.min(most, metres));
-  const places = windowPlaces(space);
-  return Float32Array.from(HOTEL_WINDOWS.flatMap(({ cell, at, fallsBack }, nth) => {
-    const { low, high } = cellNamed(cell);
-    return [...places[nth]!, (nth * 0.618034 + 0.21) % 1, 1, 0, HOTEL.windowSize, 0, -fallsBack - WINDOW_SHAPE.rooted, reach(at[2] - low[2]), reach(high[2] - at[2]), SHOWS_ITS_ROOM];
+  const places = windowPlaces(hotel, space);
+  return Float32Array.from(hotel.windows.flatMap(({ cell, at, fallsBack }, nth) => {
+    const { low, high } = hotel.cellNamed(cell);
+    return [...places[nth]!, (nth * 0.618034 + 0.21) % 1, -hotel.site.side, 0, HOTEL.windowSize, 0, -fallsBack - WINDOW_SHAPE.rooted, reach(at[2] - low[2]), reach(high[2] - at[2]), SHOWS_ITS_ROOM];
   }));
 }
 
-function lightRows(): Float32Array<ArrayBuffer> {
-  const rows = new Float32Array(NAMES.length * HOTEL_LIGHT_FLOATS);
+function lightRows(hotel: Hotel): Float32Array<ArrayBuffer> {
+  const { cells, windows, front, furniture, shadesOf, wearOf } = hotel;
+  const rows = new Float32Array((cells.length + 1) * HOTEL_LIGHT_FLOATS);
   const { dyes, lamps: lampsAt, shades: shadesAt } = HOTEL_LIGHT_OFFSETS;
   const lay = (row: number, lamps: readonly (readonly number[])[]): void => lamps.slice(0, MOST_LAMPS).forEach((lamp, nth) => rows.set(lamp, row + lampsAt + nth * 4));
   rows.set([-99, -99, -99, 0.5, 99, 99, 99, 0], 0);
   rows.set([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0.4, 0.35, 0.29, 0, ...HOTEL_LOOK.lamp.colour, 0], dyes);
-  lay(0, FRONT_FURNISHED.lamps.map(({ at, power }) => [...at, power]));
-  HOTEL_CELLS.forEach((cell, nth) => {
+  lay(0, front.furnished.lamps.map(({ at, power }) => [...at, power]));
+  cells.forEach((cell, nth) => {
     const row = (nth + 1) * HOTEL_LIGHT_FLOATS;
     const shades = shadesOf(cell);
     const { silk, pattern, cloth, wood, stone, lamp } = wearOf(cell);
     rows.set([...cell.low, cell.dice, ...cell.high, shades.length], row);
-    rows.set([...silk, SILKS.indexOf(pattern), ...cloth, 0, ...wood, 0, ...stone, 0, ...lamp, HOTEL_WINDOWS.some((each) => each.cell === cell.name) ? 1 : 0], row + dyes);
-    lay(row, HOTEL_FURNITURE.get(cell.name)!.lamps.map(({ at, power }) => [...at, power]));
+    rows.set([...silk, SILKS.indexOf(pattern), ...cloth, 0, ...wood, 0, ...stone, 0, ...lamp, windows.some((each) => each.cell === cell.name) ? 1 : 0], row + dyes);
+    lay(row, furniture.get(cell.name)!.lamps.map(({ at, power }) => [...at, power]));
     shades.forEach(({ low, high }, which) => rows.set([...low, 0, ...high, 0], row + shadesAt + which * 8));
   });
   return rows;
@@ -85,8 +86,11 @@ export function createHotelPipeline(device: GPUDevice, roots: GPUBindGroupLayout
   return { layout, pipeline };
 }
 
-export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: ReturnType<typeof createHotelPipeline>, space: RootSpace, madeAtOnce: number = HOTEL_DRAWN.made): HotelDrawer {
-  const place = hotelFrame(space);
+function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipeline }: ReturnType<typeof createHotelPipeline>, space: RootSpace, madeAtOnce: number): HotelDrawer {
+  const { cells, doorways, windows, ball, seenFrom, frameIn } = hotel;
+  const names = namesOf(hotel);
+  const behindGlass: ReadonlySet<string> = new Set(windows.map(({ cell }) => cell));
+  const place = frameIn(space);
   const filled = (data: Float32Array<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label: 'hotel', size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
@@ -94,10 +98,10 @@ export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: Retur
   };
   const site = new Float32Array(HOTEL_SITE_FLOATS);
   [place.foot, place.ahead, place.up, place.aside].forEach((way, nth) => site.set(way, nth * 4));
-  const group = device.createBindGroup({ label: 'hotel', layout, entries: [filled(site, GPUBufferUsage.UNIFORM), filled(lightRows(), GPUBufferUsage.STORAGE)].map((buffer, binding) => ({ binding, resource: { buffer } })) });
-  const doors: readonly { readonly doorway: Doorway; readonly leaf: DoorLeaf }[] = HOTEL_DOORWAYS.flatMap((doorway) => leavesOf(doorway).map((leaf) => ({ doorway, leaf })));
-  const turned = new Float32Array((NAMES.length + doors.length) * TURNED_FLOATS);
-  NAMES.forEach((_, nth) => turned.set([0, 0, 0, nth], nth * TURNED_FLOATS));
+  const group = device.createBindGroup({ label: 'hotel', layout, entries: [filled(site, GPUBufferUsage.UNIFORM), filled(lightRows(hotel), GPUBufferUsage.STORAGE)].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+  const doors: readonly { readonly doorway: Doorway; readonly leaf: DoorLeaf }[] = doorways.flatMap((doorway) => leavesOf(hotel, doorway).map((leaf) => ({ doorway, leaf })));
+  const turned = new Float32Array((names.length + doors.length) * TURNED_FLOATS);
+  names.forEach((_, nth) => turned.set([0, 0, 0, nth], nth * TURNED_FLOATS));
   const turns = filled(turned, GPUBufferUsage.VERTEX);
   const held = new Map<string, Made>();
   const madeOf = (name: string, make: () => Float32Array<ArrayBuffer>): Made => {
@@ -114,50 +118,48 @@ export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: Retur
       held.delete(name);
     }
   };
-  const middle = worldOfHotel(place, HOTEL_BALL.centre);
+  const middle = worldOfHotel(place, ball.centre);
   const NOTHING: BurrowSeen = { cells: new Set([OUTSIDE]), doorways: new Set() };
   let seen = NOTHING;
   let isSeen = false;
   let isInside = false;
-  const pierced = new Float32Array(HOTEL_WINDOWS.length * PIERCED_FLOATS);
-  const places = windowPlaces(space);
-  const roomOf = (name: string): Made => madeOf(name, () => meshOfCell(name));
+  let pierced: readonly number[] = [];
+  const places = windowPlaces(hotel, space);
+  const roomOf = (name: string): Made => madeOf(name, () => meshOfCell(hotel, name));
   const makeSeen = (): void => {
     const missing = [...seen.cells].filter((name) => !held.has(name));
-    missing.filter((name) => isInside || !BEHIND_GLASS.has(name)).forEach(roomOf);
+    missing.filter((name) => isInside || !behindGlass.has(name)).forEach(roomOf);
     missing.filter((name) => !held.has(name)).slice(0, madeAtOnce).forEach(roomOf);
   };
   const pierce = (): void => {
-    const open = HOTEL_WINDOWS.flatMap(({ cell }, nth) => (seen.cells.has(cell) && held.has(cell) ? [...places[nth]!, HOTEL.windowSize] : []));
-    pierced.fill(0);
-    pierced.set(open);
+    pierced = windows.flatMap(({ cell }, nth) => (seen.cells.has(cell) && held.has(cell) ? [...places[nth]!, HOTEL.windowSize] : []));
   };
 
   return {
     look: (camera, planes, being) => {
       const eye = spotInHotel(place, camera);
-      const away = length(sub(eye, HOTEL_BALL.centre)) - HOTEL_BALL.radius;
-      isSeen = away < HOTEL_DRAWN.front && sphereTouches(planes, middle, HOTEL_BALL.radius);
-      isInside = HOTEL_CELLS.some((cell) => inBlock(cell, eye));
-      if (away > HOTEL_DRAWN.given) giveBack((name) => away < HOTEL_DRAWN.front && BEHIND_GLASS.has(name));
+      const away = length(sub(eye, ball.centre)) - ball.radius;
+      isSeen = away < HOTEL_DRAWN.front && sphereTouches(planes, middle, ball.radius);
+      isInside = cells.some((cell) => inBlock(cell, eye));
+      if (away > HOTEL_DRAWN.given) giveBack((name) => away < HOTEL_DRAWN.front && behindGlass.has(name));
       if (!isSeen) {
         seen = NOTHING;
         pierce();
-        return seen;
+        return seen.cells;
       }
       const inHotel = planes.map(([x, y, z, w]): Plane => [dot([x, y, z], place.ahead), dot([x, y, z], place.up), dot([x, y, z], place.aside), w + dot([x, y, z], place.foot)]);
       const visitors = [eye, spotInHotel(place, being)];
-      seen = seenInHotel(eye, inHotel, (doorway) => openness(doorway, visitors) > 0);
+      seen = seenFrom(eye, inHotel, (doorway) => openness(doorway, visitors) > 0);
       makeSeen();
       pierce();
       doors.forEach(({ doorway, leaf }, nth) => {
         if (!seen.doorways.has(doorway)) return;
         const isFromHere = seen.cells.has(doorway.to) && !seen.cells.has(doorway.from);
         const lit = doorway.from === OUTSIDE || isFromHere ? doorway.to : doorway.from;
-        turned.set([...leaf.hinge, leaf.turns * openness(doorway, visitors), NAMES.indexOf(lit)], (NAMES.length + nth) * TURNED_FLOATS);
+        turned.set([...leaf.hinge, leaf.turns * openness(doorway, visitors), names.indexOf(lit)], (names.length + nth) * TURNED_FLOATS);
       });
       device.queue.writeBuffer(turns, 0, turned);
-      return seen;
+      return seen.cells;
     },
     draw: (pass) => {
       if (!isSeen) return 0;
@@ -170,15 +172,36 @@ export function createHotelDrawer(device: GPUDevice, { layout, pipeline }: Retur
         pass.draw(count, 1, 0, instance);
         corners += count;
       };
-      for (const name of seen.cells) if (held.has(name)) drawn(held.get(name)!, NAMES.indexOf(name));
+      for (const name of seen.cells) if (held.has(name)) drawn(held.get(name)!, names.indexOf(name));
       doors.forEach(({ doorway, leaf }, nth) => {
-        if (seen.doorways.has(doorway)) drawn(madeOf(`door ${nth}`, () => leaf.floats), NAMES.length + nth);
+        if (seen.doorways.has(doorway)) drawn(madeOf(`door ${nth}`, () => leaf.floats), names.length + nth);
       });
       return corners / 3;
     },
     isInside: () => isInside,
     showsRift: () => seen.cells.has(OUTSIDE),
     held: () => [...held.keys()],
-    pierced: () => [...pierced],
+    pierced: () => pierced,
+  };
+}
+
+const WINDOWS_IN_ALL = HOTELS.reduce((sum, { windows }) => sum + windows.length, 0);
+
+export function createHotelDrawer(device: GPUDevice, pipeline: ReturnType<typeof createHotelPipeline>, space: RootSpace, madeAtOnce: number = HOTEL_DRAWN.made): HotelDrawer {
+  const drawers = HOTELS.map((hotel) => createOneHotelDrawer(hotel, device, pipeline, space, madeAtOnce));
+  const inSight = (): readonly HotelDrawer[] => {
+    const inside = drawers.find((drawer) => drawer.isInside());
+    return !inside || inside.showsRift() ? drawers : [inside];
+  };
+  return {
+    look: (camera, planes, being) => new Set(drawers.flatMap((drawer) => [...drawer.look(camera, planes, being)])),
+    draw: (pass) => inSight().reduce((sum, drawer) => sum + drawer.draw(pass), 0),
+    showsRift: () => drawers.every((drawer) => drawer.showsRift()),
+    isInside: () => drawers.some((drawer) => drawer.isInside()),
+    held: () => drawers.flatMap((drawer) => drawer.held()),
+    pierced: () => {
+      const open = drawers.flatMap((drawer) => drawer.pierced());
+      return [...open, ...Array.from({ length: WINDOWS_IN_ALL * PIERCED_FLOATS - open.length }, () => 0)];
+    },
   };
 }

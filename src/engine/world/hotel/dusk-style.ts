@@ -1,23 +1,32 @@
-/** @central The rooms of the hotel, each one of its kind: how large it wishes to be, what it wears, and what stands in it. A room is written against its own walls: ahead runs from the wall of its window to the wall of its door, aside from its middle, so it can be placed anywhere, and turned or mirrored, without a change here. Add a room by adding it to the list; the burrow finds it a place. */
-import { around, type Reach, type RoomWish } from '../burrow/index.ts';
-import type { Wear } from './hotel-paints.ts';
-import { basin, bed, bench, candle, carpetOf, chair, chandelier, couch, frame, type Furnished, type Furnishing, hearth, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
+/** @central The style of the first hotel: a hall of dark panels round a fire, storeys in the dyes of old silk, and rooms that glow like lamps. Add a room by adding it to the list, and `node scripts/grow-hotel.mjs` finds it a place. */
+import { around } from '../burrow/index.ts';
+import type { Colour } from './hotel-paints.ts';
+import { basin, bed, bench, candle, carpetOf, chair, chandelier, couch, frame, hearth, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
+import { carpet, crown, type HotelStyle, hung, OFF, type Theme, thing } from './hotel-theme.ts';
 import { chessman, chest, crystals, fountain, harp, piano, planets, shellBath, shipsWheel, stage, still, teaTable, telescope } from './hotel-wonders.ts';
 
-export interface Theme {
-  readonly name: string;
-  readonly room: Omit<RoomWish, 'name'>;
-  readonly wear: Wear;
-  readonly furnish: (room: Room) => readonly Furnishing[];
-}
+const LAMP: Colour = [1, 0.66, 0.37];
 
-const OFF = 0.03;
-const thing = (name: string, ...blocks: Furnished['blocks']): Furnished => standing(name, { blocks });
-const carpet = ({ place }: Room, ahead: Reach, aside: Reach): Furnishing => ({ blocks: [carpetOf(place, ahead, aside)] });
-const hung = ({ spot, tall }: Room, ahead: number, up: number, aside: number, power: number): Furnished => lantern(spot(ahead, up, aside), tall - up, power);
-const crown = ({ spot, tall }: Room, ahead: number, up: number, aside: number, wide: number, power: number): Furnished => chandelier(spot(ahead, up, aside), wide, tall - up, power);
+const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
+  const { place, spot, deep, half, tall } = room;
+  return [
+    chandelier(spot(4, 4.6, 0), 1.1, tall - 4.6, 24),
+    ...[-1, 1].flatMap((side) => [1.6, 6.6].map((ahead) => pillar(spot(ahead, 0, side * (half - 0.5)), tall, 'marble'))),
+    ...[-1, 1].map((side) => lantern(spot(deep - 0.7, 2.4, side * 2.6), 0.2, 5)),
+    standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'panels', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')] }),
+    standing('guest book', { blocks: [place(around(6.1, 0.4), [1.12, 1.15], around(half - 1.45, 0.3), 'linen', 'soft')] }),
+    candle(spot(5.4, 1.12, half - 1.4)),
+    standing('bell', { turned: [{ at: spot(6.8, 1.12, half - 1.5), paint: 'brass', outline: [[0.08, 0], [0.08, 0.02], [0.07, 0.05], [0.03, 0.08], [0.008, 0.1]] }] }),
+    standing('key wall', { blocks: [place([5.05, 6.05], [1.3, 2.6], [half - 0.06, half], 'keys', 'soft')] }),
+    hearth(room, 4.1, -half, 6, 'marble'),
+    couch(place, 2.7, -half + 2, 1.5, -1),
+    couch(place, 5.5, -half + 2, 1.5, 1),
+    ...[-1, 1].map((side) => plant(spot(0.5, 0, side * 2.4), 1.5)),
+    { blocks: [carpetOf(place, [0.4, deep - 0.3], [-1, 1])] },
+  ];
+};
 
-export const HOTEL_THEMES: readonly Theme[] = [
+const ROOMS: readonly Theme[] = [
   {
     name: 'the moon room',
     room: { deep: 6.2, wide: 5.6, tall: 3.6, windows: 2 },
@@ -245,3 +254,16 @@ export const HOTEL_THEMES: readonly Theme[] = [
     ],
   },
 ];
+
+export const DUSK_STYLE: HotelStyle = {
+  hall: { wear: { floor: 'marble', wall: 'panels', ceiling: 'coffers', silk: [0.22, 0.05, 0.05], pattern: 'lozenges', cloth: [0.38, 0.045, 0.05], wood: [0.95, 0.72, 0.5], stone: [0.5, 0.42, 0.33], lamp: LAMP }, furnish: hallThings },
+  storeys: [
+    { silk: [0.05, 0.1, 0.2], cloth: [0.06, 0.12, 0.3], pattern: 'waves' },
+    { silk: [0.24, 0.045, 0.045], cloth: [0.36, 0.05, 0.045], pattern: 'lozenges' },
+    { silk: [0.06, 0.15, 0.09], cloth: [0.07, 0.24, 0.12], pattern: 'flowers' },
+    { silk: [0.34, 0.24, 0.09], cloth: [0.4, 0.22, 0.05], pattern: 'stripes' },
+    { silk: [0.15, 0.06, 0.2], cloth: [0.22, 0.07, 0.3], pattern: 'moons' },
+  ],
+  passages: { floor: 'runner', wall: 'panels', ceiling: 'coffers', wood: [0.9, 0.7, 0.5], stone: [0.42, 0.36, 0.29], lamp: LAMP },
+  rooms: ROOMS,
+};

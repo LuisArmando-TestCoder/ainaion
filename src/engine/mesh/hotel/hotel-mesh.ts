@@ -1,7 +1,7 @@
-/** @central The faces of the hotel, room by room. A face belongs to the room that looks at it and wears its finish, a face nobody can ever look at is not made, and the edge of an opening belongs to the rooms on both of its sides. Arches, their frames, the bars of the windows and all that is turned are laid over the blocks. Each corner carries its place, its facing, its paint and the dice of its piece. */
+/** @central The faces of a hotel, room by room. A face belongs to the room that looks at it and wears its finish, a face nobody can ever look at is not made, and the edge of an opening belongs to the rooms on both of its sides. Arches, their frames, the bars of the windows and all that is turned are laid over the blocks. Each corner carries its place, its facing, its paint and the dice of its piece. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { type Block, block, type Doorway, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
-import { cellNamed, FRONT_FURNISHED, HOTEL_DOORS, HOTEL_DOORWAYS, HOTEL_FRONT, HOTEL_FURNITURE, HOTEL_PAINTS, HOTEL_STONE, type HotelPaint, type HotelSpot, type Solid, type Turned, wearOf } from '../../world/hotel/index.ts';
+import { type Hotel, HOTEL_DOORS, HOTEL_PAINTS, type HotelPaint, type HotelSpot, type Solid, type Turned } from '../../world/hotel/index.ts';
 
 export const HOTEL_MESH = { floats: 8, turnedSides: 16, arch: 12, trim: { wide: 0.11, proud: 0.035 }, bar: 0.018, glassAt: 0.26 } as const;
 
@@ -32,7 +32,7 @@ const unit = (axis: Axis, sign: number): Vec3 => [axis === 0 ? sign : 0, axis ==
 
 const STONE_PAINTS = { treads: 'treads', rail: 'wood', post: 'brass' } as const satisfies Record<StonePaint, HotelPaint>;
 
-function finishOf(name: string, normal: Vec3): HotelPaint {
+function finishOf({ cellNamed, wearOf }: Hotel, name: string, normal: Vec3): HotelPaint {
   if (name === OUTSIDE) return 'ashlar';
   const { floor, wall, ceiling } = wearOf(cellNamed(name));
   if (normal[1] > 0) return floor;
@@ -101,14 +101,14 @@ const archPoints = (half: number, rise: number, spring: number): readonly Flat[]
   return [half * Math.cos(turn), spring + rise * Math.sin(turn)];
 });
 
-function archOver(doorway: Doorway, name: string, emit: Emit): void {
+function archOver(hotel: Hotel, doorway: Doorway, name: string, emit: Emit): void {
   const { spotOf, facing, half, spring, top, floor, rise } = archFace(doorway);
   const { low, high, through, from } = doorway;
   const isBefore = name === from;
   const [at, sign] = isBefore ? [low[through], -1] : [high[through], 1];
   const { trim } = HOTEL_MESH;
   const points = archPoints(half, rise, spring);
-  const wall = finishOf(name, facing(0, 0, sign));
+  const wall = finishOf(hotel, name, facing(0, 0, sign));
   const isPane = doorway.closes === 'glass';
   const frame: HotelPaint = name === OUTSIDE || isPane ? 'marble' : 'wood';
   const outer = archPoints(half + trim.wide, rise + trim.wide, spring);
@@ -127,7 +127,7 @@ function archOver(doorway: Doorway, name: string, emit: Emit): void {
   const slab = (aside: readonly [number, number], up: readonly [number, number], proud: number): void => {
     const corners = [spotOf([aside[0], up[0]], at), spotOf([aside[1], up[1]], at + sign * proud)] as const;
     const whole: Solid = { low: AXES.map((axis) => Math.min(corners[0][axis], corners[1][axis])) as unknown as HotelSpot, high: AXES.map((axis) => Math.max(corners[0][axis], corners[1][axis])) as unknown as HotelSpot, paint: frame };
-    facesToward(name === OUTSIDE ? OPEN_AIR : cellNamed(name), whole, emit, () => frame);
+    facesToward(name === OUTSIDE ? OPEN_AIR : hotel.cellNamed(name), whole, emit, () => frame);
   };
   for (const side of [-1, 1]) slab([side * half, side * (half + trim.wide)].sort((one, other) => one - other) as [number, number], [floor, spring], trim.proud);
   if (isPane) slab([-half - trim.wide - 0.05, half + trim.wide + 0.05], [floor - 0.06, floor], 0.12);
@@ -141,20 +141,20 @@ function barsOf({ low, high }: Doorway, emit: Emit): void {
   for (const each of [block(ahead, [low[1], high[1]], [middle - bar, middle + bar]), block(ahead, [cross - bar, cross + bar], [low[2], high[2]])]) facesToward({ low, high }, each, emit, () => 'darkwood');
 }
 
-const doorwaysOf = (name: string): readonly Doorway[] => HOTEL_DOORWAYS.filter(({ from, to, closes }) => (from === name && !(name === OUTSIDE && closes === 'glass')) || to === name);
+const doorwaysOf = ({ doorways }: Hotel, name: string): readonly Doorway[] => doorways.filter(({ from, to, closes }) => (from === name && !(name === OUTSIDE && closes === 'glass')) || to === name);
 
-export function meshOfCell(name: string): Float32Array<ArrayBuffer> {
+export function meshOfCell(hotel: Hotel, name: string): Float32Array<ArrayBuffer> {
   const { emit, floats } = collector();
   const isOutside = name === OUTSIDE;
-  const air: Block = isOutside ? OPEN_AIR : cellNamed(name);
-  const things = isOutside ? FRONT_FURNISHED : HOTEL_FURNITURE.get(name)!;
-  const painted = ({ paint }: Stone | Solid, normal: Vec3): HotelPaint => (paint === undefined ? finishOf(name, normal) : paint in STONE_PAINTS ? STONE_PAINTS[paint as StonePaint] : (paint as HotelPaint));
-  const stones: readonly (Stone | Solid)[] = isOutside ? HOTEL_FRONT : HOTEL_STONE.ofCell.get(name)!;
+  const air: Block = isOutside ? OPEN_AIR : hotel.cellNamed(name);
+  const things = isOutside ? hotel.front.furnished : hotel.furniture.get(name)!;
+  const painted = ({ paint }: Stone | Solid, normal: Vec3): HotelPaint => (paint === undefined ? finishOf(hotel, name, normal) : paint in STONE_PAINTS ? STONE_PAINTS[paint as StonePaint] : (paint as HotelPaint));
+  const stones: readonly (Stone | Solid)[] = isOutside ? hotel.front.built : hotel.stone.ofCell.get(name)!;
   for (const solid of [...stones, ...things.blocks]) facesToward(air, solid, emit, (normal) => painted(solid, normal));
-  for (const doorway of doorwaysOf(name)) {
+  for (const doorway of doorwaysOf(hotel, name)) {
     const lining: HotelPaint = doorway.closes === 'glass' ? 'carved' : 'wood';
-    for (const stone of HOTEL_STONE.ofDoorway.get(doorway)!) facesToward(doorway, stone, emit, () => (stone.paint ? STONE_PAINTS[stone.paint] : lining));
-    archOver(doorway, name, emit);
+    for (const stone of hotel.stone.ofDoorway.get(doorway)!) facesToward(doorway, stone, emit, () => (stone.paint ? STONE_PAINTS[stone.paint] : lining));
+    archOver(hotel, doorway, name, emit);
     if (doorway.closes === 'glass') barsOf(doorway, emit);
   }
   things.turned.forEach((each) => turnedFaces(each, emit));
@@ -167,7 +167,7 @@ export interface DoorLeaf {
   readonly floats: Float32Array<ArrayBuffer>;
 }
 
-export function leavesOf(doorway: Doorway): readonly DoorLeaf[] {
+export function leavesOf({ cellNamed }: Hotel, doorway: Doorway): readonly DoorLeaf[] {
   if (doorway.closes !== 'door') return [];
   const { spotOf, facing, half, spring, floor, rise } = archFace(doorway);
   const { low, high, through } = doorway;

@@ -1,4 +1,4 @@
-/** @central Draws what grows and shines in the far caves: the tree of light with its crystals and lotuses as one body among the solids, and over the mist the small lights, dots first and butterflies after. Eyes that the rock parts from the halls cost nothing. */
+/** @central Draws what grows and shines in the far caves: the tree of light with its crystals and lotuses as one body among the solids, and over the mist the small lights, dots first and butterflies after, and in the rift the lamps by its ways. Eyes that the rock parts from the halls cost nothing. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import type { FarGarden } from '../mesh/roots/far-garden.ts';
@@ -8,6 +8,7 @@ import { seesFarHalls } from '../world/roots/far-sight.ts';
 import { type FarSparks, SPARK_FLOATS } from '../world/roots/far-sparks.ts';
 import { LIGHT_TREE } from '../world/roots/light-tree.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
+import { inRift } from '../world/roots/rift-haze.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -60,12 +61,15 @@ export function createFarGardenDrawer(device: GPUDevice, own: GPUBindGroupLayout
       return shown.count / 3;
     },
     drawSparks: (pass, eye) => {
-      if (!shown || (farShareAt(eye) <= 0 && !seesFarHalls(eye))) return;
+      if (!shown) return;
+      const { dots: still, butterflies: flying, lamps } = shown.sown;
       pass.setVertexBuffer(0, shown.rows);
       pass.setPipeline(dots.now);
-      pass.draw(SPARK_CORNERS, shown.sown.dots);
+      if (inRift(eye) > 0) pass.draw(SPARK_CORNERS, lamps, 0, still + flying);
+      if (farShareAt(eye) <= 0 && !seesFarHalls(eye)) return;
+      pass.draw(SPARK_CORNERS, still);
       pass.setPipeline(butterflies.now);
-      pass.draw(BUTTERFLY_CORNERS, shown.sown.butterflies, 0, shown.sown.dots);
+      pass.draw(BUTTERFLY_CORNERS, flying, 0, still);
     },
   };
 }

@@ -44,6 +44,7 @@ import { riftFlowersWgsl } from './shaders/root-flower.wgsl.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { rootWritingWgsl } from './shaders/root-writing.wgsl.ts';
+import { HOTELS } from '../world/hotel/index.ts';
 import { createHotelDrawer, createHotelPipeline, hotelWindowRows } from './hotel-drawer.ts';
 import { createWallWindowDrawer, createWallWindowPipelines, type WallWindowDrawer } from './wall-window-drawer.ts';
 import { FARTHEST_SHELL, SPORES } from '../techniques/index.ts';
@@ -274,7 +275,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         indices: keptTriangles,
         fine: fineSkin.groupOf(kept, keptTriangles),
         tiles,
-        windows: createWallWindowDrawer(device, wallWindows, space, windows, hotelWindowRows(space)),
+        windows: createWallWindowDrawer(device, wallWindows, space, windows, HOTELS.map((each) => hotelWindowRows(each, space))),
         signs: device.createBindGroup({ label: 'root writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
         written: filled(laid.vertices, GPUBufferUsage.VERTEX),
         runs: laid.runs,
