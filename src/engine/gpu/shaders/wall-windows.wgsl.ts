@@ -56,6 +56,7 @@ struct FrameOut {
   @location(4) @interpolate(flat) at: vec4f,
   @location(5) @interpolate(flat) face: vec4f,
   @location(6) @interpolate(flat) aside: vec2f,
+  @location(7) @interpolate(flat) showsRoom: f32,
 }
 
 struct WindowRow {${ROW_WGSL}
@@ -72,7 +73,7 @@ fn frameVertex(row: WindowRow, @location(3) corner: vec4f, @location(4) facing: 
   let toEye = frame.camera.xyz - world;
   let away = length(toEye);
   let forward = toEye / max(away, 1e-3) * ${f(W.comesForward.metres)} * smoothstep(${f(W.comesForward.from)}, ${f(W.comesForward.to)}, away);
-  return FrameOut(frame.viewProjection * vec4f(world + forward, 1.0), spot, local, facing, part, row.at, row.face, row.room.yz);
+  return FrameOut(frame.viewProjection * vec4f(world + forward, 1.0), spot, local, facing, part, row.at, row.face, row.room.yz, row.room.w);
 }
 
 fn blockSeam(spot: vec2f, size: f32, wide: f32) -> f32 {
@@ -94,13 +95,14 @@ fn cutStone(local: vec3f, n: vec3f, spot: vec3f, size: f32, wide: f32) -> vec3f 
 @fragment
 fn frameFragment(in: FrameOut) -> @location(0) vec4f {
   let wide = length(fwidth(in.spot)) * 0.5;
-  if (cutAway(rootsWorld(in.local))) {
+  let isOpening = in.part >= ${f(WINDOW_PART.opening - 0.5)};
+  if (cutAway(rootsWorld(in.local)) || (isOpening && in.showsRoom > 0.5)) {
     discard;
     return vec4f(0.0);
   }
   let out = in.face.xy;
   let n = vec3f(-out.y, 0.0, out.x) * in.facing.x + vec3f(0.0, in.facing.y, 0.0) - vec3f(out.x, 0.0, out.y) * in.facing.z;
-  if (in.part < ${f(WINDOW_PART.opening - 0.5)}) {
+  if (!isOpening) {
     return vec4f(cutStone(in.local, n, in.spot, in.face.z, wide), 1.0);
   }
   let world = rootsWorld(in.local);

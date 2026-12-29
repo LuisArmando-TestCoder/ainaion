@@ -1,9 +1,10 @@
-/** @central Pictures of a village in the wall of the rift on its small stage, preview/windows.ts. `node scripts/shoot-windows.mjs <folder> <views> [width] [height]`, where a view is a name of VIEWS below; those with an eye of their own stand in the hotel and are shot apart from the windows. Fails when a shader is refused. */
+/** @central Pictures of a village in the wall of the rift on its small stage, preview/windows.ts. `node scripts/shoot-windows.mjs <folder> <views> [width] [height]`, where a view is a name of VIEWS below or of a cell of the hotel, seen from a corner of it, or `outside`, `gate` and `look-out`; what stands in the hotel is shot apart from the windows. Fails when a shader is refused. */
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { bundled } from './bundling.mjs';
+import { HOTEL_CELLS, HOTEL_WINDOWS } from '../src/engine/world/hotel/index.ts';
 
 const VIEWS = {
   close: { window: 0, aside: 0.5, over: 0.2, before: 2.4, spread: 0.75 },
@@ -12,24 +13,30 @@ const VIEWS = {
   other: { window: 6, aside: -0.4, over: 0.4, before: 2.4, spread: 0.75 },
   some: { window: 2, aside: 3, over: 1, before: 11, spread: 0.9 },
   village: { window: 0, aside: 6, over: 0, before: 30, spread: 0.8 },
-  front: { eye: [-26, 5, 3], toward: [0, 6.5, 0], spread: 0.95 },
-  terrace: { eye: [-6, 1.7, 5.6], toward: [0, 2.4, 0], spread: 1.1 },
-  hall: { eye: [0.9, 1.7, 0.6], toward: [6, 1.9, -0.6], spread: 1.25 },
-  fireside: { eye: [4.6, 1.6, 1.4], toward: [1.6, 1.3, -4], spread: 1.1 },
-  desk: { eye: [1.6, 1.6, 0.6], toward: [5, 1.3, 3.1], spread: 1.05 },
-  floor: { eye: [2.6, 1.1, 0.4], toward: [4.4, 0, 0.8], spread: 0.8 },
-  dining: { eye: [0.9, 1.7, -5.2], toward: [6, 0.9, -8.6], spread: 1.15 },
-  library: { eye: [1, 1.7, 5.2], toward: [6, 1.2, 9.2], spread: 1.15 },
-  stairs: { eye: [7.8, 1.7, -0.4], toward: [12, 2.6, 0.9], spread: 1.25 },
-  corridor: { eye: [6.3, 8.4, -10], toward: [6.3, 8, 0], spread: 1.1 },
-  room: { eye: [4.7, 8.45, 5.1], toward: [1.2, 7.6, 5.7], spread: 1.25 },
-  boards: { eye: [2.6, 7.9, 5.3], toward: [3.2, 6.8, 6.2], spread: 0.7 },
-  bed: { eye: [0.9, 8.4, 4.1], toward: [4.4, 7.4, 6.6], spread: 1.2 },
-  outlook: { eye: [2.6, 8.4, 5.6], toward: [0, 8.35, 5.6], spread: 0.9 },
   far: { window: 0, aside: 12, over: -10, before: 60, spread: 0.8 },
 };
 
-const [folder, chosen = Object.keys(VIEWS).filter((name) => !('toward' in VIEWS[name])).join(), width = '960', height = '540'] = process.argv.slice(2);
+const CORNER = { off: 0.75, high: 1.65, meets: 0.9, spread: 1.3 };
+const fromCorner = ({ low, high }, flips) => {
+  const at = (axis, isFar) => (isFar ? high[axis] - CORNER.off : low[axis] + CORNER.off);
+  const eye = [at(0, !flips), low[1] + CORNER.high, at(2, flips)];
+  return { eye, toward: [at(0, flips), low[1] + CORNER.meets, at(2, !flips)], spread: CORNER.spread };
+};
+const outOf = ({ at: [x, y, z] }) => ({ eye: [x + 2.2, y + 0.7, z + 0.3], toward: [x - 4, y + 0.6, z - 0.6], spread: 1.1 });
+const HOTEL_VIEWS = {
+  outside: { eye: [-34, 5, 5], toward: [0, 6, 0], spread: 1.15 },
+  'look-in-gold': { eye: [-16.5, 14.8, 21.6], toward: [-5, 14.2, 21.8], spread: 0.8 },
+  'look-in': { eye: [-9, -1.4, 9.2], toward: [2, -3, 8.2], spread: 0.9 },
+  below: { eye: [-26, -3, -30], toward: [-4, 5, -34], spread: 1 },
+  along: { eye: [-30, 6, 24], toward: [-8, 8, 26], spread: 1.1 },
+  whole: { eye: [-52, 6, -2], toward: [0, 6, -2], spread: 1.25 },
+  gate: { eye: [-7, 1.8, 2.6], toward: [0.4, 1.7, 0], spread: 1.1 },
+  'look-out': outOf(HOTEL_WINDOWS[0]),
+  ...Object.fromEntries(HOTEL_CELLS.flatMap((cell) => [[cell.name, fromCorner(cell, false)], [`${cell.name}+`, fromCorner(cell, true)]])),
+};
+Object.assign(VIEWS, HOTEL_VIEWS);
+
+const [folder, chosen = Object.keys(VIEWS).filter((name) => !('toward' in (VIEWS[name.replaceAll('_', ' ')] ?? {}))).join(), width = '960', height = '540'] = process.argv.slice(2);
 const script = await bundled('preview/windows.ts');
 const html = (await readFile('preview/windows.html', 'utf8')).replace('__BUNDLE__', () => script);
 const server = createServer((_, response) => response.end(html));
@@ -41,14 +48,16 @@ page.on('console', (message) => {
   if (/Invalid|error/i.test(message.text())) process.exitCode = 1;
 });
 page.on('pageerror', ({ message }) => { console.log(`FAIL: ${message}`); process.exitCode = 1; });
-const isHotel = chosen.split(',').every((name) => 'toward' in VIEWS[name]);
+const isHotel = chosen.split(',').every((name) => 'toward' in (VIEWS[name.replaceAll('_', ' ')] ?? {}));
 await page.goto(`http://127.0.0.1:${server.address().port}/${isHotel ? '?wall=hotel' : ''}`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 240000 });
 if (await page.evaluate(() => document.body.dataset.state) === 'failed') process.exitCode = 1;
 else {
   await mkdir(folder, { recursive: true });
   for (const name of chosen.split(',')) {
-    const picture = await page.evaluate((...asked) => window.windows.shoot(...asked), VIEWS[name], Number(width), Number(height));
+    const asked = VIEWS[name.replaceAll('_', ' ')];
+    if (!asked) throw new Error(`no view ${name} among ${Object.keys(VIEWS).join()}`);
+    const picture = await page.evaluate((...shot) => window.windows.shoot(...shot), asked, Number(width), Number(height));
     await writeFile(`${folder}/${name}.png`, Buffer.from(picture.split(',')[1], 'base64'));
     console.log(name, `${process.uptime().toFixed(0)} s`);
   }

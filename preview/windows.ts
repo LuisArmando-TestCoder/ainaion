@@ -6,7 +6,7 @@ import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled, renderPipeline } from '../src/engine/gpu/late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { RIFT_HAZE_WGSL } from '../src/engine/gpu/shaders/rift-haze.wgsl.ts';
-import { ROOTS_COMMON_WGSL, ROOTS_FRAME } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { PIERCED_WGSL, ROOTS_COMMON_WGSL, ROOTS_FRAME } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { TREE_SHADE_LENSES } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
 import { createHotelDrawer, createHotelPipeline, hotelWindowRows } from '../src/engine/gpu/hotel-drawer.ts';
@@ -18,18 +18,22 @@ import { surfaceNet } from '../src/engine/mesh/cave/surface-net.ts';
 import { cutWindows, WALL_WINDOW_FLOATS } from '../src/engine/mesh/roots/wall-windows.ts';
 import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
-import { HOTEL, hotelFrame, type HotelSpot } from '../src/engine/world/hotel/index.ts';
+import { HOTEL, HOTEL_WINDOWS, hotelFrame, type HotelSpot, riftSpotOf } from '../src/engine/world/hotel/index.ts';
 import { villagePlaces } from '../src/engine/world/roots/wall-villages.ts';
 
-const STAGE = { voxel: 1.75, cells: [40, 20, 36], seconds: 12, near: 0.05, exposure: 0.42, sunWay: [0.3, 0.6, 0.5] } as const;
+const STAGE = { voxel: 1.75, cells: [40, 28, 60], seconds: 12, near: 0.05, exposure: 0.42, sunWay: [0.3, 0.6, 0.5] } as const;
 
 const WALL_WGSL = `
 ${ROOTS_COMMON_WGSL}
+${PIERCED_WGSL}
 struct WallOut { @builtin(position) clip: vec4f, @location(0) local: vec3f, @location(1) normal: vec3f }
 @vertex fn wallVertex(@location(0) at: vec3f, @location(1) normal: vec3f) -> WallOut {
   return WallOut(frame.viewProjection * vec4f(rootsWorld(at), 1.0), at, normal);
 }
 @fragment fn wallFragment(in: WallOut) -> @location(0) vec4f {
+  if (isPierced(in.local)) {
+    discard;
+  }
   return vec4f(vec3f(0.11, 0.09, 0.075) * (0.5 + grainAt(in.local * vec3f(0.9, 0.15, 0.9))) * litByMist(normalize(in.normal), 0.8), 1.0);
 }
 `;
@@ -77,12 +81,25 @@ export interface Shot {
 
 const HOTEL_WALL = { side: -1, y: HOTEL.sill[1] + 6, z: HOTEL.sill[2] + 2 } as const;
 
-function wallOf({ side, y, z }: { readonly side: number; readonly y: number; readonly z: number }) {
+function holdHotelWindows({ from, to }: { readonly from: Vec3; readonly to: Vec3 }): void {
+  const outside = HOTEL_WINDOWS.filter(({ at }) => riftSpotOf(at).some((metres, axis) => metres < from[axis]! + STAGE.voxel || metres > to[axis]! - STAGE.voxel));
+  if (outside.length > 0) throw new Error(`the stage ends before the windows of ${outside.map(({ cell }) => cell).join(', ')}`);
+}
+
+interface WallPlace {
+  readonly side: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+function wallOf(place: WallPlace) {
+  const { side, y, z } = place;
   const { stone } = shapeRoots();
   const { voxel, cells: [across, tall, away] } = STAGE;
   const from = [side < 0 ? -170 : 100, y - (tall * voxel) / 2, z - (away * voxel) / 2] as const;
   const values = new Float32Array(across * tall * away);
   for (let k = 0; k < away; k++) for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) values[i + (j + k * tall) * across] = stone(from[0] + i * voxel, from[1] + j * voxel, from[2] + k * voxel);
+  if (place === HOTEL_WALL) holdHotelWindows({ from, to: [from[0] + across * voxel, from[1] + tall * voxel, from[2] + away * voxel] });
   const net = surfaceNet({ across, tall, away, values });
   return { ...net, corners: net.corners.map((cell, at) => from[at % 3]! + cell * voxel) };
 }
@@ -144,7 +161,7 @@ async function openStage() {
     const skin = wallOf(place);
     const rows = cutWindows(skin);
     const drawer = createWallWindowDrawer(device, pipelines, space, rows, hotelWindowRows(space));
-    const hotel = createHotelDrawer(device, hotelPipeline, space);
+    const hotel = createHotelDrawer(device, hotelPipeline, space, Infinity);
     const [corners, normals, triangles] = [filled(skin.corners, GPUBufferUsage.VERTEX), filled(skin.normals, GPUBufferUsage.VERTEX), filled(skin.triangles, GPUBufferUsage.INDEX)];
     const inHotel = ({ eye, toward, spread }: HotelShot): Looking => {
       const { foot, up, ahead, aside } = hotelFrame(space);
@@ -163,7 +180,8 @@ async function openStage() {
       const view = multiply(perspectiveReversedInfinite(spread, width / height, STAGE.near), lookAt(world, at, normalize(world)));
       const planes = [...sidePlanes(view), aheadPlane(view)];
       write(FRAME, frame, { viewProjection: [...view], inverseViewProjection: [...invert(view)], camera: [...world, STAGE.seconds], clip: [0, 0, 0, 1], screen: [width, height, 0, 0] });
-      write(ROOTS_FRAME, roots, { up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 0.8], inward: [...space.inward, 1], eye: [...eye, 0], sunWay: [...normalize(STAGE.sunWay), 0], sunAcross: [1, 0, 0, 0] });
+      const { cells } = hotel.look(world, planes, world);
+      write(ROOTS_FRAME, roots, { pierced: hotel.pierced(), up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 0.8], inward: [...space.inward, 1], eye: [...eye, 0], sunWay: [...normalize(STAGE.sunWay), 0], sunAcross: [1, 0, 0, 0] });
       const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
       const [color, hazed, depth, output] = [target(SCENE_FORMAT), target(SCENE_FORMAT), target(DEPTH_FORMAT), createCaptureTexture(device, 'rgba8unorm', width, height)];
       const work = device.createCommandEncoder();
@@ -175,7 +193,6 @@ async function openStage() {
       solids.setIndexBuffer(triangles, 'uint32');
       solids.drawIndexed(skin.triangles.length);
       drawer.draw(solids, eye, planes);
-      const { cells } = hotel.look(world, planes, world);
       console.log(`${[...cells].join(', ')}: ${hotel.draw(solids)} triangles`);
       solids.end();
       const air = work.beginRenderPass({ colorAttachments: [{ view: hazed.createView(), loadOp: 'clear', storeOp: 'store' }] });

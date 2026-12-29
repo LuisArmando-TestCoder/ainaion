@@ -1,0 +1,34 @@
+/** @central The mouth of the hotel: a short cave that leads from the open rift to its front door, as air taken out of the stone of the rift. Its floor is level with the door, its walls are as uneven as the rock they are cut in, and it widens towards the open. Nothing else of the hotel is taken out of the rift, because rooms behind closed rock need no hollow of their own. */
+import { smoothstep } from '../../math/smoothstep.ts';
+import { gradientNoise3, smoothMin } from '../noise.ts';
+import type { Carver } from '../density/density-field.ts';
+import { HOTEL, type HotelSpot, hotelSpotOf, riftSpotOf } from './hotel-measures.ts';
+import { HOTEL_WINDOWS } from './hotel-plan.ts';
+
+export const HOTEL_MOUTH = { half: 3, tall: 4.6, widens: [0.12, 0.2], until: 7.5, into: 1, sunk: [0.45, 4, 6], springs: 1.4, uneven: { metres: 2.6, by: 0.55, seed: 61 }, soft: 0.5, blends: 0.8, beyond: 4 } as const;
+
+const M = HOTEL_MOUTH;
+
+function mouthAir([ahead, up, aside]: HotelSpot): number {
+  const out = Math.max(0, -ahead);
+  const { metres, by, seed } = M.uneven;
+  const rough = by * gradientNoise3(ahead / metres, up / metres, aside / metres, seed) * Math.min(1, out);
+  const [half, tall] = [M.half + M.widens[0] * out + rough, M.tall + M.widens[1] * out + rough];
+  const over = Math.max(0, up - M.springs) / (tall - M.springs);
+  const round = (1 - Math.hypot(aside / half, over)) * half;
+  const [sunk, level, ends] = M.sunk;
+  const fromFloor = up + sunk * (1 - smoothstep(level, ends, out));
+  return smoothMin(Math.min(fromFloor, M.into - ahead), Math.min(round, ahead + M.until), M.blends);
+}
+
+const [half, tall] = [M.half + M.widens[0] * M.until + M.beyond, M.tall + M.widens[1] * M.until + M.beyond];
+const [min, max] = [riftSpotOf([M.into + M.beyond, -M.beyond, -half]), riftSpotOf([-M.until - M.beyond, tall, half])] as const;
+
+export const HOTEL_CARVER: Carver = { name: 'hotel', box: { min, max }, air: (x, y, z) => mouthAir(hotelSpotOf([x, y, z])), soft: M.soft };
+
+const OPENINGS: readonly HotelSpot[] = [[-M.until / 2, M.tall / 2, 0], ...HOTEL_WINDOWS.map(({ at }): HotelSpot => [at[0], at[1] + HOTEL.windowSize / 2, at[2]])];
+
+export const metresToHotel = (spot: readonly [number, number, number]): number => {
+  const at = hotelSpotOf(spot);
+  return Math.min(...OPENINGS.map((opening) => Math.hypot(at[0] - opening[0], at[1] - opening[1], at[2] - opening[2])));
+};

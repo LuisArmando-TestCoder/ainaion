@@ -2,15 +2,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOTEL_MESH, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
-import { HOTEL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_FURNITURE, HOTEL_PAINTS, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
+import { HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_FURNITURE, HOTEL_PAINTS, HOTEL_RECIPE, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
 
 const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / HOTEL_MESH.floats }, (_, nth) => [...floats.subarray(nth * HOTEL_MESH.floats, (nth + 1) * HOTEL_MESH.floats)]);
 const MESHES = new Map(HOTEL_CELLS.map((cell) => [cell.name, cornersOf(meshOfCell(cell.name))]));
 
-test('every face of a room lies in the room or in the thickness of its walls, and wears a paint', () => {
+const inReveal = (name: string, spot: readonly number[]): boolean => HOTEL_DOORWAYS.some(({ from, to, low, high }) => (from === name || to === name) && spot.every((metres, axis) => metres > low[axis]! - 0.2 && metres < high[axis]! + 0.2));
+
+test('every face of a room lies in the room, in the thickness of its walls or in one of its openings, and wears a paint', () => {
   for (const { name, low, high } of HOTEL_CELLS) for (const [x, y, z, nx, ny, nz, paint] of MESHES.get(name)!) {
     const beyond = Math.max(low[0] - x!, x! - high[0], low[1] - y!, y! - high[1], low[2] - z!, z! - high[2]);
-    assert.ok(beyond <= HOTEL.front + 1e-4, `${name}: ${x}, ${y}, ${z}`);
+    assert.ok(beyond <= Math.max(HOTEL_RECIPE.wall, HOTEL_RECIPE.hall.front) + 1e-4 || inReveal(name, [x!, y!, z!]), `${name}: ${x}, ${y}, ${z}`);
     assert.ok(Math.abs(Math.hypot(nx!, ny!, nz!) - 1) < 1e-3, name);
     assert.ok(HOTEL_PAINTS[paint!] !== undefined, name);
   }
@@ -40,7 +42,7 @@ test('every door has its leaves, and an open one stands inside a room', () => {
         return [hinge[0] + ahead * Math.cos(turns) - aside * Math.sin(turns), hinge[1] + ahead * Math.sin(turns) + aside * Math.cos(turns)] as const;
       });
       const middle = swung.reduce((sum, [ahead, aside]) => [sum[0]! + ahead / swung.length, sum[1]! + aside / swung.length], [0, 0]);
-      const into = doorway.from === 'outside' ? doorway.to : doorway.from;
+      const into = doorway.from === 'outside' || HOTEL_CELLS.some(({ name, kind }) => name === doorway.to && kind === 'room') ? doorway.to : doorway.from;
       const { low, high } = HOTEL_CELLS.find(({ name }) => name === into)!;
       assert.ok(middle[0]! > low[0] && middle[0]! < high[0] && middle[1]! > low[2] && middle[1]! < high[2], `${doorway.from} to ${doorway.to}`);
     }

@@ -130,6 +130,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
     if (isPast(x, z)) return { radius: beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z) };
+    if (bridges.isHollow(scale(up, length(standing)))) return { radius: radius + min[1] };
     const [fromX, , fromZ] = space.localOf(standing);
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const top = ground?.topUnder(x, z, level, reachFor(direction, standing));
@@ -149,7 +150,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
     const [x, y, z] = space.localOf(point);
     if (trunks.holds([x, y, z]) || bridges.holds(point)) return true;
-    if (space.chord.isAir(point)) return false;
+    if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
     return ground?.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top) ?? false;
   };
@@ -238,9 +239,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     kept: (walker) => {
       if (!ground || !space.holds(walker.position) || walker.grounded || walker.ledge !== null || space.chord.isAir(walker.position)) return walker;
       const [x, y, z] = space.localOf(walker.position);
-      const roof = Math.min(ground.roofOver(x, z, y + underfoot), bridges.roofOver(walker.position, underfoot) - radius);
+      const isInRock = !bridges.isHollow(walker.position);
+      const roof = Math.min(isInRock ? ground.roofOver(x, z, y + underfoot) : Infinity, bridges.roofOver(walker.position, underfoot) - radius);
       const isStopped = walker.fallSpeed < 0 && y + tall > roof;
-      const above = y - Math.max(ground.topUnder(x, z, y, underfoot) ?? lowest, bridges.topUnder(walker.position, radius + y, underfoot) - radius);
+      const above = y - Math.max((isInRock ? ground.topUnder(x, z, y, underfoot) : undefined) ?? lowest, bridges.topUnder(walker.position, radius + y, underfoot) - radius);
       const inMist = falls.mist.over * Math.exp(-Math.max(0, SALAR.level - y) / falls.mist.thinsIn);
       const slowed = isOnPlain(y) ? Infinity : inMist + Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
       const fallSpeed = isStopped ? 0 : Math.min(walker.fallSpeed, slowed);
@@ -257,7 +259,9 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;
-          if (bridges.holds(add(from, scale(sub(to, from), share)))) return (step - 1) / steps;
+          const spot = add(from, scale(sub(to, from), share));
+          if (bridges.holds(spot)) return (step - 1) / steps;
+          if (bridges.isHollow(spot)) continue;
           if (y > HIGHLAND.canopy && b[1] >= y) return 1;
           const [x, z] = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
           if (isPast(x, z)) {

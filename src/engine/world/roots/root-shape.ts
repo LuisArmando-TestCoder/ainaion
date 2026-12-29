@@ -1,8 +1,9 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. `isInRift` is true for whoever stands well under the rim, from the way in to the great cave under the deep. */
+import { BARE_WALL, roughened, ruggedAt } from './bare-wall.ts';
 import { metresAtPass } from './pass-metres.ts';
 import { GORGE, gorgeStone, intoWall, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
-import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
+import { gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { RIFT, riftAir, riftIntoRoots } from './rift.ts';
 import { riftAdditions } from './rift-additions.ts';
@@ -14,15 +15,12 @@ import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } fro
 
 export const ROOT_STONE = {
   cell: 8,
-  wallSlope: 0.85,
   joins: 4.2,
   fuses: 9,
   stoutAt: 4.5,
   levels: 1.1,
   clears: { wide: 0.85, most: 6, middle: 3.6, soft: 1.8 },
-  rough: { metres: 11, by: 1.5, fineMetres: 3.6, fineBy: 0.45 },
   lawnRough: { metres: 7, by: 0.3 },
-  noise: 511,
   far: 7,
   roughWithin: 4,
   streamWithin: 12,
@@ -100,7 +98,7 @@ function bentIntoCave(air: number, x: number, y: number, z: number): number {
 }
 
 export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditions()): RootShape {
-  const { cell, joins, fuses, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
+  const { cell, joins, fuses, stoutAt, levels, clears, lawnRough, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const [across, , ahead] = metresAtPass(plan.pass);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
@@ -108,7 +106,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
   const isLimb = plan.roots.map(({ kind }) => kind === 'limb' || kind === 'link');
   const walls = (x: number, y: number, z: number, rugged: number): number => {
     const stone = gorgeStone(x, y, z, intoWall(x, y, z));
-    return stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1) ? stone : stone * ROOT_STONE.wallSlope - rugged;
+    return y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1 ? stone : roughened(stone, rugged);
   };
   const { approach } = ROOT_STONE;
   const endAt = ROOTS.heart[1] + ROOTS.end;
@@ -168,11 +166,10 @@ export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditio
   const roughStone = (x: number, y: number, z: number): number => {
     const plain = smooth(x, y, z);
     if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;
-    const { metres, by, fineMetres, fineBy } = rough;
     const uneven = y > GORGE.rim - GORGE.lip ? 1 - saltShare(x, z) : 1;
     if (uneven === 0) return -plain;
-    bumps.rugged = uneven * (by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7));
-    bumps.lawn = uneven * lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
+    bumps.rugged = uneven * ruggedAt(x, y, z);
+    bumps.lawn = uneven * lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, BARE_WALL.noise + 3);
     return -bumpy(x, y, z);
   };
   const stone = (x: number, y: number, z: number): number => {

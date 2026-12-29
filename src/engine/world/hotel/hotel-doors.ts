@@ -1,6 +1,6 @@
 /** @central The doors of the hotel. A door knows nothing but how near somebody is: it swings open for whoever comes close and falls shut behind them, the same way for the same place, so nobody has to remember it. A shut door hides all that lies behind it. */
 import { smoothstep } from '../../math/smoothstep.ts';
-import type { Doorway } from './hotel-cells.ts';
+import type { Doorway } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 
 export const HOTEL_DOORS = { opens: { gate: [4.2, 6.5], room: [1.5, 2.6] }, turns: 1.62, thick: 0.05, inset: 0.06 } as const;

@@ -208,17 +208,17 @@ import { HOTEL_DRAWN } from '../engine/gpu/hotel-drawer.ts';
 import { HOTEL_LOOK } from '../engine/gpu/shaders/hotel.wgsl.ts';
 import { HOTEL_MESH } from '../engine/mesh/hotel/hotel-mesh.ts';
 import {
-  HOLLOW_FOR_HOTEL,
   HOTEL,
-  HOTEL_BALL,
   HOTEL_DOORS,
-  HOTEL_FINISHES,
-  HOTEL_FRONT,
-  HOTEL_HEARTH,
+  HOTEL_DRESSING,
   HOTEL_LIGHTS,
+  HOTEL_MOUTH,
   HOTEL_PIECES,
-  HOTEL_SIGHT,
+  HOTEL_RECIPE,
+  HOTEL_STAIRS,
 } from '../engine/world/hotel/index.ts';
+import { BURROW_SIGHT } from '../engine/world/burrow/index.ts';
+import { BARE_WALL } from '../engine/world/roots/bare-wall.ts';
 import { WALL_WINDOWS } from '../engine/gpu/shaders/wall-windows.wgsl.ts';
 import { WINDOW_ROOM } from '../engine/gpu/shaders/window-room.wgsl.ts';
 import { WALL_WINDOW_FITS } from '../engine/mesh/roots/wall-windows.ts';
@@ -437,7 +437,10 @@ import { LEVEL_GROUND } from '../engine/gpu/terrain-pass.ts';
 import { RIFT_GROUND } from '../engine/world/roots/out-of-sight.ts';
 import { ROOTS_SEEN } from '../engine/gpu/roots-pass.ts';
 import { ROOT_INK } from '../engine/gpu/shaders/root-writing.wgsl.ts';
-import { ROOTS_LOOK } from '../engine/gpu/shaders/roots.wgsl.ts';
+import {
+  PIERCED,
+  ROOTS_LOOK,
+} from '../engine/gpu/shaders/roots.wgsl.ts';
 import {
   BAT_MESH,
   BAT_WING,
@@ -1452,6 +1455,7 @@ export const SETTINGS = {
     NIGHT_SKY,
     PALETTES,
     PALETTE_BLEND,
+    PIERCED,
     PILLARS,
     PILLAR_SEARCH,
     PLANET,
@@ -2029,9 +2033,11 @@ export const SETTINGS = {
   woodland: {
     ARRIVES,
     AUTUMN_CROWN,
+    BARE_WALL,
     BENDING_VARIES,
     BLAZES,
     BROAD_OAK,
+    BURROW_SIGHT,
     CARPET,
     CLEAR_LIGHT,
     COARSE,
@@ -2055,19 +2061,17 @@ export const SETTINGS = {
     GROWN_UP,
     HABITAT,
     HABITATS,
-    HOLLOW_FOR_HOTEL,
     HOTEL,
-    HOTEL_BALL,
     HOTEL_DOORS,
     HOTEL_DRAWN,
-    HOTEL_FINISHES,
-    HOTEL_FRONT,
-    HOTEL_HEARTH,
+    HOTEL_DRESSING,
     HOTEL_LIGHTS,
     HOTEL_LOOK,
     HOTEL_MESH,
+    HOTEL_MOUTH,
     HOTEL_PIECES,
-    HOTEL_SIGHT,
+    HOTEL_RECIPE,
+    HOTEL_STAIRS,
     JOINS,
     LEAF_FALL,
     LEAF_OUTLINE,
@@ -2602,6 +2606,8 @@ export const NOT_SETTINGS: readonly string[] = [
   'HAND_REST',
   'HELD_BOOK_ROW',
   'HOTEL_CARVER',
+  'HOTEL_GROWN',
+  'HOTEL_LIGHT_OFFSETS',
   'HYDRIDES',
   'JUNGLE_GRASS_LIGHT',
   'KNITTED',

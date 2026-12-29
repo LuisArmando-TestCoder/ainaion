@@ -261,6 +261,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
       hotel.look(view.camera, planes, view.walker);
+      put('pierced', hotel.pierced());
       chord.look(view.viewProjection);
       seenFrom = seen.eye;
       floatsSpores = seen.inChord === undefined && (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;

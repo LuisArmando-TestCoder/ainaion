@@ -61,6 +61,10 @@ import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
+import { HOTEL, riftSpotOf } from '../../world/hotel/hotel-measures.ts';
+import { HOTEL_WINDOWS } from '../../world/hotel/hotel-plan.ts';
+import { HOTEL_BALL } from '../../world/hotel/hotel-site.ts';
+import { WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
 import { CHORD, chordIn } from '../../world/roots/chord.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -74,7 +78,37 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'sunlight', type: 'vec4f' },
   { name: 'skyFill', type: 'vec4f' },
   { name: 'caveDay', type: 'vec4f' },
+  { name: 'pierced', type: `array<vec4f, ${HOTEL_WINDOWS.length}>` },
 ]);
+
+export const PIERCED = { deep: 4, frame: 0.5, within: 3, gate: { before: 0.12, behind: 3 } } as const;
+
+const { half: PORCH, from: PORCH_FROM, to: PORCH_TO } = HOTEL.porch;
+
+export const PIERCED_WGSL = `
+fn isPierced(local: vec3f) -> bool {
+  let fromMiddle = local - ${vec3([...riftSpotOf(HOTEL_BALL.centre)])};
+  if (dot(fromMiddle, fromMiddle) > ${f((HOTEL_BALL.radius + PIERCED.within) ** 2)}) {
+    return false;
+  }
+  let byGate = local - ${vec3([...HOTEL.sill])};
+  if (abs(byGate.z) < ${f(PORCH)} && byGate.x < ${f(PIERCED.gate.before)} && byGate.x > -${f(PIERCED.gate.behind)} && byGate.y > ${f(PORCH_FROM)} && byGate.y < ${f(PORCH_TO)}) {
+    return true;
+  }
+  for (var nth = 0; nth < ${HOTEL_WINDOWS.length}; nth++) {
+    let opening = roots.pierced[nth];
+    if (opening.w <= 0.0) {
+      break;
+    }
+    let off = (local - opening.xyz) / opening.w;
+    let beside = length(vec2f(off.z, max(off.y - ${f(WINDOW_SHAPE.tall - WINDOW_SHAPE.half)}, 0.0)));
+    if (beside < ${f(WINDOW_SHAPE.half + PIERCED.frame * WINDOW_SHAPE.stone)} && off.y > -${f(PIERCED.frame * WINDOW_SHAPE.sill.tall)} && abs(off.x) * opening.w < ${f(PIERCED.deep)}) {
+      return true;
+    }
+  }
+  return false;
+}
+`;
 
 export const ROOTS_LOOK = {
   stone: [0.058, 0.074, 0.086],
@@ -334,6 +368,7 @@ export const rootsStoneWgsl = (beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 ${SIGHT_VEIL_WGSL}
 ${GROUND_VEIL_WGSL}
+${PIERCED_WGSL}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
 ${GRADIENT_NOISE_WGSL}
@@ -465,7 +500,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let overY = dpdy(spot);
   let smoothed = normalize(in.normal);
   let knows = skinKnows(in.knows);
-  if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || groundHidesBeing(in.local, smoothed, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
+  if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || groundHidesBeing(in.local, smoothed, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z) || isPierced(in.local)) {
     discard;
     return vec4f(0.0);
   }

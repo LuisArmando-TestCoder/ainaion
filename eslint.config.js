@@ -41,7 +41,7 @@ const layer = (files, allowed, message) => ({
 
 const PLACES = ['planets', 'roots', 'cave', 'hotel', 'clues', 'towns', 'trails', 'density'];
 const knowsNoLand = (mayAsk, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: String.raw`^(?!\./|\.\./(` + mayAsk.join('|') + String.raw`)\.ts$|\.\./\.\./math/)`, message }] }] });
-const NETS_KNOW_NO_LAND = knowsNoLand(['noise', 'dice', 'density/density'], 'The nets grow in any land, so they may know none. Take what this file needs from the recipe or from the Surroundings, and name the land in a file of its own such as world/roots/rift-nets.ts.');
+const GROWING_KNOWS_NO_LAND = knowsNoLand(['noise', 'dice', 'density/density'], 'Nets and burrows grow in any land, so they may know none. Take what this file needs from the recipe, the Surroundings or the Rock, and name the land in a file of its own such as world/roots/rift-nets.ts or world/hotel/hotel-growing.ts.');
 const WRITING_KNOWS_NO_LAND = knowsNoLand(['noise', 'turns', 'script/lettering', 'script/typeset', 'script/wall-sign'], 'Writing stands on any wall, so it may know no place. Take what this file needs from the WritingRules or the WallContext, and name the place in world/clues/refrain.ts.');
 
 const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
@@ -161,8 +161,8 @@ export default tseslint.config(
   layer(['src/engine/physics/**'], ['gpu', 'mesh', 'camera', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
   layer(['src/engine/gpu/**'], ['physics', 'camera', 'app', 'clock', 'rng'], 'The GPU layer draws what it is given; it never reads physics or app state.'),
   {
-    files: ['src/engine/world/nets/**'],
-    rules: NETS_KNOW_NO_LAND,
+    files: ['src/engine/world/nets/**', 'src/engine/world/burrow/**'],
+    rules: GROWING_KNOWS_NO_LAND,
   },
   {
     files: ['src/engine/world/writing/**'],

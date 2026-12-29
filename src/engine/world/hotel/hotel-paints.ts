@@ -1,20 +1,19 @@
-/** @central What the hotel is made of: the name of every surface, and which of them a room of each kind wears on its floor, its walls and its ceiling. How each looks is painted in gpu/shaders/hotel.wgsl.ts. */
-import type { CellKind } from './hotel-cells.ts';
+/** @central What the hotel is made of: the name of every surface, what a cell wears on its floor, its walls and its ceiling, and the colours it is dyed in. How each looks is painted in gpu/shaders/hotel.wgsl.ts. */
 
-export const HOTEL_PAINTS = ['paving', 'boards', 'parquet', 'runner', 'treads', 'plaster', 'panels', 'beams', 'wood', 'darkwood', 'linen', 'quilt', 'books', 'brass', 'ashlar', 'carved', 'slate', 'glow', 'fire', 'pottery', 'leaf', 'rug', 'keys', 'picture', 'front'] as const;
+export const HOTEL_PAINTS = ['paving', 'boards', 'parquet', 'runner', 'treads', 'plaster', 'panels', 'beams', 'wood', 'darkwood', 'linen', 'quilt', 'books', 'brass', 'ashlar', 'carved', 'slate', 'glow', 'fire', 'pottery', 'leaf', 'rug', 'keys', 'picture', 'marble', 'mosaic', 'velvet', 'gilt', 'stars', 'water', 'tatami', 'shoji', 'chequer', 'rock', 'coffers', 'lacquer', 'gem', 'bottles', 'chart', 'silk'] as const;
 export type HotelPaint = (typeof HOTEL_PAINTS)[number];
 
-export interface Finish {
+export const SILKS = ['flowers', 'stripes', 'lozenges', 'moons', 'waves'] as const;
+export type Colour = readonly [red: number, green: number, blue: number];
+
+export interface Wear {
   readonly floor: HotelPaint;
   readonly wall: HotelPaint;
   readonly ceiling: HotelPaint;
+  readonly silk: Colour;
+  readonly pattern: (typeof SILKS)[number];
+  readonly cloth: Colour;
+  readonly wood: Colour;
+  readonly stone: Colour;
+  readonly lamp: Colour;
 }
-
-export const HOTEL_FINISHES: Readonly<Record<CellKind, Finish>> = {
-  hall: { floor: 'paving', wall: 'panels', ceiling: 'beams' },
-  dining: { floor: 'parquet', wall: 'panels', ceiling: 'beams' },
-  library: { floor: 'parquet', wall: 'panels', ceiling: 'beams' },
-  stairs: { floor: 'paving', wall: 'plaster', ceiling: 'beams' },
-  corridor: { floor: 'runner', wall: 'panels', ceiling: 'plaster' },
-  room: { floor: 'boards', wall: 'panels', ceiling: 'beams' },
-};

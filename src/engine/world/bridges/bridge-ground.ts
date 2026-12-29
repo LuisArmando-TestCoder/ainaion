@@ -5,7 +5,7 @@ import { type Bridge, deckTopAt } from './bridge-levels.ts';
 import { type Part, reachOf, type Span, spansOf } from './bridge-parts.ts';
 import { gatesIn, isMasonry, masonryPlan } from './masonry-plan.ts';
 
-export const NO_BRIDGES: BridgeGround = { topUnder: () => -Infinity, roofOver: () => Infinity, holds: () => false, gates: hangGates([]) };
+export const NO_BRIDGES: BridgeGround = { topUnder: () => -Infinity, roofOver: () => Infinity, holds: () => false, isHollow: () => false, gates: hangGates([]) };
 
 export const BRIDGE_GROUND = { cell: 2, far: 60, joins: 0.02 } as const;
 
@@ -18,6 +18,7 @@ export interface BridgeGround {
   readonly topUnder: (direction: Vec3, standing: number, reach: number) => number;
   readonly roofOver: (at: Vec3, over: number) => number;
   readonly holds: (point: Vec3) => boolean;
+  readonly isHollow: (point: Vec3) => boolean;
   readonly gates: Gates;
 }
 
@@ -66,6 +67,7 @@ export interface Framed {
   readonly frame: BuiltFrame;
   readonly reach: number;
   readonly spansAt: PartColumns['spansAt'];
+  readonly isHollow?: ((spot: Vec3) => boolean) | undefined;
 }
 
 export type FramedGround = Omit<BridgeGround, 'gates'>;
@@ -108,19 +110,24 @@ export function groundOfFrames(built: readonly Framed[]): FramedGround {
       const [x, y, z] = localIn(near.frame, point);
       return near.spansAt(x, z).some(({ low, top }) => y > low && y < top);
     },
+    isHollow: (point) => {
+      const near = nearTo(point);
+      return near?.isHollow?.(localIn(near.frame, point)) ?? false;
+    },
   };
 }
 
-export const framedGround = (works: readonly (BuiltFrame & { readonly parts: readonly Part[]; readonly reach: number })[]): FramedGround => groundOfFrames(works.map((work): Framed => {
+export const framedGround = (works: readonly (BuiltFrame & { readonly parts: readonly Part[]; readonly reach: number; readonly isHollow?: Framed['isHollow'] })[]): FramedGround => groundOfFrames(works.map((work): Framed => {
   const columns = once(() => columnsOf(work.parts));
-  return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z) };
+  return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z), isHollow: work.isHollow };
 }));
 
-export const besideOther = ({ gates, topUnder, roofOver, holds }: BridgeGround, other: FramedGround): BridgeGround => ({
+export const besideOther = ({ gates, topUnder, roofOver, holds, isHollow }: BridgeGround, other: FramedGround): BridgeGround => ({
   gates,
   topUnder: (direction, standing, reach) => Math.max(topUnder(direction, standing, reach), other.topUnder(direction, standing, reach)),
   roofOver: (at, over) => Math.min(roofOver(at, over), other.roofOver(at, over)),
   holds: (point) => holds(point) || other.holds(point),
+  isHollow: (point) => isHollow(point) || other.isHollow(point),
 });
 
 export function bridgeGround(bridges: readonly Bridge[]): BridgeGround {

@@ -1,5 +1,5 @@
 /** @central The roots one sees as roots, grown over the stone as tapering tubes. Crawlers start on steep walls, follow the stone downward and branch; where the wall falls back they let go and hang. Spans reach from one wall of a crack to the other and sag. Frames of twisted roots stand along the galleries like the timber of a mine. Rootlets hang from every roof. Both ends of a span lie deep in stone, and stone that the skin leaves out holds nothing. They start only from the heart of the land, so what happens at its rim does not stir them, and no tile holds more than may be drawn. They are only drawn, never walked on, so they keep to steep stone, to roofs, and to heights nobody stands at. */
-import { standsInHotel } from '../../world/hotel/hotel-hollow.ts';
+import { metresToHotel } from '../../world/hotel/hotel-mouth.ts';
 import type { Patient } from '../../math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
@@ -16,7 +16,7 @@ export const ROOT_STRANDS = {
   rootlet: { count: 9000, girth: [0.018, 0.055], metres: [0.5, 3.4], pieces: 4, over: 2.3 },
   drawn: { cell: 2, within: 1.9 },
   buried: { over: 1.25, step: 0.3, most: 4 },
-  clear: { rift: 13 },
+  clear: { rift: 13, hotel: 4 },
 } as const;
 
 export interface StrandTile {
@@ -70,10 +70,10 @@ export function* strandsOver({ stone, plan }: RootShape, { corners, normals, tri
     const slope: Vec3 = [here - stone(p[0] + e, p[1], p[2]), here - stone(p[0], p[1] + e, p[2]), here - stone(p[0], p[1], p[2] + e)];
     return length(slope) < 1e-6 ? [0, 1, 0] : normalize(slope);
   };
-  const isClear = (p: Vec3): boolean => !standsInHotel(p) && Math.hypot(p[0], p[1], p[2] - 2) > ROOT_STRANDS.clear.rift && Math.hypot(p[0] - plan.pass[0], p[2] - plan.pass[2]) > ROOT_STRANDS.clear.rift;
+  const isClear = (p: Vec3): boolean => metresToHotel(p) > ROOT_STRANDS.clear.hotel && Math.hypot(p[0], p[1], p[2] - 2) > ROOT_STRANDS.clear.rift && Math.hypot(p[0] - plan.pass[0], p[2] - plan.pass[2]) > ROOT_STRANDS.clear.rift;
   const isNear = (p: Vec3): boolean => p.every((metres, axis) => metres > ROOT_STONE.core.min[axis]! && metres < ROOT_STONE.core.max[axis]!);
   const placeOf = (corner: number): Vec3 => [corners[corner]!, corners[corner + 1]!, corners[corner + 2]!];
-  const heart = [...new Set(triangles)].map((corner) => corner * 3).filter((corner) => isNear(placeOf(corner)) && !standsInHotel(placeOf(corner))).sort((one, other) => one - other);
+  const heart = [...new Set(triangles)].map((corner) => corner * 3).filter((corner) => isNear(placeOf(corner))).sort((one, other) => one - other);
   const isByDrawnStone = nearAnyOf(heart.map(placeOf));
   const buriedFrom = (from: Vec3, way: Vec3, girth: number): Vec3 | undefined => {
     const { over, step, most } = ROOT_STRANDS.buried;
