@@ -244,18 +244,46 @@ export const writeInHallway = (shape: CaveShape): readonly WallSign[] => writeIn
 
 const along = (way: Spot, x: number, y: number, z: number): number => way[0] * x + way[1] * y + way[2] * z;
 
-const hides = ({ sign, at, across, up, out, size }: WallSign, [x, y, z]: Spot): boolean => {
+export const hides = ({ sign, at, across, up, out, size }: WallSign, [x, y, z]: Spot): boolean => {
   const { aside, up: over, out: before, into } = WALL_WRITING.clears;
   const [dx, dy, dz] = [x - at[0], y - at[1], z - at[2]];
   const [above, away] = [along(up, dx, dy, dz), along(out, dx, dy, dz)];
   return Math.abs(along(across, dx, dy, dz)) < (SIGNS[sign]!.width * size) / 2 + aside && above > -over && above < size + over && away > -into && away < before;
 };
 
+const SIGN_CELL_METRES = 4;
+const NO_SIGNS: readonly WallSign[] = [];
+const cellOf = (metres: number): number => Math.floor(metres / SIGN_CELL_METRES);
+const cellName = (x: number, y: number, z: number): string => `${x} ${y} ${z}`;
+
+export function hidingReach({ sign, size }: WallSign): number {
+  const { aside, up: over, out: before, into } = WALL_WRITING.clears;
+  return Math.hypot((SIGNS[sign]!.width * size) / 2 + aside, size + over, Math.max(before, into));
+}
+
+export function signsBy(signs: readonly WallSign[]): (spot: Spot) => readonly WallSign[] {
+  const cells = new Map<string, WallSign[]>();
+  for (const sign of signs) {
+    const reach = hidingReach(sign);
+    const [low, high] = [sign.at.map((metres) => cellOf(metres - reach)), sign.at.map((metres) => cellOf(metres + reach))];
+    for (let x = low[0]!; x <= high[0]!; x++) {
+      for (let y = low[1]!; y <= high[1]!; y++) {
+        for (let z = low[2]!; z <= high[2]!; z++) {
+          const name = cellName(x, y, z);
+          const held = cells.get(name);
+          if (held) held.push(sign);
+          else cells.set(name, [sign]);
+        }
+      }
+    }
+  }
+  return ([x, y, z]) => cells.get(cellName(cellOf(x), cellOf(y), cellOf(z))) ?? NO_SIGNS;
+}
+
 export function clearOfWriting(plants: readonly CavePlant[], signs: readonly WallSign[]): CavePlant[] {
-  return plants.filter(({ at, along: grows, size }) => {
-    const tip: Spot = [at[0] + grows[0] * size, at[1] + grows[1] * size, at[2] + grows[2] * size];
-    return !signs.some((sign) => hides(sign, at) || hides(sign, tip));
-  });
+  const near = signsBy(signs);
+  const isHidden = (spot: Spot): boolean => near(spot).some((sign) => hides(sign, spot));
+  return plants.filter(({ at, along: grows, size }) => !isHidden(at) && !isHidden([at[0] + grows[0] * size, at[1] + grows[1] * size, at[2] + grows[2] * size]));
 }
 
 export function mossBesideWriting(moss: readonly MossTorch[], signs: readonly WallSign[]): MossTorch[] {

@@ -66,20 +66,42 @@ export function* layCaveFloorPatiently(shape: CaveShape): Patient<CaveFloor> {
 }
 
 function read(table: Float32Array, floor: CaveFloor, x: number, z: number, parts = Infinity): number {
-  const [u, v] = [(x - floor.left) / CAVE_FLOOR.cell, (z - floor.near) / CAVE_FLOOR.cell];
-  const [column, row] = [Math.floor(u), Math.floor(v)];
+  const u = (x - floor.left) / CAVE_FLOOR.cell;
+  const v = (z - floor.near) / CAVE_FLOOR.cell;
+  const column = Math.floor(u);
+  const row = Math.floor(v);
   if (column < 0 || row < 0 || column >= floor.across - 1 || row >= floor.away - 1) return SHUT;
   const slot = row * floor.across + column;
-  const [a, b, c, d] = [table[slot]!, table[slot + 1]!, table[slot + floor.across]!, table[slot + floor.across + 1]!];
+  const a = table[slot]!;
+  const b = table[slot + 1]!;
+  const c = table[slot + floor.across]!;
+  const d = table[slot + floor.across + 1]!;
   if (a === SHUT || b === SHUT || c === SHUT || d === SHUT) return SHUT;
-  const [s, t] = [u - column, v - row];
+  const s = u - column;
+  const t = v - row;
   const low = Math.min(a, b, c, d) + parts;
   if (Math.max(a, b, c, d) < low) return (a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t;
   const nearest = t < 0.5 ? (s < 0.5 ? a : b) : s < 0.5 ? c : d;
   if (nearest >= low) return nearest;
-  const corners = [[a, (1 - s) * (1 - t)], [b, s * (1 - t)], [c, (1 - s) * t], [d, s * t]] as const;
-  const [sum, weight] = corners.reduce(([metres, shares], [height, share]) => (height < low ? [metres + height * share, shares + share] : [metres, shares]), [0, 0]);
-  return sum / weight;
+  let metres = 0;
+  let shares = 0;
+  if (a < low) {
+    metres += a * ((1 - s) * (1 - t));
+    shares += (1 - s) * (1 - t);
+  }
+  if (b < low) {
+    metres += b * (s * (1 - t));
+    shares += s * (1 - t);
+  }
+  if (c < low) {
+    metres += c * ((1 - s) * t);
+    shares += (1 - s) * t;
+  }
+  if (d < low) {
+    metres += d * (s * t);
+    shares += s * t;
+  }
+  return metres / shares;
 }
 
 export function caveFloorAt(floor: CaveFloor, x: number, z: number): number | undefined {
@@ -93,8 +115,8 @@ export function caveRoofAt(floor: CaveFloor, x: number, z: number): number | und
 }
 
 export function isCaveAir(floor: CaveFloor, x: number, y: number, z: number): boolean {
-  const low = caveFloorAt(floor, x, z);
-  return low !== undefined && y >= low && y <= caveRoofAt(floor, x, z)!;
+  const low = read(floor.floors, floor, x, z, CAVE_FLOOR.wallRises / 2);
+  return low !== SHUT && y >= low && y <= read(floor.roofs, floor, x, z);
 }
 
 export function shareInAir(isAir: (x: number, y: number, z: number) => boolean, from: Spot, to: Spot, step: number = CAVE_FLOOR.lineStep): number {

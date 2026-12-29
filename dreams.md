@@ -108,6 +108,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The air round the falling body, and all dust and smoke, was never drawn over Voluna, though every test passed.** The two planets have their own lists of drawing stages, and the puffs stood in only one. Photograph a new thing on every planet it can be on. Check: `the air round the body is drawn over both planets` in `tests/air-past.test.ts`.
 - **Hands and knees of the falling shapes were in the wrong places, though every joint was within its range.** Ranges do not show a bad pose. Draw all shapes from the front and the side on one sheet and look, before they go into the world. No check yet.
 - **The loading profile went live waiting for a mark that never comes, and gave up after ten minutes on the Mac.** Its last edit was checked with another script, not by running the profile itself. Run the very command you hand over, after its last change. Check: `hasEnded` in `scripts/loading-limits.mjs` decides when the profile ends, and `tests/loading-profile.test.ts` holds it.
+- **Every plant in the cave asked every sign whether it stood behind it.** That took a quarter of the cave's working time, and the cave was the last thing the Mac waited for. Ask only the few things near a spot, and when you speed something up, hash what it hands over before and after: here it stayed the same byte for byte. Check: `tests/cave-load-speed.test.ts`.
 
 ## Handing over and publishing
 
