@@ -32,6 +32,8 @@ import { groundHidesFrom, type HidesBall } from '../world/roots/out-of-sight.ts'
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
+import { createFineSkin, PATCH_STEPS, runsDrawn, runSight } from './fine-skin.ts';
 import type { GiantWeather } from './giant-weather.ts';
 import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { LAWN_FROM_AFAR, lawnDrawn, type LawnSegments } from './lawn-stages.ts';
@@ -94,7 +96,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const frameData = new Float32Array(ROOTS_FRAME.floats);
   const put = (name: string, values: readonly number[]): void => frameData.set(values, ROOTS_FRAME.offsets[name]);
   put('up', [...space.up, ROOT_SPACE.radius]);
-  const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const repeating = gritSampler(device);
   const ownLayout = device.createBindGroupLayout({
     label,
     entries: [
@@ -105,6 +107,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' } },
       { binding: 6, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 7, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 8, visibility: FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } },
@@ -117,7 +120,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const [columns, rows] = CARVING.cells;
   const carved = device.createTexture({ label: 'room carving', size: [columns, rows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   let carvedRevision = -1;
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 7, resource: noise.grit.createView() }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const [stoneModule, grassModule, airModule, closingModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond, { isClosing: false })], ['closing air', rootsAirWgsl(beyond, { isClosing: true })]].map(([name, code]) => shaderOf(device, { label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
@@ -125,7 +128,16 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const stone = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
-    vertex: { module: stoneModule, entryPoint: 'stoneVertex', buffers: [{ arrayStride: ROOT_VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] }] },
+    vertex: { module: stoneModule, entryPoint: 'stoneVertex', buffers: [{ arrayStride: ROOT_VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'unorm8x4' }] }] },
+    fragment: { module: stoneModule, entryPoint: 'stoneFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil,
+  });
+  const fineSkin = createFineSkin(device);
+  const fineStone = renderPipeline(device, {
+    label: 'fine stone',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, fineSkin.layout] }),
+    vertex: { module: stoneModule, entryPoint: 'finelyVertex', buffers: [PATCH_STEPS] },
     fragment: { module: stoneModule, entryPoint: 'stoneFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
@@ -217,7 +229,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     return buffer;
   };
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
-  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly fine: GPUBindGroup; readonly tufts: GPUBindGroup; readonly windows: WallWindowDrawer; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   let isLandClosing = false;
   let isInRift = false;
@@ -240,14 +252,16 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       stream.fill(farRiver);
       farGarden.fill(garden, sparks);
       const signed = new Int8Array(vertices);
+      const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
         meadow,
         jungle: createJungleDrawer(device, jungle, space, sown, grown),
         strands: keptIn(strands),
         afar: keptIn(afar),
-        vertices: filled(vertices, GPUBufferUsage.VERTEX),
-        indices: filled(skin.triangles, GPUBufferUsage.INDEX),
+        vertices: kept,
+        indices: keptTriangles,
+        fine: fineSkin.groupOf(kept, keptTriangles),
         tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] }),
         tiles,
         windows: createWallWindowDrawer(device, wallWindows, space, windows, hotelWindowRows(space)),
@@ -312,10 +326,16 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');
-      for (const { first, count } of near) {
+      const isRunInSight = runSight(planes, space.worldOf, hides);
+      const drawn = near.map(({ runs }) => runsDrawn(fineSkin.levels, runs, eye, isRunInSight));
+      for (const { first, count } of drawn.flatMap(({ plain }) => plain)) {
         pass.drawIndexed(count, 1, first);
         triangles += count / 3;
       }
+      pass.setPipeline(fineStone.now);
+      pass.setBindGroup(1, shown.fine);
+      triangles += fineSkin.draw(pass, drawn.flatMap(({ fine }) => fine));
+      pass.setPipeline(stone.now);
       const drawPieces = ({ vertices, indices, tiles }: Pieces, isWanted: (tile: StrandTile) => boolean): void => {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');

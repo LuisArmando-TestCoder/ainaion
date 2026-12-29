@@ -12,6 +12,7 @@ export const FAR_CAVE_LOOK = {
   worms: { colour: [0.05, 0.5, 0.52], gain: 0.2, within: { x: [-262, -300], z: [48, 90] }, below: 0.35 },
   chimney: { gain: 13, wide: 34, wraps: 0.25, clearTo: 95, hides: 34, leans: [0.16, -0.12], pillar: [9, 0.05], beam: 3, glow: 1.1, hue: [0.62, 0.95, 1] },
   boat: { river: { aside: 15, level: -244, colour: [0.1, 0.72, 0.8], gain: 8, wide: 15, clearTo: 40, hides: 9 }, bow: { ahead: 28, level: -234, colour: [1, 0.55, 0.2], gain: 7, wide: 5, clearTo: 14, hides: 11 }, wraps: 0.15 },
+  shadow: { tree: 0.1, sky: 0.14 },
   mossPatches: 0.42,
   green: { from: [180, 380], grown: [0.42, 0.62], gain: 1.5, sunny: [1.15, 1.1, 0.5] },
   moss: { colour: [0.05, 0.16, 0.13], gain: 0.08 },
@@ -34,6 +35,13 @@ const boatLight = (at: readonly [number, number, number], { colour, gain, wide, 
 const LIP = GORGE.rim - 2;
 
 export const FAR_CAVE_WGSL = `
+struct LightSeen {
+  tree: f32,
+  sky: f32,
+}
+
+const UNSHADED = LightSeen(1.0, 1.0);
+
 fn farShare(local: vec3f) -> f32 {
   let isUnderLid = step(local.y, select(${f(halls.lids.east)}, ${f(halls.lids.west)}, local.x < ${f(halls.lids.parts)}));
   let inHalls = isUnderLid * step(${f(halls.x[0])}, local.x) * step(local.x, ${f(halls.x[1])}) * step(${f(halls.from)}, local.z) * (1.0 - smoothstep(${range(halls.gate)}, local.z));
@@ -86,7 +94,7 @@ fn farThick(p: vec3f) -> f32 {
 
 fn greenInWest(local: vec3f, n: vec3f) -> f32 {
   let inDay = step(local.x, ${f(west.x[1])}) * smoothstep(${L.green.from.map(f).join(', ')}, local.z) * farShare(local);
-  let hangs = grainAt(local * vec3f(0.035, 0.009, 0.035) + 0.2) * 0.75 + grainAt(local * vec3f(0.11, 0.03, 0.11)) * 0.4;
+  let hangs = grittyAt(local * vec3f(0.035, 0.009, 0.035) + 0.2) * 0.75 + grittyAt(local * vec3f(0.11, 0.03, 0.11)) * 0.4;
   return inDay * smoothstep(${L.green.grown.map(f).join(', ')}, hangs + 0.45 * n.y);
 }
 
@@ -96,16 +104,17 @@ fn chimneyPillar(p: vec3f, ragged: f32) -> f32 {
   return 1.0 - smoothstep(0.5, 1.15, length(p.xz - heart) / (${f(L.chimney.pillar[0])} + ${f(L.chimney.pillar[1])} * down) + ragged);
 }
 
-fn farLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
+fn farLit(local: vec3f, n: vec3f, open: f32, seen: LightSeen) -> vec3f {
+  let skySeen = mix(${f(L.shadow.sky)}, 1.0, seen.sky);
   let tree = ${vec3([...TREE_HEART])};
   let lamp = ${vec3([...FAR_TEMPLE.lamp])};
-  var light = ${vec3([...L.tree.colour])} * ${f(L.tree.gain)} * treeBreath() * shineFrom(tree, local, ${f(L.tree.wide)}, ${f(L.tree.clearTo)}, ${f(L.tree.hides)}) * facingTo(tree, local, n, ${f(L.tree.wraps)}) * mix(0.3, 1.0, open);
+  var light = ${vec3([...L.tree.colour])} * ${f(L.tree.gain)} * treeBreath() * shineFrom(tree, local, ${f(L.tree.wide)}, ${f(L.tree.clearTo)}, ${f(L.tree.hides)}) * facingTo(tree, local, n, ${f(L.tree.wraps)}) * mix(0.3, 1.0, open) * mix(${f(L.shadow.tree)}, 1.0, seen.tree);
   light += ${vec3([...L.lamp.colour])} * ${f(L.lamp.gain)} * shineFrom(lamp, local, ${f(L.lamp.wide)}, 14.0, ${f(L.lamp.hides)}) * facingTo(lamp, local, n, 0.2);
   light += (${boatLight(RIVER_GLOW, L.boat.river, 'local')} * facingTo(${vec3([...RIVER_GLOW])}, local, n, ${f(L.boat.wraps)}) + ${boatLight(BOW_LAMP, L.boat.bow, 'local')} * facingTo(${vec3([...BOW_LAMP])}, local, n, ${f(L.boat.wraps)})) * mix(0.3, 1.0, open);
   light += ${vec3([...L.worms.colour])} * ${f(L.worms.gain)} * wormShare(local) * mix(${f(L.worms.below)}, 1.0, 0.5 + 0.5 * n.y) * open;
   light += ${vec3([...L.moss.colour])} * ${f(L.moss.gain)} * (0.6 + 0.4 * n.y) * (0.3 + 0.7 * open);
   let chimney = ${vec3([CHIMNEY.at[0], CHIMNEY.foot, CHIMNEY.at[1]])};
-  light += chimneyDay() * ${f(L.chimney.gain)} * shineFrom(chimney, local, ${f(L.chimney.wide)}, ${f(L.chimney.clearTo)}, ${f(L.chimney.hides)}) * (facingTo(chimney, local, n, ${f(L.chimney.wraps)}) * (0.35 + 1.3 * chimneyPillar(local, 0.0)) + 0.12) * mix(0.4, 1.0, open);
+  light += chimneyDay() * ${f(L.chimney.gain)} * shineFrom(chimney, local, ${f(L.chimney.wide)}, ${f(L.chimney.clearTo)}, ${f(L.chimney.hides)}) * (facingTo(chimney, local, n, ${f(L.chimney.wraps)}) * (0.35 + 1.3 * chimneyPillar(local, 0.0)) * skySeen + 0.12) * mix(0.4, 1.0, open);
   if (local.x > ${f(west.x[1])} || local.z < 0.0) {
     return light;
   }
@@ -114,7 +123,7 @@ fn farLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
   let sees = shineFrom(sky, local, ${f(DOLINE.radius)}, 400.0, 100.0) * inside;
   let arch = ${vec3([...L.day.arch.at])};
   let entering = shineFrom(arch, local, ${f(L.day.arch.wide)}, 20.0, ${f(L.day.arch.hides)}) * (1.0 - inside);
-  let day = ${f(L.day.gain)} * sees * (facingTo(sky, local, n, ${f(L.day.wraps)}) * mix(0.45, 1.0, open) + ${f(L.day.bounce)} * open) + ${f(L.day.arch.gain)} * entering * facingTo(arch, local, n, 0.35) * mix(0.4, 1.0, open);
+  let day = ${f(L.day.gain)} * sees * (facingTo(sky, local, n, ${f(L.day.wraps)}) * mix(0.45, 1.0, open) * skySeen + ${f(L.day.bounce)} * open) + ${f(L.day.arch.gain)} * entering * facingTo(arch, local, n, 0.35) * mix(0.4, 1.0, open) * skySeen;
   return light + greatDay() * day + roots.sunlight.rgb * max(dot(n, roots.sunWay.xyz), 0.0) * sunInDoline(local) * sunPierces(rootsWorld(local + n * 0.5)) * open;
 }
 
@@ -134,14 +143,14 @@ fn deepShare(local: vec3f) -> f32 {
   return max(greatShare(local), farShare(local));
 }
 
-fn deepLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
+fn deepLit(local: vec3f, n: vec3f, open: f32, seen: LightSeen) -> vec3f {
   let far = farShare(local);
   var light = vec3f(0.0);
   if (far < 1.0) {
-    light = greatLit(local, n, open) * (1.0 - far);
+    light = greatLit(local, n, open, mix(${f(L.shadow.sky)}, 1.0, seen.sky)) * (1.0 - far);
   }
   if (far > 0.0) {
-    light += farLit(local, n, open) * far;
+    light += farLit(local, n, open, seen) * far;
   }
   return light;
 }

@@ -16,7 +16,7 @@ const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((su
 const cross = ([ax, ay, az]: number[], [bx, by, bz]: number[]): number[] => [ay! * bz! - az! * by!, az! * bx! - ax! * bz!, ax! * by! - ay! * bx!];
 
 test('grass grows on the floor of the temple and on nothing that was carved', () => {
-  const lawn = { corners, triangles, levelAt: (corner: number) => normals[corner * 3 + 1]!, rooms: [], clue: [0, 0, 0] } as const;
+  const lawn = { corners, triangles, levelAt: (corner: number) => normals[corner * 3 + 1]!, rooms: [], clue: [0, 0, 0], grassUntil: Infinity } as const;
   const tufts = sowTile(lawn, { first: 0, count: triangles.length });
   const places = Array.from({ length: tufts.length / ROOT_TUFT_FLOATS }, (_, tuft) => inTemple([tufts[tuft * ROOT_TUFT_FLOATS]!, tufts[tuft * ROOT_TUFT_FLOATS + 1]!, tufts[tuft * ROOT_TUFT_FLOATS + 2]!]));
   assert.ok(places.length > 200, `only ${places.length} tufts on the floor`);

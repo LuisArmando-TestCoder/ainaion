@@ -40,7 +40,8 @@ export interface Strand {
 }
 
 const between = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
-const FLOATS = 4;
+const FLOATS = 5;
+const BARE = [255, 255, 0, 0] as const;
 
 function nearAnyOf(places: readonly Vec3[]): (place: Vec3) => boolean {
   const { cell, within } = ROOT_STRANDS.drawn;
@@ -230,7 +231,7 @@ function* tubed(grown: readonly Strand[], openAt: (p: Vec3) => number): Patient<
   const strands = groups.flat();
   const corners = strands.reduce((sum, { points, sides }) => sum + points.length * sides, 0);
   const vertices = new ArrayBuffer(corners * FLOATS * 4);
-  const [metres, signed] = [new Float32Array(vertices), new Int8Array(vertices)];
+  const [metres, signed, shares] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];
   const triangles = new Uint32Array(strands.reduce((sum, strand) => sum + drawnPoints(strand), 0));
   const tiles: StrandTile[] = [];
   let [vertex, index] = [0, 0];
@@ -254,6 +255,7 @@ function* tubed(grown: readonly Strand[], openAt: (p: Vec3) => number): Patient<
           const out = add(scale(right, Math.cos(turn)), scale(over, Math.sin(turn)));
           metres.set(add(point, scale(out, girths[piece]!)), vertex * FLOATS);
           signed.set([...out, open * 2 - 1].map((share) => Math.round(share * 127)), vertex * FLOATS * 4 + 12);
+          shares.set(BARE, vertex * FLOATS * 4 + 16);
           if (piece === 0) continue;
           const [here, next] = [vertex, vertex - side + ((side + 1) % sides)];
           triangles.set([here - sides, next - sides, here, here, next - sides, next], index);

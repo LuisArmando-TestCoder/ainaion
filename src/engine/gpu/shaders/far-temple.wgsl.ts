@@ -201,7 +201,7 @@ fn templeLit(local: vec3f, q: vec3f, facing: vec3f, open: f32, metresPerPixel: f
   let bounced = ${vec3([...L.bounce.colour])} * ${f(L.bounce.gain)} / (1.0 + dot(toLamp, toLamp) / ${f(L.bounce.wide ** 2)}) * (0.75 - 0.25 * n.y);
   let seen = mix(${f(L.shade)}, 1.0, open);
   let metal = mix(vec3f(1.0), stuff.paint * 1.3, step(0.3, stuff.made.headOn));
-  let mirrored = deepLit(local, reflect(-view, n), open) * glazed(stuff.made, n, view) * 1.2 + ${vec3([...L.bounce.colour])} * ${f(L.lampGain)} * lamp * gleamOf(stuff.made, n, view, normalize(toLamp));
-  return paint * (deepLit(local, n, open) + bounced) * seen + metal * mirrored * (1.0 - moss) * seen + stuff.glow * (1.0 - moss);
+  let mirrored = deepLit(local, reflect(-view, n), open, UNSHADED) * glazed(stuff.made, n, view) * 1.2 + ${vec3([...L.bounce.colour])} * ${f(L.lampGain)} * lamp * gleamOf(stuff.made, n, view, normalize(toLamp));
+  return paint * (deepLit(local, n, open, UNSHADED) + bounced) * seen + metal * mirrored * (1.0 - moss) * seen + stuff.glow * (1.0 - moss);
 }
 `;

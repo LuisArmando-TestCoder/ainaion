@@ -1,4 +1,5 @@
 /** @central Everything about the stone roots that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the skin in tiles, with how much open air every corner sees, the grass that stands on the lawns, every plant of the jungle, and the bare skin the feet are read from, already sorted by place. */
+import { cross, distanceBetween, dot, normalize, sub } from '../../math/vec3.ts';
 import type { Patient } from '../../math/patience.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { type GroundCells, groundCellsOf, type RootSkin } from '../../world/roots/root-ground.ts';
@@ -23,12 +24,22 @@ import { type FarSparks, sowFarSparks } from '../../world/roots/far-sparks.ts';
 import { bodiesOf, growJunglePatiently, type GrownJungle } from './jungle-grown.ts';
 import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
 import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
+import { CAVE_BOULDERS, caveBoulders } from './cave-boulders.ts';
+import { withCavePlants } from './cave-plants.ts';
+import { strewCavesPatiently } from './cave-strewn.ts';
+import { caveSight, type Sight } from './cave-sight.ts';
+import { skinYields } from './skin-yields.ts';
 import { cutWindows } from './wall-windows.ts';
 import { type Lawn, lawnUnder } from './root-tufts.ts';
-import { growStrandsPatiently, type Strands } from './root-strands.ts';
+import { growStrandsPatiently, type Strands, type StrandTile } from './root-strands.ts';
 
-export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
-export const ROOT_VERTEX_BYTES = 16;
+export const ROOT_LOAD = { tile: 24, run: 8, level: { up: 0.85, bends: 0.95 }, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
+export const ROOT_VERTEX_BYTES = 20;
+const YIELDS_AT = 18;
+
+export interface StoneRun extends StrandTile {
+  readonly isLevel: boolean;
+}
 
 export interface RootTile {
   readonly centre: Spot;
@@ -36,10 +47,11 @@ export interface RootTile {
   readonly first: number;
   readonly count: number;
   readonly lawn: number;
+  readonly runs: readonly StoneRun[];
 }
 
 export interface RootLoad {
-  readonly skin: RootSkin & { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
+  readonly skin: RootSkin & { readonly grassUntil: number; readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
   readonly vertices: ArrayBuffer;
   readonly tiles: readonly RootTile[];
   readonly signs: SignAtlas;
@@ -63,16 +75,26 @@ export function opennessAt({ stone, plan: { pass } }: RootShape, [x, y, z]: Spot
   }, 0);
 }
 
-function* dressedPatiently(shape: RootShape, { corners, normals }: RootSolid): Patient<ArrayBuffer> {
+interface Dress {
+  readonly sightOf: (corner: Spot, normal: Spot) => Sight;
+  readonly yieldsAt: (corner: Spot) => number;
+  readonly wrought: readonly [from: number, to: number];
+}
+
+function* dressedPatiently(shape: RootShape, { corners, normals }: RootSolid, { sightOf, yieldsAt, wrought }: Dress): Patient<ArrayBuffer> {
   const count = corners.length / 3;
   const vertices = new ArrayBuffer(count * ROOT_VERTEX_BYTES);
   const metres = new Float32Array(vertices);
   const signed = new Int8Array(vertices);
+  const shares = new Uint8Array(vertices);
   for (let index = 0; index < count; index++) {
     const [x, y, z] = [corners[index * 3]!, corners[index * 3 + 1]!, corners[index * 3 + 2]!];
     const [nx, ny, nz] = [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!];
     const open = opennessAt(shape, [x, y, z], [nx, ny, nz]);
-    metres.set([x, y, z], index * 4);
+    const isWrought = index >= wrought[0] && index < wrought[1];
+    const { tree, sky } = sightOf([x, y, z], [nx, ny, nz]);
+    metres.set([x, y, z], index * (ROOT_VERTEX_BYTES / 4));
+    shares.set([tree, sky, isWrought ? 0 : yieldsAt([x, y, z]) * (index >= wrought[1] ? CAVE_BOULDERS.yields : 1), 0].map((share) => Math.round(share * 255)), index * ROOT_VERTEX_BYTES + 16);
     signed.set([nx, ny, nz, open * 2 - 1].map((share) => Math.round(Math.max(-1, Math.min(1, share)) * 127)), index * ROOT_VERTEX_BYTES + 12);
     if (index % ROOT_LOAD.pause === 0) yield;
   }
@@ -97,6 +119,40 @@ function wallsNear([x, y, z]: Spot, reach: number, { corners, triangles }: RootS
   return { vertices: places.buffer, triangles: Uint16Array.from(kept), tiles: [{ centre: [x, y, z], radius: reach, first: 0, count: kept.length, baseVertex: 0 }] };
 }
 
+function isLevelIn(faces: readonly Spot[]): boolean {
+  const { up, bends } = ROOT_LOAD.level;
+  const middle = normalize([0, 1, 2].map((axis) => faces.reduce((sum, face) => sum + face[axis]!, 0)) as unknown as Spot);
+  return middle[1] > up && faces.every((face) => dot(normalize(face), middle) > bends);
+}
+
+function settleLevelRuns(vertices: ArrayBuffer, triangles: Uint32Array, tiles: readonly RootTile[]): void {
+  const shares = new Uint8Array(vertices);
+  for (const { first, count } of tiles.flatMap(({ runs }) => runs).filter(({ isLevel }) => isLevel)) {
+    for (const corner of triangles.subarray(first, first + count)) shares[corner * ROOT_VERTEX_BYTES + YIELDS_AT] = 0;
+  }
+}
+
+function runsOf(group: readonly number[], first: number, placeOf: (at: number) => Spot): { readonly ordered: readonly number[]; readonly runs: readonly StoneRun[] } {
+  const cells = new Map<string, number[]>();
+  for (const at of group) {
+    const key = placeOf(at).map((metres) => Math.floor(metres / ROOT_LOAD.run)).join();
+    const cell = cells.get(key);
+    if (cell) cell.push(at);
+    else cells.set(key, [at]);
+  }
+  let next = first;
+  const runs = [...cells.values()].map((cell): StoneRun => {
+    const places = cell.flatMap((at) => [placeOf(at), placeOf(at + 1), placeOf(at + 2)]);
+    const spans = [0, 1, 2].map((axis) => [Math.min(...places.map((place) => place[axis]!)), Math.max(...places.map((place) => place[axis]!))] as const);
+    const centre = spans.map(([least, most]) => (least + most) / 2) as unknown as Spot;
+    const faces = cell.map((at) => cross(sub(placeOf(at + 1), placeOf(at)), sub(placeOf(at + 2), placeOf(at))));
+    const run = { isLevel: isLevelIn(faces), centre, radius: Math.max(...places.map((place) => distanceBetween(place, centre))), first: next, count: cell.length * 3 };
+    next += run.count;
+    return run;
+  });
+  return { ordered: [...cells.values()].flat(), runs };
+}
+
 function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: number) => number): { readonly sorted: Uint32Array<ArrayBuffer>; readonly tiles: RootTile[] } {
   const { tile } = ROOT_LOAD;
   const groups = new Map<string, number[]>();
@@ -112,12 +168,13 @@ function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: number) => 
   for (const [key, group] of groups) {
     const centre = key.split(',').map((cell) => (Number(cell) + 0.5) * tile) as unknown as Spot;
     let [lawn, square] = [0, 0];
-    group.forEach((at, order) => {
+    const { ordered, runs } = runsOf(group, first, (corner) => [0, 1, 2].map((axis) => corners[triangles[corner]! * 3 + axis]!) as unknown as Spot);
+    ordered.forEach((at, order) => {
       sorted.set([triangles[at]!, triangles[at + 1]!, triangles[at + 2]!], first + order * 3);
       lawn += lawnAt(at);
       for (let corner = at; corner < at + 3; corner++) square = Math.max(square, centre.reduce((sum, metres, axis) => sum + (corners[triangles[corner]! * 3 + axis]! - metres) ** 2, 0));
     });
-    tiles.push({ centre, radius: Math.sqrt(square), first, count: group.length * 3, lawn });
+    tiles.push({ centre, radius: Math.sqrt(square), first, count: group.length * 3, lawn, runs });
     first += group.length * 3;
   }
   return { sorted, tiles };
@@ -125,21 +182,30 @@ function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: number) => 
 
 export function* loadRootsPatiently(): Patient<RootLoad> {
   const shape = shapeRoots();
-  const solid = withStones(withBenches(yield* skinRootsPatiently(shape), shape.plan.rooms.flatMap(({ bench }) => bench ?? [])), [templeStones()]);
+  const bare = yield* skinRootsPatiently(shape);
+  const hewn = withStones(withBenches(bare, shape.plan.rooms.flatMap(({ bench }) => bench ?? [])), [templeStones()]);
+  const [grownUntil, grassUntil] = [bare, hewn].map((stones) => stones.corners.length / 3) as [number, number];
+  yield;
+  const strewn = yield* strewCavesPatiently(shape.plan, bare);
+  const solid = withStones(hewn, [caveBoulders(strewn)]);
+  yield;
   const { corners, normals, triangles } = solid;
-  const vertices = yield* dressedPatiently(shape, solid);
-  const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms, clue: clueOnRoot(shape.plan).at };
+  const windows = cutWindows(hewn);
+  const dress = { sightOf: caveSight(shape.stone), yieldsAt: skinYields(shape.plan, windows) };
+  const vertices = yield* dressedPatiently(shape, solid, { ...dress, wrought: [grownUntil, grassUntil] });
+  const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms, clue: clueOnRoot(shape.plan).at, grassUntil };
   const { sorted, tiles } = tiled(solid, (at) => lawnUnder(green, at));
+  settleLevelRuns(vertices, sorted, tiles);
   yield;
   const distant = yield* skinAfarPatiently(shape);
   const far = tiled(distant, () => 0);
-  const afar: Strands = { vertices: yield* dressedPatiently(shape, distant), triangles: far.sorted, tiles: far.tiles };
+  const afar: Strands = { vertices: yield* dressedPatiently(shape, distant, { ...dress, wrought: [Infinity, Infinity] }), triangles: far.sorted, tiles: far.tiles };
   yield;
   const written = shape.plan.rooms.map((room) => layWriting(writeInRoom(room), wallsNear(room.hollow.heart, room.hollow.radius + 4, solid)));
   const { at } = clueOnRoot(shape.plan);
   const writing = joinedWriting([...written, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
-  const strands = yield* growStrandsPatiently(shape, solid);
-  const jungle = yield* sowJunglePatiently(solid, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
+  const strands = yield* growStrandsPatiently(shape, hewn);
+  const jungle = yield* sowJunglePatiently(hewn, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
   const grown = yield* growJunglePatiently();
   const solidTrunks = Float32Array.from([...jungle.trunks, ...lightTreePosts().flatMap(([x, z, girth]) => [x, LIGHT_TREE.foot, z, girth]), ...templePosts().flat()]);
@@ -148,8 +214,8 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const garden = growFarGarden();
   yield;
   const sparks = sowFarSparks(shape.stone);
-  const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) };
-  return { skin, vertices, tiles, signs, writing, strands, afar, jungle: { ...jungle, trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows: cutWindows(solid), farRiver, garden, sparks };
+  const skin = { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, grassUntil, ...(solid.parts && { parts: solid.parts }) };
+  return { skin, vertices, tiles, signs, writing, strands, afar, jungle: { ...withCavePlants(jungle, strewn), trunks: solidTrunks }, grown, cells: groundCellsOf(skin), windows, farRiver, garden, sparks };
 }
 
 export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle, grown, cells, windows, farRiver, garden, sparks }: RootLoad): ArrayBuffer[] => [farRiver.corners.buffer, farRiver.triangles.buffer, garden.body.vertices, garden.body.triangles.buffer, sparks.rows.buffer, windows.buffer, cells.starts.buffer, cells.listed.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

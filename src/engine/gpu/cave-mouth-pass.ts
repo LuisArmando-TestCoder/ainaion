@@ -14,6 +14,7 @@ import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -82,7 +83,7 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) }] }));
+  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.grit.createView() }, { binding: 2, resource: gritSampler(device) }] }));
   return {
     draw: (pass, view) => shelves.reduce((triangles, shelf, which) => triangles + shelf.draw(pass, (middle, reach) => {
       if (distanceBetween(middle, view.camera) - reach > MOUTH_SEEN.within || !seenBy(view)(middle, reach)) return false;

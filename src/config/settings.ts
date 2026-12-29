@@ -75,6 +75,13 @@ import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { VIEW_BRUSH } from '../engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
+import { FINE_SKIN } from '../engine/gpu/shaders/fine-skin.wgsl.ts';
+import { RIFT_FLOOR } from '../engine/world/roots/rift-floor.ts';
+import { CAVE_BOULDERS } from '../engine/mesh/roots/cave-boulders.ts';
+import { CAVE_PLANTS } from '../engine/mesh/roots/cave-plants.ts';
+import { CAVE_SIGHT } from '../engine/mesh/roots/cave-sight.ts';
+import { CAVE_SPOTS } from '../engine/mesh/roots/cave-spots.ts';
+import { SKIN_YIELDS } from '../engine/mesh/roots/skin-yields.ts';
 import { ROOT_LOAD } from '../engine/mesh/roots/root-load.ts';
 import { WHOLE_STONE } from '../engine/mesh/roots/whole-or-afar.ts';
 import {
@@ -625,9 +632,11 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
+import { GRIT } from '../engine/gpu/shaders/grit-noise.wgsl.ts';
 import { VAPOUR_LOOK } from '../engine/gpu/shaders/wing-vapour.wgsl.ts';
 import { GOLDEN_MIST_LOOK } from '../engine/gpu/shaders/golden-mist.wgsl.ts';
 import {
+  CAVE_GROUND,
   FILM_CHANGE,
   GOLDEN_MIST,
   LIT_WINDOWS,
@@ -1588,6 +1597,7 @@ export const SETTINGS = {
     GREENERY,
     GREENERY_PAINT,
     GREEN_SHAPES,
+    GRIT,
     HOUSE,
     KINDS,
     LIT_WINDOWS,
@@ -1914,6 +1924,7 @@ export const SETTINGS = {
     CAVE_DRIPS,
     CAVE_ECHO,
     CAVE_FLOOR,
+    CAVE_GROUND,
     CAVE_LAWN,
     CAVE_LIGHT,
     CAVE_MEADOW,
@@ -2125,6 +2136,10 @@ export const SETTINGS = {
     CARVING,
     CARVING_PLAY,
     CAVE_BED,
+    CAVE_BOULDERS,
+    CAVE_PLANTS,
+    CAVE_SIGHT,
+    CAVE_SPOTS,
     CAVE_WALLS_AND_ROOFS,
     CHIMNEY,
     CHORD,
@@ -2152,6 +2167,7 @@ export const SETTINGS = {
     FAR_TEMPLE_LOOK,
     FAR_WATER,
     FAR_ZONE,
+    FINE_SKIN,
     FLIGHTS,
     FLOATERS_LOOK,
     FLOATING_MATTER,
@@ -2198,6 +2214,7 @@ export const SETTINGS = {
     PLATEAU_LAWN,
     PRAIRIE_VIEW,
     RIFT,
+    RIFT_FLOOR,
     RIFT_GROUND,
     RIFT_HAZE,
     RIFT_MESH,
@@ -2223,6 +2240,7 @@ export const SETTINGS = {
     SALAR,
     SANCTUARY_BEDS,
     SIGHT_VEIL,
+    SKIN_YIELDS,
     SNOW_THICKET,
     SPARK_KINDS,
     STONE_BOAT,
@@ -2550,6 +2568,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'PAGE_TITLES',
   'PAINTED',
   'PARENT',
+  'PATCH_STEPS',
   'QUIET',
   'RECORDINGS',
   'RELAXED',

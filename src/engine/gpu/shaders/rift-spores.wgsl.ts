@@ -43,7 +43,7 @@ ${FLOATING_LIGHT_WGSL}
 fn lightInRift(local: vec3f, toward: vec3f) -> vec3f {
   let against = pow(max(dot(toward, roots.sunWay.xyz), 0.0), ${f(S.narrow)});
   let sun = roots.sunlight.rgb * smoothstep(${S.inRay.map(f).join(', ')}, sunAt(local)) * (${f(S.sun)} + ${f(S.againstSun)} * against);
-  let shaft = deepLit(local, vec3f(0.0, 1.0, 0.0), 0.0) * deepShare(local);
+  let shaft = deepLit(local, vec3f(0.0, 1.0, 0.0), 0.0, UNSHADED) * deepShare(local);
   let cave = shaft * smoothstep(${S.inShaft.map(f).join(', ')}, max(shaft.r, max(shaft.g, shaft.b))) * ${f(S.cave)} + greatDay() * greatBeam(local) * greatShare(local) * ${f(S.beam)};
   return sun + cave + ${vec3(MIDNIGHT_SPORE)} * roots.sunWay.w;
 }

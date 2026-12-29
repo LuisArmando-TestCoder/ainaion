@@ -26,6 +26,7 @@ export interface Lawn {
   readonly levelAt: (corner: number) => number;
   readonly rooms: readonly Room[];
   readonly clue: Spot;
+  readonly grassUntil: number;
 }
 
 export interface LawnTile {
@@ -33,8 +34,9 @@ export interface LawnTile {
   readonly count: number;
 }
 
-export function lawnUnder({ corners, triangles, levelAt, rooms, clue }: Lawn, at: number): number {
+export function lawnUnder({ corners, triangles, levelAt, rooms, clue, grassUntil }: Lawn, at: number): number {
   const [a, b, c] = [triangles[at]!, triangles[at + 1]!, triangles[at + 2]!];
+  if (a >= grassUntil) return 0;
   const level = (levelAt(a) + levelAt(b) + levelAt(c)) / 3;
   if (level < ROOT_TUFTS.levelFrom) return 0;
   const spot: Spot = [corners[a * 3]!, corners[a * 3 + 1]!, corners[a * 3 + 2]!];

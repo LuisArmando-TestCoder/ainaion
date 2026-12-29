@@ -76,10 +76,10 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let glance = clamp(${f(L.mirrors.least)} + ${f(L.mirrors.shows)} * frame.mirror.z + grazingShare(made.headOn, max(dot(calm, view), 0.0)), 0.0, ${f(L.mirrors.most)});
   let bounced = reflect(-view, calm);
   let deep = deepShare(in.local);
-  let sky = mix(mistToward(bounced), deepLit(in.local, bounced, 1.0) * ${f(L.stoneOver)}, deep);
+  let sky = mix(mistToward(bounced), deepLit(in.local, bounced, 1.0, UNSHADED) * ${f(L.stoneOver)}, deep);
   let sun = roots.sunlight.rgb * sunAt(in.local);
   let mirrored = overStream(in.world, rootsTurned(bounced), sky) + sun * gleamOf(made, n, view, roots.sunWay.xyz) * ${f(L.glint)};
-  let lit = mix(litByMist(n, 0.85), deepLit(in.local, n, 0.85), deep) + sun * max(dot(n, roots.sunWay.xyz), 0.0) * 0.5 + roots.skyFill.rgb * skyOver(in.local);
+  let lit = mix(litByMist(n, 0.85), deepLit(in.local, n, 0.85, UNSHADED), deep) + sun * max(dot(n, roots.sunWay.xyz), 0.0) * 0.5 + roots.skyFill.rgb * skyOver(in.local);
   let hides = 1.0 - exp(-in.water.x / ${f(L.hidesBedOver)});
   let froth = smoothstep(${L.froth.map(f).join(', ')}, current.froth + 0.12 * in.water.y) * ${f(L.frothShines)};
   let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides), ${vec3([...L.foam])}, froth) * lit;

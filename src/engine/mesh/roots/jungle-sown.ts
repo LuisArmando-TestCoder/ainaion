@@ -29,7 +29,7 @@ export interface Jungle {
   readonly trunks: Float32Array<ArrayBuffer>;
 }
 
-const LEVEL: readonly number[] = new Array<number>(GROUND_SAMPLES.turns * GROUND_SAMPLES.rings.length).fill(0);
+export const LEVEL_GROUND: readonly number[] = new Array<number>(GROUND_SAMPLES.turns * GROUND_SAMPLES.rings.length).fill(0);
 
 export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Patient<Jungle> {
   const { corners, normals, triangles } = solid;
@@ -85,7 +85,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const clump = clumps && inClump ? clumpAt(clumps, x, z) : undefined;
     const bouquet = clump && inClump ? [clump.away[0], clump.away[1], inClump.leans * clump.outward * (0.7 + 0.6 * dice()), 1 + (inClump.swaysMore - 1) * clump.outward] : [0, 0, 0, 1];
     const turn = dice() * 2 * Math.PI;
-    const lies = isGiant(kind) ? groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt) : LEVEL;
+    const lies = isGiant(kind) ? groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt) : LEVEL_GROUND;
     const row = [x, y, z, turn, size, dice(), dice(), seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...lies];
     const { trunk } = JUNGLE[kind];
     if (isBuiltOn(x, z, trunk === undefined ? JUNGLE_SOWN.keepsFromStones.plants * size : trunk * size + JUNGLE_SOWN.keepsFromStones.trunks)) continue;

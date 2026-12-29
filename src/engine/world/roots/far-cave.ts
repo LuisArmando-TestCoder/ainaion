@@ -125,13 +125,15 @@ function mountainAt(x: number, z: number): number {
 
 const isletAt = (x: number, z: number): number => F.islet.rises * (1 - smoothstep(F.islet.wide * 0.3, F.islet.wide, Math.hypot(x - F.islet.at[0], z - F.islet.at[1])));
 
+export const metresToFarTrail = (x: number, z: number): number => Math.min(...[ROUTE, ...TRAILS].map((course) => course.nearest(x, z)?.aside ?? Infinity));
+
 export function farFloor(x: number, z: number): number {
   const { floor: { banks, uneven, unevenMetres }, trail, steps } = F;
   const here = ROUTE.nearest(x, z);
   const [half, , level] = here ? here.marks : [1, 0, LOW];
   const edge = Math.min(here ? here.aside / half! : Infinity, ...HALLS.map((hall) => outOf(hall, x, z)));
   const inDoline = smoothstep(D.radius * 1.25, D.radius * 0.8, Math.hypot(x - D.at[0], z - D.at[1]));
-  const toTrail = Math.min(here?.aside ?? Infinity, ...TRAILS.map((course) => course.nearest(x, z)?.aside ?? Infinity));
+  const toTrail = metresToFarTrail(x, z);
   const offTrail = smoothstep(trail.half, trail.half + trail.fades, toTrail);
   const bank = banks * smoothstep(0.5, 1.1, edge) ** 1.6 * (1 - inDoline);
   const rolls = uneven * gradientNoise3(x / unevenMetres, 0.5, z / unevenMetres, 739) * (0.3 + 1.2 * offTrail);

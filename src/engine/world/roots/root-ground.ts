@@ -64,14 +64,21 @@ export function groundCellsOf({ corners, triangles }: RootSkin): GroundCells {
   return { left, near, wide, long, starts, listed };
 }
 
+interface Crossing {
+  readonly y: number;
+  readonly isTop: boolean;
+  readonly isLaid: boolean;
+}
+
+const depthUnder = (met: readonly Crossing[]): number => (met.find(({ isLaid }) => !isLaid)?.isTop ? 1 : 0);
+
 export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): RootGround {
   const { corners, triangles, parts = [] } = skin;
   const reaches = ({ within = [] }: SkinPart, x: number, y: number, z: number): boolean =>
     within.some(({ min, max }) => x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2]);
-  const isGround = (corner: number, x: number, y: number, z: number): boolean => {
-    const own = parts.findLast(({ first }) => first <= corner);
-    return !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));
-  };
+  const partOf = (corner: number): SkinPart | undefined => parts.findLast(({ first }) => first <= corner);
+  const isGround = (own: SkinPart | undefined, x: number, y: number, z: number): boolean =>
+    !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));
   const { cell } = ROOT_GROUND;
   const { left, near, wide, long, starts, listed } = cells;
   const sideOf = (one: number, other: number, x: number, z: number): number => {
@@ -91,7 +98,7 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
   const storeysOver = (x: number, z: number): readonly Storey[] => {
     const [i, k] = [Math.floor((x - left) / cell), Math.floor((z - near) / cell)];
     if (i < 0 || k < 0 || i >= wide || k >= long) return [];
-    const met: { readonly y: number; readonly isTop: boolean }[] = [];
+    const met: Crossing[] = [];
     for (let at = starts[k * wide + i]!; at < starts[k * wide + i + 1]!; at++) {
       const triangle = listed[at]!;
       const a = triangles[triangle]! * 3;
@@ -104,12 +111,13 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
       const toB = sideOf(c, a, x, z);
       if (toB < 0 !== isTop) continue;
       const y = (corners[a + 1]! * toA + corners[b + 1]! * toB + corners[c + 1]! * toC) / (toA + toB + toC);
-      if (isGround(a / 3, x, y, z)) met.push({ y, isTop });
+      const own = partOf(a / 3);
+      if (isGround(own, x, y, z)) met.push({ y, isTop, isLaid: own !== undefined && !own.within });
     }
     met.sort((one, other) => one.y - other.y);
     const found: Storey[] = [];
     let bottom = -Infinity;
-    let depth = met[0]?.isTop ? 1 : 0;
+    let depth = depthUnder(met);
     for (const { y, isTop } of met) {
       depth += isTop ? -1 : 1;
       if (isTop && depth === 0) found.unshift({ bottom, top: y });

@@ -74,7 +74,7 @@ fn gardenFragment(in: GardenOut) -> @location(0) vec4f {
   }
   if (in.matter == ${bark}u) {
     let rough = 0.6 + 0.8 * grainAt(in.local * vec3f(0.9, 0.12, 0.9));
-    return vec4f(${vec3([...L.bark.paint])} * rough * shade * farLit(in.local, normalize(in.normal), 1.0) * 2.0 + barkShine(in.grain, in.local), 1.0);
+    return vec4f(${vec3([...L.bark.paint])} * rough * shade * farLit(in.local, normalize(in.normal), 1.0, UNSHADED) * 2.0 + barkShine(in.grain, in.local), 1.0);
   }
   if (in.matter == ${cane}u) {
     let rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.0);
@@ -86,6 +86,6 @@ fn gardenFragment(in: GardenOut) -> @location(0) vec4f {
   if (in.matter == ${petal}u) {
     return vec4f(mix(${vec3([...L.lotus.heart])}, ${vec3([...L.lotus.tip])}, along) * (0.12 + glow * glow) * ${f(L.lotus.gain)}, 1.0);
   }
-  return vec4f(${vec3([...L.pad.paint])} * farLit(in.local, vec3f(0.0, 1.0, 0.0), 1.0) + ${vec3([...L.pad.rim])} * glow * glow, 1.0);
+  return vec4f(${vec3([...L.pad.paint])} * farLit(in.local, vec3f(0.0, 1.0, 0.0), 1.0, UNSHADED) + ${vec3([...L.pad.rim])} * glow * glow, 1.0);
 }
 `;

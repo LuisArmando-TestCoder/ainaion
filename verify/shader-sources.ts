@@ -44,6 +44,7 @@ import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
 import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
 import { valleyBakeWgsl } from '../src/engine/gpu/valley-mist.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
+import { GRIT_BAKE_WGSL, GRIT_LEVEL_WGSL } from '../src/engine/gpu/shaders/grit-noise.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
@@ -326,6 +327,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'valley lid bake': valleyBakeWgsl(plan),
   transmittance: transmittanceBakeWgsl(),
   'multiple scattering': multiScatteringBakeWgsl(),
+  'grit bake': GRIT_BAKE_WGSL,
+  'grit levels': GRIT_LEVEL_WGSL,
   worley: worleyWgsl([4, 8, 16, 32], SEED),
 });
 

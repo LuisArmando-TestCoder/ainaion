@@ -25,12 +25,21 @@ fn foliageAt(local: vec3f) -> Foliage {
   return Foliage(${vec3([...FOLIAGE.deep])} * (0.6 + 0.8 * patches), ${vec3([...FOLIAGE.lit])} * (0.8 + 0.4 * patches), patches);
 }
 
+fn deepFoliage(n: vec3f, local: vec3f, lets: f32) -> vec3f {
+  return (deepLit(local, n, 0.9, UNSHADED) + deepLit(local, -n, 0.9, UNSHADED) * lets * 0.5) * ${f(FOLIAGE.ownGain)};
+}
+
 fn foliageLight(n: vec3f, local: vec3f, lets: f32, sun: f32) -> vec3f {
   let above = vec3f(0.62, 0.5, 0.42) * max(n.y * 0.7 + 0.3, 0.0) * roots.across.w;
   let through = mistToward(-n) * lets * 0.4;
   let toSun = dot(n, roots.sunWay.xyz);
   let shone = roots.sunlight.rgb * sun * (max(toSun, 0.0) + max(-toSun, 0.0) * lets * ${f(FOLIAGE.letsSun)});
-  return ((litByMist(n, 0.9) + above * 0.5 + through + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local)) * skyLeft(local) + shone) * ${f(FOLIAGE.ownGain)};
+  let deep = deepShare(local);
+  if (deep >= 1.0) {
+    return deepFoliage(n, local, lets);
+  }
+  let open = ((litByMist(n, 0.9) + above * 0.5 + through + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local)) * skyLeft(local) + shone) * ${f(FOLIAGE.ownGain)};
+  return mix(open, deepFoliage(n, local, lets), deep);
 }
 `;
 

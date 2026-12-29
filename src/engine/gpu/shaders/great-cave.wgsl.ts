@@ -45,7 +45,7 @@ fn greatBeam(p: vec3f) -> f32 {
   return ${holes.map((_, which) => `greatPillar(p, HOLES[${which}], down, 0.0)`).join(' + ')};
 }
 
-fn greatLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
+fn greatLit(local: vec3f, n: vec3f, open: f32, skySeen: f32) -> vec3f {
   var straight = 0.0;
   var thrown = 0.0;
   for (var which = 0; which < ${holes.length}; which++) {
@@ -57,7 +57,7 @@ fn greatLit(local: vec3f, n: vec3f, open: f32) -> vec3f {
     straight += sees * max(way.y, 0.05) * max(dot(n, way) * (1.0 - ${f(L.wraps)}) + ${f(L.wraps)}, 0.0);
     thrown += sees;
   }
-  return greatDay() * ${f(L.gain)} * (straight * mix(0.45, 1.0, open) + thrown * ${f(L.bounce)} * open * open * (0.7 + 0.3 * n.y));
+  return greatDay() * ${f(L.gain)} * (straight * skySeen * mix(0.45, 1.0, open) + thrown * ${f(L.bounce)} * open * open * (0.7 + 0.3 * n.y));
 }
 `;
 

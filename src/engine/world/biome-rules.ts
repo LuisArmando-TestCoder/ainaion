@@ -7,6 +7,7 @@ import type { BiomeRules } from './placement-rules.ts';
 import { VOLUNA_BIOMES } from './planets/voluna.ts';
 import { STONE_FIELDS } from './rocks.ts';
 import { LIGHT_GARDEN } from './roots/light-tree.ts';
+import { RIFT_FLOOR } from './roots/rift-floor.ts';
 import { PILLAR_SAND } from './sand-landmarks.ts';
 import { SANCTUARY_BEDS } from './sanctuary-beds.ts';
 import { SNOW_THICKET } from './snow-flora.ts';
@@ -29,4 +30,5 @@ export const BIOME_RULES: Readonly<Record<string, BiomeRules>> = {
   'cave walls and roofs': CAVE_WALLS_AND_ROOFS,
   sanctuaries: SANCTUARY_BEDS,
   'snow thicket': SNOW_THICKET,
+  'rift floor': RIFT_FLOOR,
 };

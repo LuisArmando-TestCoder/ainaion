@@ -1,9 +1,11 @@
 import { shaderOf } from './late-pipeline.ts';
+import { bakeGrit } from './grit-bake.ts';
 import { worleyWgsl } from './shaders/cloud-noise.wgsl.ts';
 
 export interface CloudNoise {
   readonly shape: GPUTexture;
   readonly detail: GPUTexture;
+  readonly grit: GPUTexture;
 }
 
 function bakeWorley(device: GPUDevice, size: number, periods: readonly [number, number, number, number], seed: number): GPUTexture {
@@ -32,5 +34,6 @@ export function createCloudNoise(device: GPUDevice, seed: number): CloudNoise {
   return {
     shape: bakeWorley(device, 64, [3, 6, 12, 24], seed),
     detail: bakeWorley(device, 32, [4, 8, 16, 32], seed + 10),
+    grit: bakeGrit(device),
   };
 }

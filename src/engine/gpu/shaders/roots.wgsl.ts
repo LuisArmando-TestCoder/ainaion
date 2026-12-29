@@ -8,6 +8,8 @@ import { GORGE } from '../../world/roots/gorge.ts';
 import { MOUTH } from '../../world/roots/rift-mouth.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
+import { FAR_WATER } from '../../world/roots/far-water.ts';
+import { RIFT_WATER } from '../../world/roots/rift-water.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
@@ -24,6 +26,7 @@ import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { RIFT_HAZE_PAINT_WGSL, RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
+import { FINE_SKIN_WGSL } from './fine-skin.wgsl.ts';
 import { FAR_CAVE_LOOK, FAR_CAVE_WGSL } from './far-cave.wgsl.ts';
 import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
 import { FAR_TEMPLE_WGSL } from './far-temple.wgsl.ts';
@@ -48,7 +51,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { MATERIALS, MATERIALS_WGSL } from '../../techniques/index.ts';
+import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
@@ -166,6 +169,7 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(4) var carved: texture_2d<f32>;
 @group(0) @binding(5) var windField: texture_2d<f32>;
 @group(0) @binding(6) var saltCoast: texture_2d<f32>;
+@group(0) @binding(7) var grit: texture_3d<f32>;
 @group(0) @binding(11) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(12) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(13) var treeShadeSampler: sampler_comparison;
@@ -202,6 +206,10 @@ fn rootsWay(way: vec3f) -> vec3f {
 
 fn grainAt(p: vec3f) -> f32 {
   return textureSampleLevel(grain, grainSampler, p, 0.0).r;
+}
+
+fn grittyAt(p: vec3f) -> f32 {
+  return clamp(0.5 + 0.6 * textureSampleLevel(grit, grainSampler, p, 0.0).w, 0.0, 1.0);
 }
 
 fn mistToward(way: vec3f) -> vec3f {
@@ -286,7 +294,7 @@ fn litFromAbove(n: vec3f, local: vec3f, open: f32, sunned: f32) -> vec3f {
 }
 
 fn turfAt(local: vec3f, level: f32, speckle: f32) -> vec3f {
-  return mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(local * 0.03 + 0.3));
+  return mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grittyAt(local * 0.03 + 0.3));
 }
 
 ${GREAT_CAVE_WGSL}
@@ -336,8 +344,9 @@ ${meadowShadeWgsl(beyond)}
 ${GRADIENT_NOISE_WGSL}
 ${LAND_REACHES_IN_WGSL}
 ${FIRST_CAVE_WGSL}
-${CAVE_WALL_WGSL}
+${MOSS_WGSL}
 ${MATERIALS_WGSL}
+${CAVE_WALL_WGSL}
 ${FAR_TEMPLE_WGSL}
 ${LAWN_SILK_WGSL}
 ${LAWN_LIT_FROM_WGSL}
@@ -348,32 +357,50 @@ struct StoneOut {
   @location(1) local: vec3f,
   @location(2) normal: vec3f,
   @location(3) open: f32,
+  @location(4) knows: vec4f,
+}
+
+struct SkinKnows {
+  seen: LightSeen,
+  yields: f32,
+}
+
+fn skinKnows(packed: vec4f) -> SkinKnows {
+  return SkinKnows(LightSeen(packed.x, packed.y), packed.z);
 }
 
 @vertex
-fn stoneVertex(@location(0) at: vec3f, @location(1) normal: vec4f) -> StoneOut {
+fn stoneVertex(@location(0) at: vec3f, @location(1) normal: vec4f, @location(2) knows: vec4f) -> StoneOut {
   let world = rootsWorld(at);
-  return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, at, normal.xyz, normal.w * 0.5 + 0.5);
+  return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, at, normal.xyz, normal.w * 0.5 + 0.5, knows);
+}
+
+${FINE_SKIN_WGSL}
+@vertex
+fn finelyVertex(@location(0) step: vec4u, @builtin(instance_index) triangle: u32) -> StoneOut {
+  let spot = finelyAt(step, triangle);
+  let world = rootsWorld(spot.pushed);
+  return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, spot.flat.at, spot.flat.normal.xyz, spot.flat.normal.w * 0.5 + 0.5, spot.flat.knows);
 }
 
 ${SALT_GROUND_WGSL}
 ${SALT_MARK_WGSL}
 fn fibresAt(p: vec3f, close: f32) -> f32 {
-  let twist = (grainAt(p * vec3f(0.021, 0.034, 0.021)) - 0.5) * 7.0;
+  let twist = (grittyAt(p * vec3f(0.021, 0.034, 0.021)) - 0.5) * 7.0;
   let q = vec3f(p.x + twist, p.y, p.z - twist);
-  let cords = 1.0 - abs(2.0 * grainAt(q * vec3f(0.062, 0.0085, 0.062)) - 1.0);
-  let threads = 1.0 - abs(2.0 * grainAt(q * vec3f(0.19, 0.021, 0.19) + 0.3) - 1.0);
+  let cords = 1.0 - abs(2.0 * grittyAt(q * vec3f(0.062, 0.0085, 0.062)) - 1.0);
+  let threads = 1.0 - abs(2.0 * grittyAt(q * vec3f(0.19, 0.021, 0.19) + 0.3) - 1.0);
   return cords * cords * 1.1 + threads * threads * 0.5 * close;
 }
 
 fn grainedAlong(q: vec3f, close: f32) -> f32 {
-  let frayed = q + (grainAt(q * vec3f(0.04, 0.04, 0.006)) - 0.5) * vec3f(${f(ROOTS_LOOK.wood.frays)}, ${f(ROOTS_LOOK.wood.frays)}, 0.0);
-  let ridge = 1.0 - abs(2.0 * grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[1])})) - 1.0);
+  let frayed = q + (grittyAt(q * vec3f(0.04, 0.04, 0.006)) - 0.5) * vec3f(${f(ROOTS_LOOK.wood.frays)}, ${f(ROOTS_LOOK.wood.frays)}, 0.0);
+  let ridge = 1.0 - abs(2.0 * grittyAt(frayed * vec3f(${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[1])})) - 1.0);
   if (close <= 0.0) {
     return ridge * ridge + 0.4;
   }
-  let plate = 1.0 - abs(2.0 * grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[1])}) + 0.3) - 1.0);
-  let fibre = grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[1])}) + 0.7);
+  let plate = 1.0 - abs(2.0 * grittyAt(frayed * vec3f(${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[1])}) + 0.3) - 1.0);
+  let fibre = grittyAt(frayed * vec3f(${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[1])}) + 0.7);
   return ridge * ridge + mix(0.4, plate * 0.55 + fibre * 0.3, close);
 }
 
@@ -385,53 +412,64 @@ fn reliefAt(p: vec3f, alongZ: f32, close: f32) -> f32 {
   if (alongZ > 0.01) {
     wood += grainedAlong(p, close) * alongZ;
   }
-  return wood + grainAt(p * 0.031 + 0.4) * 0.5 + 0.1;
+  return wood + grittyAt(p * 0.031 + 0.4) * 0.5 + 0.1;
 }
 
 fn carvedShare(local: vec3f) -> f32 {
-  return 1.0 - smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, local.y + ${f(ROOTS_LOOK.carved.ragged * 2)} * (grainAt(local / ${f(ROOTS_LOOK.carved.patch)}) - 0.5));
+  return 1.0 - smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, local.y + ${f(ROOTS_LOOK.carved.ragged * 2)} * (grittyAt(local / ${f(ROOTS_LOOK.carved.patch)}) - 0.5));
 }
 
 fn mossSparse(round: WallLight, far: f32) -> WallLight {
   return WallLight(round.baked * (1.0 - 0.6 * far), round.toLight, round.moss - ${f(FAR_CAVE_LOOK.mossPatches)} * far);
 }
 
-fn carvedWall(local: vec3f, smoothed: vec3f, away: f32, open: f32, daylight: vec3f) -> vec3f {
+fn overWaterAt(local: vec3f) -> f32 {
+  return local.y - select(${f(RIFT_WATER.level)}, ${f(FAR_WATER.level)}, local.y < ${f((RIFT_WATER.level + FAR_WATER.level) / 2)} || deepShare(local) > 0.5);
+}
+
+struct CarvedWall {
+  color: vec3f,
+  ground: CaveGround,
+}
+
+fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f) -> CarvedWall {
   let p = fromMouth(local);
-  let at = wallFaceAt(p, smoothed, away, 1.0);
-  let beyondMouth = mix(daylight, deepLit(local, at.n, open), deepShare(local));
-  let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(at.n), byMouth(p));
-  let wall = wallLit(at, p, smoothed, normalize(roots.eye.xyz - local), away, 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossSparse(mossRound(p, smoothed), farShare(local)), day, open);
   let green = greenInWest(local, smoothed);
-  let grown = withMeadow(wall.color, at, wall, 0.0, day, open);
-  if (green <= 0.0) {
-    return grown;
-  }
-  let lush = turfAt(local, 0.8, 0.2 + 0.8 * at.rough) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
-  return mix(grown, lush * day * (0.45 + 0.55 * open), green);
+  let ground = caveGroundAt(local, smoothed, pixel, overWaterAt(local), mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
+  let beyondMouth = mix(daylight, deepLit(local, ground.n, open, knows.seen), deepShare(local));
+  let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
+  let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossSparse(mossRound(p, smoothed), farShare(local)), day, open);
+  let grown = withMeadow(wall.color, ground, wall, 0.0, day, open);
+  let lush = turfAt(local, 0.8, 0.2 + 0.8 * ground.cushion) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
+  return CarvedWall(mix(grown, lush * day * (0.45 + 0.55 * open), green * ground.moss), ground);
 }
 
 fn dampOf(local: vec3f, relief: f32) -> f32 {
-  let seeps = smoothstep(${ROOTS_LOOK.wet.damp.map(f).join(', ')}, grainAt(local * vec3f(1.0, 0.24, 1.0) / ${f(ROOTS_LOOK.wet.metres)}) + 0.12 * (1.0 - relief));
+  let seeps = smoothstep(${ROOTS_LOOK.wet.damp.map(f).join(', ')}, grittyAt(local * vec3f(1.0, 0.24, 1.0) / ${f(ROOTS_LOOK.wet.metres)}) + 0.12 * (1.0 - relief));
   return seeps * (1.0 - smoothstep(${f(GORGE.rim - 60)}, ${f(GORGE.rim)}, local.y));
 }
 
-fn surfaceGleam(local: vec3f, n: vec3f, damp: f32, sunned: f32, open: f32, carved: f32) -> vec3f {
+fn dampRock(damp: f32) -> Material {
+  return Material(mix(${f(MATERIALS.bareRock.rough)}, ${f(ROOTS_LOOK.wet.smoothest)}, damp), mix(${f(MATERIALS.bareRock.headOn)}, ${f(MATERIALS.wetRock.headOn)}, damp));
+}
+
+fn surfaceGleam(local: vec3f, n: vec3f, made: Material, sunned: f32, open: f32, knows: SkinKnows, carved: f32) -> vec3f {
   let view = normalize(roots.eye.xyz - local);
-  let made = Material(mix(${f(MATERIALS.bareRock.rough)}, ${f(ROOTS_LOOK.wet.smoothest)}, damp), mix(${f(MATERIALS.bareRock.headOn)}, ${f(MATERIALS.wetRock.headOn)}, damp));
   let mirrors = reflect(-view, n);
-  let around = mix(mistToward(mirrors), deepLit(local, mirrors, open), deepShare(local) * carved);
+  let around = mix(mistToward(mirrors), deepLit(local, mirrors, open, knows.seen), deepShare(local) * carved);
   return roots.sunlight.rgb * sunned * gleamOf(made, n, view, roots.sunWay.xyz) + around * glazed(made, n, view) * open * ${f(ROOTS_LOOK.wet.reflects)};
 }
 
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
+  let pixel = pixelOf(dpdx(in.world), dpdy(in.world));
   let way = normalize(vec3f(in.local.x, roots.up.w, in.local.z));
   let spot = saltPlace(way);
   let overX = dpdx(spot);
   let overY = dpdy(spot);
   let smoothed = normalize(in.normal);
+  let knows = skinKnows(in.knows);
   if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || groundHidesBeing(in.local, smoothed, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0);
@@ -449,14 +487,21 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   if (isTemple(inTemple)) {
     return vec4f(templeLit(in.local, inTemple, smoothed, in.open, metresPerPixel) * underBeing(in.local), 1.0);
   }
-  let close = 1.0 - smoothstep(12.0, 55.0, away);
+  let carved = max(carvedShare(in.local), farShare(in.local));
+  let close = (1.0 - smoothstep(12.0, 55.0, away)) * step(carved, 0.999);
   var n = smoothed;
+  let bends = knows.yields * reliefShown(away) * step(carved, 0.999);
+  if (bends > 0.0) {
+    let leans = broadRelief(in.local, smoothed, pixel).leans * bends;
+    n = normalize(smoothed - (leans - smoothed * dot(leans, smoothed)));
+  }
+  let bent = n;
   let alongZ = smoothstep(${f(ROOTS_LOOK.wood.alongZ[0])}, ${f(ROOTS_LOOK.wood.alongZ[1])}, smoothed.x * smoothed.x / (smoothed.x * smoothed.x + smoothed.z * smoothed.z + 0.04));
   let relief = reliefAt(in.local, alongZ, close);
   if (close > 0.0) {
     let e = 0.09 + away * 0.006;
     let slope = vec3f(reliefAt(in.local + vec3f(e, 0.0, 0.0), alongZ, close), reliefAt(in.local + vec3f(0.0, e, 0.0), alongZ, close), reliefAt(in.local + vec3f(0.0, 0.0, e), alongZ, close)) - relief;
-    n = normalize(smoothed - (slope - smoothed * dot(slope, smoothed)) / e * ${f(ROOTS_LOOK.wood.relief)} * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
+    n = normalize(bent - (slope - bent * dot(slope, bent)) / e * ${f(ROOTS_LOOK.wood.relief)} * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
   }
   let ragged = (relief - 1.1) * 0.34;
   let onTop = smoothstep(${f(GORGE.rim - 6)}, ${f(GORGE.rim - 2.5)}, in.local.y) * smoothstep(0.6, 0.85, smoothed.y);
@@ -469,26 +514,30 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let salt = fringe.salt * onTop;
   let green = (1.0 - bared) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
   let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
-  let speckle = (grainAt(in.local * 0.9) * 0.5 + grainAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
-  let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grainAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
+  let speckle = (grittyAt(in.local * 0.9) * 0.5 + grittyAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
+  let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grittyAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
   let plants = turfAt(in.local, level, speckle) * mix(1.0, lawnTone(lawnLie(in.local.xz, lawnLitFrom(in.local)).shade), level * (1.0 - smoothstep(${f(LAWN_SILK.seen[0])}, ${f(LAWN_SILK.seen[1])}, away)));
   let damp = dampOf(in.local, relief);
   let sunned = sunAt(in.local) * in.open * in.open;
-  let paint = mix(mix(stone * (0.75 + 0.5 * speckle) * mix(1.0, ${f(ROOTS_LOOK.wet.darkens)}, damp), plants, green), fringe.paint, bared);
+  var made = dampRock(damp);
+  var paint = mix(mix(stone * (0.75 + 0.5 * speckle) * mix(1.0, ${f(ROOTS_LOOK.wet.darkens)}, damp), plants, green), fringe.paint, bared);
   let underCrowns = skyLeft(in.local);
   let lit = (litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w) * underCrowns;
   let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open, sunned) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt) * mix(1.0, fringe.shade, onTop);
   let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
-  let carved = max(carvedShare(in.local), farShare(in.local));
   var outside = aboveGround;
   if (carved > 0.0) {
-    outside = mix(aboveGround, carvedWall(in.local, smoothed, away, in.open, lit + above) * underBeing(in.local), carved);
+    let wall = carvedWall(in.local, smoothed, pixel, in.open, knows, lit + above);
+    outside = mix(aboveGround, wall.color * underBeing(in.local), carved);
+    paint = mix(paint, wall.ground.paint, carved);
+    n = normalize(mix(n, wall.ground.n, carved));
+    made = Material(mix(made.rough, wall.ground.polish, carved), made.headOn);
   }
-  outside += surfaceGleam(in.local, n, damp, sunned, in.open, carved) * mix(1.0, ${f(ROOTS_LOOK.wet.mossy)}, green) * (1.0 - salt) * underCrowns;
+  outside += surfaceGleam(in.local, n, made, sunned, in.open, knows, carved) * mix(1.0, ${f(ROOTS_LOOK.wet.mossy)}, green) * (1.0 - salt) * underCrowns;
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
-    let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
+    let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grittyAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
     let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
     let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
     let floor = mix(turf, fringe.paint, bared);
@@ -530,7 +579,7 @@ export const CAVE_GRASS_LIGHT: GrassLight = {
 
 export const JUNGLE_GRASS_LIGHT: GrassLight = {
   from: 'lawnLitFrom(tuft.at.xyz)',
-  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
+  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(deepLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0, UNSHADED) * deepShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
   day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y) * (1.0 - farShare(tuft.at.xyz))`,
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}${LAWN_LIT_FROM_WGSL}`,
   painted: `mix(${CAVE_BLADE} * in.glow * (1.0 + in.sheen), mix(lawnPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y, in.sheen), strawPaint(in.local, normalize(in.side), normalize(in.ground), in.tone.x, in.tone.y), in.dry) * lawnTone(in.shade), in.day)`,
@@ -856,7 +905,7 @@ ${RIFT_HAZE_WGSL}
 ${RIFT_HAZE_PAINT_WGSL}
 ${GREAT_MIST_WGSL}
 fn mistJitter(direction: vec3f) -> f32 {
-  return fract(52.9829189 * fract(dot(direction, vec3f(671.1, 583.7, 412.9))));
+  return f32(hash3(bitcast<vec3i>(direction), bitcast<u32>(frame.screen.z)) >> 8u) / 16777216.0;
 }
 
 fn mistOver(direction: vec3f, metres: f32) -> vec4f {
