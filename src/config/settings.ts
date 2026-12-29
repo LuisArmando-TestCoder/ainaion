@@ -1,4 +1,5 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { BIOME_RULES } from '../engine/world/biome-rules.ts';
 import { LAWN_FROM_AFAR } from '../engine/gpu/lawn-stages.ts';
 import { LAWN_SILK } from '../engine/gpu/shaders/lawn-silk.wgsl.ts';
 import {
@@ -98,6 +99,7 @@ import {
 import { FAR_ZONE } from '../engine/world/roots/far-zone.ts';
 import {
   CRYSTALS,
+  LIGHT_GARDEN,
   LIGHT_TREE,
   LOTUSES,
 } from '../engine/world/roots/light-tree.ts';
@@ -615,6 +617,7 @@ import {
   BANDS,
   FOREST,
   KINDS,
+  MEADOW_WOOD,
 } from '../engine/world/forest.ts';
 import {
   CLIFFS,
@@ -626,6 +629,7 @@ import {
   ROCK_LAND,
   ROCK_TIERS,
   ROCK_VIEW,
+  STONE_FIELDS,
 } from '../engine/world/rocks.ts';
 import { CHIME_VOICE } from '../app/audio/chime-voice.ts';
 import { SNOW_CHIMES } from '../app/audio/snow-chime-voice.ts';
@@ -2041,6 +2045,7 @@ export const SETTINGS = {
   stoneRoots: {
     BARK_LOOK,
     BEING_MARK,
+    BIOME_RULES,
     CARVING,
     CARVING_PLAY,
     CHIMNEY,
@@ -2094,9 +2099,11 @@ export const SETTINGS = {
     LAWN_FROM_AFAR,
     LAWN_SILK,
     LEVEL_GROUND,
+    LIGHT_GARDEN,
     LIGHT_TREE,
     LIMBS,
     LOTUSES,
+    MEADOW_WOOD,
     MIST,
     MOUTH,
     MYCELIUM,
@@ -2130,6 +2137,7 @@ export const SETTINGS = {
     SIGHT_VEIL,
     SPARK_KINDS,
     STONE_BOAT,
+    STONE_FIELDS,
     SURFACE_LIGHT,
     SURFACE_VIEWS,
     TEMPLE_STONES,

@@ -1,6 +1,7 @@
 /** @central The tree of light in the middle of the far caves. It stands on the islet in the lake, its crown shines blue into the hall round it, crystals grow about its foot, and lotuses glow on the still water. LIGHT_TREE is where it stands and how it grows, LOTUSES and CRYSTALS where its company is; the meshes, the light on the stone and the feet all read the same numbers. */
 import { diceOf } from '../sanctuary-plan.ts';
 import { farFloor, FAR_CAVE } from './far-cave.ts';
+import { apartIn, type BiomeRules } from '../placement-rules.ts';
 import { FAR_WATER, pastFarWater } from './far-water.ts';
 import { planFrom, postsOf, type Post, type TreeRecipe } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
@@ -21,6 +22,14 @@ export const LIGHT_TREE = {
 export const LOTUSES = { count: 64, wide: [0.55, 1.05], deepest: -1.2, apart: 2.6, ring: [13, 44], seed: 4801 } as const;
 export const CRYSTALS = { clusters: 15, each: [4, 8], ring: [6.5, 12.5], tall: [0.7, 2.9], girth: [0.12, 0.34], leans: 0.55, seed: 4903 } as const;
 
+export const LIGHT_GARDEN: BiomeRules = {
+  borders: [],
+  elements: {
+    lotus: { room: { stem: 0, spread: LOTUSES.apart / 2, from: 0, to: 0.6 }, suits: [({ wet }) => wet >= 1] },
+    crystal: { room: { stem: CRYSTALS.girth[1], spread: CRYSTALS.girth[1], from: 0, to: CRYSTALS.tall[1] }, suits: [({ wet }) => wet < 1], touches: ['crystal'] },
+  },
+};
+
 export const lightTreePlan = planFrom(LIGHT_TREE.recipe, LIGHT_TREE.seed);
 
 export const lightTreePosts = (): readonly Post[] => postsOf(lightTreePlan).map(([x, z, girth]) => [x + LIGHT_TREE.at[0], z + LIGHT_TREE.at[1], girth]);
@@ -31,14 +40,17 @@ export interface Lotus {
   readonly turn: number;
 }
 
+const LOTUS = { kind: 'lotus', size: 1 } as const;
+const lotusesApart = apartIn(LIGHT_GARDEN)(LOTUS, LOTUS);
+
 export function lotuses(): readonly Lotus[] {
-  const { count, wide, deepest, apart, ring, seed } = LOTUSES;
+  const { count, wide, deepest, ring, seed } = LOTUSES;
   const dice = diceOf(seed, 1);
   const grown: Lotus[] = [];
   for (let tried = 0; tried < count * 12 && grown.length < count; tried++) {
     const [turn, reach] = [dice() * 2 * Math.PI, ring[0] + (ring[1] - ring[0]) * dice()];
     const [x, z] = [LIGHT_TREE.at[0] + Math.cos(turn) * reach, LIGHT_TREE.at[1] + Math.sin(turn) * reach];
-    if (pastFarWater(x, z) > deepest || grown.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < apart)) continue;
+    if (pastFarWater(x, z) > deepest || grown.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < lotusesApart)) continue;
     grown.push({ at: [x, FAR_WATER.level, z], wide: wide[0] + (wide[1] - wide[0]) * dice() ** 1.5, turn: dice() * 2 * Math.PI });
   }
   return grown;

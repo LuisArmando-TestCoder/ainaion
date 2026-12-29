@@ -7,6 +7,7 @@ import { faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { type Clearance, groveAt } from './forest.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { ringAround } from './places.ts';
+import type { BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
@@ -61,6 +62,11 @@ export const ROCK_TIERS = {
 } as const satisfies Readonly<Record<string, RockTier>>;
 
 const HIGHEST = PLANET.radius + PLANET.terrainCeiling + 40;
+
+export const STONE_FIELDS: BiomeRules = {
+  borders: [],
+  elements: { stone: { room: { stem: 1, spread: 1, from: 0, to: 1 }, suits: [({ wet }) => wet === 0] } },
+};
 
 type TierName = keyof typeof ROCK_TIERS;
 const TIER_NAMES = Object.keys(ROCK_TIERS) as readonly TierName[];

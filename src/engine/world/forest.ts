@@ -9,6 +9,7 @@ import { gateOf } from './garden.ts';
 import { clearingsOf } from './sanctuary-ground.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
+import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
@@ -61,6 +62,15 @@ export const BANDS = {
 } as const;
 
 export const BAND_CROSSING = 0.16;
+
+export const MEADOW_WOOD: BiomeRules = {
+  borders: [],
+  elements: Object.fromEntries(TREE_KINDS.map((kind) => [kind, {
+    room: { stem: KINDS[kind].collar, spread: KINDS[kind].collar, from: 0, to: KINDS[kind].tall },
+    suits: [({ wet }) => wet === 0],
+    keepsFrom: Object.fromEntries(TREE_KINDS.map((other) => [other, FOREST.passes])),
+  }])),
+};
 
 export type Band = keyof typeof BANDS;
 export const BAND_NAMES = Object.keys(BANDS) as readonly Band[];
@@ -156,7 +166,9 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
 }
 
 const collarOf = ({ kind, size }: PlantedTree): number => KINDS[kind].collar * size;
-const gapBetween = (tree: PlantedTree, other: PlantedTree): number => distanceBetween(tree.foot, other.foot) - collarOf(tree) - collarOf(other);
+const metresApart = apartIn(MEADOW_WOOD);
+const sizeOf = ({ kind, size }: PlantedTree): Pick<PlantedTree, 'kind' | 'size'> => ({ kind, size });
+const crowd = (tree: PlantedTree, other: PlantedTree): boolean => distanceBetween(tree.foot, other.foot) <= metresApart(sizeOf(tree), sizeOf(other));
 
 export function clearOfGrounds(planet: Planet, glades: readonly { readonly up: Vec3; readonly metres: number }[] = []): Clearance {
   const kept = [...gardenSites(planet.seed).flatMap((site) => [{ up: normalize(site.centre), metres: GARDENS.radius }, { up: gateOf(site).at, metres: GARDENS.gateGladeMetres }]), ...clearingsOf(planet.seed).map(({ up, radius }) => ({ up, metres: radius })), ...glades];
@@ -200,7 +212,7 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
     for (let column = 0; column < FOREST.cellsPerPlot; column++) {
       const cell = { face: first.face, column: first.column + column, row: first.row + bed.row };
       const tree = treeInCell(planet, isClear, entersWay, cell);
-      if (!tree || bed.trees.some((other) => gapBetween(tree, other) <= FOREST.passes)) continue;
+      if (!tree || bed.trees.some((other) => crowd(tree, other))) continue;
       bed.slots[cellInPlot(cell)] = bed.trees.length;
       bed.trees.push(tree);
     }
