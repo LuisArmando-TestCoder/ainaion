@@ -55,6 +55,7 @@ export interface FrameView {
   readonly loosePages: readonly ShownBook[];
   readonly wendigo: readonly WendigoCopy[];
   readonly humans: readonly HumanCopy[];
+  readonly visitors: readonly HumanCopy[];
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;
   readonly shipCount: number;

@@ -1,4 +1,4 @@
-/** @central Draws everyone who is human: whoever became one, and the other people in the world. Each wears a body of the one FigureShape, and all who wear the same are drawn at once. */
+/** @central Draws everyone who is human: whoever became one, and the other people in the world. Each wears a body of the one FigureShape, and all who wear the same are drawn at once. Natives stay out of a land where nobody lives, but visitors are drawn wherever they walk. */
 import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
@@ -10,11 +10,20 @@ import type { HumanCopy } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface HumanPass {
-  readonly upload: (copies: readonly HumanCopy[]) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly upload: (natives: readonly HumanCopy[], visitors: readonly HumanCopy[]) => void;
+  readonly drawNatives: (pass: GPURenderPassEncoder) => void;
+  readonly drawVisitors: (pass: GPURenderPassEncoder) => void;
 }
 
 const COPY_FLOATS = 8;
+const ORIGINS = ['natives', 'visitors'] as const;
+type Origin = (typeof ORIGINS)[number];
+
+interface Run {
+  readonly body: BodyName;
+  readonly first: number;
+  readonly count: number;
+}
 
 export function createHumanPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape): HumanPass {
   const label = 'human';
@@ -39,28 +48,32 @@ export function createHumanPass(device: GPUDevice, world: WorldResources, plan: 
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: copies } }] });
-  let runs: readonly (readonly [BodyName, number])[] = [];
+  let runs: Readonly<Record<Origin, readonly Run[]>> = { natives: [], visitors: [] };
+  const draw = (origin: Origin) => (pass: GPURenderPassEncoder): void => {
+    if (runs[origin].length === 0) return;
+    pass.setPipeline(pipeline.now);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, group);
+    runs[origin].forEach(({ body, first, count }) => shape.drawCopies(pass, body, count, first));
+  };
   return {
-    upload: (shown) => {
-      const drawn = shown.slice(0, HUMAN_COPIES);
-      runs = BODY_NAMES.map((body) => [body, drawn.filter((each) => each.body === body).length]);
-      if (drawn.length === 0) return;
-      BODY_NAMES.flatMap((body) => drawn.filter((each) => each.body === body)).forEach(({ bones: turns, clip, coated }, copy) => {
+    upload: (natives, visitors) => {
+      const drawn = [...natives.map((copy) => ({ ...copy, origin: 'natives' as const })), ...visitors.map((copy) => ({ ...copy, origin: 'visitors' as const }))].slice(0, HUMAN_COPIES);
+      const ordered = ORIGINS.flatMap((origin) => BODY_NAMES.flatMap((body) => drawn.filter((each) => each.origin === origin && each.body === body)));
+      const runsOf = (origin: Origin): readonly Run[] => BODY_NAMES.flatMap((body) => {
+        const isOne = (each: (typeof ordered)[number]): boolean => each.origin === origin && each.body === body;
+        const count = ordered.filter(isOne).length;
+        return count > 0 ? [{ body, first: ordered.findIndex(isOne), count }] : [];
+      });
+      runs = { natives: runsOf('natives'), visitors: runsOf('visitors') };
+      if (ordered.length === 0) return;
+      ordered.forEach(({ bones: turns, clip, coated }, copy) => {
         device.queue.writeBuffer(bones, copy * boneBytes, turns as Float32Array<ArrayBuffer>);
         copyData.set([...clip, coated, 0, 0, 0], copy * COPY_FLOATS);
       });
       device.queue.writeBuffer(copies, 0, copyData);
     },
-    draw: (pass) => {
-      if (runs.every(([, count]) => count === 0)) return;
-      pass.setPipeline(pipeline.now);
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, group);
-      let first = 0;
-      for (const [body, count] of runs) {
-        if (count > 0) shape.drawCopies(pass, body, count, first);
-        first += count;
-      }
-    },
+    drawNatives: draw('natives'),
+    drawVisitors: draw('visitors'),
   };
 }

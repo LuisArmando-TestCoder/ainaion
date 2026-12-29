@@ -430,7 +430,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
-    human.upload(view.humans);
+    human.upload(view.humans, view.visitors);
     giants.upload(view.giants);
     giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);

@@ -43,10 +43,10 @@ export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<
   const view = shot.onlooker ? { ...plain, centre: shot.onlooker, walker: shot.onlooker, being: plain.walker } : plain;
   const { isAboard, casting, ...wrecks } = adventure;
   const [ownShade, ...others] = view.casting;
-  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting, ...company.casting], humans: [...view.humans, ...company.humans], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
+  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
+function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * span);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

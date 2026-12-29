@@ -1,7 +1,8 @@
 /** @central Several people in one world: a person comes through the wire as they were, the relay seats, passes on and lets go, and a gathering finds its way back. Lines and clocks are made up here, so nothing waits. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { relayAddress } from '../src/app/company.ts';
+import { besideOf, OTHERS, relayAddress } from '../src/app/company.ts';
 import { lifeFrom } from '../src/app/life-keep/life.ts';
 import { BODIES, EASY_HANDS, JOINTS } from '../src/engine/body/index.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/index.ts';
@@ -182,4 +183,24 @@ test('a life from before a switch was added keeps the others', () => {
   const switches = { sprint: true, wind: false, rays: true, eyes: true, sound: false, speed: false };
   assert.deepEqual(lifeFrom({ being, switches })?.switches, switches);
   assert.equal(lifeFrom({ being, switches: { ...switches, sound: 'loud' } })?.switches, undefined);
+});
+
+test('whoever stands on the very spot of the being is shown beside it, and nobody farther is moved', () => {
+  const { pose } = personAt(0);
+  const being = { at: pose.pelvis, facing: [0, 0, 1] } as const;
+  const beside = besideOf(being, pose);
+  assert.ok(Math.abs(beside.pelvis[2] - pose.pelvis[2]) < 1e-3, 'at the side, not hidden ahead or behind');
+  assert.ok(Math.abs(distanceBetween(beside.pelvis, pose.pelvis) - OTHERS.closest) < 1e-6);
+  assert.ok(Math.abs(distanceBetween(beside.head, beside.pelvis) - distanceBetween(pose.head, pose.pelvis)) < 1e-6);
+  const near = besideOf(being, personAt(0.3).pose);
+  assert.ok(distanceBetween(near.pelvis, pose.pelvis) > 0.85 && near.pelvis[0] > pose.pelvis[0] + 0.8);
+  const farther = personAt(2).pose;
+  assert.equal(besideOf(being, farther), farther);
+});
+
+test('visitors are drawn in every land, also where nobody lives', () => {
+  const pipeline = readFileSync('src/engine/gpu/view-pipeline.ts', 'utf8');
+  const drawn = pipeline.split('\n').filter((line) => line.includes('human.drawVisitors('));
+  assert.equal(drawn.length, 2, 'under the sky and in the hollow lands');
+  drawn.forEach((line) => assert.doesNotMatch(line, /isInhabited/));
 });
