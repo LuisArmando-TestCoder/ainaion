@@ -12,9 +12,8 @@ import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface ShadeCaster {
   readonly grown?: (around: Vec3, layer: number) => number;
-  readonly hasBuilt?: (around: Vec3) => boolean;
-  readonly gather: (around: Vec3, sun: Vec3, layers: readonly number[]) => void;
-  readonly draw: (pass: GPURenderPassEncoder, layer: number) => void;
+  readonly gather: (around: Vec3, layers: readonly number[]) => void;
+  readonly draw: (pass: GPURenderPassEncoder, layer: number, sun: Vec3) => void;
 }
 
 const FARTHEST = Math.max(...TREE_SHADE.reaches) * Math.SQRT2 + TREE_SHADE.castsFrom;

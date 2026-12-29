@@ -7,6 +7,7 @@ import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
+import { pixelAngle } from '../src/engine/gpu/shade-steps.ts';
 import { createTreeShadePass } from '../src/engine/gpu/tree-shade-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
@@ -148,7 +149,7 @@ export async function photograph({ metresUp, turn, pitch, beingAhead, beingBesid
   const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
   const into = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
   const encoder = device.createCommandEncoder();
-  shade.renew(encoder, [], camera, sun);
+  shade.renew(encoder, [], { around: camera, sun, lens: camera, pixelAngle: pixelAngle(viewProjection, height) });
   const stirring = encoder.beginComputePass();
   woodPass.stir(stirring);
   stirring.end();

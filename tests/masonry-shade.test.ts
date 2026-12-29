@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { masonryWgsl } from '../src/engine/gpu/shaders/masonry.wgsl.ts';
 import { stoneClears, TREE_SHADE, TREE_SHADE_WGSL } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
-import { turnKeepingShadows } from '../src/engine/world/sun-lens.ts';
+import { unseenTurn } from '../src/engine/gpu/shade-steps.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const LOWEST = 8;
 const SEEN_STEP = 0.06;
+const [BESIDE_HIM, PIXEL, MERLON] = [6, 0.0007, 3];
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 const bodyOf = (code: string, name: string): string => code.slice(code.indexOf(`fn ${name}(`)).split('\n}\n')[0]!;
@@ -22,10 +23,9 @@ test('stone never borrows the swaying shade of the leaves', () => {
 });
 
 test('the shadow of a merlon creeps, it does not leap, from noon to dusk', () => {
-  const { stoneSteps, sunTurnsDegrees } = TREE_SHADE;
   for (let height = 90; height >= LOWEST; height--) {
-    const turn = turnKeepingShadows(Math.sin(radians(height)), stoneSteps, sunTurnsDegrees[0]);
-    const leap = stoneSteps.tall * (1 / Math.tan(radians(height - turn)) - 1 / Math.tan(radians(height)));
+    const turn = unseenTurn(0, Math.sin(radians(height)), BESIDE_HIM, PIXEL);
+    const leap = MERLON * (1 / Math.tan(radians(height - turn)) - 1 / Math.tan(radians(height)));
     assert.ok(leap < SEEN_STEP, `${(leap * 100).toFixed(1)} cm at ${height} degrees`);
   }
 });

@@ -30,23 +30,23 @@ export function shadesWithin(centre: Vec3, radius: number, around: Vec3, sun: Ve
 export function createStoneShade(device: GPUDevice, map: TreeShadeMap, space: RootSpace, stone: () => { readonly whole: CastingStone; readonly afar: CastingStone } | undefined, stride: number): ShadeCaster {
   const { group, pipeline } = createRootsCast(device, map, space, 'stone cast', STONE_CAST_WGSL);
   const layers = TREE_SHADE.reaches.map((REACH) => pipeline({ REACH }, [{ arrayStride: stride, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }]));
-  let seen: { readonly around: Vec3; readonly sun: Vec3 } | undefined;
+  let around: Vec3 | undefined;
   return {
     grown: () => (stone() ? 1 : 0),
-    gather: (around, sun) => {
-      seen = { around, sun };
+    gather: (place) => {
+      around = place;
     },
-    draw: (pass, layer) => {
+    draw: (pass, layer, sun) => {
       const standing = stone();
-      if (!standing || !seen) return;
-      const { around, sun } = seen;
+      if (!standing || !around) return;
+      const middle = around;
       const draws = ({ vertices, indices, tiles }: CastingStone, isWanted: (metres: number) => boolean): void => {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         for (const tile of tiles) {
           if (!castsStone(tile)) continue;
           const centre = space.worldOf(tile.centre);
-          if (isWanted(distanceBetween(centre, around)) && shadesWithin(centre, tile.radius, around, sun, TREE_SHADE.reaches[layer]!)) pass.drawIndexed(tile.count, 1, tile.first);
+          if (isWanted(distanceBetween(centre, middle)) && shadesWithin(centre, tile.radius, middle, sun, TREE_SHADE.reaches[layer]!)) pass.drawIndexed(tile.count, 1, tile.first);
         }
       };
       pass.setPipeline(layers[layer]!.now);

@@ -171,7 +171,7 @@ export function createWorksPass(device: GPUDevice, world: WorldResources, shelf:
   };
 }
 
-export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf, isMasonry = false): ShadeCaster {
+export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf): ShadeCaster {
   const label = 'mountain works cast';
   const layout = device.createBindGroupLayout({
     label,
@@ -192,7 +192,6 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
   let around: Vec3 = [0, 0, 0];
   const castsAt = (at: Vec3) => ({ middle, reach }: Work): boolean => distanceBetween(middle, at) - reach < WORKS_SEEN.castsWithin;
   return {
-    hasBuilt: (at) => isMasonry && shelf.works.some(castsAt(at)),
     gather: (at) => {
       around = at;
     },

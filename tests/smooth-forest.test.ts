@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { GroundPiece } from '../src/engine/gpu/ground-bake.ts';
 import { spanOf } from '../src/engine/gpu/ground-spans.ts';
 import { createShadeRenewal } from '../src/engine/gpu/shade-renewal.ts';
+import { unseenTurn } from '../src/engine/gpu/shade-steps.ts';
 import { TREE_SHADE, TREE_SHADE_LENS, TREE_SHADE_LENSES, TREE_SHADE_WGSL } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
 import { inView } from '../src/engine/gpu/terrain-pass.ts';
 import { createWoodLists } from '../src/engine/gpu/wood-lists.ts';
@@ -53,18 +54,19 @@ test('of the ground only what the picture can show is drawn, and none of that is
   assert.ok(drawn.real < drawn.whole * 0.75, `${drawn.real} pieces of ${drawn.whole}`);
 });
 
+const [LENS_AWAY, PIXEL] = [6, 0.0007];
 const WALK = { metresEach: 0.1, pictures: 1800, perSecond: 60 } as const;
 const sunAfter = (seconds: number): Vec3 => normalize([Math.cos((seconds / DAY_SECONDS) * 2 * Math.PI), Math.sin((seconds / DAY_SECONDS) * 2 * Math.PI), 0]);
 
 test('on a walk the two shade pictures are never drawn together, and the wide one seldom', () => {
   const renewal = createShadeRenewal();
-  const drawn = Array.from({ length: WALK.pictures }, (_, picture) => renewal.due({ around: [picture * WALK.metresEach, 0, 0], sun: sunAfter(picture / WALK.perSecond), turnAllowed: (most) => most, standing: () => 1 }));
+  const drawn = Array.from({ length: WALK.pictures }, (_, picture) => renewal.due({ around: [picture * WALK.metresEach, 0, 0], sun: sunAfter(picture / WALK.perSecond), turnAllowed: (layer) => unseenTurn(layer, 0.7, LENS_AWAY, PIXEL), standing: () => 1 }));
   assert.deepEqual(drawn[0], [0, 1]);
   assert.ok(drawn.slice(1).every((layers) => layers.length <= 1));
   const seconds = WALK.pictures / WALK.perSecond;
   const [near, wide] = [0, 1].map((layer) => drawn.filter((layers) => layers.includes(layer)).length) as [number, number];
-  assert.ok(near >= seconds * 0.8 && near <= seconds * 2.2, `the near one ${near} times`);
-  assert.ok(wide >= seconds / 5 && wide <= seconds * 0.6, `the wide one ${wide} times`);
+  assert.ok(near >= seconds * 3 && near <= seconds * 10, `the near one ${near} times`);
+  assert.ok(wide >= seconds / 2 && wide <= seconds * 2, `the wide one ${wide} times`);
 });
 
 test('each shade picture is read from where it was drawn', () => {
@@ -80,14 +82,15 @@ test('each shade picture is read from where it was drawn', () => {
 
 test('neither shade picture waits for ever when the other is always wanted', () => {
   const renewal = createShadeRenewal();
-  const drawn = Array.from({ length: 40 }, (_, picture) => renewal.due({ around: [0, 0, 0], sun: sunAfter(picture * 30), turnAllowed: (most) => most, standing: () => 1 }));
-  assert.ok([0, 1].every((layer) => drawn.filter((layers) => layers.includes(layer)).length >= 20));
+  const drawn = Array.from({ length: 40 }, (_, picture) => renewal.due({ around: [0, 0, 0], sun: sunAfter(picture * 30), turnAllowed: () => 0.25, standing: () => 1 }));
+  const count = (layer: number): number => drawn.filter((layers) => layers.includes(layer)).length;
+  assert.ok(count(0) >= 40 / TREE_SHADE.rests[0] - 2 && count(1) >= Math.floor(40 / TREE_SHADE.rests[1]) - 1, `${count(0)} and ${count(1)}`);
 });
 
 test('a plant that grows where the shade was drawn renews it, and a jump draws both at once', () => {
   const renewal = createShadeRenewal();
   let grown = 1;
-  const moment = (metres: number) => ({ around: [metres, 0, 0] as Vec3, sun: sunAfter(0), turnAllowed: (most: number) => most, standing: () => grown });
+  const moment = (metres: number) => ({ around: [metres, 0, 0] as Vec3, sun: sunAfter(0), turnAllowed: () => 0.25, standing: () => grown });
   renewal.due(moment(0));
   const still = Array.from({ length: 100 }, () => renewal.due(moment(0))).flat();
   assert.deepEqual(still, []);

@@ -199,7 +199,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
   const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
   return {
     grown: (around, layer) => standing(around, reaches[layer]!).length + (layer === 0 ? low(around, WOOD_CAST.low).length : 0) + (shelf.held() ? 1 : 0),
-    gather: (around, _, wanted) => wanted.forEach((layer) => layers[layer]!.gather(around)),
+    gather: (around, wanted) => wanted.forEach((layer) => layers[layer]!.gather(around)),
     draw: (pass, layer) => layers[layer]!.draw(pass),
   };
 }

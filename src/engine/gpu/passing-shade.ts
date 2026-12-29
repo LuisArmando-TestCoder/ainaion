@@ -1,7 +1,8 @@
 /** @central Keeps the shade that moves every frame: the maps of the meadow's and the clouds' shade, where they look from for each view, and the passes that draw them. */
 import { distanceBetween, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
+import { onWholeTexels, type SunAxes, sunAxes } from '../world/sun-lens.ts';
+import { CLOUD_LAYER } from './shaders/clouds.wgsl.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { CloudShell } from './cloudscape.ts';
@@ -57,7 +58,20 @@ export function createPassingShadeMaps(device: GPUDevice): PassingShadeMaps {
 
 type Sky = Pick<FrameView, 'sun' | 'cloudDrift' | 'cloudCoverage'>;
 
-export type CloudShadePass = (encoder: GPUCommandEncoder, sky: Sky & Pick<FrameView, 'centre' | 'camera'>) => void;
+export interface CloudLens extends SunAxes {
+  readonly middle: number;
+}
+
+export interface CloudShadePass {
+  readonly follow: (sky: Sky & Pick<FrameView, 'centre' | 'camera'>) => void;
+  readonly lens: () => CloudLens;
+  readonly draw: (encoder: GPUCommandEncoder) => void;
+}
+
+export const cloudMiddle = ({ shape, clouds }: PlanetPlan['recipe']): number => {
+  const { bottom, top } = clouds ?? CLOUD_LAYER;
+  return shape.radius + (bottom + top) / 2;
+};
 
 export function hasSkyMoved(drawn: Sky | undefined, now: Sky): boolean {
   if (!drawn) return true;
@@ -82,14 +96,27 @@ export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise:
     layout,
     entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }, ...(shell ? [{ binding: 4, resource: shell.view }, { binding: 5, resource: shell.sampler }] : [])],
   });
+  const middle = cloudMiddle(plan.recipe);
   let drawn: Sky | undefined;
-  return (encoder, sky) => {
-    if (!shadeLens(sky.centre, sky.camera, sky.sun).areCloudsDrawn || !hasSkyMoved(drawn, sky)) return;
-    drawn = { sun: sky.sun, cloudDrift: sky.cloudDrift, cloudCoverage: sky.cloudCoverage };
-    const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
-    pass.setPipeline(pipeline.now);
-    pass.setBindGroup(0, group);
-    pass.draw(3);
-    pass.end();
+  let lens: CloudLens = { ...sunAxes([0, 1, 0]), middle };
+  let isDue = false;
+  return {
+    lens: () => lens,
+    follow: ({ centre, camera, sun, cloudDrift, cloudCoverage }) => {
+      const sky = { sun, cloudDrift, cloudCoverage };
+      if (!shadeLens(centre, camera, sun).areCloudsDrawn || !hasSkyMoved(drawn, sky)) return;
+      drawn = sky;
+      lens = { ...sunAxes(sun), middle };
+      isDue = true;
+    },
+    draw: (encoder) => {
+      if (!isDue) return;
+      isDue = false;
+      const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
+      pass.setPipeline(pipeline.now);
+      pass.setBindGroup(0, group);
+      pass.draw(3);
+      pass.end();
+    },
   };
 }

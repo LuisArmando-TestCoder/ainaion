@@ -116,7 +116,8 @@ import { createCoastSeen, createLakeSeen } from '../world/woodland/coast-seen.ts
 import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wood-pass.ts';
 import { createCloudShadePass, createPassingShadeMaps, shadeLens, withoutPassingShade } from './passing-shade.ts';
 import { createTreeShadeMap } from './tree-shade.ts';
-import { createTreeShadePass } from './tree-shade-pass.ts';
+import { createTreeShadePass, type ShadeSeen } from './tree-shade-pass.ts';
+import { pixelAngle } from './shade-steps.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createWildflowerPass, FLOWER_FIELDS } from './wildflower-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
@@ -182,6 +183,8 @@ export interface Inhabitants {
   readonly herd: readonly Whale[];
   readonly medusas: readonly Medusa[];
 }
+
+const shadeSeenIn = ({ centre, sun, camera, viewProjection }: FrameView, height: number): ShadeSeen => ({ around: centre, sun, lens: camera, pixelAngle: pixelAngle(viewProjection, height) });
 
 export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways, trails: readonly SierraTrail[] = [], temple?: Temple & { readonly cloths: readonly Drape[] }): Patient<Renderer> {
   const { seed } = planet;
@@ -263,7 +266,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const giantBeyond = part('stone roots', () => createGiantWeather(device, skyBeyond));
   let picturesAmongRoots = 0;
   const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, giantBeyond, ways.beyondRoots, ways.roots, (sun) => dayInCaves(ways.caves.view.space.foot, sun, seed).light, treeShadeMap, boatShelf));
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createWorksShade(device, treeShadeMap, masonryShelf, true), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createWorksShade(device, treeShadeMap, masonryShelf), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
@@ -340,6 +343,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     embers.upload(ember);
     const cast = shadeLens(view.centre, view.camera, view.sun);
     const shade = among ? withoutPassingShade(cast) : cast;
+    const cloudLens = cloudShade.lens();
+    put('cloudRight', [...cloudLens.right, cloudLens.middle]);
+    put('cloudOver', [...cloudLens.over, 0]);
     put('sunRight', [...shade.right, shade.cloudsHeld]);
     put('sunOver', [...shade.over, shade.areCloudsDrawn ? 1 : 0]);
     put('meadowShade', shade.meadow);
@@ -477,19 +483,20 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
       const ground = (surface ? ways.beyondRoots : planet).recipe;
       const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
-      upload(view);
       const around = worldSideOf(view);
+      if (isLandShown && hasArrived('cloud shade') && !skipped.has('cloud shade')) cloudShade.follow(around);
+      upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         stopwatch.part('giant weather');
         if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(encoder, view.seconds);
-        if (surface && runs('tree shade')) treeShade.renew(encoder, [], view.centre, view.sun);
+        if (surface && runs('tree shade')) treeShade.renew(encoder, [], shadeSeenIn(view, output.height));
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
-        if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
+        if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, shadeSeenIn(around, output.height));
         shell?.renew(encoder, around);
-        if (runs('cloud shade')) cloudShade(encoder, around);
+        if (runs('cloud shade')) cloudShade.draw(encoder);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         stopwatch.part('giant weather');

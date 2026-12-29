@@ -1,8 +1,8 @@
-/** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted or have grown. */
-import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { onWholeTexels, sunAxes, turnKeepingShadows } from '../world/sun-lens.ts';
+/** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned so far that a shadow would be seen to move, the being has walked or new trees were planted or have grown. */
+import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
 import type { Band, Plot } from '../world/forest.ts';
-import { createTreeLists } from './forest-lists.ts';
+import { createTreeLists, type TreeRun } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -11,14 +11,22 @@ import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from './shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
-import { createShadeRenewal } from './shade-renewal.ts';
+import { createGathering, createShadeRenewal } from './shade-renewal.ts';
+import { unseenTurn } from './shade-steps.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
-export interface TreeShadePass {
-  readonly renew: (encoder: GPUCommandEncoder, plots: readonly Plot[], around: Vec3, sun: Vec3) => void;
+export interface ShadeSeen {
+  readonly around: Vec3;
+  readonly sun: Vec3;
+  readonly lens: Vec3;
+  readonly pixelAngle: number;
 }
 
-const { reaches, castsMiddleWithin, stoneSteps, sunAtLeast, pixels } = TREE_SHADE;
+export interface TreeShadePass {
+  readonly renew: (encoder: GPUCommandEncoder, plots: readonly Plot[], seen: ShadeSeen) => void;
+}
+
+const { reaches, castsMiddleWithin, sunAtLeast, pixels } = TREE_SHADE;
 const CLOSE_CASTS = reaches[0] * Math.SQRT2 + TREE_SHADE.castsFrom;
 const WIDE_CASTS = reaches[1] * Math.SQRT2 + TREE_SHADE.castsFrom;
 
@@ -58,30 +66,39 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
   const lists = createTreeLists();
   const instances = createGrowingBuffer(device, 'casting trees', GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
   const renewal = createShadeRenewal();
+  const gatherings = reaches.map(createGathering);
+  let runs: readonly TreeRun[] = [];
+  let group: GPUBindGroup | undefined;
+  const gather = (plots: readonly Plot[], around: Vec3, wanted: readonly number[]): void => {
+    rocks.gather(around, wanted);
+    runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
+    const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);
+    device.queue.writeBuffer(trees, 0, lists.data(), 0, lists.count() * INSTANCE_FLOATS);
+    group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: trees } }] });
+  };
   const standing = (plots: readonly Plot[]) => (around: Vec3, layer: number): number => plots.length + (rocks.grown?.(around, layer) ?? 0);
 
   return {
-    renew: (encoder, plots, around, sun) => {
+    renew: (encoder, plots, { around, sun, lens: eye, pixelAngle }) => {
       const high = dot(normalize(around), sun);
-      const due = renewal.due({ around, sun, standing: standing(plots), turnAllowed: (most) => (rocks.hasBuilt?.(around) ? turnKeepingShadows(high, stoneSteps, most) : most) });
+      const lensAway = distanceBetween(eye, around);
+      const stands = standing(plots);
+      const due = renewal.due({ around, sun, standing: stands, turnAllowed: (layer) => unseenTurn(layer, high, lensAway, pixelAngle) });
       if (due.length === 0) return;
       const isLit = high >= sunAtLeast;
       const lens = isLit ? lensAt(around, sun) : new Float32Array(TREE_SHADE_LENS.floats);
       due.forEach((layer) => device.queue.writeBuffer(map.lens, layer * lens.byteLength, lens));
       if (!isLit) return;
       device.queue.writeBuffer(map.casting, 0, lens);
-      rocks.gather(around, sun, due);
-      const runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
-      const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);
-      device.queue.writeBuffer(trees, 0, lists.data(), 0, lists.count() * INSTANCE_FLOATS);
-      const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: trees } }] });
+      const stale = due.filter((layer) => gatherings[layer]!.isDue(around, stands(around, layer)));
+      if (stale.length > 0) gather(plots, around, stale);
       due.forEach((layer) => {
         const { pipeline, view, casts } = layers[layer]!;
         const pass = encoder.beginRenderPass({ label: 'tree shade', colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
         pass.setPipeline(pipeline.now);
-        pass.setBindGroup(0, group);
+        pass.setBindGroup(0, group!);
         shelf.draw(pass, runs.filter(({ band }) => casts(band)));
-        rocks.draw(pass, layer);
+        rocks.draw(pass, layer, sun);
         pass.end();
       });
     },

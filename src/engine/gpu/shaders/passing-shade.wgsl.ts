@@ -1,25 +1,32 @@
-/** @central Shade that moves every frame, so nothing may store it: bodies, the swaying grass and flowers near the being, and clouds. The grass and flowers are a picture of their depth seen from the sun, drawn anew for every view; the clouds are one wide picture of how much sun each ray keeps. The ground takes that shade softened; `sunPastClouds` takes it whole, for the glint of the sun on water, which goes out behind a thick cloud as its disc does. PASSING_SHADE in passing-shade-look.ts holds their reach and strength. */
+/** @central Shade that moves every frame, so nothing may store it: bodies, the swaying grass and flowers near the being, and clouds. The grass and flowers are a picture of their depth seen from the sun, drawn anew for every view; the clouds are one wide picture of how much sun each ray keeps. That picture is older than the sun by up to half a second, so a spot looks for its cloud where the sun stands now and then reads it where it stood when the picture was drawn: the shade glides on between two pictures instead of slipping back at each. The ground takes that shade softened; `sunPastClouds` takes it whole, for the glint of the sun on water, which goes out behind a thick cloud as its disc does. PASSING_SHADE in passing-shade-look.ts holds their reach and strength. */
 import { BODY_SHADOW_WGSL, STANDING_ONLY_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
 import { f } from './wgsl-values.ts';
 
 const { meadow: M, clouds: C } = PASSING_SHADE;
 
-const CLOUD_RAY = `vec2f(dot(p, frame.sunRight.xyz), -dot(p, frame.sunOver.xyz)) * ${f(0.5 / C.reach)} + 0.5`;
+const CLOUD_RAY_WGSL = `
+fn cloudRay(p: vec3f) -> vec2f {
+  let sun = frame.sun.xyz;
+  let along = dot(p, sun);
+  let away = sqrt(max(along * along - dot(p, p) + frame.cloudRight.w * frame.cloudRight.w, 0.0)) - along;
+  let cloud = p + sun * away;
+  return vec2f(dot(cloud, frame.cloudRight.xyz), -dot(cloud, frame.cloudOver.xyz)) * ${f(0.5 / C.reach)} + 0.5;
+}
+`;
 
 export const CLOUD_SHADE_WGSL = `
-fn cloudShade(p: vec3f) -> f32 {
-  let uv = ${CLOUD_RAY};
-  return mix(1.0, textureSampleLevel(cloudShadeMap, lutSampler, uv, 0.0).r, frame.sunRight.w);
+${CLOUD_RAY_WGSL}fn cloudShade(p: vec3f) -> f32 {
+  return mix(1.0, textureSampleLevel(cloudShadeMap, lutSampler, cloudRay(p), 0.0).r, frame.sunRight.w);
 }
 `;
 
 export const SUN_PAST_CLOUDS_WGSL = `
-fn sunPastClouds(p: vec3f) -> f32 {
+${CLOUD_RAY_WGSL}fn sunPastClouds(p: vec3f) -> f32 {
   if (frame.sunOver.w <= 0.0) {
     return 1.0;
   }
-  let past = pow(max(textureSampleLevel(cloudShadeMap, lutSampler, ${CLOUD_RAY}, 0.0).r, 0.0), ${f(1 / C.thickness)});
+  let past = pow(max(textureSampleLevel(cloudShadeMap, lutSampler, cloudRay(p), 0.0).r, 0.0), ${f(1 / C.thickness)});
   return past * sunShown(1.0, past);
 }
 `;

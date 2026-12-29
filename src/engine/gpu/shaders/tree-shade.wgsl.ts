@@ -1,4 +1,4 @@
-/** @central The shade of the meadow trees: two pictures of their depth seen from the sun, a sharp one around the being and a wide one for the wood beyond. They hold only trees at rest, so they may be stored, and are drawn again only when the sun has turned or the being has moved. Leaves stir, so their shade does too; the shade on built stone (`stoneShade`) stands still, and is asked for as far off the face as the picture is coarse, so that no face shades itself however low the sun stands. TREE_SHADE holds their size and reach. */
+/** @central The shade of the meadow trees: two pictures of their depth seen from the sun, a sharp one around the being and a wide one for the wood beyond. They hold only trees at rest, so they may be stored, and are drawn again only when the sun has turned or the being has moved. `unseen` says how far a shadow may move before that, and `rests` how many pictures each waits at least, which is the most they can ever cost. Leaves stir, so their shade does too; the shade on built stone (`stoneShade`) stands still, and is asked for as far off the face as the picture is coarse, so that no face shades itself however low the sun stands. TREE_SHADE holds their size and reach. */
 import type { PlanetRecipe } from '../../world/planet-recipe.ts';
 import { defineStruct } from '../struct-layout.ts';
 
@@ -6,8 +6,9 @@ export const TREE_SHADE = {
   pixels: 2048,
   reaches: [34, 170],
   deep: 260,
-  sunTurnsDegrees: [0.25, 0.5],
-  stoneSteps: { metres: 0.04, tall: 3, leastDegrees: 0.02 },
+  unseen: { pixels: 1, shareOfEdge: 0.125, tall: 12, leastDegrees: 0.002, mostDegrees: 2 },
+  rests: [2, 6],
+  gathersAgain: { metres: 2, redraws: 12 },
   beingMoves: [6, 24],
   jumps: 34,
   plotsWait: 30,
