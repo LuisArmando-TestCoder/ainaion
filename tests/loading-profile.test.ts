@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shaderOf } from '../src/engine/gpu/late-pipeline.ts';
 import { paletteOf } from '../src/engine/world/palettes.ts';
-import { freezesOver, LOADING_LIMITS, slowestPrograms } from '../scripts/loading-limits.mjs';
+import { freezesOver, hasEnded, LOADING_LIMITS, slowestPrograms } from '../scripts/loading-limits.mjs';
 
 function cardCountingReads(): { readonly device: GPUDevice; readonly reads: () => number } {
   let reads = 0;
@@ -39,4 +39,11 @@ test('a freeze over the limit is named by the part that was being made, and the 
 test('the programs the card took longest over come first', () => {
   const programs = [{ label: 'quick', from: 0, milliseconds: 5 }, { label: 'slow', from: 0, milliseconds: 500 }];
   assert.deepEqual(slowestPrograms(programs).map(({ label }) => label), ['slow', 'quick']);
+});
+
+test('the profile ends when the page has left its mark of being whole, or has failed, and not before', () => {
+  const whole = `${LOADING_LIMITS.mark} ${LOADING_LIMITS.whole}`;
+  assert.equal(hasEnded({ marks: [`${LOADING_LIMITS.mark} card`, whole], state: 'loading' }), true);
+  assert.equal(hasEnded({ marks: [`${LOADING_LIMITS.mark} card`], state: 'loading' }), false);
+  assert.equal(hasEnded({ marks: [], state: 'failed' }), true);
 });

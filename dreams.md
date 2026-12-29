@@ -107,6 +107,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A new test passed without testing anything.** The being never reached the staff on a mesa 700 m high, so it only fell. Let a test first assert that it stands where it means to begin. Check: the stages asserted in `wings folded high up let the being fall free`.
 - **The air round the falling body, and all dust and smoke, was never drawn over Voluna, though every test passed.** The two planets have their own lists of drawing stages, and the puffs stood in only one. Photograph a new thing on every planet it can be on. Check: `the air round the body is drawn over both planets` in `tests/air-past.test.ts`.
 - **Hands and knees of the falling shapes were in the wrong places, though every joint was within its range.** Ranges do not show a bad pose. Draw all shapes from the front and the side on one sheet and look, before they go into the world. No check yet.
+- **The loading profile went live waiting for a mark that never comes, and gave up after ten minutes on the Mac.** Its last edit was checked with another script, not by running the profile itself. Run the very command you hand over, after its last change. Check: `hasEnded` in `scripts/loading-limits.mjs` decides when the profile ends, and `tests/loading-profile.test.ts` holds it.
 
 ## Handing over and publishing
 

@@ -5,7 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { hostFactor } from './host-speed.mjs';
-import { freezesOver, LOADING_LIMITS, slowestPrograms, slowestSteps } from './loading-limits.mjs';
+import { freezesOver, hasEnded, LOADING_LIMITS, slowestPrograms, slowestSteps } from './loading-limits.mjs';
 
 const [pagePath = 'dist/index.html', query = ''] = process.argv.slice(2);
 const LOOKS_EVERY = 500;
@@ -34,7 +34,8 @@ await page.evaluateOnNewDocument(() => {
 });
 const host = hostFactor();
 await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`);
-const isOpen = () => page.evaluate((mark, whole) => document.body?.dataset.state === 'failed' || performance.getEntriesByName(`${mark} ${whole}`).length > 0, LOADING_LIMITS.mark);
+const seen = () => page.evaluate(() => ({ marks: performance.getEntriesByType('mark').map(({ name }) => name), state: document.body?.dataset.state }));
+const isOpen = async () => hasEnded(await seen());
 for (let waited = 0; !(await isOpen()); waited += LOOKS_EVERY) {
   if (waited > LOADING_LIMITS.givesUpMilliseconds) throw new Error('the world was never ready');
   await pause(LOOKS_EVERY);

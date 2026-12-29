@@ -14,3 +14,7 @@ export function slowestSteps(worked) {
 export function slowestPrograms(programs) {
   return [...programs].sort((one, other) => other.milliseconds - one.milliseconds).slice(0, LOADING_LIMITS.slowestShown);
 }
+
+export function hasEnded({ marks, state }) {
+  return state === 'failed' || marks.includes(`${LOADING_LIMITS.mark} ${LOADING_LIMITS.whole}`);
+}
