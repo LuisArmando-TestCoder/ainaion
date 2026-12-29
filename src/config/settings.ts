@@ -427,7 +427,10 @@ import {
 } from '../engine/mesh/cave/bat-mesh.ts';
 import { SCRIPT_SEEN } from '../engine/gpu/script-drawer.ts';
 import { FLOATING_LOOK } from '../engine/gpu/shaders/book.wgsl.ts';
-import { TEXT_LIES } from '../engine/gpu/shaders/book-shape.wgsl.ts';
+import {
+  TEXT_LIES,
+  TRANSLATING,
+} from '../engine/gpu/shaders/book-shape.wgsl.ts';
 import { BOOK_LOOK } from '../engine/gpu/shaders/book-surface.wgsl.ts';
 import { HELD_LOOK } from '../engine/gpu/shaders/held-book.wgsl.ts';
 import { FLOATING_LEANS } from '../engine/gpu/floating-book-drawer.ts';
@@ -442,6 +445,7 @@ import {
   FENDING,
   IN_HANDS,
   NEARNESS,
+  PAGE_GATHERING,
   PAGE_TURNING,
   PURPOSES,
   TOUCHING,
@@ -449,6 +453,8 @@ import {
 } from '../engine/physics/index.ts';
 import { PAGE_BEND } from '../engine/world/cave/page-bend.ts';
 import { BOOK_PLAY } from '../app/book-play.ts';
+import { PAGE_PLACES } from '../app/page-places.ts';
+import { PAGE_LAYING } from '../engine/world/clues/page-spot.ts';
 import { WRITING_LOOK } from '../engine/gpu/shaders/cave-writing.wgsl.ts';
 import { BOOK_WAYS } from '../engine/life/floating-book.ts';
 import { BOOK_MESH } from '../engine/mesh/cave/book-mesh.ts';
@@ -2277,7 +2283,11 @@ export const SETTINGS = {
     HELD_LOOK,
     HELD_SEEN,
     IN_HANDS,
+    PAGE_GATHERING,
+    PAGE_LAYING,
+    PAGE_PLACES,
     PAGE_TURNING,
+    TRANSLATING,
   },
   gallery: {
     FAR_HALL,

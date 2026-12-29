@@ -19,27 +19,40 @@ export const BOOK_PLAY = {
   ownBody: [0.25, 0.75],
 } as const;
 
-const { floats, sheet, flying, leaf, edge } = HELD_BOOK_ROW;
+const { floats, sheet, flying, edge, firstChapters, lastChapters, bound } = HELD_BOOK_ROW;
 export const BOOK_GLIDES = {
   floating: { stride: BOOK_ROW.floats, farthestMove: 0.5, sameWhile: { named: [BOOK_ROW.sheet, BOOK_ROW.flying], from: BOOK_ROW.sheet, to: BOOK_ROW.floats } },
-  held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge], from: sheet, to: leaf + 2 } },
+  held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge, firstChapters, lastChapters, bound], from: sheet, to: bound + 1 } },
 } as const satisfies Record<string, Layout>;
 
-export type BookHelp = 'none' | 'take' | 'open' | 'read';
+export type BookHelp = 'none' | 'take' | 'gather' | 'open' | 'unfold' | 'read' | 'leaf';
 
-export interface BookHint {
-  readonly step: (stage: BookStage, isNear: boolean, isFree: boolean, seconds: number) => BookHelp;
+export interface BookScene {
+  readonly stage: BookStage;
+  readonly hasBook: boolean;
+  readonly chapters: number;
+  readonly near: 'book' | 'page' | 'nothing';
+  readonly isFree: boolean;
 }
 
-const HELP_FOR: Partial<Readonly<Record<BookStage, BookHelp>>> = { hip: 'open', hand: 'open', reading: 'read' };
+export interface BookHint {
+  readonly step: (scene: BookScene, seconds: number) => BookHelp;
+}
+
+const HELP_WITH_BOOK: Partial<Readonly<Record<BookStage, BookHelp>>> = { hip: 'open', hand: 'open', reading: 'read' };
+const HELP_WITH_PAGES: Partial<Readonly<Record<BookStage, BookHelp>>> = { hip: 'unfold', hand: 'unfold', reading: 'leaf' };
+const HELP_NEAR = { book: 'take', page: 'gather' } as const;
 
 export function createBookHint(): BookHint {
-  const spent = { none: 0, take: 0, open: 0, read: 0 };
+  const spent = { none: 0, take: 0, gather: 0, open: 0, unfold: 0, read: 0, leaf: 0 };
+  let known = 0;
   return {
-    step: (stage, isNear, isFree, seconds) => {
+    step: ({ stage, hasBook, chapters, near, isFree }, seconds) => {
+      if (chapters > known) [spent.open, spent.unfold] = [0, 0];
+      known = chapters;
       if (!isFree) return 'none';
-      if (stage === 'none') return isNear ? 'take' : 'none';
-      const help = HELP_FOR[stage] ?? 'none';
+      if (near !== 'nothing' && stage !== 'reading' && stage !== 'taking') return HELP_NEAR[near];
+      const help = (hasBook ? HELP_WITH_BOOK : HELP_WITH_PAGES)[stage] ?? 'none';
       if (help === 'none') return help;
       spent[help] += seconds;
       return spent[help] < BOOK_PLAY.shownFor ? help : 'none';

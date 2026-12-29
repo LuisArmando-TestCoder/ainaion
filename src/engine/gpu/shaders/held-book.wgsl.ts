@@ -64,6 +64,6 @@ fn textFragment(in: TextOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
-  return vec4f(${vec3(BOOK_LOOK.ink)} * ink, ink);
+  return vec4f(inkColour(in) * ink, ink);
 }
 `;

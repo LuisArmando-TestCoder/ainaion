@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { ShownBook } from '../world/cave/shown-book.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
 import type { InteriorShown } from './ship-interior-pass.ts';
@@ -49,6 +50,7 @@ export interface FrameView {
   readonly timber: TimberShown;
   readonly glider: Float32Array | undefined;
   readonly heldBook: Float32Array | undefined;
+  readonly loosePages: readonly ShownBook[];
   readonly wendigo: readonly WendigoCopy[];
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;

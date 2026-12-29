@@ -216,6 +216,15 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `world/clues/clue-walls.ts` holds the clues that are also written elsewhere: on the broad stone root, on three white walls of the gallery and on the plates of the great ship. One of the ship's comes out only once the ship has risen. The one on the rock of the giant hallway is written by `world/cave/cave-writing.ts`.
 - To add a clue: its words in `clue-messages.ts` and `clue-messages.txt`.
 
+## The loose pages of the book
+
+- The book holds only its first and its last chapter. Each of the others is a page that hovers at the place its story belongs to, on either planet. `R` takes a page in reach. Without the book the gathered pages open in the hands like the book, but show only the knitted signs. The book binds them when it is taken, opens at the newest, and the signs turn into words before the reader's eyes. A page gathered later goes straight into the book and turns there.
+- A chapter is known by the sign it opens with, so no two may share one. `BOUND_CHAPTERS` in `world/script/book-text.ts` never left the book. A new chapter also needs a place in `PAGE_PLACES` (`app/page-places.ts`).
+- `physics/page-gathering.ts` moves the pages, and `PAGE_GATHERING` holds its measures. A page is a light body on a spring that gives way to whoever walks into it. `world/clues/page-spot.ts` lays it on free, level, dry ground, or not at all.
+- `gpu/held-book-pass.ts` draws the pages with the drawer of the held book, at most `HELD_SEEN.most` books and pages at once.
+- Nothing says how many pages there are: the book shows no gap for a missing one.
+- `npm run shot:pages -- <folder> <names>` plays it with a real keyboard and takes pictures. Tests: `tests/loose-pages` and `tests/book-pages`.
+
 ## The magic book in the hands
 
 - Near the floating book, `R` takes it. It shuts, shrinks and comes to the right hand, and stays there while the being walks or runs with nothing held down. `R` opens and shuts it, the arrow keys turn its pages, and `K` hangs it at the hip or takes it back in the hand. On a gamepad the right arm of the cross takes, opens and shuts it. The sign on the screen can be clicked instead.

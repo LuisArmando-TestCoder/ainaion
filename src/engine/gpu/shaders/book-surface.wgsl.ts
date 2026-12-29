@@ -106,6 +106,10 @@ fn inkOn(in: TextOut) -> f32 {
   let texels = in.place * vec2f(textureDimensions(signs));
   let pixel = max(length(dpdx(texels)), length(dpdy(texels))) * ${f(1 / (SIGN_ATLAS.perLetter * 2 * SIGN_ATLAS.spread))};
   let soft = clamp(0.5 * pixel, 0.01, ${f(L.softest)});
-  return smoothstep(-soft, soft, known + min(pixel * ${f(L.bolderAfar)}, ${f(L.boldest)})) * 0.96;
+  return smoothstep(-soft, soft, known + min(pixel * ${f(L.bolderAfar)}, ${f(L.boldest)})) * 0.96 * in.strength;
+}
+
+fn inkColour(in: TextOut) -> vec3f {
+  return mix(${vec3(L.ink)}, ${vec3(L.gold)}, in.glow);
 }
 `;

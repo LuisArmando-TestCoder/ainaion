@@ -72,6 +72,7 @@ export interface PlanetWoods {
   readonly wayMetres: (up: Vec3) => number;
   readonly growthWanted: (up: Vec3) => Patient<void> | undefined;
   readonly growAhead: (up: Vec3) => Patient<void>;
+  readonly growNear: (up: Vec3, metres: number) => Patient<void>;
   readonly thickness: (up: Vec3) => number;
   readonly far: FarWoods;
   readonly trunkAt: (up: Vec3) => WoodPlant | undefined;
@@ -507,6 +508,10 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     yield* growWithin(up, WOODS.reach, () => wooded.length > 0);
   };
 
+  const growNear = function* (up: Vec3, metres: number): Patient<void> {
+    if (wooded.length > 0) yield* growWithin(up, { low: 0, standing: metres }, () => true);
+  };
+
   let centre: Vec3 | undefined;
   let farCentre: Vec3 | undefined;
   function* growOutward(up: Vec3): Patient<void> {
@@ -534,6 +539,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     lay: (plant, at) => lying.set(plant, at),
     growthWanted,
     growAhead,
+    growNear,
     plotsNear,
     growPatiently,
     trailMetres,

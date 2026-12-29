@@ -12,6 +12,7 @@ const being: Life['being'] = { at: HOME, forward: [1, 0, 0], heading: [1, 0, 0],
 const whole: Life = {
   being,
   belongings: { hasGlider: true, bookSheet: 4 },
+  pages: ['d', 'u'],
   giants: { travelled: 120, little: 'friend', parent: null },
   boats: { moved: [{ index: 2, up: [0, 1, 0], bow: [1, 0, 0] }], aboard: 2 },
   switches: { sprint: false, wind: true, rays: true, eyes: true, sound: false, speed: false },

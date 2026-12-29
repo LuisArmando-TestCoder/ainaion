@@ -3,6 +3,7 @@ import { BOOK_ROW } from '../life/floating-book.ts';
 import { joined, turnAbout } from '../math/quaternion.ts';
 import { RISING_FLOATS, risingSigns } from '../mesh/cave/book-mesh.ts';
 import { WRITING_VERTEX_FLOATS, type WritingMesh } from '../mesh/cave/writing-mesh.ts';
+import { BOUND_CHAPTERS } from '../world/script/book-text.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import { createBookDrawer } from './book-drawer.ts';
 import type { BookShelf } from './book-shelf.ts';
@@ -28,11 +29,14 @@ export function floatingBook(row: Float32Array): ShownBook {
     leaves: [...row.subarray(leaves, leaves + Math.round(row[flying]!))].map((flown) => ({ flown, edge: 'trails' })),
     shown: 1,
     shaded: 1,
+    chapters: BOUND_CHAPTERS,
+    isBound: true,
+    translated: 1,
   };
 }
 
 export function createFloatingBookDrawer(device: GPUDevice, shelf: BookShelf, caveLayout: GPUBindGroupLayout): FloatingBookDrawer {
-  const book = createBookDrawer(device, shelf, caveLayout, 'floating book', FLOATING_BOOK_WGSL);
+  const book = createBookDrawer(device, shelf, caveLayout, 'floating book', FLOATING_BOOK_WGSL, 1);
   const rising = book.program('rising', { floats: RISING_FLOATS, formats: ['float32x4', 'float32x2'], isPaint: true, stepMode: 'instance' });
   const shadow = book.program('shadow', { floats: WRITING_VERTEX_FLOATS, formats: ['float32x3', 'float32x2'], isPaint: true });
   const risingRows = shelf.laid(risingSigns());
@@ -44,8 +48,8 @@ export function createFloatingBookDrawer(device: GPUDevice, shelf: BookShelf, ca
     },
     draw: (pass, row) => {
       const shown = floatingBook(row);
-      book.send(shown);
-      const triangles = book.draw(pass, shown);
+      book.send([shown]);
+      const triangles = book.draw(pass, 0);
       if (triangles === 0 || !cast) return 0;
       pass.setPipeline(shadow.now);
       pass.setVertexBuffer(0, cast.vertices);

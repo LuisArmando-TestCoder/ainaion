@@ -20,8 +20,7 @@ const broken = await page.evaluate(() => document.body.dataset.state === 'failed
 if (broken) throw new Error(`${broken} ${failures.join(' ')}`);
 await mkdir(folder, { recursive: true });
 
-const { up, across, inward, radius, places } = await page.evaluate(() => window.ainaion.caves());
-const { at } = places.at(-1);
+const { up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
 const inCave = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
 const state = () => page.evaluate(() => window.ainaion.state().book);
 const pass = (seconds) => page.evaluate((spent) => window.ainaion.advance(spent), seconds);
@@ -54,7 +53,7 @@ const shoot = async (name, from) => {
   console.log(name, JSON.stringify(await state()), await page.evaluate(() => document.getElementById('book').dataset.help));
 };
 
-await page.evaluate(({ stand, face }) => window.ainaion.perchAt(stand, face), { stand: inCave(add(at, [0.6, 0, -2.4])), face: inward });
+await page.evaluate(({ stand, face }) => window.ainaion.perchAt(stand, face), { stand: inCave(add(gallery, [0.6, 0, farHall.to - 6 - 2.4])), face: inward });
 await pass(5.6);
 await shoot('found');
 await press('KeyR', 0.7);

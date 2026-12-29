@@ -1,4 +1,4 @@
-/** @central The being and its magic book together. One number, `carried`, says where the book is: 0 small at the hip, 1 shut in the right hand, 2 open before the chest in both hands, and everything between is the way from one to the next, the same in both directions. `wish` is where the being wants it. In the hand it needs nothing held down: the arm keeps a quiet swing of its own and tucks the book to the ribs in a run. While it is open a page is turned by the fingers, one at a time, and pages asked for meanwhile wait their turn. BOOK_CARRYING holds the times and the arms. */
+/** @central The being and its magic book together. One number, `carried`, says where the book is: 0 small at the hip, 1 shut in the right hand, 2 open before the chest in both hands, and everything between is the way from one to the next, the same in both directions. `wish` is where the being wants it. In the hand it needs nothing held down: the arm keeps a quiet swing of its own and tucks the book to the ribs in a run. While it is open a page is turned by the fingers, one at a time, and pages asked for meanwhile wait their turn. Before the book is found, the pages of it that were gathered are carried the same way, with no covers round them. They show the knitted signs, and once the book binds them the signs turn into words before the reader's eyes, each time new pages have come. BOOK_CARRYING holds the times and the arms. */
 import { type ArmHold, type ArmHolds, armOf, onTheWay, turnedToward, turnsOf, withArmsHolding } from '../anim/holding.ts';
 import type { Reached } from '../anim/reaching.ts';
 import type { BodyPose, Side } from '../body/anatomy.ts';
@@ -12,10 +12,11 @@ import { turnToBasis } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, normalize, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
 import type { Restore } from '../math/restore.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK, sheetOf } from '../world/cave/cave-book.ts';
 import { leavesBent } from '../world/cave/page-bend.ts';
-import { HELD_BOOK_ROW } from '../world/cave/shown-book.ts';
+import { HELD_BOOK_ROW, packedChapters } from '../world/cave/shown-book.ts';
 import type { Passage } from '../world/portal.ts';
+import { BOUND_CHAPTERS } from '../world/script/book-text.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, IN_HANDS, pinchLie, readingPose, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
 import type { GliderRod } from './gliding.ts';
 import { leafOf, PAGE_TURNING, type PageTurn, turningHand, type Way } from './page-turning.ts';
@@ -59,6 +60,7 @@ export const BOOK_CARRYING = {
   bows: 24 * DEGREE,
   mostWaiting: 3,
   shades: 0.07,
+  translates: 4.5,
 } as const;
 
 export type BookStage = 'none' | 'taking' | 'hip' | 'hand' | 'moving' | 'reading';
@@ -69,12 +71,22 @@ export interface BookFound {
   readonly sheet: number;
 }
 
+export interface Belongings {
+  readonly isBound: boolean;
+  readonly sheet: number;
+  readonly chapters: readonly string[];
+}
+
 export interface BookCarrying {
   readonly stage: () => BookStage;
   readonly carried: () => number;
   readonly sheet: () => number;
   readonly take: (found: BookFound) => boolean;
-  readonly give: (sheet: number) => void;
+  readonly give: (belongings: Belongings) => void;
+  readonly gather: (chapter: string) => void;
+  readonly hasBook: () => boolean;
+  readonly chapters: () => readonly string[];
+  readonly translated: () => number;
   readonly turnHand: () => boolean;
   readonly turnReading: () => boolean;
   readonly turnPage: (way: Way) => boolean;
@@ -93,6 +105,9 @@ interface CarryState {
   readonly found: BookFound | null;
   readonly taking: number | null;
   readonly isOwned: boolean;
+  readonly isBound: boolean;
+  readonly chapters: readonly string[];
+  readonly translated: number;
   readonly isHidden: boolean;
   readonly carried: number;
   readonly wish: number;
@@ -106,7 +121,7 @@ interface CarryState {
 }
 
 const NO_HOLDS: ArmHolds = { L: null, R: null };
-const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS };
+const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isBound: false, chapters: [], translated: 0, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS };
 const SUPPORTING: Side = CARRYING_SIDE === 'L' ? 'R' : 'L';
 const HALF_OF: Readonly<Record<Side, number>> = { [CARRYING_SIDE]: 1, [SUPPORTING]: -1 } as Readonly<Record<Side, number>>;
 
@@ -115,7 +130,7 @@ const toward = (value: number, goal: number, most: number): number => value + Ma
 
 export const stanceOf = (body: BodyPose, walker: Pick<WalkerState, 'position' | 'forward'>): Stance => ({ at: body.chest, up: normalize(walker.position), forward: walker.forward });
 
-const onTheHip = (body: BodyPose): Pose => {
+export const onTheHip = (body: BodyPose): Pose => {
   const { up, forward } = frameOf(body, 'pelvis');
   return hipPose({ at: body.pelvis, up, forward });
 };
@@ -152,6 +167,12 @@ export function createBookCarrying(): BookCarrying {
   const inTheHand = (body: BodyPose, turns: ArmTurns, size: number): Pose => bookInHand(armOf(body, CARRYING_SIDE, turns), size);
   const hooked = (): HandShape => carryingShape(thicknessOf(IN_HANDS.size));
 
+  const bind = (foundOpenAt: number): void => {
+    const newest = state.chapters.at(-1);
+    const chapters = [...BOUND_CHAPTERS, ...state.chapters];
+    change({ taking: null, found: null, isOwned: true, isBound: true, carried: CARRIED_AT.hand, wish: CARRIED_AT.hand, chapters, sheet: newest === undefined ? foundOpenAt : sheetOf(newest, chapters), translated: newest === undefined ? 1 : 0 });
+  };
+
   const taken = (body: Reached, walker: WalkerState, seconds: number, found: BookFound): Reached => {
     const { takeSeconds, reachesOut, comes, shuts, closesHand, lowers } = BOOK_CARRYING;
     const taking = state.taking! + seconds / takeSeconds;
@@ -159,7 +180,7 @@ export function createBookCarrying(): BookCarrying {
     const held = withHolds(body, oneArm({ turns, share: during(taking, reachesOut), shape: hooked(), opens: 1 - during(taking, closesHand) }), seconds);
     const hand = inTheHand(body.pose, state.arms[CARRYING_SIDE]!.turns, IN_HANDS.size);
     change({ taking, placed: poseBetween(found.pose, hand, during(taking, comes)), open: found.open * (1 - during(taking, shuts)) });
-    if (taking >= 1) change({ taking: null, isOwned: true, carried: CARRIED_AT.hand, wish: CARRIED_AT.hand, found: null });
+    if (taking >= 1) bind(found.sheet);
     return held;
   };
 
@@ -241,11 +262,19 @@ export function createBookCarrying(): BookCarrying {
     carried: () => (state.isOwned ? state.carried : 0),
     sheet: () => state.sheet,
     take: (found) => {
-      if (state.isOwned || state.taking !== null) return false;
-      change({ taking: 0, found, sheet: found.sheet, placed: found.pose, open: found.open });
+      if (state.isBound || state.taking !== null || state.turning || state.carried > CARRIED_AT.hand) return false;
+      change({ taking: 0, found, placed: found.pose, open: found.open });
       return true;
     },
-    give: (sheet) => change({ isOwned: true, sheet }),
+    give: ({ isBound, sheet, chapters }) => change({ isOwned: isBound || chapters.length > 0, isBound, sheet, chapters, translated: Number(isBound) }),
+    gather: (chapter) => {
+      if (state.chapters.includes(chapter)) return;
+      const chapters = [...state.chapters, chapter];
+      change({ isOwned: true, chapters, sheet: sheetOf(chapter, chapters), translated: 0 });
+    },
+    hasBook: () => state.isBound || state.taking !== null,
+    chapters: () => state.chapters,
+    translated: () => state.translated,
     turnHand: () => {
       if (!state.isOwned) return false;
       goFor(state.wish === CARRIED_AT.hip ? CARRIED_AT.hand : CARRIED_AT.hip);
@@ -273,6 +302,7 @@ export function createBookCarrying(): BookCarrying {
       if (state.wish !== CARRIED_AT.reading) change({ waiting: 0 });
       turnPages(seconds);
       moveOn(seconds);
+      if (state.isBound && state.carried === CARRIED_AT.reading) change({ translated: Math.min(1, state.translated + seconds / BOOK_CARRYING.translates) });
       if (state.carried <= 0) {
         change({ placed: onTheHip(body.pose), arms: NO_HOLDS, open: 0 });
         return body;
@@ -301,9 +331,10 @@ export function createBookCarrying(): BookCarrying {
     },
     placed: () => state.placed,
     pack: (out, shaded) => {
-      const { placed, open, sheet, turning, isOwned, taking, isHidden } = state;
+      const { placed, open, turning, isOwned, taking, found, isHidden } = state;
+      const { sheet, chapters, isBound, translated } = found ? { sheet: found.sheet, chapters: BOUND_CHAPTERS, isBound: true, translated: 1 } : state;
       const leaf = turning && leafOf(turning);
-      out.set([...placed.turn, ...placed.at, placed.size, open, sheet, leaf ? 1 : 0, leaf?.flown ?? 0, leaf?.edge === 'leads' ? 1 : 0, !isHidden && (isOwned || taking !== null) ? 1 : 0, shaded], HELD_BOOK_ROW.turn);
+      out.set([...placed.turn, ...placed.at, placed.size, open, sheet, leaf ? 1 : 0, leaf?.flown ?? 0, leaf?.edge === 'leads' ? 1 : 0, ...packedChapters(chapters), Number(isBound), !isHidden && (isOwned || taking !== null) ? 1 : 0, shaded, translated], HELD_BOOK_ROW.turn);
       return out;
     },
     rods: () => {

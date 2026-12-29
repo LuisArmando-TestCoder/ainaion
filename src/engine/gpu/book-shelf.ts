@@ -1,14 +1,20 @@
-/** @central What every drawn book reads: the one mesh of its body, the text of all its pages, the picture of signs and the grain of its paper. The floating book and the one in a hand share them, so a page is laid out and sent to the graphics card once. */
+/** @central What every drawn book reads: the one mesh of its body, the text of all its pages in both letterings, the picture of signs and the grain of its paper. The floating book and the one in a hand share them, so a page is laid out and sent to the graphics card once. */
 import { BOOK_VERTEX_FLOATS, bookBody, PAGE_VERTEX_FLOATS, type PageRun, pageText } from '../mesh/cave/book-mesh.ts';
-import { BOOK, pagesOf } from '../world/cave/cave-book.ts';
+import { pagesOf } from '../world/cave/cave-book.ts';
 import { BOOK_CHAPTERS } from '../world/script/book-text.ts';
+import { KNITTED, type Lettering, WOVEN } from '../world/script/lettering.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+
+interface WrittenPages {
+  readonly vertices: GPUBuffer;
+  readonly runs: readonly PageRun[];
+}
 
 export interface BookShelf {
   readonly layout: GPUBindGroupLayout;
   readonly sampler: GPUSampler;
   readonly body: { readonly vertices: GPUBuffer; readonly still: number; readonly leaf: number };
-  readonly pages: { readonly vertices: GPUBuffer; readonly runs: readonly PageRun[]; readonly count: number };
+  readonly pages: { readonly woven: WrittenPages; readonly knitted: WrittenPages };
   readonly laid: (values: Float32Array<ArrayBuffer>) => GPUBuffer;
   readonly shelve: (signs: GPUTextureView) => void;
   readonly signs: () => GPUTextureView | undefined;
@@ -38,7 +44,10 @@ export function createBookShelf(device: GPUDevice, noise: Pick<CloudNoise, 'shap
     return buffer;
   };
   const { vertices, still, leaf } = bookBody();
-  const text = pageText(pagesOf(BOOK_CHAPTERS));
+  const writtenIn = (lettering: Lettering): WrittenPages => {
+    const { vertices: corners, runs } = pageText(pagesOf(BOOK_CHAPTERS, lettering));
+    return { vertices: laid(corners), runs };
+  };
   let picture: GPUTextureView | undefined;
 
   return {
@@ -46,7 +55,7 @@ export function createBookShelf(device: GPUDevice, noise: Pick<CloudNoise, 'shap
     sampler,
     laid,
     body: { vertices: laid(vertices), still, leaf },
-    pages: { vertices: laid(text.vertices), runs: text.runs, count: 2 * Math.max(BOOK.sheets, Math.ceil(text.runs.length / 2)) },
+    pages: { woven: writtenIn(WOVEN), knitted: writtenIn(KNITTED) },
     shelve: (signs) => {
       picture = signs;
     },

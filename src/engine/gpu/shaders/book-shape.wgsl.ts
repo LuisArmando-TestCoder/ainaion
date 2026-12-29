@@ -7,6 +7,8 @@ import { f } from './wgsl-values.ts';
 
 export const BOOK_CURVES = { cover: 0, top: 1, leaves: 2, count: 2 + MOST_LEAVES } as const;
 export const TEXT_LIES = { above: 0.0012 } as const;
+export const TEXT_SHEETS = 2 + 2 * MOST_LEAVES;
+export const TRANSLATING = { sweep: 0.6, glows: 1 } as const;
 
 export const partWgsl = (name: BookPart): string => f(BOOK_PARTS.indexOf(name));
 export const faceWgsl = (name: BookFace): string => f(BOOK_FACES.indexOf(name));
@@ -15,7 +17,7 @@ const face = faceWgsl;
 const POINTS = PAGE_BEND.knots + 1;
 
 export const BOOK_SHAPE_WGSL = `
-struct Book { turn: vec4f, at: vec4f, state: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}> }
+struct Book { turn: vec4f, at: vec4f, state: vec4f, writing: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}> }
 @group(1) @binding(0) var signs: texture_2d<f32>;
 @group(1) @binding(1) var signSampler: sampler;
 @group(1) @binding(2) var<uniform> book: Book;
@@ -91,7 +93,9 @@ fn bookCorner(place: vec3f, kind: vec3f, index: u32) -> BookOut {
   if (kind.z == ${face('down')}) { normal = vec3f(0.0, -1.0, 0.0); }
   let local = placed(vec3f(bent.at.x * half, height, bent.at.y));
   let world = stageWorld(local);
-  return BookOut(frame.viewProjection * vec4f(world, 1.0), local, spun(normal), place, kind, world);
+  let isPaper = kind.x == ${part('leaf')} || (kind.x == ${part('block')} && kind.z == ${face('toReader')});
+  let clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(world, 1.0), isPaper || book.writing.x > 0.5);
+  return BookOut(clip, local, spun(normal), place, kind, world);
 }
 
 struct TextOut {
@@ -100,9 +104,14 @@ struct TextOut {
   @location(1) strength: f32,
   @location(2) world: vec3f,
   @location(3) facing: f32,
+  @location(4) glow: f32,
 }
 
-fn textCorner(on: vec2f, place: vec2f, sheet: u32) -> TextOut {
+fn textCorner(on: vec2f, place: vec2f, written: u32) -> TextOut {
+  let sheet = written % ${TEXT_SHEETS}u;
+  let isKnitted = written >= ${TEXT_SHEETS}u;
+  let turned = clamp((book.writing.y * ${f(1 + TRANSLATING.sweep)} - (1.0 - on.y) * ${f(TRANSLATING.sweep)}), 0.0, 1.0);
+  let strength = select(smoothstep(0.45, 1.0, turned), 1.0 - smoothstep(0.0, 0.55, turned), isKnitted);
   let isLeaf = sheet >= 2u;
   let isBack = sheet == 1u || sheet >= ${2 + MOST_LEAVES}u;
   let share = select(on.x, 1.0 - on.x, isBack);
@@ -113,6 +122,6 @@ fn textCorner(on: vec2f, place: vec2f, sheet: u32) -> TextOut {
   let local = placed(vec3f(at.x * half, (on.y - 0.5) * TALL, at.y));
   let world = stageWorld(local);
   let facing = dot(spun(vec3f(toReader.x * half, 0.0, toReader.y)), normalize(stageEye() - local));
-  return TextOut(frame.viewProjection * vec4f(world, 1.0), place, 1.0, world, facing);
+  return TextOut(frame.viewProjection * vec4f(world, 1.0), place, strength, world, facing, 4.0 * turned * (1.0 - turned) * ${f(TRANSLATING.glows)});
 }
 `;

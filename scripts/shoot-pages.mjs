@@ -1,0 +1,98 @@
+import puppeteer from 'puppeteer-core';
+import { createServer } from 'node:http';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { browserArgs, browserPath } from './browser-path.mjs';
+import { add, normalize, scale } from '../src/engine/math/vec3.ts';
+
+const [folder = 'dist/pages', chosen = 'grass,grass-behind,grass-flies,unfolded,in-hand,temple,temple-behind,signs,turning,words', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
+const html = await readFile('dist/index.html');
+const server = createServer((_, response) => response.end(html));
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 600000 });
+process.on('uncaughtException', (error) => { console.log(error.message); browser.process().kill(); process.exit(1); });
+const page = await browser.newPage();
+const failures = [];
+page.on('console', (message) => message.text().includes('AudioContext') || failures.push(message.text()));
+page.on('pageerror', (error) => failures.push(error.message));
+await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+await mkdir(folder, { recursive: true });
+
+const state = () => page.evaluate(() => window.ainaion.state());
+const pass = (seconds) => page.evaluate((spent) => window.ainaion.advance(spent), seconds);
+const press = async (key, seconds) => {
+  await page.keyboard.press(key);
+  await pass(seconds);
+};
+const expect = (isSo, what) => isSo || failures.push(what);
+const help = () => page.evaluate(() => document.getElementById('book').dataset.help);
+const shoot = async (name, eye, target) => {
+  if (!chosen.split(',').includes(name)) return;
+  await page.evaluate((from, to) => window.ainaion.watchFrom(from, to), eye ?? null, target ?? [0, 0, 0]);
+  const image = await page.evaluate(async (shot) => {
+    for (let frame = 0; frame < shot.frames; frame++) await window.ainaion.capture(shot.width, shot.height);
+    return window.ainaion.capture(shot.width, shot.height);
+  }, { width: Number(width), height: Number(height), frames: Number(frames) });
+  await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
+  const { stage, chapters, translated, sheet } = (await state()).book;
+  console.log(name, JSON.stringify({ stage, chapters: chapters.join(''), translated, sheet }), await help());
+};
+const besidePage = (at, metres) => {
+  const up = normalize(at);
+  const aside = normalize([up[1], -up[0], 0]);
+  return { feet: add(at, scale(aside, metres)), aside, up };
+};
+const gather = async (chapter, name) => {
+  const place = (await state()).pages.waiting.find((each) => each.chapter === chapter);
+  if (place) {
+    await page.evaluate((spot) => window.ainaion.standAt(spot), place.at);
+    await pass(0.1);
+  }
+  const { at } = (await state()).pages.lying.find((each) => each.chapter === chapter);
+  const { feet, aside } = besidePage(at, 1.7);
+  await page.evaluate((spot, face) => window.ainaion.standAt(spot, face), feet, scale(aside, -1));
+  await pass(2.5);
+  expect((await help()) === 'gather', `no help beside the page ${chapter}`);
+  if (name) {
+    const lying = (await state()).pages.lying.find((each) => each.chapter === chapter).at;
+    await shoot(name, add(lying, scale(aside, 2.1)), lying);
+    await shoot(`${name}-behind`, null);
+  }
+  await press('KeyR', 0.5);
+  if (name) await shoot(`${name}-flies`, null);
+  await pass(1);
+  expect((await state()).book.chapters.includes(chapter), `the page ${chapter} did not come`);
+};
+
+await pass(0.5);
+const { lying, waiting } = (await state()).pages;
+console.log('near', lying.length, 'far', waiting.length);
+expect(lying.length + waiting.length === 13, `${lying.length + waiting.length} pages have a place on the first planet, not 13`);
+
+await gather('d', 'grass');
+await press('KeyR', 2.8);
+await shoot('unfolded');
+await press('KeyR', 1.7);
+await shoot('in-hand');
+await gather('b', 'temple');
+
+const { up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
+const inCave = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
+await page.evaluate(({ stand, face }) => window.ainaion.perchAt(stand, face), { stand: inCave(add(gallery, [0.6, 0, farHall.to - 6 - 2.4])), face: inward });
+await pass(3);
+expect((await help()) === 'take', 'the book cannot be taken with pages in hand');
+await press('KeyR', 2.2);
+expect((await state()).book.hasBook, 'the book was not taken');
+await press('KeyR', 1.5);
+await shoot('signs');
+await pass(2);
+await shoot('turning');
+await pass(3.5);
+await shoot('words');
+expect((await state()).book.translated === 1, 'the signs did not turn into words');
+if ((await page.evaluate(() => document.body.dataset.state)) === 'failed') failures.push(await page.evaluate(() => document.getElementById('notice').textContent));
+failures.forEach((failure) => console.log(`[failed] ${failure}`));
+browser.process().kill();
+server.closeAllConnections();
+server.close();
+process.exit(failures.length ? 1 : 0);

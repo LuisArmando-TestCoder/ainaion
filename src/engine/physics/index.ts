@@ -21,6 +21,7 @@ export * from './glider-flight.ts';
 export * from './gliding.ts';
 export * from './book-in-hands.ts';
 export * from './book-carrying.ts';
+export * from './page-gathering.ts';
 export * from './page-turning.ts';
 export * from './little-giant.ts';
 export * from './monster-door.ts';

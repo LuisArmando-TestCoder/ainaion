@@ -5,7 +5,7 @@ import { floatingBook } from '../src/engine/gpu/floating-book-drawer.ts';
 import { TEXT_LIES } from '../src/engine/gpu/shaders/book-shape.wgsl.ts';
 import { createFloatingBook } from '../src/engine/life/index.ts';
 import { BOOK_VERTEX_FLOATS, bookBody, PAGE_VERTEX_FLOATS, pageText } from '../src/engine/mesh/cave/book-mesh.ts';
-import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
+import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, boundPages, KNITTED, LOOSE_CHAPTERS, packedChapters, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
 
 type Point = readonly [number, number];
 const EDGES: readonly EdgeWay[] = ['trails', 'leads'];
@@ -76,7 +76,7 @@ test('leaves are painted from the lowest to the highest on either side', () => {
 });
 
 test('the picture is told of every bend, and a place on a page lies on it', () => {
-  const book = { turn: [0, 0, 0, 1], at: [0, 0, 0], scale: 1, open: 1, sheet: 0, leaves: [{ flown: 0.4, edge: 'leads' }], shown: 1, shaded: 0 } as const;
+  const book = { turn: [0, 0, 0, 1], at: [0, 0, 0], scale: 1, open: 1, sheet: 0, leaves: [{ flown: 0.4, edge: 'leads' }], shown: 1, shaded: 0, chapters: ['i'], isBound: true, translated: 1 } as const;
   assert.equal(bookNumbers(book).length, BOOK_NUMBERS);
   const curve = leavesBent(book.leaves, 1)[0]!;
   for (const share of [0.03, 0.4, 0.97]) {
@@ -85,4 +85,34 @@ test('the picture is told of every bend, and a place on a page lies on it', () =
   }
   const end = pagePoint(curve, 1);
   assert.ok(Math.hypot(end.out, end.high) < BOOK.page.wide);
+});
+
+test('the knitted signs stand on the same pages and lines as the words they turn into, and none leaves its page', () => {
+  const [woven, knitted] = [pagesOf(BOOK_CHAPTERS), pagesOf(BOOK_CHAPTERS, KNITTED)];
+  assert.equal(knitted.length, woven.length);
+  knitted.forEach((page, index) => {
+    assert.equal(page.length, woven[index]!.length);
+    page.forEach(({ sign, x, y, size }, place) => {
+      assert.equal(sign.at(-1), woven[index]![place]!.sign.at(-1));
+      assert.ok(Math.abs(y - woven[index]![place]!.y) < BOOK.text.letter * 0.5);
+      assert.ok(x > 0.02 && x + SIGNS[sign]!.width * size < BOOK.page.wide - 0.02, `page ${index} runs over its edge`);
+    });
+  });
+});
+
+test('a book with some of the chapters opens each beside its own sign, and has no gap where others are missing', () => {
+  const whole = pagesOf(BOOK_CHAPTERS);
+  for (const chapters of [['d'], ['i', 'p'], ['i', 'p', 'u', 'd'], BOOK_CHAPTERS.map(({ opensWith }) => opensWith)]) {
+    const pages = boundPages(chapters);
+    assert.equal(pages.length % 2, 0);
+    assert.equal(new Set(pages).size, pages.length);
+    for (const chapter of chapters) {
+      const first = 2 * sheetOf(chapter, chapters);
+      assert.deepEqual(whole[pages.at(first - 1)!]!.map(({ sign }) => sign), [signOf(KNITTED, chapter)]);
+    }
+  }
+});
+
+test('which chapters a book holds survives the row of numbers it travels in', () => {
+  for (const chapters of [[], ['a'], ['m', 'n', 'z'], [...LOOSE_CHAPTERS].sort()]) assert.deepEqual(unpackedChapters(...packedChapters(chapters)), chapters);
 });

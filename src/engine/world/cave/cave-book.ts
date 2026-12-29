@@ -1,6 +1,6 @@
-/** @central The floating book: where it hovers at the end of the farthest white hall, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
-import { KNITTED, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
-import type { Chapter } from '../script/book-text.ts';
+/** @central The floating book: where it hovers at the end of the farthest white hall, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. `pagesOf` lays the same lines on the same pages in either lettering, so one can turn into the other where it stands, and `boundPages` says which of them a book holds that has only some of the chapters. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
+import { KNITTED, type Lettering, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
+import { BOOK_CHAPTERS, type Chapter } from '../script/book-text.ts';
 import { brokenAt, typeset } from '../script/typeset.ts';
 import type { Spot } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
@@ -16,8 +16,7 @@ export const BOOK = {
   clear: 3,
   blocks: { radius: 0.6, height: 3 },
   shadow: 1.1,
-  sheets: 12,
-  text: { letter: 0.026, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
+  text: { letter: 0.026, knitted: 0.8, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
   opening: 0.36,
 } as const;
 
@@ -60,15 +59,16 @@ function sheetsOf(lines: readonly Line[]): readonly (readonly Line[])[] {
   }, []);
 }
 
-function laidOut(lines: readonly Line[]): readonly PageSign[] {
-  const { page, text: { side, top } } = BOOK;
+function laidOut(lines: readonly Line[], lettering: Lettering): readonly PageSign[] {
+  const { page, text: { side, top, knitted } } = BOOK;
+  const share = lettering === KNITTED ? knitted : 1;
   let under = page.tall - top;
   return lines.flatMap((line) => {
-    const size = sizeOf(line);
-    const { signs, width } = typeset(WOVEN, [line.text]);
+    const size = sizeOf(line) * share;
+    const { signs, width } = typeset(lettering, [line.text]);
     const from = line.isTitle ? (page.wide - width * size) / 2 : side;
-    const y = under - WOVEN.top * size;
-    under -= WOVEN.line * size;
+    const y = under - WOVEN.top * sizeOf(line);
+    under -= WOVEN.line * sizeOf(line);
     return signs.map(({ sign, x }): PageSign => ({ sign, x: from + x * size, y, size }));
   });
 }
@@ -81,14 +81,38 @@ function openingPage({ opensWith }: Chapter): Page {
   return [{ sign, x: (page.wide - SIGNS[sign]!.width * size) / 2, y: (page.tall - size) / 2, size }];
 }
 
-function toldPages(chapter: Chapter): readonly Page[] {
+function toldLines(chapter: Chapter): readonly (readonly Line[])[] {
   const { page, text: { letter, side } } = BOOK;
-  const told = sheetsOf(linesOf(chapter, (page.wide - 2 * side) / letter)).map(laidOut);
+  const told = sheetsOf(linesOf(chapter, (page.wide - 2 * side) / letter));
   return told.length % 2 === 0 ? [...told, []] : told;
 }
 
-export function pagesOf(chapters: readonly Chapter[]): readonly Page[] {
-  return chapters.flatMap((chapter, index) => [...toldPages(chapter), openingPage(chapters[(index + 1) % chapters.length]!)]);
+export function pagesOf(chapters: readonly Chapter[], lettering: Lettering = WOVEN): readonly Page[] {
+  return chapters.flatMap((chapter, index) => [...toldLines(chapter).map((lines) => laidOut(lines, lettering)), openingPage(chapters[(index + 1) % chapters.length]!)]);
 }
+
+interface Told {
+  readonly sign: string;
+  readonly pages: readonly number[];
+  readonly opening: number;
+}
+
+let toldInFull: readonly Told[] | undefined;
+
+function wholeBook(): readonly Told[] {
+  if (toldInFull) return toldInFull;
+  const lengths = BOOK_CHAPTERS.map((chapter) => toldLines(chapter).length + 1);
+  const starts = lengths.map((_, index) => lengths.slice(0, index).reduce((sum, length) => sum + length, 0));
+  const pages = lengths.reduce((sum, length) => sum + length, 0);
+  toldInFull = BOOK_CHAPTERS.map(({ opensWith }, index) => ({ sign: opensWith, pages: Array.from({ length: lengths[index]! - 1 }, (_, page) => starts[index]! + page), opening: (starts[index]! + pages - 1) % pages }));
+  return toldInFull;
+}
+
+export function boundPages(chapters: readonly string[]): readonly number[] {
+  const bound = wholeBook().filter(({ sign }) => chapters.includes(sign));
+  return bound.flatMap(({ pages }, index) => [...pages, bound[(index + 1) % bound.length]!.opening]);
+}
+
+export const sheetOf = (chapter: string, chapters: readonly string[]): number => boundPages(chapters).indexOf(wholeBook().find(({ sign }) => sign === chapter)!.pages[0]!) / 2;
 
 export const isInBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) < BOOK.blocks.radius;

@@ -400,7 +400,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     packBodyCasters(view.casting, casters);
     packSail(view.glider, casters);
     glider.upload(view.glider);
-    heldBook.upload(view.heldBook);
+    heldBook.upload(view.heldBook, view.loosePages);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);

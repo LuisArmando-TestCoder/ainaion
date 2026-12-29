@@ -1,9 +1,9 @@
 /** @central The floating book among the caves, lit by its own light alone, with the soft shadow under it and the signs that rise from it while it is open. FLOATING_LOOK holds how they rise. */
 import { BOOK_MESH } from '../../mesh/cave/book-mesh.ts';
 import { BOOK_SHAPE_WGSL, partWgsl } from './book-shape.wgsl.ts';
-import { BOOK_LOOK, BOOK_SURFACE_WGSL } from './book-surface.wgsl.ts';
+import { BOOK_SURFACE_WGSL } from './book-surface.wgsl.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f } from './wgsl-values.ts';
 
 export const FLOATING_LOOK = { rises: 1.15, risingSize: 0.085, risingSeconds: 9, shadow: 0.42 } as const;
 export const BOOK_RISING = BOOK_MESH.rising;
@@ -50,7 +50,7 @@ fn textFragment(in: TextOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
-  return vec4f(${vec3(BOOK_LOOK.ink)} * ink, ink);
+  return vec4f(inkColour(in) * ink, ink);
 }
 
 @vertex
@@ -67,7 +67,7 @@ fn risingVertex(@location(0) place: vec4f, @location(1) own: vec2f, @builtin(ver
   let size = ${f(FLOATING_LOOK.risingSize)} * mix(0.55, 1.0, life);
   let world = caveWorld(centre + (right * (square.x - 0.5) * own.x + cross(toEye, right) * (square.y - 0.5)) * size);
   let shown = smoothstep(0.0, 0.18, life) * smoothstep(1.0, 0.55, life) * smoothstep(0.5, 0.95, book.state.x);
-  return TextOut(frame.viewProjection * vec4f(world, 1.0), vec2f(mix(place.x, place.z, square.x), mix(place.w, place.y, square.y)), shown, world, 1.0);
+  return TextOut(frame.viewProjection * vec4f(world, 1.0), vec2f(mix(place.x, place.z, square.x), mix(place.w, place.y, square.y)), shown, world, 1.0, 0.0);
 }
 
 @fragment
@@ -84,7 +84,7 @@ fn risingFragment(in: TextOut) -> @location(0) vec4f {
 @vertex
 fn shadowVertex(@location(0) at: vec3f, @location(1) place: vec2f) -> TextOut {
   let world = caveWorld(at);
-  return TextOut(frame.viewProjection * vec4f(world, 1.0), place, mix(0.55, 1.0, book.state.x), world, 1.0);
+  return TextOut(frame.viewProjection * vec4f(world, 1.0), place, mix(0.55, 1.0, book.state.x), world, 1.0, 0.0);
 }
 
 @fragment

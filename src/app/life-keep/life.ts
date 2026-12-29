@@ -36,6 +36,7 @@ export interface GiantsRecord {
 export interface Life {
   readonly being: BeingRecord;
   readonly belongings?: BelongingsRecord;
+  readonly pages?: readonly string[];
   readonly giants?: GiantsRecord;
   readonly sanctuaries?: readonly Waking[];
   readonly boats?: BoatsRecord;
@@ -69,6 +70,7 @@ const isBeing = shapeOf<BeingRecord>({ at: isDirection, forward: isDirection, he
 
 const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Required<Life>[Name]> } = {
   belongings: shapeOf<BelongingsRecord>({ hasGlider: isBoolean, bookSheet: orNull(isPlace) }),
+  pages: listOf(isText),
   giants: shapeOf<GiantsRecord>({ travelled: isNumber, little: oneOf('elsewhere', 'friend', 'home'), parent: orNull(isPlace) }),
   sanctuaries: listOf(shapeOf<Waking>({ risen: isNumber, pour: isNumber, wet: isNumber, isAwake: isBoolean, age: isNumber, isArmed: isBoolean })),
   boats: shapeOf<BoatsRecord>({ moved: listOf(shapeOf<BoatsRecord['moved'][number]>({ index: isPlace, up: isDirection, bow: isDirection })), aboard: orNull(isPlace) }),

@@ -28,7 +28,8 @@ export interface DebugState {
   readonly doors: PortalPair | null;
   readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
   readonly seat: { readonly share: number; readonly isNear: boolean };
-  readonly book: { readonly stage: string; readonly carried: number; readonly sheet: number; readonly isNear: boolean };
+  readonly book: { readonly stage: string; readonly carried: number; readonly sheet: number; readonly isNear: boolean; readonly hasBook: boolean; readonly chapters: readonly string[]; readonly translated: number };
+  readonly pages: Readonly<Record<'lying' | 'waiting', readonly { readonly chapter: string; readonly at: readonly number[] }[]>>;
   readonly glider: { readonly stage: string; readonly carried: number; readonly airspeed: number; readonly sink: number; readonly bank: number; readonly prone: number; readonly above: number };
   readonly landing: { readonly kind: string; readonly stage: string; readonly shock: number } | null;
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
