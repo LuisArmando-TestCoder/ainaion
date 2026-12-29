@@ -7,7 +7,7 @@ import type { CloudNoise } from './cloud-noise.ts';
 import type { CloudShell } from './cloudscape.ts';
 import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT } from './scene-targets.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { cloudShadeMapWgsl } from './shaders/cloud-shade.wgsl.ts';
 import { PASSING_SHADE } from './shaders/passing-shade-look.ts';
 
@@ -66,7 +66,7 @@ export function hasSkyMoved(drawn: Sky | undefined, now: Sky): boolean {
 }
 
 export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView, plan: PlanetPlan, shell: CloudShell | undefined): CloudShadePass {
-  const module = device.createShaderModule({ label: 'cloud shade', code: cloudShadeMapWgsl(plan) });
+  const module = shaderOf(device, { label: 'cloud shade', code: cloudShadeMapWgsl(plan) });
   const visibility = GPUShaderStage.FRAGMENT;
   const volume: GPUTextureBindingLayout = { sampleType: 'float', viewDimension: '3d' };
   const layout = device.createBindGroupLayout({ label: 'cloud shade', entries: [{ binding: 0, visibility, buffer: { type: 'uniform' } }, { binding: 1, visibility, texture: volume }, { binding: 2, visibility, texture: volume }, { binding: 3, visibility, sampler: { type: 'filtering' } }, ...(shell ? [{ binding: 4, visibility, texture: volume }, { binding: 5, visibility, sampler: { type: 'filtering' as const } }] : [])] });

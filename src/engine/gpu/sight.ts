@@ -1,6 +1,6 @@
 /** @central Before every view is drawn, picks from everything one pass has scattered around the being what that view can show, and what can throw shade near the being, so nothing behind the camera costs a vertex. The lists and the draws they feed stay on the graphics card. */
 import { rolesOf, SIGHT, type SightRole, sightWgsl, type SightShape } from './shaders/sight.wgsl.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 
 export type { SightRole };
 
@@ -27,7 +27,7 @@ export function createSight(device: GPUDevice, frame: GPUBuffer, { sight, startA
   const chosen = device.createBuffer({ label, size: roles.length * meshes * stretchBytes, usage: STORAGE });
   const buffer = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } });
   const layout = device.createBindGroupLayout({ label, entries: [buffer(0, 'uniform'), buffer(1, 'read-only-storage'), buffer(2, 'read-only-storage'), buffer(3, 'storage'), buffer(4, 'storage')] });
-  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: device.createShaderModule({ label, code: sightWgsl(sight) }), entryPoint: 'sight' } });
+  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: shaderOf(device, { label, code: sightWgsl(sight) }), entryPoint: 'sight' } });
   const group = device.createBindGroup({
     label,
     layout,

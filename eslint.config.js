@@ -43,6 +43,7 @@ const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], N
 const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], CallExpression[callee.property.name='createPanner']", message: 'A panner that works out its place for every sample overloads the audio. Use placedAt in src/app/audio/placing.ts.' };
 
 const WHOLE_PLANS = { selector: "TSAsExpression[typeAnnotation.typeName.name='PlanetPlan']", message: 'A cast hides what the plan is missing until a shader reads it. Build the whole plan, { recipe, seed }.' };
+const READ_ONCE = { selector: "MemberExpression[property.name='createShaderModule']", message: 'The card reads the same shader text again for every pass that asks. Ask late-pipeline.ts for shaderOf, which reads each text once.' };
 const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, ...selectors] });
 
 const READY_AS_A_WHOLE = { selector: 'CallExpression[callee.property.name=/^(areRootsOpen|areCavesOpen)$/], CallExpression[callee.object.name="highland"][callee.property.name="isOpen"]', message: 'Half of an answer shows a door nobody can enter. Ask farLands.isReady, farLands.door or farLands.goTo in src/app/far-lands.ts.' };
@@ -128,7 +129,11 @@ export default tseslint.config(
   {
     files: ['src/engine/gpu/**'],
     ignores: ['src/engine/gpu/late-pipeline.ts', 'src/engine/gpu/*-bake.ts', 'src/engine/gpu/cloud-noise.ts', 'src/engine/gpu/atmosphere-luts.ts'],
-    rules: neverWritten({ selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }),
+    rules: neverWritten({ selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }, READ_ONCE),
+  },
+  {
+    files: ['src/engine/gpu/*-bake.ts', 'src/engine/gpu/cloud-noise.ts', 'src/engine/gpu/atmosphere-luts.ts'],
+    rules: neverWritten(READ_ONCE),
   },
   {
     files: ['src/engine/world/**', 'src/engine/physics/**', 'src/engine/life/**'],

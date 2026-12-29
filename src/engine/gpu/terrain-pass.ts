@@ -12,7 +12,7 @@ import type { GroundPiece } from './ground-bake.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { terrainWgsl } from './shaders/terrain.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { HIDDEN, type Run, runsWhere } from './runs.ts';
 
 const PATCH = gridIndices(GIANT_PRINT.gridSide);
@@ -102,7 +102,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
     offset += lod.indices.length;
   }
 
-  const module = device.createShaderModule({ label: 'terrain', code: terrainWgsl(plan) });
+  const module = shaderOf(device, { label: 'terrain', code: terrainWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'terrain',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),

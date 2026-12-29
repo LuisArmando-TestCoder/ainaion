@@ -3,7 +3,7 @@ import { add, cross, distanceBetween, normalize, scale, sub, type Vec3 } from '.
 import type { Portal } from '../world/portal.ts';
 import { holeOf, openShare, outlineRoomOf } from '../world/portal-opening.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
 
 export interface PortalPass {
@@ -48,7 +48,7 @@ export function packPortals(portals: readonly Portal[], open: number | undefined
 }
 
 export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPass {
-  const module = device.createShaderModule({ label: 'portal', code: PORTAL_WGSL });
+  const module = shaderOf(device, { label: 'portal', code: PORTAL_WGSL });
   const frames = device.createBuffer({ label: 'portal frames', size: PORTAL_SLOTS * PORTAL_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const slots = new Float32Array(PORTAL_SLOTS * PORTAL_FLOATS);
   const sampler = device.createSampler({ label: 'portal window', magFilter: 'linear', minFilter: 'linear' });

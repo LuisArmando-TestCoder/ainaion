@@ -27,6 +27,7 @@
     "verify:pictures": "node scripts/verify-pictures.mjs",
     "pictures": "node scripts/show-pictures.mjs",
     "shot:menu": "node scripts/shoot-menu.mjs",
+    "profile:loading": "node scripts/profile-loading.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
     "verify:play": "node scripts/verify-play.mjs",
     "verify:travel": "node scripts/verify-travel.mjs",

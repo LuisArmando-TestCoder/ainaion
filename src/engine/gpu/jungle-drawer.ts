@@ -14,7 +14,7 @@ import { isGiant } from '../world/roots/jungle-trees.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { plantReach, runReach } from './jungle-reach.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
 
@@ -49,7 +49,7 @@ export interface JunglePipelines {
 }
 
 export function createJunglePipelines(device: GPUDevice, layout: GPUBindGroupLayout): JunglePipelines {
-  const module = device.createShaderModule({ label: 'jungle', code: JUNGLE_WGSL });
+  const module = shaderOf(device, { label: 'jungle', code: JUNGLE_WGSL });
   const drawing = (label: string, isTree: boolean) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

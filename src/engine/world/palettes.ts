@@ -151,8 +151,14 @@ export const DAY_TURNS = {
   midnightTowardBlue: 0.55,
 } as const;
 
+const harmonisedPalettes = new Map<PaletteName, readonly Paint[]>();
+
 export function paletteOf(name: PaletteName): readonly Paint[] {
-  return harmonised(paintsIn(PALETTES[name]));
+  const known = harmonisedPalettes.get(name);
+  if (known) return known;
+  const palette = harmonised(paintsIn(PALETTES[name]));
+  harmonisedPalettes.set(name, palette);
+  return palette;
 }
 
 export function dayPaletteOf(biome: FloraBiome): PaletteName {

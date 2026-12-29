@@ -8,7 +8,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { GIANT_BONES, GIANT_COUNT, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
 import type { GiantShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export { GIANT_BONES, GIANT_COUNT } from './shaders/giant.wgsl.ts';
 
@@ -48,7 +48,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       { binding: 4, visibility, sampler: { type: 'filtering' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: giantWgsl(plan, GIANT.height) });
+  const module = shaderOf(device, { label, code: giantWgsl(plan, GIANT.height) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

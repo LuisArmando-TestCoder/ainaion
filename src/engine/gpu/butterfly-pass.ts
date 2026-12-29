@@ -4,7 +4,7 @@ import { BUTTERFLY_FLOATS } from '../world/butterflies.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { BUTTERFLY_VERTICES, butterflyWgsl } from './shaders/butterfly.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface ButterflyPass {
   readonly draw: (pass: GPURenderPassEncoder) => void;
@@ -18,7 +18,7 @@ export function createButterflyPass(device: GPUDevice, world: WorldResources, pl
   device.queue.writeBuffer(buffer, 0, stretches);
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label, code: butterflyWgsl(plan) });
+  const module = shaderOf(device, { label, code: butterflyWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

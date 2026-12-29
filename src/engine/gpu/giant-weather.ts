@@ -1,6 +1,6 @@
 /** @central Keeps the weather of a giant planet running beside the picture: it is stirred up over the first seconds, and from then on takes one step every few seconds while a sky slides its colours along the wind in between. The colours of a step show at once, and the flow for the next one settles over the frames that follow, a few rounds in each, so no frame pays for a whole step. */
 import type { PlanetSky } from '../world/planet-sky.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { carryWgsl, GIANT_WEATHER, settleWgsl, spinWgsl } from './shaders/giant-weather.wgsl.ts';
 
 export interface GiantWeather {
@@ -31,7 +31,7 @@ export function createGiantWeather(device: GPUDevice, sky: PlanetSky): GiantWeat
   const flowGroups = [0, 1].map((from) => device.createBindGroup({ label, layout: flowLayout, entries: [{ binding: 0, resource: flows[from]! }, { binding: 1, resource: flows[1 - from]! }, { binding: 2, resource: { buffer: stepped } }] }));
   const carryGroups = flows.map((flow) => device.createBindGroup({ label, layout: carryLayout, entries: [{ binding: 0, resource: flow }, { binding: 1, resource: carried!.createView() }, { binding: 2, resource: { buffer: stepped } }, { binding: 3, resource: shown!.createView() }, { binding: 4, resource: sampler }] }));
   const compiled = (code: string, layout: GPUBindGroupLayout, ...entries: readonly string[]) => {
-    const module = device.createShaderModule({ label, code });
+    const module = shaderOf(device, { label, code });
     return entries.map((entryPoint) => computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module, entryPoint } }));
   };
   const [begin, spin] = compiled(spinWgsl(sky), flowLayout, 'begin', 'spin');

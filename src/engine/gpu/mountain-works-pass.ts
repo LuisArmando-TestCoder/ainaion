@@ -8,7 +8,7 @@ import { seenBy } from '../world/in-view.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
 import type { Temple } from '../world/temple.ts';
 import { PLANET } from '../world/terrain-params.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { timesFartherIn } from './salt-mirror.ts';
@@ -149,7 +149,7 @@ export const createMountainWorksPass = (device: GPUDevice, world: WorldResources
 
 export function createWorksPass(device: GPUDevice, world: WorldResources, shelf: WorksShelf, { label, code, vertex, fragment, layout: more = [], entries = [] }: WorksBrush): MountainWorksPass {
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });
-  const module = device.createShaderModule({ label, code });
+  const module = shaderOf(device, { label, code });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -180,7 +180,7 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: ROCK_CAST_WGSL });
+  const module = shaderOf(device, { label, code: ROCK_CAST_WGSL });
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

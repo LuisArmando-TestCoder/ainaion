@@ -33,7 +33,7 @@ import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { GiantWeather } from './giant-weather.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { LAWN_FROM_AFAR, lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { CloudShell } from './cloudscape.ts';
@@ -119,7 +119,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
-  const [stoneModule, grassModule, airModule, closingModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond, { isClosing: false })], ['closing air', rootsAirWgsl(beyond, { isClosing: true })]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [stoneModule, grassModule, airModule, closingModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond, { isClosing: false })], ['closing air', rootsAirWgsl(beyond, { isClosing: true })]].map(([name, code]) => shaderOf(device, { label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
     label,
@@ -144,7 +144,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
-  const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
+  const lampModule = shaderOf(device, { label: 'room lamps', code: roomLampWgsl(rooms) });
   const lamps = renderPipeline(device, {
     label: 'room lamps',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
@@ -153,7 +153,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
-  const chiselModule = device.createShaderModule({ label: 'room chisel', code: ROOM_CHISEL_WGSL });
+  const chiselModule = shaderOf(device, { label: 'room chisel', code: ROOM_CHISEL_WGSL });
   const chisel = renderPipeline(device, {
     label: 'room chisel',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
@@ -164,7 +164,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   });
   const signLayout = device.createBindGroupLayout({ label: 'room writing', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const signSampler = device.createSampler({ label: 'room writing', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
-  const writingModule = device.createShaderModule({ label: 'room writing', code: roomWritingWgsl(clueOnRoot(plan).at) });
+  const writingModule = shaderOf(device, { label: 'room writing', code: roomWritingWgsl(clueOnRoot(plan).at) });
   const writing = renderPipeline(device, {
     label: 'room writing',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, signLayout] }),
@@ -187,7 +187,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     fragment: { module: airModule, entryPoint: 'openingFragment', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
     primitive: { topology: 'triangle-list' },
   });
-  const sporeModule = device.createShaderModule({ label: 'rift spores', code: riftSporesWgsl(rooms) });
+  const sporeModule = shaderOf(device, { label: 'rift spores', code: riftSporesWgsl(rooms) });
   const added: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
   const spores = renderPipeline(device, {
     label: 'rift spores',

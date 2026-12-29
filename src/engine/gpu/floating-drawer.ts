@@ -6,7 +6,7 @@ import { FLOATING_KINDS, FLOATING_ROW_FLOATS, type FloatingKind, type FloatingRu
 import { GORGE } from '../world/roots/gorge.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { FLOATING_WGSL, HALO_WGSL } from './shaders/floating.wgsl.ts';
 
@@ -21,7 +21,7 @@ const LARGE: ReadonlySet<FloatingKind> = new Set(['manta', 'islet', 'rock', 'ham
 
 export function createFloatingDrawer(device: GPUDevice, layout: GPUBindGroupLayout, screen: GPUBindGroupLayout, space: RootSpace): FloatingDrawer {
   const label = 'floating';
-  const module = device.createShaderModule({ label, code: FLOATING_WGSL });
+  const module = shaderOf(device, { label, code: FLOATING_WGSL });
   const rowsAt = { arrayStride: FLOATING_ROW_FLOATS * 4, stepMode: 'instance', attributes: [4, 5, 6, 7].map((shaderLocation, index) => ({ shaderLocation, offset: index * 16, format: 'float32x4' as const })) } as const;
   const pipeline = renderPipeline(device, {
     label,
@@ -38,7 +38,7 @@ export function createFloatingDrawer(device: GPUDevice, layout: GPUBindGroupLayo
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const haloModule = device.createShaderModule({ label: 'halos', code: HALO_WGSL });
+  const haloModule = shaderOf(device, { label: 'halos', code: HALO_WGSL });
   const halos = renderPipeline(device, {
     label: 'halos',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout, screen] }),

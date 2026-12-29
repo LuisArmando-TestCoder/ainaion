@@ -5,7 +5,7 @@ import { BOOK } from '../world/cave/cave-book.ts';
 import { PAINTED } from './book-drawer.ts';
 import type { BookShelf } from './book-shelf.ts';
 import { createFloatingBookDrawer } from './floating-book-drawer.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { CAVE_WRITING_WGSL } from './shaders/cave-writing.wgsl.ts';
 import { signPicture } from './sign-picture.ts';
@@ -29,7 +29,7 @@ interface Written {
 export function createScriptDrawer(device: GPUDevice, caveLayout: GPUBindGroupLayout, shelf: BookShelf): ScriptDrawer {
   const label = 'cave writing';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }] });
-  const module = device.createShaderModule({ label, code: CAVE_WRITING_WGSL });
+  const module = shaderOf(device, { label, code: CAVE_WRITING_WGSL });
   const paint = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [caveLayout, layout] }),

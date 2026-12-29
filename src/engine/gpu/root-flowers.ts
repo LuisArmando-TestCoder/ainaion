@@ -3,7 +3,7 @@ import { FLOWER_VERTEX_FLOATS } from '../mesh/flower-mesh.ts';
 import { WILDFLOWER_MESHES } from '../mesh/wildflower-mesh.ts';
 import { ROOT_FLOWERS } from '../world/root-flowers.ts';
 import { WILDFLOWER_STAGES } from '../world/wildflowers.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 
 export interface FlowerPlot {
@@ -23,7 +23,7 @@ const shapeAt = (metres: number): number => (metres < WILDFLOWER_STAGES.bloom.wi
 
 export function createRootFlowers(device: GPUDevice, code: string, bindGroupLayouts: GPUBindGroupLayout[]): RootFlowers {
   const label = 'root flowers';
-  const module = device.createShaderModule({ label, code });
+  const module = shaderOf(device, { label, code });
   const filled = (data: ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);

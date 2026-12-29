@@ -1,7 +1,7 @@
 /** @central The works that hang in the white rooms. There are far more places on the walls than pictures in memory: one small stack of layers follows the being, and the nearest places hold them. A work is painted again when he comes back to it, always the same, because it is only a style and a seed, so the rooms can go on as far as they like and cost the same. A work is painted here, or is a view of the planet put through one of the looks of gallery-view.wgsl.ts, or is read from a picture file as it is. Until its layer is ready a work shows its ground colour. */
 import type { WorkSize } from '../mesh/cave/gallery-mesh.ts';
 import { linearOf } from '../world/colour.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { GALLERY_VIEW_WGSL, VIEW_LOOKS, type ViewLook } from './shaders/gallery-view.wgsl.ts';
 import { GALLERY_SHRINK_WGSL, GALLERY_WORK_WGSL, WORK_PAINT_FLOATS, WORK_PICTURE_SIZE, WORK_STYLES, type WorkStyle } from './shaders/gallery-work.wgsl.ts';
 
@@ -59,7 +59,7 @@ export function createGalleryWorks(device: GPUDevice, hung: readonly HungWork[])
   const label = 'gallery works';
   const { width, height, copies, layers, nearest, format, paintedAtOnce } = WORK_PICTURE;
   const program = (name: string, code: string) => {
-    const module = device.createShaderModule({ label: name, code });
+    const module = shaderOf(device, { label: name, code });
     return renderPipeline(device, { label: name, layout: 'auto', vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets: [{ format }] }, primitive: { topology: 'triangle-list' } });
   };
   const [paint, shrink, look] = [program('gallery work', GALLERY_WORK_WGSL), program('gallery work copies', GALLERY_SHRINK_WGSL), program('gallery view', GALLERY_VIEW_WGSL)];

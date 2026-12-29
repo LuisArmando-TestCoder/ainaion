@@ -11,7 +11,7 @@ import { flameWgsl, MOST_SHIPS, shipDragWgsl, shipWgsl } from './shaders/ship.wg
 import type { ShipSkin } from './ship-skin.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export type ShipsInView = Pick<FrameView, 'viewProjection' | 'ships' | 'shipTrails' | 'shipCount'>;
 
@@ -56,7 +56,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
   const hullLayout = device.createBindGroupLayout({ label: 'ship hulls', entries: [...[VERTEX | FRAGMENT, VERTEX].map((visibility, binding) => ({ binding, visibility, buffer: { type: 'read-only-storage' as const } })), ...skin.layout] });
   const hullWorldLayout = device.createPipelineLayout({ bindGroupLayouts: [world.layout, hullLayout] });
   const worldLayout = device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] });
-  const module = device.createShaderModule({ label, code: shipWgsl(plan) });
+  const module = shaderOf(device, { label, code: shipWgsl(plan) });
   const hulls = FORMS.map((form) => {
     const floats = prismFloats(SHIP.filter((shape) => shape.form === form));
     const count = floats.length / PRISM_FLOATS;
@@ -73,7 +73,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
     const group = device.createBindGroup({ label, layout: hullLayout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
     return { pipeline, group, count, vertices: verticesOf(PRISM_SIDES[form]) };
   });
-  const flameModule = device.createShaderModule({ label: 'ship flames', code: flameWgsl(plan) });
+  const flameModule = shaderOf(device, { label: 'ship flames', code: flameWgsl(plan) });
   const flames = renderPipeline(device, {
     label: 'ship flames',
     layout: worldLayout,
@@ -93,7 +93,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
       { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
     ],
   });
-  const dragModule = device.createShaderModule({ label: 'ship drag', code: shipDragWgsl() });
+  const dragModule = shaderOf(device, { label: 'ship drag', code: shipDragWgsl() });
   const drag = renderPipeline(device, {
     label: 'ship drag',
     layout: device.createPipelineLayout({ bindGroupLayouts: [dragLayout] }),

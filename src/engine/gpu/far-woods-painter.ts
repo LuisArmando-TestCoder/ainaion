@@ -4,7 +4,7 @@ import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { FarKind, FarPlot, PlanetWoods } from '../world/woodland/index.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { farWoodsWgsl, GROVE_FLOATS, GROVE_POINTS } from './shaders/far-woods.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -61,7 +61,7 @@ export function createFarWoodsPainter(device: GPUDevice, world: WorldResources, 
   const label = 'far woods';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: farWoodsWgsl(plan) });
+  const module = shaderOf(device, { label, code: farWoodsWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

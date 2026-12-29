@@ -1,7 +1,7 @@
 /** @central What everything that casts from the land of roots shares: the frame it stands in, the group that holds it and the pipeline that keeps nothing but depth. */
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT } from './scene-targets.ts';
 import { ROOTS_FRAME } from './shaders/roots.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
@@ -19,7 +19,7 @@ export function createRootsCast(device: GPUDevice, { casting }: TreeShadeMap, sp
   place.set(space.across, ROOTS_FRAME.offsets.across);
   place.set(space.inward, ROOTS_FRAME.offsets.inward);
   device.queue.writeBuffer(placed, 0, place);
-  const module = device.createShaderModule({ label, code });
+  const module = shaderOf(device, { label, code });
   return {
     group: device.createBindGroup({ label, layout, entries: [casting, placed].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
     pipeline: (constants, buffers) => renderPipeline(device, {

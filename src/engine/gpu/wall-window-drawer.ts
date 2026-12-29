@@ -6,7 +6,7 @@ import { WINDOW_FRAME, windowFrame } from '../mesh/roots/window-frame.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { WALL_VILLAGES } from '../world/roots/wall-villages.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { WALL_WINDOW_WGSL, WALL_WINDOWS, WINDOW_SHINE_WGSL } from './shaders/wall-windows.wgsl.ts';
 
@@ -40,8 +40,8 @@ export function villagesOf(rows: Float32Array): readonly Village[] {
 export function createWallWindowPipelines(device: GPUDevice, layout: GPUBindGroupLayout, screen: GPUBindGroupLayout) {
   const rowsAt: GPUVertexBufferLayout = { arrayStride: WALL_WINDOW_FLOATS * 4, stepMode: 'instance', attributes: [0, 1, 2].map((shaderLocation) => ({ shaderLocation, offset: shaderLocation * 16, format: 'float32x4' as const })) };
   const cornersAt: GPUVertexBufferLayout = { arrayStride: WINDOW_FRAME.floats * 4, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }, { shaderLocation: 4, offset: 16, format: 'float32x3' }, { shaderLocation: 5, offset: 28, format: 'float32' }] };
-  const stoneModule = device.createShaderModule({ label: 'wall windows', code: WALL_WINDOW_WGSL });
-  const shineModule = device.createShaderModule({ label: 'window shine', code: WINDOW_SHINE_WGSL });
+  const stoneModule = shaderOf(device, { label: 'wall windows', code: WALL_WINDOW_WGSL });
+  const shineModule = shaderOf(device, { label: 'window shine', code: WINDOW_SHINE_WGSL });
   return {
     stone: renderPipeline(device, {
       label: 'wall windows',

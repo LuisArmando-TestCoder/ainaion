@@ -5,7 +5,7 @@ import { BEAM_FLOATS, packBeam, SUN_RAYS } from '../world/sun-rays.ts';
 import { type Whale, WHALES } from '../world/space-whale.ts';
 import { whaleShadeWgsl } from './shaders/sun-rays.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface WhaleGeometry {
   readonly layout: GPUBindGroupLayout;
@@ -49,7 +49,7 @@ export function createSunRaysPass(device: GPUDevice, world: WorldResources, plan
   });
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: shades.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }] });
-  const module = device.createShaderModule({ label: 'whale shade', code: whaleShadeWgsl(plan) });
+  const module = shaderOf(device, { label: 'whale shade', code: whaleShadeWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'whale shade',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whales.layout, beamLayout] }),

@@ -5,7 +5,7 @@ import { DEBRIS_VERTICES, STORM_DEBRIS } from '../world/storm-debris.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { stormDebrisWgsl } from './shaders/storm-debris.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface StormDebrisPass {
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, detail: number) => void;
@@ -14,7 +14,7 @@ export interface StormDebrisPass {
 const COVERS: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
 
 export function createStormDebrisPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, heart: Vec3): StormDebrisPass {
-  const module = device.createShaderModule({ label: 'storm debris', code: stormDebrisWgsl(plan) });
+  const module = shaderOf(device, { label: 'storm debris', code: stormDebrisWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'storm debris',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),

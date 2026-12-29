@@ -1,6 +1,6 @@
 import { SAND, SAND_FLOATS } from '../world/sand-params.ts';
 import { SAND_BED_FORMAT, SAND_STEP_WGSL } from './shaders/sand.wgsl.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface SandPass {
   readonly bed: GPUTextureView;
@@ -41,7 +41,7 @@ export function createSandPass(device: GPUDevice): SandPass {
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
     ],
   });
-  const module = device.createShaderModule({ label: 'sand', code: SAND_STEP_WGSL });
+  const module = shaderOf(device, { label: 'sand', code: SAND_STEP_WGSL });
   const pipeline = renderPipeline(device, {
     label: 'sand',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

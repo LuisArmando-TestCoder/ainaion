@@ -4,7 +4,7 @@ import type { Mat4 } from '../math/mat4.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
 import { INTERIOR_MOVERS, INTERIOR_PAINTS, type InteriorPaint, type InteriorShape } from '../world/ship-interior.ts';
 import type { Vec3 } from '../math/vec3.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ABOARD_FLOATS, INTERIOR_LAY_WGSL, INTERIOR_PAINTS_EACH, shipInteriorWgsl } from './shaders/ship-interior.wgsl.ts';
 import { PRISM_FLOATS, verticesOf } from './ship-pass.ts';
@@ -77,7 +77,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
   const label = 'ship interior';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: shipInteriorWgsl(plan) });
+  const module = shaderOf(device, { label, code: shipInteriorWgsl(plan) });
   const aboard = device.createBuffer({ label, size: ABOARD_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const pipelines = SHIP_SAMPLES.map((count) => FORMS.map((form) => renderPipeline(device, {
     label: `${label} ${form}s, ${count === 1 ? 'through the hatch' : 'all around'}`,
@@ -91,7 +91,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
   const [throughHatch, allAround] = [pipelines[0]!, pipelines[1]!];
   const layLayout = device.createBindGroupLayout({ label: 'interior laid', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }, { binding: 1, visibility: FRAGMENT, buffer: { type: 'uniform' } }] });
   const veil = device.createBuffer({ label: 'interior laid', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const layModule = device.createShaderModule({ label: 'interior laid', code: INTERIOR_LAY_WGSL });
+  const layModule = shaderOf(device, { label: 'interior laid', code: INTERIOR_LAY_WGSL });
   const layLayouts = device.createPipelineLayout({ bindGroupLayouts: [layLayout] });
   const lay = renderPipeline(device, {
     label: 'interior laid',

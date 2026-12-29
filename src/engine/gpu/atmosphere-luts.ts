@@ -1,3 +1,4 @@
+import { shaderOf } from './late-pipeline.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from './shaders/atmosphere-bake.wgsl.ts';
 import { MULTI_SCATTERING_SIZE, TRANSMITTANCE_SIZE } from './shaders/atmosphere.wgsl.ts';
 
@@ -19,7 +20,7 @@ function lutTexture(device: GPUDevice, label: string, width: number, height: num
 }
 
 function bake(device: GPUDevice, code: string, entries: (layout: GPUBindGroupLayout) => GPUBindGroup, width: number, height: number): void {
-  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'bake' } });
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: shaderOf(device, { code }), entryPoint: 'bake' } });
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);

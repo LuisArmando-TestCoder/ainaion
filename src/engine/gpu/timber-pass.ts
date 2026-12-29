@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { seenBy } from '../world/in-view.ts';
 import { TIMBER, type TimberSite } from '../world/timberwork.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { BOX_POINTS, TIMBER_CAST_WGSL, timberWgsl } from './shaders/timber.wgsl.ts';
@@ -20,7 +20,7 @@ export interface TimberPass {
 }
 
 export function createTimberPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: TimberShelf, sites: readonly TimberSite[]): TimberPass {
-  const module = device.createShaderModule({ label: 'timber', code: timberWgsl(plan) });
+  const module = shaderOf(device, { label: 'timber', code: timberWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'timber',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shelf.layout] }),
@@ -61,7 +61,7 @@ export function createTimberPass(device: GPUDevice, world: WorldResources, plan:
 export function createTimberShade(device: GPUDevice, map: TreeShadeMap, shelf: TimberShelf, sites: readonly TimberSite[]): ShadeCaster {
   const label = 'timber cast';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
-  const module = device.createShaderModule({ label, code: TIMBER_CAST_WGSL });
+  const module = shaderOf(device, { label, code: TIMBER_CAST_WGSL });
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout, shelf.layout] }),

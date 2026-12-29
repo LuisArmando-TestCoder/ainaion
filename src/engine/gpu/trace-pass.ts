@@ -2,7 +2,7 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { TRACE_FLOATS, TRACE_VERTICES, traceWgsl } from './shaders/trace.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -39,7 +39,7 @@ export function createTracePass(device: GPUDevice, world: WorldResources, plan: 
   const buffer = device.createBuffer({ label, size: MOST_TRACES * TRACE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label, code: traceWgsl(plan) });
+  const module = shaderOf(device, { label, code: traceWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

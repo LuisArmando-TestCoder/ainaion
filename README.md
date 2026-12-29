@@ -91,6 +91,14 @@ While the page arrives, and before any script has run, the whole story of this w
 - `givesWayToRoom` lets the story go as soon as the white room, the being and the world behind it are ready, however much of it has been told. Whoever comes back to a life already begun never sees the white room: the story goes on until their own world is drawn, and `npm run verify:coming-back running` holds that.
 - `tests/loading-story.test.ts` and `npm run verify:story` hold all of this, and compare every sign with the font.
 
+## How long the world takes to load
+
+`npm run profile:loading` opens the built page as a visitor does and says where the wait goes: when each part of the world was ready, how long the page itself worked on each, how long the graphics card took over every program, and every moment the page stood still. The page leaves a mark for each part (`performance.mark`, all beginning with `ainaion`), so the same times show in the browser's own performance panel. On a Mac it measures the real graphics card; run it twice in a row to see what the browser kept from the first time.
+
+- The longest wait is the graphics card compiling its programs. `shaderOf` in `src/engine/gpu/late-pipeline.ts` hands the card each shader text once, however many passes ask for it, and lint refuses `createShaderModule` anywhere else.
+- The thread that works out the caves starts before anything else is built, since it needs nothing from the world.
+- `tests/loading-profile.test.ts` holds both, and how the profile names a freeze.
+
 ## Menu pictures
 
 Every entry of the menu is a tile without a border that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.

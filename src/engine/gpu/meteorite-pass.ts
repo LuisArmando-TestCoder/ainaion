@@ -8,7 +8,7 @@ import { meteoritesSeen, type Outlook, rockFamilies } from './meteorite-lists.ts
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { meteoriteWgsl } from './shaders/meteorite.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface StruckRocks {
   readonly gone: Uint32Array;
@@ -42,7 +42,7 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, pl
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const struck = device.createBuffer({ label, size: (GONE_WORDS + MOST_SHARDS * 4) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let shardCount = 0;
-  const module = device.createShaderModule({ label, code: meteoriteWgsl(plan) });
+  const module = shaderOf(device, { label, code: meteoriteWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

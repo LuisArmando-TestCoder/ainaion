@@ -2,7 +2,7 @@
 import type { Mat4 } from '../math/mat4.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
-import { isReady, type Late, partOf, renderPipeline } from './late-pipeline.ts';
+import { isReady, type Late, partOf, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { MOST_ROOM_SHADOWS, ROOM, WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from './shaders/white-room.wgsl.ts';
 
 export interface RoomShadow {
@@ -61,7 +61,7 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
   const beingLayout = device.createBindGroupLayout({ label: BEING, entries: [uniformEntry] });
   const beingGroup = device.createBindGroup({ label: BEING, layout: beingLayout, entries: [{ binding: 0, resource: { buffer: uniform } }] });
   const walls = partOf(device, WALLS, () => {
-    const module = device.createShaderModule({ label: WALLS, code: WHITE_ROOM_BOX_WGSL });
+    const module = shaderOf(device, { label: WALLS, code: WHITE_ROOM_BOX_WGSL });
     return renderPipeline(device, {
       label: WALLS,
       layout: device.createPipelineLayout({ bindGroupLayouts: [wallsLayout] }),
@@ -121,7 +121,7 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
     canShowBeing,
     close: letGo,
     welcome: (shape) => {
-      const module = device.createShaderModule({ label: BEING, code: whiteRoomFigureWgsl(shape.boneCount) });
+      const module = shaderOf(device, { label: BEING, code: whiteRoomFigureWgsl(shape.boneCount) });
       const pipeline = partOf(device, BEING, () =>
         renderPipeline(device, {
           label: BEING,

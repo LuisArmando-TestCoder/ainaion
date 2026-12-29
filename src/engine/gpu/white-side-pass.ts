@@ -2,7 +2,7 @@
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { WHITE_FLOOR_WGSL, WHITE_SHOWN_WGSL } from './shaders/white-side.wgsl.ts';
 
 export interface WhiteSidePass {
@@ -15,7 +15,7 @@ const LABEL = 'white side';
 export function createWhiteSidePass(device: GPUDevice, frame: GPUBuffer): WhiteSidePass {
   const layout = device.createBindGroupLayout({ label: LABEL, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const group = device.createBindGroup({ label: LABEL, layout, entries: [{ binding: 0, resource: { buffer: frame } }] });
-  const module = device.createShaderModule({ label: LABEL, code: WHITE_FLOOR_WGSL });
+  const module = shaderOf(device, { label: LABEL, code: WHITE_FLOOR_WGSL });
   const floor = renderPipeline(device, {
     label: LABEL,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

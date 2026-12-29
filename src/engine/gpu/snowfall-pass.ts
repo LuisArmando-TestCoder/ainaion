@@ -4,7 +4,7 @@ import type { Vec3 } from '../math/vec3.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createSnowCurrents, flakeCellsSeen, flakesInCell, type GroundRadius, seesSnowfall, SNOWFALL } from '../world/snowfall.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { FLAKE_LAYER_STRIDE, FLAKE_VERTICES, snowfallWgsl } from './shaders/snowfall.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -26,7 +26,7 @@ export function createSnowfallPass(device: GPUDevice, world: WorldResources, pla
     const buffer = device.createBuffer({ label, size: SNOWFALL.layers.length * DRIFT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return { buffer, group: device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] }) };
   });
-  const module = device.createShaderModule({ label, code: snowfallWgsl(plan) });
+  const module = shaderOf(device, { label, code: snowfallWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

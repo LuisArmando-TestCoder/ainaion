@@ -3,7 +3,7 @@ import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { CaveMeadow } from '../mesh/cave/cave-meadow.ts';
 import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { lawnDrawn, type LawnSegments } from './lawn-stages.ts';
 import { createRootFlowers } from './root-flowers.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -31,7 +31,7 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
   const ownLayout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' as const } })), { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' as const } }] });
   const tuftLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 5, resource: world.wind }] });
-  const module = device.createShaderModule({ label, code: CAVE_GRASS_WGSL });
+  const module = shaderOf(device, { label, code: CAVE_GRASS_WGSL });
   const lawnOf = (LAWN_SEGMENTS: LawnSegments): Late<GPURenderPipeline> => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, tuftLayout] }),

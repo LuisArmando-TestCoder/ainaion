@@ -3,7 +3,7 @@ import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 import { filamentsShown, GLOW_TREE, glowGain, treeLines, type TreeSite } from '../world/glow-tree.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { glowTreeDrawWgsl, POINTS_PER_FILAMENT } from './shaders/glow-tree.wgsl.ts';
 
@@ -42,7 +42,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
       { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
     ],
   });
-  const drawModule = device.createShaderModule({ label: 'tree draw', code: glowTreeDrawWgsl() });
+  const drawModule = shaderOf(device, { label: 'tree draw', code: glowTreeDrawWgsl() });
   const additive: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
   const drawPipeline = renderPipeline(device, {
     label: 'tree draw',

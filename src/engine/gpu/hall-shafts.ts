@@ -2,7 +2,7 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { add, cross, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { inShrine, type Shrine } from '../world/shrine.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { sunShaftsWgsl } from './shaders/hall-shafts.wgsl.ts';
 import { SHAFT_MAP_FORMAT, SUN_SHAFTS } from './shaders/temple-light.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -43,7 +43,7 @@ export function createSunShafts(device: GPUDevice, world: WorldResources, plan: 
     ],
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 5, resource: { buffer: lens } }, { binding: 7, resource: map }] });
-  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }), compute: { module: device.createShaderModule({ label, code: sunShaftsWgsl(plan) }), entryPoint: 'drawShafts' } });
+  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }), compute: { module: shaderOf(device, { label, code: sunShaftsWgsl(plan) }), entryPoint: 'drawShafts' } });
   let drawnFor: Vec3 | undefined;
   return {
     lens,

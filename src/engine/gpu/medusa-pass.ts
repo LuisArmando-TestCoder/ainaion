@@ -1,5 +1,5 @@
 /** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has, where small means few points of the picture, so a coarser picture thins them only as much as it shows less. The one medusa that is near and looked at has the finest body of all, however slow the frames are, and what shows through it takes the colour of its jelly. */
-import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
+import { computePipeline, type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { stridedGridIndices } from '../mesh/strided-grid.ts';
 import { MEDUSA, MEDUSA_KINDS, type Medusa, type MedusaPose } from '../world/medusa.ts';
@@ -166,7 +166,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   const stepPipeline = computePipeline(device, {
     label: 'medusa sway',
     layout: device.createPipelineLayout({ bindGroupLayouts: [stepLayout] }),
-    compute: { module: device.createShaderModule({ label: 'medusa sway', code: medusaStepWgsl() }), entryPoint: 'sway' },
+    compute: { module: shaderOf(device, { label: 'medusa sway', code: medusaStepWgsl() }), entryPoint: 'sway' },
   });
   const stepGroup = device.createBindGroup({ label: 'medusa sway', layout: stepLayout, entries: buffers });
 
@@ -183,7 +183,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   });
   const cells = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label: 'medusas', layout, entries: [{ binding: 0, resource: { buffer: frame } }, ...buffers, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: cells }] });
-  const module = device.createShaderModule({ label: 'medusas', code: medusaWgsl() });
+  const module = shaderOf(device, { label: 'medusas', code: medusaWgsl() });
   const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, { cullMode = 'none', finish = part, blend = OVER }: Painting = {}): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label,

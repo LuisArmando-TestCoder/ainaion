@@ -9,7 +9,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { rockWgsl } from './shaders/rock.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface RockPass {
   readonly sort: (view: FrameView) => void;
@@ -23,7 +23,7 @@ export interface RockPainter {
 export function createRockPainter(device: GPUDevice, world: WorldResources, plan: PlanetPlan, rocks: readonly Rock[], shelf: RockShelf): RockPainter {
   const label = 'rocks';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: rockWgsl(plan) });
+  const module = shaderOf(device, { label, code: rockWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

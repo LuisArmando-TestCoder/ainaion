@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FOG } from './shaders/fog-look.ts';
 import { fogWgsl } from './shaders/fog.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { createValleyLids } from './valley-mist.ts';
 
 export interface FogPass {
@@ -20,7 +20,7 @@ export function createFogPass(device: GPUDevice, world: WorldResources, plan: Pl
   const pipeline = computePipeline(device, {
     label: 'fog',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    compute: { module: device.createShaderModule({ label: 'fog', code: fogWgsl(plan) }), entryPoint: 'fillColumns' },
+    compute: { module: shaderOf(device, { label: 'fog', code: fogWgsl(plan) }), entryPoint: 'fillColumns' },
   });
   const lids = createValleyLids(device, plan);
   const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: volume }, { binding: 1, resource: lids.view }] });

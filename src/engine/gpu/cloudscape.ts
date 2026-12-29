@@ -3,7 +3,7 @@ import type { Patient } from '../math/patience.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { CLOUD_SHELL, depthsIn } from '../world/cloudscape.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { CLOUD_WORKGROUP, cloudscapeLightWgsl } from './shaders/cloudscape.wgsl.ts';
 
 export const CLOUD_RENEWAL = { pictures: 8, sunLeaps: 0.03 } as const;
@@ -36,7 +36,7 @@ export function* createCloudShellPatiently(device: GPUDevice, { recipe, seed }: 
       { binding: 3, visibility, storageTexture: { access: 'write-only', format: 'rgba8unorm', viewDimension: '3d' } },
     ],
   });
-  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: device.createShaderModule({ label, code: cloudscapeLightWgsl(recipe.clouds, recipe.shape.radius) }), entryPoint: 'lightShell' } });
+  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: shaderOf(device, { label, code: cloudscapeLightWgsl(recipe.clouds, recipe.shape.radius) }), entryPoint: 'lightShell' } });
   const parts = Array.from({ length: CLOUD_RENEWAL.pictures }, () => {
     const uniform = device.createBuffer({ label, size: LIGHTING_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return { uniform, group: device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: depth.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: shell.createView() }] }) };

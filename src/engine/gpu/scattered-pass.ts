@@ -5,7 +5,7 @@ import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { createSight, type SightPlan, type SightRole } from './sight.ts';
 import type { WorldResources } from './world-resources.ts';
-import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
+import { computePipeline, type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 const WORKGROUP = 64;
 const NEAR_AND_FAR: readonly SightRole[] = ['near', 'far'];
@@ -173,7 +173,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const scatterPipeline = computePipeline(device, {
     label: scatterLabel,
     layout: withPlace([world.layout, scatterLayout], place?.beds),
-    compute: { module: device.createShaderModule({ label: scatterLabel, code: shape.scatterWgsl }), entryPoint: 'scatter' },
+    compute: { module: shaderOf(device, { label: scatterLabel, code: shape.scatterWgsl }), entryPoint: 'scatter' },
   });
   const scatterGroup = device.createBindGroup({
     layout: scatterLayout,
@@ -192,7 +192,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     ],
   });
   const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : [])] }));
-  const drawModule = device.createShaderModule({ label: drawLabel, code: shape.drawWgsl });
+  const drawModule = shaderOf(device, { label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
   const drawPipeline = renderPipeline(device, {
     label: drawLabel,

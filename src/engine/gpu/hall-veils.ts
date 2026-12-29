@@ -2,7 +2,7 @@
 import { add, type Vec3 } from '../math/vec3.ts';
 import { type Medusa, MEDUSA_KINDS, type MedusaKindName, type MedusaPose } from '../world/medusa.ts';
 import { inShrine, SHRINE, type Shrine } from '../world/shrine.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { HALL_VEILS_WGSL, VEIL } from './shaders/hall-veils.wgsl.ts';
 import { HALL_VEILS, SHAFT_MAP_FORMAT, SUN_SHAFTS } from './shaders/temple-light.wgsl.ts';
 
@@ -57,7 +57,7 @@ export function createHallVeils(device: GPUDevice, lens: GPUBuffer, shoal: reado
   const map = device.createTexture({ label, size: [SUN_SHAFTS.size, SUN_SHAFTS.size], format: SHAFT_MAP_FORMAT, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }).createView();
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} }, { binding: 2, visibility, storageTexture: { format: SHAFT_MAP_FORMAT } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: bodies } }, { binding: 2, resource: map }] });
-  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: device.createShaderModule({ label, code: HALL_VEILS_WGSL }), entryPoint: 'layVeils' } });
+  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: shaderOf(device, { label, code: HALL_VEILS_WGSL }), entryPoint: 'layVeils' } });
   return {
     map,
     follow: (pass, shrine, medusas) => {

@@ -6,7 +6,7 @@ import type { OcclusionPass } from './occlusion-pass.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { SunRays } from './sun-rays-pass.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { CLOUD_SHADE_BINDING, compositeWgsl, skyWgsl } from './shaders/composite.wgsl.ts';
 import type { GiantWeather } from './giant-weather.ts';
 import { GIANT_BINDINGS } from './shaders/heavens.wgsl.ts';
@@ -67,7 +67,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11), texture(CLOUD_SHADE_BINDING), ...(giant ? [texture(GIANT_BINDINGS.picture), { binding: GIANT_BINDINGS.sampler, visibility, sampler: { type: 'filtering' } } as const] : [])] });
   const filmLayout = device.createBindGroupLayout({ label: 'salt film', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), { binding: 10, visibility, texture: { sampleType: 'depth' } }] });
   const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): Late<GPURenderPipeline> => {
-    const module = device.createShaderModule({ label, code });
+    const module = shaderOf(device, { label, code });
     return renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
   const skyPipeline = fullscreen('sky', skyWgsl(plan), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);

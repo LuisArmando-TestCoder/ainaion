@@ -27,7 +27,7 @@ import { caveVertexBuffer } from './cave-mouth-pass.ts';
 import { CAVE_MIRROR, createCaveMirror } from './cave-mirror.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { createGalleryWorks, type GalleryWork } from './gallery-works.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { CAVE_AIR, CAVE_AIR_WGSL, MOST_DROPS } from './shaders/cave-air.wgsl.ts';
 import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
@@ -141,7 +141,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  const [rockModule, growthModule, galleryModule, airModule] = [['cave rock', CAVE_ROCK_WGSL], ['cave growth', CAVE_GROWTH_WGSL], ['gallery', GALLERY_WGSL], ['cave air', CAVE_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [rockModule, growthModule, galleryModule, airModule] = [['cave rock', CAVE_ROCK_WGSL], ['cave growth', CAVE_GROWTH_WGSL], ['gallery', GALLERY_WGSL], ['cave air', CAVE_AIR_WGSL]].map(([name, code]) => shaderOf(device, { label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const solid = (name: string, module: GPUShaderModule, entries: readonly [string, string], layouts: readonly GPUBindGroupLayout[], buffer: GPUVertexBufferLayout): Late<GPURenderPipeline> => renderPipeline(device, {
     label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [...layouts] }),

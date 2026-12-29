@@ -5,7 +5,7 @@ import { CAVE_VERTEX_BYTES } from '../mesh/cave/cave-mesh.ts';
 import type { RockSkin } from '../mesh/cave/cave-load.ts';
 import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { seenBy } from '../world/in-view.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -73,7 +73,7 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
     { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
   ] });
-  const module = device.createShaderModule({ label, code: caveMouthWgsl(plan) });
+  const module = shaderOf(device, { label, code: caveMouthWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -103,7 +103,7 @@ export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelves: 
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: ROCK_CAST_WGSL });
+  const module = shaderOf(device, { label, code: ROCK_CAST_WGSL });
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

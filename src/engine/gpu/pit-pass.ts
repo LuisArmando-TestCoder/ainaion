@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { pitWgsl } from './shaders/pit.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface PitVertices {
   readonly vertices: Float32Array;
@@ -20,7 +20,7 @@ const FLOAT_BYTES = 4;
 const VERTEX_BYTES = 9 * FLOAT_BYTES;
 
 export function createPitPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): PitPass {
-  const module = device.createShaderModule({ label: 'pits', code: pitWgsl(plan) });
+  const module = shaderOf(device, { label: 'pits', code: pitWgsl(plan) });
   const vertices = device.createBuffer({ label: 'pit vertices', size: MOST_PIT_VERTICES * VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const pipeline = renderPipeline(device, {
     label: 'pits',

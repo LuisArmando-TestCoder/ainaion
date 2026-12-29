@@ -145,6 +145,13 @@ function showFailure(message: string): void {
   document.body.dataset.state = 'failed';
 }
 
+const LOADING_MARK = 'ainaion';
+const reached = (milestone: string): void => void performance.mark(`${LOADING_MARK} ${milestone}`);
+const marking = <Result>(milestone: string, work: Promise<Result>): Promise<Result> => work.then((result) => {
+  reached(milestone);
+  return result;
+});
+
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
@@ -188,6 +195,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const opensBySun = (!isFrozen || isFilmed) && !params.has('at');
   const gpu = await createGpuContext(canvas);
   if (signal.aborted) return;
+  reached('card');
   signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
   const life = comeBack();
   const meetsTheWendigo = opensBySun && !life && document.body.dataset.opens === undefined;
@@ -238,6 +246,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let isEverythingReady = (): boolean => false;
   const bench = createWorkbench();
   const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
+  const cavesWorkedOut = workedOutBeside(caveThread, loadCavePatiently, lay, signal);
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   if (!isFrozen) {
     startFixedStepLoop({
@@ -263,6 +272,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const built = async <Result>(name: string, work: Patient<Result>): Promise<Result> => {
     const result = await lay(timed(timings, name, work));
     signal.throwIfAborted();
+    reached(name);
     return result;
   };
   const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, { female: parseFigureMesh(femaleBytes), male: parseFigureMesh(maleBytes) }, wornBody.name(), DRAWN_BONES.length)));
@@ -353,7 +363,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     { technique: 'height', holds: rocks.holds },
     { technique: 'volume', holds: beneath.holdsRock },
   ]));
-  const cavesLoading = workedOutBeside(caveThread, loadCavePatiently, lay, signal).then((load) => {
+  const cavesLoading = cavesWorkedOut.then((load) => {
     signal.throwIfAborted();
     renderer.openCaves(load);
     caverns.open(load.floor);
@@ -1628,8 +1638,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   await built('bosco', woods.growthWanted(crossing?.direction ?? start) ?? atOnce(() => undefined));
   if (isFrozen) {
     await meshing;
-    await awaited;
-    await compiled(gpu.device);
+    await marking('caves', awaited);
+    await marking('shaders', compiled(gpu.device));
+    reached('ready');
     if (isFilmed) scene = meet(destinationOf(crossing), () => true);
     else if (life) await goOnWith(life);
     else {
@@ -1637,15 +1648,20 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       enterWorld();
     }
     showWorld();
+    reached('open');
     return;
   }
   let isWhole = false;
-  Promise.all([meshing, awaited, compiled(gpu.device)]).then(() => (isWhole = true)).catch(failed);
+  Promise.all([meshing, marking('caves', awaited), marking('shaders', compiled(gpu.device))]).then(() => {
+    isWhole = true;
+    reached('ready');
+  }).catch(failed);
   const hasEveryPassArrived = (): boolean => [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
   isEverythingReady = () => isWhole && room.isInhabited() && hasEveryPassArrived();
   const canOpen = (): boolean => (life ? isEverythingReady() : storyteller.hasEnded() && roomScene.isBeingSteered() && hasEveryPassArrived());
   while (!signal.aborted && !canOpen()) await nextFrame();
   if (signal.aborted) return;
+  reached('open');
   if (life) {
     await goOnWith(life);
     return;

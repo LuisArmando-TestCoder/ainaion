@@ -8,7 +8,7 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { type PlanetWoods, type Storey, type WoodPlot, WOODS } from '../world/woodland/index.ts';
 import { createFarWoodsPainter, farPaintsOf, type FarPaints } from './far-woods-painter.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
-import { computePipeline, renderPipeline } from './late-pipeline.ts';
+import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
@@ -99,8 +99,8 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   const label = 'woods';
   const stirring = device.createBindGroupLayout({ label, entries: [storage(0, COMPUTE), { binding: 1, visibility: COMPUTE, buffer: { type: 'storage' } }, { binding: 2, visibility: COMPUTE, buffer: { type: 'uniform' } }] });
   const drawing = device.createBindGroupLayout({ label, entries: [0, 1, 2, 3].map((binding) => storage(binding, VERTEX)) });
-  const stir = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }), compute: { module: device.createShaderModule({ label: 'wood state', code: woodStateWgsl(plan) }), entryPoint: 'stateOfPlants' } });
-  const module = device.createShaderModule({ label, code: woodDrawWgsl(plan) });
+  const stir = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }), compute: { module: shaderOf(device, { label: 'wood state', code: woodStateWgsl(plan) }), entryPoint: 'stateOfPlants' } });
+  const module = shaderOf(device, { label, code: woodDrawWgsl(plan) });
   const painted = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], constants?: Record<string, number>) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),
@@ -159,7 +159,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
   const { reaches } = TREE_SHADE;
   const { VERTEX } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'uniform' } }, ...[1, 2, 3].map((binding) => storage(binding, VERTEX))] });
-  const module = device.createShaderModule({ label, code: WOOD_CAST_WGSL });
+  const module = shaderOf(device, { label, code: WOOD_CAST_WGSL });
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const layers = reaches.map((reach, layer) => {
     const cast = (entryPoint: string, buffers: GPUVertexBufferLayout[], constants?: Record<string, number>) => renderPipeline(device, {

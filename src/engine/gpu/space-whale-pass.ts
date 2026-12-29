@@ -17,7 +17,7 @@ import { createMeteoritePass, type StruckRocks } from './meteorite-pass.ts';
 import { createSunRaysPass, type SunRays } from './sun-rays-pass.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface SpaceWhalePass {
   readonly rays: SunRays;
@@ -113,7 +113,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   });
   const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
   const rays = createSunRaysPass(device, world, plan, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
-  const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(plan) });
+  const skinModule = shaderOf(device, { label, code: spaceWhaleWgsl(plan) });
   const skinPipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
@@ -122,7 +122,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const gasModule = device.createShaderModule({ label: 'whale nebula', code: whaleNebulaWgsl(plan) });
+  const gasModule = shaderOf(device, { label: 'whale nebula', code: whaleNebulaWgsl(plan) });
   const gasPipeline = renderPipeline(device, {
     label: 'whale nebula',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout, seenLayout, fluid.layout] }),

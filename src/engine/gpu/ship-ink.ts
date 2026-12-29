@@ -4,7 +4,7 @@ import { layFlat } from '../mesh/script/flat-ink.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
 import { writeInShip } from '../world/clues/clue-walls.ts';
 import { INK_BLEND, INK_CORNER, type SignsShown, signsLayout } from './clue-ink.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { shipInkWgsl } from './shaders/ship-ink.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -22,7 +22,7 @@ export function createShipInk(device: GPUDevice, world: WorldResources, plan: Pl
   const signs = signsLayout(device);
   const shipLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const ship = device.createBindGroup({ label, layout: shipLayout, entries: [{ binding: 0, resource: { buffer: aboard } }] });
-  const module = device.createShaderModule({ label, code: shipInkWgsl(plan) });
+  const module = shaderOf(device, { label, code: shipInkWgsl(plan) });
   const [through, around] = SHIP_SAMPLES.map((count) => renderPipeline(device, {
     label: `${label}, ${count}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shipLayout, signs.layout] }),

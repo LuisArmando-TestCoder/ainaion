@@ -5,7 +5,7 @@ import { seenBy, type ViewingLens } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { INK_BLEND } from './clue-ink.ts';
 import { createHeldMirror } from './held-mirror.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { RIVER_LOOK, riverWgsl } from './shaders/river.wgsl.ts';
 import { type MirrorHeld, type MirrorLevel, riverMirror } from './salt-mirror.ts';
@@ -31,7 +31,7 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
     return buffer;
   };
   const [vertices, indices] = [laid(corners, GPUBufferUsage.VERTEX), laid(triangles, GPUBufferUsage.INDEX)];
-  const module = device.createShaderModule({ label, code: riverWgsl(plan) });
+  const module = shaderOf(device, { label, code: riverWgsl(plan) });
   const mirror = createHeldMirror(device, label);
   const pipeline = renderPipeline(device, {
     label,

@@ -15,7 +15,7 @@ import { glassPictures } from '../world/shrine.ts';
 import type { Medusa } from '../world/medusa.ts';
 import type { Drape } from '../world/hangings.ts';
 import type { Temple } from '../world/temple.ts';
-import { computePipeline, renderPipeline } from './late-pipeline.ts';
+import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { type TempleMasses, workVertexBuffer } from './mountain-works-pass.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -52,7 +52,7 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   const { size: [width, height], sizes } = STAINED_GLASS;
   const label = 'stained glass';
   const texture = device.createTexture({ label, size: [width, height, glassPictures.length], mipLevelCount: sizes, format: GLASS_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
-  const module = device.createShaderModule({ label, code: STAINED_GLASS_WGSL });
+  const module = shaderOf(device, { label, code: STAINED_GLASS_WGSL });
   const vertex = { module, entryPoint: 'paneVertex' };
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {} }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] });
   const painted = glassPictures.map((_, picture) => renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [] }), vertex, fragment: { module, entryPoint: 'paneFragment', constants: { PICTURE: picture }, targets: [{ format: GLASS_FORMAT }] } }));
@@ -98,7 +98,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
       { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ],
   });
-  const module = device.createShaderModule({ label, code: templeWgsl(plan) });
+  const module = shaderOf(device, { label, code: templeWgsl(plan) });
   const drawnBy = (name: string, entryPoint: string, writeMask: GPUColorWriteFlags) => renderPipeline(device, {
     label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -118,7 +118,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   device.queue.writeBuffer(placed, 0, rows);
   const day = device.createBuffer({ label: 'hall daylight', size: HALL_DAY_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE });
   const dayLayout = device.createBindGroupLayout({ label: 'hall daylight', entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }] });
-  const daylight = computePipeline(device, { label: 'hall daylight', layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, dayLayout] }), compute: { module: device.createShaderModule({ label: 'hall daylight', code: hallDayWgsl(plan) }), entryPoint: 'hallDaylight' } });
+  const daylight = computePipeline(device, { label: 'hall daylight', layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, dayLayout] }), compute: { module: shaderOf(device, { label: 'hall daylight', code: hallDayWgsl(plan) }), entryPoint: 'hallDaylight' } });
   const known = hallNumbers();
   const numbers = device.createBuffer({ label: 'temple numbers', size: known.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(numbers, 0, known);

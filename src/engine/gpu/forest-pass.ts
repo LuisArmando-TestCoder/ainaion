@@ -9,7 +9,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
-import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
+import { computePipeline, type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export const FOREST_DRAW = { bandsWhenStruggling: 0.6, bandsMovePerSecond: 0.08 } as const;
 
@@ -43,9 +43,9 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, pl
   const stir = computePipeline(device, {
     label: 'forest state',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }),
-    compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(plan) }), entryPoint: 'stateOfTrees' },
+    compute: { module: shaderOf(device, { label: 'forest state', code: forestStateWgsl(plan) }), entryPoint: 'stateOfTrees' },
   });
-  const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(plan) });
+  const module = shaderOf(device, { label: 'forest', code: forestDrawWgsl(plan) });
   const paintWith = (entryPoint: string): Late<GPURenderPipeline> => renderPipeline(device, {
     label: 'forest',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),

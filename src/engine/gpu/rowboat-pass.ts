@@ -1,6 +1,6 @@
 /** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
 import { farthestFrom } from '../mesh/measured.ts';
@@ -38,7 +38,7 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, plan
   const hull = shelve('rowboat', whole);
   const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
   const oar = shelve('oar', oars);
-  const module = device.createShaderModule({ label: 'rowboats', code: rowboatWgsl(plan) });
+  const module = shaderOf(device, { label: 'rowboats', code: rowboatWgsl(plan) });
   const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });

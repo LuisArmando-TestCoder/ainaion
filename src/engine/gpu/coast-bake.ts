@@ -1,6 +1,6 @@
 /** @central The shore of a wide salt flat, worked out once and kept in a picture, because a painter that asks for it many times in one pixel cannot afford its noise each time. It holds metres from where the salt ends, once with the wander of the coast alone, for the water, and once with its frays, for the salt. `coastReadWgsl` reads it back under the names that the salt land itself uses. */
 import type { SaltLand } from '../world/salt-land.ts';
-import { computePipeline, type Late } from './late-pipeline.ts';
+import { computePipeline, type Late, shaderOf } from './late-pipeline.ts';
 import { f } from './shaders/wgsl-values.ts';
 
 export const COAST = { side: 1024, group: 8 } as const;
@@ -65,7 +65,7 @@ export function createCoastPicture(device: GPUDevice, noise: string, salt: SaltL
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'rgba16float' } }] });
   const view = picture.createView();
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: view }] });
-  const module = device.createShaderModule({ label, code: coastBakeWgsl(noise, salt) });
+  const module = shaderOf(device, { label, code: coastBakeWgsl(noise, salt) });
   const pipeline: Late<GPUComputePipeline> = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module, entryPoint: 'main' } });
   let isBaked = false;
   return {

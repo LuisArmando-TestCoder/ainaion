@@ -3,7 +3,7 @@ import type { Whale } from '../world/space-whale.ts';
 import { WHALE_BONES, type WhaleBone } from '../world/whale-rig.ts';
 import { packPushers, PUSHER_FLOATS } from '../world/whale-swim.ts';
 import { WHALE_FLUID, whaleFluidWgsl } from './shaders/whale-fluid.wgsl.ts';
-import { computePipeline, type Late } from './late-pipeline.ts';
+import { computePipeline, type Late, shaderOf } from './late-pipeline.ts';
 
 export interface WhaleFluid {
   readonly step: (encoder: GPUCommandEncoder, seconds: number) => void;
@@ -60,7 +60,7 @@ export function createWhaleFluid(device: GPUDevice, bones: readonly WhaleBone[],
       { binding: 3, visibility: fragment, buffer: { type: 'uniform' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: whaleFluidWgsl() });
+  const module = shaderOf(device, { label, code: whaleFluidWgsl() });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [stepLayout] });
   const pipelines = Object.fromEntries(STAGES.map((entryPoint) => [entryPoint, computePipeline(device, { label: `${label} ${entryPoint}`, layout: pipelineLayout, compute: { module, entryPoint } })])) as Record<Stage, Late<GPUComputePipeline>>;
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });

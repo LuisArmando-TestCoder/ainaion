@@ -4,7 +4,7 @@ import { createCapsuleMesh } from './capsule-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { creatureWgsl } from './shaders/creature.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 type Point = readonly [number, number, number];
 
@@ -37,7 +37,7 @@ export function packCapsules(capsules: readonly CapsuleInstance[], target: Float
 
 export function createCreaturePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): CreaturePass {
   const mesh = createCapsuleMesh();
-  const module = device.createShaderModule({ label: 'creatures', code: creatureWgsl(plan) });
+  const module = shaderOf(device, { label: 'creatures', code: creatureWgsl(plan) });
   const vertices = device.createBuffer({ label: 'capsule vertices', size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, mesh.vertices);
   const indexBytes = Math.ceil(mesh.indices.byteLength / 4) * 4;

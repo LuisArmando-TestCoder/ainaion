@@ -1,7 +1,7 @@
 /** @central The one way to build and run a full-screen pass: a covering triangle, a bind group of what it reads and the textures it fills. */
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine } from './scene-targets.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface Part {
   readonly target: GPUTexture;
@@ -25,7 +25,7 @@ function entryOf(kind: FullscreenReads[number], binding: number): GPUBindGroupLa
 
 export function createFullscreenPass(device: GPUDevice, label: string, code: string, format: GPUTextureFormat, reads: FullscreenReads, blend?: GPUBlendState): FullscreenPass {
   const layout = device.createBindGroupLayout({ label, entries: reads.map(entryOf) });
-  const module = device.createShaderModule({ label, code });
+  const module = shaderOf(device, { label, code });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

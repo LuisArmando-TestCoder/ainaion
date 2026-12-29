@@ -8,6 +8,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The picture froze for 3.6 seconds when Voluna arrived.** All its jungle was grown in one go on the main thread. Do long work on the side thread or in short steps. Check: `tests/roots-handed-over.test.ts`.
 - **New visitors waited 96 seconds for the loading story, though the world was ready.** Open as soon as everything is ready, wherever the story is. Check: `npm run verify:story`.
 - **The page grew from 27 to 37 MB.** Three songs were bundled into the one file, and all of it downloads before the world opens. Weigh the built page before and after adding an asset, and say the number. Loading each song when it is needed is the proposed solution, not built yet. No check yet.
+- **The card read the same shader text again for every pass that asked, 55 times too many, and the thread of the caves began only after 27 seconds of building.** Hand the card each text once through `shaderOf`, and begin work that needs nothing from the world before the world is built. Check: lint refuses `createShaderModule` outside `src/engine/gpu/late-pipeline.ts`, and `tests/loading-profile.test.ts`.
+- **Nobody knew where the wait went.** Guesses named the size of the page and the building; the profile named the graphics card compiling 332 programs. Run `npm run profile:loading` before and after a change to the loading, and say the numbers. No check yet: the software renderer cannot stand for a real card, so the limit waits for numbers from the Mac.
 
 ## Drawing
 
@@ -38,6 +40,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The border check of the density engine blamed a hollow for the steepness of the rift itself.** Rock that is steep already looks like a jump where the box of a new hollow happens to end. Look at the same spots without the hollow, and count only what it adds. Check: `the rift meets all that is added to it` in `tests/density.test.ts`.
 - **Timing tests failed on a busy machine.** The limits on step length in `tests/far-woods.test.ts` and `tests/bridge-seen.test.ts` depend on load. Run the failed file again alone, and say so. If it fails alone too, it is real. No check yet.
 - **A crash of the software renderer was blamed on the patch.** Without a graphics card, Voluna and the temple also crash on versions without the patch. Compare with master first, then leave the real look to the Mac, and say what was not seen.
+- **A profile taken while the tests ran said 143 seconds where a quiet machine says 82, and two browser checks started together both ran out of time.** Measure on a quiet machine, and run browser checks one after the other. No check yet.
 
 ## Handing over and publishing
 

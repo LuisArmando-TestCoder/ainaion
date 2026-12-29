@@ -1,7 +1,7 @@
 /** @central Draws the molecule and leaves everything around it clear. Its atoms mirror a tiny blurred copy of the world's own picture, taken on the same device, so nothing leaves the graphics card. It is given the atoms and rods to show and a size, and fills one texture. */
 import { type GpuContext } from './context.ts';
 import { createFullscreenPass } from './fullscreen.ts';
-import { isReady, partOf, renderPipeline } from './late-pipeline.ts';
+import { isReady, partOf, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { mirrorShader, MOLECULE_PICTURE, moleculeShader } from './shaders/molecule.wgsl.ts';
 
 export type Colour = readonly [number, number, number];
@@ -44,7 +44,7 @@ const MIRROR_FORMAT = 'rgba8unorm-srgb';
 export const createMoleculePass = (context: GpuContext): MoleculePass => partOf(context.device, PART, () => buildMoleculePass(context));
 
 function buildMoleculePass({ device, format, present }: GpuContext): MoleculePass {
-  const module = device.createShaderModule({ label: 'molecule', code: moleculeShader });
+  const module = shaderOf(device, { label: 'molecule', code: moleculeShader });
   const visibility = GPUShaderStage.FRAGMENT;
   const layout = device.createBindGroupLayout({
     label: 'molecule',

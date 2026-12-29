@@ -1,7 +1,7 @@
 /** @central Bakes, once per planet, the height up to which evening mist may fill every place: the average of the land around it. VALLEY_MIST holds the measures; VALLEY_LID_WGSL reads the result, and shares its layout with the bake so that the edges of the six faces meet. */
 import { heightWgsl, type PlanetPlan } from '../world/planet-recipe.ts';
 import { riverRowsIfAny } from './line-rows.ts';
-import { computePipeline } from './late-pipeline.ts';
+import { computePipeline, shaderOf } from './late-pipeline.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { worldWgsl } from '../world/world.wgsl.ts';
 import { cubeSphereWgsl } from './shaders/terrain-field.wgsl.ts';
@@ -54,7 +54,7 @@ export function createValleyLids(device: GPUDevice, plan: PlanetPlan): ValleyLid
   const label = 'valley lid bake';
   const size = VALLEY_MIST.acrossFace;
   const texture = device.createTexture({ label: 'valley lids', size: [size, size, FACES], format: FORMAT, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
-  const pipeline = computePipeline(device, { label, layout: 'auto', compute: { module: device.createShaderModule({ label, code: valleyBakeWgsl(plan) }), entryPoint: 'main' } });
+  const pipeline = computePipeline(device, { label, layout: 'auto', compute: { module: shaderOf(device, { label, code: valleyBakeWgsl(plan) }), entryPoint: 'main' } });
   const view = texture.createView({ dimension: '2d-array' });
   let isBaked = false;
   return {

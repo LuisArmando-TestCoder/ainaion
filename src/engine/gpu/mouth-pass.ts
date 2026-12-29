@@ -3,7 +3,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { GlobeSide } from '../world/wormhole.ts';
 import { BENDING, nearOpened } from '../world/wormhole.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { MOUTH, MOUTH_WGSL } from './shaders/mouth.wgsl.ts';
 import type { FrameView, MouthShown, PortalWindow } from './view.ts';
@@ -47,7 +47,7 @@ export function isFrontsTurn(sinceFace: number, missing: number, isUrgent: boole
 export const sizeShare = (fineness: number): number => (fineness > 0.5 ? 1 : fineness > 0.25 ? 0.5 : 0.25);
 
 export function createMouthPass(device: GPUDevice, frame: GPUBuffer): MouthPass {
-  const module = device.createShaderModule({ label: 'mouth', code: MOUTH_WGSL });
+  const module = shaderOf(device, { label: 'mouth', code: MOUTH_WGSL });
   const shape = device.createBuffer({ label: 'mouth', size: MOUTH.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shapeData = new Float32Array(MOUTH.floats);
   const smoothly = device.createSampler({ label: 'mouth', magFilter: 'linear', minFilter: 'linear' });

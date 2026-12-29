@@ -12,7 +12,7 @@ import { TREE_CAST_WGSL } from './shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import { createShadeRenewal } from './shade-renewal.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface TreeShadePass {
   readonly renew: (encoder: GPUCommandEncoder, plots: readonly Plot[], around: Vec3, sun: Vec3) => void;
@@ -43,7 +43,7 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const module = device.createShaderModule({ label: 'tree cast', code: TREE_CAST_WGSL });
+  const module = shaderOf(device, { label: 'tree cast', code: TREE_CAST_WGSL });
   const layers = reaches.map((reach, layer) => ({
     pipeline: renderPipeline(device, {
       label: 'tree cast',

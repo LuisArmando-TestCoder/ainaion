@@ -9,7 +9,7 @@ import { type FarSparks, SPARK_FLOATS } from '../world/roots/far-sparks.ts';
 import { LIGHT_TREE } from '../world/roots/light-tree.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { FAR_GARDEN_WGSL } from './shaders/far-garden.wgsl.ts';
 import { BUTTERFLY_CORNERS, FAR_SPARKS_WGSL, SPARK_CORNERS } from './shaders/far-sparks.wgsl.ts';
@@ -24,7 +24,7 @@ export interface FarGardenDrawer {
 
 export function createFarGardenDrawer(device: GPUDevice, own: GPUBindGroupLayout, screen: GPUBindGroupLayout, space: RootSpace): FarGardenDrawer {
   const label = 'far garden';
-  const module = device.createShaderModule({ label, code: FAR_GARDEN_WGSL });
+  const module = shaderOf(device, { label, code: FAR_GARDEN_WGSL });
   const garden = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [own] }),
@@ -33,7 +33,7 @@ export function createFarGardenDrawer(device: GPUDevice, own: GPUBindGroupLayout
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const sparkModule = device.createShaderModule({ label: 'far sparks', code: FAR_SPARKS_WGSL });
+  const sparkModule = shaderOf(device, { label: 'far sparks', code: FAR_SPARKS_WGSL });
   const [dots, butterflies] = ['dotVertex', 'butterflyVertex'].map((entryPoint) => renderPipeline(device, {
     label: `far sparks ${entryPoint}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [own, screen] }),

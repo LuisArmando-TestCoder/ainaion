@@ -1,3 +1,4 @@
+import { shaderOf } from './late-pipeline.ts';
 import { worleyWgsl } from './shaders/cloud-noise.wgsl.ts';
 
 export interface CloudNoise {
@@ -15,7 +16,7 @@ function bakeWorley(device: GPUDevice, size: number, periods: readonly [number, 
   });
   const pipeline = device.createComputePipeline({
     layout: 'auto',
-    compute: { module: device.createShaderModule({ code: worleyWgsl(periods, seed) }), entryPoint: 'bake' },
+    compute: { module: shaderOf(device, { code: worleyWgsl(periods, seed) }), entryPoint: 'bake' },
   });
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginComputePass();

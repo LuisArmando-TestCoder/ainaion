@@ -5,7 +5,7 @@ import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ADDED_LIGHT, INSTANCE_COUNT_AT, SOLID_ARGS, type ScatteredPass } from './scattered-pass.ts';
 import { LAMP_LIGHT_VERTICES, lampLightWgsl } from './shaders/lamp-light.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface LampLightPass {
   readonly burnsUnder: (sunHeight: number) => boolean;
@@ -38,7 +38,7 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, pl
     ],
   });
   const groups = burning.map((index) => device.createBindGroup({ layout: solidLayout, entries: [{ binding: 0, resource: { buffer: scattered.instances, offset: index * stretch, size: stretch } }] }));
-  const module = device.createShaderModule({ label: 'lamp light', code: lampLightWgsl(plan, set) });
+  const module = shaderOf(device, { label: 'lamp light', code: lampLightWgsl(plan, set) });
   const pipelineOf = (entryPoint: string, seen: GPUBindGroupLayout, blend: GPUBlendState): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label: `lamp light ${entryPoint}`,

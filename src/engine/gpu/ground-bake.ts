@@ -1,4 +1,5 @@
 /** @central The ground of a planet as the graphics card keeps it: how high it lies and what covers it. A small planet is baked whole, once. A planet cut into tiles is baked bit by bit, as `attend` learns where the eyes are, and only the tiles that are new. It is laid broadly at birth, as from afar, so nothing can ever be drawn on ground that is not there yet. `pieces` lists what there is to draw. */
+import { shaderOf } from './late-pipeline.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { createTileBook, GROUND_TILES, isTiled, keyOf, type Tile, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
@@ -32,7 +33,7 @@ interface Bake {
 }
 
 function createBaker(device: GPUDevice, bakes: readonly Bake[], lines: readonly GPUBindGroupEntry[]): (points: number, todo?: GPUBufferBinding) => void {
-  const ready = bakes.map(({ label, code, buffers }) => ({ buffers, pipeline: device.createComputePipeline({ label, layout: 'auto', compute: { module: device.createShaderModule({ label, code }), entryPoint: 'main' } }) }));
+  const ready = bakes.map(({ label, code, buffers }) => ({ buffers, pipeline: device.createComputePipeline({ label, layout: 'auto', compute: { module: shaderOf(device, { label, code }), entryPoint: 'main' } }) }));
   return (points, todo) => {
     const encoder = device.createCommandEncoder();
     for (const { pipeline, buffers } of ready) {

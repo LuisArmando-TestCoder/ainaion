@@ -6,7 +6,7 @@ import { pastStream, RIFT_WATER } from '../world/roots/rift-water.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { INK_BLEND } from './clue-ink.ts';
 import { createHeldMirror } from './held-mirror.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { RIFT_STREAM_WGSL } from './shaders/rift-stream.wgsl.ts';
@@ -31,7 +31,7 @@ export function createStreamDrawer(device: GPUDevice, own: GPUBindGroupLayout, s
     sheetOf(streamMesh(), ([x, y, z]) => y >= RIFT_WATER.level && pastStream(x, z) <= STREAM_SEEN.within),
   ];
   const mirror = createHeldMirror(device, label, sampler);
-  const module = device.createShaderModule({ label, code: RIFT_STREAM_WGSL });
+  const module = shaderOf(device, { label, code: RIFT_STREAM_WGSL });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [own, mirror.layout] }),

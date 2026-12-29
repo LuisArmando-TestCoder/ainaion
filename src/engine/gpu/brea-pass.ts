@@ -5,7 +5,7 @@ import { type SeesBall, seenBy, type ViewingLens } from '../world/in-view.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BREA_LOOK, breaWgsl, RIBBON_VERTICES } from './shaders/brea.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 
 type Point = readonly [number, number, number];
@@ -51,7 +51,7 @@ const CUBE_VERTICES = 36;
 const DARKENS: GPUBlendState = { color: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
 export function createBreaPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): BreaPass {
-  const module = device.createShaderModule({ label: 'brea', code: breaWgsl(plan, MOST_BLOTS) });
+  const module = shaderOf(device, { label: 'brea', code: breaWgsl(plan, MOST_BLOTS) });
   const buffer = device.createBuffer({ label: 'brea blots', size: MOST_BLOTS * BLOT_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
   const layout = device.createBindGroupLayout({

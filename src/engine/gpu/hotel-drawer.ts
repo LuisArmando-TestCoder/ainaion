@@ -4,7 +4,7 @@ import { dot, length, type Vec3 } from '../math/vec3.ts';
 import { type DoorLeaf, HOTEL_MESH, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
 import { ATTIC_WINDOWS, type Doorway, FRONT_FURNISHED, furnished, HOTEL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_WINDOWS, hotelFrame, type HotelSeen, type HotelSpot, inBlock, MOST_LAMPS, openness, OUTSIDE, seenInHotel, shadesOf, spotInHotel, TURRET_WINDOWS } from '../world/hotel/index.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { HOTEL_LIGHT_FLOATS, HOTEL_SITE_FLOATS, HOTEL_WGSL } from './shaders/hotel.wgsl.ts';
 
@@ -63,7 +63,7 @@ function lightRows(): Float32Array<ArrayBuffer> {
 export function createHotelPipeline(device: GPUDevice, roots: GPUBindGroupLayout) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label: 'hotel', entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label: 'hotel', code: HOTEL_WGSL });
+  const module = shaderOf(device, { label: 'hotel', code: HOTEL_WGSL });
   const pipeline = renderPipeline(device, {
     label: 'hotel',
     layout: device.createPipelineLayout({ bindGroupLayouts: [roots, layout] }),

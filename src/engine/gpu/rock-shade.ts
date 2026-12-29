@@ -8,7 +8,7 @@ import { DEPTH_FORMAT } from './scene-targets.ts';
 import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface ShadeCaster {
   readonly grown?: (around: Vec3, layer: number) => number;
@@ -28,7 +28,7 @@ export function createRockShade(device: GPUDevice, map: TreeShadeMap, rocks: rea
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: ROCK_CAST_WGSL });
+  const module = shaderOf(device, { label, code: ROCK_CAST_WGSL });
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

@@ -3,7 +3,7 @@ import { BAT_ROW_FLOATS } from '../life/bats/bats.ts';
 import { BAT } from '../life/bats/plan.ts';
 import { batMesh } from '../mesh/cave/bat-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { BAT_WGSL } from './shaders/bat.wgsl.ts';
 
@@ -21,7 +21,7 @@ export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout,
   const buffer = device.createBuffer({ label, size: flying.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label, code: BAT_WGSL });
+  const module = shaderOf(device, { label, code: BAT_WGSL });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [caveLayout, layout] }),

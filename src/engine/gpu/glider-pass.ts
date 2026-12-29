@@ -5,7 +5,7 @@ import { farthestFrom } from '../mesh/measured.ts';
 import { createGliderShape, GLIDER_VERTEX_FLOATS } from '../mesh/glider-mesh.ts';
 import { GLIDER_ROW, GLIDER_ROW_FLOATS } from '../world/glider.ts';
 import { seenBy } from '../world/in-view.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { gliderWgsl } from './shaders/glider.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -27,7 +27,7 @@ export function createGliderPass(device: GPUDevice, world: WorldResources, plan:
   const indices = device.createBuffer({ label: 'glider', size: shape.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, shape.vertices);
   device.queue.writeBuffer(indices, 0, shape.indices as Uint32Array<ArrayBuffer>);
-  const module = device.createShaderModule({ label: 'glider', code: gliderWgsl(plan) });
+  const module = shaderOf(device, { label: 'glider', code: gliderWgsl(plan) });
   const rowLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const placed = device.createBuffer({ label: 'placed glider', size: GLIDER_ROW_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });

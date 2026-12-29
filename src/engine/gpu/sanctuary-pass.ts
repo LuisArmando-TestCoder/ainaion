@@ -13,7 +13,7 @@ import { CASTERS } from './shaders/casters.wgsl.ts';
 import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface SanctuaryShown {
   readonly sanctuary: Sanctuary;
@@ -104,7 +104,7 @@ interface Building {
 }
 
 export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): SanctuaryPass {
-  const module = device.createShaderModule({ label: 'sanctuary', code: sanctuaryWgsl(plan) });
+  const module = shaderOf(device, { label: 'sanctuary', code: sanctuaryWgsl(plan) });
   const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const pipeline = renderPipeline(device, {
     label: 'sanctuary',

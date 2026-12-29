@@ -3,7 +3,7 @@ import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface FigurePass {
   readonly upload: (bones: Float32Array) => void;
@@ -11,7 +11,7 @@ export interface FigurePass {
 }
 
 export function createFigurePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape): FigurePass {
-  const module = device.createShaderModule({ label: 'figure', code: figureWgsl(plan, shape.boneCount) });
+  const module = shaderOf(device, { label: 'figure', code: figureWgsl(plan, shape.boneCount) });
   const pipeline = renderPipeline(device, {
     label: 'figure',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shape.boneLayout] }),

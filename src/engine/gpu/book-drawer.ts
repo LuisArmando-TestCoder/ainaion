@@ -2,7 +2,7 @@
 import { paintsLast } from '../world/cave/page-bend.ts';
 import { BOOK_NUMBERS, bookNumbers, MOST_LEAVES, type ShownBook } from '../world/cave/shown-book.ts';
 import { BOOK_FORMATS, type BookShelf } from './book-shelf.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 
 export const PAINTED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
@@ -43,7 +43,7 @@ export const leavesInOrder = (leaves: ShownBook['leaves']): readonly number[] =>
 
 export function createBookDrawer(device: GPUDevice, shelf: BookShelf, scene: GPUBindGroupLayout, label: string, code: string): BookDrawer {
   const row = device.createBuffer({ label, size: BOOK_NUMBERS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const module = device.createShaderModule({ label, code });
+  const module = shaderOf(device, { label, code });
   const layout = device.createPipelineLayout({ bindGroupLayouts: [scene, shelf.layout] });
   const program = (name: string, { floats, formats, isPaint, stepMode = 'vertex' }: Program): Late<GPURenderPipeline> => {
     const sizes = formats.map((format) => Number(/x(\d)/.exec(format)?.[1] ?? 1) * 4);

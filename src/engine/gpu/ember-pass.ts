@@ -5,7 +5,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { EMBER_CLOUD_FLOATS, EMBER_VERTICES, emberWgsl } from './shaders/ember.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
-import { type Late, renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface EmberPass {
   readonly upload: (dusk: EmberDusk) => void;
@@ -25,7 +25,7 @@ export function createEmberPass(device: GPUDevice, world: WorldResources, plan: 
   const buffer = device.createBuffer({ label: 'ember clouds', size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label: 'embers', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
   const group = device.createBindGroup({ label: 'embers', layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label: 'embers', code: emberWgsl(plan, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach) });
+  const module = shaderOf(device, { label: 'embers', code: emberWgsl(plan, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach) });
   const pipelineOf = (label: string, vertex: string, fragment: string): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label,
