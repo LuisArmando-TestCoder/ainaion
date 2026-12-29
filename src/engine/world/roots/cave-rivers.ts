@@ -144,7 +144,7 @@ export const RIFT_RIVER: WaterCourse = createWaterCourse({
   seed: R.seed,
   manner: BROOKS,
   banks: BROOK_BANKS,
-  dry: floorUnder,
+  dry: (x, z) => floorUnder(x, z),
   isOpen: ([x, z]) => z > R.ends[0] && z < R.ends[1] && intoWall(x, floorUnder(x, z) + 2, z) < -R.offWalls && R.roots.every(({ at, radius }) => Math.hypot(x - at[0], z - at[1]) > radius),
   harder: () => 1,
   springs: () => R.seeps.map(([x, z]): Spring => ({ at: [x, z], from: floorUnder(x, z) + R.high, pushes: [-Math.sign(x) * R.pushes * Math.min(1, Math.abs(x) / 60), 0] })),
