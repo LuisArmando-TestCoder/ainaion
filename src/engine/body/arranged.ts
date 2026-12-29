@@ -72,6 +72,13 @@ function withArms(pose: MutablePose, arms: Arrangement['arms']): void {
   });
 }
 
+export function posedArms(base: BodyPose, arms: Readonly<Record<Side, ArmBones>>): BodyPose {
+  const pose = { ...base } as MutablePose;
+  withArms(pose, (_, side) => arms[side]);
+  enforceLimits(pose);
+  return pose;
+}
+
 function noNearerThan(hip: Vec3, ankle: Vec3, nearest: number): Vec3 {
   const reach = sub(ankle, hip);
   const far = length(reach);

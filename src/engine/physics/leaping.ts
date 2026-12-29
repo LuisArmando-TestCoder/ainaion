@@ -192,5 +192,5 @@ export function leapMotion(leap: Leaping): LeapMotion {
   const { stage, seconds, landsIn, lead, running } = leap;
   const lasts = stageLasts(leap);
   const through = Number.isFinite(lasts) ? Math.min(1, seconds / Math.max(1e-6, stage === 'landing' ? fallTakenIn(leap) : lasts)) : 0;
-  return { stage, through, since: seconds, landsIn, centre: centreOf(leap), held: gripOf(leap) * leap.arms, lead, running };
+  return { stage, through, since: seconds, landsIn, centre: centreOf(leap), armsRoom: leap.arms, lead, running };
 }

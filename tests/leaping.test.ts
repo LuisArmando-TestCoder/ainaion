@@ -5,7 +5,7 @@ import { somersault, SOMERSAULT, turnedAt } from '../src/engine/anim/somersault.
 import { REST_POSE, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { massCentre, SEGMENTS, turningInertia } from '../src/engine/body/mass-centre.ts';
-import { rotateAround, sub } from '../src/engine/math/vec3.ts';
+import { dot, normalize, rotateAround, sub } from '../src/engine/math/vec3.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
 import { readPosture } from '../src/engine/body/posture-reading.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
@@ -77,6 +77,26 @@ RUNS.forEach(([name, forward]) => {
     assert.ok(deepest > 55, `the knees bend only ${deepest} degrees`);
     jump.slice(PRESSED_AT).forEach(({ body }, index) => assert.ok(worstExcess(body).degrees < 1.5, `${worstExcess(body).limit.pivot} is ${worstExcess(body).degrees} degrees out of range at frame ${PRESSED_AT + index}`));
   });
+});
+
+const SOFTLY = { raised: 600, rested: 260 } as const;
+
+function quickestArm(moments: readonly Moment[]): number {
+  const upperArm = ({ body }: Moment, side: (typeof SIDES)[number]) => normalize(sub(body[`elbow${side}`], body[`shoulder${side}`]));
+  const turns = moments.slice(1).flatMap((moment, index) => SIDES.map((side) => Math.acos(Math.min(1, dot(upperArm(moments[index]!, side), upperArm(moment, side))))));
+  return (Math.max(...turns) * 180) / Math.PI / STEP;
+}
+
+RUNS.forEach(([name, forward]) => {
+  test(`${name}: the arms are raised softly, not thrown up at one speed`, () => {
+    const raise = played(forward, [PRESSED_AT]).filter(({ walker }, index) => index >= PRESSED_AT && (walker.leap.stage === 'pushing' || walker.leap.stage === 'flying'));
+    assert.ok(quickestArm(raise) < SOFTLY.raised, `an arm turns at ${quickestArm(raise)} degrees a second`);
+  });
+});
+
+test('from standing: the arms come to rest softly after the landing', () => {
+  const rest = played(0, [PRESSED_AT]).filter(({ walker }, index) => index > PRESSED_AT && (walker.leap.stage === 'landing' || walker.leap.stage === 'none'));
+  assert.ok(quickestArm(rest) < SOFTLY.rested, `an arm turns at ${quickestArm(rest)} degrees a second`);
 });
 
 test('at a run one leg leads and the other trails, and from standing both leave together', () => {

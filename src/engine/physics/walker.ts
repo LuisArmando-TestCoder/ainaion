@@ -3,9 +3,10 @@ import { GRAVITY } from '../gravity/pull.ts';
 import { GAIT, phaseRate } from '../anim/gait.ts';
 import { SWIM } from '../anim/swim.ts';
 import { AIRBORNE, type Feat } from '../anim/acrobatics.ts';
+import { ARMS_AT_REST, ledArms, type LedArms } from '../anim/leaping.ts';
 import type { LandingKind } from '../anim/landings.ts';
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { armsBesideWall, asksSecond, centreOf, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
+import { armsBesideWall, asksSecond, centreOf, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, leapMotion, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
 import { caught, HANG, isWithinReach, rimAhead, stepHold, type Profile, type Hold, type Rim, type Wish } from './hanging.ts';
 import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } from './parkour.ts';
 import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type Approach, type LandingState, reachedFor, slowedBy, stepLanding, touchedDown } from './landing.ts';
@@ -57,6 +58,7 @@ export interface WalkerState {
   readonly featProgress: number;
   readonly ledge: Ledge | null;
   readonly leap: Leaping;
+  readonly leapArms: LedArms;
   readonly skid: Skid;
   readonly hold: Hold | null;
   readonly landing: LandingState | null;
@@ -179,6 +181,7 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     featProgress: 0,
     ledge: null,
     leap: NO_LEAP,
+    leapArms: ARMS_AT_REST,
     skid: NO_SKID,
     hold: null,
     landing: null,
@@ -421,10 +424,16 @@ function driftIn(headwind: number, state: WalkerState): number {
   return -Math.sign(headwind) * HEADWIND.drift * past;
 }
 
+const withArmsLed = (state: WalkerState, seconds: number): WalkerState => ({ ...state, leapArms: state.hold === null ? ledArms(state.leapArms, leapMotion(state.leap), seconds) : ARMS_AT_REST });
+
 export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, sea = -Infinity): WalkerStep {
   const ground = footingIn(land, sea);
-  if (state.hold !== null) return { state: heldOn(state, state.hold, intent, seconds, ground) };
-  if (state.ledge !== null) return { state: overLedge(state, state.ledge, intent, seconds, ground) };
+  return { state: withArmsLed(moved(state, intent, seconds, land, ground, sea), seconds) };
+}
+
+function moved(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, ground: Ground, sea: number): WalkerState {
+  if (state.hold !== null) return heldOn(state, state.hold, intent, seconds, ground);
+  if (state.ledge !== null) return overLedge(state, state.ledge, intent, seconds, ground);
   const up = upOf(state);
   const radius = length(state.position);
   const gravity = gravityOf(ground, state.position);
@@ -440,8 +449,8 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const isUpward = reachesUp(state, intent, ground);
   const off = leapingOn(state, intent, driven, seconds, isUpward);
   let speed = off.ahead;
-  const moved = normalize(add(state.position, scale(forward, speed * seconds)));
-  const ahead = ground.under(moved);
+  const onward = normalize(add(state.position, scale(forward, speed * seconds)));
+  const ahead = ground.under(onward);
   const heading = Math.sign(speed || intent.forward);
   const feelerAt = (further: number): Vec3 => normalize(add(state.position, scale(forward, heading * (further + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
   const feelers = state.blocked ? WALL_ROOM.feelsAgainAt.map(feelerAt) : [feelerAt(Math.abs(speed) * seconds)];
@@ -451,8 +460,8 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const loose = (direction: Vec3): number => ground.looseAt?.(direction) ?? 0;
   const blocked = heading !== 0 && isWall && (!state.grounded || ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP + swept);
   const climbing = blocked && heading > 0 ? ontoLedge(state, intent, forward, ground) : null;
-  if (climbing !== null) return { state: climbing };
-  const direction = blocked ? up : moved;
+  if (climbing !== null) return climbing;
+  const direction = blocked ? up : onward;
   const here = blocked ? ground.under(up) : ahead;
   if (blocked) speed = 0;
 
@@ -479,7 +488,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   if (landing !== null && landedAt > 0) speed = keptAhead(landing.kind, meets);
   const leap = landing !== null && landedAt > 0 ? NO_LEAP : landedAt > 0 ? landedFrom(off.leap, landedAt, speed, (here.radius - reached) / landedAt, stepAhead(position, facing, speed, ground)) : grounded || off.leap.stage !== 'flying' ? off.leap : { ...off.leap, landsIn: landsIn({ position, forward: facing, speed, fallSpeed: falling }, ground) };
   const strides = swimming(state) ? strokeRate(speed) : phaseRate(speed, slope) * Math.sign(speed || 1);
-  const next: WalkerState = {
+  return {
     position,
     forward: facing,
     speed,
@@ -500,6 +509,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     sinceSlide: gliding ? 0 : state.sinceSlide + seconds,
     ledge: null,
     leap: armsBesideWall(leap, blocked, seconds),
+    leapArms: state.leapArms,
     skid: slid?.skid ?? state.skid,
     hold: null,
     landing: grounded || !isDry ? landing : reachedFor({ landing: state.landing, last: state.lastLanding, lead: leap.lead, landsIn: leap.landsIn }, { ...meets, down: falling + gravity * leap.landsIn }, seconds),
@@ -507,7 +517,6 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     lastLanding: landing?.kind ?? state.lastLanding,
     ...featAfter(state, blocked ? null : off.feat, landedAt, seconds),
   };
-  return { state: next };
 }
 
 export function headingToward(state: WalkerState, target: Vec3): number {

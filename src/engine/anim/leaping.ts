@@ -1,10 +1,11 @@
-/** @central What the body does with itself in a jump: the knees fold and the arms swing back to gather, both throw it up, the legs draw up on the way and reach for the ground before it comes, and the knees take the fall. Standing it leaps from both feet, running from one with the other leg leading. `centre` is how far the weight stands above where it would be on straight legs; physics/leaping.ts moves it, and `leapt` arranges the body around it. */
-import { arranged, armBonesOf, footPlaceOf, mixedArm, mixedFoot, turnedBoneToward, type ArmBones, type FootPlace } from '../body/arranged.ts';
+/** @central What the body does with itself in a jump: the knees fold and the arms swing back to gather, both throw it up, the legs draw up on the way and reach for the ground before it comes, and the knees take the fall. Standing it leaps from both feet, running from one with the other leg leading. `centre` is how far the weight stands above where it would be on straight legs; physics/leaping.ts moves it, and `leapt` arranges the body around it. The arms are never set to a place: they are led there by `ledArms`, one critically damped motion through every stage, so they gain and lose speed softly however short a stage is and wherever it is cut off. */
+import { arranged, armBonesOf, footPlaceOf, mixedArm, mixedFoot, posedArms, turnedBoneToward, type ArmBones, type FootPlace } from '../body/arranged.ts';
 import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { massCentre } from '../body/mass-centre.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import type { FootGround } from './gait.ts';
+import { settleAt, stepSecondOrder, type SecondOrder } from './second-order.ts';
 
 export type LeapStage = 'none' | 'gathering' | 'pushing' | 'flying' | 'landing';
 
@@ -14,7 +15,7 @@ export interface LeapMotion {
   readonly since: number;
   readonly landsIn: number;
   readonly centre: number;
-  readonly held: number;
+  readonly armsRoom: number;
   readonly lead: Side;
   readonly running: number;
 }
@@ -23,6 +24,11 @@ export interface ArmSwing {
   readonly swing: number;
   readonly bend: number;
   readonly aside: number;
+}
+
+export interface LedArms {
+  readonly swings: Readonly<Record<Side, SecondOrder>>;
+  readonly held: SecondOrder;
 }
 
 interface FlyingFoot {
@@ -39,7 +45,12 @@ export const LEAPING = {
   drawsUpIn: 0.24,
   pointsIn: 0.09,
   reachesFrom: 0.3,
-  armsSettleIn: 0.4,
+  armsSettle: { from: 0.2, full: 0.7 },
+  armsLed: {
+    raising: { frequency: 2, damping: 1, response: 0 },
+    resting: { frequency: 1.3, damping: 1, response: 0 },
+    letGoBelow: 0.004,
+  },
   arms: {
     hanging: { swing: 0, bend: 0.28, aside: 0.12 },
     drawnBack: { swing: -0.85, bend: 0.3, aside: 0.14 },
@@ -71,13 +82,32 @@ export function swungArm(side: Side, { swing, bend, aside }: ArmSwing): ArmBones
 function armSwingOf(motion: LeapMotion, side: Side): ArmSwing {
   const { hanging, drawnBack, thrownUp, aloft, balancing, absorbing, leading, trailing } = LEAPING.arms;
   const { stage, through, since, landsIn, running, lead } = motion;
+  if (stage === 'none') return hanging;
   if (stage === 'gathering') return swungBetween(hanging, drawnBack, eased(through));
   if (stage === 'landing') return swungBetween(balancing, absorbing, eased(through));
   const stride = side === lead ? leading : trailing;
   const thrown = swungBetween(thrownUp, stride, running);
   if (stage === 'pushing') return swungBetween(drawnBack, thrown, eased(through));
-  const onTheWay = swungBetween(thrown, swungBetween(aloft, stride, running * 0.8), smoothstep(0, LEAPING.armsSettleIn, since));
+  const onTheWay = swungBetween(thrown, swungBetween(aloft, stride, running * 0.8), smoothstep(LEAPING.armsSettle.from, LEAPING.armsSettle.full, since));
   return swungBetween(balancing, onTheWay, smoothstep(0, LEAPING.reachesFrom, landsIn));
+}
+
+const vectorOf = ({ swing, bend, aside }: ArmSwing): Vec3 => [swing, bend, aside];
+const swingOf = ([swing, bend, aside]: Vec3): ArmSwing => ({ swing, bend, aside });
+const HANGING = settleAt(vectorOf(LEAPING.arms.hanging));
+
+export const ARMS_AT_REST: LedArms = { swings: { L: HANGING, R: HANGING }, held: settleAt([0, 0, 0]) };
+
+const isLetGo = ({ value, velocity }: SecondOrder): boolean => Math.abs(value[0]) < LEAPING.armsLed.letGoBelow && Math.abs(velocity[0]) < LEAPING.armsLed.letGoBelow;
+
+export function ledArms(arms: LedArms, motion: LeapMotion, seconds: number): LedArms {
+  const isResting = motion.stage === 'none' || motion.stage === 'landing';
+  if (motion.stage === 'none' && isLetGo(arms.held)) return ARMS_AT_REST;
+  const { raising, resting } = LEAPING.armsLed;
+  const led = isResting ? resting : raising;
+  const swung = (side: Side): SecondOrder => stepSecondOrder(arms.swings[side], led, vectorOf(armSwingOf(motion, side)), seconds);
+  const held = stepSecondOrder(arms.held, led, [isResting ? 0 : motion.armsRoom, 0, 0], seconds);
+  return { swings: { L: swung('L'), R: swung('R') }, held: { ...held, value: [Math.min(held.value[0], motion.armsRoom), 0, 0] } };
 }
 
 function flyingFoot({ running, lead }: LeapMotion, side: Side): FlyingFoot {
@@ -99,14 +129,15 @@ function footInFlight(base: BodyPose, side: Side, motion: LeapMotion, ground: Fo
   return { foot: pointed, ankle: [place.ankle[0], Math.max(place.ankle[1], floor), place.ankle[2]] };
 }
 
-export function leapt(base: BodyPose, motion: LeapMotion, ground: FootGround): BodyPose {
-  if (motion.stage === 'none') return base;
+export function leapt(base: BodyPose, motion: LeapMotion, led: LedArms, ground: FootGround): BodyPose {
+  const armOf = (side: Side): ArmBones => mixedArm(armBonesOf(base, side), swungArm(side, swingOf(led.swings[side].value)), led.held.value[0]);
+  if (motion.stage === 'none') return led === ARMS_AT_REST ? base : posedArms(base, { L: armOf('L'), R: armOf('R') });
   const foot = (side: Side): FootPlace => (motion.stage === 'flying' ? footInFlight(base, side, motion, ground) : footPlaceOf(base, side));
   const drawn = motion.stage === 'flying' ? drawnUp(motion) : 0;
   return arranged(base, {
     feet: { L: foot('L'), R: foot('R') },
     lean: LEAPING.leansPerMetre * Math.max(0, -motion.centre) + LEAPING.flyingLean * drawn,
-    arms: (_, side) => mixedArm(armBonesOf(base, side), swungArm(side, armSwingOf(motion, side)), motion.held),
+    arms: (_, side) => armOf(side),
     centre: add(massCentre(base), [0, motion.centre, 0]),
   });
 }

@@ -72,7 +72,7 @@ export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UP
   }
   const underFeet = walker.leap.stage === 'flying' ? groundInFlight(around) : around;
   const walking = blendedPose(targetPose(walker.phase, walker.speed, underFeet, lean, seconds), swimPose(walker.phase), walker.swim);
-  const upright = leapt(walking, leapMotion(walker.leap), underFeet);
+  const upright = leapt(walking, leapMotion(walker.leap), walker.leapArms, underFeet);
   const sprung = walker.landing ? alighted(upright, alightMotion(walker.landing, walker.leap.landsIn, centreOf(walker.leap)), underFeet, springs) : compressed(upright, springs, { share: 1 - walker.swim, onFeet: 1 - walker.air, freeArms: armsFreeIn(walker.leap) });
   const low = walker.slide > 0 ? blendedPose(sprung, slidden(slideMotion(walker, ground), underFeet), smoothstep(0, 1, walker.slide)) : sprung;
   const local = acrobatic(low, acrobaticsOf(walker));
