@@ -10,6 +10,7 @@ import { packBeds } from '../src/engine/gpu/shaders/temple-bed.wgsl.ts';
 import { roomForFlowers } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { withMeadowFloors } from '../src/engine/physics/index.ts';
 import { dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { PURE } from '../src/engine/world/ground-kind.ts';
 import { linearOf, toneOf } from '../src/engine/world/colour.ts';
 import { scatteredShare } from '../src/engine/world/grass-field.ts';
 import { bedUnder, buildPlanet, floorShapesOf, fromShrine, isOnMeadow, PLANET, SHRINE, TEMPLE, TEMPLE_FIELD, TEMPLE_FLOWER_STAGES, TEMPLE_FLOWERS, TEMPLE_FLOWERS_NEAR, TEMPLE_GRASS, TEMPLE_MEADOW, templeLayoutOf, templeOn, templePlace, templeTopAt, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -72,9 +73,9 @@ test('grass is short beside a cushion and whole in the open', () => {
 });
 
 test('the feet hear grass in the hall and upstairs, and what was there before on the gravel', () => {
-  const land = withMeadowFloors(temple, { under: () => ({ radius: 0 }), kindAt: () => 'rock' });
-  assert.equal(land.kindAt!(inHall(4, 6.5)), 'grass');
-  assert.equal(land.kindAt!(inCourts(0, 0)), 'rock');
+  const land = withMeadowFloors(temple, { under: () => ({ radius: 0 }), mixAt: () => PURE.rock });
+  assert.equal(land.mixAt!(inHall(4, 6.5)), PURE.grass);
+  assert.equal(land.mixAt!(inCourts(0, 0)), PURE.rock);
   assert.ok(isOnMeadow(temple, fromShrine(shrine, [8.2, SHRINE.gallery.level, 3])));
   assert.ok(!isOnMeadow(temple, fromShrine(shrine, [0, SHRINE.gallery.level, 0.5])));
 });

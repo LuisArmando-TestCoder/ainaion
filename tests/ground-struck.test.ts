@@ -9,12 +9,12 @@ import { createSandFeed } from '../src/engine/physics/sand-feed.ts';
 import { CRACKS_PER_FRAME } from '../src/engine/world/sand-params.ts';
 import { distanceBetween, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { groundColour } from '../src/engine/world/ground-colours.ts';
-import { GROUND_KINDS, type GroundKind } from '../src/engine/world/ground-kind.ts';
+import { GROUND_KINDS, groundKindOf, groundMixOf, PURE, type GroundKind, type GroundMix } from '../src/engine/world/ground-kind.ts';
 
 const AT: Vec3 = [0, 900, 0];
 const COLOUR_AT = 12;
 
-function drawnDust(ground: GroundKind, earth?: Vec3): Vec3 {
+function drawnDust(ground: GroundMix, earth?: Vec3): Vec3 {
   const floats = plumeFloats();
   assert.ok(packPuffs(landingDust([{ at: AT, since: 0, shock: 1, ground }], 0.3, earth), [0, 905, 0], floats) > 0);
   return [floats[COLOUR_AT]!, floats[COLOUR_AT + 1]!, floats[COLOUR_AT + 2]!];
@@ -22,26 +22,33 @@ function drawnDust(ground: GroundKind, earth?: Vec3): Vec3 {
 
 for (const ground of GROUND_KINDS) {
   test(`the dust over ${ground} has the hue of ${ground}`, () => {
-    assert.ok(distanceBetween(normalize(drawnDust(ground)), normalize(groundColour(ground))) < 1e-6);
+    assert.ok(distanceBetween(normalize(drawnDust(PURE[ground])), normalize(groundColour(ground))) < 1e-6);
   });
 }
 
 test('the dust over snow is cold and brighter than any other', () => {
-  const [red, , blue] = drawnDust('snow');
+  const [red, , blue] = drawnDust(PURE.snow);
   assert.ok(blue > red);
-  GROUND_KINDS.filter((kind) => kind !== 'snow').forEach((kind) => assert.ok(Math.min(...drawnDust('snow')) > Math.max(...drawnDust(kind)), kind));
+  GROUND_KINDS.filter((kind) => kind !== 'snow').forEach((kind) => assert.ok(Math.min(...drawnDust(PURE.snow)) > Math.max(...drawnDust(PURE[kind])), kind));
+});
+
+test('where snow lies between stones the dust is nearly that of snow, whichever of the two has the larger share', () => {
+  const dusts = [0.499, 0.501].map((snow) => drawnDust(groundMixOf({ rock: 1 - snow, snow, meadow: 0, sand: 0, dry: 0, scree: 1, straw: 0 })));
+  assert.equal(groundKindOf({ rock: 0.501, snow: 0.499, meadow: 0, sand: 0, dry: 0, scree: 1, straw: 0 }), 'gravel');
+  assert.ok(distanceBetween(dusts[0]!, dusts[1]!) < 0.005);
+  dusts.forEach((dust) => assert.ok(dust[2] > dust[0] && Math.min(...dust) > 1.3 * Math.max(...drawnDust(PURE.gravel))));
 });
 
 test('the dust over grass is the earth of its planet', () => {
   const earth: Vec3 = [0.2, 0.3, 0.9];
-  assert.ok(distanceBetween(normalize(drawnDust('grass', earth)), normalize(earth)) < 1e-6);
+  assert.ok(distanceBetween(normalize(drawnDust(PURE.grass, earth)), normalize(earth)) < 1e-6);
 });
 
 test('what strikes water throws up steam and no dust', () => {
   assert.ok(landingPuffs(AT, 0, () => null, 0.3).every(({ kind }) => kind === 'steam'));
 });
 
-const cracksAt = (shock: number, ground: GroundKind = 'rock') => cracksOf({ at: AT, since: 1, shock, ground });
+const cracksAt = (shock: number, ground: GroundKind = 'rock') => cracksOf({ at: AT, since: 1, shock, ground: PURE[ground] });
 
 test('only a hard landing cracks the ground, a harder one cracks it farther and deeper, and wood never cracks', () => {
   const reach = (shock: number): number => Math.max(...cracksAt(shock).map(({ end }) => distanceBetween(AT, end)));
@@ -54,7 +61,7 @@ test('only a hard landing cracks the ground, a harder one cracks it farther and 
 
 test('a landing cracks the ground once, however often the picture is drawn while it is remembered', () => {
   const feed = createSandFeed();
-  const wader = { position: AT, slide: 0, swim: 0, wading: 0, feet: [], touchdowns: [{ at: AT, since: 1, shock: 1, ground: 'rock' as const }] };
+  const wader = { position: AT, slide: 0, swim: 0, wading: 0, feet: [], touchdowns: [{ at: AT, since: 1, shock: 1, ground: PURE.rock }] };
   const furrows = [1, 1.1, 1.2].map((seconds) => feed.next(wader, [], 0, seconds).furrows.length);
   assert.deepEqual(furrows, [CRACKS_PER_FRAME, 0, 0]);
 });

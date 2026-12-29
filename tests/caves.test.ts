@@ -8,6 +8,7 @@ import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } f
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { caveGrowths, GROWTH_FLOATS } from '../src/engine/mesh/index.ts';
 import { CAVERN, createCaverns, createHighland, createSimulation, createWalker, type Ground, PACES, stepWalker, withHighland } from '../src/engine/physics/index.ts';
+import { PURE } from '../src/engine/world/ground-kind.ts';
 import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, rootSpace, shapeCave, spotIn, STORY_DOME, stirredAfter, toOklab, linearOf, wayPoints, writeStory } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
@@ -269,14 +270,14 @@ test('the caves hang clear of the land, and their one door is far above it', () 
 });
 
 test('nothing is left of the old way in: the land where it opened is the land that is there', () => {
-  const land = { under: () => ({ radius: PLANET.radius }), waterRadius: 0, kindAt: () => 'snow' as const };
+  const land = { under: () => ({ radius: PLANET.radius }), waterRadius: 0, mixAt: () => PURE.snow };
   const now = createCaverns(space, shape, gallery);
   now.open(floor);
   const met = now.withCaves(land, () => space.foot);
   for (let x = -8; x <= 8; x += 0.5) for (let z = -8; z <= 8; z += 0.5) {
     const direction = normalize([0, 1, 2].map((axis) => space.foot[axis]! + space.across[axis]! * x + space.inward[axis]! * z) as unknown as Vec3);
     assert.equal(met.under(direction).radius, PLANET.radius);
-    assert.equal(met.kindAt!(direction), 'snow');
+    assert.equal(met.mixAt!(direction), PURE.snow);
   }
 });
 

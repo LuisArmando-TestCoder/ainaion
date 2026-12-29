@@ -14,7 +14,7 @@ import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './s
 import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
-import type { GroundKind } from '../world/ground-kind.ts';
+import type { GroundMix } from '../world/ground-kind.ts';
 import type { Shelter } from '../world/shelter.ts';
 
 export interface Ground {
@@ -27,7 +27,7 @@ export interface Ground {
   readonly airAt?: (position: Vec3) => number;
   readonly isOpenAir?: (position: Vec3) => boolean;
   readonly looseAt?: (direction: Vec3) => number;
-  readonly kindAt?: (direction: Vec3) => GroundKind;
+  readonly mixAt?: (direction: Vec3) => GroundMix;
   readonly shelter?: Shelter;
   readonly slickAt?: (position: Vec3) => Slick | undefined;
   readonly isSolid?: (point: Vec3) => boolean;

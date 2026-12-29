@@ -4,7 +4,7 @@ import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import { add, normalize, scale, sub } from '../src/engine/math/index.ts';
 import { createSimulation, PACES, type Ground } from '../src/engine/physics/index.ts';
-import { PLANET, TERRAIN, WHALES } from '../src/engine/world/index.ts';
+import { PLANET, PURE, TERRAIN, WHALES } from '../src/engine/world/index.ts';
 
 const RATE = 48000;
 const QUANTUM = 128;
@@ -27,7 +27,7 @@ function heightAt(metres: number): number {
   return from[1] + ((to[1] - from[1]) * (metres - from[0])) / (to[0] - from[0]);
 }
 
-const shore: Ground = { under: (direction) => ({ radius: SEA + heightAt(Math.atan2(direction[0], direction[2]) * SEA) }), sea: SEA, kindAt: () => 'sand' };
+const shore: Ground = { under: (direction) => ({ radius: SEA + heightAt(Math.atan2(direction[0], direction[2]) * SEA) }), sea: SEA, mixAt: () => PURE.sand };
 
 export async function recordShoreWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly note: readonly Stretch[] }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);

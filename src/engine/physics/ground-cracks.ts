@@ -3,7 +3,7 @@ import { add, anyPerpendicular, cross, normalize, scale, type Vec3 } from '../ma
 import { createRng } from '../rng/rng.ts';
 import type { Furrow } from './sand-feed.ts';
 import type { Touchdown } from './touchdowns.ts';
-import type { GroundKind } from '../world/ground-kind.ts';
+import { sharesIn, type GroundKind } from '../world/ground-kind.ts';
 
 export const CRACKS = {
   fromShock: 0.12,
@@ -24,10 +24,11 @@ const between = ([least, most]: readonly [number, number], share: number): numbe
 
 export function cracksOf({ at, shock, ground, since }: Touchdown): readonly Furrow[] {
   const { fromShock, fullShock, rays, pieces, startsAt, metres, bends, width, depth, gapes, rim, opens } = CRACKS;
-  if (shock < fromShock || opens[ground] === 0) return [];
+  const yields = sharesIn(ground).reduce((sum, [kind, share]) => sum + share * opens[kind], 0);
+  if (shock < fromShock || yields === 0) return [];
   const force = Math.min(1, (shock - fromShock) / (fullShock - fromShock));
-  const deepest = between(depth, force) * opens[ground];
-  const open = between(gapes, force) * opens[ground];
+  const deepest = between(depth, force) * yields;
+  const open = between(gapes, force) * yields;
   const chance = createRng(Math.floor(since * 1000));
   const up = normalize(at);
   const east = anyPerpendicular(up);

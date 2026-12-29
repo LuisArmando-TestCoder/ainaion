@@ -1,5 +1,5 @@
 import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import type { GroundKind } from '../world/ground-kind.ts';
+import { mostIn, type GroundKind } from '../world/ground-kind.ts';
 import type { Ground } from './walker.ts';
 
 export type NoiseKind = 'drip' | 'footstep' | 'knock' | 'patter' | 'plank' | 'stroke' | 'thud';
@@ -30,7 +30,8 @@ export function underWater(position: Vec3, waters: Waters): boolean {
 }
 
 export function noiseAt(kind: NoiseKind, position: Vec3, strength: number, own: boolean, waters: Waters): Noise {
-  const ground = waters.ground.kindAt?.(normalize(position)) ?? UNKNOWN_GROUND;
+  const mix = waters.ground.mixAt?.(normalize(position));
+  const ground = mix ? mostIn(mix) : UNKNOWN_GROUND;
   const waterDepth = waterDepthOver(position, waters);
   return { kind, position, strength: Math.max(0, Math.min(1, strength)), wet: waterDepth > 0, waterDepth, own, ground };
 }

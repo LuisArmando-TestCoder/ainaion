@@ -2,7 +2,7 @@
 import { CONTACT_RADIUS, SIDES, type BodyPose, type Joint } from '../body/anatomy.ts';
 import type { Restore } from '../math/restore.ts';
 import { length, normalize, type Vec3 } from '../math/vec3.ts';
-import type { GroundKind } from '../world/ground-kind.ts';
+import { PURE, type GroundMix } from '../world/ground-kind.ts';
 import { pressedBy, type FootPlant, plantOf } from './footprints.ts';
 import { hasSettled, hasStruck } from './landing.ts';
 import { UNKNOWN_GROUND } from './noises.ts';
@@ -19,7 +19,7 @@ export interface Touchdown {
   readonly at: Vec3;
   readonly since: number;
   readonly shock: number;
-  readonly ground: GroundKind;
+  readonly ground: GroundMix;
 }
 
 export interface Struck {
@@ -52,7 +52,7 @@ export function createTouchdowns(): Touchdowns {
       const { shock } = after.landing;
       if (hasSettled(before.landing, after.landing)) return { touchdown: null, thud: 0, plants: printsOf(body, after.forward, between(TOUCHDOWN_MARKS.pressed, shock), ground) };
       if (!hasStruck(before.landing, after.landing)) return null;
-      const touchdown: Touchdown = { at: after.position, since: seconds, shock, ground: ground.kindAt?.(normalize(after.position)) ?? UNKNOWN_GROUND };
+      const touchdown: Touchdown = { at: after.position, since: seconds, shock, ground: ground.mixAt?.(normalize(after.position)) ?? PURE[UNKNOWN_GROUND] };
       kept = [...kept, touchdown];
       return { touchdown, thud: between(TOUCHDOWN_MARKS.thud, shock), plants: [] };
     },

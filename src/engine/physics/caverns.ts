@@ -1,5 +1,6 @@
 /** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. Whoever is found inside the rock, because the caves were another shape when they left, is set down on the nearest step of the way. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { PURE } from '../world/ground-kind.ts';
 import { bookHome, isInBook } from '../world/cave/cave-book.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
 import { type Spot, wayPoints } from '../world/cave/cave-plan.ts';
@@ -145,7 +146,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
         isSolid: (point) => (isUnder() ? isRockIn(space.localOf(point)) : isSolidOnLand(point)),
-        kindAt: (direction) => (isUnder() ? 'rock' : (land.kindAt?.(direction) ?? 'rock')),
+        mixAt: (direction) => (isUnder() ? PURE.rock : (land.mixAt?.(direction) ?? PURE.rock)),
       };
     },
     halls: { holds: space.holds, under: (direction) => ({ radius: beneath(direction) }), waterRadius: 0 },

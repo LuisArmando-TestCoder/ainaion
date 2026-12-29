@@ -58,7 +58,7 @@ import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type Ragd
 import { GAZE } from './gazing.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, gravityOf, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
-import { groundKindAt } from '../world/ground-kind.ts';
+import { groundMixAt, PURE } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
 import { HANG } from './hanging.ts';
@@ -206,9 +206,9 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
     radius: planet.recipe.shape.radius,
     pullAt: (position) => weightAt(mass, length(position)),
     airAt: (position) => airDensityAt(mass, mass.radius, length(position)),
-    kindAt: (direction) => {
+    mixAt: (direction) => {
       const spot = faceSpotOf(direction);
-      return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? 'rock' : groundKindAt(planet, direction);
+      return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? PURE.rock : groundMixAt(planet, direction);
     },
   };
 }

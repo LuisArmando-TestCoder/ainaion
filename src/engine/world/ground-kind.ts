@@ -6,6 +6,10 @@ export type GroundKind = 'sand' | 'grass' | 'gravel' | 'rock' | 'snow' | 'wood';
 
 export const GROUND_KINDS: readonly GroundKind[] = ['sand', 'grass', 'gravel', 'rock', 'snow', 'wood'];
 
+export type GroundMix = Readonly<Partial<Record<GroundKind, number>>>;
+
+export const PURE = { sand: { sand: 1 }, grass: { grass: 1 }, gravel: { gravel: 1 }, rock: { rock: 1 }, snow: { snow: 1 }, wood: { wood: 1 } } as const satisfies Record<GroundKind, GroundMix>;
+
 export interface GroundMatter {
   readonly youngMegapascals: number;
   readonly poisson: number;
@@ -38,16 +42,15 @@ export function printResponse(kind: GroundKind): PrintResponse {
 
 const GRAVEL_SCREE = 0.5;
 
-export function groundKindOf(biome: Biome): GroundKind {
-  const stony: GroundKind = biome.scree > GRAVEL_SCREE ? 'gravel' : 'rock';
-  const shares: readonly (readonly [GroundKind, number])[] = [
-    ['sand', biome.sand],
-    ['grass', biome.meadow],
-    ['snow', biome.snow],
-    [stony, biome.rock],
-  ];
-  return shares.reduce((best, share) => (share[1] > best[1] ? share : best))[0];
+export const groundMixOf = ({ sand, meadow, snow, rock, scree }: Biome): GroundMix => ({ sand, grass: meadow, snow, [scree > GRAVEL_SCREE ? 'gravel' : 'rock']: rock });
+
+export function sharesIn(mix: GroundMix): readonly (readonly [GroundKind, number])[] {
+  return Object.entries(mix) as unknown as readonly (readonly [GroundKind, number])[];
 }
+
+export const mostIn = (mix: GroundMix): GroundKind => sharesIn(mix).reduce((best, share) => (share[1] > best[1] ? share : best))[0];
+
+export const groundKindOf = (biome: Biome): GroundKind => mostIn(groundMixOf(biome));
 
 export function biomeOnGround(planet: Planet, direction: Vec3): Biome {
   const { biome, shape } = planet.recipe;
@@ -59,6 +62,10 @@ export function biomeOnGround(planet: Planet, direction: Vec3): Biome {
   return planet.biomeAt(ground(direction), normal);
 }
 
+export function groundMixAt(planet: Planet, direction: Vec3): GroundMix {
+  return groundMixOf(biomeOnGround(planet, normalize(direction)));
+}
+
 export function groundKindAt(planet: Planet, direction: Vec3): GroundKind {
-  return groundKindOf(biomeOnGround(planet, normalize(direction)));
+  return mostIn(groundMixAt(planet, direction));
 }

@@ -2,7 +2,7 @@
 import type { BodyPose } from '../body/anatomy.ts';
 import type { Quaternion } from '../math/dual-quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import type { GroundKind } from '../world/ground-kind.ts';
+import { PURE, type GroundKind } from '../world/ground-kind.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
@@ -282,9 +282,9 @@ export function createTimbers(work: Timberwork): Timbers {
         if (!deck) return bare;
         return { radius: deck.isRail ? deck.radius : Math.max(bare.radius, deck.radius) };
       },
-      kindAt: (direction) => {
+      mixAt: (direction) => {
         const deck = isOnDeck ? deckRadius(normalize(direction)) : undefined;
-        return deck && deck.radius >= land.under(direction).radius ? deck.kind : land.kindAt?.(direction) ?? 'rock';
+        return deck && deck.radius >= land.under(direction).radius ? PURE[deck.kind] : land.mixAt?.(direction) ?? PURE.rock;
       },
     }),
     withDecksUnder: (land, standing) => ({

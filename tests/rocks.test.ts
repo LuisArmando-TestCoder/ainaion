@@ -6,6 +6,7 @@ import { createRockLists, ROCK_FINENESS } from '../src/engine/gpu/rock-lists.ts'
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { rockSurface } from '../src/engine/mesh/rock-surface.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
+import { PURE } from '../src/engine/world/ground-kind.ts';
 import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isBareSand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, rockModels, rockTopAt, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(WORLD_SEED);
@@ -93,7 +94,7 @@ test('a rock is ground to stand on, a wall to stop at and stone under the feet',
   const ground = planetGround(planet, undefined, undefined, undefined, undefined, rocks);
   for (const mesa of towers.filter(({ kind }) => kind === 'mesa').slice(0, 20)) {
     assert.ok(ground.under(mesa.up).radius > surfaceRadius(planet, mesa.up) + 6);
-    assert.equal(ground.kindAt?.(mesa.up), 'rock');
+    assert.equal(ground.mixAt?.(mesa.up), PURE.rock);
     assert.ok(rocks.holds(scale(mesa.up, surfaceRadius(planet, mesa.up) + 2)));
     const beside = rocks.clearOf(mesa.up);
     assert.ok(!rocks.near(beside, 0));
