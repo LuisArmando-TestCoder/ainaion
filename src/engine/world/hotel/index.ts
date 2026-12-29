@@ -7,5 +7,6 @@ export * from './hotel-paints.ts';
 export * from './hotel-pieces.ts';
 export * from './hotel-plan.ts';
 export * from './hotel-site.ts';
+export * from './hotel-telescope.ts';
 export * from './hotel-themes.ts';
 export * from './hotel-wonders.ts';

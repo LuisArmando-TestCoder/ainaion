@@ -37,11 +37,12 @@ export interface SandShown {
 
 export type Being = Pick<Simulation, 'walker' | 'headTurn' | 'chestSwell'>;
 export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
-export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'traces' | 'loosePages'>;
+export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'traces' | 'loosePages'>;
 
 export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array): FrameView {
   const { camera, body, aspect } = shot;
-  const view = mainView(simulation, being, worn, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
+  const plain = mainView(simulation, being, worn, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
+  const view = shot.onlooker ? { ...plain, centre: shot.onlooker, walker: shot.onlooker, being: plain.walker } : plain;
   const { isAboard, casting, ...wrecks } = adventure;
   const [ownShade, ...others] = view.casting;
   return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);

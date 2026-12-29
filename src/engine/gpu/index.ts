@@ -39,6 +39,7 @@ export * from './surface-bake.ts';
 export * from './temporal.ts';
 export * from './terrain-pass.ts';
 export * from './timber-pass.ts';
+export * from './flying-lens-pass.ts';
 export * from './glider-pass.ts';
 export * from './held-book-pass.ts';
 export * from './floating-book-drawer.ts';

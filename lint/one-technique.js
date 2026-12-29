@@ -25,6 +25,7 @@ const TECHNIQUES = {
   writtenLines: { marks: [/fn written(At|Line)\(/, /textureSample\(signs, signSampler/], homes: ['engine/techniques/written-lines.wgsl.ts'] },
   woodFibre: { marks: [/fn wood(Fibre|Streaks)\(/], homes: ['engine/techniques/wood-fibre.wgsl.ts'] },
   flameLight: { marks: [/fn flame(Wavers|Reaches)\(/, /1\.0 \+ [^;=\n]* \* sin\((seconds|frame\.camera\.w)[^;\n]*\) \* sin\((seconds|frame\.camera\.w)/], homes: ['engine/techniques/flame-light.wgsl.ts'] },
+  ringShare: { marks: [/fn ringShare\(/, /abs\(log\(/], homes: ['engine/techniques/ring-share.wgsl.ts'] },
   film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   density: { marks: [/\bfunction (smoothMin|smoothMax|surfaceNet|densityField)\b|\b(smoothMin|smoothMax)\s*=[^=]|fn smooth(Min|Max)\(/], homes: ['engine/world/noise.ts', 'engine/mesh/cave/surface-net.ts', 'engine/world/density/density-field.ts', 'engine/world/world.wgsl.ts'] },
   glow: { marks: [/fn (bright\(uv|lampsWithin\()/], homes: ['engine/gpu/shaders/finish.wgsl.ts', 'engine/techniques/lit-windows.wgsl.ts'] },

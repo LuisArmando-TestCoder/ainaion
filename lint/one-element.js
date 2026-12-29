@@ -43,10 +43,10 @@ const ELEMENTS = {
   medusas: { body: 'steers', home: ['medusa', 'medusa-step'], apart: [] },
   whales: { body: 'steers', home: ['space-whale', 'whale-fluid', 'whale-nebula', 'sun-rays'], apart: [] },
   brea: { body: 'steers', home: ['brea'], apart: [] },
-  crafts: { body: 'steers', home: ['ship', 'ship-skin', 'ship-interior', 'great-ship', 'glider', 'plume', 'wing-vapour'], apart: [] },
+  crafts: { body: 'steers', home: ['ship', 'ship-skin', 'ship-interior', 'great-ship', 'glider', 'flying-lens', 'plume', 'wing-vapour'], apart: [] },
   portals: { body: 'planned', home: ['mouth', 'portal'], apart: [] },
   laboratory: { body: 'planned', home: ['molecule', 'prism', 'trace'], apart: [] },
-  picture: { body: 'picture', home: ['finish', 'occlusion', 'halo', 'hyperdrive', 'screen', 'sight'], apart: [] },
+  picture: { body: 'picture', home: ['finish', 'telescope', 'occlusion', 'halo', 'hyperdrive', 'screen', 'sight'], apart: [] },
 };
 
 const DRAWS = /@(vertex|fragment|compute)\b/;

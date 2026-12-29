@@ -76,6 +76,7 @@ appellar
 apporta
 apprendite
 approxima
+approximar
 approximate
 aqua
 arbore
@@ -1119,6 +1120,8 @@ retornava
 retorno
 retro
 revide
+revoca
+revocar
 rhenium
 rhodium
 rigide
@@ -1252,6 +1255,7 @@ tanto
 te
 technetium
 telephonos
+telescopio
 tellurium
 tempesta
 templo
@@ -1375,6 +1379,8 @@ vivente
 viver
 viveva
 voce
+vola
+volante
 volar
 volate
 vole

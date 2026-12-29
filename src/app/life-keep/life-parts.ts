@@ -7,6 +7,7 @@ import type { MenuPanel, Switch } from '../menu-panel.ts';
 import type { WornBody } from '../worn-body.ts';
 import type { Sanctuaries } from '../sanctuaries.ts';
 import type { ShipAdventure } from '../ship-adventure.ts';
+import type { TelescopePlay } from '../telescope-play.ts';
 import type { Ways } from '../ways.ts';
 import type { Life } from './life.ts';
 
@@ -25,6 +26,7 @@ export interface LifeParts {
   readonly menu: Pick<MenuPanel, 'press' | 'pressed' | 'wear'>;
   readonly wornBody: Pick<WornBody, 'name'>;
   readonly ways: Pick<Ways, 'record' | 'resume'>;
+  readonly telescope: Pick<TelescopePlay, 'record' | 'resume' | 'looksOfBeing'> | undefined;
   readonly heading: () => Vec3;
   readonly stand: (at: Vec3, forward: Vec3, heading: Vec3) => void;
 }
@@ -36,7 +38,7 @@ export interface LifeRecorder {
 }
 
 export function createLifeRecorder(parts: LifeParts): LifeRecorder {
-  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu, ways, wornBody } = parts;
+  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu, ways, telescope, wornBody } = parts;
   const hasBook = (): boolean => simulation.book.hasBook() && simulation.book.stage() !== 'taking';
   const hasGlider = (): boolean => !['none', 'waiting', 'taking'].includes(simulation.gliding.stage());
   const resumeBook = ({ belongings, pages = [] }: Life): void => {
@@ -50,8 +52,9 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       const seconds = simulation.seconds();
       const monster = simulation.monster();
       const ship = adventure.record();
+      const lens = telescope?.record();
       return {
-        being: { at, forward, heading: parts.heading(), ...input.looks(), seconds, sunSeconds: planetTurn.sunSeconds(seconds) },
+        being: { at, forward, heading: parts.heading(), ...(telescope?.looksOfBeing() ?? input.looks()), seconds, sunSeconds: planetTurn.sunSeconds(seconds) },
         belongings: { hasGlider: hasGlider(), bookSheet: hasBook() ? simulation.book.sheet() : null },
         pages: simulation.book.chapters(),
         giants: { travelled: giants.each[0]!.travelled(), little: littleGiant.isHome() ? 'home' : littleGiant.isFriend() ? 'friend' : 'elsewhere', parent: parent.get() },
@@ -60,6 +63,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
         boards: timbers.record(),
         dug: dug.record(),
         ...(ship && { ship }),
+        ...(lens && { lens }),
         body: wornBody.name(),
         wendigo: monster.becomes ?? monster.form,
         switches: menu.pressed(),
@@ -83,6 +87,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       input.setZoom(zoom);
       if (life.boats) boating.resume(life.boats);
       if (life.ship) adventure.resume(life.ship);
+      if (life.lens) telescope?.resume(life.lens);
     },
     resumeLittleGiant: ({ giants: kept }) => {
       if (!kept || kept.little === 'elsewhere') return;

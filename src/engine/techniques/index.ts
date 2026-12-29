@@ -1,6 +1,7 @@
 /** @central The one door to the techniques that make a planet look real. A planet picks them in its recipe and never writes its own; lint/one-technique.js keeps it so and lists where each one lives. */
 export * from './cave-ground.wgsl.ts';
 export * from './golden-mist.wgsl.ts';
+export * from './ring-share.wgsl.ts';
 export * from './speed-blur.wgsl.ts';
 export * from './wing-vapour.wgsl.ts';
 export * from './falling-water.wgsl.ts';

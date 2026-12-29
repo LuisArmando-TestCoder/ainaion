@@ -138,8 +138,8 @@ export function straightness(door: Portal, eye: Vec3, being: Vec3 | 'beyond'): n
 
 export const RING = { width: 0.5, turnsAtRim: 1.9, leavesBelow: 0.35 } as const;
 
-export function ringTurn(impact: number): number {
-  const fromRim = Math.min(Math.abs(Math.log(impact)) / RING.width, 1);
+export function ringTurn(impact: number, width: number = RING.width): number {
+  const fromRim = Math.min(Math.abs(Math.log(impact)) / width, 1);
   return RING.turnsAtRim * (1 - fromRim) ** 3;
 }
 

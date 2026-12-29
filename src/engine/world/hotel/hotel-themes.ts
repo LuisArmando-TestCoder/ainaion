@@ -24,7 +24,8 @@ export const HOTEL_THEMES: readonly Theme[] = [
     wear: { floor: 'parquet', wall: 'silk', ceiling: 'stars', silk: [0.035, 0.05, 0.14], pattern: 'moons', cloth: [0.05, 0.08, 0.24], wood: [0.6, 0.62, 0.8], stone: [0.3, 0.32, 0.4], lamp: [0.78, 0.8, 1] },
     furnish: (room) => [
       bed(room.place, room.deep - 0.1, room.half - OFF, 1.7, { wood: 'lacquer', quilt: 'velvet' }),
-      telescope(room, 1.1, -0.9),
+      table(room.place, 1.12, 0.96, 0.84, 1.3),
+      telescope(room, 1.12, 0.96),
       planets(room, 2.9, -room.half + 1),
       shelf(room.place, [4.2, 5.6], [-room.half + 0.01, -room.half + 0.32], 2.2, true),
       carpet(room, [2, 5], [-1.2, 0.9]),

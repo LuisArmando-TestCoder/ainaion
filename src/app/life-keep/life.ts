@@ -2,7 +2,7 @@
 import { BODY_NAMES, type BodyName } from '../../engine/body/index.ts';
 import { type Company, type Form, FORMS, type Story } from '../../engine/life/index.ts';
 import type { Pose, Vec3 } from '../../engine/math/index.ts';
-import type { BoatsRecord, Craft, FallenBoard, Waking } from '../../engine/physics/index.ts';
+import type { BoatsRecord, Craft, FallenBoard, Knot, LensRecord, Waking } from '../../engine/physics/index.ts';
 import type { DugBrick, Landing } from '../../engine/world/index.ts';
 import type { CockpitRecord } from '../cockpit.ts';
 import type { Switch } from '../menu-panel.ts';
@@ -47,6 +47,7 @@ export interface Life {
   readonly wendigo?: Form;
   readonly switches?: Readonly<Record<Switch, boolean>>;
   readonly visits?: readonly Visit[];
+  readonly lens?: LensRecord;
 }
 
 const isPose = shapeOf<Pose>({ at: isVec3, turn: isQuaternion, size: isNumber });
@@ -81,6 +82,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   body: oneOf(...BODY_NAMES),
   wendigo: oneOf(...FORMS),
   switches: shapeOf<Readonly<Record<Switch, boolean>>>({ sprint: isBoolean, wind: isBoolean, rays: isBoolean, eyes: isBoolean, sound: isBoolean, speed: isBoolean }),
+  lens: shapeOf<LensRecord>({ at: isDirection, heading: isDirection, tilt: isNumber, thread: listOf(shapeOf<Knot>({ at: isDirection, heading: isDirection, isBehindDoor: isBoolean })) }),
   visits: listOf(shapeOf<Visit>({ way: oneOf(...FOUND_WAYS), from: isDirection })),
 };
 

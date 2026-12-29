@@ -18,6 +18,7 @@ export interface Controls {
   readonly calls: boolean;
   readonly turns: number;
   readonly sits: boolean;
+  readonly recalls: boolean;
   readonly looking: boolean;
   readonly orbit: number;
   readonly pitch: number;
@@ -72,6 +73,7 @@ const BOOK_KEY = 'KeyK';
 const PORTAL_KEY = 'KeyT';
 const AGAIN_KEY = 'KeyY';
 const CALL_KEY = 'KeyN';
+const RECALL_KEY = 'KeyU';
 const TURN_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
 const PAGE_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11, useButtons: [2], fireButtons: [5], leapButtons: [3], lookBackButtons: [13], boostButtons: [1], fasterButtons: [7], slowerButtons: [6], board: 3, wings: 12, staff: 14, portal: 8, turnBack: 14, turnOn: 15, reads: 15, leftOar: 6, rightOar: 7, leftOarBack: 4, rightOarBack: 5 } as const;
@@ -106,6 +108,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   let turns = 0;
   let isTurning = false;
   let sits = false;
+  let recalls = false;
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
@@ -140,6 +143,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (event.code === PORTAL_KEY && !event.repeat) portal = true;
     if (event.code === AGAIN_KEY && !event.repeat) again = true;
     if (event.code === CALL_KEY && !event.repeat) calls = true;
+    if (event.code === RECALL_KEY && !event.repeat) recalls = true;
     const turn = TURN_KEYS[event.code];
     if (isTurning && turn) {
       turns += turn;
@@ -234,8 +238,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         hard: sprintLocked || sprintLatched || anyHeld(SPRINT_KEYS),
         hold: move.jumping,
       };
-      const asked = { boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits };
-      [boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits] = [false, false, false, false, false, false, false, false, 0, false];
+      const asked = { boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits, recalls };
+      [boards, wings, staff, reads, holdsBook, portal, again, calls, turns, sits, recalls] = [false, false, false, false, false, false, false, false, 0, false, false];
       const glance: GlanceHands = { dragged, isDragging: drag !== undefined, back: anyHeld(LOOK_BACK_KEYS) || pad.lookingBack };
       dragged = [0, 0];
       const turnedNow = turned;

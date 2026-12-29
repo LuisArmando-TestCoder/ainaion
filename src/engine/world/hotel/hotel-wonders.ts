@@ -1,22 +1,24 @@
-/** @central The things of the hotel that stand in one room alone, and that one remembers it by: a telescope and the planets, a tea table, a small stage, a grand piano and a harp, a ship's wheel, chessmen as tall as a child, an alchemist's still, a shell of a bath, crystals, and a fountain among leaves. */
+/** @central The things of the hotel that stand in one room alone, and that one remembers it by: a telescope on a desk and the planets, a tea table, a small stage, a grand piano and a harp, a ship's wheel, chessmen as tall as a child, an alchemist's still, a shell of a bath, crystals, and a fountain among leaves. */
 import { around } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
-import { type Furnished, type Placed, type Room, standing, type Turned } from './hotel-pieces.ts';
+import { type Furnished, HOTEL_PIECES, type Placed, type Room, standing, type Turned } from './hotel-pieces.ts';
 
 const TURN = 2 * Math.PI;
+export const TELESCOPE = 'telescope';
 const bodyOf = ([ahead, up, aside]: HotelSpot, half: number, tall: number): Furnished['bodies'][number] => ({ low: [ahead - half, up, aside - half], high: [ahead + half, up + tall, aside + half] });
 
-export function telescope({ place, spot }: Room, ahead: number, aside: number): Furnished {
-  const pieces = 9;
-  return standing('telescope', {
-    turned: [{ at: spot(ahead, 0, aside), paint: 'brass', outline: [[0.32, 0], [0.3, 0.05], [0.06, 0.1], [0.045, 1], [0.1, 1.08], [0.02, 1.2]] }],
+export const DESK_TELESCOPE = { pieces: 11, long: 0.94, rises: 0.4, middle: 0.4, wide: 0.085, flares: 0.06, eyepiece: 0.035 } as const;
+
+export function telescope({ place, spot }: Room, ahead: number, aside: number, base: number = HOTEL_PIECES.table.top): Furnished {
+  const { pieces, long, rises, middle, wide, flares, eyepiece } = DESK_TELESCOPE;
+  return standing(TELESCOPE, {
+    turned: [{ at: spot(ahead, base, aside), paint: 'brass', outline: [[0.17, 0], [0.16, 0.03], [0.035, 0.06], [0.026, 0.27], [0.06, 0.31], [0.012, 0.37]] }],
     blocks: Array.from({ length: pieces }, (_, nth) => {
       const along = nth / (pieces - 1) - 0.5;
-      const wide = 0.13 + 0.1 * (along < 0 ? -along : 0) + (nth === 0 ? 0.05 : 0);
-      return place(around(ahead + along * 1.05, 0.15), [1.22 - along * 0.75 - wide / 2, 1.22 - along * 0.75 + wide / 2], around(aside, wide), nth % 4 === 0 ? 'brass' : 'lacquer', 'soft');
+      const across = nth === pieces - 1 ? eyepiece : wide + flares * Math.max(0, -along) + (nth === 0 ? 0.025 : 0);
+      return place(around(ahead + along * long, (long / pieces) * 1.25), around(base + middle - along * rises, across), around(aside, across), nth % 5 === 0 ? 'brass' : 'lacquer', 'soft');
     }),
-    bodies: [bodyOf(spot(ahead, 0, aside), 0.2, 1.2)],
   });
 }
 

@@ -52,6 +52,8 @@ import { GRIT_BAKE_WGSL, GRIT_LEVEL_WGSL } from '../src/engine/gpu/shaders/grit-
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
+import { TELESCOPE_WGSL } from '../src/engine/gpu/shaders/telescope.wgsl.ts';
+import { flyingLensWgsl } from '../src/engine/gpu/shaders/flying-lens.wgsl.ts';
 import { PRISM_FLARES_WGSL, PRISM_LIGHTS_WGSL, PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from '../src/engine/gpu/shaders/finish.wgsl.ts';
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
@@ -248,6 +250,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   rowboats: rowboatWgsl(underSky(plan)),
   'rowboats under the stone': rowboatWgsl(UNDER_STONE),
   glider: gliderWgsl(plan),
+  'flying lens': flyingLensWgsl(plan),
   timber: timberWgsl(plan),
   'timber cast': TIMBER_CAST_WGSL,
   wendigo: wendigoWgsl(plan),
@@ -319,6 +322,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   molecule: moleculeShader,
   moleculeMirror: mirrorShader,
   prism: PRISM_WGSL,
+  telescope: TELESCOPE_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
   ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [

@@ -35,6 +35,7 @@ export interface Shot {
   readonly lag: Crossing | null;
   readonly emergingFrom: Portal | null;
   readonly ownBodyShown: number;
+  readonly onlooker?: Vec3 | undefined;
 }
 
 interface Lens {

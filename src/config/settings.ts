@@ -633,6 +633,16 @@ import {
   GLIDER_ROW,
   OPENING_OF_WINGS,
 } from '../engine/world/glider.ts';
+import {
+  DESK_TELESCOPE,
+  TELESCOPE_SITE,
+} from '../engine/world/hotel/index.ts';
+import { FLYING_LENS_BODY } from '../engine/world/flying-lens-row.ts';
+import { FLYING_LENS } from '../engine/physics/flying-lens.ts';
+import { FLYING_LENS_SEEN } from '../engine/gpu/flying-lens-pass.ts';
+import { FLYING_LENS_LOOK } from '../engine/gpu/shaders/flying-lens.wgsl.ts';
+import { TELESCOPE_VIEW } from '../engine/gpu/shaders/telescope.wgsl.ts';
+import { TELESCOPE_PLAY } from '../app/telescope-play.ts';
 import { GLIDER_SEEN } from '../engine/gpu/glider-pass.ts';
 import { GLIDER_LOOK } from '../engine/gpu/shaders/glider.wgsl.ts';
 import { GLIDER_PLAY } from '../app/glider-play.ts';
@@ -1984,6 +1994,16 @@ export const SETTINGS = {
     OPENING_OF_WINGS,
     TOUCHDOWN,
   },
+  telescope: {
+    DESK_TELESCOPE,
+    FLYING_LENS,
+    FLYING_LENS_BODY,
+    FLYING_LENS_LOOK,
+    FLYING_LENS_SEEN,
+    TELESCOPE_PLAY,
+    TELESCOPE_SITE,
+    TELESCOPE_VIEW,
+  },
   madePortals: {
     GIFT,
     GLOBES,
@@ -2701,6 +2721,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'HYDRIDES',
   'KNITTED',
   'LEFT_ALONE',
+  'LENS_LEFT_ALONE',
   'LEVEL_STAGE',
   'LIFE_ROW_FLOATS',
   'LOOKING_AHEAD',

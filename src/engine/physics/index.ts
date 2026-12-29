@@ -22,6 +22,7 @@ export * from './surface.ts';
 export * from './touching.ts';
 export * from './yielding.ts';
 export * from './floating.ts';
+export * from './flying-lens.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
 export * from './giants.ts';

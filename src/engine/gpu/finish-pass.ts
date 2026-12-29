@@ -1,4 +1,4 @@
-/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, the glass of the telescope, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Clearing } from '../world/roots/rift-haze.ts';
 import type { Mat4 } from '../math/mat4.ts';
@@ -10,7 +10,8 @@ import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
 import { carriedPast, type Lens, type Past, sameShot, wayBack } from './temporal.ts';
-import type { PrismShown } from './view.ts';
+import { createTelescopePass } from './telescope-pass.ts';
+import type { PrismShown, TelescopeShown } from './view.ts';
 
 export interface MeadowFinish {
   readonly softness: number;
@@ -28,6 +29,7 @@ export interface FinishShot {
   readonly seconds: number;
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
+  readonly telescope: TelescopeShown | undefined;
   readonly ember: number;
   readonly noon: number;
   readonly meadow: MeadowFinish;
@@ -127,6 +129,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler', 'depth']);
 
   const prism = createPrismPass(device);
+  const telescope = createTelescopePass(device);
 
   const target = (label: string, width: number, height: number, alsoFor = 0): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | alsoFor });
@@ -169,6 +172,12 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return world;
   };
 
+  const seenThroughTelescope = (encoder: GPUCommandEncoder, output: GPUTexture, world: GPUTextureView, { telescope: shown, seconds }: FinishShot): GPUTextureView => {
+    if (shown) return telescope.draw(encoder, world, output.width, output.height, shown, seconds);
+    telescope.rest();
+    return world;
+  };
+
   const describe = (shot: FinishShot, before: Past | undefined): void => {
     const put = (name: string, values: ArrayLike<number>): void => lensData.set(values, FINISH_LENS.offsets[name]);
     const passed = before ? Math.max(0, shot.seconds - before.seconds) : 0;
@@ -203,12 +212,15 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       const buffer = { buffer: lens };
       const depth = scene.depth.createView();
       settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth), settled[now]!);
-      levels[now]!.forEach(({ view, gather: group }, level) => (level === 0 ? gatherBright : gather).run(encoder, group, view));
+      const world = seenThroughTelescope(encoder, output, settled[now]!, shot);
+      const [first, ...rest] = levels[now]!;
+      gatherBright.run(encoder, world === settled[now] ? first!.gather : gatherBright.bind(world, smooth, buffer, eyes[before]!), first!.view);
+      rest.forEach(({ view, gather: group }) => gather.run(encoder, group, view));
       for (let level = spreads.length - 1; level >= 0; level--) spread.run(encoder, spreads[level]!, levels[now]![level]!.view, 'load');
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      const seen = seenThroughMenu(encoder, output, settled[now]!, shot);
+      const seen = seenThroughMenu(encoder, output, world, shot);
       grade.run(encoder, grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth, depth), output.createView());
     },
   };

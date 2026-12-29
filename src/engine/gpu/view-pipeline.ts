@@ -54,6 +54,7 @@ import type { RowboatPass } from './rowboat-pass.ts';
 import type { ChaletPass } from './chalet-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
+import type { FlyingLensPass } from './flying-lens-pass.ts';
 import { type GliderPass, isWingOpen } from './glider-pass.ts';
 import { createGroundUnderWater } from './ground-under-water.ts';
 import type { HeldBookPass } from './held-book-pass.ts';
@@ -109,6 +110,7 @@ export interface ScenePasses {
   readonly mouth: CaveMouthPass;
   readonly timber: TimberPass;
   readonly glider: GliderPass;
+  readonly flyingLens: FlyingLensPass;
   readonly heldBook: HeldBookPass;
   readonly wendigo: WendigoPass;
   readonly human: HumanPass;
@@ -207,7 +209,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -333,7 +335,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
     const temple = isIndoors ? hall : drawTemples();
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
-    const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
+    const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('flying lens') ? flyingLens.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
     if (runs('wendigo')) wendigo.draw(pass);
     if (runs('human')) human.draw(pass);
     const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass, view) : 0));
@@ -472,6 +474,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     cutHole(shot, pass);
     const solid = drawSolids(pass, view);
     if (runs('glider')) glider.draw(pass, view);
+    if (runs('flying lens')) flyingLens.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
     const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (isInhabited && runs('wendigo')) wendigo.draw(pass);
@@ -638,7 +641,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (!isRushing(view.rush)) hyperdrive.rest();
       const stats = drawAt(view, picture, undefined, runs, 0);
       stopwatch.part('finish');
-      if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
+      if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.being ?? view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
       veil?.(encoder(), runs('figure') ? halo.marked() : undefined, finish.settled());
       stopwatch.gather(encoder());

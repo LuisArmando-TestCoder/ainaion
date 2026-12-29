@@ -1,4 +1,5 @@
 /** @central The round mouth of a wormhole as it is seen. Every pixel follows its own ray: `follow` gives its impact, and from there either the place and direction in which it comes out of the other mouth or how far it is bent on this side, exactly as bentAt in world/wormhole.ts does it. What the ray then meets is looked up in the wide view through the middle where that view reaches, and in the globe around the mouth everywhere else. The being himself is never bent around the mouth: a second one beside the first would look like a mistake. Near the rim a pixel holds a great deal of world, so there it is the mean of several rays, and copies of the world thinner than a pixel (`finestSeen`) are not followed. The hole is cut before the land is drawn and given the depth of what is seen in it afterwards, as with every other portal. */
+import { ringShareWgsl } from '../../techniques/index.ts';
 import { BENDING, RING, WORMHOLE } from '../../world/wormhole.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
@@ -102,9 +103,9 @@ fn glued(v: vec3f) -> vec3f {
   return mouth.exitUp.xyz * dot(v, mouth.entryUp.xyz) + mouth.exitNormal.xyz * dot(v, mouth.entryNormal.xyz) - mouth.exitRight.xyz * dot(v, mouth.entryRight.xyz);
 }
 
+${ringShareWgsl(RING.width)}
 fn ringTurn(rim: f32) -> f32 {
-  let fromRim = min(abs(log(max(rim, 1e-4))) / ${f(RING.width)}, 1.0);
-  return mouth.ring.x * ${f(RING.turnsAtRim)} * pow(max(1.0 - fromRim, 0.0), 3.0);
+  return mouth.ring.x * ${f(RING.turnsAtRim)} * ringShare(rim);
 }
 
 fn follow(ray: vec3f, landAt: f32) -> Followed {

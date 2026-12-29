@@ -43,6 +43,7 @@ const WORDS = {
   'boats': 'barcas',
   'timber': 'ligno',
   'glider': 'planator',
+  'flying lens': 'lente volante',
   'held book': 'libro in le mano',
   'hyperdrive': 'hypersalto',
   'mountain works': 'obras del montania',
