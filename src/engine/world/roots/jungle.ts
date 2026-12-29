@@ -7,6 +7,7 @@ import { gradientNoise3 } from '../noise.ts';
 import { intoWall } from './gorge.ts';
 import { SALT_FRINGE } from '../salt-fringe.ts';
 import { SALAR, saltInland } from './salar.ts';
+import type { GroundBelow } from './ground-lay.ts';
 import type { GiantKind } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
 import { ROOT_STONE } from './root-shape.ts';
@@ -38,7 +39,7 @@ export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
 
 export const JUNGLE_KINDS = Object.keys(JUNGLE) as readonly JungleKind[];
 
-export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 8, rootsReach: 22, dropsUnder: 3, hangsUnder: 9, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, flora: { trees: 150, plants: 14 }, youngest: 0.42 } } as const;
+export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 8, rootsReach: 22, dropsUnder: 3, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, flora: { trees: 150, plants: 14 }, youngest: 0.42 } } as const;
 
 export function offSalt(x: number, z: number, [from, to]: readonly [number, number]): number {
   const inland = saltInland(x, z);
@@ -56,13 +57,13 @@ export function jungleShare(x: number, z: number, over: number = JUNGLE_LAND.thi
 
 export const windDwarfs = (x: number, y: number, z: number): number => JUNGLE_LAND.dwarfed + (1 - JUNGLE_LAND.dwarfed) * smoothstep(0, JUNGLE_LAND.windReaches, intoWall(x, y, z));
 
-export const GROUND_SAMPLES = { turns: 8, rings: [0.42, 1] } as const;
+export const GROUND_SAMPLES = { turns: 8, out: 0.42 } as const;
 
-export function groundRound([x, y, z]: Spot, metres: number, groundAt: (x: number, y: number, z: number) => number): readonly number[] {
-  return GROUND_SAMPLES.rings.flatMap((ring) => Array.from({ length: GROUND_SAMPLES.turns }, (_, index) => {
+export function groundRound([x, y, z]: Spot, metres: number, groundAt: GroundBelow): readonly number[] {
+  return Array.from({ length: GROUND_SAMPLES.turns }, (_, index) => {
     const turn = (index / GROUND_SAMPLES.turns) * 2 * Math.PI;
-    return Math.max(groundAt(x + Math.cos(turn) * metres * ring, y, z + Math.sin(turn) * metres * ring) - y, -JUNGLE_LAND.hangsUnder);
-  }));
+    return groundAt(x + Math.cos(turn) * metres * GROUND_SAMPLES.out, y, z + Math.sin(turn) * metres * GROUND_SAMPLES.out) - y;
+  });
 }
 
-export const holdsGiant = (lies: readonly number[]): boolean => lies.slice(0, GROUND_SAMPLES.turns).every((metres) => Math.abs(metres) < JUNGLE_LAND.dropsUnder);
+export const holdsGiant = (lies: readonly number[]): boolean => lies.every((metres) => Math.abs(metres) < JUNGLE_LAND.dropsUnder);

@@ -64,6 +64,10 @@ const STREAM_VIEWS = [
   [[2, -145, -70], [4, -144.5, -58], [-12, -147.5, -110]],
   [[2, -145, -70], [30, 182, -20], [-20, 60, 160]],
 ];
+const BRINK_VIEWS = [
+  [[-396, 170, 482], [-386, 171, 459], [-406, 168, 475]],
+  [[-286, 175, 384], [-310, 175, 396], [-296, 172, 380]],
+];
 const VILLAGE_VIEWS = [
   [[0, -145, 60], [-62, -78, 84], [-140, -58, 98]],
   [[0, -145, 60], [70, -40, 40], [150, -26, 62]],
@@ -88,6 +92,10 @@ const FAR_VIEWS = [
   [[-3, -34], [6, -38], 5, [-17, -26], 24],
   [[-24, -139], [-24.8, -140.6], 1.5, [-27.2, -142.6], 2],
   [[-18, -124], [-20.5, -128], 3, [-28, -150], 5],
+  [[-19, -139], [-17, -135.5], 2.4, [-28, -150], 3.6],
+  [[-38, -139], [-40, -137], 2, [-28, -150], 7],
+  [[-19, -140], [-24.4, -146.2], 2.2, [-27.4, -150], 2.8],
+  [[-22, -138], [-16, -128], 5, [-28, -150], 16],
 ];
 const TEMPLE_VIEWS = [
   [[0, -9], [0, -15], 1.8, [0, 0], 3],
@@ -184,6 +192,7 @@ const chordViews = (n) => {
   return { stand, eye, target, isWorld: true };
 };
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
+const SPOT_VIEWS = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS, brink: BRINK_VIEWS };
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
   if (kind === 'sunwood') {
@@ -308,8 +317,8 @@ const sceneOf = (name, sun) => {
     const over = normalize(head);
     return { stand: add(head, add(scale(cross(way, over), 4), scale(over, 1))), eye: add(head, add(scale(way, -5), scale(over, 3.4))), target: add(head, scale(way, 16)), isWorld: true };
   }
-  if (kind === 'stream' || kind === 'village' || kind === 'hotel') {
-    const [stand, eye, target] = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS }[kind][Number(n)];
+  if (kind in SPOT_VIEWS) {
+    const [stand, eye, target] = SPOT_VIEWS[kind][Number(n)];
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };

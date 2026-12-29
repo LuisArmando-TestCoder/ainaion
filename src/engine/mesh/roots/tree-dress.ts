@@ -1,9 +1,10 @@
-/** @central Everything that lives on a jungle giant. Its own leaves stand in whorls round the twigs, darker the deeper they sit in the crown. On its limbs grow bromeliads, bird's nest ferns, drooping ferns and orchids, moss hangs from them in a fringe, and climbers wind up the trunk. */
+/** @central Everything that lives on a jungle giant. Its own leaves stand in whorls round the twigs, darker the deeper they sit in the crown. On its limbs grow bromeliads, bird's nest ferns, drooping ferns and orchids, moss hangs from them in a fringe, lianas hang down or swing from limb to limb, and climbers wind up the trunk. How many of each a tree carries is written in its recipe as `dwellers`; where they sit is found on the very skin that was grown, so the same dress fits any tree. */
 import { add, anyPerpendicular, cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import type { TreePlan } from '../../world/roots/jungle-trees.ts';
+import type { Dwellers, TreePlan } from '../../world/roots/jungle-trees.ts';
 import { softenedLine } from '../curve.ts';
 import { between, type Body, type Dice, type Paint, ROUND, roundAt } from './plant-body.ts';
+import { type Perch, type Perches, perchesOn } from './perches.ts';
 import { isTwig, type Limb } from './tree-limbs.ts';
 import { isSeenClose, type TreeDetail, type Trunk } from './tree-trunk.ts';
 
@@ -21,10 +22,10 @@ export const CROWN_LEAVES: Readonly<Record<TreeDetail, Dress>> = {
   distant: { whorls: 250, leaflets: 1, larger: 6.9, isPointed: false },
   speck: { whorls: 110, leaflets: 1, larger: 10.5, isPointed: false },
 };
-export const EPIPHYTES = { bromeliads: [46, 22], nests: [18, 10], ferns: [34, 6], orchids: [16, 0], climbers: [6, 5], fringe: [1200, 260], tufts: [11000, 0] } as const;
+export const LIANAS = { girth: [0.022, 0.055], over: 3.2, longest: 15, steps: 40, loops: 0.4, apart: [3, 11], sags: [0.25, 0.7], wanders: 0.16, leafEvery: 0.42, leaf: [0.14, 0.3], budEvery: 7 } as const;
 
 const MOSS_PIECES = 3;
-const MOSSY = { upTo: 11, long: [0.08, 0.24] } as const;
+const STOUT = 0.12;
 const UP: Vec3 = [0, 1, 0];
 const twigsOf = (limbs: readonly Limb[]): readonly Limb[] => limbs.filter(isTwig);
 
@@ -35,8 +36,9 @@ function along({ points }: Limb, share: number): { readonly at: Vec3; readonly w
   return { at: add(from, scale(sub(to, from), place - piece)), way: normalize(sub(to, from)), piece };
 }
 
-export function growCrown(body: Body, plan: TreePlan, limbs: readonly Limb[], detail: TreeDetail): void {
-  const { whorls, leaflets, larger, isPointed } = CROWN_LEAVES[detail];
+export function growCrown(body: Body, plan: TreePlan, limbs: readonly Limb[], detail: TreeDetail, wood = detail): void {
+  const { whorls, leaflets, larger } = CROWN_LEAVES[detail];
+  const { isPointed } = CROWN_LEAVES[wood];
   const dice = diceOf(plan.seed, 3);
   const twigs = twigsOf(limbs);
   const grown = twigs.reduce<number[]>((sums, { points }) => [...sums, (sums.at(-1) ?? 0) + length(sub(points.at(-1)!, points[0]!))], []);
@@ -70,11 +72,6 @@ export function growCrown(body: Body, plan: TreePlan, limbs: readonly Limb[], de
       body.leaf({ at: add(heart, scale(toward, leaflets === 1 ? 0 : size * 0.52)), along: toward, normal: face, long: size, wide: size * (leaflets === 1 ? 0.78 : leaflets === 3 ? 0.52 : 0.36), paint, isPointed });
     }
   }
-}
-
-interface Perch {
-  readonly at: Vec3;
-  readonly out: Vec3;
 }
 
 const strap = (body: Body, { at, out }: Perch, turn: number, { long, wide, lifts, droops, pieces }: { readonly long: number; readonly wide: number; readonly lifts: number; readonly droops: number; readonly pieces: number }, paintAt: (share: number) => Paint): void => {
@@ -160,24 +157,54 @@ function climber(body: Body, dice: Dice, { skinAt }: Trunk, { recipe: { forks },
   }
 }
 
-function mossTuft(body: Body, dice: Dice, { skinAt }: Trunk): void {
-  const { at, out } = skinAt(dice(), 0.05 + MOSSY.upTo * dice() ** 1.7);
-  const long = between(MOSSY.long, dice() ** 1.5);
-  const toward = normalize(add(add(out, scale(UP, 0.25)), [0.8 * (dice() - 0.5), 0.8 * (dice() - 0.5), 0.8 * (dice() - 0.5)]));
-  body.leaf({ at: add(at, scale(toward, long * 0.4)), along: toward, normal: normalize(add(out, anyPerpendicular(toward))), long, wide: long * 0.2, paint: { matter: 'moss', shade: 0.7 + 0.3 * dice() } });
+function mossTuft(body: Body, dice: Dice, { at, out }: Perch, { blades, long: lengths, spread }: Dwellers['tuft']): void {
+  const right = anyPerpendicular(out);
+  const over = cross(out, right);
+  for (let blade = 0; blade < blades; blade++) {
+    const [turn, aside] = [blade * 2.39996 + dice(), spread * Math.sqrt((blade + dice()) / blades)];
+    const away = add(scale(right, Math.cos(turn) * aside), scale(over, Math.sin(turn) * aside));
+    const long = between(lengths, dice() ** 1.5);
+    const strays = 0.8 / Math.sqrt(blades);
+    const toward = normalize(add(add(add(out, scale(UP, 0.25)), scale(away, spread > 0 ? 0.6 / spread : 0)), [strays * (dice() - 0.5), strays * (dice() - 0.5), strays * (dice() - 0.5)]));
+    body.leaf({ at: add(add(at, away), scale(toward, long * 0.4)), along: toward, normal: normalize(add(out, anyPerpendicular(toward))), long, wide: long * 0.2, paint: { matter: 'moss', shade: 0.7 + 0.3 * dice(), glow: dice() ** 6 } });
+  }
 }
 
-function hangingMoss(body: Body, dice: Dice, limbs: readonly Limb[], count: number, isWhole: boolean): void {
-  const bearing = limbs.filter(({ order }) => order < 2);
-  for (let index = 0; index < count; index++) {
-    const limb = bearing[Math.floor(dice() * bearing.length)]!;
-    const { at, way, piece } = along(limb, 0.06 + 0.9 * dice());
-    const girth = limb.girths[piece]!;
-    const long = 0.3 + 1.3 * dice() ** 1.5;
-    const side = normalize([way[0] + 0.5 * (dice() - 0.5), 0, way[2] + 0.5 * (dice() - 0.5)]);
-    const from = add(at, add(scale(normalize(cross(way, UP)), (dice() - 0.5) * girth * 1.5), [0, -girth * 0.72, 0]));
-    const bow = 0.06 * long;
-    body.ribbon(Array.from({ length: MOSS_PIECES + 1 }, (_, step): Vec3 => add(from, [bow * Math.sin(step * 1.7 + index), (-long * step) / MOSS_PIECES, bow * Math.cos(step * 1.3 + index)])), () => side, (share) => (isWhole ? 0.13 : 0.24) * (1 - 0.9 * share), (share) => ({ matter: 'beard', shade: 0.55 + 0.45 * share, sways: share * 0.48 }));
+function hangingMoss(body: Body, dice: Dice, { at, out }: Perch, isWhole: boolean): void {
+  const long = 0.3 + 1.3 * dice() ** 1.5;
+  const side = normalize(cross(roundAt(dice() * 2 * Math.PI, 1, 0), UP));
+  const from = sub(at, scale(out, 0.03));
+  const [bow, phase] = [0.06 * long, dice() * 6];
+  body.ribbon(Array.from({ length: MOSS_PIECES + 1 }, (_, step): Vec3 => add(from, [bow * Math.sin(step * 1.7 + phase), (-long * step) / MOSS_PIECES, bow * Math.cos(step * 1.3 + phase)])), () => side, (share) => (isWhole ? 0.13 : 0.24) * (1 - 0.9 * share), (share) => ({ matter: 'beard', shade: 0.55 + 0.45 * share, sways: share * 0.48, glow: share }));
+}
+
+function liana(body: Body, dice: Dice, from: Perch, to: Perch | undefined): void {
+  const { girth, over, longest, steps, sags, wanders, leafEvery, leaf, budEvery } = LIANAS;
+  const own = between(girth, dice() ** 1.6);
+  const [phase, start] = [dice() * 6, sub(from.at, scale(from.out, own))];
+  const wander = (share: number): Vec3 => scale([Math.sin(share * 9 + phase), 0, Math.cos(share * 7 + phase * 2)], wanders * Math.sin(Math.PI * Math.min(1, share * 1.4)));
+  const hangs = Math.min(longest, start[1] - over) * (0.3 + 0.7 * dice());
+  const end = to ? sub(to.at, scale(to.out, own)) : add(start, [0, -hangs, 0]);
+  const metres = length(sub(end, start));
+  const sag = to ? Math.min(metres * between(sags, dice()), Math.min(start[1], end[1]) - over) : 0;
+  if (metres < 1 || sag < 0) return;
+  const placeAt = (share: number): Vec3 => add(add(add(start, scale(sub(end, start), share)), [0, -4 * sag * share * (1 - share), 0]), wander(share));
+  const swaysAt = (share: number): number => 0.3 * (to ? Math.sin(Math.PI * share) : share);
+  body.tube(Array.from({ length: steps + 1 }, (_, step) => placeAt(step / steps)), Array.from({ length: steps + 1 }, (_, step) => own * (to ? 1 : 1 - 0.6 * (step / steps))), 6, (share) => ({ matter: 'bark', shade: 0.8, sways: swaysAt(share) }), ROUND * 1.5);
+  const leaves = Math.floor((metres + sag) / leafEvery);
+  for (let index = 1; index < leaves; index++) {
+    const share = (index + 0.5 * dice()) / leaves;
+    const at = placeAt(share);
+    if (index % budEvery === 0) {
+      for (let petal = 0; petal < 5; petal++) {
+        const toward = normalize(roundAt((petal / 5) * 2 * Math.PI + phase, 1, -0.9));
+        body.leaf({ at: add(at, scale(toward, 0.06)), along: toward, normal: normalize(add(toward, [0, 1.4, 0])), long: 0.13, wide: 0.07, paint: { matter: 'petal', shade: 0.8, glow: 0.5, sways: swaysAt(share) }, tipGlow: 0.9 });
+      }
+      continue;
+    }
+    const long = between(leaf, dice());
+    const toward = normalize(roundAt(index * 2.39996 + dice(), 1, -0.7 - 0.6 * dice()));
+    body.leaf({ at: add(at, scale(toward, long * 0.55)), along: toward, normal: normalize(add(toward, [0, 1.6, 0])), long, wide: long * 0.6, paint: { matter: 'fern', shade: 0.6 + 0.4 * dice(), sways: swaysAt(share), glow: 0.05 }, isPointed: true });
   }
 }
 
@@ -185,26 +212,32 @@ export function dressTree(body: Body, plan: TreePlan, trunk: Trunk, limbs: reado
   if (!isSeenClose(detail)) return;
   const dice = diceOf(plan.seed, 4);
   const isWhole = detail === 'whole';
-  const { forks } = plan.recipe;
-  const low = 4 / forks;
-  const many = (kind: keyof typeof EPIPHYTES): readonly number[] => Array.from({ length: EPIPHYTES[kind][isWhole ? 0 : 1] }, (_, index) => index);
-  const stout = limbs.filter(({ order }) => order === 0);
-  const onLimb = (): Perch => {
-    const limb = stout[Math.floor(dice() * stout.length)]!;
-    const { at, way, piece } = along(limb, 0.1 + 0.6 * dice() ** 1.3);
-    const lifted = sub(UP, scale(way, way[1]));
-    const out = normalize(add(length(lifted) > 0.2 ? lifted : anyPerpendicular(way), scale(normalize(cross(way, UP)), dice() - 0.5)));
-    return { at: add(at, scale(out, limb.girths[piece]! * 0.82)), out };
+  const { forks, tall, girth, dwellers } = plan.recipe;
+  const { from, tuftsUpTo } = dwellers;
+  const seats = perchesOn(body.wood);
+  const lowestLimb = Math.min(...limbs.filter(({ order }) => order === 0).map(({ points }) => points[0]![1]));
+  const trunkOnly = [girth, Infinity] as const;
+  const higherUp = (low: number) => (_: Vec3, [, y]: Vec3): number => 0.15 + 0.85 * Math.exp((low - y) / (forks * 0.3));
+  const onTrunk = (low: number, high: number): Perches => seats({ high: [low, high], girth: trunkOnly, suits: higherUp(low) });
+  const onLimbs = (wants: (up: number) => number): Perches => seats({ high: [lowestLimb, tall], girth: [STOUT, girth * 0.99], suits: ([, up]) => wants(up) });
+  const [topside, underside] = [onLimbs((up) => Math.max(0, up)), onLimbs((up) => Math.max(0, -up))];
+  const sown = (kind: keyof typeof dwellers & keyof Pick<Dwellers, 'bromeliads' | 'nests' | 'ferns' | 'orchids' | 'climbers' | 'fringe' | 'tufts' | 'lianas'>, perches: readonly Perches[], grow: (perch: Perch) => void): void => {
+    for (let index = 0; index < dwellers[kind][isWhole ? 0 : 1]; index++) {
+      const perch = perches[index % perches.length]!(dice);
+      if (perch) grow(perch);
+    }
   };
-  const onTrunk = (from: number, to: number): Perch => {
-    const { at, out } = trunk.skinAt(dice(), forks * between([from, to], dice() ** 1.8));
-    return { at, out: normalize(add(out, [0, 0.55, 0])) };
-  };
-  for (const index of many('bromeliads')) bromeliad(body, dice, index % 2 === 0 ? onTrunk(low, 0.9) : onLimb(), 0.8 + 0.9 * dice(), isWhole);
-  for (const index of many('nests')) birdNest(body, dice, index % 2 === 0 ? onTrunk(low * 1.4, 0.9) : onLimb(), 1.4 + 1.1 * dice(), isWhole);
-  many('ferns').forEach((index) => droopingFern(body, dice, index % 2 === 0 ? onTrunk(low * 0.7, 0.5) : onLimb(), 0.9 + 0.8 * dice()));
-  for (const index of many('orchids')) orchid(body, dice, index % 2 === 0 ? onTrunk(low * 0.5, 0.25) : onLimb(), 0.7 + 0.5 * dice());
-  many('tufts').forEach(() => mossTuft(body, dice, trunk));
-  many('climbers').forEach(() => climber(body, dice, trunk, plan, isWhole));
-  hangingMoss(body, dice, limbs, many('fringe').length, isWhole);
+  const risen = ({ at, out }: Perch): Perch => ({ at, out: normalize(add(out, [0, 0.55, 0])) });
+  sown('bromeliads', [onTrunk(from, forks * 0.9), topside], (perch) => bromeliad(body, dice, risen(perch), 0.8 + 0.9 * dice(), isWhole));
+  sown('nests', [onTrunk(from * 1.4, forks * 0.9), topside], (perch) => birdNest(body, dice, risen(perch), 1.4 + 1.1 * dice(), isWhole));
+  sown('ferns', [onTrunk(from * 0.7, forks * 0.5), topside], (perch) => droopingFern(body, dice, risen(perch), 0.9 + 0.8 * dice()));
+  sown('orchids', [onTrunk(from * 0.5, forks * 0.25), topside], (perch) => orchid(body, dice, risen(perch), 0.7 + 0.5 * dice()));
+  sown('tufts', [seats({ high: [0, tuftsUpTo], girth: [STOUT, Infinity], suits: ([, up], [, y]) => (dwellers.tuft.settles + (1 - dwellers.tuft.settles) * Math.max(0, up)) * (1 - 0.8 * (y / tuftsUpTo)) })], (perch) => mossTuft(body, dice, perch, dwellers.tuft));
+  Array.from({ length: dwellers.climbers[isWhole ? 0 : 1] }).forEach(() => climber(body, dice, trunk, plan, isWhole));
+  sown('fringe', [underside], (perch) => hangingMoss(body, dice, perch, isWhole));
+  sown('lianas', [underside], (perch) => {
+    const others = dice() < LIANAS.loops ? Array.from({ length: 12 }, () => underside(dice)) : [];
+    const [near, far] = LIANAS.apart;
+    liana(body, dice, perch, others.find((other) => other && length(sub(other.at, perch.at)) > near && length(sub(other.at, perch.at)) < far));
+  });
 }

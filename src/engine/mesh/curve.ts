@@ -1,4 +1,4 @@
-/** @central How a line through a few points becomes a round one. `roundedLine` runs a spline through the points, so it still passes through each of them but turns gently in between. `neededPoints` then names only the points a bend needs: no two pieces it leaves meet at more than the angle asked for, and what is straight costs nothing. A vertex shader can move points but never add any, so a bend is only as round as the line it is given. */
+/** @central How a line through a few points becomes a round one. `roundedLine` runs a spline through the points, so it still passes through each of them but turns gently in between. `neededPoints` then names only the points a bend needs: no two pieces it leaves meet at more than the angle asked for, and what is straight costs nothing, unless `longest` asks for a ring every so many girths, for wood that is to be moulded afterwards. A vertex shader can move points but never add any, so a bend is only as round as the line it is given. */
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export interface Line {
@@ -7,6 +7,7 @@ export interface Line {
 }
 
 const THICKENS = 0.35;
+const SLENDER = 0.4;
 export const degrees = (angle: number): number => (angle * Math.PI) / 180;
 
 const splined = ([before, from, to, after]: readonly [Vec3, Vec3, Vec3, Vec3], share: number): Vec3 => {
@@ -24,6 +25,11 @@ export function roundedLine({ points, girths }: Line, each: number): Line {
   };
 }
 
+export function roundedRing(ring: readonly Vec3[], each: number): readonly Vec3[] {
+  const at = (index: number): Vec3 => ring[(index + ring.length) % ring.length]!;
+  return ring.flatMap((_, piece) => Array.from({ length: each }, (_, step) => splined([at(piece - 1), at(piece), at(piece + 1), at(piece + 2)], step / each)));
+}
+
 export const turnBetween = (one: Vec3, other: Vec3): number => Math.acos(Math.max(-1, Math.min(1, dot(normalize(one), normalize(other)))));
 
 export function softenedLine(points: readonly Vec3[], times: number): readonly Vec3[] {
@@ -31,15 +37,19 @@ export function softenedLine(points: readonly Vec3[], times: number): readonly V
   return softenedLine(points.map((point, index) => (index === 0 || index === points.length - 1 ? point : add(scale(point, 0.5), scale(add(points[index - 1]!, points[index + 1]!), 0.25)))), times - 1);
 }
 
-export function neededPoints({ points, girths }: Line, mostTurn: number): readonly number[] {
+export function neededPoints({ points, girths }: Line, mostTurn: number, longest = Infinity): readonly number[] {
   const kept = [0];
   let turned = 0;
+  let gone = 0;
+  const stout = SLENDER * girths.reduce((most, girth) => Math.max(most, girth), 0);
   for (let index = 1; index < points.length - 1; index++) {
     turned += turnBetween(sub(points[index]!, points[index - 1]!), sub(points[index + 1]!, points[index]!));
+    gone += length(sub(points[index]!, points[index - 1]!));
     const [last, next] = [girths[kept.at(-1)!]!, girths[index + 1]!];
-    if (turned < mostTurn && Math.abs(next - last) < (THICKENS + mostTurn / 2) * Math.max(next, last)) continue;
+    if (turned < mostTurn && gone < longest * Math.max(girths[index]!, stout) && Math.abs(next - last) < (THICKENS + mostTurn / 2) * Math.max(next, last)) continue;
     kept.push(index);
     turned = 0;
+    gone = 0;
   }
   return [...kept, points.length - 1];
 }

@@ -434,11 +434,19 @@ import { TREE_FERN } from '../engine/mesh/roots/jungle-plants.ts';
 import { JUNGLE_MATTER } from '../engine/mesh/roots/plant-body.ts';
 import {
   CROWN_LEAVES,
-  EPIPHYTES,
+  LIANAS,
 } from '../engine/mesh/roots/tree-dress.ts';
 import { LIMBS } from '../engine/mesh/roots/tree-limbs.ts';
 import { TRUNK_LOOK } from '../engine/mesh/roots/tree-trunk.ts';
-import { JUNGLE_TREES } from '../engine/world/roots/jungle-trees.ts';
+import {
+  JUNGLE_DWELLERS,
+  JUNGLE_TREES,
+  PLAIN_SKIN,
+} from '../engine/world/roots/jungle-trees.ts';
+import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
+import { LIGHT_TREE_SEEN } from '../engine/gpu/light-tree-drawer.ts';
+import { LIGHT_TREE_LOOK } from '../engine/gpu/shaders/light-tree.wgsl.ts';
+import { TREE_GROUND } from '../engine/world/tree-ground.ts';
 import { BARK_LOOK } from '../engine/gpu/shaders/jungle-bark.wgsl.ts';
 import {
   FOLIAGE,
@@ -1691,6 +1699,7 @@ export const SETTINGS = {
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,
+    TREE_GROUND,
     TREE_RECIPES,
     TREE_ROOTS,
     TREE_SHADE,
@@ -2274,7 +2283,6 @@ export const SETTINGS = {
     DEBRIS,
     DESCENT,
     DOLINE,
-    EPIPHYTES,
     FAR_CAVE,
     FAR_CAVE_LOOK,
     FAR_COURSE,
@@ -2301,6 +2309,7 @@ export const SETTINGS = {
     GREAT_CAVE,
     GREAT_CAVE_LOOK,
     GROUND_BELOW,
+    GROUND_LAY,
     GROUND_SAMPLES,
     HALOS,
     HALO_LOOK,
@@ -2311,6 +2320,7 @@ export const SETTINGS = {
     HOTEL_PATH,
     JUNGLE,
     JUNGLE_CAST,
+    JUNGLE_DWELLERS,
     JUNGLE_LAND,
     JUNGLE_LAWN,
     JUNGLE_LOOK,
@@ -2327,8 +2337,11 @@ export const SETTINGS = {
     LAWN_FROM_AFAR,
     LAWN_SILK,
     LEVEL_GROUND,
+    LIANAS,
     LIGHT_GARDEN,
     LIGHT_TREE,
+    LIGHT_TREE_LOOK,
+    LIGHT_TREE_SEEN,
     LIMBS,
     LOTUSES,
     MASONRY_CARVING,
@@ -2338,6 +2351,7 @@ export const SETTINGS = {
     MYCELIUM,
     OVER_WATER,
     PILLAR_SAND,
+    PLAIN_SKIN,
     PLATEAU,
     PLATEAU_LAWN,
     PRAIRIE_VIEW,

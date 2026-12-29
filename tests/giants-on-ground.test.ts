@@ -4,7 +4,10 @@ import { groundBelowPatiently } from '../src/engine/mesh/roots/ground-below.ts';
 import { JUNGLE_ROW_FLOATS, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { isGiant, JUNGLE_LAND, plainAt } from '../src/engine/world/index.ts';
-import { GROUND_SAMPLES } from '../src/engine/world/roots/jungle.ts';
+import { surfaceRootsOf } from '../src/engine/mesh/roots/tree-trunk.ts';
+import { LAY_FLOATS, laidOn, layRound } from '../src/engine/world/roots/ground-lay.ts';
+import { planTree } from '../src/engine/world/roots/jungle-trees.ts';
+import { groundRound, holdsGiant } from '../src/engine/world/roots/jungle.ts';
 
 const RIVER = { middle: 330, half: 14, deep: 9 } as const;
 const [step, across] = [4, 80];
@@ -26,19 +29,41 @@ test('the ground is read off the triangles one walks on, river beds and all', ()
   for (const [x, z] of [[RIVER.middle, 150], [RIVER.middle + 5, 203], [260, 121]] as const) assert.ok(Math.abs(below(x, groundAt(x, z), z) - groundAt(x, z)) < 1.5, `${x}, ${z}`);
 });
 
+const GAP = 0.45;
+const FAR_FROM_FOOT = 8;
+const below = hurried(groundBelowPatiently(solid));
+
 test('no giant stands where the ground falls away under its buttresses, and its roots know how deep the bed lies', () => {
-  const { rows, runs } = hurried(sowJunglePatiently(solid, []));
-  const giants = runs.filter(({ kind }) => isGiant(kind)).flatMap(({ first, count }) => Array.from({ length: count }, (_, index) => rows.subarray((first + index) * JUNGLE_ROW_FLOATS, (first + index + 1) * JUNGLE_ROW_FLOATS)));
+  const { rows, runs, lays } = hurried(sowJunglePatiently(solid, []));
+  const giants = runs.flatMap(({ kind, form, first, count }) => (isGiant(kind) ? Array.from({ length: count }, (_, index) => ({ plan: planTree(kind, form), row: rows.subarray((first + index) * JUNGLE_ROW_FLOATS, (first + index + 1) * JUNGLE_ROW_FLOATS) })) : []));
   assert.ok(giants.length > 20);
-  for (const giant of giants) {
-    const [x, y, z, , size] = giant as unknown as [number, number, number, number, number];
-    for (let sample = 0; sample < GROUND_SAMPLES.turns * GROUND_SAMPLES.rings.length; sample++) {
-      const metres = JUNGLE_LAND.rootsReach * size * GROUND_SAMPLES.rings[Math.floor(sample / GROUND_SAMPLES.turns)]!;
-      const turn = ((sample % GROUND_SAMPLES.turns) / GROUND_SAMPLES.turns) * 2 * Math.PI;
-      const there = [x + Math.cos(turn) * metres, z + Math.sin(turn) * metres] as const;
-      const lies = giant[12 + sample]!;
-      assert.ok(Math.abs(lies - Math.max(-JUNGLE_LAND.hangsUnder, groundAt(...there) - y)) < 1.6, `${there.join()}: ${lies}`);
-      if (sample < GROUND_SAMPLES.turns) assert.ok(Math.abs(lies) < JUNGLE_LAND.dropsUnder);
-    }
+  for (const { plan, row } of giants) {
+    const [x, y, z, turn, size] = row as unknown as [number, number, number, number, number];
+    assert.ok(holdsGiant(groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, below)));
+    const lay = lays.subarray(row[12]! * LAY_FLOATS, (row[12]! + 1) * LAY_FLOATS);
+    for (const { points, girths } of surfaceRootsOf(plan, 1)) points.forEach(([rootX, rootY, rootZ], step) => {
+      const [laidX, laidY, laidZ] = laidOn(lay, [rootX * Math.cos(turn) - rootZ * Math.sin(turn), rootY, rootX * Math.sin(turn) + rootZ * Math.cos(turn)]);
+      const [atX, atY, atZ] = [x + laidX * size, y + laidY * size, z + laidZ * size];
+      const gap = atY - girths[step]! * size - below(atX, atY, atZ);
+      assert.ok(gap < GAP, `a root hangs ${gap.toFixed(2)} m over the ground at ${atX.toFixed(0)}, ${atZ.toFixed(0)}`);
+    });
   }
+});
+
+const EDGE = { out: FAR_FROM_FOOT, falls: 20 } as const;
+
+test('a line over an edge goes down the face and keeps its length', () => {
+  const lay = layRound([0, 0, 0], 1, (x) => (x > EDGE.out ? -EDGE.falls : 0));
+  for (const out of [2, 6, 12, 18]) {
+    const [x, y] = laidOn(lay, [out, 0, 0]);
+    const wanted = out < EDGE.out ? [out, 0] : [EDGE.out, EDGE.out - out];
+    assert.ok(Math.hypot(x - wanted[0]!, y - wanted[1]!) < 0.6, `${out}: ${x.toFixed(2)}, ${y.toFixed(2)}`);
+  }
+});
+
+test('on level ground a tree stays as it was grown, and high wood never bends', () => {
+  const level = layRound([5, 3, 5], 0.7, () => 3);
+  const steep = layRound([0, 0, 0], 1, (x) => x * 0.5);
+  for (const spot of [[4, 0.3, 7], [-9, 2, 1], [0, 12, 0]] as const) laidOn(level, spot).forEach((metres, axis) => assert.ok(Math.abs(metres - spot[axis]!) < 0.05 + 0.02 * Math.hypot(spot[0], spot[2])));
+  assert.deepEqual(laidOn(steep, [6, 20, 3]).map((metres) => Number(metres.toFixed(6))), [6, 20, 3]);
 });

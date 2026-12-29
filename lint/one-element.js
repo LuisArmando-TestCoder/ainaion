@@ -7,7 +7,7 @@ const ELEMENTS = {
   meteorites: { body: 'planned', home: ['meteorite'], apart: [] },
   pillars: { body: 'rules', sown: 'sand pillar', home: ['solid-draw', 'sand-pillar'], apart: [] },
   trees: { body: 'rules', sown: 'crown', home: ['wood-plants', 'far-woods', 'jungle', 'jungle-cast', 'tree-cast'], shares: ['BARK_WGSL', 'WOODLAND_WGSL', 'JUNGLE_STANDS_WGSL', 'SUN_CAST_WGSL'], apart: ['forest'] },
-  lightTrees: { body: 'planned', home: ['glow-tree', 'far-garden'], apart: [] },
+  lightTrees: { body: 'planned', home: ['glow-tree', 'light-tree', 'far-garden'], apart: [] },
   snowThickets: { body: 'rules', sown: 'violet pine', home: ['solid-draw', 'snow-wild'], apart: [] },
   grass: { body: 'gives way', home: ['grass', 'roots'], shares: ['GRASS_LEAN_WGSL', 'ROOTED_WGSL'], apart: [] },
   flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower'], shares: ['FLOWER_SHAPE_WGSL'], apart: ['flower'] },

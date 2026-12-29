@@ -95,6 +95,7 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung, entersWay: En
       size: (HANGING.smallest + (HANGING.largest - HANGING.smallest) * roll(index, 4)) * (shelf.isHead ? HANGING.headGrows : 1),
       wide: 1 + FOREST.widens * (roll(index, 5) * 2 - 1),
       own: roll(index, 6),
+      lies: [0, 0],
     };
     if (!entersWay(tree)) trees.push(tree);
   }

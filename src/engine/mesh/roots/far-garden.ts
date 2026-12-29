@@ -1,13 +1,10 @@
-/** @central What grows and shines round the tree of light, built in the workshop of the jungle plants as one body: the tree itself and the lotuses on the lake. Its crystals stand with all others in mesh/crystal. Each is told apart by its matter: bark and leaf are the tree, petal is lotus and moss is a lotus pad. All of it is told from the foot of the tree, and `ball` holds all of it. */
+/** @central What grows round the tree of light, built in the workshop of the jungle plants as one body: the lotuses on the lake. The tree itself is grown in light-tree-body.ts and the crystals stand with all others in mesh/crystal. Each is told apart by its matter: petal is lotus and moss is a lotus pad. All of it is told from the foot of the tree, and `ball` holds all of it. */
 import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { farFloor } from '../../world/roots/far-cave.ts';
-import { LIGHT_TREE, lightTreePlan, type Lotus, lotuses } from '../../world/roots/light-tree.ts';
+import { LIGHT_TREE, type Lotus, lotuses } from '../../world/roots/light-tree.ts';
 import type { UprightBall } from '../measured.ts';
 import { bodyBall } from './jungle-grown.ts';
 import { type Body, createBody, type PlantBody, roundAt } from './plant-body.ts';
-import { growCrown } from './tree-dress.ts';
-import { coverLimbs, growLimbs } from './tree-limbs.ts';
-import { growFoot, trunkOf } from './tree-trunk.ts';
 
 export const FAR_GARDEN = {
   lotus: { rings: [{ petals: 8, lifts: 0.35, reach: 1 }, { petals: 7, lifts: 0.85, reach: 0.8 }, { petals: 5, lifts: 1.6, reach: 0.55 }], petal: [0.62, 0.3], floats: 0.05 },
@@ -41,10 +38,6 @@ export interface FarGarden {
 
 export function growFarGarden(): FarGarden {
   const body = createBody();
-  const limbs = growLimbs(lightTreePlan, trunkOf(lightTreePlan));
-  growFoot(body, lightTreePlan, 'spare', lakeBedAt);
-  coverLimbs(body, limbs, 'spare');
-  growCrown(body, lightTreePlan, limbs, 'whole');
   lotuses().forEach((lotus) => growLotus(body, lotus));
   const grown = body.packed();
   return { body: grown, ball: bodyBall([grown]) };

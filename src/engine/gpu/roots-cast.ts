@@ -11,7 +11,7 @@ export interface RootsCast {
   readonly pipeline: (constants: Record<string, number>, buffers: GPUVertexBufferLayout[]) => Late<GPURenderPipeline>;
 }
 
-export function createRootsCast(device: GPUDevice, { casting }: TreeShadeMap, space: RootSpace, label: string, code: string): RootsCast {
+export function createRootsCast(device: GPUDevice, { casting }: TreeShadeMap, space: RootSpace, label: string, code: string, more: readonly GPUBindGroupLayout[] = []): RootsCast {
   const layout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } })) });
   const placed = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const place = new Float32Array(ROOTS_FRAME.floats);
@@ -24,7 +24,7 @@ export function createRootsCast(device: GPUDevice, { casting }: TreeShadeMap, sp
     group: device.createBindGroup({ label, layout, entries: [casting, placed].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
     pipeline: (constants, buffers) => renderPipeline(device, {
       label,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, ...more] }),
       vertex: { module, entryPoint: 'castVertex', constants, buffers },
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },

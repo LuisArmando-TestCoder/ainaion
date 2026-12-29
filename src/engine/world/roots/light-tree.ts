@@ -4,7 +4,7 @@ import { type Crystal, type CrystalCluster, standsClear, type UprightBody } from
 import { farFloor, FAR_CAVE } from './far-cave.ts';
 import { apartIn, type BiomeRules } from '../placement-rules.ts';
 import { FAR_LAKE, pastLake } from './cave-rivers.ts';
-import { planFrom, postsOf, type Post, type TreeRecipe } from './jungle-trees.ts';
+import { planFrom, postsOf, type TreeRecipe } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
 
 export const LIGHT_TREE = {
@@ -13,8 +13,10 @@ export const LIGHT_TREE = {
   heart: 33,
   seed: 4711,
   recipe: {
+    skin: { rounds: 2, sides: 1.2, longest: 2.4, joins: 1.5, flutes: { deep: 0.16, across: 0.5, along: 3.2 }, from: 0.08 },
+    dwellers: { bromeliads: [54, 14], nests: [20, 8], ferns: [46, 6], orchids: [34, 0], climbers: [5, 0], fringe: [900, 200], tufts: [1600, 0], lianas: [46, 14], stranglers: [22, 12], tuft: { blades: 5, long: [0.05, 0.13], spread: 0.09, settles: 0.02 }, tuftsUpTo: 13, from: 2.6 },
     forms: 1, tall: 47, forks: 25, girth: 1.75, leans: 3, wanders: 2.6, chaos: 1.1,
-    buttresses: { count: [6, 7], tall: [4, 8], reach: [3.4, 5.2], bends: 1 },
+    buttresses: { count: [6, 7], tall: [4, 8], reach: [3.4, 5.2], bends: 1, sinks: 1.95 },
     limbs: { count: 34, from: 0.56, long: [10, 23], rises: [0.1, 1.3], levels: 0.14, twists: 0.34, thick: [0.18, 0.46], tapers: 0.05 },
     leaves: { long: 0.95, per: 1 },
   } satisfies TreeRecipe,
@@ -33,7 +35,14 @@ export const LIGHT_GARDEN: BiomeRules = {
 
 export const lightTreePlan = planFrom(LIGHT_TREE.recipe, LIGHT_TREE.seed);
 
-export const lightTreePosts = (): readonly Post[] => postsOf(lightTreePlan).map(([x, z, girth]) => [x + LIGHT_TREE.at[0], z + LIGHT_TREE.at[1], girth]);
+export interface LightTreePost extends UprightBody {
+  readonly y: number;
+}
+
+export const lightTreePosts = (): readonly LightTreePost[] => postsOf(lightTreePlan, (x, z) => farFloor(x + LIGHT_TREE.at[0], z + LIGHT_TREE.at[1]) - LIGHT_TREE.foot).map(([aside, along, girth]) => {
+  const [x, z] = [aside + LIGHT_TREE.at[0], along + LIGHT_TREE.at[1]];
+  return { x, y: Math.min(LIGHT_TREE.foot, farFloor(x, z)), z, girth };
+});
 
 export interface Lotus {
   readonly at: Spot;
@@ -58,7 +67,7 @@ export function lotuses(): readonly Lotus[] {
   return grown;
 }
 
-export const lightTreeWood = (): readonly UprightBody[] => lightTreePosts().map(([x, z, girth]) => ({ x, z, girth }));
+export const lightTreeWood = (): readonly UprightBody[] => lightTreePosts();
 
 export function crystalClusters(): readonly CrystalCluster[] {
   const { clusters, each, ring, tall, girth, leans, seed, sorts, tries, sidestep } = CRYSTALS;

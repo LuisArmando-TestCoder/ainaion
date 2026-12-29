@@ -8,7 +8,8 @@ import { coverLimbs, growLimbs } from '../src/engine/mesh/roots/tree-limbs.ts';
 import { growFoot, trunkOf } from '../src/engine/mesh/roots/tree-trunk.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { TREE_KINDS } from '../src/engine/world/forest.ts';
-import { type GiantKind, JUNGLE_TREES, planTree } from '../src/engine/world/roots/jungle-trees.ts';
+import { type GiantKind, JUNGLE_TREES, planTree, type TreePlan } from '../src/engine/world/roots/jungle-trees.ts';
+import { lightTreePlan } from '../src/engine/world/roots/light-tree.ts';
 
 const CORNERED: readonly Vec3[] = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [2, 1, 0]];
 const MOST = {
@@ -31,18 +32,22 @@ test('a straight line needs only its ends, and a bend keeps what it needs to sta
   assert.ok(kept.length < 40 && sharpestTurn(kept) < degrees(12));
 });
 
+const GIANTS: readonly (readonly [name: string, plan: TreePlan])[] = [
+  ...(Object.keys(JUNGLE_TREES) as readonly GiantKind[]).flatMap((kind) => Array.from({ length: JUNGLE_TREES[kind].forms }, (_, form) => [`${kind} ${form}`, planTree(kind, form)] as const)),
+  ['tree of light', lightTreePlan],
+];
+
 test('no limb, root, vine or strangler of a giant bends with a hard edge', () => {
-  for (const kind of Object.keys(JUNGLE_TREES) as readonly GiantKind[]) for (let form = 0; form < JUNGLE_TREES[kind].forms; form++) for (const detail of ['whole', 'spare'] as const) {
-    const plan = planTree(kind, form);
+  for (const [name, plan] of GIANTS) for (const detail of ['whole', 'spare'] as const) {
     const trunk = trunkOf(plan);
     const limbs = growLimbs(plan, trunk);
-    const grown = { foot: createBody(), limbs: createBody(), dress: createBody() };
-    growFoot(grown.foot, plan, detail);
-    coverLimbs(grown.limbs, limbs, detail);
-    dressTree(grown.dress, plan, trunk, limbs, detail);
+    const body = createBody();
+    const grow = { foot: () => growFoot(body, plan, detail), limbs: () => coverLimbs(body, limbs, detail, plan.recipe.skin), dress: () => dressTree(body, plan, trunk, limbs, detail) } as const;
     for (const part of ['foot', 'limbs', 'dress'] as const) {
-      const sharpest = Math.max(...grown[part].bends);
-      assert.ok(sharpest < MOST[detail][part], `${part} of ${kind} ${form} ${detail}: ${((sharpest * 180) / Math.PI).toFixed(0)} degrees`);
+      const before = body.bends.length;
+      grow[part]();
+      const sharpest = Math.max(...body.bends.slice(before));
+      assert.ok(sharpest < MOST[detail][part], `${part} of ${name} ${detail}: ${((sharpest * 180) / Math.PI).toFixed(0)} degrees`);
     }
   }
 });

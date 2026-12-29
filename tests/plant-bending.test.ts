@@ -62,7 +62,7 @@ test('nothing in the woods shrinks before the being or the lens', () => {
 });
 
 test('the bark of a giant stays where it grew: its grain is no offset, and no giant yields', () => {
-  assert.match(JUNGLE_WGSL, /let body = \(in\.at \+ select\(in\.out, vec3f\(0\.0\), isBark\)\) \* size;/);
+  assert.match(JUNGLE_WGSL, /let grown = in\.at \+ select\(in\.out, vec3f\(0\.0\), isBark\);/);
   const uses = JUNGLE_WGSL.split('\n').filter((line) => line.includes('in.out'));
   uses.forEach((line) => assert.match(line, /isBark/, line));
   JUNGLE_KINDS.filter(isGiant).forEach((kind) => assert.equal(JUNGLE[kind].yields, false, kind));

@@ -56,12 +56,10 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let matter = matterOf(in);
   let away = distance(in.place.xyz, roots.eye.xyz);
   let size = in.own.x * (1.0 - smoothstep(in.own.w * 0.82, in.own.w, away));
-  let turned = vec2f(cos(in.place.w), sin(in.place.w));
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
   let stands = standsAt(in, size);
   let upright = stands.upright;
   let spun = stands.spun;
-  let sunk = stands.sunk;
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
@@ -69,9 +67,9 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let bend = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, UPWARD) * select(0.0, 1.0, in.bouquet.w > 0.0);
   let supple = ${f(JUNGLE_LOOK.supple)} * max(size, 0.05);
   let gust = (stir + blown) * abs(in.bouquet.w) * loose * min(size, 1.0);
-  let local = in.place.xyz + bowAt(spun + gust, bend, UPWARD, supple) + vec3f(0.0, sunk, 0.0);
+  let local = in.place.xyz + bowAt(spun + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
-  let normal = turnedAt(vec3f(in.normal.x * turned.x - in.normal.z * turned.y, in.normal.y, in.normal.x * turned.y + in.normal.z * turned.x), bend, UPWARD, supple, max(upright.y, 0.0));
+  let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));
   return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark));
 }
 

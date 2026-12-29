@@ -14,6 +14,7 @@ import { isGiant } from '../world/roots/jungle-trees.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { plantReach, runReach } from './jungle-reach.ts';
+import { groundLaysGroup, groundLaysLayout } from './ground-lays.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
@@ -24,7 +25,7 @@ export const JUNGLE_CAST = { layers: [{ trees: 95, plants: 26, detail: 'spare' }
 
 export const JUNGLE_BUFFERS: GPUVertexBufferLayout[] = [
   { arrayStride: JUNGLE_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'snorm8x4' }, { shaderLocation: 3, offset: 28, format: 'unorm8x4' }] },
-  { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }, { shaderLocation: 8, offset: 64, format: 'float32x4' }, { shaderLocation: 9, offset: 80, format: 'float32x4' }, { shaderLocation: 10, offset: 96, format: 'float32x4' }] },
+  { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }] },
 ];
 
 interface Form {
@@ -52,7 +53,7 @@ export function createJunglePipelines(device: GPUDevice, layout: GPUBindGroupLay
   const module = shaderOf(device, { label: 'jungle', code: JUNGLE_WGSL });
   const drawing = (label: string, isTree: boolean) => renderPipeline(device, {
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, groundLaysLayout(device)] }),
     vertex: {
       module,
       entryPoint: 'plantVertex',
@@ -66,7 +67,7 @@ export function createJunglePipelines(device: GPUDevice, layout: GPUBindGroupLay
   return { trees: drawing('jungle trees', true), plants: drawing('jungle plants', false) };
 }
 
-export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines, space: RootSpace, { rows, runs }: Jungle, grownJungle: GrownJungle): JungleDrawer {
+export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines, space: RootSpace, { rows, runs, lays }: Jungle, grownJungle: GrownJungle): JungleDrawer {
   const filled = (bytes: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ label: 'jungle', size: bytes.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, bytes);
@@ -81,11 +82,13 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
   const forms = new Map([...grownJungle].map(([kind, grown]) => [kind, grown.map(formOf)]));
   const formFor = ({ kind, form }: JungleRun): Form => forms.get(kind)![form]!;
   const reaching = runs.map((run) => ({ run, reach: runReach(rows, run, formFor(run).ball) }));
+  const laid = groundLaysGroup(device, lays);
   const sown = filled(rows, GPUBufferUsage.VERTEX);
   return {
     cast: (pass, { trees, plants }, layer, eye) => {
       const within = JUNGLE_CAST.layers[layer]!;
       const casting = reaching.filter(({ run, reach }) => distanceBetween(run.centre, eye) - reach < within[isGiant(run.kind) ? 'trees' : 'plants']);
+      pass.setBindGroup(1, laid);
       pass.setVertexBuffer(1, sown);
       for (const isTree of [true, false]) {
         pass.setPipeline((isTree ? trees : plants).now);
@@ -106,6 +109,7 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
         .sort((a, b) => a.metres - b.metres);
       if (!wanted.length) return 0;
       let triangles = 0;
+      pass.setBindGroup(1, laid);
       pass.setVertexBuffer(1, sown);
       const put = (body: Body, first: number, count: number): void => {
         pass.setVertexBuffer(0, body.vertices);

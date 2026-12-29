@@ -4,7 +4,8 @@ import { type Candidate, clumpAt, sowBiomePatiently } from '../../world/placemen
 import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
 import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { GROUND_SAMPLES, groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, offSalt, windDwarfs } from '../../world/roots/jungle.ts';
+import { groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, offSalt, windDwarfs } from '../../world/roots/jungle.ts';
+import { joinedLays, layRound } from '../../world/roots/ground-lay.ts';
 import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
@@ -12,7 +13,7 @@ import { groundBelowPatiently } from './ground-below.ts';
 import type { RootSolid } from './root-mesh.ts';
 
 export const JUNGLE_SOWN = { square: 48, fits: 0.7, keepsFromStones: { plants: 1.3, trunks: 1.5 } } as const;
-export const JUNGLE_ROW_FLOATS = 28;
+export const JUNGLE_ROW_FLOATS = 16;
 export const TRUNK_FLOATS = 4;
 
 export interface JungleRun {
@@ -27,9 +28,10 @@ export interface Jungle {
   readonly rows: Float32Array<ArrayBuffer>;
   readonly runs: readonly JungleRun[];
   readonly trunks: Float32Array<ArrayBuffer>;
+  readonly lays: Float32Array<ArrayBuffer>;
 }
 
-export const LEVEL_GROUND: readonly number[] = new Array<number>(GROUND_SAMPLES.turns * GROUND_SAMPLES.rings.length).fill(0);
+export const LEVEL_GROUND: readonly number[] = [0, 0, 0, 0];
 
 export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Patient<Jungle> {
   const { corners, normals, triangles } = solid;
@@ -69,6 +71,12 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   const placed = yield* sowBiomePatiently(VOLUNA_BIOMES.jungle!, candidatesOf);
   const sown = new Map<string, number[][]>();
   const trunks: number[] = [];
+  const lays: Float32Array<ArrayBuffer>[] = [];
+  const liesOn = (spot: Spot, size: number): readonly number[] => {
+    const lay = layRound(spot, size, groundAt);
+    const uneven = lay.reduce((most, metres, at) => (at % 2 ? Math.max(most, Math.abs(metres)) : most), 0);
+    return [lays.push(lay) - 1, uneven * size, 0, 0];
+  };
   const posts = new Map<string, readonly Post[]>();
   const postsFor = (kind: GiantKind, form: number): readonly Post[] => {
     const key = `${kind},${form}`;
@@ -85,10 +93,10 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const clump = clumps && inClump ? clumpAt(clumps, x, z) : undefined;
     const bouquet = clump && inClump ? [clump.away[0], clump.away[1], inClump.leans * clump.outward * (0.7 + 0.6 * dice()), 1 + (inClump.swaysMore - 1) * clump.outward] : [0, 0, 0, 1];
     const turn = dice() * 2 * Math.PI;
-    const lies = isGiant(kind) ? groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt) : LEVEL_GROUND;
-    const row = [x, y, z, turn, size, dice(), dice(), seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...lies];
+    const own = [dice(), dice()] as const;
     const { trunk } = JUNGLE[kind];
     if (isBuiltOn(x, z, trunk === undefined ? JUNGLE_SOWN.keepsFromStones.plants * size : trunk * size + JUNGLE_SOWN.keepsFromStones.trunks)) continue;
+    const row = [x, y, z, turn, size, ...own, seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...(isGiant(kind) ? liesOn([x, y, z], size) : LEVEL_GROUND)];
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);
@@ -111,5 +119,5 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     rows.set(row, at);
     at += JUNGLE_ROW_FLOATS;
   }
-  return { rows, runs, trunks: Float32Array.from(trunks) };
+  return { rows, runs, trunks: Float32Array.from(trunks), lays: joinedLays(lays) };
 }

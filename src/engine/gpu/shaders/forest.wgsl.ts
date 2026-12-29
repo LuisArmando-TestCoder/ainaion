@@ -3,6 +3,8 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
+import { SLOPE_WGSL } from '../../world/rooted.ts';
+import { TREE_GROUND_WGSL } from '../../world/tree-ground.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
@@ -49,6 +51,7 @@ export const FOREST_LOOK = {
   veinDark: 0.2,
   leafShadeWide: 0.3,
   sunBounce: 0.16,
+  ownHues: 7.31,
   groundWarmth: [1, 0.86, 0.62],
 } as const;
 
@@ -62,6 +65,8 @@ export const STATE_FLOATS = 8;
 export const STATE_GROUP = 64;
 
 export const TREE_PLACEMENT_WGSL = `
+${SLOPE_WGSL}
+${TREE_GROUND_WGSL}
 struct TreeInstance {
   foot: vec4f,
   ahead: vec4f,
@@ -89,6 +94,11 @@ fn treeTurned(tree: TreeInstance, local: vec3f) -> vec3f {
 
 fn treeScaled(tree: TreeInstance, local: vec3f) -> vec3f {
   return treeTurned(tree, local * vec3f(tree.look.x, 1.0, tree.look.x)) * tree.foot.w;
+}
+
+fn treeStands(tree: TreeInstance, local: vec3f) -> vec3f {
+  let spot = local * vec3f(tree.look.x, 1.0, tree.look.x) * tree.foot.w;
+  return tree.foot.xyz + treeTurned(tree, spot + vec3f(0.0, liftOn(slopeIn(tree.look.w), spot), 0.0));
 }
 
 fn bandSize(matter: u32, own: f32, share: f32) -> f32 {
@@ -215,7 +225,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let matter = in.traits.x;
   let own = in.paint.a;
   let up = normalize(tree.foot.xyz);
-  let rest = tree.foot.xyz + treeScaled(tree, in.root);
+  let rest = treeStands(tree, in.root);
   let root = rest + swayOf(in.root, tree, state);
   let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
   let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
@@ -231,7 +241,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let leafLit = select(treeShadeWithin(rest + frame.sun.xyz * 0.35, ${f(FOREST_LOOK.leafShadeWide)}), 1.0, matter == WOOD);
   out.sunLight = sunLightAt(root, frame.sun.xyz, frame.sun.w) * open * leafLit * cloudShade(root) * mix(vec3f(1.0), frame.lightTint.rgb, TINT_REACH);
   let paint = in.paint.rgb * in.paint.rgb;
-  out.paint = vec4f(select(brokenInstance(paint, fract(own + tree.ahead.w), tree.look.w * 8.0), vec3f((in.paint.rg * 2.0 - 1.0) * in.paint.b, in.offset.w * BARK_SPAN), matter == WOOD), (in.root.y + in.offset.y * OFFSET_SPAN) * tree.foot.w);
+  out.paint = vec4f(select(brokenInstance(paint, fract(own + tree.ahead.w), fract(tree.ahead.w * ${f(FOREST_LOOK.ownHues)}) * 8.0), vec3f((in.paint.rg * 2.0 - 1.0) * in.paint.b, in.offset.w * BARK_SPAN), matter == WOOD), (in.root.y + in.offset.y * OFFSET_SPAN) * tree.foot.w);
   return out;
 }
 

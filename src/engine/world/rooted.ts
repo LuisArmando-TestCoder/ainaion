@@ -53,12 +53,15 @@ fn steepnessOf(ground: vec3f, up: vec3f) -> f32 {
 }
 `;
 
-export const TUFT_SPREAD_WGSL = `
+export const SLOPE_WGSL = `
 fn slopeIn(packed: f32) -> vec2f {
   let first = floor(packed / ${f(steps)});
   return (vec2f(first, packed - first * ${f(steps)}) / ${f(steps - 2)} * 2.0 - 1.0) * ${f(steepest)};
 }
+`;
 
+export const TUFT_SPREAD_WGSL = `
+${SLOPE_WGSL}
 fn bladeTurn(seed: f32, blade: f32) -> f32 {
   return fract(seed * ${f(TUFT_SPREAD.scatters)}) * ${f(2 * Math.PI)} + blade * ${f(TUFT_SPREAD.turns)};
 }

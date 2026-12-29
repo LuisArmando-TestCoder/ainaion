@@ -2,6 +2,7 @@
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
+import { packedSlope } from '../world/rooted.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 
@@ -66,7 +67,7 @@ export function createTreeLists(): TreeLists {
       data = larger;
     }
     const { foot, ahead } = tree;
-    data.set([foot[0], foot[1], foot[2], tree.size, ahead[0], ahead[1], ahead[2], tree.own, tree.wide, share, TREE_KINDS.indexOf(tree.kind), (tree.own * 7.31) % 1], count * INSTANCE_FLOATS);
+    data.set([foot[0], foot[1], foot[2], tree.size, ahead[0], ahead[1], ahead[2], tree.own, tree.wide, share, TREE_KINDS.indexOf(tree.kind), packedSlope(tree.lies)], count * INSTANCE_FLOATS);
     count += 1;
   };
   return {

@@ -57,6 +57,7 @@ import { createCrystalDrawer } from './crystal-drawer.ts';
 import { crystalWgsl } from './shaders/crystal.wgsl.ts';
 import { CRYSTALS_UNDER_ROOTS } from './shaders/crystal-places.wgsl.ts';
 import { createFarGardenDrawer } from './far-garden-drawer.ts';
+import { createLightTreeDrawer } from './light-tree-drawer.ts';
 import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
 import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
@@ -161,6 +162,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const stream = createStreamDrawer(device, ownLayout, repeating, space);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const crystals = createCrystalDrawer(device, { label: 'root crystals', code: crystalWgsl(CRYSTALS_UNDER_ROOTS), layout: ownLayout, worldOf: space.worldOf });
+  const lightTree = createLightTreeDrawer(device, ownLayout, space);
   const chord = createChordDrawer(device, ownLayout, space);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
@@ -245,10 +247,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       crystals.forget(scene);
     },
     drawCrystals: (encoder, scene, region) => crystals.drawLarge(encoder, scene, region, own),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, crystals: grownCrystals, sparks }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, built, jungle: sown, grown, windows, waters, garden, lightTree: tree, crystals: grownCrystals, sparks }) => {
       crystals.fill(grownCrystals);
       stream.fill(waters);
       farGarden.fill(garden, sparks);
+      lightTree.fill(tree);
       const signed = new Int8Array(vertices);
       const [kept, keptTriangles] = [filled(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE), filled(skin.triangles, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)];
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, clue: clueOnRoot(plan).at });
@@ -343,6 +346,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       drawPieces(shown.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes, hides);
       triangles += floating.draw(pass, eye, planes);
+      triangles += lightTree.draw(pass, eye, planes);
       triangles += farGarden.draw(pass, eye, planes);
       if (viewing) triangles += crystals.drawSmall(pass, { eye, viewProjection: viewing.viewProjection, sees: (middle, reach) => sphereTouches(planes, middle, reach), hides, isMirrored: film !== undefined });
       triangles += viewing ? boats.draw(pass, viewing) : 0;

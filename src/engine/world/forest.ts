@@ -11,6 +11,8 @@ import { biomeOnGround } from './ground-kind.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
+import type { Slope } from './rooted.ts';
+import { slopeRound } from './tree-ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 import type { EntersWay } from './walkways.ts';
@@ -84,6 +86,7 @@ export interface PlantedTree {
   readonly size: number;
   readonly wide: number;
   readonly own: number;
+  readonly lies: Slope;
 }
 
 export interface Plot {
@@ -152,17 +155,21 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
   const east = anyPerpendicular(up);
   const turn = roll(SALT.turn, 0) * FULL_TURN;
   const north = cross(up, east);
-  const tree: PlantedTree = {
+  const ahead = normalize([0, 1, 2].map((axis) => east[axis]! * Math.cos(turn) + north[axis]! * Math.sin(turn)) as unknown as Vec3);
+  const aside = cross(up, ahead);
+  const tree = {
     kind,
     variant: Math.floor(roll(SALT.shape, 1) * FOREST.variants),
     foot: scale(up, radius),
     up,
-    ahead: normalize([0, 1, 2].map((axis) => east[axis]! * Math.cos(turn) + north[axis]! * Math.sin(turn)) as unknown as Vec3),
+    ahead,
     size: FOREST.smallest + (FOREST.largest - FOREST.smallest) * roll(SALT.shape, 2),
     wide: 1 + FOREST.widens * (roll(SALT.shape, 3) * 2 - 1),
     own: roll(SALT.turn, 1),
   };
-  return entersWay(tree) ? undefined : tree;
+  const planted: PlantedTree = { ...tree, lies: [0, 0] };
+  if (entersWay(planted)) return undefined;
+  return { ...planted, lies: slopeRound((over, beside) => surfaceRadius(planet, normalize(add(tree.foot, add(scale(ahead, over), scale(aside, beside)))))) };
 }
 
 const collarOf = ({ kind, size }: PlantedTree): number => KINDS[kind].collar * size;

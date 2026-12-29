@@ -1,12 +1,11 @@
 /** @central How high the plateau really lies at a spot, read off the very triangles one walks on. The plain rule of the plateau knows nothing of river beds, lips and falls, so whoever must stand on the ground asks here. Arches overhead do not count, and over the open rift there is no ground for a long way. */
 import type { Patient } from '../../math/patience.ts';
 import { intoWall, plainAt } from '../../world/roots/gorge.ts';
+import type { GroundBelow } from '../../world/roots/ground-lay.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import type { RootSolid } from './root-mesh.ts';
 
 export const GROUND_BELOW = { cell: 6, deepest: 30, overhead: 8, trianglesAtOnce: 60000 } as const;
-
-export type GroundBelow = (x: number, y: number, z: number) => number;
 
 export function* groundBelowPatiently({ corners, triangles }: Pick<RootSolid, 'corners' | 'triangles'>): Patient<GroundBelow> {
   const { cell, deepest, overhead, trianglesAtOnce } = GROUND_BELOW;

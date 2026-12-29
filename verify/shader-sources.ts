@@ -28,6 +28,7 @@ import { chordWgsl } from '../src/engine/gpu/shaders/chord.wgsl.ts';
 import { crystalWgsl } from '../src/engine/gpu/shaders/crystal.wgsl.ts';
 import { CRYSTALS_IN_CAVES, CRYSTALS_UNDER_ROOTS } from '../src/engine/gpu/shaders/crystal-places.wgsl.ts';
 import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
+import { LIGHT_TREE_WGSL } from '../src/engine/gpu/shaders/light-tree.wgsl.ts';
 import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { CAVE_FLOWERS_WGSL, RIFT_FLOWERS_WGSL } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
@@ -199,6 +200,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'far garden': FAR_GARDEN_WGSL,
   'root crystals': crystalWgsl(CRYSTALS_UNDER_ROOTS),
   'cave crystals': crystalWgsl(CRYSTALS_IN_CAVES),
+  'tree of light': LIGHT_TREE_WGSL,
   'straight tunnel': chordWgsl(RIFT_FRAME),
   'far sparks': FAR_SPARKS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,
