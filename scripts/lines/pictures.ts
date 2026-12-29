@@ -4,8 +4,9 @@ import { fallingAs, figurePart, flownBy, giant, leaping, sliding, standingStill,
 import type { BodyName } from '../../src/engine/body/index.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
+import { FLYING_LENS_BODY } from '../../src/engine/world/flying-lens-row.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
-import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
+import { bounds, centred, type Form, joined, listed, moved, moving, placed, placing, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
@@ -319,6 +320,16 @@ const look = (): Form => {
   const iris = moving(joined(circle([0, 0, 0.3], 0.34, 24), circle([0, 0, 0.34], 0.15, 16), ...listed(12, (_, index) => strand([[0.17 * Math.cos((TURN * index) / 12), 0.17 * Math.sin((TURN * index) / 12), 0.34], [0.31 * Math.cos((TURN * index) / 12), 0.31 * Math.sin((TURN * index) / 12), 0.3]]))), (share) => ([x, y, z]) => [x + 0.2 * wave(share), y, z]);
   return joined(lid(1), lid(-1), iris);
 };
+const lensAloft = (): Form => {
+  const { glass, ring, light } = FLYING_LENS_BODY;
+  const bowl = (side: number, turn: number): Form => strand(listed(13, (along): Vec3 => {
+    const out = ring.radius * (2 * along - 1);
+    return [out * Math.cos(turn), out * Math.sin(turn), side * Math.max(0, Math.sqrt(glass.curve ** 2 - out * out) - glass.apart)];
+  }));
+  const held = joined(...[-1, 1].map((side) => circle([0, 0, side * ring.thick], ring.radius + ring.thick, 28)), ...[-1, 1].flatMap((side) => [0, 1, 2].map((third) => bowl(side, (Math.PI * third) / 3))));
+  const shining = moving(circle([0, 0, 0], light.radius, 32), (share) => placing({ turn: TURN * share }));
+  return placed(joined(held, shining), { size: 1 / light.radius });
+};
 const rise = (): Form => joined(placed(globe(0.72), { at: [0, -0.62, 0] }), moving(placed(standing(standingStill(260), 0.62), { at: [0, 0.35, 0] }), (share) => ([x, y, z]) => [x, y + 0.08 * wave(share), z]), ...[0, 6].map((phase) => streak((along) => [phase === 0 ? 0.3 : -0.3, 0.2 + 0.9 * along, 0], phase, 0.35, 3)), ...[0, 1].map((step) => strandMoving((share) => [[-0.13, 1.12 + step * 0.13, 0], [0, 1.22 + step * 0.13, 0], [0.13, 1.12 + step * 0.13, 0]].map(([x, y, z]): Vec3 => [x!, y! + 0.05 * wave(share), z!]))));
 
 const caveMouth = (): Form => {
@@ -469,6 +480,7 @@ export const PICTURES = {
     boat: () => picture(rowing(), { pitch: 0.7, seconds: 5 }),
     portal: () => picture(portal(), { pitch: 0.16, seconds: 4 }),
     glider: () => picture(unfolding(), { pitch: 1.1, seconds: 5, sways: true }),
+    lens: () => picture(lensAloft(), { ...sky, seconds: 5 }),
     look: () => picture(look(), { ...sky, seconds: 5 }),
     rise: () => picture(rise(), { ...alive, seconds: 4 }),
   },
