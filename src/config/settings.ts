@@ -578,7 +578,6 @@ import {
   JOINT_FLICKER,
   JOINT_TOP_QUICKENING,
   JOINT_TOP_SPEED,
-  LIMB,
   REACHING_ARM,
   SHOULDER_GIRDLE,
 } from '../engine/body/index.ts';
@@ -1725,7 +1724,6 @@ export const SETTINGS = {
     JOINT_FLICKER,
     JOINT_TOP_QUICKENING,
     JOINT_TOP_SPEED,
-    LIMB,
     REACHING_ARM,
     SHOULDER_GIRDLE,
   },
@@ -2653,7 +2651,6 @@ export const NOT_SETTINGS: readonly string[] = [
   'REPLACING',
   'RESTED',
   'RESTED_MOOD',
-  'REST_POSE',
   'REST_TOE_OUT',
   'RIFT_FRAME',
   'ROCK_NAMES',

@@ -42,22 +42,37 @@ function hangingArm(bind: BodyPose, side: Side): Partial<Record<Joint, Vec3>> {
   return { [`elbow${side}`]: elbow, [`wrist${side}`]: wrist, [`hand${side}`]: hand };
 }
 
-export const REST_POSE: BodyPose = { ...FIGURE_REST, ...hangingArm(FIGURE_REST, 'L'), ...hangingArm(FIGURE_REST, 'R') };
+function limbsOf(rest: BodyPose) {
+  const span = (a: Joint, b: Joint): number => length(sub(rest[b], rest[a]));
+  return {
+    thigh: span('hipR', 'kneeR'),
+    shin: span('kneeR', 'ankleR'),
+    foot: span('ankleR', 'toeR'),
+    ankleHeight: rest.ankleR[1],
+    footReach: Math.hypot(rest.toeR[0] - rest.ankleR[0], rest.toeR[2] - rest.ankleR[2]),
+    hipHalfWidth: rest.hipR[0],
+    upperArm: span('shoulderR', 'elbowR'),
+    forearm: span('elbowR', 'wristR'),
+    hand: span('wristR', 'handR'),
+    shoulderHalfWidth: rest.shoulderR[0],
+  } as const;
+}
 
-const span = (a: Joint, b: Joint): number => length(sub(REST_POSE[b], REST_POSE[a]));
+export type Limbs = ReturnType<typeof limbsOf>;
 
-export const LIMB = {
-  thigh: span('hipR', 'kneeR'),
-  shin: span('kneeR', 'ankleR'),
-  foot: span('ankleR', 'toeR'),
-  ankleHeight: REST_POSE.ankleR[1],
-  footReach: Math.hypot(REST_POSE.toeR[0] - REST_POSE.ankleR[0], REST_POSE.toeR[2] - REST_POSE.ankleR[2]),
-  hipHalfWidth: REST_POSE.hipR[0],
-  upperArm: span('shoulderR', 'elbowR'),
-  forearm: span('elbowR', 'wristR'),
-  hand: span('wristR', 'handR'),
-  shoulderHalfWidth: REST_POSE.shoulderR[0],
-} as const;
+export interface Build {
+  readonly rest: BodyPose;
+  readonly limb: Limbs;
+}
+
+export function buildOf(bind: BodyPose): Build {
+  const rest: BodyPose = { ...bind, ...hangingArm(bind, 'L'), ...hangingArm(bind, 'R') };
+  return { rest, limb: limbsOf(rest) };
+}
+
+export const FIGURE = buildOf(FIGURE_REST);
+export const REST_POSE = FIGURE.rest;
+export const LIMB = FIGURE.limb;
 
 export const BONES: readonly (readonly [Joint, Joint])[] = [
   ...JOINTS.flatMap((joint) => (PARENT[joint] ? [[PARENT[joint], joint] as const] : [])),

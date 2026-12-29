@@ -1,6 +1,7 @@
 /** @central Whether anything stands near enough for the body to answer it. Hands, trunk and the line he walks on all feel for walls with many questions to the ground, and in open land every one of them would be asked for nothing. So one watch goes round him first, a few points of its ring in each step and two more as far ahead as he is about to come, and only where it meets something do the others begin. What it met it remembers for a while, longer than one round takes, so nothing goes on and off. */
 import { standingFrame } from '../anim/dodging.ts';
-import { LIMB, SIDES, sideSign } from '../body/anatomy.ts';
+import { type Build, FIGURE, SIDES, sideSign } from '../body/anatomy.ts';
+import type { Loosened } from '../math/loosened.ts';
 import type { Restore } from '../math/restore.ts';
 import { add, scale, type Vec3 } from '../math/vec3.ts';
 import { solidIn } from './surface.ts';
@@ -14,32 +15,35 @@ export const NEARNESS = {
   remembers: 0.5,
 } as const;
 
+export type NearnessMeasures = Loosened<typeof NEARNESS>;
+
 export interface Nearness {
   readonly isNear: (walker: WalkerState, ground: Ground, seconds: number) => boolean;
   readonly keep: () => Restore;
 }
 
-const RING = NEARNESS.ring.radii.flatMap((radius) => Array.from({ length: NEARNESS.ring.directions }, (_, index) => {
-  const angle = (2 * Math.PI * index) / NEARNESS.ring.directions;
+const ringOf = ({ ring: { radii, directions } }: NearnessMeasures): readonly { readonly ahead: number; readonly aside: number }[] => radii.flatMap((radius) => Array.from({ length: directions }, (_, index) => {
+  const angle = (2 * Math.PI * index) / directions;
   return { ahead: radius * Math.cos(angle), aside: radius * Math.sin(angle) };
 }));
 
-export function createNearness(): Nearness {
+export function createNearness(measures: NearnessMeasures = NEARNESS, { limb: { shoulderHalfWidth } }: Build = FIGURE): Nearness {
+  const { height, perStep, ahead, remembers } = measures;
+  const ring = ringOf(measures);
   let next = 0;
   let since = Infinity;
   return {
     isNear: (walker, ground, seconds) => {
-      const { height, perStep, ahead, remembers } = NEARNESS;
       const { up, right, forward } = standingFrame(walker.position, walker.forward);
       const isSolid = solidIn(ground);
       const at = (forwards: number, aside: number): Vec3 => add(walker.position, add(scale(up, height), add(scale(forward, forwards), scale(right, aside))));
       const isMet = (offset: number): boolean => {
-        const { ahead: forwards, aside } = RING[(next + offset) % RING.length]!;
+        const { ahead: forwards, aside } = ring[(next + offset) % ring.length]!;
         return isSolid(at(forwards, aside));
       };
       const reach = ahead.least + ahead.perSpeed * Math.max(0, walker.speed);
-      const hasMet = SIDES.some((side) => isSolid(at(reach, sideSign(side) * LIMB.shoulderHalfWidth))) || Array.from({ length: perStep }, (_, offset) => offset).some(isMet);
-      next = (next + perStep) % RING.length;
+      const hasMet = SIDES.some((side) => isSolid(at(reach, sideSign(side) * shoulderHalfWidth))) || Array.from({ length: perStep }, (_, offset) => offset).some(isMet);
+      next = (next + perStep) % ring.length;
       since = hasMet ? 0 : since + seconds;
       return since < remembers;
     },

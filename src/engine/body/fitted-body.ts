@@ -1,6 +1,6 @@
 /** @central Lays the movement of the being onto the body it wears. The world, its physics and every motion know one skeleton, the one of figure-rig.ts. Another body turns each of its bones exactly as that skeleton does, with its own lengths, and then keeps what the skeleton touches: its soles stand where the skeleton's soles stand, a hand that holds something holds it at the same place, and where a limb would be too short the whole body comes nearer. Whatever is taught to the skeleton is therefore taught to every body. */
-import { add, distanceBetween, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { SIDES, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
+import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { buildOf, LIMB, SIDES, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { BODIES, type Physique } from './bodies.ts';
 import { frameOf, toLocal, toWorld, type FrameName } from './frames.ts';
 import { turnedBy } from './hands.ts';
@@ -49,9 +49,8 @@ export function createFitting({ rest }: Pick<Physique, 'rest'>): Fitting {
   const skeleton = BODIES.male.rest;
   if (rest === skeleton) return (pose) => pose;
   const between = (from: Joint, to: Joint): Vec3 => sub(rest[to], rest[from]);
-  const [thigh, shin] = [distanceBetween(rest.hipR, rest.kneeR), distanceBetween(rest.kneeR, rest.ankleR)];
-  const [upperArm, forearm] = [distanceBetween(rest.shoulderR, rest.elbowR), distanceBetween(rest.elbowR, rest.wristR)];
-  const palmsNearer = FITTING.palmAt * (distanceBetween(skeleton.wristR, skeleton.handR) - distanceBetween(rest.wristR, rest.handR));
+  const { thigh, shin, upperArm, forearm, hand } = buildOf(rest).limb;
+  const palmsNearer = FITTING.palmAt * (LIMB.hand - hand);
   const closer = FITTING.standsCloser * (skeleton.ankleR[0] - rest.ankleR[0]);
   const lower = 1 - rest.hipR[1] / skeleton.hipR[1];
 

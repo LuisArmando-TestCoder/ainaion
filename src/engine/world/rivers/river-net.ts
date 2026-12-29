@@ -1,6 +1,7 @@
 /** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another.
 
 This is the one simulator of running water, above ground and below it. `gatheredIn` then adds up the water: a river carries what its own spring gives, what seeps in along the way and all of every river that has joined it, and it is as wide and as deep as that takes. A river does not start as a river: it wells up as a rill that one can step over and gathers over `wells.over` metres. Its caller directs it and never places a river: a `manner` says how such rivers behave, `springs` where water comes out when it is not the highest ground, `restsAt` which water lies still and takes the river in, and `harder` where the water would rather not go. */
+import type { Loosened } from '../../math/loosened.ts';
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
@@ -35,8 +36,6 @@ export const RIVERS = {
   salt: 530,
   stride: 64,
 } as const;
-
-type Loosened<Knob> = Knob extends number ? number : Knob extends readonly [infer First, infer Second] ? readonly [Loosened<First>, Loosened<Second>] : { readonly [Name in keyof Knob]: Loosened<Knob[Name]> };
 
 export type RiverManner = Loosened<typeof RIVERS> & { readonly troop?: Troop };
 
