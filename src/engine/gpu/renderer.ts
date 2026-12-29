@@ -290,7 +290,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure));
   yield;
-  const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant));
+  const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air));
   const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
   yield;
   const brea = part('brea', () => createBreaPass(device, world, planet));

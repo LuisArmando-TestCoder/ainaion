@@ -6,6 +6,7 @@ import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { GIANT_BONES, GIANT_COUNT, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
+import type { HallAir } from './hall-air.ts';
 import type { GiantShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
@@ -22,7 +23,7 @@ const FLAT_RELIEF = [128, 128, 255, 255];
 const WHITE = [225, 225, 222, 255];
 const SHEET_SIZES = 7;
 
-export function createGiantPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, asset: GiantAsset): GiantPass {
+export function createGiantPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, asset: GiantAsset, air: HallAir): GiantPass {
   const label = 'giant';
   if (asset.bones.length !== GIANT_BONES) throw new Error(`the giant has ${asset.bones.length} bones, its shader expects ${GIANT_BONES}`);
   const filled = (data: Uint8Array | Uint32Array, usage: GPUBufferUsageFlags): GPUBuffer => {
@@ -51,7 +52,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   const module = shaderOf(device, { label, code: giantWgsl(plan, GIANT.height) });
   const pipeline = renderPipeline(device, {
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout, air.layout] }),
     vertex: {
       module,
       entryPoint: 'giantVertex',
@@ -98,6 +99,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
+      pass.setBindGroup(2, air.group);
       pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint32');
       here.forEach(({ count, first, draw }) => pass.drawIndexed(count, 1, first, 0, draw));

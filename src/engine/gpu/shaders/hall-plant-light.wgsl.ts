@@ -25,7 +25,7 @@ fn sunInRoom() -> vec3f {
   return vec3f(dot(frame.sun.xyz, hallPlace.front.xyz), dot(frame.sun.xyz, hallPlace.up.xyz), dot(frame.sun.xyz, hallPlace.side.xyz));
 }
 
-fn shaftOnPlant(p: vec3f, world: vec3f) -> vec3f {
+fn shaftInRoom(p: vec3f, world: vec3f) -> vec3f {
   let light = shaftAt(p);
   if (max(light.r, max(light.g, light.b)) <= 0.001) {
     return vec3f(0.0);

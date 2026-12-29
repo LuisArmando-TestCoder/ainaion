@@ -122,7 +122,7 @@ export const TEMPLE_FLOORS: Soil = {
 fn sunOnBlade(root: vec3f, world: vec3f, standing: f32) -> vec3f {
   let p = hallPointOf(world);
   if (isIndoors(p)) {
-    return shaftOnPlant(p, world);
+    return shaftInRoom(p, world);
   }
   return sunLightAt(root, frame.sun.xyz, frame.sun.w) * standing * passingShade(world, frame.sun.xyz);
 }

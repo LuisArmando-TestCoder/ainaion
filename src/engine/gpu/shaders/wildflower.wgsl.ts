@@ -249,7 +249,7 @@ fn rayOnFlower(top: vec3f, up: vec3f, standing: f32) -> f32 {
 fn sunOnFlower(world: vec3f, standing: f32) -> vec3f {
   let p = hallPointOf(world);
   if (isIndoors(p)) {
-    return shaftOnPlant(p, world);
+    return shaftInRoom(p, world);
   }
   return sunLightAt(world, frame.sun.xyz, frame.sun.w) * standing;
 }

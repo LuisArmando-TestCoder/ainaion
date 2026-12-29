@@ -1,8 +1,8 @@
-/** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. The farthest levels carry no pictures and are coloured from one shade per vertex. */
+/** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { BODY_LIGHT_WGSL } from './body-light.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BONE_BLEND_WGSL, DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
-import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const GIANT_BONES = 216;
@@ -34,7 +34,7 @@ export function giantWgsl(plan: PlanetPlan, tallest: number): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
-${LIT_SURFACE_WGSL}
+${BODY_LIGHT_WGSL}
 ${DUAL_QUATERNION_WGSL}
 ${BONE_BLEND_WGSL}
 
@@ -130,7 +130,7 @@ fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let isGreat = draw.height > ${f(tallest / 2)};
   largeShadowStartsAt = select(0.0, ${f(GIANT_LOOK.ownShadowFrom)} * draw.height, isGreat);
   smallShadowStartsAt = select(${f(GIANT_LOOK.littleShadowFrom)} * draw.height, 0.0, isGreat);
-  return vec4f(litSurface(in.world, n, skin, 1.0), 1.0);
+  return vec4f(litWhereItStands(in.world, n, skin, owner), 1.0);
 }
 `;
 }

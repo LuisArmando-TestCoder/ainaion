@@ -1,4 +1,4 @@
-/** @central What anything that floats in the great hall needs to know of its sunlight: where the hall stands, how much daylight there is, and the map of the shafts. A world without a temple gets an empty hall, in which there is no light. */
+/** @central What anything that floats, grows or walks in the great hall needs to know of its sunlight: where the hall stands, how much daylight there is, and the map of the shafts. A world without a temple gets an empty hall, in which there is no light. */
 import type { Shrine } from '../world/shrine.ts';
 import { HALL_DAY_BYTES, SHAFT_MAP_FORMAT } from './shaders/temple-light.wgsl.ts';
 
