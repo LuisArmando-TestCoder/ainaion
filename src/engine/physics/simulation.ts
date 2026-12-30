@@ -35,6 +35,7 @@ import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from '
 import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { type Berth, type Boating, NO_ROWING, type Blade } from './boating.ts';
+import { createRigidBodies } from './rigid-bodies.ts';
 import type { Timbers } from './timbers.ts';
 import type { Caverns } from './caverns.ts';
 import { createBalancing, type Balancing } from './balancing.ts';
@@ -301,7 +302,12 @@ const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } a
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, sprawling: Sprawling = createSprawling()): Simulation {
-  [boating, timbers].forEach((source) => source && sprawling.meet(source.heavies));
+  const rigid = createRigidBodies();
+  [boating, timbers].forEach((source) => {
+    if (!source) return;
+    source.enter(rigid);
+    sprawling.meet(source.heavies);
+  });
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(land) ?? land;
@@ -783,8 +789,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding || isFalling) book.hang(moved.pose);
       if (isOnFoot && comingAlongside === null) boating?.nudge(walker);
-      const clatter = boating?.drift(elapsed, seconds, wind.at) ?? [];
-      const knocks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
+      boating?.drift(elapsed, seconds, wind.at);
+      const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
+      const solids = rigid.step(bare, seconds);
+      const clatter = boating?.follow(solids, seconds) ?? [];
+      const knocks = [...cracks, ...(timbers?.follow(solids) ?? [])];
       [shownBefore, shown] = [shown, moved.pose];
       hands = moved.hands;
       if (!isOnFoot) [steadyBefore, steady, untouched] = [shownBefore, shown, moved];

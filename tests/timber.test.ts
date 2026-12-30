@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GRAVITY } from '../src/engine/gravity/pull.ts';
 import { freeGroundOn, landRadius, sitesOn, surveyPatiently } from '../src/app/survey.ts';
 import { STAIRS_VIEW, stairsViews } from '../src/app/stairs-view.ts';
 import { routeThrough } from '../src/engine/life/index.ts';
 import { add, cross, distanceBetween, dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
-import { createSimulation, createTimbers, type Ground, planetGround, stepBoard, type Timbers, TIMBER_PLAY } from '../src/engine/physics/index.ts';
+import { boardPlan, createRigidBodies, createSimulation, createTimbers, type Ground, planetGround, type Timbers, TIMBER_PLAY } from '../src/engine/physics/index.ts';
 import { lineOfSteps } from '../src/engine/physics/step-ride.ts';
 import { LIMB, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { GAIT } from '../src/engine/anim/gait.ts';
 import { rotateByQuaternion } from '../src/engine/math/dual-quaternion.ts';
-import { undone } from '../src/engine/math/quaternion.ts';
+import { undone, unitTurn } from '../src/engine/math/quaternion.ts';
 import { buildPlanet, buildTimber, type Deck, type Piece, rockModels, PLANET, rocksFrom, TERRAIN, TIMBER_PLAN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
@@ -215,15 +214,12 @@ test('a board that lies on the ground can be kicked away', () => {
 
 test('a falling board comes to rest on the ground, not in it', () => {
   const floor = 100;
-  let motion = { at: [0, 104, 0] as Vec3, turn: [0.3, 0.1, 0.2, 0.92] as const, velocity: [1, 0, 0] as Vec3, spin: [2, 1, -1] as Vec3, stillFor: 0, awakeFor: 0 };
-  let isStill = false;
-  for (let tick = 0; tick < 900 && !isStill; tick++) {
-    const next = stepBoard(motion, [0.75, 0.025, 0.14], () => floor, GRAVITY, TICK);
-    motion = { ...next.motion, turn: next.motion.turn as typeof motion.turn };
-    isStill = next.isStill;
-  }
-  assert.ok(isStill);
-  assert.ok(length(motion.at) > floor && length(motion.at) < floor + 0.2);
+  const rigid = createRigidBodies();
+  const id = rigid.add(boardPlan({ at: [0, 104, 0], turn: unitTurn([0.3, 0.1, 0.2, 0.92]), velocity: [1, 0, 0], spin: [2, 1, -1] }, [0.75, 0.025, 0.14], () => floor));
+  for (let tick = 0; tick < 900 && !rigid.isAsleep(id); tick++) rigid.step({ under: () => ({ radius: floor }) }, TICK);
+  const height = length(rigid.motion(id).at) - floor;
+  assert.ok(rigid.isAsleep(id));
+  assert.ok(height > 0 && height < 0.2);
 });
 
 test('each stair can be seen from open ground at its foot', () => {

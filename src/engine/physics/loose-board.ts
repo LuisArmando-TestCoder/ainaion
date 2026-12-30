@@ -1,4 +1,4 @@
-/** @central One loose board: what it is to the rigid bodies, and how a foot that comes along shoves it. LOOSE_BOARD says how heavy it is, how the air and the ground slow it, and after how long it is laid down even if it never quite lies still. How it falls, turns and strikes is the business of physics/rigid. */
+/** @central One loose board: what it is to the rigid bodies, and how a foot that comes along shoves it. LOOSE_BOARD says how heavy it is, how the air and the ground slow it, and after how long it is laid down even if it never quite lies still. A foot takes a board by its length and never rolls it about its own grain, which would whirl it. How it falls, turns and strikes is the business of physics/rigid. */
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { undone } from '../math/quaternion.ts';
 import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -46,5 +46,6 @@ export function shoveOn({ at, turn }: RigidPose, half: Vec3, { from, velocity, r
   const flat = tangentPart(velocity, up);
   const pace = length(flat);
   if (pace < BOARD_SHOVE.slowest) return null;
-  return { at: add(at, rotateByQuaternion(turn, nearest)), toward: normalize(add(scale(flat, 1 / pace), scale(up, BOARD_SHOVE.lifts))), speed: pace * BOARD_SHOVE.keeps };
+  const onItsLength = nearest.map((value, axis) => (half[axis] === Math.max(...half) ? value : 0)) as unknown as Vec3;
+  return { at: add(at, rotateByQuaternion(turn, onItsLength)), toward: normalize(add(scale(flat, 1 / pace), scale(up, BOARD_SHOVE.lifts))), speed: pace * BOARD_SHOVE.keeps };
 }

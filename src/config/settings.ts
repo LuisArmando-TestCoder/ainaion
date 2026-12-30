@@ -1330,10 +1330,7 @@ import { ENTRANCE } from '../app/entrance.ts';
 import { STAIRS_VIEW } from '../app/stairs-view.ts';
 import { TIMBER_SEEN } from '../engine/gpu/timber-pass.ts';
 import { TIMBER_LOOK } from '../engine/gpu/shaders/timber.wgsl.ts';
-import {
-  BOARD_FALL,
-  SHOVE,
-} from '../engine/physics/falling-board.ts';
+import { BUOYANCY } from '../engine/physics/buoyancy.ts';
 import {
   BRIDGE_SWAY,
   TIMBER_PLAY,
@@ -2159,6 +2156,7 @@ export const SETTINGS = {
   rigidBodies: {
     BOARD_SHOVE,
     BOXES,
+    BUOYANCY,
     FEELERS,
     LOOSE_BOARD,
     MATTERS,
@@ -2169,11 +2167,9 @@ export const SETTINGS = {
     SOLIDS_MEET,
   },
   timber: {
-    BOARD_FALL,
     BRIDGE_SWAY,
     CANYON_ROUTE,
     MATTER_OF,
-    SHOVE,
     STAIRS_VIEW,
     TIMBER,
     TIMBER_FLOORS,

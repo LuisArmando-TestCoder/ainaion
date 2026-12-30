@@ -1,4 +1,4 @@
-/** @central What holds two bodies together. Every joint holds one point of both in the same place, and the rest is how freely they turn there: `swing` is how far the axis of one may lean away from the axis of the other, `twist` how far one may turn about it. A hinge swings by nothing, a shoulder does both within its limits, and what is fixed does neither. A joint may also `rub`, be `driven` toward a wanted turn as a muscle does it, and break when it is pulled harder than it bears. */
+/** @central What holds two bodies together. Every joint holds one point of both in the same place, and the rest is how freely they turn there: `swing` is how far the axis of one may lean away from the axis of the other, `twist` how far one may turn about it. A hinge swings by nothing, a shoulder does both within its limits, and what is fixed does neither. A joint may also `rub`, be `driven` toward a wanted turn as a muscle does it, and break when it is pulled harder than it bears. The axis of the other body may lie elsewhere than along the first when they are joined (`otherAxis`), and two joined bodies pass through each other unless the joint says they `touch`. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { joined, turnBetween, undone, unitTurn } from '../../math/quaternion.ts';
 import { add, scale, sub, type Vec3 } from '../../math/vec3.ts';
@@ -17,11 +17,13 @@ export interface JointPlan {
   readonly other: BodyId;
   readonly at: Vec3;
   readonly axis: Vec3;
+  readonly otherAxis?: Vec3;
   readonly swing: number;
   readonly twist: readonly [least: number, most: number];
   readonly rubs?: number;
   readonly drive?: Drive;
   readonly bears?: number;
+  readonly touch?: boolean;
 }
 
 type Held = Pick<JointPlan, 'one' | 'other' | 'at'>;
@@ -61,11 +63,10 @@ const AXES: readonly Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const rows = (count: number): readonly Row[] => Array.from({ length: count }, newRow);
 
 export function createJoint(plan: JointPlan, one: Body, other: Body): Joint {
-  const { at, axis, swing, twist: [least, most], rubs = 0, drive } = plan;
-  const frame = turnBetween([1, 0, 0], axis);
-  const end = (body: Body): JointEnd => ({ body, at: rotateByQuaternion(undone(body.turn), sub(at, body.at)), turn: joined(undone(body.turn), frame) });
+  const { at, axis, otherAxis = axis, swing, twist: [least, most], rubs = 0, drive } = plan;
+  const end = (body: Body, along: Vec3): JointEnd => ({ body, at: rotateByQuaternion(undone(body.turn), sub(at, body.at)), turn: joined(undone(body.turn), turnBetween([1, 0, 0], along)) });
   const [holds, swings, twists, rubbing] = [rows(3), rows(swing === 0 ? 2 : swing < Math.PI ? 1 : 0), rows(least === most ? 1 : least > -Infinity || most < Infinity ? 2 : 0), rows(rubs > 0 ? 3 : 0)];
-  return { plan, one: end(one), other: end(other), holds, swings, twists, drives: rows(3), rubs: rubbing, bounds: [...rubbing, ...twists, ...swings, ...holds], drive };
+  return { plan, one: end(one, axis), other: end(other, otherAxis), holds, swings, twists, drives: rows(3), rubs: rubbing, bounds: [...rubbing, ...twists, ...swings, ...holds], drive };
 }
 
 export const allRows = ({ drives, bounds }: Joint): readonly Row[] => [...drives, ...bounds];

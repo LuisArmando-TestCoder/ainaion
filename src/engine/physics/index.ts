@@ -61,7 +61,7 @@ export * from './simulation.ts';
 export * from './temple-ground.ts';
 export * from './ship-company.ts';
 export * from './spaceflight.ts';
-export * from './falling-board.ts';
+export * from './buoyancy.ts';
 export * from './tumbling-boat.ts';
 export * from './loose-board.ts';
 export * from './rigid/index.ts';

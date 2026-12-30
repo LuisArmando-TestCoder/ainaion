@@ -1,7 +1,7 @@
 /** @central How a rigid body feels the land of this world. A `Ground` answers with one height for each direction, or, where storeys of stone lie over one another, says what is solid; both become a `Land` of the core here, once, for everything that falls. Ground far above the point that asks is a wall and pushes sideways, as for a walker; an edge too steep to be a slope counts as level, so nothing is thrown off the rim of a floor. Every point asks for the place it is about to reach, and asks from the height it is at, so even what falls fast finds the floor before it is through. */
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { FloorAt } from './entering.ts';
-import type { Land, Met } from './rigid/index.ts';
+import { type Land, type Met, NO_LAND } from './rigid/index.ts';
 import { createFeel, type Solid } from './surface.ts';
 
 export const RIGID_LAND = { wallFrom: 0.4, probe: 0.12, steepest: 2.5, halvings: 6, insideWall: 0.05, looksRound: 0.12 } as const;
@@ -75,5 +75,18 @@ export function landOfSolid(isSolid: Solid): Land {
       const gap = dot(sub(point, surface.at), surface.normal);
       return gap + dot(moves, surface.normal) < within ? { gap, normal: surface.normal } : null;
     },
+  };
+}
+
+export interface ShiftingLand {
+  readonly land: Land;
+  readonly follow: (land: Land) => void;
+}
+
+export function createShiftingLand(): ShiftingLand {
+  let now = NO_LAND;
+  return {
+    land: { isFar: (...asked) => now.isFar(...asked), meets: (...asked) => now.meets(...asked) },
+    follow: (land) => (now = land),
   };
 }

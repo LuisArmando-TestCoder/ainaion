@@ -1,8 +1,8 @@
-/** @central The rigid bodies of this game: one world of them, on the ground and under the pull of wherever they are. Whoever has something solid that falls, swings or is struck adds it here and simulates nothing of its own. RIGID_LAYERS says who meets whom, MATTERS how each stuff rubs and bounces, and RIGID_KINDS what everything solid in the game is: `dynamic` has weight, `kinematic` is led and pushes, `static` never moves, `land` is the ground itself, which is asked and is no body, and `jointed` is dynamic and hangs on another. `waits` names the file that still moves such a thing in a way of its own, and `turn` when it comes over: the lowest turn is next, and equal turns can go side by side. */
+/** @central The rigid bodies of this game: one world of them, on the ground and under the pull of wherever they are. Whoever has something solid that falls, swings or is struck is `Embodied`: it enters the one world the simulation made, adds its bodies there and simulates nothing of its own. It says before the step what pushes them and reads after the step where they went. RIGID_LAYERS says who meets whom, MATTERS how each stuff rubs and bounces, and RIGID_KINDS what everything solid in the game is: `dynamic` has weight, `kinematic` is led and pushes, `static` never moves, `land` is the ground itself, which is asked and is no body, and `jointed` is dynamic and hangs on another. `waits` names the file that still moves such a thing in a way of its own, and `turn` when it comes over: the lowest turn is next, and equal turns can go side by side. */
 import { normalize, scale } from '../math/vec3.ts';
 import type { Restore } from '../math/restore.ts';
 import { createRigidWorld, type Land, type Matter, type Motion, type RigidStep, type RigidWorld } from './rigid/index.ts';
-import { landOfFloor, landOfSolid } from './rigid-land.ts';
+import { createShiftingLand, landOfFloor, landOfSolid } from './rigid-land.ts';
 import { solidIn } from './surface.ts';
 import { gravityOf, type Ground } from './walker.ts';
 
@@ -37,9 +37,9 @@ export interface RigidKind {
 
 export const RIGID_KINDS = {
   looseBoard: { is: 'dynamic', layer: 'debris', matter: 'board' },
-  emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull', waits: 'rowboat.ts', turn: 2 },
+  emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
   rowedBoat: { is: 'dynamic', layer: 'craft', matter: 'hull', waits: 'rowboat.ts', turn: 5 },
-  oar: { is: 'jointed', layer: 'part', matter: 'oar', waits: 'oar.ts', turn: 2 },
+  oar: { is: 'jointed', layer: 'part', matter: 'oar' },
   limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh', waits: 'ragdoll.ts', turn: 3 },
   walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh', waits: 'walker.ts', turn: 3 },
   divingBody: { is: 'dynamic', layer: 'being', matter: 'flesh', waits: 'free-fall.ts', turn: 6 },
@@ -56,6 +56,10 @@ export const RIGID_KINDS = {
   standingTree: { is: 'land' },
 } as const satisfies Readonly<Record<string, RigidKind>>;
 
+export interface Embodied {
+  readonly enter: (rigid: RigidBodies) => void;
+}
+
 export interface RigidBodies extends Omit<RigidWorld<RigidLayer>, 'step'> {
   readonly step: (ground: Ground, seconds: number) => RigidStep;
   readonly keep: () => Restore;
@@ -66,16 +70,18 @@ const NOWHERE_YET: Ground = { under: () => ({ radius: -Infinity }) };
 export const landOf = (ground: Ground): Land => (ground.isSolid ? landOfSolid(solidIn(ground)) : landOfFloor((at) => ground.under(normalize(at)).radius));
 
 export function createRigidBodies(): RigidBodies {
-  let [ground, land] = [NOWHERE_YET, landOf(NOWHERE_YET)];
+  const { land, follow } = createShiftingLand();
+  let ground = NOWHERE_YET;
   const world = createRigidWorld<RigidLayer>({
     pullAt: (at) => scale(normalize(at), -gravityOf(ground, at)),
-    land: { isFar: (...asked) => land.isFar(...asked), meets: (...asked) => land.meets(...asked) },
+    land,
     meets: (one, other) => RIGID_LAYERS[one].includes(other),
   });
   return {
     ...world,
     step: (here, seconds) => {
-      if (here !== ground) [ground, land] = [here, landOf(here)];
+      if (here !== ground) follow(landOf(here));
+      ground = here;
       return world.step(seconds);
     },
   };

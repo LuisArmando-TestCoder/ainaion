@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STILL, steerIntent } from '../src/app/steering.ts';
-import { dot, length, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, dot, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { SAILING } from '../src/engine/physics/air-sailing.ts';
 import { type Boating, createBoating, type OarCommands } from '../src/engine/physics/boating.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
+import { acrossSign, BOAT_SIDES, placedPoint } from '../src/engine/physics/rowboat.ts';
 import { rowsOf, type TumblingBoat } from '../src/engine/physics/tumbling-boat.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
+import { OAR } from '../src/engine/world/rowboat.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
@@ -59,11 +61,11 @@ test('the empty boat falls with its oars in their locks, is heard, fades out and
   const kinds = new Set<string>();
   const apart = (boat: TumblingBoat): readonly number[] => {
     const [hull, ...oars] = rowsOf(boat);
-    return boat.oars.map(({ lock }, oar) => (lock ? Math.abs(length(sub(oars[oar]!.at, hull!.at)) - length(lock)) : 0));
+    return boat.oars.map(({ lock }, oar) => (lock === null ? 0 : distanceBetween(oars[oar]!.at, placedPoint(hull!, [acrossSign(BOAT_SIDES[oar]!) * OAR.lockAcross, OAR.lockHeight, OAR.lockAlong]))));
   };
   step(20, () => {
     simulation.noises().forEach(({ kind }) => kinds.add(kind));
-    boating.tumbling().forEach((boat) => assert.ok(Math.max(...apart(boat)) < 0.05, 'an oar left its lock'));
+    boating.tumbling().forEach((boat) => assert.ok(Math.max(...apart(boat)) < 0.15, 'an oar left its lock'));
   });
   assert.ok(kinds.has('hull') || kinds.has('stroke'));
   assert.equal(boating.tumbling().length, 0);

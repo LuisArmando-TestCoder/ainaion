@@ -56,14 +56,21 @@ function createPlacing(): (body: Body) => readonly Part[] {
   };
 }
 
-function matesOf(joints: Iterable<Joint>): ReadonlyMap<Body, ReadonlySet<Body>> {
-  const mates = new Map<Body, Set<Body>>();
-  const note = (body: Body, mate: Body): void => void mates.set(body, (mates.get(body) ?? new Set()).add(mate));
-  for (const { one, other } of joints) {
-    note(one.body, other.body);
-    note(other.body, one.body);
+interface Mates {
+  readonly held: ReadonlyMap<Body, ReadonlySet<Body>>;
+  readonly parted: ReadonlyMap<Body, ReadonlySet<Body>>;
+}
+
+function matesOf(joints: Iterable<Joint>): Mates {
+  const [held, parted] = [new Map<Body, Set<Body>>(), new Map<Body, Set<Body>>()];
+  const note = (mates: Map<Body, Set<Body>>, body: Body, mate: Body): void => void mates.set(body, (mates.get(body) ?? new Set()).add(mate));
+  for (const { one, other, plan } of joints) {
+    for (const mates of plan.touch ? [held] : [held, parted]) {
+      note(mates, one.body, other.body);
+      note(mates, other.body, one.body);
+    }
   }
-  return mates;
+  return { held, parted };
 }
 
 export function findContacts(bodies: ReadonlyMap<number, Body>, joints: Iterable<Joint>, known: ReadonlyMap<string, Contact>, { land, meets, measures: { looksAhead } }: Meeters, seconds: number): Found {
@@ -77,7 +84,7 @@ export function findContacts(bodies: ReadonlyMap<number, Body>, joints: Iterable
     wake(body);
     moving.add(body);
   };
-  const mayMeet = (one: Body, other: Body): boolean => (one.motion === 'dynamic' || other.motion === 'dynamic') && meets(one.layer, other.layer) && mates.get(one)?.has(other) !== true;
+  const mayMeet = (one: Body, other: Body): boolean => (one.motion === 'dynamic' || other.motion === 'dynamic') && meets(one.layer, other.layer) && mates.parted.get(one)?.has(other) !== true;
   for (const body of moving) {
     asked.add(body);
     if (body.motion === 'dynamic') contacts.push(...onLand(body, body.land ?? land, known, looksAhead, seconds));
@@ -89,7 +96,7 @@ export function findContacts(bodies: ReadonlyMap<number, Body>, joints: Iterable
       if (touching.length > 0) join(other);
       contacts.push(...touching);
     }
-    mates.get(body)?.forEach(join);
+    mates.held.get(body)?.forEach(join);
   }
   return { moving, contacts };
 }

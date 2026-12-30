@@ -6,6 +6,7 @@ import { rotateByQuaternion } from '../src/engine/math/dual-quaternion.ts';
 import { NO_TURN, turnAbout, undone } from '../src/engine/math/quaternion.ts';
 import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { ball, type BodyId, type BodyPlan, box, capsule, coneJoint, createRigidWorld, hingeJoint, type RigidStep, type RigidWorld } from '../src/engine/physics/rigid/index.ts';
+import { shoveOn } from '../src/engine/physics/loose-board.ts';
 import { landOfFloor, landOfSolid } from '../src/engine/physics/rigid-land.ts';
 import { MATTERS, RIGID_KINDS, RIGID_LAYERS, type RigidKind, type RigidLayer } from '../src/engine/physics/rigid-bodies.ts';
 
@@ -134,6 +135,32 @@ test('a world that is put back falls the same way again', () => {
   back();
   run(world, 3);
   assert.deepEqual(world.motion(boat), first);
+});
+
+test('a foot that shoves a board does not whirl it', () => {
+  const half: Vec3 = [0.75, 0.025, 0.14];
+  const world = worldOn();
+  const id = world.add(board(over(0.03)));
+  const shoved = shoveOn(world.motion(id), half, { from: [0.2, FLOOR + 0.05, -0.17], velocity: [0, 0, 4], radius: 0.08 });
+  assert.ok(shoved && world.quicken(id, shoved.at, shoved.toward, shoved.speed));
+  let fastest = 0;
+  run(world, 3, () => (fastest = Math.max(fastest, length(world.motion(id).spin))));
+  assert.ok(fastest < 8, `it whirled with ${fastest} radians a second`);
+});
+
+test('two joined bodies pass through each other unless their joint says they touch', () => {
+  const heard = [false, true].map((touch) => {
+    const world = worldOn();
+    const one = world.add(stone(over(20), { layer: 'craft' }));
+    const other = world.add(stone([0, FLOOR + 21, 0], { layer: 'part', parts: [capsule([0, 0, 0], [1.6, 0, 0], 0.05)], kilograms: 4 }));
+    world.join({ ...coneJoint({ one, other, at: [0, FLOOR + 21, 0], axis: [1, 0, 0] }, 3, [-Infinity, Infinity]), touch });
+    world.strike(other, [0, 0, 0.001]);
+    world.quicken(one, over(20.3), [0, 1, 0], 12);
+    let count = 0;
+    run(world, 1.5, ({ impacts }) => (count += impacts.filter(({ one: struck }) => struck !== null).length));
+    return count > 0;
+  });
+  assert.deepEqual(heard, [false, true]);
 });
 
 test('whoever meets a layer is met by it, and every file that is waited for exists', () => {

@@ -9,8 +9,8 @@ import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork
 import type { FloorAt } from './entering.ts';
 import { type HeavyThings, heavyOf, solidKilograms } from './heavy-things.ts';
 import { boardPlan, LOOSE_BOARD, shoveOn } from './loose-board.ts';
-import type { BodyId, RigidMotion } from './rigid/index.ts';
-import { createRigidBodies, type RigidBodies } from './rigid-bodies.ts';
+import type { BodyId, RigidMotion, RigidStep } from './rigid/index.ts';
+import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
 export const TIMBER_PLAY = {
@@ -57,7 +57,7 @@ export interface Knock {
   readonly strength: number;
 }
 
-export interface Timbers {
+export interface Timbers extends Embodied {
   readonly attend: (walker: WalkerState | null) => void;
   readonly expect: (position: Vec3) => void;
   readonly withDecks: (land: Ground) => Ground;
@@ -65,6 +65,7 @@ export interface Timbers {
   readonly kept: (walker: WalkerState, land: Ground) => WalkerState;
   readonly holds: (position: Vec3) => boolean;
   readonly step: (being: { readonly walker: WalkerState; readonly body: BodyPose; readonly bodyBefore: BodyPose; readonly steps: number } | null, land: Ground, wind: Vec3, seconds: number) => readonly Knock[];
+  readonly follow: (step: RigidStep) => readonly Knock[];
   readonly sways: () => Float32Array<ArrayBuffer>;
   readonly boards: () => BoardsShown;
   readonly awake: () => number;
@@ -126,7 +127,7 @@ function outwardOf(deck: Deck | undefined, station: number): Vec3 {
 
 const unitOf = (which: number): number => (Math.sin(which * 12.9898 + 4.1) * 43758.5453) % 1;
 
-export function createTimbers(work: Timberwork, rigid: RigidBodies = createRigidBodies()): Timbers {
+export function createTimbers(work: Timberwork): Timbers {
   const { decks } = work;
   const floors = timberFloors(decks);
   const swings = Array.from({ length: work.swaying }, (): Swing => ({ at: [0, 0, 0], speed: [0, 0, 0] }));
@@ -148,6 +149,7 @@ export function createTimbers(work: Timberwork, rigid: RigidBodies = createRigid
   let side = 1;
   let elapsed = 0;
   let ashore: Ground | undefined;
+  let rigid = createRigidBodies();
 
   const liftOf = (deck: number, along: number): number => {
     const swing = swings[decks[deck]!.sways];
@@ -353,13 +355,16 @@ export function createTimbers(work: Timberwork, rigid: RigidBodies = createRigid
         knocks.push({ at: board.piece.at, strength: 0.45 });
         letGo(index);
       }
-      const { impacts } = rigid.step(land, seconds);
+      return knocks;
+    },
+    follow: ({ impacts }) => {
+      const knocks: Knock[] = [];
       for (const index of moving) {
         const board = boards[index]!;
         const { body } = board;
         if (body === null) continue;
         board.motion = rigid.motion(body);
-        impacts.filter(({ other, speed }) => other === body && speed > TIMBER_PLAY.quietest).forEach(({ at, speed }) => knocks.push({ at, strength: speed / TIMBER_PLAY.loudest }));
+        impacts.filter(({ one, other, speed }) => (one === body || other === body) && speed > TIMBER_PLAY.quietest).forEach(({ at, speed }) => knocks.push({ at, strength: speed / TIMBER_PLAY.loudest }));
         if (rigid.isAsleep(body) || (rigid.awakeFor(body) > LOOSE_BOARD.longest && rigid.isTouching(body))) {
           layDown(board, body);
           moving.delete(index);
@@ -369,6 +374,7 @@ export function createTimbers(work: Timberwork, rigid: RigidBodies = createRigid
       }
       return knocks;
     },
+    enter: (shared) => (rigid = shared),
     sways: () => swayRows,
     boards: () => ({ rows, count: boards.length, revision }),
     awake: () => moving.size,
