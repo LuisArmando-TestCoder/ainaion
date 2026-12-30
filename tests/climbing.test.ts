@@ -348,11 +348,12 @@ test('the camera stops before a limb that stands in the way, but not for the lim
   assert.ok(Math.abs(share - 5.7 / 11.7) < 0.03, share.toFixed(2));
 });
 
-test('down is held with less strength than bare hide, and both are found all over the legs', () => {
+test('down is held with less strength than bare hide, and it covers the legs in changing length', () => {
   assert.ok(strainOn(1) < strainOn(null) && strainOn(null) < strainOn(0));
   const shins = giantAsset.bones.filter(({ name }) => /(lower|middle)$/.test(name));
   for (const { at, name } of shins) {
     const around = Array.from({ length: 200 }, (_, look) => giantCoatAt([at[0] + 0.06 * Math.sin(look * 2.4), at[1] + 0.06 * Math.cos(look * 1.7), at[2] + 0.03 * Math.sin(look)]));
-    assert.ok(around.some((coat) => coat > 0.9) && around.some((coat) => coat < 0.1), name);
+    assert.ok(around.some((coat) => coat > 0.9) && around.some((coat) => coat < 0.8), name);
+    assert.ok(around.filter((coat) => coat < 0.1).length < around.length / 20, name);
   }
 });

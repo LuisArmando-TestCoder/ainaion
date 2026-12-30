@@ -14,6 +14,9 @@ export interface ThreadKinds {
   readonly tip: string;
 }
 
+export const isThreadedBy = (bones: readonly Pick<ThreadedBone, 'parent' | 'limb'>[], { threaded, tip }: ThreadKinds): readonly boolean[] =>
+  bones.map(({ limb, parent }) => threaded.includes(limb) || (limb === tip && parent >= 0 && threaded.includes(bones[parent]!.limb)));
+
 export const BONE_THREADS_FLOATS = 12;
 
 export const boneThreadsWgsl = (bones: number): string => `
@@ -25,6 +28,11 @@ struct BoneThreads {
 
 struct BoneThreadTable {
   each: array<BoneThreads, ${bones}>,
+}
+
+fn threadedShare(joints: vec4u, weights: vec4f) -> f32 {
+  let each = vec4f(boneThreads.each[joints.x].along.w, boneThreads.each[joints.y].along.w, boneThreads.each[joints.z].along.w, boneThreads.each[joints.w].along.w);
+  return dot(each, weights) / max(dot(weights, vec4f(1.0)), 1e-4);
 }
 
 fn threadsAt(rest: vec3f, height: f32, joints: vec4u, weights: vec4f) -> vec3f {
@@ -91,12 +99,11 @@ export function boneThreads(bones: readonly ThreadedBone[], vertices: Uint8Array
   const along = waysAlong(bones, kinds);
   const across = [...waysAcross(vertices, along)];
   const far: number[] = [];
-  const isThreaded: boolean[] = [];
+  const isThreaded = isThreadedBy(bones, kinds);
   const data = new Float32Array(bones.length * BONE_THREADS_FLOATS);
   bones.forEach(({ at, parent, limb }, bone) => {
     const before = parent < 0 ? null : bones[parent]!;
     const goesOn = before !== null && (before.limb === limb || limb === kinds.tip);
-    isThreaded[bone] = kinds.threaded.includes(limb) || (goesOn && isThreaded[parent]!);
     far[bone] = goesOn ? far[parent]! + dot(sub(at, before.at), along[parent]!) : 0;
     if (parent >= 0 && dot(across[bone]!, across[parent]!) < 0) across[bone] = scale(across[bone]!, -1);
     data.set([...at, far[bone]!, ...along[bone]!, isThreaded[bone] ? 1 : 0, ...across[bone]!, 0], bone * BONE_THREADS_FLOATS);

@@ -123,6 +123,7 @@ struct DownOut {
   @location(2) uv: vec2f,
   @location(3) rest: vec3f,
   @location(4) @interpolate(flat) layer: vec2u,
+  @location(5) ofHide: f32,
 }
 
 fn downShown(world: vec3f) -> f32 {
@@ -143,7 +144,7 @@ fn giantDownVertex(in: SkinIn, @builtin(instance_index) instance: u32) -> DownOu
   let shown = downShown(skin);
   let world = skin + turnedBy(bone.real, grows) * ${f(GIANT_DOWN.metres)} * shown;
   let placed = frame.viewProjection * vec4f(world, 1.0);
-  return DownOut(select(vec4f(0.0, 0.0, -1.0, 1.0), placed, shown > 0.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, vec2u(which, shell));
+  return DownOut(select(vec4f(0.0, 0.0, -1.0, 1.0), placed, shown > 0.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, vec2u(which, shell), 1.0 - threadedShare(in.joints, in.weights));
 }
 
 fn bumped(across: vec3f, down: vec3f, n: vec3f, uv: vec2f, bump: vec3f) -> vec3f {
@@ -224,7 +225,7 @@ fn giantDownFragment(in: DownOut) -> @location(0) vec4f {
   let cell = floor(across);
   let off = fract(across) - 0.5;
   let seed = hash3(vec3i(cell), 178u);
-  let tall = mix(${f(GIANT_DOWN.shortest)}, 1.0, f32(seed & 1023u) / 1023.0) * coatAt(in.rest / draw.height) * downShown(in.world);
+  let tall = mix(${f(GIANT_DOWN.shortest)}, 1.0, f32(seed & 1023u) / 1023.0) * coatAt(in.rest / draw.height) * in.ofHide * downShown(in.world);
   let owner = ownedPixel(in.clip.xy);
   if (height > tall * (1.0 - 1.1 * dot(off, off)) || owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
     discard;
