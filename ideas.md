@@ -20,3 +20,17 @@ Apply the workflow used for the giants, the grass and the dew to all textures.
 - In O's words: "same technique no geometry triangles". Not confirmed what it means: either use the same approach for the shapes too, or draw the detail without adding triangles.
 - First, search which geometries and textures have not gone through the workflow yet, and list them.
 - In each workflow references can be asked but proactivity for procedural layering is applauded, preferred aesthetics lie on the blindingly heavenly stunning spectrum, yet cohesive within local contextual ambient sentiment
+
+## What is the perfect life for a hippie?
+- house by the lake chilling (sitting in a chair just looking at the landscape move and animales be with a drink of gas water)
+- plant crops and nurture (learn about botanics) (flowers, medicinal, eatable)
+- sell some of them to neighbors in farmers market (to buy more material)
+- meet new neighbors (carve a gift and bring it)
+- maintain healthy relationships with beings (caress animals and people)
+- feed animals and cook for people (learn recipes for either)
+- rescue animals and get them to grow and go back to nature or give back to parents (nurture them and see them heal)
+- play music with friends or by oneself (just like the last of us)
+- maintain healthy relationship with spouse by doing stuff together or helping them in their adventures (this one has their own wants and ideosincracies)
+- search for rare materials through heaven and earth to multiply
+- your power is to multiply compounds, so once in your hand, unless you waste it, if you decide to multiply it, it won't run out
+- building "redstone" systems to automate certain supply cycles, can bring mechanics from factorio
