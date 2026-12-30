@@ -40,7 +40,7 @@ export interface RigidKind {
 export const RIGID_KINDS = {
   looseBoard: { is: 'dynamic', layer: 'debris', matter: 'board' },
   emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
-  rowedBoat: { is: 'dynamic', layer: 'craft', matter: 'hull', waits: 'rowboat.ts', turn: 5 },
+  rowedBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
   oar: { is: 'jointed', layer: 'part', matter: 'oar' },
   limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh' },
   walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh', waits: 'walker.ts', turn: 6 },

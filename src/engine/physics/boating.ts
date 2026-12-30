@@ -8,6 +8,7 @@ import type { HandsPose } from '../body/hands.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
 import { add, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { createAfloat } from './afloat.ts';
 import { SAILING, thrustOf } from './air-sailing.ts';
 import type { HeavyThings } from './heavy-things.ts';
 import type { RigidStep } from './rigid/index.ts';
@@ -20,7 +21,7 @@ import { type FloatWorld, stillWorld } from './floating.ts';
 import { heldBeside, NO_DRIFT, pullOf } from './drifting.ts';
 import { LEFT_ALONE, OAR_AT_REST, wetShare, type OarCommand } from './oar.ts';
 import { acrossSign, airShare, isInFlight, mayLeaveWater, sentAloft, BOAT_SIDES, HULL, bladeAt, bobAt, hullPlaced, isStill, beachedBoat, mooredBoat, NO_LOAD, SEA_AFLOAT, type Load, placedInside, oarPlaced, overHull, placedPoint, placedWithin, PORT, portOf, STARBOARD, stepBoat, surgeOf, swayOf, TILT, type BoatSide, type BoatState, type Dip, type Placed } from './rowboat.ts';
-import type { Ground, WalkerState } from './walker.ts';
+import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 
 export const BOARDING = {
   reach: 2.2,
@@ -107,7 +108,7 @@ export interface Boating extends Embodied {
   readonly leapOff: (walker: WalkerState) => WalkerState | null;
   readonly abandon: () => void;
   readonly ride: (walker: WalkerState, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number, climbs?: number) => Ride;
-  readonly drift: (elapsed: number, seconds: number, windAt?: WindAt) => void;
+  readonly drift: (elapsed: number, seconds: number, windAt?: WindAt, here?: Vec3) => void;
   readonly follow: (step: RigidStep, seconds: number) => readonly Clatter[];
   readonly tumbling: () => readonly TumblingBoat[];
   readonly heavies: HeavyThings;
@@ -223,6 +224,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
   const rowedFor = boats.map(() => 0);
   const falling: (TumblingBoat | null)[] = boats.map(() => null);
   const comesBack = boats.map(() => 1);
+  const afloat = createAfloat();
   let rigid = createRigidBodies();
   let aboard: number | null = null;
   let swing = 0;
@@ -249,7 +251,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
   };
   const moveOn = (index: number, commands: OarCommands, wind: Vec3, elapsed: number, seconds: number, climbs = 0): readonly Dip[] => {
     const isManned = index === aboard && !(crossing && load.share < 0.5);
-    const others = boats.filter((other, at) => at !== index && isBeside(other, scale(boats[index]!.up, boats[index]!.radius)));
+    const others = boats.filter((other, at) => at !== index && !falling[at] && !(afloat.holds(index) && afloat.holds(at)) && isBeside(other, scale(boats[index]!.up, boats[index]!.radius)));
     const step = stepBoat(boats[index]!, { commands, swing: index === aboard ? swing : 0, isManned, climbs, load: index === aboard ? load : NO_LOAD, shove: index === aboard ? shove : 0, wind, seconds: elapsed }, world, [...(Math.abs(boats[index]!.radius - SEA_AFLOAT) < 1 ? kept : []), ...keptFrom(others)], seconds);
     boats[index] = step.boat;
     if (isManned && commands.some(({ pull }) => pull !== 0)) rowedFor[index]! += seconds;
@@ -264,6 +266,10 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
   const berthed = (index: number): void => {
     [boats[index], settled[index], ashore[index], out[index], rowedFor[index]] = [moored[index]!, true, 0, 0, 0];
   };
+  const shovedAbout = (): void => boats.forEach((boat, index) => {
+    const pushed = afloat.pushed(rigid, index, boat);
+    if (pushed) [boats[index], settled[index]] = [pushed, false];
+  });
   const follow = (step: RigidStep, seconds: number): readonly Clatter[] => falling.flatMap((boat, index) => {
     comesBack[index] = boat ? 0 : Math.min(1, comesBack[index]! + seconds / TUMBLING.returns);
     if (!boat) return [];
@@ -272,7 +278,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
     if (isGone(now.boat)) bodiesOf(boat).forEach(({ body }) => rigid.remove(body));
     return now.sounds;
   });
-  const drift = (elapsed: number, seconds: number, windAt?: WindAt): void => {
+  const drift = (elapsed: number, seconds: number, windAt?: WindAt, here?: Vec3): void => {
     boats.forEach((boat, index) => {
       if (index === aboard || settled[index]) return;
       out[index] = Math.max(0, out[index]! - seconds / BOARDING.oarsOutIn);
@@ -284,6 +290,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       boats[index] = { ...moved, velocity: STILL_AIR, yawRate: 0, oars: [OAR_AT_REST, OAR_AT_REST] };
     });
     falling.forEach((boat, index) => (falling[index] = boat && floated(boat, rigid, world)));
+    if (here) afloat.put(rigid, boats.map((boat, index) => (falling[index] ? null : { boat, aboardKilograms: index === aboard ? BOARDING.walkerMass : 0, gravity: gravityOf(groundOf(world, boat), scale(boat.up, boat.radius)) })), here);
   };
   const sideFree = (boat: BoatState): 1 | -1 | null => {
     const depthAt = (side: 1 | -1): number => boat.radius - groundOf(world, boat).under(besideAt(boat, side, BOARD_KEYS.standsAt, BOARDING.besideHull)).radius;
@@ -444,7 +451,10 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       return { ...shared, ...inTheWorld(reachedPose(rowerStance(reach)), hullPlaced(boat)), walker: carriedWalker(walker, boat, 1, 1, groundOf(world, boat)), load, effort: isRowing ? effort : 0.1 };
     },
     drift,
-    follow,
+    follow: (step, seconds) => {
+      shovedAbout();
+      return follow(step, seconds);
+    },
     enter: (shared) => (rigid = shared),
     tumbling: () => falling.flatMap((boat) => boat ?? []),
     heavies: () => falling.flatMap((boat) => (boat && boat.fading < STRIKES_UNTIL_FADED ? heaviesOf(boat) : [])),

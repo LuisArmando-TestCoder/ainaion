@@ -100,7 +100,7 @@ export function hullParts(): readonly BoxPart[] {
 }
 
 const OAR_SHAPE = [capsule([0, 0, -OAR.inboard], [0, 0, OAR.bladeFrom], OAR.shaft), box([OAR.bladeHalfWide, 0.012, (OAR.outboard - OAR.bladeFrom) / 2], [0, 0, between(OAR.bladeFrom, OAR.outboard)])];
-const HULL_SHAPE = hullParts();
+export const HULL_SHAPE = hullParts();
 const HULL_FLOATS: Floats = { kilograms: HULL.mass, feels: [-1, 1].flatMap((side) => [-1.4, 1.5].map((z): Vec3 => [side * halfBeamAt(z), 0, z])) };
 const OAR_FLOATS: Floats = { kilograms: TUMBLING.oar.mass, feels: [[0, 0, -OAR.inboard], [0, 0, OAR.bladeCentre]] };
 

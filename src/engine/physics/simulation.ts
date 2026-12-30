@@ -793,7 +793,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding || isFalling) book.hang(moved.pose);
       if (isOnFoot && comingAlongside === null) boating?.nudge(walker);
-      boating?.drift(elapsed, seconds, wind.at);
+      boating?.drift(elapsed, seconds, wind.at, walker.position);
       const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       const being = { at: walker.position, isLimp: sprawling.now()?.stage === 'limp' };
       companies.forEach((company) => company.act(being, seconds));

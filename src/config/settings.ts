@@ -1332,6 +1332,7 @@ import { ENTRANCE } from '../app/entrance.ts';
 import { STAIRS_VIEW } from '../app/stairs-view.ts';
 import { TIMBER_SEEN } from '../engine/gpu/timber-pass.ts';
 import { TIMBER_LOOK } from '../engine/gpu/shaders/timber.wgsl.ts';
+import { AFLOAT } from '../engine/physics/afloat.ts';
 import { BUOYANCY } from '../engine/physics/buoyancy.ts';
 import {
   BRIDGE_SWAY,
@@ -2156,6 +2157,7 @@ export const SETTINGS = {
     SITTING,
   },
   rigidBodies: {
+    AFLOAT,
     BOARD_SHOVE,
     BOXES,
     BUOYANCY,
