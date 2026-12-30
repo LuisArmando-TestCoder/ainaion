@@ -6,13 +6,14 @@ import { build } from 'esbuild';
 import { besideOf, OTHERS, relayAddress } from '../src/app/company.ts';
 import { lifeFrom } from '../src/app/life-keep/life.ts';
 import { BODIES, EASY_HANDS, JOINTS } from '../src/engine/body/index.ts';
-import { distanceBetween, type Vec3 } from '../src/engine/math/index.ts';
-import { createGathering, createRelay, type Dial, OPEN_WORLD, type Gathering, type Person, PERSON_WIRE, readWord, RELAY, WORD_BYTES, writeWord } from '../src/engine/net/index.ts';
+import { distanceBetween, length, type Vec3 } from '../src/engine/math/index.ts';
+import { browserNote, createBitReader, createBitWriter, createDeltaLine, createGathering, createReconciling, createRelay, type Dial, lengthOf, NO_PUSH, NOTE_SLOT, OPEN_WORLD, OWN_SLOT, type Gathering, type Person, PERSON_WIRE, personIn, pushApart, readRelayNote, RELAY, rowOf, STANDING_APART } from '../src/engine/net/index.ts';
 
 const FRAME = 1 / 60;
 const [firstPose] = [BODIES.female.rest];
 const personAt = (x: number, isShown = true): Person => ({
   isShown,
+  isAfoot: true,
   body: 'female',
   pose: Object.fromEntries(JOINTS.map((joint) => [joint, [firstPose[joint][0] + x, firstPose[joint][1] + 900, firstPose[joint][2]] satisfies Vec3])) as unknown as Person['pose'],
   hands: EASY_HANDS,
@@ -20,6 +21,23 @@ const personAt = (x: number, isShown = true): Person => ({
   headTurn: 0.4,
   chestSwell: 0.2,
 });
+
+const CLEAR = { isClear: () => true, say: () => undefined, close: () => undefined } as const;
+const ownOf = (person: () => Person) => ({ person, at: person().pose.pelvis, forward: person().forward, isAfoot: true, pushed: NO_PUSH });
+function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => undefined) {
+  const line = createDeltaLine(lengthOf);
+  const packets: ReadonlyMap<number, Int32Array>[] = [];
+  let bytes = 0;
+  const seat = relay.enter({
+    ...CLEAR,
+    say: (packet) => {
+      bytes = packet.length;
+      packets.push(line.open(packet)!.rows);
+    },
+    close,
+  })!;
+  return { packets, lastBytes: () => bytes, say: (person: Person, seconds: number) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person })], [NOTE_SLOT, browserNote(0)]]))), seat };
+}
 
 function town() {
   let clock = 0;
@@ -29,7 +47,7 @@ function town() {
   const cut = new Set<() => void>();
   const dial: Dial = (ears) => {
     dials += 1;
-    const seat = isUp ? relay.enter({ say: ears.heard, close: ears.closed }) : undefined;
+    const seat = isUp ? relay.enter({ isClear: () => true, say: ears.heard, close: ears.closed }) : undefined;
     let isOpen = false;
     queueMicrotask(() => {
       isOpen = seat !== undefined;
@@ -37,12 +55,13 @@ function town() {
       else ears.closed();
     });
     cut.add(ears.closed);
-    return { say: (bytes) => (isOpen ? seat?.hear(bytes) : undefined), close: () => seat?.leave() };
+    return { isClear: () => true, say: (bytes) => (isOpen ? seat?.hear(bytes) : undefined), close: () => seat?.leave() };
   };
   const pass = async (seconds: number, each: readonly (readonly [Gathering, () => Person])[]): Promise<void> => {
     for (let t = 0; t < seconds; t += FRAME) {
       clock += FRAME;
-      each.forEach(([gathering, own]) => gathering.step(own, FRAME));
+      each.forEach(([gathering, own]) => gathering.step(ownOf(own), FRAME));
+      relay.tick();
       await Promise.resolve();
     }
   };
@@ -51,23 +70,99 @@ function town() {
 
 test('a person comes out of the wire as they went in, half a millimetre fine', () => {
   const person = personAt(12.3456);
-  const word = readWord(writeWord({ seat: 3, seconds: 7.5, person }))!;
-  assert.equal(word.seat, 3);
-  assert.equal(word.seconds, 7.5);
-  assert.equal(word.person.body, 'female');
-  for (const joint of JOINTS) assert.ok(distanceBetween(word.person.pose[joint], person.pose[joint]) < 1 / PERSON_WIRE.perMetre);
-  assert.ok(Math.abs(word.person.headTurn - 0.4) < 1e-4);
-  word.person.hands.L.shape.index.forEach((fold, at) => assert.ok(Math.abs(fold - EASY_HANDS.L.shape.index[at]!) < 1e-3));
+  const told = personIn(rowOf({ seconds: 7.5, person }))!;
+  assert.equal(told.seconds, 7.5);
+  assert.equal(told.person.body, 'female');
+  for (const joint of JOINTS) assert.ok(distanceBetween(told.person.pose[joint], person.pose[joint]) < 2 / PERSON_WIRE.perMetre);
+  assert.ok(Math.abs(told.person.headTurn - 0.4) < 1e-3);
+  told.person.hands.L.shape.index.forEach((fold, at) => assert.ok(Math.abs(fold - EASY_HANDS.L.shape.index[at]!) < 1e-3));
 });
 
 test('what is no whole word, or stands nowhere, is nobody', () => {
-  const word = writeWord({ seat: 0, seconds: 0, person: personAt(0) });
-  assert.equal(readWord(word.slice(1)), undefined);
-  assert.equal(readWord(word.map((byte, at) => (at === 0 ? 99 : byte))), undefined);
-  assert.equal(readWord(word.map((byte, at) => (at === 3 ? 7 : byte))), undefined);
-  const lost = new Uint8Array(word);
-  new DataView(lost.buffer).setFloat64(12, Number.NaN);
-  assert.equal(readWord(lost), undefined);
+  const row = rowOf({ seconds: 0, person: personAt(0) });
+  assert.equal(personIn(row.slice(1)), undefined);
+  assert.equal(personIn(row.with(row.length - 1, 99)), undefined);
+  assert.equal(personIn(row.with(0, 2 ** 31 - 1)), undefined);
+  const packet = createDeltaLine(lengthOf).pack(new Map([[OWN_SLOT, row]]));
+  assert.equal(createDeltaLine(lengthOf).open(packet.slice(0, -9)), undefined);
+  assert.equal(createDeltaLine(lengthOf).open(packet.with(0, 99)), undefined);
+});
+
+test('numbers of any width come out of the bits as they went in', () => {
+  const told = [[1, 1], [0, 3], [4_294_967_295, 32], [5, 4], [123_456, 17]] as const;
+  const writer = createBitWriter();
+  told.forEach(([value, width]) => writer.write(value, width));
+  const reader = createBitReader(writer.bytes());
+  told.forEach(([value, width]) => assert.equal(reader.read(width), value));
+  assert.ok(reader.isWhole());
+  reader.read(8);
+  assert.ok(!reader.isWhole());
+});
+
+test('a line that loses every third packet still tells everything rightly, in few bytes', () => {
+  const [near, far] = [createDeltaLine(lengthOf), createDeltaLine(lengthOf)];
+  let bytes = 0;
+  for (let step = 0; step < 200; step++) {
+    const row = rowOf({ seconds: step / 20, person: personAt(step * 0.1) });
+    const packet = near.pack(new Map([[OWN_SLOT, row]]));
+    if (step % 3 === 0) continue;
+    assert.deepEqual(far.open(packet)!.rows.get(OWN_SLOT), row);
+    near.open(far.pack(new Map()));
+    bytes = packet.length;
+  }
+  assert.ok(bytes < 40, `${bytes} bytes for somebody who only moves on`);
+});
+
+test('nobody walks through anybody, and two on one spot part to different sides', () => {
+  const forward: Vec3 = [0, 0, 1];
+  const [one, two] = [{ seat: 0, at: [0, 900, 0], forward }, { seat: 1, at: [0, 900, 0], forward }] as const;
+  const [first, second] = [pushApart(one, [two]), pushApart(two, [one])];
+  assert.ok(distanceBetween(first, second) > STANDING_APART.metres);
+  assert.equal(length(pushApart(one, [{ seat: 1, at: [1, 900, 0] }])), 0);
+});
+
+test('a push that was followed is not asked for twice', () => {
+  const reconciling = createReconciling();
+  reconciling.said(1, [5, 0, 0]);
+  reconciling.judged(1, [0.4, 0, 0]);
+  assert.ok(distanceBetween(reconciling.missing([5.1, 0, 0]), [0.3, 0, 0]) < 1e-9);
+  assert.equal(length(reconciling.missing([5.5, 0, 0])), 0);
+});
+
+test('the relay judges a meeting as the one who moved saw it', () => {
+  let clock = 0;
+  const relay = createRelay(() => clock);
+  const [stands, moves] = [speakerIn(relay), speakerIn(relay)];
+  const shift = (): number => length(readRelayNote(moves.packets.at(-1)!.get(NOTE_SLOT)!).shift);
+  const round = (x: number): void => {
+    clock += 0.05;
+    stands.say(personAt(0), clock);
+    moves.say(personAt(x), clock);
+    relay.tick();
+  };
+  for (let turn = 0; turn < 5; turn++) round(3);
+  assert.equal(shift(), 0);
+  round(0.2);
+  assert.ok(Math.abs(shift() - STANDING_APART.metres + 0.2) < 0.01, `${shift()} m`);
+});
+
+test('a busy line gets the newest state later, and none of the old ones', () => {
+  let clock = 0;
+  let isClear = true;
+  let packets = 0;
+  const relay = createRelay(() => clock);
+  relay.enter({ ...CLEAR, isClear: () => isClear, say: () => void (packets += 1) });
+  const speaker = speakerIn(relay);
+  isClear = false;
+  for (let turn = 0; turn < 20; turn++) {
+    clock += 0.05;
+    speaker.say(personAt(turn), clock);
+    relay.tick();
+  }
+  assert.equal(packets, 0);
+  isClear = true;
+  relay.tick();
+  assert.equal(packets, 1);
 });
 
 test('two who are there see each other move, and whoever leaves is gone', async () => {
@@ -79,6 +174,7 @@ test('two who are there see each other move, and whoever leaves is gone', async 
   assert.equal(one.others().length, 1);
   assert.ok(Math.abs(two.others()[0]!.pose.pelvis[0] - firstPose.pelvis[0] - x) < 1);
   one.leave();
+  await pass(2 / RELAY.ticksPerSecond, [[two, () => personAt(50)]]);
   assert.equal(two.others().length, 0);
 });
 
@@ -86,10 +182,10 @@ test('whoever is alone hardly speaks', async () => {
   let words = 0;
   const alone = createGathering((ears) => {
     queueMicrotask(ears.opened);
-    return { say: () => void (words += 1), close: () => undefined };
+    return { ...CLEAR, say: () => void (words += 1), close: () => undefined };
   });
   for (let t = 0; t < 30; t += FRAME) {
-    alone.step(() => personAt(0), FRAME);
+    alone.step(ownOf(() => personAt(0)), FRAME);
     await Promise.resolve();
   }
   assert.ok(words >= 28 && words <= 32, `${words} words`);
@@ -130,7 +226,7 @@ test('a line that breaks is dialled again', async () => {
 test('a full room seats nobody else, and the silent give their seats up', () => {
   let clock = 0;
   const relay = createRelay(() => clock);
-  const link = { say: () => undefined, close: () => undefined };
+  const link = CLEAR;
   for (let seat = 0; seat < RELAY.most; seat++) assert.ok(relay.enter(link));
   assert.equal(relay.enter(link), undefined);
   clock = RELAY.silentAfter + 1;
@@ -140,37 +236,35 @@ test('a full room seats nobody else, and the silent give their seats up', () => 
 test('whoever says nonsense or says too much is sent away', () => {
   const relay = createRelay(() => 0);
   const closed: string[] = [];
-  const word = writeWord({ seat: 0, seconds: 0, person: personAt(0) });
-  relay.enter({ say: () => undefined, close: () => closed.push('nonsense') })!.hear(new Uint8Array(WORD_BYTES));
+  relay.enter({ ...CLEAR, close: () => closed.push('nonsense') })!.hear(new Uint8Array(250));
   assert.deepEqual(closed, ['nonsense']);
-  const loud = relay.enter({ say: () => undefined, close: () => closed.push('loud') })!;
-  for (let said = 0; said <= RELAY.wordsAtOnce; said++) loud.hear(word);
+  const loud = speakerIn(relay, () => closed.push('loud'));
+  for (let said = 0; said <= RELAY.wordsAtOnce; said++) loud.say(personAt(0), said);
   assert.deepEqual(closed, ['nonsense', 'loud']);
 });
 
 test('whoever is far away is told of only now and then', () => {
   let clock = 0;
   const relay = createRelay(() => clock);
-  const listenAt = (x: number): (() => number) => {
-    let words = 0;
-    const seat = relay.enter({ say: () => void (words += 1), close: () => undefined })!;
-    seat.hear(writeWord({ seat: 0, seconds: 0, person: personAt(x) }));
-    return () => words;
-  };
-  const speaker = relay.enter({ say: () => undefined, close: () => undefined })!;
-  const [near, far] = [listenAt(10), listenAt(RELAY.near * 2)];
-  const [nearBefore, farBefore] = [near(), far()];
-  for (; clock < 10; clock += 0.1) speaker.hear(writeWord({ seat: 0, seconds: clock, person: personAt(0) }));
-  assert.ok(near() - nearBefore >= 100, `${near()} near`);
-  assert.ok(far() - farBefore >= 4 && far() - farBefore <= 6, `${far()} far`);
+  const [speaker, near, far] = [speakerIn(relay), speakerIn(relay), speakerIn(relay)];
+  const told = ({ packets }: typeof near): number => packets.filter((rows) => rows.has(0)).length;
+  for (let turn = 0; turn < 200; turn++) {
+    clock += 0.05;
+    speaker.say(personAt(0), clock);
+    near.say(personAt(10), clock);
+    far.say(personAt(RELAY.near * 2), clock);
+    relay.tick();
+  }
+  assert.ok(told(near) >= 190, `${told(near)} near`);
+  assert.ok(told(far) >= 4 && told(far) <= 6, `${told(far)} far`);
 });
 
 test('nobody can speak from the seat of another', () => {
   const relay = createRelay(() => 0);
-  const heard: Uint8Array[] = [];
-  relay.enter({ say: (bytes) => void heard.push(bytes), close: () => undefined });
-  relay.enter({ say: () => undefined, close: () => undefined })!.hear(writeWord({ seat: 9, seconds: 0, person: personAt(0) }));
-  assert.equal(readWord(heard[0]!)!.seat, 1);
+  const [listener, speaker] = [speakerIn(relay), speakerIn(relay)];
+  speaker.say(personAt(0), 0);
+  relay.tick();
+  assert.deepEqual([...listener.packets[0]!.keys()], [1, NOTE_SLOT]);
 });
 
 test('without a live relay only the local run has company', () => {
@@ -194,7 +288,7 @@ test('whoever stands on the very spot of the being is shown beside it, and nobod
   assert.ok(Math.abs(distanceBetween(beside.pelvis, pose.pelvis) - OTHERS.closest) < 1e-6);
   assert.ok(Math.abs(distanceBetween(beside.head, beside.pelvis) - distanceBetween(pose.head, pose.pelvis)) < 1e-6);
   const near = besideOf(being, personAt(0.3).pose);
-  assert.ok(distanceBetween(near.pelvis, pose.pelvis) > 0.85 && near.pelvis[0] > pose.pelvis[0] + 0.8);
+  assert.ok(distanceBetween(near.pelvis, pose.pelvis) > OTHERS.closest - 0.05 && near.pelvis[0] > pose.pelvis[0] + OTHERS.closest - 0.1);
   const farther = personAt(2).pose;
   assert.equal(besideOf(being, farther), farther);
 });

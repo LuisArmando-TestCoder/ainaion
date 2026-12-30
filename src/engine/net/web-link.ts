@@ -1,7 +1,7 @@
-/** @central The line from a browser to the relay, over a WebSocket. A line that is still full of older words drops the newest one, because a newer one is always on its way. */
+/** @central The line from a browser to the relay, over a WebSocket. It is clear only while hardly anything waits in it. Whoever speaks asks that first and stays silent otherwise, so old movements never queue up and the next word is the newest. Another way of sending, such as WebTransport, only has to be another `Dial`. */
 import type { Dial } from './link.ts';
 
-export const WEB_LINK = { mostWaiting: 32_768 } as const;
+export const WEB_LINK = { mostWaiting: 1024 } as const;
 
 export const webDial = (address: string): Dial => ({ opened, heard, closed }) => {
   const socket = new WebSocket(address);
@@ -21,9 +21,8 @@ export const webDial = (address: string): Dial => ({ opened, heard, closed }) =>
     if (data instanceof ArrayBuffer) heard(new Uint8Array(data));
   }, { signal });
   return {
-    say: (bytes) => {
-      if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < WEB_LINK.mostWaiting) socket.send(bytes);
-    },
+    isClear: () => socket.readyState === WebSocket.OPEN && socket.bufferedAmount < WEB_LINK.mostWaiting,
+    say: (bytes) => socket.send(bytes),
     close: end,
   };
 };

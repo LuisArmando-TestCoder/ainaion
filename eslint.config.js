@@ -115,6 +115,10 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': ['error', { object: 'Math', property: 'random' }, { object: 'navigator', property: 'gpu' }] },
   },
   {
+    files: ['server/rooms.mjs'],
+    rules: { 'no-restricted-globals': ['error', { name: 'setTimeout', message: 'The server has one beat, the tick of its rooms. Do the work in it.' }] },
+  },
+  {
     files: ['src/engine/gpu/**', 'verify/**'],
     rules: {
       'no-restricted-properties': ['error', { object: 'Math', property: 'random' }, { object: 'Date', property: 'now' }, { object: 'performance', property: 'now' }],

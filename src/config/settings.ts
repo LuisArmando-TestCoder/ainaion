@@ -738,10 +738,14 @@ import {
 } from '../engine/gpu/index.ts';
 import { METEORITE_DETAIL } from '../engine/gpu/meteorite-lists.ts';
 import {
+  DELTA_LINE,
   OPEN_WORLD,
+  PAST_PLACES,
   PERSON_WIRE,
   PLAYBACK,
+  RECONCILING,
   RELAY,
+  STANDING_APART,
   WEB_LINK,
 } from '../engine/net/index.ts';
 import { OTHERS } from '../app/company.ts';
@@ -2754,11 +2758,15 @@ export const SETTINGS = {
     WIND_VOICE,
   },
   company: {
+    DELTA_LINE,
     OPEN_WORLD,
     OTHERS,
+    PAST_PLACES,
     PERSON_WIRE,
     PLAYBACK,
+    RECONCILING,
     RELAY,
+    STANDING_APART,
     WEB_LINK,
   },
   music: {

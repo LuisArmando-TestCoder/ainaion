@@ -1,12 +1,13 @@
-/** @central One person as a packet of bytes: the finished pose, the hands and the body worn, so whoever receives it has only to draw. Joints are kept as offsets from the pelvis, half a millimetre fine. The seat says who speaks, and only the relay writes it. What comes in was sent by a stranger, so `readWord` answers nothing at all for a packet that is not whole or stands nowhere. */
+/** @central One person as a row of whole numbers: the finished pose, the hands and the body worn, so whoever receives it has only to draw. Places are whole millimetres, joints are kept as offsets from the pelvis, and shares are thousandths, so a small move is a small number and packs into few bits. What comes in was sent by a stranger, so `personIn` answers nothing at all for a row that no body could be. */
 import { type BodyPose, type Joint, JOINTS } from '../body/anatomy.ts';
 import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
 import { FINGERS, PHALANGES } from '../body/hand-rig.ts';
 import type { FingerFold, HandPose, HandShape, HandsPose } from '../body/hands.ts';
-import { add, sub, type Vec3 } from '../math/vec3.ts';
+import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export interface Person {
   readonly isShown: boolean;
+  readonly isAfoot: boolean;
   readonly body: BodyName;
   readonly pose: BodyPose;
   readonly hands: HandsPose;
@@ -15,23 +16,30 @@ export interface Person {
   readonly chestSwell: number;
 }
 
-export interface Word {
-  readonly seat: number;
+export interface Told {
   readonly seconds: number;
   readonly person: Person;
 }
 
-export const PERSON_WIRE = { version: 1, perMetre: 2000, perShare: 10_000, farthest: 1e6, latest: 1e9 } as const;
+export const PERSON_WIRE = { perMetre: 1000, perShare: 1000, perSecond: 1000, farthest: 1e6, reach: 16, mostShare: 4, leastFacing: 0.5 } as const;
 
-const SEAT_AT = 1;
-const PELVIS_AT = 12;
-const MOST_SHORT = 32_767;
 const AWAY_FROM_PELVIS = JOINTS.filter((joint): joint is Exclude<Joint, 'pelvis'> => joint !== 'pelvis');
 const HAND_NUMBERS = FINGERS.length * PHALANGES.length + 6;
-const HEAD_BYTES = 4 + 4 * 8;
-const SHORTS = AWAY_FROM_PELVIS.length * 3 + 2 * HAND_NUMBERS + 3 + 2;
-export const WORD_BYTES = HEAD_BYTES + SHORTS * 2;
+const OFFSETS_AT = 3;
+const FORWARD_AT = OFFSETS_AT + AWAY_FROM_PELVIS.length * 3;
+const SECONDS_AT = FORWARD_AT + 3;
+const HEAD_TURN_AT = SECONDS_AT + 1;
+const CHEST_AT = HEAD_TURN_AT + 1;
+const HANDS_AT = CHEST_AT + 1;
+const LOOK_AT = HANDS_AT + 2 * HAND_NUMBERS;
+export const PERSON_FIELDS = LOOK_AT + 1;
 
+const SHOWN_BIT = 1;
+const AFOOT_BIT = 2;
+const BODY_FROM = 4;
+
+const within = (most: number, value: number): number => Math.max(-most, Math.min(most, value));
+const metresFrom = (row: Int32Array, at: number): Vec3 => scale([row[at]!, row[at + 1]!, row[at + 2]!], 1 / PERSON_WIRE.perMetre);
 const numbersOf = ({ shape, palm, held, pinches = 0 }: HandPose): readonly number[] => [...FINGERS.flatMap((finger) => shape[finger]), shape.across, ...palm, held, pinches];
 
 function handFrom(numbers: readonly number[]): HandPose {
@@ -40,54 +48,56 @@ function handFrom(numbers: readonly number[]): HandPose {
   return { shape: { ...Object.fromEntries(folds), across } as HandShape, palm: [x, y, z], held, pinches };
 }
 
-export function writeWord({ seat, seconds, person }: Word): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(WORD_BYTES);
-  const view = new DataView(bytes.buffer);
-  const { pose, hands, forward, headTurn, chestSwell, isShown, body } = person;
-  bytes.set([PERSON_WIRE.version, seat, Number(isShown), BODY_NAMES.indexOf(body)]);
-  [seconds, ...pose.pelvis].forEach((value, index) => view.setFloat64(4 + index * 8, value));
-  const metres = AWAY_FROM_PELVIS.flatMap((joint) => sub(pose[joint], pose.pelvis)).map((value) => value * PERSON_WIRE.perMetre);
-  const shares = [...numbersOf(hands.L), ...numbersOf(hands.R), ...forward, headTurn, chestSwell].map((value) => value * PERSON_WIRE.perShare);
-  [...metres, ...shares].forEach((value, index) => view.setInt16(HEAD_BYTES + index * 2, Math.max(-MOST_SHORT, Math.min(MOST_SHORT, Math.round(value)))));
-  return bytes;
+export function rowOf({ seconds, person }: Told): Int32Array {
+  const { pose, hands, forward, headTurn, chestSwell, isShown, isAfoot, body } = person;
+  const { perMetre, perShare, perSecond, farthest, reach, mostShare } = PERSON_WIRE;
+  const shares = (values: readonly number[]): readonly number[] => values.map((value) => within(mostShare, value) * perShare);
+  const look = Number(isShown) * SHOWN_BIT + Number(isAfoot) * AFOOT_BIT + BODY_NAMES.indexOf(body) * BODY_FROM;
+  return Int32Array.from([
+    ...pose.pelvis.map((value) => within(farthest, value) * perMetre),
+    ...AWAY_FROM_PELVIS.flatMap((joint) => sub(pose[joint], pose.pelvis)).map((value) => within(reach, value) * perMetre),
+    ...shares(forward),
+    seconds * perSecond,
+    ...shares([headTurn, chestSwell, ...numbersOf(hands.L), ...numbersOf(hands.R)]),
+    look,
+  ], Math.round);
 }
 
-export const isWordShaped = (bytes: Uint8Array): boolean => bytes.byteLength === WORD_BYTES && bytes[0] === PERSON_WIRE.version;
+export const placeIn = (row: Int32Array): Vec3 => metresFrom(row, 0);
+export const forwardIn = (row: Int32Array): Vec3 => scale([row[FORWARD_AT]!, row[FORWARD_AT + 1]!, row[FORWARD_AT + 2]!], 1 / PERSON_WIRE.perShare);
+export const secondsIn = (row: Int32Array): number => row[SECONDS_AT]! / PERSON_WIRE.perSecond;
+export const isAfootIn = (row: Int32Array): boolean => (row[LOOK_AT]! & AFOOT_BIT) !== 0;
 
-export const placeIn = (word: Uint8Array): Vec3 => {
-  const view = new DataView(word.buffer, word.byteOffset, word.byteLength);
-  return [view.getFloat64(PELVIS_AT), view.getFloat64(PELVIS_AT + 8), view.getFloat64(PELVIS_AT + 16)];
-};
+export function isPerson(row: Int32Array): boolean {
+  const { perMetre, perShare, farthest, reach, mostShare, leastFacing } = PERSON_WIRE;
+  const isWithin = (from: number, to: number, most: number): boolean => row.subarray(from, to).every((value) => Math.abs(value) <= most);
+  return row.length === PERSON_FIELDS
+    && BODY_NAMES[Math.floor(row[LOOK_AT]! / BODY_FROM)] !== undefined
+    && isWithin(0, OFFSETS_AT, farthest * perMetre)
+    && isWithin(OFFSETS_AT, FORWARD_AT, reach * perMetre)
+    && isWithin(FORWARD_AT, SECONDS_AT, mostShare * perShare)
+    && isWithin(HEAD_TURN_AT, LOOK_AT, mostShare * perShare)
+    && length(forwardIn(row)) >= leastFacing;
+}
 
-export function readWord(bytes: Uint8Array): Word | undefined {
-  if (!isWordShaped(bytes)) return undefined;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const [seconds, ...pelvis] = Array.from({ length: 4 }, (_, index) => view.getFloat64(4 + index * 8)) as [number, number, number, number];
-  const body = BODY_NAMES[bytes[3]!];
-  const isSomewhere = Math.hypot(...pelvis) < PERSON_WIRE.farthest;
-  if (!body || !isSomewhere || !(Math.abs(seconds) < PERSON_WIRE.latest)) return undefined;
-  const shorts = Array.from({ length: SHORTS }, (_, index) => view.getInt16(HEAD_BYTES + index * 2));
-  const metres = shorts.slice(0, AWAY_FROM_PELVIS.length * 3).map((value) => value / PERSON_WIRE.perMetre);
-  const shares = shorts.slice(metres.length).map((value) => value / PERSON_WIRE.perShare);
-  const joints = AWAY_FROM_PELVIS.map((joint, index) => [joint, add(pelvis, metres.slice(index * 3, index * 3 + 3) as unknown as Vec3)]);
-  const [x, y, z, headTurn, chestSwell] = shares.slice(2 * HAND_NUMBERS) as [number, number, number, number, number];
+export function personIn(row: Int32Array): Told | undefined {
+  if (!isPerson(row)) return undefined;
+  const pelvis = placeIn(row);
+  const joints = AWAY_FROM_PELVIS.map((joint, index) => [joint, add(pelvis, metresFrom(row, OFFSETS_AT + index * 3))]);
+  const shares = (from: number, count: number): readonly number[] => Array.from(row.subarray(from, from + count), (value) => value / PERSON_WIRE.perShare);
+  const [headTurn, chestSwell] = shares(HEAD_TURN_AT, 2) as [number, number];
+  const look = row[LOOK_AT]!;
   return {
-    seat: bytes[SEAT_AT]!,
-    seconds,
+    seconds: secondsIn(row),
     person: {
-      isShown: bytes[2] === 1,
-      body,
+      isShown: (look & SHOWN_BIT) !== 0,
+      isAfoot: isAfootIn(row),
+      body: BODY_NAMES[Math.floor(look / BODY_FROM)]!,
       pose: { ...Object.fromEntries(joints), pelvis } as unknown as BodyPose,
-      hands: { L: handFrom(shares.slice(0, HAND_NUMBERS)), R: handFrom(shares.slice(HAND_NUMBERS, 2 * HAND_NUMBERS)) },
-      forward: [x, y, z],
+      hands: { L: handFrom(shares(HANDS_AT, HAND_NUMBERS)), R: handFrom(shares(HANDS_AT + HAND_NUMBERS, HAND_NUMBERS)) },
+      forward: forwardIn(row),
       headTurn,
       chestSwell,
     },
   };
-}
-
-export function seatedAt(bytes: Uint8Array, seat: number): Uint8Array<ArrayBuffer> {
-  const passed = new Uint8Array(bytes);
-  passed[SEAT_AT] = seat;
-  return passed;
 }

@@ -1,19 +1,31 @@
-/** @central Everybody else in this world, as one browser knows them. Each frame it says how one's own body stands and moves the others on. While nobody answers it speaks only once in `aloneEvery` seconds, so an empty world costs the relay next to nothing. When the line is lost it dials again, each time after a longer wait. Nothing here knows a browser: the line is handed in, and time comes only through `step`. */
-import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+/** @central Everybody else in this world, as one browser knows them. Each frame it says how one's own body stands, moves the others on and tells how far one's own body has to give way: at once by what is on the screen, and by the judgement of the relay when that asks for more. While nobody answers it speaks only once in `aloneEvery` seconds, so an empty world costs the relay next to nothing. When the line is lost it dials again, each time after a longer wait. Nothing here knows a browser: the line is handed in, and time comes only through `step`. */
+import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
+import { createDeltaLine } from './delta-line.ts';
 import type { Dial, Link } from './link.ts';
-import { type Person, readWord, writeWord } from './person-wire.ts';
+import { browserNote, lengthOf, NOTE_SLOT, OWN_SLOT, readRelayNote } from './notes.ts';
+import { type Person, personIn, rowOf } from './person-wire.ts';
 import { createPlayback, type Playback } from './playback.ts';
-import { whoIsGone } from './relay.ts';
+import { createReconciling } from './reconciling.ts';
+import { NO_PUSH, pushApart, type Standing } from './standing-apart.ts';
 
-export const OPEN_WORLD = { wordsPerSecond: 10, aloneEvery: 1, goneAfter: 5, dialsAgain: { soonest: 2, latest: 20, slower: 2 } } as const;
+export const OPEN_WORLD = { wordsPerSecond: 20, aloneEvery: 1, goneAfter: 5, dialsAgain: { soonest: 2, latest: 20, slower: 2 } } as const;
 
-const ANY_SEAT = 0;
+const NO_SEAT = -1;
+
+export interface Own {
+  readonly person: () => Person;
+  readonly at: Vec3;
+  readonly forward: Vec3;
+  readonly isAfoot: boolean;
+  readonly pushed: Vec3;
+}
 
 export interface Gathering {
-  readonly step: (own: () => Person, seconds: number) => void;
+  readonly step: (own: Own, seconds: number) => void;
   readonly leave: () => void;
   readonly others: () => readonly Person[];
   readonly nearest: (from: Vec3) => Person | undefined;
+  readonly push: () => Vec3;
 }
 
 interface Other {
@@ -21,40 +33,52 @@ interface Other {
   silentFor: number;
 }
 
+const createCall = () => ({ line: createDeltaLine(lengthOf), reconciling: createReconciling(), seat: NO_SEAT });
+
 export const nearestFirst = (people: readonly Person[], from: Vec3): readonly Person[] => people.toSorted((a, b) => distanceBetween(a.pose.pelvis, from) - distanceBetween(b.pose.pelvis, from));
 
 export function createGathering(dial: Dial): Gathering {
   const { soonest, latest, slower } = OPEN_WORLD.dialsAgain;
   const seats = new Map<number, Other>();
+  let call = createCall();
   let link: Link | undefined;
-  let call = 0;
   let isOpen = false;
   let dialsIn = 0;
   let nextWait: number = soonest;
   let now = 0;
   let sinceWord = 0;
+  let push = NO_PUSH;
 
-  const hear = (bytes: Uint8Array): void => {
-    const gone = whoIsGone(bytes);
-    if (gone !== undefined) seats.delete(gone);
-    const word = readWord(bytes);
-    if (!word) return;
-    const other = seats.get(word.seat) ?? { playback: createPlayback(), silentFor: 0 };
-    seats.set(word.seat, other);
+  const hearOf = (seat: number, row: Int32Array): void => {
+    const told = personIn(row);
+    if (!told) return;
+    const other = seats.get(seat) ?? { playback: createPlayback(), silentFor: 0 };
+    seats.set(seat, other);
     other.silentFor = 0;
-    other.playback.hear(word.seconds, word.person);
+    other.playback.hear(told);
+  };
+  const heed = (row: Int32Array, answers: number): void => {
+    const { here, seat, shift } = readRelayNote(row);
+    call.seat = seat;
+    call.reconciling.judged(answers, shift);
+    for (const known of [...seats.keys()]) if (!here.includes(known)) seats.delete(known);
+  };
+  const hear = (bytes: Uint8Array): void => {
+    const heard = call.line.open(bytes);
+    if (!heard) return;
     nextWait = soonest;
+    heard.rows.forEach((row, slot) => (slot === NOTE_SLOT ? heed(row, heard.answers) : hearOf(slot, row)));
   };
   const hangUp = (): void => {
     const ended = link;
-    call += 1;
-    [link, isOpen] = [undefined, false];
+    call = createCall();
+    [link, isOpen, push] = [undefined, false, NO_PUSH];
     seats.clear();
     ended?.close();
   };
   const dialAnew = (): void => {
-    call += 1;
-    const own = call;
+    const own = createCall();
+    call = own;
     const whileMine = <Told extends readonly unknown[]>(act: (...told: Told) => void) => (...told: Told): void => {
       if (own === call) act(...told);
     };
@@ -71,13 +95,28 @@ export function createGathering(dial: Dial): Gathering {
       }),
     });
   };
-  const speak = (own: () => Person, seconds: number): void => {
+  const shownWithSeats = (): readonly { readonly seat: number; readonly person: Person; readonly behind: number }[] => [...seats].flatMap(([seat, { playback }]) => {
+    const person = playback.shown();
+    return person?.isShown ? [{ seat, person, behind: playback.behind() }] : [];
+  });
+  const behindAt = (from: Vec3): number => shownWithSeats().toSorted((a, b) => distanceBetween(a.person.pose.pelvis, from) - distanceBetween(b.person.pose.pelvis, from))[0]?.behind ?? 0;
+  const speak = ({ person, at, pushed }: Own, seconds: number): void => {
     sinceWord += seconds;
-    if (!isOpen || sinceWord < (seats.size > 0 ? 1 / OPEN_WORLD.wordsPerSecond : OPEN_WORLD.aloneEvery)) return;
-    sinceWord = 0;
-    link?.say(writeWord({ seat: ANY_SEAT, seconds: now, person: own() }));
+    const every = seats.size > 0 ? 1 / OPEN_WORLD.wordsPerSecond : OPEN_WORLD.aloneEvery;
+    if (!isOpen || !link || sinceWord < every || !link.isClear()) return;
+    sinceWord %= every;
+    const bytes = call.line.pack(new Map([[OWN_SLOT, rowOf({ seconds: now, person: person() })], [NOTE_SLOT, browserNote(behindAt(at))]]));
+    call.reconciling.said(call.line.lastSent(), pushed);
+    link.say(bytes);
   };
-  const others = (): readonly Person[] => [...seats.values()].flatMap(({ playback }) => playback.shown() ?? []).filter(({ isShown }) => isShown);
+  const pushOn = ({ at, forward, isAfoot, pushed }: Own): Vec3 => {
+    if (!isAfoot || call.seat === NO_SEAT) return NO_PUSH;
+    const standing = shownWithSeats().flatMap(({ seat, person }): readonly Standing[] => (person.isAfoot ? [{ seat, at: person.pose.pelvis }] : []));
+    const foreseen = pushApart({ seat: call.seat, at, forward }, standing);
+    const missing = call.reconciling.missing(pushed);
+    return length(missing) > length(foreseen) ? missing : foreseen;
+  };
+  const others = (): readonly Person[] => shownWithSeats().map(({ person }) => person);
 
   return {
     step: (own, seconds) => {
@@ -89,6 +128,7 @@ export function createGathering(dial: Dial): Gathering {
       }
       dialsIn -= seconds;
       if (!link && dialsIn <= 0) dialAnew();
+      push = pushOn(own);
       speak(own, seconds);
     },
     leave: () => {
@@ -97,5 +137,6 @@ export function createGathering(dial: Dial): Gathering {
     },
     others,
     nearest: (from) => nearestFirst(others(), from)[0],
+    push: () => push,
   };
 }

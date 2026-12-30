@@ -1,12 +1,12 @@
-/** @central The other people who have this world open, as the game knows them: when to be among them, which of them to draw and where to stand to meet one. Whoever looks away from the page, walks alone by choice or is elsewhere than in the open world gives up the seat. Everyone keeps an arm's length in the picture: whoever stands on the very spot of the being, as two windows of one browser do, is shown beside it. */
+/** @central The other people who have this world open, as the game knows them: when to be among them, which of them to draw and where to stand to meet one. Whoever looks away from the page, walks alone by choice or is elsewhere than in the open world gives up the seat. Everyone keeps an arm's length in the picture: whoever stands on the very spot of the being, as two windows of one browser do, is shown beside it. On foot people are solid to each other, and `push` tells how far the being has to give way. */
 import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index.ts';
 import type { FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { createGathering, type Dial, nearestFirst, type Person, RELAY, webDial } from '../engine/net/index.ts';
+import { createGathering, type Dial, nearestFirst, NO_PUSH, type Own, RELAY, STANDING_APART, type Person, webDial } from '../engine/net/index.ts';
 import { OPEN_SPACE } from '../engine/world/index.ts';
 import { shadowCasters } from './shadow-casters.ts';
 
-export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: 0.9, coated: 1, meetsAt: 1.4 } as const;
+export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: STANDING_APART.metres, coated: 1, meetsAt: 1.4 } as const;
 export const LIVE_RELAY = 'wss://ainaion-server.onrender.com';
 
 const AT_HOME = ['localhost', '127.0.0.1'];
@@ -25,7 +25,8 @@ export interface Standpoint {
 
 export interface Company {
   readonly setOn: (isOn: boolean) => void;
-  readonly step: (own: () => Person, isInWorld: boolean, seconds: number) => void;
+  readonly step: (own: Own, isInWorld: boolean, seconds: number) => void;
+  readonly push: () => Vec3;
   readonly shown: (eye: Vec3, being: Standpoint) => CompanyShown;
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
@@ -79,6 +80,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       isAmongOthers = true;
       gathering?.step(own, seconds);
     },
+    push: () => gathering?.push() ?? NO_PUSH,
     shown: (eye, being) => {
       if (!gathering || !isAmongOthers) return ALONE;
       const inSight = nearestFirst(gathering.others(), eye).filter(({ pose }) => distanceBetween(pose.pelvis, eye) < OTHERS.farthest).slice(0, OTHERS.mostShown).map((person) => ({ ...person, pose: besideOf(being, person.pose) }));

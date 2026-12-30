@@ -1,14 +1,13 @@
-/** @central One room of the open world: whoever enters gets a seat, and every word a seat says is passed on to all who are near enough to see it. Whoever is farther hears only now and then where the other is, so a crowd spread over the planet costs little. Browsers never learn of each other's internet address, because they speak only to the relay. It keeps nothing. It knows no server either: the live relay and the local run both hand it their lines and their clock. A line that says too much, says nonsense or falls silent is closed. */
-import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+/** @central One room of the open world. It runs in ticks of a fixed length: words come in whenever they come, and at each tick everybody gets at most one packet with whatever is new since the last. Whoever is near is told of at each tick and whoever is far only now and then, so a crowd spread over the planet costs little. A line that is still busy, or has not answered for a while, is left out, and hears the newest state later instead of all the old ones. The relay has the last word on who stands where: it judges each meeting as the one who moved saw it. Browsers never learn of each other's internet address, because they speak only to the relay. It knows no server: the live relay and the local run both hand it their lines, their clock and its ticks. A line that says too much, says nonsense or falls silent is closed. */
+import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
+import { createDeltaLine, type DeltaLine } from './delta-line.ts';
 import type { Link } from './link.ts';
-import { isWordShaped, placeIn, seatedAt } from './person-wire.ts';
+import { behindIn, lengthOf, NOTE_SLOT, OWN_SLOT, relayNote, SEATS_MOST } from './notes.ts';
+import { forwardIn, isAfootIn, isPerson, placeIn, secondsIn } from './person-wire.ts';
+import { NO_PUSH, pushApart } from './standing-apart.ts';
+import { createTrail, type Trail } from './trail.ts';
 
-export const RELAY = { path: '/company', most: 16, mostRooms: 32, silentAfter: 30, near: 450, farEvery: 2, wordsPerSecond: 30, wordsAtOnce: 90 } as const;
-
-const GONE = 0;
-
-export const goneFrom = (seat: number): Uint8Array<ArrayBuffer> => new Uint8Array([GONE, seat]);
-export const whoIsGone = (bytes: Uint8Array): number | undefined => (bytes.length === 2 && bytes[0] === GONE ? bytes[1] : undefined);
+export const RELAY = { path: '/company', most: SEATS_MOST, mostRooms: 32, ticksPerSecond: 20, silentAfter: 30, near: 450, farEvery: 2, wordsPerSecond: 45, wordsAtOnce: 90, mostUnanswered: 20, stalledEvery: 1, forgives: 0.1 } as const;
 
 export interface Seat {
   readonly hear: (bytes: Uint8Array) => void;
@@ -18,33 +17,38 @@ export interface Seat {
 export interface Relay {
   readonly hasRoom: () => boolean;
   readonly enter: (link: Link) => Seat | undefined;
+  readonly tick: () => void;
+}
+
+interface Passed {
+  readonly row: Int32Array;
+  readonly at: number;
 }
 
 interface Seated {
   readonly link: Link;
+  readonly line: DeltaLine;
+  readonly trail: Trail;
+  readonly passed: Map<number, Passed>;
   heardAt: number;
+  toldAt: number;
   allowed: number;
-  at: Vec3 | undefined;
-  toldFarAt: number;
+  isOwedAnswer: boolean;
+  row: Int32Array | undefined;
+  shift: Vec3;
 }
+
+const sameRow = (a: Int32Array, b: Int32Array | undefined): boolean => b !== undefined && a.every((value, index) => value === b[index]);
 
 export function createRelay(now: () => number): Relay {
   const seated = new Map<number, Seated>();
-  const tellOthers = (bytes: Uint8Array<ArrayBuffer>, from: number, isWanted: (listener: Seated) => boolean = () => true): void => {
-    for (const [seat, listener] of seated) if (seat !== from && isWanted(listener)) listener.link.say(bytes);
-  };
-  const passOn = (bytes: Uint8Array, seat: number, who: Seated): void => {
-    const at = placeIn(bytes);
-    who.at = at;
-    const isForAll = now() - who.toldFarAt >= RELAY.farEvery;
-    if (isForAll) who.toldFarAt = now();
-    tellOthers(seatedAt(bytes, seat), seat, (listener) => isForAll || !listener.at || distanceBetween(listener.at, at) < RELAY.near);
-  };
+  const besides = (seat: number): readonly (readonly [number, Seated])[] => [...seated].filter(([other]) => other !== seat);
+
   const rise = (seat: number, who: Seated): void => {
     if (seated.get(seat) !== who) return;
     seated.delete(seat);
     who.link.close();
-    tellOthers(goneFrom(seat), seat);
+    for (const listener of seated.values()) listener.passed.delete(seat);
   };
   const riseTheSilent = (): void => {
     for (const [seat, who] of [...seated]) if (now() - who.heardAt > RELAY.silentAfter) rise(seat, who);
@@ -53,23 +57,67 @@ export function createRelay(now: () => number): Relay {
     riseTheSilent();
     return Array.from({ length: RELAY.most }, (_, seat) => seat).find((seat) => !seated.has(seat));
   };
+  const shiftOf = (seat: number, { line, passed }: Seated, row: Int32Array, behind: number): Vec3 => {
+    if (!isAfootIn(row)) return NO_PUSH;
+    const asSeen = besides(seat).flatMap(([other, { trail }]) => {
+      const seen = passed.has(other) ? line.confirmed(other) : undefined;
+      const at = seen && trail.afootAt(secondsIn(seen) - behind);
+      return at ? [{ seat: other, at }] : [];
+    });
+    const push = pushApart({ seat, at: placeIn(row), forward: forwardIn(row) }, asSeen);
+    return length(push) > RELAY.forgives ? push : NO_PUSH;
+  };
+  const hear = (seat: number, who: Seated, bytes: Uint8Array): void => {
+    const heard = who.line.open(bytes);
+    if (!heard) return rise(seat, who);
+    const row = heard.rows.get(OWN_SLOT);
+    if (!row) return undefined;
+    if (!isPerson(row)) return rise(seat, who);
+    who.row = row;
+    who.trail.add(row);
+    who.shift = shiftOf(seat, who, row, behindIn(heard.rows.get(NOTE_SLOT)));
+    who.isOwedAnswer = true;
+    return undefined;
+  };
+  const newsFor = (seat: number, { row: own, passed }: Seated): ReadonlyMap<number, Int32Array> => new Map(besides(seat).flatMap(([other, { row }]) => {
+    const last = passed.get(other);
+    if (!row || row === last?.row) return [];
+    const isNear = !own || distanceBetween(placeIn(own), placeIn(row)) < RELAY.near;
+    return isNear || !last || now() - last.at >= RELAY.farEvery ? [[other, row] as const] : [];
+  }));
+  const tell = (seat: number, who: Seated): void => {
+    const isStalled = who.line.unanswered() >= RELAY.mostUnanswered && now() - who.toldAt < RELAY.stalledEvery;
+    if (isStalled || !who.link.isClear()) return;
+    const news = newsFor(seat, who);
+    const note = relayNote({ here: [...seated.keys()], seat, shift: who.shift });
+    if (news.size === 0 && !who.isOwedAnswer && sameRow(note, who.line.confirmed(NOTE_SLOT))) return;
+    news.forEach((row, other) => who.passed.set(other, { row, at: now() }));
+    who.toldAt = now();
+    who.isOwedAnswer = false;
+    who.link.say(who.line.pack(new Map([...news, [NOTE_SLOT, note]])));
+  };
+
   return {
     hasRoom: () => freeSeat() !== undefined,
     enter: (link) => {
       const seat = freeSeat();
       if (seat === undefined) return undefined;
-      const who: Seated = { link, heardAt: now(), allowed: RELAY.wordsAtOnce, at: undefined, toldFarAt: -Infinity };
+      const who: Seated = { link, line: createDeltaLine(lengthOf), trail: createTrail(), passed: new Map(), heardAt: now(), toldAt: -Infinity, allowed: RELAY.wordsAtOnce, isOwedAnswer: false, row: undefined, shift: NO_PUSH };
       seated.set(seat, who);
       return {
         hear: (bytes) => {
           if (seated.get(seat) !== who) return;
           who.allowed = Math.min(RELAY.wordsAtOnce, who.allowed + (now() - who.heardAt) * RELAY.wordsPerSecond) - 1;
           who.heardAt = now();
-          if (who.allowed < 0 || !isWordShaped(bytes)) rise(seat, who);
-          else passOn(bytes, seat, who);
+          if (who.allowed < 0) rise(seat, who);
+          else hear(seat, who, bytes);
         },
         leave: () => rise(seat, who),
       };
+    },
+    tick: () => {
+      riseTheSilent();
+      for (const [seat, who] of [...seated]) tell(seat, who);
     },
   };
 }

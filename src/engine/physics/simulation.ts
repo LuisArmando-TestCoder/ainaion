@@ -50,6 +50,7 @@ import { createDescending, type Descending } from './descending.ts';
 import { createNearness } from './nearness.ts';
 import { createRailHands } from './rail-hands.ts';
 import { createTouching, type Touching } from './touching.ts';
+import { createPressing, type Pressing } from './pressing.ts';
 import { createYielding, type Yielding } from './yielding.ts';
 import { createGliding, type Gliding } from './gliding.ts';
 import { type BookCarrying, type BookFound, createBookCarrying } from './book-carrying.ts';
@@ -161,6 +162,7 @@ export interface Simulation {
   readonly stumbling: Pick<Stumbling, 'share' | 'isStaggering'>;
   readonly falling: Pick<Falling, 'isFalling' | 'now' | 'flow'>;
   readonly accompany: (company: Company) => void;
+  readonly pressing: Pick<Pressing, 'press' | 'pressed'>;
   readonly sprawling: Pick<Sprawling, 'meet' | 'strike' | 'isSprawling' | 'now'>;
   readonly nearGlider: () => boolean;
   readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give' | 'gather' | 'hasBook' | 'chapters' | 'translated' | 'hasLeaves'>;
@@ -371,6 +373,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (!shared) wind.step(mover, seconds);
   };
   let isOnFoot = true;
+  const pressing = createPressing();
   let elapsed = 0;
   const clockAt = (position: Vec3): LocalClock => localClock(position, planetTurn.sunSeconds(elapsed));
   let posedSpeed = walker.speed;
@@ -539,6 +542,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
     walker = isAble ? keptOffWalls(walker, underfoot(), seconds) : walker;
     walker = yielding.keptClear(walker, { ground: underfoot(), isAble }, seconds);
+    walker = pressing.hold(walker, underfoot(), seconds);
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
@@ -949,6 +953,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     falling,
     stumbling,
     sailing: boating ?? NO_SAILING,
+    pressing,
     accompany: (company) => {
       company.enter(rigid);
       sprawling.meet(company.heavies);

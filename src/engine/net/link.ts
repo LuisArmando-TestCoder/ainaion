@@ -5,6 +5,7 @@ export interface Ears {
 }
 
 export interface Link {
+  readonly isClear: () => boolean;
   readonly say: (bytes: Uint8Array<ArrayBuffer>) => void;
   readonly close: () => void;
 }

@@ -24,14 +24,16 @@ function easedOff(walker: WalkerState, ground: Ground, { radius, heights, direct
   return scale(together, Math.min(1, farthest / Math.max(farthest, length(together))));
 }
 
-export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
-  if (!walker.grounded) return walker;
-  const push = easedOff(walker, ground, measures);
+export function easedAside(walker: WalkerState, push: Vec3, ground: Ground, seconds: number, { eases, stepsMost }: BodyRoomMeasures = BODY_ROOM): WalkerState {
   const metres = length(push);
-  if (metres === 0) return walker;
-  const most = Math.max(measures.eases.least, measures.eases.perSpeed * Math.abs(walker.speed)) * seconds;
+  if (!walker.grounded || metres === 0) return walker;
+  const most = Math.max(eases.least, eases.perSpeed * Math.abs(walker.speed)) * seconds;
   const beside = normalize(add(walker.position, scale(push, Math.min(1, most / metres))));
   const { radius } = ground.under(beside);
-  if (Math.abs(radius - length(walker.position)) > measures.stepsMost) return walker;
+  if (Math.abs(radius - length(walker.position)) > stepsMost) return walker;
   return { ...walker, position: scale(beside, radius), forward: normalize(tangentPart(walker.forward, beside)) };
+}
+
+export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
+  return walker.grounded ? easedAside(walker, easedOff(walker, ground, measures), ground, seconds, measures) : walker;
 }

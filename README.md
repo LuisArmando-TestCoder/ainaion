@@ -332,14 +332,18 @@ The menu's Classroom opens a lesson in the world, in the order of Susan Fowler's
 
 ## Other people
 
-Everyone who opens the page is in one world with the others. `src/engine/net` holds all of it that knows no game: how a person is written as bytes (`person-wire.ts`), the room that seats people and passes their words on (`relay.ts`), the browser's side of it (`gathering.ts`) and the smoothing (`playback.ts`). `src/app/company.ts` decides who is drawn and when to take part.
+Everyone who opens the page is in one world with the others. `src/engine/net` holds all of it that knows no game: how a person becomes a row of whole numbers (`person-wire.ts`), the line that sends only what changed (`delta-line.ts`), the room that seats people and tells each of the others (`relay.ts`), the browser's side of it (`gathering.ts`) and the smoothing (`playback.ts`). `src/app/company.ts` decides who is drawn and when to take part.
 
 - Browsers speak only to the relay, so no visitor sees the internet address of another. A room seats 16; when it is full the next one opens.
-- What is shared: the body worn, the whole pose with hands and head. Not shared yet: the hour, boats, gliders, ships, creatures and footprints. People pass through one another.
+- What is shared: the body worn, the whole pose with hands and head. Not shared yet: the hour, boats, gliders, ships, creatures and footprints. On foot people are solid to each other (`standing-apart.ts`).
 - `Compania` in the menu switches the others off and on. `Persona proxime` goes to whoever is nearest.
 - Local run: `npm run build`, then `npm run serve`. It serves the page and is the relay too, on http://localhost:5173.
 - Live: `server/` is the same relay without the page, with a `package.json` of its own that holds one package, so nothing of the world is installed for it. It reads what a person looks like as bytes from `src/engine/net`, so page and server cannot drift apart. `npm run server` starts it alone, on port 5174. `render.yaml` runs it on Render's free plan, and its address stands in `LIVE_RELAY` in `src/app/company.ts`. Without an address the live page would go on without others. The free server sleeps when nobody is there; whoever comes first walks alone until it has woken, and the page dials again by itself.
-- Whoever is within 450 m is heard ten times a second, everybody else every two seconds.
+- The relay ticks twenty times a second and sends each browser at most one packet per tick. Whoever is within 450 m is in every packet, everybody else in one every two seconds.
+- A row is packed in as few bits as its change since the last confirmed packet needs. What matters, such as who is here, is in each packet until it is confirmed. Old movements are never sent again, and a busy line skips them.
+- One's own body moves at once. The relay judges each meeting where the other stood on the screen of the one who moved (`trail.ts`, at most 0.4 s back) and says how far that body has to give way, and the browser follows only what it has not done yet (`reconciling.ts`).
+- Others are shown a little late, by as much as their line is uneven (`playback.ts`).
+- The line is a WebSocket, because a browser cannot open plain UDP and Render's web services take none. Nothing depends on that: packets may be lost, and WebTransport would be one more `Dial` beside `web-link.ts`.
 
 ## Layout
 
@@ -352,7 +356,7 @@ src/engine/physics  walker on the voxel planet, footprints, simulation
 src/engine/gpu      the only code that touches WebGPU: passes, shaders, cloud noise bake
 src/engine/music    the composer: songs, phrases, score and conductor (pure)
 src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is read)
-src/engine/net      other people: wire, relay room, gathering, playback
+src/engine/net      other people: wire, delta line, relay room, gathering, playback
 src/engine/rng      seeded RNG (the only randomness)
 src/engine/math     vectors and matrices
 src/app             input, follow camera, page shell

@@ -103,7 +103,7 @@ import caveThread from './caves/cave-thread.ts?thread';
 import { createRootGrowth } from './roots/root-growth.ts';
 import { workedOutBeside } from './beside.ts';
 import { ALONE, companyOf } from './company.ts';
-import type { Person } from '../engine/net/index.ts';
+import type { Own, Person } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
 import { loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
@@ -1794,12 +1794,20 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const ownPerson = (): Person => ({
     isShown: !adventure.isSeated(),
+    isAfoot: simulation.isOnFoot(),
     body: wornBody.name(),
     pose: wornBody.fitted(simulation),
     hands: simulation.hands(),
     forward: simulation.walker().forward,
     headTurn: simulation.headTurn(),
     chestSwell: simulation.chestSwell(),
+  });
+  const ownPlace = (): Own => ({
+    person: ownPerson,
+    at: simulation.body().pelvis,
+    forward: simulation.walker().forward,
+    isAfoot: simulation.isOnFoot() && !adventure.isSeated(),
+    pushed: simulation.pressing.pressed(),
   });
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = drawnSpan < 0 ? (stepsSinceBack + stepBlend) / LIFE_TAPE.everySteps : stepBlend;
@@ -1813,7 +1821,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const here = simulation.walker().position;
     const clock = { ...simulation.clockAt(here), zone: timeZoneAt(here, home, WORLD_SEED) };
     menu.paint(frameSeconds, clock.hour);
-    company.step(ownPerson, scene === worldScene && !isFrozen, frameSeconds);
+    company.step(ownPlace(), scene === worldScene && !isFrozen, frameSeconds);
+    simulation.pressing.press(company.push());
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     classroom.tell();

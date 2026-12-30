@@ -1,20 +1,31 @@
-/** @central Shows a person who is told of only some ten times a second as smoothly as one's own body. What arrives is kept for a moment and shown `behind` seconds late, on its way from one word to the next. Whoever is farther from the last place than a body can get in that time has gone through a door or jumped, and stands there at once. */
+/** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has gone through a door or jumped, and stands there at once. */
 import { JOINTS, type BodyPose } from '../body/anatomy.ts';
 import { blendedHands } from '../body/hands.ts';
 import { distanceBetween, mix, normalize } from '../math/vec3.ts';
-import type { Person } from './person-wire.ts';
+import type { Person, Told } from './person-wire.ts';
 
-export const PLAYBACK = { behind: 0.22, keeps: 12, settlesPerSecond: 2, lostBeyond: 0.6, farthestMove: 6 } as const;
-
-interface Told {
-  readonly seconds: number;
-  readonly person: Person;
-}
+export const PLAYBACK = { behind: { least: 0.06, most: 0.5, perGap: 1.2, perSway: 3 }, learns: 0.1, startsWithGap: 0.1, keeps: 16, settlesPerSecond: 2, lostBeyond: 0.6, farthestMove: 6 } as const;
 
 export interface Playback {
-  readonly hear: (seconds: number, person: Person) => void;
+  readonly hear: (told: Told) => void;
   readonly step: (seconds: number) => void;
   readonly shown: () => Person | undefined;
+  readonly behind: () => number;
+}
+
+interface Pace {
+  readonly travels: number;
+  readonly gap: number;
+  readonly sway: number;
+}
+
+const learned = (known: number, now: number): number => known + (now - known) * PLAYBACK.learns;
+
+const pacedBy = ({ travels, gap, sway }: Pace, took: number, since: number): Pace => ({ travels: learned(travels, took), gap: learned(gap, since), sway: learned(sway, Math.abs(took - travels)) });
+
+function lateness({ gap, sway }: Pace): number {
+  const { least, most, perGap, perSway } = PLAYBACK.behind;
+  return Math.max(least, Math.min(most, gap * perGap + sway * perSway));
 }
 
 function personBetween(from: Person, to: Person, share: number): Person {
@@ -32,19 +43,25 @@ function personBetween(from: Person, to: Person, share: number): Person {
 
 export function createPlayback(): Playback {
   let told: readonly Told[] = [];
+  let now = 0;
   let at = 0;
+  let pace: Pace = { travels: 0, gap: PLAYBACK.startsWithGap, sway: 0 };
   return {
-    hear: (seconds, person) => {
+    hear: (word) => {
       const last = told.at(-1);
-      if (last && seconds <= last.seconds && last.seconds - seconds < PLAYBACK.lostBeyond) return;
-      const isAnew = !last || Math.abs(seconds - last.seconds) > PLAYBACK.lostBeyond;
-      if (isAnew) at = seconds;
-      told = [...(isAnew ? [] : told), { seconds, person }].slice(-PLAYBACK.keeps);
+      const since = last ? word.seconds - last.seconds : Infinity;
+      if (since <= 0 && since > -PLAYBACK.lostBeyond) return;
+      const isAnew = Math.abs(since) > PLAYBACK.lostBeyond;
+      const took = now - word.seconds;
+      pace = isAnew ? { travels: took, gap: PLAYBACK.startsWithGap, sway: 0 } : pacedBy(pace, took, since);
+      if (isAnew) at = word.seconds;
+      told = [...(isAnew ? [] : told), word].slice(-PLAYBACK.keeps);
     },
     step: (seconds) => {
+      now += seconds;
       const last = told.at(-1);
       if (!last) return;
-      const late = last.seconds - PLAYBACK.behind - (at + seconds);
+      const late = now - pace.travels - lateness(pace) - (at + seconds);
       at += seconds + late * (Math.abs(late) > PLAYBACK.lostBeyond ? 1 : 1 - Math.exp(-PLAYBACK.settlesPerSecond * seconds));
       at = Math.min(at, last.seconds);
     },
@@ -54,5 +71,6 @@ export function createPlayback(): Playback {
       const [from, to] = [told[next - 1], told[next]!];
       return from ? personBetween(from.person, to.person, (at - from.seconds) / (to.seconds - from.seconds)) : to.person;
     },
+    behind: () => Math.max(0, (told.at(-1)?.seconds ?? at) - at),
   };
 }
