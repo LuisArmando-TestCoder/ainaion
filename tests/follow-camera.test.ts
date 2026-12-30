@@ -120,3 +120,17 @@ test('looking for walls stays cheap at every zoom, all the way out to space and 
   }
   assert.ok(settled[1]! <= settled[0]!, `${settled[1]!.toFixed(0)} m in every step from space, ${settled[0]!.toFixed(0)} m on the ground`);
 });
+
+test('a camera nobody looks through asks nothing about walls, and stands where it belongs in the first step it is seen again', () => {
+  let looks = 0;
+  const walled = { clearShare: (from: Vec3, to: Vec3) => ((looks += 1), clearShare(from, to)), clear: smoothPlanet.clear };
+  const camera = createFollowCamera(walled, 8);
+  const intent: CameraIntent = { heading: [0, 0, 1], yaw: 0, pitch: 0, zoom: 8, resting: false };
+  for (let step = 0; step < 60; step++) camera.update(standing(START), { ...intent, isUnseen: true }, STEP);
+  assert.equal(looks, 0);
+  camera.update(standing(START), intent, STEP);
+  assert.ok(looks > 0);
+  const fresh = createFollowCamera(smoothPlanet, 8);
+  fresh.update(standing(START), intent, STEP);
+  assert.ok(distanceBetween(camera.pose().eye, fresh.pose().eye) < NOTICEABLE_METRES);
+});

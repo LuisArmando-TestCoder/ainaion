@@ -30,3 +30,12 @@ test('the cloud layer floats above every peak and inside the air, so no camera h
   assert.ok(CLOUD_LAYER.bottom > PLANET.terrainCeiling + CAMERA_HEADROOM);
   assert.ok(CLOUD_LAYER.top < PLANET.atmosphereHeight);
 });
+
+test('land at the same share of the way to the horizon is seen through as much air on a planet of any size', async () => {
+  const { airShare } = await import('../src/engine/world/atmosphere.ts');
+  const { VOLUNA_SHAPE } = await import('../src/engine/world/planets/voluna.ts');
+  const horizon = (radius: number, height: number): number => Math.sqrt(height * (2 * radius + height));
+  const share = airShare(VOLUNA_SHAPE.radius);
+  assert.equal(airShare(PLANET.radius), 1);
+  assert.ok(Math.abs(horizon(VOLUNA_SHAPE.radius, 60) * share - horizon(PLANET.radius, 60 * share)) < 1e-6);
+});

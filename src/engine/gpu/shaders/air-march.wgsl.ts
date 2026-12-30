@@ -1,7 +1,8 @@
-/** @central The walk of a view ray through the air, which gives the sky its colour. The sky over the land and the sky over the planetoid both take it from here. The air scatters plain daylight whatever colour the sun of a planet lends its land, so the sky stays blue under a warm sun. */
+/** @central The walk of a view ray through the air, which gives the sky its colour. The sky over the land and the sky over the planetoid both take it from here. The air scatters plain daylight whatever colour the sun of a planet lends its land, so the sky stays blue under a warm sun. `airAcross` adds the colours of a low sun and is the one depth that far land gets on every planet; whoever draws a land asks it for the air before that land. It asks for the evening sky beside it. */
 import { DAYLIGHT } from '../../world/atmosphere.ts';
+import { EVENING_SKY } from '../../world/evening-sky.ts';
 import { SKY } from './sea-surface.wgsl.ts';
-import { vec3 } from './wgsl-values.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const AIR_MARCH_WGSL = `
 const SKY_GAIN = 3.2;
@@ -41,6 +42,13 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
     air.transmittance *= stepTransmittance;
   }
   air.light = light * SKY_GAIN;
+  return air;
+}
+
+fn airAcross(eye: vec3f, entry: vec3f, toward: vec3f, reach: f32, isSky: bool, sun: vec3f) -> Air {
+  var air = marchAtmosphere(entry, toward, reach, sun, 0.5);
+  let aired = select(1.0 - exp(-reach / ${f(EVENING_SKY.airMetres)}), 1.0, isSky);
+  air.light = mix(air.light, eveningSky(toward, normalize(eye), sun) * aired, eveningShare(eye, sun));
   return air;
 }
 `;

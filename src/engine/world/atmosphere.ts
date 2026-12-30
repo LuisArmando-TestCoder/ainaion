@@ -1,4 +1,4 @@
-/** @central The air: what it is made of, and how much of it a low sun shines through. The planet is so small that its own horizon hides very little air, which would leave every sunset pale. LONG_AIR lets sunlight cross the air of a wide planet instead: the horizon stays where it is seen, a high sun is unchanged, and a setting sun turns gold, then red. `longAir`, and its twin of the same name on the GPU, lay a ray into that wider air. */
+/** @central The air: what it is made of, and how much of it a low sun shines through. The planet is so small that its own horizon hides very little air, which would leave every sunset pale. LONG_AIR lets sunlight cross the air of a wide planet instead: the horizon stays where it is seen, a high sun is unchanged, and a setting sun turns gold, then red. `longAir`, and its twin of the same name on the GPU, lay a ray into that wider air. `airShare` lends the same air to a planet of any size: it grows with the planet, so land at the same share of the way to the horizon is veiled alike everywhere. */
 import { PLANET } from './terrain-params.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -53,6 +53,8 @@ export function scaleMedia(media: AtmosphereMedia, unitsPerKm: number): Atmosphe
 export const ATMOSPHERE = scaleMedia(EARTH_MEDIA_PER_KM, PLANET.atmosphereHeight / EARTH_ATMOSPHERE_KM);
 
 export const LONG_AIR = { planetRadius: 5200 } as const;
+
+export const airShare = (planetRadius: number): number => PLANET.radius / planetRadius;
 
 export interface AirRay {
   readonly along: number;

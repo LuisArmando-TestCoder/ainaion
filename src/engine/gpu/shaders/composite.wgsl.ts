@@ -1,7 +1,7 @@
 import { SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
-import { EVENING_SKY, eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
+import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
@@ -103,9 +103,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
     reach = distance(thing, entry);
     fogMetres = reach;
   }
-  var air = marchAtmosphere(entry, toward, reach, sun, 0.5);
-  let aired = select(1.0 - exp(-reach / ${f(EVENING_SKY.airMetres)}), 1.0, depth <= 0.0);
-  air.light = mix(air.light, eveningSky(toward, normalize(origin), sun) * aired, eveningShare(origin, sun));
+  let air = airAcross(origin, entry, toward, reach, depth <= 0.0, sun);
   let clouds = ${cloudsMarched(plan)};
   let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);

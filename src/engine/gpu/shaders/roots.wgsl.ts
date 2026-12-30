@@ -41,6 +41,7 @@ import { BEING_MARK } from './being-mark.wgsl.ts';
 import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK } from './jungle-bark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
+import { airShare } from '../../world/atmosphere.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
@@ -125,7 +126,7 @@ export const ROOTS_LOOK = {
   salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
   sun: { wallsGive: 36, castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
-  rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
+  rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, goneByTalls: 4.6, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.062, 0.066, 0.05], dims: 0.8, clears: 0.55, takesSun: { evenly: 0.45, toward: [-0.2, 0.8] } } },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, pixel: 0.0012, landFrom: 200, landTo: 320 },
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch },
@@ -641,6 +642,7 @@ const LAND_CLOSING_BLEND_WGSL = `  let onLevel = isSky || metres > toLand || abs
   if (closing.a > 0.0) {
     seen = mix(seen, closing.rgb, closing.a);
     metres = mix(metres, toLand, closing.a);
+    landed = max(landed, closing.a);
     toPlain *= 1.0 - closing.a;
     veils.sunken *= 1.0 - closing.a;
     if (isSky) {
@@ -683,6 +685,7 @@ fn billows(p: vec3f) -> f32 {
 ${giantSkyWgsl(jove)}
 
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
+const AIR_SHARE = ${f(airShare(ROOT_SPACE.radius + FAR_PLAIN))};
 ${STILL_WATER_WGSL}
 const SALAR_WATER = ${stillWater(STILL_WATERS.salar)};
 ${ringsWgsl()}
@@ -742,8 +745,7 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let up = normalize(frame.camera.xyz);
   let ratio = FILM_RADIUS / length(frame.camera.xyz);
   let past = -sqrt(max(1.0 - ratio * ratio, 0.0)) - dot(direction, up);
-  let hazed = mix(color, sky, (1.0 - exp(-metres / 2600.0)) * (1.0 - over) * (1.0 - salt));
-  return Plain(hazed, metres, smoothstep(0.0, 0.0009, past) * mix(onPlain, 1.0, over), salt, onPlain);
+  return Plain(color, metres, smoothstep(0.0, 0.0009, past) * mix(onPlain, 1.0, over), salt, onPlain);
 }
 
 fn limbToward(direction: vec3f, aloft: f32) -> vec3f {
@@ -881,8 +883,7 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let place = up * (PLANET_RADIUS + 2.0);
   let toward = normalize(direction + up * max(0.004 - rise, 0.0));
   let evening = eveningShare(place, frame.sun.xyz);
-  var air = marchAtmosphere(place, toward, SKY_FARTHEST, frame.sun.xyz, 0.5);
-  air.light = mix(air.light, eveningSky(toward, up, frame.sun.xyz), evening);
+  var air = airAcross(place, place, toward, SKY_FARTHEST, true, frame.sun.xyz);
   let lowAir = (1.0 - smoothstep(${f(ROOTS_LOOK.lowAir.upTo[0])}, ${f(ROOTS_LOOK.lowAir.upTo[1])}, rise)) * smoothstep(${ROOTS_LOOK.lowAir.toward.map(f).join(', ')}, dot(way, roots.sunWay.xyz));
   air.light = mix(air.light, sunHued(air.light, way), lowAir);
   let aloft = aloftShare();
@@ -892,6 +893,13 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let beyond = faint + hole.light * ${f(jove.hole.gain)} + sunDisc(direction, evening) * hole.passes;
   let thin = 1.0 - ${f(jove.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, rise);
   return mix(beyond, globe.rgb * mix(1.0, ${f(jove.globe.brighterByDay)}, roots.across.w), globe.a) * air.transmittance + air.light * thin + hazeToward(rise) * (1.0 - 0.7 * roots.across.w) * (1.0 - aloft) + limbToward(direction, aloft);
+}
+
+fn airBeforeLand(direction: vec3f, metres: f32) -> Air {
+  let entry = entryPoint(frame.camera.xyz, direction);
+  let across = frame.camera.xyz + direction * metres - entry;
+  let place = normalize(entry) * (PLANET_RADIUS + max(length(entry) - FILM_RADIUS, 0.0) * AIR_SHARE);
+  return airAcross(place, place, across / max(length(across), 1e-3), length(across) * AIR_SHARE, false, frame.sun.xyz);
 }
 
 ${LAND_FOG_WGSL}
@@ -917,6 +925,10 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
   var over = 0.0;
   for (var look = 0; look < ${ROOTS_LOOK.crowns.looks}; look++) {
     over += crownsOver(frame.camera.xyz + direction * near * (f32(look) + jitter) / ${f(ROOTS_LOOK.crowns.looks)}) * onLand / ${f(ROOTS_LOOK.crowns.looks)};
+  }
+  let isOverBank = over <= 0.0 && min(roots.eye.y, there.y) > ${f(ROOTS_LOOK.rays.settlesOver + ROOTS_LOOK.rays.tall * ROOTS_LOOK.rays.goneByTalls)};
+  if (isOverBank) {
+    return UnderCrowns(0.0, 1.0, vec3f(0.0));
   }
   var lit = 0.0;
   for (var step = 0; step < ${ROOTS_LOOK.rays.steps}; step++) {
@@ -1051,6 +1063,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var veils = Veils(sinks, 0.0, 0.0, 0.0, 0.0);
   var toPlain = 1.0;
   var cloudsTo = 0.0;
+  var landed = select(1.0, 0.0, isSky);
   if (isSky) {
     if (hazeBefore(rootsLocal(frame.camera.xyz + direction * metres)) < ${f(RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven))}) {
       seen = heavenToward(direction);
@@ -1093,6 +1106,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
     let shown = toPlain * plain.share;
     seen = mix(seen, plain.color, shown);
     metres = mix(metres, plain.metres, shown);
+    landed = max(landed, shown);
     veils.mist = mix(veils.mist, sinks * (1.0 - plain.salt), shown);
     veils.bank = mix(veils.bank, 1.0 - aloft, shown);
     veils.sunken *= 1.0 - shown;
@@ -1138,6 +1152,11 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, veils.film * film.wet > 0.5), seen, shines);
   if (veils.film > 0.0) {
     seen = mix(seen, overSalt(seen, film, local, direction, metres), veils.film);
+  }
+  let airy = landed * (1.0 - aloft) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, roots.eye.y);
+  if (airy > 0.0) {
+    let air = airBeforeLand(direction, metres);
+    seen = mix(seen, seen * air.transmittance + air.light, airy);
   }
   if (!isSky || toLand > 0.0) {
     seen = mix(seen * clouds.a + clouds.rgb, seen, aloft);

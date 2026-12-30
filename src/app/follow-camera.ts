@@ -1,4 +1,4 @@
-import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, keepingOff, type PitchReach, pitchReach } from '../engine/camera/index.ts';
+import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, keepingOff, type Occluder, type PitchReach, pitchReach } from '../engine/camera/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { isDown, type WalkerState } from '../engine/physics/index.ts';
 import { type Passage, PLANET, ROOT_SPACE, type Sight } from '../engine/world/index.ts';
@@ -21,6 +21,7 @@ export interface CameraIntent {
   readonly isOnColossus?: boolean;
   readonly overSteps?: number;
   readonly seated?: boolean;
+  readonly isUnseen?: boolean;
 }
 
 export interface FollowCamera {
@@ -47,6 +48,7 @@ const ZOOM_RATE = 0.9;
 const FOOTSTEP_KICK = 0.012;
 const KEEPS_OFF_THE_GROUND = 0.25;
 const LANDING_KICK_PER_SPEED = 0.03;
+const NOTHING_BETWEEN: Occluder = () => 1;
 
 export function createFollowCamera(sight: Sight, startZoom: number): FollowCamera {
   const stack = createCameraStack('walk');
@@ -58,6 +60,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
   let lastFallSpeed = 0;
   let lastPhase = 0;
   let settleNext = true;
+  let wasUnseen = false;
   let current: CameraPose = { eye: [0, 0, 500], target: [0, 0, 0], up: [0, 1, 0], fieldOfView: CAMERA_PROFILES.walk.fieldOfView };
 
   const reactToBody = (walker: WalkerState, seconds: number): void => {
@@ -75,6 +78,9 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
 
   return {
     update: (walker, intent, seconds) => {
+      const isUnseen = intent.isUnseen === true;
+      settleNext ||= wasUnseen && !isUnseen;
+      wasUnseen = isUnseen;
       zoom = settleNext ? intent.zoom : zoom + (intent.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
       reactToBody(walker, seconds);
       stack.sync('rest', intent.resting && !intent.seated && Math.abs(walker.speed) < 0.05);
@@ -92,7 +98,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       const profile = settleNext ? stack.settle() : stack.update(seconds);
       if (settleNext) rig.snap();
       settleNext = false;
-      current = rig.update({ anchor: add(walker.position, scale(normalize(walker.position), intent.overSteps ?? 0)), forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, occluder, seconds);
+      current = rig.update({ anchor: add(walker.position, scale(normalize(walker.position), intent.overSteps ?? 0)), forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, isUnseen ? NOTHING_BETWEEN : occluder, seconds);
     },
     snap: () => {
       settleNext = true;
