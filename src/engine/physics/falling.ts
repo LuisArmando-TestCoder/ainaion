@@ -8,7 +8,7 @@ import { blendedHands, EASY_HANDS, type HandsPose, OPEN_HANDS } from '../body/ha
 import { frameOf } from '../body/frames.ts';
 import { massCentre } from '../body/mass-centre.ts';
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
-import { joined, NO_TURN, turnToBasis, undone } from '../math/quaternion.ts';
+import { joined, NO_TURN, turnToBasis, undone, turnedApart } from '../math/quaternion.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -17,7 +17,7 @@ import type { Passage } from '../world/portal.ts';
 import { AIR_MOVES, type AirMoveName, alongMove, type Flow, flownClean, AIR_FLOW, moveFor, NO_FLOW, roundsFor, waited } from './air-moves.ts';
 import type { AirLoad } from './body-drag.ts';
 import { isInside } from './entering.ts';
-import { type FallingBody, heaviness, stepFreeFall, turnedApart, turnedPose, twistFrom, yieldingLimbs } from './free-fall.ts';
+import { type FallingBody, heaviness, stepFreeFall, turnedPose, twistFrom, yieldingLimbs } from './free-fall.ts';
 import { gravityOf, type Ground, swimming, type WalkerState } from './walker.ts';
 
 const DEGREE = Math.PI / 180;

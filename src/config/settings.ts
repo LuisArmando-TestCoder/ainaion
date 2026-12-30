@@ -1337,6 +1337,22 @@ import {
   BRIDGE_SWAY,
   TIMBER_PLAY,
 } from '../engine/physics/timbers.ts';
+import {
+  BOARD_SHOVE,
+  LOOSE_BOARD,
+} from '../engine/physics/loose-board.ts';
+import {
+  BOXES,
+  FEELERS,
+  RIGID,
+  SOLIDS_MEET,
+} from '../engine/physics/rigid/index.ts';
+import {
+  MATTERS,
+  RIGID_KINDS,
+  RIGID_LAYERS,
+} from '../engine/physics/rigid-bodies.ts';
+import { RIGID_LAND } from '../engine/physics/rigid-land.ts';
 import { STEP_RIDE } from '../engine/physics/step-ride.ts';
 import { FOOTHOLD } from '../engine/physics/turning.ts';
 import { EVEN_RISE } from '../engine/physics/walker.ts';
@@ -2138,6 +2154,18 @@ export const SETTINGS = {
     SEATING,
     SITTING,
   },
+  rigidBodies: {
+    BOARD_SHOVE,
+    BOXES,
+    FEELERS,
+    LOOSE_BOARD,
+    MATTERS,
+    RIGID,
+    RIGID_KINDS,
+    RIGID_LAND,
+    RIGID_LAYERS,
+    SOLIDS_MEET,
+  },
   timber: {
     BOARD_FALL,
     BRIDGE_SWAY,
@@ -2857,6 +2885,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'HOTEL_LIGHT_OFFSETS',
   'HYDRIDES',
   'KNITTED',
+  'LAND_SLOT',
   'LEAVING_WATER',
   'LEFT_ALONE',
   'LENS_LEFT_ALONE',
@@ -2869,11 +2898,13 @@ export const NOT_SETTINGS: readonly string[] = [
   'NOT_SLICK',
   'NO_BRIDGES',
   'NO_CLIMB_ASK',
+  'NO_DRAG',
   'NO_DRIFT',
   'NO_ECHO',
   'NO_FALL_ASK',
   'NO_FLOW',
   'NO_GIVE',
+  'NO_LAND',
   'NO_LEAP',
   'NO_LEG_CLIP',
   'NO_LIFE_KEEP',
@@ -2906,6 +2937,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'REST_TOE_OUT',
   'RIFT_FRAME',
   'RIFT_WEATHER',
+  'RIGID_ROW',
   'ROCK_NAMES',
   'SANCTUARY_VERTEX',
   'SETTINGS',

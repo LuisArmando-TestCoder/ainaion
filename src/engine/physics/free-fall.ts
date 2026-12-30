@@ -3,7 +3,7 @@ import type { BodyPose, Joint } from '../body/anatomy.ts';
 import { turningInertia } from '../body/mass-centre.ts';
 import { LIMB_ROOTS, LIMBS_YIELD, type Yielding } from '../anim/falling-shapes.ts';
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
-import { joined, turnAbout, undone, unitTurn } from '../math/quaternion.ts';
+import { spunBy, turnedApart, undone } from '../math/quaternion.ts';
 import { add, cross, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { pressOf } from '../world/air.ts';
 import { type AirLoad, dragOn } from './body-drag.ts';
@@ -49,14 +49,6 @@ const within = (vector: Vec3, most: number): Vec3 => {
 
 export const twistFrom = (press: number): number => FREE_FALL.grips.atLeast + press * FREE_FALL.grips.area * FREE_FALL.grips.arm;
 
-export function turnedApart(from: Quaternion, to: Quaternion): Vec3 {
-  const [x, y, z, w] = joined(to, undone(from));
-  const sign = w < 0 ? -1 : 1;
-  const half = Math.hypot(x, y, z);
-  if (half < 1e-9) return [0, 0, 0];
-  return scale([x, y, z], (sign * 2 * Math.atan2(half, Math.abs(w))) / half);
-}
-
 export const heaviness = (pose: BodyPose, axis: Vec3): number => FREE_FALL.kilograms * turningInertia(pose, axis);
 
 function whirled(spin: Vec3, before: BodyPose, after: BodyPose): Vec3 {
@@ -66,11 +58,6 @@ function whirled(spin: Vec3, before: BodyPose, after: BodyPose): Vec3 {
 }
 
 export const turnedPose = (pose: BodyPose, turn: Quaternion): BodyPose => Object.fromEntries(Object.entries(pose).map(([joint, at]) => [joint, rotateByQuaternion(turn, at)])) as unknown as BodyPose;
-
-const spunBy = (turn: Quaternion, spin: Vec3, seconds: number): Quaternion => {
-  const angle = length(spin) * seconds;
-  return angle < 1e-9 ? turn : unitTurn(joined(turnAbout(normalize(spin), angle), turn));
-};
 
 export function stepFreeFall(body: FallingBody, shape: BodyPose, shapeBefore: BodyPose, wanted: Wanted | null, { density, wind, pull }: FallAir, seconds: number): Fallen {
   const { kilograms, feels, holds, spinFastest } = FREE_FALL;

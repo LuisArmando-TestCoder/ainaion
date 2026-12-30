@@ -39,10 +39,12 @@ const SLOW_CHEMISTRY = {
   message: 'These take many frames and would freeze the page. Ask the chemist, who works in its own thread: src/app/laboratory/chemistry.ts.',
 };
 
+const BEHIND_THE_CORE = { group: ['**/rigid/*', '!**/rigid/index.ts'], message: 'Import the rigid-body core only through its entry, physics/rigid/index.ts.' };
+
 const layer = (files, allowed, message) => ({
   files,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, OUTSIDE_THE_ENGINE, RETIRED_TERRAIN] }],
+    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, OUTSIDE_THE_ENGINE, RETIRED_TERRAIN, BEHIND_THE_CORE] }],
   },
 });
 
@@ -50,6 +52,8 @@ const PLACES = ['planets', 'roots', 'cave', 'hotel', 'clues', 'towns', 'trails',
 const knowsNoLand = (mayAsk, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: String.raw`^(?!\./|\.\./(` + mayAsk.join('|') + String.raw`)\.ts$|\.\./\.\./math/)`, message }] }] });
 const GROWING_KNOWS_NO_LAND = knowsNoLand(['noise', 'dice', 'density/density'], 'Nets and burrows grow in any land, so they may know none. Take what this file needs from the recipe, the Surroundings or the Rock, and name the land in a file of its own such as world/roots/rift-nets.ts or world/hotel/hotel-growing.ts.');
 const WRITING_KNOWS_NO_LAND = knowsNoLand(['noise', 'turns', 'script/lettering', 'script/typeset', 'script/wall-sign'], 'Writing stands on any wall, so it may know no place. Take what this file needs from the WritingRules or the WallContext, and name the place in world/clues/refrain.ts.');
+
+const RIGID_KNOWS_ONLY_MATH = { 'no-restricted-imports': ['error', { patterns: [{ regex: String.raw`^(?!\./|\.\./\.\./math/)`, message: 'The rigid-body core imports only math, so it can be lifted out as a library. Hand it the ground as a Land, the pull as pullAt and a thing as a BodyPlan, from physics/rigid-bodies.ts.' }] }] };
 
 const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
 const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], NewExpression[callee.name='AudioContext']", message: 'All sound leaves through one limited stereo mix. Use createFinalMix or openEars in src/app/audio/final-mix.ts.' };
@@ -174,6 +178,10 @@ export default tseslint.config(
   layer(['src/engine/life/**'], ['world', 'physics', 'gpu', 'mesh', 'camera', 'app', 'clock', 'anim'], 'Creatures are pure behaviour and body math: they sense the world only through an injected terrain and the sounds they are given.'),
   layer(['src/engine/physics/**'], ['gpu', 'mesh', 'camera', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
   layer(['src/engine/gpu/**'], ['physics', 'camera', 'app', 'clock', 'rng'], 'The GPU layer draws what it is given; it never reads physics or app state.'),
+  {
+    files: ['src/engine/physics/rigid/**'],
+    rules: RIGID_KNOWS_ONLY_MATH,
+  },
   {
     files: ['src/engine/world/nets/**', 'src/engine/world/burrow/**'],
     rules: GROWING_KNOWS_NO_LAND,

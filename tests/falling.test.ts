@@ -5,8 +5,8 @@ import { anglesOf, FALL_SHAPES, type FallShapeName, type LandingKind, LANDINGS, 
 import { JOINTS, worstExcess } from '../src/engine/body/index.ts';
 import { fastestJoint } from '../src/engine/body/joint-speeds.ts';
 import { liftingWork, massPulling, strengthAt } from '../src/engine/gravity/index.ts';
-import { cross, dot, length, normalize, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { AIR_MOVE_NAMES, AIR_MOVES, alongMove, dragOn, type FallAsk, FREE_FALLING, flownClean, FREE_FALL, heaviness, isOpen, leaning, moveFor, NO_FLOW, roundsFor, stepFreeFall, timeToGround, turnedApart, turnedPose, twistFrom } from '../src/engine/physics/index.ts';
+import { cross, dot, length, normalize, sub, turnedApart, type Vec3 } from '../src/engine/math/index.ts';
+import { AIR_MOVE_NAMES, AIR_MOVES, alongMove, dragOn, type FallAsk, FREE_FALLING, flownClean, FREE_FALL, heaviness, isOpen, leaning, moveFor, NO_FLOW, roundsFor, stepFreeFall, timeToGround, turnedPose, twistFrom } from '../src/engine/physics/index.ts';
 import { AIR, airDensityAt } from '../src/engine/world/index.ts';
 import { type Asking, BARE_LAND, BARE_WORLD, droppedFrom, fallsFor, STEP } from './falling-body.ts';
 import { mostForced } from './support/glider-outing.ts';

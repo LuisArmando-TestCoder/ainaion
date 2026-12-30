@@ -1,6 +1,6 @@
 /** @central Turns as unit quaternions, xyzw: joining, undoing, blending and building them. Rotating a vector lives beside the dual quaternions. */
 import { quaternionFromMatrix, type Quaternion } from './dual-quaternion.ts';
-import { anyPerpendicular, cross, dot, normalize, type Vec3 } from './vec3.ts';
+import { anyPerpendicular, cross, dot, length, normalize, scale, type Vec3 } from './vec3.ts';
 
 export const NO_TURN: Quaternion = [0, 0, 0, 1];
 
@@ -50,4 +50,17 @@ export function blendedTurn(turns: readonly Quaternion[], weights: readonly numb
     w += turn[3] * facing;
   });
   return unitTurn([x, y, z, w]);
+}
+
+export function turnedApart(from: Quaternion, to: Quaternion): Vec3 {
+  const [x, y, z, w] = joined(to, undone(from));
+  const sign = w < 0 ? -1 : 1;
+  const half = Math.hypot(x, y, z);
+  if (half < 1e-9) return [0, 0, 0];
+  return scale([x, y, z], (sign * 2 * Math.atan2(half, Math.abs(w))) / half);
+}
+
+export function spunBy(turn: Quaternion, spin: Vec3, seconds: number): Quaternion {
+  const angle = length(spin) * seconds;
+  return angle < 1e-9 ? turn : unitTurn(joined(turnAbout(normalize(spin), angle), turn));
 }

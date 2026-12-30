@@ -6,9 +6,12 @@ import { PURE, type GroundKind } from '../world/ground-kind.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
-import { type BoardMotion, shovedBoard, stepBoard } from './falling-board.ts';
+import type { FloorAt } from './entering.ts';
 import { type HeavyThings, heavyOf, solidKilograms } from './heavy-things.ts';
-import { gravityOf, STEP_UP, type Ground, type WalkerState } from './walker.ts';
+import { boardPlan, LOOSE_BOARD, shoveOn } from './loose-board.ts';
+import type { BodyId, RigidMotion } from './rigid/index.ts';
+import { createRigidBodies, type RigidBodies } from './rigid-bodies.ts';
+import { STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
 export const TIMBER_PLAY = {
   mostAwake: 14,
@@ -92,7 +95,8 @@ interface Board {
   readonly outward: Vec3;
   stage: Stage;
   waits: number;
-  motion: BoardMotion;
+  motion: RigidMotion;
+  body: BodyId | null;
 }
 
 interface Swing {
@@ -100,7 +104,7 @@ interface Swing {
   readonly speed: number[];
 }
 
-const STILL: Pick<BoardMotion, 'velocity' | 'spin' | 'stillFor' | 'awakeFor'> = { velocity: [0, 0, 0], spin: [0, 0, 0], stillFor: 0, awakeFor: 0 };
+const STILL: Pick<RigidMotion, 'velocity' | 'spin'> = { velocity: [0, 0, 0], spin: [0, 0, 0] };
 const NEARBY = Math.cos(TIMBER_PLAY.nearby / PLANET.radius);
 
 const LAST_BOARD = TIMBER.bridge.deep / 2 + TIMBER_PLAY.beforeTheEdge;
@@ -122,14 +126,14 @@ function outwardOf(deck: Deck | undefined, station: number): Vec3 {
 
 const unitOf = (which: number): number => (Math.sin(which * 12.9898 + 4.1) * 43758.5453) % 1;
 
-export function createTimbers(work: Timberwork): Timbers {
+export function createTimbers(work: Timberwork, rigid: RigidBodies = createRigidBodies()): Timbers {
   const { decks } = work;
   const floors = timberFloors(decks);
   const swings = Array.from({ length: work.swaying }, (): Swing => ({ at: [0, 0, 0], speed: [0, 0, 0] }));
   const swayRows = new Float32Array(Math.max(1, work.swaying) * SWAY_FLOATS);
   const bridges = decks.flatMap((deck, index) => (deck.sways >= 0 ? [{ deck, index, middle: deck.at[Math.floor(deck.at.length / 2)]!, metres: distanceBetween(deck.at[0]!, deck.at.at(-1)!), across: deck.across[Math.floor(deck.at.length / 2)]! }] : []));
   bridges.forEach(({ deck, across }) => swayRows.set(across, deck.sways * SWAY_FLOATS + 4));
-  const boards = work.loose.map(({ piece, deck, station, hasFallen }): Board => ({ piece, deck, station, outward: outwardOf(decks[deck], station), stage: hasFallen ? 'resting' : 'laid', waits: 0, motion: { at: piece.at, turn: piece.turn, ...STILL } }));
+  const boards = work.loose.map(({ piece, deck, station, hasFallen }): Board => ({ piece, deck, station, outward: outwardOf(decks[deck], station), stage: hasFallen ? 'resting' : 'laid', waits: 0, motion: { at: piece.at, turn: piece.turn, ...STILL }, body: null }));
   const laidOn = new Map(boards.flatMap((board, index) => (board.stage === 'laid' ? [[board.deck * 4096 + board.station, index] as const] : [])));
   const rows = new Float32Array(Math.max(1, boards.length) * PIECE_FLOATS);
   boards.forEach(({ piece }, row) => packPiece(piece, rows, row));
@@ -143,6 +147,7 @@ export function createTimbers(work: Timberwork): Timbers {
   let lastSteps = 0;
   let side = 1;
   let elapsed = 0;
+  let ashore: Ground | undefined;
 
   const liftOf = (deck: number, along: number): number => {
     const swing = swings[decks[deck]!.sways];
@@ -185,12 +190,28 @@ export function createTimbers(work: Timberwork): Timbers {
     isOnDeck = isNear && isGrounded && standingOn(here, level, TIMBER_PLAY.onIt) !== undefined;
   };
 
-  const wake = (index: number, motion: BoardMotion): boolean => {
-    if (!moving.has(index) && moving.size >= TIMBER_PLAY.mostAwake) return false;
+  const floorFor = (board: Board): FloorAt => {
+    const homeRadius = length(board.piece.at);
+    return (point) => {
+      const radius = length(point);
+      const direction = scale(point, 1 / radius);
+      return floors.at(direction, liftOf).reduce((floor, each) => {
+        const isOwn = each.deck === board.deck && each.radius > homeRadius - TIMBER_PLAY.clearsOwnDeck;
+        return !isOwn && isInside(decks[each.deck]!, each) && each.radius < radius + 0.25 ? Math.max(floor, each.radius) : floor;
+      }, ashore?.under(direction).radius ?? -Infinity);
+    };
+  };
+  const wake = (index: number, motion: RigidMotion): BodyId | null => {
     const board = boards[index]!;
-    [board.stage, board.motion] = ['falling', motion];
+    if (board.body !== null) return board.body;
+    if (!moving.has(index) && moving.size >= TIMBER_PLAY.mostAwake) return null;
     moving.add(index);
-    return true;
+    [board.stage, board.motion, board.body] = ['falling', motion, rigid.add(boardPlan(motion, board.piece.half, floorFor(board)))];
+    return board.body;
+  };
+  const layDown = (board: Board, body: BodyId): void => {
+    rigid.remove(body);
+    [board.stage, board.motion, board.body] = ['resting', { ...board.motion, ...STILL }, null];
   };
   const crack = (deck: number, station: number, after: number): void => {
     const index = laidOn.get(deck * 4096 + station);
@@ -211,19 +232,6 @@ export function createTimbers(work: Timberwork): Timbers {
     const velocity = isStair ? add(scale(board.outward, slips.outward), scale(up, slips.up)) : scale(up, -0.2);
     const outerSide = dot(board.outward, deck.across[board.station]!) > 0 ? 1 : -1;
     wake(index, { ...STILL, at, turn: board.piece.turn, velocity, spin: scale(along, isStair ? outerSide * slips.spin : tips * drops.spin) });
-  };
-  const floorFor = (board: Board, land: Ground) => {
-    const homeRadius = length(board.piece.at);
-    return (point: Vec3): number => {
-      const radius = length(point);
-      const direction = scale(point, 1 / radius);
-      let floor = land.under(direction).radius;
-      for (const each of floors.at(direction, liftOf)) {
-        const isOwn = each.deck === board.deck && each.radius > homeRadius - TIMBER_PLAY.clearsOwnDeck;
-        if (!isOwn && isInside(decks[each.deck]!, each) && each.radius < radius + 0.25) floor = Math.max(floor, each.radius);
-      }
-      return floor;
-    };
   };
   const show = (index: number): void => {
     const { piece, motion } = boards[index]!;
@@ -264,11 +272,13 @@ export function createTimbers(work: Timberwork): Timbers {
     boards.forEach((board, index) => {
       if (board.stage !== 'resting' && board.stage !== 'falling') return;
       if (distanceBetween(board.motion.at, walker.position) > TIMBER_PLAY.shovesWithin) return;
-      const pushed = (['toeL', 'toeR', 'ankleL', 'ankleR'] as const).reduce<BoardMotion | null>((motion, joint) => {
+      const shoves = (['toeL', 'toeR', 'ankleL', 'ankleR'] as const).flatMap((joint) => {
         const radius = joint.startsWith('toe') ? TIMBER_PLAY.shoves.toe : TIMBER_PLAY.shoves.ankle;
-        return shovedBoard(motion ?? board.motion, board.piece.half, { from: body[joint], velocity: scale(sub(body[joint], before[joint]), 1 / seconds), radius }) ?? motion;
-      }, null);
-      if (pushed) wake(index, pushed);
+        const shoved = shoveOn(board.motion, board.piece.half, { from: body[joint], velocity: scale(sub(body[joint], before[joint]), 1 / seconds), radius });
+        return shoved ? [shoved] : [];
+      });
+      const awoken = shoves.length > 0 ? wake(index, board.motion) : null;
+      if (awoken !== null) shoves.forEach(({ at, toward, speed }) => rigid.quicken(awoken, at, toward, speed));
     });
   };
 
@@ -326,6 +336,7 @@ export function createTimbers(work: Timberwork): Timbers {
     },
     step: (being, land, wind, seconds) => {
       elapsed += seconds;
+      ashore = land;
       const hasStepped = being !== null && being.steps !== lastSteps;
       if (hasStepped) [lastSteps, side] = [being.steps, -side];
       swayBridges(being?.walker ?? null, hasStepped, wind, seconds);
@@ -336,17 +347,21 @@ export function createTimbers(work: Timberwork): Timbers {
       const knocks: Knock[] = [];
       for (const index of moving) {
         const board = boards[index]!;
-        if (board.stage === 'cracking') {
-          board.waits -= seconds;
-          if (board.waits > 0) continue;
-          knocks.push({ at: board.piece.at, strength: 0.45 });
-          letGo(index);
-        }
-        const { motion, isStill, struck } = stepBoard(board.motion, board.piece.half, floorFor(board, land), gravityOf(land, board.motion.at), seconds);
-        board.motion = motion;
-        if (struck > TIMBER_PLAY.quietest) knocks.push({ at: motion.at, strength: struck / TIMBER_PLAY.loudest });
-        if (isStill) {
-          board.stage = 'resting';
+        if (board.stage !== 'cracking') continue;
+        board.waits -= seconds;
+        if (board.waits > 0) continue;
+        knocks.push({ at: board.piece.at, strength: 0.45 });
+        letGo(index);
+      }
+      const { impacts } = rigid.step(land, seconds);
+      for (const index of moving) {
+        const board = boards[index]!;
+        const { body } = board;
+        if (body === null) continue;
+        board.motion = rigid.motion(body);
+        impacts.filter(({ other, speed }) => other === body && speed > TIMBER_PLAY.quietest).forEach(({ at, speed }) => knocks.push({ at, strength: speed / TIMBER_PLAY.loudest }));
+        if (rigid.isAsleep(body) || (rigid.awakeFor(body) > LOOSE_BOARD.longest && rigid.isTouching(body))) {
+          layDown(board, body);
           moving.delete(index);
         }
         show(index);

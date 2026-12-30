@@ -30,6 +30,7 @@ const TECHNIQUES = {
   film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   density: { marks: [/\bfunction (smoothMin|smoothMax|surfaceNet|densityField)\b|\b(smoothMin|smoothMax)\s*=[^=]|fn smooth(Min|Max)\(/], homes: ['engine/world/noise.ts', 'engine/mesh/cave/surface-net.ts', 'engine/world/density/density-field.ts', 'engine/world/world.wgsl.ts'] },
   boxFluid: { marks: [/fn (advect|squeeze|relieve|whirlForce)\(/], homes: ['engine/gpu/shaders/box-fluid.wgsl.ts'] },
+  rigidBodies: { marks: [/\bspunBy\(/, /\byawInertia\b/, /\bcreateRigidWorld\s*[<(]/], homes: ['engine/physics/rigid/body.ts', 'engine/physics/rigid/world.ts', 'engine/physics/rigid-bodies.ts', 'engine/math/quaternion.ts', 'engine/physics/free-fall.ts', 'engine/physics/rowboat.ts'] },
   glow: { marks: [/fn (bright\(uv|lampsWithin\()/], homes: ['engine/gpu/shaders/finish.wgsl.ts', 'engine/techniques/lit-windows.wgsl.ts'] },
 };
 
