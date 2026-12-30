@@ -3,7 +3,7 @@ services:
     name: ainaion-server
     runtime: node
     plan: free
-    branch: live
+    branch: master
     rootDir: server
     buildCommand: npm ci
     startCommand: npm start
