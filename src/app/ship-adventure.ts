@@ -5,7 +5,7 @@ import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, type InteriorShown, packPieces, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
 import { COLLISION, type Puff, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
-import { asRoom, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, noseOf, SPACEFLIGHT, STAR_HUNT, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { asRoom, type Company, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, nearestLanding, PLANET, ringAround } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
@@ -89,6 +89,7 @@ export interface ShipAdventure {
   readonly look: (walking: CameraPose, hands: CabinHands, isInFirstPerson: boolean, seconds: number) => CameraPose;
   readonly shown: (blend: number, camera: CameraPose, aspect: number, air: readonly Puff[]) => AdventureShown;
   readonly topAt: (direction: Vec3) => number;
+  readonly wreck: Company;
   readonly heard: () => ShipHeard;
   readonly voyage: () => ShipVoyage;
   readonly quake: () => number;
@@ -382,6 +383,7 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       const puffCount = packPuffs([...air, ...journey.puffs(seen, ship), ...cockpit.puffs(blend, eye), ...hunt.puffs(seen, blend, STEP_SECONDS, ship.at)], eye, puffs);
       return { pieces, puffs, puffCount, casting: journey.casting(seen, ship, eye), isAboard: cockpit.isSeated(), struck: hunt.shown(seen), rush: cockpit.rush(blend), interior };
     },
+    wreck: ledCompany(({ at }) => journey.wreck(now, at)),
     topAt: (direction) => Math.max(journey.topAt(direction), boarding.topAt(direction, isLed() ? parkedShip() : null)),
     heard: () => {
       const craft = cockpit.craft();

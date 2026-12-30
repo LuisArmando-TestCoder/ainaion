@@ -69,6 +69,7 @@ export * from './rigid/index.ts';
 export * from './rigid-bodies.ts';
 export * from './rigid-land.ts';
 export * from './fallen-oaks.ts';
+export * from './led-bodies.ts';
 export * from './timbers.ts';
 export * from './touchdowns.ts';
 export * from './trodden.ts';

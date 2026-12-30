@@ -12,7 +12,6 @@ import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigur
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
-import { weightAt } from '../engine/gravity/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, giantsToClimb, whalesToClimb, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents, wavesOfFalls, FLYING_LENS, HEAVY_THINGS } from '../engine/physics/index.ts';
 import { CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, planetMass, pullInSpace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, boatsByPlaces, heldBook, CHALET_GROUNDS, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
@@ -323,11 +322,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
   await built('chalet', voluna.recipe.chalet?.layPatiently(seed) ?? atOnce(() => undefined));
   await built('voluna ways', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
-  const volunaMass = planetMass(voluna.recipe);
   const riverBerths = [...(voluna.recipe.rivers ? riverBoats(voluna.recipe.rivers, seed) : []), ...[voluna.recipe.chalet?.berthOf(seed)].filter((berth) => berth !== undefined)];
   const isOffBerths = clearOfBerths(riverBerths);
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
-  const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), pullAt: (at) => weightAt(volunaMass, length(at)), isBlocked: (up) => volunaWoods.trunkAt(up) !== undefined });
+  const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
   const bridgeGround = [voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES);
   const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), bridgeGround, openWaterOf(voluna));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
@@ -1010,7 +1008,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const { forward } = simulation.walker();
     simulation.sprawling.strike({ at: simulation.body().chest, way: forward, speed, kilograms: HEAVY_THINGS.trial.kilograms });
   };
-  simulation.sprawling.meet(() => (highland.isInside() ? fallenOaks.heavies() : []));
+  [fallenOaks, adventure.wreck].forEach(simulation.accompany);
   const fallFromTheSky = (): boolean => {
     const there = overVoluna[FALL_PLAY.over](simulation.walker().position);
     if (!there) return false;
@@ -1641,7 +1639,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       growRootsRound(onlooker());
-      if (highland.isInside()) fallenOaks.step(simulation.walker().position, seconds);
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, climbs, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
       wornBody.step(simulation, seconds);
       fallTape.record({ walker: simulation.walker(), body: simulation.body(), hands: simulation.hands(), fall: simulation.falling.now() }, seconds);

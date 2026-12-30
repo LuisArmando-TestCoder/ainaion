@@ -1,4 +1,4 @@
-/** @central The oaks that have fallen: how long and thick one is, how it lies on the ground, and how high it is under anyone's feet. A fallen oak is a straight log with a middle and a way it points; physics/fallen-oaks.ts gives it weight while the being is near, and every picture and every footstep reads the same `Lying`. */
+/** @central The oaks that have fallen: how long and thick one is, how it lies on the ground, and how high it is under anyone's feet. A fallen oak is a straight log with a middle and a way it points; physics/fallen-oaks.ts makes it a rigid body while the being is near, and every picture and every footstep reads the same `Lying`. */
 import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 
 export const FALLEN_OAK = { half: 3.5, girth: 0.42, tapers: 0.3, clears: 0.1, stem: 3.6, perSquare: 0.0045, caught: 0.4, sees: 6 } as const;

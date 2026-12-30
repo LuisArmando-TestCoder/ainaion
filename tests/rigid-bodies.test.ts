@@ -8,7 +8,8 @@ import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../sr
 import { ball, type BodyId, type BodyPlan, box, capsule, coneJoint, createRigidWorld, hingeJoint, type RigidStep, type RigidWorld } from '../src/engine/physics/rigid/index.ts';
 import { shoveOn } from '../src/engine/physics/loose-board.ts';
 import { landOfFloor, landOfSolid } from '../src/engine/physics/rigid-land.ts';
-import { MATTERS, RIGID_KINDS, RIGID_LAYERS, type RigidKind, type RigidLayer } from '../src/engine/physics/rigid-bodies.ts';
+import { ledCompany } from '../src/engine/physics/led-bodies.ts';
+import { createRigidBodies, MATTERS, RIGID_KINDS, RIGID_LAYERS, type RigidKind, type RigidLayer } from '../src/engine/physics/rigid-bodies.ts';
 
 type World = RigidWorld<RigidLayer>;
 type Plan = BodyPlan<RigidLayer>;
@@ -24,7 +25,7 @@ function run(world: World, seconds: number, look: (step: RigidStep) => void = ()
 }
 
 const board = (at: Vec3, more: Partial<Plan> = {}): Plan => ({ motion: 'dynamic', layer: 'debris', matter: MATTERS.board, parts: [box([0.75, 0.025, 0.14])], kilograms: 11, drag: { through: 0.12, turning: 0.9, touching: 2.2 }, at, ...more });
-const stone = (at: Vec3, more: Partial<Plan> = {}): Plan => ({ motion: 'dynamic', layer: 'stone', matter: MATTERS.stone, parts: [box([0.3, 0.3, 0.3])], kilograms: 60, at, ...more });
+const stone = (at: Vec3, more: Partial<Plan> = {}): Plan => ({ motion: 'dynamic', layer: 'bulk', matter: MATTERS.stone, parts: [box([0.3, 0.3, 0.3])], kilograms: 60, at, ...more });
 
 function boatWithOar(world: World, at: Vec3): { readonly boat: BodyId; readonly oar: BodyId; readonly lock: Vec3 } {
   const lock: Vec3 = [0.74, 0.5, -0.2];
@@ -170,4 +171,22 @@ test('whoever meets a layer is met by it, and every file that is waited for exis
     assert.equal(waits === undefined, turn === undefined);
     if (waits) assert.ok(existsSync(new URL(`../src/engine/physics/${waits}`, import.meta.url)), waits);
   }
+});
+
+test('what is led on its way sweeps a loose board along, and is gone once nobody names it', () => {
+  const rigid = createRigidBodies();
+  const id = rigid.add(board(over(0.03)));
+  let [along, isThere] = [-3, true];
+  const company = ledCompany(() => (isThere ? [{ key: 'log', layer: 'bulk', matter: MATTERS.metal, parts: [ball([0, 0, 0], 0.4)], at: [along, FLOOR + 0.4, 0], turn: NO_TURN }] : []));
+  company.enter(rigid);
+  const go = (seconds: number): void => Array.from({ length: seconds / STEP }).forEach(() => {
+    along += 2 * STEP;
+    company.act({ at: over(0), isLimp: false }, STEP);
+    rigid.step({ under: () => ({ radius: FLOOR }) }, STEP);
+  });
+  go(3);
+  assert.ok(rigid.motion(id).at[0] > 1, `the board is at ${rigid.motion(id).at[0]}`);
+  isThere = false;
+  go(4);
+  assert.equal(rigid.awake(), 0);
 });

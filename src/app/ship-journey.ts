@@ -2,6 +2,7 @@
 import { type CastingBody, type PieceShown } from '../engine/gpu/index.ts';
 import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePuffs, burning, type Collision, collidingShips, type Fall, fallPose, fallPuffs, gained, lacks, landingPuffs, landsAt, lowestOf, meetsAt, type Need, nextNeed, type Puff, shipAxes, type ShownShip, sparksAlong, type Story, STORY, towardMount, turned, untoldStory } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, facingTurn, joined, normalize, placedBy, type Pose, riding, rotateAround, rotateByQuaternion, scale, sub, turnAbout, type Vec3 } from '../engine/math/index.ts';
+import { capsule, type LedThing, MATTERS } from '../engine/physics/index.ts';
 import { BROKEN_PIECES, CORE_PIECE, GREAT_PIECES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, landingsNear, type LandingWish, type LandingWorld, LEGS_PIECE, PLANET, ringAround } from '../engine/world/index.ts';
 
 export const JOURNEY = {
@@ -26,6 +27,7 @@ export const JOURNEY = {
   windEase: 0.25,
   windMost: 2.2,
   shadowsWithin: 150,
+  solidWithin: 40,
   stoneTopBelow: 1.3,
   sweepShare: 0.75,
   legsFold: 2.6,
@@ -91,6 +93,7 @@ export interface ShipJourney {
   readonly pieces: (now: number, ship: Pose, power: number, legs: number, opened?: number) => readonly (PieceShown | undefined)[];
   readonly puffs: (now: number, ship: Pose) => readonly Puff[];
   readonly casting: (now: number, ship: Pose, eye: Vec3) => readonly CastingBody[];
+  readonly wreck: (now: number, near: Vec3) => readonly LedThing[];
   readonly topAt: (direction: Vec3) => number;
 }
 
@@ -412,6 +415,14 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
       const mounted = shown.filter(({ isMounted }) => isMounted).flatMap(({ index }) => shaded(index));
       return [...(mounted.length > 0 ? [mounted] : []), ...shown.filter(({ isMounted }) => !isMounted).map(({ index }) => shaded(index))];
     },
+    wreck: (now, near) => pieces.flatMap((state, index): readonly LedThing[] => {
+      if (state.kind !== 'fallen') return [];
+      const { at, turn, size } = poseOf(index, now, site)!;
+      const { solid, centre } = GREAT_PIECES[index]!;
+      if (solid.length === 0 || distanceBetween(at, near) > JOURNEY.solidWithin) return [];
+      const placed = (point: Vec3): Vec3 => scale(sub(point, centre), size);
+      return [{ key: index, layer: 'bulk', matter: MATTERS.metal, at, turn, parts: solid.map(({ from, to, radius }) => capsule(placed(from), placed(to), radius * size)) }];
+    }),
     topAt: (direction) => {
       let top = -Infinity;
       pieces.forEach((state, index) => {

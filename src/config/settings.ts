@@ -311,6 +311,7 @@ import {
 } from '../engine/world/plant-age.ts';
 import { SURF } from '../engine/world/surf.ts';
 import { OAK_BODY } from '../engine/physics/fallen-oaks.ts';
+import { LED_BODIES } from '../engine/physics/led-bodies.ts';
 import { FALLEN_OAK } from '../engine/world/woodland/fallen-oak.ts';
 import {
   BENDING_VARIES,
@@ -2316,6 +2317,7 @@ export const SETTINGS = {
     LEAF_OUTLINE,
     LEAF_POINTS,
     LEDGES,
+    LED_BODIES,
     LITTER,
     MEADOW_RULES,
     MISTY_LIGHT,

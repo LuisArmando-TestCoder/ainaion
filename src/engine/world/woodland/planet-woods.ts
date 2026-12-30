@@ -76,6 +76,7 @@ export interface PlanetWoods {
   readonly thickness: (up: Vec3) => number;
   readonly far: FarWoods;
   readonly trunkAt: (up: Vec3) => WoodPlant | undefined;
+  readonly trunksNear: (position: Vec3, metres: number) => readonly { readonly foot: Vec3; readonly radius: number }[];
   readonly trunkWithin: (up: Vec3, metres: number) => WoodPlant | undefined;
   readonly topAt: (up: Vec3) => number;
   readonly fallenNear: (position: Vec3, metres: number) => readonly WoodPlant[];
@@ -474,10 +475,18 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     return { middle: scale(middleOf(plot), (bottom + top) / 2), reach: WOODS.plotMetres + (top - bottom) / 2, plants };
   });
 
+  const stemOf = ({ wood, kind, wide }: WoodPlant): number => biomes[wood]!.elements[kind]!.room.stem * wide;
+
+  const trunksNear = (position: Vec3, metres: number): readonly { readonly foot: Vec3; readonly radius: number }[] => {
+    if (!isAround(position)) return [];
+    const up = normalize(position);
+    return plotsNear(up, metres).flatMap((plot) => known.standing.plots.get(plot)?.plants.filter((plant) => plant.kind !== FALLEN && stemOf(plant) > 0 && apartBy(plant.up, up) * radius < metres) ?? []).map((plant) => ({ foot: plant.foot, radius: stemOf(plant) }));
+  };
+
   const trunkWithin = (up: Vec3, metres: number): WoodPlant | undefined => {
     if (wooded.length === 0) return undefined;
     for (const plot of around(indexOf(grid.cellOf(up)))) {
-      const trunk = known.standing.plots.get(plot)?.plants.find((plant) => plant.kind !== FALLEN && apartBy(plant.up, up) * radius < biomes[plant.wood]!.elements[plant.kind]!.room.stem * plant.wide + metres);
+      const trunk = known.standing.plots.get(plot)?.plants.find((plant) => plant.kind !== FALLEN && apartBy(plant.up, up) * radius < stemOf(plant) + metres);
       if (trunk) return trunk;
     }
     return undefined;
@@ -547,6 +556,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     thickness,
     far,
     trunkAt,
+    trunksNear,
     trunkWithin,
     topAt: (up) => {
       const trunk = trunkAt(up);
