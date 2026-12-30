@@ -26,6 +26,7 @@ export * from './mind.ts';
 export * from './brea.ts';
 export * from './monster.ts';
 export * from './pathfinding.ts';
+export * from './ways/index.ts';
 export * from './population.ts';
 export * from './routine.ts';
 export * from './aerobatics.ts';

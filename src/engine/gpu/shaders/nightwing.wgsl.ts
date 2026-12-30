@@ -1,14 +1,15 @@
 /** @central Draws the night butterflies: two flat wings that beat about the body, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
-import { FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
+import { ANIMAL_MOTIONS, WING_BEATS } from '../../mesh/motions/animals.ts';
+import { WING_BODY } from '../../mesh/motions/wings.ts';
+import { bakedMotionWgsl, FLOATING_LIGHT_WGSL, motionWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WING_FLIGHT_WGSL } from './wing-shape.wgsl.ts';
+import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL } from './wing-shape.wgsl.ts';
 
 export const NIGHTWING_LOOK = {
-  span: 0.3,
-  chord: 0.22,
+  span: WING_BEATS.night.span,
   smallest: 0.75,
   leastAngle: 0.0055,
   farFades: 0.35,
@@ -16,26 +17,25 @@ export const NIGHTWING_LOOK = {
   haloReach: 2.2,
   haloLight: 0.16,
   beatsPerSecond: 3.6,
-  beatSwing: 1.15,
-  beatRaise: 0.3,
-  bobs: 0.12,
   fadeStart: 170,
   fadeEnd: 230,
   covers: 1,
   airMetres: 420,
 } as const;
 
-export const NIGHTWING_VERTICES = 18;
+export const NIGHTWING_VERTICES = 6 + WING_BODY;
 
 const LOOK = NIGHTWING_LOOK;
-const TAU = 2 * Math.PI;
 const COLOURS = nightwingColours();
 
 export function nightwingWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
+${WING_CORNERS_WGSL}
 ${WING_FLIGHT_WGSL}
+${bakedMotionWgsl(2)}
+${motionWgsl('NIGHTWING', ANIMAL_MOTIONS.tracked.nightwing)}
 
 struct Nightwing {
   place: vec4f,
@@ -66,33 +66,31 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let level = cross(up, right);
   let ahead = normalize(level + up * clamp(dot(nose, up), -0.7, 0.7));
   let wings = Wings(ahead, right, cross(right, ahead));
-  let beat = sin(wingBeat(time, ${f(LOOK.beatsPerSecond * TAU)}, own, ${f(17 * TAU)}));
-  let raised = ${f(LOOK.beatRaise)} + ${f(LOOK.beatSwing)} * beat;
-  let centre = fly.place.xyz - up * beat * ${f(LOOK.bobs)};
+  let beat = wingBeat(time, ${f(LOOK.beatsPerSecond)}, own, 17.0);
+  let centre = fly.place.xyz + up * movedPlace(NIGHTWING, ${WING_BODY}u, beat, 0.0).y;
   let away = distance(centre, frame.camera.xyz);
   let size = mix(${f(LOOK.smallest)}, 1.0, fly.ahead.w);
   let widened = max(1.0, away * ${f(LOOK.leastAngle)} / (${f(LOOK.span)} * size));
   let night = 1.0 - smoothstep(${f(NIGHTWINGS.fullBelowSun)}, ${f(NIGHTWINGS.showsBelowSun)}, dot(frame.sun.xyz, up));
   let reach = 1.0 - smoothstep(${f(LOOK.fadeStart)}, ${f(LOOK.fadeEnd)}, away);
-  let corner = FACING_CORNERS[vertex % 6u];
-  let part = vertex / 6u;
+  let isHalo = vertex < 6u;
   var out: NightwingOut;
   var world: vec3f;
-  if (part == 0u) {
+  if (isHalo) {
+    let corner = FACING_CORNERS[vertex];
     let toEye = (frame.camera.xyz - centre) / max(away, 0.001);
     world = centre + facingEye(toEye, up, corner) * ${f(LOOK.span * LOOK.haloReach)} * size * sqrt(widened);
     out.local = corner;
   } else {
-    let side = select(-1.0, 1.0, part == 1u);
-    let local = vec2f(corner.x * 0.5 + 0.5, corner.y);
-    world = centre + onWing(wings, side, raised, local.y * ${f(LOOK.chord)}, local.x * ${f(LOOK.span)}) * size * widened;
-    out.local = local;
+    let corner = vertex - 6u;
+    world = centre + onWings(wings, movedPlace(NIGHTWING, corner, beat, 0.0)) * size * widened;
+    out.local = CORNERS[corner % 6u].yx;
   }
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (night * reach < 0.01 || cutAway(centre)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
-  out.isWing = select(1.0, 0.0, part == 0u);
+  out.isWing = select(1.0, 0.0, isHalo);
   out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(max(widened, 0.0), ${f(LOOK.farFades)});
   out.far = smoothstep(1.3, 2.6, widened);
   return out;

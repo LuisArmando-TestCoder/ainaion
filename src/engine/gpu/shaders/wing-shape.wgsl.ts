@@ -1,4 +1,7 @@
-/** @central How every butterfly of every world is built and flies, by day, by night, in the rays of the sun and in the far caves. `wingsToward` turns the body the way it moves, `wingBeat` is how far through its beat it is, `onWing` finds a corner of a wing raised by its lift, and `wingVein` draws the veins. The outline is a fore wing and a hind wing as two leaning ovals: `insideWing` is above zero inside the wing and grows toward its middle. What differs between butterflies is where they live, their colours and their size, and that stays in their own files. */
+/** @central How every butterfly of every world is built and flies, by day, by night, in the rays of the sun and in the far caves. `wingsToward` turns the body the way it moves, `wingBeat` is how many beats it has made, `onWings` carries a corner of the baked beat (mesh/motions/wings.ts) into the frame of the body, and `wingVein` draws the veins. The outline is a fore wing and a hind wing as two leaning ovals: `insideWing` is above zero inside the wing and grows toward its middle. What differs between butterflies is where they live, their colours and their size, and that stays in their own files. */
+import { WING_CORNERS } from '../../mesh/motions/wings.ts';
+import { f } from './wgsl-values.ts';
+
 export const WING_SHAPE_WGSL = `
 fn insideOval(at: vec2f, centre: vec2f, lean: vec2f, reach: vec2f) -> f32 {
   let off = at - centre;
@@ -13,7 +16,7 @@ fn insideWing(wing: vec2f) -> f32 {
 `;
 
 export const WING_CORNERS_WGSL = `
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, 0.0), vec2f(1.0, 0.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
+const CORNERS = array<vec2f, ${WING_CORNERS.length}>(${WING_CORNERS.map((corner) => `vec2f(${corner.map(f).join(', ')})`).join(', ')});
 `;
 
 export const WING_FLIGHT_WGSL = `
@@ -33,8 +36,8 @@ fn wingBeat(seconds: f32, pace: f32, own: f32, startsApart: f32) -> f32 {
   return seconds * pace * (0.8 + 0.4 * own) + own * startsApart;
 }
 
-fn onWing(wings: Wings, side: f32, lift: f32, along: f32, outward: f32) -> vec3f {
-  return wings.ahead * along + (wings.aside * side * cos(lift) + wings.over * sin(lift)) * outward;
+fn onWings(wings: Wings, place: vec3f) -> vec3f {
+  return wings.aside * place.x + wings.over * place.y + wings.ahead * place.z;
 }
 
 fn wingVein(wing: vec2f, veins: f32, thin: f32, wide: f32) -> f32 {

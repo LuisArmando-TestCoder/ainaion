@@ -5,7 +5,7 @@ import { skeletonOf } from '../../src/engine/mesh/forest/tree-skeleton.ts';
 import { rockSurface } from '../../src/engine/mesh/rock-surface.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
 import { loftSurface, stitchedRings } from '../../src/engine/mesh/solid-mesh.ts';
-import { NIGHTWING_LOOK } from '../../src/engine/gpu/shaders/nightwing.wgsl.ts';
+import { WING_BEATS } from '../../src/engine/mesh/motions/animals.ts';
 import { MEDUSA_SHAPE as BELL } from '../../src/engine/gpu/shaders/medusa-body.wgsl.ts';
 import { GREAT_PIECES } from '../../src/engine/world/great-ship.ts';
 import { GLOW_TREE, sampledLine, SHELLS } from '../../src/engine/world/glow-tree.ts';
@@ -261,17 +261,17 @@ const WING_FORE: readonly (readonly [number, number])[] = [[0, 0.05], [0.34, 0.6
 const WING_HIND: readonly (readonly [number, number])[] = [[0, -0.02], [0.5, 0.02], [0.74, -0.34], [0.56, -0.8], [0.26, -0.84], [0.05, -0.4]];
 
 export function butterfly({ beats = 3, phase = 0 } = {}): Form {
-  const { span, chord, beatRaise, beatSwing } = NIGHTWING_LOOK;
+  const { span, halfLength, raised: beatRaise, swings: beatSwing } = WING_BEATS.night;
   const wing = (side: number, outline: readonly (readonly [number, number])[]): Form => {
     const flat = strand(outline.map(([x, y]): Vec3 => [x, y, 0]), true);
     const veined: Form = { ...flat, lines: [...flat.lines, ...[2, 3, 4].map((corner) => [0, corner] as const)] };
     return moving(veined, (share) => {
       const raised = beatRaise + beatSwing * wave(share + phase, beats);
-      return ([x, y]) => [side * x * span * Math.cos(raised), x * span * Math.sin(raised), -y * chord];
+      return ([x, y]) => [side * x * span * Math.cos(raised), x * span * Math.sin(raised), -y * halfLength];
     });
   };
-  const body = strand([[0, 0, -chord * 0.5], [0, 0.004, 0], [0, -0.004, chord * 0.6]]);
-  const feelers = [-1, 1].map((side) => strand([[0, 0, -chord * 0.5], [side * span * 0.22, span * 0.14, -chord * 0.98]]));
+  const body = strand([[0, 0, -halfLength * 0.5], [0, 0.004, 0], [0, -0.004, halfLength * 0.6]]);
+  const feelers = [-1, 1].map((side) => strand([[0, 0, -halfLength * 0.5], [side * span * 0.22, span * 0.14, -halfLength * 0.98]]));
   return joined(...[-1, 1].flatMap((side) => [wing(side, WING_FORE), wing(side, WING_HIND)]), body, ...feelers);
 }
 

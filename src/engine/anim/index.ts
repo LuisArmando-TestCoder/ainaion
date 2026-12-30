@@ -15,6 +15,7 @@ export * from './falling-shapes.ts';
 export * from './landings.ts';
 export * from './leaping.ts';
 export * from './sliding.ts';
+export * from './people-motion.ts';
 export * from './reaching.ts';
 export * from './row.ts';
 export * from './second-order.ts';

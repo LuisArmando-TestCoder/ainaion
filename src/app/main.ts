@@ -103,6 +103,7 @@ import caveThread from './caves/cave-thread.ts?thread';
 import { createRootGrowth } from './roots/root-growth.ts';
 import { workedOutBeside } from './beside.ts';
 import { ALONE, companyOf } from './company.ts';
+import { stepsBeside } from './people-steps.ts';
 import type { Own, Person } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
 import { loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
@@ -287,7 +288,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     reached(name);
     return result;
   };
-  const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, { female: parseFigureMesh(femaleBytes), male: parseFigureMesh(maleBytes) }, wornBody.name(), DRAWN_BONES.length)));
+  const figureMeshes = await lay(atOnce(() => ({ female: parseFigureMesh(femaleBytes), male: parseFigureMesh(maleBytes) })));
+  const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, figureMeshes, wornBody.name(), DRAWN_BONES.length)));
   wornBody.dress(figure);
   room.welcome(figure);
   const planet = await built('planet', atOnce(() => buildPlanet(seed)));
@@ -1073,7 +1075,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return true;
   };
   const speedElement = document.getElementById('stats');
-  const company = companyOf(document, signal);
+  const company = companyOf(document, signal, { bake: () => stepsBeside(figureMeshes, lay, signal), failed });
   const landsAround = (at: Vec3): readonly FarLand[] => {
     if (caverns.holds(at)) return ['caves'];
     return beneath.holds(at) || rootsRoom.reaches(at) ? ['voluna'] : [];

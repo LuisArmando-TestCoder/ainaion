@@ -29,6 +29,7 @@ export interface ScatteredShape {
   readonly goneFrom?: number;
   readonly fog?: GPUTextureView;
   readonly place?: PlantedPlace;
+  readonly motions?: Shown;
   readonly sower?: Sower;
 }
 
@@ -168,6 +169,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const drawArgs = device.createBuffer({ label: 'grass draw args', size: drawing.startArgs.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
   const sight = createSight(device, world.frame, drawing.plan, { instances: blades, args: drawArgs });
   const { place } = shape;
+  const drawnWith = place?.air ?? shape.motions;
   const withPlace = (layouts: readonly GPUBindGroupLayout[], shown: Shown | undefined): GPUPipelineLayout => device.createPipelineLayout({ bindGroupLayouts: [...layouts, ...(shown ? [shown.layout] : [])] });
 
   const scatterLayout = device.createBindGroupLayout({
@@ -203,7 +205,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const { addsLight = false } = shape;
   const drawPipeline = renderPipeline(device, {
     label: drawLabel,
-    layout: withPlace([world.layout, drawLayout], place?.air),
+    layout: withPlace([world.layout, drawLayout], drawnWith),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts },
     fragment: { module: drawModule, entryPoint: shape.fragmentEntry, targets: [{ format: SCENE_FORMAT, ...(addsLight ? { blend: ADDED_LIGHT } : {}) }] },
     primitive: { topology: shape.topology, cullMode: 'none' },
@@ -211,14 +213,14 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   });
   const castPipeline = shape.casts && renderPipeline(device, {
     label: `cast ${layer.name}`,
-    layout: withPlace([world.layout, drawLayout], place?.air),
+    layout: withPlace([world.layout, drawLayout], drawnWith),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts, constants: { CASTS: 1 } },
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const drawRoles = (pass: GPURenderPassEncoder, roles: readonly SightRole[], pipeline: Late<GPURenderPipeline>): void => {
     pass.setPipeline(pipeline.now);
-    if (place?.air) pass.setBindGroup(2, place.air.group);
+    if (drawnWith) pass.setBindGroup(2, drawnWith.group);
     drawing.prepare(pass);
     roles.flatMap(sight.stretchesOf).forEach((stretch) => {
       pass.setBindGroup(1, groups[stretch]!);

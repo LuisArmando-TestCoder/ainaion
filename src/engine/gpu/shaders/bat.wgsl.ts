@@ -1,5 +1,7 @@
-/** @central Draws the red bats of the blue caves. The wings beat from the shoulder, the hand follows a little late and folds on the way up as a bat's does, and both draw in when the bat slips past the being. The skin of the wings is thin: the light of the cave comes through it, darker where a finger or a vein runs. BAT_LOOK holds the colours and the beat. */
+/** @central Draws the red bats of the blue caves. Their wings beat as mesh/motions/bat.ts baked it. The skin of the wings is thin: the light of the cave comes through it, darker where a finger or a vein runs. BAT_LOOK holds the colours. */
 import { BAT_WING } from '../../mesh/cave/bat-mesh.ts';
+import { ANIMAL_MOTIONS } from '../../mesh/motions/animals.ts';
+import { bakedMotionWgsl, motionWgsl } from '../../techniques/index.ts';
 import { linearOf } from '../../world/colour.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -9,23 +11,19 @@ export const BAT_LOOK = {
   middle: '#dc101d',
   pale: '#ff8d6a',
   eyes: '#ffd9a0',
-  raised: 0.18,
-  swings: 0.95,
-  handLate: 0.9,
-  foldsRising: 0.42,
-  tucks: 0.5,
   veins: 0.0028,
   light: 1,
   eyeLight: 3.2,
 } as const;
 
-const TAU = 2 * Math.PI;
 const point = ([x, z]: readonly [number, number]): string => `vec2f(${f(x)}, ${f(z)})`;
 const veinTo = (from: readonly [number, number], to: readonly [number, number]): string => `vein = min(vein, alongVein(laid, ${point(from)}, ${point(to)}));`;
 const { shoulder, elbow, wrist, tips } = BAT_WING;
 
 export const BAT_WGSL = `
 ${CAVE_COMMON_WGSL}
+${bakedMotionWgsl(2)}
+${motionWgsl('BAT', ANIMAL_MOTIONS.tracked.bat)}
 struct BatRow {
   place: vec4f,
   way: vec4f,
@@ -42,34 +40,17 @@ struct BatOut {
 }
 
 @vertex
-fn batVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) own: vec2f, @builtin(instance_index) index: u32) -> BatOut {
+fn batVertex(@builtin(vertex_index) corner: u32, @location(0) at: vec3f, @location(2) own: vec2f, @builtin(instance_index) index: u32) -> BatOut {
   let row = bats[index];
-  let phase = row.way.w * ${f(TAU)};
-  let tuck = row.habit.y;
-  let hand = sign(at.x);
-  let reach = abs(at.x);
-  let beat = ${f(BAT_LOOK.raised)} + ${f(BAT_LOOK.swings)} * sin(phase) * (1.0 - 0.6 * tuck) + 0.5 * tuck;
-  let late = ${f(BAT_LOOK.raised)} + ${f(BAT_LOOK.swings)} * sin(phase - ${f(BAT_LOOK.handLate)}) * (1.0 - 0.6 * tuck) - 0.4 * tuck;
-  let folds = 1.0 - ${f(BAT_LOOK.foldsRising)} * max(cos(phase), 0.0) * (1.0 - tuck) - ${f(BAT_LOOK.tucks)} * tuck;
-  let inner = min(reach, ${f(wrist[0])});
-  let outer = max(reach - ${f(wrist[0])}, 0.0) * folds;
-  let isWing = own.y > 0.5;
-  var body = at;
-  var facing = normal;
-  if (isWing) {
-    body = vec3f(hand * (inner * cos(beat) + outer * cos(late)), inner * sin(beat) + outer * sin(late), at.z - outer * (1.0 - folds) * 0.9);
-    let slope = select(beat, late, reach > ${f(wrist[0])});
-    facing = vec3f(-hand * sin(slope), cos(slope), 0.0);
-  }
-  body.y -= 0.014 * sin(phase);
+  let moved = movedCorner(BAT, corner, row.way.w, row.habit.y);
   let ahead = normalize(row.way.xyz);
   let level = normalize(cross(vec3f(0.0, 1.0, 0.0), ahead));
   let above = cross(ahead, level);
   let right = level * cos(row.habit.x) - above * sin(row.habit.x);
   let over = cross(ahead, right);
   let stands = mat3x3f(right, over, ahead);
-  let local = row.place.xyz + stands * body * row.place.w;
-  return BatOut(frame.viewProjection * vec4f(caveWorld(local), 1.0), local, stands * facing, own, vec2f(reach, at.z));
+  let local = row.place.xyz + stands * moved.place * row.place.w;
+  return BatOut(frame.viewProjection * vec4f(caveWorld(local), 1.0), local, stands * moved.normal, own, vec2f(abs(at.x), at.z));
 }
 
 fn alongVein(laid: vec2f, start: vec2f, end: vec2f) -> f32 {

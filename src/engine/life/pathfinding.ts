@@ -1,6 +1,7 @@
-import { createMinHeap } from '../math/min-heap.ts';
-import { add, anyPerpendicular, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+/** @central The one way every walking creature finds its path over a planet. The land is kept in chunks, each a flat sheet of cells over some tens of metres, and what stands in the way there, water, a cliff or a wall, is felt once and knows its own way round from then on (ways/). Before a path is handed out its ground is felt again: where that has changed, by a pit, a boat or a fallen tree, only that chunk is forgotten and learnt anew. */
+import { add, anyPerpendicular, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { onSurface, type Surface } from './surface.ts';
+import { beside, type Cell, type Cells, cellsBetween, createKnownGround, isSame, type KnownGround, type CellWay } from './ways/index.ts';
 
 export const WADE_DEPTH = 0.1;
 
@@ -19,91 +20,135 @@ export interface Path {
   readonly reaches: boolean;
 }
 
-export const PATH_GRID = { cell: 0.8, half: 30, slopeCost: 2, mostExpanded: 700 };
+export const PATH_GRID = { cell: 0.8, half: 30, chunkMetres: 48, mostChunks: 12, edgeCells: 140, ashoreWithin: 5, changedBy: 0.08, relearns: 2 } as const;
 
-interface Cell {
-  readonly i: number;
-  readonly j: number;
+interface Chunk {
+  readonly cellAt: (point: Vec3) => Cell;
+  readonly pointAt: (cell: Cell) => Vec3;
+  readonly isDry: (cell: Cell) => boolean;
+  readonly hasChanged: (cell: Cell) => boolean;
+  readonly groundFor: (maxSlope: number) => KnownGround;
 }
 
-const NEIGHBOURS: readonly Cell[] = [-1, 0, 1].flatMap((i) => [-1, 0, 1].filter((j) => i !== 0 || j !== 0).map((j) => ({ i, j })));
+const cellKey = ({ i, j }: Cell): number => (i + PATH_GRID.edgeCells) * 2 * PATH_GRID.edgeCells + j + PATH_GRID.edgeCells;
+const isInside = ({ i, j }: Cell): boolean => Math.max(Math.abs(i), Math.abs(j)) < PATH_GRID.edgeCells;
 
-function keyOf(cell: Cell): number {
-  const side = 2 * PATH_GRID.half + 1;
-  return (cell.i + PATH_GRID.half) * side + cell.j + PATH_GRID.half;
-}
-
-function inGrid(cell: Cell): boolean {
-  return Math.abs(cell.i) <= PATH_GRID.half && Math.abs(cell.j) <= PATH_GRID.half;
-}
-
-function tangentFrame(origin: Vec3, toward: Vec3): readonly [Vec3, Vec3] {
-  const up = normalize(origin);
-  const along = tangentPart(sub(toward, origin), up);
-  const first = Math.hypot(...along) > 1e-9 ? normalize(along) : anyPerpendicular(up);
-  return [first, normalize(cross(up, first))];
-}
-
-export function findPath(terrain: Terrain, request: PathRequest): Path {
-  const origin = onSurface(terrain, request.from);
-  const [east, north] = tangentFrame(origin, request.to);
+function learnChunk(terrain: Terrain, middle: Vec3, radius: number): Chunk {
+  const { cell: size } = PATH_GRID;
+  const east = anyPerpendicular(middle);
+  const north = cross(middle, east);
+  const heart = scale(middle, radius);
   const points = new Map<number, Vec3>();
+  const grounds = new Map<number, KnownGround>();
+  const spotOf = ({ i, j }: Cell): Vec3 => add(heart, add(scale(east, i * size), scale(north, j * size)));
   const pointAt = (cell: Cell): Vec3 => {
-    const key = keyOf(cell);
-    const cached = points.get(key);
-    if (cached) return cached;
-    const point = onSurface(terrain, add(origin, add(scale(east, cell.i * PATH_GRID.cell), scale(north, cell.j * PATH_GRID.cell))));
+    const key = cellKey(cell);
+    const known = points.get(key);
+    if (known) return known;
+    const point = onSurface(terrain, spotOf(cell));
     points.set(key, point);
     return point;
   };
-  const dry = (cell: Cell): boolean => Math.hypot(...pointAt(cell)) >= terrain.waterRadius - WADE_DEPTH;
-  const offset = sub(request.to, origin);
-  const clamp = (value: number): number => Math.max(-PATH_GRID.half, Math.min(PATH_GRID.half, Math.round(value / PATH_GRID.cell)));
-  const goal: Cell = { i: clamp(dot(offset, east)), j: clamp(dot(offset, north)) };
-  const start: Cell = { i: 0, j: 0 };
-  const estimate = (cell: Cell): number => Math.hypot(cell.i - goal.i, cell.j - goal.j) * PATH_GRID.cell;
-
-  const cost = new Map<number, number>([[keyOf(start), 0]]);
-  const cameFrom = new Map<number, Cell>();
-  const open = createMinHeap<Cell>();
-  open.push(start, estimate(start));
-  let closest = start;
-  let expanded = 0;
-  for (let cell = open.pop(); cell && expanded < PATH_GRID.mostExpanded; cell = open.pop(), expanded++) {
-    if (estimate(cell) < estimate(closest)) closest = cell;
-    if (cell.i === goal.i && cell.j === goal.j) break;
-    const here = pointAt(cell);
-    const spent = cost.get(keyOf(cell))!;
-    const slopeTo = (next: Cell): number => {
-      const there = pointAt(next);
-      const run = distanceBetween(tangentPart(there, normalize(here)), tangentPart(here, normalize(here)));
-      return Math.abs(Math.hypot(...there) - Math.hypot(...here)) / Math.max(run, 1e-6);
-    };
-    const walkable = (next: Cell): boolean => inGrid(next) && dry(next) && slopeTo(next) <= request.maxSlope;
-    NEIGHBOURS.filter((step) => step.i === 0 || step.j === 0 || (walkable({ i: cell.i + step.i, j: cell.j }) && walkable({ i: cell.i, j: cell.j + step.j })))
-      .map((step) => ({ i: cell.i + step.i, j: cell.j + step.j }))
-      .filter(walkable)
-      .forEach((next) => {
-        const there = pointAt(next);
-        const total = spent + distanceBetween(here, there) * (1 + PATH_GRID.slopeCost * slopeTo(next));
-        if (total >= (cost.get(keyOf(next)) ?? Infinity)) return;
-        cost.set(keyOf(next), total);
-        cameFrom.set(keyOf(next), cell);
-        open.push(next, total + estimate(next));
-      });
-  }
-  const cells: Cell[] = [];
-  for (let cell: Cell | undefined = closest; cell; cell = cameFrom.get(keyOf(cell))) cells.unshift(cell);
-  const reaches = closest.i === goal.i && closest.j === goal.j && distanceBetween(pointAt(goal), request.to) <= PATH_GRID.cell;
-  const waypoints = straightened(cells).map(pointAt);
-  return { waypoints: reaches ? [...waypoints.slice(0, -1), onSurface(terrain, request.to)] : waypoints, reaches };
+  const isDry = (cell: Cell): boolean => Math.hypot(...pointAt(cell)) >= terrain.waterRadius - WADE_DEPTH;
+  const steepness = (from: Cell, to: Cell): number => Math.abs(Math.hypot(...pointAt(from)) - Math.hypot(...pointAt(to))) / size;
+  const cellsFor = (maxSlope: number): Cells => ({
+    mayStep: (from, way) => {
+      const to = beside(from, way);
+      return isInside(to) && isDry(from) && isDry(to) && steepness(from, to) <= maxSlope;
+    },
+  });
+  return {
+    pointAt,
+    isDry,
+    cellAt: (point) => {
+      const up = normalize(point);
+      const spread = radius / dot(up, middle) / size;
+      return { i: Math.round(dot(up, east) * spread), j: Math.round(dot(up, north) * spread) };
+    },
+    hasChanged: (cell) => distanceBetween(onSurface(terrain, spotOf(cell)), pointAt(cell)) > PATH_GRID.changedBy,
+    groundFor: (maxSlope) => {
+      const ground = grounds.get(maxSlope) ?? createKnownGround(cellsFor(maxSlope));
+      grounds.set(maxSlope, ground);
+      return ground;
+    },
+  };
 }
 
-function straightened(cells: readonly Cell[]): Cell[] {
-  return cells.filter((cell, index) => {
-    if (index === 0 || index === cells.length - 1) return true;
-    const before = cells[index - 1];
-    const after = cells[index + 1];
-    return cell.i - before.i !== after.i - cell.i || cell.j - before.j !== after.j - cell.j;
-  });
+interface Land {
+  readonly chunkNear: (point: Vec3) => Chunk;
+  readonly forget: (chunk: Chunk) => void;
+}
+
+function createLand(terrain: Terrain): Land {
+  const chunks = new Map<string, Chunk>();
+  return {
+    chunkNear: (point) => {
+      const radius = Math.max(1, Math.round(Math.hypot(...point) / PATH_GRID.chunkMetres)) * PATH_GRID.chunkMetres;
+      const share = PATH_GRID.chunkMetres / radius;
+      const corner = normalize(point).map((axis) => Math.round(axis / share)) as unknown as Vec3;
+      const key = `${radius}:${corner.join()}`;
+      const chunk = chunks.get(key) ?? learnChunk(terrain, normalize(corner), Math.hypot(...onSurface(terrain, corner)));
+      chunks.delete(key);
+      chunks.set(key, chunk);
+      if (chunks.size > PATH_GRID.mostChunks) chunks.delete(chunks.keys().next().value!);
+      return chunk;
+    },
+    forget: (gone) => {
+      for (const [key, chunk] of [...chunks]) if (chunk === gone) chunks.delete(key);
+    },
+  };
+}
+
+const lands = new WeakMap<Terrain, Land>();
+
+function landOf(terrain: Terrain): Land {
+  const known = lands.get(terrain);
+  if (known) return known;
+  const land = createLand(terrain);
+  lands.set(terrain, land);
+  return land;
+}
+
+function ashore({ isDry }: Chunk, from: Cell): Cell {
+  if (isDry(from)) return from;
+  for (let away = 1; away <= PATH_GRID.ashoreWithin; away++) {
+    for (let i = -away; i <= away; i++) {
+      for (let j = -away; j <= away; j++) {
+        const cell = { i: from.i + i, j: from.j + j };
+        if (Math.max(Math.abs(i), Math.abs(j)) === away && isDry(cell)) return cell;
+      }
+    }
+  }
+  return from;
+}
+
+function within(from: Vec3, to: Vec3): { readonly goal: Vec3; readonly isWhole: boolean } {
+  const most = PATH_GRID.half * PATH_GRID.cell;
+  const metres = distanceBetween(from, to);
+  return metres <= most ? { goal: to, isWhole: true } : { goal: add(from, scale(sub(to, from), most / metres)), isWhole: false };
+}
+
+function isOutdated({ hasChanged }: Chunk, { cells, touched }: CellWay): boolean {
+  return touched.some(hasChanged) || cells.slice(1).some((to, index) => [...cellsBetween(cells[index]!, to)].some(hasChanged));
+}
+
+export function findPath(terrain: Terrain, { from, to, maxSlope }: PathRequest): Path {
+  const land = landOf(terrain);
+  const origin = onSurface(terrain, from);
+  const { goal, isWhole } = within(origin, onSurface(terrain, to));
+  const planned = (relearns: number): Path => {
+    const chunk = land.chunkNear(origin);
+    const start = chunk.cellAt(origin);
+    const dry = ashore(chunk, start);
+    const way = chunk.groundFor(maxSlope).wayOver(dry, chunk.cellAt(goal));
+    const { cells, reaches } = way;
+    if (relearns > 0 && isOutdated(chunk, way)) {
+      land.forget(chunk);
+      return planned(relearns - 1);
+    }
+    const turns = (isSame(start, dry) ? cells.slice(1) : cells).map(chunk.pointAt);
+    if (!reaches) return { waypoints: [origin, ...turns], reaches: false };
+    return { waypoints: [origin, ...turns.slice(0, -1), isWhole ? onSurface(terrain, to) : onSurface(terrain, goal)], reaches: isWhole };
+  };
+  return planned(PATH_GRID.relearns);
 }

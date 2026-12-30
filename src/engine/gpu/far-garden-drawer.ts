@@ -11,6 +11,7 @@ import type { Spot } from '../world/roots/root-plan.ts';
 import { inRift } from '../world/roots/rift-haze.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
+import { animalMotions } from './motions.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { FAR_GARDEN_WGSL } from './shaders/far-garden.wgsl.ts';
 import { BUTTERFLY_CORNERS, FAR_SPARKS_WGSL, SPARK_CORNERS } from './shaders/far-sparks.wgsl.ts';
@@ -34,10 +35,11 @@ export function createFarGardenDrawer(device: GPUDevice, own: GPUBindGroupLayout
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const motions = animalMotions(device, 'shown');
   const sparkModule = shaderOf(device, { label: 'far sparks', code: FAR_SPARKS_WGSL });
   const [dots, butterflies] = ['dotVertex', 'butterflyVertex'].map((entryPoint) => renderPipeline(device, {
     label: `far sparks ${entryPoint}`,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [own, screen] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [own, screen, ...(entryPoint === 'butterflyVertex' ? [motions.layout] : [])] }),
     vertex: { module: sparkModule, entryPoint, buffers: [{ arrayStride: SPARK_FLOATS * 4, stepMode: 'instance', attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) }] },
     fragment: { module: sparkModule, entryPoint: 'sparkFragment', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
     primitive: { topology: 'triangle-list' },
@@ -69,6 +71,7 @@ export function createFarGardenDrawer(device: GPUDevice, own: GPUBindGroupLayout
       if (farShareAt(eye) <= 0 && !seesFarHalls(eye)) return;
       pass.draw(SPARK_CORNERS, still);
       pass.setPipeline(butterflies.now);
+      pass.setBindGroup(2, motions.group);
       pass.draw(BUTTERFLY_CORNERS, flying, 0, still);
     },
   };

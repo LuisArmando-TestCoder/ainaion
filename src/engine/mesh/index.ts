@@ -7,6 +7,7 @@ export * from './sanctuary/model.ts';
 export * from './rock-mesh.ts';
 export * from './forest/tree-model.ts';
 export * from './cave/bat-mesh.ts';
+export * from './motions/index.ts';
 export * from './roots/rift-mesh.ts';
 export * from './roots/jungle-plants.ts';
 export * from './roots/jungle-trees.ts';

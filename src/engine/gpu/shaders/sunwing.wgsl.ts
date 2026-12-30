@@ -1,4 +1,5 @@
 /** @central Scatters and draws the white butterflies of the sun's rays. The scatter pass keeps the spots that a ray may reach; the draw pass lets each drift along its ray, beats its wings and shows it only as much as the eye sees the beam it flies in. Where crowns make the haze, as on Voluna, a beam is seen under closed crowns and toward the sun; elsewhere the view's own fog tells. Both read the very shade that lights that haze. */
+import { ANIMAL_MOTIONS } from '../../mesh/motions/animals.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SUNWINGS as S } from '../../world/sunwings.ts';
@@ -11,7 +12,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
-import { sownCellWgsl } from '../../techniques/index.ts';
+import { bakedMotionWgsl, motionWgsl, sownCellWgsl } from '../../techniques/index.ts';
 
 const TAU = 2 * Math.PI;
 
@@ -185,6 +186,8 @@ ${SUNWING_STRUCT}
 ${WING_CORNERS_WGSL}
 ${WING_SHAPE_WGSL}
 ${WING_FLIGHT_WGSL}
+${bakedMotionWgsl(2)}
+${motionWgsl('SUNWING', ANIMAL_MOTIONS.shown.sunwing)}
 @group(1) @binding(0) var<storage, read> sunwings: array<Sunwing, ${layout.maxBlades}>;
 
 struct SunwingOut {
@@ -223,12 +226,11 @@ fn sunwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let own = fly.home.w;
   let motion = flownTo(fly, seconds + 0.1) - centre;
   let wings = wingsToward(motion - up * dot(motion, up) * 0.6 + tangentBasis(up)[0] * 1e-5, up);
-  let lift = 0.4 + 0.9 * sin(wingBeat(seconds, ${f(S.flapsPerSecond * TAU)}, own, 50.0));
-  let side = select(-1.0, 1.0, vertex >= 6u);
+  let beat = wingBeat(seconds, ${f(S.flapsPerSecond)}, own, ${f(50 / TAU)});
   let corner = CORNERS[vertex % 6u];
   let away = distance(centre, frame.camera.xyz);
   let size = max(1.0, away * ${f(S.leastAngle / S.wingSpan)}) * (0.7 + 0.6 * fly.up.w) * sqrt(shown) * smoothstep(${S.hiddenNearEye.map(f).join(', ')}, away);
-  let world = centre + onWing(wings, side, lift, corner.x * ${f(S.halfLength)}, corner.y * ${f(S.wingSpan)}) * size;
+  let world = centre + onWings(wings, movedPlace(SUNWING, vertex, beat, 0.0)) * size;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.wing = corner;
   out.bright = shown * (1.0 + away * ${f(S.beam.throughHaze)});

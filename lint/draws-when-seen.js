@@ -1,6 +1,6 @@
 /** @central Everything the engine draws first asks whether the eye can see it, so that one more element costs nothing where nobody looks. A file that draws and never asks is refused. ASKED_ELSEWHERE holds the files that were there before the rule: whoever calls them asks, or nobody does yet. tests/lint-draws-when-seen.test.ts lets that list only shrink. */
 const ASKED_ELSEWHERE = [
-  'air-layer', 'bat-pass', 'book-drawer', 'butterfly-pass', 'cave-mouth-pass', 'composite-pass', 'creature-pass', 'ember-pass', 'figure-pass',
+  'air-layer', 'bat-pass', 'book-drawer', 'cave-mouth-pass', 'composite-pass', 'creature-pass', 'ember-pass', 'figure-pass',
   'figure-shape', 'finish-pass', 'floating-book-drawer', 'forest-pass', 'forest-shelf', 'fullscreen', 'gallery-works', 'giant-pass', 'giant-water-pass', 'glider-pass',
   'glow-tree-pass', 'lamp-light-pass', 'masonry-pass', 'meteorite-pass', 'molecule-pass', 'mouth-pass', 'passing-shade', 'pit-pass', 'portal-pass', 'renderer',
   'rock-pass', 'rock-shade', 'rock-shelf', 'root-flowers', 'sand-pass', 'script-drawer', 'ship-ink', 'ship-interior-pass', 'stone-shade',

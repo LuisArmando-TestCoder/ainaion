@@ -1,11 +1,14 @@
-/** @central Draws the red butterflies. The vertex shader flies each one along its stretch of path, turns it the way it moves and beats its two wings about the body; the fragment shader cuts the wings out of their squares and lights them from within. */
+/** @central Draws the red butterflies. The vertex shader flies each one along its stretch of path, turns it the way it moves and beats its two wings about the body as it was baked; the fragment shader cuts the wings out of their squares and lights them from within. */
+import { ANIMAL_MOTIONS } from '../../mesh/motions/animals.ts';
+import { WING_BODY } from '../../mesh/motions/wings.ts';
+import { bakedMotionWgsl, motionWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BUTTERFLIES as B } from '../../world/butterflies.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
-export const BUTTERFLY_VERTICES = 12;
+export const BUTTERFLY_VERTICES = WING_BODY;
 
 export const BUTTERFLY_LOOK = {
   deep: [0.5, 0.0015, 0.008],
@@ -37,6 +40,8 @@ struct ButterflyOut {
 ${WING_CORNERS_WGSL}
 ${WING_SHAPE_WGSL}
 ${WING_FLIGHT_WGSL}
+${bakedMotionWgsl(2)}
+${motionWgsl('BUTTERFLY', ANIMAL_MOTIONS.shown.meadowButterfly)}
 
 fn alongPath(which: u32, share: f32) -> vec3f {
   let place = clamp(share, 0.0, 0.9999) * ${f(B.knots - 3)};
@@ -81,14 +86,12 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let motion = flownTo(which, seconds + 0.08) - centre;
   let flat = motion - up * dot(motion, up) * 0.6;
   let wings = wingsToward(flat + butterflies[which].knots[1].xyz * 1e-7, up);
-  let beat = wingBeat(seconds, ${f(B.flapsPerSecond * TAU)}, own, 50.0);
+  let beat = wingBeat(seconds, ${f(B.flapsPerSecond)}, own, ${f(50 / TAU)});
   let gliding = smoothstep(0.55, 0.9, sin(seconds * 0.9 + own * 70.0));
-  let lift = mix(0.35 + 0.95 * sin(beat), 0.45, gliding);
-  let side = select(-1.0, 1.0, vertex >= 6u);
   let corner = CORNERS[vertex % 6u];
   let away = distance(centre, frame.camera.xyz);
   let widened = max(1.0, away * ${f(B.leastAngle)} / ${f(B.wingSpan)}) * (0.75 + 0.5 * own);
-  let world = centre + (onWing(wings, side, lift, corner.x * ${f(B.halfLength)}, corner.y * ${f(B.wingSpan)}) - wings.over * 0.02 * sin(beat)) * widened;
+  let world = centre + onWings(wings, movedPlace(BUTTERFLY, vertex, beat, gliding)) * widened;
   let shown = 1.0 - smoothstep(${f(B.fadeStart)}, ${f(B.fadeEnd)}, away);
   if (shown <= 0.0 || cutAway(centre) || openedAt(centre)) {
     return out;

@@ -1,12 +1,13 @@
 /** @central How the small lights of the far caves are seen: a glowworm as a still, soft dot of teal that is never smaller than a point of the picture, an ember as a warm grain that drifts up and dies, the lamp as a steady flame, the light over a tuft of white flowers as a pale breath that is stronger by night, and a butterfly as two beating blue wings in a faint light of its own. The mist takes them as it takes the stone, and whatever stands before them hides them. */
-import { FLAME_LIGHT_WGSL, FLOATING_LIGHT_WGSL } from '../../techniques/index.ts';
+import { ANIMAL_MOTIONS } from '../../mesh/motions/animals.ts';
+import { bakedMotionWgsl, FLAME_LIGHT_WGSL, FLOATING_LIGHT_WGSL, motionWgsl } from '../../techniques/index.ts';
 import { SPARK_KINDS } from '../../world/roots/far-sparks.ts';
 import { LIGHT_FLOWERS } from '../../world/roots/light-flowers.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
+import { WING_CORNERS_WGSL, WING_FLIGHT_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
 export const FAR_SPARKS_LOOK = {
   worm: { colour: [0.12, 0.95, 0.85], gain: 2.6, halo: 2.4, leastPixels: 0.9, breathes: 0.18 },
@@ -25,7 +26,10 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
 ${WING_SHAPE_WGSL}
+${WING_CORNERS_WGSL}
 ${WING_FLIGHT_WGSL}
+${bakedMotionWgsl(2)}
+${motionWgsl('CAVE_BUTTERFLY', ANIMAL_MOTIONS.shown.caveButterfly)}
 struct SparkOut {
   @builtin(position) clip: vec4f,
   @location(0) spot: vec2f,
@@ -92,11 +96,9 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @location(0) at: vec4f, @
   }
   let motion = flownTo(at.xyz, own, seconds + 0.1) - local;
   let wings = wingsToward(vec3f(motion.x, motion.y * 0.4, motion.z) + vec3f(1e-5, 0.0, 0.0), vec3f(0.0, 1.0, 0.0));
-  let lift = 0.35 + 0.95 * sin(seconds * ${f(L.butterfly.flaps * 6.2831853)} * (0.8 + 0.4 * own.y) + own.z * 50.0);
-  let side = select(-1.0, 1.0, vertex >= 6u);
-  let wing = vec2f(corner.x, corner.y * 0.5 + 0.5);
-  let placed = local + onWing(wings, side, lift, wing.x * 0.9, wing.y * 1.2) * size;
-  return SparkOut(frame.viewProjection * vec4f(rootsWorld(placed), 1.0), wing, mix(${vec3([...L.butterfly.deep])}, ${vec3([...L.butterfly.bright])}, own.y) * ${f(L.butterfly.gain)} * shown, 1.0);
+  let beat = wingBeat(seconds, ${f(L.butterfly.flaps)}, own.y, 0.0) + own.z * ${f(50 / (2 * Math.PI))};
+  let placed = local + onWings(wings, movedPlace(CAVE_BUTTERFLY, vertex, beat, 0.0)) * size;
+  return SparkOut(frame.viewProjection * vec4f(rootsWorld(placed), 1.0), CORNERS[vertex % 6u], mix(${vec3([...L.butterfly.deep])}, ${vec3([...L.butterfly.bright])}, own.y) * ${f(L.butterfly.gain)} * shown, 1.0);
 }
 
 @fragment

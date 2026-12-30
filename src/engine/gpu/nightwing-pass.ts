@@ -5,6 +5,7 @@ import { inPicture } from '../world/in-view.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { NIGHTWINGS } from '../world/nightwings.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import { animalMotions } from './motions.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { NIGHTWING_LOOK, NIGHTWING_VERTICES, nightwingWgsl } from './shaders/nightwing.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -44,10 +45,11 @@ export function createNightwingPass(device: GPUDevice, world: WorldResources, pl
   const buffer = device.createBuffer({ label, size: flockBytes * MOST_NIGHTWING_FLOCKS, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
+  const motions = animalMotions(device, 'tracked');
   const module = shaderOf(device, { label, code: nightwingWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout, motions.layout] }),
     vertex: { module, entryPoint: 'nightwingVertex' },
     fragment: { module, entryPoint: 'nightwingFragment', targets: [{ format: SCENE_FORMAT, blend: GLOWING_COVER }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -76,6 +78,7 @@ export function createNightwingPass(device: GPUDevice, world: WorldResources, pl
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
+      pass.setBindGroup(2, motions.group);
       seen.forEach(({ slot, count }) => pass.draw(NIGHTWING_VERTICES, count, 0, slot * NIGHTWINGS.each));
       pass.end();
     },

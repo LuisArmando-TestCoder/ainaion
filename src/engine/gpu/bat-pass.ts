@@ -4,6 +4,7 @@ import { BAT } from '../life/bats/plan.ts';
 import { batMesh } from '../mesh/cave/bat-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
+import { animalMotions } from './motions.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { BAT_WGSL } from './shaders/bat.wgsl.ts';
 
@@ -21,10 +22,11 @@ export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout,
   const buffer = device.createBuffer({ label, size: flying.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
+  const motions = animalMotions(device, 'tracked');
   const module = shaderOf(device, { label, code: BAT_WGSL });
   const pipeline = renderPipeline(device, {
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [caveLayout, layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [caveLayout, layout, motions.layout] }),
     vertex: { module, entryPoint: 'batVertex', buffers: [growthBuffer] },
     fragment: { module, entryPoint: 'batFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -42,6 +44,7 @@ export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout,
       if (count === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(1, group);
+      pass.setBindGroup(2, motions.group);
       pass.setVertexBuffer(0, vertices);
       pass.draw(corners, count);
       return (corners / 3) * count;

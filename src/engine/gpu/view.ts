@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { PeopleMotion } from '../anim/people-motion.ts';
 import type { BodyName } from '../body/bodies.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
@@ -58,6 +59,7 @@ export interface FrameView {
   readonly wendigo: readonly WendigoCopy[];
   readonly humans: readonly HumanCopy[];
   readonly visitors: readonly HumanCopy[];
+  readonly crowd: CrowdShown | undefined;
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;
   readonly shipCount: number;
@@ -137,6 +139,18 @@ export interface WendigoCopy {
 
 export interface HumanCopy extends WendigoCopy {
   readonly body: BodyName;
+}
+
+export interface FarPerson extends Omit<HumanCopy, 'bones'> {
+  readonly turn: number;
+  readonly mood: number;
+  readonly at: Vec3;
+  readonly ahead: Vec3;
+}
+
+export interface CrowdShown {
+  readonly steps: PeopleMotion;
+  readonly people: readonly FarPerson[];
 }
 
 export interface GiantShown {

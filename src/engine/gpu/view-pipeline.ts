@@ -344,14 +344,14 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('wendigo')) wendigo.draw(pass);
     if (runs('human')) {
       human.drawNatives(pass);
-      human.drawVisitors(pass);
+      human.drawVisitors(pass, view);
     }
     const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass, view) : 0));
     const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
     outside(() => {
       if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
-      if (runs('butterflies')) butterflies.draw(pass);
+      if (runs('butterflies')) butterflies.draw(pass, view);
       if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     });
     if (runs('temple meadow')) level.templeMeadow.forEach((layer) => layer.draw(pass, view.camera, view.centre));
@@ -487,7 +487,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (isInhabited && runs('wendigo')) wendigo.draw(pass);
     if (isInhabited && runs('human')) human.drawNatives(pass);
-    if (runs('human')) human.drawVisitors(pass);
+    if (runs('human')) human.drawVisitors(pass, view);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     const openOverGround = (): GPURenderPassEncoder => {
       if (view.mirror?.isMirrored) {

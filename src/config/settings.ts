@@ -1512,6 +1512,14 @@ import {
   ROOT_CLUE,
 } from '../engine/world/clues/clue-walls.ts';
 import { CLUE_MESSAGES } from '../engine/world/script/clue-messages.ts';
+import { BUTTERFLY_RUNS } from '../engine/gpu/butterfly-pass.ts';
+import { WING_BEATS } from '../engine/mesh/motions/animals.ts';
+import { BAT_BEAT } from '../engine/mesh/motions/bat.ts';
+import { PEOPLE_MOTION } from '../engine/anim/people-motion.ts';
+import { FAR_PERSON } from '../engine/gpu/far-people.ts';
+import { WAYS } from '../engine/life/ways/known-ground.ts';
+import { RIM } from '../engine/life/ways/obstacle.ts';
+import { MOTION_SHEET } from '../engine/math/baked-motion.ts';
 
 export const SETTINGS = {
   planets: {
@@ -1698,6 +1706,7 @@ export const SETTINGS = {
   paths: {
     BUTTERFLIES,
     BUTTERFLY_LOOK,
+    BUTTERFLY_RUNS,
     FAR_CLUMPS,
     FAR_SWARD,
     GATHERING,
@@ -1711,6 +1720,7 @@ export const SETTINGS = {
     TURF,
     WILD_GROWS,
     WILD_TURF,
+    WING_BEATS,
   },
   rocks: {
     CHIME,
@@ -2029,6 +2039,7 @@ export const SETTINGS = {
     NIGHTWING_VIEW,
     NIGHTWING_WHIM,
     PATH_GRID,
+    RIM,
     RINGS,
     ROUTE,
     SHAPES,
@@ -2042,6 +2053,7 @@ export const SETTINGS = {
     TRAIL_LIGHT,
     WADE,
     WARDROBE,
+    WAYS,
     WENDIGO,
     WING_BREATH,
   },
@@ -2193,6 +2205,7 @@ export const SETTINGS = {
   bats: {
     BAT,
     BAT_AIMS,
+    BAT_BEAT,
     BAT_ECHO,
     BAT_FIGURES,
     BAT_LANE,
@@ -2696,6 +2709,7 @@ export const SETTINGS = {
     HUMAN_LOOK,
     INK_LOOK,
     MIRROR_SEEN,
+    MOTION_SHEET,
     NIGHTWING_LOOK,
     OCCLUSION,
     PASSING_SHADE,
@@ -2759,9 +2773,11 @@ export const SETTINGS = {
   },
   company: {
     DELTA_LINE,
+    FAR_PERSON,
     OPEN_WORLD,
     OTHERS,
     PAST_PLACES,
+    PEOPLE_MOTION,
     PERSON_WIRE,
     PLAYBACK,
     RECONCILING,
@@ -2857,6 +2873,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'ADDED_LIGHT',
   'AHEAD',
   'ALONE',
+  'ANIMAL_MOTIONS',
   'ASLEEP',
   'AT_EASE',
   'AT_REST',
