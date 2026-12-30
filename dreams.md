@@ -434,3 +434,12 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The first slice of the baking held a picture up for 190 milliseconds.** Work given to the workbench must yield inside its longest loop, not only between its parts. Time each slice, not only the sum.
 - **Far people had not appeared after 40 seconds.** Their steps were worked out a few milliseconds after each picture, behind all other waiting work, so slow pictures starved them. Work that somebody waits for and that needs no picture goes to a thread of its own through `workedOutBeside`, as in `src/app/people-steps.ts`.
 - **All butterflies of the planet were sent to the card in every picture.** They lie in runs now, and a run out of sight is not drawn. `butterfly-pass` is struck from `ASKED_ELSEWHERE` in `lint/draws-when-seen.js`.
+
+## Detail that never ends as one comes closer
+
+- **The skin of the giant was one grain that faded by metres.** It was made for one distance, so close by it was a blur and on another screen it ended at the wrong place. Detail is laid as bands of a material grammar (`src/engine/techniques/material-grammar.wgsl.ts`), each with its true width and height, and each fades by how wide a pixel is on it. Check: `lint/detail-by-pixels.js`, whose list of old cases only gets shorter.
+- **The width of a pixel was reckoned in three places.** `pixelAngle`, `pixelOf` and `stillSeen` now live together in `src/engine/techniques/seen-from-afar.wgsl.ts`. Check: `lint/one-technique.js` refuses a second one.
+- **The first plan ran the threads of a feather across the skin by its normal.** Round a limb such a measure is nought everywhere, so nothing would have been drawn there. The way across comes from the bone and is the same for all the skin it carries (`src/engine/gpu/bone-threads.ts`). Reckon how fast a coordinate moves per metre on the real mesh before it is painted.
+- **References for a material were picked by a thread.** O chooses them, because a reference is a feeling. Ask what the material is in real life, hand over search words for several distances, and set the bands from the photos that come back.
+- **The files a new lint rule would refuse were guessed from a cut-off search.** Ten were missing. Run the rule over everything first and take its list from that.
+- **A power of nought to nought stood in the first strands.** WGSL gives no number for it, and one such pixel spreads through the blur of time. Whatever goes into `pow` with an exponent that can be nought is held a hair above it. No check yet.

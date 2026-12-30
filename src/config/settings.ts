@@ -381,7 +381,13 @@ import {
   WOOD_GROUNDS,
 } from '../engine/world/woodland/index.ts';
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
-import { SEEN_FROM_AFAR } from '../engine/techniques/index.ts';
+import {
+  CREASES,
+  FEATHER_GRAMMAR,
+  FURROWS,
+  HIDE_GRAMMAR,
+  SEEN_FROM_AFAR,
+} from '../engine/techniques/index.ts';
 import { FAR_SWARD } from '../engine/gpu/shaders/far-sward.wgsl.ts';
 import { FALL_MIST } from '../engine/gpu/shaders/fall-mist.wgsl.ts';
 import { MOSSED_ROCK } from '../engine/gpu/shaders/mossed-rock.wgsl.ts';
@@ -958,6 +964,7 @@ import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
 import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { SHED_LOOK } from '../engine/gpu/shaders/shed-water.wgsl.ts';
 import { SHED_WATER } from '../engine/life/giant/shed-water.ts';
+import { GIANT_THREADS } from '../engine/life/giant/rig.ts';
 import { GIANT_COAT } from '../engine/world/giant-coat.ts';
 import { GIANT_ANSWERS } from '../engine/life/giant/plan.ts';
 import { GIANT_TRAIL } from '../engine/life/giant/trail.ts';
@@ -2011,6 +2018,7 @@ export const SETTINGS = {
     GIANT_OBSTACLES,
     GIANT_REST,
     GIANT_SIGHT,
+    GIANT_THREADS,
     GIANT_TRAIL,
     GIANT_WAVES,
     GLIDE,
@@ -2699,13 +2707,17 @@ export const SETTINGS = {
     CLOUD_SHELL,
     COAST,
     COAT_LOOK,
+    CREASES,
     CREATURE_GROUND_SHADE,
     EMBER_LOOK,
+    FEATHER_GRAMMAR,
     FINISH,
     FLARE,
     FOG,
+    FURROWS,
     GIANT_DOWN,
     GIANT_LOOK,
+    HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
     MIRROR_SEEN,

@@ -2,7 +2,7 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
+import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const PLUME_LOOK = {

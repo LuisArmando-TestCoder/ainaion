@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FLOCK, TRAIL_LIGHT } from '../../life/index.ts';
 import { paintAt, SHIP_FLAMES, SHIP_PAINTS } from '../../world/ship.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
+import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
 import { SHIP_SKIN_WGSL } from './ship-skin.wgsl.ts';

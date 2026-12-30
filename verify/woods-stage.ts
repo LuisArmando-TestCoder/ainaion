@@ -7,7 +7,7 @@ import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
-import { pixelAngle } from '../src/engine/gpu/shade-steps.ts';
+import { pixelAngle } from '../src/engine/techniques/index.ts';
 import { createTreeShadePass } from '../src/engine/gpu/tree-shade-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';

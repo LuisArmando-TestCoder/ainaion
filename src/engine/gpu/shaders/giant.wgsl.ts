@@ -1,6 +1,8 @@
-/** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. Where its coat is thick, down stands off the hide in shells close to the eyes, each a slice through the same strands. The farthest levels carry no pictures and are coloured from one shade per vertex. */
+/** @central The giants' skin: white feathers and hide from two sheets of pictures, and, where the pictures are too coarse for a body this tall, the bands of two materials (techniques/material-grammar.wgsl.ts): feather on whatever its bones make a feather, hide on the rest, each finer the closer the lens comes. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. Where its coat is thick, down stands off the hide in shells close to the eyes, each a slice through the same strands. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import { GIANT_COAT_WGSL } from '../../world/giant-coat.ts';
+import { FEATHER_GRAMMAR, grammarWgsl, HIDE_GRAMMAR, MATERIAL_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { boneThreadsWgsl } from '../bone-threads.ts';
 import { BODY_LIGHT_WGSL } from './body-light.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BONE_BLEND_WGSL, DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
@@ -19,13 +21,12 @@ export const GIANT_LOOK = {
   paleTint: [1.01, 1, 0.975],
   ownShadowFrom: 0.05,
   littleShadowFrom: 0.08,
-  grainMetres: 0.22,
-  grainDepth: 0.1,
-  grainFadesFrom: 25,
-  grainFadesTo: 70,
+  bareFadesFrom: 25,
+  bareFadesTo: 70,
   hallFromBelow: 0.7,
   hallRim: 0.16,
   bareTint: [0.84, 0.85, 0.9],
+  furrowTint: [0.9, 1, 1.18],
 } as const;
 export const GIANT_DOWN = {
   shells: 9,
@@ -79,6 +80,13 @@ ${GIANT_COAT_WGSL}
 ${GIANT_DRAW_WGSL}@group(1) @binding(2) var colour: texture_2d<f32>;
 @group(1) @binding(3) var relief: texture_2d<f32>;
 @group(1) @binding(4) var skinSampler: sampler;
+@group(1) @binding(5) var grit: texture_3d<f32>;
+@group(1) @binding(6) var gritSampler: sampler;
+@group(1) @binding(7) var<uniform> boneThreads: BoneThreadTable;
+${boneThreadsWgsl(GIANT_BONES)}
+${MATERIAL_WGSL}
+${grammarWgsl('featherGrown', FEATHER_GRAMMAR)}
+${grammarWgsl('hideGrown', HIDE_GRAMMAR)}
 
 struct SkinIn {
   @location(0) position: vec4f,
@@ -96,6 +104,7 @@ struct SkinOut {
   @location(3) rest: vec3f,
   @location(4) shade: f32,
   @location(5) @interpolate(flat) which: u32,
+  @location(6) threads: vec3f,
 }
 
 @vertex
@@ -103,7 +112,7 @@ fn giantVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
   let bone = giantBone(in.joints, in.weights, which);
   let rest = in.position.xyz * draws[which].height;
   let world = giantStands(in.position.xyz, in.joints, in.weights, which);
-  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which);
+  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which, threadsAt(rest, draws[which].height, in.joints, in.weights));
 }
 
 struct DownOut {
@@ -163,25 +172,41 @@ fn ownedPixel(pixel: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(floor(pixel), vec2f(0.06711056, 0.00583715))));
 }
 
+fn surfaceGrown(spot: Spot, threads: Threads, feathered: f32) -> vec3f {
+  var grown = vec3f(0.0);
+  if (feathered > 0.0) {
+    grown += feathered * featherGrown(spot, threads);
+  }
+  if (feathered < 1.0) {
+    grown += (1.0 - feathered) * hideGrown(spot, threads);
+  }
+  return grown;
+}
+
 @fragment
 fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let draw = draws[in.which];
+  let across = dpdx(in.world);
+  let down = dpdy(in.world);
+  let size = sqrt(draw.height / ${f(tallest)});
+  let spot = Spot(in.rest / size, dpdx(in.rest) / size, dpdy(in.rest) / size);
+  let goes = vec4f(dpdx(in.threads.xy), dpdy(in.threads.xy)) / size;
+  let threads = Threads(in.threads.x / size, in.threads.y / size, goes.xz, goes.yw);
   let bump = textureSample(relief, skinSampler, in.uv).xyz * 2.0 - 1.0;
   let picture = textureSample(colour, skinSampler, in.uv).rgb;
   let smoothNormal = normalize(in.normal);
-  let n = select(bumped(in.world, smoothNormal, in.uv, bump), smoothNormal, draw.plain > 0.5);
+  let broad = select(bumped(in.world, smoothNormal, in.uv, bump), smoothNormal, draw.plain > 0.5);
   let owner = ownedPixel(in.clip.xy);
   if (owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let grown = sqrt(draw.height / ${f(tallest)});
-  let nearness = 1.0 - smoothstep(${f(GIANT_LOOK.grainFadesFrom)}, ${f(GIANT_LOOK.grainFadesTo)}, distance(in.world, frame.camera.xyz) / grown);
-  let grained = in.rest / (${f(GIANT_LOOK.grainMetres)} * grown);
-  let grain = gradientNoise3(grained * vec3f(1.0, 0.25, 1.0), 151u) + 0.5 * gradientNoise3(grained / 0.31, 152u);
+  let grown = surfaceGrown(spot, threads, in.threads.z);
+  let n = tippedBy(grown.yz * size, broad, across, down);
+  let nearness = 1.0 - smoothstep(${f(GIANT_LOOK.bareFadesFrom)}, ${f(GIANT_LOOK.bareFadesTo)}, distance(in.world, frame.camera.xyz) / size);
   let base = select(picture, plainColour(in.shade), draw.plain > 0.5) * ${f(GIANT_LOOK.lift)} + ${f(GIANT_LOOK.darkest)};
   let bare = mix(${tint(GIANT_LOOK.bareTint)}, vec3f(1.0), max(coatAt(in.rest / draw.height), 1.0 - nearness));
-  let skin = base * bare * (1.0 + grain * nearness * ${f(GIANT_LOOK.grainDepth)});
+  let skin = base * bare * pow(vec3f(max(1.0 + grown.x, 0.0)), ${tint(GIANT_LOOK.furrowTint)});
   if (draw.hall.w > 0.0) {
     return vec4f(hallLit(in.world, n, skin, draw.hall.rgb), 1.0);
   }

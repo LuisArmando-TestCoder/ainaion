@@ -1,6 +1,6 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
 import type { Patient } from '../math/patience.ts';
-import { filmOf } from '../techniques/index.ts';
+import { filmOf, pixelAngle } from '../techniques/index.ts';
 import type { FigureShape } from './figure-shape.ts';
 import { isReady, partLast, partLater, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
@@ -127,7 +127,6 @@ import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wo
 import { createCloudShadePass, createPassingShadeMaps, shadeLens, withoutPassingShade } from './passing-shade.ts';
 import { createTreeShadeMap } from './tree-shade.ts';
 import { createTreeShadePass, type ShadeSeen } from './tree-shade-pass.ts';
-import { pixelAngle } from './shade-steps.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createWildflowerPass, FLOWER_FIELDS } from './wildflower-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
@@ -304,7 +303,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure));
   yield;
-  const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air));
+  const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air, noise.grit));
   const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
   yield;
   const brea = part('brea', () => createBreaPass(device, world, planet));

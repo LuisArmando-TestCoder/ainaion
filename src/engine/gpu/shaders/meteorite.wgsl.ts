@@ -4,7 +4,7 @@ import { GONE_WORDS, METEORITE_COUNT, METEORITES as M, MOST_SHARDS, STRAND_WGSL 
 import { SATURN_WGSL } from '../../world/saturn.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
-import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
+import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 

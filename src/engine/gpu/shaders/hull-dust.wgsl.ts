@@ -1,11 +1,10 @@
 /** @central Light dust round a hull that flies: the air it presses down is the box fluid of the engine in the hull's own frame, pushed by the hull, its lift and the blades of its oars (`hullAirWgsl`). Every speck is carried by that air, sinks slowly, slides off the hull and spreads on the ground or water below (`hullDustWgsl`). `pickColours` takes the lightest colour of each part of the finished picture, and every speck wears one of them. The Doppler effect is worked out, not painted: waves of light leave the hull at a fixed speed and are met where the hull was when they left, so they crowd ahead of it and stretch behind it, and a speck that comes toward the eye turns bluer, one that leaves it redder. */
-import { FLOATING_LIGHT_WGSL, TURNED_BY_WGSL } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, PIXEL_ANGLE_WGSL, TURNED_BY_WGSL } from '../../techniques/index.ts';
 import { HULL_DUST } from '../../world/hull-thrust.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { boxFluidWgsl } from './box-fluid.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
-import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
 
 const D = HULL_DUST;

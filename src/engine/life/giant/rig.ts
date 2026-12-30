@@ -4,6 +4,8 @@ import { sub, type Vec3 } from '../../math/vec3.ts';
 export const GIANT_LIMBS = ['body', 'leg', 'tail', 'wing', 'feather', 'plume', 'ribbon', 'end'] as const;
 export type GiantLimb = (typeof GIANT_LIMBS)[number];
 
+export const GIANT_THREADS = { threaded: ['wing', 'feather', 'plume', 'ribbon'], carries: { wing: 'feather' }, tip: 'end' } as const;
+
 export interface GiantBone {
   readonly name: string;
   readonly parent: number;

@@ -1,10 +1,12 @@
 /** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Close by, the down of its coat is drawn over the finest level in shells. Until the pictures arrive a giant is plain white. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { GIANT } from '../life/giant/plan.ts';
-import type { GiantAsset } from '../life/giant/rig.ts';
+import { GIANT_THREADS, type GiantAsset } from '../life/giant/rig.ts';
 import { DUAL_QUATERNION_FLOATS, type DualQuaternion, rotateByQuaternion, transformByDualQuaternion } from '../math/dual-quaternion.ts';
 import type { Flyer } from '../world/sun-rays.ts';
+import { boneThreads } from './bone-threads.ts';
 import { coatedTriangles } from './coated-triangles.ts';
+import { gritSampler } from './grit-bake.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { GIANT_BONES, GIANT_COUNT, GIANT_DOWN, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
@@ -35,10 +37,10 @@ export function giantAloft({ bones, height }: Pick<GiantShown, 'bones' | 'height
   return { at: transformByDualQuaternion({ real, dual }, [x * height, y * height, z * height]), heading: rotateByQuaternion(real, [1, 0, 0]), back: rotateByQuaternion(real, [0, 1, 0]), metres: height * GIANT_SPAN.lengths, grain: which * GIANT_SPAN.grainApart, haze: 0, lands: false, share: 1, which };
 }
 
-export function createGiantPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, asset: GiantAsset, air: HallAir): GiantPass {
+export function createGiantPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, asset: GiantAsset, air: HallAir, grit: GPUTexture): GiantPass {
   const label = 'giant';
   if (asset.bones.length !== GIANT_BONES) throw new Error(`the giant has ${asset.bones.length} bones, its shader expects ${GIANT_BONES}`);
-  const filled = (data: Uint8Array | Uint32Array, usage: GPUBufferUsageFlags): GPUBuffer => {
+  const filled = (data: Uint8Array | Uint32Array | Float32Array, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage, mappedAtCreation: true });
     new Uint8Array(buffer.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
     buffer.unmap();
@@ -48,6 +50,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   const indices = filled(asset.indices, GPUBufferUsage.INDEX);
   const coated = coatedTriangles(asset);
   const down = filled(coated, GPUBufferUsage.INDEX);
+  const threads = filled(boneThreads(asset.bones, asset.vertices, GIANT_THREADS), GPUBufferUsage.UNIFORM);
   const bones = device.createBuffer({ label, size: BONE_BYTES * GIANT_COUNT, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const drawData = new Float32Array(GIANT_DRAW_FLOATS * GIANT_DRAWS);
   const draws = device.createBuffer({ label, size: drawData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -61,6 +64,9 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       { binding: 2, visibility, texture: { sampleType: 'float' } },
       { binding: 3, visibility, texture: { sampleType: 'float' } },
       { binding: 4, visibility, sampler: { type: 'filtering' } },
+      { binding: 5, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 6, visibility, sampler: { type: 'filtering' } },
+      { binding: 7, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
     ],
   });
   const module = shaderOf(device, { label, code: giantWgsl(plan, GIANT.height) });
@@ -88,11 +94,12 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   });
   const pipeline = drawnBy('giantVertex', 'giantFragment');
   const downPipeline = drawnBy('giantDownVertex', 'giantDownFragment');
+  const own = [grit.createView(), gritSampler(device), { buffer: threads }].map((resource, place) => ({ binding: 5 + place, resource }));
   const groupWith = (colour: GPUTexture, relief: GPUTexture): GPUBindGroup =>
     device.createBindGroup({
       label,
       layout,
-      entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: draws } }, { binding: 2, resource: colour.createView() }, { binding: 3, resource: relief.createView() }, { binding: 4, resource: sampler }],
+      entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: draws } }, { binding: 2, resource: colour.createView() }, { binding: 3, resource: relief.createView() }, { binding: 4, resource: sampler }, ...own],
     });
   let group = groupWith(plainTexture(device, 'rgba8unorm-srgb', WHITE), plainTexture(device, 'rgba8unorm', FLAT_RELIEF));
   void Promise.all([decodedTexture(device, 'rgba8unorm-srgb', asset.colour, SHEET_SIZES), decodedTexture(device, 'rgba8unorm', asset.relief, SHEET_SIZES)]).then(([colour, relief]) => {

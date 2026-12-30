@@ -1,6 +1,7 @@
 /** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is and any rock elsewhere. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. `caveGroundWgsl` writes it for any other look and any other name of the grit. It needs that texture, its sampler, hash3 and MOSS_WGSL. */
 import type { SettingsLike } from '../math/settings-type.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
+import { PIXEL_OF_WGSL } from './seen-from-afar.wgsl.ts';
 
 export const CAVE_GROUND = {
   level: [0.5, 0.86],
@@ -40,11 +41,8 @@ const stonesIn = (cell: number, sizes: readonly [number, number], salt: number):
 const anyOf = (covers: readonly string[]): string => covers.reduce((most, one) => (most ? `max(${most}, ${one})` : one), '') || '0.0';
 
 export const caveGroundWgsl = (G: CaveGroundLook, { grit, sampler }: GritRead = GRIT_READ): string => `
+${PIXEL_OF_WGSL}
 const ASLANT = mat3x3f(vec3f(0.8, 0.36, -0.48), vec3f(-0.6, 0.48, -0.64), vec3f(0.0, 0.8, 0.6));
-
-fn pixelOf(across: vec3f, down: vec3f) -> f32 {
-  return sqrt(length(across) * length(down));
-}
 
 fn gritAt(p: vec3f, often: vec3f, pixel: f32) -> vec4f {
   let texels = pixel * 64.0 * max(often.x, max(often.y, often.z));

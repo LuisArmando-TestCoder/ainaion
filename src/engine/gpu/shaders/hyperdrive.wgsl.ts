@@ -5,7 +5,7 @@ import { RELATIVITY_WGSL } from '../../world/relativity.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { type GiantBindings, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
-import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
+import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
