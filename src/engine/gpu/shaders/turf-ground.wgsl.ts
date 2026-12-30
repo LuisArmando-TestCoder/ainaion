@@ -1,5 +1,6 @@
-/** @central The ground under and beyond the blades, painted as the turf they grow from. TURF_WORN_WGSL is what turf wears on any planet: the shade of its tresses, the matted old grass between the blades, and from afar the tufts and gusts of the far sward; `turfShade` is how dark it lies, darkest close by where blades stand over it. The land is painted with these pieces directly. `turfGroundWgsl` hands the whole paint to any other shader as `turfGround`, so rock, stone or a floor that bears grass has the very colour of the meadow round it and no gap between blades shows. */
+/** @central The ground under and beyond the blades, painted as the turf they grow from. `turfWornWgsl` is what turf wears on any planet: the shade of its tresses, the matted old grass between the blades, and from afar the tufts and gusts of the far sward; `turfShade` is how dark it lies, darkest close by where blades stand over it. The land is painted with these pieces directly. `turfGroundWgsl` hands the whole paint to any other shader as `turfGround`, so rock, stone or a floor that bears grass has the very colour of the meadow round it and no gap between blades shows. */
 import { growthLightWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import type { MeadowPaint, SwardSmooths } from '../../world/meadow-paint.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
 import { ballWgsl, GRADIENT_NOISE_DERIVATIVE_WGSL, GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
@@ -10,7 +11,9 @@ import { f } from './wgsl-values.ts';
 
 export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
 
-export const TURF_WORN_WGSL = `
+const smoothedWgsl = (smooths: SwardSmooths | undefined): string => smooths ? `smoothstep(${smooths.pixel.map(f).join(', ')}, metresPerPixel) * sward` : '0.0';
+
+export const turfWornWgsl = ({ smooths }: Pick<MeadowPaint, 'smooths'>): string => `
 struct TurfWorn {
   tint: vec3f,
   gusts: f32,
@@ -18,10 +21,11 @@ struct TurfWorn {
 
 fn turfWorn(p: vec3f, up: vec3f, blows: vec3f, metresPerPixel: f32, sward: f32) -> TurfWorn {
   let flat = up * PLANET_RADIUS;
+  let smoothed = ${smoothedWgsl(smooths)};
   var tufts = 0.0;
   var gusts = 0.0;
   if (sward > 0.0) {
-    tufts = tuftsAt(flat, metresPerPixel) * sward;
+    tufts = tuftsAt(flat, metresPerPixel) * sward * mix(1.0, ${f(smooths?.tuftsLeft ?? 1)}, smoothed);
     gusts = gustsOver(p, metresPerPixel);
   }
   var silkShade = 0.0;
@@ -30,7 +34,7 @@ fn turfWorn(p: vec3f, up: vec3f, blows: vec3f, metresPerPixel: f32, sward: f32) 
     silkShade = silkLie(flat + blows * (tufts * ${f(FAR_SWARD.ragged)}), up, up).shade;
   }
   let bareTint = mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, silkShade), seenSilk);
-  var tint = mix(vec3f(bareTint), swardTint(tufts, mix(${f(FAR_SWARD.meanShade)}, silkShade, 1.0 - smoothstep(${f(FAR_SWARD.silkSeenUntil[0])}, ${f(FAR_SWARD.silkSeenUntil[1])}, metresPerPixel)), gusts), sward);
+  var tint = mix(vec3f(bareTint), swardTint(tufts, mix(${f(FAR_SWARD.meanShade)}, silkShade, (1.0 - smoothstep(${f(FAR_SWARD.silkSeenUntil[0])}, ${f(FAR_SWARD.silkSeenUntil[1])}, metresPerPixel)) * (1.0 - smoothed)), gusts), sward);
   let seenThatch = 1.0 - smoothstep(${f(THATCH.finest)}, ${f(THATCH.coarsest)}, metresPerPixel);
   if (seenThatch > 0.0) {
     tint *= mix(1.0, thatchAt(flat), seenThatch);
@@ -54,7 +58,7 @@ ${declaredWgsl(grounds.map(({ where }) => where), seed)}
 ${GRADIENT_NOISE_DERIVATIVE_WGSL}
 ${BIOME_WGSL}
 ${meadowColorWgsl({ meadow, grounds })}
-${TURF_WORN_WGSL}
+${turfWornWgsl(meadow)}
 ${growthLightWgsl(meadow.grows)}
 fn turfGround(p: vec3f, viewDistance: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(p);

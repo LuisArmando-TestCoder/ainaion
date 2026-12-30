@@ -4,10 +4,12 @@ import { test } from 'node:test';
 import { FAR_SWARD } from '../src/engine/gpu/shaders/far-sward.wgsl.ts';
 import { grassDrawWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
+import { turfWornWgsl } from '../src/engine/gpu/shaders/turf-ground.wgsl.ts';
 import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { SEEN_FROM_AFAR, stillSeen } from '../src/engine/techniques/index.ts';
 import { BLADES, CLUMPS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
+import { SILK } from '../src/engine/world/silk.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const PLANS = [FIRST_PLANET, VOLUNA_OF_THE_WORLD].map((recipe) => ({ recipe, seed: WORLD_SEED }));
@@ -42,4 +44,11 @@ test('on every planet the far ground rolls the very wave the blades bow to', () 
     assert.ok(wave(ground).length > 50);
     assert.equal(wave(ground), wave(blades));
   }
+});
+
+test('the tresses of Voluna are gone from hills before they would lie on them like scales, and never thin out underfoot', () => {
+  const { pixel: [settles, settled], tuftsLeft } = VOLUNA_OF_THE_WORLD.meadow.smooths!;
+  assert.ok(settled <= SILK.crestMetres / 30 && settles < settled && tuftsLeft < 0.5);
+  assert.match(turfWornWgsl(VOLUNA_OF_THE_WORLD.meadow), /let smoothed = smoothstep\([^;]+\) \* sward;/);
+  assert.match(turfWornWgsl(FIRST_PLANET.meadow), /let smoothed = 0\.0;/);
 });

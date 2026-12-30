@@ -14,7 +14,7 @@ import { SILK_WGSL } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { farSwardWgsl } from './far-sward.wgsl.ts';
-import { TURF_WORN_WGSL } from './turf-ground.wgsl.ts';
+import { turfWornWgsl } from './turf-ground.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -78,7 +78,7 @@ ${WILD_TURF_WGSL}
 ${SILK_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${farSwardWgsl(plan.recipe.meadow.blades)}
-${TURF_WORN_WGSL}
+${turfWornWgsl(plan.recipe.meadow)}
 ${growthLightWgsl(plan.recipe.meadow.grows)}
 
 const SAND = ${vec3(GROUND_COLOURS.sand)};
