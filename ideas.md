@@ -48,3 +48,36 @@ And as it is a game, when something is depleted (let's say a bar), then it doesn
 This would mean that all animals would be interactive with the protagonist. They would react to him, they would escape, and you could lure them. They would have different personalities, but what defines a personality is different knobs of reactivity: how reactive are they to certain stimuli? In the indirect but unbounded interaction of those reactions, a personality would emerge, just like in Minecraft: you could name a being, and you could see its name tag.
 
 But I don't believe in pets. I believe in people, in beings that accompany other beings.
+
+## One anatomy engine for every being
+I saw the way the character moves with really well-made rigging, with the rig it has, with a hand grasp, with the compensatory measures for maintaining the center of gravity, whatever the style of body had, and, if necessary, intervening in the 3D model vertices and intervening in the rig in making a hybrid between:
+
+- ground-touching limbs
+- inverse kinematics
+- center-of-gravity compensatory limp balancing
+- non-ground-touching limp balancing
+- omni-angle leaning
+- rotor
+- joint rotational locks
+- joint springs as well
+- joint physics-based springs
+- realistic body weight interacting with gravitational pull
+- rotational joint dragging on independent joint rotations
+
+Meaning, for instance, if I move my neck but I reached my limit, then the available joints connected to it will help the rotation until we get to the maximum, if needed, and not go further than that.
+
+- ragdolling physics on coli, on different levels of collisions
+- wall or wall vertical grasping
+- vertical climbing resistance till falling
+- movement disruption of ground-touching limbs
+- the notion of tripping up on terrain
+
+As I said, taking the inverse kinematics and making it more hybrid towards physics-based. Mat motion and texture interacting with the shape of the body, for instance, on water, when a body is entering water. If we take all of these, we really need to make a big, big population. We put all these movements, as we said, in the technique of putting it all in a texture and taking the change from a specific pixel for a specific being's position, and then on the interactions of the world, the world interacting with that being. For path finding, first, what we found in a video was baking the possible paths based on several outer vertices of geometries of static body geometry. Only for static bodies. If we put all of that together into a shared system and centralized one, we could have an actual amazing starting point for making not only animals. in multiplayer, but any further down the line, a type of agnostic anatomy handling engine, from which some could be driven by, just like characters are driven by controls, and some others by impulses, almost as if there were these electrical impulses.
+
+For independent beings that do use these electrical impulses, these electrical impulses could be really primitive types of events, or we could put it all in a matrix that fits the same texture for the population we are looking at on the bounded section of baked, or of whatever perimeter of baked paths.
+
+Then we could start making this notion of DNA that doesn't drive the shape of the being, but more the personality of it and its own very own idiosyncrasies. If we take maybe one of the positions, let's say that this texture has an alpha, so it's from 0 to 1. If we take that floating number and we put it on a quaternion, we could put it in a three-dimensional position that would reflect a personality. That could hyper-optimize the creation of believable societies with internal, independent beings.
+
+We could take this one, and, like the other ideas regarding textures and geometry, we could apply them for rig animations on all beings of the universe and upcoming ones. And what I think about, let's say, jellyfishes: their rig could be really simple, as it is. It doesn't need one for all these strands, so everything else, everything hanging, can be calculated.
+
+Calculations do not need to be that precise a floating number, because we could use the same technique that we are using for textures and geometry regarding the distance from the camera. That basically states the precision of movements: the farther we are, the less precise a rig can be and an animation can be, so we can spare on that.
