@@ -1,0 +1,49 @@
+/** @central What a radar sees from a place in space, and where it shows it. Every body of the map is a contact, and whoever else flies adds contacts of the same kind. A dial shows them by the axes it is given: those of the ship for a radar that turns with it, those of the rings for a map that stands still. Distance runs by its logarithm, so a rock beside the hull and a planet three million kilometres away stand on one dial. */
+import { cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import type { Body, BodyName } from './star-map.ts';
+
+export const RADAR = { nearest: 120, farthest: 5e9, aimsWithin: 0.3 } as const;
+
+export type ContactKind = BodyName | 'rock' | 'ship';
+
+export interface Contact {
+  readonly kind: ContactKind;
+  readonly toward: Vec3;
+  readonly metres: number;
+}
+
+export interface DialAxes {
+  readonly aside: Vec3;
+  readonly above: Vec3;
+  readonly ahead: Vec3;
+}
+
+export interface DialSpot {
+  readonly aside: number;
+  readonly above: number;
+  readonly ahead: number;
+}
+
+export const dialAxes = (ahead: Vec3, above: Vec3): DialAxes => ({ ahead, above, aside: normalize(cross(ahead, above)) });
+
+export function contactAt(kind: ContactKind, apart: Vec3, radius = 0): Contact {
+  const away = Math.max(length(apart), 1e-6);
+  return { kind, toward: scale(apart, 1 / away), metres: Math.max(0, away - radius) };
+}
+
+export const bodyContacts = (bodies: readonly Body[], place: Vec3): readonly Contact[] => bodies.map(({ name, at, radius }) => contactAt(name, sub(at, place), radius));
+
+export function dialReach(metres: number): number {
+  const { nearest, farthest } = RADAR;
+  return Math.max(0, Math.min(1, Math.log(Math.max(metres, nearest) / nearest) / Math.log(farthest / nearest)));
+}
+
+export function spotOnDial({ toward, metres }: Contact, { aside, above, ahead }: DialAxes): DialSpot {
+  const out = dialReach(metres);
+  return { aside: dot(toward, aside) * out, above: dot(toward, above) * out, ahead: dot(toward, ahead) * out };
+}
+
+export function aimedContact(contacts: readonly Contact[], nose: Vec3): Contact | undefined {
+  const within = contacts.filter(({ toward }) => dot(toward, nose) > Math.cos(RADAR.aimsWithin));
+  return within.reduce<Contact | undefined>((best, contact) => (best && dot(best.toward, nose) >= dot(contact.toward, nose) ? best : contact), undefined);
+}

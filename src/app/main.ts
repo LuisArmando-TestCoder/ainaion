@@ -61,6 +61,7 @@ import { createShipLaboratory } from './ship-laboratory.ts';
 import { createClassroom } from './classroom/classroom.ts';
 import { openLessonKeep } from './classroom/lesson-keep.ts';
 import { landOver, lessonPlaceOn } from './classroom/lesson-place.ts';
+import { createRadar } from './radar.ts';
 import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
 import { createNightwingObstacles } from './nightwing-obstacles.ts';
@@ -525,6 +526,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   });
   wrecks = adventure;
   const marks = createFlightMarks(document.getElementById('marks'));
+  const radar = createRadar(document.getElementById('radar'));
   const words = createShipWords(document.getElementById('journey'));
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.groundUnder(() => simulation.monster().at), {
     wears: () => otherBody(wornBody.name()),
@@ -1730,6 +1732,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const thrown = tremblingOf(adventure.isSeated() ? null : simulation.climbing.now());
     if (quake + trembling + thrown > 0) camera.quake(quake + trembling + thrown);
     followWithCamera(controls, seconds);
+    if (controls.charts && adventure.isSeated()) radar.turnMap();
+    radar.show(adventure.scan());
     marks.show(adventure.marks(), cameraPose(), adventure.rush(), canvas.clientWidth, canvas.clientHeight);
     if (!arrival) watchHalls();
     const { chapter } = adventure.state();

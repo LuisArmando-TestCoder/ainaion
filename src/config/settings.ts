@@ -1193,6 +1193,7 @@ import {
   PORTAL,
   PORTAL_OPENING,
   PRISM_SIDES,
+  RADAR,
   RING_GRAIN,
   RIPPLE,
   ROWBOAT,
@@ -1453,6 +1454,8 @@ import {
 } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { SHIP_COMPANY } from '../app/ship-company.ts';
+import { RADAR_DIAL } from '../app/radar.ts';
+import { SPACE_NAMES } from '../app/space-words.ts';
 import { SHIP_CROSSING } from '../app/ship-crossing.ts';
 import { STICK } from '../app/input.ts';
 import { CLASSROOM } from '../app/classroom/classroom.ts';
@@ -1638,6 +1641,7 @@ export const SETTINGS = {
     PORTAL,
     PORTAL_OPENING,
     PRISM_SIDES,
+    RADAR,
     REVEALED,
     RING_GRAIN,
     RIPPLE,
@@ -1903,6 +1907,7 @@ export const SETTINGS = {
     PLATES,
     PLUME,
     PLUME_LOOK,
+    RADAR_DIAL,
     SHIP_BOARDING,
     SHIP_COMPANY,
     SHIP_CROSSING,
@@ -1914,6 +1919,7 @@ export const SETTINGS = {
     SKIN_WEAR,
     SNOW_CLEAR,
     SPACEFLIGHT,
+    SPACE_NAMES,
     STAR_HUNT,
     STICK,
     STORY,

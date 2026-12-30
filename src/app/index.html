@@ -128,8 +128,24 @@ __STORY_LOOK__
   #marks [data-mark="toward"]::before { width: 7px; height: 7px; border: 1.5px solid #8fe3ff; border-radius: 50%; }
   #marks [data-mark="toward"] b { left: 12px; top: -0.6em; color: #c9f1ff; }
   #marks [data-side="left"] b { left: auto; right: 14px; }
-  body[data-menu="open"] #marks { visibility: hidden; }
-  body[data-laboratory] :is(.corner, #journey, #marks, #boat, #glider, #portal, #ways, #seat, #climb, #lift, #telescope, #book) { visibility: hidden; }
+  #radar { position: fixed; right: var(--edge); bottom: var(--edge); width: clamp(120px, 26vmin, 230px); pointer-events: none; text-align: center; color: #dcefff; text-shadow: 0 0 4px rgba(0, 0, 0, 0.7); }
+  #radar[hidden] { display: none; }
+  #radar[data-map] { right: 50%; bottom: 50%; translate: 50% 50%; width: min(92vw, 118vmin); }
+  #radar svg { display: block; width: 100%; overflow: visible; }
+  #radar small { display: block; min-height: 2.6em; font-size: var(--small); line-height: 1.3; white-space: pre-line; }
+  #radar :is(ellipse, line) { fill: none; stroke: #8fd0ff; stroke-opacity: 0.3; stroke-width: 0.7; }
+  #radar g { color: #cfd8e2; }
+  #radar [data-contact="terra"] { color: #ffd9a0; }
+  #radar [data-contact="voluna"] { color: #b9f2a1; }
+  #radar [data-contact="saturn"] { color: #f0d08a; }
+  #radar [data-contact="jupiter"] { color: #f0a884; }
+  #radar [data-contact="black hole"] { color: #ff8a3c; }
+  #radar [data-contact="rock"] { color: #8fe3ff; }
+  #radar g line { stroke: currentColor; stroke-opacity: 0.55; }
+  #radar circle { fill: currentColor; }
+  #radar text { fill: currentColor; font-size: 5px; }
+  body[data-menu="open"] :is(#marks, #radar) { visibility: hidden; }
+  body[data-laboratory] :is(.corner, #journey, #marks, #radar, #boat, #glider, #portal, #ways, #seat, #climb, #lift, #telescope, #book) { visibility: hidden; }
   body[data-aboard] #world { cursor: crosshair; }
   #lesson { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--edge) + var(--dock) + 3 * var(--rim)); box-sizing: border-box; width: min(24em, 100vw - 2 * var(--edge)); max-height: calc(100vh - 2 * var(--edge) - var(--dock) - 6 * var(--rim)); padding: 1.1em 1.25em; font-size: clamp(13px, 1.95vmin, 17px); line-height: 1.45; letter-spacing: 0; }
   #lesson[hidden], #lesson [hidden], body[data-menu="open"] #lesson, body[data-laboratory] #lesson { display: none; }
@@ -186,11 +202,12 @@ __STORY_LOOK__
     <section class="slide" aria-label="Tempore"><div class="spread"><h2>Tempore</h2><div class="entries"><button data-hour="dawn">Alba</button><button data-hour="noon">Mediedie</button><button data-hour="dusk">Crepusculo</button><button data-hour="midnight">Medienocte</button><button data-planet="terra" data-place="evening" aria-label="Valle al vespere">Valle</button><button data-planet="terra" data-place="sand" data-hour="midnight" aria-label="Arena a medienocte">Arena</button><button data-planet="terra" data-place="water" data-hour="midnight" aria-label="Aqua a medienocte">Aqua</button><button data-planet="terra" data-place="snow" data-hour="midnight" aria-label="Nive a medienocte">Nive</button><button data-planet="terra" data-place="grass" data-hour="midnight" aria-label="Prato a medienocte">Prato</button></div></div></section>
     <section class="slide" aria-label="Mundo"><div class="spread"><h2>Mundo</h2><div class="entries"><button data-cheat="sprint" aria-pressed="false">Currer</button><button data-cheat="wind" aria-pressed="false">Vento</button><button data-cheat="rays" aria-pressed="true">Radios del sol</button><button data-cheat="eyes" aria-pressed="false"><kbd>V</kbd>Prime persona</button><button data-cheat="sound" aria-pressed="true"><kbd>M</kbd>Sono</button><button data-cheat="speed" aria-pressed="false"><kbd>P</kbd>Velocitate</button><button data-cheat="company" data-added aria-pressed="true" aria-label="Vide le altere personas in iste mundo">Compania</button><button data-place="sky-fall" data-added aria-label="Cadita del celo">Cadita</button></div></div></section>
     <section class="slide" aria-label="Velocitate"><div class="spread"><h2>Velocitate</h2><div class="beside"><div class="entries"><div data-picture="speedometer"></div></div><div class="figures lines" data-speed></div></div></div></section>
-    <section class="slide" aria-label="Claves"><div class="spread"><h2>Claves</h2><div class="entries"><div data-key="move"><kbd>W A S D</kbd>Mover</div><div data-key="sprint"><kbd>Shift</kbd>Currer</div><div data-key="jump"><kbd>Spatio</kbd>Saltar</div><div data-key="slide"><kbd>C</kbd>Glissar</div><div data-key="pace"><kbd>X</kbd>Passo</div><div data-key="dig"><kbd>F</kbd>Excavar</div><div data-key="use"><kbd>E R K</kbd>Usar, libro</div><div data-key="lens" data-added><kbd>U</kbd>Revocar lente</div><div data-key="hyperdrive"><kbd>H N</kbd>Salto, nave</div><div data-key="laboratory"><kbd>L</kbd>Atomos</div><div data-key="boat"><kbd>B G Q E A D</kbd>Barca</div><div data-key="glider" data-added><kbd>G J</kbd>Planator</div><div data-key="portal" data-added><kbd>T</kbd>Portal</div><div data-key="look"><kbd>Traher</kbd>Reguardar</div><div data-key="rise"><kbd>Rolar</kbd>Ascender</div></div></div></section>
+    <section class="slide" aria-label="Claves"><div class="spread"><h2>Claves</h2><div class="entries"><div data-key="move"><kbd>W A S D</kbd>Mover</div><div data-key="sprint"><kbd>Shift</kbd>Currer</div><div data-key="jump"><kbd>Spatio</kbd>Saltar</div><div data-key="slide"><kbd>C</kbd>Glissar</div><div data-key="pace"><kbd>X</kbd>Passo</div><div data-key="dig"><kbd>F</kbd>Excavar</div><div data-key="use"><kbd>E R K</kbd>Usar, libro</div><div data-key="lens" data-added><kbd>U</kbd>Revocar lente</div><div data-key="hyperdrive"><kbd>H N O</kbd>Salto, nave, mappa</div><div data-key="laboratory"><kbd>L</kbd>Atomos</div><div data-key="boat"><kbd>B G Q E A D</kbd>Barca</div><div data-key="glider" data-added><kbd>G J</kbd>Planator</div><div data-key="portal" data-added><kbd>T</kbd>Portal</div><div data-key="look"><kbd>Traher</kbd>Reguardar</div><div data-key="rise"><kbd>Rolar</kbd>Ascender</div></div></div></section>
   </div>
   <nav class="slide-names" aria-label="Paginas"><button data-slide="ainaion"><span>Ainaion</span></button><button data-slide="places"><span>Locos</span></button><button data-planet="voluna" hidden data-slide="palace"><span>Palatio</span></button><button data-planet="voluna" hidden data-slide="nature"><span>Natura</span></button><button data-planet="voluna" hidden data-slide="bridges"><span>Pontes</span></button><button data-planet="voluna" hidden data-slide="caves"><span>Grottas</span></button><button data-planet="terra" data-slide="built"><span>Construite</span></button><button data-planet="terra" data-slide="living"><span>Vivente</span></button><button data-slide="time"><span>Tempore</span></button><button data-slide="world"><span>Mundo</span></button><button data-slide="speed"><span>Velocitate</span></button><button data-slide="keys"><span>Claves</span></button><b class="status" data-status role="status"></b></nav>
 </div>
 <div id="farewell" role="status"><span data-sign>Ora tu pertine al Wendigo. Pro recomenciar, preme Esc o tocca le hora, e elige Recomenciar.</span></div>
+<div id="radar" aria-hidden="true" hidden><svg viewBox="-104 -92 208 176"></svg><small data-told></small></div>
 <div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"><b data-sign></b></i><i data-mark="toward"><b data-sign></b></i><i data-mark="home"><b data-sign></b></i><i data-mark="course"><b data-sign></b></i></div>
 <section id="lesson" class="lines" aria-label="Lection" hidden>
   <header><small>Mechanica introductori</small><nav aria-label="Questiones"><button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button></nav></header>

@@ -22,6 +22,7 @@ export * from './space/frames.ts';
 export * from './space/star-map.ts';
 export * from './space/crossing.ts';
 export * from './space/adrift.ts';
+export * from './space/contacts.ts';
 export * from './salt-flat.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';

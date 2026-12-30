@@ -5,8 +5,8 @@ import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, type InteriorShown, packPieces, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
 import { COLLISION, type Puff, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
-import { asRoom, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
-import { type Adrift, headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, type LandingWorld, nearestLanding, PLANET, type PlanetName, ringAround, type StarMap } from '../engine/world/index.ts';
+import { asRoom, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, topOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { aimedContact, type Adrift, bodyContacts, contactAt, dialAxes, spacePlace, headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, type LandingWorld, nearestLanding, PLANET, type PlanetName, ringAround, type StarMap } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
 import type { ShipHeard } from './audio/ship-voice.ts';
@@ -17,6 +17,7 @@ import { createShipCabin } from './ship-cabin.ts';
 import { type CompanyStage, createShipCompany } from './ship-company.ts';
 import { type CrossingNow, createShipCrossing, otherPlanets, wayBetween } from './ship-crossing.ts';
 import type { Marked } from './flight-marks.ts';
+import type { Scan } from './radar.ts';
 import { createShipJourney, type JourneyRecord, standingPose, type JourneyWorld, type ShipEvent } from './ship-journey.ts';
 import type { SkyFlock } from './sky-flock.ts';
 
@@ -25,6 +26,8 @@ export const ADVENTURE = {
   landingBearings: 9,
   quakes: { blast: 0.16, lands: 0.34, fullWithin: 14 },
   asksAgainSeconds: 3,
+  scansFrom: 120,
+  rocksScanned: 14,
   calledWithin: 340,
   callsAgainSeconds: 12,
   greatShipFrom: 16,
@@ -84,6 +87,7 @@ export interface ShipAdventure {
   readonly planet: () => PlanetName;
   readonly crossing: () => CrossingNow | null;
   readonly flash: () => number;
+  readonly scan: () => Scan | null;
   readonly record: () => AdventureRecord | null;
   readonly resume: (record: AdventureRecord) => void;
   readonly isSeated: () => boolean;
@@ -340,6 +344,17 @@ export function createShipAdventure({ hold, flock, world, map, spaces, landings,
     planet: () => planet,
     crossing: crossing.now,
     flash: crossing.flash,
+    scan: () => {
+      const craft = cockpit.craft();
+      if (!craft || cockpit.mode() !== 'flying' || heightOf(craft.at) < ADVENTURE.scansFrom) return null;
+      const underway = crossing.now();
+      const place = crossing.place() ?? map.seenIn(spacePlace(planet, craft.at), 'terra').at;
+      const nose = noseOf(craft);
+      const bodies = bodyContacts(map.bodiesAt(worldSeconds()), place);
+      const aimed = underway ? bodies.find(({ kind }) => kind === underway.to) : aimedContact(bodies, nose);
+      const rocks = isHunting ? hunt.near().slice(0, ADVENTURE.rocksScanned).map(({ rock, at }) => contactAt('rock', sub(at, craft.at), rock.radius)) : [];
+      return { contacts: [...bodies, ...rocks], axes: dialAxes(nose, topOf(craft)), aimed, closing: underway?.metresPerSecond ?? (aimed ? dot(craft.velocity, aimed.toward) : 0), secondsLeft: underway?.secondsLeft ?? null };
+    },
     isLed,
     intent: (walker, wanted) => {
       const ship = parkedShip();

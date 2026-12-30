@@ -3,6 +3,7 @@ import type { CameraPose } from '../engine/camera/index.ts';
 import { add, length, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { type PlanetName, type Rush, seenFrom } from '../engine/world/index.ts';
 import { lensOf } from './portal-views.ts';
+import { farOff, SPACE_NAMES, timeTo } from './space-words.ts';
 
 export interface Marked {
   readonly aim: Vec3;
@@ -33,10 +34,6 @@ export function bentTo(at: Vec3, eye: Vec3, { toward, beta }: Rush): Vec3 {
   const away = sub(at, eye);
   return beta > 0 ? add(eye, scale(seenFrom(normalize(away), toward, beta), length(away))) : at;
 }
-
-const CALLED: Readonly<Record<PlanetName, string>> = { terra: 'Casa', voluna: 'Voluna' };
-
-export const farOff = (metres: number): string => (metres >= 1e9 ? `${(metres / 1e9).toFixed(1).replace('.', ',')} milliones km` : metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`);
 
 export function createFlightMarks(element: HTMLElement | null): FlightMarks {
   const part = (name: string): HTMLElement | null => element?.querySelector<HTMLElement>(`[data-mark="${name}"]`) ?? null;
@@ -70,8 +67,8 @@ export function createFlightMarks(element: HTMLElement | null): FlightMarks {
         label(rock, farOff(marked.rock.metres));
       }
       if (marked.toward) label(toward, `Asteroides ${farOff(marked.toward.metres)}`);
-      if (marked.home) label(home, `${CALLED[marked.home.planet]} ${farOff(marked.home.metres)}`);
-      if (marked.course) label(course, `${CALLED[marked.course.planet]} ${farOff(marked.course.metres)}${marked.course.seconds === null ? '' : `, ${Math.ceil(marked.course.seconds)} s`}`);
+      if (marked.home) label(home, `${SPACE_NAMES[marked.home.planet]} ${farOff(marked.home.metres)}`);
+      if (marked.course) label(course, `${SPACE_NAMES[marked.course.planet]} ${farOff(marked.course.metres)}${marked.course.seconds === null ? '' : `, ${timeTo(marked.course.seconds)}`}`);
     },
   };
 }

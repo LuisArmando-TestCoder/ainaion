@@ -29,6 +29,7 @@ export interface ShipCrossing {
   readonly step: (flown: Flown, seconds: number) => Flown | null;
   readonly now: () => CrossingNow | null;
   readonly adrift: (eye: Vec3) => Adrift | undefined;
+  readonly place: () => Vec3 | null;
   readonly flash: () => number;
   readonly abandon: () => void;
 }
@@ -65,6 +66,8 @@ export function createShipCrossing({ map, seconds: now, awaits }: CrossingParts)
     return { planet: to, craft: { ...craft, at, velocity: scale(nose, metresPerSecond), pace: metresPerSecond, leap: to === DEEP ? 1 : 0, throttle: 1, floor: Math.hypot(...at) - SPACEFLIGHT.liftMetres } };
   };
 
+  const place = (): Vec3 | null => underway && underway.route.placeAt(progressAt(underway.route.metres, underway.rate, underway.since).metres);
+
   return {
     step: (flown, seconds) => {
       const { flash } = SHIP_CROSSING;
@@ -95,11 +98,10 @@ export function createShipCrossing({ map, seconds: now, awaits }: CrossingParts)
       const { metres, metresPerSecond } = progressAt(route.metres, rate, since);
       return { to, metresLeft: route.metres - metres, metresPerSecond, secondsLeft: DEEP_CROSSING.seconds - since };
     },
+    place,
     adrift: (eye) => {
-      if (!underway) return undefined;
-      const { route, rate, since, drawnAt } = underway;
-      const place = route.placeAt(progressAt(route.metres, rate, since).metres);
-      return adriftAt(add(place, sub(eye, drawnAt)), eye, map.bodiesAt(now()));
+      const at = place();
+      return at && underway ? adriftAt(add(at, sub(eye, underway.drawnAt)), eye, map.bodiesAt(now())) : undefined;
     },
     flash: () => Math.max(0, light),
     abandon: () => {
