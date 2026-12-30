@@ -8,6 +8,7 @@ export const GRASS = {
   fadeStart: 9,
   fadeEnd: 13.5,
   maxPatches: 3,
+  beds: 2,
   refreshSeconds: 2,
   bladeMin: 0.2,
   bladeMax: 0.56,
@@ -198,6 +199,8 @@ export function layoutOf(layer: GrassLayer, radius: number): GrassLayout {
     maxBlades: Math.ceil((standing / (layer.spacing * layer.spacing)) * CORNER_SQUEEZE * ROOM_FOR_CHANCE),
   };
 }
+
+export const inBeds = (layout: GrassLayout): GrassLayout => ({ ...layout, maxBlades: layout.maxBlades * GRASS.beds });
 
 export const BLADE_LAYOUT = layoutOf(BLADES, PLANET.radius);
 export const CELL_UV = BLADE_LAYOUT.cellUv;

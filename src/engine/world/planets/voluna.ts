@@ -411,7 +411,7 @@ export const VOLUNA_MEADOW = {
   },
   shades: { metres: 46, finer: 11, deep: [0.88, 0.9, 0.88], light: [1.08, 1.07, 1] },
   grows: VOLUNA_GROWTH,
-  smooths: { pixel: [0.015, 0.05], tuftsLeft: 0.25 },
+  smooths: { lens: [30, 75], tuftsLeft: 0.25 },
 } as const satisfies MeadowPaint;
 
 export const VOLUNA_KEEPS_PATHS = [0.05, 0.35] as const;

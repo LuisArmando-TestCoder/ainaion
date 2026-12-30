@@ -40,15 +40,16 @@ export interface Soil {
 const NOTHING_MORE = { carried: '', worked: '', seen: '' } as const;
 const PATCH_PARAMS = `
 struct GrassParams {
-  patches: array<vec4i, ${GRASS.maxPatches}>,
+  patches: array<vec4i, ${GRASS.maxPatches * GRASS.beds}>,
   reference: vec4f,
+  lens: vec4f,
 }
 `;
 
 const strayedWgsl = ({ strays = 1 }: GrassLayer, chance: string): string => (strays === 1 ? chance : `0.5 + (${chance} - 0.5) * ${f(strays)}`);
 
 const inCellWgsl = (layer: GrassLayer): string => `  let site = sownCell(id.x);
-  if (!site.isSown) {
+  if (!site.isSown || isSownBefore(site.at, id.x)) {
     return;
   }
   let cell = site.at;

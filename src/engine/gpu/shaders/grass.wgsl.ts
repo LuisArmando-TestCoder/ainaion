@@ -1,4 +1,4 @@
-/** @central The one grass of every world: blades and strands near the walker, clumps farther out, all by the same two programs. `grassScatterWgsl` stands them up and `grassDrawWgsl` draws them, on any `Soil` (grass-soils.wgsl.ts). MEADOW_GRASS_LOOK is how they look. */
+/** @central The one grass of every world: blades and strands near the being and near the lens (grass-beds.wgsl.ts), clumps farther out, all by the same two programs. `grassScatterWgsl` stands them up and `grassDrawWgsl` draws them, on any `Soil` (grass-soils.wgsl.ts). MEADOW_GRASS_LOOK is how they look. */
 import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import type { PlanetPlan, Reading } from '../../world/planet-recipe.ts';
@@ -6,6 +6,8 @@ import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
+import { GRASS_BEDS_WGSL } from './grass-beds.wgsl.ts';
+import { settledShadeWgsl } from './sward-smooths.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED_WGSL } from '../../world/rooted.ts';
 import { SILK, SILK_WGSL, TURF_NIGHT } from '../../world/silk.ts';
@@ -108,10 +110,10 @@ const sharedOutWgsl = ({ staysWhole, isSpared }: GrassLayer): string => (staysWh
 const DRAWN_IN = `mix(${f(TURF.leastReach)}, 1.0, frame.tree.w)`;
 const reachesWgsl = ({ staysWhole }: GrassLayer): string => (staysWhole ? '1.0' : DRAWN_IN);
 
-const swollenWgsl = ({ swells }: GrassLayer): string => (swells ? ` * mix(1.0, ${f(swells.widens)}, smoothstep(${f(swells.from)}, ${f(swells.to)}, fromWalker))` : '');
+const swollenWgsl = ({ swells }: GrassLayer): string => (swells ? ` * mix(1.0, ${f(swells.widens)}, smoothstep(${f(swells.from)}, ${f(swells.to)}, fromBed))` : '');
 
 const takesOverWgsl = ({ fillsIn }: GrassLayer): string => {
-  const byBeing = `smoothstep(GROWS_FROM, GROWN_BY, fromWalker / ${DRAWN_IN})`;
+  const byBeing = `smoothstep(GROWS_FROM, GROWN_BY, fromBed / ${DRAWN_IN})`;
   return fillsIn ? `max(${byBeing}, smoothstep(${f(fillsIn.from)}, ${f(fillsIn.to)}, fromLens))` : byBeing;
 };
 
@@ -150,7 +152,7 @@ ${sowing.params}@group(1) @binding(0) var<uniform> params: GrassParams;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
 
 ${sowing.holds}
-const FADED_BY = ${f(layer.fadeEnd)};
+${GRASS_BEDS_WGSL}const FADED_BY = ${f(layer.fadeEnd)};
 const SNAP = ${f(layout.reachMetres - layer.fadeEnd)};
 const INNER = ${layout.innerMetres.toFixed(3)};
 const MAX_BLADES: u32 = ${layout.maxBlades}u;
@@ -183,9 +185,8 @@ ${sowing.finds}
   let traits = hash3(cell, SEED + 41u + SALT);
   let looks = hash3(cell, SEED + 42u + SALT);
   let rank = min(unitOf(looks >> 16u), 0.9999);
-  let reference = params.reference.xyz;
   let root = ${sowing.root};
-  let away = distance(root, reference);
+  let away = fromBeds(root, params.reference.xyz, params.lens.xyz);
   if (away > FADED_BY * ${reachesWgsl(layer)} + SNAP || away < INNER * ${DRAWN_IN} || rank > scatteredShare(away)${sowing.under}) {
     return;
   }
@@ -265,6 +266,7 @@ struct BladeOut {
 }
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
+${GRASS_BEDS_WGSL}
 ${GRASS_LEAN_WGSL}
 ${ROOTED_WGSL}
 ${HEAP_WGSL}
@@ -319,13 +321,13 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let press = giantPress(blade.root.xyz);
   let up = normalize(blade.root.xyz);
   let root = blade.root.xyz + up * press;
-  let fromWalker = distance(root, frame.centre.xyz);
+  let fromBed = fromBeds(root, frame.centre.xyz, frame.camera.xyz);
   let fromLens = distance(root, frame.camera.xyz);
-  let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker / ${reachesWgsl(layer)}))${clumped ? ` * ${takesOverWgsl(layer)}` : ''};
+  let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromBed / ${reachesWgsl(layer)}))${clumped ? ` * ${takesOverWgsl(layer)}` : ''};
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, fromLens);
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
   let rank = floor(blade.ground.w / (2.0 * PI)) * ${f(1 / GRASS.ranks)};
-  let stands = ${layer.thinning ? `1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin - 1 / GRASS.ranks)}, rank - thickness(fromWalker))` : '1.0'};
+  let stands = ${layer.thinning ? `1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin - 1 / GRASS.ranks)}, rank - thickness(fromBed))` : '1.0'};
   let toEye = normalize(frame.camera.xyz - root);
   let height = blade.root.w * fade * stands * keptUnderGiant(press)${facedWgsl(layer)}${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
   let corner = select(vertex, select(vertex, u32(SEGMENTS) * 2u, vertex == 2u), CASTS);
@@ -344,7 +346,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + lean * ${f(M.ownLean)}`} + blade.comb.xyz;
   let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
   let spine = bladeSpine(up, bend, level) * height;
-  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (1.0 - level * level * 0.9) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
+  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (1.0 - level * level * 0.9) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromBed))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
   let heap = heapUnder(blade.comb.xyz) * min(height / max(blade.root.w, 1e-3), 1.0);
   let deep = rootsReach(steepnessOf(blade.ground.xyz, up), 0.5 * width) * min(height, 1.0);
   let world = root + spine + up * rootedLift(level, heap, deep) + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
@@ -385,7 +387,7 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let rise = max(tuft, ${f(M.crownFromAbove)} * smoothstep(${f(M.ownTurnFromAbove[0])}, ${f(M.ownTurnFromAbove[1])}, dot(view, in.ground)));` : 'let rise = in.height;'}
   let faceNormal = select(-in.normal, in.normal, front);
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
-  let hidden = in.strand.w * (1.0 - ${f(M.shadeClearsBy)} * smoothstep(0.3, 1.0, rise));
+  let hidden = ${settledShadeWgsl(plan.recipe.meadow, 'in.strand.w', 'in.world')} * (1.0 - ${f(M.shadeClearsBy)} * smoothstep(0.3, 1.0, rise));
   let sunLight = in.sunned * (1.0 - ${f(M.shadeHolds)} * hidden);
   let base = in.look;
   let shaded = ${dress.shaded};

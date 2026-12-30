@@ -1,5 +1,5 @@
 /** @central One pass for anything scattered around the walker by a compute shader and drawn as instances: grass blades, grass clumps and flowers all give it their layout and shaders. A shape with solids is drawn from indexed meshes instead of bare vertex numbers: the scatter shader sorts its instances into one equal stretch of the buffer, and one row of draw arguments, for each solid. */
-import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { GRASS, type GrassLayout } from '../world/grass-field.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -31,6 +31,7 @@ export interface ScatteredShape {
   readonly place?: PlantedPlace;
   readonly motions?: Shown;
   readonly sower?: Sower;
+  readonly followsLens?: boolean;
 }
 
 export interface Shown {
@@ -106,7 +107,7 @@ function bareDrawing(shape: ScatteredShape): Drawing {
     table: undefined,
     vertexLayouts: [],
     plan: {
-      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, ...goneFrom(shape) },
+      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, followsLens: shape.followsLens === true, ...goneFrom(shape) },
       startArgs: { near: args(shape.vertices), far: args(0), cast: args(shape.casts?.vertices ?? shape.vertices) },
     },
     prepare: () => {},
@@ -160,7 +161,7 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
 export function createScatteredPass(device: GPUDevice, world: WorldResources, shape: ScatteredShape): ScatteredPass {
   const { layout } = shape;
   const { layer } = layout;
-  const { sower = patchSower(layout) } = shape;
+  const { sower = patchSower(layout), followsLens = false } = shape;
   const drawing = shape.solids ? solidDrawing(device, shape, shape.solids) : bareDrawing(shape);
   const scatterLabel = `grass scatter ${layer.name}`;
   const drawLabel = `grass ${layer.name}`;
@@ -227,7 +228,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       drawing.draw(pass, sight.args, stretch);
     });
   };
-  const isSeenFrom = (camera: Vec3, walker: Vec3): boolean => distanceBetween(camera, walker) <= layer.visibleFrom;
+  const isSeenFrom = (camera: Vec3, walker: Vec3): boolean => Math.min(distanceBetween(camera, walker), followsLens ? Math.abs(length(camera) - length(walker)) : Infinity) <= layer.visibleFrom;
 
   let scatteredKey = '';
   let scatteredAt = -Infinity;
@@ -237,7 +238,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     drawArgs,
     scatter: (compute, camera, walker, seconds) => {
       if (shape.goneFrom !== undefined && !isSeenFrom(camera, walker)) return;
-      const { key, threads, params: sownBy } = sower.round(walker);
+      const { key, threads, params: sownBy } = sower.round(walker, camera);
       if (key === scatteredKey && Math.abs(seconds - scatteredAt) < GRASS.refreshSeconds) return;
       scatteredKey = key;
       scatteredAt = seconds;

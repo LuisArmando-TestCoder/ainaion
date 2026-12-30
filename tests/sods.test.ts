@@ -69,7 +69,7 @@ test('sods come out of their packing where they lay, in runs that are whole and 
 test('every run that reaches into the grass round a being is sown, the nearest first', () => {
   const { runs } = laySods(laidOver(0), 0);
   const spot: Vec3 = [3, 0, 3];
-  const near = runsWithin({ runs: [runs] }, spot, 0, 4);
+  const near = runsWithin({ runs: [runs] }, [spot], 0, 4);
   assert.equal(near.length, runs.filter(({ centre, radius }) => distanceBetween(centre, spot) - radius < 4).length);
   const metres = near.map(({ centre }) => distanceBetween(centre, spot));
   assert.deepEqual(metres, metres.toSorted((one, other) => one - other));
@@ -80,7 +80,7 @@ for (const { plan } of sanctuariesOf(WORLD_SEED).slice(0, 4)) {
     const laid = lawnOf(plan);
     const sods = sodsLaid(laid);
     assert.ok(sods.length > 5000, `${sods.length} sods`);
-    assert.ok(runsWithin({ runs: [laid.runs] }, [0, 0, 0], 0, sodReach(SEA_RADIUS)).length < MOST_RUNS);
+    assert.ok(runsWithin({ runs: [laid.runs] }, [[0, 0, 0]], 0, sodReach(SEA_RADIUS)).length < MOST_RUNS);
     for (const { at: [x, y, z] } of sods) {
       const [radius, angle] = [Math.hypot(x, z), Math.atan2(z, x)];
       assert.ok(Math.abs(y - floorAt(plan, radius)) < 1e-4);

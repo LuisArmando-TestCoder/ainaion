@@ -13,6 +13,7 @@ export const SILK = {
   shadeFrom: 0.02,
   shadeFull: 0.34,
   hollowShade: 0.4,
+  meanShade: 0.3,
   byNight: 0.3,
   tilts: 1.1,
   heaps: 0.3,

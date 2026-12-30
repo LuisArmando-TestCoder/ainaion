@@ -3,6 +3,7 @@ import { SEEN_FROM_AFAR_WGSL } from '../../techniques/index.ts';
 import type { BladePaint, Paint } from '../../world/meadow-paint.ts';
 import { PREVAILING, WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WAVE_WGSL } from '../../world/wind.wgsl.ts';
+import { SILK } from '../../world/silk.ts';
 import { MEADOW_GRASS_LOOK } from './grass.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -15,7 +16,7 @@ export const FAR_SWARD = {
   ragged: 0.5,
   crest: 1.12,
   hollow: 0.5,
-  meanShade: 0.3,
+  meanShade: SILK.meanShade,
   gustMetres: [17, 46, 210],
   gustSpeeds: [3.6, 5, 11],
   gustsFrom: [-0.3, 0.4],

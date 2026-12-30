@@ -1,19 +1,18 @@
 /** @central The ground under and beyond the blades, painted as the turf they grow from. `turfWornWgsl` is what turf wears on any planet: the shade of its tresses, the matted old grass between the blades, and from afar the tufts and gusts of the far sward; `turfShade` is how dark it lies, darkest close by where blades stand over it. The land is painted with these pieces directly. `turfGroundWgsl` hands the whole paint to any other shader as `turfGround`, so rock, stone or a floor that bears grass has the very colour of the meadow round it and no gap between blades shows. */
 import { growthLightWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
-import type { MeadowPaint, SwardSmooths } from '../../world/meadow-paint.ts';
+import type { MeadowPaint } from '../../world/meadow-paint.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
 import { ballWgsl, GRADIENT_NOISE_DERIVATIVE_WGSL, GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { BIOME_WGSL, meadowColorWgsl } from './biome.wgsl.ts';
 import { FAR_SWARD, farSwardWgsl } from './far-sward.wgsl.ts';
+import { smoothedWgsl } from './sward-smooths.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
 
-const smoothedWgsl = (smooths: SwardSmooths | undefined): string => smooths ? `smoothstep(${smooths.pixel.map(f).join(', ')}, metresPerPixel) * sward` : '0.0';
-
-export const turfWornWgsl = ({ smooths }: Pick<MeadowPaint, 'smooths'>): string => `
+export const turfWornWgsl = (meadow: Pick<MeadowPaint, 'smooths'>): string => `
 struct TurfWorn {
   tint: vec3f,
   gusts: f32,
@@ -21,11 +20,11 @@ struct TurfWorn {
 
 fn turfWorn(p: vec3f, up: vec3f, blows: vec3f, metresPerPixel: f32, sward: f32) -> TurfWorn {
   let flat = up * PLANET_RADIUS;
-  let smoothed = ${smoothedWgsl(smooths)};
+  let smoothed = ${smoothedWgsl(meadow, 'p')};
   var tufts = 0.0;
   var gusts = 0.0;
   if (sward > 0.0) {
-    tufts = tuftsAt(flat, metresPerPixel) * sward * mix(1.0, ${f(smooths?.tuftsLeft ?? 1)}, smoothed);
+    tufts = tuftsAt(flat, metresPerPixel) * sward * mix(1.0, ${f(meadow.smooths?.tuftsLeft ?? 1)}, smoothed);
     gusts = gustsOver(p, metresPerPixel);
   }
   var silkShade = 0.0;

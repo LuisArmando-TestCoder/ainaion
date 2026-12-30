@@ -9,7 +9,6 @@ import { smoothstep } from '../src/engine/math/smoothstep.ts';
 import { SEEN_FROM_AFAR, stillSeen } from '../src/engine/techniques/index.ts';
 import { BLADES, CLUMPS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
-import { SILK } from '../src/engine/world/silk.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const PLANS = [FIRST_PLANET, VOLUNA_OF_THE_WORLD].map((recipe) => ({ recipe, seed: WORLD_SEED }));
@@ -46,9 +45,19 @@ test('on every planet the far ground rolls the very wave the blades bow to', () 
   }
 });
 
+test('the clumps and the ground under them lose the shade of the tresses together, so no dark tuft is left on smooth land', () => {
+  const [land, plain] = [VOLUNA_OF_THE_WORLD, FIRST_PLANET].map((recipe) => ({ recipe, seed: WORLD_SEED }));
+  const { lens, tuftsLeft } = land!.recipe.meadow.smooths!;
+  const settles = `smoothstep(${lens.map((metres) => metres.toFixed(4)).join(', ')}, distance(`;
+  const drawn = (plan: typeof land): string => grassDrawWgsl(plan!, layoutOf(CLUMPS, plan!.recipe.shape.radius));
+  assert.ok(lens[0] > FAR_SWARD.shownFrom[1] && lens[1] <= CLUMPS.cameraFadeEnd && tuftsLeft < 0.5);
+  for (const shader of [drawn(land), turfWornWgsl(land!.recipe.meadow)]) assert.ok(shader.includes(settles));
+  for (const shader of [drawn(plain), turfWornWgsl(plain!.recipe.meadow)]) assert.ok(!shader.includes(settles));
+});
+
 test('the tresses of Voluna are gone from hills before they would lie on them like scales, and never thin out underfoot', () => {
-  const { pixel: [settles, settled], tuftsLeft } = VOLUNA_OF_THE_WORLD.meadow.smooths!;
-  assert.ok(settled <= SILK.crestMetres / 30 && settles < settled && tuftsLeft < 0.5);
-  assert.match(turfWornWgsl(VOLUNA_OF_THE_WORLD.meadow), /let smoothed = smoothstep\([^;]+\) \* sward;/);
+  const { lens: [settles, settled] } = VOLUNA_OF_THE_WORLD.meadow.smooths!;
+  assert.ok(settled <= 80 && settles < settled);
+  assert.ok(settles >= BLADES.cameraFadeEnd);
   assert.match(turfWornWgsl(FIRST_PLANET.meadow), /let smoothed = 0\.0;/);
 });

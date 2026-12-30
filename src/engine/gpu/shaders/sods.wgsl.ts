@@ -12,14 +12,15 @@ export const packedRun = ({ first, count }: { readonly first: number; readonly c
 export const sodSide = ({ spacing }: Pick<GrassLayer, 'spacing'>): number => Math.max(1, Math.round(SODS.metres / spacing));
 
 export const SOWN_RUNS = {
-  bytes: 64 + RUN_ROWS * 16,
-  runsAt: 64,
+  bytes: 80 + RUN_ROWS * 16,
+  runsAt: 80,
   wgsl: `
 struct GrassParams {
   reference: vec4f,
   up: vec4f,
   across: vec4f,
   inward: vec4f,
+  lens: vec4f,
   runs: array<vec4u, ${RUN_ROWS}>,
 }
 `,

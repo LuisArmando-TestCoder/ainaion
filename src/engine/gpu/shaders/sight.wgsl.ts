@@ -17,11 +17,12 @@ export interface SightShape {
   readonly farFrom?: readonly number[];
   readonly goneFrom?: number;
   readonly casts: boolean;
+  readonly followsLens?: boolean;
 }
 
 export const rolesOf = ({ farFrom, casts }: Pick<SightShape, 'casts'> & { readonly farFrom?: readonly number[] | undefined }): readonly SightRole[] => SIGHT_ROLES.filter((role) => role === 'near' || (role === 'far' ? farFrom !== undefined : casts));
 
-export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, goneFrom, casts }: SightShape): string {
+export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, goneFrom, casts, followsLens }: SightShape): string {
   const meshes = radii.length;
   const list = (values: readonly number[]): string => `array<f32, ${meshes}>(${values.map(f).join(', ')})`;
   const instance = Array.from({ length: vectors }, (_, index) => `  part${index}: vec4f,`).join('\n');
@@ -68,7 +69,7 @@ fn sight(@builtin(global_invocation_id) thread: vec3u) {
   let instance = scattered[mesh * EACH + thread.x];
   let root = instance.part0.xyz;
   let radius = RADII[mesh];
-  if (distance(root, frame.centre.xyz) > REACHES[mesh]) {
+  if (${followsLens ? 'min(distance(root, frame.centre.xyz), distance(root, frame.camera.xyz))' : 'distance(root, frame.centre.xyz)'} > REACHES[mesh]) {
     return;
   }
 ${goneFrom === undefined ? '' : `  if (distance(root, frame.camera.xyz) > ${f(goneFrom)} + radius) {
