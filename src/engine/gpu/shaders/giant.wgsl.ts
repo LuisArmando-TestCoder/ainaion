@@ -105,6 +105,7 @@ struct SkinOut {
   @location(4) shade: f32,
   @location(5) @interpolate(flat) which: u32,
   @location(6) threads: vec3f,
+  @location(7) fromLens: vec3f,
 }
 
 @vertex
@@ -112,7 +113,7 @@ fn giantVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
   let bone = giantBone(in.joints, in.weights, which);
   let rest = in.position.xyz * draws[which].height;
   let world = giantStands(in.position.xyz, in.joints, in.weights, which);
-  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which, threadsAt(rest, draws[which].height, in.joints, in.weights));
+  return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which, threadsAt(rest, draws[which].height, in.joints, in.weights), world - frame.camera.xyz);
 }
 
 struct DownOut {
@@ -145,9 +146,7 @@ fn giantDownVertex(in: SkinIn, @builtin(instance_index) instance: u32) -> DownOu
   return DownOut(select(vec4f(0.0, 0.0, -1.0, 1.0), placed, shown > 0.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, vec2u(which, shell));
 }
 
-fn bumped(world: vec3f, n: vec3f, uv: vec2f, bump: vec3f) -> vec3f {
-  let across = dpdx(world);
-  let down = dpdy(world);
+fn bumped(across: vec3f, down: vec3f, n: vec3f, uv: vec2f, bump: vec3f) -> vec3f {
   let uvAcross = dpdx(uv);
   let uvDown = dpdy(uv);
   let first = cross(down, n);
@@ -186,8 +185,8 @@ fn surfaceGrown(spot: Spot, threads: Threads, feathered: f32) -> vec3f {
 @fragment
 fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let draw = draws[in.which];
-  let across = dpdx(in.world);
-  let down = dpdy(in.world);
+  let across = dpdx(in.fromLens);
+  let down = dpdy(in.fromLens);
   let size = sqrt(draw.height / ${f(tallest)});
   let spot = Spot(in.rest / size, dpdx(in.rest) / size, dpdy(in.rest) / size);
   let goes = vec4f(dpdx(in.threads.xy), dpdy(in.threads.xy)) / size;
@@ -195,7 +194,7 @@ fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let bump = textureSample(relief, skinSampler, in.uv).xyz * 2.0 - 1.0;
   let picture = textureSample(colour, skinSampler, in.uv).rgb;
   let smoothNormal = normalize(in.normal);
-  let broad = select(bumped(in.world, smoothNormal, in.uv, bump), smoothNormal, draw.plain > 0.5);
+  let broad = select(bumped(across, down, smoothNormal, in.uv, bump), smoothNormal, draw.plain > 0.5);
   let owner = ownedPixel(in.clip.xy);
   if (owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
     discard;
