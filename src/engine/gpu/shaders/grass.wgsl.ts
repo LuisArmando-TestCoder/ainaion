@@ -1,5 +1,5 @@
 /** @central The one grass of every world: blades and strands near the being and near the lens (grass-beds.wgsl.ts), clumps farther out, all by the same two programs. `grassScatterWgsl` stands them up and `grassDrawWgsl` draws them, on any `Soil` (grass-soils.wgsl.ts). MEADOW_GRASS_LOOK is how they look. A blade near the lens is a curve and not a bent strip: `curves` splits its pieces, and it straightens into the plain strip before that takes over, so nothing jumps. BLADE_CLOSE and BLADE_GRAMMAR are what it shows then: a fold along a pale keel, ropes, veins and rows of cells, a dry point, each by the width of a pixel. Dew (dew.wgsl.ts) stands on the leaf and hangs from the point. */
-import { BLADE_GRAMMAR, DEW, DEW_WGSL, grammarWgsl, THREADS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { BLADE_GRAMMAR, DEW, DEW_WGSL, grammarWgsl, LIGHT_LAWS_WGSL, THREADS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import type { PlanetPlan, Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -225,6 +225,7 @@ fn leafOf(in: BladeOut) -> Leaf {
   let wet = step(own, ${f(C.wet.share)}) * smoothstep(${f(C.wet.from)}, ${f(C.wet.from + 0.25)}, in.height);
   dew.covers *= wet;
   dew.silver *= wet * close;
+  dew.foot *= wet;
   return Leaf(bladeGrown(Spot(in.world, across, down), threads), outward, across, down, aside, close, keel, dew);
 }
 
@@ -390,7 +391,7 @@ ${GRASS_LEAN_WGSL}
 ${ROOTED_WGSL}
 ${HEAP_WGSL}
 ${thicknessWgsl(layer)}
-${clumped ? '' : `${STEM_WGSL}${HANGING_WGSL}${THREADS_WGSL}${DEW_WGSL}${grammarWgsl('bladeGrown', BLADE_GRAMMAR)}${LEAF_WGSL}`}
+${clumped ? '' : `${STEM_WGSL}${HANGING_WGSL}${THREADS_WGSL}${LIGHT_LAWS_WGSL}${DEW_WGSL}${grammarWgsl('bladeGrown', BLADE_GRAMMAR)}${LEAF_WGSL}`}
 fn skyOver(root: vec3f, ground: vec3f) -> vec3f {
   return skyAmbient(ground, frame.sun.xyz)${skyLeftWgsl(plan.recipe, 'root')};
 }
@@ -511,7 +512,7 @@ ${clumped ? '' : '  let leaf = leafOf(in);\n'}  if (cutAway(in.world)) {
     }
     let up = normalize(in.world);
     let right = normalize(cross(up, view) + eastOf(up) * 1e-4);
-    return vec4f(beadLit(in.leaf.xy, right, cross(view, right), view, up, view, sun, in.sunned, in.sky, in.look * (in.sky + in.sunned * 0.5)), 1.0);
+    return vec4f(dropLit(in.leaf.xy, right, cross(view, right), view, Around(up, sun, in.sunned, in.sky, in.look * (in.sky + in.sunned * 0.35))), 1.0);
   }
   `}${clumped ? `let tuft = tuftRise(in.card);
   if (tuft < 0.0) {
@@ -541,8 +542,8 @@ ${clumped ? '' : '  let leaf = leafOf(in);\n'}  if (cutAway(in.world)) {
   let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};
   let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo)${clumped ? '' : ` + sunLight * (leaf.close * ${f(C.gleam.bright)} * (1.0 - hidden) * pow(max(dot(n, normalize(sun + view)), 0.0), ${f(C.gleam.tight)}))`}${weather.more.seen};
 ${clumped ? '' : `  let silvered = mix(color, in.sky + sunLight * wrap * 0.3, clamp(leaf.dew.silver * ${f(DEW.silvers)}, 0.0, 1.0));
-  let beaded = beadLit(leaf.dew.place, leaf.outward, normalize(in.strand.xyz), faceNormal, in.ground, view, sun, sunLight, in.sky, color);
-`}  return vec4f(${clumped ? 'color' : 'mix(silvered, beaded, leaf.dew.covers)'}, 1.0);
+  let beaded = beadLit(leaf.dew, leaf.outward, normalize(in.strand.xyz), faceNormal, view, Around(in.ground, sun, sunLight, in.sky, color));
+`}  return vec4f(${clumped ? 'color' : `mix(silvered * (1.0 - ${f(DEW.foot.dark)} * leaf.dew.foot), beaded, leaf.dew.covers)`}, 1.0);
 }
 `;
 }

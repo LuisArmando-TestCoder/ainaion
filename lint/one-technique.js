@@ -14,7 +14,7 @@ const TECHNIQUES = {
   speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
   materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
-  crystalOptics: { marks: [/fn (throughCrystal|skinShare|thrownBack|wallAhead|edgeSoftened)\(/], homes: ['engine/techniques/crystal-optics.wgsl.ts'] },
+  crystalOptics: { marks: [/fn (throughCrystal|skinShare|thrownBack|indexFor|wallAhead|edgeSoftened)\(/], homes: ['engine/techniques/crystal-optics.wgsl.ts'] },
   seenFromAfar: { marks: [/fn (stillSeen|pixelAngle|pixelOf)\(/], homes: ['engine/techniques/seen-from-afar.wgsl.ts'] },
   materialGrammar: { marks: [/fn (stranded|creased|furrowed|cutAlong|branching|tippedBy)\(/], homes: ['engine/techniques/material-grammar.wgsl.ts'] },
   boneThreads: { marks: [/fn threadsAt\(/], homes: ['engine/gpu/bone-threads.ts'] },

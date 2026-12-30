@@ -1,30 +1,14 @@
-/** @central How light goes through a clear body with flat faces. A ray is bent at the way in by Snell's law, runs inside until it meets a wall, and there either leaves or is thrown back: past the critical angle all of it is thrown back, which is why a crystal glitters. Fresnel's law shares the light between the two, Beer and Lambert's law dims it on the way, and Cauchy's law bends blue more than red, which parts white light into its colours. `skinShare` is the shimmer of a skin thinner than a wave of light: what its two faces throw back adds up for some colours and cancels for others. A crack filled with air is such a skin too, which is where the rainbows inside a clear crystal come from. The body is told as planes in `crystalPlane`, which whoever includes this must bring. Nothing here knows what stands around the crystal. */
+/** @central How light goes through a clear body with flat faces. A ray is bent at the way in by Snell's law, runs inside until it meets a wall, and there either leaves or is thrown back: past the critical angle all of it is thrown back, which is why a crystal glitters. Fresnel's law shares the light between the two, Beer and Lambert's law dims it on the way, and Cauchy's law bends blue more than red, which parts white light into its colours. `skinShare` is the shimmer of a skin thinner than a wave of light: what its two faces throw back adds up for some colours and cancels for others. A crack filled with air is such a skin too, which is where the rainbows inside a clear crystal come from. The body is told as planes in `crystalPlane`, which whoever includes this must bring. Nothing here knows what stands around the crystal. The laws themselves are LIGHT_LAWS_WGSL, for clear bodies that are round, such as a drop of dew (dew.wgsl.ts). */
 import { f } from '../math/wgsl-values.ts';
 
 export const CRYSTAL_OPTICS = { mostHits: 6, leavesFrom: 0.5, waves: [0.612, 0.549, 0.465], bandWide: 0.05, trapped: 0.45 } as const;
 
-export const CRYSTAL_OPTICS_WGSL = `
-const MOST_HITS = ${CRYSTAL_OPTICS.mostHits};
+export const LIGHT_LAWS_WGSL = `
 const WAVES = vec3f(${CRYSTAL_OPTICS.waves.map(f).join(', ')});
 
-struct ClearBody {
-  first: u32,
-  long: f32,
-  index: f32,
-}
-
-struct Wall {
-  normal: vec3f,
-  metres: f32,
-  isRoot: bool,
-}
-
-struct Passed {
-  at: vec3f,
-  way: vec3f,
-  metres: f32,
-  kept: f32,
-  isRooted: bool,
+fn indexFor(rests: f32, spreads: f32, wave: f32, fire: f32) -> f32 {
+  let green = 1.0 / (WAVES.y * WAVES.y);
+  return rests + spreads * (green + fire * (1.0 / (wave * wave) - green));
 }
 
 fn thrownBack(facing: f32, inner: f32, outer: f32) -> f32 {
@@ -55,6 +39,31 @@ fn skinShare(facing: f32, outer: f32, film: f32, thick: f32, inner: f32) -> vec3
   let across = addedWaves(vec3f((outer * facing - film * inFilm) / (outer * facing + film * inFilm)), vec3f((film * inFilm - inner * within) / (film * inFilm + inner * within)), turned);
   let along = addedWaves(vec3f((film * facing - outer * inFilm) / (film * facing + outer * inFilm)), vec3f((inner * inFilm - film * within) / (inner * inFilm + film * within)), turned);
   return 0.5 * (across + along);
+}
+
+`;
+
+export const CRYSTAL_OPTICS_WGSL = `
+const MOST_HITS = ${CRYSTAL_OPTICS.mostHits};
+${LIGHT_LAWS_WGSL}
+struct ClearBody {
+  first: u32,
+  long: f32,
+  index: f32,
+}
+
+struct Wall {
+  normal: vec3f,
+  metres: f32,
+  isRoot: bool,
+}
+
+struct Passed {
+  at: vec3f,
+  way: vec3f,
+  metres: f32,
+  kept: f32,
+  isRooted: bool,
 }
 
 fn wallAhead(body: ClearBody, at: vec3f, way: vec3f) -> Wall {

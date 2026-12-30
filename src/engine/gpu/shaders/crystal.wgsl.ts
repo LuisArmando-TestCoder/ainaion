@@ -197,7 +197,7 @@ fn crystalFragmentLight(in: CrystalOut) -> vec3f {
         break;
       }
       let wave = select(WAVES[ray], WAVES.y, CRYSTAL_RAYS == 1) + strays;
-      let index = middleIndex + ${f(L.fire)} * matter.bends.y * (1.0 / (wave * wave) - 1.0 / (WAVES.y * WAVES.y));
+      let index = indexFor(matter.bends.x, matter.bends.y, wave, ${f(L.fire)});
       let passed = throughCrystal(ClearBody(body.first, body.long, index), in.within, refract(sight, n, 1.0 / index), CRYSTAL_HITS);
       let leaves = in.local + outOf(placed, passed.at - in.within) * girth;
       let way = outOf(placed, passed.way);

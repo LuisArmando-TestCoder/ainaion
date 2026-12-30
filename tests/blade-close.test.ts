@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLADE_SEGMENTS, bladeVertices, grassDrawWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
-import { DEW } from '../src/engine/techniques/dew.wgsl.ts';
+import { DEW, DEW_WGSL } from '../src/engine/techniques/dew.wgsl.ts';
+import { cauchyOf, FRAUNHOFER, indexAt } from '../src/engine/world/crystal/crystal-matter.ts';
 import { BLADE_GRAMMAR } from '../src/engine/techniques/material-grammar.wgsl.ts';
 import { BLADES, curvedMost, GRASS, GRASS_LAYERS, layoutOf, STRANDS } from '../src/engine/world/grass-field.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -71,4 +72,19 @@ test('the drawing of blades names no length for its list, for the near list is s
       assert.match(grassDrawWgsl({ recipe, seed: WORLD_SEED }, layoutOf(layer, recipe.shape.radius)), /var<storage, read> blades: array<Blade>;/, layer.name);
     }
   }
+});
+
+test('dew bends light by the laws of the crystals, a little more for blue than for red', () => {
+  const { rests, spreads } = cauchyOf({ bends: DEW.water });
+  assert.ok(spreads > 0);
+  assert.ok(Math.abs(indexAt({ rests, spreads }, FRAUNHOFER.yellow) - 1.333) < 0.001);
+  const source = grassDrawWgsl({ recipe: VOLUNA_OF_THE_WORLD, seed: WORLD_SEED }, layoutOf(BLADES, radius));
+  assert.equal(source.split('fn thrownBack(').length, 2);
+  assert.match(source, /refract\(sight, normalize\(at\), 1\.0 \/ index\)/);
+});
+
+test('noise shifts the dew by more than the cells of the finest beads, and is not asked where no bead can show', () => {
+  assert.ok(DEW.strays.by > DEW.sizes.at(-1)!.metres);
+  const asks = DEW_WGSL.indexOf('if (stillSeen(');
+  assert.ok(asks > 0 && asks < DEW_WGSL.indexOf('gradientNoise3('));
 });
