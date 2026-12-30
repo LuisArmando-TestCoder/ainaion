@@ -33,3 +33,4 @@ export * from './off-grass.wgsl.ts';
 export * from './rainbow.wgsl.ts';
 export * from './crystal-optics.wgsl.ts';
 export * from './baked-motion.wgsl.ts';
+export * from './dew.wgsl.ts';

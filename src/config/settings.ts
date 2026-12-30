@@ -381,7 +381,9 @@ import {
   WOOD_GROUNDS,
 } from '../engine/world/woodland/index.ts';
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
+import { DEW } from '../engine/techniques/dew.wgsl.ts';
 import {
+  BLADE_GRAMMAR,
   CREASES,
   FEATHER_GRAMMAR,
   FURROWS,
@@ -772,6 +774,7 @@ import {
   TURF,
 } from '../engine/world/meadow-paint.ts';
 import {
+  BLADE_CLOSE,
   MEADOW_GRASS_LOOK,
 } from '../engine/gpu/shaders/grass.wgsl.ts';
 import { TREAD } from '../engine/gpu/shaders/ground-map.wgsl.ts';
@@ -1729,9 +1732,12 @@ export const SETTINGS = {
     WRITING_RULES,
   },
   paths: {
+    BLADE_CLOSE,
+    BLADE_GRAMMAR,
     BUTTERFLIES,
     BUTTERFLY_LOOK,
     BUTTERFLY_RUNS,
+    DEW,
     FAR_CLUMPS,
     FAR_SWARD,
     GATHERING,

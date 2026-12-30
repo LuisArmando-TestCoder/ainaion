@@ -21,10 +21,13 @@ export function createSight(device: GPUDevice, frame: GPUBuffer, { sight, startA
   const { STORAGE, INDIRECT, COPY_DST } = GPUBufferUsage;
   const meshes = sight.radii.length;
   const roles = rolesOf(sight);
-  const stretchBytes = sight.each * sight.vectors * 16;
+  const bytesOf = (instances: number): number => instances * sight.vectors * 16;
+  const nearEach = sight.nearEach ?? sight.each;
+  const sizeOf = (stretch: number): number => bytesOf(stretch < meshes ? nearEach : sight.each);
+  const startOf = (stretch: number): number => (stretch < meshes ? stretch * bytesOf(nearEach) : meshes * bytesOf(nearEach) + (stretch - meshes) * bytesOf(sight.each));
   const template = new Uint32Array(roles.flatMap((role) => startArgs[role]));
   const args = device.createBuffer({ label, size: template.byteLength, usage: STORAGE | INDIRECT | COPY_DST });
-  const chosen = device.createBuffer({ label, size: roles.length * meshes * stretchBytes, usage: STORAGE });
+  const chosen = device.createBuffer({ label, size: startOf(roles.length * meshes), usage: STORAGE });
   const buffer = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } });
   const layout = device.createBindGroupLayout({ label, entries: [buffer(0, 'uniform'), buffer(1, 'read-only-storage'), buffer(2, 'read-only-storage'), buffer(3, 'storage'), buffer(4, 'storage')] });
   const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: shaderOf(device, { label, code: sightWgsl(sight) }), entryPoint: 'sight' } });
@@ -35,7 +38,7 @@ export function createSight(device: GPUDevice, frame: GPUBuffer, { sight, startA
   });
   return {
     args,
-    stretches: Array.from({ length: roles.length * meshes }, (_, stretch) => ({ buffer: chosen, offset: stretch * stretchBytes, size: stretchBytes })),
+    stretches: Array.from({ length: roles.length * meshes }, (_, stretch) => ({ buffer: chosen, offset: startOf(stretch), size: sizeOf(stretch) })),
     stretchesOf: (role) => (roles.includes(role) ? Array.from({ length: meshes }, (_, mesh) => roles.indexOf(role) * meshes + mesh) : []),
     choose: (pass) => {
       device.queue.writeBuffer(args, 0, template);

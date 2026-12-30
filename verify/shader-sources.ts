@@ -372,7 +372,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   sunwings: sunwingDrawWgsl(plan, laid(plan, SUNWING_LAYER)),
   'garden solid scatter': gardenObjectScatterWgsl(plan, laid(plan, SOLID_LAYERS.garden.layer)),
   sight: sightWgsl({ radii: [1, 2], reaches: [100, 60], farFrom: [12, 28], each: 64, vectors: 3, argsEach: 5, casts: true }),
-  'sight of the grass': sightWgsl({ radii: [1], reaches: [30], goneFrom: 24, each: 64, vectors: 4, argsEach: 4, casts: true, followsLens: true }),
+  'sight of the grass': sightWgsl({ radii: [1], reaches: [30], goneFrom: 24, each: 64, nearEach: 64, farFrom: [3], vectors: 4, argsEach: 4, casts: true, followsLens: true }),
   'garden solids': solidDrawWgsl(plan, SOLID_LAYERS.garden.set),
   'snow solid scatter': snowWildScatterWgsl(plan, laid(plan, SOLID_LAYERS.snow.layer)),
   'garden lamp light': lampLightWgsl(plan, SOLID_LAYERS.garden.set),

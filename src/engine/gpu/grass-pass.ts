@@ -1,5 +1,5 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { type GrassLayer, type GrassLayout, inBeds, layoutOf } from '../world/grass-field.ts';
+import { curvedMost, type GrassLayer, type GrassLayout, inBeds, layoutOf } from '../world/grass-field.ts';
 import { templeLayoutOf } from '../world/temple-flowers.ts';
 import { createScatteredPass, type GrassPass, type PlantedPlace, type ScatteredShape, type Shown } from './scattered-pass.ts';
 import { BLADE_CAST_VERTICES, BLADE_FLOATS, bladeVertices, grassDrawWgsl, grassScatterWgsl } from './shaders/grass.wgsl.ts';
@@ -39,6 +39,7 @@ function standing(plan: PlanetPlan, layout: GrassLayout, soil: Soil): ScatteredS
     layout,
     sower: bedSower(layout),
     followsLens: true,
+    ...(layer.curves && { curved: { within: layer.curves.to, splits: layer.curves.splits, vertices: bladeVertices(layer, layer.curves.splits), most: curvedMost(layout) } }),
     scatterWgsl: grassScatterWgsl(plan, layout, soil),
     drawWgsl: grassDrawWgsl(plan, layout, soil),
     instanceFloats: BLADE_FLOATS,

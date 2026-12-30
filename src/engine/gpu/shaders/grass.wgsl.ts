@@ -1,5 +1,5 @@
-/** @central The one grass of every world: blades and strands near the being and near the lens (grass-beds.wgsl.ts), clumps farther out, all by the same two programs. `grassScatterWgsl` stands them up and `grassDrawWgsl` draws them, on any `Soil` (grass-soils.wgsl.ts). MEADOW_GRASS_LOOK is how they look. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+/** @central The one grass of every world: blades and strands near the being and near the lens (grass-beds.wgsl.ts), clumps farther out, all by the same two programs. `grassScatterWgsl` stands them up and `grassDrawWgsl` draws them, on any `Soil` (grass-soils.wgsl.ts). MEADOW_GRASS_LOOK is how they look. A blade near the lens is a curve and not a bent strip: `curves` splits its pieces, and it straightens into the plain strip before that takes over, so nothing jumps. BLADE_CLOSE and BLADE_GRAMMAR are what it shows then: a fold along a pale keel, ropes, veins and rows of cells, a dry point, each by the width of a pixel. Dew (dew.wgsl.ts) stands on the leaf and hangs from the point. */
+import { BLADE_GRAMMAR, DEW, DEW_WGSL, grammarWgsl, THREADS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import type { PlanetPlan, Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -27,7 +27,9 @@ import { OPEN_LAND, type Soil } from './grass-soils.wgsl.ts';
 import { skyLeftWgsl, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
-export const bladeVertices = ({ segments = BLADE_SEGMENTS }: Pick<GrassLayer, 'segments'>): number => segments * 2 + 1;
+const HANGING_CORNERS = 6;
+const BLADE_SPREADS = 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)';
+export const bladeVertices = ({ segments = BLADE_SEGMENTS }: Pick<GrassLayer, 'segments'>, splits = 1): number => segments * splits * 2 + 1 + (splits > 1 ? HANGING_CORNERS : 0);
 export const BLADE_CAST_VERTICES = 3;
 export const BLADE_FLOATS = 16;
 
@@ -39,6 +41,22 @@ struct Blade {
   comb: vec4f,
 }
 `;
+
+export const BLADE_CLOSE = {
+  seenAs: 0.002,
+  groundLight: 0.5,
+  tapers: 0.9,
+  points: 2.6,
+  folds: 0.5,
+  keel: { wide: 0.16, pale: 0.4 },
+  rim: 0.14,
+  differs: 0.18,
+  dries: { from: 0.84, share: 0.45, tint: [1.4, 1.02, 0.55] },
+  gleam: { bright: 0.2, tight: 48 },
+  roots: [0.5, 0.78, 0.5],
+  wet: { share: 0.62, from: 0.12 },
+  hangs: { share: 0.5, metres: [0.0016, 0.0032] },
+} as const;
 
 export const MEADOW_GRASS_LOOK = {
   ...SUNNY_MEADOW.blades,
@@ -128,6 +146,105 @@ const inGrovesWgsl = ({ recipe: { tallGroves } }: PlanetPlan): string => (tallGr
     return;
   }
 ` : '');
+
+const C = BLADE_CLOSE;
+const STEM_WGSL = `
+struct Stem {
+  root: vec3f,
+  up: vec3f,
+  bend: vec3f,
+  height: f32,
+  wide: f32,
+  heap: f32,
+  steep: f32,
+}
+
+fn stemAt(stem: Stem, level: f32) -> vec4f {
+  let wide = stem.wide * (1.0 - level * level * ${f(C.tapers)});
+  let deep = rootsReach(stem.steep, 0.5 * wide) * min(stem.height, 1.0);
+  return vec4f(stem.root + bladeSpine(stem.up, stem.bend, level) * stem.height + stem.up * rootedLift(level, stem.heap, deep), wide);
+}
+
+fn stemSeen(stem: Stem, level: f32, curved: f32) -> vec4f {
+  let own = stemAt(stem, level);
+  if (SPLITS <= 1.0) {
+    return own;
+  }
+  let joint = floor(level * SEGMENTS + 1e-3);
+  let low = stemAt(stem, joint / SEGMENTS);
+  let isLast = joint + 1.0 >= SEGMENTS;
+  let high = stemAt(stem, min((joint + 1.0) / SEGMENTS, 1.0)) * vec4f(1.0, 1.0, 1.0, select(1.0, 0.0, isLast));
+  let straight = mix(low, high, level * SEGMENTS - joint);
+  let pointed = vec4f(own.xyz, min(own.w, stem.wide * (1.0 - level) * ${f(C.points)}));
+  return mix(straight, pointed, curved);
+}
+`;
+
+const HANGING_WGSL = `
+fn hangingCorner(vertex: u32) -> vec2f {
+  let corner = min(max(vertex, 1u) - 1u, 3u);
+  return vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
+}
+
+fn hangingOff(vertex: u32, toEye: vec3f, up: vec3f) -> vec3f {
+  let right = normalize(cross(up, toEye) + eastOf(up) * 1e-4);
+  let corner = hangingCorner(vertex);
+  return right * corner.x + cross(toEye, right) * corner.y;
+}
+
+fn hangingWide(own: f32, fromLens: f32) -> f32 {
+  let chance = fract(own * 3.17);
+  let wide = mix(${f(C.hangs.metres[0])}, ${f(C.hangs.metres[1])}, fract(own * 7.77));
+  return select(0.0, wide, chance < ${f(C.hangs.share)}) * (1.0 - smoothstep(1.4, 2.2, fromLens));
+}
+`;
+
+const LEAF_WGSL = `
+struct Leaf {
+  grown: vec3f,
+  outward: vec3f,
+  across: vec3f,
+  down: vec3f,
+  aside: f32,
+  close: f32,
+  keel: f32,
+  dew: Beads,
+}
+
+fn leafOf(in: BladeOut) -> Leaf {
+  let threads = threadsOf(in.leaf.xy, 1.0);
+  let runs = normalize(in.strand.xyz);
+  let outward = cross(runs, normalize(in.normal));
+  let across = outward * threads.acrossGoes.x + runs * threads.alongGoes.x;
+  let down = outward * threads.acrossGoes.y + runs * threads.alongGoes.y;
+  let aside = clamp(in.leaf.x / max(in.leaf.z, 1e-5), -1.0, 1.0);
+  let close = stillSeen(${f(C.seenAs)}, length(threads.acrossGoes));
+  let keel = (1.0 - smoothstep(0.4, 1.0, abs(aside) / ${f(C.keel.wide)})) * close;
+  let own = fract(in.card.z * 5.71);
+  var dew = dewOn(threads, floor(own * 512.0));
+  let wet = step(own, ${f(C.wet.share)}) * smoothstep(${f(C.wet.from)}, ${f(C.wet.from + 0.25)}, in.height);
+  dew.covers *= wet;
+  dew.silver *= wet * close;
+  return Leaf(bladeGrown(Spot(in.world, across, down), threads), outward, across, down, aside, close, keel, dew);
+}
+
+fn leafNormal(leaf: Leaf, face: vec3f, front: bool) -> vec3f {
+  if (leaf.close <= 0.0) {
+    return face;
+  }
+  let folded = normalize(face - leaf.outward * (leaf.aside * ${f(C.folds)} * leaf.close * select(-1.0, 1.0, front)));
+  return tippedBy(leaf.grown.yz, folded, leaf.across, leaf.down);
+}
+
+fn leafPaint(leaf: Leaf, in: BladeOut, rise: f32) -> vec3f {
+  let own = fract(in.card.z * 9.13);
+  let rim = leaf.aside * leaf.aside * leaf.aside * leaf.aside;
+  let light = 1.0 + leaf.grown.x + ${f(C.keel.pale)} * leaf.keel + leaf.close * (${f(C.differs)} * (own - 0.5) - ${f(C.rim)} * rim);
+  let dry = leaf.close * smoothstep(${f(C.dries.from)}, 1.0, rise) * step(own, ${f(C.dries.share)});
+  let rooted = mix(vec3f(1.0), mix(${vec3(C.roots)}, vec3f(1.0), smoothstep(0.0, 0.7, rise)), leaf.close);
+  return light * rooted * mix(vec3f(1.0), ${vec3(C.dries.tint)}, dry);
+}
+`;
 
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout, soil: Soil = OPEN_LAND): string {
   const { layer } = layout;
@@ -235,9 +352,10 @@ ${TREE_SHADE_WGSL}
 ${BLADE_STRUCT}
 ${SAND_WGSL}
 ${WIND_WGSL}
-@group(1) @binding(0) var<storage, read> blades: array<Blade, ${layout.maxBlades}>;
+@group(1) @binding(0) var<storage, read> blades: array<Blade>;
 
 const SEGMENTS = ${f(layer.segments ?? BLADE_SEGMENTS)};
+override SPLITS: f32 = 1.0;
 const BLADE_WIDTH = ${layer.width};
 const FADE_START = ${layer.fadeStart.toFixed(2)};
 const FADE_END = ${layer.fadeEnd.toFixed(2)};
@@ -262,7 +380,8 @@ struct BladeOut {
   @location(7) lean: vec4f,
   @location(8) strand: vec4f,
   @location(9) sunned: vec3f,
-  @location(10) @interpolate(flat) sky: vec3f,${weather.more.carried}
+  @location(10) @interpolate(flat) sky: vec3f,
+  @location(12) leaf: vec3f,${weather.more.carried}
 }
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
@@ -271,6 +390,7 @@ ${GRASS_LEAN_WGSL}
 ${ROOTED_WGSL}
 ${HEAP_WGSL}
 ${thicknessWgsl(layer)}
+${clumped ? '' : `${STEM_WGSL}${HANGING_WGSL}${THREADS_WGSL}${DEW_WGSL}${grammarWgsl('bladeGrown', BLADE_GRAMMAR)}${LEAF_WGSL}`}
 fn skyOver(root: vec3f, ground: vec3f) -> vec3f {
   return skyAmbient(ground, frame.sun.xyz)${skyLeftWgsl(plan.recipe, 'root')};
 }
@@ -330,9 +450,10 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let stands = ${layer.thinning ? `1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin - 1 / GRASS.ranks)}, rank - thickness(fromBed))` : '1.0'};
   let toEye = normalize(frame.camera.xyz - root);
   let height = blade.root.w * fade * stands * keptUnderGiant(press)${facedWgsl(layer)}${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
-  let corner = select(vertex, select(vertex, u32(SEGMENTS) * 2u, vertex == 2u), CASTS);
-  let level = min(f32(corner / 2u), SEGMENTS) / SEGMENTS;
-  let tip = corner == u32(SEGMENTS) * 2u;
+  let last = u32(SEGMENTS * SPLITS) * 2u;
+  let corner = select(min(vertex, last), select(vertex, last, vertex == 2u), CASTS);
+  let level = min(f32(corner / 2u), SEGMENTS * SPLITS) / (SEGMENTS * SPLITS);
+  let tip = corner == last;
   let side = select(select(-0.5, 0.5, (corner & 1u) == 1u), 0.0, tip);
   let east = eastOf(up);
   let north = cross(up, east);
@@ -345,11 +466,15 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
   let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + lean * ${f(M.ownLean)}`} + blade.comb.xyz;
   let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
-  let spine = bladeSpine(up, bend, level) * height;
-  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (1.0 - level * level * 0.9) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromBed))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
+  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromBed))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
   let heap = heapUnder(blade.comb.xyz) * min(height / max(blade.root.w, 1e-3), 1.0);
-  let deep = rootsReach(steepnessOf(blade.ground.xyz, up), 0.5 * width) * min(height, 1.0);
-  let world = root + spine + up * rootedLift(level, heap, deep) + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
+  let steep = steepnessOf(blade.ground.xyz, up);
+${clumped ? `  let deep = rootsReach(steep, 0.5 * width) * min(height, 1.0);
+  let world = root + bladeSpine(up, bend, level) * height + up * rootedLift(level, heap, deep) + facing * side * width;` : `  let spreads = ${BLADE_SPREADS};
+  let point = stemSeen(Stem(root, up, bend, height, width, heap, steep), level, ${layer.curves ? `select(0.0, 1.0 - smoothstep(${f(layer.curves.from)}, ${f(layer.curves.to)}, fromLens), SPLITS > 1.0)` : '0.0'});
+  let wide = point.w;
+  let hangs = !CASTS && SPLITS > 1.0 && vertex > last + 1u;
+  let world = point.xyz + select(spreads * side * wide, hangingOff(vertex - last - 2u, toEye, up) * hangingWide(blade.ground.w, fromLens), hangs);`}
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
   var out: BladeOut;
@@ -368,30 +493,39 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   out.card = vec3f(side, level, blade.ground.w);
   out.lean = vec4f(bend, max(gustOf(flow), wave * smoothstep(0.5, 5.0, length(flow))));
   out.strand = vec4f(tangent, blade.comb.w);
+  out.leaf = ${clumped ? 'vec3f(0.0)' : 'select(vec3f(side * wide, level * height, 0.5 * wide) * vec3f(length(spreads), 1.0, length(spreads)), vec3f(hangingCorner(vertex - last - 2u), -1.0), hangs)'};
   return out;
 }
 
 @fragment
 fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  if (cutAway(in.world)) {
+${clumped ? '' : '  let leaf = leafOf(in);\n'}  if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
-  ${clumped ? `let tuft = tuftRise(in.card);
+  ${clumped ? '' : `if (in.leaf.z < 0.0) {
+    if (dot(in.leaf.xy, in.leaf.xy) > 1.0) {
+      discard;
+    }
+    let up = normalize(in.world);
+    let right = normalize(cross(up, view) + eastOf(up) * 1e-4);
+    return vec4f(beadLit(in.leaf.xy, right, cross(view, right), view, up, view, sun, in.sunned, in.sky, in.look * (in.sky + in.sunned * 0.5)), 1.0);
+  }
+  `}${clumped ? `let tuft = tuftRise(in.card);
   if (tuft < 0.0) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let rise = max(tuft, ${f(M.crownFromAbove)} * smoothstep(${f(M.ownTurnFromAbove[0])}, ${f(M.ownTurnFromAbove[1])}, dot(view, in.ground)));` : 'let rise = in.height;'}
   let faceNormal = select(-in.normal, in.normal, front);
-  let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
+  let n = normalize(mix(${clumped ? 'faceNormal, in.ground, GROUND_LIGHT' : `leafNormal(leaf, faceNormal, front), in.ground, mix(GROUND_LIGHT, ${f(C.groundLight)}, leaf.close)`}));
   let hidden = ${settledShadeWgsl(plan.recipe.meadow, 'in.strand.w', 'in.world')} * (1.0 - ${f(M.shadeClearsBy)} * smoothstep(0.3, 1.0, rise));
   let sunLight = in.sunned * (1.0 - ${f(M.shadeHolds)} * hidden);
   let base = in.look;
   let shaded = ${dress.shaded};
-  let albedo = mix(base * 0.8, shaded, smoothstep(0.0, 0.6, in.fade));
+  let albedo = mix(base * 0.8, shaded, smoothstep(0.0, 0.6, in.fade))${clumped ? '' : ' * leafPaint(leaf, in, rise)'};
   let wrap = clamp((dot(n, sun) + 0.3) / 1.3, 0.0, 1.0);
   let translucency = ${dress.backlight};
   let ambient = in.sky * (0.3 + 0.5 * rise) * (1.0 - ${f(M.shadeOnSky)} * hidden);
@@ -405,8 +539,10 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let gloss = pow(max(across, 0.0), ${f(M.glossTight)}) * rise * rise;
   let moonlit = ${f(M.moonSheen)} * gloss * moonUp * smoothstep(0.0, 0.2, dot(in.ground, moon));
   let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};
-  let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo)${weather.more.seen};
-  return vec4f(color, 1.0);
+  let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo)${clumped ? '' : ` + sunLight * (leaf.close * ${f(C.gleam.bright)} * (1.0 - hidden) * pow(max(dot(n, normalize(sun + view)), 0.0), ${f(C.gleam.tight)}))`}${weather.more.seen};
+${clumped ? '' : `  let silvered = mix(color, in.sky + sunLight * wrap * 0.3, clamp(leaf.dew.silver * ${f(DEW.silvers)}, 0.0, 1.0));
+  let beaded = beadLit(leaf.dew.place, leaf.outward, normalize(in.strand.xyz), faceNormal, in.ground, view, sun, sunLight, in.sky, color);
+`}  return vec4f(${clumped ? 'color' : 'mix(silvered, beaded, leaf.dew.covers)'}, 1.0);
 }
 `;
 }

@@ -38,6 +38,12 @@ export interface Slimming {
   readonly by: number;
 }
 
+export interface Curving {
+  readonly splits: number;
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface Swelling {
   readonly from: number;
   readonly to: number;
@@ -73,6 +79,7 @@ export interface GrassLayer {
   readonly thinning?: Thinning;
   readonly slims?: Slimming;
   readonly segments?: number;
+  readonly curves?: Curving;
   readonly underCrowns?: UnderCrowns;
   readonly strays?: number;
   readonly swells?: Swelling;
@@ -81,9 +88,12 @@ export interface GrassLayer {
   readonly isSpared?: boolean;
 }
 
+const SMOOTH_CURVE = { from: 2.2, to: 3.2 } as const;
+
 export const NEAR_BLADES = {
+  curves: { ...SMOOTH_CURVE, splits: 5 },
   thinning: { from: 3.5, to: 10, keeps: 0.34, widens: 2.5 },
-  slims: { to: 0.55, within: 4, by: 9 },
+  slims: { to: 0.4, within: 1.2, by: 9 },
 } as const satisfies Partial<GrassLayer>;
 
 export const FAR_CLUMPS = {
@@ -130,6 +140,8 @@ export const STRANDS: GrassLayer = {
   salt: 31,
   thinning: { from: 2, to: 5.5, keeps: 0.32, widens: 2.6 },
   segments: 3,
+  curves: { ...SMOOTH_CURVE, splits: 5 },
+  slims: { to: 0.5, within: 1.2, by: 5 },
   underCrowns: { keeps: 0.5 },
   isSpared: true,
 };
@@ -199,6 +211,8 @@ export function layoutOf(layer: GrassLayer, radius: number): GrassLayout {
     maxBlades: Math.ceil((standing / (layer.spacing * layer.spacing)) * CORNER_SQUEEZE * ROOM_FOR_CHANCE),
   };
 }
+
+export const curvedMost = ({ layer: { curves, spacing } }: Pick<GrassLayout, 'layer'>): number => (curves ? Math.ceil((GRASS.beds * Math.PI * curves.to ** 2 * CORNER_SQUEEZE * ROOM_FOR_CHANCE) / spacing ** 2) : 0);
 
 export const inBeds = (layout: GrassLayout): GrassLayout => ({ ...layout, maxBlades: layout.maxBlades * GRASS.beds });
 

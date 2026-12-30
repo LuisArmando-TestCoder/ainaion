@@ -1,4 +1,4 @@
-/** @central How the surface of any material goes on showing more, however close the lens comes. A material is a grammar: a short list of bands from coarse to fine, each a shape with a true width and height in metres. `strands` are threads that lie along a thing, and a finer band of them branches off both sides of the coarser one at an angle, as the barbs of a feather leave its shaft; a strand that stands below nought is a narrow cut between flat ropes; `furrows` are long cuts that flow over a body like the lines of a map and leave cushions, ropes or steps between them; `creases` are crumbs and grit without a direction. `crisp` says how narrow a hair or a cut is beside the room round it, `like` what the band was drawn from. A new material is a new list and no new code. A band shows only while a pixel is narrower than its shape (seen-from-afar.wgsl.ts) and melts into its own mean before that, so nothing steps in or out as the lens moves and what is too fine to see costs one comparison. `grammarWgsl` writes a grammar as one function, `litAlongWgsl` the light that runs beside or between its coarsest threads, and `surfaceGrownWgsl` a body of two materials, one on what its bones thread and one on the rest. It gives how much lighter the spot is than its mean and how fast the surface climbs from pixel to pixel; `tippedBy` turns that climb into a normal. It needs a baked block of `grit`, its sampler and MATERIAL_WGSL. */
+/** @central How the surface of any material goes on showing more, however close the lens comes. A material is a grammar: a short list of bands from coarse to fine, each a shape with a true width and height in metres. `strands` are threads that lie along a thing, and a finer band of them branches off both sides of the coarser one at an angle, as the barbs of a feather leave its shaft; a strand that stands below nought is a narrow cut between flat ropes; `furrows` are long cuts that flow over a body like the lines of a map and leave cushions, ropes or steps between them; `creases` are crumbs and grit without a direction. `crisp` says how narrow a hair or a cut is beside the room round it, `like` what the band was drawn from. A new material is a new list and no new code. A band shows only while a pixel is narrower than its shape (seen-from-afar.wgsl.ts) and melts into its own mean before that, so nothing steps in or out as the lens moves and what is too fine to see costs one comparison. `grammarWgsl` writes a grammar as one function, `litAlongWgsl` the light that runs beside or between its coarsest threads, and `surfaceGrownWgsl` a body of two materials, one on what its bones thread and one on the rest. It gives how much lighter the spot is than its mean and how fast the surface climbs from pixel to pixel; `tippedBy` turns that climb into a normal. It needs a baked block of `grit`, its sampler and MATERIAL_WGSL; a grammar of `strands` that never wanders needs only THREADS_WGSL and no block. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
 import { PIXEL_OF_WGSL, SEEN_FROM_AFAR_WGSL } from './seen-from-afar.wgsl.ts';
@@ -101,12 +101,21 @@ export const WHALE_FIN_GRAMMAR = {
   light: { like: 'the shining web between two rays', metres: 1.15, aside: 0.5, crisp: 2 },
 } as const satisfies LitGrammar;
 
+export const BLADE_GRAMMAR = {
+  wanders: { metres: 1, by: 0 },
+  bands: [
+    { name: 'ply', like: 'the soft ropes that run up a leaf of grass on both sides of its keel', made: 'strands', metres: 0.0042, stands: 0.00022, shades: 0.06, crisp: 1, branches: 0, curls: 0 },
+    { name: 'vein', like: 'the pale veins in a leaf held against the sun', made: 'strands', metres: 0.0014, stands: 0.00006, shades: 0.09, crisp: 2, branches: 0, curls: 0 },
+    { name: 'cell', like: 'the rows of cells that glitter between two veins', made: 'strands', metres: 0.00036, stands: 0.00001, shades: 0.06, crisp: 1, branches: 1.35, curls: 0 },
+  ],
+} as const satisfies MaterialGrammar;
+
 export const CREASES = { perBlock: 5, crest: 0.58, soft: 0.04, mean: 0.5 } as const;
 export const FURROWS = { flowsOver: 16, deep: 0.75, shallowest: 0.3, deepest: 1.2 } as const;
 
 const NARROWS = 'min(1.0, 2.0 / crisp)';
 
-export const MATERIAL_WGSL = `
+export const THREADS_WGSL = `
 ${SEEN_FROM_AFAR_WGSL}
 ${PIXEL_OF_WGSL}
 struct Spot {
@@ -131,6 +140,41 @@ fn threadsOf(run: vec2f, metresEach: f32) -> Threads {
   return Threads(run.x * metresEach, run.y * metresEach, goes.xz, goes.yw);
 }
 
+fn branching(threads: Threads, metres: f32, leaves: vec2f, curls: f32) -> Threads {
+  let local = threads.across - metres * round(threads.across / metres);
+  let side = select(-1.0, 1.0, local >= 0.0);
+  let outward = side * threads.acrossGoes;
+  let bent = curls * abs(local) / metres;
+  return Threads(
+    threads.along * leaves.y - abs(local) * (leaves.x + bent),
+    threads.along * leaves.x + abs(local) * leaves.y,
+    threads.alongGoes * leaves.y - outward * (leaves.x + 2.0 * bent),
+    threads.alongGoes * leaves.x + outward * leaves.y,
+  );
+}
+
+fn stranded(threads: Threads, metres: f32, stands: f32, shades: f32, crisp: f32, mean: f32) -> vec3f {
+  let shown = stillSeen(metres * ${NARROWS}, length(threads.acrossGoes));
+  if (shown <= 0.0) {
+    return vec3f(0.0);
+  }
+  let turn = threads.across / metres * ${f(2 * Math.PI)};
+  let high = max(0.5 + 0.5 * cos(turn), 1e-6);
+  let falls = -${f(Math.PI)} * crisp * pow(high, crisp - 1.0) * sin(turn) * stands / metres;
+  return vec3f((pow(high, crisp) - mean) * shades, threads.acrossGoes * falls) * shown;
+}
+
+fn tippedBy(climbs: vec2f, n: vec3f, across: vec3f, down: vec3f) -> vec3f {
+  let first = cross(down, n);
+  let second = cross(n, across);
+  let area = dot(across, first);
+  let climb = (first * climbs.x + second * climbs.y) * sign(area) / max(abs(area), 1e-12);
+  return normalize(n - climb);
+}
+`;
+
+export const MATERIAL_WGSL = `
+${THREADS_WGSL}
 fn threadsRound(spot: Spot, middle: vec2f, radius: f32) -> Threads {
   let off = spot.at.xy - middle;
   let turns = vec2f(-off.y, off.x) * radius / max(dot(off, off), 1e-6);
@@ -156,30 +200,6 @@ fn wandering(threads: Threads, spot: Spot, metres: f32, by: f32) -> Threads {
   let bend = gritOn(spot, 1.0 / metres);
   let goes = vec2f(dot(bend.xyz, spot.across), dot(bend.xyz, spot.down)) * by / metres;
   return Threads(threads.across + by * bend.w, threads.along, threads.acrossGoes + goes, threads.alongGoes);
-}
-
-fn branching(threads: Threads, metres: f32, leaves: vec2f, curls: f32) -> Threads {
-  let local = threads.across - metres * round(threads.across / metres);
-  let side = select(-1.0, 1.0, local >= 0.0);
-  let outward = side * threads.acrossGoes;
-  let bent = curls * abs(local) / metres;
-  return Threads(
-    threads.along * leaves.y - abs(local) * (leaves.x + bent),
-    threads.along * leaves.x + abs(local) * leaves.y,
-    threads.alongGoes * leaves.y - outward * (leaves.x + 2.0 * bent),
-    threads.alongGoes * leaves.x + outward * leaves.y,
-  );
-}
-
-fn stranded(threads: Threads, metres: f32, stands: f32, shades: f32, crisp: f32, mean: f32) -> vec3f {
-  let shown = stillSeen(metres * ${NARROWS}, length(threads.acrossGoes));
-  if (shown <= 0.0) {
-    return vec3f(0.0);
-  }
-  let turn = threads.across / metres * ${f(2 * Math.PI)};
-  let high = max(0.5 + 0.5 * cos(turn), 1e-6);
-  let falls = -${f(Math.PI)} * crisp * pow(high, crisp - 1.0) * sin(turn) * stands / metres;
-  return vec3f((pow(high, crisp) - mean) * shades, threads.acrossGoes * falls) * shown;
 }
 
 fn cutAlong(spot: Spot, way: vec3f, metres: f32, crisp: f32, leans: f32, bend: vec4f) -> vec3f {
@@ -219,13 +239,6 @@ fn creased(spot: Spot, metres: f32, stands: f32, shades: f32) -> vec3f {
   return vec3f((high / ${f(CREASES.crest)} - ${f(CREASES.mean)}) * shades, dot(climbs, spot.across), dot(climbs, spot.down)) * shown;
 }
 
-fn tippedBy(climbs: vec2f, n: vec3f, across: vec3f, down: vec3f) -> vec3f {
-  let first = cross(down, n);
-  let second = cross(n, across);
-  let area = dot(across, first);
-  let climb = (first * climbs.x + second * climbs.y) * sign(area) / max(abs(area), 1e-12);
-  return normalize(n - climb);
-}
 `;
 
 const number = (value: number): string => value.toFixed(6);

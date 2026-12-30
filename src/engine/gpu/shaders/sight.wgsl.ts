@@ -1,4 +1,4 @@
-/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh, and never writes past its end. */
+/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh, and never writes past its end; the near ones may be shorter, for things that are few close by. */
 import { FRAME } from '../frame-layout.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
@@ -12,6 +12,7 @@ export interface SightShape {
   readonly radii: readonly number[];
   readonly reaches: readonly number[];
   readonly each: number;
+  readonly nearEach?: number;
   readonly vectors: number;
   readonly argsEach: number;
   readonly farFrom?: readonly number[];
@@ -22,7 +23,7 @@ export interface SightShape {
 
 export const rolesOf = ({ farFrom, casts }: Pick<SightShape, 'casts'> & { readonly farFrom?: readonly number[] | undefined }): readonly SightRole[] => SIGHT_ROLES.filter((role) => role === 'near' || (role === 'far' ? farFrom !== undefined : casts));
 
-export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, goneFrom, casts, followsLens }: SightShape): string {
+export function sightWgsl({ radii, reaches, each, nearEach = each, vectors, argsEach, farFrom, goneFrom, casts, followsLens }: SightShape): string {
   const meshes = radii.length;
   const list = (values: readonly number[]): string => `array<f32, ${meshes}>(${values.map(f).join(', ')})`;
   const instance = Array.from({ length: vectors }, (_, index) => `  part${index}: vec4f,`).join('\n');
@@ -42,17 +43,18 @@ const RADII = ${list(radii)};
 const REACHES = ${list(reaches)};
 ${farFrom ? `const FAR_FROM = ${list(farFrom)};` : ''}
 const EACH = ${each}u;
+const NEAR_EACH = ${nearEach}u;
 
 ${IN_PICTURE_WGSL}
 fn choose(role: u32, mesh: u32, instance: Instance) {
   let stretch = role * ${meshes}u + mesh;
   let count = stretch * ${argsEach}u + 1u;
   let index = atomicAdd(&chosenArgs[count], 1u);
-  if (index >= EACH) {
+  if (index >= select(EACH, NEAR_EACH, role == 0u)) {
     atomicSub(&chosenArgs[count], 1u);
     return;
   }
-  chosen[stretch * EACH + index] = instance;
+  chosen[select(NEAR_EACH * ${meshes}u + (stretch - ${meshes}u) * EACH, stretch * NEAR_EACH, role == 0u) + index] = instance;
 }
 
 ${casts ? `fn shadeEnd(root: vec3f, radius: f32) -> vec3f {

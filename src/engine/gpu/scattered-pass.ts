@@ -32,6 +32,14 @@ export interface ScatteredShape {
   readonly motions?: Shown;
   readonly sower?: Sower;
   readonly followsLens?: boolean;
+  readonly curved?: CurvedNear;
+}
+
+export interface CurvedNear {
+  readonly within: number;
+  readonly vertices: number;
+  readonly splits: number;
+  readonly most: number;
 }
 
 export interface Shown {
@@ -101,14 +109,15 @@ function filled(device: GPUDevice, label: string, data: Float32Array | Uint32Arr
 const goneFrom = ({ goneFrom }: ScatteredShape): Pick<SightPlan['sight'], 'goneFrom'> => (goneFrom === undefined ? {} : { goneFrom });
 
 function bareDrawing(shape: ScatteredShape): Drawing {
+  const { curved } = shape;
   const args = (vertices: number): readonly number[] => [vertices, 0, 0, 0];
   return {
     startArgs: new Uint32Array(args(shape.vertices)),
     table: undefined,
     vertexLayouts: [],
     plan: {
-      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, followsLens: shape.followsLens === true, ...goneFrom(shape) },
-      startArgs: { near: args(shape.vertices), far: args(0), cast: args(shape.casts?.vertices ?? shape.vertices) },
+      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, followsLens: shape.followsLens === true, ...(curved && { farFrom: [curved.within], nearEach: wholeGroups(curved.most) }), ...goneFrom(shape) },
+      startArgs: { near: args(curved?.vertices ?? shape.vertices), far: args(curved ? shape.vertices : 0), cast: args(shape.casts?.vertices ?? shape.vertices) },
     },
     prepare: () => {},
     draw: (pass, buffer, stretch) => pass.drawIndirect(buffer, stretch * BARE_ARGS * 4),
@@ -204,14 +213,16 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : [])] }));
   const drawModule = shaderOf(device, { label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
-  const drawPipeline = renderPipeline(device, {
-    label: drawLabel,
+  const drawnBy = (label: string, constants: Record<string, number>): Late<GPURenderPipeline> => renderPipeline(device, {
+    label,
     layout: withPlace([world.layout, drawLayout], drawnWith),
-    vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts },
+    vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts, constants },
     fragment: { module: drawModule, entryPoint: shape.fragmentEntry, targets: [{ format: SCENE_FORMAT, ...(addsLight ? { blend: ADDED_LIGHT } : {}) }] },
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !addsLight, depthCompare: 'greater' },
   });
+  const drawPipeline = drawnBy(drawLabel, {});
+  const curvedPipeline = shape.curved && drawnBy(`${drawLabel} close by`, { SPLITS: shape.curved.splits });
   const castPipeline = shape.casts && renderPipeline(device, {
     label: `cast ${layer.name}`,
     layout: withPlace([world.layout, drawLayout], drawnWith),
@@ -262,7 +273,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     draw: (pass, camera, walker) => {
       if (!isSeenFrom(camera, walker)) return;
       pass.setBindGroup(0, world.group);
-      drawRoles(pass, NEAR_AND_FAR, drawPipeline);
+      if (curvedPipeline) drawRoles(pass, ['near'], curvedPipeline);
+      drawRoles(pass, curvedPipeline ? ['far'] : NEAR_AND_FAR, drawPipeline);
     },
   };
 }
