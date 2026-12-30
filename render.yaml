@@ -1,20 +1,22 @@
 services:
   - type: web
-    name: ainaion-relay
+    name: ainaion-server
     runtime: node
     plan: free
     branch: live
-    buildCommand: npm ci --omit=dev
-    startCommand: node relay/server.mjs
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
     autoDeployTrigger: commit
     buildFilter:
       paths:
-        - relay/**
+        - server/**
         - src/engine/net/**
         - render.yaml
-        - package-lock.json
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: HOST
+        value: 0.0.0.0
       - key: SITE
         value: https://ainaion.netlify.app

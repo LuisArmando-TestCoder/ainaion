@@ -1,0 +1,14 @@
+{
+  "name": "ainaion-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node start.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

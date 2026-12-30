@@ -338,7 +338,7 @@ Everyone who opens the page is in one world with the others. `src/engine/net` ho
 - What is shared: the body worn, the whole pose with hands and head. Not shared yet: the hour, boats, gliders, ships, creatures and footprints. People pass through one another.
 - `Compania` in the menu switches the others off and on. `Persona proxime` goes to whoever is nearest.
 - Local run: `npm run build`, then `npm run serve`. It serves the page and is the relay too, on http://localhost:5173.
-- Live: `relay/server.mjs` is the same relay without the page. `render.yaml` runs it on Render's free plan, and its address goes into `LIVE_RELAY` in `src/app/company.ts`, as `wss://…`. While that is empty the live page is as it was, without others. The free server sleeps when nobody is there; whoever comes first walks alone until it has woken, and the page dials again by itself.
+- Live: `server/` is the same relay without the page, with a `package.json` of its own that holds one package, so nothing of the world is installed for it. It reads what a person looks like as bytes from `src/engine/net`, so page and server cannot drift apart. `npm run server` starts it alone, on port 5174. `render.yaml` runs it on Render's free plan, and its address goes into `LIVE_RELAY` in `src/app/company.ts`, as `wss://…`. While that is empty the live page is as it was, without others. The free server sleeps when nobody is there; whoever comes first walks alone until it has woken, and the page dials again by itself.
 - Whoever is within 450 m is heard ten times a second, everybody else every two seconds.
 
 ## Layout
@@ -357,7 +357,7 @@ src/engine/rng      seeded RNG (the only randomness)
 src/engine/math     vectors and matrices
 src/app             input, follow camera, page shell
 tests               node:test property tests
-relay               the live relay, a small server of its own
+server              the live relay, a small server of its own
 verify              in-browser checks (CPU vs GPU noise and surface agreement)
 lint                local ESLint rules
 ```

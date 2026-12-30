@@ -204,3 +204,9 @@ test('visitors are drawn in every land, also where nobody lives', () => {
   assert.equal(drawn.length, 2, 'under the sky and in the hollow lands');
   drawn.forEach((line) => assert.doesNotMatch(line, /isInhabited/));
 });
+
+test('the server of its own runs the same line as the local run, and answers to the site of the live page', () => {
+  const wsOf = (file: string): string => JSON.parse(readFileSync(file, 'utf8')).packages['node_modules/ws'].version;
+  assert.equal(wsOf('server/package-lock.json'), wsOf('package-lock.json'));
+  assert.match(readFileSync('render.yaml', 'utf8'), /rootDir: server[\s\S]*key: SITE\s+value: https:\/\//);
+});

@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { relayOn } from '../relay/rooms.mjs';
+import { relayOn } from '../server/rooms.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
 const HERE_ONLY = '127.0.0.1';
