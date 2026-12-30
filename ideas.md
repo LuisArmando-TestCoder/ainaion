@@ -34,3 +34,17 @@ Apply the workflow used for the giants, the grass and the dew to all textures.
 - search for rare materials through heaven and earth to multiply
 - your power is to multiply compounds, so once in your hand, unless you waste it, if you decide to multiply it, it won't run out
 - building "redstone" systems to automate certain supply cycles, can bring mechanics from factorio
+
+The prior-mentioned mechanics or new mechanics can be disguised for degrade purposes. Something like this is a cozy game, so this is about something post-coziness. We could bring mechanics from Estadio Bali y Garden of Life Acoustic Simulator for Nintendo and definitely Animal Crossing.
+
+The games meant are Stardew Valley ("Estadio Bali") and Garden Life: A Cozy Simulator ("Garden of Life Acoustic Simulator").
+
+The only thing to note for the Garden of Life is that you start from the ground up in a horrible place, and you have to make it much more beautiful. Instead, we can just have an empty, beautiful place from the beginning.
+
+Something else to note is that the different elements that have their different bars, if you must say that, shall not be too needy. It shouldn't be something that takes all your life away, just something that fills in player's time, not in game world's time, like a comfortable thing approach every time, and it's nurturing or caring.
+
+And as it is a game, when something is depleted (let's say a bar), then it doesn't give fruits anymore, but it shouldn't have to die. It doesn't need to die. It just stays silent and fruitless for decorative elements. In this case, I would say more than fruit. They don't need anything else.
+
+This would mean that all animals would be interactive with the protagonist. They would react to him, they would escape, and you could lure them. They would have different personalities, but what defines a personality is different knobs of reactivity: how reactive are they to certain stimuli? In the indirect but unbounded interaction of those reactions, a personality would emerge, just like in Minecraft: you could name a being, and you could see its name tag.
+
+But I don't believe in pets. I believe in people, in beings that accompany other beings.
