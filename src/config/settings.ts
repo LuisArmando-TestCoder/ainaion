@@ -311,6 +311,7 @@ import {
 } from '../engine/world/plant-age.ts';
 import { SURF } from '../engine/world/surf.ts';
 import { OAK_BODY } from '../engine/physics/fallen-oaks.ts';
+import { STANDING_BODY } from '../engine/physics/standing-body.ts';
 import { LED_BODIES } from '../engine/physics/led-bodies.ts';
 import { FALLEN_OAK } from '../engine/world/woodland/fallen-oak.ts';
 import {
@@ -1041,6 +1042,7 @@ import {
   DODGING,
   DRIFTING,
   FLOATING,
+  GIANT_BODIES,
   GIANT_OBSTACLES,
   GIANT_WAVES,
   HANG,
@@ -1987,6 +1989,7 @@ export const SETTINGS = {
     FORMATION,
     GIANT,
     GIANT_ANSWERS,
+    GIANT_BODIES,
     GIANT_COAT,
     GIANT_GIRTH,
     GIANT_LEVELS,
@@ -2346,6 +2349,7 @@ export const SETTINGS = {
     RUNNING_WATER,
     SPORES,
     SPRIG,
+    STANDING_BODY,
     STIFF,
     STONE_SHADE,
     STORYBOOK_BIOMES,

@@ -70,6 +70,7 @@ export * from './rigid-bodies.ts';
 export * from './rigid-land.ts';
 export * from './afloat.ts';
 export * from './fallen-oaks.ts';
+export * from './standing-body.ts';
 export * from './led-bodies.ts';
 export * from './timbers.ts';
 export * from './touchdowns.ts';

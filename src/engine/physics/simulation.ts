@@ -36,6 +36,8 @@ import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { type Berth, type Boating, NO_ROWING, type Blade } from './boating.ts';
 import { type Company, createRigidBodies } from './rigid-bodies.ts';
+import { createLedBodies } from './led-bodies.ts';
+import { standingBody } from './standing-body.ts';
 import type { Timbers } from './timbers.ts';
 import type { Caverns } from './caverns.ts';
 import { createBalancing, type Balancing } from './balancing.ts';
@@ -305,6 +307,7 @@ const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, sprawling: Sprawling = createSprawling()): Simulation {
   const rigid = createRigidBodies();
   const companies: Company[] = [];
+  const ownBody = createLedBodies();
   sprawling.enter(rigid);
   [boating, timbers].forEach((source) => {
     if (!source) return;
@@ -797,6 +800,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       const being = { at: walker.position, isLimp: sprawling.now()?.stage === 'limp' };
       companies.forEach((company) => company.act(being, seconds));
+      ownBody.lead(rigid, isRowing || isSprawling ? [] : standingBody(moved.pose), seconds);
       const solids = rigid.step(solidGround, seconds);
       companies.forEach((company) => company.follow(solids));
       sprawling.follow(solids);

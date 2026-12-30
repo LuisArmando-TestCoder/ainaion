@@ -7,7 +7,8 @@ import { hurried, type Patient } from '../math/patience.ts';
 import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '../life/giant/pair.ts';
 import { LEG_NAMES, type LegName } from '../life/giant/plan.ts';
 import { sheddingFeet, type SheddingFoot, shedNow } from '../life/giant/shed-water.ts';
-import { normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { nearestOn } from '../math/capsule.ts';
+import { distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomesOf } from '../world/biome.ts';
 import { GARDENS, gardenSites } from '../world/garden-sites.ts';
 import { GLOW_TREE } from '../world/glow-tree.ts';
@@ -21,6 +22,8 @@ import { sierraLift } from '../world/sierra.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FIRST_PLANET_BEFORE_THE_MOUNT } from '../world/planets/first-planet.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
+import { ledCompany, type LedThing, rodAlong } from './led-bodies.ts';
+import { type Being, type Company, MATTERS } from './rigid-bodies.ts';
 import type { RippleField } from './ripples.ts';
 import { giantPrintIn } from './trodden.ts';
 
@@ -34,6 +37,16 @@ export const GIANT_WAVES = {
   dragSeconds: 0.9,
   slowestDrag: 3,
 } as const;
+
+export const GIANT_BODIES = { within: 30 } as const;
+
+export function giantsAsBodies(giants: readonly Giant[]): Company {
+  return ledCompany(({ at }: Being): readonly LedThing[] => giants.flatMap((giant, own) => giant.capsules().flatMap((limb, index) => {
+    if (distanceBetween(nearestOn(limb, at), at) > GIANT_BODIES.within) return [];
+    const rod = rodAlong({ from: limb.from, toward: limb.to, metres: distanceBetween(limb.from, limb.to), radius: (limb.fromRadius + limb.toRadius) / 2 });
+    return [{ key: `${own}:${index}`, layer: 'bulk', matter: MATTERS.flesh, ...rod }];
+  })));
+}
 
 export interface GiantStepHeard {
   readonly kind: GiantStep['kind'];

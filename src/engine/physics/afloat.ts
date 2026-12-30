@@ -55,7 +55,7 @@ export function createAfloat(): Afloat {
       return known;
     }
     if (known) rigid.remove(known.body);
-    const put: Put = { body: rigid.add({ ...motion, motion: 'dynamic', layer: 'craft', matter: MATTERS.hull, parts: HULL_SHAPE, kilograms, land: NO_LAND }), kilograms, given: motion };
+    const put: Put = { body: rigid.add({ ...motion, motion: 'dynamic', layer: 'afloat', matter: MATTERS.hull, parts: HULL_SHAPE, kilograms, land: NO_LAND }), kilograms, given: motion };
     bodies.set(index, put);
     return put;
   };

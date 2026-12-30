@@ -93,7 +93,7 @@ export interface ShipJourney {
   readonly pieces: (now: number, ship: Pose, power: number, legs: number, opened?: number) => readonly (PieceShown | undefined)[];
   readonly puffs: (now: number, ship: Pose) => readonly Puff[];
   readonly casting: (now: number, ship: Pose, eye: Vec3) => readonly CastingBody[];
-  readonly wreck: (now: number, near: Vec3) => readonly LedThing[];
+  readonly solids: (now: number, near: Vec3, ship: Pose) => readonly LedThing[];
   readonly topAt: (direction: Vec3) => number;
 }
 
@@ -415,13 +415,13 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
       const mounted = shown.filter(({ isMounted }) => isMounted).flatMap(({ index }) => shaded(index));
       return [...(mounted.length > 0 ? [mounted] : []), ...shown.filter(({ isMounted }) => !isMounted).map(({ index }) => shaded(index))];
     },
-    wreck: (now, near) => pieces.flatMap((state, index): readonly LedThing[] => {
-      if (state.kind !== 'fallen') return [];
-      const { at, turn, size } = poseOf(index, now, site)!;
+    solids: (now, near, ship) => pieces.flatMap((state, index): readonly LedThing[] => {
+      if (state.kind !== 'fallen' && state.kind !== 'mounted') return [];
+      const { at, turn, size } = poseOf(index, now, ship)!;
       const { solid, centre } = GREAT_PIECES[index]!;
       if (solid.length === 0 || distanceBetween(at, near) > JOURNEY.solidWithin) return [];
       const placed = (point: Vec3): Vec3 => scale(sub(point, centre), size);
-      return [{ key: index, layer: 'bulk', matter: MATTERS.metal, at, turn, parts: solid.map(({ from, to, radius }) => capsule(placed(from), placed(to), radius * size)) }];
+      return [{ key: `${state.kind}:${index}`, layer: 'bulk', matter: MATTERS.metal, at, turn, parts: solid.map(({ from, to, radius }) => capsule(placed(from), placed(to), radius * size)) }];
     }),
     topAt: (direction) => {
       let top = -Infinity;

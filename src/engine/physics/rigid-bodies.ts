@@ -7,16 +7,17 @@ import { createShiftingLand, landOfFloor, landOfSolid } from './rigid-land.ts';
 import { solidIn } from './surface.ts';
 import { gravityOf, type Ground } from './walker.ts';
 
-export type RigidLayer = 'craft' | 'part' | 'limb' | 'being' | 'debris' | 'bulk' | 'built';
+export type RigidLayer = 'craft' | 'afloat' | 'part' | 'limb' | 'being' | 'debris' | 'bulk' | 'built';
 
 export const RIGID_LAYERS: Readonly<Record<RigidLayer, readonly RigidLayer[]>> = {
-  craft: ['craft', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
-  part: ['craft', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
-  limb: ['craft', 'part', 'debris', 'bulk', 'built'],
-  being: ['craft', 'part', 'bulk'],
-  debris: ['craft', 'part', 'limb', 'bulk', 'built'],
-  bulk: ['craft', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
-  built: ['craft', 'part', 'limb', 'debris', 'bulk'],
+  craft: ['craft', 'afloat', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
+  afloat: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk', 'built'],
+  part: ['craft', 'afloat', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
+  limb: ['craft', 'afloat', 'part', 'debris', 'bulk', 'built'],
+  being: ['craft', 'part'],
+  debris: ['craft', 'afloat', 'part', 'limb', 'bulk', 'built'],
+  bulk: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk', 'built'],
+  built: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk'],
 };
 
 export const MATTERS = {
@@ -40,22 +41,22 @@ export interface RigidKind {
 export const RIGID_KINDS = {
   looseBoard: { is: 'dynamic', layer: 'debris', matter: 'board' },
   emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
-  rowedBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
+  rowedBoat: { is: 'dynamic', layer: 'afloat', matter: 'hull' },
   oar: { is: 'jointed', layer: 'part', matter: 'oar' },
   limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh' },
-  walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh', waits: 'walker.ts', turn: 6 },
-  divingBody: { is: 'dynamic', layer: 'being', matter: 'flesh', waits: 'free-fall.ts', turn: 6 },
+  walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh' },
+  divingBody: { is: 'kinematic', layer: 'being', matter: 'flesh' },
   fallenOak: { is: 'dynamic', layer: 'bulk', matter: 'bark' },
   wreckPiece: { is: 'kinematic', layer: 'bulk', matter: 'metal' },
   thrownStone: { is: 'told' },
-  giant: { is: 'kinematic', layer: 'being', matter: 'flesh', waits: 'giants.ts', turn: 6 },
-  greatShip: { is: 'kinematic', layer: 'craft', matter: 'metal', waits: 'spaceflight.ts', turn: 6 },
-  building: { is: 'static', layer: 'built', matter: 'stone', waits: 'walls.ts', turn: 6 },
-  hangingBridge: { is: 'kinematic', layer: 'built', matter: 'board', waits: 'timbers.ts', turn: 6 },
+  giant: { is: 'kinematic', layer: 'bulk', matter: 'flesh' },
+  greatShip: { is: 'kinematic', layer: 'bulk', matter: 'metal' },
+  building: { is: 'land' },
+  hangingBridge: { is: 'land' },
   planet: { is: 'land' },
   cave: { is: 'land' },
   sownRock: { is: 'land' },
-  standingTree: { is: 'land' },
+  standingTree: { is: 'static', layer: 'built', matter: 'bark' },
 } as const satisfies Readonly<Record<string, RigidKind>>;
 
 export interface Embodied {
