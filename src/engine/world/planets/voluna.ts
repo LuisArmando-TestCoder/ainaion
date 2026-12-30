@@ -156,10 +156,10 @@ export const VOLUNA_GRASSLANDS = {
   offRivers: [180, 420],
   calms: { share: 0.7, to: SALAR.filmDeep + 3 },
   swells: [{ tall: 15, metres: 240, salt: 645 }, { tall: 4, metres: 84, salt: 642 }],
-  everywhere: { shade: [0.066, 0.108, 0.03], sunny: [0.104, 0.15, 0.042] },
+  everywhere: { shade: [0.058, 0.108, 0.034], sunny: [0.104, 0.156, 0.046], afar: { shade: [0.066, 0.108, 0.03], sunny: [0.104, 0.15, 0.042] } },
   patches: {
-    deep: { metres: 170, from: [-0.1, 0.24], salt: 643, shade: [0.054, 0.096, 0.03], sunny: [0.086, 0.132, 0.04] },
-    golden: { metres: 210, from: [0.02, 0.36], salt: 644, shade: [0.08, 0.108, 0.03], sunny: [0.118, 0.144, 0.042] },
+    deep: { metres: 170, from: [0.02, 0.1], salt: 643, shade: [0.034, 0.078, 0.04], sunny: [0.062, 0.108, 0.048], afar: { shade: [0.054, 0.096, 0.03], sunny: [0.086, 0.132, 0.04] } },
+    golden: { metres: 210, from: [0.12, 0.2], salt: 644, shade: [0.095, 0.112, 0.034], sunny: [0.155, 0.16, 0.048], afar: { shade: [0.08, 0.108, 0.03], sunny: [0.118, 0.144, 0.042] } },
   },
 } as const satisfies GrasslandPlan & Readonly<Record<'startsFrom' | 'offRivers', readonly [number, number]>>;
 
@@ -400,7 +400,8 @@ export const VOLUNA_GROWTH = {
 
 export const VOLUNA_MEADOW = {
   shade: PLATEAU_LAWN.ground,
-  sunny: [0.11, 0.146, 0.042],
+  sunny: [0.11, 0.155, 0.042],
+  afar: { shade: PLATEAU_LAWN.ground, sunny: [0.11, 0.146, 0.042] },
   straw: PLATEAU_LAWN.tips,
   blades: {
     root: [0.6, 0.66, 0.6],
@@ -409,7 +410,7 @@ export const VOLUNA_MEADOW = {
     sunnyClump: [1.2, 1.08, 0.95],
     glow: [0.78, 1, 0.24],
   },
-  shades: { metres: 46, finer: 11, deep: [0.88, 0.9, 0.88], light: [1.08, 1.07, 1] },
+  shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1], afar: { deep: [0.88, 0.9, 0.88], light: [1.08, 1.07, 1] } },
   grows: VOLUNA_GROWTH,
   smooths: { lens: [30, 75], tuftsLeft: 0.25 },
 } as const satisfies MeadowPaint;

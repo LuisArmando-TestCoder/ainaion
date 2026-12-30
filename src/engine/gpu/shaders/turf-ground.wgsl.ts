@@ -62,8 +62,8 @@ ${growthLightWgsl(meadow.grows)}
 fn turfGround(p: vec3f, viewDistance: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(p);
   let sward = swardShown(viewDistance);
-  let clumps = growthOn(p, growthShown(metresPerPixel));
-  let lit = mix(1.0, growthLight(clumps, up, frame.sun.xyz), sward);
+  let clumps = growthOn(p, growthShown(metresPerPixel), ${smoothedWgsl(meadow, 'p')});
+  let lit = mix(1.0, growthLight(clumps, up, frame.sun.xyz), sward * clumps.afar);
   return meadowGrown(p, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), clumps) * lit * turfWorn(p, up, COMBED, metresPerPixel, sward).tint * turfShade(sward);
 }
 `);

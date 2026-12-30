@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { landGrowthWgsl, weaveAt, woven } from '../src/engine/techniques/land-growth.wgsl.ts';
+import { grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
+import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
+import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { VOLUNA_GRASSLANDS, VOLUNA_GROWTH, VOLUNA_MEADOW } from '../src/engine/world/planets/voluna.ts';
 
 const SEED = 7;
@@ -23,14 +26,14 @@ test('weaving two colours keeps how much there is of each, so far land does not 
 });
 
 test('the broad shades of a grown land stay close, so no cloud of light lies on it like a brush stroke', () => {
-  const { deep, light } = VOLUNA_MEADOW.shades;
+  const { deep, light } = VOLUNA_MEADOW.shades.afar;
   assert.ok(brightness(light) / brightness(deep) < 1.3);
 });
 
 test('grass passes into other grass of nearly its own brightness, so no patch reads as a dark hollow', () => {
   const { everywhere, patches } = VOLUNA_GRASSLANDS;
-  for (const { shade, sunny } of Object.values(patches)) {
-    for (const [other, own] of [[shade, everywhere.shade], [sunny, everywhere.sunny]] as const) {
+  for (const { afar: { shade, sunny } } of Object.values(patches)) {
+    for (const [other, own] of [[shade, everywhere.afar.shade], [sunny, everywhere.afar.sunny]] as const) {
       assert.ok(Math.abs(Math.log(brightness(other) / brightness(own))) < Math.log(1.2));
     }
   }
@@ -47,4 +50,12 @@ test('the bands of a grown land come finer and finer, each a step the eye can fo
   for (const [coarse, fine] of [[widths[0], widths[1]], [widths[1], widths[2]]] as const) {
     assert.ok(coarse / fine > 2 && coarse / fine < 4);
   }
+});
+
+test('the grass close by keeps the deep and light waves that make it silky, whatever calms the far hills', () => {
+  const { deep, light } = VOLUNA_MEADOW.shades;
+  assert.ok(brightness(light) / brightness(deep) > 2);
+  const near = grassScatterWgsl({ recipe: VOLUNA_OF_THE_WORLD, seed: SEED }, layoutOf(BLADES, VOLUNA_OF_THE_WORLD.shape.radius));
+  assert.match(near, /growthOn\(root, vec3f\(1\.0\), smoothstep\([^;]+frame\.camera\.xyz\)\)\)/);
+  assert.ok(VOLUNA_MEADOW.smooths.lens[0] >= BLADES.cameraFadeEnd);
 });

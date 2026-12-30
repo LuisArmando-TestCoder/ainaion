@@ -14,6 +14,7 @@ import { SILK_WGSL } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { farSwardWgsl } from './far-sward.wgsl.ts';
+import { smoothedWgsl } from './sward-smooths.wgsl.ts';
 import { turfWornWgsl } from './turf-ground.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
@@ -465,9 +466,9 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let sward = swardShown(viewDistance) * step(0.01, meadow);
   var gusts = 0.0;
   if (meadow > 0.01) {
-    let clumps = growthOn(p, growthShown(metresPerPixel));
+    let clumps = growthOn(p, growthShown(metresPerPixel), ${smoothedWgsl(plan.recipe.meadow, 'p')});
     grassColor = turfColor(p, biome, in.wild, meadow, stripes, clumps);
-    grassColor *= mix(vec3f(1.0), scrubOn(steepness, clumps) * growthLight(clumps, up, sun), sward);
+    grassColor *= mix(vec3f(1.0), scrubOn(steepness, clumps) * growthLight(clumps, up, sun), sward * clumps.afar);
     let worn = turfWorn(p, up, tf.wind, metresPerPixel, sward);
     grassColor *= worn.tint;
     gusts = worn.gusts;

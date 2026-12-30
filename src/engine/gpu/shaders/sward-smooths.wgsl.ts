@@ -1,4 +1,4 @@
-/** @central How the tresses of a meadow settle into smooth land with distance. The clumps that stand on far ground and the ground itself both ask here, by the same metres from the lens, so neither keeps a shade that the other has lost and no dark tuft is left on smooth land. A meadow without `smooths` keeps its tresses until they are too fine to see. */
+/** @central How a meadow settles into smooth land with distance, its tresses as well as its colours. The clumps that stand on far ground and the ground itself both ask here, by the same metres from the lens, so neither keeps a shade that the other has lost and no dark tuft is left on smooth land. A meadow without `smooths` keeps its tresses until they are too fine to see. */
 import type { MeadowPaint } from '../../world/meadow-paint.ts';
 import { SILK } from '../../world/silk.ts';
 import { f } from './wgsl-values.ts';

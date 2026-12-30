@@ -1,6 +1,6 @@
 /** @central The grasslands of a planet: whole countries of grass and a few little flowers, where nothing taller grows, over long swells of land. `share` is 1 inside and 0 outside, with a wide soft edge where the woods thin out. `swells` calms the small wild hills there and lays one broad wave over another, so the relief reads from far away; the swells keep to where `swells` allows, so a planet can leave the land of its rivers as the rivers found it; mountains that a planet raises after them stand in the grass as bare green hills. `tones` paints the grass in patches wider than a hundred metres, each a `GroundTone` with a clean edge, and a later one lies over an earlier one. `offSwells` is 0 where they roll, for whatever would break them, like a cliff. `highlands` is the other end of the same noise, 1 where a country is farthest from being grass, so high mountains that ask for it always have woods between them and the grass. Whoever plants anything treats `share` as open land, like a clearing. `isInGrassland` says whether one stands in such a country, on any planet. */
 import type { Vec3 } from '../math/vec3.ts';
-import type { GroundTone, Paint } from './meadow-paint.ts';
+import type { GroundTone, Paint, Tone } from './meadow-paint.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { type PlanetPlan, type Reading, type Reshape, shareOfBoth, twin } from './planet-recipe.ts';
 
@@ -16,6 +16,7 @@ export interface GrassPatch {
   readonly salt: number;
   readonly shade: Paint;
   readonly sunny: Paint;
+  readonly afar?: Tone;
 }
 
 export interface GrasslandPlan {
@@ -25,7 +26,7 @@ export interface GrasslandPlan {
   readonly salt: number;
   readonly calms: { readonly share: number; readonly to: number };
   readonly swells: readonly Swell[];
-  readonly everywhere: { readonly shade: Paint; readonly sunny: Paint };
+  readonly everywhere: Tone & { readonly afar?: Tone };
   readonly patches: Readonly<Record<string, GrassPatch>>;
 }
 
@@ -88,7 +89,7 @@ fn swollenWithGrass(height: f32, up: vec3f) -> f32 {
 `, [rolling, ...waves.map(({ wave }) => wave)]),
     tones: [
       { where: share, ...everywhere },
-      ...Object.entries(patches).map(([name, { from, shade, sunny, ...layer }]) => ({ where: shareOfBoth(`${name}InGrassland`, share, layerIn(`${name}Grass`, layer, from, radius)), shade, sunny })),
+      ...Object.entries(patches).map(([name, { from, shade, sunny, afar, ...layer }]) => ({ where: shareOfBoth(`${name}InGrassland`, share, layerIn(`${name}Grass`, layer, from, radius)), shade, sunny, ...(afar && { afar }) })),
     ],
   };
 }

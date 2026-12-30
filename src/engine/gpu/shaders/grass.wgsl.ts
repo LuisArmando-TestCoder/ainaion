@@ -7,7 +7,7 @@ import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-fiel
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_BEDS_WGSL } from './grass-beds.wgsl.ts';
-import { settledShadeWgsl } from './sward-smooths.wgsl.ts';
+import { settledShadeWgsl, smoothedWgsl } from './sward-smooths.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED_WGSL } from '../../world/rooted.ts';
 import { SILK, SILK_WGSL, TURF_NIGHT } from '../../world/silk.ts';
@@ -209,7 +209,7 @@ ${soil.weather.known}${underCrownsWgsl(plan, layer)}${inGrovesWgsl(plan)}  let i
   let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped${sowing.lush};
   let turn = fract(clump.x + (unitOf(looks) - 0.5) * ${f(1 - M.clumpRules)} * 2.0) * 2.0 * PI;
   let facing = turn + floor(rank * ${f(GRASS.ranks)}) * 2.0 * PI;
-  blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes, growthOn(root, vec3f(1.0))) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), known), comb);
+  blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes, growthOn(root, vec3f(1.0), ${smoothedWgsl(plan.recipe.meadow, 'root')})) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), known), comb);
 }
 
 @compute @workgroup_size(64)

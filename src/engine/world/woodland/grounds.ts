@@ -7,9 +7,9 @@ import { countryAt, HABITATS } from './habitats.ts';
 
 export const WOOD_GROUNDS = {
   fades: 34,
-  forest: { shade: [0.058, 0.094, 0.024], sunny: [0.1, 0.14, 0.036] },
-  valley: { shade: [0.074, 0.1, 0.027], sunny: [0.118, 0.142, 0.04] },
-  crown: { shade: [0.062, 0.066, 0.02], sunny: [0.11, 0.1, 0.028] },
+  forest: { shade: [0.05, 0.088, 0.02], sunny: [0.115, 0.15, 0.032], afar: { shade: [0.058, 0.094, 0.024], sunny: [0.1, 0.14, 0.036] } },
+  valley: { shade: [0.082, 0.1, 0.022], sunny: [0.185, 0.175, 0.038], afar: { shade: [0.074, 0.1, 0.027], sunny: [0.118, 0.142, 0.04] } },
+  crown: { shade: [0.05, 0.036, 0.011], sunny: [0.135, 0.072, 0.02], afar: { shade: [0.062, 0.066, 0.02], sunny: [0.11, 0.1, 0.028] } },
 } as const;
 
 const f = (value: number): string => value.toFixed(6);

@@ -358,7 +358,7 @@ ${GRADIENT_NOISE_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
 ${landGrowthWgsl(undefined)}
 fn meadowShade(p: vec3f) -> vec3f {
-  let grown = growthOn(p, vec3f(0.0));
+  let grown = growthOn(p, vec3f(0.0), 0.0);
   return vec3f(1.0)${meadow.shades ? shadedWgsl(meadow.shades) : ''};
 }
 `);

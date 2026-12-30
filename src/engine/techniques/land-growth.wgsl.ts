@@ -1,4 +1,4 @@
-/** @central What makes land read as grown and not as painted, from the air as from a hill. A material is a grammar of bands (material-grammar.wgsl.ts); this is the same thought at the size of a country, where a band is a crowd of plants that stands a little higher here and lower there. It swells and sinks smoothly: noise folded at its zero would draw dark creases that wind and join like those of a brain. `growthOn` finds all bands at a spot once, `woven` lets one colour of the land pass into another along those very swells, as crisply as the planet's `crisp` asks, `growthLight` is the sun on them and the deeper colour where they are low, and `scrubOn` how a slope wears a darker growth than a crest. A band shows only while a pixel is narrower than its swells and settles into its mean before that. `like` says what a band was drawn from. A planet names its bands in its meadow; one without them keeps its soft patches, and this costs it nothing. */
+/** @central What makes land read as grown and not as painted, from the air as from a hill. A material is a grammar of bands (material-grammar.wgsl.ts); this is the same thought at the size of a country, where a band is a crowd of plants that stands a little higher here and lower there. It swells and sinks smoothly: noise folded at its zero would draw dark creases that wind and join like those of a brain. `growthOn` finds all bands at a spot once, `woven` lets one colour of the land pass into another along those very swells, as crisply as the planet's `crisp` asks, `growthLight` is the sun on them and the deeper colour where they are low, and `scrubOn` how a slope wears a darker growth than a crest. Growth belongs to land seen from `afar`, 0 to 1, and the grass close by has none of it. A band shows only while a pixel is narrower than its swells and settles into its mean before that. `like` says what a band was drawn from. A planet names its bands in its meadow; one without them keeps its soft patches, and this costs it nothing. */
 import { gradientNoise3 } from '../world/noise.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
 import { smoothstep } from '../math/smoothstep.ts';
@@ -36,6 +36,7 @@ struct Growth {
   weave: f32,
   high: f32,
   seen: f32,
+  afar: f32,
   climbs: vec3f,
 }
 
@@ -47,15 +48,16 @@ fn woven(share: f32, grown: Growth) -> f32 {
 `;
 
 const BARE_WGSL = `
-fn growthOn(p: vec3f, shown: vec3f) -> Growth {
-  return Growth(0.5, 0.0, 0.0, vec3f(0.0));
+fn growthOn(p: vec3f, shown: vec3f, afar: f32) -> Growth {
+  return Growth(0.5, 0.0, 0.0, afar, vec3f(0.0));
 }
 `;
 
 const grownWgsl = ({ bands }: LandGrowth): string => `
-fn growthOn(p: vec3f, shown: vec3f) -> Growth {
+fn growthOn(p: vec3f, resolved: vec3f, afar: f32) -> Growth {
+  let shown = resolved * afar;
   if (shown.x <= 0.0) {
-    return Growth(0.5, 0.0, 0.0, vec3f(0.0));
+    return Growth(0.5, 0.0, 0.0, afar, vec3f(0.0));
   }
   var high = 0.0;
   var climbs = vec3f(0.0);
@@ -65,7 +67,7 @@ ${bands.map(({ metres, stands, weighs }, band) => `  if (shown[${band}] > 0.0) {
     climbs += shown[${band}] * ${f(stands / metres)} * found.yzw;
   }`).join('\n')}
   let spread = ${f(WEAVE.spread)} * max(length(shown * vec3f(${bands.map(({ weighs }) => f(weighs)).join(', ')})), 1e-3);
-  return Growth(smoothstep(${f(-WEAVE.reach)}, ${f(WEAVE.reach)}, high / spread), high / ${f(WEAVE.spread)}, shown.x, climbs);
+  return Growth(smoothstep(${f(-WEAVE.reach)}, ${f(WEAVE.reach)}, high / spread), high / ${f(WEAVE.spread)}, shown.x, afar, climbs);
 }
 `;
 

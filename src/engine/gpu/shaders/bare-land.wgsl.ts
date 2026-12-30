@@ -20,7 +20,7 @@ ${SEEN_FROM_AFAR_WGSL}
 ${growthLightWgsl(plan.recipe.meadow.grows)}
 fn bareLand(place: vec3f, salted: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(place);
-  let turf = meadowGrown(place, biomeAt(place, up), growthOn(place, growthShown(metresPerPixel))) * ${f(TURF_SHADE.far)};
+  let turf = meadowGrown(place, biomeAt(place, up), growthOn(place, growthShown(metresPerPixel), 1.0)) * ${f(TURF_SHADE.far)};
   return groundLit(place, up, mix(turf, ${vec3(salt)}, salted), 1.0, 1.0, metresPerPixel);
 }
 `)}
