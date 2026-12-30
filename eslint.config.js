@@ -14,6 +14,7 @@ import { partsInBlocks } from './lint/parts-in-blocks.js';
 import { picturedEntries } from './lint/pictured-entries.js';
 import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { oneGravity } from './lint/one-gravity.js';
+import { oneSpace } from './lint/one-space.js';
 import { oneTechnique } from './lint/one-technique.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
 import { wholeView } from './lint/whole-view.js';
@@ -72,7 +73,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -101,7 +102,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error' },
+    rules: { 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error' },
   },
   {
     files: ['src/engine/world/airship/**', 'src/engine/world/parts/**'],

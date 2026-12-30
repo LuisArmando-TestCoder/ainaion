@@ -1,7 +1,7 @@
 /** @central One law of gravity holds everywhere: it grows with mass, weakens with distance, and inside a world fades toward the centre. The being jumps the higher the deeper it stands, even at the very core it comes down again whole, and a ship far out is bent by whatever mass is near. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AT_THE_CORE, asDenseAs, GRAVITY, type Mass, massPulling, pullInFreeFall, pullOf, strengthAt, weightAt } from '../src/engine/gravity/index.ts';
+import { AT_THE_CORE, asDenseAs, GRAVITY, type Mass, massPulling, pullOf, strengthAt, weightAt } from '../src/engine/gravity/index.ts';
 import { dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createHighland, createCaverns, withHighland } from '../src/engine/physics/index.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
@@ -12,17 +12,21 @@ import { caveSpace } from '../src/engine/world/cave/cave-space.ts';
 import { planCave } from '../src/engine/world/cave/cave-plan.ts';
 import { shapeCave } from '../src/engine/world/cave/cave-shape.ts';
 import { planGallery } from '../src/engine/world/cave/gallery-plan.ts';
-import { massesAround, planetMass, pullInSpace, SATURN_MASS } from '../src/engine/world/masses.ts';
+import { planetMass, SATURN_MASS } from '../src/engine/world/masses.ts';
 import { FIRST_PLANET } from '../src/engine/world/planets/first-planet.ts';
-import { VOLUNA_MASS } from '../src/engine/world/planets/voluna.ts';
+import { VOLUNA_MASS, volunaAt } from '../src/engine/world/planets/voluna.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { ORBIT_METRES } from '../src/engine/world/saturn.ts';
 import { DAY_SECONDS, MOON, moonPosition } from '../src/engine/world/sky.ts';
+import { spacePlace } from '../src/engine/world/space/frames.ts';
+import { createStarMap } from '../src/engine/world/space/star-map.ts';
 
 const STEP = 1 / 60;
 const UP: Vec3 = [0, 1, 0];
 const TERRA = planetMass(FIRST_PLANET);
+const MAP = createStarMap(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
+const pullInSpace = (at: Vec3, seconds: number): Vec3 => MAP.pullAt(spacePlace('terra', at), seconds);
 const near = (value: number, wanted: number, share: number, what: string): void => assert.ok(Math.abs(value - wanted) <= Math.abs(wanted) * share, `${what}: ${value} instead of ${wanted}`);
 
 const floorAt = (mass: Mass, radius: number): Ground => ({ under: () => ({ radius }), pullAt: (position) => weightAt(mass, length(position)) });
@@ -97,24 +101,24 @@ test('the caves pull at their door as the pass does that leads to them, and less
 test('on the ground the moon and Saturn are hardly felt, and Saturn weighs what holds the planet on its orbit', () => {
   for (const seconds of [0, 200, 500]) for (const way of [UP, [1, 0, 0], [0, 0, -1]] as const) {
     const at = scale(way, TERRA.radius);
-    assert.ok(length(sub(pullInSpace(TERRA, at, seconds), pullOf(TERRA, at))) < GRAVITY * 0.005);
+    assert.ok(length(sub(pullInSpace(at, seconds), pullOf(TERRA, at))) < GRAVITY * 0.005);
   }
   near(length(pullOf(SATURN_MASS, TERRA.at)), (2 * Math.PI / DAY_SECONDS) ** 2 * ORBIT_METRES, 1e-6, 'on its orbit');
-  assert.equal(length(pullInFreeFall(TERRA, massesAround(TERRA, 0), TERRA.at)), 0);
+  assert.equal(length(pullInSpace(TERRA.at, 0)), 0);
 });
 
 test('close to the moon its own pull leads, and close to Saturn that of Saturn', () => {
   const moon = moonPosition(0);
   const beside = scale(normalize(moon), length(moon) + MOON.radius);
-  assert.ok(dot(normalize(pullInSpace(TERRA, beside, 0)), normalize(sub(moon, beside))) > 0.9);
+  assert.ok(dot(normalize(pullInSpace(beside, 0)), normalize(sub(moon, beside))) > 0.9);
   const toSaturn = normalize(SATURN_MASS.at);
   const half = scale(toSaturn, ORBIT_METRES / 2);
-  assert.ok(dot(pullInSpace(TERRA, half, 0), toSaturn) > 0);
+  assert.ok(dot(pullInSpace(half, 0), toSaturn) > 0);
 });
 
 test('a ship that rests far out falls toward the planet, and one near the ground is carried by its engines', () => {
   const still: FlightSpace = { surfaceRadius: () => TERRA.radius, seaRadius: TERRA.radius, rooms: [] };
-  const space: FlightSpace = { ...still, pullAt: (at) => pullInSpace(TERRA, at, 0) };
+  const space: FlightSpace = { ...still, pullAt: (at) => pullInSpace(at, 0) };
   const sunkFrom = (height: number, pulled: FlightSpace): number => {
     const at = scale(UP, TERRA.radius + height);
     let craft: Craft = { ...standingCraft({ at, turn: [0, 0, 0, 1] }), mode: 'flying', floor: TERRA.radius + 7 };
