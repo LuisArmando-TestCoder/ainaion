@@ -41,36 +41,7 @@ fn gradientNoise3(p: vec3f, seed: u32) -> f32 {
   return mix(mix(near.x, near.y, u.y), mix(far.x, far.y, u.y), u.z);
 }`;
 
-export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom }: PlanetShape): string => `
-const PLANET_RADIUS = ${f32(radius)};
-const ATMOSPHERE_RADIUS = ${f32(radius + atmosphereHeight)};
-const SUN_GONE_RADIUS = ${f32(radius + sunGoneAt)};
-const SUN_WHOLE_RADIUS = ${f32(radius + sunWholeFrom)};`;
-
-export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `${ballWgsl(shape)}
-const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
-const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
-
-${GRADIENT_NOISE_WGSL}
-
-fn fbm3(p: vec3f, seed: u32, octaves: u32) -> f32 {
-  var sum = 0.0;
-  var amplitude = 1.0;
-  var frequency = 1.0;
-  for (var octave = 0u; octave < min(octaves, ${MOST_OCTAVES}u); octave++) {
-    sum += amplitude * gradientNoise3(p * frequency, seed + octave);
-    amplitude *= 0.5;
-    frequency *= 2.0;
-  }
-  return sum;
-}
-
-fn ridge3(p: vec3f, seed: u32) -> f32 {
-  let crest = max(1.0 - abs(gradientNoise3(p, seed)) * ${f32(T.ridgeSharpness)}, 0.0);
-  return pow(max(crest, 0.0), ${f32(T.ridgeExponent)});
-}
-
-fn gradientNoiseDerivative3(p: vec3f, seed: u32) -> vec4f {
+export const GRADIENT_NOISE_DERIVATIVE_WGSL = `fn gradientNoiseDerivative3(p: vec3f, seed: u32) -> vec4f {
   let i = floor(p);
   let f = p - i;
   let c = vec3i(i);
@@ -114,7 +85,38 @@ fn gradientNoiseDerivative3(p: vec3f, seed: u32) -> vec4f {
   );
   return vec4f(value, blend + slope);
 }
+`;
 
+export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom }: PlanetShape): string => `
+const PLANET_RADIUS = ${f32(radius)};
+const ATMOSPHERE_RADIUS = ${f32(radius + atmosphereHeight)};
+const SUN_GONE_RADIUS = ${f32(radius + sunGoneAt)};
+const SUN_WHOLE_RADIUS = ${f32(radius + sunWholeFrom)};`;
+
+export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `${ballWgsl(shape)}
+const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
+const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
+
+${GRADIENT_NOISE_WGSL}
+
+fn fbm3(p: vec3f, seed: u32, octaves: u32) -> f32 {
+  var sum = 0.0;
+  var amplitude = 1.0;
+  var frequency = 1.0;
+  for (var octave = 0u; octave < min(octaves, ${MOST_OCTAVES}u); octave++) {
+    sum += amplitude * gradientNoise3(p * frequency, seed + octave);
+    amplitude *= 0.5;
+    frequency *= 2.0;
+  }
+  return sum;
+}
+
+fn ridge3(p: vec3f, seed: u32) -> f32 {
+  let crest = max(1.0 - abs(gradientNoise3(p, seed)) * ${f32(T.ridgeSharpness)}, 0.0);
+  return pow(max(crest, 0.0), ${f32(T.ridgeExponent)});
+}
+
+${GRADIENT_NOISE_DERIVATIVE_WGSL}
 fn erodedFbm3(p: vec3f, seed: u32, octaves: u32, erosion: f32) -> f32 {
   var sum = 0.0;
   var amplitude = 1.0;

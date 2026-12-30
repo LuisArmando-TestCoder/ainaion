@@ -1,4 +1,4 @@
-import { MATERIALS, MATERIALS_WGSL, materialWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { growthLightWgsl, MATERIALS, MATERIALS_WGSL, materialWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { GROUND_COLOURS, groundColour } from '../../world/ground-colours.ts';
@@ -79,6 +79,7 @@ ${SILK_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${farSwardWgsl(plan.recipe.meadow.blades)}
 ${TURF_WORN_WGSL}
+${growthLightWgsl(plan.recipe.meadow.grows)}
 
 const SAND = ${vec3(GROUND_COLOURS.sand)};
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -464,7 +465,9 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let sward = swardShown(viewDistance) * step(0.01, meadow);
   var gusts = 0.0;
   if (meadow > 0.01) {
-    grassColor = turfColor(p, biome, in.wild, meadow, stripes);
+    let clumps = growthOn(p, growthShown(metresPerPixel));
+    grassColor = turfColor(p, biome, in.wild, meadow, stripes, clumps);
+    grassColor *= mix(vec3f(1.0), scrubOn(steepness, clumps) * growthLight(clumps, up, sun), sward);
     let worn = turfWorn(p, up, tf.wind, metresPerPixel, sward);
     grassColor *= worn.tint;
     gusts = worn.gusts;

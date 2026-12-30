@@ -1,4 +1,5 @@
 /** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. Its `shades`, where it has them, are a second and wider noise that lets one green pass into others: cool and deep where it falls, warm and light where it rises. TURF is the one turf of every planet, and says how full the grass must stay underfoot: `leastShare` of its blades always stand, however far the picture has to save, and those left grow from `wide` towards `widest` to close the gaps, while the single blades draw in to `leastReach` of their distance and the clumps, which cover the same ground with far fewer points, begin that much nearer, and blades on ground that faces the eye grow longer by up to `fillsFaced`. No blade stands before the ground is grass by the share `rootsIn` names, so the floor under it always has its colour. A recipe whose `driesToStraw` is set never turns dry ground to sand, and one with `keepsPaths` shows the earth of a path only where it is trodden so bare that no blade is left on it. A recipe names its own paint, and may lay another `GroundTone` under each of its biomes. SUNNY_MEADOW is the paint of the first planet. */
+import type { LandGrowth } from '../techniques/land-growth.wgsl.ts';
 import type { Reading } from './planet-recipe.ts';
 
 export type Paint = readonly [number, number, number];
@@ -44,6 +45,7 @@ export interface MeadowPaint {
   readonly straw: Paint;
   readonly blades: BladePaint;
   readonly shades?: MeadowShades;
+  readonly grows?: LandGrowth;
 }
 
 export const SUNNY_MEADOW = {

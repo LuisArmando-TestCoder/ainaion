@@ -8,8 +8,8 @@ import { countryAt, HABITATS } from './habitats.ts';
 export const WOOD_GROUNDS = {
   fades: 34,
   forest: { shade: [0.05, 0.088, 0.02], sunny: [0.115, 0.15, 0.032] },
-  valley: { shade: [0.082, 0.1, 0.022], sunny: [0.185, 0.175, 0.038] },
-  crown: { shade: [0.05, 0.036, 0.011], sunny: [0.135, 0.072, 0.02] },
+  valley: { shade: [0.074, 0.096, 0.026], sunny: [0.128, 0.142, 0.038] },
+  crown: { shade: [0.05, 0.05, 0.016], sunny: [0.11, 0.08, 0.024] },
 } as const;
 
 const f = (value: number): string => value.toFixed(6);

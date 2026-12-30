@@ -50,7 +50,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+import { landGrowthWgsl, MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
@@ -356,8 +356,9 @@ export const ROOTS_COMMON_WGSL = rootsCommonWgsl(BY_THE_SALT_WGSL);
 const meadowShadeWgsl = ({ recipe: { meadow }, seed }: PlanetPlan): string => standaloneWgsl('meadowShade', ['meadowShade'], `
 ${GRADIENT_NOISE_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
-
+${landGrowthWgsl(undefined)}
 fn meadowShade(p: vec3f) -> vec3f {
+  let grown = growthOn(p, vec3f(0.0));
   return vec3f(1.0)${meadow.shades ? shadedWgsl(meadow.shades) : ''};
 }
 `);

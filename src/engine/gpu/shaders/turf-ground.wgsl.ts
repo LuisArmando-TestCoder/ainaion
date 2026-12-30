@@ -1,8 +1,8 @@
 /** @central The ground under and beyond the blades, painted as the turf they grow from. TURF_WORN_WGSL is what turf wears on any planet: the shade of its tresses, the matted old grass between the blades, and from afar the tufts and gusts of the far sward; `turfShade` is how dark it lies, darkest close by where blades stand over it. The land is painted with these pieces directly. `turfGroundWgsl` hands the whole paint to any other shader as `turfGround`, so rock, stone or a floor that bears grass has the very colour of the meadow round it and no gap between blades shows. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { growthLightWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
-import { ballWgsl, GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { ballWgsl, GRADIENT_NOISE_DERIVATIVE_WGSL, GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { BIOME_WGSL, meadowColorWgsl } from './biome.wgsl.ts';
 import { FAR_SWARD, farSwardWgsl } from './far-sward.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
@@ -51,12 +51,16 @@ ${THROUGH_LIGHT_WGSL}
 ${SILK_WGSL}
 ${farSwardWgsl(meadow.blades)}
 ${declaredWgsl(grounds.map(({ where }) => where), seed)}
+${GRADIENT_NOISE_DERIVATIVE_WGSL}
 ${BIOME_WGSL}
 ${meadowColorWgsl({ meadow, grounds })}
 ${TURF_WORN_WGSL}
+${growthLightWgsl(meadow.grows)}
 fn turfGround(p: vec3f, viewDistance: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(p);
   let sward = swardShown(viewDistance);
-  return meadowColor(p, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)) * turfWorn(p, up, COMBED, metresPerPixel, sward).tint * turfShade(sward);
+  let clumps = growthOn(p, growthShown(metresPerPixel));
+  let lit = mix(1.0, growthLight(clumps, up, frame.sun.xyz), sward);
+  return meadowGrown(p, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), clumps) * lit * turfWorn(p, up, COMBED, metresPerPixel, sward).tint * turfShade(sward);
 }
 `);

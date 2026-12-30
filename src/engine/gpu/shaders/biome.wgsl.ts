@@ -1,13 +1,14 @@
 import { type GroundTone, type MeadowShades, type Paint } from '../../world/meadow-paint.ts';
+import { landGrowthWgsl } from '../../techniques/index.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
 const f = (value: number): string => value.toFixed(6);
 
-const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(lush, mix(${vec3(shade)}, ${vec3(sunny)}, patches), ${where.called}(normalize(p)));
+const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(lush, mix(${vec3(shade)}, ${vec3(sunny)}, patches), woven(${where.called}(normalize(p)), grown));
 `;
 
-export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
+export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, woven(smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)), grown))`;
 
 export const biomeReadings = ({ cover, grounds = [], clearings, tallGroves }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...(cover.mossed ?? []), ...(cover.shore ? [cover.shore] : []), ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : []), ...(tallGroves ? [tallGroves] : [])];
 
@@ -31,8 +32,13 @@ const MEADOW = ${vec3(meadow.shade)};
 const MEADOW_SUN = ${vec3(meadow.sunny)};
 const STRAW = ${vec3(meadow.straw)};
 
+${landGrowthWgsl(meadow.grows)}
 fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
-  let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
+  return meadowGrown(p, biome, growthOn(p, vec3f(1.0)));
+}
+
+fn meadowGrown(p: vec3f, biome: Biome, grown: Growth) -> vec3f {
+  let patches = woven(smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u)), grown);
   ${grounds.length > 0 ? 'var' : 'let'} lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
 ${grounds.filter(({ isBare }) => !isBare).map(laidWgsl).join('')}  ${barren.length > 0 ? 'lush =' : 'return'} mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
 ${barren.length > 0 ? `${barren.map(laidWgsl).join('')}  return lush;\n` : ''}}

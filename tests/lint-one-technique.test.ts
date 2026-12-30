@@ -10,12 +10,12 @@ const complaints = (code: string, filename: string): readonly string[] => new Li
 const written = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('the techniques of the planets each have a home that holds them', () => {
-  assert.equal(Object.keys(TECHNIQUES).length, 37);
+  assert.equal(Object.keys(TECHNIQUES).length, 38);
   for (const [name, { homes, marks }] of Object.entries(TECHNIQUES)) for (const home of homes) assert.ok(marks.some((mark) => mark.test(written(home))), `${home} no longer holds ${name}`);
 });
 
 test('a planet that writes a technique of its own is rejected, and is told where to find it', () => {
-  const copies = ['fn airAcross(eye: vec3f) {}', 'var air = marchAtmosphere(p, toward, reach, sun, 0.5);', 'fn waveSlope(p: vec3f) {}', 'fn mossOver(p: vec3f) {}', 'let through = pow(max(dot(-view, sun), 0.0), 4.0);', 'fn terrainShadow(p: vec3f) {}', 'fn mirrorPlace(p: vec3f) {}', 'fn softlyRanged(h: f32) {}', 'fn ripplesAt(place: vec2f) {}', 'fn sporeSize(light: vec3f) {}', 'let faced = middle + (across * corner.x + cross(toEye, across) * corner.y) * wide;'];
+  const copies = ['fn growthOn(p: vec3f) {}', 'fn airAcross(eye: vec3f) {}', 'var air = marchAtmosphere(p, toward, reach, sun, 0.5);', 'fn waveSlope(p: vec3f) {}', 'fn mossOver(p: vec3f) {}', 'let through = pow(max(dot(-view, sun), 0.0), 4.0);', 'fn terrainShadow(p: vec3f) {}', 'fn mirrorPlace(p: vec3f) {}', 'fn softlyRanged(h: f32) {}', 'fn ripplesAt(place: vec2f) {}', 'fn sporeSize(light: vec3f) {}', 'let faced = middle + (across * corner.x + cross(toEye, across) * corner.y) * wide;'];
   for (const copy of copies) {
     const found = complaints(`export const OWN = \`${copy}\`;`, 'src/engine/world/planets/third.ts');
     assert.equal(found.length, 1, copy);

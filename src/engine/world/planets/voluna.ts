@@ -14,7 +14,7 @@ import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type Mechanics, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { directionIn, riversIn, type RiverLand, withLakes } from '../rivers/index.ts';
-import { erodedRanges, softRanges } from '../../techniques/index.ts';
+import { erodedRanges, type LandGrowth, softRanges } from '../../techniques/index.ts';
 import { STORYBOOK_BIOMES } from '../woodland/storybook.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder, underCrown } from '../woodland/grounds.ts';
@@ -158,8 +158,8 @@ export const VOLUNA_GRASSLANDS = {
   swells: [{ tall: 15, metres: 240, salt: 645 }, { tall: 4, metres: 84, salt: 642 }],
   everywhere: { shade: [0.058, 0.108, 0.034], sunny: [0.104, 0.156, 0.046] },
   patches: {
-    deep: { metres: 170, from: [0.02, 0.1], salt: 643, shade: [0.034, 0.078, 0.04], sunny: [0.062, 0.108, 0.048] },
-    golden: { metres: 210, from: [0.12, 0.2], salt: 644, shade: [0.095, 0.112, 0.034], sunny: [0.155, 0.16, 0.048] },
+    deep: { metres: 170, from: [-0.1, 0.24], salt: 643, shade: [0.034, 0.078, 0.04], sunny: [0.062, 0.108, 0.048] },
+    golden: { metres: 210, from: [0.02, 0.36], salt: 644, shade: [0.085, 0.1, 0.032], sunny: [0.125, 0.13, 0.042] },
   },
 } as const satisfies GrasslandPlan & Readonly<Record<'startsFrom' | 'offRivers', readonly [number, number]>>;
 
@@ -387,9 +387,19 @@ export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
 
 export const PLATEAU_LAWN = { ground: [0.078, 0.101, 0.028], tips: [0.17, 0.235, 0.062] } as const;
 
+export const VOLUNA_GROWTH = {
+  bands: [
+    { name: 'copse', like: 'the round crowns of a wood seen from the air, each with a dark gap beside it', metres: 11, stands: 2.4, weighs: 0.5 },
+    { name: 'thicket', like: 'the bushes that gather along the folds of a green coast', metres: 4.3, stands: 1.2, weighs: 0.36 },
+    { name: 'tussock', like: 'the rough nap of grass on a sunlit crest', metres: 1.7, stands: 0.4, weighs: 0.24 },
+  ],
+  gaps: 0.4,
+  scrub: { like: 'steep flanks that wear darker scrub than the bright crest over them', steepness: [0.012, 0.1], tint: [0.6, 0.68, 0.62] },
+} as const satisfies LandGrowth;
+
 export const VOLUNA_MEADOW = {
   shade: PLATEAU_LAWN.ground,
-  sunny: [0.11, 0.155, 0.042],
+  sunny: [0.11, 0.146, 0.042],
   straw: PLATEAU_LAWN.tips,
   blades: {
     root: [0.6, 0.66, 0.6],
@@ -398,7 +408,8 @@ export const VOLUNA_MEADOW = {
     sunnyClump: [1.2, 1.08, 0.95],
     glow: [0.78, 1, 0.24],
   },
-  shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1] },
+  shades: { metres: 46, finer: 11, deep: [0.74, 0.8, 0.76], light: [1.14, 1.12, 1] },
+  grows: VOLUNA_GROWTH,
 } as const satisfies MeadowPaint;
 
 export const VOLUNA_KEEPS_PATHS = [0.05, 0.35] as const;
