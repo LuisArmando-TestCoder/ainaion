@@ -1,4 +1,4 @@
-/** @central The giants' skin: white feathers and hide from two sheets of pictures, and, where the pictures are too coarse for a body this tall, the bands of two materials (techniques/material-grammar.wgsl.ts): feather on whatever its bones make a feather, hide on the rest, each finer the closer the lens comes. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. Where its coat is thick, down stands off the hide in shells close to the eyes, each a slice through the same strands. The farthest levels carry no pictures and are coloured from one shade per vertex. */
+/** @central The giants' skin: white feathers and hide from two sheets of pictures, and, where the pictures are too coarse for a body this tall, the bands of two materials (techniques/material-grammar.wgsl.ts): feather on whatever its bones make a feather, hide on the rest, each finer the closer the lens comes. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. Where its coat is thick, down stands off the hide in shells close to the eyes, each a slice through the same strands. Under the lens every strand splits into hairs and every hair into fibres, each once a pixel is narrower than it (`splits`), and a pixel then looks on from its shell along its own line of sight down to the next one (`looks`), so the hairs stand whole between the shells and no shell has to be added. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import { GIANT_COAT_WGSL } from '../../world/giant-coat.ts';
 import { FEATHER_GRAMMAR, HIDE_GRAMMAR, MATERIAL_WGSL, surfaceGrownWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -40,7 +40,15 @@ export const GIANT_DOWN = {
   tipShine: 1.1,
   fadesFrom: 28,
   fadesTo: 55,
+  looks: 4,
+  flattestSight: 0.2,
+  splits: [
+    { name: 'hair', metres: 0.012, shortest: 0.6, narrows: 2, rounds: 0.5, seed: 179 },
+    { name: 'fibre', metres: 0.0035, shortest: 0.6, narrows: 2, rounds: 0.4, seed: 180 },
+  ],
 } as const;
+
+const meanOfSplit = ({ shortest, narrows }: Pick<(typeof GIANT_DOWN.splits)[number], 'shortest' | 'narrows'>): number => ((1 + shortest) / 2) * (1 - narrows / 4);
 
 const f = (value: number): string => value.toFixed(4);
 const tint = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
@@ -123,6 +131,10 @@ struct DownOut {
   @location(3) rest: vec3f,
   @location(4) @interpolate(flat) layer: vec2u,
   @location(5) ofHide: f32,
+  @location(6) fromLens: vec3f,
+  @location(7) toLensAtRest: vec3f,
+  @location(8) stoodAtRest: vec3f,
+  @location(9) leansAtRest: vec3f,
 }
 
 fn downShown(world: vec3f) -> f32 {
@@ -132,7 +144,7 @@ fn downShown(world: vec3f) -> f32 {
 @vertex
 fn giantDownVertex(in: SkinIn, @builtin(instance_index) instance: u32) -> DownOut {
   let which = instance / ${GIANT_DOWN.shells}u;
-  let shell = instance % ${GIANT_DOWN.shells}u;
+  let shell = ${GIANT_DOWN.shells - 1}u - instance % ${GIANT_DOWN.shells}u;
   let bone = boneBlend(in.joints, in.weights, u32(draws[which].giant) * ${GIANT_BONES}u);
   let rest = in.position.xyz * draws[which].height;
   let skin = turnedBy(bone.real, rest) + translationOf(bone);
@@ -143,7 +155,56 @@ fn giantDownVertex(in: SkinIn, @builtin(instance_index) instance: u32) -> DownOu
   let shown = downShown(skin);
   let world = skin + turnedBy(bone.real, grows) * ${f(GIANT_DOWN.metres)} * shown;
   let placed = frame.viewProjection * vec4f(world, 1.0);
-  return DownOut(select(vec4f(0.0, 0.0, -1.0, 1.0), placed, shown > 0.0), world, turnedBy(bone.real, in.normalShade.xyz), in.uv, rest, vec2u(which, shell), 1.0 - threadedShare(in.joints, in.weights));
+  let fromLens = world - frame.camera.xyz;
+  return DownOut(
+    select(vec4f(0.0, 0.0, -1.0, 1.0), placed, shown > 0.0),
+    world,
+    turnedBy(bone.real, in.normalShade.xyz),
+    in.uv,
+    rest,
+    vec2u(which, shell),
+    1.0 - threadedShare(in.joints, in.weights),
+    fromLens,
+    turnedBy(vec4f(-bone.real.xyz, bone.real.w), -fromLens),
+    in.normalShade.xyz,
+    in.normalShade.xyz + 2.0 * height * lies,
+  );
+}
+
+struct Tuft {
+  tall: f32,
+  climbs: vec3f,
+}
+
+fn splitInto(tuft: Tuft, rest: vec3f, metres: f32, shortest: f32, narrows: f32, rounds: f32, mean: f32, seed: u32, shown: f32) -> Tuft {
+  if (shown <= 0.0) {
+    return tuft;
+  }
+  let across = rest / metres;
+  let cell = floor(across);
+  let off = across - cell - 0.5;
+  let grows = mix(shortest, 1.0, f32(hash3(vec3i(cell), seed) & 1023u) / 1023.0);
+  return Tuft(tuft.tall * (1.0 + shown * (grows * (1.0 - narrows * dot(off, off)) - mean)), tuft.climbs - 2.0 * rounds * shown * off);
+}
+
+fn strandAt(rest: vec3f) -> f32 {
+  let across = rest / ${f(GIANT_DOWN.strandMetres)};
+  let cell = floor(across);
+  let off = across - cell - 0.5;
+  return mix(${f(GIANT_DOWN.shortest)}, 1.0, f32(hash3(vec3i(cell), 178u) & 1023u) / 1023.0) * (1.0 - 1.1 * dot(off, off));
+}
+
+fn tuftAt(rest: vec3f, pixel: f32) -> Tuft {
+  var tuft = Tuft(strandAt(rest), vec3f(0.0));
+  ${GIANT_DOWN.splits.map((split) => `tuft = splitInto(tuft, rest, ${[split.metres, split.shortest, split.narrows, split.rounds, meanOfSplit(split)].map(f).join(', ')}, ${split.seed}u, stillSeen(${f(split.metres)}, pixel));`).join('\n  ')}
+  return tuft;
+}
+
+fn slidesPerFall(toLens: vec3f, stood: vec3f, leans: vec3f) -> vec3f {
+  let sight = normalize(toLens);
+  let facing = dot(sight, stood);
+  let held = select(-1.0, 1.0, facing >= 0.0) * max(abs(facing), ${f(GIANT_DOWN.flattestSight)});
+  return leans - sight * dot(leans, stood) / held;
 }
 
 fn bumped(across: vec3f, down: vec3f, n: vec3f, uv: vec2f, bump: vec3f) -> vec3f {
@@ -206,22 +267,39 @@ fn giantFragment(in: SkinOut) -> @location(0) vec4f {
 @fragment
 fn giantDownFragment(in: DownOut) -> @location(0) vec4f {
   let draw = draws[in.layer.x];
-  let height = (f32(in.layer.y) + 1.0) / ${f(GIANT_DOWN.shells)};
   let picture = textureSample(colour, skinSampler, in.uv).rgb;
-  let across = in.rest / ${f(GIANT_DOWN.strandMetres)};
-  let cell = floor(across);
-  let off = fract(across) - 0.5;
-  let seed = hash3(vec3i(cell), 178u);
-  let tall = mix(${f(GIANT_DOWN.shortest)}, 1.0, f32(seed & 1023u) / 1023.0) * coatAt(in.rest / draw.height) * in.ofHide * downShown(in.world);
+  let restAcross = dpdx(in.rest);
+  let restDown = dpdy(in.rest);
+  let across = dpdx(in.fromLens);
+  let down = dpdy(in.fromLens);
   let owner = ownedPixel(in.clip.xy);
-  if (height > tall * (1.0 - 1.1 * dot(off, off)) || owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
+  let grows = coatAt(in.rest / draw.height) * in.ofHide * downShown(in.world);
+  var height = (f32(in.layer.y) + 1.0) / ${f(GIANT_DOWN.shells)};
+  if (grows <= 0.0 || owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  let pixel = pixelOf(restAcross, restDown);
+  let split = stillSeen(${f(GIANT_DOWN.splits[0].metres)}, pixel);
+  let falls = select(-1.0, 1.0, dot(in.toLensAtRest, in.stoodAtRest) >= 0.0) * split / ${f(GIANT_DOWN.shells * GIANT_DOWN.looks)};
+  let slides = slidesPerFall(in.toLensAtRest, in.stoodAtRest, in.leansAtRest) * falls * ${f(GIANT_DOWN.metres)};
+  var rest = in.rest;
+  var tuft = tuftAt(rest, pixel);
+  let looks = select(1, ${GIANT_DOWN.looks}, split > 0.0);
+  for (var look = 1; look < looks && height > tuft.tall * grows; look++) {
+    rest += slides;
+    height -= falls;
+    tuft = tuftAt(rest, pixel);
+  }
+  if (height > tuft.tall * grows) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   largeShadowStartsAt = ${f(GIANT_LOOK.ownShadowFrom)} * draw.height;
   smallShadowStartsAt = 0.0;
-  let down = (picture * ${f(GIANT_LOOK.lift)} + ${f(GIANT_LOOK.darkest)}) * mix(${f(GIANT_DOWN.rootShade)}, ${f(GIANT_DOWN.tipShine)}, height);
-  return vec4f(litWhereItStands(in.world, normalize(in.normal), down, owner), 1.0);
+  let n = tippedBy(vec2f(dot(tuft.climbs, restAcross), dot(tuft.climbs, restDown)), normalize(in.normal), across, down);
+  let coloured = (picture * ${f(GIANT_LOOK.lift)} + ${f(GIANT_LOOK.darkest)}) * mix(${f(GIANT_DOWN.rootShade)}, ${f(GIANT_DOWN.tipShine)}, height);
+  return vec4f(litWhereItStands(in.world, n, coloured, owner), 1.0);
 }
 `;
 }

@@ -56,6 +56,7 @@ export const FEATHER_GRAMMAR = {
     { name: 'lock', like: 'barbs that cling together and part in slits', made: 'strands', metres: 0.17, stands: 0.013, shades: 0.05, crisp: 1, branches: 0.62, curls: 0.25 },
     { name: 'barb', like: 'the bright shafts of a white down feather', made: 'strands', metres: 0.034, stands: 0.007, shades: 0.09, crisp: 2, branches: 0, curls: 0 },
     { name: 'barbule', like: 'the bent combs along a barb', made: 'strands', metres: 0.005, stands: 0.001, shades: 0.1, crisp: 3, branches: 0.85, curls: 0.35 },
+    { name: 'grain', like: 'the finest grain along those combs', made: 'creases', metres: 0.0011, stands: 0.00012, shades: 0.08 },
   ],
 } as const satisfies MaterialGrammar;
 
