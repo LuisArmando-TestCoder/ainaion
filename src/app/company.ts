@@ -7,7 +7,7 @@ import { OPEN_SPACE } from '../engine/world/index.ts';
 import { shadowCasters } from './shadow-casters.ts';
 
 export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: 0.9, coated: 1, meetsAt: 1.4 } as const;
-export const LIVE_RELAY = '';
+export const LIVE_RELAY = 'wss://ainaion-server.onrender.com';
 
 const AT_HOME = ['localhost', '127.0.0.1'];
 
