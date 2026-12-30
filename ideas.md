@@ -81,3 +81,7 @@ Then we could start making this notion of DNA that doesn't drive the shape of th
 We could take this one, and, like the other ideas regarding textures and geometry, we could apply them for rig animations on all beings of the universe and upcoming ones. And what I think about, let's say, jellyfishes: their rig could be really simple, as it is. It doesn't need one for all these strands, so everything else, everything hanging, can be calculated.
 
 Calculations do not need to be that precise a floating number, because we could use the same technique that we are using for textures and geometry regarding the distance from the camera. That basically states the precision of movements: the farther we are, the less precise a rig can be and an animation can be, so we can spare on that.
+
+## Trees to caress and deer made of light
+- caressing trees
+- deers made of light at night and dusk, fade into particles at dawn, and noon, can start to be seen only through godrays
