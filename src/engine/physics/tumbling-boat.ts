@@ -14,7 +14,7 @@ import { acrossSign, BOAT_SIDES, HULL, type Placed, placedPoint } from './rowboa
 import { gravityOf } from './walker.ts';
 
 export const TUMBLING = {
-  hull: { plank: 0.03, chine: 0.8, stations: [ROWBOAT.stern, 0.6, 2.05], half: [0.55, 0.29, 1.95], middle: [0, 0.13, 0.15], drag: { through: 0.06, turning: 0.35, touching: 0.8 }, quietest: 0.7, loudest: 9 },
+  hull: { plank: 0.03, chine: 0.8, stations: [ROWBOAT.stern, 0.6, 2.05], half: [0.55, 0.29, 1.95], middle: [0, 0.13, 0.15], drag: { through: 0.09, turning: 0.35, touching: 0.8 }, quietest: 0.7, loudest: 9 },
   oar: { mass: 4.2, half: [0.05, 0.025, 1.315], middle: [0, 0, 0.635], drag: { through: 0.2, turning: 0.6, touching: 1 }, quietest: 0.5, loudest: 6 },
   lock: { swings: 1.25, bears: 9000 },
   soundsAgainAfter: 0.14,
