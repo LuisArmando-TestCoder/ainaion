@@ -3,7 +3,7 @@ import { BODY_NAMES, type BodyName } from '../../engine/body/index.ts';
 import { type Company, type Form, FORMS, type Story } from '../../engine/life/index.ts';
 import type { Pose, Vec3 } from '../../engine/math/index.ts';
 import type { BoatsRecord, Craft, FallenBoard, Knot, LensRecord, Waking } from '../../engine/physics/index.ts';
-import type { DugBrick, Landing } from '../../engine/world/index.ts';
+import { type DugBrick, type Landing, PLANET_NAMES } from '../../engine/world/index.ts';
 import type { CockpitRecord } from '../cockpit.ts';
 import type { Switch } from '../menu-panel.ts';
 import { FOUND_WAYS, type Visit } from '../ways.ts';
@@ -79,7 +79,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   boats: shapeOf<BoatsRecord>({ moved: listOf(shapeOf<BoatsRecord['moved'][number]>({ index: isPlace, up: isDirection, bow: isDirection, radius: orAbsent(isNumber), isAloft: orAbsent(isBoolean) })), aboard: orNull(isPlace) }),
   boards: listOf(shapeOf<FallenBoard>({ index: isPlace, at: isDirection, turn: isQuaternion })),
   dug: listOf(shapeOf<DugBrick>({ at: isVec3, cells: isText })),
-  ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany }),
+  ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany, planet: orAbsent(oneOf(...PLANET_NAMES)) }),
   body: oneOf(...BODY_NAMES),
   wendigo: oneOf(...FORMS),
   switches: shapeOf<Readonly<Partial<Record<Switch, boolean>>>>({ sprint: isSwitched, wind: isSwitched, rays: isSwitched, eyes: isSwitched, sound: isSwitched, speed: isSwitched, company: isSwitched }),

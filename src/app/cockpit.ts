@@ -73,7 +73,7 @@ function blendedView(from: CameraPose, to: CameraPose, share: number): CameraPos
   return { eye: mix(from.eye, to.eye, s), target: mix(from.target, to.target, s), up: normalize(mix(from.up, to.up, s)), fieldOfView: between(from.fieldOfView, to.fieldOfView, s) };
 }
 
-export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => { readonly landing: Landing; readonly normal: Vec3 } | null): Cockpit {
+export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => { readonly landing: Landing; readonly normal: Vec3 } | null, crossed: (craft: Craft, seconds: number) => Craft | null = () => null): Cockpit {
   let craft: Craft | null = null;
   let before: Craft | null = null;
   let parked: Craft | null = null;
@@ -180,7 +180,7 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
         craft = beginLanding(craft, pose.at, spot.normal);
       } else if (asksToLand) sorry = COCKPIT.sorrySeconds;
       const wasFlying = craft.mode;
-      craft = stepCraft(craft, isGlancing ? { ...helm, pitch: 0, yaw: 0 } : helm, space, seconds);
+      craft = crossed(craft, seconds) ?? stepCraft(craft, isGlancing ? { ...helm, pitch: 0, yaw: 0 } : helm, space, seconds);
       hasFlown ||= craft.mode === 'flying';
       rush = craft.mode === 'flying' ? rushOn(rush, craft.velocity, craft.leap, seconds) : AT_REST;
       if (craft.mode === 'standing') parked = craft;

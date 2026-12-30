@@ -5,14 +5,16 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const holeSeenFrom = ({ hole }: PlanetSky): number => (BLACK_HOLE.distance * hole.horizonKilometres) / hole.awayKilometres;
 
-export const giantSkyWgsl = (sky: PlanetSky): string => `
+export const giantBandsWgsl = (sky: Pick<PlanetSky, 'ochre' | 'salmon' | 'cream' | 'umber'>): string => `
 fn bandAt(across: f32) -> vec3f {
   let wide = 0.5 + 0.5 * sin(across * 6.283);
   let thin = 0.5 + 0.5 * sin(across * 17.9 + 1.3);
   let warm = mix(${vec3(sky.ochre)}, ${vec3(sky.salmon)}, thin);
   return mix(mix(warm, ${vec3(sky.cream)}, smoothstep(0.32, 0.68, wide)), ${vec3(sky.umber)}, 0.55 * smoothstep(0.75, 0.98, 1.0 - wide) * thin);
 }
+`;
 
+export const giantSkyWgsl = (sky: PlanetSky): string => `${giantBandsWgsl(sky)}
 fn giantGlobe(way: vec3f, seconds: f32, sunWay: vec3f) -> vec4f {
   let middle = normalize(${vec3(sky.globe.toward)});
   let ahead = dot(way, middle);

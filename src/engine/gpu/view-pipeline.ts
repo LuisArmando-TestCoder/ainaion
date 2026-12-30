@@ -127,6 +127,7 @@ export interface ScenePasses {
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
   readonly greatShip: GreatShipPass;
+  readonly beyondGreatShip: Pick<GreatShipPass, 'draw'>;
   readonly interior: ShipInteriorPass;
   readonly plumes: PlumePass;
   readonly beyondPlumes: PlumePass;
@@ -214,7 +215,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -561,7 +562,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
     const airship = showsLand && runs('airship') ? beyondAirship : undefined;
     const drawSolids: HollowLayers['drawSolids'] = (pass, looking) => {
-      const housed = chalet?.draw(pass, looking) ?? 0;
+      const flown = (runs('great ship') ? beyondGreatShip.draw(pass, looking) : 0) + (runs('ship interior') && !mirrors ? interior.drawThroughHatch(pass) : 0);
+      const housed = flown + (chalet?.draw(pass, looking) ?? 0);
       if (!outlook) return housed;
       if (outlook !== WHOLE_SCREEN) confine(pass, outlook, scene.color);
       const stone = roots.drawSolids(pass, looking, seen, mirroredBy(looking));
@@ -611,7 +613,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, IN_THE_HOTELS);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), blackness, hotelGuests, airOverVoluna, portals, mistInOpening(roots)];
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), blackness, hotelGuests, airOverVoluna, portals, mistInOpening(roots), aboard];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

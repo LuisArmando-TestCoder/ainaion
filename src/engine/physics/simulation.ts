@@ -119,7 +119,7 @@ export interface Simulation {
   readonly wind: WindField;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
-  readonly ride: (at: Vec3, forward: Vec3, seconds: number) => void;
+  readonly ride: (at: Vec3, forward: Vec3, seconds: number, isElsewhere?: boolean) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
   readonly self: () => Self;
@@ -845,8 +845,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         sinceWaterSearch = 0;
       }
     },
-    ride: (at, forward, seconds) => {
-      caverns?.leave();
+    ride: (at, forward, seconds, isElsewhere = false) => {
+      if (isElsewhere) caverns?.attend(at);
+      else caverns?.leave();
       climbing.abandon();
       falling.abandon();
       sprawling.abandon();

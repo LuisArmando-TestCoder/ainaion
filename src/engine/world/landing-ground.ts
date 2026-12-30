@@ -19,6 +19,7 @@ export interface LandingWorld {
   readonly isOpenWay: (direction: Vec3) => boolean;
   readonly groundRadius: (direction: Vec3) => number;
   readonly seaRadius: number;
+  readonly ballRadius?: number;
 }
 
 export interface LandingWish {
@@ -71,10 +72,10 @@ export function reachableFrom({ isOpenWay, groundRadius, seaRadius }: LandingWor
   return found;
 }
 
-export function landingAt({ isFree, groundRadius, seaRadius }: LandingWorld, direction: Vec3, room: number, mayFloat: boolean): Landing | null {
+export function landingAt({ isFree, groundRadius, seaRadius, ballRadius }: LandingWorld, direction: Vec3, room: number, mayFloat: boolean): Landing | null {
   if (!isFree(direction, room)) return null;
   const middle = groundRadius(direction);
-  const around = LANDING.ringShares.flatMap((share) => ringAround(direction, room * share, LANDING.bearings)).map(groundRadius);
+  const around = LANDING.ringShares.flatMap((share) => ringAround(direction, room * share, LANDING.bearings, ballRadius)).map(groundRadius);
   const heights = [middle, ...around];
   const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
   if (highest < seaRadius) return mayFloat ? { direction, radius: seaRadius, isWater: true, room } : null;
@@ -111,10 +112,10 @@ export function landingsNear(world: LandingWorld, from: Vec3, wishes: readonly L
 
 export const landingPoint = ({ direction, radius }: Landing): Vec3 => scale(direction, radius);
 
-export function groundNormal(groundRadius: (direction: Vec3) => number, direction: Vec3, metres: number): Vec3 {
+export function groundNormal(groundRadius: (direction: Vec3) => number, direction: Vec3, metres: number, ballRadius: number = PLANET.radius): Vec3 {
   const [east, north] = [anyPerpendicular(direction), cross(direction, anyPerpendicular(direction))];
   const at = (axis: Vec3, side: number): Vec3 => {
-    const there = normalize(add(direction, scale(axis, (side * metres) / PLANET.radius)));
+    const there = normalize(add(direction, scale(axis, (side * metres) / ballRadius)));
     return scale(there, groundRadius(there));
   };
   const along = (axis: Vec3): Vec3 => add(at(axis, 1), scale(at(axis, -1), -1));

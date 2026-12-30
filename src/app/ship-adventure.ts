@@ -4,9 +4,9 @@ import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, type InteriorShown, packPieces, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
 import { COLLISION, type Puff, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
-import { add, anyPerpendicular, distanceBetween, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
-import { asRoom, type Company, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
-import { headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, nearestLanding, PLANET, ringAround } from '../engine/world/index.ts';
+import { add, anyPerpendicular, distanceBetween, dot, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
+import { asRoom, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { type Adrift, headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, type LandingWorld, nearestLanding, PLANET, type PlanetName, ringAround, type StarMap } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
 import type { ShipHeard } from './audio/ship-voice.ts';
@@ -15,6 +15,7 @@ import type { Controls } from './input.ts';
 import { createBoarding, SHIP_BOARDING } from './ship-boarding.ts';
 import { createShipCabin } from './ship-cabin.ts';
 import { type CompanyStage, createShipCompany } from './ship-company.ts';
+import { type CrossingNow, createShipCrossing, otherPlanets, wayBetween } from './ship-crossing.ts';
 import type { Marked } from './flight-marks.ts';
 import { createShipJourney, type JourneyRecord, standingPose, type JourneyWorld, type ShipEvent } from './ship-journey.ts';
 import type { SkyFlock } from './sky-flock.ts';
@@ -30,6 +31,7 @@ export const ADVENTURE = {
   inSpaceFrom: 260,
   aimMetres: 900,
   homeFrom: 2500,
+  courseMetres: 100000,
   spaceToldSeconds: 14,
   haulToldSeconds: 7,
   namesTold: 4,
@@ -47,6 +49,7 @@ export interface AdventureShown {
   readonly struck: HuntShown;
   readonly rush: Rush;
   readonly interior: InteriorShown | undefined;
+  readonly adrift: Adrift | undefined;
 }
 
 export type CabinHands = Pick<Controls, 'zoom' | 'glance' | 'turned' | 'looking'>;
@@ -74,9 +77,13 @@ export interface AdventureRecord {
   readonly journey: JourneyRecord;
   readonly ship: CockpitRecord | null;
   readonly company: CompanyStage;
+  readonly planet?: PlanetName | undefined;
 }
 
 export interface ShipAdventure {
+  readonly planet: () => PlanetName;
+  readonly crossing: () => CrossingNow | null;
+  readonly flash: () => number;
   readonly record: () => AdventureRecord | null;
   readonly resume: (record: AdventureRecord) => void;
   readonly isSeated: () => boolean;
@@ -88,7 +95,7 @@ export interface ShipAdventure {
   readonly step: (hands: PilotHands, seconds: number) => void;
   readonly look: (walking: CameraPose, hands: CabinHands, isInFirstPerson: boolean, seconds: number) => CameraPose;
   readonly shown: (blend: number, camera: CameraPose, aspect: number, air: readonly Puff[]) => AdventureShown;
-  readonly topAt: (direction: Vec3) => number;
+  readonly topAt: (direction: Vec3, planet: PlanetName) => number;
   readonly solids: Company;
   readonly heard: () => ShipHeard;
   readonly voyage: () => ShipVoyage;
@@ -110,7 +117,11 @@ export interface AdventureParts {
   readonly hold: Hold;
   readonly flock: SkyFlock;
   readonly world: JourneyWorld;
-  readonly space: FlightSpace;
+  readonly map: StarMap;
+  readonly spaces: Readonly<Record<PlanetName, FlightSpace>>;
+  readonly landings: Readonly<Record<Exclude<PlanetName, 'terra'>, LandingWorld>>;
+  readonly awaits: (planet: PlanetName) => boolean;
+  readonly worldSeconds: () => number;
   readonly standOnDeck: (place: Vec3, facing: Vec3) => void;
   readonly steppedOut: (toward: Vec3) => void;
   readonly sunAt: () => Vec3;
@@ -118,22 +129,39 @@ export interface AdventureParts {
   readonly meeting: (at: Vec3) => void;
 }
 
-export function createShipAdventure({ hold, flock, world, space, standOnDeck, steppedOut, sunAt, boarded, meeting }: AdventureParts): ShipAdventure {
+export function createShipAdventure({ hold, flock, world, map, spaces, landings, awaits, worldSeconds, standOnDeck, steppedOut, sunAt, boarded, meeting }: AdventureParts): ShipAdventure {
   const journey = createShipJourney(world);
+  let planet: PlanetName = 'terra';
+  let parkedOn: PlanetName = 'terra';
+  const crossing = createShipCrossing({ map, seconds: worldSeconds, awaits });
+  const landing = (): LandingWorld => (planet === 'terra' ? world.landing : landings[planet]);
+  const space: FlightSpace = {
+    surfaceRadius: (direction) => spaces[planet].surfaceRadius(direction),
+    get seaRadius() {
+      return spaces[planet].seaRadius;
+    },
+    get rooms() {
+      return isHunting ? hunt.near().filter(({ rock, at }) => distanceBetween(at, being) < STAR_HUNT.roomsWithin + rock.radius).map(asRoom) : spaces[planet].rooms;
+    },
+    pullAt: (at) => spaces[planet].pullAt?.(at) ?? [0, 0, 0],
+    goals: (at) => otherPlanets(planet).map((name) => wayBetween(map, planet, at, name).toward),
+  };
   const landingUnder = (from: Vec3): { readonly landing: Landing; readonly normal: Vec3 } | null => {
+    const land = landing();
     for (const metres of ADVENTURE.landingRings) {
-      for (const direction of metres === 0 ? [normalize(from)] : ringAround(normalize(from), metres, ADVENTURE.landingBearings)) {
-        const landing = landingAt(world.landing, direction, GREAT_SHIP.room, false);
-        if (landing) return { landing, normal: groundNormal(world.landing.groundRadius, direction, GREAT_SHIP.room / 2) };
+      for (const direction of metres === 0 ? [normalize(from)] : ringAround(normalize(from), metres, ADVENTURE.landingBearings, land.ballRadius)) {
+        const found = landingAt(land, direction, GREAT_SHIP.room, false);
+        if (found) return { landing: found, normal: groundNormal(land.groundRadius, direction, GREAT_SHIP.room / 2, land.ballRadius) };
       }
     }
     return null;
   };
   const hunt = createStarHunt();
-  const roomsInSpace = { ...space, get rooms() {
-    return isHunting ? hunt.near().filter(({ rock, at }) => distanceBetween(at, being) < STAR_HUNT.roomsWithin + rock.radius).map(asRoom) : space.rooms;
-  } };
-  const cockpit = createCockpit(roomsInSpace, landingUnder);
+  const cockpit = createCockpit(space, landingUnder, (craft, seconds) => {
+    const flown = crossing.step({ craft, planet }, seconds);
+    if (flown) planet = flown.planet;
+    return flown?.craft ?? null;
+  });
   const company = createShipCompany(world.landing, space);
   const groundUnder = (direction: Vec3): number => space.surfaceRadius(direction);
   const boarding = createBoarding(groundUnder);
@@ -187,7 +215,7 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
   const heightOf = (at: Vec3): number => length(at) - space.seaRadius;
   const hunting = (hands: PilotHands, seconds: number): void => {
     const craft = cockpit.craft();
-    isHunting = craft !== null && cockpit.mode() === 'flying' && heightOf(craft.at) > ADVENTURE.inSpaceFrom && !isLeaping(craft);
+    isHunting = planet === 'terra' && craft !== null && cockpit.mode() === 'flying' && heightOf(craft.at) > ADVENTURE.inSpaceFrom && !isLeaping(craft);
     if (!craft || !isHunting) {
       hunt.rest(now);
     } else {
@@ -277,15 +305,31 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     return !hasBeenInside && cockpit.seatedFor() > ADVENTURE.tellsWayIn ? 'Preme V pro entrar in le cabina.' : null;
   };
 
+  const courseFrom = (at: Vec3): Marked['course'] => {
+    const underway = crossing.now();
+    if (underway) return { at: add(at, scale(noseOf(cockpit.craft()!), ADVENTURE.courseMetres)), planet: underway.to, metres: underway.metresLeft, seconds: underway.secondsLeft };
+    const to = otherPlanets(planet)[0]!;
+    const { toward, metres } = wayBetween(map, planet, at, to);
+    return { at: add(at, scale(toward, ADVENTURE.courseMetres)), planet: to, metres, seconds: null };
+  };
+  const broughtHome = (craft: Craft, hands: PilotHands): Craft => {
+    if (planet === 'terra' || !hands.calls || !hands.mayCall || !hands.mayAct) return craft;
+    planet = 'terra';
+    return { ...craft, mode: 'flying', at: scale(normalize(hands.overLand), -length(hands.overLand)), descent: null };
+  };
+
   const wreckAt = (): Vec3 | null => (journey.story().chapter === 'calm' || journey.story().chapter === 'meeting' ? null : (company.stage() === 'ground' ? cockpit.craft()?.at : null) ?? journey.wreckAt());
   return {
     record: () => {
       const told = journey.record();
-      return told && { now, journey: told, ship: cockpit.record(), company: company.stage() };
+      return told && { now, journey: told, ship: cockpit.record(), company: company.stage(), planet };
     },
     resume: (record) => {
       now = record.now;
       journey.resume(record.journey);
+      crossing.abandon();
+      planet = record.planet ?? 'terra';
+      parkedOn = planet;
       if (record.ship) {
         cockpit.resume(record.ship);
         company.resume(record.company);
@@ -293,6 +337,9 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       modeBefore = cockpit.mode();
       flock.letGo(COLLISION.ships);
     },
+    planet: () => planet,
+    crossing: crossing.now,
+    flash: crossing.flash,
     isLed,
     intent: (walker, wanted) => {
       const ship = parkedShip();
@@ -309,7 +356,8 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
         aim: add(craft.at, scale(noseOf(craft), ADVENTURE.aimMetres)),
         rock: target && { at: target.at, radius: target.rock.radius, metres: distanceBetween(target.at, craft.at) },
         toward: next && { at: next.at, metres: distanceBetween(next.at, craft.at) },
-        home: metres > ADVENTURE.homeFrom ? { at: [0, 0, 0], metres } : null,
+        home: metres > ADVENTURE.homeFrom && !crossing.now() ? { at: [0, 0, 0], metres, planet } : null,
+        course: metres > ADVENTURE.inSpaceFrom ? courseFrom(craft.at) : null,
       };
     },
     isSeated: cockpit.isSeated,
@@ -333,13 +381,15 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       journey.step({ at: hands.being, forward: hands.forward, isUsing: hands.isUsing, scooped: hands.scooped, mayAct: hands.mayAct && !cockpit.isSeated() && !isLed(), wind: hands.wind }, now, seconds);
       if (journey.story().chapter === 'whole' && !cockpit.isOwned()) cockpit.own(journey.site());
       let hasLanded = false;
-      cockpit.flyEmpty((craft) => {
+      cockpit.flyEmpty((left) => {
+        const craft = broughtHome(left, hands);
         const calls = hands.calls && hands.mayAct && !isLed();
         const flown = company.step(craft, { calls, mayCall: hands.mayCall, being: hands.overLand, forward: hands.forward, hatch: boarding.hatch() }, seconds);
         hasLanded = craft.mode === 'landing' && flown.mode === 'standing';
         return flown;
       });
       wantsLeap = hands.helm.leaps;
+      if (cockpit.craft()?.mode === 'standing') parkedOn = planet;
       hunting(hands, seconds);
       const mode = cockpit.mode();
       events = [...journey.events(), ...huntEvents(), ...(modeBefore === 'landing' && mode === 'standing' ? [{ kind: 'mounts' as const, at: hands.being }] : []), ...(hasLanded ? [{ kind: 'mounts' as const, at: cockpit.craft()!.at }] : [])];
@@ -381,10 +431,10 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       const interior = craft ? cabin.shown(ship, camera, aspect, blend, boarding.hatch(), { craft, height: heightOf(craft.at), air: 1 - smoothstep(...ADVENTURE.airEnds, heightOf(craft.at)), sun: sunAt() }) : undefined;
       packPieces(journey.pieces(seen, ship, cockpit.power(), cockpit.isOwned() ? cockpit.legs() : 1, interior?.isInside ? SHIP_OPENED.inside : boarding.hatch() > 0 ? SHIP_OPENED.hatch + Math.min(1, boarding.hatch()) : SHIP_OPENED.shut), pieces);
       const puffCount = packPuffs([...air, ...journey.puffs(seen, ship), ...cockpit.puffs(blend, eye), ...hunt.puffs(seen, blend, STEP_SECONDS, ship.at)], eye, puffs);
-      return { pieces, puffs, puffCount, casting: journey.casting(seen, ship, eye), isAboard: cockpit.isSeated(), struck: hunt.shown(seen), rush: cockpit.rush(blend), interior };
+      return { pieces, puffs, puffCount, casting: journey.casting(seen, ship, eye), isAboard: cockpit.isSeated(), struck: hunt.shown(seen), rush: cockpit.rush(blend), interior, adrift: crossing.adrift(eye) };
     },
     solids: ledCompany(({ at }) => journey.solids(now, at, shipPose(1))),
-    topAt: (direction) => Math.max(journey.topAt(direction), boarding.topAt(direction, isLed() ? parkedShip() : null)),
+    topAt: (direction, on) => Math.max(on === 'terra' ? journey.topAt(direction) : -Infinity, on === planet ? boarding.topAt(direction, isLed() ? parkedShip() : null) : -Infinity),
     heard: () => {
       const craft = cockpit.craft();
       return {
@@ -404,6 +454,9 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       const told = toldBy(journey.story(), { atHand: atHand(), seat: cockpit.mode(), now, seatedFor: cockpit.seatedFor(), hasFlown: cockpit.hasFlown() || (!cockpit.isSeated() && company.wasSent()), foundNoGround: cockpit.foundNoGround() || company.foundNoGround(), company: company.stage(), companyFor: company.stageFor(), isShipNear: company.isNear(cockpit.craft(), being), isOnSand: world.isOnSand });
       const craft = cockpit.craft();
       if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Ascende foras del aere ante le hypersalto.', tally: '' };
+      const underway = crossing.now();
+      if (underway) return { line: underway.to === 'terra' ? 'Le nave torna al planeta de Saturno.' : 'Le nave cruza le spatio verso Voluna.', tally: '' };
+      if (craft && cockpit.mode() === 'flying' && isLeaping(craft) && dot(noseOf(craft), normalize(craft.at)) > 0) return { line: `Puncta al marca ${planet === 'terra' ? 'de Voluna' : 'de Terra'} e tene H pro cruzar le spatio.`, tally: '' };
       if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Relaxa H pro exir. Trahe pro reguardar circum te, tene C pro reguardar a retro.' : 'Le hypersalto se prepara.', tally: '' };
       if (hauled && now - hauled.since < ADVENTURE.haulToldSeconds) return { line: hauled.line, tally: haul };
       if (hauled && hauls === 1 && now - hauled.since < 2 * ADVENTURE.haulToldSeconds) return { line: 'Preme L pro aperir le laboratorio e unir iste atomos.', tally: '' };
@@ -415,6 +468,8 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     },
     wreckAt,
     greatShipNear: (from) => {
+      crossing.abandon();
+      planet = 'terra';
       if (!cockpit.isOwned()) {
         const landing = nearestLanding(world.landing, from, GREAT_SHIP.room, ADVENTURE.greatShipFrom);
         if (!landing) return null;
@@ -439,6 +494,8 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     abandonSeat: () => {
       boarding.abandon();
       cockpit.abandon();
+      crossing.abandon();
+      planet = parkedOn;
     },
     launch: () => {
       company.rest();

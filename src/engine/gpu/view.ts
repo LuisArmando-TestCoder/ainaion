@@ -9,6 +9,7 @@ import type { StruckRocks } from './meteorite-pass.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Colour } from '../world/colour.ts';
 import type { Rush } from '../world/hyperdrive.ts';
+import type { Adrift } from '../world/space/adrift.ts';
 import type { Plot } from '../world/forest.ts';
 import type { MedusaPose } from '../world/medusa.ts';
 import type { LevelShown } from '../life/giant/levels.ts';
@@ -92,6 +93,7 @@ export interface FrameView {
   readonly sweep: number;
   readonly whiteness: number;
   readonly rush: Rush;
+  readonly adrift?: Adrift | undefined;
   readonly caves: CaveView | undefined;
   readonly roots: RootsView | undefined;
   readonly newts: Float32Array | undefined;

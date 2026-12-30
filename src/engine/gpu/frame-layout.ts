@@ -45,4 +45,7 @@ export const FRAME = defineStruct('Frame', [
   { name: 'whitePaper', type: 'vec4f' },
   { name: 'ball', type: 'vec4f' },
   { name: 'woodMist', type: 'vec4f' },
+  { name: 'adrift', type: 'vec4f' },
+  { name: 'jupiterBall', type: 'vec4f' },
+  { name: 'volunaBall', type: 'vec4f' },
 ]);

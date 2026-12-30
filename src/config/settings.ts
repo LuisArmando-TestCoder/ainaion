@@ -1109,6 +1109,7 @@ import {
   CROSSING,
   DAY_PHASES,
   DAY_TURNS,
+  DEEP_CROSSING,
   DIG,
   DROWNED_STREET,
   DUST,
@@ -1401,6 +1402,7 @@ import {
   WEAR,
 } from '../engine/gpu/shaders/ship-skin.wgsl.ts';
 import { PLUME_LOOK } from '../engine/gpu/shaders/plume.wgsl.ts';
+import { DEEP_LOOK } from '../engine/gpu/shaders/deep-space.wgsl.ts';
 import { HYPERDRIVE_LOOK } from '../engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { HYPERDRIVE } from '../engine/world/hyperdrive.ts';
 import {
@@ -1451,6 +1453,7 @@ import {
 } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { SHIP_COMPANY } from '../app/ship-company.ts';
+import { SHIP_CROSSING } from '../app/ship-crossing.ts';
 import { STICK } from '../app/input.ts';
 import { CLASSROOM } from '../app/classroom/classroom.ts';
 import { FIRST_LESSON } from '../app/classroom/first-lesson.ts';
@@ -1557,6 +1560,7 @@ export const SETTINGS = {
     CROSSING,
     DAY_PHASES,
     DAY_TURNS,
+    DEEP_CROSSING,
     DIG,
     DROWNED_STREET,
     DUST,
@@ -1868,6 +1872,7 @@ export const SETTINGS = {
     WING_VAPOUR,
   },
   hyperdrive: {
+    DEEP_LOOK,
     EYES,
     GLANCE,
     HYPERDRIVE,
@@ -1900,6 +1905,7 @@ export const SETTINGS = {
     PLUME_LOOK,
     SHIP_BOARDING,
     SHIP_COMPANY,
+    SHIP_CROSSING,
     SHIP_OPENED,
     SHIP_SKIN,
     SHIP_SOUNDS,

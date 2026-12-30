@@ -20,6 +20,8 @@ export * from './air.ts';
 export * from './masses.ts';
 export * from './space/frames.ts';
 export * from './space/star-map.ts';
+export * from './space/crossing.ts';
+export * from './space/adrift.ts';
 export * from './salt-flat.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';

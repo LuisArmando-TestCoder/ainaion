@@ -7,6 +7,7 @@ import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { SUN_DISC_WGSL } from '../../world/sun-disc.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { PlanetSky } from '../../world/planet-sky.ts';
+import { DEEP_SPACE_WGSL } from './deep-space.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -67,6 +68,7 @@ ${RUBBLE_WGSL}
 ${SATURN_SKY_WGSL}
 ${BLACK_HOLE_WGSL}
 ${STARS_WGSL}
+${DEEP_SPACE_WGSL}
 fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   let hit = raySphere(origin - frame.moon.xyz, direction, frame.moon.w);
   if (hit.x < 0.0 || hit.x > 1e8) {
@@ -81,13 +83,18 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
 
 ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, shownSun: f32) -> Heavens {
   let sunLight = SUN_COLOR * frame.sun.w;
-  let saturn = saturnHit(origin, direction);
+  let ball = ballsAhead(direction, sun, sunLight, pixel);
+  if (ball.a > 0.0) {
+    return Heavens(ball.rgb, vec3f(0.0));
+  }
+  let place = origin + frame.adrift.xyz;
+  let saturn = saturnHit(place, direction);
   var beyond = vec3f(0.0);
   var faint = vec3f(0.0);
   if (saturn.x > 0.0) {
-    beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
+    beyond = saturnSurface(place, direction, saturn, sun, sunLight, pixel);
   } else {
-    let hole = holeSky(direction, seconds);
+    let hole = holeFrom(place, direction, seconds);
     let disk = sunDisc(direction, sun, shownSun);
     let evening = eveningShare(origin, sun);
     let sunk = transmittanceToSpace(origin, sun);
@@ -95,7 +102,7 @@ ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, sec
     beyond = hole.light + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening);
     faint = stars(hole.direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
   }
-  let rings = ringsAt(origin, direction, sun, sunLight, seconds, pixel, saturn.x);
+  let rings = ringsAt(place, direction, sun, sunLight, seconds, pixel, saturn.x);
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
 }
 

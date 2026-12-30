@@ -93,6 +93,7 @@ export interface FlightSpace {
   readonly seaRadius: number;
   readonly rooms: readonly Capsule[];
   readonly pullAt?: (at: Vec3) => Vec3;
+  readonly goals?: (at: Vec3) => readonly Vec3[];
 }
 
 const NOSE: Vec3 = [0, 0, 1];
@@ -187,13 +188,18 @@ function leapSpeed(height: number, climbs: number): number {
   return between(pace, SPACEFLIGHT.speed.spaceBoost, out * tooFar(height));
 }
 
-function drawnHome(craft: Craft, helm: Helm, seconds: number): Craft {
-  const home = scale(normalize(craft.at), -1);
+export function turnedToward(craft: Craft, way: Vec3, share: number): Quaternion {
   const nose = noseOf(craft);
-  if (dot(nose, home) < Math.cos(SPACEFLIGHT.leap.homesWithin)) return craft;
+  return unitTurn(joined(turnBetween(nose, normalize(add(nose, scale(sub(way, nose), share)))), craft.turn));
+}
+
+function drawnToGoal(craft: Craft, helm: Helm, { goals }: FlightSpace, seconds: number): Craft {
+  const nose = noseOf(craft);
+  const ways = [scale(normalize(craft.at), -1), ...(goals?.(craft.at) ?? [])];
+  const goal = ways.reduce((best, way) => (dot(way, nose) > dot(best, nose) ? way : best));
+  if (dot(nose, goal) < Math.cos(SPACEFLIGHT.leap.homesWithin)) return craft;
   const free = 1 - clamped(Math.hypot(helm.pitch, helm.yaw));
-  const pulled = normalize(add(nose, scale(sub(home, nose), free * easing(SPACEFLIGHT.leap.homes, seconds))));
-  return { ...craft, turn: unitTurn(joined(turnBetween(nose, pulled), craft.turn)) };
+  return { ...craft, turn: turnedToward(craft, goal, free * easing(SPACEFLIGHT.leap.homes, seconds)) };
 }
 
 export function speedWanted({ throttle, boost }: Pick<Craft, 'throttle' | 'boost'>, height: number): number {
@@ -211,7 +217,7 @@ function fly(craft: Craft, helm: Helm, space: FlightSpace, seconds: number): Cra
   const leap = clamped(craft.leap + (helm.leaps && height > leaps.from ? seconds / leaps.chargeSeconds : -seconds / leaps.dropSeconds));
   const isAway = leap >= 1;
   const steered = turnedBy(craft, helm, near, seconds);
-  const turned = isAway ? drawnHome({ ...craft, ...steered }, helm, seconds) : steered;
+  const turned = isAway ? drawnToGoal({ ...craft, ...steered }, helm, space, seconds) : steered;
   const aimedPace = isAway ? leapSpeed(height, dot(noseOf(craft), normalize(craft.at))) : speedWanted({ throttle, boost }, height);
   const isSlowing = craft.pace > SPACEFLIGHT.speed.spaceBoost * 1.2 && aimedPace < craft.pace;
   const pace = craft.pace + (aimedPace - craft.pace) * easing(isSlowing ? leaps.slowsBy : isAway ? leaps.speedEases : SPACEFLIGHT.speedEases, seconds);

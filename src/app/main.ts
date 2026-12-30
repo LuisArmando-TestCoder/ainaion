@@ -134,6 +134,7 @@ const GIANT_LOOK_UP = 0.3;
 const CROWN_CLEARED = 0.7;
 const WRECK_SEED = 17;
 const EVENING_LOOK_UP = 0;
+const SHIP_OVER_VOLUNA = { crownMetres: 6, overCrowns: 34, standsInFilm: 0.2 } as const;
 const MEETING_LOOK = { aside: 0.3, up: 0.9 } as const;
 const WRECK_VIEW_METRES = 24;
 const WADING_METRES = 0.25;
@@ -330,7 +331,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
   const bridgeGround = [voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES);
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), bridgeGround, openWaterOf(voluna));
+  let wrecks: Pick<ReturnType<typeof createShipAdventure>, 'topAt'> = { topAt: () => -Infinity };
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -344,8 +346,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const groundMap = await built('ground map', createGroundMapPatiently([...paths, ...trails.map(({ path }) => path)], [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), { up: riftMiddle, radius: RIFT.bare }, ...clearingsOf(seed)], [...(temple ? templeGrounds(temple) : []), ...walkways.lowPlaces((direction) => surfaceRadius(planet, direction))]));
   const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => woods.thickness(direction) < WOODS.leastShare && openGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks, walkways.isEnteredBy), walkways.isEnteredBy)));
   const stairsAt = stairsViews(timberwork.feet, landRadius(planet, rocks), SEA_RADIUS);
+  const isOnVoluna = ({ being: { at }, ship }: Life): boolean => (ship?.ship?.isSeated ? ship.planet === 'voluna' : rootsRoom.reaches(at));
   const opensAtStairs = document.body.dataset.opens === 'stairs' && opensBySun ? stairsAt(0) : undefined;
-  const start = opensAtStairs?.at ?? (life ? normalize(rootsRoom.reaches(life.being.at) ? rootsRoom.riftFoot : beneath.landOf(life.being.at)) : startFrom(params, home));
+  const start = opensAtStairs?.at ?? (life ? normalize(isOnVoluna(life) ? rootsRoom.riftFoot : beneath.landOf(life.being.at)) : startFrom(params, home));
   if (!opensBySun) await built('trees at the start', forest.plantAround(start, FOREST.onArrivalMetres));
   const wendigoAsset = await built('wendigo', atOnce(() => parseWendigo(wendigoBytes)));
   const giantAsset = await built('giant', atOnce(() => parseGiant(giantBytes)));
@@ -416,7 +419,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       if (!isFrozen) growWoodsAhead().catch(failed);
     },
   }, failed);
-  if (life && rootsRoom.reaches(life.being.at)) rootGrowth.begin(life.being.at);
+  if (life && isOnVoluna(life)) rootGrowth.begin(life.being.at);
   const growRootsRound = (position: Vec3): void => {
     if (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens) rootGrowth.begin(position);
     rootGrowth.follow(position);
@@ -425,7 +428,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const landingDents = createLandingDents((direction) => surfaceRadius(planet, direction));
   const clearOfSnow = clearOfSnowWild(seed);
   let trunkTop: (direction: Vec3) => number = () => -Infinity;
-  let wrecks: { readonly topAt: (direction: Vec3) => number } = { topAt: () => -Infinity };
   const trunkAt = (direction: Vec3): { readonly up: Vec3; readonly collar: number } | undefined => {
     const tree = forest.treeAt(direction);
     return tree && { up: tree.up, collar: KINDS[tree.kind].collar * tree.size };
@@ -440,7 +442,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const hollows = [caveShelter(caveRoom, caveShape), rootsShelter(rootsRoom), greatCaveShelter(rootsRoom)];
   const shelter = createShelter(() => [...halls, ...hollows, ...sanctuaries.standing().map(sanctuaryPlace)], skyline);
   const isClearOfPlants: typeof openGround = (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres);
-  const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction), temple ? templeTopAt(temple, direction) : -Infinity, woods.topAt(direction), trunkTop(direction)) })), shelter };
+  const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, woods.topAt(direction), trunkTop(direction)) })), shelter };
   const berths = [...moorings.map((mooring) => strandedOn(planet, mooring)), ...riverBerths, lakeBoat(rootsRoom), ...boatsByPlaces(rootsRoom)];
   const timbers = createTimbers(withGalleries(timberwork, temple));
   const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(timbers.withDecksUnder(land, () => position), () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
@@ -462,6 +464,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const isLaboratoryFirst = document.body.dataset.opens === 'laboratory';
   const cabinet = isLaboratoryFirst ? createCabinet('ainaion-laboratory', atomsIn('stone', FIRST_ROCK_RADIUS)) : createCabinet('ainaion-hold');
   const laboratory = createShipLaboratory(document.body, cabinet, { canMine: isLaboratoryFirst, world: gpu.device }, () => !menu.isOpen() && isWorldShown(), signal);
+  const volunaCrown = (up: Vec3): number => {
+    const tree = volunaWoods.trunkWithin(up, SHIP_OVER_VOLUNA.crownMetres);
+    return tree ? SHIP_OVER_VOLUNA.overCrowns : 0;
+  };
+  const isVolunaOpen = (up: Vec3): boolean => isFreeSpot(voluna, volunaWoods, up) && !(voluna.recipe.openings ?? []).some((opening) => opening.measure(up, seed) > 0);
   const adventure = createShipAdventure({
     hold: cabinet.hold,
     flock: skyFlock,
@@ -482,7 +489,26 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       },
       chance: createRng(WRECK_SEED),
     },
-    space: { surfaceRadius: (direction) => skyline(direction) + overTheWood(direction), seaRadius: SEA_RADIUS, rooms: treeRooms(treeSite), pullAt: (at) => starMap.pullAt(spacePlace('terra', at), simulation.seconds()) },
+    map: starMap,
+    worldSeconds: simulation.seconds,
+    awaits: (planet) => {
+      if (planet !== 'voluna' || farLands.isReady('voluna')) return false;
+      rootGrowth.begin(onlooker());
+      return true;
+    },
+    spaces: {
+      terra: { surfaceRadius: (direction) => skyline(direction) + overTheWood(direction), seaRadius: SEA_RADIUS, rooms: treeRooms(treeSite), pullAt: (at) => starMap.pullAt(spacePlace('terra', at), simulation.seconds()) },
+      voluna: { surfaceRadius: (direction) => surfaceRadius(voluna, direction) + volunaCrown(direction), seaRadius: voluna.recipe.shape.radius + voluna.recipe.terrain.seaLevel, rooms: [], pullAt: (at) => starMap.pullAt(spacePlace('voluna', at), simulation.seconds()) },
+    },
+    landings: {
+      voluna: {
+        isFree: (direction, metres) => [direction, ...[0.5, 1].flatMap((share) => ringAround(direction, share * metres, undefined, voluna.recipe.shape.radius))].every(isVolunaOpen),
+        isOpenWay: isVolunaOpen,
+        groundRadius: (direction) => surfaceRadius(voluna, direction),
+        seaRadius: voluna.recipe.shape.radius - SHIP_OVER_VOLUNA.standsInFilm,
+        ballRadius: voluna.recipe.shape.radius,
+      },
+    },
     standOnDeck: (place, facing) => perchAt(place, facing),
     steppedOut: (toward) => {
       perchAt(simulation.walker().position, normalize(tangentPart(toward, normalize(simulation.walker().position))));
@@ -797,6 +823,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let blend = 1;
   let listening: Told = QUIET;
   let leapsAlone = 0;
+  let wasFlyingOverVoluna = false;
   const openInHyperdrive = (): void => {
     if (!adventure.greatShipNear(simulation.walker().position)) return;
     adventure.launch();
@@ -1300,7 +1327,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const goOnWith = async (kept: Life): Promise<void> => {
     if (caverns.holds(kept.being.at) || isLittleGiantAbout(kept)) await awaited;
-    if (rootsRoom.reaches(kept.being.at)) {
+    if (isOnVoluna(kept)) {
       rootGrowth.begin(kept.being.at);
       await rootGrowth.standable();
     }
@@ -1622,7 +1649,12 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (isPiloting) {
       leapsAlone = controls.helm.leaps ? 0 : Math.max(0, leapsAlone - seconds);
       const { at, forward } = adventure.fly({ ...controls, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 } }, seconds);
-      simulation.ride(at, forward, seconds);
+      const isOnVoluna = adventure.planet() === 'voluna';
+      if (isOnVoluna !== wasFlyingOverVoluna) hasArrived = true;
+      wasFlyingOverVoluna = isOnVoluna;
+      rootsRoom.stay(isOnVoluna);
+      simulation.ride(at, forward, seconds, isOnVoluna);
+      if (isOnVoluna) growRootsRound(at);
     } else {
       ending.step(seconds);
       const isFree = ending.phase() === 'free' && !adventure.isLed();
@@ -1757,7 +1789,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), sweep: adventure.isSeated() ? 0 : (simulation.climbing.now()?.swings ?? 0), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend), ...guests.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), thrusts: boating.thrusts(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown(), scene === worldScene ? company.shown(shown.camera.eye, { at: shown.body.pelvis, facing: simulation.walker().forward }) : ALONE);
+    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), sweep: adventure.isSeated() ? 0 : (simulation.climbing.now()?.swings ?? 0), whiteness: Math.max(ending.light(), revealing.whiteness(), adventure.flash()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() && adventure.planet() === 'terra' ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend), ...guests.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), thrusts: boating.thrusts(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown(), scene === worldScene ? company.shown(shown.camera.eye, { at: shown.body.pelvis, facing: simulation.walker().forward }) : ALONE);
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;

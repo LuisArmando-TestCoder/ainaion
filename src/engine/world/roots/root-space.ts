@@ -1,4 +1,4 @@
-/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so `holds` counts it as here only while the being is on it, or around a door that stands open there. The straight tunnel leads out of that shell, so wherever it runs is here too. Whether a being that is not in the world yet, such as one read back from a kept life, belongs there is asked of `reaches`, which knows the whole planet. */
+/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so `holds` counts it as here only while the being is on it, or around a door that stands open there. Whoever is on it may rise as far as they like and is still there, until `stay` says that they left. The straight tunnel leads out of that shell, so wherever it runs is here too. Whether a being that is not in the world yet, such as one read back from a kept life, belongs there is asked of `reaches`, which knows the whole planet. */
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { type Chord, chordIn } from './chord.ts';
@@ -80,10 +80,8 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   };
   let isHere = false;
   let kept: readonly Vec3[] = [];
-  const isInShell = (world: Vec3): boolean => {
-    const high = length(world) - radius;
-    return (high > ROOT_STONE.bounds.min[1] - room && high < ROOT_SPACE.airTall) || chord.holds(world);
-  };
+  const isOverCore = (world: Vec3): boolean => length(world) > radius + ROOT_STONE.bounds.min[1] - room;
+  const isInShell = (world: Vec3): boolean => (isOverCore(world) && length(world) < radius + ROOT_SPACE.airTall) || chord.holds(world);
   const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const { onLand, inRoots } = RIFT.ball;
   const near = { ...mouthOn(riftWorldOf([0, 0, onLand]), riftWorldOf([0, 0, onLand - 1])), isBacked: true };
@@ -111,6 +109,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
       return { near: { origin: add(foothold, scale(upThere, height / 2 - 0.9)), right: cross(upThere, normal), up: upThere, normal, width, height, isPlain: true }, far: beyond };
     },
     holds: (world) => {
+      if (isHere && isOverCore(world)) return true;
       if (!isInShell(world)) return false;
       if (isHere || chord.holds(world) || kept.some((door) => distanceBetween(door, world) < SEEN_AROUND_DOORS)) return true;
       return dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room);
