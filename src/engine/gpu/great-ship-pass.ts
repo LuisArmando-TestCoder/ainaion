@@ -23,6 +23,7 @@ type Lens = Pick<FrameView, 'camera' | 'viewProjection'>;
 export const PIECE_FLOATS = 20;
 const REACH_SLACK = 1.5;
 const PIECE_REACHES = GREAT_PIECES.map(({ shapes, centre }) => REACH_SLACK + Math.max(...shapes.flatMap(({ from, to }) => [from, to].map(({ at, half: [wide, high] }) => length(sub(at, centre)) + Math.SQRT2 * Math.hypot(wide, high)))));
+export const GREAT_SHIPS_MOST = 6;
 export const GREAT_PIECE_FLOATS = GREAT_PIECES.length * PIECE_FLOATS;
 
 export interface PieceShown {
@@ -39,7 +40,15 @@ export interface GreatShipPass {
   readonly draw: (pass: GPURenderPassEncoder, view: Lens) => number;
 }
 
-export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Float32Array): void {
+type ShipPieces = readonly (PieceShown | undefined)[];
+
+export function packGreatShips(ships: readonly ShipPieces[], out: Float32Array): number {
+  const shown = ships.slice(0, GREAT_SHIPS_MOST);
+  shown.forEach((pieces, ship) => packPieces(pieces, out.subarray(ship * GREAT_PIECE_FLOATS, (ship + 1) * GREAT_PIECE_FLOATS)));
+  return shown.length;
+}
+
+export function packPieces(pieces: ShipPieces, out: Float32Array): void {
   GREAT_PIECES.forEach(({ centre }, index) => {
     const piece = pieces[index];
     const at = index * PIECE_FLOATS;
@@ -54,8 +63,10 @@ export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Flo
 }
 
 export function ballsOf(pieces: Float32Array): readonly Capsule[] {
-  return GREAT_PIECES.flatMap(({ centre }, index): readonly Capsule[] => {
-    const at = index * PIECE_FLOATS;
+  return Array.from({ length: pieces.length / PIECE_FLOATS }, (_, row) => row).flatMap((row): readonly Capsule[] => {
+    const index = row % GREAT_PIECES.length;
+    const { centre } = GREAT_PIECES[index]!;
+    const at = row * PIECE_FLOATS;
     if (pieces[at + PIECE_FLOATS - 1]! <= 0) return [];
     const along = (axis: number): Vec3 => [pieces[at + axis * 4]!, pieces[at + axis * 4 + 1]!, pieces[at + axis * 4 + 2]!];
     const middle = add(along(3), add(scale(along(0), centre[0]), add(scale(along(1), centre[1]), scale(along(2), centre[2]))));
@@ -83,7 +94,7 @@ export function anyInView(balls: readonly Capsule[], lens: Lens): boolean {
 export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, plan: PlanetPlan): GreatShipPass {
   const label = 'great ship';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
-  const poses = device.createBuffer({ label, size: GREAT_PIECES.length * PIECE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const poses = device.createBuffer({ label, size: GREAT_SHIPS_MOST * GREAT_PIECE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' as const } })), ...skin.layout] });
   const module = shaderOf(device, { label, code: greatShipWgsl(plan) });
   const forms = (Object.keys(PRISM_SIDES) as PrismForm[]).map((form) => {
@@ -102,6 +113,7 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, sk
     return { pipeline, group, sides: PRISM_SIDES[form], count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
   });
   let balls: readonly Capsule[] = [];
+  let shipCount = 0;
   let aloft: readonly Flyer[] = [];
   return {
     silhouettes: {
@@ -114,6 +126,7 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, sk
     upload: (pieces) => {
       aloft = greatShipAloft(pieces);
       balls = ballsOf(pieces);
+      shipCount = pieces.length / GREAT_PIECE_FLOATS;
       if (balls.length > 0) device.queue.writeBuffer(poses, 0, pieces as Float32Array<ArrayBuffer>);
     },
     draw: (pass, view) => {
@@ -122,9 +135,9 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, sk
       forms.forEach(({ pipeline, group, count, vertices }) => {
         pass.setPipeline(pipeline.now);
         pass.setBindGroup(1, group);
-        pass.draw(vertices, count);
+        pass.draw(vertices, count * shipCount);
       });
-      return forms.reduce((sum, { count, vertices }) => sum + (count * vertices) / 3, 0);
+      return forms.reduce((sum, { count, vertices }) => sum + (count * shipCount * vertices) / 3, 0);
     },
   };
 }

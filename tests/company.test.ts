@@ -20,10 +20,11 @@ const personAt = (x: number, isShown = true): Person => ({
   forward: [0, 0, 1],
   headTurn: 0.4,
   chestSwell: 0.2,
+  frame: 0,
 });
 
 const CLEAR = { isClear: () => true, say: () => undefined, close: () => undefined } as const;
-const ownOf = (person: () => Person) => ({ person, at: person().pose.pelvis, forward: person().forward, isAfoot: true, pushed: NO_PUSH });
+const ownOf = (person: () => Person) => ({ person, frame: person().frame, at: person().pose.pelvis, forward: person().forward, isAfoot: true, pushed: NO_PUSH });
 function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => undefined) {
   const line = createDeltaLine(lengthOf);
   const packets: ReadonlyMap<number, Int32Array>[] = [];

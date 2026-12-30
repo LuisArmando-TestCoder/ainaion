@@ -3,11 +3,11 @@ import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { createDeltaLine, type DeltaLine } from './delta-line.ts';
 import type { Link } from './link.ts';
 import { behindIn, lengthOf, NOTE_SLOT, OWN_SLOT, relayNote, SEATS_MOST } from './notes.ts';
-import { forwardIn, isAfootIn, isPerson, placeIn, secondsIn } from './person-wire.ts';
+import { farPlaceIn, forwardIn, isAfootIn, isPerson, isPilotIn, placeIn, frameIn, secondsIn } from './person-wire.ts';
 import { NO_PUSH, pushApart } from './standing-apart.ts';
 import { createTrail, type Trail } from './trail.ts';
 
-export const RELAY = { path: '/company', most: SEATS_MOST, mostRooms: 32, ticksPerSecond: 20, silentAfter: 30, near: 450, farEvery: 2, wordsPerSecond: 45, wordsAtOnce: 90, mostUnanswered: 20, stalledEvery: 1, forgives: 0.1 } as const;
+export const RELAY = { path: '/company', most: SEATS_MOST, mostRooms: 32, ticksPerSecond: 20, silentAfter: 30, near: 450, vesselsNear: 20000, farEvery: 2, wordsPerSecond: 45, wordsAtOnce: 90, mostUnanswered: 20, stalledEvery: 1, forgives: 0.1 } as const;
 
 export interface Seat {
   readonly hear: (bytes: Uint8Array) => void;
@@ -38,6 +38,8 @@ interface Seated {
   shift: Vec3;
 }
 
+const inOneFrame = (one: Int32Array, other: Int32Array): boolean => frameIn(one) === frameIn(other);
+const areNear = (one: Int32Array, other: Int32Array): boolean => inOneFrame(one, other) && distanceBetween(farPlaceIn(one), farPlaceIn(other)) < (isPilotIn(one) || isPilotIn(other) ? RELAY.vesselsNear : RELAY.near);
 const sameRow = (a: Int32Array, b: Int32Array | undefined): boolean => b !== undefined && a.every((value, index) => value === b[index]);
 
 export function createRelay(now: () => number): Relay {
@@ -61,7 +63,7 @@ export function createRelay(now: () => number): Relay {
     if (!isAfootIn(row)) return NO_PUSH;
     const asSeen = besides(seat).flatMap(([other, { trail }]) => {
       const seen = passed.has(other) ? line.confirmed(other) : undefined;
-      const at = seen && trail.afootAt(secondsIn(seen) - behind);
+      const at = seen && inOneFrame(seen, row) && trail.afootAt(secondsIn(seen) - behind);
       return at ? [{ seat: other, at }] : [];
     });
     const push = pushApart({ seat, at: placeIn(row), forward: forwardIn(row) }, asSeen);
@@ -82,7 +84,7 @@ export function createRelay(now: () => number): Relay {
   const newsFor = (seat: number, { row: own, passed }: Seated): ReadonlyMap<number, Int32Array> => new Map(besides(seat).flatMap(([other, { row }]) => {
     const last = passed.get(other);
     if (!row || row === last?.row) return [];
-    const isNear = !own || distanceBetween(placeIn(own), placeIn(row)) < RELAY.near;
+    const isNear = !own || areNear(own, row);
     return isNear || !last || now() - last.at >= RELAY.farEvery ? [[other, row] as const] : [];
   }));
   const tell = (seat: number, who: Seated): void => {

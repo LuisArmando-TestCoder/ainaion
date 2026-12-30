@@ -1,10 +1,12 @@
 /** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has gone through a door or jumped, and stands there at once. */
 import { JOINTS, type BodyPose } from '../body/anatomy.ts';
 import { blendedHands } from '../body/hands.ts';
-import { distanceBetween, mix, normalize } from '../math/vec3.ts';
+import { poseBetween } from '../math/pose.ts';
+import { distanceBetween, length, mix, normalize } from '../math/vec3.ts';
 import type { Person, Told } from './person-wire.ts';
+import type { Vessel } from './vessel-wire.ts';
 
-export const PLAYBACK = { behind: { least: 0.06, most: 0.5, perGap: 1.2, perSway: 3 }, learns: 0.1, startsWithGap: 0.1, keeps: 16, settlesPerSecond: 2, lostBeyond: 0.6, farthestMove: 6 } as const;
+export const PLAYBACK = { behind: { least: 0.06, most: 0.5, perGap: 1.2, perSway: 3 }, learns: 0.1, startsWithGap: 0.1, keeps: 16, settlesPerSecond: 2, lostBeyond: 0.6, farthestMove: 6, vesselMoves: { slack: 40, seconds: 1 } } as const;
 
 export interface Playback {
   readonly hear: (told: Told) => void;
@@ -28,8 +30,17 @@ function lateness({ gap, sway }: Pace): number {
   return Math.max(least, Math.min(most, gap * perGap + sway * perSway));
 }
 
-function personBetween(from: Person, to: Person, share: number): Person {
-  if (from.body !== to.body || distanceBetween(from.pose.pelvis, to.pose.pelvis) > PLAYBACK.farthestMove) return to;
+function vesselBetween(from: Vessel | undefined, to: Vessel | undefined, share: number): Vessel | undefined {
+  if (!from || !to || from.frame !== to.frame) return to;
+  const { slack, seconds } = PLAYBACK.vesselMoves;
+  if (distanceBetween(from.at, to.at) > slack + Math.max(length(from.velocity), length(to.velocity)) * seconds) return to;
+  const between = (a: number, b: number): number => a + (b - a) * share;
+  const { at, turn } = poseBetween({ at: from.at, turn: from.turn, size: 1 }, { at: to.at, turn: to.turn, size: 1 }, share);
+  return { ...to, at, turn, velocity: mix(from.velocity, to.velocity, share), spool: between(from.spool, to.spool), throttle: between(from.throttle, to.throttle), boost: between(from.boost, to.boost), leap: between(from.leap, to.leap), legs: between(from.legs, to.legs) };
+}
+
+function bodyBetween(from: Person, to: Person, share: number): Person {
+  if (from.body !== to.body || from.frame !== to.frame || distanceBetween(from.pose.pelvis, to.pose.pelvis) > PLAYBACK.farthestMove) return to;
   const between = (a: number, b: number): number => a + (b - a) * share;
   return {
     ...to,
@@ -40,6 +51,8 @@ function personBetween(from: Person, to: Person, share: number): Person {
     chestSwell: between(from.chestSwell, to.chestSwell),
   };
 }
+
+const personBetween = (from: Person, to: Person, share: number): Person => ({ ...bodyBetween(from, to, share), vessel: vesselBetween(from.vessel, to.vessel, share) });
 
 export function createPlayback(): Playback {
   let told: readonly Told[] = [];

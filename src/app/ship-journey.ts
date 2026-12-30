@@ -4,6 +4,7 @@ import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePu
 import { add, anyPerpendicular, distanceBetween, dot, facingTurn, joined, normalize, placedBy, type Pose, riding, rotateAround, rotateByQuaternion, scale, sub, turnAbout, type Vec3 } from '../engine/math/index.ts';
 import { capsule, type LedThing, MATTERS } from '../engine/physics/index.ts';
 import { BROKEN_PIECES, CORE_PIECE, GREAT_PIECES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, landingsNear, type LandingWish, type LandingWorld, LEGS_PIECE, PLANET, ringAround } from '../engine/world/index.ts';
+import { legsAt } from './whole-ship.ts';
 
 export const JOURNEY = {
   wishes: [
@@ -30,7 +31,6 @@ export const JOURNEY = {
   solidWithin: 40,
   stoneTopBelow: 1.3,
   sweepShare: 0.75,
-  legsFold: 2.6,
 } as const;
 
 export type PieceState =
@@ -388,7 +388,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
         const cooled = state.kind === 'fallen' ? now - landsAt(state.fall) : state.kind === 'carried' && state.burnt ? now - state.burnt.since : JOURNEY.wreckHeat.fades;
         const heat = JOURNEY.wreckHeat.least + (1 - JOURNEY.wreckHeat.least) * Math.exp(-Math.max(0, cooled) / JOURNEY.wreckHeat.fades);
         const swept = share(tone / JOURNEY.sweepShare - (1 / JOURNEY.sweepShare - 1) * ((index % 4) / 4));
-        if (index === LEGS_PIECE) return legs <= 0 || !isStanding() ? undefined : { pose: { ...pose, at: add(pose.at, rotateByQuaternion(pose.turn, [0, JOURNEY.legsFold * (1 - legs), 0])) }, tone: story.chapter === 'whole' ? 1 : share((now - (state as { since: number }).since) / STORY.risesSeconds), heat: 0, power: 0, isPrinted: true };
+        if (index === LEGS_PIECE) return legs <= 0 || !isStanding() ? undefined : { pose: legsAt(pose, legs), tone: story.chapter === 'whole' ? 1 : share((now - (state as { since: number }).since) / STORY.risesSeconds), heat: 0, power: 0, isPrinted: true };
         return { pose, tone: printed ? tone : swept, heat: index === CORE_PIECE && opened > 0 && tone >= 1 ? opened : tone > 0 || state.kind === 'mounted' ? 0.12 * (1 - tone) : isDoused(state, now) ? 0 : heat, power: tone >= 1 ? power : 0.25 * swept, isPrinted: printed };
       });
     },

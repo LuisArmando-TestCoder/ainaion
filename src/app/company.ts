@@ -3,7 +3,7 @@ import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index
 import { type Likeness, type PeopleMotion } from '../engine/anim/index.ts';
 import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { createGathering, type Dial, nearestFirst, NO_PUSH, type Own, RELAY, STANDING_APART, type Person, webDial } from '../engine/net/index.ts';
+import { createGathering, type Dial, nearestFirst, NO_PUSH, type Own, type OwnedVessel, RELAY, STANDING_APART, type Person, webDial } from '../engine/net/index.ts';
 import { OPEN_SPACE } from '../engine/world/index.ts';
 import { shadowCasters } from './shadow-casters.ts';
 
@@ -35,6 +35,7 @@ export interface Company {
   readonly setOn: (isOn: boolean) => void;
   readonly step: (own: Own, isInWorld: boolean, seconds: number) => void;
   readonly push: () => Vec3;
+  readonly vessels: () => readonly OwnedVessel[];
   readonly shown: (eye: Vec3, being: Standpoint) => CompanyShown;
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
@@ -97,6 +98,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       if (gathering && gathering.others().length > 0) bakeSteps();
     },
     push: () => gathering?.push() ?? NO_PUSH,
+    vessels: () => (isAmongOthers && gathering ? gathering.vessels() : []),
     shown: (eye, being) => {
       if (!gathering || !isAmongOthers) return ALONE;
       const inSight = nearestFirst(gathering.others(), eye).filter(({ pose }) => distanceBetween(pose.pelvis, eye) < OTHERS.farthest).map((person) => ({ ...person, pose: besideOf(being, person.pose) }));

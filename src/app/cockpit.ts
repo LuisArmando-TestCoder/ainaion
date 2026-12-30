@@ -2,11 +2,12 @@
 import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type Puff } from '../engine/life/index.ts';
-import { add, cross, distanceBetween, facingTurn, length, mix, normalize, placedBy, type Pose, poseBetween, rotateByQuaternion, scale, smoothstep, type Vec3 } from '../engine/math/index.ts';
+import { add, cross, distanceBetween, facingTurn, length, mix, normalize, type Pose, poseBetween, rotateByQuaternion, scale, smoothstep, type Vec3 } from '../engine/math/index.ts';
 import { beginLanding, type Craft, type FlightSpace, type Helm, heightOver, isLeaping, noseOf, shownPose, SPACEFLIGHT, standingCraft, stepCraft, topOf } from '../engine/physics/index.ts';
-import { AT_REST, GREAT_FLAMES, GREAT_SHIP, type Landing, type Rush, rushBetween, rushOn } from '../engine/world/index.ts';
+import { AT_REST, GREAT_SHIP, type Landing, type Rush, rushBetween, rushOn } from '../engine/world/index.ts';
 import { AHEAD, glanced, type GlanceHands, turnedView } from './glance.ts';
 import { standingPose } from './ship-journey.ts';
+import { engineLight, enginePower } from './whole-ship.ts';
 
 export const COCKPIT = {
   boardWithin: 17,
@@ -16,7 +17,6 @@ export const COCKPIT = {
   zooms: [0.6, 3],
   fieldOfView: { calm: 1.02, fast: 1.4, inside: 1.22 },
   eyesClear: 2.2,
-  jet: { idle: 0.5, cruise: 3.1, boost: 8.5, wide: 0.34 },
   streaks: { count: 54, from: 45, full: 190, around: 46, long: 0.05, wide: 0.018, strength: 0.32 },
   leap: { fieldOfView: 0.3 },
   legsFold: [4, 14],
@@ -199,7 +199,7 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       return shown;
     },
     pose: poseAt,
-    power: () => (craft ? 0.12 + craft.spool * 0.5 + craft.throttle * 0.5 + craft.boost * 1.2 + craft.leap * 1.6 : 0),
+    power: () => (craft ? enginePower(craft) : 0),
     legs: () => {
       if (!craft || craft.mode === 'standing') return 1;
       const above = heightOver(craft, space);
@@ -212,17 +212,8 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
     puffs: (blend, eye) => {
       if (!craft || craft.spool <= 0.02) return [];
       const pose = poseAt(blend);
-      const { jet, streaks } = COCKPIT;
-      const back = rotateByQuaternion(pose.turn, [0, 0, -1]);
-      const long = craft.spool * (jet.idle + (jet.cruise - jet.idle) * craft.throttle + (jet.boost - jet.cruise * craft.throttle) * Math.max(craft.boost, craft.leap));
-      const jets = GREAT_FLAMES.flatMap(({ at, wide }, index): readonly Puff[] => {
-        const nozzle = placedBy(pose, at);
-        const reach = long * (0.6 + wide * 1.1);
-        return [
-          { kind: 'jet', at: add(nozzle, scale(back, reach)), along: scale(back, -reach), wide: jet.wide * (0.6 + wide * 2.2), strength: craft!.spool * (0.55 + 0.6 * craft!.throttle + 0.8 * craft!.boost), heat: 1, own: (index * 0.618) % 1 },
-          { kind: 'glow', at: nozzle, wide: 0.7 + wide * 2.4, strength: 0.35 * craft!.spool * (1 + craft!.boost), heat: -1, own: 0 },
-        ];
-      });
+      const { streaks } = COCKPIT;
+      const jets = engineLight(pose, craft);
       const speed = length(craft.velocity);
       const rushing = clamped((speed - streaks.from) / (streaks.full - streaks.from)) * (1 - 0.6 * smoothstep(200, 600, heightOver(craft, space)));
       const far = outOfAir(craft);

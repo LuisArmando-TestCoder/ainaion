@@ -1,6 +1,6 @@
 /** @central The look of the great ship and of the wrecks it is made from. Every prism belongs to a piece, and every piece has a pose, a tone, a heat and a power of its own: the tone carries the paint from the old ships to the great one as a bright line that sweeps along the piece, the heat is what the fall left glowing under the soot, and the power lights the engines. Panes of glass that face backwards are left out, so the pilot looks through one window after another. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { CORE_PIECE, GREAT_PAINTS, LOWER_ENGINES, SHIP_OPENED } from '../../world/great-ship.ts';
+import { CORE_PIECE, GREAT_PAINTS, GREAT_PIECES, LOWER_ENGINES, SHIP_OPENED } from '../../world/great-ship.ts';
 import { paintAt, SHIP_PAINTS } from '../../world/ship.ts';
 import { DECK } from '../../world/ship-deck.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -77,16 +77,17 @@ fn isWithinShip(at: vec3f, opened: f32) -> bool {
 
 @vertex
 fn pieceVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> PieceOut {
-  let prism = prisms[instance];
+  let prism = prisms[instance % arrayLength(&prisms)];
+  let ship = instance / arrayLength(&prisms) * ${GREAT_PIECES.length}u;
   let tag = u32(prism.rest.w);
-  let piece = pieces[tag / ${PAINTS_EACH}u];
+  let piece = pieces[ship + tag / ${PAINTS_EACH}u];
   var point = prismPoint(prism, index);
   let isJet = GREAT_LOOKS[tag % ${PAINTS_EACH}u].y > 0.0;
   if (isJet) {
     let mouth = max(prism.start.z, prism.stop.z);
     point.local.z = mouth + (point.local.z - mouth) * mix(${f(GREAT_LOOK.jetLeast)}, 1.0, clamp(piece.state.z, 0.0, 1.0));
   }
-  let core = pieces[CORE];
+  let core = pieces[ship + CORE];
   let opened = select(0.0, core.state.y, core.state.w > 1.5 && core.state.x >= 1.0 && core.state.y >= 1.0);
   if (tag / ${PAINTS_EACH}u == LOWER_ENGINES && opened >= 1.0) {
     let parted = ${f(DECK.hatch.half + 0.14)} * clamp((opened - 1.0) * ${f(SHIP_OPENED.partsBy)}, 0.0, 1.0);

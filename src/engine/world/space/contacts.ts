@@ -10,7 +10,10 @@ export interface Contact {
   readonly kind: ContactKind;
   readonly toward: Vec3;
   readonly metres: number;
+  readonly velocity: Vec3;
 }
+
+const AT_REST: Vec3 = [0, 0, 0];
 
 export interface DialAxes {
   readonly aside: Vec3;
@@ -26,9 +29,9 @@ export interface DialSpot {
 
 export const dialAxes = (ahead: Vec3, above: Vec3): DialAxes => ({ ahead, above, aside: normalize(cross(ahead, above)) });
 
-export function contactAt(kind: ContactKind, apart: Vec3, radius = 0): Contact {
+export function contactAt(kind: ContactKind, apart: Vec3, radius = 0, velocity = AT_REST): Contact {
   const away = Math.max(length(apart), 1e-6);
-  return { kind, toward: scale(apart, 1 / away), metres: Math.max(0, away - radius) };
+  return { kind, toward: scale(apart, 1 / away), metres: Math.max(0, away - radius), velocity };
 }
 
 export const bodyContacts = (bodies: readonly Body[], place: Vec3): readonly Contact[] => bodies.map(({ name, at, radius }) => contactAt(name, sub(at, place), radius));
@@ -47,3 +50,5 @@ export function aimedContact(contacts: readonly Contact[], nose: Vec3): Contact 
   const within = contacts.filter(({ toward }) => dot(toward, nose) > Math.cos(RADAR.aimsWithin));
   return within.reduce<Contact | undefined>((best, contact) => (best && dot(best.toward, nose) >= dot(contact.toward, nose) ? best : contact), undefined);
 }
+
+export const closingOn = ({ toward, velocity }: Contact, own: Vec3): number => dot(sub(own, velocity), toward);

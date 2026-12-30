@@ -4,6 +4,8 @@ import type { Vec3 } from '../../math/vec3.ts';
 export const PLANET_NAMES = ['terra', 'voluna'] as const;
 export type PlanetName = (typeof PLANET_NAMES)[number];
 
+export const frameNumber = (name: PlanetName): number => PLANET_NAMES.indexOf(name);
+
 export interface SpacePlace<Frame extends PlanetName = PlanetName> {
   readonly frame: Frame;
   readonly at: Vec3;

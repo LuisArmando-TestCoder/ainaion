@@ -2,7 +2,7 @@
 import { createBitReader, createBitWriter } from './bits.ts';
 import { readDelta, writeDelta } from './delta.ts';
 
-export const DELTA_LINE = { version: 2, remembers: 64 } as const;
+export const DELTA_LINE = { version: 3, remembers: 64 } as const;
 
 const VERSION_BITS = 8;
 const NUMBER_BITS = 32;

@@ -7,6 +7,7 @@ import { type Person, personIn, rowOf } from './person-wire.ts';
 import { createPlayback, type Playback } from './playback.ts';
 import { createReconciling } from './reconciling.ts';
 import { NO_PUSH, pushApart, type Standing } from './standing-apart.ts';
+import type { Vessel } from './vessel-wire.ts';
 
 export const OPEN_WORLD = { wordsPerSecond: 20, aloneEvery: 1, goneAfter: 5, dialsAgain: { soonest: 2, latest: 20, slower: 2 } } as const;
 
@@ -14,16 +15,23 @@ const NO_SEAT = -1;
 
 export interface Own {
   readonly person: () => Person;
+  readonly frame: number;
   readonly at: Vec3;
   readonly forward: Vec3;
   readonly isAfoot: boolean;
   readonly pushed: Vec3;
 }
 
+export interface OwnedVessel {
+  readonly seat: number;
+  readonly vessel: Vessel;
+}
+
 export interface Gathering {
   readonly step: (own: Own, seconds: number) => void;
   readonly leave: () => void;
   readonly others: () => readonly Person[];
+  readonly vessels: () => readonly OwnedVessel[];
   readonly nearest: (from: Vec3) => Person | undefined;
   readonly push: () => Vec3;
 }
@@ -48,6 +56,7 @@ export function createGathering(dial: Dial): Gathering {
   let now = 0;
   let sinceWord = 0;
   let push = NO_PUSH;
+  let frame = 0;
 
   const hearOf = (seat: number, row: Int32Array): void => {
     const told = personIn(row);
@@ -97,7 +106,7 @@ export function createGathering(dial: Dial): Gathering {
   };
   const shownWithSeats = (): readonly { readonly seat: number; readonly person: Person; readonly behind: number }[] => [...seats].flatMap(([seat, { playback }]) => {
     const person = playback.shown();
-    return person?.isShown ? [{ seat, person, behind: playback.behind() }] : [];
+    return person?.isShown && person.frame === frame ? [{ seat, person, behind: playback.behind() }] : [];
   });
   const behindAt = (from: Vec3): number => shownWithSeats().toSorted((a, b) => distanceBetween(a.person.pose.pelvis, from) - distanceBetween(b.person.pose.pelvis, from))[0]?.behind ?? 0;
   const speak = ({ person, at, pushed }: Own, seconds: number): void => {
@@ -121,6 +130,7 @@ export function createGathering(dial: Dial): Gathering {
   return {
     step: (own, seconds) => {
       now += seconds;
+      ({ frame } = own);
       for (const [seat, other] of [...seats]) {
         other.silentFor += seconds;
         other.playback.step(seconds);
@@ -136,6 +146,10 @@ export function createGathering(dial: Dial): Gathering {
       [dialsIn, nextWait] = [0, soonest];
     },
     others,
+    vessels: () => [...seats].flatMap(([seat, { playback }]) => {
+      const vessel = playback.shown()?.vessel;
+      return vessel ? [{ seat, vessel }] : [];
+    }),
     nearest: (from) => nearestFirst(others(), from)[0],
     push: () => push,
   };

@@ -11,4 +11,5 @@ export * from './reconciling.ts';
 export * from './relay.ts';
 export * from './standing-apart.ts';
 export * from './trail.ts';
+export * from './vessel-wire.ts';
 export * from './web-link.ts';

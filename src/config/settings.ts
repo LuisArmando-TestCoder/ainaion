@@ -755,6 +755,7 @@ import {
   RECONCILING,
   RELAY,
   STANDING_APART,
+  VESSEL_WIRE,
   WEB_LINK,
 } from '../engine/net/index.ts';
 import { OTHERS } from '../app/company.ts';
@@ -1454,6 +1455,8 @@ import {
 } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { SHIP_COMPANY } from '../app/ship-company.ts';
+import { ENGINE_LIGHT } from '../app/whole-ship.ts';
+import { FLEET } from '../app/fleet.ts';
 import { RADAR_DIAL } from '../app/radar.ts';
 import { SPACE_NAMES } from '../app/space-words.ts';
 import { SHIP_CROSSING } from '../app/ship-crossing.ts';
@@ -1892,7 +1895,9 @@ export const SETTINGS = {
     COLLISION,
     COMPANY,
     DECK,
+    ENGINE_LIGHT,
     FAR_ROCK_DARKNESS,
+    FLEET,
     GREAT_LOOK,
     GREAT_PAINTS,
     GREAT_SHIP,
@@ -2817,6 +2822,7 @@ export const SETTINGS = {
     RECONCILING,
     RELAY,
     STANDING_APART,
+    VESSEL_WIRE,
     WEB_LINK,
   },
   music: {
