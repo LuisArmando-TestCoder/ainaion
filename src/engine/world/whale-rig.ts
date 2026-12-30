@@ -3,9 +3,11 @@ import type { Vec3 } from '../math/vec3.ts';
 
 export const WHALE_LIMBS = ['body', 'fin', 'fluke', 'ridge'] as const;
 export type WhaleLimb = (typeof WHALE_LIMBS)[number];
+export const WHALE_THREADS = { threaded: ['fin', 'fluke', 'ridge'], carries: {}, tip: '', runsOn: { fluke: 'body' } } as const;
 export const SPINE_BONES = 18;
 export const WHALE_BONES = 46;
 export const WHALE_VERTEX_BYTES = 24;
+export const WHALE_RIM_REACH = 0.08;
 
 export interface WhaleBone {
   readonly name: string;

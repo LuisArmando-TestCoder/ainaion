@@ -1,7 +1,9 @@
-/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin and spike is a chain of its own that grows from the spine joint nearest its root. One of the model's two flukes met the tail by a thread, so the sound one is mirrored to make both, and they turn about the end of the tail. The fin beside the tail grew on the right alone, so it gets a twin on the left. Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
+/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin and spike is a chain of its own that grows from the spine joint nearest its root. One of the model's two flukes met the tail by a thread, so the sound one is mirrored to make both, and they turn about the end of the tail. The fin beside the tail grew on the right alone, so it gets a twin on the left. Every vertex of a fin, a spike or a fluke also says how far it lies from the rim (rim-of-skin.mjs). Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
 import { readFile, writeFile } from 'node:fs/promises';
 import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { WHALE_RIM_REACH } from '../src/engine/world/whale-rig.ts';
+import { markRim } from './rim-of-skin.mjs';
 
 const [glbPath, outPath = 'assets/whale.bin'] = process.argv.slice(2);
 if (!glbPath) throw new Error('usage: node scripts/import-whale.mjs <model.glb> [out.bin]');
@@ -377,7 +379,9 @@ function atlasImage() {
   return jpeg.encode({ width: ATLAS.width, height: ATLAS.height, data }, ATLAS.quality).data;
 }
 
-const blocks = { vertices: Buffer.concat(vertexBlocks), indices: Buffer.from(Uint16Array.from(indexBlocks).buffer), colour: atlasImage() };
+const vertices = Buffer.concat(vertexBlocks);
+markRim(vertices, indexBlocks, (limb) => LIMBS[limb] !== 'body', WHALE_RIM_REACH);
+const blocks = { vertices, indices: Buffer.from(Uint16Array.from(indexBlocks).buffer), colour: atlasImage() };
 let offset = 0;
 const layout = Object.fromEntries(Object.entries(blocks).map(([name, block]) => {
   const place = [offset, block.length];

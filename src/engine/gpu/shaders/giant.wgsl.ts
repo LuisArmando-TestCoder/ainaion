@@ -1,6 +1,6 @@
 /** @central The giants' skin: white feathers and hide from two sheets of pictures, and, where the pictures are too coarse for a body this tall, the bands of two materials (techniques/material-grammar.wgsl.ts): feather on whatever its bones make a feather, hide on the rest, each finer the closer the lens comes. It takes the light of the place it stands in, the open sky or the great hall (body-light.wgsl.ts). Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. Where its coat is thick, down stands off the hide in shells close to the eyes, each a slice through the same strands. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import { GIANT_COAT_WGSL } from '../../world/giant-coat.ts';
-import { FEATHER_GRAMMAR, grammarWgsl, HIDE_GRAMMAR, MATERIAL_WGSL } from '../../techniques/index.ts';
+import { FEATHER_GRAMMAR, HIDE_GRAMMAR, MATERIAL_WGSL, surfaceGrownWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { boneThreadsWgsl } from '../bone-threads.ts';
 import { BODY_LIGHT_WGSL } from './body-light.wgsl.ts';
@@ -85,8 +85,7 @@ ${GIANT_DRAW_WGSL}@group(1) @binding(2) var colour: texture_2d<f32>;
 @group(1) @binding(7) var<uniform> boneThreads: BoneThreadTable;
 ${boneThreadsWgsl(GIANT_BONES)}
 ${MATERIAL_WGSL}
-${grammarWgsl('featherGrown', FEATHER_GRAMMAR)}
-${grammarWgsl('hideGrown', HIDE_GRAMMAR)}
+${surfaceGrownWgsl({ threaded: FEATHER_GRAMMAR, plain: HIDE_GRAMMAR })}
 
 struct SkinIn {
   @location(0) position: vec4f,
@@ -172,26 +171,14 @@ fn ownedPixel(pixel: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(floor(pixel), vec2f(0.06711056, 0.00583715))));
 }
 
-fn surfaceGrown(spot: Spot, threads: Threads, feathered: f32) -> vec3f {
-  var grown = vec3f(0.0);
-  if (feathered > 0.0) {
-    grown += feathered * featherGrown(spot, threads);
-  }
-  if (feathered < 1.0) {
-    grown += (1.0 - feathered) * hideGrown(spot, threads);
-  }
-  return grown;
-}
-
 @fragment
 fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let draw = draws[in.which];
   let across = dpdx(in.fromLens);
   let down = dpdy(in.fromLens);
   let size = sqrt(draw.height / ${f(tallest)});
-  let spot = Spot(in.rest / size, dpdx(in.rest) / size, dpdy(in.rest) / size);
-  let goes = vec4f(dpdx(in.threads.xy), dpdy(in.threads.xy)) / size;
-  let threads = Threads(in.threads.x / size, in.threads.y / size, goes.xz, goes.yw);
+  let spot = spotOf(in.rest, 1.0 / size);
+  let threads = threadsOf(in.threads.xy, 1.0 / size);
   let bump = textureSample(relief, skinSampler, in.uv).xyz * 2.0 - 1.0;
   let picture = textureSample(colour, skinSampler, in.uv).rgb;
   let smoothNormal = normalize(in.normal);

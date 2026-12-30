@@ -1,4 +1,4 @@
-/** @central Writes the newest commits as one patch for the publishing thread, and only if they pass the types and the lint exactly as they are committed and no test of the base is gone. A test that was renamed or dropped on purpose is named in the commit message, as `Drops test: <its title>`. Run it last, after the last rebase: `npm run hand:over -- out.patch [base]`. */
+/** @central Writes the newest commits as one patch for the publishing thread, and only if they pass the types, the lint and the limits of the card (card-limits.mjs) exactly as they are committed and no test of the base is gone. A test that was renamed or dropped on purpose is named in the commit message, as `Drops test: <its title>`. Run it last, after the last rebase: `npm run hand:over -- out.patch [base]`. */
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -18,8 +18,8 @@ async function refusals() {
   if (await git('status', '--porcelain')) return ['Commit or put away what is not committed yet.'];
   const lost = lostTests(await testsAt(await git('merge-base', base, 'HEAD').then((commit) => commit.trim())), await testsAt('HEAD'), await git('log', '--format=%B', `${base}..HEAD`));
   if (lost.length) return lost.map((title) => `The test "${title}" is gone.`);
-  const checks = await Promise.allSettled(['typecheck', 'lint'].map((check) => run('npm', ['run', '-s', check], { maxBuffer: 2 ** 26 })));
-  return checks.filter(({ status }) => status === 'rejected').map(({ reason }) => reason.stdout || reason.message);
+  const checks = await Promise.allSettled(['typecheck', 'lint', 'card:limits'].map((check) => run('npm', ['run', '-s', check], { maxBuffer: 2 ** 26 })));
+  return checks.filter(({ status }) => status === 'rejected').map(({ reason }) => reason.stdout || reason.stderr || reason.message);
 }
 
 const refused = await refusals();

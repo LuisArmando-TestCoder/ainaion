@@ -387,6 +387,9 @@ import {
   FURROWS,
   HIDE_GRAMMAR,
   SEEN_FROM_AFAR,
+  WHALE_FIN_GRAMMAR,
+  WHALE_PLEAT_GRAMMAR,
+  WHALE_SKIN_GRAMMAR,
 } from '../engine/techniques/index.ts';
 import { FAR_SWARD } from '../engine/gpu/shaders/far-sward.wgsl.ts';
 import { FALL_MIST } from '../engine/gpu/shaders/fall-mist.wgsl.ts';
@@ -1236,6 +1239,7 @@ import {
   WHALE_CHASE,
   WHALE_HERD,
   WHALE_ROOM,
+  WHALE_SURFACE,
   WHALE_SWIM,
   WHITE_ROOM,
   WHITE_ROOM_LOOK,
@@ -1687,6 +1691,7 @@ export const SETTINGS = {
     WHALE_CHASE,
     WHALE_HERD,
     WHALE_ROOM,
+    WHALE_SURFACE,
     WHALE_SWIM,
     WHITE_ROOM,
     WHITE_ROOM_LOOK,
@@ -2750,7 +2755,10 @@ export const SETTINGS = {
     UNDERWATER,
     VIEW_PIPELINE,
     WENDIGO_LOOK,
+    WHALE_FIN_GRAMMAR,
     WHALE_FLUID,
+    WHALE_PLEAT_GRAMMAR,
+    WHALE_SKIN_GRAMMAR,
   },
   sound: {
     BUBBLE,

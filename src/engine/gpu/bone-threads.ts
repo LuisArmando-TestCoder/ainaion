@@ -1,4 +1,4 @@
-/** @central Which way the threads of a skin run, read from its bones. Every bone gives the way along itself, the way across the skin it carries, where it begins and how far that is from the root of its limb. Along and across are blended by the same weights that move the skin, so threads follow a bent feather without a seam. A bone that carries others of its own kind out sideways, as an arm does the feathers of a wing, takes the way they run. Works for any skin laid out as SKIN_VERTEX; `kinds` says which limbs are threaded. */
+/** @central Which way the threads of a skin run, read from its bones. Every bone gives the way along itself, the way across the skin it carries, where it begins and how far that is from the root of its limb. Along and across are blended by the same weights that move the skin, so threads follow a bent feather without a seam. A bone that carries others of its own kind out sideways, as an arm does the feathers of a wing, takes the way they run. Works for any skin laid out as SKIN_VERTEX; `kinds` says which limbs are threaded, and `runsOn` which limb goes on from another as one length, as the flukes do from the spine. */
 import { SKIN_VERTEX } from '../math/skinned-mesh.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
@@ -12,6 +12,7 @@ export interface ThreadKinds {
   readonly threaded: readonly string[];
   readonly carries: Readonly<Record<string, string>>;
   readonly tip: string;
+  readonly runsOn?: Readonly<Record<string, string>>;
 }
 
 export const isThreadedBy = (bones: readonly Pick<ThreadedBone, 'parent' | 'limb'>[], { threaded, tip }: ThreadKinds): readonly boolean[] =>
@@ -103,7 +104,7 @@ export function boneThreads(bones: readonly ThreadedBone[], vertices: Uint8Array
   const data = new Float32Array(bones.length * BONE_THREADS_FLOATS);
   bones.forEach(({ at, parent, limb }, bone) => {
     const before = parent < 0 ? null : bones[parent]!;
-    const goesOn = before !== null && (before.limb === limb || limb === kinds.tip);
+    const goesOn = before !== null && (before.limb === limb || limb === kinds.tip || kinds.runsOn?.[limb] === before.limb);
     far[bone] = goesOn ? far[parent]! + dot(sub(at, before.at), along[parent]!) : 0;
     if (parent >= 0 && dot(across[bone]!, across[parent]!) < 0) across[bone] = scale(across[bone]!, -1);
     data.set([...at, far[bone]!, ...along[bone]!, isThreaded[bone] ? 1 : 0, ...across[bone]!, 0], bone * BONE_THREADS_FLOATS);

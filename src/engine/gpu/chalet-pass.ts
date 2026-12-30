@@ -5,6 +5,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import { createBakedFaces, type Faces } from './baked-faces.ts';
 import { standingOn } from './bridge-works.ts';
 import { createChaletLight } from './chalet-light.ts';
+import { LIGHT_KINDS } from './shaders/chalet-light.wgsl.ts';
 import { type CastShelf, createWorksPass, type MountainWorksPass, shelveCasts, shelveWorks, shownIn, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
 import { CHALET_BAKE_WGSL, CHALET_LAYERS, CHALET_LEAN_WGSL } from './shaders/chalet-bake.wgsl.ts';
 import { chaletGlassWgsl, type ChaletOutdoors, chaletWgsl, finishRows } from './shaders/chalet.wgsl.ts';
@@ -52,7 +53,7 @@ export function createChaletPass(device: GPUDevice, world: Pick<WorldResources, 
     { binding: 2, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
     { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } },
     ...[4, 5].map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: FRAGMENT, sampler: { type: 'filtering' } })),
-    ...light.views.map((_, index): GPUBindGroupLayoutEntry => ({ binding: 6 + index, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } })),
+    ...LIGHT_KINDS.map((_, index): GPUBindGroupLayoutEntry => ({ binding: 6 + index, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } })),
   ];
   const entries: readonly GPUBindGroupEntry[] = [
     { binding: 1, resource: { buffer: finishes } }, { binding: 2, resource: { buffer: light.room } }, { binding: 3, resource: faces.view }, { binding: 4, resource: faces.sampler }, { binding: 5, resource: light.sampler },

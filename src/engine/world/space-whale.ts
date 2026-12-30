@@ -17,6 +17,18 @@ export const SPACE_WHALE = {
   ownLight: 0.34,
 } as const;
 
+export const WHALE_SURFACE = {
+  pleats: { middle: [0, 0.008], radius: 0.1, reaches: [1.2, 1.75], ragged: 0.5, from: [-0.24, -0.06], until: [0.44, 0.485] },
+  pleatShine: 0.42,
+  webShine: 0.5,
+  webEnds: [0.003, 0.016],
+  shinesWhere: [0.36, 0.62],
+  rimWide: 0.005,
+  rimCrumbs: 0.22,
+  rimShine: 0.9,
+  heart: { from: [0.004, 0.013], ragged: 0.007, pale: [0.42, 0.4, 0.66], share: 0.6, below: [-0.15, 0.35] },
+} as const;
+
 export const NEBULA = {
   steps: 26,
   lightSteps: 3,

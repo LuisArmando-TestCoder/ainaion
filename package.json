@@ -51,6 +51,7 @@
     "verify:crowded-sound": "node scripts/verify-crowded-sound.mjs",
     "verify:ring": "node scripts/verify-ring.mjs",
     "verify:work": "node scripts/frame-work.mjs",
+    "card:limits": "node scripts/card-limits.mjs",
     "hand:over": "node scripts/hand-over.mjs",
     "ready:live": "node scripts/ready-to-go-live.mjs",
     "build": "node scripts/build.mjs",

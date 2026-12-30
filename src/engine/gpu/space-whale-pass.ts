@@ -6,9 +6,11 @@ import type { FrameView } from './view.ts';
 import { seenBy } from '../world/in-view.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { farthestFirst, NEBULA, packSparks, packWhale, SPARK_FLOATS, TWILIGHT_SHINE, whaleAt, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
-import { WHALE_BONES, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
+import { WHALE_BONES, WHALE_THREADS, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
 import { packSwum, swumBones } from '../world/whale-swim.ts';
+import { boneThreads } from './bone-threads.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
@@ -66,6 +68,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const vertices = filled(whale.vertices, GPUBufferUsage.VERTEX);
   const bones = filled(swum, GPUBufferUsage.STORAGE);
   const indices = filled(whale.indices, GPUBufferUsage.INDEX);
+  const threads = filled(boneThreads(whale.bones, whale.vertices, WHALE_THREADS), GPUBufferUsage.UNIFORM);
   const uniform = filled(poses, GPUBufferUsage.UNIFORM);
   const lit = new Float32Array(TWILIGHT_SHINE.sparks * SPARK_FLOATS);
   const sparks = filled(lit, GPUBufferUsage.UNIFORM);
@@ -82,6 +85,15 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       { binding: 6, visibility, sampler: { type: 'filtering' } },
     ],
   });
+  const grainLayout = device.createBindGroupLayout({
+    label: 'whale grain',
+    entries: [
+      { binding: 0, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 1, visibility, sampler: { type: 'filtering' } },
+      { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+    ],
+  });
+  const grain = device.createBindGroup({ label: 'whale grain', layout: grainLayout, entries: [noise.grit.createView(), gritSampler(device), { buffer: threads }].map((resource, binding) => ({ binding, resource })) });
   const seenLayout = device.createBindGroupLayout({
     label: 'whale nebula',
     entries: [
@@ -115,7 +127,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const skinModule = shaderOf(device, { label, code: spaceWhaleWgsl(plan) });
   const skinPipeline = renderPipeline(device, {
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout, grainLayout] }),
     vertex: { module: skinModule, entryPoint: 'whaleVertex', buffers: [vertexLayout] },
     fragment: { module: skinModule, entryPoint: 'whaleFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -152,6 +164,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     pass.setPipeline(skinPipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, whales);
+    pass.setBindGroup(2, grain);
     pass.setVertexBuffer(0, vertices);
     pass.setIndexBuffer(indices, 'uint16');
     shown.forEach((slot) => pass.drawIndexed(whale.indices.length, 1, 0, 0, slot));
