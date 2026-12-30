@@ -1,7 +1,7 @@
 /** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. A bright mist lies in the hull and the gondola: whoever stands in them sees what is far fade into light (`misted`), brightest along the ship, and what it has swallowed is not reckoned at all. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
-import { type Airship, AIRSHIP_FINISHES, AIRSHIP_MIST, type AirshipFinish, airshipSpaceWgsl } from '../../world/airship/index.ts';
+import { type Airship, AIRSHIP_FINISHES, AIRSHIP_MIST, type AirshipFinish, airshipSpaceWgsl, liftPlan } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
 import { PART_PAINTS } from './part-bake.wgsl.ts';
@@ -10,7 +10,7 @@ import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const AIRSHIP_LOOK = {
-  paints: { white: PART_PAINTS.white, vein: PART_PAINTS.vein, gold: PART_PAINTS.gold, red: [0.36, 0.022, 0.03], pale: PART_PAINTS.pale, pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53] },
+  paints: { white: PART_PAINTS.white, vein: PART_PAINTS.vein, gold: PART_PAINTS.gold, red: [0.36, 0.022, 0.03], pale: PART_PAINTS.pale, pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53], enamel: [0.012, 0.04, 0.13] },
   ownDay: { stands: [0.35, 0.8, 0.5], handsOver: [-0.02, 0.25], sky: [0.3, 0.36, 0.5], throughGlass: 1.6 },
   shell: { glows: 0.17, softens: 0.0007 },
   fill: { hold: 0.85, gondola: 1.15, terrace: 1.05, bounce: 0.2 },
@@ -450,6 +450,9 @@ fn madeAt(in: Aboard, made: u32, n: vec3f, foot: f32, gauge: f32) -> Made {
   if ${is('carpet')} {
     return runner(q, in.dice, n);
   }
+  if ${is('enamel')} {
+    return plainMade(${vec3(P.enamel)}, 0.22, n);
+  }
   if ${is('stucco')} {
     return madeOf(finedBy(faceOn(${partWgsl('stucco')}), ${partWgsl('honed')}), n);
   }
@@ -635,7 +638,8 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
   if ${is('hull')} {
     gauge = windowGauge(in.local);
     let isWell = in.local.y < -${f(wish.hull.over * 0.7)} && abs(in.local.z) < ${f(wish.flights.grand.well)} && in.local.x > ${f(wish.flights.grand.neck[0])} && in.local.x < ${f(wish.flights.grand.neck[1])};
-    if (isWell || (gauge < 1.0 && in.eye.w > 0.5) || hullGauge(in.local) < 0.97) {
+    let isShaft = in.local.y < 0.0 && max(abs(in.local.x - ${f(liftPlan(wish).at[0])}), abs(in.local.z - ${f(liftPlan(wish).at[1])})) < ${f(wish.lift.half - wish.lift.wall / 2)};
+    if (isWell || isShaft || (gauge < 1.0 && in.eye.w > 0.5) || hullGauge(in.local) < 0.97) {
       discard;
     }
   }

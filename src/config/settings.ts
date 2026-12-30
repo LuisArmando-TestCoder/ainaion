@@ -6,6 +6,7 @@ import { AIRSHIP_LOOK } from '../engine/gpu/shaders/airship.wgsl.ts';
 import { AIRSHIP_MIST } from '../engine/world/airship/airship-mist.ts';
 import { AIRSHIP_MOORING } from '../engine/world/airship/airship-moorings.ts';
 import { AIRSHIP_SEEN } from '../engine/gpu/airship-pass.ts';
+import { SIGN_LOOK } from '../engine/world/airship/airship-signs.ts';
 import { AIRSHIP_SHADE } from '../engine/world/airship/airship-shade.ts';
 import { CLEARANCE } from '../engine/world/bridges/clearance.ts';
 import { HALL_LOOK } from '../engine/world/airship/airship-halls.ts';
@@ -1819,6 +1820,7 @@ export const SETTINGS = {
     PLANT_GAITS,
     ROOM_LIGHT,
     SEA_WAVES,
+    SIGN_LOOK,
     SPEED_BLUR,
     STILL_WATERS,
     TREE_DETAIL,

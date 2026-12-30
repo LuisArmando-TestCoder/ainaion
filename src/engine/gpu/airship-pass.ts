@@ -6,7 +6,7 @@ import { cabinMesh, ductMesh, finMesh, hullMesh, loopMesh, noseMesh, podMesh, pr
 import { meshOf, type PieceMeshes } from '../mesh/airship/airship-pieces-mesh.ts';
 import { ballOf, slicedAlong } from '../mesh/measured.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
-import { aboard, type Airship, AIRSHIP_MIST, ashore, axisAt, type BlockPiece, finLowAt, isInGondola, isInHull, metresToAirship, type Piece, type Place, rampOf, type Stand, standsOf } from '../world/airship/index.ts';
+import { aboard, type Airship, AIRSHIP_MIST, ashore, axisAt, type BlockPiece, finLowAt, isInGondola, isInHull, liftPieces, liftPlan, type LiftShown, metresToAirship, type Piece, type Place, rampOf, roomIn, type Stand, standsOf } from '../world/airship/index.ts';
 import type { PartLevel } from '../world/parts/index.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { createPartFaces } from './part-faces.ts';
@@ -47,6 +47,7 @@ interface Shelves {
   readonly gondolaVeils: WorksShelf;
   readonly hold: WorksShelf;
   readonly holdVeils: WorksShelf;
+  readonly lift: WorksShelf;
 }
 
 export interface AirshipShelf extends Shelves {
@@ -56,6 +57,7 @@ export interface AirshipShelf extends Shelves {
 export interface AirshipPass extends MountainWorksPass {
   readonly silhouettes: SilhouetteKind;
   readonly drawGlass: MountainWorksPass['draw'];
+  readonly moveLift: (lift: LiftShown) => void;
 }
 
 function standing(ship: Airship, mesh: Mesh, at: Place, within: number, { speed, leans }: Turning = STILL): StandingWork {
@@ -160,7 +162,17 @@ export function* layAirshipPatiently(device: GPUDevice, ship: Airship): Patient<
     gondolaVeils: shelveWorks(device, 'airship gondola glass', inRows(works.gondolaVeils)),
     hold: shelveWorks(device, 'airship halls', inRows(works.hold)),
     holdVeils: shelveWorks(device, 'airship veils', [...panes, ...inRows(works.holdVeils)]),
+    lift: shelveWorks(device, 'airship lift', liftWorks(ship)),
   };
+}
+
+function liftWorks(ship: Airship): readonly StandingWork[] {
+  const { cab, door } = liftPieces(ship.wish);
+  const { at: [x, z], foot, head, floors } = liftPlan(ship.wish);
+  const passes = { middle: ashore(ship, [x, (foot + head) / 2, z]), reach: head - foot };
+  const wholeOf = (pieces: readonly Piece[]): Mesh => meshOf(pieces).solid.whole;
+  const [cabMesh, doorMesh] = [wholeOf(cab), wholeOf(door)];
+  return [cabMesh, ...floors.map(() => doorMesh)].map((mesh) => ({ ...standing(ship, mesh, [x, floors[0]!, z], Infinity), ...passes }));
 }
 
 function silhouettesOf(device: GPUDevice, ship: Airship, shelves: readonly WorksShelf[]): SilhouetteKind {
@@ -194,15 +206,16 @@ function eyeAt(ship: Airship, camera: Vec3): Eye {
   const { between: [from, to], aside, below } = AIRSHIP_SEEN.stair;
   const isAtStair = eye[0] > from && eye[0] < to && Math.abs(eye[2]) < aside && eye[1] < below;
   const isInside = isInHull(wish, eye);
+  const isInLift = roomIn(wish, eye);
   return {
     metresAway: metresToAirship(wish, eye),
     isInside,
-    seesHalls: isInside || (isAtStair && isInGondola(wish, eye)),
-    seesCabin: isInside ? isAtStair : isInGondola(wish, eye, AIRSHIP_SEEN.cabin),
+    seesHalls: isInside || isInLift || (isAtStair && isInGondola(wish, eye)),
+    seesCabin: isInLift || (isInside ? isAtStair : isInGondola(wish, eye, AIRSHIP_SEEN.cabin)),
   };
 }
 
-export function createAirshipPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, plan: PlanetPlan, { ship, levels, glazed, gondola, gondolaVeils, hold, holdVeils }: AirshipShelf): AirshipPass {
+export function createAirshipPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, plan: PlanetPlan, { ship, levels, glazed, gondola, gondolaVeils, hold, holdVeils, lift }: AirshipShelf): AirshipPass {
   const code = airshipWgsl(plan, ship);
   const faces = createPartFaces(device, 1);
   const { layout, entries } = faces;
@@ -210,6 +223,7 @@ export function createAirshipPass(device: GPUDevice, world: Pick<WorldResources,
   const veil = (shelf: WorksShelf, label: string): MountainWorksPass => createWorksPass(device, world, shelf, { label, code, vertex: 'shipVertex', fragment: 'veilFragment', layout, entries, blend: OVER_THE_SCENE });
   const shells = levels.map((shelf, index) => solid(shelf, `airship level ${index}`));
   const [farCabin, cabin, halls] = [solid(glazed, 'airship from afar'), solid(gondola, 'airship gondola'), solid(hold, 'airship halls')];
+  const cab = solid(lift, 'airship lift');
   const [cabinVeils, hallVeils] = [veil(gondolaVeils, 'airship gondola glass'), veil(holdVeils, 'airship veils')];
   const shellFor = ({ isInside, metresAway }: Eye): MountainWorksPass => shells[isInside ? AIRSHIP_SEEN.fromInside : AIRSHIP_SEEN.levels.findIndex(({ within }) => metresAway < within)]!;
   return {
@@ -218,9 +232,10 @@ export function createAirshipPass(device: GPUDevice, world: Pick<WorldResources,
       if (!levels.at(-1)!.works.some(shownIn(view))) return 0;
       faces.bake();
       const eye = eyeAt(ship, view.camera);
-      const seen = [...(eye.seesHalls ? [halls] : []), ...(eye.seesCabin ? [cabin] : []), ...(eye.seesCabin || eye.isInside ? [] : [farCabin]), shellFor(eye)];
+      const seen = [...(eye.seesHalls ? [halls] : []), ...(eye.seesCabin ? [cabin] : []), ...(eye.seesHalls || eye.seesCabin ? [cab] : []), ...(eye.seesCabin || eye.isInside ? [] : [farCabin]), shellFor(eye)];
       return drawnTogether(seen).draw(pass, view);
     },
+    moveLift: ({ foot, doors }) => [foot, ...doors].forEach((at, index) => lift.moveTo(index, at)),
     drawGlass: (pass, view) => {
       const { seesHalls, seesCabin } = eyeAt(ship, view.camera);
       return drawnTogether([...(seesHalls ? [hallVeils] : []), ...(seesCabin ? [cabinVeils] : [])]).draw(pass, view);

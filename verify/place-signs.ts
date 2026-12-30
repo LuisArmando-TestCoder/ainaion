@@ -4,7 +4,7 @@ import type { CaveLandmarks, DebugState, RootLandmarks } from '../src/app/debug-
 import { sitesOn, type Survey } from '../src/app/survey.ts';
 import { SWIM } from '../src/engine/anim/index.ts';
 import { length, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTELS, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
+import { biomeAt, caveSpace, chamberNamed, GREAT_CAVE, HOTELS, streetPostsOn, directionIn, gardenSites, heightOf, inPillarField, isInRift, isPlace, type Landmark, type NamedPlaces, type Place, PLACES, type Planet, PLANET, type PlanetPlan, ringAround, ROOM_PLACES, type RoomPlace, rootSpace, surfaceRadius, templeOn } from '../src/engine/world/index.ts';
 import { DOLINE, FAR_CAVE, STONE_BOAT } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
 import { LIGHT_TREE } from '../src/engine/world/roots/light-tree.ts';
@@ -31,7 +31,7 @@ export const isHappening = (place: CheatPlace): place is Happening => isIn(HAPPE
 const spotsWithin = (up: Vec3, metres: number, radius: number): readonly Vec3[] =>
   [up, ...Array.from({ length: LOOKS.rings }, (_, ring) => ringAround(up, (((ring + 1) * metres) / LOOKS.rings) * (PLANET.radius / radius), LOOKS.bearings)).flat()];
 
-export type VolunaPlace = Landmark | 'jungle' | 'giant-forest' | 'prairie' | 'salt';
+export type VolunaPlace = Landmark | RoomPlace | 'jungle' | 'giant-forest' | 'prairie' | 'salt';
 export type TerraPlace = Place | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'boat' | 'stairs' | 'glider' | 'tree' | 'temple-hall' | 'drowned-street';
 export type SeenPlace = Exclude<LandPlace, VolunaPlace | TerraPlace>;
 
@@ -64,6 +64,7 @@ export function volunaSigns({ recipe, seed }: PlanetPlan, named: NamedPlaces): R
     estuary: (at) => closeTo(at, lines.flat(), NEAR.river) && near(at, NEAR.sea, isSea),
     chalet: (at) => closeTo(at, [recipe.chalet!.chaletOf(seed)!.up], NEAR.chalet),
     airship: (at) => closeTo(at, [recipe.airship!.airshipOf(seed).up], NEAR.airship),
+    ...(Object.fromEntries(ROOM_PLACES.map((room) => [room, (at: Vec3) => closeTo(at, [recipe.airship!.roomsOf(seed)[room].up], NEAR.named)])) as Readonly<Record<RoomPlace, Sign>>),
     'golden-valley': inWood('golden valley'),
     'autumn-crown': inWood('autumn crown'),
     'misty-coast': (at) => within('misty coast', normalize(at)) > INSIDE.coast && near(at, NEAR.lake, isLake),

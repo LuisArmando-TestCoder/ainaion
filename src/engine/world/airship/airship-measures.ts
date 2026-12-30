@@ -39,6 +39,7 @@ export const AIRSHIP = {
     grand: { foot: 132, half: 8, steep: 0.5, well: 10, neck: [188, 306] },
     twins: { aside: 78, half: 7, steep: 0.5, toGallery: 0, toTerrace: 240 },
   },
+  lift: { bay: 0, ahead: 40.5, aside: 51.5, half: 4, wall: 0.4, dry: 0.6, head: 6.5, landing: 2.2, door: { half: 2.2, tall: 3.6, seconds: 0.9 }, cab: { thick: 0.5, tall: 4.2, roof: 0.25 }, rides: { fastest: 18, eases: 5, settles: 0.004 }, calls: { within: 9, level: 2, shoulder: 0.6 }, signs: { every: 3, aside: -20, clear: 8 } },
   promenade: { wide: 34, off: 3, parapet: [3, 1.5], roof: 88, slab: 5, between: [-500, 840], bridges: [-216, 72, 504], bridgeHalf: 10 },
   observatory: { until: 960, half: 60, portals: [{ at: 584, outer: 150 }, { at: 700, outer: 128 }, { at: 816, outer: 108 }], opens: 58, over: 38, thick: 7 },
   rotunda: { at: -264, rings: [50, 44, 38, 31], over: 72, pool: 38, sphere: 3.4 },

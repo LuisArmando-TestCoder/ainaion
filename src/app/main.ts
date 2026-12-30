@@ -86,6 +86,7 @@ import { BOOK_GLIDES, bookFound, type BookHelp, createBookHint, createReadingEye
 import { besideTheGlider, createGliderHint, GLIDER_PLAY, type GliderHelp, staffInOwnSight } from './glider-play.ts';
 import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
 import { landingDust } from './landing-dust.ts';
+import { createLiftRide } from './lift-ride.ts';
 import { createLookingRound } from './looking-round.ts';
 import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
@@ -1028,6 +1029,12 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (telescopeElement && telescopeElement.dataset.help !== help) telescopeElement.dataset.help = help;
   };
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
+  const rideBy = (move: Vec3): void => {
+    const passage: Passage = { point: (at) => add(at, move), direction: (way) => way };
+    simulation.carry(passage);
+    camera.carry(passage);
+  };
+  const liftRide = createLiftRide({ page: document.body, palace: voluna.recipe.airship, seed, isFree: () => !isInRoom && !arrival && !adventure.isSeated(), rideBy }, signal);
   const seatElement = document.getElementById('seat');
   seatElement?.addEventListener('click', () => {
     input.takeSeat();
@@ -1590,6 +1597,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     stepsSinceBack = LIFE_TAPE.everySteps - 1;
     drawnSpan = STEP_SECONDS;
     previous = snapshot();
+    liftRide.step(simulation.walker().position, seconds);
     forest.plantFrom(normalize(surface()), FOREST.atOnceMetres, doorsNow().map(normalize));
     tendWoods();
     const asked = input.read(seconds, making.isChoosing() || simulation.book.stage() === 'reading');
@@ -1745,6 +1753,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return { boards: rows, boardCount: count, revision, sways: timbers.sways() };
   };
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
+    const liftShown = liftRide.shown(blend);
+    if (liftShown) renderer.moveLift(liftShown);
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);

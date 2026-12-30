@@ -1,6 +1,6 @@
 /** @central The great shapes of an airship, drawn from the same measures that stop the feet: the shell of the hull, the pods that hold the gondola, the fins, the ring of the tail, the propellers, the glass of the gondola as it looks from afar, the promenades along the flanks and the skeleton of girders with its bracing wires, which stays bare over the halls and ends where a promenade runs. Every outer shape can be asked for coarser: `fineness` is the share of its cells that is left. */
 import { sub, type Vec3 } from '../../math/vec3.ts';
-import { type AirshipWish, axisAt, finAt, foilAt, hullAt, hullSideAt, POD_NAMES, podSpot } from '../../world/airship/index.ts';
+import { type AirshipWish, axisAt, finAt, foilAt, hullAt, hullSideAt, liftPlan, POD_NAMES, podSpot } from '../../world/airship/index.ts';
 import { type Brush, flat, grid, rod, smoothGrid, turnedBody } from './airship-shapes.ts';
 
 export const HULL_MESH = { hull: [240, 128], fin: [56, 40], pod: [128, 32], loop: [160, 24], blade: [20, 14], spinner: 40, duct: [72, 16], least: 6, promenadeEvery: 24, lampEvery: 8 } as const;
@@ -131,6 +131,11 @@ export function skeletonMesh(wish: AirshipWish): Float32Array<ArrayBuffer> {
     const y = spot(x, v, inset)[1];
     return x > between[0] - every && x < between[1] + every && y > floor - slab - 1 && y < floor + roof + slab + 1;
   };
+  const [liftX, liftZ] = liftPlan(wish).at;
+  const meetsLift = (a: number, b: number, here: number, next: number): boolean => {
+    const [one, other] = [spot(liftX, here, inset), spot(liftX, next, inset)];
+    return a < liftX && b > liftX && one[1] < 0 && (one[2] - liftZ) * (other[2] - liftZ) < 0;
+  };
   const frames = Array.from({ length: Math.floor((to - from) / every) + 1 }, (_, index) => from + index * every);
   const round = spars * 2;
   frames.forEach((x) => {
@@ -150,7 +155,7 @@ export function skeletonMesh(wish: AirshipWish): Float32Array<ArrayBuffer> {
       const [inner, outer] = [inset + deep * 0.62, inset];
       const normal: Vec3 = [0, -Math.cos(here * TURN), Math.sin(here * TURN)];
       grid(lattice, [2, 1], (u, v) => ({ at: spot(a + (b - a) * u, here, outer + (inner - outer) * v), normal, on: [(u * every) / (deep * 0.62), v] }));
-      if (meetsWalk(a, next) || meetsWalk(b, next)) continue;
+      if (meetsWalk(a, next) || meetsWalk(b, next) || meetsLift(a, b, here, next)) continue;
       rod(wire, spot(a, here, inset + deep * 0.5), spot(b, next, inset + deep * 0.5), wires, 3);
       rod(wire, spot(b, here, inset + deep * 0.5), spot(a, next, inset + deep * 0.5), wires, 3);
     }

@@ -1,11 +1,12 @@
 /** @central The airship, held to what it promises: whoever comes up the ramp can walk through every storey to the great window in the nose, every outlook stands on a floor with room over the head, nothing in its meshes is without a number, no two of its faces lie in one plane and flicker, the room it says is clear holds nothing, one name stands for one shape, a coarser level is a cheaper one, and its shade falls on the land beneath it and nowhere else. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { add, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { hullMesh, noseMesh, podMesh, promenadeMesh } from '../src/engine/mesh/airship/airship-hull-mesh.ts';
 import { meshOf } from '../src/engine/mesh/airship/airship-pieces-mesh.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
-import { AIRSHIP, airshipIn, airshipSpans, ashore, type Place, standsOf } from '../src/engine/world/airship/index.ts';
+import { AIRSHIP, airshipIn, airshipSpans, ashore, createLift, liftPlan, type Place, ROOM_PLACES, standsOf } from '../src/engine/world/airship/index.ts';
 import { partLevels } from '../src/engine/world/parts/index.ts';
 import { type Face, sharedPlanes } from './faces-that-share-a-plane.ts';
 
@@ -15,7 +16,7 @@ const STEP_UP = 0.55;
 const HEAD = 1.9;
 const moorings = airshipIn({ radius: RADIUS, heightAt: () => 100, seenFrom: [0, 1, 0], looksAt: [0, 0, 1] });
 
-const WAY: readonly (readonly [number, number])[] = [[-400, 0], [450, 0], [455, 14], [312, 14], [312, 52], [-20, 52], [-20, 78], [96, 78], [120, 78], [120, 60], [180, 56], [212, 56], [212, 78], [336, 78], [350, 78], [350, 72], [350, 52], [340, 52], [340, 30], [560, 30], [590, 0], [950, 0]];
+const WAY: readonly (readonly [number, number])[] = [[-400, 0], [450, 0], [455, 14], [312, 14], [312, 52], [72, 52], [72, 20], [24, 20], [24, 52], [-20, 52], [-20, 78], [96, 78], [120, 78], [120, 60], [180, 56], [212, 56], [212, 78], [336, 78], [350, 78], [350, 72], [350, 52], [340, 52], [340, 30], [560, 30], [590, 0], [950, 0]];
 
 test('one can walk from the ramp to the nose', () => {
   const spansAt = airshipSpans(AIRSHIP);
@@ -37,7 +38,7 @@ test('one can walk from the ramp to the nose', () => {
 
 test('every outlook aboard stands on a floor', () => {
   const ground = moorings.groundOf(SEED);
-  for (const { up, above } of moorings.outlooksOf(SEED).filter(({ isAloft }) => isAloft)) {
+  for (const { up, above } of Object.values(moorings.roomsOf(SEED)).filter(({ isAloft }) => isAloft)) {
     const feet = RADIUS + above!;
     const over = feet - ground.topUnder(up, feet, 0.3);
     assert.ok(over >= 0 && over < 2 && !ground.holds(scale(up, feet)) && ground.roofOver(scale(up, feet), 0.3) - feet > HEAD);
@@ -85,7 +86,7 @@ test('no two faces of different looks lie in one plane', () => {
     return [solid.whole, solid.detail, veiled].flatMap((mesh) => facesOf(mesh, at, name));
   });
   const shared = sharedPlanes([...faces, ...facesOf(promenadeMesh(AIRSHIP), [0, 0, 0], 'promenade'), ...facesOf(noseMesh(AIRSHIP), [0, 0, 0], 'nose')]);
-  assert.deepEqual(shared.slice(0, 5), []);
+  assert.deepEqual(shared.slice(0, 40), []);
 });
 
 test('the room said to be clear holds nothing', () => {
@@ -102,4 +103,66 @@ test('the room said to be clear holds nothing', () => {
 test('a coarser level is a cheaper one', () => {
   const sizeAt = (fineness: number): number => hullMesh(AIRSHIP, fineness).length + podMesh(AIRSHIP, fineness).length;
   assert.ok(sizeAt(0.22) < sizeAt(0.5) / 3 && sizeAt(0.5) < sizeAt(1) / 3);
+});
+
+test('every room of the palace has an entry of its own', () => {
+  const page = readFileSync('src/app/index.html', 'utf8');
+  assert.deepEqual(Object.keys(moorings.roomsOf(SEED)).sort(), [...ROOM_PLACES].sort());
+  for (const room of ROOM_PLACES) assert.equal(page.split(`data-place="${room}"`).length, 2, `${room} is not on the page once`);
+});
+
+test('the lift takes whoever waits to every floor and never moves with an open door', () => {
+  const lift = createLift(AIRSHIP);
+  const still = airshipSpans(AIRSHIP);
+  const { at: [x, z], floors } = liftPlan(AIRSHIP);
+  const doorZ = z - AIRSHIP.lift.half + AIRSHIP.lift.wall / 2;
+  const heightNow = (): number => lift.shown(1).foot[1];
+  const isOpenAt = (stop: number): boolean => lift.shown(1).doors[stop]![1] - floors[stop]! > HEAD;
+  const run = (feet: () => Place, isDone: () => boolean): void => {
+    for (let step = 0; step < 60 * 90 && !isDone(); step++) {
+      const wasOpen = floors.some((floor, stop) => lift.shown(1).doors[stop]![1] > floor);
+      lift.step([feet()], 1 / 60);
+      assert.ok(!wasOpen || lift.risen() === 0, 'it moved with an open door');
+    }
+    assert.ok(isDone(), `it never came, and stands at ${heightNow()}`);
+  };
+  const walkIn = (stop: number): void => {
+    for (let to = doorZ - 6; to <= z; to += 0.2) {
+      const spans = [...still(x, to), ...lift.spansAt(x, to)].filter(({ top }) => top > floors[stop]! - 1).sort((a, b) => a.low - b.low);
+      const under = spans.filter(({ low }) => low < floors[stop]! + 0.3).reduce((top, span) => Math.max(top, span.top), -Infinity);
+      const over = spans.find(({ low }) => low >= floors[stop]! + 0.3)?.low ?? Infinity;
+      assert.ok(Math.abs(under - floors[stop]!) < STEP_UP && over - under > HEAD, `the way in at stop ${stop} is shut at ${to.toFixed(1)}: ${under.toFixed(2)} under ${over.toFixed(2)}`);
+    }
+  };
+  for (const [from, to] of [[0, 3], [3, 1], [1, 2], [2, 0]] as const) {
+    run(() => [x, floors[from]!, doorZ - 4], () => heightNow() === floors[from] && isOpenAt(from));
+    walkIn(from);
+    lift.rideTo(to);
+    run(() => [x, heightNow(), z], () => heightNow() === floors[to] && isOpenAt(to));
+    walkIn(to);
+  }
+});
+
+test('nobody is shut in the doorway of the lift', () => {
+  const lift = createLift(AIRSHIP);
+  const { at: [x, z], floors } = liftPlan(AIRSHIP);
+  const before: Place = [x, floors[3]!, z - AIRSHIP.lift.half - 3];
+  const between: Place = [x, floors[3]!, z - AIRSHIP.lift.half + AIRSHIP.lift.wall / 2];
+  for (let step = 0; step < 120; step++) lift.step([before], 1 / 60);
+  lift.rideTo(0);
+  for (let step = 0; step < 300; step++) lift.step([between], 1 / 60);
+  assert.ok(lift.shown(1).foot[1] === floors[3] && lift.shown(1).doors[3]![1] > floors[3]! + HEAD);
+});
+
+test('every sign is spelled in letters that are drawn', () => {
+  for (const { name, pieces } of standsOf(AIRSHIP).filter(({ name }) => name.startsWith('lift stop') || name.startsWith('way'))) {
+    assert.ok(JSON.stringify(pieces).includes('"enamel"'), `${name} carries no board`);
+  }
+});
+
+test('whoever wakes in the shaft wakes in the cab', () => {
+  const lift = createLift(AIRSHIP);
+  const { at: [x, z], floors } = liftPlan(AIRSHIP);
+  lift.step([[x, floors[1]! + 7, z]], 1 / 60);
+  assert.ok(lift.isAboard([x, floors[1]! + 7, z]) && lift.goesTo() === 1);
 });

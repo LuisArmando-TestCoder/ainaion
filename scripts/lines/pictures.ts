@@ -11,6 +11,7 @@ import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, 
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
 import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
+import { PALACE_ROOMS } from './palace-rooms.ts';
 import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, palaceAloft, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
 export interface LinePicture extends Movement {
@@ -18,6 +19,7 @@ export interface LinePicture extends Movement {
 }
 
 const picture = (form: Form, { seconds = 6, sways = false, beat = 'time', pitch = 0.3 }: Partial<Movement> = {}): LinePicture => ({ form, seconds, sways, beat, pitch });
+const room: Partial<Movement> = { pitch: 0.16, sways: true };
 const nightSky = (high: number, size = 0.2): Form => joined(moon([0.42, high, -0.1], size), star([-0.55, high + 0.08, 0.1], 0.07), star([-0.1, high + 0.22, -0.3], 0.05, 0.4), star([-0.8, high - 0.2, -0.2], 0.05, 0.7));
 
 const waterMolecule = (): Form => ballsAndEdges([{ at: [0, 0.16, 0], size: 0.4 }, { at: [0.76, -0.42, 0], size: 0.26 }, { at: [-0.76, -0.42, 0], size: 0.26 }], [[0, 1], [0, 2]], 1);
@@ -416,6 +418,15 @@ export const PICTURES = {
     'golden-valley': () => picture(goldenValley(), { ...land, sways: true }),
     chalet: () => picture(chaletByLake(), { ...land, sways: true }),
     airship: () => picture(palaceAloft(), { ...land, sways: true }),
+    'airship-terrace': () => picture(PALACE_ROOMS['airship-terrace'](), room),
+    'airship-throne': () => picture(PALACE_ROOMS['airship-throne'](), room),
+    'airship-gallery': () => picture(PALACE_ROOMS['airship-gallery'](), room),
+    'airship-rotunda': () => picture(PALACE_ROOMS['airship-rotunda'](), room),
+    'airship-observatory': () => picture(PALACE_ROOMS['airship-observatory'](), room),
+    'airship-promenade': () => picture(PALACE_ROOMS['airship-promenade'](), room),
+    'airship-lobby': () => picture(PALACE_ROOMS['airship-lobby'](), room),
+    'airship-ramp': () => picture(PALACE_ROOMS['airship-ramp'](), room),
+    'airship-beneath': () => picture(PALACE_ROOMS['airship-beneath'](), room),
     'autumn-crown': () => picture(autumnCrown(), { ...land, sways: true }),
     'misty-coast': () => picture(coastInMist(), { ...land, sways: true }),
     thicket: () => picture(tangle(), land),

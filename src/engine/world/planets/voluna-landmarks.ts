@@ -140,7 +140,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, metresFromLake, isOpen
       river: () => lines.map((line) => byRiver(line, widestOf(line))),
       estuary: () => lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),
       chalet: () => chalet.outlooksOf(seed).map(({ up, toward, above }) => ({ up, toward, pitch: V.pitch, above: above + V.overGround })),
-      airship: () => airship.outlooksOf(seed),
+      airship: () => [airship.roomsOf(seed)['airship-terrace']],
       'golden-valley': () => woods(HABITAT['golden valley'].inside!),
       'autumn-crown': () => woods(HABITAT['autumn crown'].inside!),
       'misty-coast': () => finest(coasts, V.apart.coast, radius).map((spot) => standing(spot)),

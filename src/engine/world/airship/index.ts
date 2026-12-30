@@ -3,6 +3,8 @@ export * from './airship-finishes.ts';
 export * from './airship-frame.ts';
 export * from './airship-pieces.ts';
 export * from './airship-halls.ts';
+export * from './airship-lift.ts';
+export * from './airship-signs.ts';
 export * from './airship-plan.ts';
 export * from './airship-wings.ts';
 export * from './airship-ground.ts';

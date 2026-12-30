@@ -5,11 +5,14 @@ import { aboard, type Airship, ashore, axisAt, hullAt, hullShareAt, hullSideAt, 
 import type { AirshipWish } from './airship-measures.ts';
 import { solidOf } from './airship-pieces.ts';
 import { piecesOf, standsOf } from './airship-plan.ts';
+import { type AirshipLift, createLift, roomIn } from './airship-lift.ts';
 import { finSpan, POD_NAMES, podPlan, podSpan } from './airship-wings.ts';
 
 export const AIRSHIP_GROUND = { cell: 4, spare: 60, trusts: 0.8 } as const;
 
-const isInWell = ({ flights: { grand: { neck: [from, to], well } } }: AirshipWish, x: number, z: number): boolean => x > from && x < to && Math.abs(z) < well;
+const isInShaft = (wish: AirshipWish, x: number, z: number): boolean => roomIn(wish, [x, -wish.hull.over, z]);
+
+const isInWell = (wish: AirshipWish, x: number, z: number, { neck: [from, to], well } = wish.flights.grand): boolean => (x > from && x < to && Math.abs(z) < well) || isInShaft(wish, x, z);
 
 function hullSpans(wish: AirshipWish, x: number, z: number): readonly Span[] {
   const { axis, over, aside } = hullAt(wish, x);
@@ -115,9 +118,13 @@ function boundsOf(wish: AirshipWish): readonly [Vec3, Vec3] {
 
 export const metresToAirship = (wish: AirshipWish, spot: Vec3): number => metresToBox(boundsOf(wish), ...spot);
 
-export function airshipGround(ship: Airship): FramedGround {
+export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship.wish)): FramedGround {
   const { wish, radius } = ship;
-  const spansAt = airshipSpans(wish);
+  const still = airshipSpans(wish);
+  const spansAt = (x: number, z: number): readonly Span[] => {
+    const moving = lift.spansAt(x, z);
+    return moving.length > 0 ? joined([...still(x, z), ...moving]) : still(x, z);
+  };
   const spare = AIRSHIP_GROUND.spare;
   const lowest = wish.halls.arcade.floor - wish.ramp.long * wish.ramp.falls - spare;
   const highest = axisAt(wish, wish.hull.tail) + wish.tail.loop.over + wish.tail.loop.tall + spare;
@@ -150,7 +157,7 @@ export function airshipGround(ship: Airship): FramedGround {
     clearOf: (point) => {
       const spot = aboard(ship, point);
       const away = metresToBox([least, most], ...spot);
-      return AIRSHIP_GROUND.trusts * (away > 0 ? away : Math.min(parts()(...spot), metresToShell(wish, spot), metresToWalks(wish, spot), metresToWings(wish, spot)));
+      return AIRSHIP_GROUND.trusts * (away > 0 ? away : Math.min(parts()(...spot), lift.metresTo(spot), metresToShell(wish, spot), metresToWalks(wish, spot), metresToWings(wish, spot)));
     },
   };
 }

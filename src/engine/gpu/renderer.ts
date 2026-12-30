@@ -72,6 +72,7 @@ import { createShipInteriorPass } from './ship-interior-pass.ts';
 import { createHullDust } from './hull-dust-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createTracePass } from './trace-pass.ts';
+import type { LiftShown } from '../world/airship/index.ts';
 import { landBelow } from '../world/sun-rays.ts';
 import { createSunRaysPass } from './sun-rays-pass.ts';
 import { raysOverLandWgsl } from './shaders/sun-rays.wgsl.ts';
@@ -162,6 +163,7 @@ export interface Renderer {
   readonly layRoots: (land: RootLand) => void;
   readonly openRoots: (load: RootLoad, restOn: (point: Vec3) => Vec3) => void;
   readonly liftGates: (lifts: readonly number[]) => void;
+  readonly moveLift: (lift: LiftShown) => void;
   readonly areRootsOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
   readonly settleGas: (seconds: number) => void;
@@ -490,6 +492,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     liftGates: masonryShelf.liftGates,
     layRoots: roots.lay,
+    moveLift: (lift) => beyondAirship?.moveLift(lift),
     openRoots: (load, restOn) => {
       roots.fill(load);
       bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? []).map((line) => line.map(restOn)));

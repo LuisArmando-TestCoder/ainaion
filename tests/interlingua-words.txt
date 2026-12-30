@@ -109,6 +109,7 @@ ascendente
 ascender
 ascendite
 ascension
+ascensor
 assatis
 assi
 astatino
@@ -979,6 +980,7 @@ obscuritate
 obscuro
 observa
 observar
+observatorio
 obtener
 obtenite
 obvie
@@ -1018,6 +1020,7 @@ pagar
 pagina
 paginas
 palas
+palatio
 palladium
 pallide
 panpsychista
@@ -1164,6 +1167,7 @@ profundo
 programma
 programmatores
 progrede
+promenada
 promethium
 propelle
 proportiones
@@ -1204,6 +1208,7 @@ radioactive
 radios
 radium
 radon
+rampa
 rapide
 rapidemente
 rar
@@ -1277,6 +1282,7 @@ ronde
 rosate
 rota
 rotation
+rotunda
 rubidium
 rubie
 rubies
@@ -1426,10 +1432,12 @@ teneressa
 tennessino
 terbium
 terra
+terrassa
 terreno
 texitor
 thallium
 thorium
+throno
 thulium
 thyroide
 time
@@ -1521,6 +1529,7 @@ verso
 verticalmente
 vertite
 vespere
+vestibulo
 vetere
 vetule
 via
@@ -1541,6 +1550,7 @@ violette
 virtual
 vision
 visita
+vista
 vita
 vitamina
 vitro

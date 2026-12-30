@@ -2,6 +2,8 @@
 import { hullSideAt } from './airship-frame.ts';
 import type { AirshipWish, HallName } from './airship-measures.ts';
 import { angelInBloom, angelOn, box, column, HALL_BAYS, lampPost, railing, turned, urn } from './airship-halls.ts';
+import { LIFT_STOPS, liftPlan } from './airship-lift.ts';
+import { boardPieces, type Finger, fingerPost } from './airship-signs.ts';
 import { movedBy, type Piece, type Place } from './airship-pieces.ts';
 
 export interface Stand {
@@ -67,15 +69,28 @@ function hallStands(wish: AirshipWish, hall: HallName): readonly Stand[] {
     return openedSlab(which.at, which.half, which.tall, which.finish, [to - wish.bay - middleOf(wish, wellBay) - 60, to - middleOf(wish, wellBay)], wish.flights.grand.well);
   };
   const withWell = pieces.flatMap(opened);
+  const lifted = partedByLift(wish, pieces);
   return baysOf(wish, hall).flatMap((index): readonly Stand[] => {
     const at: Place = [middleOf(wish, index), floor, 0];
     const hasWell = hall === 'throne' && index === wellBay;
-    const bay: Stand = hasWell ? { name: `${hall} well`, at, pieces: withWell } : { name: hall, at, pieces };
+    const bay: Stand = hasWell ? { name: `${hall} well`, at, pieces: withWell } : index === wish.lift.bay && hall !== 'arcade' ? { name: `${hall} lift`, at, pieces: lifted } : { name: hall, at, pieces };
     if (hall === 'arcade') return [bay];
     return [bay, ...SIDES.map((side): Stand => {
       const kind = edgeOf(wish, hall, index);
       return { name: `${kind} ${side}`, at, pieces: edgePieces(wish, kind, side) };
     })];
+  });
+}
+
+function partedByLift(wish: AirshipWish, pieces: readonly Piece[]): readonly Piece[] {
+  const { bay, half, wall } = wish.lift;
+  const [atX, atZ] = liftPlan(wish).at;
+  const [x, hole] = [atX - middleOf(wish, bay), half - wall / 4];
+  return pieces.flatMap((piece): readonly Piece[] => {
+    if (piece.form !== 'box' || piece.tall !== wish.slab || piece.at[2] !== 0) return [piece];
+    const { at: [middle, y], half: [long, wide], tall, finish } = piece;
+    const between = (low: number, high: number, near: number, far: number): Piece => box([middle + (low + high) / 2, y, (near + far) / 2], [(high - low) / 2, (far - near) / 2], tall, finish);
+    return [between(-long, x - hole, -wide, wide), between(x + hole, long, -wide, wide), between(x - hole, x + hole, -wide, atZ - hole), between(x - hole, x + hole, atZ + hole, wide)];
   });
 }
 
@@ -121,7 +136,8 @@ function gondolaStands(wish: AirshipWish): readonly Stand[] {
     const [from, to] = [opening[0] - middle, opening[1] - middle];
     const isOpen = from < bay / 2 && to > -bay / 2;
     const pieces: readonly Piece[] = isOpen ? openedSlab([0, 0, 0], [bay / 2, high], slab, 'smooth', [from, to], grand.well).filter(({ form, finish }) => form === 'box' && finish === 'smooth') : [box([0, 0, 0], [bay / 2, high], slab, 'smooth')];
-    return { name: isOpen ? `gondola roof ${index}` : 'gondola roof', at: [middle, roofAt, 0], pieces };
+    const hasLift = index === wish.lift.bay;
+    return { name: isOpen || hasLift ? `gondola roof ${index}` : 'gondola roof', at: [middle, roofAt, 0], pieces: hasLift ? partedByLift(wish, pieces) : pieces };
   });
   const sheet = (at: Place, wide: number, tall: number): Piece => ({ form: 'sheet', at, runs: 'aside', wide, tall, leans: 0, finish: 'glass', seen: 'whole', isSoft: true });
   const frames = (x: number): readonly Piece[] => [-1, -0.6, -0.2, 0.2, 0.6, 1].map((share): Piece => ({ form: 'strut', at: [x, 0, share * low], to: [0, storey, share * (high - low)], thick: 0.6, finish: 'gilt', seen: 'whole', isSoft: true }));
@@ -227,6 +243,86 @@ function bridgeStands(wish: AirshipWish): readonly Stand[] {
   }));
 }
 
+const FLOOR_NAMES: Readonly<Record<HallName, string>> = { arcade: '1 VESTIBULO', throne: '2 THRONO', gallery: '3 GALERIA', terrace: '4 TERRASSA' };
+const TO_LIFT = 'ASCENSOR';
+const TOWARD_DOOR: readonly [number, number] = [0, 1];
+
+function shaftPieces(wish: AirshipWish, low: number, high: number): readonly Piece[] {
+  const { half, wall, door } = wish.lift;
+  const thin = wall / 2;
+  const front = -half + thin;
+  const { floors } = liftPlan(wish);
+  const tall = high - low;
+  const side = (x: number, z: number, halves: readonly [number, number]): Piece => box([x, 0, z], halves, tall, 'stucco');
+  const inside = floors.filter((floor) => floor >= low && floor < high);
+  const ends = [low, ...inside.map((floor) => floor + door.tall)];
+  const lintels = ends.map((from, index): Piece => box([0, from - low, front], [door.half, thin], (inside[index] !== undefined ? inside[index] - 0.3 : high) - from, 'stucco')).filter(({ form, ...rest }) => form !== 'box' || ('tall' in rest && rest.tall > 0.01));
+  return [
+    side(0, half - thin, [half, thin]),
+    ...SIDES.map((end) => side(end * (half - thin), 0, [thin, half - wall])),
+    ...SIDES.map((end) => side(end * (door.half + half) / 2, front, [(half - door.half) / 2, thin])),
+    ...lintels,
+    ...inside.map((floor) => box([0, floor - low - 0.3, front + wall / 8], [door.half, (3 * wall) / 8], 0.3, 'gilt')),
+  ];
+}
+
+function liftStands(wish: AirshipWish): readonly Stand[] {
+  const { half, door, landing } = wish.lift;
+  const { at: [x, z], floors, foot, head } = liftPlan(wish);
+  const parts = foot + wish.storey + wish.slab;
+  const aisle = 5;
+  const stops = LIFT_STOPS.map((hall, stop): Stand => ({ name: `lift stop ${hall}`, at: [x, floors[stop]!, z - half], pieces: [
+    ...SIDES.map((end) => ({ ...box([end * (door.half + 0.14), 0, -0.08], [0.14, 0.1], door.tall + 0.14, 'gilt'), isSoft: true })),
+    { ...box([0, door.tall - 0.04, -0.08], [door.half, 0.1], 0.18, 'gilt'), isSoft: true },
+    ...boardPieces(FLOOR_NAMES[hall], [0, door.tall + 0.4, -0.09], [-1, 0], [1], 0.5),
+    ...boardPieces(TO_LIFT, [0, door.tall + 1.55, -0.09], [-1, 0], [1], 0.62),
+  ] }));
+  const reach = z - half - aisle;
+  return [
+    { name: 'lift shaft low', at: [x, foot, z], pieces: [...shaftPieces(wish, foot, parts - 0.05), box([landing - door.half + 1.2, 0, -half - reach / 2], [landing, reach / 2], wish.lift.dry, 'floor')] },
+    { name: 'lift shaft high', at: [x, parts, z], pieces: [...shaftPieces(wish, parts, head), box([0, head - parts, 0], [half + 0.3, half + 0.3], 0.5, 'gilt')] },
+    ...stops,
+  ];
+}
+
+export function liftPieces(wish: AirshipWish): { readonly cab: readonly Piece[]; readonly door: readonly Piece[] } {
+  const { half, wall, door, cab } = wish.lift;
+  const wide = half - wall - 0.05;
+  return {
+    cab: [
+      box([0, -cab.thick, 0], [wide, wide], cab.thick, 'marble'),
+      box([0, cab.tall, 0], [wide, wide], cab.roof, 'gilt'),
+      ...SIDES.flatMap((ahead) => SIDES.map((aside) => box([ahead * (wide - 0.12), 0, aside * (wide - 0.12)], [0.1, 0.1], cab.tall, 'gilt'))),
+      ...[0.2, 1.05].flatMap((high) => [box([0, high, wide - 0.12], [wide - 0.24, 0.05], 0.1, 'gilt'), ...SIDES.map((ahead) => box([ahead * (wide - 0.12), high, 0], [0.05, wide - 0.24], 0.1, 'gilt'))]),
+      turned([0, cab.tall - 0.6, 0], [[0, 0], [0.34, 0.16], [0.44, 0.38], [0.3, 0.6]], 'lamp'),
+    ],
+    door: [box([0, 0, 0], [door.half, wall / 5], door.tall, 'gilt'), ...SIDES.map((end) => box([end * door.half / 2, 0.3, 0], [door.half / 2 - 0.25, wall / 4], door.tall - 0.6, 'smooth'))],
+  };
+}
+
+function wayStands(wish: AirshipWish): readonly Stand[] {
+  const { halls, lift: { bay, signs }, rotunda, flights: { twins: { aside } } } = wish;
+  const { grand, twins } = flightsOf(wish);
+  const [liftX] = liftPlan(wish).at;
+  const post = (at: Place, fingers: readonly Finger[]): Stand => ({ name: `way ${fingers.map(({ text, toward }) => `${text} ${toward.join()}`).join()}`, at, pieces: [fingerPost([0, 0, 0], fingers)] });
+  const toward = (from: number, to: number): readonly [number, number] => [Math.sign(to - from), 0];
+  const isClear = (hall: HallName, x: number): boolean => hall !== 'terrace' || Math.abs(x - rotunda.at) > rotunda.pool + signs.clear;
+  const naves = (['throne', 'gallery', 'terrace'] as const).flatMap((hall) => baysOf(wish, hall).filter((index) => (index - bay) % signs.every === 0).map((index) => middleOf(wish, index)).filter((x) => isClear(hall, x)).map((x): Stand => {
+    const isBeside = Math.abs(x - liftX) < wish.bay / 2;
+    return post([x, halls[hall].floor, signs.aside], [{ text: TO_LIFT, toward: isBeside ? TOWARD_DOOR : toward(x, liftX) }]);
+  }));
+  const stairs = twins.filter(({ from }) => from[2] > 0).flatMap(({ from, to, below, above }) => [
+    post([from[0] - 10, halls[below].floor, aside - 10], [{ text: FLOOR_NAMES[above], toward: [1, 0] }, { text: TO_LIFT, toward: toward(from[0] - 10, liftX) }]),
+    post([to + 10, halls[above].floor, aside - 10], [{ text: FLOOR_NAMES[below], toward: [-1, 0] }, { text: TO_LIFT, toward: toward(to + 10, liftX) }]),
+  ]);
+  return [
+    ...naves,
+    ...stairs,
+    post([grand.from[0] - 12, halls.arcade.floor + 0.6, -4], [{ text: FLOOR_NAMES.throne, toward: [1, 0] }, { text: TO_LIFT, toward: toward(grand.from[0], liftX) }]),
+    post([grand.to + 5, halls.throne.floor, -12], [{ text: FLOOR_NAMES.arcade, toward: [-1, 0] }, { text: TO_LIFT, toward: toward(grand.to, liftX) }]),
+  ];
+}
+
 export const standsOf = (wish: AirshipWish): readonly Stand[] => [
   ...HALLS.flatMap((hall) => hallStands(wish, hall)),
   ...flightStands(wish),
@@ -235,6 +331,8 @@ export const standsOf = (wish: AirshipWish): readonly Stand[] => [
   ...rotundaStands(wish),
   ...onceStands(wish),
   ...bridgeStands(wish),
+  ...liftStands(wish),
+  ...wayStands(wish),
 ];
 
 export const piecesOf = (stands: readonly Stand[]): readonly Piece[] => stands.flatMap(({ at, pieces }) => pieces.map((piece) => movedBy(piece, at)));
