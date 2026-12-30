@@ -1,7 +1,7 @@
-/** @central What holds two bodies together. Every joint holds one point of both in the same place, and the rest is how freely they turn there: `swing` is how far the axis of one may lean away from the axis of the other, `twist` how far one may turn about it. A hinge swings by nothing, a shoulder does both within its limits, and what is fixed does neither. A joint may also `rub`, be `driven` toward a wanted turn as a muscle does it, and break when it is pulled harder than it bears. The axis of the other body may lie elsewhere than along the first when they are joined (`otherAxis`), and two joined bodies pass through each other unless the joint says they `touch`. */
+/** @central What holds two bodies together. Every joint holds one point of both in the same place, and the rest is how freely they turn there: `swing` is how far the axis of one may lean away from the axis of the other, `twist` how far one may turn about it. A hinge swings by nothing, a shoulder does both within its limits, and what is fixed does neither. A joint may also `rub`, be `driven` toward a wanted turn as a muscle does it, and break when it is pulled harder than it bears. Where a joint is not equally free all round, as a hip is not, `leans` adds more cones, each saying how far one direction of the other may lean from one of the first. The axis of the other body may lie elsewhere than along the first when they are joined (`otherAxis`), and two joined bodies pass through each other unless the joint says they `touch`. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { joined, turnBetween, undone, unitTurn } from '../../math/quaternion.ts';
-import { add, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { add, anyPerpendicular, cross, dot, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Body, BodyId } from './body.ts';
 import { aimAbout, aimAlong, keepApart, mendAs, newRow, pushAgain, RIGID_ROW, type Row, softness, type Softness, solveRow, springAs } from './row.ts';
 
@@ -12,6 +12,12 @@ export interface Drive {
   readonly strongest: number;
 }
 
+export interface Lean {
+  readonly from: Vec3;
+  readonly along: Vec3;
+  readonly swing: number;
+}
+
 export interface JointPlan {
   readonly one: BodyId;
   readonly other: BodyId;
@@ -20,6 +26,7 @@ export interface JointPlan {
   readonly otherAxis?: Vec3;
   readonly swing: number;
   readonly twist: readonly [least: number, most: number];
+  readonly leans?: readonly Lean[];
   readonly rubs?: number;
   readonly drive?: Drive;
   readonly bears?: number;
@@ -41,12 +48,20 @@ interface JointEnd {
   readonly turn: Quaternion;
 }
 
+interface Leaning {
+  readonly from: Vec3;
+  readonly along: Vec3;
+  readonly swing: number;
+  readonly row: Row;
+}
+
 export interface Joint {
   readonly plan: JointPlan;
   readonly one: JointEnd;
   readonly other: JointEnd;
   readonly holds: readonly Row[];
   readonly swings: readonly Row[];
+  readonly leans: readonly Leaning[];
   readonly twists: readonly Row[];
   readonly drives: readonly Row[];
   readonly rubs: readonly Row[];
@@ -65,8 +80,9 @@ const rows = (count: number): readonly Row[] => Array.from({ length: count }, ne
 export function createJoint(plan: JointPlan, one: Body, other: Body): Joint {
   const { at, axis, otherAxis = axis, swing, twist: [least, most], rubs = 0, drive } = plan;
   const end = (body: Body, along: Vec3): JointEnd => ({ body, at: rotateByQuaternion(undone(body.turn), sub(at, body.at)), turn: joined(undone(body.turn), turnBetween([1, 0, 0], along)) });
+  const leans = (plan.leans ?? []).map(({ from, along, swing: most }): Leaning => ({ from: rotateByQuaternion(undone(one.turn), from), along: rotateByQuaternion(undone(other.turn), along), swing: most, row: newRow() }));
   const [holds, swings, twists, rubbing] = [rows(3), rows(swing === 0 ? 2 : swing < Math.PI ? 1 : 0), rows(least === most ? 1 : least > -Infinity || most < Infinity ? 2 : 0), rows(rubs > 0 ? 3 : 0)];
-  return { plan, one: end(one, axis), other: end(other, otherAxis), holds, swings, twists, drives: rows(3), rubs: rubbing, bounds: [...rubbing, ...twists, ...swings, ...holds], drive };
+  return { plan, one: end(one, axis), other: end(other, otherAxis), holds, swings, leans, twists, drives: rows(3), rubs: rubbing, bounds: [...rubbing, ...twists, ...leans.map(({ row }) => row), ...swings, ...holds], drive };
 }
 
 export const allRows = ({ drives, bounds }: Joint): readonly Row[] => [...drives, ...bounds];
@@ -131,6 +147,17 @@ function aimSwings({ one, other, swings, plan: { swing } }: Joint, { from, leans
   });
 }
 
+function aimLeans({ one, other, leans }: Joint, soft: Softness, seconds: number): void {
+  leans.forEach(({ from, along, swing, row }) => {
+    const [still, leaning] = [rotateByQuaternion(one.body.turn, from), rotateByQuaternion(other.body.turn, along)];
+    const back = cross(leaning, still);
+    const sine = length(back);
+    aimAbout(row, one.body, other.body, sine > 1e-9 ? scale(back, 1 / sine) : anyPerpendicular(still));
+    row.least = 0;
+    keepApart(row, swing - Math.atan2(sine, dot(leaning, still)), soft, Infinity, seconds);
+  });
+}
+
 function aimTwists({ one, other, twists, plan: { twist: [least, most] } }: Joint, twist: number, soft: Softness, seconds: number): void {
   const along = rotateByQuaternion(other.body.turn, rotateByQuaternion(other.turn, [1, 0, 0]));
   if (least === most) {
@@ -171,6 +198,7 @@ export function aimJoint(joint: Joint, soft: Softness, seconds: number, speeds: 
   const bent = bentOf(joint);
   aimHolds(joint, soft);
   aimSwings(joint, bent, soft, seconds);
+  aimLeans(joint, soft, seconds);
   aimTwists(joint, bent.twist, soft, seconds);
   aimDrives(joint, bent, seconds);
   aimRubs(joint, seconds);

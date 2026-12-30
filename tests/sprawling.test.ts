@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONTACT_RADIUS, JOINTS } from '../src/engine/body/anatomy.ts';
-import { turnToBasis } from '../src/engine/math/quaternion.ts';
 import { add, cross, distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { heavyOf } from '../src/engine/physics/heavy-things.ts';
+import { blowOf, heavyOf } from '../src/engine/physics/heavy-things.ts';
+import { turnToBasis } from '../src/engine/math/quaternion.ts';
+import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
 import { EAST, NORTH, ORIGIN, shapedTerrain } from './support/terrains.ts';
@@ -115,4 +116,24 @@ test('what falls on him puts him down beside it', () => {
 test('a slow log and a light board leave him standing', () => {
   assert.ok(!meets({ from: add(scale(EAST, -2), scale(UP, 0.5)), velocity: scale(EAST, 0.6), half: [2, 0.45, 0.45], kilograms: 500, falls: false }).wasKnockedOver);
   assert.ok(!meets({ from: scale(UP, 5), velocity: [0, 0, 0], half: [0.3, 0.05, 0.3], kilograms: 1, falls: true }).wasKnockedOver);
+});
+
+test('a limp body stays within its joints', () => {
+  CASES.forEach(({ name, land, toward }) => {
+    const simulation = struck(land, toward);
+    whileSprawling(simulation, (stage) => {
+      const { degrees, limit } = worstExcess(simulation.body());
+      if (stage === 'limp') assert.ok(degrees < 60, `${name}: ${limit.pivot} went ${degrees} degrees too far`);
+    });
+  });
+});
+
+test('a board that is met at its end is felt less', () => {
+  const simulation = standingOn(GROUNDS.flat!);
+  const body = simulation.body();
+  const felt = [0, 1].map((aside) => {
+    const board = heavyOf({ at: add(body.head, add(scale(NORTH, aside), scale(UP, 0.12))), turn: turnToBasis(NORTH, UP, cross(NORTH, UP)), velocity: scale(UP, -20), spin: [0, 0, 0] }, [1.1, 0.025, 0.14], 19);
+    return blowOf(body, [0, 0, 0], [board], STEP)?.gives ?? 0;
+  });
+  assert.ok(felt[1]! < felt[0]! * 0.6, `they give ${felt.join(' and ')}`);
 });

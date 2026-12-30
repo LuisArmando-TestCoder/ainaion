@@ -10,17 +10,18 @@ export const BUOYANCY = { over: 0.5, sinksTo: 0.12, lifts: 2.6, drags: 4 } as co
 export interface Floats {
   readonly kilograms: number;
   readonly feels: readonly Vec3[];
+  readonly lifts?: number;
 }
 
 const STANDING: Vec3 = [0, 0, 0];
 
-export function floatOn(rigid: RigidBodies, id: BodyId, { kilograms, feels }: Floats, { groundAt, waterAt }: FloatWorld, gravity: number): number {
+export function floatOn(rigid: RigidBodies, id: BodyId, { kilograms, feels, lifts = BUOYANCY.lifts }: Floats, { groundAt, waterAt }: FloatWorld, gravity: number): number {
   const { at, turn, velocity, spin } = rigid.motion(id);
   const water = waterAt(at);
   const level = Math.max(groundAt(at).sea ?? -Infinity, water?.radius ?? -Infinity);
   const runs = water?.runs ?? STANDING;
   const share = kilograms / feels.length;
-  const { over, sinksTo, lifts, drags } = BUOYANCY;
+  const { over, sinksTo, drags } = BUOYANCY;
   const wet = feels.map((feel) => {
     const arm = rotateByQuaternion(turn, feel);
     const point = add(at, arm);

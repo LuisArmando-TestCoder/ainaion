@@ -63,6 +63,7 @@ export * from './ship-company.ts';
 export * from './spaceflight.ts';
 export * from './buoyancy.ts';
 export * from './tumbling-boat.ts';
+export * from './limp-body.ts';
 export * from './loose-board.ts';
 export * from './rigid/index.ts';
 export * from './rigid-bodies.ts';

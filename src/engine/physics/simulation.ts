@@ -303,6 +303,7 @@ const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, sprawling: Sprawling = createSprawling()): Simulation {
   const rigid = createRigidBodies();
+  sprawling.enter(rigid);
   [boating, timbers].forEach((source) => {
     if (!source) return;
     source.enter(rigid);
@@ -792,6 +793,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       boating?.drift(elapsed, seconds, wind.at);
       const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       const solids = rigid.step(bare, seconds);
+      sprawling.follow(solids);
       const clatter = boating?.follow(solids, seconds) ?? [];
       const knocks = [...cracks, ...(timbers?.follow(solids) ?? [])];
       [shownBefore, shown] = [shown, moved.pose];

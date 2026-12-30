@@ -22,7 +22,7 @@ export const MATTERS = {
   board: { name: 'board', friction: 0.62, bounce: 0.18 },
   hull: { name: 'hull', friction: 0.5, bounce: 0.12 },
   oar: { name: 'oar', friction: 0.45, bounce: 0.3 },
-  flesh: { name: 'flesh', friction: 0.8, bounce: 0 },
+  flesh: { name: 'flesh', friction: 0.5, bounce: 0 },
   stone: { name: 'stone', friction: 0.7, bounce: 0.15 },
   metal: { name: 'metal', friction: 0.4, bounce: 0.2 },
 } as const satisfies Readonly<Record<string, Matter>>;
@@ -40,7 +40,7 @@ export const RIGID_KINDS = {
   emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
   rowedBoat: { is: 'dynamic', layer: 'craft', matter: 'hull', waits: 'rowboat.ts', turn: 5 },
   oar: { is: 'jointed', layer: 'part', matter: 'oar' },
-  limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh', waits: 'ragdoll.ts', turn: 3 },
+  limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh' },
   walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh', waits: 'walker.ts', turn: 3 },
   divingBody: { is: 'dynamic', layer: 'being', matter: 'flesh', waits: 'free-fall.ts', turn: 6 },
   fallenOak: { is: 'dynamic', layer: 'debris', matter: 'board', waits: 'fallen-oaks.ts', turn: 4 },

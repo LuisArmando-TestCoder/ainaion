@@ -2,7 +2,7 @@
 export type { BodyId, BodyPlan, Drag, Matter, Motion, RigidMotion, RigidPose } from './body.ts';
 export { BOXES } from './boxes.ts';
 export type { Impact as RigidImpact } from './contact.ts';
-export { coneJoint, type Drive, fixedJoint, hingeJoint, type JointAngles, type JointPlan, pointJoint } from './joint.ts';
+export { coneJoint, type Drive, fixedJoint, hingeJoint, type JointAngles, type JointPlan, type Lean, pointJoint } from './joint.ts';
 export { type Land, type Met, NO_LAND } from './land.ts';
 export { RIGID, type RigidMeasures } from './measures.ts';
 export { SOLIDS_MEET } from './meeting.ts';

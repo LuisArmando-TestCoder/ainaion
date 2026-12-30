@@ -10,17 +10,21 @@ import { solveTwoBone } from '../body/two-bone.ts';
 import type { Loosened } from '../math/loosened.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
 import { carriedPose, carriedRagdoll } from './gateway.ts';
-import { type Blow, blowOf, givenBy, type Heavy, type HeavyThings, pushedBy, pushedOutOf } from './heavy-things.ts';
+import { type Blow, blowOf, givenBy, type Heavy, type HeavyThings } from './heavy-things.ts';
+import { createLimpBody } from './limp-body.ts';
 import { bodyToWorld } from './posture.ts';
-import { type Impact, liftedClearOfGround, MASS, type RagdollState, stepLimp } from './ragdoll.ts';
+import { type Impact, liftedClearOfGround, MASS, type RagdollState } from './ragdoll.ts';
+import type { RigidStep } from './rigid/index.ts';
+import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { limbsOutOfWalls, type Room, roomAround } from './walls.ts';
 import { createWalker, type Ground, STEP_UP, type WalkerState } from './walker.ts';
 
 export const SPRAWLING = {
   limp: { least: 0.5, most: 2.6, calmBelow: 0.45, calmFor: 0.12, stillBelow: 1.6, longest: 7 },
+  heaves: { every: 0.4, most: 5, speed: 2.4, lifts: 0.7 },
   comesTo: { aloftFor: 0.8, above: 4, inWaterFor: 0.7 },
   hipsOverFeet: 0.944,
   rising: { hurries: 1.3, takesOver: 0.55, turnsPerSecond: 3.5, limbsTurnPerSecond: 12, probe: 0.3, unevenAtMost: 0.4 },
@@ -28,14 +32,14 @@ export const SPRAWLING = {
 } as const;
 
 export type SprawlingMeasures = Loosened<typeof SPRAWLING>;
-export type LimpSolver = typeof stepLimp;
 export type SprawlStage = 'limp' | 'rising';
 
 interface Limp {
   readonly stage: 'limp';
-  readonly ragdoll: RagdollState;
   readonly seconds: number;
   readonly calmFor: number;
+  readonly heaves: number;
+  readonly heavedAt: number;
 }
 
 interface Rising {
@@ -72,13 +76,14 @@ export interface Body {
   readonly shown: BodyPose;
 }
 
-export interface Sprawling {
+export interface Sprawling extends Embodied {
   readonly meet: (things: HeavyThings) => void;
   readonly strike: (blow: Omit<Blow, 'gives'> & { readonly kilograms: number }) => void;
   readonly knockedOver: (body: Body, seconds: number) => Blow | null;
   readonly isSprawling: () => boolean;
   readonly now: () => SprawlReading | null;
   readonly sprawl: (walker: WalkerState, asksToMove: boolean, ground: Ground, seconds: number) => Sprawled;
+  readonly follow: (step: RigidStep) => void;
   readonly carry: (passage: Passage) => void;
   readonly abandon: () => void;
   readonly keep: () => Restore;
@@ -131,8 +136,10 @@ function turnedToward(from: Vec3, to: Vec3, up: Vec3, most: number): Vec3 {
   return normalize(rotateAround(flat, up, clamped(angle, most)));
 }
 
-export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver: LimpSolver = stepLimp): Sprawling {
-  const { limp, comesTo, rising, hipsOverFeet } = measures;
+export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawling {
+  const { limp, heaves, comesTo, rising, hipsOverFeet } = measures;
+  let rigid = createRigidBodies();
+  let body = createLimpBody(rigid);
   let state: State | null = null;
   let given: Blow | null = null;
   let sources: readonly HeavyThings[] = [];
@@ -144,7 +151,7 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver:
     return { ...createWalker(up, walker.forward, ground), position };
   };
 
-  const comeTo = (walker: WalkerState, { ragdoll: { pose, velocity, touching }, seconds }: Limp, ground: Ground): WalkerState | null => {
+  const comeTo = (walker: WalkerState, { pose, velocity, touching }: RagdollState, seconds: number, ground: Ground): WalkerState | null => {
     const up = normalize(pose.pelvis);
     const floor = ground.under(up).radius;
     const water = ground.sea ?? -Infinity;
@@ -155,7 +162,7 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver:
     return { ...walker, grounded: false, fallSpeed: -dot(drift, up), speed: dot(drift, walker.forward) };
   };
 
-  const beginsToRise = ({ ragdoll: { pose } }: Limp, ground: Ground): Rising => {
+  const beginsToRise = (pose: BodyPose, ground: Ground): Rising => {
     const up = normalize(pose.pelvis);
     const lying = lyingAs(pose, up);
     const { standsAhead } = GETTING_UP[lying.on];
@@ -164,20 +171,35 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver:
     return { stage: 'rising', lying, from: pose, last: pose, gap: null, origin, backs: isShut ? standsAhead + rising.probe : 0, share: 0, seconds: 0 };
   };
 
-  const fallsLimp = (walker: WalkerState, now: Limp, ground: Ground, seconds: number): Sprawled => {
-    const { pose: lies } = now.ragdoll;
-    const room = roomAround(ground, { position: lies.pelvis, forward: walker.forward, grounded: false, blocked: false });
-    const pushing = pushedOutOf(heavies(), lies, ground, seconds);
-    const { state: ragdoll, impacts } = solver(now.ragdoll, seconds, room, { waterRadius: ground.sea, ...pushing });
+  const heavedOff = (now: Limp, pose: BodyPose): Limp => {
+    if (now.seconds - now.heavedAt < heaves.every) return now;
+    const up = normalize(pose.pelvis);
+    body.beneath().forEach((id) => {
+      const { at } = rigid.motion(id);
+      const aside = tangentPart(sub(at, pose.pelvis), up);
+      const away = length(aside) > 0.1 ? normalize(aside) : anyPerpendicular(up);
+      rigid.quicken(id, at, add(away, scale(up, heaves.lifts)), heaves.speed);
+    });
+    return { ...now, heaves: now.heaves + 1, heavedAt: now.seconds };
+  };
+
+  const fallsLimp = (walker: WalkerState, before: Limp, ground: Ground, seconds: number): Sprawled => {
+    body.feel(ground);
+    const ragdoll = body.now();
+    const { pose, touching } = ragdoll;
     const pace = length(driftOf(ragdoll.velocity));
-    const isDown = ragdoll.touching.size > 0;
-    const next: Limp = { stage: 'limp', ragdoll, seconds: now.seconds + seconds, calmFor: isDown && pace < limp.calmBelow ? now.calmFor + seconds : 0 };
-    const under = walkerBeneath(walker, ragdoll.pose.pelvis, ground);
-    const awake = comeTo(under, next, ground);
-    const isCalm = next.seconds > limp.least && next.calmFor > limp.calmFor;
-    const isLate = next.seconds > limp.most && isDown && (pace < limp.stillBelow || next.seconds > limp.longest);
-    state = awake ? null : isCalm || isLate ? beginsToRise(next, ground) : next;
-    return { walker: awake ?? under, pose: ragdoll.pose, hands: EASY_HANDS, impacts, effort: 0, hasEnded: awake !== null };
+    const isDown = touching.size > 0;
+    const now: Limp = { ...before, seconds: before.seconds + seconds, calmFor: isDown && pace < limp.calmBelow ? before.calmFor + seconds : 0 };
+    const under = walkerBeneath(walker, pose.pelvis, ground);
+    const awake = comeTo(under, ragdoll, now.seconds, ground);
+    const isCalm = now.seconds > limp.least && now.calmFor > limp.calmFor;
+    const isLate = now.seconds > limp.most && isDown && (pace < limp.stillBelow || now.seconds > limp.longest);
+    const isReady = isCalm || isLate;
+    const isPinned = isReady && now.heaves < heaves.most && body.beneath().length > 0;
+    const impacts = body.impacts();
+    state = awake ? null : isPinned ? heavedOff(now, pose) : isReady ? beginsToRise(pose, ground) : now;
+    if (state?.stage !== 'limp') body.end();
+    return { walker: awake ?? under, pose, hands: EASY_HANDS, impacts, effort: 0, hasEnded: awake !== null };
   };
 
   const getsUp = (walker: WalkerState, now: Rising, asksToMove: boolean, ground: Ground, seconds: number): Sprawled => {
@@ -209,6 +231,11 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver:
   };
 
   return {
+    enter: (shared) => {
+      body.end();
+      [rigid, body] = [shared, createLimpBody(shared)];
+    },
+    follow: (step) => body.follow(step),
     meet: (things) => {
       sources = [...sources, things];
     },
@@ -221,27 +248,34 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING, solver:
       const blow = given ?? (state?.stage === 'limp' ? null : blowOf(shown, moves, heavies(), seconds));
       given = null;
       if (!blow) return null;
-      const limbs = state?.stage === 'limp' ? state.ragdoll.velocity : eachJoint((joint) => scale(sub(shown[joint], before[joint]), 1 / seconds));
-      const { pose } = state?.stage === 'limp' ? state.ragdoll : { pose: shown };
-      state = { stage: 'limp', ragdoll: { pose, velocity: pushedBy(blow, pose, limbs, MASS), touching: new Set() }, seconds: 0, calmFor: 0 };
+      if (state?.stage !== 'limp') body.begin(shown, eachJoint((joint) => scale(sub(shown[joint], before[joint]), 1 / seconds)));
+      body.strike(blow);
+      state = { stage: 'limp', seconds: 0, calmFor: 0, heaves: 0, heavedAt: 0 };
       return blow;
     },
     isSprawling: () => state !== null,
     now: () => state && { stage: state.stage, seconds: state.seconds },
     sprawl: (walker, asksToMove, ground, seconds) => (state!.stage === 'limp' ? fallsLimp(walker, state as Limp, ground, seconds) : getsUp(walker, state as Rising, asksToMove, ground, seconds)),
     carry: (passage) => {
-      if (state?.stage === 'limp') state = { ...state, ragdoll: carriedRagdoll(state.ragdoll, passage) };
+      if (state?.stage === 'limp') {
+        const { pose, velocity } = carriedRagdoll(body.now(), passage);
+        body.begin(pose, velocity);
+      }
       if (state?.stage !== 'rising') return;
       const { from, last, gap, lying, origin } = state;
       state = { ...state, from: carriedPose(from, passage), last: carriedPose(last, passage), origin: passage.point(origin), lying: { ...lying, facing: normalize(passage.direction(lying.facing)) }, gap: gap && { ...gap, pelvis: passage.direction(gap.pelvis) } };
     },
     abandon: () => {
+      body.end();
       [state, given] = [null, null];
     },
     keep: () => {
       const kept = { state, given };
+      const lies = state?.stage === 'limp' ? body.now() : null;
       return () => {
         ({ state, given } = kept);
+        body.end();
+        if (lies) body.begin(lies.pose, lies.velocity);
       };
     },
   };

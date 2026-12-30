@@ -47,6 +47,7 @@ export interface RigidWorld<Layer extends string = string> {
   readonly quicken: (id: BodyId, at: Vec3, toward: Vec3, speed: number) => boolean;
   readonly isAsleep: (id: BodyId) => boolean;
   readonly isTouching: (id: BodyId) => boolean;
+  readonly touching: (id: BodyId) => readonly BodyId[];
   readonly awakeFor: (id: BodyId) => number;
   readonly awake: () => number;
   readonly step: (seconds: number) => RigidStep;
@@ -196,6 +197,11 @@ export function createRigidWorld<Layer extends string>({ pullAt, meets, land = N
     },
     isAsleep: (id) => bodyOf(id).isAsleep,
     isTouching: (id) => bodyOf(id).isTouching,
+    touching: (id) => {
+      const body = bodyOf(id);
+      const others = [...contacts.values()].filter(({ press }) => press.pushed > 0).flatMap(({ one, other }) => (other === body && one ? [one.id] : one === body ? [other.id] : []));
+      return [...new Set(others)];
+    },
     awakeFor: (id) => bodyOf(id).awakeFor,
     awake: () => [...bodies.values()].filter(({ motion, isAsleep }) => motion === 'dynamic' && !isAsleep).length,
     step,

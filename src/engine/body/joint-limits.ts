@@ -97,6 +97,20 @@ function restOf(limit: SwingLimit): Vec3 {
   return rest;
 }
 
+export interface SwingRange {
+  readonly rest: Vec3;
+  readonly front: Vec3;
+  readonly side: Vec3;
+}
+
+export function swingRange(pose: BodyPose, limit: SwingLimit): SwingRange {
+  const frame = frameOf(pose, limit.frame);
+  const rest = restOf(limit);
+  const front = normalize(orthogonalTo([0, 0, 1], rest));
+  const side = normalize(orthogonalTo(orthogonalTo([1, 0, 0], rest), front));
+  return { rest: toWorld(frame, rest), front: toWorld(frame, front), side: toWorld(frame, side) };
+}
+
 function swingOf(pose: BodyPose, limit: SwingLimit): Swing | null {
   const local = toLocal(frameOf(pose, limit.frame), direction(pose, limit.pivot, limit.child));
   const rest = restOf(limit);
@@ -115,7 +129,7 @@ function swingOf(pose: BodyPose, limit: SwingLimit): Swing | null {
   return { angle: Math.acos(Math.max(-1, Math.min(1, dot(local, rest)))), allowed, rest, tangent };
 }
 
-interface Hinge {
+export interface Hinge {
   readonly bend: number;
   readonly lateral: number;
   readonly axis: Vec3;
@@ -124,7 +138,7 @@ interface Hinge {
 
 const turnedNearest = (degrees: number, to: number): number => degrees - FULL_TURN * Math.round((degrees - to) / FULL_TURN);
 
-function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
+export function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
   const upper = direction(pose, limit.parent, limit.pivot);
   const lower = direction(pose, limit.pivot, limit.child);
   const axisRaw = orthogonalTo(frameOf(pose, limit.frame).right, upper);

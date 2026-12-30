@@ -65,6 +65,7 @@ import {
   MANNERS,
 } from '../engine/physics/landing.ts';
 import { GROUND_FIT } from '../engine/body/fitted-to-ground.ts';
+import { LIMP_BODY } from '../engine/physics/limp-body.ts';
 import { LANDING_DENT } from '../engine/physics/landing-dents.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
 import { LANDING_DUST } from '../app/landing-dust.ts';
@@ -2158,6 +2159,7 @@ export const SETTINGS = {
     BOXES,
     BUOYANCY,
     FEELERS,
+    LIMP_BODY,
     LOOSE_BOARD,
     MATTERS,
     RIGID,
