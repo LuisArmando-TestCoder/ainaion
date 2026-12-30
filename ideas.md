@@ -85,3 +85,8 @@ Calculations do not need to be that precise a floating number, because we could 
 ## Trees to caress and deer made of light
 - caressing trees
 - deers made of light at night and dusk, fade into particles at dawn, and noon, can start to be seen only through godrays
+
+## Four zoom workflows: texture, geometry, rigging, collision
+For collision boxes. Same thing for the technique we are using to segment parts in perimeters and based on the distance from the camera: make stuff more precise. We could make collision boxes that can be several layerings with mathematical functions for 3D geometry. That will increasingly become more precise the closer it is to the camera and/or the player is near to the object. That's a note for later. This would be another thing.
+
+We have to pack each of these in different workflows, but this is an idea for later. We have the giant skill, which is basically just for textures. We will have a giant skill, but for geometry. We will have a giant skill, but for rigging, and we have a giant skill, but for collision boxes. You know how my logic is working: instead of creating stuff out of stored elements, what we store is the mathematical functions that describe it, just like we do with shaders. In this case, for rigging, for collision objects with several layerings, or in a layering of how it transforms on zooming, how it gets more precise in texture, rig, and geometry as well.
