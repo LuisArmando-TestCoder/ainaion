@@ -11,6 +11,9 @@ services:
     buildFilter:
       paths:
         - server/**
+        - src/engine/body/**
+        - src/engine/clock/**
+        - src/engine/math/**
         - src/engine/net/**
         - render.yaml
     envVars:

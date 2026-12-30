@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { build } from 'esbuild';
 import { besideOf, OTHERS, relayAddress } from '../src/app/company.ts';
 import { lifeFrom } from '../src/app/life-keep/life.ts';
 import { BODIES, EASY_HANDS, JOINTS } from '../src/engine/body/index.ts';
@@ -209,4 +210,10 @@ test('the server of its own runs the same line as the local run, and answers to 
   const wsOf = (file: string): string => JSON.parse(readFileSync(file, 'utf8')).packages['node_modules/ws'].version;
   assert.equal(wsOf('server/package-lock.json'), wsOf('package-lock.json'));
   assert.match(readFileSync('render.yaml', 'utf8'), /rootDir: server[\s\S]*key: SITE\s+value: https:\/\//);
+});
+
+test('a change to anything the server is made of puts it online anew', async () => {
+  const { metafile } = await build({ entryPoints: ['server/start.mjs'], bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', external: ['ws'] });
+  const watched = [...readFileSync('render.yaml', 'utf8').matchAll(/- (\S+)\/\*\*/g)].map(([, folder]) => `${folder}/`);
+  assert.deepEqual(Object.keys(metafile.inputs).filter((file) => !watched.some((folder) => file.startsWith(folder))), []);
 });
