@@ -82,6 +82,8 @@ We could take this one, and, like the other ideas regarding textures and geometr
 
 Calculations do not need to be that precise a floating number, because we could use the same technique that we are using for textures and geometry regarding the distance from the camera. That basically states the precision of movements: the farther we are, the less precise a rig can be and an animation can be, so we can spare on that.
 
+inverse kinematics is causing body repositions, making feet kinematics to micro reposition to help maintaining center of gravity of the hip, and apply this to rig animations skill
+
 ## Trees to caress and deer made of light
 - caressing trees
 - deers made of light at night and dusk, fade into particles at dawn, and noon, can start to be seen only through godrays
