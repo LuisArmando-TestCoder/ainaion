@@ -70,6 +70,71 @@ Decide in words what each number of the place does before writing it. For flower
 
 A near wild flower went from 315 triangles to 399 with leaves and smooth petals, and to 441 with bowed stems and finer leaves. The near stage in the meadow ends at 4.9 metres instead of 5.5, and in the temple at 3.15 instead of 3.8. Each sown flower carries four more numbers for its place.
 
+## What the giant taught: fur, horn, eyes and a body that moves
+
+**State.** O called the second version of the giant perfect on 1 January 2027. The thread had drawn it standing still, outside the game, and had not measured the frame rate on a real card.
+
+**Objective.** A body whose coat, horn and eyes hold from the whole silhouette down to a fibre, look used, and answer to age and land while it walks.
+
+**Context.** The fur is `DOWN_PELT` in `src/engine/mappings/textures/materials/down.ts`, written out by `peltWgsl` in `src/engine/mappings/textures/pelt.wgsl.ts`. The horn is `BEAK_GRAMMAR` in `src/engine/mappings/textures/materials/beak.ts`, the eye `RAPTOR_EYE` in `src/engine/mappings/textures/materials/raptor-eye.ts`. Where each of them lies on the body stands in `src/engine/world/giant-coat.ts`, and `src/engine/gpu/shaders/giant.wgsl.ts` puts them together.
+
+### Fur
+
+1. Write a pelt from coarse to fine: lock, tuft, strand, hair, fibre. The finer a layer, the more times longer than wide it is, or it looks like wool.
+2. Let a lock sink toward its border on both sides (`parts`) and fray along the comb (`ragged`). Otherwise neighbours meet in a straight cut.
+3. Draw few shells and look on between them along the line of sight. Say how far one look may slide (`GIANT_DOWN.looks`), not how many looks there are: straight down on the hide one is often enough.
+4. Work out on the corners of the mesh whatever changes slowly over the body, such as length and mud, and not in every pixel of every shell.
+5. Past the reach of the shells the skin wears the same pelt flat. Compare the brightness on both sides of that change as a number.
+
+### Horn
+
+1. Give it a frame of its own that runs along the horn, so growth lines lie round it and splits run to the tip.
+2. Take away what makes plastic: one clean colour and one shine. Stains gather in the hollows, the tip darkens, and the polish goes where it is dirty or worn.
+3. Lines that cross evenly look like cracked leather. Keep their relief low and let most of them run one way.
+
+### How one material grows into another
+
+1. Look at real photographs for what lies between the two. Between feathers and horn it is the cere, a bare skin.
+2. Shorten the first material over a wide band, and move the border with noise (`GIANT_BEAK.frays`, `GIANT_CERE`). Never end it along triangles or at one value.
+3. Before a new material covers a picture, find what the picture showed there. The nostrils were lost that way once.
+4. List who else reads the formula of the border. Climbing read the coat too, and the beak became slippery by accident. It now asks `giantHoldAt`.
+
+### The eye
+
+1. Carry the look on to a ball sunk behind the skin (`eyeBallMet`). Painted on the skin itself, the pupil bends with every crease.
+2. Write a new eye as a list for `eyeWgsl` in `src/engine/mappings/textures/eye.wgsl.ts`. Lids, the shadow of the brow and a dark edge round the iris do more than bright colour.
+3. Let the fur of the brow hang over it.
+
+### A body that moves
+
+1. Count every layer from the body at rest, never from the world, or the coat swims as the body walks.
+2. Measure the width of a pixel and every slope from the place as seen from the lens. Counted from the middle of a planet, the numbers are too coarse for a hair.
+3. Bake nothing that has to follow a skin. A parent layer costs two dice; baking in rings is for ground that lies still.
+4. Ask the land once a second for each body, with `landPlaceAt` from `src/engine/world/land-place.ts`, and ease toward the answer with `easedToward` from `src/engine/mappings/places/place.wgsl.ts`. Otherwise the coat changes at a border.
+5. Add what the body knows of itself with `handedDown`: one giant is older than the other.
+6. Lay dirt by where it comes from. Mud climbs from the feet, higher in wet land, and mats the tufts it reaches. Rime sits on the tips, and yellow stays at the roots.
+
+### The same way for three other beings
+
+These show how the steps carry over. None of them has been built.
+
+- **A boar in mud.** Two or three layers of stiff bristle with little `draws`, mud to the belly, and tusks as horn that is worn at the tip. Gum lies between tusk and skin.
+- **A tortoise.** No pelt. Each plate is horn with a frame of its own, and the soft skin of the neck grows into it over a wrinkled band.
+- **An owl at night.** The same pelt as the giant, shorter and softer, and an eye with a wide pupil and heavy lids.
+
+### Constraints
+
+- Close up, the coat may not cost more than the version before. Draw both at the same size and compare the time. Against the giant's first layered version, the second took 12 to 29 percent less on a software card, with seven shells instead of nine.
+- A being without a place, all six numbers nought, must look right.
+- A layer hears only what stands above it or what its being says by name.
+- A new material is a list. Write new code only when no shape that exists can draw the photograph.
+
+### What the giant still lacks
+
+- The eye neither moves nor blinks.
+- Its feathers and plumes carry no dirt or wear.
+- The tip of the beak is smoother than real horn.
+
 ## Still open
 
 - Withering leaves are written twice: `leafInTime` in `src/engine/gpu/shaders/flower-body.wgsl.ts` and the leaf of the trees in `src/engine/mappings/textures/leaf-age.wgsl.ts`. They came into being at the same time in two threads. One should take over from the other.
