@@ -13,6 +13,7 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
+import { FLOWER_LEAF_WGSL, FLOWER_SKIN_WGSL } from './flower-body.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
@@ -269,6 +270,7 @@ const SPIRE_TOP = ${f(FULL_BLOOM.spireTop)};
 const EMBER_GROWTH = ${f(EMBER_DUSK.flowersGrow)};
 
 ${THROUGH_LIGHT_WGSL}
+${FLOWER_SKIN_WGSL}
 struct FlowerOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -277,13 +279,19 @@ struct FlowerOut {
   @location(3) color: vec3f,
   @location(4) light: vec4f,
   @location(5) shade: vec3f,
+  @location(6) sheet: vec4f,
+  @location(7) fromLens: vec3f,
+  @location(8) @interpolate(flat) grows: vec2f,
+  @location(9) @interpolate(flat) outline: vec3f,
 }
 
 ${plantMotionWgsl({ ...PLANT_GAITS.flower, leans: FLOWER_DRIFTS.sway })}
+${FLOWER_LEAF_WGSL}
 struct SprayPoint {
   world: vec3f,
   normal: vec3f,
   isBranch: bool,
+  sheet: vec4f,
 }
 
 fn sprayPoint(place: vec4f, foot: vec3f, top: vec3f, up: vec3f, reach: f32, size: f32, look: f32, fullness: f32) -> SprayPoint {
@@ -301,19 +309,14 @@ fn sprayPoint(place: vec4f, foot: vec3f, top: vec3f, up: vec3f, reach: f32, size
   if (isBranch) {
     let fork = mix(foot, top, ${f(SPRAY.branchesFrom)} + 0.5 * chance.y);
     let along = mix(fork, blossom, place.y) + up * reach * 0.12 * sin(PI * place.y);
-    return SprayPoint(along + across * 0.5 * place.z * STEM_WIDTH * ${f(SPRAY.branchWidth)} * size * fullness, up, true);
+    return SprayPoint(along + across * 0.5 * place.z * STEM_WIDTH * ${f(SPRAY.branchWidth)} * size * fullness, up, true, vec4f(0.0, 0.0, 1.0, 1.0));
   }
   let isExtra = place.x >= ${f(MAX_PETALS)};
   let shown = select(mix(${f(SPRAY.farBlossomScale)}, 1.0, fullness), fullness, isExtra) * (0.7 + 0.6 * chance.z);
-  let soft = petalWidthAt(place.y, fullness);
+  let soft = petalHalf(place.y, 0.5, fullness);
+  let broad = shown * ${f(SPRAY.blossomScale)} * BLOOM * size * ${f(SPRAY.blossomLength)};
   let puff = across * place.z * soft * 0.5 + cross(across, toCamera) * (0.5 - place.y);
-  return SprayPoint(blossom + puff * shown * ${f(SPRAY.blossomScale)} * BLOOM * size * ${f(SPRAY.blossomLength)}, normalize(away + up), false);
-}
-
-fn petalWidthAt(row: f32, roundness: f32) -> f32 {
-  let kite = 1.0 - abs(2.0 * row - 1.0);
-  let arch = sin(PI * row);
-  return mix(kite, select(arch, sqrt(max(arch, 0.0)), row > 0.5), roundness);
+  return SprayPoint(blossom + puff * broad, normalize(away + up), false, vec4f(place.z * soft * 0.5 * broad, place.y * broad, broad, broad));
 }
 
 fn petalAlong(row: f32, widest: f32) -> f32 {
@@ -351,6 +354,9 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   var shade = color;
   var rise = 0.0;
   var part = 0.0;
+  var sheet = vec4f(0.0);
+  var isCut = 0.0;
+  var grows = ${f(FLOWER_PART.petal)};
   let fullness = (1.0 - smoothstep(FULL_WITHIN, FULL_GONE, distance(root, frame.centre.xyz))) * (1.0 - smoothstep(${f(FULL_BLOOM.lensWithin)}, ${f(FULL_BLOOM.lensGone)}, distance(flower.root.xyz, frame.camera.xyz)));
   let spired = step(0.01, kind.form.y);
   let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
@@ -358,8 +364,19 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   if (place.x == STEM) {
     let across = normalize(cross(up, tangentPart(frame.camera.xyz - root, up)) + east * 1e-4);
     world = root + (up * place.y + bend * place.y * place.y) * height * shortening + across * 0.5 * place.z * STEM_WIDTH * size * select(1.0, ${f(SPRAY.stemWidth)}, kind.stalk.a > 0.0);
-    normal = normalize(cross(across, up + bend * 2.0 * place.y));
+    normal = normalize(across * place.z + cross(across, up) * 0.7);
     rise = place.y;
+    sheet = vec4f(place.z * 0.25 * PI * STEM_WIDTH * size, place.y * height, max(height, 0.05), PI * STEM_WIDTH * size);
+    grows = STEM;
+  } else if (place.x <= ${f(FLOWER_PART.leaf)}) {
+    let leaf = flowerLeafOf(place, root, up, bend, height * shortening, flower.ground.w, flower.look.y, fullness);
+    world = leaf.world;
+    normal = leaf.normal;
+    sheet = leaf.sheet;
+    rise = 0.35 + 0.65 * leaf.rise;
+    color = mix(color, LEAF_GREEN * 1.6, 0.6 * (1.0 - kind.petal.a));
+    shade = color;
+    grows = place.x;
   } else if (place.x < STEM && kind.stalk.a > 0.0) {
     world = root;
   } else if (place.x < STEM) {
@@ -370,6 +387,8 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     let radius = HEART_SHARE * kind.shape.y * size * BLOOM * fullness * (1.0 - spired) * (1.0 - kind.petal.a);
     normal = normalize(radial * cos(slope) + axis * sin(slope));
     world = root + (up + bend) * height * shortening + normal * radius;
+    sheet = vec4f(vec2f(cos(turn), sin(turn)) * (1.0 - place.y) * 0.5 * PI * radius, vec2f(PI * radius));
+    grows = place.x;
     color = linearOfOklab(heart) * varied * mix(0.55, 1.1, place.y);
     shade = color;
     rise = 1.0;
@@ -379,6 +398,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     let spray = sprayPoint(place, root, top, normalize(up + bend), kind.stalk.a * size, size, flower.look.y, fullness);
     world = spray.world;
     normal = spray.normal;
+    sheet = spray.sheet;
     rise = 1.0;
     if (!spray.isBranch) {
       let blush = fract(place.x * 0.618 + flower.look.y);
@@ -409,11 +429,13 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     let wide = kind.shape.z * size * BLOOM * opened * (1.0 + wild * (chance.y - 0.5));
     let soft = fullness * (1.0 - kind.petal.a);
     let along = petalAlong(place.y, kind.shape.w);
-    let aside = place.z * petalWidthAt(place.y, soft);
+    let aside = place.z * select(petalHalf(along, kind.shape.w, soft), petalRoom(along, kind.shape.w, soft), place.w > 0.0);
+    isCut = place.w;
     let droop = 0.25 * (1.0 - min(kind.form.x, 1.0));
     let downward = normalize(cross(side, reach - axis * 2.0 * droop * along));
     world = top + (reach * along - axis * droop * along * along) * long + (side * aside - downward * CURL * soft * aside * aside) * 0.5 * wide;
     normal = normalize(downward + side * 2.0 * CURL * soft * aside);
+    sheet = vec4f(aside * 0.5 * wide, along * long, max(long, 1e-5), max(wide, 1e-5));
     let petalStep = paletteStep(home, neighbour, neighbourShare, u32(kind.roles.x), states);
     let tip = kind.tip.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.y), states);
     let deep = varied * mix(1.0, mix(BASE_SHADE, 1.0, smoothstep(0.0, 0.7, along)) * (1.0 + PETAL_VARIETY * (chance.x - 0.5)), soft);
@@ -428,6 +450,10 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
+  out.sheet = sheet;
+  out.outline = vec3f(kind.shape.w, fullness * (1.0 - kind.petal.a), isCut);
+  out.fromLens = world - frame.camera.xyz;
+  out.grows = vec2f(grows, fract(flower.look.y * 9.7 + place.x * 0.618));
   out.normal = normal;
   out.ground = flower.ground.xyz;
   out.color = color;
@@ -438,24 +464,31 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
 
 @fragment
 fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
-  if (cutAway(in.world)) {
+  let across = dpdx(in.fromLens);
+  let down = dpdy(in.fromLens);
+  let facet = normalize(cross(across, down));
+  let sheet = flowerSheet(in.sheet, in.grows.y, 1.0);
+  let isLeaf = in.grows.x <= ${f(FLOWER_PART.leaf)};
+  if (cutAway(in.world) || ((isLeaf || in.outline.z > 0.5) && isOffFlower(in.grows.x, sheet, in.outline.x, in.outline.y))) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   let frozen = in.light.w * in.light.z;
-  let smoothNormal = select(-in.normal, in.normal, front);
+  let isGreen = in.grows.x == STEM || isLeaf;
+  let skin = flowerGrown(in.grows.x, sheet);
+  let grown = Grown(mix(skin.tone, vec3f(1.0), 0.6 * frozen), skin.climbs * (1.0 - frozen));
+  let smoothNormal = select(select(-in.normal, in.normal, front), faceForward(in.normal, in.fromLens, in.normal), isGreen);
   let faceNormal = normalize(mix(smoothNormal, facet * sign(dot(facet, view) + 1e-5), frozen));
-  let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT * (1.0 - frozen)));
+  let n = flowerNormal(grown, normalize(mix(faceNormal, in.ground, GROUND_LIGHT * (1.0 - frozen))), across, down);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.light.x;
   let rise = in.light.y;
   let petal = in.light.z;
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let inTheLight = wrap * in.light.x;
-  let albedo = mix(in.shade, in.color, inTheLight) * mix(0.45 + 0.4 * rise, 1.0, petal);
-  let through = shinesThrough(dot(-view, sun), 3.0) * 0.5 * petal;
+  let albedo = grown.tone * mix(in.shade, in.color, inTheLight) * mix(0.45 + 0.4 * rise, 1.0, petal);
+  let through = shinesThrough(dot(-view, sun), 3.0) * 0.5 * max(petal, select(0.0, 1.0, isLeaf));
   let ambient = skyAmbient(in.ground, sun) * (0.35 + 0.45 * rise);
   let glint = pow(clamp(dot(faceNormal, normalize(sun + view)), 0.0, 1.0), 48.0) * FROST_GLINT * frozen;
   let rim = pow(max(1.0 - abs(dot(faceNormal, view)), 0.0), 3.0) * 0.5 * frozen;

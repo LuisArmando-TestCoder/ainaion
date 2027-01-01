@@ -1,8 +1,9 @@
-/** @central The shape and the paint of one little flower, for every place that grows them: the meadows and wild grounds of a planet, the rift and its caves. A shader hands over the kinds it can grow and gets KINDS of them. `bloomPart` puts one corner of a mesh of wildflower-mesh.ts where the stem, heart, petal, floret or blot of a standing flower has it, and `bloomPaint` colours it. Light is left to the place. `revealedShare` lets fewer flowers show the farther they are. */
+/** @central The shape and the paint of one little flower, for every place that grows them: the meadows and wild grounds of a planet, the rift and its caves. A shader hands over the kinds it can grow and gets KINDS of them. `bloomPart` puts one corner of a mesh of wildflower-mesh.ts where the stem, heart, petal, floret or blot of a standing flower has it, `bloomPaint` colours it, and `bloomSheet` says where a spot lies on its part, for the layers and leaves every flower takes from flower-body.wgsl.ts. Light is left to the place. `revealedShare` lets fewer flowers show the farther they are. */
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
 import { linearOf } from '../../world/colour.ts';
 import { FEWEST_PETALS, FLOWER_FORMS, type FlowerField, PETAL_TEXTURES, type Wildflower } from '../../world/wildflowers.ts';
+import { FLOWER_BODY, FLOWER_LEAF_WGSL, FLOWER_SKIN_WGSL } from './flower-body.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 const vec4 = (values: readonly number[]): string => `vec4f(${values.map(f).join(', ')})`;
@@ -32,18 +33,15 @@ const KINDS = array<Wildflower, ${kinds.length}>(
 `;
 
 export const FLOWER_SHAPE_WGSL = `
+${FLOWER_SKIN_WGSL}
+${FLOWER_LEAF_WGSL}
 const GOLDEN_ANGLE = 2.39996;
 const OPEN_FLOWER = ${f(FLOWER_FORMS.indexOf('open'))};
 const SPIKE = ${f(FLOWER_FORMS.indexOf('spike'))};
 
 fn petalTexture(which: u32, base: vec3f, along: f32, aside: f32, seed: f32, seen: f32) -> vec3f {
-  let silk = 0.94 + 0.06 * sin(aside * 34.0 + seed * 40.0) * seen;
-  var paint = base * silk * mix(0.72, 1.06, smoothstep(0.0, 0.75, along));
-  if (which == ${PETAL_TEXTURES.indexOf('veined')}u) {
-    let fan = aside / max(0.25 + 0.75 * along, 0.2);
-    let vein = smoothstep(0.24, 0.05, abs(fract(fan * 3.0 + 0.5) - 0.5)) * (1.0 - smoothstep(0.55, 1.0, along));
-    paint *= 1.0 - 0.42 * vein * seen;
-  } else if (which == ${PETAL_TEXTURES.indexOf('speckled')}u) {
+  var paint = base * mix(0.72, 1.06, smoothstep(0.0, 0.75, along));
+  if (which == ${PETAL_TEXTURES.indexOf('speckled')}u) {
     let spot = vec2f(along * 9.0, aside * 5.0);
     let chance = fract(sin(dot(floor(spot), vec2f(12.9898, 78.233)) + seed * 50.0) * 43758.5453);
     let dot = 1.0 - smoothstep(0.16, 0.36, length(fract(spot) - 0.5));
@@ -54,15 +52,11 @@ fn petalTexture(which: u32, base: vec3f, along: f32, aside: f32, seed: f32, seen
   return paint;
 }
 
-fn petalWidthAt(along: f32, widest: f32) -> f32 {
-  let risen = select(1.0 - 0.5 * (along - widest) / (1.0 - widest), 0.5 * along / widest, along < widest);
-  return sqrt(max(sin(PI * select(0.5 + (1.0 - risen), risen, along < widest)), 0.0));
-}
-
 struct Leaf {
   world: vec3f,
   normal: vec3f,
   shown: f32,
+  sheet: vec4f,
 }
 
 fn petalOf(place: vec4f, kind: Wildflower, top: vec3f, axis: vec3f, spin: f32, seed: f32, size: f32, slots: f32) -> Leaf {
@@ -81,8 +75,9 @@ fn petalOf(place: vec4f, kind: Wildflower, top: vec3f, axis: vec3f, spin: f32, s
   let wide = kind.shape.z * size * shown * (1.0 - 0.16 * ring) * max(kind.shape.x / slots, 1.0);
   let over = normalize(cross(side, reach));
   let bowl = 0.3 * place.z * place.z * wide - 0.22 * place.y * place.y * long;
-  let world = top + reach * place.y * long + side * place.z * petalWidthAt(place.y, kind.shape.w) * 0.5 * wide - over * bowl;
-  return Leaf(world, normalize(-over + side * place.z * 0.6 - reach * place.y * 0.3), shown);
+  let aside = place.z * select(petalHalf(place.y, kind.shape.w, 1.0), petalRoom(place.y, kind.shape.w, 1.0), place.w > 0.0) * 0.5 * wide;
+  let world = top + reach * place.y * long + side * aside - over * bowl;
+  return Leaf(world, normalize(-over + side * place.z * 0.6 - reach * place.y * 0.3), shown, vec4f(aside, place.y * long, long, wide));
 }
 
 fn floretOf(place: vec4f, kind: Wildflower, top: vec3f, foot: vec3f, axis: vec3f, seed: f32, size: f32, slots: f32, eye: vec3f) -> Leaf {
@@ -101,14 +96,15 @@ fn floretOf(place: vec4f, kind: Wildflower, top: vec3f, foot: vec3f, axis: vec3f
   let side = normalize(cross(faces, axis + radial * 0.1));
   let over = cross(side, faces);
   let broad = kind.shape.y * size * 1.15 * select(1.0, mix(0.55, 1.1, share), isSpike) * sqrt(kind.shape.x / many) * step(place.x + 0.5, many);
-  let world = middle + (side * place.z * petalWidthAt(place.y, 0.5) * 0.5 + over * (place.y - 0.5)) * broad;
-  return Leaf(world, faces, 1.0);
+  let on = vec2f(place.z * select(petalHalf(place.y, 0.5, 1.0), 1.0, place.w > 0.0) * 0.5, place.y - 0.5) * broad;
+  return Leaf(middle + side * on.x + over * on.y, faces, 1.0, vec4f(on, broad, broad));
 }
 
 struct Bloom {
   leaf: Leaf,
   petal: vec3f,
   which: f32,
+  rise: f32,
 }
 
 struct Stand {
@@ -122,6 +118,7 @@ struct Stand {
   tall: f32,
   size: f32,
   dot: f32,
+  leaves: f32,
 }
 
 fn bloomPart(place: vec4f, kind: Wildflower, stand: Stand, eye: vec3f, stemWidth: f32) -> Bloom {
@@ -129,25 +126,50 @@ fn bloomPart(place: vec4f, kind: Wildflower, stand: Stand, eye: vec3f, stemWidth
   if (place.x == ${f(BLOT_PART)}) {
     let toCamera = normalize(eye - stand.top);
     let side = normalize(cross(stand.up, toCamera));
-    return Bloom(Leaf(stand.top + (side * place.z + cross(toCamera, side) * place.y) * stand.dot * 1.25, stand.up, 1.0), kind.petal.rgb, ${f(BLOT_PART)});
+    return Bloom(Leaf(stand.top + (side * place.z + cross(toCamera, side) * place.y) * stand.dot * 1.25, stand.up, 1.0, vec4f(0.0)), kind.petal.rgb, ${f(BLOT_PART)}, 1.0);
   }
   if (place.x == ${f(FLOWER_PART.stem)}) {
     let across = normalize(cross(stand.up, tangentPart(eye - stand.root, stand.up)) + stand.up.yzx * 1e-4);
-    return Bloom(Leaf(stand.root + (stand.up * place.y + stand.bend * place.y * place.y) * stand.tall + across * 0.5 * place.z * stemWidth, stand.up, 1.0), kind.petal.rgb, ${f(FLOWER_PART.stem)});
+    return Bloom(Leaf(stand.root + (stand.up * place.y + stand.bend * place.y * place.y) * stand.tall + across * 0.5 * place.z * stemWidth, roundStem(across, stand.up, place.z), 1.0, vec4f(place.z * 0.5 * PI * 0.5 * stemWidth, place.y * stand.tall, max(stand.tall, 0.05), PI * stemWidth)), kind.petal.rgb, ${f(FLOWER_PART.stem)}, place.y);
   }
   if (place.x == ${f(FLOWER_PART.heart)}) {
     let turn = place.z * 2.0 * PI;
     let slope = place.y * 0.5 * PI;
+    let crown = kind.heart.a * kind.shape.y * stand.size;
     let east = eastOf(axis);
     let outward = (east * cos(turn) + cross(axis, east) * sin(turn)) * cos(slope) + axis * sin(slope) * 0.7;
-    return Bloom(Leaf(stand.top + outward * kind.heart.a * kind.shape.y * stand.size, normalize(outward), 1.0), kind.petal.rgb, ${f(FLOWER_PART.heart)});
+    return Bloom(Leaf(stand.top + outward * crown, normalize(outward), 1.0, vec4f(vec2f(cos(turn), sin(turn)) * (1.0 - place.y) * 0.5 * PI * crown, vec2f(PI * crown))), kind.petal.rgb, ${f(FLOWER_PART.heart)}, 1.0);
+  }
+  if (place.x <= ${f(FLOWER_PART.leaf)}) {
+    let leaf = flowerLeafOf(place, stand.root, stand.up, stand.bend, stand.tall, stand.spin, stand.seed, stand.leaves);
+    return Bloom(Leaf(leaf.world, leaf.normal, step(0.01, stand.leaves), leaf.sheet), LEAF_GREEN, place.x, leaf.rise);
   }
   let slots = select(${f(FEWEST_PETALS)}, kind.shape.x, place.w > 0.0);
   let petal = mix(kind.petal.rgb, kind.tip.rgb, smoothstep(0.35, 1.0, place.y)) * (0.86 + 0.28 * fract(stand.seed * 13.7 + place.x * 0.618));
   if (kind.form.y == OPEN_FLOWER) {
-    return Bloom(petalOf(place, kind, stand.top, axis, stand.spin, stand.seed, stand.size, slots), petal, kind.petal.a);
+    return Bloom(petalOf(place, kind, stand.top, axis, stand.spin, stand.seed, stand.size, slots), petal, kind.petal.a, 1.0);
   }
-  return Bloom(floretOf(place, kind, stand.top, stand.root, axis, stand.seed, stand.size, slots, eye), petal, kind.petal.a);
+  return Bloom(floretOf(place, kind, stand.top, stand.root, axis, stand.seed, stand.size, slots, eye), petal, kind.petal.a, 1.0);
+}
+
+fn roundStem(across: vec3f, up: vec3f, aside: f32) -> vec3f {
+  return normalize(across * aside + cross(across, up) * 0.7);
+}
+
+fn bloomSheet(sheet: vec4f, which: f32, seed: f32, isFloret: f32) -> Sheet {
+  let whole = flowerSheet(sheet, seed, select(1.0, ${f(FLOWER_BODY.veined)}, which == ${f(PETAL_TEXTURES.indexOf('veined'))}));
+  if (isFloret < 0.5 || which < 0.0) {
+    return whole;
+  }
+  let lobe = round(atan2(whole.at.y, whole.at.x) / (0.4 * PI)) * 0.4 * PI;
+  return sheetTurned(whole, vec2f(cos(lobe), sin(lobe)), whole.long * vec2f(0.5, 0.45));
+}
+
+fn isOffBloom(leaf: vec4f, sheet: Sheet, isFloret: f32, outline: vec2f) -> bool {
+  if (leaf.z >= 0.0 && isFloret > 0.5) {
+    return outline.y > 0.5 && isOffFloret(vec2f(leaf.y, leaf.x * 2.0 - 1.0));
+  }
+  return isOffFlower(leaf.z, sheet, outline.x, 1.0);
 }
 
 struct BloomPaint {
@@ -161,16 +183,13 @@ fn headOf(kind: Wildflower) -> f32 {
 
 fn bloomPaint(leaf: vec4f, petal: vec3f, heart: vec3f, isFloret: f32, seen: f32) -> BloomPaint {
   if (leaf.z == ${f(FLOWER_PART.heart)}) {
-    let grain = vec2f(leaf.y * 26.0, leaf.x * 7.0);
-    return BloomPaint(heart * (1.0 - 0.35 * seen * step(0.3, length(fract(grain) - 0.5))) * mix(0.6, 1.15, leaf.x), 0.2);
+    return BloomPaint(heart * mix(0.85, 1.3, leaf.x), 0.2);
   }
   if (leaf.z == ${f(BLOT_PART)}) {
     return BloomPaint(mix(heart, petal, smoothstep(0.12, 0.34, length(leaf.xy))), 1.0);
   }
   let textured = petalTexture(u32(leaf.z), petal, leaf.x, leaf.y, leaf.w, seen);
-  let floret = vec2f(leaf.x * 2.0 - 1.0, leaf.y);
-  let lobes = 0.8 + 0.2 * cos(5.0 * atan2(floret.y, floret.x));
-  let rimmed = mix(textured, textured * mix(0.55, 1.0, smoothstep(0.95, 0.75, length(floret) / lobes)), isFloret * seen);
-  return BloomPaint(mix(rimmed, heart, isFloret * seen * smoothstep(0.32, 0.2, length(floret))), 1.0);
+  let floret = vec2f(leaf.y, leaf.x * 2.0 - 1.0);
+  return BloomPaint(mix(textured, heart, isFloret * seen * smoothstep(0.32, 0.2, length(floret))), 1.0);
 }
 `;

@@ -128,6 +128,7 @@ export interface FlowerField {
   readonly revealed: { readonly within: number; readonly falls: number; readonly fadesOver: number };
   readonly bloomsAround: number;
   readonly tilts: number;
+  readonly leavesWithin: number;
   readonly heartsOnPetals: boolean;
   readonly blots: { readonly wide: number; readonly petals: number };
 }

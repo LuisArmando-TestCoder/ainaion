@@ -88,10 +88,11 @@ struct GrowthOut {
   @builtin(position) clip: vec4f,
   @location(0) local: vec3f,
   @location(1) normal: vec3f,
-  @location(2) shade: vec4f,
+  @location(2) shade: vec2f,
   @location(3) light: vec3f,
   @location(4) neon: vec3f,
   @location(5) world: vec3f,
+  @location(6) @interpolate(flat) kind: f32,
 }
 
 fn spunUpright(v: vec3f, turn: f32) -> vec3f {
@@ -133,7 +134,7 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let breath = 1.0 + 0.12 * sin(wave * 1.4) + select(0.0, 0.45 * near * still * (0.5 + 0.5 * sin(seconds * 1.05)), isWarm);
   let world = caveWorld(local);
   let neon = select(caveNeon(row.look.y), ${`vec3f(${GROWTH_LOOK.warm.map(f).join(', ')})`}, isWarm) * breath;
-  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, normal, vec4f(in.own.x, row.look.y, kind, in.at.y), row.light.rgb, neon, world);
+  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, normal, vec2f(in.own.x, row.look.y), row.light.rgb, neon, world, kind);
 }
 
 struct Laid {
@@ -196,7 +197,7 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     let laid = newtSkin(u32(row.kind.y) * ${NEWT_ROW_VECTORS}u, row.home.xyz, in.at, in.normal, in.own.y, size);
     let ripple = 0.8 + 0.5 * sin((seconds * row.habit.y + row.habit.z * 6.2832) * 2.0 - min(in.own.y, 1.0) * 6.0);
     let world = caveWorld(laid.at);
-    return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec4f(in.own.x * ripple, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
+    return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec2f(in.own.x * ripple, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind);
   }
   let at = creatureAt(row, seconds);
   let heading = creatureLooks(row, seconds);
@@ -220,7 +221,7 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     local += caveMedusas[u32(row.kind.y)].trail * in.own.y * in.own.y;
   }
   let world = caveWorld(local);
-  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec4f(glow, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
+  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec2f(glow, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind);
 }
 
 @fragment
@@ -231,14 +232,14 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   }
   let away = cave.eye.xyz - in.local;
   let metres = length(away);
-  if (in.shade.z == ${plant('liana')} && smoothstep(${f(GROWTH_LOOK.lianaVeil.gone)}, ${f(GROWTH_LOOK.lianaVeil.whole)}, metres) < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
+  if (in.kind == ${plant('liana')} && smoothstep(${f(GROWTH_LOOK.lianaVeil.gone)}, ${f(GROWTH_LOOK.lianaVeil.whole)}, metres) < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
     discard;
     return vec4f(0.0);
   }
   let view = away / max(metres, 1e-3);
   var n = normalize(in.normal);
   n = select(n, -n, dot(n, view) < 0.0);
-  let kind = in.shade.z;
+  let kind = in.kind;
   let depth = in.shade.y;
   let glow = in.shade.x;
   let isCreature = kind >= 100.0;

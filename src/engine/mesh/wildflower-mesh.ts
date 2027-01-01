@@ -10,10 +10,10 @@ const BLOT: SolidMesh = {
   indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
 };
 
-const wholeFlower = ({ vertices, indices }: SolidMesh): SolidMesh => ({ vertices: vertices.map((value, index) => (index % FLOWER_VERTEX_FLOATS === FLOWER_VERTEX_FLOATS - 1 ? 1 : value)), indices });
+export const wholeFlower = ({ vertices, indices }: SolidMesh): SolidMesh => ({ vertices: vertices.map((value, index) => (index % FLOWER_VERTEX_FLOATS === FLOWER_VERTEX_FLOATS - 1 ? 1 : value)), indices });
 
 export const WILDFLOWER_MESHES = {
-  bloom: wholeFlower(flowerMesh({ petals: MOST_PETALS, petalRows: [0, 0.3, 0.65, 0.9, 1], petalColumns: [-1, 0, 1], stemRows: [0, 0.35, 0.7, 1], heartRows: [0, 0.55, 1], heartSides: 7 })),
-  simple: flowerMesh({ petals: FEWEST_PETALS, petalRows: [0, 0.6, 1], petalColumns: [-1, 1], stemRows: [0, 0.5, 1], heartRows: [0, 1], heartSides: 4 }),
+  bloom: wholeFlower(flowerMesh({ petals: MOST_PETALS, isCut: true, petalRows: [0, 0.3, 0.65, 0.9, 1], petalColumns: [-1, 0, 1], stemRows: [0, 0.35, 0.7, 1], heartRows: [0, 0.55, 1], heartSides: 7, leafRows: [0, 0.2, 0.45, 0.75, 1] })),
+  simple: flowerMesh({ petals: FEWEST_PETALS, petalRows: [0, 0.6, 1], petalColumns: [-1, 1], stemRows: [0, 0.5, 1], heartRows: [0, 1], heartSides: 4, leafRows: [0, 0.45, 1] }),
   blot: BLOT,
 } as const;

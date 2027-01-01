@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLOWER_MESHES } from '../src/engine/gpu/flower-pass.ts';
-import { FLOWER_PART, FLOWER_VERTEX_FLOATS } from '../src/engine/mesh/flower-mesh.ts';
+import { FLOWER_LEAVES, FLOWER_PART, FLOWER_VERTEX_FLOATS } from '../src/engine/mesh/flower-mesh.ts';
 import type { SolidMesh } from '../src/engine/mesh/solid-mesh.ts';
 import { MAX_LAYERS, MAX_PETALS } from '../src/engine/world/flora.ts';
 
@@ -12,7 +12,7 @@ const trianglesOf = ({ indices }: SolidMesh): readonly number[][] => Array.from(
 
 test('the far flower has one layer of petals; the near one has every layer and a heart', () => {
   assert.equal(partsOf(far).size, 1 + MAX_PETALS);
-  assert.equal(partsOf(near).size, 2 + MAX_PETALS * MAX_LAYERS);
+  assert.equal(partsOf(near).size, 2 + FLOWER_LEAVES + MAX_PETALS * MAX_LAYERS);
   assert.ok(partsOf(near).has(FLOWER_PART.heart) && !partsOf(far).has(FLOWER_PART.heart));
 });
 

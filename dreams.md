@@ -487,6 +487,11 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Children were laid flat through their parents.** Crumbs ran straight across a clod as if it were not there. A `raised` grammar cuts each layer where those above have lifted the ground. Check: `a layer of earth is cut where the layers above have lifted it` in the same file.
 - **Cracks drawn where a noise crosses nought wound like worms.** Such lines close into loops. Dry ground splits between its lumps, so the cracks are the low places of the same heap. No check yet.
 - **Single things were cut out of a heap by height.** Their rims stood as sharp flakes. What lies loose is an oval of its own with its own colour (`src/engine/mappings/textures/strewn.wgsl.ts`). Check: `strewnThings` in `lint/one-technique.js`.
+- **Petals and stems looked like leather and bark.** The first layers stood as high as those of soil and wood. Living skin is thin: its veins are mostly colour, and a few hundredths of their own width are height enough. Look at a tissue from a hand away and from a step away before its numbers stay. No check yet.
+- **Stems, leaves and small flowers were strewn with specks.** The number that names a part went from the corners to the picture blended, came back a hair beside itself, and `part == -1.0` was true in one pixel and false in the next. The cave plants had the same fault. What names something travels flat. Check: the lint rule `ainaion/whole-numbers-stay-whole`.
+- **Petals had five straight edges.** More corners would have cost too much for thousands of flowers. The mesh only leaves room, and the curve is cut in the picture by `isOffFlower` in `src/engine/gpu/shaders/flower-body.wgsl.ts`, after every slope over a pixel has been taken.
+- **Petals of the large flowers had black stripes.** Their smooth normal leans far from the flat face, and a slope reckoned on that normal was thrown sideways. The slope of a layer is reckoned on the flat face and only then leans the smooth normal (`flowerNormal` in the same file). No check yet.
+- **No flower had a leaf, and every shader painted its petals its own way.** One skin and one leaf now serve all of them. Check: the lint rule `ainaion/flowers-wear-layers`, whose list of flowers that still wait only gets shorter.
 
 ## One real space
 

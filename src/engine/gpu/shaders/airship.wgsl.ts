@@ -6,6 +6,8 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
 import { PART_PAINTS } from './part-bake.wgsl.ts';
 import { partCoatWgsl, partWgsl } from './part-coat.wgsl.ts';
+import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
+import { FLOWER_SKIN_WGSL } from './flower-body.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -19,6 +21,7 @@ export const AIRSHIP_LOOK = {
   shafts: { long: 95, falls: 170, gain: 0.05 },
   mist: { light: 0.9, aside: 0.66, below: 0.78, sunward: 0.35, white: [1, 1, 0.965], cool: [0.93, 0.95, 1], halo: [0.94, 1, 0.92], drifts: 0.5 },
   curtain: { sways: 0.35 },
+  petal: { long: 0.38, wide: 0.34 },
 } as const;
 
 const L = AIRSHIP_LOOK;
@@ -424,6 +427,20 @@ fn pearlHull(q: vec3f, on: vec2f, foot: f32, n: vec3f, isWithin: bool, gauge: f3
 const JOINED = `select(1.0, 0.0, ${is('floor', 'mosaic', 'stucco', 'carpet')})`;
 
 const madeWgsl = `
+${FLOWER_SKIN_WGSL}
+struct PetalLies {
+  sheet: Sheet,
+  across: vec3f,
+  down: vec3f,
+}
+
+var<private> petalLies: PetalLies;
+
+fn layPetal(on: vec2f, local: vec3f, chance: f32) {
+  let size = vec2f(${f(L.petal.long)}, ${f(L.petal.wide)});
+  petalLies = PetalLies(sheetOf(vec2f(0.5 * on.y, on.x) * size.yx, size, chance, 1.0), dpdx(local), dpdy(local));
+}
+
 fn madeAt(in: Aboard, made: u32, n: vec3f, foot: f32, gauge: f32) -> Made {
   let q = in.local;
   if ${is('gilt')} {
@@ -471,7 +488,9 @@ fn madeAt(in: Aboard, made: u32, n: vec3f, foot: f32, gauge: f32) -> Made {
     let isLeaf = in.dice > 0.8;
     let blush = mix(vec3f(0.92, 0.9, 0.86), vec3f(0.9, 0.56, 0.6), smoothstep(0.3, 0.75, in.dice) * (1.0 - 0.5 * in.on.x));
     let petal = mix(vec3f(0.85, 0.74, 0.42), blush, smoothstep(0.05, 0.3, in.on.x));
-    var flower = plainMade(select(petal, vec3f(0.09, 0.17, 0.06) * (0.7 + 0.6 * in.on.x), isLeaf), 0.7, n);
+    let skin = flowerGrown(select(${f(FLOWER_PART.petal)}, ${f(FLOWER_PART.leaf)}, isLeaf), petalLies.sheet);
+    let lies = flowerNormal(skin, n, petalLies.across, petalLies.down);
+    var flower = plainMade(skin.tone * select(petal, vec3f(0.09, 0.17, 0.06) * (0.7 + 0.6 * in.on.x), isLeaf), 0.7, lies);
     flower.sheer = 1.0;
     return flower;
   }
@@ -614,6 +633,7 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
   let foot = max(length(fwidth(in.local)), 1e-4);
   let strut = fwidth(in.on.x);
   let made = u32(in.made + 0.5);
+  layPetal(in.on, in.local, in.dice);
   wear(in.local, normalize(in.normal), in.on, ${is('marble', 'gilt', 'stucco', 'floor', 'mosaic', 'carpet', 'fluted', 'ring')}, vec2f(in.dice * 7.3, in.dice * 3.1) * ${JOINED});
   if (isCut(in.world)) {
     discard;

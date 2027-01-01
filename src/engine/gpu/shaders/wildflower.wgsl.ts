@@ -16,6 +16,7 @@ import { SOLID_ARGS } from '../scattered-pass.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { FLOWER_BODY } from './flower-body.wgsl.ts';
 import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, revealedWgsl } from './flower-shape.wgsl.ts';
 import { groundMapWgsl } from './ground-map.wgsl.ts';
 import { HALL_PLANT_LIGHT_WGSL } from './hall-plant-light.wgsl.ts';
@@ -194,10 +195,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-const PAINT_WITH_HEART = 'mix(bloom.paint, in.heart, step(0.0, in.leaf.z) * (1.0 - in.light.w) * smoothstep(0.3, 0.2, in.leaf.x))';
+const PAINT_WITH_HEART = 'mix(bloom.paint, in.heart, step(0.0, leaf.z) * (1.0 - in.light.w) * smoothstep(0.3, 0.2, leaf.x))';
 
-const petalledBlotWgsl = (petals: number): string => `  let turned = atan2(in.leaf.y, in.leaf.x) + in.leaf.w * 6.2831853;
-  if (in.leaf.z == ${f(BLOT_PART)} && length(in.leaf.xy) > 0.52 + 0.16 * cos(${f(petals)} * turned)) {
+const petalledBlotWgsl = (petals: number): string => `  let turned = atan2(leaf.y, leaf.x) + leaf.w * 6.2831853;
+  if (leaf.z == ${f(BLOT_PART)} && length(leaf.xy) > 0.52 + 0.16 * cos(${f(petals)} * turned)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -296,8 +297,11 @@ struct FlowerOut {
   @location(2) ground: vec3f,
   @location(3) petal: vec3f,
   @location(4) heart: vec3f,
-  @location(5) leaf: vec4f,
+  @location(5) spot: vec2f,
   @location(6) light: vec4f,${lighting.carried}
+  @location(10) sheet: vec4f,
+  @location(11) fromLens: vec3f,
+  @location(12) @interpolate(flat) grows: vec4f,
 }
 
 ${plantMotionWgsl(PLANT_GAITS.flower)}
@@ -332,28 +336,36 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let ray = ${lighting.ray};
   let breath = 1.0 + ${f(T.breathes)} * sin(frame.camera.w * ${f((2 * Math.PI) / T.breathSeconds)} + flower.ground.w * 5.0);
   let broad = ${f(F.blots.wide)} * head * seenLarger * grown * (1.0 + ${f(T.swells)} * ray);
-  let stand = Stand(root, up, bend, top, axis, flower.ground.w, seed, tall * shortening, size, broad);
+  let stand = Stand(root, up, bend, top, axis, flower.ground.w, seed, tall * shortening, size, broad, 1.0 - smoothstep(${f(0.65 * F.leavesWithin)}, ${f(F.leavesWithin)}, max(away, fromWalker)));
   let part = bloomPart(place, kind, stand, frame.camera.xyz, STEM_WIDTH * grown);
   let leaf = part.leaf;
+  let isFloret = select(1.0, 0.0, kind.form.y == OPEN_FLOWER);
   var out: FlowerOut;
   out.ground = flower.ground.xyz;
   out.petal = part.petal;
   out.heart = kind.heart.rgb;
-  out.leaf = vec4f(place.y, place.z, part.which, seed);
+  out.spot = place.yz;
   out.world = leaf.world;
   out.normal = leaf.normal;
+  out.sheet = leaf.sheet;
+  out.grows = vec4f(part.which, seed, kind.shape.w, place.w * isFloret);
+  out.fromLens = leaf.world - frame.camera.xyz;
   out.clip = clipOf(leaf.world);
   if (grown < 0.02 || leaf.shown < 0.5) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
-  out.light = vec4f(flower.look.z * passingShade(top, frame.sun.xyz), ray * breath, place.y, select(1.0, 0.0, kind.form.y == OPEN_FLOWER));${lighting.worked}
+  out.light = vec4f(flower.look.z * passingShade(top, frame.sun.xyz), ray * breath, part.rise, isFloret);${lighting.worked}
   return out;
 }
 
 @fragment
 fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  let seen = 1.0 - smoothstep(0.15, 0.6, max(fwidth(in.leaf.x), fwidth(in.leaf.y)));
-  if (cutAway(in.world)) {
+  let leaf = vec4f(in.spot, in.grows.xy);
+  let seen = 1.0 - smoothstep(0.15, 0.6, max(fwidth(leaf.x), fwidth(leaf.y)));
+  let sheet = bloomSheet(in.sheet, leaf.z, leaf.w, in.light.w);
+  let across = dpdx(in.fromLens);
+  let down = dpdy(in.fromLens);
+  if (cutAway(in.world) || isOffBloom(leaf, sheet, in.light.w, in.grows.zw)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -361,15 +373,22 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let view = normalize(frame.camera.xyz - in.world);
   let sunLight = ${lighting.sun};
   let ambient = ${lighting.sky};
-  if (in.leaf.z == ${f(FLOWER_PART.stem)}) {
-    let rise = in.light.z;
-    return vec4f(STEM_GREEN * (sunLight * 0.6 * rise + ambient * (0.3 + 0.5 * rise))${lighting.seen}, 1.0);
+  if (leaf.z == ${f(FLOWER_PART.stem)} || leaf.z <= ${f(FLOWER_PART.leaf)}) {
+    let isLeaf = leaf.z <= ${f(FLOWER_PART.leaf)};
+    let rise = select(in.light.z, 0.35 + 0.65 * in.light.z, isLeaf);
+    let grown = flowerGrown(leaf.z, sheet);
+    let n = flowerNormal(grown, faceForward(normalize(in.normal), -view, in.normal), across, down);
+    let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
+    let through = select(0.0, ${f(FLOWER_BODY.lets)} * (0.2 + 0.8 * shinesThrough(dot(-view, sun), 3.0)), isLeaf);
+    let gleam = pow(max(dot(n, normalize(sun + view)), 0.0), 28.0) * 0.05;
+    return vec4f(select(STEM_GREEN, LEAF_GREEN, isLeaf) * grown.tone * (sunLight * (wrap + through) * rise + ambient * (0.3 + 0.5 * rise)) + sunLight * gleam * rise${lighting.seen}, 1.0);
   }
-${F.blots.petals > 0 ? petalledBlotWgsl(F.blots.petals) : ''}  let bloom = bloomPaint(in.leaf, in.petal, in.heart, in.light.w, seen);
-  let paint = ${F.heartsOnPetals ? PAINT_WITH_HEART : 'bloom.paint'};
+${F.blots.petals > 0 ? petalledBlotWgsl(F.blots.petals) : ''}  let bloom = bloomPaint(leaf, in.petal, in.heart, in.light.w, seen);
+  let grown = flowerGrown(leaf.z, sheet);
+  let paint = grown.tone * ${F.heartsOnPetals ? PAINT_WITH_HEART : 'bloom.paint'};
   let thin = bloom.thin;
   let faced = select(-in.normal, in.normal, front);
-  let n = normalize(mix(faced, in.ground, GROUND_LIGHT));
+  let n = flowerNormal(grown, normalize(mix(faced, in.ground, GROUND_LIGHT)), across, down);
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let through = (0.25 + 0.75 * shinesThrough(dot(-view, sun), 3.0)) * 0.45 * thin;
   let satin = pow(max(dot(n, normalize(sun + view)), 0.0), 22.0) * 0.14 * thin;

@@ -10,7 +10,7 @@ const ELEMENTS = {
   lightTrees: { body: 'planned', home: ['glow-tree', 'light-tree', 'far-garden'], apart: [] },
   snowThickets: { body: 'rules', sown: 'violet pine', home: ['solid-draw', 'snow-wild'], apart: [] },
   grass: { body: 'gives way', home: ['grass'], apart: [] },
-  flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower'], shares: ['FLOWER_SHAPE_WGSL'], apart: ['flower'] },
+  flowers: { body: 'rules', sown: 'lupin', home: ['wildflower', 'root-flower', 'flower'], shares: ['FLOWER_SHAPE_WGSL', 'FLOWER_SKIN_WGSL'], apart: [] },
   crystals: { body: 'rules', sown: 'crystal', home: ['crystal'], apart: [] },
   cavePlants: { body: 'rules', sown: 'cushion', home: ['cave-growth'], apart: [] },
   fallingLeaves: { body: 'gives way', home: ['leaf-fall'], apart: [] },

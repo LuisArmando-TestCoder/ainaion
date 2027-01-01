@@ -37,6 +37,8 @@ export const TEMPLE_FLOOR: BiomeRules = {
 
 export const TEMPLE_FLOWERS: readonly Wildflower[] = RAINBOW.map(known);
 
+const LEAVES_WITHIN = 6.2;
+
 export const TEMPLE_FIELD: FlowerField = {
   ...WILDFLOWER_FIELD,
   soil: 'temple floors',
@@ -54,6 +56,7 @@ export const TEMPLE_FIELD: FlowerField = {
   revealed: { within: 15, falls: 2, fadesOver: 1.9 },
   bloomsAround: 6.5,
   tilts: 0.6,
+  leavesWithin: LEAVES_WITHIN,
   heartsOnPetals: true,
   blots: { wide: 0.8, petals: 5 },
   roomToSpare: 1.25,
@@ -69,8 +72,8 @@ export const TEMPLE_FLOWERS_NEAR: GrassLayer = {
 };
 
 export const TEMPLE_FLOWER_STAGES: Readonly<Record<Exclude<StageName, 'dot'>, FlowerStage>> = {
-  bloom: { within: 3.8, mostCorners: 1_400_000 },
-  simple: { within: 6.2, mostCorners: 450_000 },
+  bloom: { within: 3.3, mostCorners: 1_400_000 },
+  simple: { within: LEAVES_WITHIN, mostCorners: 450_000 },
   blot: { within: TEMPLE_FLOWERS_NEAR.fadeEnd, mostCorners: 540_000 },
 };
 

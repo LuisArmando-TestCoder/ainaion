@@ -1,10 +1,13 @@
 /** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears a baked face, seen once at its own size and once finer for the eye that comes close, and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { CHALET_FINISHES, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
+import { CHALET_MESH } from '../../mesh/chalet/chalet-mesh.ts';
+import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
 import { faceLayer, FINER_FACE } from './chalet-bake.wgsl.ts';
 import { CHALET_ROOM_WGSL, LIGHT_KINDS } from './chalet-light.wgsl.ts';
+import { FLOWER_SKIN_WGSL } from './flower-body.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -23,6 +26,8 @@ export const CHALET_LOOK = {
   sheen: 0.7,
   ownLight: [0.25, 0.7],
   dullAtMidnight: 0.85,
+  petal: [0.055, 0.036],
+  leaf: [0.104, 0.04],
 } as const;
 
 export interface ChaletOutdoors {
@@ -31,7 +36,7 @@ export interface ChaletOutdoors {
 }
 
 const L = CHALET_LOOK;
-const LOOKS = ['plain', 'metal', 'soft', 'kilim', 'picture', 'mirror', 'shine', 'leaf'] as const satisfies readonly FinishLook[];
+const LOOKS = ['plain', 'metal', 'soft', 'kilim', 'picture', 'mirror', 'shine', 'leaf', 'petal'] as const satisfies readonly FinishLook[];
 const isLook = (look: FinishLook): string => `(look == ${LOOKS.indexOf(look)}u)`;
 
 export const finishRows = (): Float32Array<ArrayBuffer> => new Float32Array(FINISH_NAMES.flatMap((name) => {
@@ -176,6 +181,7 @@ ${CHALET_ROOM_WGSL}
 struct Finish { dark: vec4f, light: vec4f, kind: vec4f }
 ${bindings(group)}
 ${FACE_GRID_WGSL}
+${FLOWER_SKIN_WGSL}
 ${LIT_WGSL}
 struct ChaletOut {
   @builtin(position) clip: vec4f,
@@ -259,11 +265,17 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
   if (close > 0.0) {
     finer = textureSampleGrad(faces, facesSampler, on * fine + 0.37, i32(in.kind.x) / 16, dx * fine, dy * fine);
   }
+  let look = u32(in.kind.z);
+  let isGrown = ${isLook('leaf')} || ${isLook('petal')};
+  let size = select(vec2f(${L.petal.map(f).join(', ')}), vec2f(${L.leaf.map(f).join(', ')}), ${isLook('leaf')});
+  let lies = in.on - in.dice * ${f(CHALET_MESH.spreads)} * vec2f(1.0, 0.37);
+  let sheet = sheetOf(vec2f(lies.y, lies.x + 0.5 * size.x), size, in.dice, 1.0);
+  let acrossHere = dpdx(in.local);
+  let downHere = dpdy(in.local);
   if (isCut(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let look = u32(in.kind.z);
   let view = toEye / away;
   let side = toWorld(normalize(in.normal));
   let turned = cross(down, across);
@@ -280,7 +292,7 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
   }
   let grid = gridOf(flat_, across, down, dx, dy);
   let lean = (face.xy * 2.0 - 1.0) * ${f(L.leans)} + (finer.xy * 2.0 - 1.0) * ${f(L.finer.leans)} * close;
-  let n = normalize(flat_ * sqrt(max(1.0 - min(dot(lean, lean), 0.9), 0.0)) + grid.right * lean.x + grid.over * lean.y);
+  var n = normalize(flat_ * sqrt(max(1.0 - min(dot(lean, lean), 0.9), 0.0)) + grid.right * lean.x + grid.over * lean.y);
   let sun = sunWay(in.world);
   let tone = clamp(face.w + ${f(L.finer.tone)} * (finer.w - 0.5) * close + 0.22 * (in.dice - 0.5), 0.0, 1.0);
   var paint = mix(in.dark.rgb, in.light.rgb, tone);
@@ -288,6 +300,11 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
     paint = diamondsAt(in.on, in.kind.w) * (0.62 + 0.76 * face.w);
   } else if (${isLook('picture')}) {
     paint = paintingAt(in.on, in.dice) * (0.8 + 0.4 * face.w);
+  }
+  if (isGrown) {
+    let skin = flowerGrown(select(${f(FLOWER_PART.petal)}, ${f(FLOWER_PART.leaf)}, ${isLook('leaf')}), sheet);
+    paint = mix(in.dark.rgb, in.light.rgb, 0.5 + 0.22 * (in.dice - 0.5)) * skin.tone;
+    n = toWorld(flowerNormal(skin, toLocal(flat_), acrossHere, downHere));
   }
   let local = toLocal(n);
   let crevice = mix(${f(1 - L.crevice)}, 1.0, smoothstep(0.08, 0.6, face.z));
@@ -311,8 +328,8 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
   var seen = paint * (lit + sunLight * max(dot(n, sun), 0.0));
   if (${isLook('soft')}) {
     seen += paint * (lit + 0.5 * sunLight) * pow(max(1.0 - facing, 0.0), 2.5) * ${f(L.sheen)};
-  } else if (${isLook('leaf')}) {
-    seen += paint * vec3f(0.9, 1.0, 0.45) * (0.45 * colourOf(held, -local) + 0.5 * sunLight * max(-dot(n, sun), 0.0));
+  } else if (isGrown) {
+    seen += paint * select(vec3f(1.0), vec3f(0.9, 1.0, 0.45), ${isLook('leaf')}) * (0.45 * colourOf(held, -local) + 0.5 * sunLight * max(-dot(n, sun), 0.0));
   }
   let glaze = glazed(made, n, view);
   if (glaze > 0.004) {

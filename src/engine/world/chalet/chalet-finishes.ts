@@ -1,6 +1,6 @@
 /** @central What the chalet and everything in it is made of. A finish names the baked face it wears (`face`, see gpu/shaders/chalet-bake.wgsl.ts, or a face of the stone bridges), how many metres that face covers, the two paints its own tone runs between, how rough it is and how much it mirrors head on. `look` names the few that are more than a surface: a rug with a pattern, a painting, a mirror, or something that shines by itself. */
 export type Paint = readonly [number, number, number];
-export type FinishLook = 'plain' | 'metal' | 'soft' | 'kilim' | 'picture' | 'mirror' | 'shine' | 'leaf';
+export type FinishLook = 'plain' | 'metal' | 'soft' | 'kilim' | 'picture' | 'mirror' | 'shine' | 'leaf' | 'petal';
 export type FinishFace = 'boards' | 'timber' | 'weave' | 'pile' | 'hammered' | 'brushed' | 'rubble' | 'paving';
 
 export interface Finish {
@@ -67,8 +67,8 @@ export const CHALET_FINISHES = {
   bookTan: cloth([0.24, 0.15, 0.075], [0.42, 0.29, 0.16]),
   wicker: { ...cloth([0.16, 0.095, 0.045], [0.45, 0.3, 0.16], 0.5), rough: 0.7 },
   leaf: { ...soft([0.03, 0.085, 0.025], [0.12, 0.24, 0.07], 0.3), look: 'leaf' },
-  petal: { ...soft([0.72, 0.7, 0.62], [0.92, 0.9, 0.84], 0.3), look: 'leaf' },
-  redPetal: { ...soft([0.42, 0.02, 0.03], [0.72, 0.06, 0.07], 0.3), look: 'leaf' },
+  petal: { ...soft([0.72, 0.7, 0.62], [0.92, 0.9, 0.84], 0.3), look: 'petal' },
+  redPetal: { ...soft([0.42, 0.02, 0.03], [0.72, 0.06, 0.07], 0.3), look: 'petal' },
   mirror: { ...metal([0.9, 0.9, 0.88], 0.03), look: 'mirror' },
   picture: { ...cloth([0.5, 0.5, 0.5], [0.8, 0.8, 0.8], 0.5), look: 'picture' },
   shade: shine([1, 0.72, 0.42]),
