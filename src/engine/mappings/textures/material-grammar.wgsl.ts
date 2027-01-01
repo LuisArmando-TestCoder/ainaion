@@ -329,13 +329,14 @@ fn ${name}(${raised ? 'lying' : 'spot'}: Spot, threads: Threads${heardBy(hears)}
 `;
 };
 
-export const CASTING = { taps: [0.12, 0.35, 1], reach: 0.14, soft: 0.006, steps: 4, lowest: 0.25 } as const;
+export const CASTING = { taps: [0.12, 0.35, 1], reach: 0.14, soft: 0.006, steps: 4, lowest: 0.25, slight: 0.15 } as const;
 
 export const castingWgsl = (name: string, { bands, hears }: LayeredGrammar): string => {
   const casting = bands.filter((band) => band.made === 'lumps' && band.casts) as readonly (LumpBand & LayeredBand)[];
   const given = ['', ...(hears ?? [])].join(', ');
-  const highs = casting.map(({ metres, stands, heeds = [], alone, ...band }) => `high += ${number(stands)} * ${heededWgsl(heeds.filter(({ of }) => typeof of === 'string'), [], hears, alone)} * lumpHigh(at, pixel, ${[metres, ...heapOf({ metres, stands, ...band })].map(number).join(', ')}, ${vec3(movedBy(metres))});`);
-  const highest = casting.reduce((sum, band) => sum + band.stands * (1 - meanOver(band.rare, band.worn)), 0);
+  const strengthOf = ({ heeds = [], alone }: LayeredBand): string => heededWgsl(heeds.filter(({ of }) => typeof of === 'string'), [], hears, alone);
+  const highs = casting.map((band) => `high += ${number(band.stands)} * ${strengthOf(band)} * lumpHigh(at, pixel, ${[band.metres, ...heapOf(band)].map(number).join(', ')}, ${vec3(movedBy(band.metres))});`);
+  const highest = casting.map((band) => `${number(band.stands * (1 - meanOver(band.rare, band.worn)))} * ${strengthOf(band)}`).join(' + ');
   return `
 fn ${name}High(at: vec3f, pixel: f32${heardBy(hears)}) -> f32 {
   var high = 0.0;
@@ -352,6 +353,9 @@ fn ${name}Lit(spot: Spot, out: vec3f, sun: vec3f${heardBy(hears)}) -> f32 {
   let along = sun - out * climb;
   let toward = along / max(length(along), 1e-4);
   let rises = max(climb, 0.05) / max(length(along), 1e-4);
+  if (2.0 * (${highest}) <= ${f(CASTING.reach * CASTING.taps[0])} * rises) {
+    return 1.0;
+  }
   let here = ${name}High(spot.at, pixel${given});
   var hidden = 0.0;
   for (var tap = 0; tap < ${CASTING.taps.length}; tap++) {
@@ -368,8 +372,12 @@ fn ${name}Met(spot: Spot, out: vec3f, view: vec3f${heardBy(hears)}) -> Spot {
     return spot;
   }
   let slides = (view - out * dot(view, out)) / max(dot(view, out), ${f(CASTING.lowest)}) * shown;
-  let fall = ${number(2 * highest)} / ${f(CASTING.steps)};
-  var ray = ${number(highest)};
+  let highest = ${highest};
+  if (length(slides) * highest < ${number(CASTING.slight * Math.min(...casting.map(({ metres }) => metres)))}) {
+    return Spot(spot.at + slides * ${name}High(spot.at, pixel${given}), spot.across, spot.down);
+  }
+  let fall = 2.0 * highest / ${f(CASTING.steps)};
+  var ray = highest;
   var above = ray - ${name}High(spot.at + slides * ray, pixel${given});
   for (var step = 0; step < ${CASTING.steps}; step++) {
     let next = ray - fall;

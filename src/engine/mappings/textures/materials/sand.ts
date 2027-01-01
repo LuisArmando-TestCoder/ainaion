@@ -14,7 +14,7 @@ export const SAND_GRAMMAR = {
 export const SAND_LITTER = {
   salt: 1321,
   things: [
-    { name: 'coarse', like: 'coarse grains left lying on the crust', metres: 0.0075, long: 0.16, wide: 0.13, stands: 0.1, share: 0.5, bends: 0, paints: [[0.72, 0.62, 0.55], [1.12, 1.12, 1.15]] },
-    { name: 'larger', like: 'a dark or glassy grain here and there', metres: 0.02, long: 0.1, wide: 0.08, stands: 0.07, share: 0.25, bends: 0, paints: [[0.45, 0.42, 0.45], [1.05, 1, 0.95]] },
+    { name: 'coarse', like: 'coarse grains left lying on the crust', metres: 0.0075, long: 0.16, wide: 0.13, stands: 0.1, share: 0.5, bends: 0, rough: 0.5, paints: [[0.72, 0.62, 0.55], [1.12, 1.12, 1.15]] },
+    { name: 'larger', like: 'a dark or glassy grain here and there', metres: 0.02, long: 0.1, wide: 0.08, stands: 0.07, share: 0.25, bends: 0, rough: 0.6, paints: [[0.45, 0.42, 0.45], [1.05, 1, 0.95]] },
   ],
 } as const satisfies StrewnThings;

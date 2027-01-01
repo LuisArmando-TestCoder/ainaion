@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
+import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
 test('a layer may only heed layers that stand above it, and one without parents stands alone', () => {
@@ -38,6 +39,11 @@ test('the earth and the sand of a planet begin anew where the place of the lens 
   assert.ok(!repeatsIn(BEAK_GRAMMAR, SOIL_WRAPS));
   for (const litter of [SOIL_LITTER, SAND_LITTER]) assert.ok(strewnRepeatsIn(litter, SOIL_WRAPS));
   assert.ok(!strewnRepeatsIn({ ...SOIL_LITTER, things: [{ ...SOIL_LITTER.things[0], long: 0.4 }] }, SOIL_WRAPS));
+});
+
+test('whatever lies round on the ground is chipped, and never a polished bead', () => {
+  const things: StrewnThings['things'] = [SOIL_LITTER, SAND_LITTER].flatMap((litter: StrewnThings) => litter.things);
+  for (const { name, bends, rough = 0 } of things) assert.ok(bends > 0 || rough > 0, name);
 });
 
 test('the rows of the lumps are turned and never stretched', () => {
