@@ -7,13 +7,15 @@ import { FAR_LAKE, pastLake } from './cave-rivers.ts';
 import { planFrom, postsOf, type TreeRecipe } from './jungle-trees.ts';
 import type { Spot } from './root-plan.ts';
 
+export const LIGHT_TREE_SEEN = { within: 250, nearWithin: 34 } as const;
+
 export const LIGHT_TREE = {
   at: FAR_CAVE.islet.at,
   foot: FAR_CAVE.low + FAR_CAVE.islet.rises - 0.4,
   heart: 33,
   seed: 4711,
   recipe: {
-    skin: { rounds: 2, sides: 1.2, longest: 2.4, joins: 1.5, flutes: { deep: 0.16, across: 0.5, along: 3.2 }, from: 0.08 },
+    skin: { joins: 1.5, from: 0.08 },
     dwellers: { bromeliads: [54, 14], nests: [20, 8], ferns: [46, 6], orchids: [34, 0], climbers: [5, 0], fringe: [900, 200], tufts: [1600, 0], lianas: [46, 14], stranglers: [22, 12], tuft: { blades: 5, long: [0.05, 0.13], spread: 0.09, settles: 0.02 }, tuftsUpTo: 13, from: 2.6 },
     forms: 1, tall: 47, forks: 25, girth: 1.75, leans: 3, wanders: 2.6, chaos: 1.1,
     buttresses: { count: [6, 7], tall: [4, 8], reach: [3.4, 5.2], bends: 1, sinks: 1.95 },

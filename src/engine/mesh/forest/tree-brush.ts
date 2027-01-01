@@ -1,4 +1,4 @@
-/** @central The brush that builds a forest tree. A vertex holds the point its piece hangs from and its offset from that point, so a shader can shrink, turn or swing a leaf, a frond or a whole twig about its own root without cutting any pixel away. It also holds its normal, its paint, how freely it swings, how open to the sky it is, how far along its piece it sits and, on a leaf, how far aside from the midrib, and how mossy it is. Wood has no paint of its own, so it holds its place on the bark there instead: the turn around the limb and its width, with the metres along the limb in place of the swing. */
+/** @central The brush that builds a forest tree. A vertex holds the point its piece hangs from and its offset from that point, so a shader can shrink, turn or swing a leaf, a frond or a whole twig about its own root without cutting any pixel away. It also holds its normal, its paint, how freely it swings, how open to the sky it is, how far along its piece it sits and, on a leaf, how far aside from the midrib, and how mossy it is. Wood has no paint of its own, so it holds its place on the bark there instead: the turn around the limb and its width, with the metres along the limb in place of the swing, and in place of the side how far its relief sinks before the next band takes over. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 
@@ -19,6 +19,7 @@ export interface TreePoint {
   readonly root: Vec3;
   readonly offset: Vec3;
   readonly normal: Vec3;
+  readonly sinks?: number;
   readonly swing: number;
   readonly along: number;
   readonly aside?: number;
@@ -61,7 +62,7 @@ export function createTreeBrush(): TreeBrush {
       view = new DataView(larger);
     }
   };
-  const vertex = ({ root, offset, normal, swing, along, aside = 0, paint: ownPaint, open: ownOpen }: TreePoint, { matter, paint: sharedPaint, own, open: sharedOpen, mossy = 0 }: TreeCoat): void => {
+  const vertex = ({ root, offset, normal, swing, along, aside = 0, sinks = aside, paint: ownPaint, open: ownOpen }: TreePoint, { matter, paint: sharedPaint, own, open: sharedOpen, mossy = 0 }: TreeCoat): void => {
     const [paint, open] = [ownPaint ?? sharedPaint, ownOpen ?? sharedOpen];
     const from = count * TREE_VERTEX.bytes;
     for (let axis = 0; axis < 3; axis++) {
@@ -70,7 +71,7 @@ export function createTreeBrush(): TreeBrush {
       view.setInt8(from + TREE_VERTEX.normal + axis, signed(normal[axis]!, SIGNED_BYTE));
       view.setUint8(from + TREE_VERTEX.paint + axis, byte(paint[axis]!));
     }
-    view.setInt8(from + TREE_VERTEX.normal + 3, signed(aside, SIGNED_BYTE));
+    view.setInt8(from + TREE_VERTEX.normal + 3, signed(sinks, SIGNED_BYTE));
     view.setInt16(from + TREE_VERTEX.offset + 6, signed(swing, SIGNED_SHORT), true);
     view.setUint8(from + TREE_VERTEX.paint + 3, byte(own));
     view.setUint8(from + TREE_VERTEX.traits, TREE_MATTERS.indexOf(matter));

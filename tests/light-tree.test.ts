@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import { dot, length } from '../src/engine/math/vec3.ts';
-import { growFoot, surfaceRootsOf, trunkOf } from '../src/engine/mesh/roots/tree-trunk.ts';
+import { growFoot, seenAs, surfaceRootsOf, trunkOf } from '../src/engine/mesh/roots/tree-trunk.ts';
 import { lakeBedAt } from '../src/engine/mesh/roots/far-garden.ts';
 import { growLightTree } from '../src/engine/mesh/roots/light-tree-body.ts';
 import { perchesOn } from '../src/engine/mesh/roots/perches.ts';
@@ -14,7 +14,7 @@ import { layTrunks } from '../src/engine/world/roots/trunks.ts';
 
 const DEEPEST_OF_THE_TRUNK = -4;
 const GAP = 0.12;
-const MOST = { near: 225000, afar: 85000 } as const;
+const MOST = { near: 235000, afar: 85000 } as const;
 const HEAD = 2;
 const STEP = 0.8;
 
@@ -23,7 +23,7 @@ const trunk = trunkOf(lightTreePlan);
 const footWith = (skin: WoodSkin): Body => {
   const body = createBody();
   growFoot(body, lightTreePlan, 'whole', lakeBedAt);
-  body.mould(skin);
+  body.mould(skin, seenAs('whole'));
   return body;
 };
 const grownFoot = footWith(LIGHT_TREE.recipe.skin);

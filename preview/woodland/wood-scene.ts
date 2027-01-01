@@ -86,7 +86,7 @@ export function growWood(): { readonly wood: Wood; readonly views: Readonly<Reco
     growCrown(parts, trunk, crowns[index]!, trunk.foot[2] < 24 ? 8200 : 3400, CANOPY, dice);
     if (trunk.lean > 0.1) [0.12, 0.2, 0.28, 0.37].forEach((share) => {
       const [x, y, z] = spineOf(trunk)(share);
-      GROW.fern(parts, [x, y + girthOf(trunk)(share, 0) * 0.8, z], 0.42, dice() * 6, dice);
+      GROW.fern(parts, [x, y + girthOf(trunk)(share) * 0.8, z], 0.42, dice() * 6, dice);
     });
   });
   Array.from({ length: 52000 }, () => 0).forEach(() => {
@@ -101,7 +101,7 @@ export function growWood(): { readonly wood: Wood; readonly views: Readonly<Reco
   const shelf = trunks[0]!;
   Array.from({ length: 9 }, (_, index) => index).forEach((index) => {
     const [height, angle] = [1.5 + 0.14 * index + 0.1 * dice(), 2.5 + 0.35 * (dice() - 0.5) + (index % 3) * 0.2];
-    const girth = girthOf(shelf)(height / shelf.tall, 0);
+    const girth = girthOf(shelf)(height / shelf.tall);
     parts.stone([shelf.foot[0] + Math.cos(angle) * girth, shelf.foot[1] + height, shelf.foot[2] + Math.sin(angle) * girth], [0.15, 0.025, 0.11], angle, [0.3, 0.2, 0.12], () => 1);
   });
   const stones = trail.points.flatMap((point, index): { readonly at: Flat; readonly size: number }[] => {

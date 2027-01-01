@@ -1,15 +1,11 @@
-/** @central What the giants of the jungle are, before any bark or leaf: how tall, where the first limbs leave the trunk, and where the buttresses stand, how far they reach and how they bend. The mesh grows its skin over these plans and the feet are stopped by the same ones, so nobody walks through a root that is drawn. Every kind has several forms, so that no two neighbours need be twins. `skin` says how finely the wood is laid, how deep its flutes are and how softly its parts grow into one another, and `dwellers` what lives on it, near and farther off; both belong to the recipe, so any tree can be as smooth and as overgrown as it should be. `sinks` is how many times its reach a buttress runs on under the foot of the tree before it plunges, for one that stands on a mound; feet are stopped by it wherever its crest stands higher over the ground than a step. Metres are those of a tree of size one. */
+/** @central What the giants of the jungle are, before any bark or leaf: how tall, where the first limbs leave the trunk, and where the buttresses stand, how far they reach and how they bend. The mesh grows its skin over these plans and the feet are stopped by the same ones, so nobody walks through a root that is drawn. Every kind has several forms, so that no two neighbours need be twins. `skin` says how softly its parts grow into one another (what the wood itself is shaped like is a layered geometry, which every giant wears), and `dwellers` what lives on it, near and farther off; both belong to the recipe, so any tree can be as smooth and as overgrown as it should be. `sinks` is how many times its reach a buttress runs on under the foot of the tree before it plunges, for one that stands on a mound; feet are stopped by it wherever its crest stands higher over the ground than a step. Metres are those of a tree of size one. */
 import { diceOf } from '../sanctuary-plan.ts';
 
 export type GiantKind = 'umbrella' | 'spire' | 'gnarled';
 type Range = readonly [least: number, most: number];
 
 export interface WoodSkin {
-  readonly rounds: number;
-  readonly sides: number;
-  readonly longest: number;
   readonly joins: number;
-  readonly flutes: { readonly deep: number; readonly across: number; readonly along: number };
   readonly from: number;
 }
 
@@ -45,7 +41,7 @@ export interface TreeRecipe {
   readonly leaves: { readonly long: number; readonly per: number };
 }
 
-export const PLAIN_SKIN: WoodSkin = { rounds: 1, sides: 1, longest: Infinity, joins: 0, flutes: { deep: 0, across: 1, along: 1 }, from: Infinity };
+export const PLAIN_SKIN: WoodSkin = { joins: 0, from: Infinity };
 export const JUNGLE_DWELLERS: Dwellers = { bromeliads: [46, 22], nests: [18, 10], ferns: [34, 6], orchids: [16, 0], climbers: [6, 5], fringe: [1200, 260], tufts: [11000, 0], lianas: [0, 0], stranglers: [11, 6], tuft: { blades: 1, long: [0.08, 0.24], spread: 0, settles: 0.3 }, tuftsUpTo: 11, from: 4 };
 
 export const JUNGLE_TREES: Readonly<Record<GiantKind, TreeRecipe>> = {

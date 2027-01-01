@@ -1,5 +1,6 @@
 /** @central What is left where a tree stood: a tiny sprout with two seed leaves, whose rosette unfolds and which then forks into a sapling. It is drawn at its true size, and fades into the trunk of the young tree that takes its place. */
 import type { Vec3 } from '../../math/vec3.ts';
+import { limbLine, type RingedLine } from '../../mappings/geometry/index.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
@@ -21,7 +22,10 @@ export const SEEDLING = {
   leavesFromDepth: 2,
   leavesEachNode: 2,
   leaf: 0.24,
+  seenFrom: 1,
 } as const;
+
+const shootLine = (nodes: readonly Pick<Node, 'at' | 'wide'>[]): RingedLine => limbLine({ points: nodes.map(({ at: middle }) => middle), girths: nodes.map(({ wide }) => wide) }, 0);
 
 function leafAt(brush: Brush, root: Vec3, reach: Vec3, size: number, colour: readonly [number, number, number], born: number, dice: Dice): void {
   const across = unitOf(crossOf(reach, UP));
@@ -33,7 +37,8 @@ export function seedlingChore(brush: Brush, plan: SanctuaryPlan, flora: FloraPai
     const dice = diceOf(plan.seed, 120);
     const foot: Vec3 = [0, floorAt(plan, 0), 0];
     const green = { colour: flora.greens[0]!, stuff: 'shoot' } as const;
-    brush.limb(Array.from({ length: 4 }, (_, ring) => ({ at: plus(foot, UP, (SEEDLING.stemHeight * ring) / 3), wide: 0.018 - 0.003 * ring, born: 0 })), 6, green);
+    const stem = [0, 1, 2, 3].map((ring) => ({ at: plus(foot, UP, (SEEDLING.stemHeight * ring) / 3), wide: 0.018 - 0.003 * ring }));
+    brush.limb({ line: shootLine(stem), form: 'twig', bornAt: () => 0, closest: SEEDLING.seenFrom }, green);
     const tip = plus(foot, UP, SEEDLING.stemHeight);
     for (const side of [0, Math.PI]) leafAt(brush, tip, unitOf(plus(outward(side + 0.4), UP, 0.45)), SEEDLING.seedLeaf, flora.greens[2]!, 0, dice);
     const [firstLeaf, lastLeaf] = SEEDLING.rosetteBorn;
@@ -43,7 +48,7 @@ export function seedlingChore(brush: Brush, plan: SanctuaryPlan, flora: FloraPai
     const [firstShoot, lastShoot] = SEEDLING.shootBorn;
     const bornOf = ({ born }: Node): number => firstShoot + (lastShoot - firstShoot) * born;
     for (const { nodes, depth } of forked({ at: foot, wide: SEEDLING.shootWide, born: 0 }, UP, SEEDLING.shootLength, SEEDLING.shootLevels, 0, dice)) {
-      brush.limb(nodes.map((node) => ({ at: node.at, wide: node.wide, born: bornOf(node) })), 6, depth < 2 ? { ...green, colour: TREE_PAINT.bark[1] } : green);
+      brush.limb({ line: shootLine(nodes), form: 'bough', bornAt: (share) => bornOf(nodes[Math.round(share * (nodes.length - 1))]!), closest: SEEDLING.seenFrom }, depth < 2 ? { ...green, colour: TREE_PAINT.bark[1] } : green);
       if (depth < SEEDLING.leavesFromDepth) continue;
       for (const node of nodes) {
         for (let leaf = 0; leaf < SEEDLING.leavesEachNode; leaf++) {

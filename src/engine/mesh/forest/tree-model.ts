@@ -1,25 +1,30 @@
-/** @central One tree model, from seed to triangles. `growTree` decides everything about a tree once: its wood, where each spray of leaves, strand, fern and tuft of moss sits, and how dark its crown is. `treeMesh` then lays it for one band of distance. A farther band takes the first part of the same lists and makes each piece larger, so the crown keeps its outline and its cover while its triangles fall. TREE_DETAIL holds how much each band keeps. */
+/** @central One tree model, from seed to triangles. `growTree` decides everything about a tree once: its wood, where each spray of leaves, strand, fern and tuft of moss sits, and how dark its crown is. `treeMesh` then lays it for one band of distance. A farther band takes the first part of the same lists and makes each piece larger, so the crown keeps its outline and its cover while its triangles fall; how finely its wood is laid follows from the forms it wears and the width of a pixel in that band (layered geometry), never from a number of sides. Only the closest band has twigs under its leaves and bent blades for them, and `treeMeshPatiently` lays it in small pieces. TREE_DETAIL holds how much each band keeps. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { FOREST_PAINT, GREENERY_PAINT } from '../../world/forest-paint.ts';
-import { FOREST, TREE_KINDS, type Band, type TreeKind } from '../../world/forest.ts';
+import { pixelFrom, type SeenBetween } from '../../mappings/geometry/index.ts';
+import { hurried, type Patient } from '../../math/patience.ts';
+import { BANDS, FOREST, TREE_KINDS, type Band, type TreeKind } from '../../world/forest.ts';
 import { diceOf, type Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
 import { unitOf } from '../sanctuary/brush.ts';
 import { GROWTH_RULES } from '../sanctuary/growth-rules.ts';
 import { at, pick, plus, spread, UP } from '../sanctuary/polar.ts';
+import { type Holder, twigsTo } from './tree-twigs.ts';
 import { crownShade, type Openness } from './crown-shade.ts';
-import { fern, GREEN_SHAPES, leaf, mossBlade, ribbon, rosette } from './greenery.ts';
+import { bentLeaves, fern, GREEN_SHAPES, leaf, mossBlade, ribbon, rosette } from './greenery.ts';
 import { createTreeBrush, paintOfColour, type TreeBrush, type TreeCoat, type TreeMesh } from './tree-brush.ts';
 import { GREENERY, rolled, type GreeneryRecipe, type Rolled } from './tree-recipes.ts';
 import { skeletonOf, type Clump } from './tree-skeleton.ts';
 import { degrees } from '../curve.ts';
-import { layTube, skinAt, tubeOf, type Skin, type Tube } from './tree-wood.ts';
+import { layTube, layTwig, skinAt, tubeOf, type Skin, type Tube } from './tree-wood.ts';
 
 export interface BandDetail {
   readonly sprigs: number;
   readonly leavesEach: number;
   readonly leafScale: number;
-  readonly sides: readonly (readonly [thickerThan: number, sides: number, mostTurn: number])[];
+  readonly wood: { readonly thickerThan: number; readonly mostTurn: number; readonly around: number; readonly along: number };
+  readonly twigs: number;
+  readonly leavesBend: boolean;
   readonly hanging: number;
   readonly ribbonsEach: number;
   readonly ribbonLevels: number;
@@ -34,10 +39,11 @@ export interface BandDetail {
 }
 
 export const TREE_DETAIL = {
-  near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 9], [0.12, 9, 10], [0.04, 5, 14], [0.018, 3, 20]], hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
-  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 18], [0.12, 5, 26], [0.05, 3, 45]], hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
-  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 45], [0.09, 3, 75]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
-  speck: { sprigs: 0.035, leavesEach: 1, leafScale: 10, sides: [[0.26, 3, 180]], hanging: 0, ribbonsEach: 0, ribbonLevels: 0, ribbonScale: 0, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
+  close: { sprigs: 1, leavesEach: 6, leafScale: 1, wood: { thickerThan: 0, mostTurn: 6, around: 150, along: 260 }, twigs: 1, leavesBend: true, hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
+  near: { sprigs: 1, leavesEach: 6, leafScale: 1, wood: { thickerThan: 0.018, mostTurn: 11, around: 22, along: 44 }, twigs: 0, leavesBend: false, hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
+  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, wood: { thickerThan: 0.05, mostTurn: 24, around: 9, along: 24 }, twigs: 0, leavesBend: false, hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
+  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, wood: { thickerThan: 0.09, mostTurn: 50, around: 5, along: 8 }, twigs: 0, leavesBend: false, hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
+  speck: { sprigs: 0.035, leavesEach: 1, leafScale: 10, wood: { thickerThan: 0.26, mostTurn: 180, around: 3, along: 1 }, twigs: 0, leavesBend: false, hanging: 0, ribbonsEach: 0, ribbonLevels: 0, ribbonScale: 0, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
 } as const satisfies Record<Band, BandDetail>;
 
 export const TREE_GREEN = {
@@ -84,6 +90,7 @@ export interface GrownTree {
   readonly seed: number;
   readonly greenery: Rolled<GreeneryRecipe>;
   readonly tubes: readonly Tube[];
+  readonly holders: readonly Holder[];
   readonly sprigs: readonly Sprig[];
   readonly strands: readonly Hanging[];
   readonly streamers: readonly Hanging[];
@@ -93,6 +100,10 @@ export interface GrownTree {
   readonly creepers: readonly Perch[];
   readonly openAt: Openness;
 }
+
+export const CLOSE_LAID = { from: 2.5, pieces: 90 } as const;
+
+const seenIn = (band: Band): SeenBetween => ({ first: pixelFrom(Math.max(CLOSE_LAID.from, BANDS[band].from)), last: pixelFrom(BANDS[band].until) });
 
 const listOf = <T>(length: number, itemAt: (index: number) => T): readonly T[] => Array.from({ length: Math.max(0, Math.floor(length)) }, (_, index) => itemAt(index));
 const between = ([low, high]: readonly [number, number], roll: number): number => low + (high - low) * roll;
@@ -133,7 +144,7 @@ function underTrunks(tubes: readonly Tube[], count: number, paints: readonly Vec
 
 function perches(tubes: readonly Tube[], count: number, suits: (skin: Skin, roll: number) => boolean, dice: Dice): readonly Perch[] {
   if (tubes.length === 0) return [];
-  const tubeFor = weightedPick(tubes, ({ rings }) => rings[rings.length - 1]!.metres * rings[0]!.wide);
+  const tubeFor = weightedPick(tubes, ({ rings }) => rings[rings.length - 1]!.along * rings[0]!.girth);
   return listOf(count, (): Perch => ({ skin: skinAt(tubeFor(dice()), 0.04 + 0.94 * dice(), dice() * FULL_TURN), roll: dice(), own: dice() })).filter(({ skin, roll }) => suits(skin, roll));
 }
 
@@ -152,7 +163,7 @@ export function growTree(kind: TreeKind, variant: number, seed: number): GrownTr
   const [woodDice, leafDice, hangDice, plantDice] = [stream(1), stream(2), stream(3), stream(4)];
   const { trunks, boughs, roots, clumps } = skeletonOf(kind, stream(0));
   const greenery = rolled(GREENERY[kind], leafDice);
-  const tubesOf = (limbs: typeof trunks): readonly Tube[] => limbs.map(({ nodes, gnarl }) => tubeOf(nodes, gnarl, woodDice() * FULL_TURN));
+  const tubesOf = (limbs: typeof trunks): readonly Tube[] => limbs.map(({ nodes, form }) => tubeOf(nodes, form, woodDice()));
   const [trunkTubes, boughTubes, rootTubes] = [tubesOf(trunks), tubesOf(boughs), tubesOf(roots)];
   const leaves = FOREST_PAINT[kind].leaves.map(paintOfColour);
   const pale = GREENERY_PAINT.strand.map(paintOfColour);
@@ -160,13 +171,14 @@ export function growTree(kind: TreeKind, variant: number, seed: number): GrownTr
   const sprigs = listOf(greenery.sprigs, (): Sprig => ({ ...onClump(clumpFor(leafDice()), 1 - 2 * leafDice() ** 0.86, leafDice), turn: leafDice() * FULL_TURN, size: 0.72 + 0.56 * leafDice(), own: leafDice(), paint: pick(leaves, leafDice()) }));
   const streamers = hangingFrom(clumps, greenery.streamers, TREE_GREEN.streamerLong, leaves, 0.1, hangDice);
   const strands = [...hangingFrom(clumps, greenery.strands * 0.6, TREE_GREEN.strandLong, pale, 0.45, hangDice), ...underTrunks(trunkTubes, greenery.strands * 0.7, pale, hangDice)];
-  const sturdy = [...trunkTubes, ...boughTubes.filter((tube) => tube.rings[0]!.wide > TREE_GREEN.holdsPlants)];
+  const sturdy = [...trunkTubes, ...boughTubes.filter((tube) => tube.rings[0]!.girth > TREE_GREEN.holdsPlants)];
   const isHeld = ({ normal }: Skin): boolean => normal[1] > 0.25;
   const leafWeight = 6 * greenery.leafLong ** 2 * greenery.leafSlim * 0.5;
   return {
     seed: seed * 31 + salt,
     greenery,
     tubes: [...trunkTubes, ...rootTubes, ...boughTubes],
+    holders: boughTubes.flatMap(({ rings }) => rings),
     sprigs,
     streamers,
     strands,
@@ -178,7 +190,9 @@ export function growTree(kind: TreeKind, variant: number, seed: number): GrownTr
   };
 }
 
-function laySprig(brush: TreeBrush, sprig: Sprig, { greenery, openAt }: GrownTree, detail: BandDetail): void {
+type LayLeaf = typeof leaf;
+
+function laySprig(brush: TreeBrush, sprig: Sprig, { greenery, openAt }: GrownTree, detail: BandDetail, layLeaf: LayLeaf): void {
   const coat: TreeCoat = { matter: 'leaf', paint: sprig.paint, own: sprig.own, open: openAt(sprig.at) };
   const [long, side] = [greenery.leafLong * sprig.size * detail.leafScale, unitOf([-sprig.outward[2] + 0.01, 0.1, sprig.outward[0]])];
   const over = unitOf([sprig.outward[1] * side[2] - sprig.outward[2] * side[1], sprig.outward[2] * side[0] - sprig.outward[0] * side[2], sprig.outward[0] * side[1] - sprig.outward[1] * side[0]]);
@@ -187,7 +201,7 @@ function laySprig(brush: TreeBrush, sprig: Sprig, { greenery, openAt }: GrownTre
     const opens = detail.leavesEach === 1 ? 1.6 : 0.55 + 0.9 * (index / detail.leavesEach);
     const heading = unitOf(plus(plus(plus(plus([0, 0, 0], sprig.outward, 0.75), side, Math.cos(turn) * opens), over, Math.sin(turn) * opens), UP, -greenery.droops));
     const from = detail.leavesEach === 1 ? plus([0, 0, 0], heading, -long * 0.45) : plus([0, 0, 0], heading, long * 0.12);
-    leaf(brush, { root: sprig.at, from, heading, outward: sprig.outward, long, slim: greenery.leafSlim * (detail.leavesEach === 1 ? 1.5 : 1), swing: 0 }, { ...coat, own: (sprig.own + index * 0.137) % 1 });
+    layLeaf(brush, { root: sprig.at, from, heading, outward: sprig.outward, long, slim: greenery.leafSlim * (detail.leavesEach === 1 ? 1.5 : 1), swing: 0 }, { ...coat, own: (sprig.own + index * 0.137) % 1 });
   }
 }
 
@@ -199,14 +213,14 @@ function layRibbons(brush: TreeBrush, { from, long, turn, own, paint }: Hanging,
   });
 }
 
-function layStreamer(brush: TreeBrush, streamer: Hanging, { greenery, openAt }: GrownTree, stride: number, dice: Dice): void {
+function layStreamer(brush: TreeBrush, streamer: Hanging, { greenery, openAt }: GrownTree, stride: number, dice: Dice, layLeaf: LayLeaf): void {
   const coat: TreeCoat = { matter: 'leaf', paint: streamer.paint, own: streamer.own, open: openAt(plus(streamer.from, UP, -streamer.long * 0.4)) };
   listOf(streamer.long / stride, (step) => {
     const down = (step + 0.5) * stride;
     const turn = streamer.turn + step * GROWTH_RULES.goldenAngle;
     const outward: Vec3 = [Math.cos(turn), 0.15, Math.sin(turn)];
     const long = TREE_GREEN.streamerLeaf * (1.25 - 0.5 * (down / streamer.long)) * (0.8 + 0.4 * dice());
-    leaf(brush, { root: streamer.from, from: [Math.sin(down * 1.7 + streamer.turn) * 0.05, -down, Math.cos(down * 1.4) * 0.05], heading: unitOf([outward[0] * 0.55, -1, outward[2] * 0.55]), outward, long, slim: greenery.leafSlim, swing: Math.min(1, down / GREEN_SHAPES.swingsFully) }, { ...coat, own: (streamer.own + step * 0.071) % 1 });
+    layLeaf(brush, { root: streamer.from, from: [Math.sin(down * 1.7 + streamer.turn) * 0.05, -down, Math.cos(down * 1.4) * 0.05], heading: unitOf([outward[0] * 0.55, -1, outward[2] * 0.55]), outward, long, slim: greenery.leafSlim, swing: Math.min(1, down / GREEN_SHAPES.swingsFully) }, { ...coat, own: (streamer.own + step * 0.071) % 1 });
   });
 }
 
@@ -230,20 +244,39 @@ function layPlants(brush: TreeBrush, tree: GrownTree, detail: BandDetail, dice: 
   }
 }
 
-export function treeMesh(tree: GrownTree, band: Band): TreeMesh {
+export function* treeMeshPatiently(tree: GrownTree, band: Band): Patient<TreeMesh> {
   const detail: BandDetail = TREE_DETAIL[band];
+  const { thickerThan, mostTurn, around, along } = detail.wood;
+  const laidFor = { seen: seenIn(band), mostTurn: degrees(mostTurn), most: { around, along } };
+  const layLeaf = detail.leavesBend ? bentLeaves(laidFor.seen.first) : leaf;
   const brush = createTreeBrush();
   const dice = diceOf(tree.seed, 250);
-  tree.tubes.forEach((tube, index) => {
-    const laid = detail.sides.find(([thickerThan]) => tube.rings[0]!.wide > thickerThan);
-    if (laid) layTube(brush, tube, laid[1], degrees(laid[2]), (index * 0.618) % 1, tree.greenery.mossy, tree.openAt);
-  });
-  for (const sprig of firstOf(tree.sprigs, detail.sprigs)) laySprig(brush, sprig, tree, detail);
+  for (const [index, tube] of tree.tubes.entries()) {
+    if (tube.rings[0]!.girth <= thickerThan) continue;
+    layTube(brush, tube, laidFor, (index * 0.618) % 1, tree.greenery.mossy, tree.openAt);
+    yield;
+  }
+  if (detail.twigs > 0) {
+    const twigs = yield* twigsTo(tree.sprigs.map(({ at: spot }) => spot), tree.holders);
+    for (const [index, twig] of twigs.entries()) {
+      layTwig(brush, twig, (index * 0.618) % 1, tree.openAt(twig.to));
+      if (index % CLOSE_LAID.pieces === 0) yield;
+    }
+  }
+  for (const [index, sprig] of firstOf(tree.sprigs, detail.sprigs).entries()) {
+    laySprig(brush, sprig, tree, detail, layLeaf);
+    if (index % CLOSE_LAID.pieces === 0) yield;
+  }
   for (const strand of firstOf(tree.strands, detail.hanging)) layRibbons(brush, strand, 'strand', TREE_GREEN.strandWide, detail, tree.openAt);
-  for (const streamer of firstOf(tree.streamers, detail.hanging)) {
-    if (detail.streamerLeafMetres > 0) layStreamer(brush, streamer, tree, detail.streamerLeafMetres, dice);
+  yield;
+  for (const [index, streamer] of firstOf(tree.streamers, detail.hanging).entries()) {
+    if (detail.streamerLeafMetres > 0) layStreamer(brush, streamer, tree, detail.streamerLeafMetres, dice, layLeaf);
     else layRibbons(brush, streamer, 'leaf', TREE_GREEN.streamerWide, detail, tree.openAt);
+    if (index % CLOSE_LAID.pieces === 0) yield;
   }
   layPlants(brush, tree, detail, dice);
+  yield;
   return brush.finished();
 }
+
+export const treeMesh = (tree: GrownTree, band: Band): TreeMesh => hurried(treeMeshPatiently(tree, band));

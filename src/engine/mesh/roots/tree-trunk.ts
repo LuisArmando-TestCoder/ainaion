@@ -2,12 +2,27 @@
 import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { buttressAt, buttressTurnAt, FOOT_FLARES, type GroundUnder, LEVEL, PLAIN_SKIN, type TreePlan } from '../../world/roots/jungle-trees.ts';
+import { buttressAt, buttressTurnAt, FOOT_FLARES, type GroundUnder, LEVEL, type TreePlan } from '../../world/roots/jungle-trees.ts';
+import { isFormed, pixelFrom, type SeenBetween, spacingFor, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import { roundedLine, roundedRing, softenedLine } from '../curve.ts';
 import { between, type Body, type Paint, ROUND, roundAt } from './plant-body.ts';
 
 export type TreeDetail = 'whole' | 'spare' | 'far' | 'distant' | 'speck';
 export const isSeenClose = (detail: TreeDetail): boolean => detail === 'whole' || detail === 'spare';
+
+export const GIANT_SEEN = { closest: 2.5, boughs: 9, whole: 25, spare: 80, far: 170, distant: 260 } as const;
+const BEGINS: Readonly<Record<TreeDetail, number>> = { whole: GIANT_SEEN.closest, spare: GIANT_SEEN.whole, far: GIANT_SEEN.spare, distant: GIANT_SEEN.far, speck: GIANT_SEEN.distant };
+const ENDS: Readonly<Record<TreeDetail, number>> = { whole: GIANT_SEEN.whole, spare: GIANT_SEEN.spare, far: GIANT_SEEN.far, distant: GIANT_SEEN.distant, speck: Infinity };
+export const seenAs = (detail: TreeDetail): SeenBetween => ({ first: pixelFrom(BEGINS[detail]), last: pixelFrom(ENDS[detail]) });
+
+const LAID = { sides: { whole: 16, spare: 8, far: 0, distant: 0, speck: 0 }, longest: 1.8, rounds: 2 } as const;
+
+export function laidFor(form: WoodForm, girth: number, detail: TreeDetail, plainly: number, closest = 0): { readonly sides: number; readonly longest: number } {
+  const first = Math.max(pixelFrom(closest), seenAs(detail).first);
+  if (!isFormed(WOOD_FORMS[form], girth, first)) return { sides: plainly, longest: Infinity };
+  const { around, along } = spacingFor(WOOD_FORMS[form], { along: 0, girth, stout: girth }, first);
+  return { sides: Math.max(plainly, Math.min(LAID.sides[detail], Math.round((2 * Math.PI * girth) / around))), longest: Math.max(LAID.longest, along / girth) };
+}
 
 interface Column {
   readonly out: number;
@@ -98,7 +113,7 @@ function growTrunk(body: Body, plan: TreePlan, detail: TreeDetail): void {
   const { spineAt, columnAt } = trunkOf(plan);
   const feet = heights.filter((y) => y < forks * 0.75);
   const last = feet.at(-1)!;
-  const { rounds } = isSeenClose(detail) ? plan.recipe.skin : PLAIN_SKIN;
+  const rounds = detail === 'whole' ? LAID.rounds : 1;
   const known = [...feet, ...Array.from({ length: above }, (_, step) => last + ((forks - last) * (step + 1)) / above)];
   const levels = known.flatMap((y, ring) => (ring === known.length - 1 ? [y] : Array.from({ length: rounds }, (_, part) => y + ((known[ring + 1]! - y) * part) / rounds)));
   const shadeAt = (ring: number, column: number): Paint => {
@@ -149,9 +164,9 @@ export function surfaceRootsOf(plan: TreePlan, forksMost: number, groundAt: Grou
 
 function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail, groundAt: GroundUnder): void {
   if (detail === 'distant' || detail === 'speck') return;
-  const { sides: finer, longest } = isSeenClose(detail) ? plan.recipe.skin : PLAIN_SKIN;
-  const sides = Math.round((detail === 'whole' ? 8 : isSeenClose(detail) ? 4 : 3) * finer);
+  const plainly = detail === 'whole' ? 8 : isSeenClose(detail) ? 4 : 3;
   for (const { points, girths } of surfaceRootsOf(plan, isSeenClose(detail) ? 2 : 0, groundAt)) {
+    const { sides, longest } = laidFor('arm', girths[0]!, detail, plainly);
     body.tube(points, girths, sides, (share) => ({ matter: 'bark', shade: 0.72 + 0.2 * share }), ROUGHER[detail], longest);
   }
 }
@@ -159,7 +174,7 @@ function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail, ground
 function growStranglers(body: Body, plan: TreePlan, detail: TreeDetail): void {
   if (!isSeenClose(detail)) return;
   const { steps, from, girth: thick } = TRUNK_LOOK.stranglers;
-  const { recipe: { forks, girth, chaos, dwellers, skin }, seed } = plan;
+  const { recipe: { forks, girth, chaos, dwellers }, seed } = plan;
   const isWhole = detail === 'whole';
   const { skinAt } = trunkOf(plan);
   const dice = diceOf(seed, 6);
@@ -171,7 +186,8 @@ function growStranglers(body: Body, plan: TreePlan, detail: TreeDetail): void {
       const { at, out } = skinAt(first + loose * (0.13 * Math.sin(y * 0.16 + phase) + 0.045 * Math.sin(y * 0.47 + phase * 3)), y);
       return add(at, scale(out, own * 0.35));
     }), 5);
-    body.tube(points, points.map((_, step) => own * (0.3 + 0.7 * Math.min(1, (step / steps) * 1.8))), Math.round((isWhole ? 7 : 4) * skin.sides), () => ({ matter: 'bark', shade: 0.86 }), ROUGHER[detail], skin.longest);
+    const { sides, longest } = laidFor('arm', own, detail, isWhole ? 7 : 4);
+    body.tube(points, points.map((_, step) => own * (0.3 + 0.7 * Math.min(1, (step / steps) * 1.8))), sides, () => ({ matter: 'bark', shade: 0.86 }), ROUGHER[detail], longest);
   }
 }
 

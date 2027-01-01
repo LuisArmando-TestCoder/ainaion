@@ -9,6 +9,7 @@ import { dressedTrees } from './lint/dressed-trees.js';
 import { drawsWhenSeen } from './lint/draws-when-seen.js';
 import { wornWater } from './lint/worn-water.js';
 import { noEarlyLoopReads } from './lint/no-early-loop-reads.js';
+import { shapedTrees } from './lint/shaped-trees.js';
 import { noPalms } from './lint/no-palms.js';
 import { noSnaps } from './lint/no-snaps.js';
 import { oneElement } from './lint/one-element.js';
@@ -80,7 +81,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -109,7 +110,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error' },
+    rules: { 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/shaped-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error' },
   },
   {
     files: ['src/engine/world/airship/**', 'src/engine/world/parts/**'],
@@ -194,6 +195,14 @@ export default tseslint.config(
   {
     files: ['src/engine/mappings/*/*.ts'],
     rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/)`),
+  },
+  {
+    files: ['src/engine/mappings/geometry/*.ts'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/heeds\.ts$)`),
+  },
+  {
+    files: ['src/engine/mappings/geometry/forms/**'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./[a-z-]+(\.wgsl)?\.ts$|\.\./\.\./\.\./math/)`),
   },
   {
     files: ['src/engine/mappings/textures/materials/**'],

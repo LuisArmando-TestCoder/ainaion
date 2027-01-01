@@ -6,20 +6,20 @@ import { isHiddenByHaze } from '../world/roots/rift-haze.ts';
 import type { UprightBall } from '../mesh/measured.ts';
 import { bodiesOf, type GrownForm, type GrownJungle, type InEveryDetail } from '../mesh/roots/jungle-grown.ts';
 import { JUNGLE_VERTEX_FLOATS, type PlantBody } from '../mesh/roots/plant-body.ts';
-import type { TreeDetail } from '../mesh/roots/tree-trunk.ts';
+import { GIANT_SEEN, type TreeDetail } from '../mesh/roots/tree-trunk.ts';
 import { type Jungle, JUNGLE_ROW_FLOATS, type JungleRun } from '../mesh/roots/jungle-sown.ts';
 import { GORGE } from '../world/roots/gorge.ts';
 import { JUNGLE } from '../world/roots/jungle.ts';
 import { isGiant } from '../world/roots/jungle-trees.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
-import { plantReach, runReach } from './jungle-reach.ts';
+import { metresToGiant, plantReach, runReach } from './jungle-reach.ts';
 import { groundLaysGroup, groundLaysLayout } from './ground-lays.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
 
-export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 80, far: 170, distant: 260 }, sunk: 40, fromBelow: 300 } as const;
+export const JUNGLE_SEEN = { whole: 22, tree: GIANT_SEEN, sunk: 40, fromBelow: 300 } as const;
 
 export const JUNGLE_CAST = { layers: [{ trees: 95, plants: 26, detail: 'spare' }, { trees: 290, plants: 0, detail: 'distant' }] } as const;
 
@@ -122,9 +122,7 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
         const { whole: near, spare, far } = JUNGLE_SEEN.tree;
         for (let index = run.first; index < run.first + run.count; index++) {
           const { middle, reach } = plantReach(rows, index, ball);
-          const at = index * JUNGLE_ROW_FLOATS;
-          const [x, y, z, , size] = rows.subarray(at, at + 5) as unknown as readonly [number, number, number, number, number];
-          const metres = distanceBetween([x, Math.max(y, Math.min(y + 2 * ball.height * size, eye[1])), z], eye) / size;
+          const metres = metresToGiant(rows, index, eye);
           if (sphereTouches(planes, space.worldOf(middle), reach)) put(bodies[metres < near ? 'whole' : metres < spare ? 'spare' : metres < far ? 'far' : 'distant'], index, 1);
         }
       };

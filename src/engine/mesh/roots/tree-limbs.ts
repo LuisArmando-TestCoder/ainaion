@@ -1,10 +1,10 @@
 /** @central The limbs of a jungle giant. One rule makes them all: a limb leaves the wood it grows from with a thick collar, wanders, tends to its own level, thins all the way to a tip, and lets thinner limbs go at alternate sides. The trunk itself goes on into the crown the same way, so it never ends in a cut. Leaves grow only where there is a twig to carry them. */
 import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { PLAIN_SKIN, type TreePlan, type WoodSkin } from '../../world/roots/jungle-trees.ts';
+import type { TreePlan } from '../../world/roots/jungle-trees.ts';
 import { degrees, roundedLine } from '../curve.ts';
 import { between, type Body, roundAt } from './plant-body.ts';
-import { isSeenClose, type TreeDetail, type Trunk } from './tree-trunk.ts';
+import { GIANT_SEEN, laidFor, type TreeDetail, type Trunk } from './tree-trunk.ts';
 
 export interface Limb {
   readonly points: readonly Vec3[];
@@ -66,16 +66,17 @@ export function growLimbs({ recipe, seed, leanTurn }: TreePlan, { spineAt, girth
 const SIDES: Readonly<Record<TreeDetail, readonly number[]>> = { whole: [8, 4, 3], spare: [4, 3, 0], far: [3, 3, 0], distant: [3, 0, 0], speck: [3, 0, 0] };
 
 const SPECK_LIMBS = 6;
+const USUAL = 0.3;
 
 const MOST_TURN: Readonly<Record<TreeDetail, readonly number[]>> = { whole: [8, 13, 20].map(degrees), spare: [14, 30, 0].map(degrees), far: [30, 180, 0].map(degrees), distant: [180, 0, 0].map(degrees), speck: [180, 0, 0].map(degrees) };
 
-export function coverLimbs(body: Body, limbs: readonly Limb[], detail: TreeDetail, skin: WoodSkin = PLAIN_SKIN): void {
-  const { sides: finer, longest } = isSeenClose(detail) ? skin : PLAIN_SKIN;
+export function coverLimbs(body: Body, limbs: readonly Limb[], detail: TreeDetail): void {
   const shown = detail === 'speck' ? limbs.filter(({ order }) => order === 0).slice(0, SPECK_LIMBS) : limbs;
   for (const { points, girths, order } of shown) {
-    const sides = SIDES[detail][order]!;
-    if (sides === 0) continue;
-    body.tube(points, girths, order === 0 ? Math.round(sides * finer) : sides, (share) => ({ matter: 'bark', shade: order === 0 ? 0.92 - 0.2 * Math.sin(Math.min(1, share * 2.2) * Math.PI) : 0.78 }), MOST_TURN[detail][order], order === 0 ? longest : Infinity);
+    const plainly = SIDES[detail][order]!;
+    if (plainly === 0) continue;
+    const { sides, longest } = laidFor('arm', girths[Math.floor(girths.length * USUAL)]!, detail, plainly, GIANT_SEEN.boughs);
+    body.tube(points, girths, sides, (share) => ({ matter: 'bark', shade: order === 0 ? 0.92 - 0.2 * Math.sin(Math.min(1, share * 2.2) * Math.PI) : 0.78 }), MOST_TURN[detail][order], longest);
   }
 }
 

@@ -4,14 +4,13 @@ import { distanceBetween } from '../math/vec3.ts';
 import type { LightTreeBody } from '../mesh/roots/light-tree-body.ts';
 import { JUNGLE_VERTEX_FLOATS, type PlantBody } from '../mesh/roots/plant-body.ts';
 import { seesFarHalls } from '../world/roots/far-sight.ts';
-import { LIGHT_TREE } from '../world/roots/light-tree.ts';
+import { LIGHT_TREE, LIGHT_TREE_SEEN } from '../world/roots/light-tree.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { LIGHT_TREE_WGSL } from './shaders/light-tree.wgsl.ts';
 
-export const LIGHT_TREE_SEEN = { within: 250, nearWithin: 34 } as const;
 
 export interface LightTreeDrawer {
   readonly fill: (tree: LightTreeBody) => void;

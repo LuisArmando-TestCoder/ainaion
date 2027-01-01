@@ -4,7 +4,8 @@ import { CAMP_FIRE_PARTS, FIRE_BASKET_PARTS } from './fire.ts';
 import { gardenPart, ownPaint, type GardenPart, type PartPaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { LAMP_LIGHTS } from './lamp-lights.ts';
-import { along, lathe, type Loft, type Turned } from './loft.ts';
+import { along, lathe, type Loft } from './loft.ts';
+import { LIMB_LOFT, limbLoft, type LoftedLimb } from './limb-loft.ts';
 import type { BiomeRules, ElementRule } from './placement-rules.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
@@ -103,10 +104,10 @@ function blade({ root, turn, rise, droop, length, wide }: Blade): Loft {
 const leaves = (count: number, paints: readonly PaintName[], at: (index: number, share: number) => Blade): readonly GardenPart[] =>
   Array.from({ length: count }, (_, index) => gardenPart(blade(at(index, index / (count - 1))), painted(paints[Math.floor(scatterOf(index, 3) * paints.length)]!), { faceted: true, matter: 'leaf' }));
 
-const trunk = (profile: readonly Turned[], lean: readonly [number, number] = [0, 0], foot: Vec3 = [0, 0, 0]): GardenPart => gardenPart(lathe(profile, 9, foot, lean), painted('bark', 'dark'), { matter: 'bark' });
+const wood = (limb: LoftedLimb): GardenPart => gardenPart(limbLoft(limb), painted('bark', 'dark'), { matter: 'bark' });
 
 const violetPine = [
-  trunk([[-0.5, 0.26], [0, 0.22], [2.5, 0.13], [5.4, 0.03]]),
+  wood({ form: 'standing', own: 0.37, sunk: 0.4, points: [[0, -0.1, 0], [0.03, 0.5, 0.01], [-0.04, 1.4, 0.05], [0.03, 2.5, -0.02], [-0.01, 3.9, 0.02], [0, 5.4, 0]], girths: [0.21, 0.19, 0.165, 0.13, 0.08, 0.02] }),
   ...leaves(84, ['plumGrey', 'plumGrey', 'violet', 'slate', 'indigo'], (index, share) => {
     const span = 1 - share;
     return { root: [0, 1 + 4.5 * share, 0], turn: index * GOLDEN_TURN, rise: 0.12 + 0.5 * share, droop: 0.42 - 0.2 * share, length: 0.35 + 1.75 * span ** 0.85 * (0.85 + 0.3 * scatterOf(index, 5)), wide: 0.08 + 0.2 * span };
@@ -114,9 +115,9 @@ const violetPine = [
 ];
 
 const plumCrown = [
-  trunk([[-0.5, 0.3], [0, 0.24], [1.2, 0.17], [2.6, 0.13]], [0.06, 0.02]),
-  trunk([[0, 0.12], [1.2, 0.08], [2, 0.03]], [0.5, 0.2], [0.09, 1.7, 0.03]),
-  trunk([[0, 0.12], [1.2, 0.08], [2, 0.03]], [-0.42, -0.36], [0.09, 1.7, 0.03]),
+  wood({ form: 'standing', own: 0.71, sunk: 0.4, points: [[0, -0.1, 0], [0.05, 0.4, -0.02], [0.02, 1, 0.05], [0.09, 1.7, 0.03], [0.15, 2.6, 0.05]], girths: [0.23, 0.205, 0.18, 0.155, 0.11] }),
+  wood({ form: 'bough', own: 0.13, points: [[0.09, 1.7, 0.03], [0.32, 2.3, 0.18], [0.62, 2.9, 0.3], [1.09, 3.7, 0.43]], girths: [0.12, 0.1, 0.08, 0.025] }),
+  wood({ form: 'bough', own: 0.57, points: [[0.09, 1.7, 0.03], [-0.1, 2.3, -0.22], [-0.38, 2.9, -0.44], [-0.75, 3.7, -0.69]], girths: [0.12, 0.1, 0.08, 0.025] }),
   ...leaves(92, ['plumGrey', 'violet', 'indigo', 'mauve', 'slate', 'plumGrey'], (index, share) => {
     const height = 1 - 1.25 * share;
     const ring = Math.sqrt(Math.max(0, 1 - height * height));
@@ -156,8 +157,8 @@ export const SNOW_WILD_KINDS = [...SNOW_TREES, ...SNOW_BUSHES, 'camp fire', 'fir
 export type SnowWildKind = (typeof SNOW_WILD_KINDS)[number];
 
 export const SNOW_WILD_SOLIDS: SolidSet<SnowWildKind> = {
-  'violet pine': { parts: violetPine, motion: 'sway', reachMetres: 130 },
-  'plum crown': { parts: plumCrown, motion: 'sway', reachMetres: 130 },
+  'violet pine': { parts: violetPine, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
+  'plum crown': { parts: plumCrown, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
   'night cypress': { parts: nightCypress, motion: 'sway', reachMetres: 110 },
   'mauve dome': { parts: domeOf(['mauve', 'violet', 'plumGrey', 'violet'], 44, 0.6, 0.62, 0.42), motion: 'sway', reachMetres: 62 },
   'spear bush': { parts: spearBush, motion: 'sway', reachMetres: 62 },

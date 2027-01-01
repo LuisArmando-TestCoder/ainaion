@@ -1,4 +1,4 @@
-/** @central Lofts: solid shapes made by joining a row of closed rings, the one way every garden object, gate, street lamp and piece of furniture is modelled. A ring is round, square or anything between, may be fluted like a column or lobed like a rope, and closes to a point where its size is zero. */
+/** @central Lofts: solid shapes made by joining a row of closed rings, the one way every garden object, gate, street lamp and piece of furniture is modelled. A ring is round, square or anything between, may be fluted like a column or lobed like a rope, and closes to a point where its size is zero. A ring may also carry a `relief`, how far each of its sides reaches as a share of a plain ring, which is how a limb of layered geometry becomes a loft (limb-loft.ts). */
 import type { Vec3 } from '../math/index.ts';
 
 export interface Ring {
@@ -8,6 +8,7 @@ export interface Ring {
   readonly square?: number;
   readonly flute?: number;
   readonly twist?: number;
+  readonly relief?: readonly number[];
 }
 
 export interface Loft {
@@ -25,7 +26,7 @@ export function ringPoint(ring: Ring, side: number, sides: number): Vec3 {
   const square = ring.square ?? 0;
   const fluted = side % 2 === 1 ? 1 - (ring.flute ?? 0) : 1;
   const lobed = ring.twist === undefined ? 1 : 1 + ROPE_DEPTH * Math.cos(ROPE_STRANDS * (angle - ring.twist));
-  const reach = (1 - square + square / Math.max(Math.abs(c), Math.abs(s))) * fluted * lobed;
+  const reach = (1 - square + square / Math.max(Math.abs(c), Math.abs(s))) * fluted * lobed * (ring.relief?.[side] ?? 1);
   const point = (axis: 0 | 1 | 2): number => ring.at[axis] + (ring.wide[axis] * c + ring.tall[axis] * s) * reach;
   return [point(0), point(1), point(2)];
 }

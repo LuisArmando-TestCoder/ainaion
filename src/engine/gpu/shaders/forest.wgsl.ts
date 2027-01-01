@@ -1,9 +1,10 @@
 /** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
-import { KINDS, TREE_KINDS } from '../../world/forest.ts';
+import { KINDS, SHOWN_WGSL, TREE_KINDS } from '../../world/forest.ts';
 import { SLOPE_WGSL } from '../../world/rooted.ts';
 import { TREE_GROUND_WGSL } from '../../world/tree-ground.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -65,6 +66,8 @@ export const STATE_GROUP = 64;
 export const TREE_PLACEMENT_WGSL = `
 ${SLOPE_WGSL}
 ${TREE_GROUND_WGSL}
+${SHOWN_WGSL}
+${SETTLES_WGSL}
 struct TreeInstance {
   foot: vec4f,
   ahead: vec4f,
@@ -99,6 +102,12 @@ fn treeScaled(tree: TreeInstance, local: vec3f) -> vec3f {
 fn treeStands(tree: TreeInstance, local: vec3f) -> vec3f {
   let spot = local * vec3f(tree.look.x, 1.0, tree.look.x) * tree.foot.w;
   return tree.foot.xyz + treeTurned(tree, spot + vec3f(0.0, liftOn(slopeIn(tree.look.w), spot), 0.0));
+}
+
+fn treeOffset(tree: TreeInstance, in: TreeIn) -> vec3f {
+  let offset = in.offset.xyz * OFFSET_SPAN;
+  let matter = in.traits.x;
+  return select(offset, sunkInto(offset, in.normal.w, standsIn(tree.look.y)), matter == WOOD);
 }
 
 fn bandSize(matter: u32, own: f32, share: f32) -> f32 {
@@ -230,8 +239,8 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let up = normalize(tree.foot.xyz);
   let rest = treeStands(tree, in.root);
   let root = rest + swayOf(in.root, tree, state);
-  let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
-  let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
+  let offset = treeScaled(tree, flutterOf(treeOffset(tree, in), fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
+  let size = bandSize(matter, own, shareIn(tree.look.y)) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let world = root + offset * size;
   var out: TreeOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);

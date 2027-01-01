@@ -57,7 +57,8 @@ export type TreeKind = keyof typeof KINDS;
 export const TREE_KINDS = Object.keys(KINDS) as readonly TreeKind[];
 
 export const BANDS = {
-  near: { from: 0, until: 17 },
+  close: { from: 0, until: 7 },
+  near: { from: 7, until: 17 },
   middle: { from: 17, until: 50 },
   far: { from: 50, until: 125 },
   speck: { from: 125, until: 1200 },
@@ -318,6 +319,24 @@ export function* mossyWoodPatiently(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>
 export function nearestMossyWood(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
   return hurried(mossyWoodPatiently(forest, direction));
 }
+
+const isLeaving = (band: Band, metres: number): boolean => metres * metres > BANDS[band].from * BANDS[band].until;
+
+export const standsOfBand = (band: Band, metres: number): number => (isLeaving(band, metres) ? smoothstep(0.5, 1, bandShare(band, metres)) : 1);
+
+const SHOWN = { steps: 255, room: 2 } as const;
+
+export const packedShown = ({ share, stands }: { readonly share: number; readonly stands: number }): number => Math.round(stands * SHOWN.steps) + share / SHOWN.room;
+
+export const SHOWN_WGSL = `
+fn shareIn(shown: f32) -> f32 {
+  return fract(shown) * ${SHOWN.room.toFixed(1)};
+}
+
+fn standsIn(shown: f32) -> f32 {
+  return floor(shown) / ${SHOWN.steps.toFixed(1)};
+}
+`;
 
 export function bandShare(band: Band, metres: number): number {
   const { from, until } = BANDS[band];

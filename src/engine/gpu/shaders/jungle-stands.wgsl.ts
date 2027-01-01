@@ -1,11 +1,15 @@
 /** @central Where every point of a jungle plant stands before the wind and the being move it: turned and sized by its own row, and with the feet of the giants laid along the ground that was walked round each of them (ground-lay.ts), so a root goes over an edge and down its face instead of out into the air. The picture of the jungle and its shade both stand their plants here, so a shadow always lies under what casts it. */
 import { GROUND_LAY } from '../../world/roots/ground-lay.ts';
 import { ASIDE_STEPS, JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
+import { GIANT_SEEN } from '../../mesh/roots/tree-trunk.ts';
+import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
 import { f } from './wgsl-values.ts';
 
 const G = GROUND_LAY;
+const BODY_ENDS = [GIANT_SEEN.far, GIANT_SEEN.spare, GIANT_SEEN.whole].reduce((farther, ends) => `select(${farther}, ${f(ends)}, metres < ${f(ends)})`, f(GIANT_SEEN.distant));
 
 export const JUNGLE_STANDS_WGSL = `
+${SETTLES_WGSL}
 @group(1) @binding(0) var groundLays: texture_2d<f32>;
 
 struct PlantIn {
@@ -65,10 +69,18 @@ fn asideOf(in: PlantIn) -> f32 {
   return f32(u32(round(in.paint.x * 255.0)) % ${MATTER_STEP}u) / ${f(ASIDE_STEPS)} - 1.0;
 }
 
-fn standsAt(in: PlantIn, size: f32) -> Stands {
+fn metresToGiant(in: PlantIn, eye: vec3f) -> f32 {
+  return distance(vec3f(in.place.x, clamp(eye.y, in.place.y, in.place.y + in.lies.z), in.place.z), eye) / in.own.x;
+}
+
+fn reliefLeft(metres: f32) -> f32 {
+  return standsBefore(${BODY_ENDS}, metres);
+}
+
+fn standsAt(in: PlantIn, size: f32, relief: f32) -> Stands {
   let turned = vec2f(cos(in.place.w), sin(in.place.w));
   let isBark = matterOf(in) == ${JUNGLE_MATTER.bark}u;
-  let grown = in.at + select(in.out, vec3f(0.0), isBark);
+  let grown = in.at + select(in.out, -in.normal.xyz * sinksIn(in.paint.y) * (1.0 - relief), isBark);
   var body = vec3f(grown.x * turned.x - grown.z * turned.y, grown.y, grown.x * turned.y + grown.z * turned.x);
   var normal = vec3f(in.normal.x * turned.x - in.normal.z * turned.y, in.normal.y, in.normal.x * turned.y + in.normal.z * turned.x);
   if (isTree) {

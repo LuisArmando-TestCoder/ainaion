@@ -1,6 +1,6 @@
-/** @central How separate pieces of wood become one living body. Trunk, roots, vines and limbs are first laid as pieces of their own; here flutes are pressed into them that run with their grain, and wherever two pieces meet the skin of both swells into the hollow between them, as bark does over a joint. Both skins swell to the same place and turn their light the same way, so no edge is left where one enters the other. It asks nothing of a tree but its pieces, so any tree can be moulded with it. */
+/** @central How separate pieces of wood become one living body. Trunk, roots, vines and limbs are first laid as pieces of their own; here the layers of their form are raised on them along their grain (layered geometry), and wherever two pieces meet the skin of both swells into the hollow between them, as bark does over a joint. Both skins swell to the same place and turn their light the same way, so no edge is left where one enters the other. It asks nothing of a tree but its pieces, so any tree can be moulded with it. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { gradientNoise3 } from '../../world/noise.ts';
+import { isFormed, type LimbPlace, type Relief, reliefOf, type SeenBetween, WOOD_FORMS } from '../../mappings/geometry/index.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
 import { areClose, type Nearness, type WoodPart } from './wood-parts.ts';
 
@@ -13,16 +13,11 @@ export interface WoodRow {
 export interface Wood {
   readonly parts: readonly WoodPart[];
   readonly rowAt: (row: number) => WoodRow;
-  readonly lay: (row: number, moved: Pick<WoodRow, 'at' | 'normal'>) => void;
+  readonly lay: (row: number, moved: Pick<WoodRow, 'at' | 'normal'> & { readonly sinks?: number }) => void;
   readonly triangles: readonly number[];
 }
 
-const GROWN = { salt: 611, fine: { across: 2.7, along: 2.2, share: 0.35 } } as const;
-
-export function fluteAt([across, over, along]: Vec3, girth: number, { deep, across: wide, along: long }: WoodSkin['flutes']): number {
-  const noise = (finer: number, longer: number, salt: number): number => gradientNoise3((across / wide) * finer, (over / wide) * finer, (along / long) * longer, salt);
-  return deep * Math.min(girth, wide * 2) * (noise(1, 1, GROWN.salt) + GROWN.fine.share * noise(GROWN.fine.across, GROWN.fine.along, GROWN.salt + 1));
-}
+const GROWN = { turns: 0.618, raisedAtMost: 0.3 } as const;
 
 function meshNormals({ first, end }: WoodPart, { rowAt, triangles }: Wood, corners: readonly number[]): readonly Vec3[] {
   const sums = Array.from({ length: end - first }, (): Vec3 => [0, 0, 0]);
@@ -37,10 +32,15 @@ function meshNormals({ first, end }: WoodPart, { rowAt, triangles }: Wood, corne
   });
 }
 
-function flute(part: WoodPart, wood: Wood, { flutes }: WoodSkin, corners: readonly number[]): void {
+const placeIn = ({ girth, first }: WoodPart, [across, over, along]: Vec3): LimbPlace => ({ angle: Math.atan2(over, across), along, girth: Math.hypot(across, over), stout: girth, own: (first * GROWN.turns) % 1 });
+
+function raise(part: WoodPart, wood: Wood, seen: SeenBetween, corners: readonly number[]): void {
+  const relief = reliefOf(WOOD_FORMS[part.form], seen);
+  const felt: Relief = { whole: 0, lasting: 0 };
   for (let row = part.first; row < part.end; row++) {
     const { at, out, normal } = wood.rowAt(row);
-    wood.lay(row, { at: add(at, scale(normal, fluteAt(out, part.girth, flutes))), normal });
+    const { whole, lasting } = relief(placeIn(part, out), felt);
+    wood.lay(row, { at: add(at, scale(normal, whole)), normal, sinks: whole - lasting });
   }
   meshNormals(part, wood, corners).forEach((normal, index) => wood.lay(part.first + index, { at: wood.rowAt(part.first + index).at, normal }));
 }
@@ -54,19 +54,20 @@ function swollen({ at, normal }: WoodRow, girth: number, { metres, out, girth: o
   return { at: add(at, scale(way, (close * close * wide) / 4)), normal: metres > -wide ? way : normal };
 }
 
-export function growTogether(wood: Wood, skin: WoodSkin): void {
-  const parts = wood.parts.filter(({ girth }) => girth > skin.from);
-  const cornersOf = new Map(parts.map((part) => [part, [] as number[]]));
-  const owners = new Map(parts.flatMap((part) => Array.from({ length: part.end - part.first }, (_, index) => [part.first + index, part] as const)));
+export function growTogether(wood: Wood, skin: WoodSkin, seen: SeenBetween): void {
+  const formed = wood.parts.filter(({ form, girth }) => isFormed(WOOD_FORMS[form], girth, seen.first));
+  const cornersOf = new Map(formed.map((part) => [part, [] as number[]]));
+  const owners = new Map(formed.flatMap((part) => Array.from({ length: part.end - part.first }, (_, index) => [part.first + index, part] as const)));
   for (let at = 0; at < wood.triangles.length; at += 3) {
     const owner = owners.get(wood.triangles[at]!);
     if (owner) cornersOf.get(owner)!.push(at);
   }
-  if (skin.flutes.deep > 0) for (const part of parts) flute(part, wood, skin, cornersOf.get(part)!);
+  for (const part of formed) raise(part, wood, seen, cornersOf.get(part)!);
   if (skin.joins === 0) return;
+  const parts = wood.parts.filter(({ girth }) => girth > skin.from);
   const swells: (readonly [row: number, moved: Pick<WoodRow, 'at' | 'normal'>])[] = [];
   for (const part of parts) {
-    const others = parts.filter((other) => other !== part && areClose(part, other, skin.joins * part.girth + part.girth * skin.flutes.deep));
+    const others = parts.filter((other) => other !== part && areClose(part, other, (skin.joins + GROWN.raisedAtMost) * part.girth));
     for (let row = part.first; row < part.end; row++) {
       const own = wood.rowAt(row);
       let moved: Pick<WoodRow, 'at' | 'normal'> | undefined;

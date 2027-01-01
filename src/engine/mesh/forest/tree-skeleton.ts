@@ -3,6 +3,7 @@ import type { Vec3 } from '../../math/vec3.ts';
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
+import type { WoodForm } from '../../mappings/geometry/index.ts';
 import { unitOf } from '../sanctuary/brush.ts';
 import { colonised, forked, GROWTH_RULES, type ColonyRules, type Node } from '../sanctuary/growth-rules.ts';
 import { at, outward, plus, spread, UP } from '../sanctuary/polar.ts';
@@ -12,8 +13,6 @@ export const TREE_SKELETON = {
   fineTwig: 0.014,
   tapersBy: 0.75,
   sunk: 0.35,
-  collar: 0.28,
-  collarFalls: 5,
   stemNodes: 9,
   trunkNodes: 18,
   branchesFrom: 0.6,
@@ -33,7 +32,7 @@ export interface Clump {
 
 export interface Limb {
   readonly nodes: readonly Node[];
-  readonly gnarl: number;
+  readonly form: WoodForm;
 }
 
 export interface Skeleton {
@@ -54,7 +53,7 @@ function rootsOf(collar: number, dice: Dice): readonly Limb[] {
     const reach = inRange(long, dice) * collar;
     const [bend, phase] = [spread(dice, winds), dice() * FULL_TURN];
     return {
-      gnarl: 0.8,
+      form: 'root',
       nodes: lineOf(nodes, (share) => ({
         at: at(collar * 0.55 + reach * share, angle + bend * Math.sin(share * 4 + phase) * share, collar * risesBy * (1 - share) ** 2.6 - buried * share ** 1.6),
         wide: collar * (wide * (1 - share) ** 0.8 + 0.07),
@@ -73,8 +72,6 @@ function pointsIn(clumps: readonly Clump[], each: number, dice: Dice): readonly 
 
 const middleOf = (clumps: readonly Clump[]): Vec3 => clumps.reduce((sum: Vec3, clump) => plus(sum, clump.at, 1 / clumps.length), [0, 0, 0]);
 
-const withCollar = (nodes: readonly Node[]): readonly Node[] => nodes.map((node, index) => ({ ...node, wide: node.wide * (1 + TREE_SKELETON.collar * Math.exp(-index / nodes.length * TREE_SKELETON.collarFalls)) }));
-
 function tapered(limbs: readonly (readonly Node[])[], stout: number): readonly (readonly Node[])[] {
   const thinnest = Math.min(...limbs.flatMap((nodes) => nodes.map(({ wide }) => wide)));
   const { fineTwig, tapersBy } = TREE_SKELETON;
@@ -84,7 +81,7 @@ function tapered(limbs: readonly (readonly Node[])[], stout: number): readonly (
 function boughsTo(points: readonly Vec3[], stem: readonly Vec3[], stout: number, strays: number, dice: Dice): readonly Limb[] {
   const { step, spentWithin, seenWithin, longest, keepsWay } = TREE_SKELETON;
   const rules: ColonyRules = { step, spentWithin, seenWithin, longest, keepsWay, strays };
-  return tapered(colonised(stem, points, { stout, fine: TREE_SKELETON.fineTwig }, dice, rules), stout).map((nodes) => ({ nodes: withCollar(nodes), gnarl: Math.min(1, nodes[0]!.wide / 0.12) }));
+  return tapered(colonised(stem, points, { stout, fine: TREE_SKELETON.fineTwig }, dice, rules), stout).map((nodes) => ({ nodes, form: 'bough' }));
 }
 
 function crownClumps(tree: Rolled<CrownRecipe>, lee: Vec3, dice: Dice): readonly Clump[] {
@@ -105,7 +102,7 @@ function deadBoughs(holders: readonly Limb[], heart: Vec3, count: number, dice: 
     const holder = holders[Math.floor(dice() * holders.length)]!.nodes;
     const from = holder[Math.floor(holder.length * 0.7)]!;
     const heading = unitOf(plus(plus(from.at, heart, -1), [spread(dice, 1), spread(dice, 0.7) + 0.5, spread(dice, 1)], 0.8));
-    return forked({ ...from, wide: Math.max(0.03, from.wide * 0.8) }, heading, inRange(TREE_SKELETON.deadLong, dice), 3, 0, dice).map(({ nodes }): Limb => ({ nodes, gnarl: 0.4 }));
+    return forked({ ...from, wide: Math.max(0.03, from.wide * 0.8) }, heading, inRange(TREE_SKELETON.deadLong, dice), 3, 0, dice).map(({ nodes }): Limb => ({ nodes, form: 'bough' }));
   }).flat();
 }
 
@@ -126,7 +123,7 @@ function crowned(tree: Rolled<CrownRecipe>, dice: Dice): Skeleton {
   const boughs = listOf(stems, (stem) => boughsTo(points.filter((point) => nearestStem(point) === stem), pathOf(stem), tree.stemWide * (1 + spread(dice, 0.15)), tree.gnarls, dice)).flat();
   const holders = boughs.filter(({ nodes }) => nodes.length > 4 && nodes[0]!.wide < 0.14);
   const sleeveTall = tree.sleeveWide * 2.6 + TREE_SKELETON.sunk;
-  const sleeve: Limb = { gnarl: 1.5, nodes: lineOf(8, (share) => ({ at: [Math.sin(share * 2 + sway) * 0.1 * share, share * sleeveTall - TREE_SKELETON.sunk, Math.cos(share * 2 + sway) * 0.1 * share], wide: tree.sleeveWide * (1.12 - 0.42 * share), born: 0 })) };
+  const sleeve: Limb = { form: 'trunk', nodes: lineOf(8, (share) => ({ at: [Math.sin(share * 2 + sway) * 0.1 * share, share * sleeveTall - TREE_SKELETON.sunk, Math.cos(share * 2 + sway) * 0.1 * share], wide: tree.sleeveWide * (1.12 - 0.42 * share), born: 0 })) };
   return { trunks: [sleeve], boughs: [...boughs, ...deadBoughs(holders, middleOf(clumps), tree.deadBoughs, dice)], roots: rootsOf(tree.sleeveWide, dice), clumps };
 }
 
@@ -157,7 +154,7 @@ function leaning(tree: Rolled<LeaningRecipe>, dice: Dice): Skeleton {
     const stem = nodes.slice(Math.floor(nodes.length * TREE_SKELETON.branchesFrom));
     return { clumps, boughs: boughsTo(pointsIn(clumps, tree.pointsPerClump, dice), stem.map((node) => node.at), stem[0]!.wide * 0.6, tree.gnarls, dice) };
   });
-  return { trunks: trunks.map((nodes) => ({ nodes, gnarl: 1.3 })), boughs: grown.flatMap((each) => each.boughs), roots: rootsOf(tree.wide, dice), clumps: grown.flatMap((each) => each.clumps) };
+  return { trunks: trunks.map((nodes) => ({ nodes, form: 'trunk' as const })), boughs: grown.flatMap((each) => each.boughs), roots: rootsOf(tree.wide, dice), clumps: grown.flatMap((each) => each.clumps) };
 }
 
 export function skeletonOf(kind: TreeKind, dice: Dice): Skeleton {

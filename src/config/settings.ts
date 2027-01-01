@@ -194,6 +194,7 @@ import {
   CRYSTALS,
   LIGHT_GARDEN,
   LIGHT_TREE,
+  LIGHT_TREE_SEEN,
   LOTUSES,
 } from '../engine/world/roots/light-tree.ts';
 import { FAR_GARDEN } from '../engine/mesh/roots/far-garden.ts';
@@ -516,7 +517,6 @@ import {
   PLAIN_SKIN,
 } from '../engine/world/roots/jungle-trees.ts';
 import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
-import { LIGHT_TREE_SEEN } from '../engine/gpu/light-tree-drawer.ts';
 import { LIGHT_TREE_LOOK } from '../engine/gpu/shaders/light-tree.wgsl.ts';
 import { TREE_GROUND } from '../engine/world/tree-ground.ts';
 import { JUNGLE_WOOD } from '../engine/gpu/shaders/jungle-wood.ts';
@@ -524,6 +524,16 @@ import {
   FOLIAGE,
 } from '../engine/gpu/shaders/jungle-light.wgsl.ts';
 import { JUNGLE_SOWN } from '../engine/mesh/roots/jungle-sown.ts';
+import { GIANT_SEEN } from '../engine/mesh/roots/tree-trunk.ts';
+import { LIMB_LAID } from '../engine/mesh/sanctuary/brush.ts';
+import { WOOD_LAID } from '../engine/mesh/woodland/parts.ts';
+import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
+import {
+  LIMB_SKIN,
+  SINKS,
+  STANDS_OUT,
+  WOOD_FORMS,
+} from '../engine/mappings/geometry/index.ts';
 import {
   JUNGLE_CAST,
   JUNGLE_SEEN,
@@ -843,6 +853,7 @@ import { CROWN_SHADE } from '../engine/mesh/forest/crown-shade.ts';
 import { GREEN_SHAPES } from '../engine/mesh/forest/greenery.ts';
 import { TREE_VERTEX } from '../engine/mesh/forest/tree-brush.ts';
 import {
+  CLOSE_LAID,
   TREE_DETAIL,
   TREE_GREEN,
 } from '../engine/mesh/forest/tree-model.ts';
@@ -852,7 +863,11 @@ import {
   TREE_ROOTS,
 } from '../engine/mesh/forest/tree-recipes.ts';
 import { TREE_SKELETON } from '../engine/mesh/forest/tree-skeleton.ts';
-import { TREE_GNARL } from '../engine/mesh/forest/tree-wood.ts';
+import { TWIGS } from '../engine/mesh/forest/tree-twigs.ts';
+import {
+  TREE_LIMB,
+  TREE_TWIG,
+} from '../engine/mesh/forest/tree-wood.ts';
 import {
   BANDS,
   FOREST,
@@ -1861,6 +1876,7 @@ export const SETTINGS = {
     CHALET_SEEN,
     CHALET_SITE,
     CLEARANCE,
+    CLOSE_LAID,
     CROWN_SHADE,
     FILM_CHANGE,
     FOREST,
@@ -1869,6 +1885,7 @@ export const SETTINGS = {
     FOREST_PAINT,
     FOREST_WIND,
     FURNITURE,
+    GIANT_SEEN,
     GOLDEN_MIST,
     GOLDEN_MIST_LOOK,
     GREENERY,
@@ -1879,6 +1896,9 @@ export const SETTINGS = {
     HULL_MESH,
     KINDS,
     LAKES,
+    LIMB_LAID,
+    LIMB_LOFT,
+    LIMB_SKIN,
     LIT_WINDOWS,
     LONG_SHADOWS,
     MATERIALS,
@@ -1896,23 +1916,29 @@ export const SETTINGS = {
     PLANT_GAITS,
     ROOM_LIGHT,
     SIGN_LOOK,
+    SINKS,
     SPEED_BLUR,
+    STANDS_OUT,
     STILL_WATERS,
     SUN_ON_WATER,
     TREE_DETAIL,
-    TREE_GNARL,
     TREE_GREEN,
     TREE_GROUND,
+    TREE_LIMB,
     TREE_RECIPES,
     TREE_ROOTS,
     TREE_SHADE,
     TREE_SKELETON,
+    TREE_TWIG,
     TREE_VERTEX,
     TREE_VERTEX_BUFFER,
+    TWIGS,
     VALLEY_MIST,
     VAPOUR_LOOK,
     WATER_SKIN,
     WING_VAPOUR,
+    WOOD_FORMS,
+    WOOD_LAID,
   },
   hyperdrive: {
     DEEP_LOOK,

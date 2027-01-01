@@ -7,7 +7,7 @@ ${ROOTS_CAST_WGSL}
 ${JUNGLE_STANDS_WGSL}
 @vertex
 fn castVertex(in: PlantIn) -> @builtin(position) vec4f {
-  let stands = standsAt(in, in.own.x);
+  let stands = standsAt(in, in.own.x, 1.0);
   return castAt(in.place.xyz + stands.upright);
 }
 `;

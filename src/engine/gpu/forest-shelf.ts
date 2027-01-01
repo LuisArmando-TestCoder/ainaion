@@ -1,8 +1,8 @@
-/** @central Holds the mesh of every tree model in every band. No tree is drawn until every mesh is laid, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. */
+/** @central Holds the mesh of every tree model in every band. No tree is drawn until every mesh is laid, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. Only the closest band is laid as it is observed: its leaves are as large as those of the near one, so a model stands in its near mesh until `layCloser` has answered, which is asked once a tree of that model comes within the near band. */
 import { mappedPatiently, type Patient } from '../math/patience.ts';
-import { growTree, treeMesh, type GrownTree } from '../mesh/forest/tree-model.ts';
-import { TREE_VERTEX } from '../mesh/forest/tree-brush.ts';
-import { BAND_NAMES, FOREST, TREE_KINDS, type Band } from '../world/forest.ts';
+import { growTree, treeMeshPatiently, type GrownTree } from '../mesh/forest/tree-model.ts';
+import { TREE_VERTEX, type TreeMesh } from '../mesh/forest/tree-brush.ts';
+import { BAND_NAMES, FOREST, TREE_KINDS, type Band, type TreeKind } from '../world/forest.ts';
 import { MODEL_COUNT, type TreeRun } from './forest-lists.ts';
 
 export const TREE_VERTEX_BUFFER: GPUVertexBufferLayout = {
@@ -16,11 +16,27 @@ export const TREE_VERTEX_BUFFER: GPUVertexBufferLayout = {
   ],
 };
 
+export type { TreeMesh };
+
 interface Laid {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
   readonly count: number;
 }
+
+export interface TreeModel {
+  readonly kind: TreeKind;
+  readonly variant: number;
+  readonly seed: number;
+}
+
+export type LayCloser = (model: TreeModel) => Promise<TreeMesh>;
+
+const LAID_WHEN_OBSERVED: Band = 'close';
+const STANDS_IN: Band = 'near';
+const LAID_AT_ONCE = BAND_NAMES.filter((band) => band !== LAID_WHEN_OBSERVED);
+
+const modelAt = (model: number): Pick<TreeModel, 'kind' | 'variant'> => ({ kind: TREE_KINDS[Math.floor(model / FOREST.variants)]!, variant: model % FOREST.variants });
 
 export interface ForestShelf {
   readonly fill: () => Patient<void>;
@@ -28,25 +44,36 @@ export interface ForestShelf {
   readonly draw: (pass: GPURenderPassEncoder, runs: readonly TreeRun[]) => number;
 }
 
-export function createForestShelf(device: GPUDevice, seed: number): ForestShelf {
+export function createForestShelf(device: GPUDevice, seed: number, layCloser?: LayCloser): ForestShelf {
   const filled = (label: string, data: ArrayBufferLike, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data as ArrayBuffer);
     return buffer;
   };
-  const lay = (band: Band, model: GrownTree): Laid => {
-    const { vertices, indices } = treeMesh(model, band);
-    return { vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length };
-  };
+  const shelved = ({ vertices, indices }: TreeMesh): Laid => ({ vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length });
   const laid = new Map<Band, readonly Laid[]>();
+  const closest = new Map<number, Laid | undefined>();
+  const askCloser = (model: number): void => {
+    if (!layCloser || closest.has(model)) return;
+    closest.set(model, undefined);
+    layCloser({ ...modelAt(model), seed }).then((mesh) => closest.set(model, shelved(mesh)), () => undefined);
+  };
+  const meshFor = (band: Band, model: number): Laid => {
+    if (band === LAID_WHEN_OBSERVED || band === STANDS_IN) askCloser(model);
+    return (band === LAID_WHEN_OBSERVED && closest.get(model)) || laid.get(band === LAID_WHEN_OBSERVED ? STANDS_IN : band)![model]!;
+  };
   return {
     fill: function* () {
-      const models = yield* mappedPatiently(Array.from({ length: MODEL_COUNT }), (_, model) => growTree(TREE_KINDS[Math.floor(model / FOREST.variants)]!, model % FOREST.variants, seed), 1);
-      for (const band of BAND_NAMES) laid.set(band, yield* mappedPatiently(models, (model) => lay(band, model), 1));
+      const grown = yield* mappedPatiently(Array.from({ length: MODEL_COUNT }), (_, model): GrownTree => growTree(modelAt(model).kind, modelAt(model).variant, seed), 1);
+      for (const band of LAID_AT_ONCE) {
+        const meshes: Laid[] = [];
+        for (const tree of grown) meshes.push(shelved(yield* treeMeshPatiently(tree, band)));
+        laid.set(band, meshes);
+      }
     },
-    isFull: () => laid.size === BAND_NAMES.length,
+    isFull: () => laid.size === LAID_AT_ONCE.length,
     draw: (pass, runs) => runs.reduce((triangles, { band, model, first, count }) => {
-      const mesh = laid.get(band)![model]!;
+      const mesh = meshFor(band, model);
       pass.setVertexBuffer(0, mesh.vertices);
       pass.setIndexBuffer(mesh.indices, 'uint32');
       pass.drawIndexed(mesh.count, count, 0, 0, first);

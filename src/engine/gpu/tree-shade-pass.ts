@@ -71,7 +71,7 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
   let group: GPUBindGroup | undefined;
   const gather = (plots: readonly Plot[], around: Vec3, wanted: readonly number[]): void => {
     rocks.gather(around, wanted);
-    runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
+    runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: (metres, band) => ({ share: castShare(metres, band), stands: 1 }) });
     const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);
     device.queue.writeBuffer(trees, 0, lists.data(), 0, lists.count() * INSTANCE_FLOATS);
     group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.casting } }, { binding: 1, resource: { buffer: trees } }] });

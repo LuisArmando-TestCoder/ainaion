@@ -3,7 +3,7 @@ import { type GroundUnder, planTree, type GiantKind, type TreePlan } from '../..
 import { createBody, type PlantBody } from './plant-body.ts';
 import { dressTree, growCrown } from './tree-dress.ts';
 import { coverLimbs, growLimbs } from './tree-limbs.ts';
-import { growFoot, isSeenClose, type TreeDetail, trunkOf } from './tree-trunk.ts';
+import { growFoot, isSeenClose, seenAs, type TreeDetail, trunkOf } from './tree-trunk.ts';
 
 export const growJungleTree = (kind: GiantKind, form: number, detail: TreeDetail): PlantBody => growGiant(planTree(kind, form), detail);
 
@@ -17,8 +17,8 @@ export function growGiant(plan: TreePlan, detail: TreeDetail, { crown = detail, 
   const limbs = growLimbs(plan, trunk);
   const body = createBody();
   growFoot(body, plan, detail, groundAt);
-  coverLimbs(body, limbs, detail, plan.recipe.skin);
-  if (isSeenClose(detail)) body.mould(plan.recipe.skin);
+  coverLimbs(body, limbs, detail);
+  if (isSeenClose(detail)) body.mould(plan.recipe.skin, seenAs(detail));
   growCrown(body, plan, limbs, crown, detail);
   dressTree(body, plan, trunk, limbs, detail);
   return body.packed();

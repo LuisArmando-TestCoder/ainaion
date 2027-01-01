@@ -1,7 +1,9 @@
 /** @central The brush that builds a sanctuary's triangles. Everything is either a solid face or a dab, a small flat stroke of paint that the shader gives bristles and lets move. A vertex holds its place, the middle of the stroke it belongs to, its normal, how far it sways, its paint, a number of its own, where it sits on its stroke, its matter, and the moment of growth it is born. A corner of a limb has no stroke and never sways, so it keeps its place in the frame of the limb there instead: the turn round its heart, and the metres along. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
-import { along as alongStrips, type Loft, type Strip } from '../../world/loft.ts';
+import { layLimb, pixelFrom, type RingedLine, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import type { Loft } from '../../world/loft.ts';
+import { degrees, neededPoints } from '../curve.ts';
 import { loftSurface, stitchedRings } from '../solid-mesh.ts';
 
 export const STUFFS = ['stone', 'inlay', 'plant', 'bark', 'canopy', 'fall', 'spray', 'shoot', 'sprout', 'ember', 'petal', 'turf'] as const;
@@ -23,9 +25,15 @@ export interface Coat {
   readonly isPetal?: boolean;
 }
 
-export interface LimbRing extends Strip {
-  readonly born: number;
+export interface Limb {
+  readonly line: RingedLine;
+  readonly form: WoodForm;
+  readonly bornAt: (share: number) => number;
+  readonly closest: number;
+  readonly most?: { readonly around: number; readonly along: number };
 }
+
+export const LIMB_LAID = { most: { around: 16, along: 20 }, turn: degrees(14), until: 60, tipLong: 1.2 } as const;
 
 export interface Dab {
   readonly at: Vec3;
@@ -45,7 +53,7 @@ export interface SanctuaryMesh {
 export interface Brush {
   readonly face: (corners: readonly Vec3[], normal: Vec3, coat: Coat) => void;
   readonly solid: (loft: Loft, coat: Coat) => void;
-  readonly limb: (rings: readonly LimbRing[], sides: number, coat: Coat) => void;
+  readonly limb: (limb: Limb, coat: Coat) => void;
   readonly dab: (dab: Dab, coat: Coat) => void;
   readonly curtain: (top: readonly [Vec3, Vec3], bottom: readonly [Vec3, Vec3], normal: Vec3, coat: Coat) => void;
   readonly finished: () => SanctuaryMesh;
@@ -53,7 +61,6 @@ export interface Brush {
 
 export type Strokes = Pick<Brush, 'dab'>;
 
-const LIMB_FACE: Vec3 = [0.3, 0.1, 1];
 const FIRST_VERTICES = 1 << 15;
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 const byte = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
@@ -65,12 +72,6 @@ export function unitOf(v: Vec3): Vec3 {
   const size = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
   return size < 1e-9 ? [0, 1, 0] : [v[0] / size, v[1] / size, v[2] / size];
 }
-
-const metresAlong = (line: readonly Vec3[]): readonly number[] => {
-  const long = [0];
-  line.slice(1).forEach((point, piece) => long.push(long[piece]! + Math.hypot(...point.map((value, axis) => value - line[piece]![axis]!))));
-  return long;
-};
 
 export function createBrush(): Brush {
   let bytes = new ArrayBuffer(FIRST_VERTICES * SANCTUARY_VERTEX.bytes);
@@ -115,18 +116,21 @@ export function createBrush(): Brush {
       points.forEach((point, index) => vertex(point, point, normals[index]!, 0, coat, 0.5, 0.5));
       for (const index of stitchedRings(loft, first)) indices.push(index);
     },
-    limb: (rings, sides, coat) => {
+    limb: ({ line, form, bornAt, closest, most = LIMB_LAID.most }, coat) => {
       const first = count;
-      const loft = alongStrips(rings, sides, LIMB_FACE);
-      const { points, normals } = loftSurface(loft);
-      const along = metresAlong(loft.rings.map(({ at }) => at));
-      points.forEach((point, index) => {
-        const ring = Math.floor(index / sides);
-        const turn = ((index % sides) / sides) * 2 * Math.PI;
-        const { born } = rings[Math.min(rings.length - 1, Math.max(0, ring - 1))]!;
-        vertex(point, loft.rings[ring]!.at, normals[index]!, along[ring]! / LIMB_SPAN, { ...coat, born }, 0.5 + 0.5 * Math.cos(turn), 0.5 + 0.5 * Math.sin(turn));
+      const bends = neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, LIMB_LAID.turn).map((ring) => ring / (line.rings.length - 1));
+      const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen: { first: pixelFrom(closest), last: pixelFrom(LIMB_LAID.until) }, bends, most });
+      rings.forEach(({ at, along, share }, row) => {
+        for (let side = 0; side < around; side++) {
+          const turn = (side / around) * 2 * Math.PI;
+          const [x, y, z] = [0, 1, 2].map((axis) => (row * around + side) * 3 + axis) as [number, number, number];
+          vertex([at[0] + offsets[x]!, at[1] + offsets[y]!, at[2] + offsets[z]!], at, [normals[x]!, normals[y]!, normals[z]!], along / LIMB_SPAN, { ...coat, born: bornAt(share) }, 0.5 + 0.5 * Math.cos(turn), 0.5 + 0.5 * Math.sin(turn));
+        }
       });
-      for (const index of stitchedRings(loft, first)) indices.push(index);
+      for (const corner of trianglesOfLimb({ rings, around })) indices.push(first + corner);
+      const [end, rim] = [rings[rings.length - 1]!, count - around];
+      vertex([0, 1, 2].map((axis) => end.at[axis]! + end.heading[axis]! * end.girth * LIMB_LAID.tipLong) as unknown as Vec3, end.at, end.heading, end.along / LIMB_SPAN, { ...coat, born: bornAt(1) }, 0.5, 0.5);
+      for (let side = 0; side < around; side++) indices.push(rim + side, rim + ((side + 1) % around), rim + around);
     },
     dab: ({ at, normal, along, wide, tall, sway = 0 }, coat) => {
       const first = count;

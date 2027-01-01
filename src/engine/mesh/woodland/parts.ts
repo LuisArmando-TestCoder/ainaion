@@ -1,5 +1,8 @@
-/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. */
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+
+import { layLimb, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { degrees, neededPoints } from '../curve.ts';
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
@@ -34,6 +37,7 @@ export interface LatheRing {
 export interface Parts {
   readonly leaf: (leaf: Leaf) => void;
   readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
+  readonly limb: (line: RingedLine, form: WoodForm, paint: Paint, seen?: { readonly closest?: number; readonly isOnlyNear?: boolean }) => void;
   readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
   readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
@@ -41,6 +45,8 @@ export interface Parts {
   readonly leaves: () => Float32Array<ArrayBuffer>;
   readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer>; readonly coarse: Uint32Array<ArrayBuffer>; readonly bare: number };
 }
+
+export const WOOD_LAID = { closest: 2.5, near: 18, afar: 60, most: { near: { around: 32, along: 56 }, afar: { around: 6, along: 7 } }, turns: { near: degrees(12), afar: degrees(40) } } as const;
 
 export const COARSE = { pieces: 4, sides: 5, fewestSides: 3 } as const;
 
@@ -86,6 +92,23 @@ export function createParts(): Parts {
         const [below, back] = [kept.pieces[before]!, kept.sides[beside]!];
         coarse.push(at(below, back), at(below, side), at(piece, back), at(piece, back), at(below, side), at(piece, side));
       }));
+      bare ||= coarse.length;
+    },
+    limb: (line, form, paint, { closest = WOOD_LAID.closest, isOnlyNear = false } = {}) => {
+      const lay = (mesh: number[], seen: SeenBetween, most: { readonly around: number; readonly along: number }, mostTurn: number): void => {
+        const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen, most, bends: neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (line.rings.length - 1)) });
+        const first = corners.length / SOLID_FLOATS;
+        rings.forEach(({ at, along, girth }, row) => {
+          for (let side = 0; side <= around; side++) {
+            const from = (row * around + (side % around)) * 3;
+            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER.bark + girthIn(girth), side / around, along);
+          }
+        });
+        for (const at of trianglesOfLimb({ rings, around })) mesh.push(first + at + Math.floor(at / around));
+      };
+      lay(triangles, { first: pixelFrom(closest), last: pixelFrom(WOOD_LAID.near) }, WOOD_LAID.most.near, WOOD_LAID.turns.near);
+      if (isOnlyNear) return;
+      lay(coarse, { first: pixelFrom(WOOD_LAID.near), last: pixelFrom(WOOD_LAID.afar) }, WOOD_LAID.most.afar, WOOD_LAID.turns.afar);
       bare ||= coarse.length;
     },
     stone: (at, reach, turn, paint, lumps) => {

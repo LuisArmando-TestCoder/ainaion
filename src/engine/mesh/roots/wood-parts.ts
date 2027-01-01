@@ -1,4 +1,5 @@
 /** @central How far any place is from one part of a tree's wood, and which way is out of it. A trunk is told by the rings of its skin, a limb, root or vine by its line and girths. Whoever lets wood grow together or sets a plant on it asks these. */
+import type { WoodForm } from '../../mappings/geometry/index.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export interface Nearness {
@@ -16,6 +17,7 @@ export interface WoodPart {
   readonly first: number;
   readonly end: number;
   readonly girth: number;
+  readonly form: WoodForm;
   readonly box: Box;
   readonly nearnessOf: (at: Vec3, within: number) => Nearness | undefined;
 }
@@ -32,7 +34,7 @@ export const areClose = (one: WoodPart, other: WoodPart, metres: number): boolea
 
 const RUN = 8;
 
-export function strandPart(points: readonly Vec3[], girths: readonly number[], first: number, end: number): WoodPart {
+export function strandPart(points: readonly Vec3[], girths: readonly number[], first: number, end: number, form: WoodForm): WoodPart {
   const girth = girths.reduce((most, own) => Math.max(most, own), 0);
   const box = boxOf(points, girth);
   const pieces = points.slice(1).map((to, piece) => {
@@ -57,7 +59,7 @@ export function strandPart(points: readonly Vec3[], girths: readonly number[], f
     const out = sub(at, heart);
     return { metres, out: length(out) < 1e-6 ? [0, 1, 0] : normalize(out), girth: nearest.girth + nearest.thickens * share };
   };
-  return { first, end, girth, box, nearnessOf };
+  return { first, end, girth, form, box, nearnessOf };
 }
 
 type Flat = readonly [x: number, z: number];
@@ -77,7 +79,7 @@ function toRing(ring: readonly Vec3[], [x, , z]: Vec3): { readonly metres: numbe
   return { metres: isInside ? -least : least, out: [away[0] * side, away[1] * side] };
 }
 
-export function trunkPart(rings: readonly (readonly Vec3[])[], girth: number, first: number, end: number): WoodPart {
+export function trunkPart(rings: readonly (readonly Vec3[])[], girth: number, first: number, end: number, form: WoodForm): WoodPart {
   const box = boxOf(rings.flat(), 0);
   const levels = rings.map((ring) => ring[0]![1]);
   const boxes = rings.slice(1).map((ring, below) => boxOf([...rings[below]!, ...ring], 0));
@@ -92,5 +94,5 @@ export function trunkPart(rings: readonly (readonly Vec3[])[], girth: number, fi
     if (metres >= within) return undefined;
     return { metres, out: normalize([below.out[0] * (1 - share) + above.out[0] * share, 0, below.out[1] * (1 - share) + above.out[1] * share]), girth };
   };
-  return { first, end, girth, box, nearnessOf };
+  return { first, end, girth, form, box, nearnessOf };
 }

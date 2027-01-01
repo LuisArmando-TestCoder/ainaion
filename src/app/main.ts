@@ -24,6 +24,7 @@ import { secondsToLight, STAIRS_VIEW, stairsViews } from './stairs-view.ts';
 import { freeGroundOn, landRadius, sitesOn, surveyPatiently, unpackSurvey } from './survey.ts';
 import { createFirstHints, type FirstHints, type Hint } from './first-hints.ts';
 import { type Arrival, createArrival, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from './first-meeting.ts';
+import { createCloseTrees } from './close-trees/close-trees.ts';
 import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWornBody } from './worn-body.ts';
@@ -368,7 +369,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const startsAt: Vec3 = life?.being.at ?? scaled(start, PLANET.radius);
   const passPlaces = passesByPlace({ temple: temple?.foot, caveMouth: caveSite.foot, rift: rootsRoom.riftFoot, isInCaves: caverns.holds, isAmongRoots: rootsRoom.reaches });
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;

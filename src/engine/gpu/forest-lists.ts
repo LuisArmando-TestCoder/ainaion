@@ -1,16 +1,21 @@
-/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. That is judged on the ground plan, so a lens up in a crown counts as standing in that tree. */
+/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. That is judged on the ground plan, so a lens up in a crown counts as standing in that tree. How far a tree is, is how far its standing stem is, so whoever climbs it has its finest shape in hand up to the top. */
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
+import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, packedShown, standsOfBand, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
 import { packedSlope } from '../world/rooted.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
+
+export interface BandShown {
+  readonly share: number;
+  readonly stands: number;
+}
 
 export interface TreeLens {
   readonly eye: Vec3;
   readonly planes: readonly Plane[];
   readonly being?: Vec3;
-  readonly bandOf?: (metres: number, band: Band) => number;
+  readonly bandOf?: (metres: number, band: Band) => BandShown;
 }
 
 export interface TreeRun {
@@ -38,6 +43,13 @@ function overHorizon(plot: Plot, eye: Vec3, eyeUp: Vec3): boolean {
   return Math.acos(Math.min(1, Math.max(-1, dot(plot.middle, eyeUp)))) > sees + plot.reach / PLANET.radius;
 }
 
+function metresToStem({ foot, up, kind, size }: PlantedTree, eye: Vec3): number {
+  const high = Math.min(KINDS[kind].tall * size, Math.max(0, dot(sub(eye, foot), up)));
+  return distanceBetween(add(foot, scale(up, high)), eye);
+}
+
+export const shownIn = (metres: number, band: Band): BandShown => ({ share: bandShare(band, metres), stands: standsOfBand(band, metres) });
+
 function isSeen({ foot, up, kind, size }: PlantedTree, planes: readonly Plane[]): boolean {
   const middle = (KINDS[kind].tall * size) / 2;
   return sphereTouches(planes, add(foot, scale(up, middle)), (KINDS[kind].reach + KINDS[kind].tall / 2) * size);
@@ -59,43 +71,43 @@ export interface TreeLists {
 export function createTreeLists(): TreeLists {
   let data = new Float32Array(1024 * INSTANCE_FLOATS);
   let count = 0;
-  const lists = BAND_NAMES.map((band) => ({ band, models: Array.from({ length: MODEL_COUNT }, () => ({ trees: [] as PlantedTree[], shares: [] as number[] })) }));
-  const write = (tree: PlantedTree, share: number): void => {
+  const lists = BAND_NAMES.map((band) => ({ band, models: Array.from({ length: MODEL_COUNT }, () => ({ trees: [] as PlantedTree[], shown: [] as BandShown[] })) }));
+  const write = (tree: PlantedTree, shown: BandShown): void => {
     if ((count + 1) * INSTANCE_FLOATS > data.length) {
       const larger = new Float32Array(data.length * 2);
       larger.set(data);
       data = larger;
     }
     const { foot, ahead } = tree;
-    data.set([foot[0], foot[1], foot[2], tree.size, ahead[0], ahead[1], ahead[2], tree.own, tree.wide, share, TREE_KINDS.indexOf(tree.kind), packedSlope(tree.lies)], count * INSTANCE_FLOATS);
+    data.set([foot[0], foot[1], foot[2], tree.size, ahead[0], ahead[1], ahead[2], tree.own, tree.wide, packedShown(shown), TREE_KINDS.indexOf(tree.kind), packedSlope(tree.lies)], count * INSTANCE_FLOATS);
     count += 1;
   };
   return {
-    sort: (plots, { eye, planes, being, bandOf = (metres, band) => bandShare(band, metres) }) => {
+    sort: (plots, { eye, planes, being, bandOf = shownIn }) => {
       const eyeUp = normalize(eye);
-      for (const { models } of lists) for (const list of models) list.trees.length = list.shares.length = 0;
+      for (const { models } of lists) for (const list of models) list.trees.length = list.shown.length = 0;
       for (const plot of plots) {
         if (overHorizon(plot, eye, eyeUp) || !sphereTouches(planes, plot.centre, plot.reach)) continue;
         const { looksFarther = 1 } = plot;
         for (const tree of plot.trees) {
-          const metres = distanceBetween(tree.foot, eye);
+          const metres = metresToStem(tree, eye);
           if (metres > FARTHEST || !isSeen(tree, planes)) continue;
           for (const { band, models } of lists) {
-            const share = bandOf(metres * looksFarther, band);
-            if (share <= 0) continue;
+            const shown = bandOf(metres * looksFarther, band);
+            if (shown.share <= 0) continue;
             const list = models[modelOf(tree)]!;
             list.trees.push(tree);
-            list.shares.push(share);
+            list.shown.push(shown);
           }
         }
       }
       count = 0;
-      return lists.flatMap(({ band, models }) => models.flatMap(({ trees, shares }, model): readonly TreeRun[] => {
+      return lists.flatMap(({ band, models }) => models.flatMap(({ trees, shown }, model): readonly TreeRun[] => {
         if (trees.length === 0) return [];
         return [false, true].flatMap((isVeiling): readonly TreeRun[] => {
           const first = count;
           trees.forEach((tree, index) => {
-            if (standsBetween(tree, eye, being) === isVeiling) write(tree, shares[index]!);
+            if (standsBetween(tree, eye, being) === isVeiling) write(tree, shown[index]!);
           });
           return count > first ? [{ model, band, first, count: count - first, isVeiling }] : [];
         });

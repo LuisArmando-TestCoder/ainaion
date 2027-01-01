@@ -1,7 +1,8 @@
-/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
+/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it; and where other matter holds its glow, bark holds how far its relief sinks before the next body takes over. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
 import { degrees, neededPoints, sharpestTurn } from '../curve.ts';
+import { packedSink, type SeenBetween } from '../../mappings/geometry/index.ts';
 import { growTogether, type Wood } from './wood-grown.ts';
 import { strandPart, trunkPart, type WoodPart } from './wood-parts.ts';
 
@@ -44,10 +45,10 @@ const signed = (share: number): number => Math.round(Math.max(-1, Math.min(1, sh
 const FOLD = 0.45;
 
 export function createBody() {
-  const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number; readonly aside: number }[] = [];
+  const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number; readonly aside: number; readonly sinks?: number }[] = [];
   const triangles: number[] = [];
   const parts: WoodPart[] = [];
-  const wood: Wood = { parts, triangles, rowAt: (row) => rows[row]!, lay: (row, { at, normal }) => { rows[row] = { ...rows[row]!, at, normal }; } };
+  const wood: Wood = { parts, triangles, rowAt: (row) => rows[row]!, lay: (row, moved) => { rows[row] = { ...rows[row]!, ...moved }; } };
   const put = (at: Vec3, out: Vec3, normal: Vec3, paint: Paint, along: number, aside = 0): number => rows.push({ at, out, normal, paint, along, aside }) - 1;
   const capped = (first: number, sides: number, tip: Vec3, way: Vec3, paint: Paint, along: number): void => {
     const end = put(tip, rows[first]!.out, way, paint, along);
@@ -84,7 +85,7 @@ export function createBody() {
     });
     const back = normalize(sub(points[0]!, points[1]!));
     capped(start, sides, add(points[0]!, scale(back, girths[0]! * 0.6)), back, paintAt(0), 0);
-    if (paintAt(0).matter === 'bark') parts.push(strandPart(points, girths, start, rows.length));
+    if (paintAt(0).matter === 'bark') parts.push(strandPart(points, girths, start, rows.length, 'arm'));
   };
   const skin = (rings: readonly (readonly Vec3[])[], tip: Vec3, paintAt: (ring: number, column: number) => Paint, girth = 1): void => {
     const sides = rings[0]!.length;
@@ -106,7 +107,7 @@ export function createBody() {
       }
     });
     capped(starts.at(-1)!, sides, tip, [0, 1, 0], paintAt(rings.length - 1, 0), 1);
-    parts.push(trunkPart(rings, girth, starts[0]!, rows.length));
+    parts.push(trunkPart(rings, girth, starts[0]!, rows.length, 'giant'));
   };
   const facets = (rings: readonly (readonly Vec3[])[], tip: Vec3, paintAt: (share: number) => Paint): void => {
     const sides = rings[0]!.length;
@@ -164,14 +165,14 @@ export function createBody() {
     rim.forEach((at) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1));
     rim.forEach((_, index) => triangles.push(heart, heart + 1 + index, heart + 1 + ((index + 1) % rim.length)));
   };
-  const mould = (skin: WoodSkin): void => growTogether(wood, skin);
+  const mould = (skin: WoodSkin, seen: SeenBetween): void => growTogether(wood, skin, seen);
   const packed = (): PlantBody => {
     const vertices = new ArrayBuffer(rows.length * JUNGLE_VERTEX_FLOATS * 4);
     const [metres, small, bytes] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];
-    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along, aside }, index) => {
+    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along, aside, sinks = 0 }, index) => {
       metres.set([...at, ...out], index * JUNGLE_VERTEX_FLOATS);
       small.set([...normal.map(signed), signed(sways)], index * JUNGLE_VERTEX_FLOATS * 4 + 24);
-      bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP + ASIDE_STEPS + Math.round(ASIDE_STEPS * aside), unsigned(glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
+      bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP + ASIDE_STEPS + Math.round(ASIDE_STEPS * aside), unsigned(matter === 'bark' ? packedSink(sinks) / 2 + 0.5 : glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };

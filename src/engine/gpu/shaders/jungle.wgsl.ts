@@ -59,7 +59,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let away = distance(in.place.xyz, roots.eye.xyz);
   let size = in.own.x * (1.0 - smoothstep(in.own.w * 0.82, in.own.w, away));
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
-  let stands = standsAt(in, size);
+  let stands = standsAt(in, size, reliefLeft(metresToGiant(in, roots.eye.xyz)));
   let upright = stands.upright;
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
   let stir = vec3f(sin(beat + upright.y * 0.3), 0.35 * sin(beat * 1.7 + upright.x), cos(beat * 0.8 + upright.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
@@ -71,7 +71,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let local = in.place.xyz + bowAt(upright + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
   let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));
-  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark), asideOf(in));
+  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw * vec3f(select(1.0, 0.0, isBark), 1.0, 1.0), in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark), asideOf(in));
 }
 
 @diagnostic(off, derivative_uniformity)

@@ -1,5 +1,7 @@
 /** @central The bodies of the valley's trees and shrubs, light enough to be drawn by the thousand: pines in whorls, autumn crowns that are either round or laid in flat tiers, and shrubs. Each body has a close and a far weight of leaves. */
-import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { add, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { limbLine, type RingedLine } from '../../mappings/geometry/index.ts';
+import { roundedLine } from '../curve.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
@@ -14,7 +16,20 @@ export const PINE_TWIGS = { each: 26, long: 0.44, wide: 0.17, tilts: 0.5 } as co
 export const picked = <T>(from: readonly T[], share: number): T => from[Math.max(0, Math.min(from.length - 1, Math.floor(share * from.length)))]!;
 export const toned = ([r, g, b]: Paint, by: number): Paint => [r * by, g * by, b * by];
 
-function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): void {
+const BOUGH = { leaves: [0.45, 0.9], under: 0.72, sags: 0.1, girth: 0.55, tip: 0.012 } as const;
+
+const stemThrough = (points: readonly Vec3[], girths: readonly number[], own: number): RingedLine => limbLine(roundedLine({ points, girths }, 4), own);
+
+function boughTo(parts: Parts, trunk: RingedLine, heart: Vec3, own: number): void {
+  const [low, high] = BOUGH.leaves;
+  const foot = trunk.ringAt(0).at[1];
+  const { at: from, girth } = trunk.ringAt(Math.min(high, Math.max(low, ((heart[1] - foot) * BOUGH.under) / trunk.metres)));
+  const way = sub(heart, from);
+  const middle = add(add(from, scale(way, 0.5)), [0, -BOUGH.sags * length(way), 0]);
+  parts.limb(stemThrough([from, middle, heart], [girth * BOUGH.girth, girth * BOUGH.girth * 0.6, BOUGH.tip], own), 'bough', BARK, { closest: 6, isOnlyNear: true });
+}
+
+function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): readonly Vec3[] {
   const lobes = Array.from({ length: 6 }, (_, lobe): Vec3 => [Math.cos(lobe * 2.4) * wide * 0.52, (lobe / 5 - 0.35) * tall * 0.8, Math.sin(lobe * 2.4) * wide * 0.52]);
   for (let index = 0; index < count; index++) {
     const lobe = lobes[index % lobes.length]!;
@@ -24,9 +39,10 @@ function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: n
     const spot = add(at, add(lobe, [out[0] * wide * 0.5, out[1] * tall * 0.36, out[2] * wide * 0.5]));
     parts.leaf({ at: spot, along: normalize([out[0] + dice() - 0.5, dice() - 0.7, out[2] + dice() - 0.5]), normal: normalize([out[0] + dice() - 0.5, out[1] + 0.5, out[2] + dice() - 0.5]), long: long * (0.7 + 0.6 * dice()), wide: long * 0.62, paint: toned(paint, 0.7 + 0.6 * dice()), open: 0.35 + 0.6 * Math.max(0, 0.45 + 0.55 * lift) * (0.6 + 0.4 * dice()), sways: 0.5 });
   }
+  return lobes.map((lobe) => add(at, lobe));
 }
 
-function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): void {
+function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): readonly Vec3[] {
   const tiers = Array.from({ length: 9 }, (_, tier) => {
     const [share, turn] = [tier / 8, tier * 2.4 + dice()];
     const out = wide * 0.45 * (1 - share * 0.8);
@@ -38,6 +54,7 @@ function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: 
     const spot = add(middle, [Math.cos(turn) * far * reach, reach * 0.3 * (1 - far * far) * dice() - 0.12 * reach * far, Math.sin(turn) * far * reach]);
     parts.leaf({ at: spot, along: normalize([Math.cos(turn), dice() * 0.5 - 0.5, Math.sin(turn)]), normal: normalize([dice() - 0.5, 1.2, dice() - 0.5]), long: long * (0.7 + 0.6 * dice()), wide: long * 0.62, paint: toned(paint, 0.7 + 0.6 * dice()), open: 0.45 + 0.5 * dice() * far, sways: 0.5 });
   }
+  return tiers.map(({ middle }) => middle);
 }
 
 export function farPine(parts: Parts, at: Vec3, size: number, dice: Dice): void {
@@ -62,7 +79,7 @@ export function farCrown(parts: Parts, at: Vec3, size: number, dice: Dice): void
 export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: number, isClose: boolean, dice: Dice) => void>> = {
   conifer: (parts, at, size, isClose, dice) => {
     const [tall, paint] = [size * 13, picked(TINTS.conifer, dice())];
-    parts.tube([at, add(at, [0, tall * 0.5, 0]), add(at, [0, tall, 0])], (share) => 0.24 * size * (1.05 - share), 5, BARK);
+    parts.limb(stemThrough([at, add(at, [0, tall * 0.5, 0]), add(at, [0, tall, 0])], [0.25, 0.13, 0.012].map((girth) => girth * size), dice()), 'standing', BARK, { closest: 4 });
     const whorls = isClose ? 17 : 14;
     for (let index = 0; index < whorls * 9; index++) {
       const share = 0.07 + 0.92 * ((Math.floor(index / 9) + 0.6 * dice()) / whorls);
@@ -72,6 +89,7 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
       const from = add(at, [0, share * tall, 0]);
       const bough = (along: number): Vec3 => add(from, [out[0] * reach * along, reach * (0.14 * along - 0.55 * along * along), out[2] * reach * along]);
       const tone = 0.7 + 0.6 * dice();
+      if (isClose) parts.limb(stemThrough([bough(0), bough(0.5), bough(0.96)], [0.034, 0.022, 0.006].map((girth) => girth * size * (1.15 - share)), 0), 'twig', BARK, { isOnlyNear: true });
       if (!isClose) [-1, 0, 1].forEach((hand) => {
         const from = Math.abs(hand) * 0.22;
         const lean = add(add(bough(from + 0.5), scale(bough(from), -1)), scale(side, hand * reach * 0.34));
@@ -87,11 +105,12 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
   autumn: (parts, at, size, isClose, dice) => {
     const tall = size * 8.5;
     const isTiered = dice() < 0.55;
-    parts.tube([at, add(at, [0.2, tall * 0.35, 0]), add(at, [0, tall * 0.75, 0.2])], (share) => 0.26 * size * (1.1 - share), 5, BARK);
+    const trunk = stemThrough([at, add(at, [0.2, tall * 0.35, 0]), add(at, [0, tall * 0.75, 0.2])], [0.28, 0.17, 0.04].map((girth) => girth * size), dice());
+    parts.limb(trunk, 'standing', BARK);
     const patch = 0.5 + 0.9 * gradientNoise3(at[0] / 26, 0.5, at[2] / 26, 44) + 0.35 * (dice() - 0.5);
     const paint = picked(TINTS.autumn, Math.max(0, Math.min(0.99, patch)));
-    if (isTiered) tieredCrown(parts, at, size * 2.4, tall, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
-    else roundCrown(parts, add(at, [0, tall * 0.66, 0]), size * 2.45, size * 5, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
+    const hearts = isTiered ? tieredCrown(parts, at, size * 2.4, tall, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice) : roundCrown(parts, add(at, [0, tall * 0.66, 0]), size * 2.45, size * 5, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
+    if (isClose) hearts.forEach((heart, index) => boughTo(parts, trunk, heart, index / hearts.length));
   },
   red: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.75, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.red, dice()), dice),
   green: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.7, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.green, dice()), dice),

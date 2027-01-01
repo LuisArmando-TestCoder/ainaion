@@ -113,7 +113,7 @@ import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
 import { createForestPainter } from './forest-pass.ts';
-import { createForestShelf } from './forest-shelf.ts';
+import { createForestShelf, type LayCloser } from './forest-shelf.ts';
 import { createAirLayer, FLAT_PIECE } from './air-layer.ts';
 import { fallMistWgsl } from './shaders/fall-mist.wgsl.ts';
 import { MOTES, motesWgsl } from './shaders/motes.wgsl.ts';
@@ -180,6 +180,7 @@ export interface Ways {
   readonly groundMap: Pick<GroundMap, 'texels'>;
   readonly butterflies: Float32Array<ArrayBuffer>;
   readonly woods: PlanetWoods;
+  readonly layCloser?: LayCloser;
   readonly timber: Timberwork;
   readonly roots: RootsView;
   readonly beyondRoots: Planet;
@@ -248,7 +249,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const whiteSide = part('white side', () => createWhiteSidePass(device, world.frame));
   const finish = part('finish', () => createFinishPass(device, format));
   yield;
-  const shelf = createForestShelf(device, seed);
+  const shelf = createForestShelf(device, seed, ways.layCloser);
   const rockShelf = createRockShelf(device, rocks.models);
   const woodShelf = createWoodShelf(device);
   const isWooded = ways.woods.names.length > 0;

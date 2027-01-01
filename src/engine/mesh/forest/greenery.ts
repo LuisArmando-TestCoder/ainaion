@@ -1,4 +1,5 @@
 /** @central The shapes everything green on a forest tree is made of: leaves, hanging ribbons, moss blades, fern fronds and rosettes. Each is a handful of solid triangles hung from one root, with no picture and nothing cut out of it. */
+import { LEAF_FORMS, type Sheet, sheetOf } from '../../mappings/geometry/index.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
@@ -10,6 +11,8 @@ export const GREEN_SHAPES = {
   leafFold: 0.16,
   leafWidest: 0.42,
   softens: 0.62,
+  bentSoftens: 0.34,
+  kinds: 7,
   swingsFully: 4,
   raggedFrom: 0.34,
   fernStations: 6,
@@ -40,6 +43,24 @@ export function leaf(brush: TreeBrush, { root, from, heading, outward, long, sli
   const point = (offset: Vec3, normal: Vec3, along: number, aside = 0): TreePoint => ({ root, offset, normal, swing, along, aside });
   const edge = (hand: number): TreePoint => point(plus(belly, side, half * hand), soft(plus(face, side, 0.5 * hand)), GREEN_SHAPES.leafWidest, hand);
   brush.piece([point(from, soft(face), 0), edge(-1), point(plus(from, heading, long), soft(face), 1), edge(1)], [0, 1, 2, 0, 2, 3], coat);
+}
+
+export function bentLeaves(pixel: number): typeof leaf {
+  const cut = new Map<string, Sheet>();
+  const sheetFor = (slim: number, long: number, own: number): Sheet => {
+    const kind = Math.floor(own * GREEN_SHAPES.kinds);
+    const name = `${slim} ${kind}`;
+    const known = cut.get(name) ?? sheetOf(LEAF_FORMS.blade, { slim, metres: long, pixel, own: kind / GREEN_SHAPES.kinds });
+    cut.set(name, known);
+    return known;
+  };
+  return (brush, { root, from, heading, outward, long, slim, swing }, coat) => {
+    const side = unitOf(crossOf(heading, plus(outward, UP, 0.02)));
+    const face = unitOf(crossOf(side, heading));
+    const { corners, triangles } = sheetFor(slim, long, coat.own);
+    const turned = ([ahead, aside, over]: Vec3, by: number, onto: Vec3): Vec3 => sum([onto, 1], [heading, ahead * by], [side, aside * by], [face, over * by]);
+    brush.piece(corners.map(({ at, normal, along }): TreePoint => ({ root, offset: turned(at, long, from), normal: unitOf(mixed(turned(normal, 1, [0, 0, 0]), outward, GREEN_SHAPES.bentSoftens)), swing, along, aside: at[1] / (slim * 0.5) })), triangles, coat);
+  };
 }
 
 export interface RibbonShape {

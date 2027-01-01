@@ -42,7 +42,7 @@ test('no limb, root, vine or strangler of a giant bends with a hard edge', () =>
     const trunk = trunkOf(plan);
     const limbs = growLimbs(plan, trunk);
     const body = createBody();
-    const grow = { foot: () => growFoot(body, plan, detail), limbs: () => coverLimbs(body, limbs, detail, plan.recipe.skin), dress: () => dressTree(body, plan, trunk, limbs, detail) } as const;
+    const grow = { foot: () => growFoot(body, plan, detail), limbs: () => coverLimbs(body, limbs, detail), dress: () => dressTree(body, plan, trunk, limbs, detail) } as const;
     for (const part of ['foot', 'limbs', 'dress'] as const) {
       const before = body.bends.length;
       grow[part]();

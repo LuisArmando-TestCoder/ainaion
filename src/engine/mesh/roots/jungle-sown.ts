@@ -68,10 +68,10 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   const sown = new Map<string, number[][]>();
   const trunks: number[] = [];
   const lays: Float32Array<ArrayBuffer>[] = [];
-  const liesOn = (spot: Spot, size: number): readonly number[] => {
+  const liesOn = (spot: Spot, size: number, tall: number): readonly number[] => {
     const lay = layRound(spot, size, groundAt);
     const uneven = lay.reduce((most, metres, at) => (at % 2 ? Math.max(most, Math.abs(metres)) : most), 0);
-    return [lays.push(lay) - 1, uneven * size, 0, 0];
+    return [lays.push(lay) - 1, uneven * size, tall * size, 0];
   };
   const posts = new Map<string, readonly Post[]>();
   const postsFor = (kind: GiantKind, form: number): readonly Post[] => {
@@ -88,7 +88,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const turn = dice() * 2 * Math.PI;
     const own = [dice(), dice()] as const;
     if (isBuiltOn(x, z, trunk === undefined ? JUNGLE_SOWN.keepsFromStones.plants * size : trunk * size + JUNGLE_SOWN.keepsFromStones.trunks)) continue;
-    const row = [x, y, z, turn, size, ...own, seen, yields ? 1 : 0, ...(isGiant(kind) ? liesOn([x, y, z], size) : LEVEL_GROUND)];
+    const row = [x, y, z, turn, size, ...own, seen, yields ? 1 : 0, ...(isGiant(kind) ? liesOn([x, y, z], size, JUNGLE_TREES[kind].tall) : LEVEL_GROUND)];
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);

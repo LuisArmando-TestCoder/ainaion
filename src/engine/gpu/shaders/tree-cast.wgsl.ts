@@ -9,6 +9,6 @@ ${TREE_PLACEMENT_WGSL}
 @vertex
 fn castVertex(in: TreeIn, @builtin(instance_index) index: u32) -> @builtin(position) vec4f {
   let tree = trees[index];
-  return seenBySun(treeStands(tree, in.root) + treeScaled(tree, in.offset.xyz * OFFSET_SPAN));
+  return seenBySun(treeStands(tree, in.root) + treeScaled(tree, treeOffset(tree, in)));
 }
 `;
