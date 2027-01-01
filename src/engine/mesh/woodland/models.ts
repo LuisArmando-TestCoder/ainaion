@@ -1,17 +1,18 @@
-/** @central The body of every kind of plant and stone in the woods, grown once at its full size and then drawn many times. Its leaves are shuffled, so the first few of them already show the whole plant: from afar a shader draws fewer and larger ones, and nothing jumps. The crown of an old tree is grown on a full circle; each tree bends it to the room it has. */
+/** @central The body of every kind of plant and stone in the woods, grown once at its full size and then drawn many times. Its leaves are shuffled, so the first few of them already show the whole plant: from afar a shader draws fewer and larger ones, and nothing jumps. The bodies of a kind are the lives a tree can have had (world/tree-lives.ts). The crown of an old tree is grown on a full circle; each tree bends it to the room it has. */
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
+import { TREE_LIVES } from '../../world/tree-lives.ts';
 import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
 import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
 import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS, type WoodBark } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
-import { fungiUp, growCrown, layLog, layStone, mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import { fungiUp, growCrown, layLog, layStone, livedThrough, mossUp, raiseTrunk, type Trunk } from './trees.ts';
 import { GROWN, picked, toned } from './valley-plants.ts';
 
-export const WOOD_MODELS = { variants: 4, crownLeaves: 8200, mossLeaves: 2600, goldenLeaves: 16000, seed: 71 } as const;
+export const WOOD_MODELS = { variants: TREE_LIVES.length, crownLeaves: 8200, mossLeaves: 2600, goldenLeaves: 16000, seed: 71 } as const;
 
 const CANOPY = [0.075, 0.114, 0.022] as const;
 const GOLD = [0.6, 0.31, 0.03] as const;
@@ -23,7 +24,7 @@ type Build = (parts: Parts, dice: Dice, variant: number) => void;
 const fullCrown = (reach: number) => ({ at: [0, 0] as const, reachTo: () => reach, holds: (x: number, z: number) => Math.hypot(x, z) < reach });
 
 const tree = (trunk: Pick<Trunk, 'tall' | 'girth'>, reach: number, leaves: number, paint: readonly [number, number, number]): Build => (parts, dice) => {
-  const grown: Trunk = { ...trunk, foot: GROUND, lean: 0, leanWay: dice() * 6, bends: 0.3 * (dice() - 0.5), own: dice() };
+  const grown = livedThrough({ ...trunk, foot: GROUND, lean: 0, leanWay: dice() * 6, bends: 0.3 * (dice() - 0.5), own: dice() }, parts.place);
   raiseTrunk(parts, grown);
   mossUp(parts, grown, WOOD_MODELS.mossLeaves, 3.2, -0.6, dice);
   fungiUp(parts, grown, dice);
@@ -123,7 +124,7 @@ export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
     const dice = diceOf(WOOD_MODELS.seed, model);
     const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;
-    const parts = createParts(BARKS[kind]);
+    const parts = createParts({ bark: BARKS[kind], place: TREE_LIVES[model % WOOD_MODELS.variants]!.place });
     BUILDS[kind](parts, dice, model % WOOD_MODELS.variants);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);

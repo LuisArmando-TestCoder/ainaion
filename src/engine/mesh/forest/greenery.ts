@@ -45,19 +45,22 @@ export function leaf(brush: TreeBrush, { root, from, heading, outward, long, sli
   brush.piece([point(from, soft(face), 0), edge(-1), point(plus(from, heading, long), soft(face), 1), edge(1)], [0, 1, 2, 0, 2, 3], coat);
 }
 
-export function bentLeaves(pixel: number): typeof leaf {
+const PIXEL_STEPS = 2;
+
+export function bentLeaves(pixelAt: (spot: Vec3) => number): typeof leaf {
   const cut = new Map<string, Sheet>();
-  const sheetFor = (slim: number, long: number, own: number): Sheet => {
+  const sheetFor = (slim: number, long: number, own: number, spot: Vec3): Sheet => {
     const kind = Math.floor(own * GREEN_SHAPES.kinds);
-    const name = `${slim} ${kind}`;
-    const known = cut.get(name) ?? sheetOf(SHEET_LEAVES.blade, { slim, metres: long, pixel, own: kind / GREEN_SHAPES.kinds });
+    const step = Math.round(Math.log2(pixelAt(spot)) * PIXEL_STEPS);
+    const name = `${slim} ${kind} ${step}`;
+    const known = cut.get(name) ?? sheetOf(SHEET_LEAVES.blade, { slim, metres: long, pixel: 2 ** (step / PIXEL_STEPS), own: kind / GREEN_SHAPES.kinds });
     cut.set(name, known);
     return known;
   };
   return (brush, { root, from, heading, outward, long, slim, swing }, coat) => {
     const side = unitOf(crossOf(heading, plus(outward, UP, 0.02)));
     const face = unitOf(crossOf(side, heading));
-    const { corners, triangles } = sheetFor(slim, long, coat.own);
+    const { corners, triangles } = sheetFor(slim, long, coat.own, root);
     const turned = ([ahead, aside, over]: Vec3, by: number, onto: Vec3): Vec3 => sum([onto, 1], [heading, ahead * by], [side, aside * by], [face, over * by]);
     brush.piece(corners.map(({ at, normal, along }): TreePoint => ({ root, offset: turned(at, long, from), normal: unitOf(mixed(turned(normal, 1, [0, 0, 0]), outward, GREEN_SHAPES.bentSoftens)), swing, along, aside: at[1] / (slim * 0.5) })), triangles, coat);
   };

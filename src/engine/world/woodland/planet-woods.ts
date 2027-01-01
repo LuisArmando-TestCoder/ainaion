@@ -6,7 +6,10 @@ import { hurried, mappedPatiently, type Patient } from '../../math/patience.ts';
 import { type Cell, createCellGrid } from '../cell-grid.ts';
 import { gradientNoiseDerivative3 } from '../noise.ts';
 import { apartIn, type BiomeRules, type ElementRule, type Grown, sowingOrder } from '../placement-rules.ts';
+import { handedDown, type Place } from '../../mappings/places/index.ts';
+import { landPlaceAt } from '../land-place.ts';
 import { ageAt, GROWN_UP, statureAt } from '../plant-age.ts';
+import { livedOwn } from '../tree-lives.ts';
 import { apartBy, type PlantRoom, roomBetween, roomGrown, roomReach } from '../plant-spacing.ts';
 import { type Planet, seaRadiusOf, surfaceRadius } from '../planet.ts';
 import type { PlanetPlan } from '../planet-recipe.ts';
@@ -34,7 +37,7 @@ export interface Arrival {
 
 export const ARRIVES = { low: { fullAt: 0.22, smallest: 0.6, surveyed: 20 }, standing: { fullAt: 1, smallest: 0.4, surveyed: 8 } } as const satisfies Readonly<Record<string, Arrival>>;
 
-export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, remembers: 2600, jumps: 60, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
+export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, crowded: 0.6, ages: 0.8, remembers: 2600, jumps: 60, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
 
 const SURVEY = { toTrail: 0, toTrunk: 1, wet: 2, slope: 3, first: 4 } as const;
 
@@ -341,6 +344,9 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     });
   };
 
+  const placeOf = (up: Vec3, { light, wet }: Site, { habit }: ElementRule, own: number): Place =>
+    handedDown(landPlaceAt(planet, up), { damp: wet, shaded: WOODS.crowded * (1 - light), ...(habit && { aged: WOODS.ages * (2 * ageAt(scale(up, radius), own, seed) - 1) }) });
+
   const hopefulIn = (plot: number, storey: Storey): Patient<readonly Hopeful[]> => remembered(known[storey].hopeful, plot, function* () {
     const cell = cells.get(plot)!;
     if (presentIn(cell).length === 0) return yield* bankedIn(plot, storey);
@@ -364,7 +370,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
         const room = roomGrown(rule.room, grown * tall, grown * wide);
         if (room.to > tallestAt(rule, () => inGrove(up))) return [];
         const yields = rule.habit ? (1 - wide / rule.habit.wide[1]) * (1 - own * WOODS.luck) : own;
-        return isClear(up, room.stem) ? [{ wood, kind, size: grown * tall, wide: grown * wide, full, up, spot, room, rule, rank: rank + yields, own }] : [];
+        return isClear(up, room.stem) ? [{ wood, kind, size: grown * tall, wide: grown * wide, full, up, spot, room, rule, rank: rank + yields, own: storey === 'standing' ? livedOwn(placeOf(up, site, rule, own), own) : own }] : [];
       });
     }, 1);
     return [...(yield* bankedIn(plot, storey)), ...sownParts.flat()];

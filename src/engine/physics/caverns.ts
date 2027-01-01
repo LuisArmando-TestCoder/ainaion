@@ -11,7 +11,7 @@ import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/g
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Halls } from '../life/monster.ts';
-import { solidIn } from './surface.ts';
+import { solidIn, woodWhile } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { VOLUNA_MASS } from '../world/planets/voluna.ts';
@@ -142,6 +142,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         get sea() {
           return isUnder() ? levelNow() : (land.sea ?? -Infinity);
         },
+        ...(land.wood && { wood: woodWhile(land.wood, () => !isUnder()) }),
         under: (direction) => (isUnder() ? { radius: beneath(direction) } : land.under(direction)),
         isOpenAir: (position) => !isUnder() && land.isOpenAir?.(position) !== false,
         pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),

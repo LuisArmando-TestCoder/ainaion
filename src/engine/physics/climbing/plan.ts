@@ -5,7 +5,7 @@ export const CLIMBING = {
   wakesWithin: 45,
   reach: { arms: 1.15, touches: 0.65, shoulders: 1.5, wider: 0.6, lands: 0.5, catchesAfter: 0.6, landsOn: 0.55 },
   speed: { wall: 0.8, wallFast: 1.35, back: 1.9, backFast: 3, quickens: 5, shaken: 0.25, spent: 0.6, turning: 0.25, roof: 0.6 },
-  turns: { normal: 7, heading: 3.4, frame: 9, upright: 1.4, slip: 8 },
+  turns: { normal: 7, heading: 3.4, frame: 9, upright: 1.4, slip: 8, detours: [0, 0.6, -0.6, 1.2, -1.2] },
   uphill: 3,
   steepFrom: 0.45,
   stepsOffBelow: 0.95,
@@ -31,7 +31,7 @@ export const CLIMBING = {
     sinks: 0.2, coils: 0.14, onBack: 0.5,
   },
   clears: { heights: [0, 0.35, 0.7, 0.9], by: 0.07, most: 6, perSecond: 7 },
-  ground: { stands: 0.75, upright: 0.5 },
+  ground: { stands: 0.75, upright: 0.5, within: 0.6 },
   leaves: { slips: 1.1, leaps: { out: 2.6, up: 3.7, ahead: 1.8, least: 0.65 } },
   joins: { takes: 0.4, leaves: 0.45 },
 } as const;

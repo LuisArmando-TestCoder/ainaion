@@ -15,7 +15,7 @@ import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
 import { groundUnder, type Planet, seaRadiusOf } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
-import { radiusOnTrunk, type Forest } from '../world/forest.ts';
+import { isOnTrunk, radiusOnTrunk, type Forest } from '../world/forest.ts';
 import type { Restore } from '../math/restore.ts';
 import { createPlanetTurn, type PlanetTurn } from '../world/planet-turn.ts';
 import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/sky.ts';
@@ -221,7 +221,7 @@ const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => 
 const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY): Ground {
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, holdsWood?: (point: Vec3) => boolean): Ground {
   const mass = planetMass(planet.recipe);
   const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
     let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
@@ -234,6 +234,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
       const spot = faceSpotOf(direction);
       return { radius: radiusOnTrunk(forest, direction, beneathTreesAt(direction, spot), spot) };
     },
+    ...(holdsWood && { wood: { isPost: (direction: Vec3) => isOnTrunk(forest, direction), holds: holdsWood } }),
     beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
     looseAt: trodden.pressAt,
     sea: seaRadiusOf(planet),

@@ -43,7 +43,7 @@ function overHorizon(plot: Plot, eye: Vec3, eyeUp: Vec3): boolean {
   return Math.acos(Math.min(1, Math.max(-1, dot(plot.middle, eyeUp)))) > sees + plot.reach / PLANET.radius;
 }
 
-function metresToStem({ foot, up, kind, size }: PlantedTree, eye: Vec3): number {
+export function metresToStem({ foot, up, kind, size }: PlantedTree, eye: Vec3): number {
   const high = Math.min(KINDS[kind].tall * size, Math.max(0, dot(sub(eye, foot), up)));
   return distanceBetween(add(foot, scale(up, high)), eye);
 }

@@ -1,5 +1,6 @@
-/** @central The grammar of shapes: a thing is a plain body and a list of layers that stand out of it, from coarse to fine, each of them a formula. A layer says how far apart its bumps are (`metres`), how high they stand (`stands`, in metres, but never more than `ofGirth` of the limb that wears them), and whom it heeds: the same number a layer of a texture hears, how high the spot stands on a layer above, so wood ropes gather on the crest of a flute and a knot sits in a swelling. Nothing here knows a tree, a lens or a card: a place on a limb goes in and metres come out, so a mesh, a foot and a climbing hand can all ask the same shape. `reliefOf` answers for two widths of a pixel at once, for the eye that sees a level first and for the eye that leaves it. */
+/** @central The grammar of shapes: a thing is a plain body and a list of layers that stand out of it, from coarse to fine, each of them a formula. A layer says how far apart its bumps are (`metres`), how high they stand (`stands`, in metres, but never more than `ofGirth` of the limb that wears them), and whom it heeds: the same number a layer of a texture hears, how high the spot stands on a layer above, so wood ropes gather on the crest of a flute and a knot sits in a swelling. Nothing here knows a tree, a lens or a card: a place on a limb goes in and metres come out, so a mesh, a foot and a climbing hand can all ask the same shape. What the place says to a layer (`hears`, in the words of engine/mappings/places) bends how high it stands: `formIn` gives the form as it has become there, and where nobody has said anything it is the form as written. `keptByCorners` leaves flat what corners that far `apart` could not carry, or a fine layer would stand as teeth on a mesh with a limit. `reliefOf` answers for two widths of a pixel at once, for the eye that sees a level first and for the eye that leaves it. */
 import { gradientNoise3, hash3 } from '../../math/noise.ts';
+import { heardFrom, type Hears, type Place } from '../places/index.ts';
 import type { Heed } from '../textures/heeds.ts';
 import { cornersPerBow, FEWEST } from './corners-for.ts';
 import { stillStands } from './stands-out.ts';
@@ -20,6 +21,7 @@ interface Standing {
   readonly stands: number;
   readonly ofGirth: number;
   readonly heeds?: readonly ParentHeed[];
+  readonly hears?: Hears;
 }
 
 export interface FoldLayer extends Standing {
@@ -109,6 +111,22 @@ function knotsAt({ metres, often, wide, hollow, longer }: KnotLayer, { angle, al
   return Math.min(1, sum);
 }
 
+const KNOT_ENDS = 1.25;
+
+function toNextKnot({ metres, often, wide, longer }: KnotLayer, { along, stout, own }: Pick<LimbPlace, 'along' | 'stout' | 'own'>): number {
+  const columns = knotColumns(stout, metres);
+  const [row, seed] = [Math.floor(along / metres), Math.floor(own * 9973) + SALT.knots];
+  let nearest = metres;
+  for (let over = row - 1; over <= row + 2; over++) for (let cell = 0; cell < columns; cell++) {
+    if (hash3(cell, over, 0, seed) * TO_SHARE >= often) continue;
+    const place = hash3(cell, over, 1, seed);
+    const heart = (over + 0.5 + (((place >>> 8) & 0xff) / 0xff - 0.5) * (1 - KNOT_KEEPS)) * metres;
+    const reach = (wide[0] + (wide[1] - wide[0]) * ((place >>> 16) / 0xffff)) * longer * KNOT_ENDS;
+    if (heart + reach > along) nearest = Math.min(nearest, Math.max(0, heart - reach - along));
+  }
+  return nearest;
+}
+
 function flareAt({ falls, lobes, parts }: FlareLayer, { angle, along, stout, own }: LimbPlace): number {
   const sinks = Math.exp(-Math.max(0, along) / (falls * stout));
   const round = 0.64 * Math.sin(angle * lobes + own * FULL_TURN) + 0.36 * Math.sin(angle * (lobes - 2) + own * 20);
@@ -137,6 +155,16 @@ export function checkedForm(form: LayeredForm): LayeredForm {
   }));
   return form;
 }
+
+const MOST_OFTEN = 0.9;
+
+function layerIn(layer: FormLayer, place: Place): FormLayer {
+  const share = heardFrom(layer.hears, place);
+  const bent = { stands: layer.stands * share, ofGirth: layer.ofGirth * share };
+  return layer.made === 'knots' ? { ...layer, ...bent, often: Math.min(MOST_OFTEN, layer.often * share) } : { ...layer, ...bent };
+}
+
+export const formIn = (form: LayeredForm, place: Place): LayeredForm => form.map((layer) => layerIn(layer, place));
 
 export function reliefOf(form: LayeredForm, { first, last }: SeenBetween): (place: LimbPlace, into: Relief) => Relief {
   const [wholeAbove, lastingAbove]: [number[], number[]] = [[], []];
@@ -177,16 +205,24 @@ const wavesOf = (layer: FormLayer, girth: number): Spacing => {
   }
 };
 
+const CARRIES = 2;
+
+export const keptByCorners = (form: LayeredForm, girth: number, apart: Spacing): LayeredForm => form.map((layer) => {
+  const waves = wavesOf(layer, girth);
+  return waves.around < CARRIES * apart.around || waves.along < CARRIES * apart.along ? { ...layer, stands: 0, ofGirth: 0 } : layer;
+});
+
 const FLARE_ENDS = 3;
 const isPast = (layer: FormLayer, { along, stout }: Pick<LimbPlace, 'along' | 'stout'>): boolean => layer.made === 'flare' && along > FLARE_ENDS * layer.falls * stout;
 
-export function spacingFor(form: LayeredForm, place: Pick<LimbPlace, 'along' | 'stout' | 'girth'>, metresPerPixel: number): Spacing {
+export function spacingFor(form: LayeredForm, place: Omit<LimbPlace, 'angle'>, metresPerPixel: number): Spacing {
   const { girth } = place;
   return form.reduce<Spacing>((least, layer) => {
     if (isPast(layer, place)) return least;
     const height = heightOn(layer, girth);
     if (stillStands(height, metresPerPixel) <= 0) return least;
     const [waves, each] = [wavesOf(layer, girth), cornersPerBow(height, metresPerPixel, FEWEST.wave)];
-    return { around: Math.min(least.around, waves.around / each), along: Math.min(least.along, waves.along / each) };
+    const along = layer.made === 'knots' ? Math.max(waves.along / each, toNextKnot(layer, place)) : waves.along / each;
+    return { around: Math.min(least.around, waves.around / each), along: Math.min(least.along, along) };
   }, { around: (FULL_TURN * girth) / cornersPerBow(girth, metresPerPixel), along: Infinity });
 }

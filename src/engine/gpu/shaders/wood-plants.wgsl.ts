@@ -3,7 +3,7 @@ import { landPlaceWgsl } from '../../world/land-place.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
 import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
-import { GIRTH_SPAN, MATTER, SHAPE, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
+import { GIRTH_SPAN, MATTER, ROUND_SINKS, SHAPE, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WAVES } from '../../world/wind-params.ts';
@@ -21,6 +21,9 @@ import { LEAF_OUTLINE_WGSL, LEAF_POINTS } from './leaf-outline.wgsl.ts';
 import { SPRIG, SPRIG_WGSL } from './sprig.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WOODLAND_WGSL } from './woodland.wgsl.ts';
+
+export const WOOD_STEPS = { perHalving: 2, coarseFrom: 4, sinksFrom: 1.8 } as const;
+const COARSE_SHARE = 2 ** -((WOOD_STEPS.coarseFrom - 1) / WOOD_STEPS.perHalving);
 
 export const WOOD_PAINT = {
   rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
@@ -253,7 +256,9 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   let state = states[instance];
   let metresUp = max(at.y, 0.0) * plant.foot.w;
   let matter = u32(at.w);
-  var world = restOf(plant, at.xyz);
+  let sinks = select(0.0, floor(normal.w / ${f(ROUND_SINKS.room)}) / ${f(ROUND_SINKS.perMetre)}, matter == ${MATTER.bark}u || (matter >= ${Math.min(...WOOD_BARKS.map((bark) => MATTER[bark]))}u && matter <= ${Math.max(...WOOD_BARKS.map((bark) => MATTER[bark]))}u));
+  let reliefLeft = smoothstep(${f(COARSE_SHARE)}, ${f(COARSE_SHARE * WOOD_STEPS.sinksFrom)}, plant.look.x);
+  var world = restOf(plant, at.xyz - normal.xyz * sinks * (1.0 - reliefLeft));
   var normalTurned = woodTurned(plant, normal.xyz);
   if (matter != ${MATTER.stone}u) {
     let up = normalize(plant.foot.xyz);

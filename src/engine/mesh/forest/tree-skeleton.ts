@@ -1,13 +1,15 @@
 /** @central How a forest tree grows before it has any surface: its limbs, and the clumps its leaves will gather in. Crowned trees are stems that part low down and reach, with short sight and many changes of mind, for the free points of a crown. Leaning trees are thick trunks that lie over from one foot, bend, and only branch near the end. The numbers of both come rolled from tree-recipes.ts. */
+import { smoothstep } from '../../math/smoothstep.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
+import { PLACELESS, type Place } from '../../mappings/places/index.ts';
 import type { WoodForm } from '../../mappings/geometry/index.ts';
 import { unitOf } from '../sanctuary/brush.ts';
 import { colonised, forked, GROWTH_RULES, type ColonyRules, type Node } from '../sanctuary/growth-rules.ts';
 import { at, outward, plus, spread, UP } from '../sanctuary/polar.ts';
-import { inRange, TREE_RECIPES, rolled, TREE_ROOTS, type CrownRecipe, type LeaningRecipe, type Rolled } from './tree-recipes.ts';
+import { inRange, RECIPE_HEARS, TREE_RECIPES, rolled, TREE_ROOTS, type CrownRecipe, type LeaningRecipe, type Rolled } from './tree-recipes.ts';
 
 export const TREE_SKELETON = {
   fineTwig: 0.014,
@@ -22,6 +24,7 @@ export const TREE_SKELETON = {
   seenWithin: 3.8,
   longest: 40,
   keepsWay: 0.38,
+  domes: { from: 0.5, by: 0.9 },
 } as const;
 
 export interface Clump {
@@ -45,8 +48,8 @@ export interface Skeleton {
 const lineOf = <T>(length: number, itemAt: (share: number, index: number) => T): readonly T[] => Array.from({ length }, (_, index) => itemAt(index / (length - 1), index));
 const listOf = <T>(length: number, itemAt: (index: number) => T): readonly T[] => Array.from({ length: Math.floor(length) }, (_, index) => itemAt(index));
 
-function rootsOf(collar: number, dice: Dice): readonly Limb[] {
-  const { count, spread: long, risesBy, buried, wide, winds, nodes } = TREE_ROOTS;
+function rootsOf(collar: number, rises: number, dice: Dice): readonly Limb[] {
+  const { count, spread: long, buried, wide, winds, nodes, leaves } = TREE_ROOTS;
   const total = Math.floor(inRange(count, dice));
   return listOf(total, (root): Limb => {
     const angle = ((root + spread(dice, 0.3)) / total) * FULL_TURN;
@@ -55,8 +58,8 @@ function rootsOf(collar: number, dice: Dice): readonly Limb[] {
     return {
       form: 'root',
       nodes: lineOf(nodes, (share) => ({
-        at: at(collar * 0.55 + reach * share, angle + bend * Math.sin(share * 4 + phase) * share, collar * risesBy * (1 - share) ** 2.6 - buried * share ** 1.6),
-        wide: collar * (wide * (1 - share) ** 0.8 + 0.07),
+        at: at(collar * (leaves.from + (leaves.to - leaves.from) * smoothstep(0, leaves.by, share)) + reach * share, angle + bend * Math.sin(share * 4 + phase) * share, collar * rises * (1 - share) ** 2.6 - buried * share ** 1.6),
+        wide: collar * (wide * (1 - share) ** 0.8 + 0.07) * (leaves.thin + (1 - leaves.thin) * smoothstep(0, leaves.by, share)),
         born: 0,
       })),
     };
@@ -69,6 +72,8 @@ function pointsIn(clumps: readonly Clump[], each: number, dice: Dice): readonly 
     return [clump.at[0] + Math.cos(angle) * reach, clump.at[1] + spread(dice, 0.6) * clump.tall, clump.at[2] + Math.sin(angle) * reach];
   }));
 }
+
+const domed = (share: number): number => Math.sqrt(1 - TREE_SKELETON.domes.by * Math.max(0, (share - TREE_SKELETON.domes.from) / (1 - TREE_SKELETON.domes.from)) ** 2);
 
 const middleOf = (clumps: readonly Clump[]): Vec3 => clumps.reduce((sum: Vec3, clump) => plus(sum, clump.at, 1 / clumps.length), [0, 0, 0]);
 
@@ -123,8 +128,8 @@ function crowned(tree: Rolled<CrownRecipe>, dice: Dice): Skeleton {
   const boughs = listOf(stems, (stem) => boughsTo(points.filter((point) => nearestStem(point) === stem), pathOf(stem), tree.stemWide * (1 + spread(dice, 0.15)), tree.gnarls, dice)).flat();
   const holders = boughs.filter(({ nodes }) => nodes.length > 4 && nodes[0]!.wide < 0.14);
   const sleeveTall = tree.sleeveWide * 2.6 + TREE_SKELETON.sunk;
-  const sleeve: Limb = { form: 'trunk', nodes: lineOf(8, (share) => ({ at: [Math.sin(share * 2 + sway) * 0.1 * share, share * sleeveTall - TREE_SKELETON.sunk, Math.cos(share * 2 + sway) * 0.1 * share], wide: tree.sleeveWide * (1.12 - 0.42 * share), born: 0 })) };
-  return { trunks: [sleeve], boughs: [...boughs, ...deadBoughs(holders, middleOf(clumps), tree.deadBoughs, dice)], roots: rootsOf(tree.sleeveWide, dice), clumps };
+  const sleeve: Limb = { form: 'trunk', nodes: lineOf(8, (share) => ({ at: [Math.sin(share * 2 + sway) * 0.1 * share, share * sleeveTall - TREE_SKELETON.sunk, Math.cos(share * 2 + sway) * 0.1 * share], wide: tree.sleeveWide * (1.12 - 0.42 * share) * domed(share), born: 0 })) };
+  return { trunks: [sleeve], boughs: [...boughs, ...deadBoughs(holders, middleOf(clumps), tree.deadBoughs, dice)], roots: rootsOf(tree.sleeveWide, TREE_ROOTS.risesBy.sleeve, dice), clumps };
 }
 
 function leaningTrunk(tree: Rolled<LeaningRecipe>, angle: number, share: number, dice: Dice): readonly Node[] {
@@ -154,10 +159,10 @@ function leaning(tree: Rolled<LeaningRecipe>, dice: Dice): Skeleton {
     const stem = nodes.slice(Math.floor(nodes.length * TREE_SKELETON.branchesFrom));
     return { clumps, boughs: boughsTo(pointsIn(clumps, tree.pointsPerClump, dice), stem.map((node) => node.at), stem[0]!.wide * 0.6, tree.gnarls, dice) };
   });
-  return { trunks: trunks.map((nodes) => ({ nodes, form: 'trunk' as const })), boughs: grown.flatMap((each) => each.boughs), roots: rootsOf(tree.wide, dice), clumps: grown.flatMap((each) => each.clumps) };
+  return { trunks: trunks.map((nodes) => ({ nodes, form: 'trunk' as const })), boughs: grown.flatMap((each) => each.boughs), roots: rootsOf(tree.wide, TREE_ROOTS.risesBy.leaning, dice), clumps: grown.flatMap((each) => each.clumps) };
 }
 
-export function skeletonOf(kind: TreeKind, dice: Dice): Skeleton {
+export function skeletonOf(kind: TreeKind, dice: Dice, place: Place = PLACELESS): Skeleton {
   const recipe: CrownRecipe | LeaningRecipe = TREE_RECIPES[kind];
-  return recipe.grows === 'crowned' ? crowned(rolled(recipe, dice), dice) : leaning(rolled(recipe, dice), dice);
+  return recipe.grows === 'crowned' ? crowned(rolled(recipe, dice, RECIPE_HEARS, place), dice) : leaning(rolled(recipe, dice, RECIPE_HEARS, place), dice);
 }

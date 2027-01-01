@@ -347,7 +347,10 @@ import {
   OAK_CROWN,
 } from '../engine/mesh/woodland/autumn-oaks.ts';
 import { FUNGI } from '../engine/mesh/woodland/fungi.ts';
-import { WOOD_PAINT } from '../engine/gpu/shaders/wood-plants.wgsl.ts';
+import {
+  WOOD_PAINT,
+  WOOD_STEPS,
+} from '../engine/gpu/shaders/wood-plants.wgsl.ts';
 import {
   BUSH_BODY,
   BUSH_PAINTS,
@@ -548,7 +551,17 @@ import {
 import { JUNGLE_SOWN } from '../engine/mesh/roots/jungle-sown.ts';
 import { GIANT_SEEN } from '../engine/mesh/roots/tree-trunk.ts';
 import { LIMB_LAID } from '../engine/mesh/sanctuary/brush.ts';
-import { WOOD_LAID } from '../engine/mesh/woodland/parts.ts';
+import {
+  FLESH,
+  LIMB_JOINS,
+} from '../engine/mappings/geometry/index.ts';
+import {
+  ROUND_SINKS,
+  WOOD_LAID,
+} from '../engine/mesh/woodland/parts.ts';
+import { TRUNK_HEARS } from '../engine/mesh/woodland/trees.ts';
+import { TREE_FLESH } from '../engine/mesh/forest/tree-flesh.ts';
+import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
   LIMB_SKIN,
@@ -886,6 +899,8 @@ import {
 } from '../engine/mesh/forest/tree-model.ts';
 import {
   GREENERY,
+  GREENERY_HEARS,
+  RECIPE_HEARS,
   TREE_RECIPES,
   TREE_ROOTS,
 } from '../engine/mesh/forest/tree-recipes.ts';
@@ -1918,10 +1933,12 @@ export const SETTINGS = {
     FOREST_PAINT,
     FOREST_WIND,
     FURNITURE,
+    GIANT_HEARS,
     GIANT_SEEN,
     GOLDEN_MIST,
     GOLDEN_MIST_LOOK,
     GREENERY,
+    GREENERY_HEARS,
     GREENERY_PAINT,
     GREEN_SHAPES,
     GRIT,
@@ -1948,7 +1965,9 @@ export const SETTINGS = {
     PIECE_MESH,
     PLAIN_FILM,
     PLANT_GAITS,
+    RECIPE_HEARS,
     ROOM_LIGHT,
+    ROUND_SINKS,
     SHEET_LEAVES,
     SIGN_LOOK,
     SINKS,
@@ -1957,6 +1976,7 @@ export const SETTINGS = {
     STILL_WATERS,
     SUN_ON_WATER,
     TREE_DETAIL,
+    TREE_FLESH,
     TREE_GREEN,
     TREE_GROUND,
     TREE_LIMB,
@@ -1967,6 +1987,7 @@ export const SETTINGS = {
     TREE_TWIG,
     TREE_VERTEX,
     TREE_VERTEX_BUFFER,
+    TRUNK_HEARS,
     TWIGS,
     VALLEY_MIST,
     VAPOUR_LOOK,
@@ -2446,6 +2467,7 @@ export const SETTINGS = {
     FALLING,
     FAR_WOODS,
     FAR_WOODS_LOOK,
+    FLESH,
     FLORA,
     FOREST_DENSITY,
     FOREST_DRESS,
@@ -2477,6 +2499,7 @@ export const SETTINGS = {
     LEAF_POINTS,
     LEDGES,
     LED_BODIES,
+    LIMB_JOINS,
     LITTER,
     MEADOW_RULES,
     MISTY_LIGHT,
@@ -2536,6 +2559,7 @@ export const SETTINGS = {
     WOOD_MODELS,
     WOOD_PAINT,
     WOOD_SEEN,
+    WOOD_STEPS,
   },
   waysAndWaters: {
     ANTS,

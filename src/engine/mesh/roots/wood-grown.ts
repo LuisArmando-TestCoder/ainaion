@@ -1,6 +1,7 @@
 /** @central How separate pieces of wood become one living body. Trunk, roots, vines and limbs are first laid as pieces of their own; here the layers of their form are raised on them along their grain (layered geometry), and wherever two pieces meet the skin of both swells into the hollow between them, as bark does over a joint. Both skins swell to the same place and turn their light the same way, so no edge is left where one enters the other. It asks nothing of a tree but its pieces, so any tree can be moulded with it. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { isFormed, type LimbPlace, type Relief, reliefOf, type SeenBetween, WOOD_FORMS } from '../../mappings/geometry/index.ts';
+import { PLACELESS, type Place } from '../../mappings/places/index.ts';
+import { formIn, isFormed, type LayeredForm, type LimbPlace, type Relief, reliefOf, type SeenBetween, WOOD_FORMS } from '../../mappings/geometry/index.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
 import { areClose, type Nearness, type WoodPart } from './wood-parts.ts';
 
@@ -34,8 +35,8 @@ function meshNormals({ first, end }: WoodPart, { rowAt, triangles }: Wood, corne
 
 const placeIn = ({ girth, first }: WoodPart, [across, over, along]: Vec3): LimbPlace => ({ angle: Math.atan2(over, across), along, girth: Math.hypot(across, over), stout: girth, own: (first * GROWN.turns) % 1 });
 
-function raise(part: WoodPart, wood: Wood, seen: SeenBetween, corners: readonly number[]): void {
-  const relief = reliefOf(WOOD_FORMS[part.form], seen);
+function raise(part: WoodPart, wood: Wood, form: LayeredForm, seen: SeenBetween, corners: readonly number[]): void {
+  const relief = reliefOf(form, seen);
   const felt: Relief = { whole: 0, lasting: 0 };
   for (let row = part.first; row < part.end; row++) {
     const { at, out, normal } = wood.rowAt(row);
@@ -54,7 +55,8 @@ function swollen({ at, normal }: WoodRow, girth: number, { metres, out, girth: o
   return { at: add(at, scale(way, (close * close * wide) / 4)), normal: metres > -wide ? way : normal };
 }
 
-export function growTogether(wood: Wood, skin: WoodSkin, seen: SeenBetween): void {
+export function growTogether(wood: Wood, skin: WoodSkin, seen: SeenBetween, place: Place = PLACELESS): void {
+  const forms = new Map(wood.parts.map(({ form }) => [form, formIn(WOOD_FORMS[form], place)]));
   const formed = wood.parts.filter(({ form, girth }) => isFormed(WOOD_FORMS[form], girth, seen.first));
   const cornersOf = new Map(formed.map((part) => [part, [] as number[]]));
   const owners = new Map(formed.flatMap((part) => Array.from({ length: part.end - part.first }, (_, index) => [part.first + index, part] as const)));
@@ -62,7 +64,7 @@ export function growTogether(wood: Wood, skin: WoodSkin, seen: SeenBetween): voi
     const owner = owners.get(wood.triangles[at]!);
     if (owner) cornersOf.get(owner)!.push(at);
   }
-  for (const part of formed) raise(part, wood, seen, cornersOf.get(part)!);
+  for (const part of formed) raise(part, wood, forms.get(part.form)!, seen, cornersOf.get(part)!);
   if (skin.joins === 0) return;
   const parts = wood.parts.filter(({ girth }) => girth > skin.from);
   const swells: (readonly [row: number, moved: Pick<WoodRow, 'at' | 'normal'>])[] = [];

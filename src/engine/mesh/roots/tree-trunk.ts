@@ -15,12 +15,12 @@ const BEGINS: Readonly<Record<TreeDetail, number>> = { whole: GIANT_SEEN.closest
 const ENDS: Readonly<Record<TreeDetail, number>> = { whole: GIANT_SEEN.whole, spare: GIANT_SEEN.spare, far: GIANT_SEEN.far, distant: GIANT_SEEN.distant, speck: Infinity };
 export const seenAs = (detail: TreeDetail): SeenBetween => ({ first: pixelFrom(BEGINS[detail]), last: pixelFrom(ENDS[detail]) });
 
-const LAID = { sides: { whole: 16, spare: 8, far: 0, distant: 0, speck: 0 }, longest: 1.8, rounds: 2 } as const;
+const LAID = { sides: { whole: 9, spare: 8, far: 0, distant: 0, speck: 0 }, longest: 3, rounds: 2 } as const;
 
 export function laidFor(form: WoodForm, girth: number, detail: TreeDetail, plainly: number, closest = 0): { readonly sides: number; readonly longest: number } {
   const first = Math.max(pixelFrom(closest), seenAs(detail).first);
   if (!isFormed(WOOD_FORMS[form], girth, first)) return { sides: plainly, longest: Infinity };
-  const { around, along } = spacingFor(WOOD_FORMS[form], { along: 0, girth, stout: girth }, first);
+  const { around, along } = spacingFor(WOOD_FORMS[form], { along: 0, girth, stout: girth, own: 0 }, first);
   return { sides: Math.max(plainly, Math.min(LAID.sides[detail], Math.round((2 * Math.PI * girth) / around))), longest: Math.max(LAID.longest, along / girth) };
 }
 

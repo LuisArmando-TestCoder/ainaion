@@ -4,7 +4,7 @@ import { growTree, treeMesh, TREE_GREEN } from '../src/engine/mesh/index.ts';
 import { TREE_MATTERS, TREE_VERTEX } from '../src/engine/mesh/forest/tree-brush.ts';
 import { BAND_NAMES, FOREST, KINDS, TREE_KINDS, type Band } from '../src/engine/world/index.ts';
 
-const MOST_TRIANGLES: Record<Band, number> = { close: 420000, near: 45000, middle: 7500, far: 2100, speck: 300 };
+const MOST_TRIANGLES: Record<Band, number> = { close: 200000, near: 45000, middle: 7500, far: 2100, speck: 300 };
 const models = TREE_KINDS.flatMap((kind) => Array.from({ length: FOREST.variants }, (_, variant) => ({ kind, variant, tree: growTree(kind, variant, 7) })));
 
 interface Vertex {

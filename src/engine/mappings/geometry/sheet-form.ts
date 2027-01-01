@@ -33,6 +33,7 @@ export interface SheetAsked {
 }
 
 const FULL_TURN = 2 * Math.PI;
+const SHEETS_STRAY = 3;
 const SIDES = [-1, 0, 1] as const;
 
 export function outlineAt({ widest, tapers }: SheetForm, share: number): number {
@@ -56,7 +57,7 @@ function normalOf(at: ReturnType<typeof placeOf>, share: number, side: number): 
 
 export function sheetOf(form: SheetForm, asked: SheetAsked): Sheet {
   const [least, most] = form.rows;
-  const rows = Math.max(least, Math.min(most, Math.round(cornersPerBow(form.bows * asked.metres, asked.pixel) / 2)));
+  const rows = Math.max(least, Math.min(most, Math.round(cornersPerBow(form.bows * asked.metres, asked.pixel * SHEETS_STRAY, 2) / 2)));
   const at = placeOf(form, asked);
   const corner = (share: number, side: number): SheetCorner => ({ at: at(share, side), normal: normalOf(at, share, side), along: share, aside: side });
   const { long, wide } = form.stalk;

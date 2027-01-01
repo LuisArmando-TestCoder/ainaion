@@ -1,9 +1,10 @@
 /** @central Holds the promises of layered geometry: a shape has less and less relief as the pixel grows, a near level ends exactly where the next one begins, nothing is laid twice in two ways, and every tree that stands today is made of it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layLimb, limbLine, pixelFrom, SINKS, surfaceOn, WOOD_FORMS, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
+import { fleshOf, formIn, grownFrom, layLimb, limbLine, pixelFrom, SINKS, skinOn, surfaceOn, WOOD_FORMS, trianglesOfLimb, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
 import { coarseLoft } from '../src/engine/mesh/coarse-loft.ts';
-import { distanceBetween } from '../src/engine/math/vec3.ts';
+import { handedDown, PLACELESS } from '../src/engine/mappings/places/index.ts';
+import { add, distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { limbLoft } from '../src/engine/world/limb-loft.ts';
 import { ringPoint } from '../src/engine/world/loft.ts';
 
@@ -57,4 +58,45 @@ test('a limb that became a loft still has the skin of the limb, and a plainer on
   assert.ok(plain.rings.length * plain.sides < loft.rings.length * loft.sides);
   for (const ring of plain.rings) assert.ok(ring.relief === undefined || ring.relief.length === plain.sides);
   assert.deepEqual(plain.rings.at(-1)!.at, loft.rings.at(-1)!.at);
+});
+
+test('the flesh of a limb ends where its skin is seen', () => {
+  for (const form of FORMS) {
+    const [holds, skin] = [fleshOf(LINE, WOOD_FORMS[form]), skinOn(LINE, WOOD_FORMS[form])];
+    for (const share of [0.2, 0.45, 0.7]) for (const angle of [0.3, 1.9, 3.3, 5.1]) {
+      const { at } = skin(share, angle);
+      const out = scale(add(at, scale(LINE.ringAt(share).at, -1)), 1 / distanceBetween(at, LINE.ringAt(share).at));
+      assert.ok(holds(add(at, scale(out, -0.03))) && !holds(add(at, scale(out, 0.03))), `${form} at ${share}, ${angle}`);
+    }
+  }
+});
+
+test('a form is as written where nobody has spoken, and stands higher on an old tree than on a young one', () => {
+  for (const form of FORMS) {
+    assert.deepEqual(formIn(WOOD_FORMS[form], PLACELESS).map(({ stands }) => stands), WOOD_FORMS[form].map(({ stands }) => stands));
+    const [young, old] = [-0.8, 0.8].map((aged) => formIn(WOOD_FORMS[form], handedDown(PLACELESS, { aged })));
+    young!.forEach(({ name, stands }, layer) => assert.ok(stands <= old![layer]!.stands, `${form} ${name}`));
+  }
+});
+
+test('a limb that still runs inside its parent does not push through its skin', () => {
+  const within = limbLine({ points: LINE.rings.map(({ at }) => at), girths: LINE.rings.map(({ girth }) => girth * 0.6) }, 0.2);
+  const spreads = grownFrom([{ line: LINE, form: WOOD_FORMS.trunk }])!;
+  for (const ring of within.rings) assert.equal(spreads(ring, { first: pixelFrom(2), last: pixelFrom(8) }), undefined);
+});
+
+test('a square of skin is split along the way the folds wind, so no ridge is cut into teeth', () => {
+  const { rings, around, offsets } = layLimb(LINE, { form: WOOD_FORMS.trunk, seen: { first: pixelFrom(2), last: pixelFrom(10) }, bends: [0, 1], most: { around: 24, along: 40 } });
+  const skin = surfaceOn(LINE, WOOD_FORMS.trunk);
+  const cornerAt = (index: number): Vec3 => add(rings[Math.floor(index / around)]!.at, [offsets[index * 3]!, offsets[index * 3 + 1]!, offsets[index * 3 + 2]!]);
+  const strays = (row: number, one: number, other: number): number => {
+    const middle = scale(add(cornerAt(row * around + one), cornerAt((row + 1) * around + other)), 0.5);
+    return distanceBetween(middle, skin((rings[row]!.share + rings[row + 1]!.share) / 2, ((one + other) / 2 / around) * Math.PI * 2));
+  };
+  const squares = Array.from({ length: (rings.length - 1) * around }, (_, index) => [Math.floor(index / around), index % around] as const).filter(([, side]) => side < around - 1);
+  const drawn = trianglesOfLimb({ rings, around });
+  const edges = new Set(Array.from({ length: drawn.length / 3 }, (_, face) => drawn.slice(face * 3, face * 3 + 3)).flatMap(([a, b, c]) => [[a, b], [b, c], [c, a]].map(([from, to]) => `${Math.min(from!, to!)}-${Math.max(from!, to!)}`)));
+  const split = squares.map(([row, side]) => edges.has(`${row * around + side + 1}-${(row + 1) * around + side}`));
+  const sumOf = (isDrawn: boolean): number => squares.reduce((sum, [row, side], index) => sum + (split[index] === isDrawn ? strays(row, side + 1, side) : strays(row, side, side + 1)), 0);
+  assert.ok(sumOf(true) < sumOf(false), `${sumOf(true)} ${sumOf(false)}`);
 });

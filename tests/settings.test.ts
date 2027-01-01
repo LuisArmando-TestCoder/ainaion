@@ -15,6 +15,7 @@ const sources = sourceFiles('src').map((file) => readFileSync(file, 'utf8'));
 const namesIn = (pattern: RegExp): Set<string> => new Set(sources.flatMap((source) => [...source.matchAll(pattern)].map((match) => match[1]!)));
 const exportedTables = namesIn(EXPORTED_TABLE);
 const exported = namesIn(EXPORTED);
+const STILL_SHARED = ['CALM', 'CROWN_ROOM', 'MATTER', 'SHAPE', 'STILL', 'TRAIL'];
 const registered = new Set(Object.values(SETTINGS).flatMap((group) => Object.keys(group)));
 
 test('every exported settings table is listed in the central registry', () => {
@@ -30,4 +31,10 @@ test('the registry lists nothing that no longer exists', () => {
 test('no setting is listed under two groups', () => {
   const names = Object.values(SETTINGS).flatMap((group) => Object.keys(group));
   assert.equal(names.length, new Set(names).size);
+});
+
+test('no two tables share a name, or one of them hides from the registry', () => {
+  const named = sources.flatMap((source) => [...source.matchAll(EXPORTED_TABLE)].map((match) => match[1]!));
+  const shared = [...new Set(named.filter((name, index) => named.indexOf(name) !== index))].sort();
+  assert.deepEqual(shared, STILL_SHARED, 'give the new table a name of its own, and strike a name from STILL_SHARED once it is free');
 });

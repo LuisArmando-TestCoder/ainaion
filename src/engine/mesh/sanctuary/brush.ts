@@ -1,7 +1,7 @@
 /** @central The brush that builds a sanctuary's triangles. Everything is either a solid face or a dab, a small flat stroke of paint that the shader gives bristles and lets move. A vertex holds its place, the middle of the stroke it belongs to, its normal, how far it sways, its paint, a number of its own, where it sits on its stroke, its matter, and the moment of growth it is born. A corner of a limb has no stroke and never sways, so it keeps its place in the frame of the limb there instead: the turn round its heart, and the metres along. Those metres are held in two parts, coarse where a stroke keeps its sway and fine where it keeps its mark, because one byte of them is as long as a hand and would tear the bark into blocks. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
-import { layLimb, pixelFrom, type RingedLine, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { type GrownFrom, layLimb, pixelFrom, type RingedLine, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import type { Loft } from '../../world/loft.ts';
 import { degrees, neededPoints } from '../curve.ts';
 import { loftSurface, stitchedRings } from '../solid-mesh.ts';
@@ -52,6 +52,7 @@ export interface Limb {
   readonly line: RingedLine;
   readonly form: WoodForm;
   readonly bornAt: (share: number) => number;
+  readonly grownFrom?: GrownFrom | undefined;
   readonly closest: number;
   readonly most?: { readonly around: number; readonly along: number };
 }
@@ -139,10 +140,10 @@ export function createBrush(): Brush {
       points.forEach((point, index) => vertex(point, point, normals[index]!, 0, coat, 0.5, 0.5));
       for (const index of stitchedRings(loft, first)) indices.push(index);
     },
-    limb: ({ line, form, bornAt, closest, most = LIMB_LAID.most }, coat) => {
+    limb: ({ line, form, bornAt, closest, most = LIMB_LAID.most, grownFrom }, coat) => {
       const first = count;
       const bends = neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, LIMB_LAID.turn).map((ring) => ring / (line.rings.length - 1));
-      const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen: { first: pixelFrom(closest), last: pixelFrom(LIMB_LAID.until) }, bends, most });
+      const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen: { first: pixelFrom(closest), last: pixelFrom(LIMB_LAID.until) }, bends, most, grownFrom });
       rings.forEach(({ at, along, share }, row) => {
         const { coarse, fine } = alongLimb(along);
         for (let side = 0; side < around; side++) {

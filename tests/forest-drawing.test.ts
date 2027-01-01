@@ -6,11 +6,11 @@ import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/mat
 import { add, cross, distanceBetween, dot, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { TREE_MATTERS, TREE_VERTEX } from '../src/engine/mesh/forest/tree-brush.ts';
 import { growTree, treeMesh } from '../src/engine/mesh/forest/tree-model.ts';
-import { createTreeLists, easedReach, type TreeRun } from '../src/engine/gpu/forest-lists.ts';
+import { createTreeLists, easedReach, metresToStem, shownIn, type TreeRun } from '../src/engine/gpu/forest-lists.ts';
 import { FOREST_LOOK, forestDrawWgsl, INSTANCE_FLOATS } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE_WGSL } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
-import { buildPlanet, clearOfGrounds, createForest, FIRST_HOME, KINDS, type Plot } from '../src/engine/world/index.ts';
+import { BAND_NAMES, buildPlanet, clearOfGrounds, createForest, FIRST_HOME, KINDS, type PlantedTree, type Plot } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(7);
 const forest = createForest(planet, clearOfGrounds(planet));
@@ -29,7 +29,8 @@ test('every tree close by is listed once for each band it stands in, and runs ne
     assert.equal(first, next);
     return first + count;
   }, 0);
-  const close = trees.filter((tree) => distanceBetween(tree.foot, eye) < 10).length;
+  const bandsOf = (tree: PlantedTree): number => BAND_NAMES.filter((band) => shownIn(metresToStem(tree, eye), band).share > 0).length;
+  const close = trees.filter((tree) => distanceBetween(tree.foot, eye) < 10).reduce((sum, tree) => sum + bandsOf(tree), 0);
   const listed = Array.from({ length: lists.count() }, (_, index) => lists.data().slice(index * INSTANCE_FLOATS, index * INSTANCE_FLOATS + 3)).filter((foot) => distanceBetween([...foot] as unknown as Vec3, eye) < 10).length;
   assert.equal(listed, close);
 });

@@ -1,4 +1,5 @@
-/** @central What makes one tree unlike another. A recipe is a table of ranges, and every tree model rolls its own numbers from them, so a new kind of tree is a new row and never new code. TREE_RECIPES says how each kind stands: the crowned ones as stems that part and fill a crown, the leaning ones as trunks that lie over from one foot. GREENERY says what grows on it. All lengths are metres for a tree of size one. */
+/** @central What makes one tree unlike another. A recipe is a table of ranges, and every tree model rolls its own numbers from them, so a new kind of tree is a new row and never new code. TREE_RECIPES says how each kind stands: the crowned ones as stems that part and fill a crown, the leaning ones as trunks that lie over from one foot. GREENERY says what grows on it. RECIPE_HEARS and GREENERY_HEARS say how the place and the years of a tree bend those ranges: a tree among others goes up slender, one in the open spreads and is swept by the wind, and an old one is stout, gnarled and half dead. All lengths are metres for a tree of size one. */
+import { heardFrom, type Hears, PLACELESS, type Place } from '../../mappings/places/index.ts';
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 
@@ -142,14 +143,33 @@ export const TREE_RECIPES = {
   },
 } as const satisfies Record<TreeKind, CrownRecipe | LeaningRecipe>;
 
+export const RECIPE_HEARS: Readonly<Partial<Record<keyof CrownRecipe | keyof LeaningRecipe, Hears>>> = {
+  stemRise: { shaded: 0.22, cold: -0.15, aged: -0.1 },
+  stemSpreads: { shaded: -0.35, aged: 0.25 },
+  stemWide: { aged: 0.25, shaded: -0.15, rich: 0.1 },
+  sleeveWide: { aged: 0.15, shaded: -0.1 },
+  clumps: { rich: 0.15, aged: -0.12 },
+  crownWide: { shaded: -0.22, aged: 0.1, rich: 0.1 },
+  crownTop: { shaded: 0.06, cold: -0.12, rich: 0.04 },
+  unevenness: { aged: 0.4, shaded: -0.2 },
+  windswept: { shaded: -0.9, cold: 0.3 },
+  deadBoughs: { aged: 0.9, shaded: 0.3, rich: -0.3 },
+  gnarls: { aged: 0.5, cold: 0.3, shaded: -0.25, rich: -0.1 },
+  wide: { aged: 0.15, rich: 0.05 },
+  long: { shaded: 0.05, aged: 0.1 },
+  leans: { steep: 0.2, aged: 0.12 },
+  bends: { aged: 0.35, shaded: -0.2 },
+};
+
 export const TREE_ROOTS = {
   count: [5, 9.99],
   spread: [2.2, 4.6],
-  risesBy: 1.6,
+  risesBy: { sleeve: 1.6, leaning: 0.5 },
   buried: 0.3,
   wide: 0.48,
   winds: 0.35,
-  nodes: 9,
+  nodes: 12,
+  leaves: { from: 0.12, to: 0.5, by: 0.22, thin: 0.55 },
 } as const;
 
 export interface GreeneryRecipe {
@@ -174,6 +194,18 @@ export const GREENERY = {
   leaner: { sprigs: [420, 720], leafLong: [0.22, 0.3], leafSlim: [0.4, 0.55], droops: [0.1, 0.6], streamers: [0, 0], strands: [60, 95], tufts: [1500, 2300], ferns: [8, 15], rosettes: [3, 8], creepers: [300, 560], mossy: [0.62, 0.85] },
 } as const satisfies Record<TreeKind, GreeneryRecipe>;
 
+export const GREENERY_HEARS: Readonly<Partial<Record<keyof GreeneryRecipe, Hears>>> = {
+  sprigs: { rich: 0.1, aged: -0.12 },
+  leafLong: { shaded: 0.12, damp: 0.05, cold: -0.1 },
+  strands: { aged: 0.6, damp: 0.3 },
+  tufts: { damp: 0.4, shaded: 0.3, aged: 0.4 },
+  ferns: { damp: 0.5, shaded: 0.3, aged: 0.5 },
+  rosettes: { damp: 0.3, aged: 0.5 },
+  creepers: { aged: 0.5, damp: 0.2, shaded: 0.2 },
+  mossy: { damp: 0.3, shaded: 0.2, aged: 0.2 },
+};
+
 const isRange = (value: unknown): value is Range => Array.isArray(value);
 export const inRange = ([low, high]: Range, dice: Dice): number => low + (high - low) * dice();
-export const rolled = <Shape extends object>(shape: Shape, dice: Dice): Rolled<Shape> => Object.fromEntries(Object.entries(shape).map(([name, value]) => [name, isRange(value) ? inRange(value, dice) : value])) as Rolled<Shape>;
+export const rolled = <Shape extends object>(shape: Shape, dice: Dice, hears: Readonly<Partial<Record<string, Hears>>> = {}, place: Place = PLACELESS): Rolled<Shape> =>
+  Object.fromEntries(Object.entries(shape).map(([name, value]) => [name, isRange(value) ? inRange(value, dice) * heardFrom(hears[name], place) : value])) as Rolled<Shape>;

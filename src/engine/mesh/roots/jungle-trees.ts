@@ -18,7 +18,7 @@ export function growGiant(plan: TreePlan, detail: TreeDetail, { crown = detail, 
   const body = createBody();
   growFoot(body, plan, detail, groundAt);
   coverLimbs(body, limbs, detail);
-  if (isSeenClose(detail)) body.mould(plan.recipe.skin, seenAs(detail));
+  if (isSeenClose(detail)) body.mould(plan.recipe.skin, seenAs(detail), plan.place);
   growCrown(body, plan, limbs, crown, detail);
   dressTree(body, plan, trunk, limbs, detail);
   return body.packed();

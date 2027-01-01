@@ -1,5 +1,6 @@
-/** @central What grows and burns on open snow. Three trees and four bushes are built from overlapping blade leaves in dark grey-purples, violets and blues, every leaf a neighbour of the next in hue, the way an Impressionist builds one colour from many; the GPU lays sparkling snow on whatever faces up. Between them, far apart, stand fires, each with a street lamp beside it. SNOW_WILD_KINDS lists them; the shares say how much of the open snow each takes. */
+/** @central What grows and burns on open snow. Three kinds of tree, each in the two lives the cold leaves it, and four bushes are built from overlapping blade leaves in dark grey-purples, violets and blues, every leaf a neighbour of the next in hue, the way an Impressionist builds one colour from many; the GPU lays sparkling snow on whatever faces up. Between them, far apart, stand fires, each with a street lamp beside it. SNOW_WILD_KINDS lists them; the shares say how much of the open snow each takes. */
 import type { Vec3 } from '../math/index.ts';
+import type { Place } from '../mappings/places/index.ts';
 import { CAMP_FIRE_PARTS, FIRE_BASKET_PARTS } from './fire.ts';
 import { gardenPart, ownPaint, type GardenPart, type PartPaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
@@ -8,6 +9,7 @@ import type { BarkHabitName } from '../mappings/textures/index.ts';
 import { along, lathe, type Loft } from './loft.ts';
 import { LIMB_LOFT, limbLoft, type LoftedLimb } from './limb-loft.ts';
 import type { BiomeRules, ElementRule } from './placement-rules.ts';
+import { TREE_LIVES } from './tree-lives.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
 
@@ -57,15 +59,18 @@ export const LEAF_PAINTS = {
   berry: [0.95, 0.52, 0.12],
 } as const;
 
-const TRUNK = { pine: 0.26, crown: 0.3, cypress: 0.2, bush: 0.12 } as const;
+const TRUNK = { pine: 0.26, crown: 0.3, old: 0.34, cypress: 0.2, bush: 0.12 } as const;
 const standing = (stem: number, tall: number): ElementRule => ({ room: { stem, spread: stem, from: 0, to: tall }, suits: [({ wet }) => wet === 0] });
 
 export const SNOW_THICKET: BiomeRules = {
   borders: [],
   elements: {
     'violet pine': standing(TRUNK.pine, 5.6),
+    'bent pine': standing(TRUNK.pine, 4.4),
     'plum crown': standing(TRUNK.crown, 4.7),
+    'old plum': standing(TRUNK.old, 3.8),
     'night cypress': standing(TRUNK.cypress, 3),
+    'bent cypress': standing(TRUNK.cypress, 2.6),
     'mauve dome': standing(TRUNK.bush, 0.7),
     'spear bush': standing(TRUNK.bush, 0.8),
     'cane bush': standing(TRUNK.bush, 0.5),
@@ -109,31 +114,93 @@ const woodOf = (bark: BarkHabitName) => (limb: LoftedLimb): GardenPart => garden
 const scaly = woodOf('scaly');
 const ringed = woodOf('ringed');
 
-const violetPine = [
-  scaly({ form: 'standing', own: 0.37, sunk: 0.4, points: [[0, -0.1, 0], [0.03, 0.5, 0.01], [-0.04, 1.4, 0.05], [0.03, 2.5, -0.02], [-0.01, 3.9, 0.02], [0, 5.4, 0]], girths: [0.21, 0.19, 0.165, 0.13, 0.08, 0.02] }),
-  ...leaves(84, ['plumGrey', 'plumGrey', 'violet', 'slate', 'indigo'], (index, share) => {
+const lifeOf = (life: 'young' | 'old' | 'windblown'): Place => TREE_LIVES.find(({ name }) => name === life)!.place;
+
+interface PineGrown {
+  readonly place: Place;
+  readonly own: number;
+  readonly points: readonly Vec3[];
+  readonly stout: number;
+  readonly needles: { readonly count: number; readonly from: number; readonly long: number; readonly droop: number; readonly swept: number };
+}
+
+const PINE_GIRTHS = [0.21, 0.19, 0.165, 0.13, 0.08, 0.02] as const;
+
+function spotUp(points: readonly Vec3[], height: number): Vec3 {
+  const next = Math.max(1, points.findIndex(([, y]) => y >= height));
+  const [low, high] = [points[next - 1]!, points[next]!];
+  const share = Math.min(1, Math.max(0, (height - low[1]) / (high[1] - low[1])));
+  return [low[0] + (high[0] - low[0]) * share, height, low[2] + (high[2] - low[2]) * share];
+}
+
+const pineOf = ({ place, own, points, stout, needles: { count, from, long, droop, swept } }: PineGrown): readonly GardenPart[] => [
+  scaly({ form: 'standing', own, sunk: 0.4, place, points, girths: PINE_GIRTHS.map((girth) => girth * stout) }),
+  ...leaves(count, ['plumGrey', 'plumGrey', 'violet', 'slate', 'indigo'], (index, share) => {
     const span = 1 - share;
-    return { root: [0, 1 + 4.5 * share, 0], turn: index * GOLDEN_TURN, rise: 0.12 + 0.5 * share, droop: 0.42 - 0.2 * share, length: 0.35 + 1.75 * span ** 0.85 * (0.85 + 0.3 * scatterOf(index, 5)), wide: 0.08 + 0.2 * span };
+    const turn = index * GOLDEN_TURN;
+    const lee = 1 + swept * Math.cos(turn);
+    return { root: spotUp(points, from + (points.at(-1)![1] + 0.1 - from) * share), turn, rise: 0.12 + 0.5 * share, droop: droop - 0.2 * share, length: lee * (0.35 + long * span ** 0.85 * (0.85 + 0.3 * scatterOf(index, 5))), wide: 0.08 + 0.2 * span };
   }),
 ];
 
-const plumCrown = [
-  ringed({ form: 'standing', own: 0.71, sunk: 0.4, points: [[0, -0.1, 0], [0.05, 0.4, -0.02], [0.02, 1, 0.05], [0.09, 1.7, 0.03], [0.15, 2.6, 0.05]], girths: [0.23, 0.205, 0.18, 0.155, 0.11] }),
-  ringed({ form: 'bough', own: 0.13, points: [[0.09, 1.7, 0.03], [0.32, 2.3, 0.18], [0.62, 2.9, 0.3], [1.09, 3.7, 0.43]], girths: [0.12, 0.1, 0.08, 0.025] }),
-  ringed({ form: 'bough', own: 0.57, points: [[0.09, 1.7, 0.03], [-0.1, 2.3, -0.22], [-0.38, 2.9, -0.44], [-0.75, 3.7, -0.69]], girths: [0.12, 0.1, 0.08, 0.025] }),
-  ...leaves(92, ['plumGrey', 'violet', 'indigo', 'mauve', 'slate', 'plumGrey'], (index, share) => {
+const violetPine = pineOf({ place: lifeOf('young'), own: 0.37, stout: 1, points: [[0, -0.1, 0], [0.03, 0.5, 0.01], [-0.04, 1.4, 0.05], [0.03, 2.5, -0.02], [-0.01, 3.9, 0.02], [0, 5.4, 0]], needles: { count: 84, from: 1, long: 1.75, droop: 0.42, swept: 0 } });
+
+const bentPine = pineOf({ place: lifeOf('windblown'), own: 0.83, stout: 1.2, points: [[0, -0.1, 0], [-0.07, 0.45, 0.03], [-0.02, 1.1, 0.1], [0.2, 1.9, 0.06], [0.52, 2.9, -0.04], [0.95, 4.1, 0.02]], needles: { count: 72, from: 0.9, long: 1.5, droop: 0.5, swept: 0.38 } });
+
+interface PlumGrown {
+  readonly place: Place;
+  readonly stem: Omit<LoftedLimb, 'form' | 'sunk' | 'place'>;
+  readonly boughs: readonly Omit<LoftedLimb, 'form' | 'place'>[];
+  readonly crown: { readonly at: Vec3; readonly wide: number; readonly tall: number; readonly count: number };
+}
+
+const plumOf = ({ place, stem, boughs, crown: { at, wide, tall, count } }: PlumGrown): readonly GardenPart[] => [
+  ringed({ ...stem, form: 'standing', sunk: 0.4, place }),
+  ...boughs.map((bough) => ringed({ ...bough, form: 'bough', place })),
+  ...leaves(count, ['plumGrey', 'violet', 'indigo', 'mauve', 'slate', 'plumGrey'], (index, share) => {
     const height = 1 - 1.25 * share;
     const ring = Math.sqrt(Math.max(0, 1 - height * height));
     const turn = index * GOLDEN_TURN;
-    return { root: [0.12 + Math.cos(turn) * ring * 1.1, 3.4 + height * 0.8, 0.04 + Math.sin(turn) * ring * 1.1], turn: turn + (scatterOf(index, 7) - 0.5), rise: height * 0.9, droop: 0.25, length: 0.75 + 0.5 * scatterOf(index, 9), wide: 0.2 + 0.08 * scatterOf(index, 11) };
+    return { root: [at[0] + Math.cos(turn) * ring * wide, at[1] + height * tall, at[2] + Math.sin(turn) * ring * wide], turn: turn + (scatterOf(index, 7) - 0.5), rise: height * 0.9, droop: 0.25, length: 0.75 + 0.5 * scatterOf(index, 9), wide: 0.2 + 0.08 * scatterOf(index, 11) };
   }),
 ];
 
-const nightCypress = leaves(70, ['indigo', 'cobalt', 'violet', 'plumGrey', 'indigo'], (index, share) => {
-  const turn = index * GOLDEN_TURN;
-  const body = 0.42 * Math.sin(Math.PI * (0.16 + 0.8 * share)) ** 0.8;
-  return { root: [Math.cos(turn) * body * 0.6, 0.05 + 2.5 * share, Math.sin(turn) * body * 0.6], turn, rise: 1.02, droop: 0, length: 0.55, wide: 0.12 };
+const plumCrown = plumOf({
+  place: lifeOf('young'),
+  stem: { own: 0.71, points: [[0, -0.1, 0], [0.05, 0.4, -0.02], [0.02, 1, 0.05], [0.09, 1.7, 0.03], [0.15, 2.6, 0.05]], girths: [0.23, 0.205, 0.18, 0.155, 0.11] },
+  boughs: [
+    { own: 0.13, points: [[0.09, 1.7, 0.03], [0.32, 2.3, 0.18], [0.62, 2.9, 0.3], [1.09, 3.7, 0.43]], girths: [0.12, 0.1, 0.08, 0.025] },
+    { own: 0.57, points: [[0.09, 1.7, 0.03], [-0.1, 2.3, -0.22], [-0.38, 2.9, -0.44], [-0.75, 3.7, -0.69]], girths: [0.12, 0.1, 0.08, 0.025] },
+  ],
+  crown: { at: [0.12, 3.4, 0.04], wide: 1.1, tall: 0.8, count: 92 },
 });
+
+const oldPlum = plumOf({
+  place: lifeOf('old'),
+  stem: { own: 0.29, points: [[0, -0.1, 0], [-0.08, 0.35, 0.05], [-0.16, 0.8, 0.02], [-0.06, 1.3, -0.08], [0.1, 1.9, -0.06]], girths: [0.29, 0.26, 0.235, 0.2, 0.13] },
+  boughs: [
+    { own: 0.91, points: [[-0.1, 1.15, -0.06], [-0.5, 1.6, 0.1], [-0.85, 2.3, 0.05], [-1.2, 2.8, 0.2]], girths: [0.15, 0.125, 0.09, 0.03] },
+    { own: 0.44, points: [[0.1, 1.85, -0.06], [0.45, 2.2, -0.3], [0.7, 2.75, -0.42], [1.15, 3.1, -0.5]], girths: [0.125, 0.1, 0.075, 0.025] },
+  ],
+  crown: { at: [0, 2.75, -0.05], wide: 1.3, tall: 0.62, count: 88 },
+});
+
+interface CypressGrown {
+  readonly count: number;
+  readonly tall: number;
+  readonly stout: number;
+  readonly leans: number;
+}
+
+const cypressOf = ({ count, tall, stout, leans }: CypressGrown): readonly GardenPart[] => leaves(count, ['indigo', 'cobalt', 'violet', 'plumGrey', 'indigo'], (index, share) => {
+  const turn = index * GOLDEN_TURN;
+  const body = stout * Math.sin(Math.PI * (0.16 + 0.8 * share)) ** 0.8;
+  return { root: [Math.cos(turn) * body * 0.6 + leans * share * share, 0.05 + tall * share, Math.sin(turn) * body * 0.6], turn, rise: 1.02, droop: 0, length: 0.55, wide: 0.12 };
+});
+
+const nightCypress = cypressOf({ count: 70, tall: 2.5, stout: 0.42, leans: 0 });
+
+const bentCypress = cypressOf({ count: 62, tall: 2, stout: 0.52, leans: 0.35 });
 
 const domeOf = (paints: readonly PaintName[], count: number, radius: number, height: number, long: number): readonly GardenPart[] =>
   leaves(count, paints, (index, share) => {
@@ -154,15 +221,18 @@ const berries = Array.from({ length: 12 }, (_, index) => {
   return gardenPart(lathe([[0, 0.02], [0.02, 0.035], [0.045, 0.034], [0.062, 0.018]], 6, [Math.cos(turn) * ring * 0.62, up * 0.58, Math.sin(turn) * ring * 0.62]), painted('berry', 'accent'));
 });
 
-export const SNOW_TREES = ['violet pine', 'plum crown', 'night cypress'] as const;
+export const SNOW_TREES = ['violet pine', 'bent pine', 'plum crown', 'old plum', 'night cypress', 'bent cypress'] as const;
 export const SNOW_BUSHES = ['mauve dome', 'spear bush', 'cane bush', 'berry bush'] as const;
 export const SNOW_WILD_KINDS = [...SNOW_TREES, ...SNOW_BUSHES, 'camp fire', 'fire basket', 'lamp post', 'lantern'] as const;
 export type SnowWildKind = (typeof SNOW_WILD_KINDS)[number];
 
 export const SNOW_WILD_SOLIDS: SolidSet<SnowWildKind> = {
   'violet pine': { parts: violetPine, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
+  'bent pine': { parts: bentPine, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
   'plum crown': { parts: plumCrown, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
+  'old plum': { parts: oldPlum, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
   'night cypress': { parts: nightCypress, motion: 'sway', reachMetres: 110 },
+  'bent cypress': { parts: bentCypress, motion: 'sway', reachMetres: 110 },
   'mauve dome': { parts: domeOf(['mauve', 'violet', 'plumGrey', 'violet'], 44, 0.6, 0.62, 0.42), motion: 'sway', reachMetres: 62 },
   'spear bush': { parts: spearBush, motion: 'sway', reachMetres: 62 },
   'cane bush': { parts: caneBush, motion: 'sway', reachMetres: 62 },

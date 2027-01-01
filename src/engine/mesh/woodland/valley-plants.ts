@@ -1,6 +1,6 @@
 /** @central The bodies of the valley's trees and shrubs, light enough to be drawn by the thousand: pines in whorls, autumn crowns that are either round or laid in flat tiers, and shrubs. Each body has a close and a far weight of leaves. */
 import { add, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { limbLine, type RingedLine } from '../../mappings/geometry/index.ts';
+import { grownFrom, limbLine, type RingedLine } from '../../mappings/geometry/index.ts';
 import { roundedLine } from '../curve.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
@@ -26,7 +26,7 @@ function boughTo(parts: Parts, trunk: RingedLine, heart: Vec3, own: number): voi
   const { at: from, girth } = trunk.ringAt(Math.min(high, Math.max(low, ((heart[1] - foot) * BOUGH.under) / trunk.metres)));
   const way = sub(heart, from);
   const middle = add(add(from, scale(way, 0.5)), [0, -BOUGH.sags * length(way), 0]);
-  parts.limb(stemThrough([from, middle, heart], [girth * BOUGH.girth, girth * BOUGH.girth * 0.6, BOUGH.tip], own), 'bough', BARK, { closest: 6, isOnlyNear: true });
+  parts.limb(stemThrough([from, middle, heart], [girth * BOUGH.girth, girth * BOUGH.girth * 0.6, BOUGH.tip], own), 'bough', BARK, { closest: 6, isOnlyNear: true, grownFrom: grownFrom([{ line: trunk, form: parts.formOf('standing') }]) });
 }
 
 function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): readonly Vec3[] {

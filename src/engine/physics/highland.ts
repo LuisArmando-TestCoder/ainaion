@@ -17,7 +17,7 @@ import type { OpenWater, WaterCourse } from '../world/rivers/index.ts';
 import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
 import type { FloatingWater } from './floating.ts';
 import type { Caverns, Underground } from './caverns.ts';
-import { solidIn } from './surface.ts';
+import { solidIn, woodWhile } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
@@ -72,6 +72,7 @@ function riftTopAt(x: number, z: number): number {
   }
   return -Infinity;
 }
+
 
 export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER]): Highland {
   const { radius } = ROOT_SPACE;
@@ -213,7 +214,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     isInside: () => isInside,
     withRoots: (land, standing, isThere = space.holds) => {
       const isHere = (): boolean => (standing ? isThere(standing()) : isInside);
-      const isSolidOutside = solidIn({ under: (direction) => ({ radius: landUnder(direction, land.under(direction).radius) }) });
+      const isSolidOutside = solidIn({ ...land, under: (direction) => ({ radius: landUnder(direction, land.under(direction).radius) }) });
       return {
         ...land,
         get sea() {
@@ -229,6 +230,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         airAt: (position) => (isHere() ? airDensityAt(VOLUNA_MASS, radius, length(position)) : (land.airAt?.(position) ?? AIR.atTheSea)),
         isOpenAir: (position) => (isHere() ? isOnPlain(length(position) - radius) : land.isOpenAir?.(position) !== false),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
+        ...(land.wood && { wood: woodWhile(land.wood, () => !isHere()) }),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         mixAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? PURE.rock : PURE.grass;

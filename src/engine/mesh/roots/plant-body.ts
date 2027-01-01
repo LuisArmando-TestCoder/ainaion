@@ -1,5 +1,6 @@
 /** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it; and where other matter holds its glow, bark holds how far its relief sinks before the next body takes over. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import type { Place } from '../../mappings/places/index.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
 import { degrees, neededPoints, sharpestTurn } from '../curve.ts';
 import { packedSink, type SeenBetween } from '../../mappings/geometry/index.ts';
@@ -165,7 +166,7 @@ export function createBody() {
     rim.forEach((at) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1));
     rim.forEach((_, index) => triangles.push(heart, heart + 1 + index, heart + 1 + ((index + 1) % rim.length)));
   };
-  const mould = (skin: WoodSkin, seen: SeenBetween): void => growTogether(wood, skin, seen);
+  const mould = (skin: WoodSkin, seen: SeenBetween, place?: Place): void => growTogether(wood, skin, seen, place);
   const packed = (): PlantBody => {
     const vertices = new ArrayBuffer(rows.length * JUNGLE_VERTEX_FLOATS * 4);
     const [metres, small, bytes] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];

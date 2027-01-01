@@ -20,9 +20,15 @@ import type { OarCommands } from './boating.ts';
 import type { GroundMix } from '../world/ground-kind.ts';
 import type { Shelter } from '../world/shelter.ts';
 
+export interface StandingWood {
+  readonly isPost: (direction: Vec3) => boolean;
+  readonly holds: (point: Vec3) => boolean;
+}
+
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
+  readonly wood?: StandingWood;
   readonly sea?: number;
   readonly flowAt?: (position: Vec3) => FloatingWater | undefined;
   readonly radius?: number;

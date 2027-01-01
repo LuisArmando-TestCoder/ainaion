@@ -1,6 +1,6 @@
 /** @central The painted tree at the heart of a sanctuary: a trunk on buttress roots, limbs that colonise the space of its crown, low and wide like a jungle umbrella tree, and flat clouds of leaves laid as strokes of pink, coral and cream over plum shade. Strands of climbers hang from the clouds, and petals that fell have caught in the bark of the trunk. Every stroke, bark included, can leave the tree on its own, which is how it turns to paint, and is born at its own moment, which is how it grows back. The seed of the plan fixes the mature form. */
 import type { Vec3 } from '../../math/vec3.ts';
-import { limbLine, surfaceOn, turnToward, WOOD_FORMS } from '../../mappings/geometry/index.ts';
+import { grownFrom, limbLine, type ParentLimb, surfaceOn, turnToward, WOOD_FORMS } from '../../mappings/geometry/index.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, SANCTUARY, type Dice } from '../../world/sanctuary-plan.ts';
@@ -79,18 +79,20 @@ function trunkChores(brush: Brush, base: number, clouds: readonly Cloud[], dice:
   const tenths = Array.from({ length: 11 }, (_, index) => index / 10);
   const trunk = limbLine({ points: tenths.map(heart), girths: tenths.map((share) => trunkGirth(share) * 0.88) }, dice());
   const layTrunk = (): void => brush.limb({ line: trunk, form: 'trunk', bornAt: (share) => bornIn(BORN.trunk, share), closest: TREE.seenFrom, most: TREE.trunkLaid }, barkCoat());
+  const older: ParentLimb[] = [{ line: trunk, form: WOOD_FORMS.trunk }];
   const layRoot = (root: number): void => {
     const angle = ((root + spread(dice, 0.25)) / TREE.roots) * FULL_TURN;
     const reach = 2 + dice() * 1.3;
     const shares = Array.from({ length: 8 }, (_, index) => index / 7);
     const line = limbLine(roundedLine({ points: shares.map((share) => at(0.35 + reach * share, angle + Math.sin(share * 3 + root) * 0.18, base + 1.7 * (1 - share) ** 2.2 - 0.05)), girths: shares.map((share) => 0.4 * (1 - share) + 0.07) }, 3), dice());
-    brush.limb({ line, form: 'root', bornAt: (share) => bornIn(BORN.trunk, share), closest: TREE.seenFrom }, barkCoat());
+    brush.limb({ line, form: 'root', grownFrom: grownFrom(older.slice(0, 1)), bornAt: (share) => bornIn(BORN.trunk, share), closest: TREE.seenFrom }, barkCoat());
   };
   const crotch = [0.7, 0.8, 0.9, 1].map(heart);
   let limbs: ReturnType<typeof colonised> = [];
   const layBough = (limb: (typeof limbs)[number]): void => {
     const line = limbLine({ points: softenedLine(limb.map(({ at: middle }) => middle), 2), girths: limb.map(({ wide }) => wide) }, dice());
-    brush.limb({ line, form: 'bough', bornAt: (share) => bornIn(BORN.limbs, limb[Math.round(share * (limb.length - 1))]!.born), closest: TREE.boughsSeenFrom }, barkCoat());
+    brush.limb({ line, form: 'bough', grownFrom: grownFrom(older), bornAt: (share) => bornIn(BORN.limbs, limb[Math.round(share * (limb.length - 1))]!.born), closest: TREE.boughsSeenFrom }, barkCoat());
+    older.push({ line, form: WOOD_FORMS.bough });
   };
   const surface = surfaceOn(trunk, WOOD_FORMS.trunk);
   const catchPetal = (): void => {

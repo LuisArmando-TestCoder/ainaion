@@ -1,5 +1,7 @@
 /** @central What the giants of the jungle are, before any bark or leaf: how tall, where the first limbs leave the trunk, and where the buttresses stand, how far they reach and how they bend. The mesh grows its skin over these plans and the feet are stopped by the same ones, so nobody walks through a root that is drawn. Every kind has several forms, so that no two neighbours need be twins. `skin` says how softly its parts grow into one another (what the wood itself is shaped like is a layered geometry, which every giant wears), and `dwellers` what lives on it, near and farther off; both belong to the recipe, so any tree can be as smooth and as overgrown as it should be. `sinks` is how many times its reach a buttress runs on under the foot of the tree before it plunges, for one that stands on a mound; feet are stopped by it wherever its crest stands higher over the ground than a step. Metres are those of a tree of size one. */
+import { heardFrom, PLACELESS, type Place } from '../../mappings/places/index.ts';
 import { diceOf } from '../sanctuary-plan.ts';
+import { TREE_LIVES } from '../tree-lives.ts';
 
 export type GiantKind = 'umbrella' | 'spire' | 'gnarled';
 type Range = readonly [least: number, most: number];
@@ -88,6 +90,7 @@ export interface Burl {
 
 export interface TreePlan {
   readonly recipe: TreeRecipe;
+  readonly place: Place;
   readonly seed: number;
   readonly leanTurn: number;
   readonly buttresses: readonly Buttress[];
@@ -99,9 +102,13 @@ const PHASES = 9;
 const BURLS = 11;
 const SEEDS: Readonly<Record<GiantKind, number>> = { umbrella: 1009, spire: 2003, gnarled: 3001 };
 
-export const planTree = (kind: GiantKind, form: number): TreePlan => planFrom(JUNGLE_TREES[kind], SEEDS[kind] + form * 101);
+const LIVED: readonly Place[] = ['old', 'sheltered', 'windblown'].map((life) => TREE_LIVES.find(({ name }) => name === life)!.place);
 
-export function planFrom(recipe: TreeRecipe, seed: number): TreePlan {
+export const planTree = (kind: GiantKind, form: number): TreePlan => planFrom(JUNGLE_TREES[kind], SEEDS[kind] + form * 101, LIVED[form % LIVED.length]);
+
+export const GIANT_HEARS = { burls: { aged: 0.7 }, reach: { aged: 0.08, damp: 0.1, shaded: -0.05 }, bends: { aged: 0.4 } } as const;
+
+export function planFrom(recipe: TreeRecipe, seed: number, place: Place = PLACELESS): TreePlan {
   const dice = diceOf(seed, 1);
   const between = ([least, most]: Range): number => least + (most - least) * dice();
   const { count, tall, reach, bends, sinks } = recipe.buttresses;
@@ -109,15 +116,15 @@ export function planFrom(recipe: TreeRecipe, seed: number): TreePlan {
   const buttresses = Array.from({ length: many }, (_, index): Buttress => ({
     turn: ((index + 0.42 * (dice() - 0.5)) / many) * 2 * Math.PI,
     tall: between(tall),
-    reach: between(reach),
-    bends: bends * 2 * (dice() - 0.5),
+    reach: between(reach) * heardFrom(GIANT_HEARS.reach, place),
+    bends: bends * 2 * (dice() - 0.5) * heardFrom(GIANT_HEARS.bends, place),
     thick: recipe.girth * (0.13 + 0.09 * dice()),
     sinks,
   }));
   const leanTurn = dice() * 2 * Math.PI;
   const phases = Array.from({ length: PHASES }, () => dice() * 2 * Math.PI);
-  const burls = Array.from({ length: Math.round(BURLS * recipe.chaos) }, (): Burl => ({ turn: dice() * 2 * Math.PI, y: recipe.forks * (0.12 + 0.85 * dice()), wide: recipe.girth * (0.35 + 0.6 * dice()), swells: 0.12 + 0.3 * dice() }));
-  return { recipe, seed, leanTurn, buttresses, phases, burls };
+  const burls = Array.from({ length: Math.round(BURLS * recipe.chaos * heardFrom(GIANT_HEARS.burls, place)) }, (): Burl => ({ turn: dice() * 2 * Math.PI, y: recipe.forks * (0.12 + 0.85 * dice()), wide: recipe.girth * (0.35 + 0.6 * dice()), swells: 0.12 + 0.3 * dice() }));
+  return { recipe, place, seed, leanTurn, buttresses, phases, burls };
 }
 
 const PROFILE = 2.1;

@@ -6,7 +6,11 @@ import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { placeOn, type Rock, type Rocks } from './rocks.ts';
 import type { RockModel } from './rock-shapes.ts';
 import { FULL_TURN } from './turns.ts';
+import { handedDown, PLACELESS } from '../mappings/places/index.ts';
+import { lifeAt } from './tree-lives.ts';
 import type { EntersWay } from './walkways.ts';
+
+const ON_THE_ROCK = handedDown(PLACELESS, { steep: 0.7, shaded: -0.5, rich: -0.4, damp: -0.2, aged: 0.3 });
 
 export const HANGING = {
   tries: { pillar: 90, bluff: 130 },
@@ -88,7 +92,7 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung, entersWay: En
     const turn = roll(index, 1) * FULL_TURN;
     const tree: PlantedTree = {
       kind: GROWS[Math.floor(roll(index, 2) * GROWS.length)]!,
-      variant: Math.floor(roll(index, 3) * FOREST.variants),
+      variant: lifeAt(ON_THE_ROCK, (life) => roll(index, 7 + life)),
       foot,
       up: normalize(foot),
       ahead: normalize([0, 1, 2].map((axis) => rock.ahead[axis]! * Math.cos(turn) + rock.aside[axis]! * Math.sin(turn)) as unknown as Vec3),

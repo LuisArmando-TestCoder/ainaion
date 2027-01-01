@@ -13,6 +13,10 @@ export const handedDown = (parent: Place, own: Partial<Place>): Place => placeOf
 
 export const easedToward = (from: Place, to: Place, share: number): Place => placeOf((word) => from[word] + (to[word] - from[word]) * share);
 
+export type Hears = Partial<Record<PlaceWord, number>>;
+
+export const heardFrom = (hears: Hears | undefined, place: Place): number => (hears ? Math.max(0, PLACE_SAYS.reduce((sum, word) => sum + (hears[word] ?? 0) * place[word], 1)) : 1);
+
 export const saidByPlace = (hears: readonly string[], place = 'place'): string => hears.map((name) => (isWord(name) ? `${place}.${name}` : name)).join(', ');
 
 const each = (write: (word: PlaceWord) => string, between = ', '): string => PLACE_SAYS.map(write).join(between);

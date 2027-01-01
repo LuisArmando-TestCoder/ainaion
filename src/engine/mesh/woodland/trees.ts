@@ -1,6 +1,7 @@
 /** @central The large bodies of the wood: trunks with flared and ridged feet, limbs that reach exactly as far as crown-room.ts allows, moss and ferns on bark, stones and fallen logs. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { limbLine, type RingedLine, surfaceOn, turnToward, WOOD_FORMS } from '../../mappings/geometry/index.ts';
+import { grownFrom, limbLine, type RingedLine, surfaceOn, turnToward } from '../../mappings/geometry/index.ts';
+import { heardFrom, type Place } from '../../mappings/places/index.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Crown } from '../../world/woodland/index.ts';
@@ -22,6 +23,10 @@ export interface Trunk {
   readonly own: number;
 }
 
+export const TRUNK_HEARS = { girth: { aged: 0.18, shaded: -0.12 }, bends: { aged: 0.6, shaded: -0.8 }, leans: { steep: 0.3 } } as const;
+
+export const livedThrough = (trunk: Trunk, place: Place): Trunk => ({ ...trunk, girth: trunk.girth * heardFrom(TRUNK_HEARS.girth, place), bends: trunk.bends * heardFrom(TRUNK_HEARS.bends, place), lean: trunk.lean * heardFrom(TRUNK_HEARS.leans, place) });
+
 export const spineOf = ({ foot, tall, lean, leanWay, bends }: Trunk) => (share: number): Vec3 => {
   const out = lean * tall * share + bends * Math.sin(share * 5) * share;
   return add(foot, [Math.cos(leanWay) * out, tall * share - 0.4 * (1 - share), Math.sin(leanWay) * out]);
@@ -38,21 +43,21 @@ interface Bark {
   readonly spotAt: (metres: number, out: Vec3) => Vec3;
 }
 
-function barkOf(trunk: Trunk): Bark {
+function barkOf({ formOf }: Parts, trunk: Trunk): Bark {
   const spine = spineOf(trunk);
   const heights = Array.from({ length: PIECES + 1 }, (_, piece) => (piece / PIECES) ** LOWER);
   const line = limbLine({ points: heights.map(spine), girths: heights.map(girthOf(trunk)) }, trunk.own);
-  const surface = surfaceOn(line, WOOD_FORMS.standing);
+  const surface = surfaceOn(line, formOf('standing'));
   return { line, spotAt: (metres, out) => {
     const share = shareAt(metres, trunk.tall);
     return surface(share, turnToward(line.ringAt(share), out));
   } };
 }
 
-export const raiseTrunk = (parts: Parts, trunk: Trunk): void => parts.limb(barkOf(trunk).line, 'standing', BARK);
+export const raiseTrunk = (parts: Parts, trunk: Trunk): void => parts.limb(barkOf(parts, trunk).line, 'standing', BARK);
 
 export function fungiUp(parts: Parts, trunk: Trunk, dice: Dice): void {
-  const { spotAt } = barkOf(trunk);
+  const { spotAt } = barkOf(parts, trunk);
   growFungi(parts, (metres, turn) => {
     const out: Vec3 = [Math.cos(turn), 0, Math.sin(turn)];
     return { at: spotAt(metres, out), out };
@@ -60,7 +65,7 @@ export function fungiUp(parts: Parts, trunk: Trunk, dice: Dice): void {
 }
 
 export function mossUp(parts: Parts, trunk: Trunk, count: number, reaches: number, shadeWay: number, dice: Dice): void {
-  const { spotAt } = barkOf(trunk);
+  const { spotAt } = barkOf(parts, trunk);
   for (let index = 0; index < count; index++) {
     const metres = reaches * dice() ** 2.1;
     const angle = shadeWay + (dice() + dice() - 1) * Math.PI * (metres < 1 ? 1 : 0.7);
@@ -73,6 +78,7 @@ export function mossUp(parts: Parts, trunk: Trunk, count: number, reaches: numbe
 
 export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: number, paint: Paint, dice: Dice): void {
   const spine = spineOf(trunk);
+  const fromTrunk = grownFrom([{ line: barkOf(parts, trunk).line, form: parts.formOf('standing') }]);
   const limbs = 30;
   for (let limb = 0; limb < limbs; limb++) {
     const angle = limb * 2.399963;
@@ -82,7 +88,7 @@ export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: numb
     const tip: Vec3 = [crown.at[0] + Math.cos(angle) * wanted, from[1] + 0.8 + wanted * 0.22 + dice(), crown.at[1] + Math.sin(angle) * wanted];
     const bow = (share: number): Vec3 => add(add(scale(from, 1 - share), scale(tip, share)), [0.35 * Math.sin(share * 7 + limb) * share, -0.6 * Math.sin(share * Math.PI), 0.35 * Math.cos(share * 6 + limb) * share]);
     const shares = Array.from({ length: 13 }, (_, piece) => piece / 12);
-    parts.limb(limbLine({ points: shares.map(bow), girths: shares.map((share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2) }, limb / limbs), 'bough', BARK, BOUGHS_SEEN);
+    parts.limb(limbLine({ points: shares.map(bow), girths: shares.map((share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2) }, limb / limbs), 'bough', BARK, { ...BOUGHS_SEEN, grownFrom: fromTrunk });
     for (let index = 0; index < leaves / limbs; index++) {
       const share = 0.22 + 0.82 * dice() ** 0.6;
       const cloud = (0.35 + 0.75 * Math.sin(Math.min(1, share) * Math.PI)) * Math.sqrt(dice());
@@ -100,7 +106,7 @@ export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: numb
 export function layLog(parts: Parts, from: Vec3, to: Vec3, girth: number, dice: Dice): void {
   const shares = Array.from({ length: 14 }, (_, piece) => piece / 13);
   const line = limbLine({ points: shares.map((share) => add(add(scale(from, 1 - share), scale(to, share)), [0, 0.12 * Math.sin(share * 9.1), 0])), girths: shares.map((share) => girth * (1 - 0.3 * share)) }, dice());
-  const surface = surfaceOn(line, WOOD_FORMS.trunk);
+  const surface = surfaceOn(line, parts.formOf('trunk'));
   const spotAt = (share: number, out: Vec3): Vec3 => surface(share, turnToward(line.ringAt(share), out));
   parts.limb(line, 'trunk', BARK);
   const side = normalize(cross(normalize(add(to, scale(from, -1))), [0, 1, 0]));

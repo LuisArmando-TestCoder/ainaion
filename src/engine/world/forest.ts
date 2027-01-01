@@ -1,13 +1,16 @@
-/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. The rows go to whatever is nearest to the being or to the far side of an open portal, so the land seen through a portal has its trees before anyone crosses. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree that would leave the being no room to walk past its neighbour is not planted. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
+/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. The rows go to whatever is nearest to the being or to the far side of an open portal, so the land seen through a portal has its trees before anyone crosses. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree that would leave the being no room to walk past its neighbour is not planted. No tree stands where its crown would reach into a built way (walkways.ts). What the land says at its foot, with the shade of its grove, chooses the life a tree has had (tree-lives.ts), its size and how wide it stands. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { handedDown, heardFrom, type Hears, type Place } from '../mappings/places/index.ts';
 import { biomeAt, type Biome } from './biome.ts';
 import { type Cell, createCellGrid } from './cell-grid.ts';
 import { FACES, faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
 import { gateOf } from './garden.ts';
 import { clearingsOf } from './sanctuary-ground.ts';
-import { biomeOnGround } from './ground-kind.ts';
+import { groundFacing } from './ground-kind.ts';
+import { landPlaceOf } from './land-place.ts';
+import { lifeAt, TREE_LIVES } from './tree-lives.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
@@ -40,8 +43,11 @@ export const FOREST = {
   pathMargin: 2.5,
   passes: 0.5,
   trunkTop: 7,
-  variants: 3,
+  variants: TREE_LIVES.length,
+  crowds: 1.3,
+  thrives: { size: { aged: 0.35, rich: 0.15, cold: -0.2 }, wide: { shaded: -0.5, aged: 0.2 } },
   stepsAside: 0.6,
+  remembersWithin: 3,
   mossyWoodLeaners: 14,
 } as const;
 
@@ -107,13 +113,14 @@ export interface Forest {
   readonly plantFrom: (direction: Vec3, atOnceMetres?: number, alsoAround?: readonly Vec3[]) => boolean;
   readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
+  readonly near: (at: Vec3) => readonly PlantedTree[];
   readonly grownAt: (direction: Vec3) => PlantedTree | undefined;
 }
 
 const SIDE = FOREST.plotsPerSide * FOREST.cellsPerPlot;
 const PLOTS_PER_FACE = FOREST.plotsPerSide ** 2;
 const PLOT_COUNT = FACES.length * PLOTS_PER_FACE;
-const SALT = { grove: 190, moss: 191, place: 192, chance: 193, shape: 194, turn: 195 } as const;
+const SALT = { grove: 190, moss: 191, place: 192, chance: 193, shape: 194, turn: 195, life: 196 } as const;
 const NOTHING = -1;
 
 const unitOf = (hash: number): number => (hash >>> 8) / 0x1000000;
@@ -138,6 +145,8 @@ export function kindFor(mossiness: number, roll: number): TreeKind {
   return TREE_KINDS[weights.findIndex((weight) => (left -= weight) <= 0)] ?? 'crown';
 }
 
+const heardShare = (share: number, hears: Hears, place: Place): number => Math.min(1, Math.max(0, share + heardFrom(hears, place) - 1));
+
 const suitsTrees = ({ meadow }: Biome): boolean => meadow >= FOREST.greenest;
 
 const { pointIn: cellPoint, cellAt } = createCellGrid(SIDE);
@@ -147,12 +156,18 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
   const roll = (salt: number, turn: number): number => unitOf(hash3(cell.column, cell.row, cell.face * 8 + turn, seed + salt));
   const stray = (turn: number): number => 0.5 + (roll(SALT.place, turn) * 2 - 1) * FOREST.strays;
   const up = cellPoint(cell, stray(0), stray(1));
-  if (roll(SALT.chance, 0) > groveAt(up, seed)) return undefined;
+  const grove = groveAt(up, seed);
+  if (roll(SALT.chance, 0) > grove) return undefined;
   if (biomeAt(scale(up, PLANET.radius + FOREST.glanceMetres), up, seed).meadow < FOREST.greenAtGlance) return undefined;
   const radius = surfaceRadius(planet, up);
   if (radius < PLANET.radius + TERRAIN.seaLevel + FOREST.aboveSea) return undefined;
   const kind = kindFor(mossinessAt(up, seed), roll(SALT.shape, 0));
-  if (!isClear(up, KINDS[kind].collar + FOREST.pathMargin) || !suitsTrees(biomeOnGround(planet, up))) return undefined;
+  if (!isClear(up, KINDS[kind].collar + FOREST.pathMargin)) return undefined;
+  const facing = groundFacing(planet, up);
+  const foot = scale(up, radius);
+  const biome = planet.biomeAt(foot, facing);
+  if (!suitsTrees(biome)) return undefined;
+  const place = handedDown(landPlaceOf(planet, foot, facing, biome), { shaded: FOREST.crowds * (grove - 0.5) });
   const east = anyPerpendicular(up);
   const turn = roll(SALT.turn, 0) * FULL_TURN;
   const north = cross(up, east);
@@ -160,12 +175,12 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
   const aside = cross(up, ahead);
   const tree = {
     kind,
-    variant: Math.floor(roll(SALT.shape, 1) * FOREST.variants),
-    foot: scale(up, radius),
+    variant: lifeAt(place, (life) => roll(SALT.life, life)),
+    foot,
     up,
     ahead,
-    size: FOREST.smallest + (FOREST.largest - FOREST.smallest) * roll(SALT.shape, 2),
-    wide: 1 + FOREST.widens * (roll(SALT.shape, 3) * 2 - 1),
+    size: FOREST.smallest + (FOREST.largest - FOREST.smallest) * heardShare(roll(SALT.shape, 2), FOREST.thrives.size, place),
+    wide: 1 + FOREST.widens * (heardShare(roll(SALT.shape, 3), FOREST.thrives.wide, place) * 2 - 1),
     own: roll(SALT.turn, 1),
   };
   const planted: PlantedTree = { ...tree, lies: [0, 0] };
@@ -247,6 +262,7 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
   };
   const plant = (plot: number): Plot => hurried(plantPatiently(plot));
   let growing: Bed | undefined;
+  let nearby: { readonly middle: Vec3; readonly among: readonly Plot[]; readonly trees: readonly PlantedTree[] } | undefined;
   return {
     plots: () => standing,
     plotsFrom: function* (direction) {
@@ -276,6 +292,13 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
       }
       return unplanted.size > 0;
     },
+    near: (at) => {
+      if (nearby?.among !== standing || distanceBetween(nearby.middle, at) > FOREST.remembersWithin) {
+        const within = (metres: number, from: Vec3): boolean => distanceBetween(from, at) < metres + FOREST.remembersWithin;
+        nearby = { middle: at, among: standing, trees: standing.filter(({ centre, reach }) => within(reach, centre)).flatMap(({ trees }) => trees.filter(({ foot, kind, size }) => within(Math.max(KINDS[kind].reach, KINDS[kind].tall) * size, foot))) };
+      }
+      return nearby.trees;
+    },
     grownAt: (direction) => {
       const cell = cellAt(faceSpotOf(direction));
       const plot = plotOf(cell);
@@ -290,11 +313,13 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
   };
 }
 
-export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, groundRadius: number, spot?: FaceSpot): number {
+export function isOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, spot?: FaceSpot): boolean {
   const tree = forest.treeAt(direction, spot);
-  if (!tree) return groundRadius;
-  const metres = metresBetween(tree.up, direction);
-  return metres < collarOf(tree) ? Math.max(groundRadius, groundRadius + FOREST.trunkTop) : groundRadius;
+  return tree !== undefined && metresBetween(tree.up, direction) < collarOf(tree);
+}
+
+export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, groundRadius: number, spot?: FaceSpot): number {
+  return isOnTrunk(forest, direction, spot) ? groundRadius + FOREST.trunkTop : groundRadius;
 }
 
 export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): Vec3 {

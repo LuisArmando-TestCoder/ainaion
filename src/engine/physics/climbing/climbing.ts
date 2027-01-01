@@ -18,6 +18,7 @@ import { CLIMBING, type Zone } from './plan.ts';
 import { STONE_HOLDS } from './stone.ts';
 import { caughtSwing, leaned, stepSwing, type Swing, swungHips } from './swinging.ts';
 import { isPushingOff } from '../leaping.ts';
+import { floorUnder } from '../surface.ts';
 import { gravityOf, type Ground, type WalkerState } from '../walker.ts';
 
 export interface ClimbAsk {
@@ -311,15 +312,20 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       const swung = stepSwing(before.swing, { ...facing, up, gravity, quickening, braces: !isMoving, flies: isFlying, upright: before.upright }, step);
       const swing = flight?.share === 1 ? caughtSwing(landingVelocity(flight, here, bones), facing) : swung;
       const speed = toward(before.speed, isMoving && !holdsStill ? pace * (1 - swing.loose) * mixed(1, facesIt, upright) : 0, SPEED.quickens * step);
-      const floor = land.under(up).radius;
+      const floor = floorUnder(land, up);
       const mayStep = isMoving && !holdsStill;
       const isLow = length(here.at) < floor + CLIMBING.stepsOffBelow && level < UPRIGHT.from;
       const movesDown = dot(way, up) < 0;
       const stepsOff = isLow && mayStep && movesDown;
       const moved = scale(way, isLow && movesDown ? 0 : speed * step);
-      const next = mayStep ? hide.beside(here, moved, REACH.wider, bones) : null;
+      const steppedTo = (step: Vec3): Touched | null => {
+        const next = hide.beside(here, step, REACH.wider, bones);
+        return next && length(sub(sub(next.at, here.at), step)) < hide.farthestJump ? next : null;
+      };
+      const detours = length(moved) > 0 ? TURNS.detours : [0];
+      const next = mayStep ? detours.reduce<Touched | null>((found, turn) => found ?? steppedTo(rotateAround(moved, normal, turn)), null) : null;
       const jump = next ? sub(sub(next.at, here.at), moved) : STILL;
-      const root = leap?.to ?? (next && length(jump) < hide.farthestJump ? next : here);
+      const root = leap?.to ?? next ?? here;
       const isBlocked = mayStep && root === here;
       const isStill = !mayStep || isBlocked;
       const stillFor = isStill ? before.stillFor + step : 0;
@@ -365,7 +371,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       };
 
       const hasJustTaken = before.lastAt === null;
-      const stands = being.nature.isGround && level > GROUND.stands && upright > GROUND.upright;
+      const stands = being.nature.isGround && level > GROUND.stands && upright > GROUND.upright && Math.abs(length(root.at) - land.under(normalize(root.at)).radius) < GROUND.within;
       const slips = (grip <= 0 && !isFlying) || isLettingGo;
       const leaps = !isFlying && (isOnBack ? ask.leaps && !before.hasPressed : hasSprung);
       const feet = stands ? scale(normalize(position), Math.max(length(position), land.under(normalize(position)).radius, length(root.at))) : position;

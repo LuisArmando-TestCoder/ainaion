@@ -198,7 +198,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/mappings/geometry/*.ts'],
-    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/heeds\.ts$)`),
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/heeds\.ts$|\.\./places/index\.ts$)`),
   },
   {
     files: ['src/engine/mappings/geometry/forms/**'],

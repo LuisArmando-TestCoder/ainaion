@@ -5,7 +5,7 @@ import type { Dice } from '../../world/sanctuary-plan.ts';
 import { BROAD_OAK } from '../../world/woodland/index.ts';
 import type { Paint, Parts } from './parts.ts';
 import { PAINTS } from './plants.ts';
-import { fungiUp, growCrown, mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import { fungiUp, growCrown, livedThrough, mossUp, raiseTrunk } from './trees.ts';
 
 type Blaze = readonly [mostly: Paint, turning: Paint];
 
@@ -41,7 +41,7 @@ const ivied = (parts: Parts): Parts => ({
 
 export const growBroadOak = (blazes: readonly Blaze[]) => (parts: Parts, dice: Dice, variant: number): void => {
   const { tall, crown, girth } = BROAD_OAK;
-  const trunk: Trunk = { foot: GROUND, tall, girth, lean: OAK_CROWN.leans, leanWay: dice() * 6, bends: OAK_CROWN.bends * (dice() - 0.5), own: dice() };
+  const trunk = livedThrough({ foot: GROUND, tall, girth, lean: OAK_CROWN.leans, leanWay: dice() * 6, bends: OAK_CROWN.bends * (dice() - 0.5), own: dice() }, parts.place);
   raiseTrunk(parts, trunk);
   mossUp(parts, trunk, OAK_CROWN.moss, OAK_CROWN.mossTo, -0.6, dice);
   mossUp(ivied(parts), trunk, OAK_CROWN.ivy, OAK_CROWN.ivyTo, 2.2, dice);

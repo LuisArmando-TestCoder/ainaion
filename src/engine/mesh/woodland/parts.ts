@@ -1,8 +1,9 @@
-/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there. */
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. With the share of the way round it also keeps how far its relief sinks before `coarse` takes over. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there, and bent by what its `place` says. */
 import type { BarkHabitName } from '../../mappings/textures/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
-import { layLimb, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { PLACELESS, type Place } from '../../mappings/places/index.ts';
+import { formIn, type GrownFrom, layLimb, type LayeredForm, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import { degrees, neededPoints } from '../curve.ts';
 
 export const LEAF_FLOATS = 16;
@@ -16,6 +17,9 @@ export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3, sprig: 4 } as cons
 export const GIRTH_SPAN = 8;
 const GIRTH_MOST = 0.998;
 const girthIn = (metres: number): number => Math.min(GIRTH_MOST, metres / GIRTH_SPAN);
+
+export const ROUND_SINKS = { room: 2, perMetre: 1000 } as const;
+const roundWith = (round: number, sinks: number): number => Math.round(sinks * ROUND_SINKS.perMetre) * ROUND_SINKS.room + round;
 
 export type Paint = readonly [number, number, number];
 
@@ -39,9 +43,11 @@ export interface LatheRing {
 }
 
 export interface Parts {
+  readonly place: Place;
+  readonly formOf: (form: WoodForm) => LayeredForm;
   readonly leaf: (leaf: Leaf) => void;
   readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
-  readonly limb: (line: RingedLine, form: WoodForm, paint: Paint, seen?: { readonly closest?: number; readonly isOnlyNear?: boolean }) => void;
+  readonly limb: (line: RingedLine, form: WoodForm, paint: Paint, seen?: { readonly closest?: number; readonly isOnlyNear?: boolean; readonly grownFrom?: GrownFrom | undefined }) => void;
   readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
   readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
@@ -58,7 +64,18 @@ const spacedOver = (last: number, steps: number): readonly number[] => Array.fro
 
 const across = (way: Vec3): Vec3 => normalize(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
 
-export function createParts(bark: WoodBark = 'bark'): Parts {
+export interface WoodSort {
+  readonly bark?: WoodBark | undefined;
+  readonly place?: Place;
+}
+
+export function createParts({ bark = 'bark', place = PLACELESS }: WoodSort = {}): Parts {
+  const forms = new Map<WoodForm, LayeredForm>();
+  const formOf = (form: WoodForm): LayeredForm => {
+    const known = forms.get(form) ?? formIn(WOOD_FORMS[form], place);
+    forms.set(form, known);
+    return known;
+  };
   const leaves: number[] = [];
   const corners: number[] = [];
   const triangles: number[] = [];
@@ -71,6 +88,8 @@ export function createParts(bark: WoodBark = 'bark'): Parts {
     return first;
   };
   return {
+    place,
+    formOf,
     leaf: ({ at, along, normal, long, wide, paint, open = 1, sways = 0.3, shape = 'leaf', glow = 0 }) => leaves.push(...at, long, ...along, wide, ...normal, sways, ...paint, SHAPE[shape] + Math.min(0.99, glow > 0 ? glow : open * 0.99)),
     tube: (points, girthAt, sides, paint, matter = bark) => {
       let right = across(normalize(sub(points[1]!, points[0]!)));
@@ -98,14 +117,14 @@ export function createParts(bark: WoodBark = 'bark'): Parts {
       }));
       bare ||= coarse.length;
     },
-    limb: (line, form, paint, { closest = WOOD_LAID.closest, isOnlyNear = false } = {}) => {
+    limb: (line, form, paint, { closest = WOOD_LAID.closest, isOnlyNear = false, grownFrom } = {}) => {
       const lay = (mesh: number[], seen: SeenBetween, most: { readonly around: number; readonly along: number }, mostTurn: number): void => {
-        const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen, most, bends: neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (line.rings.length - 1)) });
+        const { rings, around, offsets, normals, sinks } = layLimb(line, { form: formOf(form), seen, most, grownFrom, bends: neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (line.rings.length - 1)) });
         const first = corners.length / SOLID_FLOATS;
         rings.forEach(({ at, along, girth }, row) => {
           for (let side = 0; side <= around; side++) {
             const from = (row * around + (side % around)) * 3;
-            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER[bark] + girthIn(girth), side / around, along);
+            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER[bark] + girthIn(girth), roundWith(side / around, mesh === triangles ? sinks[from / 3]! : 0), along);
           }
         });
         for (const at of trianglesOfLimb({ rings, around })) mesh.push(first + at + Math.floor(at / around));

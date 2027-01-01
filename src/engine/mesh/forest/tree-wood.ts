@@ -1,18 +1,21 @@
 /** @central The wood of a forest tree: limbs that wear the forms of layered geometry. `skinAt` is the one place that says where its skin lies, so bark, moss, creepers and ferns all sit on the same surface, and `layTube` lays it for one band of distance. */
 import type { Vec3 } from '../../math/vec3.ts';
-import { type LaidRing, layLimb, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { PLACELESS, type Place } from '../../mappings/places/index.ts';
+import { formIn, type GrownFrom, grownFrom, type LayeredForm, layLimb, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import { neededPoints, roundedLine, softenedLine } from '../curve.ts';
 import { crossOf, unitOf } from '../sanctuary/brush.ts';
 import type { Node } from '../sanctuary/growth-rules.ts';
 import { plus, UP } from '../sanctuary/polar.ts';
 import type { Twig } from './tree-twigs.ts';
-import { paintOfBark, TREE_VERTEX, type TreeBrush, type TreePoint } from './tree-brush.ts';
+import { paintOfBark, TREE_VERTEX, type TreeBrush, type TreeCoat, type TreePoint } from './tree-brush.ts';
 
-export const TREE_LIMB = { closesWiderThan: 0.03, tipLong: 1.2, shoulderLong: 0.5, softens: 2, rounds: 3 } as const;
-export const TREE_TWIG = { sides: 3, pieces: 2, bows: 0.12 } as const;
+export const TREE_LIMB = { closesWiderThan: 0.03, tipLong: 1.2, crownLong: 0.25, softens: 2, rounds: 3 } as const;
+export const TREE_TWIG = { sides: 3, bows: 0.12, bendsFrom: 12 } as const;
 
 export interface Tube extends RingedLine {
-  readonly form: WoodForm;
+  readonly made: WoodForm;
+  readonly form: LayeredForm;
+  readonly grownFrom: GrownFrom | undefined;
   readonly skin: ReturnType<typeof skinOn>;
 }
 
@@ -23,7 +26,7 @@ export interface Skin {
 }
 
 export interface LaidFor {
-  readonly seen: SeenBetween;
+  readonly seen: (at: Vec3) => SeenBetween;
   readonly mostTurn: number;
   readonly most: { readonly around: number; readonly along: number };
 }
@@ -31,9 +34,11 @@ export interface LaidFor {
 const between = (a: Vec3, b: Vec3): Vec3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 const sized = (v: Vec3): number => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 
-export function tubeOf(grown: readonly Node[], form: WoodForm, own: number): Tube {
+export function tubeOf(grown: readonly Node[], made: WoodForm, own: number, parents: readonly Tube[] = [], place: Place = PLACELESS): Tube {
   const line = limbLine(roundedLine({ points: softenedLine(grown.map(({ at }) => at), TREE_LIMB.softens), girths: grown.map(({ wide }) => wide) }, TREE_LIMB.rounds), own);
-  return { ...line, form, skin: skinOn(line, WOOD_FORMS[form]) };
+  const form = formIn(WOOD_FORMS[made], place);
+  const from = grownFrom(parents.map((parent) => ({ line: parent, form: parent.form })));
+  return { ...line, made, form, grownFrom: from, skin: skinOn(line, form, from) };
 }
 
 export function skinAt(tube: Tube, share: number, angle: number): Skin {
@@ -43,31 +48,29 @@ export function skinAt(tube: Tube, share: number, angle: number): Skin {
 export function layTube(brush: TreeBrush, tube: Tube, { seen, mostTurn, most }: LaidFor, own: number, mossy: number, openAt: (at: Vec3) => number): void {
   const last = tube.rings.length - 1;
   const bends = neededPoints({ points: tube.rings.map(({ at }) => at), girths: tube.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / last);
-  const laid = layLimb(tube, { form: WOOD_FORMS[tube.form], seen, bends, most });
+  const laid = layLimb(tube, { form: tube.form, seen, bends, most, grownFrom: tube.grownFrom });
   const vectorAt = (from: Float32Array, corner: number): Vec3 => [from[corner * 3]!, from[corner * 3 + 1]!, from[corner * 3 + 2]!];
   const points = laid.rings.flatMap(({ at, girth, along, share }, row) => Array.from({ length: laid.around }, (_, side): TreePoint => {
     const corner = row * laid.around + side;
     const offset = vectorAt(laid.offsets, corner);
     return { root: at, offset, normal: vectorAt(laid.normals, corner), sinks: packedSink(laid.sinks[corner]!), swing: along / TREE_VERTEX.barkSpan, along: share, paint: paintOfBark((side / laid.around) * 2 * Math.PI, girth), open: openAt(plus(at, offset, 1)) };
   }));
-  const [first, end] = [laid.rings[0]!, laid.rings[laid.rings.length - 1]!];
-  const endOver = ({ at, heading, girth, along, share }: LaidRing, long: number): TreePoint => {
-    const normal: Vec3 = plus([0, 0, 0], heading, Math.sign(long));
-    return { root: at, offset: plus([0, 0, 0], heading, girth * long), normal, swing: along / TREE_VERTEX.barkSpan, along: share, paint: paintOfBark(0, 0) };
-  };
-  const lidOver = (rim: number, peak: number): readonly number[] => Array.from({ length: laid.around }, (_, side) => [rim + side, rim + ((side + 1) % laid.around), peak]).flat();
   const triangles = trianglesOfLimb(laid);
-  const ends = [
-    ...(end.girth >= TREE_LIMB.closesWiderThan ? [{ rim: points.length - laid.around, peak: endOver(end, TREE_LIMB.tipLong) }] : []),
-    ...(tube.form === 'root' ? [{ rim: 0, peak: endOver(first, -TREE_LIMB.shoulderLong) }] : []),
-  ];
-  brush.piece([...points, ...ends.map(({ peak }) => peak)], [...triangles, ...ends.flatMap(({ rim }, index) => lidOver(rim, points.length + index))], { matter: 'wood', paint: paintOfBark(0, 0), own, mossy, open: openAt(end.at) });
+  const end = laid.rings[laid.rings.length - 1]!;
+  const coat: TreeCoat = { matter: 'wood', paint: paintOfBark(0, 0), own, mossy, open: openAt(end.at) };
+  if (end.girth < TREE_LIMB.closesWiderThan) return brush.piece(points, triangles, coat);
+  const long = tube.made === 'trunk' ? TREE_LIMB.crownLong : TREE_LIMB.tipLong;
+  const peak: TreePoint = { root: end.at, offset: plus([0, 0, 0], end.heading, end.girth * long), normal: end.heading, swing: end.along / TREE_VERTEX.barkSpan, along: end.share, paint: paintOfBark(0, 0) };
+  const rim = points.length - laid.around;
+  const lid = Array.from({ length: laid.around }, (_, side) => [rim + side, rim + ((side + 1) % laid.around), points.length]).flat();
+  brush.piece([...points, peak], [...triangles, ...lid], coat);
 }
 
-export function layTwig(brush: TreeBrush, { from, to, girths: [thick, thin] }: Twig, own: number, open: number): void {
-  const { sides, pieces, bows } = TREE_TWIG;
+export function layTwig(brush: TreeBrush, { from, to, girths: [thick, thin] }: Twig, own: number, open: number, pixel: number): void {
+  const { sides, bows } = TREE_TWIG;
   const way = between(from, to);
   const long = sized(way);
+  const pieces = bows * long > pixel * TREE_TWIG.bendsFrom ? 2 : 1;
   const heading = unitOf(way);
   const across = unitOf(crossOf(heading, Math.abs(heading[1]) > 0.92 ? [1, 0, 0] : UP));
   const over = crossOf(heading, across);
