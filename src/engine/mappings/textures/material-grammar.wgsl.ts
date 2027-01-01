@@ -1,7 +1,7 @@
 /** @central How the surface of any material goes on showing more, however close the lens comes. A material is a grammar: a short list of bands from coarse to fine, each a shape with a true width and height in metres. `strands` are threads that lie along a thing, and a finer band of them branches off both sides of the coarser one at an angle, as the barbs of a feather leave its shaft; a strand that stands below nought is a narrow cut between flat ropes; `furrows` are long cuts that flow over a body like the lines of a map and leave cushions, ropes or steps between them; `creases` are crumbs and grit without a direction; `lumps` are round things in a heap (lumps.wgsl.ts). `crisp` says how narrow a hair or a cut is beside the room round it, `like` what the band was drawn from. A new material is a new list and no new code. A band shows only while a pixel is narrower than its shape (seen-from-afar.wgsl.ts) and melts into its own mean before that, so nothing steps in or out as the lens moves and what is too fine to see costs one comparison. `grammarWgsl` writes a grammar as one function, `litAlongWgsl` the light that runs beside or between its coarsest threads, and `surfaceGrownWgsl` a body of two materials, one on what its bones thread and one on the rest. `layeredWgsl` writes a grammar whose bands also have tints of their own and hear the bands above them (heeds.ts): it gives a tone in three colours instead of one shade. The first three give how much lighter the spot is than its mean, and all of them how fast the surface climbs from pixel to pixel; `leanedBy` turns that climb into a slope in metres and `tippedBy` into a normal. It needs a baked block of `grit`, its sampler and MATERIAL_WGSL, and with `lumps` also their block and `heapedKitWgsl` in its place, which names grit and sampler and leaves out `stillSeen` for a shader that `measures` already. Out on a planet a place counted from its middle is too coarse a number for a grain, so a place there is counted from the last multiple of some metres, and `repeatsIn` tells whether every band of a grammar begins anew just there; a grammar of `strands` that never wanders needs only THREADS_WGSL and no block. */
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { f, vec3 } from '../../math/wgsl-values.ts';
-import { type Heed, heededWgsl } from './heeds.ts';
+import { type Heed, layerLinesWgsl } from './heeds.ts';
 import { lumpedWgsl, LUMP_BLOCK, meanOver } from './lumps.wgsl.ts';
 import { PIXEL_OF_WGSL, SEEN_FROM_AFAR_WGSL } from './seen-from-afar.wgsl.ts';
 
@@ -221,7 +221,7 @@ interface Written {
   readonly coarser: { readonly name: string; readonly metres: number } | null;
 }
 
-const meanOfHair = (crisp: number): number => {
+export const meanOfHair = (crisp: number): number => {
   const steps = 512;
   return Array.from({ length: steps }, (_, step) => (0.5 + 0.5 * Math.cos((2 * Math.PI * step) / steps)) ** crisp).reduce((sum, high) => sum + high, 0) / steps;
 };
@@ -282,10 +282,9 @@ struct Grown {
 const withLayer = ({ lines, coarser }: Written, band: LayeredBand, index: number, bands: readonly LayeredBand[]): Written => {
   const { lies, drawn, coarser: next } = shapeOf(band, coarser, 1, 1);
   const { name, stands, shades, tints, heeds } = band;
-  const above = bands.slice(0, index).map((each) => `${each.name}Is.x`);
-  const tones = vec3(tints.map((tint) => tint + shades));
+  const heard = { name, stands: number(stands), tones: tints.map((tint) => tint + shades) as unknown as Vec3, heeds };
   return {
-    lines: [...lines, ...lies, `let ${name}Is = ${drawn};`, `let ${name}By = ${heededWgsl(heeds, above)};`, `grown.tone *= max(1.0 + ${name}By * ${name}Is.x * ${tones}, vec3f(0.0));`, `grown.climbs += ${name}By * ${number(stands)} * ${name}Is.yz;`],
+    lines: [...lines, ...lies, ...layerLinesWgsl(heard, drawn, bands.slice(0, index).map((each) => each.name))],
     coarser: next,
   };
 };

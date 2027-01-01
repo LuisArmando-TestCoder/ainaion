@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEAK_GRAMMAR, DOWN_PELT, heededWgsl, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, repeatsIn, SAND_GRAMMAR, SOIL_GRAMMAR, SOIL_WRAPS } from '../src/engine/mappings/textures/index.ts';
+import { BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SOIL_GRAMMAR, SOIL_WRAPS, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -43,4 +43,13 @@ test('the rows of the lumps are turned and never stretched', () => {
   rows.forEach((one, place) => rows.forEach((other, next) => assert.equal(one.reduce((sum, value, axis) => sum + value * other[axis]!, 0), place === next ? by * by : 0)));
   assert.equal(meanOver(0), LUMP_BLOCK.means[0]);
   for (let rare = 0.1; rare <= 1; rare += 0.1) assert.ok(meanOver(rare) < meanOver(rare - 0.1));
+});
+
+test('a living sheet is written layer by layer, and one too far away costs a single comparison', () => {
+  for (const tissue of [PETAL_TISSUE, LEAF_TISSUE, STEM_TISSUE, HEART_TISSUE]) {
+    const code = tissueWgsl('grownHere', tissue);
+    const places = tissue.map(({ name }) => code.indexOf(`let ${name}Is =`));
+    assert.ok(places.every((place, index) => place > (places[index - 1] ?? 0)), places.join(' '));
+    assert.ok(code.indexOf('return grown;') < places[0]!);
+  }
 });
