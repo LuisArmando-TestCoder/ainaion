@@ -400,6 +400,7 @@ import {
   MOSS_GRAMMAR,
   PELT_CELL,
   PLATE_CUTS,
+  RAPTOR_EYE,
   SAND_GRAMMAR,
   SAND_LITTER,
   SEEN_FROM_AFAR,
@@ -794,7 +795,9 @@ import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import {
+  GIANT_AGE,
   GIANT_DOWN,
+  GIANT_EYE,
   GIANT_HORN,
   GIANT_LOOK,
 } from '../engine/gpu/shaders/giant.wgsl.ts';
@@ -1017,8 +1020,10 @@ import { SHED_WATER } from '../engine/life/giant/shed-water.ts';
 import { GIANT_THREADS } from '../engine/life/giant/rig.ts';
 import {
   GIANT_BEAK,
+  GIANT_CERE,
   GIANT_COAT,
   GIANT_EYES,
+  GIANT_SOIL,
 } from '../engine/world/giant-coat.ts';
 import { COAT_LIGHT } from '../engine/gpu/shaders/coat-light.wgsl.ts';
 import { GIANT_ANSWERS } from '../engine/life/giant/plan.ts';
@@ -2103,6 +2108,7 @@ export const SETTINGS = {
     GIANT_ANSWERS,
     GIANT_BEAK,
     GIANT_BODIES,
+    GIANT_CERE,
     GIANT_COAT,
     GIANT_EYES,
     GIANT_GIRTH,
@@ -2111,6 +2117,7 @@ export const SETTINGS = {
     GIANT_OBSTACLES,
     GIANT_REST,
     GIANT_SIGHT,
+    GIANT_SOIL,
     GIANT_THREADS,
     GIANT_TRAIL,
     GIANT_WAVES,
@@ -2814,7 +2821,9 @@ export const SETTINGS = {
     FOG,
     FROTH,
     FURROWS,
+    GIANT_AGE,
     GIANT_DOWN,
+    GIANT_EYE,
     GIANT_HORN,
     GIANT_LOOK,
     HIDE_GRAMMAR,
@@ -2838,6 +2847,7 @@ export const SETTINGS = {
     PLATE_CUTS,
     POURED_WATER,
     PRISM,
+    RAPTOR_EYE,
     RELIEF,
     RENDER_SCALE,
     SALT_CRUST,

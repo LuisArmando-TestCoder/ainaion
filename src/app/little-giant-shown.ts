@@ -2,6 +2,7 @@
 import { type CastingBody, GIANT_BONES, type GiantShown } from '../engine/gpu/index.ts';
 import { createLevelChoice, type GiantAsset, type LevelShown, LITTLE_GIANT } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, type Vec3 } from '../engine/math/index.ts';
+import { places } from '../engine/mappings/index.ts';
 import type { LittleGiant } from '../engine/physics/index.ts';
 import { type CaveView, type Colour, metresFromNearest, paintsAt, type PortalPair } from '../engine/world/index.ts';
 import { REFERENCE_PIXELS } from './giants-shown.ts';
@@ -17,6 +18,7 @@ export const LITTLE_SHOWN = {
 } as const;
 
 const MOST_COPIES = 2;
+const YOUNG = places.handedDown(places.PLACELESS, { aged: -0.7 });
 
 export interface ShownLittleGiant {
   readonly look: (eyes: readonly Vec3[], fieldOfView: number, seconds: number) => void;
@@ -62,7 +64,7 @@ export function createShownLittleGiant(little: LittleGiant, asset: GiantAsset, c
       return little.copies(doors).map((copy, index) => {
         const { fresh, glide } = copies[index]!;
         const bones = glide.mix(little.bonesOn(copy, fresh), GIANT_BONES, stepped, blend);
-        return { levels: sharedOut(choice.shown(), share()), bones, clip: copy.clip, height: LITTLE_GIANT.height, hall: hallLight(caves, copy.passage ? copy.passage.point(at) : at) };
+        return { levels: sharedOut(choice.shown(), share()), bones, clip: copy.clip, height: LITTLE_GIANT.height, place: YOUNG, hall: hallLight(caves, copy.passage ? copy.passage.point(at) : at) };
       });
     },
     casting: () => (share() > 0.5 ? [little.capsules()] : []),

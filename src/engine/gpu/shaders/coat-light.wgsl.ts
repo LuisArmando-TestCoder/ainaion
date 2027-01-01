@@ -4,7 +4,7 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const COAT_LIGHT = {
   glows: { narrow: 5, by: 0.55 },
-  horn: { lets: [0.16, 0.075, 0.02], mirrors: 1.6, gleams: 0.6, wraps: 0.3 },
+  horn: { lets: [0.16, 0.075, 0.02], mirrors: 1.6, gleams: 0.6, wraps: 0.3, dull: 0.72 },
 } as const;
 
 const C = COAT_LIGHT;
@@ -39,10 +39,11 @@ fn furUnderSky(world: vec3f, n: vec3f, strand: Strand, albedo: vec3f) -> vec3f {
     + sunLight * strandShine(n, strand.along, sun, toLens, albedo, strand.chance) * strand.open;
 }
 
-fn hornUnderSky(world: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
+fn hornUnderSky(world: vec3f, n: vec3f, albedo: vec3f, polish: f32) -> vec3f {
   let sun = frame.sun.xyz;
   let toLens = normalize(frame.camera.xyz - world);
-  let horn = ${materialWgsl(MATERIALS.horn)};
+  var horn = ${materialWgsl(MATERIALS.horn)};
+  horn.rough = mix(${f(C.horn.dull)}, horn.rough, polish);
   let sunLight = sunOn(world, n);
   let facing = dot(n, sun);
   let wrapped = clamp((facing + ${f(C.horn.wraps)}) / ${f(1 + C.horn.wraps)}, 0.0, 1.0);
@@ -59,11 +60,11 @@ fn furWhereItStands(world: vec3f, n: vec3f, strand: Strand, albedo: vec3f, seed:
   return furUnderSky(world, n, strand, albedo);
 }
 
-fn hornWhereItStands(world: vec3f, n: vec3f, albedo: vec3f, seed: f32) -> vec3f {
+fn hornWhereItStands(world: vec3f, n: vec3f, albedo: vec3f, polish: f32, seed: f32) -> vec3f {
   let indoors = shareIndoors(hallPointOf(world));
   if (indoors > 0.0) {
-    return mix(hornUnderSky(world, n, albedo), bodyInRoom(world, n, albedo, seed), indoors);
+    return mix(hornUnderSky(world, n, albedo, polish), bodyInRoom(world, n, albedo, seed), indoors);
   }
-  return hornUnderSky(world, n, albedo);
+  return hornUnderSky(world, n, albedo, polish);
 }
 `;

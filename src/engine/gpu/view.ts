@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { Place } from '../mappings/places/index.ts';
 import type { PeopleMotion } from '../anim/people-motion.ts';
 import type { BodyName } from '../body/bodies.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
@@ -161,6 +162,7 @@ export interface GiantShown {
   readonly clip: Plane;
   readonly height: number;
   readonly hall: Colour | null;
+  readonly place: Place;
 }
 
 export interface DugView {

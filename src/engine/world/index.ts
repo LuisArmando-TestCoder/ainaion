@@ -47,6 +47,7 @@ export * from './day-state.ts';
 export * from './aurora.ts';
 export * from './garden-objects.ts';
 export * from './garden-part.ts';
+export * from './land-place.ts';
 export * from './loft.ts';
 export * from './torii.ts';
 export * from './street-lamp.ts';

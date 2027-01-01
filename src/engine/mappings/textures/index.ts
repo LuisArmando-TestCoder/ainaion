@@ -1,4 +1,5 @@
-/** @central The one door to layered textures: every surface is a stack of layers from coarse to fine, each of them a formula and never a stored picture, and each fading by how wide a pixel is on it. `material-grammar.wgsl.ts` lays them over a skin, `pelt.wgsl.ts` stands them up as fur, `tissue.wgsl.ts` lays them on petals, leaves and stems, `water-skin.wgsl.ts` and `froth.wgsl.ts` lay them on water, `heeds.ts` is how a layer listens to the ones above it, and `materials/` holds what things are made of. It imports only math, so it can be lifted out as a library; the lint keeps it so. */
+/** @central The one door to layered textures: every surface is a stack of layers from coarse to fine, each of them a formula and never a stored picture, and each fading by how wide a pixel is on it. `material-grammar.wgsl.ts` lays them over a skin, `pelt.wgsl.ts` stands them up as fur, `tissue.wgsl.ts` lays them on petals, leaves and stems, `water-skin.wgsl.ts` and `froth.wgsl.ts` lay them on water, `eye.wgsl.ts` lays them on an eye, `heeds.ts` is how a layer listens to the ones above it, and `materials/` holds what things are made of. It imports only math, so it can be lifted out as a library; the lint keeps it so. */
+export * from './eye.wgsl.ts';
 export * from './froth.wgsl.ts';
 export * from './heeds.ts';
 export * from './leaf-age.wgsl.ts';
@@ -24,6 +25,7 @@ export * from './materials/leaf.ts';
 export * from './materials/moss.ts';
 export * from './materials/needle.ts';
 export * from './materials/petal.ts';
+export * from './materials/raptor-eye.ts';
 export * from './materials/sand.ts';
 export * from './materials/soil.ts';
 export * from './materials/stem.ts';

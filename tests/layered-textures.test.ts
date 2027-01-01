@@ -33,6 +33,19 @@ test('what is bare to the eye still holds the hand', () => {
   for (const place of [alongBeak(0.75), alongBeak(1), ...GIANT_EYES.at]) assert.ok(giantHoldAt(place) >= GIANT_COAT.shortest);
 });
 
+test('the down thins out over the cere before the horn begins, without a cut', () => {
+  const coats = Array.from({ length: 60 }, (_, step) => giantCoatAt(alongBeak(0.3 + (0.5 * step) / 59)));
+  const steps = coats.slice(1).map((coat, index) => Math.abs(coat - coats[index]!));
+  assert.ok(Math.max(...steps) < 0.2, `${Math.max(...steps)}`);
+  assert.ok(coats[0]! > 0);
+  assert.equal(coats.at(-1), 0);
+});
+
+test('a layer hears what its being says of a spot, and a pelt takes it as an argument', () => {
+  assert.match(peltWgsl('fur', DOWN_PELT), /pixel: f32, matted: f32\)/);
+  assert.match(layeredWgsl('horn', BEAK_GRAMMAR), /worn: f32, soiled: f32\)/);
+});
+
 test('the earth and the sand of a planet begin anew where the place of the lens does, so nothing shifts as one walks', () => {
   for (const grammar of [SOIL_GRAMMAR, SAND_GRAMMAR]) assert.ok(repeatsIn(grammar, SOIL_WRAPS));
   assert.ok(!repeatsIn({ bands: [{ ...SOIL_GRAMMAR.bands[4], metres: 0.3 }] }, SOIL_WRAPS));

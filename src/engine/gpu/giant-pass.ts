@@ -132,7 +132,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       giants.forEach(({ bones: turns, levels }, giant) => {
         if (levels.length > 0) device.queue.writeBuffer(bones, giant * BONE_BYTES, turns as Float32Array<ArrayBuffer>);
       });
-      wanted.forEach(({ giant, level, from, to, clip, height, hall }, draw) => drawData.set([giant, asset.levels[level]!.plain ? 1 : 0, from, to, ...clip, ...(hall ?? [0, 0, 0]), hall ? 1 : 0, height], draw * GIANT_DRAW_FLOATS));
+      wanted.forEach(({ giant, level, from, to, clip, height, hall, place: { damp, cold, aged } }, draw) => drawData.set([giant, asset.levels[level]!.plain ? 1 : 0, from, to, ...clip, ...(hall ?? [0, 0, 0]), hall ? 1 : 0, height, damp, cold, aged], draw * GIANT_DRAW_FLOATS));
       device.queue.writeBuffer(draws, 0, drawData);
     },
     draw: (pass, where) => {

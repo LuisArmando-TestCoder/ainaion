@@ -542,7 +542,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   simulation.lendLegs(wendigo.legs);
   const host = createWendigo(wendigoAsset, room.simulation.monster(), room.simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
-  const shownGiants = createShownGiants(giants, giantAsset);
+  const shownGiants = createShownGiants(giants, giantAsset, planet);
   simulation.climbing.meet([...giantsToClimb(giantAsset, giants.each), ...whalesToClimb(whaleAsset, herd)]);
   const heeding = createHeeding();
   const littleGiant = createLittleGiant(giantAsset, simulation.groundUnder, simulation.walker().position);

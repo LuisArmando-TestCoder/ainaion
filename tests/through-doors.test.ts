@@ -8,9 +8,10 @@ import { createNightwings, NIGHTWING_NIGHTS } from '../src/app/nightwings.ts';
 import { GIANT, LITTLE_GIANT, parseGiant } from '../src/engine/life/index.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createLittleGiant, createTrodden, type Giants } from '../src/engine/physics/index.ts';
-import { type CaveView, eyesThrough, GIANT_PRINT, giantPrintsHere, giantPrintsIn, printBounds, widestPrints, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, type CaveView, eyesThrough, GIANT_PRINT, giantPrintsHere, giantPrintsIn, printBounds, widestPrints, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const asset = parseGiant(readFileSync('assets/giant.bin'));
+const planet = buildPlanet(WORLD_SEED);
 const FIELD_OF_VIEW = 1;
 const SECOND = 1;
 const ground = { under: () => ({ radius: PLANET.radius }) };
@@ -61,7 +62,7 @@ test('a great giant beyond the door is as fine as from before it, and casts its 
   const middle = above(beyond, GIANT.height / 2);
   const giant = { isAwake: () => true, middle: () => middle, bonesInto: (out: Float32Array) => out, capsules: () => [] };
   const seenBy = (eyes: readonly Vec3[]) => {
-    const shown = createShownGiants({ each: [giant] } as unknown as Giants, asset);
+    const shown = createShownGiants({ each: [giant] } as unknown as Giants, asset, planet);
     shown.look(eyes, FIELD_OF_VIEW, SECOND);
     return { level: shown.shown(0, 1)[0]!.levels[0]!.level, shadows: shown.casting(eyes).length };
   };
