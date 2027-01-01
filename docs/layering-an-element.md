@@ -2,7 +2,9 @@
 
 This is the way the flowers went from painted shapes to something that grows, ages and answers to its place. It is written so that the next element can follow it.
 
-**State.** O called the second version of the flowers perfect on 1 January 2027, from drawings of them standing alone. They had not been seen in the world yet and the frame rate on a real card had not been measured. If that changes the verdict, this page changes with it.
+**State.** O called the second version of the flowers perfect on 1 January 2027, from drawings of them standing alone. They had not been seen in the world yet and the frame rate on a real card had not been measured. If that changes the verdict, this page changes with it. O called the third version of the soil perfect on the same day. Its frame rate on a real card had not been measured either.
+
+The five steps hold for every element. Two sections after them come from the soil: one for ground, which has no edges, and one for the sense of place that all elements share.
 
 ## Before the first line
 
@@ -53,6 +55,64 @@ Decide in words what each number of the place does before writing it. For flower
 3. Add the patch as the last line of the order. Read the file again just before and after: two threads once wrote the same number at the same moment.
 4. Say what was not seen and not measured. A shader that compiles has not been looked at.
 
+## When the element is ground
+
+A flower is a thing with an outline. Ground goes on to the horizon, is seen from a hand away and from a hill at once, and is most of the picture. This is what that changes.
+
+### Cover it without a seam
+
+1. Bake one small block of lumps when the page starts, and use it again at every size (`src/engine/mappings/textures/lumps.wgsl.ts`). Each size is moved and the block lies turned, so that its rows never line up. A layer then costs one look.
+2. Count places from the lens, not from the middle of the planet (`groundSpot` in `src/engine/gpu/shaders/ground-layers.wgsl.ts`). Otherwise the numbers grow too large and the grains turn to blocks.
+3. That count starts anew every 96 metres, so every band has to fit into it a whole number of times. `repeatsIn` in `src/engine/mappings/textures/material-grammar.wgsl.ts` and `strewnRepeatsIn` in `src/engine/mappings/textures/strewn.wgsl.ts` say whether it does, and a test asks both.
+
+### Make it a heap and not a pattern
+
+1. Let small lumps gather in the hollows of large ones, and raise each layer on the one below. Layers that do not hear each other look like sheets laid on top of each other.
+2. Let lumps throw shadows and hide each other (`castingWgsl`). Paint alone stays flat under a low sun. Ask first whether a lump can stand high enough to hide anything, and leave when it cannot.
+3. Loose things are not a layer. Stones, straw and roots each have a spot, a way they lie and a colour of their own (`strewnWgsl`). Say how `rough` a stone is and let earth cling to its foot, or it looks like a bead.
+4. Cut cracks from the low places of the lumps. Along the noughts of a noise they look like worms.
+
+### Let it go far away
+
+1. Each band ends when a pixel is wider than its shape, by its own width and never by metres from the lens.
+2. A fade may touch only the layer it belongs to. The fade of the clods once flattened the swells too, and the ground went smooth a few metres away.
+3. Where a layer that darkens has gone, keep the shade it had on average (`settles`), or the ground grows brighter with distance.
+
+### Look at it
+
+Draw it from standing height along the ground, from knee height, and from a hand away, always beside the version before. Draw trodden ground and loose ground, and every planet.
+
+## The shared sense of place
+
+`src/engine/mappings/places/place.wgsl.ts` is the one way a place speaks to what is in it. It is six numbers from -1 to 1, and nought always means that nobody has said anything.
+
+| Number | -1 | 0 | 1 |
+|---|---|---|---|
+| `damp` | parched | nothing said | soaked |
+| `steep` | not used | level | a wall |
+| `shaded` | open to the sun all day | nothing said | never lit |
+| `rich` | bare ground | nothing said | deep dark earth |
+| `cold` | not used | mild | frozen |
+| `aged` | new and whole | nothing said | old, worn and dirty |
+
+### To make one
+
+1. A parent works out its own six numbers in one file, as the land does in `src/engine/world/land-place.ts`. A room, a ship or a city would get a file of its own in the same way.
+2. Say only what the parent itself knows. The land knows water, slope, sun and age. It does not know the crown of a tree above it or the feet that tread it.
+3. Whoever knows more adds it with `handedDown(parent, own)`. Places stack as deep as anyone likes: planet, valley, path, stone.
+4. Write the processor and the card from the same settings, then compare both at some dozens of spots on every planet. Nothing does this for you yet.
+5. Mix a stronger voice in by its share, and do not take the larger of two numbers. Water was first joined with `max`, and since nought is larger than any dryness, dry land could never say that it was dry.
+
+### To read one
+
+1. Read it once for each plant or body and store it: `landPlaceAt(planet, up)` on the processor, or `landPlaceWgsl` for a shader. Only ground itself reads it for each pixel, since it has no middle to read it from.
+2. For a layered texture, name the numbers in `hears` of its grammar and let single bands heed them.
+3. Keep the thing right with all six at nought. A place only bends it away from that, so anything can be made and looked at before it has a parent.
+4. Something that walks goes from one place to the next with `easedToward`, so nothing changes at a border.
+5. Far away, on a planet that loads its heights piece by piece, the card knows only coarse land, and `landPlaceAt` there gives slightly other numbers until the rest has come. Plant from the processor where that would show.
+6. Do not ask `landPlaceWgsl` from a vertex stage on land with rivers. It reads rows that the card shows only to fragments and computing. Ask in the pass that sows, or write the land without its rivers. `scripts/card-stages.mjs` refuses it at handover.
+7. Never add a second summary for one element. If a number is missing, add it to the six for everybody.
+
 ## What went wrong
 
 | What was seen | Why | Now held by |
@@ -65,10 +125,16 @@ Decide in words what each number of the place does before writing it. For flower
 | Every plant alike, at one perfect moment | Skin was taken for realism | `tests/flower-habit.test.ts` |
 | Veins like embroidered cloth | Too pale and too even | Nothing yet: veins are mostly relief and hardly colour |
 | Too many corners after the stems bowed | Rows added without paying for them | `tests/wildflowers.test.ts`, `tests/temple-meadow.test.ts` |
+| Dry land never looked dry | `max` of nought and a number below it | `tests/place.test.ts` holds the joining of places, but not that of water: mix by share |
+| Stones on soil like polished beads | Smooth ovals of one clean colour | `tests/layered-textures.test.ts` |
+| Ground smooth a few metres away | One fade switched off every size | Nothing yet: look along the ground while standing |
+| Cracks in soil like worms | Cut along the noughts of a noise | Nothing yet: cut them from the low places of the lumps |
 
 ## What it cost
 
 A near wild flower went from 315 triangles to 399 with leaves and smooth petals, and to 441 with bowed stems and finer leaves. The near stage in the meadow ends at 4.9 metres instead of 5.5, and in the temple at 3.15 instead of 3.8. Each sown flower carries four more numbers for its place.
+
+Soil was the dearest view there is. On a slow software card, a full picture of bare earth took about 0.73 seconds before it had layers, 0.83 with the first version and 1.35 with the second. Leaving out shadows that cannot fall made the third about 8% cheaper than the second when looking down, and no cheaper when looking along the ground. The times come from different runs, so read them as an order and not as a measure.
 
 ## What the giant taught: fur, horn, eyes and a body that moves
 
@@ -139,3 +205,6 @@ These show how the steps carry over. None of them has been built.
 
 - Withering leaves are written twice: `leafInTime` in `src/engine/gpu/shaders/flower-body.wgsl.ts` and the leaf of the trees in `src/engine/mappings/textures/leaf-age.wgsl.ts`. They came into being at the same time in two threads. One should take over from the other.
 - A little yellow of the heart shows between the front petals of a daisy.
+- Soil near the horizon still looks a little smeared.
+- Nobody has measured what soil costs on a real card.
+- No check compares the place the processor knows with the one the card knows.
