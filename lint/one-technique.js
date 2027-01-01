@@ -48,6 +48,7 @@ const TECHNIQUES = {
   bakedMotion: { marks: [/fn (movedCorner|movedPlace|movedIn)\(/, /textureLoad\(motions,/], homes: ['engine/techniques/baked-motion.wgsl.ts'] },
   waysRound: { marks: [/\b(createKnownGround|obstacleAt|findPath)\s*=|\bfunction (createKnownGround|obstacleAt|findPath)\b|\b(aStar|dijkstra)\w*\b/i], homes: ['engine/life/ways/known-ground.ts', 'engine/life/ways/obstacle.ts', 'engine/life/pathfinding.ts'] },
   layeredGeometry: { marks: [/fn (sunkInto|standsBefore|sinksIn)\(/, /\b(const|function) (layLimb|stillStands|cornersPerBow|limbLine)\b/], homes: ['engine/mappings/geometry/settles.wgsl.ts', 'engine/mappings/geometry/limb-skin.ts', 'engine/mappings/geometry/limb-line.ts', 'engine/mappings/geometry/stands-out.ts', 'engine/mappings/geometry/corners-for.ts'] },
+  rigging: { marks: [/\bfunction (sharedTurn|steppedChain|sprungTo|sprungToward|steppedCarriage|weightCentre|outsideOf|pushedFrom|caughtAt|catchingFoot|stillMoves|halvingsFor)\b/, /2 \* damping \* rate/], homes: ['turn-chain', 'springs', 'carriage', 'balance', 'still-moves'].map((part) => `engine/mappings/rigging/${part}.ts`) },
   glow: { marks: [/fn (bright\(uv|lampsWithin\()/], homes: ['engine/gpu/shaders/finish.wgsl.ts', 'engine/techniques/lit-windows.wgsl.ts'] },
 };
 

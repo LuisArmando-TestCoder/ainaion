@@ -20,7 +20,7 @@ export const LITTLE_GIANT = {
   leansInto: 0.05,
   bendsInto: 0.12,
   breath: { rises: 0.0035, seconds: 3.1 },
-  looks: { aside: 1.15, up: 0.75, down: 0.6, perSecond: 5, tilts: 0.3, tiltEvery: 11, tiltFor: 2.4 },
+  looks: { up: 0.9, down: 0.75, tilts: 0.3, tiltEvery: 11, tiltFor: 2.4 },
   sings: { up: 0.5, sways: 0.09, seconds: 4.3 },
   fullStretch: 0.985,
 } as const;
@@ -80,6 +80,7 @@ export const TOGETHER = {
   straddles: 1.2,
   fadeSeconds: 0.7,
   turnsToFriendBeyond: 0.8,
+  turnsAtMost: 2.2,
   treadStrength: 0.22,
 } as const;
 

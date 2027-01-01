@@ -32,6 +32,7 @@ export interface LittleWorld {
   readonly wind: Vec3;
   readonly song: { readonly to: Vec3; readonly share: number } | null;
   readonly parent: LittleParent | null;
+  readonly metresAway: (at: Vec3) => number;
 }
 
 export interface LittleCopy {
@@ -190,11 +191,17 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     if (free) at = standing = free;
   };
 
+  const roundTo = (): Vec3 | null => {
+    const asked = body.roundTurn();
+    return asked === 0 ? null : rotateAround(ahead, normalize(at), -clamped(asked, -TOGETHER.turnsAtMost, TOGETHER.turnsAtMost));
+  };
+
   const follow = (walk: HeelWalk | null, { friend, doors, song }: LittleWorld, seconds: number): void => {
     const before = at;
     const goal = walk && tangentPart(sub(walk.to, at), normalize(at));
-    const wanted = song ? normalize(tangentPart(sub(song.to, at), normalize(at))) : friend.heading;
-    const faces = !walk && dot(ahead, wanted) < Math.cos((song ? 1 : 2) * TOGETHER.turnsToFriendBeyond) ? wanted : null;
+    const singsTo = song && normalize(tangentPart(sub(song.to, at), normalize(at)));
+    const turnsToSong = singsTo && dot(ahead, singsTo) < Math.cos(TOGETHER.turnsToFriendBeyond) ? singsTo : null;
+    const faces = walk ? null : (turnsToSong ?? roundTo());
     const angle = turnTo(goal && length(goal) > 0.05 ? normalize(goal) : faces, LITTLE_GIANT.turnRate * (1 + runningShare(speed)), seconds);
     const isDeep = ground.under(normalize(at)).radius < length(at) - 0.05;
     const pace = walk ? Math.min(walk.metresPerSecond, isDeep ? LITTLE_GIANT.wadingPace : Infinity) * Math.max(0, Math.cos(Math.min(Math.PI, Math.abs(angle) * 1.15))) : 0;
@@ -230,11 +237,8 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     bond = 'following';
   };
   const wait = (friend: LittleFriend, seconds: number): void => {
-    const toward = tangentPart(sub(friend.at, at), normalize(at));
-    const metres = distanceBetween(friend.at, at);
-    const facesAway = metres < TOGETHER.greetsWithin && dot(normalize(toward), ahead) < Math.cos(TOGETHER.turnsToFriendBeyond);
-    turnTo(facesAway ? normalize(toward) : null, LITTLE_GIANT.turnRate / 2, seconds);
-    if (friend.isOnFoot && metres < TOGETHER.touches) bond = 'following';
+    turnTo(roundTo(), LITTLE_GIANT.turnRate / 2, seconds);
+    if (friend.isOnFoot && distanceBetween(friend.at, at) < TOGETHER.touches) bond = 'following';
   };
 
   const isFriend = (): boolean => !isHome && (bond === 'following' || bond === 'lost');
@@ -290,8 +294,8 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
         }
       }
       presence = Math.min(1, presence + seconds / TOGETHER.fadeSeconds);
-      feet.step(course(), seconds);
-      body.step(course(), feet, { to: world.song?.to ?? lookedAt(friend), sings: world.song?.share ?? 0 }, world.wind, seconds);
+      feet.step(course(), seconds, body.catches());
+      body.step(course(), feet, { to: world.song?.to ?? lookedAt(friend), sings: world.song?.share ?? 0 }, { wind: world.wind, metresAway: world.metresAway(at) }, seconds);
       const waters = { ground, waterRadius: ground.sea ?? 0 };
       noises = feet.treads().map((each) => noiseAt('patter', each.at, TOGETHER.treadStrength * (0.6 + 0.4 * runningShare(speed)), false, waters));
     },

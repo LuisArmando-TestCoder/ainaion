@@ -1,12 +1,12 @@
 /** @central A giant's leg: three bones that fold by one number. Folding turns the joints against each other in the way that leg bends, knees ahead and hocks behind, so the reach from hip to ankle shrinks smoothly and there is always exactly one answer, with no joint that can flip. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { joined, NO_TURN, turnAbout, turnBetween } from '../../math/quaternion.ts';
+import { STILL_MOVES } from '../../mappings/rigging/still-moves.ts';
 import { add, distanceBetween, length, sub, type Vec3 } from '../../math/vec3.ts';
 
 const ACROSS: Vec3 = [0, 0, 1];
 const MOST_FOLD = 2.2;
 const LEAST_FOLD = -0.6;
-const SEARCH_STEPS = 34;
 const STRAIGHTENING_SAMPLES = 60;
 
 export interface LegShape {
@@ -42,10 +42,10 @@ export function createLeg(shape: LegShape): Leg {
   return { shape, straightest, reach: length(ankleOf(shape, straightest)) };
 }
 
-export function foldLeg(leg: Leg, body: Quaternion, hip: Vec3, ankle: Vec3): FoldedLeg {
+export function foldLeg(leg: Leg, body: Quaternion, hip: Vec3, ankle: Vec3, halvings: number = STILL_MOVES.mostHalvings): FoldedLeg {
   const wanted = distanceBetween(hip, ankle);
   let [open, shut] = [leg.straightest, MOST_FOLD];
-  for (let step = 0; step < SEARCH_STEPS; step++) {
+  for (let step = 0; step < halvings; step++) {
     const fold = (open + shut) / 2;
     if (length(ankleOf(leg.shape, fold)) > wanted) open = fold;
     else shut = fold;

@@ -570,6 +570,10 @@ import {
   WOOD_FORMS,
 } from '../engine/mappings/geometry/index.ts';
 import {
+  GIANT_BIRD,
+  STILL_MOVES,
+} from '../engine/mappings/rigging/index.ts';
+import {
   JUNGLE_CAST,
   JUNGLE_SEEN,
 } from '../engine/gpu/jungle-drawer.ts';
@@ -2153,6 +2157,7 @@ export const SETTINGS = {
     GIANT,
     GIANT_ANSWERS,
     GIANT_BEAK,
+    GIANT_BIRD,
     GIANT_BODIES,
     GIANT_CERE,
     GIANT_COAT,
@@ -2199,6 +2204,7 @@ export const SETTINGS = {
     SHAPES,
     SHED_WATER,
     SHIP_PILOT,
+    STILL_MOVES,
     STUNT,
     STUNTS,
     SWIRL,

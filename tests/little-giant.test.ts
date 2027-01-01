@@ -55,10 +55,10 @@ function walkTo({ pet, friend, doors = () => null, each }: Trip, ground: () => G
   }
 }
 
-function stepWith(pet: LittleGiant, friend: Walked, speed: number, { crossed = null, doors = null, each, second = 0 }: { crossed?: Crossing | null; doors?: PortalPair | null; each?: Trip['each'] | undefined; second?: number } = {}): void {
+function stepWith(pet: LittleGiant, friend: Walked, speed: number, { crossed = null, doors = null, each, second = 0, metres = 2 }: { crossed?: Crossing | null; doors?: PortalPair | null; each?: Trip['each'] | undefined; second?: number; metres?: number } = {}): void {
   const before = pet.placed();
   const was = pet.at()!;
-  pet.step({ friend: { ...friend, speed, head: add(friend.at, scale(normalize(friend.at), 1.6)), isOnFoot: true }, crossed, doors, isSeen: () => false, wind: STILL_AIR, song: null, parent: null }, STEP);
+  pet.step({ friend: { ...friend, speed, head: add(friend.at, scale(normalize(friend.at), 1.6)), isOnFoot: true }, crossed, doors, isSeen: () => false, wind: STILL_AIR, song: null, parent: null, metresAway: () => metres }, STEP);
   each?.(before, pet.placed(), second, distanceBetween(was, pet.at()!) > 1);
 }
 
@@ -127,6 +127,84 @@ test('it follows him over the hills, strolling, walking and sprinting, and no jo
   stay({ ...trip, each }, 2);
   assert.ok(distanceBetween(rested, trip.pet.at()!) < 0.01, 'it never comes to rest');
   assert.ok(distanceBetween(rested, trip.friend.at) < 2.4 && distanceBetween(rested, trip.friend.at) > TOGETHER.keepsOff * 0.95);
+});
+
+test('standing, it follows him with head and neck first, and its feet step round only when they reach no farther', () => {
+  const at = spot(flat, 0);
+  const pet = createLittleGiant(asset, () => flat, at);
+  pet.waitAt(at, north);
+  const [chest, beak] = ['chest', 'beak'].map((name) => giantBone(asset, name)) as [number, number];
+  const beside = (angle: number): Walked => ({ at: spot(flat, 4 * Math.cos(angle), 4 * Math.sin(angle)), heading: north });
+  const steppedWhile = (angle: number): number => {
+    let steps = 0;
+    for (let second = 0; second < 3; second += STEP) {
+      stepWith(pet, beside(angle), 0);
+      steps += pet.noises().length;
+    }
+    return steps;
+  };
+  const facing = (bone: number): number => {
+    const way = tangentPart(sub(pet.placed().places[beak]!, pet.placed().places[bone]!), up);
+    return Math.atan2(dot(way, east), dot(way, north));
+  };
+  const ahead = facing(chest);
+  assert.equal(steppedWhile(0.9), 0, 'it stepped round though its neck could reach him');
+  assert.ok(facing(chest) - ahead > 0.25, 'it did not look');
+  assert.ok(steppedWhile(2.6) >= 4, 'it never stepped round');
+});
+
+test('whoever walks into it moves its weight, and it steps to catch itself and comes to rest', () => {
+  const trip = companionOn(flat, spot(flat, 0, 1.4));
+  stay(trip, 5);
+  const hips = giantBone(asset, 'hips');
+  const over = (): number => dot(sub(trip.pet.placed().places[hips]!, trip.pet.at()!), east);
+  const before = over();
+  let [farthest, steps] = [0, 0];
+  const each = (): void => {
+    farthest = Math.max(farthest, Math.abs(over() - before));
+    steps += trip.pet.noises().length;
+  };
+  walkTo({ ...trip, each }, () => flat, spot(flat, 0, 1), 1.3, 3);
+  stay({ ...trip, each }, 2);
+  assert.ok(farthest > 0.02, `its trunk moved only ${farthest.toFixed(3)} m`);
+  assert.ok(steps > 0, 'it did not step');
+  stay(trip, 4);
+  let late = 0;
+  stay({ ...trip, each: () => (late += trip.pet.noises().length) }, 3);
+  assert.equal(late, 0, 'it never came to rest');
+});
+
+test('at a run it trips over a ledge, walking it does not, and no foot jumps', () => {
+  const ledge: Ground = { under: (direction) => ({ radius: PLANET.radius + (Math.abs((dot(direction, north) * PLANET.radius) % 7) > 6.6 ? 0.45 : 0) }) };
+  const stumbles = (speed: number): number => {
+    let course: Course = { at: spot(ledge, 0), up, ahead: north, right: east, speed, turning: 0 };
+    const feet = createLittleFeet(ledge, course);
+    let count = 0;
+    for (let second = 0; second < 24 / speed; second += STEP) {
+      const here = normalize(course.at);
+      const ahead = normalize(tangentPart(north, here));
+      course = { ...course, at: onGround(ledge, add(course.at, scale(ahead, speed * STEP))), up: here, ahead, right: cross(ahead, here) };
+      feet.step(course, STEP);
+      count += feet.stumbled() ? 1 : 0;
+    }
+    return count;
+  };
+  assert.ok(stumbles(4) > 0, 'it never tripped');
+  assert.equal(stumbles(1.3), 0);
+});
+
+test('from far away it stands and walks where it would close by, only its feathers hold still', () => {
+  const [near, far] = [companionOn(flat), companionOn(flat)];
+  const body = asset.bones.flatMap(({ limb }, bone) => (limb === 'body' || limb === 'leg' ? [bone] : []));
+  let apart = 0;
+  for (let second = 0; second < 6; second += STEP) {
+    for (const [trip, metres] of [[near, 2], [far, 120]] as const) {
+      trip.friend.at = spot(flat, second * 1.3);
+      stepWith(trip.pet, trip.friend, 1.3, { metres });
+    }
+    apart = Math.max(apart, ...body.map((bone) => distanceBetween(near.pet.placed().places[bone]!, far.pet.placed().places[bone]!)));
+  }
+  assert.ok(apart < 0.12, `a joint stood ${apart.toFixed(3)} m elsewhere`);
 });
 
 test('it goes through a portal after him and is drawn on both sides while it is halfway', () => {

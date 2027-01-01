@@ -54,7 +54,7 @@ function familyMeets(): Family {
     step: () => {
       const meeting = meetings.now();
       friend = onGround(add(friend, scale(aside, WALKS * STEP)));
-      pet.step({ friend: { at: friend, heading: aside, speed: WALKS, head: friend, isOnFoot: true }, crossed: null, doors: null, isSeen: () => false, wind: STILL_AIR, song: meeting && { to: meeting.big, share: 1 }, parent: parent === null ? null : { ...trail(), head: pair.giants[parent]!.beak() } }, STEP);
+      pet.step({ friend: { at: friend, heading: aside, speed: WALKS, head: friend, isOnFoot: true }, crossed: null, doors: null, isSeen: () => false, wind: STILL_AIR, song: meeting && { to: meeting.big, share: 1 }, parent: parent === null ? null : { ...trail(), head: pair.giants[parent]!.beak() }, metresAway: () => 2 }, STEP);
       pair.attend(meetings.step(pet.isFriend() ? pet.beak() : null, pair.giants.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), STEP)?.little ?? null);
       parent = meetings.sungWith() ?? parent;
       if (meetings.sungWith() !== null) pet.goHome();

@@ -1,8 +1,9 @@
-/** @central How the little giant's feet go. A clock of the gait says when a foot may leave the ground; from then on the foot minds itself: it swings to where the hip will be when it lands, and once down it holds its spot until the next step, so it never slides. Standing, only a foot that is out of place steps. A foot the body has left too far behind steps at once. */
+/** @central How the little giant's feet go. A clock of the gait says when a foot may leave the ground; from then on the foot minds itself: it swings to where the hip will be when it lands, and once down it holds its spot until the next step, so it never slides. Standing, only a foot that is out of place steps. A foot the body has left too far behind steps at once, and so does one that has to catch the body: it lands `beside` its own place, and goes home when the weight is held again. A foot that meets a ledge higher than it lifts, at a run, is held up by it, and `stumbled` says so for that one step. */
 import type { Restore } from '../../math/restore.ts';
 import { type Quaternion } from '../../math/dual-quaternion.ts';
 import { joined, turnAbout } from '../../math/quaternion.ts';
 import { add, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { GIANT_BIRD } from '../../mappings/rigging/index.ts';
 import { settled } from '../giant/gait.ts';
 import { LEG_NAMES, type LegName } from '../giant/plan.ts';
 import type { Carriage } from '../monster.ts';
@@ -25,6 +26,12 @@ export interface LittleFoot {
   readonly pitch: number;
   readonly lasts: number;
   readonly cycle: number;
+  readonly beside: Vec3;
+}
+
+export interface Catch {
+  readonly leg: LegName;
+  readonly by: Vec3;
 }
 
 export interface Tread {
@@ -38,7 +45,8 @@ export interface LittleFeet {
   readonly phase: () => number;
   readonly treads: () => readonly Tread[];
   readonly settle: (course: Course) => void;
-  readonly step: (course: Course, seconds: number) => void;
+  readonly stumbled: () => boolean;
+  readonly step: (course: Course, seconds: number, catches?: Catch | null) => void;
   readonly carry: (passage: Carriage) => void;
 }
 
@@ -48,6 +56,8 @@ const { phases, stride, standing, onGround, lift, toes, track, reach, trotsBetwe
 const unit = (value: number): number => Math.max(0, Math.min(1, value));
 const smooth = (value: number): number => value * value * (3 - 2 * value);
 const STANDS_BELOW = 0.05;
+const HOME: Vec3 = [0, 0, 0];
+const { trips } = GIANT_BIRD;
 
 export const isStanding = ({ speed }: Pick<Course, 'speed'>): boolean => speed < STANDS_BELOW;
 export const runningShare = (speed: number): number => smooth(unit(speed / onGround.runsAt));
@@ -82,28 +92,32 @@ export function createLittleFeet(surface: Surface, start: Course): LittleFeet {
   };
   let phase = 0;
   let treads: readonly Tread[] = [];
+  let hasStumbled = false;
+  let heedsFor = 0;
   let feet = new Map<LegName, LittleFoot>();
 
   const settle = (course: Course): void => {
     treads = [];
     feet = new Map(LEG_NAMES.map((leg) => {
       const at = onGroundUnder(placeUnder(leg, course));
-      return [leg, { at, from: at, swing: 1, pitch: 0, lasts: 1, cycle: Math.floor(phase - offsetOf(leg, course.speed) - onGroundAt(course.speed)) }];
+      return [leg, { at, from: at, swing: 1, pitch: 0, lasts: 1, cycle: Math.floor(phase - offsetOf(leg, course.speed) - onGroundAt(course.speed)), beside: HOME }];
     }));
   };
-  const landingSpot = (leg: LegName, course: Course, seconds: number): Vec3 => {
+  const landingSpot = (leg: LegName, beside: Vec3, course: Course, seconds: number): Vec3 => {
     const turned = (direction: Vec3): Vec3 => rotateAround(direction, course.up, -course.turning * seconds);
-    return onGroundUnder(placeUnder(leg, { at: add(course.at, scale(course.ahead, course.speed * seconds)), ahead: turned(course.ahead), right: turned(course.right) }));
+    return onGroundUnder(add(beside, placeUnder(leg, { at: add(course.at, scale(course.ahead, course.speed * seconds)), ahead: turned(course.ahead), right: turned(course.right) })));
   };
   const swung = (leg: LegName, foot: LittleFoot, course: Course, rate: number, seconds: number): LittleFoot => {
     const swing = Math.min(1, foot.swing + seconds / foot.lasts);
-    const target = landingSpot(leg, course, (1 - swing) * foot.lasts + onGroundAt(course.speed) / rate / 2);
+    const target = landingSpot(leg, foot.beside, course, (1 - swing) * foot.lasts + onGroundAt(course.speed) / rate / 2);
     if (swing === 1) return { ...foot, at: target, swing, pitch: 0 };
     const between = mix(foot.from, target, settled(swing));
     const height = (lift.walking + (lift.running - lift.walking) * runningShare(course.speed)) * H;
     const over = Math.max(0, length(onGroundUnder(between)) - length(between));
+    const isStubbed = heedsFor <= 0 && course.speed > trips.from && over > height * trips.above;
+    if (isStubbed) [hasStumbled, heedsFor] = [true, trips.heedsFor];
     const raised = (over + height) * Math.sin(Math.PI * swing) ** 1.5;
-    return { ...foot, at: add(between, scale(course.up, raised)), swing, pitch: pitchOf(swing) };
+    return { ...foot, at: add(between, scale(course.up, raised)), swing, pitch: pitchOf(swing), lasts: isStubbed ? foot.lasts * (1 + trips.holdsUp) : foot.lasts };
   };
 
   settle(start);
@@ -111,8 +125,11 @@ export function createLittleFeet(surface: Surface, start: Course): LittleFeet {
     foot: (leg) => feet.get(leg)!,
     phase: () => phase,
     treads: () => treads,
+    stumbled: () => hasStumbled,
     settle,
-    step: (course, seconds) => {
+    step: (course, seconds, catches = null) => {
+      hasStumbled = false;
+      heedsFor = Math.max(0, heedsFor - seconds);
       const rate = cadenceAt(course.speed);
       const stands = isStanding(course);
       const apart = (leg: LegName): number => {
@@ -131,26 +148,27 @@ export function createLittleFeet(surface: Surface, start: Course): LittleFeet {
           continue;
         }
         const cycle = Math.floor(phase - offsetOf(leg, course.speed) - onGroundAt(course.speed));
-        const isStrained = apart(leg) > LITTLE_GAIT.strained;
+        const isCatching = catches?.leg === leg;
+        const isStrained = isCatching || apart(leg) > LITTLE_GAIT.strained;
         const isDue = cycle > foot.cycle && (!stands || apart(leg) > LITTLE_GAIT.outOfPlace * 0.6);
         if (!isStrained && !isDue) {
           if (cycle > foot.cycle) feet.set(leg, { ...foot, cycle });
           continue;
         }
         const lasts = isStrained ? LITTLE_GAIT.hurried : (1 - onGroundAt(course.speed)) / rate;
-        feet.set(leg, swung(leg, { ...foot, from: foot.at, swing: 0, lasts, cycle: Math.max(cycle, foot.cycle) }, course, rate, seconds));
+        feet.set(leg, swung(leg, { ...foot, from: foot.at, swing: 0, lasts, beside: isCatching ? catches.by : HOME, cycle: Math.max(cycle, foot.cycle) }, course, rate, seconds));
       }
       treads = landed;
     },
     keep: () => {
-      const kept = { phase, feet: new Map(feet) };
+      const kept = { phase, heedsFor, feet: new Map(feet) };
       return () => {
-        ({ phase, feet } = kept);
+        ({ phase, heedsFor, feet } = kept);
         treads = [];
       };
     },
-    carry: ({ point }) => {
-      feet = new Map([...feet].map(([leg, foot]) => [leg, { ...foot, at: point(foot.at), from: point(foot.from) }]));
+    carry: ({ point, direction }) => {
+      feet = new Map([...feet].map(([leg, foot]) => [leg, { ...foot, at: point(foot.at), from: point(foot.from), beside: direction(foot.beside) }]));
     },
   };
 }

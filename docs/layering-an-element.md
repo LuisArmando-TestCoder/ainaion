@@ -275,6 +275,81 @@ The heaviest close tree went from 303,734 triangles in the first version to 178,
 - Climbers in the jungle and on Voluna still hold on to plain posts.
 - Around a leaning tree, 12 of 32 places to start a climb gave no hold.
 
+## Bodies that move: rigging and anatomy
+
+**State.** Written on 1 January 2027 with the first being, the little white giant that follows you. It was measured in numbers and drawn as a stick figure outside the game. O had not judged it yet, and nobody had seen it on a real card. Correct this part after the verdict.
+
+**Objective.** A being whose every motion comes from its own body: joints that help each other, a trunk that has weight, feet that step to hold it, and less work the smaller its motion is on the screen.
+
+**Context.** The engine part is `src/engine/mappings/rigging/`, with one door, `index.ts`. It imports only math and the width of a pixel from `src/engine/mappings/geometry/stands-out.ts`.
+
+| File | What it answers |
+|---|---|
+| `turn-chain.ts` | Which joints share a turn, and what is left for the feet |
+| `springs.ts` | How one joint answers, calm in a step of any length |
+| `carriage.ts` | How a trunk with weight lags, is shoved and is pulled back |
+| `balance.ts` | Whether the weight is over the feet, and which foot catches it |
+| `still-moves.ts` | Whether a motion is still wider than a pixel |
+| `anatomies/` | One list for each kind of body |
+
+Who drives a body stays outside: a player, a mind or a path says where it goes and what it looks at, and never how.
+
+### Before you move a being over
+
+1. Find where its body is laid, who steps it and who reads its bones: the shadow, the climber, the sound of its feet, portals, and whatever keeps and restores a life.
+2. Measure it first: the farthest any joint moves in one step, the hardest jerk, the time of one step, and when its feet come to rest. Run the same script on the old and the new body.
+3. Draw it as sticks from the side and from above, at eight moments. Fur and feathers hide a bad pose.
+
+### Write its anatomy
+
+1. List the joints that turn its head, from the tip to the root, each with its lock on both sides, its rate and its damping. The tip is quick, the root slow.
+2. Say how heavy each part is. Only the shares count.
+3. Say how much speed the trunk keeps when the feet stop, how far it may go, and how it tips.
+4. Say when a foot must catch the weight, how far it may reach, and how many feet must stay down.
+5. Say how many metres each motion moves at most. The distance at which it ends follows from that.
+
+### Lay the body
+
+1. Ask the chain for `carriedTurns`. Each part carries the turn of everything behind it; `turnsOf` is only the bend of one joint.
+2. Turn the feet round only when the chain is nearly used up (`stepsRound.from`), and go on until it is at ease again (`until`), or the body dithers at one angle.
+3. Give the carriage the speed in the body's own frame, or every curve throws the being outward.
+4. Hand it `leans` only while the being stands. On its way it gets null, which pulls the trunk back over the feet.
+5. Measure the balance from the pose the model was built in. A bird with a long neck is not out of balance at rest.
+6. Put every wish through a spring, also the lean into a curve. A clamp alone jumps.
+7. Forget speeds when a being is set down elsewhere or goes through a portal.
+
+### Let it go far away
+
+1. Ask `stillMoves` with the metres a motion moves, never with a distance of your own.
+2. Fade it with that share, and work nothing out at nought. Short feathers hold still first, long ribbons last.
+3. Halve a search only as far as a fifth of a pixel (`halvingsFor`).
+4. Steps, sounds and places stay the same at every distance. Only what is shown may be spared.
+
+### The same way for three other beings
+
+None of these has been built.
+
+- **A jellyfish.** One carriage for the bell and no feet. Its strands are loose chains that follow the bell, so they need no bones in the rig.
+- **The Wendigo.** Two feet, so `staysDown` is one, and it catches itself with every step. Its arms join the chain of the chest.
+- **The great giants.** The same anatomy with slower rates: a body that is 44 times as tall answers about 6.7 times as slowly, as a pendulum does.
+
+### Constraints
+
+- No motion is a recorded gesture, and no being has a formula of its own. A new being is a list in `anatomies/`.
+- No joint goes past its lock, and no joint of the body moves farther in one step than before.
+- A being that stands comes to rest, and its feet fall silent.
+- Close by, one step of the body may not cost clearly more than before.
+
+### What it cost
+
+One step of the little giant, with its path and its feet, on the test machine: about 0.2 ms close by, as before. From 40 m it takes about half of that, and from 140 m about a third. Before, it cost the same at every distance.
+
+### What the rig still lacks
+
+- Only the little giant is on it. The great giants, the Wendigo and the small creatures wait in `AWAITED` of `lint/bodies-are-rigged.js`. The person has his own balance, springs and ragdoll in `engine/anim` and `engine/physics`, and shares only the rules of `balance.ts` so far.
+- No fall, no climb and no water in the engine part yet.
+- Age, place and personality do not bend an anatomy yet.
+
 ## Still open
 
 - A little yellow of the heart shows between the front petals of a daisy.

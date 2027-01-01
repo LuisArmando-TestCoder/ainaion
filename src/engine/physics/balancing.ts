@@ -1,13 +1,13 @@
 /** @central How the being keeps its balance. At every step it asks where the push of the ground would have to come from to carry the weight as it moves: under the centre of mass, shifted by how that centre speeds up and by how the limbs turn about it. Where that point leaves the feet, the body would tip, so the weight is brought back over them. What the legs and trunk would set spinning is taken up by the arms, which swing the other way and then ease back. A stride comes round again, so the being learns how each part of it tips and shifts its hips in time, by as much as a body of its height can. A hand that bears on something (`support`) is one more place to stand on, and the weight goes over to it by as much as it asks. Nothing here is a gesture: a being that is in balance is left as it was. */
-import { GRAVITY } from '../gravity/pull.ts';
 import { counterpoised, isAtRest, type Counterpoise } from '../anim/counterpoise.ts';
 import { phaseRate } from '../anim/gait.ts';
 import { settleAt, stepSecondOrder, type Motion, type SecondOrder } from '../anim/second-order.ts';
 import { JOINTS, SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { angularMomentum, massCentre } from '../body/mass-centre.ts';
+import { outsideOf, pushedFrom } from '../mappings/rigging/balance.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Support } from './bracing.ts';
 import { signedAngle } from './turning.ts';
 import { gravityOf, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
@@ -53,30 +53,6 @@ const ZERO: Vec3 = [0, 0, 0];
 const STILL_WAVES: readonly Wave[] = BALANCE.stride.harmonics.map(() => ({ cosine: ZERO, sine: ZERO }));
 const toward = (from: Vec3, to: Vec3, seconds: number, within: number): Vec3 => mix(from, to, 1 - Math.exp(-seconds / within));
 const clamp = (value: number, most: number): number => Math.max(-most, Math.min(most, value));
-
-function nearestOn(from: Vec3, to: Vec3, point: Vec3): Vec3 {
-  const along = sub(to, from);
-  return add(from, scale(along, Math.max(0, Math.min(1, dot(sub(point, from), along) / Math.max(1e-9, dot(along, along))))));
-}
-
-const sideOf = (from: Vec3, to: Vec3, point: Vec3): number => cross(sub(to, from), sub(point, from))[1];
-
-export function outsideOf(corners: readonly Vec3[], point: Vec3): Vec3 {
-  const flat = corners.map(([x, , z]): Vec3 => [x, 0, z]);
-  const at: Vec3 = [point[0], 0, point[2]];
-  const isWithin = flat.some((a, i) => flat.slice(i + 1).some((b, j) => flat.slice(i + j + 2).some((c) => {
-    const turns = [sideOf(a, b, at), sideOf(b, c, at), sideOf(c, a, at)];
-    return turns.every((turn) => turn > 0) || turns.every((turn) => turn < 0);
-  })));
-  if (isWithin) return ZERO;
-  const nearest = flat.flatMap((a, i) => flat.slice(i).map((b) => nearestOn(a, b, at))).reduce((best, next) => (distanceBetween(next, at) < distanceBetween(best, at) ? next : best));
-  return sub(at, nearest);
-}
-
-export function pushedFrom(centre: Vec3, floor: number, push: Vec3, turning: Vec3, gravity = GRAVITY): Vec3 {
-  const height = centre[1] - floor;
-  return [centre[0] - (height * push[0] - turning[2]) / gravity, floor, centre[2] - (height * push[2] + turning[0]) / gravity];
-}
 
 function seenNext(before: Seen, walker: WalkerState, pose: BodyPose, seconds: number): Seen {
   const { sees, fastestTurn } = BALANCE;

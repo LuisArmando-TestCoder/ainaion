@@ -1,7 +1,9 @@
 /** @central The being keeps its weight over its feet: how far the point the ground must push from strays from the feet it stands on, measured in the running simulation, and how the arms answer what the legs set turning. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BALANCE, createBalancing, outsideOf, pushedFrom } from '../src/engine/physics/balancing.ts';
+import { GRAVITY } from '../src/engine/gravity/pull.ts';
+import { outsideOf, pushedFrom } from '../src/engine/mappings/rigging/index.ts';
+import { BALANCE, createBalancing } from '../src/engine/physics/balancing.ts';
 import { JOINTS, REST_POSE, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { angularMomentum, massCentre } from '../src/engine/body/mass-centre.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
@@ -57,7 +59,7 @@ const strayedWith = (scene: Scene, balancing = createBalancing()): number => {
       ...(heights(body[`toe${side}`]) < TOE_DOWN ? [body[`toe${side}`]] : []),
     ]).map((point) => local(sub(point, walker.position)));
     if (tick < SETTLES || !walker.grounded || corners.length === 0) continue;
-    strays.push(length(outsideOf(corners, pushedFrom(local(sub(centre, walker.position)), 0, local(push), [0, 0, 0]))));
+    strays.push(length(outsideOf(corners, pushedFrom(local(sub(centre, walker.position)), 0, local(push), [0, 0, 0], GRAVITY))));
   }
   return Math.sqrt(strays.reduce((sum, stray) => sum + stray ** 2, 0) / strays.length);
 };
@@ -122,8 +124,8 @@ test('an arm at work is left to it, and the other does more', () => {
 });
 
 test('the push of the ground comes from under a still weight, and from outside for one that is hurried', () => {
-  assert.deepEqual(pushedFrom([0.1, 1, 0.2], 0, [0, 0, 0], [0, 0, 0]), [0.1, 0, 0.2]);
-  assert.ok(pushedFrom([0, 1, 0], 0, [0, 0, 3], [0, 0, 0])[2] < -0.3);
+  assert.deepEqual(pushedFrom([0.1, 1, 0.2], 0, [0, 0, 0], [0, 0, 0], GRAVITY), [0.1, 0, 0.2]);
+  assert.ok(pushedFrom([0, 1, 0], 0, [0, 0, 3], [0, 0, 0], GRAVITY)[2] < -0.3);
   const square: readonly Vec3[] = [[-0.1, 0, -0.1], [0.1, 0, -0.1], [0.1, 0, 0.1], [-0.1, 0, 0.1]];
   assert.equal(length(outsideOf(square, [0.05, 0, 0.02])), 0);
   assert.ok(Math.abs(outsideOf(square, [0.3, 0, 0])[0] - 0.2) < 1e-9);
