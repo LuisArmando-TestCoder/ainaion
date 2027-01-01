@@ -392,6 +392,7 @@ lint                local ESLint rules
   - footprints conserve sand.
 - `verify:gpu` checks that the WGSL noise and surface twin match the CPU within 1e-4.
 - `dreams.md` lists past mistakes with the solution and the check for each: read it before starting, and add to it when finishing. `tests/dreams.test.ts` holds that every check it names exists.
+- `docs/layering-an-element.md` is the way an element goes from flat to layered, aged and shaped by its place, step by step: follow it for the next element. `tests/docs-point-somewhere.test.ts` holds that every file and function a page in `docs/` names exists.
 - `guardrails.md` holds the rules for everything that is laid more than once, with the check for each, and `enhancements.md` lists the means for beauty and speed with what they cost.
 
 ## Commands
