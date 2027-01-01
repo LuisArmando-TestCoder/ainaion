@@ -4,7 +4,7 @@ import { PALETTE_BLEND_WGSL } from '../../src/engine/world/palette-blend.ts';
 import { WORLD_WGSL } from '../../src/engine/world/world.wgsl.ts';
 import { surfWgsl } from '../../src/engine/gpu/shaders/surf.wgsl.ts';
 import { COAST } from './coast-land.ts';
-import { livingTreeWgsl } from '../../src/engine/mappings/textures/index.ts';
+import { barkHabit, livingTreeWgsl } from '../../src/engine/mappings/textures/index.ts';
 import { GIRTH_SPAN } from '../../src/engine/mesh/woodland/parts.ts';
 import { WOOD_PAINT } from '../../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { SPRIG_WGSL } from '../../src/engine/gpu/shaders/sprig.wgsl.ts';
@@ -258,7 +258,7 @@ ${livingTreeWgsl()}
   var hollow = 1.0;
   var rimmed = vec3f(0.0);
   if (in.matter == 0u) {
-    let skin = livingWood(limbSpot(in.grown, 1.0), WoodPaint(paint * ${vec3(WOOD_PAINT.bark.deep)}, paint * ${vec3(WOOD_PAINT.bark.lit)}, paint * ${vec3(WOOD_PAINT.bark.grey)}, ${vec3(WOOD_PAINT.bark.moss)}, ${f(WOOD_PAINT.mossy.bark)}), Stance(n, dpdx(in.world), dpdy(in.world), n.y, in.world.y, 1.0, 0.0, 0.5, 1.0));
+    let skin = livingWood(limbSpot(in.grown, 1.0), WoodPaint(paint * ${vec3(WOOD_PAINT.bark.deep)}, paint * ${vec3(WOOD_PAINT.bark.lit)}, paint * ${vec3(WOOD_PAINT.bark.grey)}, ${vec3(WOOD_PAINT.bark.moss)}, ${f(WOOD_PAINT.mossy.bark)}, ${barkHabit('ridged')}), Stance(n, dpdx(in.world), dpdy(in.world), n.y, in.world.y, 1.0, 0.0, 0.5, 1.0));
     hollow = skin.open;
     paint = skin.paint;
     n = skin.normal;

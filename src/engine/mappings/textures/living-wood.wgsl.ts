@@ -1,7 +1,8 @@
-/** @central The skin of every living tree: bark (materials/bark.ts) and what settles on it, moss (materials/moss.ts) and lichen. Whoever draws a tree calls `livingWood` and nothing else, so a tree that is added later wears all of it from its first day; the lint refuses a bark of its own. It knows no mesh and no planet. It asks for a place in the frame of the limb (x and y from its heart, z along it), divided by `size` so that a giant has larger plates, for the colours of the tree, and for how the spot stands: its normal, how the world moves over one pixel, how much it faces up, how high it is over the foot, and what its place and its years are: how `damp` it is from -1 to 1, with nought for a place nobody has told of, how `shaded` from 0 to 1, and the `age` of its wood from 0 to 1. Young wood is smooth and old wood is furrowed. `limbSpot` measures the place and may be called after a branch on the matter of a triangle, since the four pixels that are measured together belong to one triangle. Moss starts in the cuts of the bark as small cushions, which meet in damp and shade; where it came first it is thick, dark and partly dead, and its rim is young and bright. Some patches are of a flat golden kind and some of a round deep green one. Lichen takes old dry wood that has light. Where moss hides the bark wholly, the bark is not worked out. From far away two looks at the grit are left, which hold the patches and their mean colours. */
+/** @central The skin of every living tree: bark (materials/bark.ts) and what settles on it, moss (materials/moss.ts) and lichen. Whoever draws a tree calls `livingWood` and nothing else, so a tree that is added later wears all of it from its first day; the lint refuses a bark of its own. It knows no mesh and no planet. It asks for a place in the frame of the limb (x and y from its heart, z along it), divided by `size` so that a giant has larger plates, while its moss keeps the size moss has, for the colours and the habit of the tree (materials/bark-habits.ts), and for how the spot stands: its normal, how the world moves over one pixel, how much it faces up, how high it is over the foot, and what its place and its years are: how `damp` it is from -1 to 1, with nought for a place nobody has told of, how `shaded` from 0 to 1, and the `age` of its wood from 0 to 1. Young wood is smooth and old wood is furrowed. `limbSpot` measures the place and may be called after a branch on the matter of a triangle, since the four pixels that are measured together belong to one triangle. Moss starts in the cuts of the bark as small cushions, which meet in damp and shade; where it came first it is thick, dark and partly dead, and its rim is young and bright. Some patches are of a flat golden kind and some of a round deep green one. Lichen takes old dry wood that has light. Where moss hides the bark wholly, the bark is not worked out. From far away two looks at the grit are left, which hold the patches and their mean colours. */
 import { f, vec3 } from '../../math/wgsl-values.ts';
 import { GROWN_WGSL, layeredWgsl, type MaterialKit, materialKitWgsl } from './material-grammar.wgsl.ts';
 import { BARK_GRAMMAR } from './materials/bark.ts';
+import { BARK_HABITS_WGSL } from './materials/bark-habits.ts';
 import { MOSS_GRAMMAR } from './materials/moss.ts';
 
 export const LIVING_WOOD = {
@@ -25,13 +26,14 @@ export const LIVING_WOOD = {
 const { patches, clumps, furrow, weathers, open, moss, lichen, rim } = LIVING_WOOD;
 const [COMES, FULL] = moss.comes;
 
-const LIVING_WGSL = `
+const LIVING_WGSL = `${BARK_HABITS_WGSL}
 struct WoodPaint {
   deep: vec3f,
   lit: vec3f,
   grey: vec3f,
   moss: vec3f,
   mossy: f32,
+  habit: u32,
 }
 
 struct Stance {
@@ -66,6 +68,10 @@ fn limbSpot(grown: vec3f, size: f32) -> Spot {
   return Spot(grown / size, dpdx(grown) / size, dpdy(grown) / size);
 }
 
+fn scaledSpot(spot: Spot, by: vec3f) -> Spot {
+  return Spot(spot.at * by, spot.across * by, spot.down * by);
+}
+
 fn shadedSide(n: vec3f, up: vec3f, axis: vec3f, land: f32) -> f32 {
   let poleward = (axis - up * dot(axis, up)) * sign(dot(axis, up));
   return clamp(0.5 + 0.35 * land + 0.5 * dot(n, poleward) / max(length(poleward), 0.05), 0.0, 1.0);
@@ -95,20 +101,21 @@ fn livingWood(spot: Spot, colours: WoodPaint, stance: Stance) -> LivingWood {
   let isMossy = held > ${f(COMES - moss.nears - 0.3 * moss.ragged - 0.5 * moss.hollowsFirst)};
   var mossed = Grown(vec3f(1.0), vec2f(0.0));
   if (isMossy) {
-    mossed = mossGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
+    mossed = mossGrown(scaledSpot(spot, vec3f(stance.size)), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
   }
   if (isMossy && held + ${f(moss.ragged)} * (mossed.tone.g - 1.0) >= ${f(FULL)}) {
     let whole = mossCover(mossed, colours, held, broad, clump, stance.facesUp);
-    return LivingWood(whole.paint, tippedBy(whole.climbs * stance.size, stance.n, stance.across, stance.down), 1.0, 1.0, 1.0);
+    return LivingWood(whole.paint, tippedBy(whole.climbs, stance.n, stance.across, stance.down), 1.0, 1.0, 1.0);
   }
-  let furrowed = mix(${f(LIVING_WOOD.young)}, 1.0, stance.age);
-  let bark = barkGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
+  let habit = BARK_HABITS[colours.habit];
+  let furrowed = mix(${f(LIVING_WOOD.young)}, 1.0, stance.age) * habit.z;
+  let bark = barkGrown(scaledSpot(spot, habit.xxy), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
   let crest = mix(0.8, smoothstep(${furrow.map(f).join(', ')}, bark.tone.g), furrowed);
   let weathered = mix(colours.lit, colours.grey, smoothstep(${weathers.map(f).join(', ')}, broad));
   let crusted = ${f(lichen.share)} * smoothstep(${lichen.from.map(f).join(', ')}, clump * (1.0 - 0.4 * max(stance.damp, 0.0)) + 0.12 * (bark.tone.g - 1.0)) * stance.age * (1.0 - ${f(lichen.shuns)} * stance.shaded) * crest;
   let tone = mix(vec3f(1.0), bark.tone / max(bark.tone.g, 0.05), furrowed);
   var paint = mix(mix(colours.deep, weathered, crest) * tone, ${vec3(lichen.paint)} * (0.5 + 0.5 * bark.tone.g), crusted);
-  var climbs = bark.climbs * furrowed;
+  var climbs = bark.climbs * furrowed * stance.size;
   var share = 0.0;
   if (isMossy) {
     let cover = mossCover(mossed, colours, held + ${f(moss.hollowsFirst)} * (1.0 - crest), broad, clump, stance.facesUp);
@@ -116,7 +123,7 @@ fn livingWood(spot: Spot, colours: WoodPaint, stance: Stance) -> LivingWood {
     paint = mix(paint * (1.0 - ${f(moss.shades)} * cover.beside), cover.paint, share);
     climbs = mix(climbs, climbs * 0.35 + cover.climbs, share);
   }
-  return LivingWood(paint, tippedBy(climbs * stance.size, stance.n, stance.across, stance.down), crest, mix(mix(${open.map(f).join(', ')}, crest), 1.0, share), share);
+  return LivingWood(paint, tippedBy(climbs, stance.n, stance.across, stance.down), crest, mix(mix(${open.map(f).join(', ')}, crest), 1.0, share), share);
 }
 
 fn barkRim(wood: LivingWood, toEye: vec3f, sun: vec3f) -> vec3f {

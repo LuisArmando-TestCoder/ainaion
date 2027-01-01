@@ -1,4 +1,4 @@
-/** @central What every scatter shader of solids shares: the instance it writes, finding the lattice cell a thread works on, which biome's palette rules a spot, and emitting an instance into the stretch of the buffer that belongs to its kind. */
+/** @central What every scatter shader of solids shares: the instance it writes, finding the lattice cell a thread works on, which biome's palette rules a spot, and emitting an instance into the stretch of the buffer that belongs to its kind. `emitOnLand` also writes how damp and how shaded the land is there, for what grows. */
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { SOLIDS_EACH, type SolidSet } from '../../world/solid-set.ts';
@@ -89,14 +89,18 @@ fn rulingBiome(shares: Biome) -> f32 {
   return ruling;
 }
 
-fn emitStanding(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32, stands: Stands) {
+fn emitOnLand(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32, stands: Stands, land: vec2f) {
   let counter = kind * ${SOLID_ARGS}u + 1u;
   let index = atomicAdd(&drawArgs[counter], 1u);
   if (index >= MOST_OF_A_KIND) {
     atomicSub(&drawArgs[counter], 1u);
     return;
   }
-  solids[kind * MOST_OF_A_KIND + index] = Solid(vec4f(root, f32(kind)), vec4f(up, own), vec4f(ruler, turn, size, 0.0), vec4f(stands.long, stands.sunned, stands.aboveFoot, 0.0));
+  solids[kind * MOST_OF_A_KIND + index] = Solid(vec4f(root, f32(kind)), vec4f(up, own), vec4f(ruler, turn, size, land.x), vec4f(stands.long, stands.sunned, stands.aboveFoot, land.y));
+}
+
+fn emitStanding(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32, stands: Stands) {
+  emitOnLand(kind, root, up, own, ruler, turn, size, stands, vec2f(0.0));
 }
 
 fn emit(kind: u32, root: vec3f, up: vec3f, own: f32, ruler: f32, turn: f32, size: f32) {

@@ -14,6 +14,8 @@ export const LIGHT_TREE_LOOK = {
     wood: { deep: [0.012, 0.016, 0.026], lit: [0.13, 0.15, 0.17], grey: [0.2, 0.21, 0.22] },
     moss: { paint: [0.05, 0.085, 0.035], everywhere: 0.16, stretches: 0.3 },
     size: 2,
+    habit: 'stringy',
+    lives: { damp: [0.2, -0.25], dries: 26, shaded: 0.55, age: 1 },
   },
   light: { gain: 1.7, wood: 1.5, through: 0.55 },
   bounce: { colour: [0.12, 0.5, 0.95], gain: 0.55, tall: 5 },
@@ -105,7 +107,8 @@ fn treeFragment(in: TreeOut) -> @location(0) vec4f {
     return vec4f(leafShine(in.local, shade, along, dot(worn.normal, vec3f(0.6, 0.35, 0.72))) * worn.tone, 1.0);
   }
   if (in.matter == ${bark}u) {
-    let skin = giantBark(in.world, in.grown, n, in.local.y - ${f(FOOT[1])});
+    let high = in.local.y - ${f(FOOT[1])};
+    let skin = giantBark(in.world, in.grown, n, high, GiantLives(mix(${L.bark.lives.damp.map(f).join(', ')}, clamp(high / ${f(L.bark.lives.dries)}, 0.0, 1.0)), ${f(L.bark.lives.shaded)}, ${f(L.bark.lives.age)}));
     let rim = pow(1.0 - clamp(dot(skin.normal, view), 0.0, 1.0), ${f(L.rim.sharp)}) * (0.5 + 0.5 * skin.normal.y);
     return vec4f(skin.paint * shoneOn(in.local, skin.normal, shade * skin.open) * ${f(L.light.wood)} + sapAt(in.local, in.grown) * (1.0 - skin.moss) + ${vec3([...L.rim.colour])} * ${f(L.rim.gain)} * rim * shade, 1.0);
   }
@@ -119,7 +122,7 @@ fn treeFragment(in: TreeOut) -> @location(0) vec4f {
   }
   let light = shoneOn(in.local, n, shade) + shoneOn(in.local, -n, shade) * ${f(L.light.through)};
   if (in.matter == ${fern}u) {
-    let paint = mix(${vec3([...L.fern.deep])}, ${vec3([...L.fern.lit])}, clamp(0.2 + 0.6 * shade + 0.6 * (speckle - 0.5), 0.0, 1.0));
+    let paint = livingNeedle(leafPlaceOf(vec2f(in.aside, along), in.world, n, 0.0), 0.0).tone * mix(${vec3([...L.fern.deep])}, ${vec3([...L.fern.lit])}, clamp(0.2 + 0.6 * shade + 0.6 * (speckle - 0.5), 0.0, 1.0));
     return vec4f(paint * light + ${vec3([...L.fern.tip])} * glow * (0.3 + along), 1.0);
   }
   if (in.matter == ${moss}u) {

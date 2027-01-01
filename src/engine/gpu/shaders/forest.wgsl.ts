@@ -4,7 +4,7 @@ import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
-import { livingTreeWgsl } from '../../mappings/textures/index.ts';
+import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, SHOWN_WGSL, TREE_KINDS } from '../../world/forest.ts';
@@ -186,6 +186,7 @@ ${STATE_WGSL}
 const BARK_LIT = ${listed('vec3f', TREE_KINDS, (kind) => rgb(FOREST_PAINT[kind].bark[0]))};
 const BARK_DEEP = ${listed('vec3f', TREE_KINDS, (kind) => rgb(FOREST_PAINT[kind].bark[1]))};
 const MOSS_PAINT = ${listed('vec3f', TREE_KINDS, (kind) => rgb(FOREST_PAINT[kind].moss))};
+const HABIT = ${listed('u32', TREE_KINDS, (kind) => barkHabit(FOREST_PAINT[kind].habit))};
 const GLOW = ${listed('f32', TREE_MATTERS, (matter: TreeMatter) => f(matter === 'wood' ? 0 : FOREST_LOOK.glow[matter]))};
 const GROUND_WARMTH = ${rgb(FOREST_LOOK.groundWarmth)};
 const TINT_REACH = ${f(IMPRESSION_REACH.groundAwayFromSnow)};
@@ -277,7 +278,7 @@ fn barkOf(in: TreeOut, up: vec3f) -> LivingWood {
   let n = normalize(in.normal);
   let spot = limbSpot(in.paint.xyz + in.traits.w * 90.0, 1.0);
   let grey = vec3f(dot(BARK_LIT[kind], vec3f(0.3, 0.6, 0.1))) * ${rgb(FOREST_LOOK.barkGreys)};
-  return livingWood(spot, WoodPaint(BARK_DEEP[kind], BARK_LIT[kind], grey, MOSS_PAINT[kind] * ${f(FOREST_LOOK.moss.dims)}, in.traits.z * ${f(FOREST_LOOK.moss.keeps)}), Stance(n, dpdxFine(in.world), dpdyFine(in.world), dot(n, up), in.paint.w, 1.0, in.land.x, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, in.land.y), smoothstep(${FOREST_LOOK.ages.map(f).join(', ')}, length(in.paint.xy))));
+  return livingWood(spot, WoodPaint(BARK_DEEP[kind], BARK_LIT[kind], grey, MOSS_PAINT[kind] * ${f(FOREST_LOOK.moss.dims)}, in.traits.z * ${f(FOREST_LOOK.moss.keeps)}, HABIT[kind]), Stance(n, dpdxFine(in.world), dpdyFine(in.world), dot(n, up), in.paint.w, 1.0, in.land.x, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, in.land.y), smoothstep(${FOREST_LOOK.ages.map(f).join(', ')}, length(in.paint.xy))));
 }
 
 @diagnostic(off, derivative_uniformity)

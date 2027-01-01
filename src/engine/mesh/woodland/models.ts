@@ -6,7 +6,7 @@ import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
 import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
-import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS } from './parts.ts';
+import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS, type WoodBark } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
 import { fungiUp, growCrown, layLog, layStone, mossUp, raiseTrunk, type Trunk } from './trees.ts';
 import { GROWN, picked, toned } from './valley-plants.ts';
@@ -56,6 +56,7 @@ export const BUILDS = {
 } as const satisfies Readonly<Record<string, Build>>;
 
 export type WoodKind = keyof typeof BUILDS;
+const BARKS: Partial<Readonly<Record<WoodKind, WoodBark>>> = { conifer: 'scaly', autumn: 'smooth' };
 export const WOOD_KINDS = Object.keys(BUILDS) as readonly WoodKind[];
 
 export interface WoodModel {
@@ -121,8 +122,9 @@ export function meanPaintOf({ models, leaves }: Pick<WoodModels, 'models' | 'lea
 export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
     const dice = diceOf(WOOD_MODELS.seed, model);
-    const parts = createParts();
-    BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice, model % WOOD_MODELS.variants);
+    const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;
+    const parts = createParts(BARKS[kind]);
+    BUILDS[kind](parts, dice, model % WOOD_MODELS.variants);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);
   const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse, bare }) => {

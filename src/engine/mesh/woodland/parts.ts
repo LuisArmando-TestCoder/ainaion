@@ -1,4 +1,5 @@
 /** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there. */
+import type { BarkHabitName } from '../../mappings/textures/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 import { layLimb, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
@@ -6,7 +7,10 @@ import { degrees, neededPoints } from '../curve.ts';
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
-export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8 } as const;
+export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8, scaly: 9, stringy: 10, smooth: 11, ringed: 12 } as const;
+
+export const WOOD_BARKS = ['scaly', 'stringy', 'smooth', 'ringed'] as const satisfies readonly BarkHabitName[];
+export type WoodBark = (typeof WOOD_BARKS)[number] | 'bark';
 export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3, sprig: 4 } as const;
 
 export const GIRTH_SPAN = 8;
@@ -54,7 +58,7 @@ const spacedOver = (last: number, steps: number): readonly number[] => Array.fro
 
 const across = (way: Vec3): Vec3 => normalize(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
 
-export function createParts(): Parts {
+export function createParts(bark: WoodBark = 'bark'): Parts {
   const leaves: number[] = [];
   const corners: number[] = [];
   const triangles: number[] = [];
@@ -68,7 +72,7 @@ export function createParts(): Parts {
   };
   return {
     leaf: ({ at, along, normal, long, wide, paint, open = 1, sways = 0.3, shape = 'leaf', glow = 0 }) => leaves.push(...at, long, ...along, wide, ...normal, sways, ...paint, SHAPE[shape] + Math.min(0.99, glow > 0 ? glow : open * 0.99)),
-    tube: (points, girthAt, sides, paint, matter = 'bark') => {
+    tube: (points, girthAt, sides, paint, matter = bark) => {
       let right = across(normalize(sub(points[1]!, points[0]!)));
       let far = 0;
       const first = corners.length / SOLID_FLOATS;
@@ -101,7 +105,7 @@ export function createParts(): Parts {
         rings.forEach(({ at, along, girth }, row) => {
           for (let side = 0; side <= around; side++) {
             const from = (row * around + (side % around)) * 3;
-            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER.bark + girthIn(girth), side / around, along);
+            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER[bark] + girthIn(girth), side / around, along);
           }
         });
         for (const at of trianglesOfLimb({ rings, around })) mesh.push(first + at + Math.floor(at / around));

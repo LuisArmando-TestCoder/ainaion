@@ -2,8 +2,8 @@
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
-import { livingTreeWgsl } from '../../mappings/textures/index.ts';
-import { GIRTH_SPAN, MATTER, SHAPE } from '../../mesh/woodland/parts.ts';
+import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
+import { GIRTH_SPAN, MATTER, SHAPE, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WAVES } from '../../world/wind-params.ts';
@@ -325,6 +325,17 @@ fn roughOf(world: vec3f, near: f32) -> f32 {
   return broad + (0.3 * gradientNoise3(world * 11.0, 94u) + 0.15 * gradientNoise3(world * 34.0, 95u)) * near;
 }
 
+fn habitOf(matter: u32) -> u32 {
+  switch matter {
+    ${WOOD_BARKS.map((bark) => `case ${MATTER[bark]}u: {
+      return ${barkHabit(bark)};
+    }`).join('\n    ')}
+    default: {
+      return ${barkHabit('ridged')};
+    }
+  }
+}
+
 fn isLivingWood(matter: u32) -> bool {
   return matter != STONE && matter != CAP;
 }
@@ -352,7 +363,7 @@ fn capSkin(in: SolidOut, stance: Stance) -> LivingWood {
 @diagnostic(off, derivative_uniformity)
 fn skinOf(in: SolidOut, spot: Spot, stance: Stance) -> LivingWood {
   if (isLivingWood(in.matter)) {
-    return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, ${f(P.mossy.bark)}), stance);
+    return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, ${f(P.mossy.bark)}, habitOf(in.matter)), stance);
   }
   if (in.matter == CAP) {
     return capSkin(in, stance);

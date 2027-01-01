@@ -15,6 +15,7 @@ export * from './strand-light.wgsl.ts';
 export * from './strewn.wgsl.ts';
 export * from './tissue.wgsl.ts';
 export * from './materials/bark.ts';
+export * from './materials/bark-habits.ts';
 export * from './materials/beak.ts';
 export * from './materials/blade.ts';
 export * from './materials/down.ts';

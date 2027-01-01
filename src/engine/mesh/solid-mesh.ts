@@ -1,4 +1,5 @@
 /** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes and, as the rest of that number, how far aside from the middle of its loft it lies, its normal and how far along its loft it sits, which flames and leaves are coloured by. */
+import { BARK_HABIT_NAMES } from '../mappings/textures/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { MATTERS } from '../world/garden-part.ts';
 import { ringPoint, type Loft } from '../world/loft.ts';
@@ -96,5 +97,5 @@ export function solidMeshes(set: SolidSet): readonly SolidMesh[] {
 
 export function solidPaints(set: SolidSet): Float32Array {
   const parts = Object.values(set).flatMap((kind) => kind.parts);
-  return new Float32Array(parts.flatMap(({ paint, faceted, matter }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, MATTERS.indexOf(matter), ...(paint.dark ?? paint.own), 0]));
+  return new Float32Array(parts.flatMap(({ paint, faceted, matter, bark = 'ridged' }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, MATTERS.indexOf(matter), ...(paint.dark ?? paint.own), BARK_HABIT_NAMES.indexOf(bark)]));
 }

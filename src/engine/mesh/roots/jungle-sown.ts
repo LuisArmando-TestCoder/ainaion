@@ -5,6 +5,7 @@ import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
 import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, offSalt, windDwarfs } from '../../world/roots/jungle.ts';
+import { junglePlaceAt } from '../../world/roots/jungle-place.ts';
 import { joinedLays, layRound } from '../../world/roots/ground-lay.ts';
 import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
@@ -71,7 +72,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   const liesOn = (spot: Spot, size: number, tall: number): readonly number[] => {
     const lay = layRound(spot, size, groundAt);
     const uneven = lay.reduce((most, metres, at) => (at % 2 ? Math.max(most, Math.abs(metres)) : most), 0);
-    return [lays.push(lay) - 1, uneven * size, tall * size, 0];
+    return [lays.push(lay) - 1, uneven * size, tall * size, junglePlaceAt(spot).damp];
   };
   const posts = new Map<string, readonly Post[]>();
   const postsFor = (kind: GiantKind, form: number): readonly Post[] => {

@@ -1,4 +1,4 @@
-/** @central The brush that builds a sanctuary's triangles. Everything is either a solid face or a dab, a small flat stroke of paint that the shader gives bristles and lets move. A vertex holds its place, the middle of the stroke it belongs to, its normal, how far it sways, its paint, a number of its own, where it sits on its stroke, its matter, and the moment of growth it is born. A corner of a limb has no stroke and never sways, so it keeps its place in the frame of the limb there instead: the turn round its heart, and the metres along. */
+/** @central The brush that builds a sanctuary's triangles. Everything is either a solid face or a dab, a small flat stroke of paint that the shader gives bristles and lets move. A vertex holds its place, the middle of the stroke it belongs to, its normal, how far it sways, its paint, a number of its own, where it sits on its stroke, its matter, and the moment of growth it is born. A corner of a limb has no stroke and never sways, so it keeps its place in the frame of the limb there instead: the turn round its heart, and the metres along. Those metres are held in two parts, coarse where a stroke keeps its sway and fine where it keeps its mark, because one byte of them is as long as a hand and would tear the bark into blocks. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import { layLimb, pixelFrom, type RingedLine, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
@@ -15,6 +15,25 @@ export const LIMB_SPAN = 24;
 
 export const PETAL_MARK = 16;
 
+const COARSE_STEPS = 254;
+const STEPS_ALONG = COARSE_STEPS * PETAL_MARK - 1;
+
+export interface AlongLimb {
+  readonly coarse: number;
+  readonly fine: number;
+}
+
+export function alongLimb(metres: number): AlongLimb {
+  const steps = Math.round(Math.min(1, Math.max(0, metres / LIMB_SPAN)) * STEPS_ALONG);
+  return { coarse: Math.floor(steps / PETAL_MARK) - COARSE_STEPS / 2, fine: steps % PETAL_MARK };
+}
+
+export const ALONG_LIMB_WGSL = `
+fn alongLimb(coarse: f32, fine: u32) -> f32 {
+  return (round(coarse * 127.0) * ${PETAL_MARK}.0 + ${(COARSE_STEPS / 2) * PETAL_MARK}.0 + f32(fine)) * ${(LIMB_SPAN / STEPS_ALONG).toFixed(8)};
+}
+`;
+
 export const stuffIn = (marked: number): Stuff => STUFFS[marked % PETAL_MARK]!;
 
 export interface Coat {
@@ -23,6 +42,10 @@ export interface Coat {
   readonly own?: number;
   readonly born?: number;
   readonly isPetal?: boolean;
+}
+
+interface Marked extends Coat {
+  readonly mark?: number;
 }
 
 export interface Limb {
@@ -86,7 +109,7 @@ export function createBrush(): Brush {
     bytes = larger;
     view = new DataView(larger);
   };
-  const vertex = (at: Vec3, middle: Vec3, normal: Vec3, sway: number, { colour, stuff, own = 0, born = 0, isPetal = false }: Coat, u: number, v: number): void => {
+  const vertex = (at: Vec3, middle: Vec3, normal: Vec3, sway: number, { colour, stuff, own = 0, born = 0, isPetal = false, mark = Number(isPetal) }: Marked, u: number, v: number): void => {
     makeRoom();
     const from = count * SANCTUARY_VERTEX.bytes;
     for (let axis = 0; axis < 3; axis++) {
@@ -99,7 +122,7 @@ export function createBrush(): Brush {
     view.setUint8(from + SANCTUARY_VERTEX.paint + 3, byte(own));
     view.setUint8(from + SANCTUARY_VERTEX.stroke, byte(u));
     view.setUint8(from + SANCTUARY_VERTEX.stroke + 1, byte(v));
-    view.setUint8(from + SANCTUARY_VERTEX.stroke + 2, STUFFS.indexOf(stuff) + (isPetal ? PETAL_MARK : 0));
+    view.setUint8(from + SANCTUARY_VERTEX.stroke + 2, STUFFS.indexOf(stuff) + mark * PETAL_MARK);
     view.setUint8(from + SANCTUARY_VERTEX.stroke + 3, byte(born));
     count += 1;
   };
@@ -121,15 +144,17 @@ export function createBrush(): Brush {
       const bends = neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, LIMB_LAID.turn).map((ring) => ring / (line.rings.length - 1));
       const { rings, around, offsets, normals } = layLimb(line, { form: WOOD_FORMS[form], seen: { first: pixelFrom(closest), last: pixelFrom(LIMB_LAID.until) }, bends, most });
       rings.forEach(({ at, along, share }, row) => {
+        const { coarse, fine } = alongLimb(along);
         for (let side = 0; side < around; side++) {
           const turn = (side / around) * 2 * Math.PI;
           const [x, y, z] = [0, 1, 2].map((axis) => (row * around + side) * 3 + axis) as [number, number, number];
-          vertex([at[0] + offsets[x]!, at[1] + offsets[y]!, at[2] + offsets[z]!], at, [normals[x]!, normals[y]!, normals[z]!], along / LIMB_SPAN, { ...coat, born: bornAt(share) }, 0.5 + 0.5 * Math.cos(turn), 0.5 + 0.5 * Math.sin(turn));
+          vertex([at[0] + offsets[x]!, at[1] + offsets[y]!, at[2] + offsets[z]!], at, [normals[x]!, normals[y]!, normals[z]!], coarse / 127, { ...coat, born: bornAt(share), mark: fine }, 0.5 + 0.5 * Math.cos(turn), 0.5 + 0.5 * Math.sin(turn));
         }
       });
       for (const corner of trianglesOfLimb({ rings, around })) indices.push(first + corner);
       const [end, rim] = [rings[rings.length - 1]!, count - around];
-      vertex([0, 1, 2].map((axis) => end.at[axis]! + end.heading[axis]! * end.girth * LIMB_LAID.tipLong) as unknown as Vec3, end.at, end.heading, end.along / LIMB_SPAN, { ...coat, born: bornAt(1) }, 0.5, 0.5);
+      const { coarse, fine } = alongLimb(end.along);
+      vertex([0, 1, 2].map((axis) => end.at[axis]! + end.heading[axis]! * end.girth * LIMB_LAID.tipLong) as unknown as Vec3, end.at, end.heading, coarse / 127, { ...coat, born: bornAt(1), mark: fine }, 0.5, 0.5);
       for (let side = 0; side < around; side++) indices.push(rim + side, rim + ((side + 1) % around), rim + around);
     },
     dab: ({ at, normal, along, wide, tall, sway = 0 }, coat) => {

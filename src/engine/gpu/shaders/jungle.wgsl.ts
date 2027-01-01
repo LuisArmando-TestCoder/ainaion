@@ -24,9 +24,10 @@ export const JUNGLE_LOOK = {
   supple: 0.6,
   treesSway: 0.25,
   stirs: 0.1,
+  lives: { shaded: 0.4, ages: [0.45, 1.05], worn: 0.15, dries: 0.45 },
 } as const;
 
-const { shines, glows, leaf, petal, turned, wet } = JUNGLE_LOOK;
+const { shines, glows, leaf, lives, petal, turned, wet } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -42,7 +43,7 @@ struct PlantOut {
   @location(1) local: vec3f,
   @location(2) normal: vec3f,
   @location(3) paint: vec3f,
-  @location(4) @interpolate(flat) own: vec3f,
+  @location(4) @interpolate(flat) own: vec4f,
   @location(5) @interpolate(flat) matter: u32,
   @location(6) over: f32,
   @location(7) grown: vec3f,
@@ -71,7 +72,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let local = in.place.xyz + bowAt(upright + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
   let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));
-  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw * vec3f(select(1.0, 0.0, isBark), 1.0, 1.0), in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark), asideOf(in));
+  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw * vec3f(select(1.0, 0.0, isBark), 1.0, 1.0), vec4f(in.own.xyz, in.lies.w), matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark), asideOf(in));
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -94,7 +95,7 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   var lies = n;
   var gloss = 1.0;
   if (${isMatter('bark')}) {
-    let bark = giantBark(in.world, in.grown, n, in.over);
+    let bark = giantBark(in.world, in.grown, n, in.over, GiantLives(in.own.w, ${f(lives.shaded)}, smoothstep(${lives.ages.map(f).join(', ')}, in.own.x)));
     paint = bark.paint;
     lies = bark.normal;
     lets = 0.0;
@@ -103,7 +104,8 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
     paint = ${vec3([...JUNGLE_WOOD.moss.paint])} * mix(vec3f(0.35, 0.42, 0.35), vec3f(1.1, 1.05, 0.7), in.paint.z) * (0.7 + 0.6 * speckle);
     gloss = 0.0;
   } else if (${isMatter('leaf')}) {
-    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y), leafAge(in.own.y, 0.15));
+    let chance = fract(in.own.y + round(in.paint.y * 255.0) * 0.618034);
+    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, chance), leafAge(chance, ${f(lives.worn)} + ${f(lives.dries)} * max(-in.own.w, 0.0)));
     if (worn.aged.isEaten) {
       discard;
       return vec4f(0.0);
@@ -112,8 +114,10 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
     let tipped = mix(${f(leaf.tipShare[0])}, ${f(leaf.tipShare[1])}, in.own.y * 0.6 + in.paint.y * 0.4);
     paint = wornPaint(worn, mix(greens.deep, sunny, tipped) * (0.8 + 0.4 * speckle));
   } else if (${isMatter('fern')}) {
+    let worn = livingNeedle(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y), 0.0);
+    lies = worn.normal;
     let rib = 1.0 - smoothstep(0.0, 0.5, in.paint.z);
-    paint = mix(greens.deep, greens.lit, ${f(JUNGLE_LOOK.fern.tipShare)} * (0.5 + in.paint.y)) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
+    paint = worn.tone * mix(greens.deep, greens.lit, ${f(JUNGLE_LOOK.fern.tipShare)} * (0.5 + in.paint.y)) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
   } else if (${isMatter('petal')}) {
     let worn = livingPetal(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y), 0.0);
     lies = worn.normal;

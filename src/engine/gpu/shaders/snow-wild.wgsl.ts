@@ -1,6 +1,7 @@
 /** @central Scatters the open snow on the GPU: thickets of trees and bushes that gather and thin out with a slow noise, and now and then a fire and a street lamp beside it, on ground kept clear around it. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { GrassLayout } from '../../world/grass-field.ts';
+import { landPlaceWgsl } from '../../world/land-place.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { SNOW_BUSHES, SNOW_TREES, SNOW_WILD, SNOW_WILD_SOLIDS, type SnowWildKind } from '../../world/snow-flora.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
@@ -22,6 +23,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
+${landPlaceWgsl(plan)}
 ${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, SNOW_WILD_SOLIDS, W.aboveSea)}
@@ -63,7 +65,8 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (outOfReach(root) || gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE) {
     return;
   }
-  let shares = biomeAt(root, broadNormal(root));
+  let normal = broadNormal(root);
+  let shares = biomeAt(root, normal);
   if (shares.snow < ${f(W.snowAtLeast)}) {
     return;
   }
@@ -83,11 +86,13 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (unitOf(site.traits >> 16u) > thicket || besideFire(site.cell)) {
     return;
   }
+  let land = landPlace(root, normal, shares);
+  let told = vec2f(land.damp, land.shaded);
   let size = mix(${f(W.leastSize)}, ${f(W.mostSize)}, own);
   if (tree) {
-    emit(${kind(SNOW_TREES[0])} + min(u32(pick * ${SNOW_TREES.length}.0), ${SNOW_TREES.length - 1}u), root, direction, own, snowRules, turn, size);
+    emitOnLand(${kind(SNOW_TREES[0])} + min(u32(pick * ${SNOW_TREES.length}.0), ${SNOW_TREES.length - 1}u), root, direction, own, snowRules, turn, size, Stands(1.0, 1.0, 0.0), told);
   } else {
-    emit(${kind(SNOW_BUSHES[0])} + min(u32(pick * ${SNOW_BUSHES.length}.0), ${SNOW_BUSHES.length - 1}u), root, direction, own, snowRules, turn, size);
+    emitOnLand(${kind(SNOW_BUSHES[0])} + min(u32(pick * ${SNOW_BUSHES.length}.0), ${SNOW_BUSHES.length - 1}u), root, direction, own, snowRules, turn, size, Stands(1.0, 1.0, 0.0), told);
   }
 }
 `;

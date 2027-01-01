@@ -399,6 +399,7 @@ import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
 import { DEW } from '../engine/techniques/dew.wgsl.ts';
 import {
   BARK_GRAMMAR,
+  BARK_HABITS,
   BEAK_GRAMMAR,
   BLADE_GRAMMAR,
   CASTING,
@@ -844,6 +845,7 @@ import {
   PACKED,
   RELIEF,
 } from '../engine/gpu/shaders/ground-layers.wgsl.ts';
+import { JUNGLE_PLACE } from '../engine/world/roots/jungle-place.ts';
 import { LAND_PLACE } from '../engine/world/land-place.ts';
 import { DAMP_GROUND } from '../engine/world/waterside.ts';
 import { GRIT } from '../engine/gpu/shaders/grit-noise.wgsl.ts';
@@ -2659,6 +2661,7 @@ export const SETTINGS = {
     JUNGLE_LAND,
     JUNGLE_LOOK,
     JUNGLE_MATTER,
+    JUNGLE_PLACE,
     JUNGLE_SEEN,
     JUNGLE_SOWN,
     JUNGLE_TREES,
@@ -2820,6 +2823,7 @@ export const SETTINGS = {
   },
   picture: {
     BARK_GRAMMAR,
+    BARK_HABITS,
     BEAK_GRAMMAR,
     BODY_LIGHT,
     BREA_LOOK,

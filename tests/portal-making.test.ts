@@ -9,6 +9,7 @@ import { createRevealing, REVEALING } from '../src/app/revealing.ts';
 import { createSanctuaries } from '../src/app/sanctuaries.ts';
 import { nearestTo } from '../src/app/sway.ts';
 import { createWays, FOUND_LANDS, FOUND_WAYS, type FoundWay, outlookFrom, type Ways, WAYS } from '../src/app/ways.ts';
+import { PLACELESS } from '../src/engine/mappings/places/index.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 import { buildOrder, loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
 import { atOnce, hurried } from '../src/engine/math/patience.ts';
@@ -230,13 +231,13 @@ test('the lone tree is the very tree of a sanctuary, crown, bark and all', () =>
 
 test('on a mountain the tree keeps its size, stands on its floor and blocks only its trunk', () => {
   const { uniform, shade } = loneTreePlot({ tree, seed: 1, gift: { petal: { at: [0, 0, 0], open: 0, tilt: 0 }, glow: 0 } });
-  const [ux, uy, uz, lift, ex, ey, ez] = uniform() as readonly number[] as readonly [number, number, number, number, number, number, number];
+  const [ux, uy, uz, lift, ex, ey, ez] = uniform(PLACELESS) as readonly number[] as readonly [number, number, number, number, number, number, number];
   const place = (x: number): Vec3 => scale(normalize(add(scale([ux, uy, uz], SEA_RADIUS), scale([ex, ey, ez], x))), SEA_RADIUS + lift);
   assert.ok(distanceBetween(place(0), tree.at) < 1e-6);
   assert.ok(Math.abs(distanceBetween(place(8), tree.at) - 8) < 0.01);
   const local = (dot(place(8), shade.east) * SEA_RADIUS) / dot(place(8), shade.up);
   assert.ok(Math.abs(local - 8) < 0.01, `its shade falls ${local} m away`);
-  assert.equal(uniform().length, 28);
+  assert.equal(uniform(PLACELESS).length, 28);
   assert.ok(trunkTopOf(tree, tree.up) > length(tree.at) + 3);
   assert.equal(trunkTopOf(tree, away(9 + SANCTUARY.trunkRadius + 0.2)), -Infinity);
   assert.equal(isTreeBelowHorizon(tree, scale(away(60), GROUND + 2)), false);

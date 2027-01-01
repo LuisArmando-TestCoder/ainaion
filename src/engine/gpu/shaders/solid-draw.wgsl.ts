@@ -19,7 +19,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
-const SNOW_MOSS = { paint: [0.06, 0.082, 0.03], mossy: 0.14 } as const;
+const SNOW_BARK = { moss: [0.045, 0.058, 0.03], mossy: -0.1, frozen: 0.2, wornLeaves: 0.1, snowTakes: 0.55 } as const;
 const TAU = 2 * Math.PI;
 const matter = (name: Matter): string => `${MATTERS.indexOf(name)}.0`;
 const motion = (name: Motion): string => `${MOTIONS.indexOf(name)}u`;
@@ -85,6 +85,8 @@ struct SolidOut {
   @location(11) @interpolate(flat) sunned: f32,
   @location(12) aboveFoot: f32,
   @location(13) aside: f32,
+  @location(14) @interpolate(flat) land: vec2f,
+  @location(15) @interpolate(flat) habit: u32,
 }
 
 fn painted(paint: Paint, biome: u32, states: vec4f) -> vec3f {
@@ -177,6 +179,8 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   out.own = own;
   out.aside = (fract(in.at.w) - 0.5) / ${f(ASIDE_SPAN)};
   out.facing = in.normal.xyz;
+  out.land = vec2f(solid.look.w, solid.stands.w);
+  out.habit = u32(paint.dark.w);
   return out;
 }
 
@@ -196,6 +200,11 @@ fn flameLight(in: SolidOut) -> vec3f {
   let heat = in.rise + 0.35 * (0.5 - torn);
   let color = mix(mix(${vec3(FIRE_COLOURS.core)}, ${vec3(FIRE_COLOURS.body)}, smoothstep(0.05, 0.5, heat)), ${vec3(FIRE_COLOURS.tip)}, smoothstep(0.5, 1.0, heat));
   return color * ${f(FIRE.brightness)} * mix(1.0, 0.45, smoothstep(0.4, 1.0, heat));
+}
+
+fn snowOn(world: vec3f, facesUp: f32) -> f32 {
+  let crusted = 0.5 + 0.5 * gradientNoise3(world * ${f(LEAF_SNOW.clumpsPerMetre)}, 43u);
+  return smoothstep(${f(LEAF_SNOW.bareBelow)}, ${f(LEAF_SNOW.whiteAbove)}, facesUp + ${f(LEAF_SNOW.raggedness)} * (crusted - 0.5));
 }
 
 fn stoneLit(in: SolidOut, n: vec3f, up: vec3f, open: f32) -> vec3f {
@@ -235,15 +244,14 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   var sparkle = 0.0;
   var skyOpen = 1.0;
   if (in.matter == BARK) {
-    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_MOSS.paint)}, ${f(SNOW_MOSS.mossy)}), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0, 0.0, shadedSide(n, up, ${vec3(SKY_FRAME.axis)}, 0.0), 1.0));
-    color = skin.paint;
+    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_BARK.moss)}, ${f(SNOW_BARK.mossy)}, in.habit), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0, in.land.x - ${f(SNOW_BARK.frozen)}, shadedSide(n, up, ${vec3(SKY_FRAME.axis)}, in.land.y), 1.0));
+    color = mix(skin.paint, in.otherPaint, snowOn(in.world, dot(skin.normal, up) + ${f(SNOW_BARK.snowTakes)}));
     n = skin.normal;
     skyOpen = skin.open;
   }
   if (in.matter == LEAF) {
     color *= livingNeedle(leaf, 0.0).tone;
-    let crusted = 0.5 + 0.5 * gradientNoise3(in.world * ${f(LEAF_SNOW.clumpsPerMetre)}, 43u);
-    let snow = smoothstep(${f(LEAF_SNOW.bareBelow)}, ${f(LEAF_SNOW.whiteAbove)}, dot(n, up) + ${f(LEAF_SNOW.raggedness)} * (crusted - 0.5));
+    let snow = snowOn(in.world, dot(n, up));
     color = mix(color, in.otherPaint, snow);
     let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
     sparkle = smoothstep(${f(LEAF_SNOW.sparkleFrom)}, 1.0, dot(grain, halfway)) * snow * (1.0 - smoothstep(${f(LEAF_SNOW.sparkleNear)}, ${f(LEAF_SNOW.sparkleFar)}, length(toCamera)));

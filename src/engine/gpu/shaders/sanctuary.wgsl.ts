@@ -1,9 +1,9 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { FLOATING_LIGHT_WGSL, mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
-import { livingTreeWgsl } from '../../mappings/textures/index.ts';
+import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { LIMB_SPAN, PETAL_MARK } from '../../mesh/sanctuary/brush.ts';
+import { ALONG_LIMB_WGSL, PETAL_MARK } from '../../mesh/sanctuary/brush.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
@@ -72,7 +72,10 @@ export const SANCTUARY_LOOK = {
   emberLight: [5.2, 1.1, 2.6],
   inlayGlow: 1.5,
   inlayNight: 0.6,
-  bark: { deep: [0.3, 0.27, 0.28], lit: [1.5, 1.4, 1.35], grey: [1.45, 1.4, 1.4], moss: [0.062, 0.082, 0.02], mossy: 0.14 },
+  shootAge: 0.1,
+  leafWorn: 0.1,
+  dryDims: 0.45,
+  bark: { deep: [0.3, 0.27, 0.28], lit: [1.5, 1.4, 1.35], grey: [1.45, 1.4, 1.4], moss: [0.055, 0.085, 0.022], mossy: -0.12 },
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
@@ -117,6 +120,7 @@ struct StrokeIn {
 }
 
 ${THROUGH_LIGHT_WGSL}
+${ALONG_LIMB_WGSL}
 struct StrokeOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -265,7 +269,7 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   out.light = vec2f(1.0, 0.0);
   out.loose = 0.0;
   out.isPetal = in.stroke.z / ${PETAL_MARK}u;
-  out.grown = vec3f((corner * 2.0 - 1.0) * length(in.at - in.middle), in.normal.w * ${f(LIMB_SPAN)}) + in.paint.a * 53.0;
+  out.grown = vec3f((corner * 2.0 - 1.0) * length(in.at - in.middle), alongLimb(in.normal.w, in.stroke.z / ${PETAL_MARK}u)) + in.paint.a * 53.0;
   var normal = in.normal.xyz;
   var offset = in.at - in.middle;
   var local = in.at + raised;
@@ -363,7 +367,8 @@ fn strokeSkin(in: StrokeOut, place: LeafPlace) -> vec3f {
   if (in.isPetal == 1u) {
     return livingPetal(place, 0.0).tone;
   }
-  return livingLeaf(place, 0.0).tone;
+  let worn = livingLeaf(place, leafAge(in.own, ${f(SANCTUARY_LOOK.leafWorn)} - ${f(SANCTUARY_LOOK.leafWorn)} * sanctuary.gift.z));
+  return worn.tone * mix(1.0, ${f(SANCTUARY_LOOK.dryDims)}, max(worn.aged.dry, worn.aged.spot));
 }
 
 fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
@@ -471,7 +476,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(litSurface(in.world, n, turf, 1.0) + turf * thrownBack, 1.0);
   }
   if (in.stuff == BARK || in.stuff == SHOOT) {
-    let skin = livingWood(spot, WoodPaint(in.color * ${rgb(SANCTUARY_LOOK.bark.deep)}, in.color * ${rgb(SANCTUARY_LOOK.bark.lit)}, vec3f(dot(in.color, vec3f(0.3, 0.6, 0.1))) * ${rgb(SANCTUARY_LOOK.bark.grey)}, ${rgb(SANCTUARY_LOOK.bark.moss)}, ${f(SANCTUARY_LOOK.bark.mossy)}), Stance(n, across, down, dot(n, up), in.local.y - ${f(SANCTUARY.floor)}, 1.0, 0.0, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, 0.0), 1.0));
+    let skin = livingWood(spot, WoodPaint(in.color * ${rgb(SANCTUARY_LOOK.bark.deep)}, in.color * ${rgb(SANCTUARY_LOOK.bark.lit)}, vec3f(dot(in.color, vec3f(0.3, 0.6, 0.1))) * ${rgb(SANCTUARY_LOOK.bark.grey)}, ${rgb(SANCTUARY_LOOK.bark.moss)}, ${f(SANCTUARY_LOOK.bark.mossy)}, ${barkHabit('ringed')}), Stance(n, across, down, dot(n, up), in.local.y - ${f(SANCTUARY.floor)}, 1.0, sanctuary.gift.z, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, sanctuary.gift.w), growth() * select(1.0, ${f(SANCTUARY_LOOK.shootAge)}, in.stuff == SHOOT)));
     let torn = 0.5 + 0.5 * gradientNoise3(in.local * 2.2, 66u);
     let edge = torn - gone() * 3.4 + 0.25;
     if (gone() > 0.0 && edge < 0.0) {
