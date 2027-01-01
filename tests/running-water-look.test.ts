@@ -26,6 +26,13 @@ test('water is gone where no metre of it lies over the ground, and long before i
   }
 });
 
+test('a bank holds the water back, and the water ends at a line that darkens its bed', () => {
+  const { shore, holds, film } = RIVER_WATER;
+  assert.ok(shore.over <= 0.03, 'the edge is a haze again');
+  assert.ok(holds.least < 0.1 && film.darkens < 0.5);
+  for (const [name, code] of Object.entries(waters)) ['let speed = heldByBank(', 'lippedBy(', '* filmDarkens(hides)', '* shore.mirrors'].forEach((part) => assert.ok(code.includes(part), `${name}: ${part}`));
+});
+
 test('no river goes white before its lip: only the water that has landed is', () => {
   const { lines } = VOLUNA_OF_THE_WORLD.rivers!.netOf(WORLD_SEED);
   const calm = lines.flatMap((line) => line.filter(({ level }, index) => {

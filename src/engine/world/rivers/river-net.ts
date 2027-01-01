@@ -1,4 +1,4 @@
-/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. Last of all `river-joins.ts` makes one water of every two rivers that meet, as `joints` directs.
+/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. A swing may carry it up a ridge, so it then `settles`: wherever the land stands more than `rises` metres over the lowest it has passed, it slides aside downhill, step by step, as water does, and only cuts through what has no lower way round. A hollow with a shore all round `fills` instead: the river stands in it as a level pond from shore to shore, up to its brim, and spills over on the far side. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. Last of all `river-joins.ts` makes one water of every two rivers that meet, as `joints` directs.
 
 This is the one simulator of running water, above ground and below it. `gatheredIn` then adds up the water: a river carries what its own spring gives, what seeps in along the way and all of every river that has joined it, and it is as wide and as deep as that takes. A river does not start as a river: it wells up as a rill that one can step over and gathers over `wells.over` metres. Its caller directs it and never places a river: a `manner` says how such rivers behave, `springs` where water comes out when it is not the highest ground, `restsAt` which water lies still and takes the river in, and `harder` where the water would rather not go. */
 import type { Loosened } from '../../math/loosened.ts';
@@ -22,6 +22,8 @@ export const RIVERS = {
   leastFall: 10,
   smooths: 30,
   swings: { waves: [{ metres: 400, by: 78 }, { metres: 128, by: 34 }], calmOver: 0.2, steepKeeps: 0, startsAfter: 120, climbs: 1.2, halvings: 5 },
+  settles: { passes: 180, step: 3, metres: 2.4, rises: [1.5, 3], keepsEnds: 40, eases: 20 },
+  fills: { looks: 300, most: 6, from: 1.5, widest: 64, step: 2, tries: 4, smooths: 2, opens: 0.8, offLip: 2, sameLevel: 0.2 },
   spring: { half: 1.6, deep: 0.55 },
   wells: { half: 0.55, deep: 0.8, over: 40 },
   grows: { half: 3.6, deep: 1.1, over: 1500, joined: 0.35 },
@@ -145,6 +147,122 @@ function* swung(line: readonly Flat[], { heightAt, seed, manner = RIVERS }: Rive
   }), 4), R.pointMetres);
 }
 
+export const asideOf = ([x, z]: Flat, [ax, az]: Flat, metres: number): Flat => [x - az * metres, z + ax * metres];
+
+function respaced(line: readonly Flat[], isMoved: (index: number) => boolean): readonly Flat[] {
+  const spaced: Flat[] = [line[0]!];
+  for (let first = 1; first < line.length; ) {
+    let past = first;
+    while (past < line.length - 1 && isMoved(past)) past++;
+    const stretch = rounded(line.slice(first - 1, past + 1), 2);
+    const long = stretch.slice(1).reduce((sum, at, index) => sum + apart(at, stretch[index]!), 0);
+    spaced.push(...evenly(stretch, long / (stretch.length - 1)).slice(1, stretch.length - 1), line[past]!);
+    first = past + 1;
+  }
+  return spaced;
+}
+
+function* settledPatiently(line: readonly Flat[], { heightAt, isOpen, manner = RIVERS }: RiverGround): Patient<readonly Flat[]> {
+  const R: RiverManner = manner;
+  const { passes, step, metres, rises, keepsEnds, eases } = R.settles;
+  const reach = Math.round(eases / R.pointMetres);
+  let settled = line;
+  for (let pass = 0; pass < passes; pass++) {
+    let lowest = Infinity;
+    const climbs = (yield* mappedPatiently(settled, heightAt, R.stride)).map((height) => {
+      lowest = Math.min(lowest, height);
+      return smoothstep(...rises, height - lowest);
+    });
+    if (climbs.every((share) => share === 0)) break;
+    const whole = settled.length - 1;
+    const moved = yield* mappedPatiently(settled, (at, index): Flat => {
+      const share = climbs[index]! * smoothstep(0, keepsEnds, Math.min(index, whole - index) * R.pointMetres);
+      if (share === 0) return at;
+      const along = alongAt(settled, index);
+      const [one, other] = [asideOf(at, along, step), asideOf(at, along, -step)];
+      const lower = Math.sign(heightAt(other) - heightAt(one));
+      const next = asideOf(at, along, lower * share * metres);
+      return isOpen(next) ? next : at;
+    }, R.stride);
+    settled = respaced(moved, (index) => climbs.slice(Math.max(0, index - reach), index + reach + 1).some((share) => share > 0));
+  }
+  return settled;
+}
+
+interface Basin {
+  readonly aside: number;
+  readonly half: number;
+  readonly deep: number;
+}
+
+interface Pond extends Basin {
+  readonly level: number;
+}
+
+type Filling = RiverManner['fills'];
+
+function shoreToShore(at: Flat, along: Flat, level: number, { widest, step }: Filling, heightAt: RiverGround['heightAt']): Pond | undefined {
+  let lowest = heightAt(at);
+  const shoreOn = (side: -1 | 1): number | undefined => {
+    for (let metres = step; metres <= widest; metres += step) {
+      const height = heightAt(asideOf(at, along, side * metres));
+      if (height > level) return metres - step / 2;
+      lowest = Math.min(lowest, height);
+    }
+    return undefined;
+  };
+  const [one, other] = [shoreOn(1), shoreOn(-1)];
+  return one === undefined || other === undefined ? undefined : { level, aside: (one - other) / 2, half: (one + other) / 2, deep: level - lowest };
+}
+
+export function pondsAlong(line: readonly Flat[], lands: readonly number[], { heightAt, manner = RIVERS }: Pick<RiverGround, 'heightAt' | 'manner'>): readonly (Pond | undefined)[] {
+  const { pointMetres, cuts, fills } = manner;
+  const looks = Math.round(fills.looks / pointMetres);
+  const ponds: (Pond | undefined)[] = lands.map(() => undefined);
+  let runs = Infinity;
+  for (let first = 0; first < lands.length; first++) {
+    const brim = Math.min(runs, Math.max(...lands.slice(first, first + looks)) - cuts);
+    const end = lands.findIndex((land, index) => index >= first && land - cuts >= brim);
+    const past = end < 0 ? first : end;
+    const bottom = Math.min(...lands.slice(first, past + 1)) - cuts;
+    if (brim - bottom >= fills.from && past > first) {
+      for (let tried = 0; tried < fills.tries; tried++) {
+        const level = Math.min(brim, bottom + fills.most) - ((brim - bottom) * tried) / fills.tries;
+        const drowned = lands.flatMap((land, index) => (index >= first && index < past && land < level ? [index] : []));
+        const shaped = drowned.map((index) => shoreToShore(line[index]!, alongAt(line, index), level, fills, heightAt));
+        if (shaped.length === 0 || shaped.includes(undefined)) continue;
+        drowned.forEach((index, each) => (ponds[index] = shaped[each]));
+        break;
+      }
+      first = past - 1;
+    }
+    runs = Math.min(runs, lands[first]! - cuts);
+  }
+  return ponds;
+}
+
+const NO_BASIN: Basin = { aside: 0, half: 0, deep: 0 };
+
+function basinsOf(ponds: readonly (Pond | undefined)[], surface: readonly number[], { manner = RIVERS }: Pick<RiverGround, 'manner'>): readonly Basin[] {
+  const { pointMetres, fills: { opens, offLip, sameLevel, smooths } } = manner;
+  const isFilled = (index: number): boolean => ponds[index] !== undefined && Math.abs(ponds[index].level - surface[index]!) < sameLevel && Math.abs(surface[Math.min(index + offLip, surface.length - 1)]! - surface[index]!) < sameLevel;
+  const halves = ponds.map((pond, index) => (pond && isFilled(index) ? pond.half : 0));
+  const order = ponds.map((_, index) => index);
+  for (const way of [order, order.toReversed()]) {
+    let widest = 0;
+    for (const index of way) {
+      halves[index] = Math.min(halves[index]!, widest + opens * pointMetres);
+      widest = halves[index];
+    }
+  }
+  const shaped = ponds.map((pond, index): Basin => {
+    const share = pond ? halves[index]! / pond.half : 0;
+    return pond && share > 0 ? { aside: pond.aside * share, half: halves[index]!, deep: pond.deep * share } : NO_BASIN;
+  });
+  const meanAt = (index: number, of: keyof Basin): number => Array.from({ length: 2 * smooths + 1 }, (_, step) => shaped[index + step - smooths]?.[of] ?? 0).reduce((sum, value) => sum + value, 0) / (2 * smooths + 1);
+  return shaped.map((_, index) => ({ aside: meanAt(index, 'aside'), half: meanAt(index, 'half'), deep: meanAt(index, 'deep') }));
+}
+
 export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
   const { country, heightAt, isOpen, restsAt, stillAt = () => undefined, seed, manner = RIVERS, harder = () => 1, startsUnder = Infinity, carries = () => 1 } = ground;
   const R: RiverManner = manner;
@@ -183,7 +301,8 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
     const river = lines.length;
     const joined = lines.flatMap((line) => line).reduce<RiverPoint | undefined>((nearest, point) => (apart(point.at, path.at(-1)!) < Math.min(R.joinsCloser, nearest ? apart(nearest.at, path.at(-1)!) : Infinity) ? point : nearest), undefined);
     const course = joined ? [...path, joined.at] : path;
-    const line = reaching(yield* swung(evenly(rounded(evenly(course, R.pointMetres), R.smooths), R.pointMetres), ground), course.at(-1)!, R.pointMetres);
+    const swinging = reaching(yield* swung(evenly(rounded(evenly(course, R.pointMetres), R.smooths), R.pointMetres), ground), course.at(-1)!, R.pointMetres);
+    const line = yield* settledPatiently(swinging, ground);
     const stills = line.map(stillAt);
     const enters = stills.findLastIndex((level) => level === undefined) + 1;
     const lowest = stills[enters] ?? joined?.level ?? rests[net.placeAt(path.at(-1)!)]!;
@@ -198,7 +317,9 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
     });
     const lands = yield* mappedPatiently(line, heightAt, R.stride);
     const meetsWithin = (metres: number): number => (joined && stills[enters] === undefined ? R.meets.river : R.meets.still) * Math.min(metres, R.meets.over) + R.meets.beyond * Math.max(0, metres - R.meets.over);
-    const surface = lands.reduce<number[]>((levels, land, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? startsUnder, land - R.cuts - channelDeep * channels[index]!, lowest + meetsWithin(Math.max(0, meetsAt - index) * R.pointMetres)))], []);
+    const ponds = pondsAlong(line, lands, ground);
+    const held = ponds.reduceRight<readonly number[]>((levels, pond) => [Math.max(pond?.level ?? -Infinity, levels[0] ?? -Infinity), ...levels], []);
+    const surface = lands.reduce<number[]>((levels, land, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? startsUnder, Math.max(held[index]!, ponds[index]?.level ?? land - R.cuts - channelDeep * channels[index]!), lowest + meetsWithin(Math.max(0, meetsAt - index) * R.pointMetres)))], []);
     const drawnAt = (index: number, turn: number): number => smoothstep(-spreads, spreads, gradientNoise3(index * 0.31, river + 0.5, turn + 0.5, seed + R.salt + 2)) ** rarer;
     const poolAfter = (index: number): number => R.pool.metres * (R.pool.varies[0] + (R.pool.varies[1] - R.pool.varies[0]) * drawnAt(index, 5));
     const lips: number[] = [];
@@ -231,7 +352,9 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
       const next = lips.find((place) => place > lip) ?? Infinity;
       return Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[lip]! - surface[lip + 1]!), (next - lip) * R.pointMetres - R.pool.clearOfFoot - 0.1);
     };
-    const points = line.flatMap((at, index): readonly RiverPoint[] => {
+    const basins = basinsOf(ponds, surface, ground);
+    const points = line.flatMap((straight, index): readonly RiverPoint[] => {
+      const at = asideOf(straight, alongAt(line, index), basins[index]!.aside);
       const metres = index * R.pointMetres;
       const grown = smoothstep(0, R.grows.over, metres);
       const risen = smoothstep(0, R.wells.over, metres);
@@ -242,9 +365,10 @@ export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
       const past = lip === undefined ? Infinity : (index - lip) * R.pointMetres - leapOf(lip);
       const pool = pools.get(lip ?? -1) ?? R.pool.metres;
       const pooled = past < pool ? Math.sin((Math.PI * Math.max(0, past)) / pool) ** 2 * (1 - toMouth) : 0;
-      const half = welled.half * (R.spring.half + (R.grows.half - R.spring.half) * grown) * (1 + R.varies.half * vary(0)) * (1 + R.mouth.widens * toMouth) * (1 + R.pool.widens * pooled);
+      const running = welled.half * (R.spring.half + (R.grows.half - R.spring.half) * grown) * (1 + R.varies.half * vary(0)) * (1 + R.mouth.widens * toMouth) * (1 + R.pool.widens * pooled);
+      const half = Math.max(running, basins[index]!.half);
       const plain = welled.deep * (R.spring.deep + (R.grows.deep - R.spring.deep) * grown) * (1 + R.varies.deep * vary(1));
-      const deep = plain + (R.mouth.deep - plain) * toMouth + R.pool.deepens * pooled;
+      const deep = plain + (R.mouth.deep - plain) * toMouth + R.pool.deepens * pooled + Math.max(0, basins[index]!.deep - plain);
       const [above, below] = [Math.max(lip === undefined ? 0 : lip + 1, index - 2), Math.min(lips.find((place) => place >= index) ?? end, index + 2)];
       const grade = past < 11 ? 0 : (surface[above]! - surface[below]!) / (Math.max(1, below - above) * R.pointMetres);
       const room = welled.half * welled.deep * (R.spring.half + (R.grows.half - R.spring.half) * grown) * (R.spring.deep + (R.grows.deep - R.spring.deep) * grown);

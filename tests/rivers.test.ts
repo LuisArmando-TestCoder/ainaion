@@ -8,7 +8,7 @@ import { buildPlanet } from '../src/engine/world/planet.ts';
 import { masonryMesh, timberMesh } from '../src/engine/mesh/bridges/index.ts';
 import { LEVEL_STAGE, riverBody, RIVER_MESH, waterBody } from '../src/engine/mesh/river-mesh.ts';
 import { BRIDGE_LEVELS, bridgeBetween, isMasonry, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
-import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
+import { directionIn, flatIn, listenToRivers, pondsAlong, RIVER_EARS, RIVERS } from '../src/engine/world/rivers/index.ts';
 import { clearingsIn } from '../src/engine/world/clearings.ts';
 import { heightOf } from '../src/engine/world/planet-recipe.ts';
 import { VOLUNA_CLEARINGS, volunaAt } from '../src/engine/world/planets/voluna.ts';
@@ -246,4 +246,30 @@ test('water tips into a small step in a curve, and never climbs', () => {
   assert.ok(slopes.every((slope) => slope <= 1e-6));
   const bends = slopes.slice(1).map((slope, index) => Math.abs(slope - slopes[index]!));
   assert.ok(Math.max(...bends) < 0.7 * (0.7 / 2.5), `it bends by ${Math.max(...bends).toFixed(2)}`);
+});
+
+test('a river goes round a ridge: the land along it never climbs far above land it has already left', () => {
+  const { rivers, landforms, terrain, shape: { radius } } = VOLUNA_OF_THE_WORLD;
+  const wild = heightOf({ terrain, landforms: landforms.slice(0, landforms.indexOf(rivers!.level)) });
+  rivers!.netOf(WORLD_SEED).lines.forEach((line, river) => {
+    let lowest = Infinity;
+    const climb = Math.max(...line.map(({ at }) => {
+      const height = wild(...scale(directionIn(rivers!.country, at), radius), WORLD_SEED);
+      lowest = Math.min(lowest, height);
+      return height - lowest;
+    }));
+    assert.ok(climb < 6, `river ${river} cuts through ${climb} m`);
+  });
+});
+
+test('a hollow with a shore all round fills to one level below its brim, and an open slope holds no pond', () => {
+  const line = Array.from({ length: 40 }, (_, index) => [index * RIVERS.pointMetres, 0] as const);
+  const bowl = ([x, z]: readonly [number, number]): number => 10 - 0.01 * x - 4 * Math.exp(-(((x - 100) / 30) ** 2)) + (z / 12) ** 2;
+  const slope = ([x, z]: readonly [number, number]): number => 10 - 0.05 * x - 0.2 * z;
+  const pondsOn = (heightAt: typeof bowl) => pondsAlong(line, line.map(heightAt), { heightAt }).filter((pond) => pond !== undefined);
+  const ponds = pondsOn(bowl);
+  assert.ok(ponds.length > 4);
+  assert.equal(new Set(ponds.map(({ level }) => level)).size, 1);
+  assert.ok(ponds.every(({ level, half, deep }) => level < 9.5 && half > 1 && deep > 0));
+  assert.equal(pondsOn(slope).length, 0);
 });

@@ -1,4 +1,4 @@
-/** @central What all running water of the worlds has in common, under the sky and under the stone: how a sheet folds and tears as it falls, how rapids go white, how the rings of whatever breaks the water lie on it, how the shore melts into the bank without a hard line, how much of the bed a slanting look still finds, how spray that has lost its sheet is a round column that faces whoever looks, and how the water thins out where it runs into another. The files that draw it add only the light of where they are. The caller brings `noise`, `gradientNoise3`, the falling and running water of the techniques and the rings of the sea. */
+/** @central What all running water of the worlds has in common, under the sky and under the stone: how a sheet folds and tears as it falls, how rapids go white, how the rings of whatever breaks the water lie on it, how the water ends at its bank, how much of the bed a slanting look still finds, how spray that has lost its sheet is a round column that faces whoever looks, and how the water thins out where it runs into another. The files that draw it add only the light of where they are. The edge has a body: the bank holds the water back, so it stands still where it touches the ground and runs free over `holds.metres` of depth; it ends at a line and not in a haze, and darkens the bed as any wet ground is darker, as far as that line (`film`); it climbs the bank by a few centimetres, as water does, and that lip catches the light (`lip`); and what it mirrors there is the dark bank above it and not the sky. The caller brings `noise`, `gradientNoise3`, the falling and running water of the techniques and the rings of the sea. */
 import { FALL_BEADS_WGSL } from '../../techniques/index.ts';
 import { FALLING } from '../../world/woodland/waterfall.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -14,7 +14,11 @@ export const RIVER_WATER = {
   tongue: 0.7,
   frays: 0.5,
   leastSeen: 0.012,
-  shore: { from: 0.012, frays: 0.07, over: 0.15, fineMetres: 0.22, fine: 0.4, stripEnds: [0.98, 1.14], measuredUntil: [40, 80], laps: { at: 0.05, over: 0.045 } },
+  shore: { from: 0.012, frays: 0.07, over: 0.01, fineMetres: 0.22, fine: 0.4, stripEnds: [0.98, 1.14], measuredUntil: [40, 80], laps: { at: 0.05, over: 0.045 } },
+  holds: { least: 0.04, metres: 0.22 },
+  lip: { metres: 0.03, leans: 0.9, finest: 0.1 },
+  underBank: { metres: 0.16, darkest: 0.45 },
+  film: { covers: 0.6, darkens: 0.2 },
   softBehind: 0.7,
   slantest: 0.12,
   glassyUntil: 1.6,
@@ -102,16 +106,35 @@ fn shoreWanders(at: vec3f) -> f32 {
   return gradientNoise3(at / ${f(W.shoreMetres)}, 597u);
 }
 
-struct WaterEdge { covers: f32, laps: f32 }
+struct WaterEdge { covers: f32, laps: f32, lip: f32, mirrors: f32 }
 
-fn shoreOf(at: vec3f, metres: f32, toBank: f32, half: f32, away: f32, seconds: f32) -> WaterEdge {
+fn heldByBank(speed: f32, metres: f32) -> f32 {
+  let free = 1.0 - exp(-metres / ${f(W.holds.metres)});
+  return speed * mix(${f(W.holds.least)}, 1.0, free);
+}
+
+fn filmDarkens(hides: f32) -> f32 {
+  return mix(${f(W.film.darkens)}, 1.0, hides);
+}
+
+fn lippedBy(normal: vec3f, toBank: vec3f, lip: f32) -> vec3f {
+  return normalize(normal - toBank * ${f(W.lip.leans)} * lip);
+}
+
+fn coversBed(hides: f32) -> f32 {
+  return mix(${f(W.film.covers)}, 1.0, hides);
+}
+
+fn shoreOf(at: vec3f, metres: f32, toBank: f32, half: f32, away: f32, metresPerPixel: f32, seconds: f32) -> WaterEdge {
   let relief = clamp(0.5 + shoreWanders(at) + ${f(W.shore.fine)} * gradientNoise3(at / ${f(W.shore.fineMetres)}, 598u), 0.0, 1.0);
   let breathes = 0.6 + 0.4 * sin(seconds * 0.8 + 6.0 * shoreWanders(at * 0.4));
   let starts = ${f(W.shore.from)} + ${f(W.shore.frays)} * relief * breathes;
   let measured = smoothstep(starts, starts + ${f(W.shore.over)}, metres) * (1.0 - smoothstep(${W.shore.stripEnds.map(f).join(', ')}, 1.0 - toBank / half + 0.16 * relief));
   let lapping = 1.0 - smoothstep(0.0, ${f(W.shore.laps.over)}, abs(metres - starts - ${f(W.shore.laps.at)}));
   let afar = smoothstep(${W.shore.measuredUntil.map(f).join(', ')}, away);
-  return WaterEdge(mix(measured, smoothstep(${f(-melts)}, ${f(melts)}, toBank + ${f(melts)} * shoreWanders(at)), afar), lapping * smoothstep(0.35, 0.75, relief) * (1.0 - afar));
+  let lip = exp(-max(metres - starts, 0.0) / ${f(W.lip.metres)}) * (1.0 - smoothstep(0.0, ${f(W.lip.finest)}, metresPerPixel));
+  let mirrors = mix(${f(W.underBank.darkest)}, 1.0, smoothstep(0.0, ${f(W.underBank.metres)}, metres - starts));
+  return WaterEdge(mix(measured, smoothstep(${f(-melts)}, ${f(melts)}, toBank + ${f(melts)} * shoreWanders(at)), afar), lapping * smoothstep(0.35, 0.75, relief) * (1.0 - afar), lip * (1.0 - afar), mix(mirrors, 1.0, afar));
 }
 
 fn glassyAt(fallen: f32, white: f32) -> f32 {

@@ -24,11 +24,11 @@ export const RIVER_LOOK = {
   hidesBedOver: 0.32,
   murk: { from: 0.5, full: 2.6, most: 1.1 },
   silts: { rich: [0.085, 0.06, 0.03], cold: [0.36, 0.45, 0.46], bare: MURK.silt, clouds: { least: 0.35, rich: 0.5, aged: 0.25, cold: 0.6 }, stainsFoam: 0.35 },
-  net: { light: 0.35, until: 1.6, pixels: 0.12 },
+  net: { light: 0.06, until: 1.6, pixels: 0.12 },
   rings: { light: 0.5 },
   mirrors: 1.7,
   glitter: 0.2,
-  bankFoam: 0.35,
+  bankFoam: 0.22,
   melts: { over: 0.375 },
   streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
@@ -98,7 +98,7 @@ fn overBanks(world: vec3f, up: vec3f, bounced: vec3f, sky: vec3f, glance: f32) -
 }
 
 fn netUnder(bed: vec2f, deep: f32, metresPerPixel: f32, speed: f32, seconds: f32) -> f32 {
-  let shows = smoothstep(0.03, 0.15, deep) * (1.0 - smoothstep(${f(L.net.until / 2)}, ${f(L.net.until)}, deep)) * stillSeen(${f(L.net.pixels)}, metresPerPixel);
+  let shows = smoothstep(0.03, 0.3, deep) * (1.0 - smoothstep(${f(L.net.until / 2)}, ${f(L.net.until)}, deep)) * stillSeen(${f(L.net.pixels)}, metresPerPixel);
   if (shows <= 0.0) {
     return 0.0;
   }
@@ -139,36 +139,38 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
     }
     return vec4f(mix(falling, mirrored, glance), covers);
   }
-  let speed = in.water.x;
-  let drift = driftOf(in.place, vec4f(in.water, in.half), in.ends.y);
-  let current = riverSkin(drift.place, foot, Stir(0.0, speed), seconds);
-  let rings = rippleWave(in.world, up, ahead * speed);
-  let running = current.slope;
-  let n = turnedToEye(rippledBy(up, rings.slope, aside, ahead, running), toEye);
-  let calm = rippledBy(up, rings.slope, aside, ahead, running * ${f(L.banks.calmer)});
   let across = abs(in.place.x) / in.half;
   let depth = in.water.z * pow(max(1.0 - across * across, 0.0), ${f(RIVER_LAND.round)});
   let toBank = in.half - abs(in.place.x);
   let measured = max(metresOver(ground, in.world - frame.camera.xyz, up), 0.0);
-  let shore = shoreOf(in.world, measured, toBank, in.half, away, seconds);
-  let edge = ${f(L.bankFoam)} * shore.laps * smoothstep(0.3, 1.2, speed);
+  let standing = mix(min(depth, measured), depth, smoothstep(30.0, 60.0, away));
+  let shore = shoreOf(in.world, measured, toBank, in.half, away, metresPerPixel, seconds);
+  let bank = aside * sign(in.place.x);
+  let speed = heldByBank(in.water.x, standing);
+  let drift = driftOf(in.place, vec4f(in.water, in.half), in.ends.y);
+  let current = riverSkin(drift.place, foot, Stir(0.0, speed), seconds);
+  let rings = rippleWave(in.world, up, ahead * speed);
+  let running = current.slope;
+  let n = turnedToEye(lippedBy(rippledBy(up, rings.slope, aside, ahead, running), bank, shore.lip), toEye);
+  let calm = rippledBy(up, rings.slope, aside, ahead, running * ${f(L.banks.calmer)});
+  let edge = ${f(L.bankFoam)} * shore.laps * smoothstep(0.3, 1.2, in.water.x);
   let froth = frothCarried(drift.place, clamp(rapidFoam(drift.white, frothOn(current.froth, rings.crest)) + edge, 0.0, 1.0), foot, speed, seconds);
   let foam = froth.covers;
   let glance = min(0.03 + ${f(L.banks.shows)} * frame.mirror.z + 0.97 * glancingShare(max(dot(n, toEye), 0.0), 5.0, current.rough), ${f(L.mostMirror)});
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);
   let bounced = reflect(-toEye, n);
-  let mirrored = overBanks(in.world, up, reflect(-toEye, calm), skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) + sunLight * sunOnWater(n, toEye, sun, current.rough) * ${f(L.glitter)};
+  let mirrored = overBanks(in.world, up, reflect(-toEye, calm), skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) * shore.mirrors + sunLight * sunOnWater(n, toEye, sun, current.rough) * ${f(L.glitter)};
   let paled = mix(mirrored, vec3f(dot(mirrored, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(L.mirrorsPaleAtMidnight)});
   let lit = sunLight * max(dot(n, sun), 0.0) * 0.6 + skyAmbient(n, sun);
   let murk = murkOf(smoothstep(${f(L.murk.from)}, ${f(L.murk.full)}, speed) * ${f(L.murk.most)} * in.silt.a * (0.5 + current.froth), depth);
-  let hides = lostBelow(min(depth, mix(measured, depth, smoothstep(30.0, 60.0, away))), dot(up, toEye), ${f(L.hidesBedOver)} / (1.0 + ${f(MURK.hides)} * murk));
+  let hides = lostBelow(standing, dot(up, toEye), ${f(L.hidesBedOver)} / (1.0 + ${f(MURK.hides)} * murk));
   let paint = mix(mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth)), in.silt.rgb, murk);
   let foamed = mix(${vec3(L.foam)}, in.silt.rgb, ${f(L.silts.stainsFoam)} * in.silt.a * (1.0 - foam));
-  let body = mix(paint, ${vec3(L.foam)}, streak) * lit;
+  let body = mix(paint * filmDarkens(hides), ${vec3(L.foam)}, streak) * lit;
   let bed = drift.place - vec2f(dot(toEye, aside), dot(toEye, ahead)) * 0.75 * measured / max(dot(toEye, up), 0.25);
   let net = netUnder(bed, measured, metresPerPixel, speed, seconds) * (1.0 - hides) * (1.0 - foam);
   let water = sunLight * net * ${f(L.net.light)} + lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, paled, glance) * troughShade(rings.crest), foamed * whiteInLight(sunLight, skyAmbient(up, sun), dot(n, sun), dot(-toEye, sun)) * frothLit(froth, aside, ahead, up, sun), foam);
-  let covers = max(max(0.3 + 0.7 * hides, glance), foam) * shore.covers * staysUntil(in.ends.x, across, current.froth);
+  let covers = max(max(coversBed(hides), glance), foam) * shore.covers * staysUntil(in.ends.x, across, current.froth);
   return vec4f(water, covers);
 }
 `;

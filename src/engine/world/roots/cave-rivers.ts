@@ -35,6 +35,8 @@ export const BROOKS = {
   leastFall: 0.3,
   smooths: 12,
   swings: { waves: [{ metres: 46, by: 6 }, { metres: 19, by: 2.4 }], calmOver: 0.3, steepKeeps: 0.75, startsAfter: 8, climbs: 0.8, halvings: 5 },
+  settles: { passes: 24, step: 1, metres: 0.8, rises: [0.3, 0.9], keepsEnds: 12, eases: 7.5 },
+  fills: { ...RIVERS.fills, looks: 60, most: 0.6, from: 0.4, widest: 9, step: 0.5 },
   spring: { half: 1.05, deep: 0.34 },
   wells: { half: 0.6, deep: 0.8, over: 10 },
   grows: { half: 1.1, deep: 0.34, over: 1, joined: 0 },
