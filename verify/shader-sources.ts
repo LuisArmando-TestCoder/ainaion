@@ -86,7 +86,7 @@ import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
 import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
-import { FIREFLY_LAYER } from '../src/engine/world/fireflies.ts';
+import { FIREFLY_LAYERS } from '../src/engine/world/fireflies.ts';
 import { SUNWING_LAYER } from '../src/engine/world/sunwings.ts';
 import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
@@ -367,8 +367,11 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   flowers: flowerDrawWgsl(plan, laid(plan, FLOWERS)),
   'sand solid scatter': sandPillarScatterWgsl(plan, laid(plan, SOLID_LAYERS.sand.layer)),
   'sand solids': solidDrawWgsl(plan, SOLID_LAYERS.sand.set),
-  'firefly scatter': fireflyScatterWgsl(plan, laid(plan, FIREFLY_LAYER)),
-  fireflies: fireflyDrawWgsl(plan, laid(plan, FIREFLY_LAYER)),
+  ...Object.fromEntries(FIREFLY_LAYERS.flatMap((layer) => [
+    [`${layer.name} scatter`, fireflyScatterWgsl(plan, laid(plan, layer))],
+    [layer.name, fireflyDrawWgsl(plan, laid(plan, layer))],
+    [`${layer.name} in fog`, fireflyDrawWgsl(plan, laid(plan, layer), true)],
+  ])),
   'sunwing scatter': sunwingScatterWgsl(plan, laid(plan, SUNWING_LAYER)),
   sunwings: sunwingDrawWgsl(plan, laid(plan, SUNWING_LAYER)),
   'garden solid scatter': gardenObjectScatterWgsl(plan, laid(plan, SOLID_LAYERS.garden.layer)),

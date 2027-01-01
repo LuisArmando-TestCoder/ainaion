@@ -16,6 +16,7 @@ import type { FigurePass } from './figure-pass.ts';
 import type { HumanPass } from './human-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
+import type { FireflyPass } from './firefly-pass.ts';
 import type { NightwingPass } from './nightwing-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
 import { IN_THE_HOTELS, type MedusaPass, UNDER_THE_SKY } from './medusa-pass.ts';
@@ -85,6 +86,7 @@ export interface ScenePasses {
   readonly beyondRoots: TerrainPass;
   readonly beyondBlades: readonly GrassPass[];
   readonly beyondWings: GrassPass;
+  readonly beyondFireflies: FireflyPass;
   readonly beyondWoods: WoodPass;
   readonly beyondBridges: MountainWorksPass;
   readonly beyondChalet: ChaletPass | undefined;
@@ -150,7 +152,7 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly wildflowers: readonly (() => GrassPass)[];
   readonly templeMeadow: readonly (() => GrassPass)[];
-  readonly fireflies: () => GrassPass;
+  readonly fireflies: () => FireflyPass;
   readonly sunwings: () => GrassPass;
   readonly solids: () => readonly SolidPass[];
   readonly trees: () => ForestPass;
@@ -173,6 +175,7 @@ const WINDOWS = 'windows';
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
+  readonly fireflies: FireflyPass;
   readonly templeMeadow: readonly GrassPass[];
   readonly solids: readonly SolidPass[];
   readonly trees: ForestPass;
@@ -198,6 +201,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: Omit<RenderStats, 'detail'> = { chunksDrawn: 0, triangles: 0 };
 
+const outdoors = (outlook: ScreenRegion, region: ScreenRegion | undefined): ScreenRegion | undefined => (outlook === WHOLE_SCREEN ? region : outlook);
 const NO_PRINTS = new Float32Array(0);
 const BEYOND_ROOTS = { seenFromUnder: 6, swaySeenWithin: 160 } as const;
 const BLADES_SEEN = Math.max(...GRASS_LAYERS.map((layer) => layoutOf(layer, VOLUNA_SHAPE.radius).reachMetres));
@@ -215,7 +219,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -240,9 +244,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const blades = yield* plants([...GRASS_LAYERS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers]);
     const solids = part('grass blades', parts.solids);
     yield;
-    const winged = yield* plants([parts.fireflies, parts.sunwings]);
+    const winged = yield* plants([parts.sunwings]);
     const templeMeadow = yield* plants(parts.templeMeadow, 'temple meadow');
-    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], templeMeadow, solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
+    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], fireflies: part('fireflies', parts.fireflies), templeMeadow, solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
   const levels: Level[] = [yield* createLevel((name, build) => (farFromTheStart.has(name) ? partLast : partLater)(device, name, build))];
   const wormhole = partLater(device, WINDOWS, parts.wormhole);
@@ -288,6 +292,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(choosing, view.camera, centre, view.seconds));
     if (runs('sanctuaries')) sanctuaries.grow(choosing, view);
     if (looksForBlades) level.blades.forEach((layer) => layer.look(choosing, view.camera, centre));
+    if (runs('fireflies')) level.fireflies.sow(choosing, view);
     if (growsInTemple) growAhead(choosing, level.templeMeadow, view);
     if (stirsTrees) level.trees.stir(choosing);
     if (runs('woods')) level.woods.stir(choosing);
@@ -457,7 +462,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const drifting: Stage = ({ view, scene, output, region, runs, encoder }) => {
+  const drifting: Stage = ({ view, level, scene, output, region, outlook, runs, encoder }) => {
+    if (runs('fireflies') && outlook) level.fireflies.draw(encoder(), view, scene, output, outdoors(outlook, region));
     if (runs('nightwings')) nightwings.draw(encoder(), view, scene, output, region);
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, UNDER_THE_SKY);
     if (runs('snowfall')) snowfall.draw(encoder(), view, scene, output, region);
@@ -543,9 +549,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
   const fromChalet = (view: FrameView): ScreenRegion | null => (beyondChalet ? beyondChalet.outlook(view) : WHOLE_SCREEN);
+  const outlookOnVoluna = ({ view, runs }: Pick<Shot, 'view' | 'runs'>): ScreenRegion | null => (runs('chalet') ? fromChalet(view) : WHOLE_SCREEN);
   const rootsAhead = (seen: RootsSeen, mirrors?: Mirroring): Stage => (shot) => {
     const { view, scene, region, runs, encoder } = shot;
-    const outlook = runs('chalet') ? fromChalet(view) : WHOLE_SCREEN;
+    const outlook = outlookOnVoluna(shot);
     const showsLand = outlook !== null && (mirrors === undefined ? seesLand(seen) : mirrors !== 'rift');
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
@@ -553,9 +560,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const sown = [...growing, ...(outlook ? roots.lawnRound(seen, mirrors !== undefined) : [])];
     if (showsWoods) beyondWoods.sort(view, mirrors !== undefined);
     const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
-    if (sown.length > 0 || swaysWoods) {
+    const showsFireflies = !mirrors && showsLand && runs('fireflies');
+    if (sown.length > 0 || swaysWoods || showsFireflies) {
       const reckoning = encoder().beginComputePass({ label: 'sowing and sight beyond the roots' });
       growAhead(reckoning, sown, view);
+      if (showsFireflies) beyondFireflies.sow(reckoning, view);
       if (swaysWoods) beyondWoods.stir(reckoning);
       reckoning.end();
     }
@@ -605,7 +614,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};
   };
-  const airOverVoluna: Stage = ({ view, scene, output, region, runs, encoder }) => {
+  const airOverVoluna = (seen: RootsSeen): Stage => (shot) => {
+    const { view, scene, output, region, runs, encoder } = shot;
+    const outlook = outlookOnVoluna(shot);
+    if (runs('fireflies') && outlook && seesLand(seen)) beyondFireflies.draw(encoder(), view, scene, output, outdoors(outlook, region));
     if (runs('plumes')) [beyondPlumes, hullDust].forEach((pass) => pass.draw(encoder(), view, scene, output, region));
     return {};
   };
@@ -613,7 +625,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, IN_THE_HOTELS);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), blackness, hotelGuests, airOverVoluna, portals, mistInOpening(roots), aboard];
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), blackness, hotelGuests, airOverVoluna(seen), portals, mistInOpening(roots), aboard];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

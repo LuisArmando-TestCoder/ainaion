@@ -10,7 +10,7 @@ const complaints = (code: string, filename: string): readonly string[] => new Li
 const written = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('the techniques of the planets each have a home that holds them', () => {
-  assert.equal(Object.keys(TECHNIQUES).length, 44);
+  assert.equal(Object.keys(TECHNIQUES).length, 45);
   for (const [name, { homes, marks }] of Object.entries(TECHNIQUES)) for (const home of homes) assert.ok(marks.some((mark) => mark.test(written(home))), `${home} no longer holds ${name}`);
 });
 

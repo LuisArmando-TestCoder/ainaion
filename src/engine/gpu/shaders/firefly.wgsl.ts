@@ -1,10 +1,15 @@
-/** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass moves each around its spot, blinks it and draws it as a small glowing disc that faces the viewer. */
+/** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass wakes each by the sun over its own spot, moves it over the ground under it and draws it as a small glowing disc that faces the viewer. They are laid over the finished view, so they show against the sky as well, and take the fog and the air before them by themselves. */
+import { lightAfarWgsl, nightfallWgsl } from '../../mappings/lights/index.ts';
+import { PIXEL_ANGLE_WGSL } from '../../mappings/textures/index.ts';
 import { FLOATING_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
-import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { FIREFLIES } from '../../world/fireflies.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
+import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
+import { groundMapWgsl } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
@@ -28,7 +33,9 @@ export function fireflyScatterWgsl(plan: PlanetPlan, layout: GrassLayout): strin
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
+${biomeWgsl(plan)}
 ${gardenWgsl(plan.recipe)}
+${groundMapWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 ${FIREFLY_STRUCT}
 @group(1) @binding(0) var<uniform> params: FireflyParams;
@@ -57,8 +64,11 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (unitOf(traits) > select(${f(FIREFLIES.share)}, ${f(FIREFLIES.gardenShare)}, tended)) {
     return;
   }
+  if (!tended && groundMapAt(direction).y < ${f(FIREFLIES.wanderMetres)}) {
+    return;
+  }
   let root = groundPoint(direction);
-  if (distance(root, params.reference.xyz) > REACH || length(root) < SEA_RADIUS + ${f(FIREFLIES.aboveSea)}) {
+  if (distance(root, params.reference.xyz) > REACH || length(root) < SEA_RADIUS + ${f(FIREFLIES.aboveSea)}${isOpenWgsl(plan, 'direction')}) {
     return;
   }
   let index = atomicAdd(&drawArgs[1], 1u);
@@ -71,8 +81,29 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function fireflyDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
-  const { layer } = layout;
+const fogBeforeWgsl = (isFogged: boolean): string => (isFogged ? `
+@group(1) @binding(2) var fogVolume: texture_3d<f32>;
+${FOG_LOOKUP_WGSL}
+fn throughFog(p: vec3f, away: f32) -> f32 {
+  let clip = frame.viewProjection * vec4f(p, 1.0);
+  return fogWithin(clip.xy / max(clip.w, 1e-3) * vec2f(0.5, -0.5) + 0.5, away).transmittance;
+}
+` : `
+fn throughFog(p: vec3f, away: f32) -> f32 {
+  return 1.0;
+}
+`);
+
+const OVER_THE_SEA_WGSL = `
+fn overTheSea(p: vec3f) -> f32 {
+  let eye = frame.camera.xyz;
+  let way = p - eye;
+  let nearest = clamp(-dot(eye, way) / max(dot(way, way), 1e-6), 0.0, 1.0);
+  return smoothstep(${FIREFLIES.seaHides.map(f).join(', ')}, length(eye + way * nearest) - SEA_RADIUS);
+}
+`;
+
+export function fireflyDrawWgsl(plan: PlanetPlan, layout: GrassLayout, isFogged = false): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
@@ -80,58 +111,72 @@ ${terrainFieldWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 ${FIREFLY_STRUCT}
 @group(1) @binding(0) var<storage, read> fireflies: array<Firefly, ${layout.maxBlades}>;
-
-const FADE_START = ${layer.fadeStart.toFixed(2)};
-const FADE_END = ${layer.fadeEnd.toFixed(2)};
-${FLOATING_LIGHT_WGSL}const GLOW = vec3f(${FIREFLIES.glow.map(f).join(', ')});
-
+${fogBeforeWgsl(isFogged)}
+${nightfallWgsl(FIREFLIES.nightfall)}
+${lightAfarWgsl(FIREFLIES.afar)}
+${PIXEL_ANGLE_WGSL}
+${OVER_THE_SEA_WGSL}
+${FLOATING_LIGHT_WGSL}
 struct FireflyOut {
   @builtin(position) clip: vec4f,
   @location(0) local: vec2f,
-  @location(1) bright: f32,
+  @location(1) @interpolate(flat) light: vec3f,
+}
+
+fn wanderOf(fly: Firefly, turn: f32) -> vec3f {
+  let own = vec2f(fly.root.w, fly.up.w);
+  let basis = tangentBasis(fly.up.xyz);
+  return (basis[0] * sin(turn * (0.7 + 0.6 * own.x) + own.y * ${f(TAU)}) + basis[1] * sin(turn * (0.5 + 0.9 * own.y) + own.x * ${f(TAU)})) * ${f(FIREFLIES.wanderMetres)};
+}
+
+fn flownTo(fly: Firefly, climb: f32) -> vec3f {
+  let own = vec2f(fly.root.w, fly.up.w);
+  let turn = frame.camera.w * ${f(TAU / FIREFLIES.wanderSeconds)};
+  let flies = mix(${f(FIREFLIES.lowestMetres)}, ${f(FIREFLIES.highestMetres)}, own.x * own.y) + ${f(FIREFLIES.bobMetres)} * sin(turn * 2.3 + own.x * 40.0);
+  let direction = normalize(fly.root.xyz + wanderOf(fly, turn) * climb);
+  let floor = max(PLANET_RADIUS + terrainHeight(direction), SEA_RADIUS);
+  return direction * (floor + mix(${f(FIREFLIES.liesAtMetres)}, flies, climb));
+}
+
+fn flashOf(own: vec2f, climb: f32) -> f32 {
+  let blink = pow(max(sin(frame.camera.w * ${f(TAU / FIREFLIES.blinkSeconds)} * (0.75 + 0.5 * own.y) + own.x * ${f(TAU)}), 0.0), ${f(FIREFLIES.blinkSharpness)});
+  return mix(${f(FIREFLIES.restingGlow)}, blink, climb);
 }
 
 @vertex
 fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> FireflyOut {
-  let fly = fireflies[instance];
-  let up = fly.up.xyz;
-  let basis = tangentBasis(up);
-  let own = vec2f(fly.root.w, fly.up.w);
-  let turn = frame.camera.w * ${f(TAU / FIREFLIES.wanderSeconds)};
-  let wander = (basis[0] * sin(turn * (0.7 + 0.6 * own.x) + own.y * ${f(TAU)}) + basis[1] * sin(turn * (0.5 + 0.9 * own.y) + own.x * ${f(TAU)})) * ${f(FIREFLIES.wanderMetres)};
-  let height = mix(${f(FIREFLIES.lowestMetres)}, ${f(FIREFLIES.highestMetres)}, own.x * own.y) + ${f(FIREFLIES.bobMetres)} * sin(turn * 2.3 + own.x * 40.0);
-  let centre = fly.root.xyz + wander + up * height;
-  let night = 1.0 - smoothstep(${f(FIREFLIES.fullBelowSun)}, ${f(FIREFLIES.showsBelowSun)}, dot(frame.sun.xyz, up));
-  let flash = pow(max(sin(frame.camera.w * ${f(TAU / FIREFLIES.blinkSeconds)} * (0.75 + 0.5 * own.y) + own.x * ${f(TAU)}), 0.0), ${f(FIREFLIES.blinkSharpness)});
-  let near = 1.0 - smoothstep(FADE_START, FADE_END, distance(fly.root.xyz, frame.centre.xyz));
-  let bright = night * flash * near;
-  let toEye = normalize(frame.camera.xyz - centre);
-  let corner = FACING_CORNERS[vertex];
-  let away = distance(centre, frame.camera.xyz);
-  let widened = max(${f(FIREFLIES.size)}, away * ${f(FIREFLIES.leastAngle)});
-  let spread = ${f(FIREFLIES.size)} / widened;
-  let reach = pow(1.0 - smoothstep(${f(FIREFLIES.dimsFromMetres)}, FADE_END, away), ${f(FIREFLIES.dimsSharpness)});
-  let world = centre + facingEye(toEye, up, corner) * widened;
   var out: FireflyOut;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (bright < 0.03 || cutAway(centre)) {
-    out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
+  out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
+  let fly = fireflies[instance];
+  let own = vec2f(fly.root.w, fly.up.w);
+  let up = fly.up.xyz;
+  let woken = wokenShare(dot(frame.sun.xyz, up), fract(own.x * 7.13 + own.y * 3.71));
+  let climb = climbOf(woken);
+  let shown = glimmerOf(woken) * flashOf(own, climb) * keptWithin(distance(fly.root.xyz, frame.centre.xyz), ${f(layout.layer.fadeEnd)}, fract(own.x * 3.37 + own.y * 5.91));
+  if (shown <= ${f(FIREFLIES.faintest)}) {
+    return out;
   }
-  out.local = corner;
-  out.bright = bright * reach * spread * spread;
+  let centre = flownTo(fly, climb);
+  let away = distance(centre, frame.camera.xyz);
+  let afar = lightAfar(away, away * pixelAngle());
+  let light = vec3f(${FIREFLIES.glow.map(f).join(', ')}) * afar.light * shown * overTheSea(centre) * throughFog(centre, away);
+  if (light.r <= ${f(FIREFLIES.faintest)} || cutAway(centre)) {
+    return out;
+  }
+  let toEye = (frame.camera.xyz - centre) / max(away, 1e-3);
+  let clearOfTheGround = toEye * min(afar.wide, away * 0.5);
+  out.clip = frame.viewProjection * vec4f(centre + clearOfTheGround + facingEye(toEye, up, FACING_CORNERS[vertex]) * afar.wide, 1.0);
+  out.local = FACING_CORNERS[vertex];
+  out.light = light;
   return out;
 }
 
 @fragment
 fn fireflyFragment(in: FireflyOut) -> @location(0) vec4f {
   let away = length(in.local);
-  if (away > 1.0) {
-    discard;
-    return vec4f(0.0);
-  }
   let core = 1.0 - smoothstep(0.0, ${f(FIREFLIES.coreShare)}, away);
   let halo = pow(max(1.0 - away, 0.0), 3.0) * ${f(FIREFLIES.haloLight)};
-  return vec4f(GLOW * in.bright * (core + halo), 1.0);
+  return vec4f(in.light * (core + halo), 0.0);
 }
 `;
 }

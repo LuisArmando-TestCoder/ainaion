@@ -1,17 +1,50 @@
+/** @central Holds what fireflies promise: they wake one by one with the dusk over their own spot, glimmer before they climb, go back the same way, and melt into the distance without an edge. */
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLIES, fireflyLightAt, fireflyStrength } from '../src/engine/world/fireflies.ts';
+import { climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
+import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS } from '../src/engine/world/fireflies.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
-import { PLANET } from '../src/engine/world/terrain-params.ts';
+import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
-import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { volunaAt } from '../src/engine/world/planets/voluna.ts';
+import { RIFT_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
-test('fireflies are out at night, gone by day and fade in through dusk', () => {
-  assert.equal(fireflyStrength(0.6), 0);
-  assert.equal(fireflyStrength(-0.5), 1);
-  const dusk = fireflyStrength((FIREFLIES.showsBelowSun + FIREFLIES.fullBelowSun) / 2);
-  assert.ok(dusk > 0 && dusk < 1);
+const { nightfall, afar } = FIREFLIES;
+const OWN = Array.from({ length: 101 }, (_, index) => index / 100);
+const PIXEL = 0.00107;
+const plan = firstPlan(WORLD_SEED);
+
+test('fireflies lie dark by day, are all up at night, and wake one by one in between', () => {
+  const upAt = (sun: number): number => OWN.filter((own) => wokenShare(nightfall, sun, own) > 0).length;
+  assert.equal(upAt(0.3), 0);
+  assert.ok(OWN.every((own) => wokenShare(nightfall, -0.3, own) === 1));
+  const dusk = [0.14, 0.1, 0.05, 0, -0.05].map(upAt);
+  dusk.slice(1).forEach((count, index) => assert.ok(count > dusk[index]!, 'the lower the sun, the more are awake'));
+  assert.ok(dusk[0]! > 0 && dusk[0]! < 10, 'the first ones come alone');
+});
+
+test('a firefly glimmers on the ground before it climbs, and neither light nor height ever jumps', () => {
+  assert.equal(climbOf(nightfall, nightfall.climbsFrom), 0);
+  assert.ok(glimmerOf(nightfall, nightfall.climbsFrom) > 0.3);
+  for (const along of [glimmerOf, climbOf]) for (let step = 1; step <= 100; step++) {
+    const risen = along(nightfall, step / 100) - along(nightfall, (step - 1) / 100);
+    assert.ok(risen >= 0 && risen < 0.04, `${along.name} jumps at ${step}`);
+  }
+});
+
+test('nothing is sown by day, and the swarm is ready before the first one in reach wakes', () => {
+  const sunAt = (height: number): [number, number, number] => [Math.sqrt(1 - height * height), height, 0];
+  const centre: [number, number, number] = [0, PLANET.radius, 0];
+  for (const layer of FIREFLY_LAYERS) {
+    assert.ok(!areFirefliesOut(layer, centre, sunAt(0.95)));
+    const reach = layoutOf(layer, PLANET.radius).reachMetres / PLANET.radius;
+    for (const height of [0, 0.2, 0.4, 0.6, 0.8]) {
+      const darkest = Math.sin(Math.asin(height) - reach);
+      if (wokenShare(nightfall, darkest, 0) > 0) assert.ok(areFirefliesOut(layer, centre, sunAt(height)), `${layer.name} missing at ${height}`);
+    }
+  }
+  assert.ok(isNightNear(nightfall, -1, 0.1));
 });
 
 test('gardens hold several times more fireflies than open ground', () => {
@@ -19,28 +52,45 @@ test('gardens hold several times more fireflies than open ground', () => {
   assert.ok(FIREFLIES.gardenShare <= 1);
 });
 
-test('they fly between knee and reach height and glow warm, red over green over blue', () => {
-  assert.ok(FIREFLIES.lowestMetres > 0 && FIREFLIES.highestMetres < 3);
+test('they start at the ground, fly between knee and reach height and glow warm, red over green over blue', () => {
+  assert.ok(FIREFLIES.liesAtMetres < 0.05);
+  assert.ok(FIREFLIES.lowestMetres > FIREFLIES.bobMetres && FIREFLIES.highestMetres < 3);
   const [red, green, blue] = FIREFLIES.glow;
   assert.ok(red > green && green > blue);
 });
 
 test('the scatter writes exactly the floats the draw reads for each firefly', () => {
-  const layout = layoutOf(FIREFLY_LAYER, PLANET.radius);
-  const fields = /struct Firefly \{([^}]*)\}/.exec(fireflyScatterWgsl(firstPlan(WORLD_SEED), layout))![1]!.match(/vec4f/g)!;
-  assert.equal(fields.length * 4, FIREFLY_FLOATS);
-  assert.ok(fireflyDrawWgsl(firstPlan(WORLD_SEED), layout).includes('struct Firefly {'));
+  for (const layout of FIREFLY_LAYERS.map((layer) => layoutOf(layer, PLANET.radius))) {
+    const fields = /struct Firefly \{([^}]*)\}/.exec(fireflyScatterWgsl(plan, layout))![1]!.match(/vec4f/g)!;
+    assert.equal(fields.length * 4, FIREFLY_FLOATS);
+    assert.ok(fireflyDrawWgsl(plan, layout).includes('struct Firefly {'));
+  }
 });
 
-test('a firefly dims steadily the farther it is, and is gone at the edge with no jump', () => {
-  assert.equal(fireflyLightAt(1), 1);
-  let last = fireflyLightAt(0);
-  for (let metres = 1; metres <= FIREFLY_LAYER.fadeEnd; metres++) {
-    const light = fireflyLightAt(metres);
-    assert.ok(light <= last, `brighter at ${metres} m than nearer`);
-    assert.ok(last - light < 0.2, `jumps at ${metres} m`);
-    last = light;
+test('a firefly dims steadily the farther it is, can still be seen past a hundred metres and is all but gone at the end', () => {
+  const [brightest] = FIREFLIES.glow;
+  const seenAt = (metres: number): number => brightest * lightAfar(afar, metres, metres * PIXEL);
+  for (let metres = 1; metres <= 240; metres++) assert.ok(seenAt(metres) <= seenAt(metres - 1), `brighter at ${metres} m than nearer`);
+  assert.ok(seenAt(120) > 0.2);
+  assert.ok(seenAt(240) < brightest / 100);
+});
+
+test('no ring shows where a layer ends: they thin out over half its reach, each at an edge of its own', () => {
+  for (const { fadeEnd } of FIREFLY_LAYERS) {
+    const left = (share: number): number => OWN.reduce((sum, own) => sum + keptWithin(afar, fadeEnd * share, fadeEnd, own), 0) / OWN.length;
+    assert.equal(left(1), 0);
+    for (let step = 1; step <= 20; step++) assert.ok(left((step - 1) / 20) - left(step / 20) < 0.13, `many go at once at ${step}`);
   }
-  assert.equal(fireflyLightAt(FIREFLY_LAYER.fadeEnd), 0);
-  assert.ok(fireflyLightAt(FIREFLY_LAYER.fadeEnd / 2) < 0.1, 'half way out it is already faint');
+});
+
+test('on every planet the scatter brings along every question it asks about holes in the land', () => {
+  const voluna = { recipe: volunaAt(RIFT_OF_THE_WORLD), seed: WORLD_SEED };
+  for (const planet of [plan, voluna]) {
+    const { openings = [], shafts = [], shape } = planet.recipe;
+    const written = fireflyScatterWgsl(planet, layoutOf(FIREFLY_LAYERS[0]!, shape.radius));
+    for (const { called } of [...openings, ...shafts.map(({ mouth }) => mouth)]) {
+      assert.ok(written.includes(`fn ${called}(`), `${called} is asked and never written`);
+      assert.ok(written.includes(`${called}(direction)`), `fireflies are sown over ${called}`);
+    }
+  }
 });

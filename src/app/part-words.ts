@@ -27,6 +27,7 @@ const WORDS = {
   'finish': 'finition',
   'ships': 'naves',
   'nightwings': 'papiliones nocturne',
+  'fireflies': 'lampyrides',
   'great ship': 'grande nave',
   'ship interior': 'interior del nave',
   'plumes': 'plumas',

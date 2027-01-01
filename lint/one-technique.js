@@ -29,6 +29,7 @@ const TECHNIQUES = {
   sownCells: { marks: [/fn sownCell\(/, /let perPatch =|tile\.y + i32\(/], homes: ['engine/techniques/sown-cell.wgsl.ts'] },
   spores: { marks: [/fn (sporeFromEye|sporeFades|sporeSize)\(/], homes: ['engine/techniques/spores.wgsl.ts'] },
   floatingLights: { marks: [/fn facingEye\(/, /(across|right) \* corner\.x \+ (cross\((toEye|facing), (across|right)\)|over|upward) \* corner\.y\)/], homes: ['engine/techniques/floating-lights.wgsl.ts'] },
+  smallLights: { marks: [/fn (wokenShare|glimmerOf|climbOf|lightAfar|keptWithin)\(/], homes: ['engine/mappings/lights/nightfall.wgsl.ts', 'engine/mappings/lights/light-afar.wgsl.ts'] },
   turning: { marks: [/fn turnedBy\(/, /q\.w \* t \+ cross\(q\.xyz, t\)/], homes: ['engine/techniques/turned-by.wgsl.ts'] },
   writtenLines: { marks: [/fn written(At|Line)\(/, /textureSample\(signs, signSampler/], homes: ['engine/techniques/written-lines.wgsl.ts'] },
   woodFibre: { marks: [/fn wood(Fibre|Streaks)\(/], homes: ['engine/techniques/wood-fibre.wgsl.ts'] },
