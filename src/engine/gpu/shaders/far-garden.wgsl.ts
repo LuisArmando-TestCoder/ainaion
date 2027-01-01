@@ -68,8 +68,8 @@ fn floatingPad(in: GardenOut, pad: Pad, across: vec3f, down: vec3f) -> vec4f {
 
 @fragment
 fn gardenFragment(in: GardenOut) -> @location(0) vec4f {
-  let across = dpdx(in.local);
-  let down = dpdy(in.local);
+  let across = dpdx(in.fromMiddle);
+  let down = dpdy(in.fromMiddle);
   let sheet = sheetAlong(in.paint.z, in.fromMiddle, across, down, ${f(FAR_GARDEN_LOOK.lotus.slim)}, 0.0);
   let sheets = padSheets(in);
   if (cutAway(in.world)) {

@@ -168,14 +168,14 @@ export function createBody() {
     rim.forEach((at, index) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1, ribbedAt(index)));
     rim.forEach((_, index) => triangles.push(heart, heart + 1 + index, heart + 1 + ((index + 1) % rim.length)));
   };
-  const sheet = (middle: Vec3, offsets: readonly (readonly Vec3[])[], reaches: readonly number[], paint: Paint): void => {
+  const sheet = (middle: Vec3, offsets: readonly (readonly Vec3[])[], reaches: readonly number[], paint: Paint | ((reach: number) => Paint), asides: readonly number[] = []): void => {
     const columns = offsets[0]!.length;
     const first = rows.length;
     offsets.forEach((ring, nth) => ring.forEach((offset, column) => {
       const outer = offsets[Math.min(offsets.length - 1, nth + 1)]![column]!;
       const inner = offsets[Math.max(0, nth - 1)]![column]!;
       const facing = normalize(cross(sub(ring[Math.min(columns - 1, column + 1)]!, ring[Math.max(0, column - 1)]!), sub(outer, inner)));
-      put(middle, offset, facing[1] < 0 ? scale(facing, -1) : facing, paint, reaches[nth]!);
+      put(middle, offset, facing[1] < 0 ? scale(facing, -1) : facing, typeof paint === 'function' ? paint(reaches[nth]!) : paint, reaches[nth]!, asides[column]);
     }));
     offsets.slice(1).forEach((_, nth) => {
       for (let column = 0; column < columns - 1; column++) {

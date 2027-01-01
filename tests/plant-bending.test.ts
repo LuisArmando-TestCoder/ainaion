@@ -27,8 +27,8 @@ const STEMS = [...YIELDING_WOODS, { kind: 'jungle', limber: JUNGLE_LOOK.supple, 
 const { corners, triangles, models } = hurried(woodModelsPatiently());
 const cornerAt = (index: number): Vec3 => [0, 1, 2].map((axis) => corners[index * SOLID_FLOATS + axis]! * LARGEST) as unknown as Vec3;
 const edgesOf = (kind: string): readonly (readonly [Vec3, Vec3])[] => {
-  const { firstIndex, indices } = models[WOOD_KINDS.indexOf(kind as never) * WOOD_MODELS.variants]!;
-  return Array.from({ length: indices }, (_, at) => [cornerAt(triangles[firstIndex + at]!), cornerAt(triangles[firstIndex + (at % 3 === 2 ? at - 2 : at + 1)]!)] as const);
+  const { firstIndex, indices, firstCorner } = models[WOOD_KINDS.indexOf(kind as never) * WOOD_MODELS.variants]!;
+  return Array.from({ length: indices }, (_, at) => [cornerAt(firstCorner + triangles[firstIndex + at]!), cornerAt(firstCorner + triangles[firstIndex + (at % 3 === 2 ? at - 2 : at + 1)]!)] as const);
 };
 
 test('a bent stem keeps its foot and its length, and stays tall', () => {

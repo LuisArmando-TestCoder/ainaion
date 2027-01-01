@@ -56,7 +56,7 @@ const FROST = {
   petal: { wide: 0.17, foot: 0.1, fullest: 1.3, arch: 0.34 },
   base: { leaves: 6, long: 0.36, wide: 0.05, rises: 1.7, droops: 1.48 },
   ages: [{ opens: 0.3, long: 0.72, glow: 1, keeps: 1 }, { opens: 1, long: 1, glow: 1, keeps: 1 }, { opens: 1.9, long: 0.94, glow: 0.55, keeps: 0.72 }],
-  near: { steps: 5, tiers: 3, sides: 5, stamens: 9 },
+  near: { steps: 9, tiers: 3, sides: 5, stamens: 9 },
   afar: { steps: 2, tiers: 2, sides: 3, stamens: 0 },
 } as const;
 

@@ -357,7 +357,7 @@ One step of the little giant, with its path and its feet, on the test machine: a
 1. Use the leaf that is there. `livingLeaf`, `livingNeedle` and `livingPetal` in `src/engine/mappings/textures/living-leaf.wgsl.ts` bring veins, relief, age and bites. A new plant only says where on its leaf a corner lies.
 2. Give that place two numbers, across and along. A round leaf has several ribs, so count the way across from the nearest one.
 3. Build from the ground up: stem, twig, leaf. Never strew leaves over a shape and add the wood later.
-4. Put the leaves in an order in which the first tenth already covers the whole plant, because from afar only the first ones are drawn, each made larger.
+4. From afar only some of the leaves are drawn, each made larger, so any few of them have to cover the whole plant. The woods shuffle them for that (`shuffled` in `src/engine/mesh/woodland/models.ts`). Order them yourself where nothing does.
 5. Let each leaf have its own chance, so that one is fresh and its neighbour dry.
 6. Pay for grass once for each blade, in the pass that sows it, and never for each pixel. Thirst turns the tips to straw, takes the dew and lets some blades die. Rich ground makes them tall.
 7. A new mesh with leaves names its shader in `tests/every-plant-is-alive.test.ts`. The test fails until it does, and until that shader wears the skin and lets it age.
