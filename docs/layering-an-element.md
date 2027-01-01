@@ -14,6 +14,15 @@ The five steps hold for every element. Two sections after them come from the soi
 4. Agree with whoever works next door which files are whose. Petals and leaves are also on trees: one thread changed the shared leaf, the other took it over. Say it before either starts.
 5. List the kinds from the code before you say "all". The flowers of the caves were missed, because their shader never used the word petal.
 
+## The list every object stands on
+
+`lint/objects.js` names every object, what surrounds it and which skills it has been through. `npm run -s objects:listed` writes it as a page.
+
+1. List a new thing in the group it stands in, and name under `skin` and `shape` the piece of `src/engine/mappings` it wears. A thing without a list is refused by the lint, and a new one that still owes a skill is refused by `npm run hand:over`.
+2. When an old thing has been through a skill, name it there too. It cannot fall back afterwards.
+3. The check reads names and not pictures. It sees that a shader of the group takes the piece, not that this very thing wears it, and it does not find a thing that is only a new function in a file already listed. List those by hand.
+4. When layered collision is ready, add `body` to `SKILLS`. What is old may owe it, what is new may not.
+
 ## 1. Skin
 
 1. Name the parts that differ: petal, leaf, stem, heart. Each gets a list of bands in `src/engine/mappings/textures/materials/`, from the coarsest to the finest. Every band says what it is `like` in the real thing.

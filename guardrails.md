@@ -13,6 +13,7 @@ What everything that is laid more than once has to hold to: columns, rails, balu
 
 ## Shape
 
+- **Every object goes through the skills.** Layered skin, layered shape, and layered collision once it is ready, for whatever is new. What is old and still owes one stands in `lint/objects.js`, and that list only shrinks. Check: the lint rule `ainaion/one-element` and `npm run objects:kept`, a part of the handover.
 - **One system for each type of thing.** No second column, no railing of its own for one hall. Give the shared one a setting. Check: the lint rules `ainaion/one-element` and `ainaion/one-technique`.
 - **Whatever is repeated is a block.** Check: the lint rule `ainaion/parts-in-blocks`, for the airship and the parts. The bridges and the chalet still merge their repeats in ways of their own and are the next to move over.
 - **Nothing lies in anything else.** A cap, a lip or a bulge stays inside the room its block claims, also where two blocks meet at the end of a bay. Check: `no two faces of different looks lie in one plane` in `tests/airship.test.ts`.

@@ -54,6 +54,8 @@
     "card:limits": "node scripts/card-limits.mjs",
     "card:stages": "node --experimental-strip-types --no-warnings scripts/card-stages.mjs",
     "settings:listed": "node --test tests/settings.test.ts",
+    "objects:kept": "node scripts/objects-kept.mjs",
+    "objects:listed": "node scripts/list-objects.mjs",
     "hand:over": "node scripts/hand-over.mjs",
     "ready:live": "node scripts/ready-to-go-live.mjs",
     "build": "node scripts/build.mjs",

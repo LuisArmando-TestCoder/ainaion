@@ -1,4 +1,6 @@
-/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the pieces of shader that hold what they have in common, and each of them must take one from there. `body` says why the type collides with nothing: by the shared placement `rules`, where `sown` is one kind that has them, because it `steers` away, because it `gives way` to whoever comes, by a `planned` building, or because it has no body of its own. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
+/** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the pieces of shader that hold what they have in common, and each of them must take one from there. `body` says why the type collides with nothing: by the shared placement `rules`, where `sown` is one kind that has them, because it `steers` away, because it `gives way` to whoever comes, by a `planned` building, or because it has no body of its own. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. Every thing these systems draw stands in lint/objects.js with the skills it has been through: a file that paints or builds, and a thing that is named in one, is refused until it stands there too. */
+import { OBJECTS, SHAPE_TOOLS } from './objects.js';
+
 const ELEMENTS = {
   ground: { body: 'ground', home: ['terrain', 'height-bake', 'surface-bake', 'coast-bake', 'pit', 'sand', 'lump-block'], apart: [] },
   carvedStone: { body: 'ground', home: ['roots', 'roots-cast', 'cave-rock', 'cave-mouth', 'grit-noise'], shares: ['GRADIENT_NOISE_WGSL', 'CAVE_WALL_WGSL', 'FIRST_CAVE_WGSL', 'ROOTS_CAST_WGSL'], apart: [] },
@@ -53,24 +55,74 @@ const ELEMENTS = {
 };
 
 const DRAWS = /@(vertex|fragment|compute)\b/;
+const PAINTS = /@fragment\b/;
+const BUILDS = /\bgardenPart\(/;
+const NAMES_A_THING = ['standing', 'blockOf'];
 
 export const pieceOf = (filename) => /engine\/gpu\/(?:shaders\/)?([\w-]+?)(?:\.wgsl)?\.ts$/.exec(filename.replaceAll('\\', '/'))?.[1];
 
 export const elementsOf = (piece) => Object.entries(ELEMENTS).filter(([, { home, apart }]) => home.includes(piece) || apart.includes(piece)).map(([element]) => element);
 
+const engineFile = (filename) => /engine\/((?:mesh|world|gpu)\/.+\.ts)$/.exec(filename.replaceAll('\\', '/'))?.[1];
+const holds = (place, file) => (place.endsWith('/') ? file.startsWith(place) : file === place);
+const unwrapped = (node) => (['TSAsExpression', 'TSSatisfiesExpression'].includes(node?.type) ? unwrapped(node.expression) : node);
+const propertyOf = (node, name) => (node?.type === 'ObjectExpression' ? node.properties.find(({ key }) => (key?.name ?? key?.value) === name)?.value : undefined);
+
+function namesIn(table) {
+  const list = unwrapped(table);
+  if (list?.type === 'ObjectExpression') return list.properties.filter(({ type }) => type === 'Property').map(({ key }) => ({ node: key, name: key.name ?? key.value }));
+  if (list?.type !== 'ArrayExpression') return [];
+  return list.elements.map((each) => propertyOf(each, 'name') ?? each).filter(({ type }) => type === 'Literal').map((node) => ({ node, name: node.value }));
+}
+
+function thingsNamedIn(context, file) {
+  const groups = Object.values(OBJECTS).filter(({ builtIn, kinds = {} }) => builtIn.some((place) => holds(place, file)) || file in kinds);
+  const isListed = (name) => groups.some(({ things }) => things.includes(name));
+  const tables = groups.flatMap(({ kinds = {} }) => kinds[file] ?? []);
+  const asksFor = ({ node, name }) => {
+    if (!isListed(name)) context.report({ node, messageId: 'unlisted', data: { name } });
+  };
+  return {
+    CallExpression({ callee, arguments: [first] }) {
+      if (NAMES_A_THING.includes(callee.name) && typeof first?.value === 'string') asksFor({ node: first, name: first.value });
+    },
+    ObjectExpression(node) {
+      const name = propertyOf(node, 'name');
+      if (name?.type === 'Literal' && propertyOf(node, 'solids')) asksFor({ node: name, name: name.value });
+    },
+    VariableDeclarator({ id, init }) {
+      if (tables.includes(id.name)) namesIn(init).forEach(asksFor);
+    },
+  };
+}
+
+function isUnlisted(file, piece, code) {
+  const groups = Object.values(OBJECTS);
+  if (piece !== undefined) return PAINTS.test(code) && !groups.some(({ paintedBy }) => paintedBy.includes(piece));
+  const builds = file.startsWith('mesh/') || BUILDS.test(code);
+  return builds && ![...groups.flatMap(({ builtIn }) => builtIn), ...SHAPE_TOOLS].some((place) => holds(place, file));
+}
+
 export const oneElement = {
   meta: {
     type: 'problem',
     docs: { description: 'Every type of thing in the worlds is drawn by one system, whatever the planet or the biome.' },
-    messages: { alone: 'This draws something beside the systems that are already there. Find its type in lint/one-element.js and give the system in its `home` what it lacks. Only a type that no world has yet gets an entry of its own.' },
+    messages: {
+      unlisted: '{{name}} stands nowhere in lint/objects.js. List it under what stands round it, bring it through the giants skill (layered skin) and the geometry skill (layered shape) as docs/layering-an-element.md says, and name there the piece of engine/mappings that it wears. What only helps others to build goes into SHAPE_TOOLS.',
+      alone: 'This draws something beside the systems that are already there. Find its type in lint/one-element.js and give the system in its `home` what it lacks. Only a type that no world has yet gets an entry of its own.',
+    },
     schema: [],
   },
   create(context) {
+    const file = engineFile(context.filename);
+    if (file === undefined) return {};
     const piece = pieceOf(context.filename);
-    if (piece === undefined || elementsOf(piece).length > 0) return {};
     return {
+      ...thingsNamedIn(context, file),
       Program(node) {
-        if (DRAWS.test(context.sourceCode.getText())) context.report({ node, messageId: 'alone' });
+        const code = context.sourceCode.getText();
+        if (piece !== undefined && elementsOf(piece).length === 0 && DRAWS.test(code)) context.report({ node, messageId: 'alone' });
+        else if (isUnlisted(file, piece, code)) context.report({ node, messageId: 'unlisted', data: { name: file } });
       },
     };
   },

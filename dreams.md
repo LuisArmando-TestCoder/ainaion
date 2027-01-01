@@ -201,6 +201,12 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A crash of the software renderer was blamed on the patch.** Without a graphics card, Voluna and the temple also crash on versions without the patch. Compare with master first, then leave the real look to the Mac, and say what was not seen. An eye down in the grass crashes it as well; the being's own view does not always.
 - **A patch that never touched the caves stopped the world from starting.** Two files there import each other, and a new import elsewhere changed which of them loads first, so one read a function of the other before it was there. Types, lint and scratch scripts all passed, because each script loads the files in an order of its own. Check: the lint rule `ainaion/no-early-loop-reads`. It does not follow calls made while a file loads.
 
+## The list of all objects
+
+- **Nobody could say which objects had been through the skills.** The checks held trees, flowers, plants and water, each by its own words, so a chair or a column was asked nothing. Every object stands in `lint/objects.js` with the skills it wears. Check: `ainaion/one-element` refuses what is not listed, and `npm run objects:kept` refuses a new thing that owes a skill (`tests/objects.test.ts`).
+- **A shader counted as layered because one leaf in it was.** The hotel takes `livingLeaf` for its pot plants, and its chairs and walls take nothing. Ask which thing wears a layer, never whether its file does. Check: each thing is named by itself in `lint/objects.js`, though whether it truly wears what it names is still for the eye.
+- **The ship's wheel was missing from a list made with a search.** The search did not expect an apostrophe in a name. Let the rule read the code as the compiler does, and run it before a list is called complete. Check: `a thing that stands on no list is refused` in `tests/objects.test.ts`.
+
 ## Crystals
 
 - **The crystals were opaque pale shapes, drawn by two systems of their own.** O asked for real, see-through ones, and one central system per element. Crystals of every land now come from `src/engine/world/crystal/crystal-cluster.ts` and are drawn by `src/engine/gpu/crystal-drawer.ts`. Check: the type `crystals` in `lint/one-element.js` and the technique `crystalOptics` in `lint/one-technique.js`.
