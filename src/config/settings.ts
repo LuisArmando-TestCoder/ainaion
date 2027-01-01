@@ -1,4 +1,18 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { WHALE_THREADS } from '../engine/world/whale-rig.ts';
+import { DUSK_STYLE } from '../engine/world/hotel/dusk-style.ts';
+import { DAWN_STYLE } from '../engine/world/hotel/dawn-style.ts';
+import { WEAVE } from '../engine/techniques/land-growth.wgsl.ts';
+import { ROOT_PLOTS } from '../engine/mesh/roots/root-plots.ts';
+import { TISSUE } from '../engine/mappings/textures/tissue.wgsl.ts';
+import { SHEET_LEAVES } from '../engine/mappings/geometry/forms/leaves.ts';
+import { FEWEST } from '../engine/mappings/geometry/corners-for.ts';
+import {
+  FLOWER_LIFE,
+  LEAF_FORMS,
+} from '../engine/world/flower-habit.ts';
+import { FLOWER_BODY } from '../engine/gpu/shaders/flower-body.wgsl.ts';
+import { BODY_LIGHT } from '../engine/gpu/shaders/body-light.wgsl.ts';
 import { BAKED_FACE } from '../engine/gpu/shaders/baked-faces.wgsl.ts';
 import { AIRSHIP } from '../engine/world/airship/airship-measures.ts';
 import { AIRSHIP_GROUND } from '../engine/world/airship/airship-ground.ts';
@@ -153,8 +167,6 @@ import {
 import { GREAT_CAVE_LOOK } from '../engine/gpu/shaders/great-cave.wgsl.ts';
 import {
   CHIMNEY_SKYLIGHT,
-  GREAT_SKYLIGHTS,
-  SKYLIGHTS,
 } from '../engine/world/roots/skylights.ts';
 import { SKYLIGHT_LOOK } from '../engine/gpu/shaders/skylight.wgsl.ts';
 import {
@@ -185,7 +197,6 @@ import {
   RIFT_SPRINGS,
 } from '../engine/world/roots/cave-rivers.ts';
 import {
-  BOATS_BY,
   CAVE_BERTHS,
 } from '../engine/world/roots/cave-berths.ts';
 import { CALM_REACH } from '../engine/world/rivers/calm-reach.ts';
@@ -206,7 +217,10 @@ import { FAR_TEMPLE_LOOK } from '../engine/gpu/shaders/far-temple.wgsl.ts';
 import { MASONRY_CARVING } from '../engine/mesh/roots/carved-stone.ts';
 import { FAR_GARDEN_LOOK } from '../engine/gpu/shaders/far-garden.wgsl.ts';
 import { FAR_SPARKS_LOOK } from '../engine/gpu/shaders/far-sparks.wgsl.ts';
-import { LIGHT_FLOWERS } from '../engine/world/roots/light-flowers.ts';
+import {
+  LIGHT_FLOWER,
+  LIGHT_FLOWERS,
+} from '../engine/world/roots/light-flowers.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
 import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
@@ -234,6 +248,7 @@ import {
   VOLUNA_CROWNS,
   VOLUNA_FILM,
   VOLUNA_GRASSLANDS,
+  VOLUNA_GROWTH,
   VOLUNA_MEADOW,
   VOLUNA_PEAKS,
   VOLUNA_RANGES,
@@ -1639,9 +1654,11 @@ export const SETTINGS = {
     FLOATING_LANTERNS,
     FLOWERS,
     FLOWERS_NEAR,
+    FLOWER_BODY,
     FLOWER_DENSITY,
     FLOWER_DOTS,
     FLOWER_DRIFTS,
+    FLOWER_LIFE,
     FOOTPRINT,
     FULL_BLOOM,
     GARDENS,
@@ -1671,6 +1688,7 @@ export const SETTINGS = {
     LAMP_LIGHT_REACH,
     LANDMARKS,
     LANDMARK_GROUND,
+    LEAF_FORMS,
     LEAF_PAINTS,
     LEAF_SNOW,
     LINE_STEPS,
@@ -1887,6 +1905,7 @@ export const SETTINGS = {
     CLEARANCE,
     CLOSE_LAID,
     CROWN_SHADE,
+    FEWEST,
     FILM_CHANGE,
     FOREST,
     FOREST_DRAW,
@@ -1925,6 +1944,7 @@ export const SETTINGS = {
     PLAIN_FILM,
     PLANT_GAITS,
     ROOM_LIGHT,
+    SHEET_LEAVES,
     SIGN_LOOK,
     SINKS,
     SPEED_BLUR,
@@ -2163,6 +2183,7 @@ export const SETTINGS = {
     WARDROBE,
     WAYS,
     WENDIGO,
+    WHALE_THREADS,
     WING_BREATH,
   },
   medusas: {
@@ -2412,6 +2433,8 @@ export const SETTINGS = {
     COAST_SEEN,
     CROWN_KINDS,
     CROWN_RULES,
+    DAWN_STYLE,
+    DUSK_STYLE,
     ECOLOGY,
     FALLEN_OAK,
     FALLING,
@@ -2566,7 +2589,6 @@ export const SETTINGS = {
   stoneRoots: {
     BEING_MARK,
     BIOME_RULES,
-    BOATS_BY,
     BROOKS,
     BROOK_BANKS,
     BUILDING,
@@ -2620,7 +2642,6 @@ export const SETTINGS = {
     GORGE,
     GREAT_CAVE,
     GREAT_CAVE_LOOK,
-    GREAT_SKYLIGHTS,
     GROUND_BELOW,
     GROUND_LAY,
     GROUND_LEVELS,
@@ -2649,6 +2670,7 @@ export const SETTINGS = {
     LAWN_LIGHT,
     LEVEL_GROUND,
     LIANAS,
+    LIGHT_FLOWER,
     LIGHT_FLOWERS,
     LIGHT_GARDEN,
     LIGHT_TREE,
@@ -2684,6 +2706,7 @@ export const SETTINGS = {
     ROOT_LOAD,
     ROOT_MEADOW,
     ROOT_MESH,
+    ROOT_PLOTS,
     ROOT_SPACE,
     ROOT_STONE,
     ROOT_STRANDS,
@@ -2691,7 +2714,6 @@ export const SETTINGS = {
     SANCTUARY_BEDS,
     SIGHT_VEIL,
     SKIN_YIELDS,
-    SKYLIGHTS,
     SKYLIGHT_LOOK,
     SNOW_THICKET,
     SODS,
@@ -2710,6 +2732,7 @@ export const SETTINGS = {
     VOLUNA_COVER,
     VOLUNA_CROWNS,
     VOLUNA_FILM,
+    VOLUNA_GROWTH,
     VOLUNA_MEADOW,
     VOLUNA_SHAPE,
     VOLUNA_SKY,
@@ -2798,6 +2821,7 @@ export const SETTINGS = {
   picture: {
     BARK_GRAMMAR,
     BEAK_GRAMMAR,
+    BODY_LIGHT,
     BREA_LOOK,
     CARD_LOSSES,
     CASTERS,
@@ -2873,10 +2897,12 @@ export const SETTINGS = {
     STREWN,
     SUNSET_TOWERS,
     TEMPORAL,
+    TISSUE,
     TREE_FLARE,
     UNDERWATER,
     VIEW_PIPELINE,
     WATER_CELLS,
+    WEAVE,
     WENDIGO_LOOK,
     WHALE_FIN_GRAMMAR,
     WHALE_FLUID,
@@ -3018,6 +3044,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'AHEAD',
   'ALONE',
   'ANIMAL_MOTIONS',
+  'ARMS_AT_REST',
   'ASLEEP',
   'AT_EASE',
   'AT_REST',
@@ -3032,12 +3059,14 @@ export const NOT_SETTINGS: readonly string[] = [
   'CARRIED_AT',
   'CAVE_WEATHER',
   'CELL_KINDS',
+  'COURT_WEATHER',
   'CROWNLESS',
   'CRYSTALS_IN_CAVES',
   'CRYSTALS_UNDER_ROOTS',
   'DRY_LIMB',
   'EASY_HANDS',
   'EYES_LEFT_ALONE',
+  'FAR_LATTICE',
   'FAR_SKY_GIANT',
   'FEMALE_FLESH',
   'FEMALE_HANDS',
@@ -3046,6 +3075,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FIGURE_REST',
   'FINER_FACE',
   'FLOWER_PART',
+  'FLUID_BINDINGS',
   'FRAUNHOFER',
   'GAIT_CLIPS',
   'GAIT_CLIP_BODIES',
@@ -3058,9 +3088,9 @@ export const NOT_SETTINGS: readonly string[] = [
   'HANDS_STILL',
   'HAND_REST',
   'HELD_BOOK_ROW',
-  'HOTEL_CARVER',
   'HOTEL_GROWN',
   'HOTEL_LIGHT_OFFSETS',
+  'HOTEL_STYLES',
   'HYDRIDES',
   'KNITTED',
   'LAND_SLOT',
@@ -3071,6 +3101,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'LIFE_ROW_FLOATS',
   'LOOKING_AHEAD',
   'MIDNIGHT',
+  'NEAR_LATTICE',
   'NOTHING_CLEARED',
   'NOTHING_PLANNED',
   'NOT_SLICK',
@@ -3130,6 +3161,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'STONE_FACES',
   'TEMPLE_FLOORS',
   'TILE_HEADER',
+  'TISSUE_MEANS',
   'TRAIT_WORDS',
   'TRANSOM',
   'TREE_COILS',

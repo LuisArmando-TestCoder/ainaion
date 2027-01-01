@@ -1,5 +1,5 @@
 /** @central The shapes everything green on a forest tree is made of: leaves, hanging ribbons, moss blades, fern fronds and rosettes. Each is a handful of solid triangles hung from one root, with no picture and nothing cut out of it. */
-import { LEAF_FORMS, type Sheet, sheetOf } from '../../mappings/geometry/index.ts';
+import { SHEET_LEAVES, type Sheet, sheetOf } from '../../mappings/geometry/index.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
@@ -50,7 +50,7 @@ export function bentLeaves(pixel: number): typeof leaf {
   const sheetFor = (slim: number, long: number, own: number): Sheet => {
     const kind = Math.floor(own * GREEN_SHAPES.kinds);
     const name = `${slim} ${kind}`;
-    const known = cut.get(name) ?? sheetOf(LEAF_FORMS.blade, { slim, metres: long, pixel, own: kind / GREEN_SHAPES.kinds });
+    const known = cut.get(name) ?? sheetOf(SHEET_LEAVES.blade, { slim, metres: long, pixel, own: kind / GREEN_SHAPES.kinds });
     cut.set(name, known);
     return known;
   };
