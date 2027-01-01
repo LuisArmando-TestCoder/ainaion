@@ -71,6 +71,14 @@ See also: Layered textures (parents feed children).
 
   > new note for later idea: as dreams.md grows and new emergent requiremnts expansions for our omni agnostic rendering system experiences needs for added configurability, we will proportionately expand
 
+- [ ] **Locked parts for buildings we make ourselves, set up from colours and snapping maps** (2027-01-01)
+
+  > make all sits sitable, all beds bedable, all tables tablelable
+  >
+  > bring the explanation on the engine of omniverse I imagine, each of my messages, and how stuff can be placed,
+  >
+  > I'm thinking that we can have the procedural parts, and some parts of the textures that we were talking about can be locked for specific buildings that we're going to create (or specific configurations that we're going to create that are non-procedural, the more configurable, if you might). And we could configure stuff out of colors and the snapping maps.
+
 #### Procedural people and routines
 
 O's order of work doesn't name this group. Claude placed it here because these notes grew into the mappings. See also: Rigging and anatomy (crowds and impulses in a texture).
