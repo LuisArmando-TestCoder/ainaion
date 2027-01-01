@@ -1,7 +1,20 @@
-/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls and leaves. A corner carries its place, its normal, how much of its own light it gives off, and how freely it moves. */
+/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls and leaves. A corner carries its place, its normal, how much of its own light it gives off, how freely it moves, and where it lies on its leaf: aside from the rib (-1 to 1), along from the foot (0 to 1), and which of SKINS it wears. */
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
-export const GROWTH_FLOATS = 8;
+export const GROWTH_FLOATS = 11;
+
+export const SKINS = ['bare', 'leaf', 'petal'] as const;
+export type Skin = (typeof SKINS)[number];
+type OnLeaf = readonly [aside: number, along: number, skin: number];
+const OFF_LEAF: OnLeaf = [0, 0, SKINS.indexOf('bare')];
+
+interface LeafSpot {
+  readonly at: Vec3;
+  readonly normal: Vec3;
+  readonly glow: number;
+  readonly loose: number;
+  readonly onLeaf: OnLeaf;
+}
 
 export interface Growth {
   readonly data: number[];
@@ -16,8 +29,8 @@ export interface Ring {
 
 export const newGrowth = (): Growth => ({ data: [] });
 
-function corner({ data }: Growth, at: Vec3, normal: Vec3, glow: number, loose: number): void {
-  data.push(...at, ...normal, glow, loose);
+function corner({ data }: Growth, at: Vec3, normal: Vec3, glow: number, loose: number, onLeaf = OFF_LEAF): void {
+  data.push(...at, ...normal, glow, loose, ...onLeaf);
 }
 
 export function flat(growth: Growth, [a, b, c]: readonly [Vec3, Vec3, Vec3], glow: readonly [number, number, number], loose: readonly [number, number, number], normal = normalize(cross(sub(b, a), sub(c, a)))): void {
@@ -76,18 +89,22 @@ export function turned(growth: Growth, centre: Vec3, bowls: readonly Bowl[], sid
   }
 }
 
-export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: number) => number, side: Vec3, glowAt: (share: number) => number, looseAt: (share: number) => number, keel = 0.25): void {
+export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: number) => number, side: Vec3, glowAt: (share: number) => number, looseAt: (share: number) => number, keel = 0.25, skin: Skin = 'leaf'): void {
   const last = spine.length - 1;
-  for (let index = 0; index < last; index++) {
-    const [near, far] = [index / last, (index + 1) / last];
-    const [a, b] = [spine[index]!, spine[index + 1]!];
-    const lift = scale(normalize(cross(side, sub(b, a))), keel);
-    for (const hand of [-1, 1]) {
-      const edge = (at: Vec3, share: number): Vec3 => add(at, scale(add(scale(side, hand), lift), widthAt(share)));
-      const [p, q] = [edge(a, near), edge(b, far)];
-      const [ga, gb, la, lb] = [glowAt(near), glowAt(far), looseAt(near), looseAt(far)];
-      flat(growth, hand > 0 ? [a, p, q] : [a, q, p], hand > 0 ? [ga, ga, gb] : [ga, gb, ga], hand > 0 ? [la, la, lb] : [la, lb, la]);
-      flat(growth, hand > 0 ? [a, q, b] : [a, b, q], [ga, gb, gb], [la, lb, lb]);
+  const wears = SKINS.indexOf(skin);
+  const halfOf = (hand: -1 | 1): readonly (readonly [rib: LeafSpot, rim: LeafSpot])[] => spine.map((at, index) => {
+    const along = index / last;
+    const way = normalize(sub(spine[Math.min(last, index + 1)]!, spine[Math.max(0, index - 1)]!));
+    const across = add(scale(side, hand), scale(normalize(cross(side, way)), keel));
+    const own = { normal: scale(normalize(cross(across, way)), hand), glow: glowAt(along), loose: looseAt(along) };
+    return [{ ...own, at, onLeaf: [0, along, wears] }, { ...own, at: add(at, scale(across, widthAt(along))), onLeaf: [hand, along, wears] }];
+  });
+  for (const hand of [-1, 1] as const) {
+    const half = halfOf(hand);
+    for (let index = 0; index < last; index++) {
+      const [[rib, rim], [nextRib, nextRim]] = [half[index]!, half[index + 1]!];
+      const corners = hand > 0 ? [rib, rim, nextRim, rib, nextRim, nextRib] : [rib, nextRim, rim, rib, nextRib, nextRim];
+      for (const { at, normal, glow, loose, onLeaf } of corners) corner(growth, at, normal, glow, loose, onLeaf);
     }
   }
 }

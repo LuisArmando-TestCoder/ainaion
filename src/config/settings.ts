@@ -136,7 +136,10 @@ import {
   CAVE_ROCK_LOOK,
   MOSS_OFF_GRASS,
 } from '../engine/gpu/shaders/cave-wall.wgsl.ts';
-import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
+import {
+  GROWTH_LOOK,
+  PETAL_LOOK,
+} from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { VIEW_BRUSH } from '../engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
@@ -2409,6 +2412,7 @@ export const SETTINGS = {
     NEWT_JOINTS,
     NEWT_LIFE,
     PASS_REACH,
+    PETAL_LOOK,
     PLANTING,
     POOL_RINGS,
     ROOT_MIST,

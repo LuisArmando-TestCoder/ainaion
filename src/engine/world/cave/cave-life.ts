@@ -118,7 +118,7 @@ export const GROWTH: Readonly<Record<ClimateName, readonly Growth[]>> = {
     { kind: 'spire', perChamber: 46, perRest: 6, size: [0.6, 3.6], on: 'floor' },
   ],
   painted: [
-    { kind: 'frostflower', perChamber: 420, perRest: 16, size: [0.35, 1.1], on: 'floor' },
+    { kind: 'frostflower', perChamber: 420, perRest: 16, size: [0.26, 0.72], on: 'floor' },
     { kind: 'tendril', perChamber: 260, perRest: 14, size: [1.2, 6], on: 'roof' },
   ],
   spores: [
@@ -131,8 +131,8 @@ export const GROWTH: Readonly<Record<ClimateName, readonly Growth[]>> = {
     { kind: 'bracket', perChamber: 40, perRest: 12, size: [0.5, 1.7], on: 'wall', up: [1, 9] },
   ],
   frost: [
-    { kind: 'frostflower', perChamber: 34, perRest: 14, size: [0.35, 1.1], on: 'floor' },
-    { kind: 'frostflower', perChamber: 84, perRest: 12, size: [0.3, 1.05], on: 'wall', up: [0.35, 28] },
+    { kind: 'frostflower', perChamber: 34, perRest: 14, size: [0.26, 0.72], on: 'floor' },
+    { kind: 'frostflower', perChamber: 84, perRest: 12, size: [0.26, 0.72], on: 'wall', up: [0.35, 28] },
     { kind: 'crystal', perChamber: 72, perRest: 12, size: [0.3, 1.3], on: 'wall', up: [0.35, 28] },
     { kind: 'spire', perChamber: 30, perRest: 8, size: [0.6, 2.6], on: 'roof' },
   ],

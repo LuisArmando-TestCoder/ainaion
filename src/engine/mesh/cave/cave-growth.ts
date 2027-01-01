@@ -48,9 +48,52 @@ function liana(growth: Growth, roll: Roll, strands: number, nodes: number, leave
   }
 }
 
+export const FLOWER_LOOSE = 0.6;
+
+const FROST = {
+  head: [0.05, 0.56, 0.02],
+  tiers: [{ petals: 8, lifts: 0.3, long: 0.44 }, { petals: 6, lifts: 1, long: 0.34 }, { petals: 5, lifts: 2.2, long: 0.25 }],
+  petal: { wide: 0.17, foot: 0.1, fullest: 1.3, arch: 0.34 },
+  base: { leaves: 6, long: 0.36, wide: 0.05, rises: 1.7, droops: 1.48 },
+  ages: [{ opens: 0.3, long: 0.72, glow: 1, keeps: 1 }, { opens: 1, long: 1, glow: 1, keeps: 1 }, { opens: 1.9, long: 0.94, glow: 0.55, keeps: 0.72 }],
+  near: { steps: 5, tiers: 3, sides: 5, stamens: 9 },
+  afar: { steps: 2, tiers: 2, sides: 3, stamens: 0 },
+} as const;
+
+function frostflower(growth: Growth, roll: Roll, body: number, { steps, tiers, sides, stamens }: (typeof FROST)['near' | 'afar']): void {
+  const age = FROST.ages[body % FROST.ages.length]!;
+  const { petal: shape, base } = FROST;
+  const head: Vec3 = [FROST.head[0], FROST.head[1], FROST.head[2]];
+  const stem = bend([0, -0.1, 0], [head[0], 0, head[2]], 1.16, 0.5, sides);
+  tube(growth, stalk(stem, (along) => 0.026 * (1 - along) ** 6 + 0.011 - 0.003 * along, (along) => 0.1 + 0.5 * along ** 5, (along) => along * FLOWER_LOOSE), sides);
+  for (let index = 0; index < base.leaves; index++) {
+    const turn = astray(index * GOLDEN, roll(index, 31));
+    const long = base.long * (0.7 + 0.6 * roll(index, 32));
+    leaf(growth, bend([0, -0.01, 0], round(turn, long, 0), base.rises * long, base.droops * long, steps - 1), (along) => base.wide * Math.sin(Math.PI * (0.2 + 0.8 * along)), round(turn + Math.PI / 2, 1, 0), (along) => 0.08 + 0.2 * along ** 2, (along) => along * 0.3, 0.35);
+  }
+  for (const [tier, { petals, lifts, long }] of FROST.tiers.slice(0, tiers).entries()) {
+    for (let petal = 0; petal < petals; petal++) {
+      if (roll(petal, 50 + tier) > age.keeps) continue;
+      const turn = astray((petal / petals + tier * 0.37) * 2 * Math.PI, 0.5 + 0.35 * (roll(petal, 15 + tier) - 0.5));
+      const reach = long * age.long * (0.84 + 0.32 * roll(petal, 17 + tier));
+      const way = scale(normalize(round(turn, 1, (lifts + 0.3 * roll(petal, 16 + tier)) / age.opens)), reach);
+      const spine = Array.from({ length: steps + 1 }, (_, step): Vec3 => {
+        const along = step / steps;
+        return add(head, add(scale(way, along), [0, reach * shape.arch * (along * (1 - along) * 1.6 - (age.opens - 1) * along * along), 0]));
+      });
+      leaf(growth, spine, (along) => shape.wide * reach * Math.sin(Math.PI * (shape.foot + (1 - shape.foot) * along ** shape.fullest)), round(turn + Math.PI / 2, 1, 0), (along) => age.glow * (0.95 - 0.75 * along), () => FLOWER_LOOSE, 0.45, 'petal');
+    }
+  }
+  turned(growth, head, [{ radius: 0, y: -0.02, glow: 1, loose: FLOWER_LOOSE }, { radius: 0.026, y: 0.012, glow: 0.8, loose: FLOWER_LOOSE }, { radius: 0, y: 0.045, glow: 1, loose: FLOWER_LOOSE }], sides + 1);
+  for (let index = 0; index < stamens; index++) {
+    const out = round(index * GOLDEN, 0.02 + 0.045 * roll(index, 41), 0.085 + 0.05 * roll(index, 42));
+    blade(growth, head, add(head, out), 0.0045, round(index * GOLDEN + Math.PI / 2, 1, 0), [0.5, 1.15], FLOWER_LOOSE);
+  }
+}
+
 const GROWN_APART = 'crystal';
 
-const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: Growth, roll: Roll) => void>> = {
+const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: Growth, roll: Roll, body: number) => void>> = {
   fern: (growth, roll) => {
     for (let frond = 0; frond < 8; frond++) {
       const turn = astray(frond * GOLDEN, roll(frond, 12));
@@ -112,18 +155,7 @@ const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: G
     stool(round(first, 0.32, 0), 0.32 + 0.26 * roll(3, 14), 0.14 + 0.1 * roll(4, 14));
     stool(round(first + 1.4 + 2 * roll(5, 14), 0.3, 0), 0.18 + 0.2 * roll(6, 14), 0.1 + 0.07 * roll(7, 14));
   },
-  frostflower: (growth, roll) => {
-    tube(growth, stalk(bend([0, -0.04, 0], [0.04, 0, 0.02], 0.6, 0, 3), (along) => 0.022 - 0.008 * along, () => 0.12, (along) => along * 0.5), 5);
-    const heart: Vec3 = [0.04, 0.56, 0.02];
-    for (const [petals, tilt, long] of [[9, 0.35, 0.42], [7, 0.9, 0.34], [5, 1.9, 0.24]] as const) {
-      for (let petal = 0; petal < petals; petal++) {
-        const turn = astray((petal / petals) * 2 * Math.PI + tilt * 2, roll(petal, 15 + petals) * 0.6 + 0.2);
-        const way = scale(normalize(round(turn, 1, tilt + 0.35 * roll(petal, 16 + petals))), 0.75 + 0.45 * roll(petal, 17 + petals));
-        leaf(growth, [heart, add(heart, scale(way, long * 0.45)), add(heart, scale(way, long))], (along) => 0.055 * Math.sin(Math.PI * Math.min(0.98, along * 0.8 + 0.16)), round(turn + Math.PI / 2, 1, 0), (along) => 0.95 - 0.75 * along, () => 0.6, 0.45);
-      }
-    }
-    turned(growth, heart, [{ radius: 0, y: -0.02, glow: 1 }, { radius: 0.035, y: 0.02, glow: 1 }, { radius: 0, y: 0.06, glow: 1 }], 6);
-  },
+  frostflower: (growth, roll, body) => frostflower(growth, roll, body, FROST.near),
   spire: (growth, roll) => {
     const bowls = Array.from({ length: 12 }, (_, index) => {
       const along = index / 11;
@@ -245,8 +277,9 @@ export interface GrowthBody {
   readonly count: number;
 }
 
-const SEEN_AFAR: Partial<Record<PlantKind, (growth: Growth, roll: Roll) => void>> = {
+const SEEN_AFAR: Partial<Record<PlantKind, (growth: Growth, roll: Roll, body: number) => void>> = {
   cushion: (growth) => cushion(growth, 11),
+  frostflower: (growth, roll, body) => frostflower(growth, roll, body, FROST.afar),
   liana: (growth, roll) => liana(growth, roll, 2, 11, 2),
 };
 
@@ -268,10 +301,10 @@ export function caveGrowths(): GrowthMeshes {
     shape();
     return { first, count: all.data.length / GROWTH_FLOATS - first };
   };
-  const bodiesOf = (shapeOf: (kind: PlantKind) => ((growth: Growth, roll: Roll) => void) | undefined): (GrowthBody | undefined)[] =>
+  const bodiesOf = (shapeOf: (kind: PlantKind) => ((growth: Growth, roll: Roll, body: number) => void) | undefined): (GrowthBody | undefined)[] =>
     PLANT_KINDS.flatMap((kind) => Array.from({ length: CAVE_WILD.bodies }, (_, body) => {
       const shape = shapeOf(kind);
-      return shape && placed(() => shape(all, (index, salt) => share(index + body * 31, salt)));
+      return shape && placed(() => shape(all, (index, salt) => share(index + body * 31, salt), body));
     }));
   const plants = bodiesOf((kind) => (kind === GROWN_APART ? undefined : PLANTS[kind]));
   const afar = bodiesOf((kind) => SEEN_AFAR[kind]);

@@ -1,15 +1,19 @@
 /** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. A moth follows a path worked out from the time alone and makes room for the being. Where a medusa is, and how its arms trail, world/cave/cave-medusas.ts says. A newt stands on its own feet: life/newts.ts says where its spine and the joints of its legs are, and the skin is laid along them here. */
 import { NEWT, NEWT_ROW_VECTORS } from '../../life/newts.ts';
-import { NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
+import { type Skin, SKINS } from '../../mesh/cave/growth-shapes.ts';
+import { FLOWER_LOOSE, NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CAVE_LIGHT } from './cave-light.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
+import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
 import { f } from './wgsl-values.ts';
 
-export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, jellyRim: 0.9, lianaStrays: 0.1, lianaVeil: { gone: 1.2, whole: 4 }, sinks: 0.38 } as const;
+export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, jellyRim: 0.9, lianaStrays: 0.1, lianaVeil: { gone: 1.2, whole: 4 }, sinks: 0.38, trodden: [0.25, 0.7] } as const;
+export const PETAL_LOOK = { heartFades: 4.2, lightThrough: 2.6, paleHeart: 0.55, ribShades: 0.35, rim: 0.3, rimFrom: 0.72, deepens: 0.16, turnedAway: 0.3, takesLight: 0.45, veins: 2.2 } as const;
 
 const plant = (kind: PlantKind): string => f(PLANT_KINDS.indexOf(kind));
+const wears = (skin: Skin): string => f(SKINS.indexOf(skin));
 const creature = (kind: CreatureKind): string => f(CREATURE_KINDS.indexOf(kind));
 
 export const PLANT_ROW_FLOATS = 16;
@@ -63,6 +67,7 @@ fn creatureAt(row: CreatureRow, seconds: f32) -> vec3f {
 
 export const CAVE_GROWTH_WGSL = `
 ${CAVE_COMMON_WGSL}
+${LONE_LEAF_WGSL}
 @group(0) @binding(3) var grain: texture_3d<f32>;
 @group(0) @binding(4) var grainSampler: sampler;
 struct PlantRow {
@@ -82,6 +87,7 @@ struct GrowthIn {
   @location(0) at: vec3f,
   @location(1) normal: vec3f,
   @location(2) own: vec2f,
+  @location(3) onLeaf: vec3f,
 }
 
 struct GrowthOut {
@@ -93,6 +99,8 @@ struct GrowthOut {
   @location(4) neon: vec3f,
   @location(5) world: vec3f,
   @location(6) @interpolate(flat) kind: f32,
+  @location(7) onLeaf: vec3f,
+  @location(8) @interpolate(flat) chance: f32,
 }
 
 fn spunUpright(v: vec3f, turn: f32) -> vec3f {
@@ -125,8 +133,15 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   var local = row.at.xyz + bent;
   let start = local.xz - cave.being.xz;
   let metres = length(start);
-  let give = max(1.0 - metres / ${f(GROWTH_LOOK.givesWithin)}, 0.0) * in.own.y * step(abs(local.y - cave.being.y - 0.9), 1.4);
+  let give = select(1.0, 0.0, kind == ${plant('frostflower')}) * max(1.0 - metres / ${f(GROWTH_LOOK.givesWithin)}, 0.0) * in.own.y * step(abs(local.y - cave.being.y - 0.9), 1.4);
   local += vec3f(start.x, 0.0, start.y) / max(metres, 0.05) * give * ${f(GROWTH_LOOK.gives)};
+  if (kind == ${plant('frostflower')}) {
+    let apart = row.at.xyz - cave.being.xyz;
+    let trodden = (1.0 - smoothstep(${f(GROWTH_LOOK.trodden[0])}, ${f(GROWTH_LOOK.trodden[1])}, length(apart.xz))) * step(abs(apart.y), 1.0) * in.own.y / ${f(FLOWER_LOOSE)};
+    let flees = normalize(apart.xz + vec2f(cos(row.look.x), sin(row.look.x)) * 0.05);
+    let rises = dot(bent, along);
+    local += (vec3f(flees.x, 0.0, flees.y) * 0.8 - along * 0.78) * max(rises, 0.0) * trodden;
+  }
   let press = (1.0 - smoothstep(0.1, 0.5 * size + 0.25, metres)) * step(abs(row.at.y - cave.being.y), 0.8) * select(0.0, ${f(GROWTH_LOOK.sinks)}, kind == ${plant('cushion')});
   local.y -= (local.y - row.at.y) * press;
   let still = 1.0 - smoothstep(0.3, 1.2, cave.being.w);
@@ -134,7 +149,7 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let breath = 1.0 + 0.12 * sin(wave * 1.4) + select(0.0, 0.45 * near * still * (0.5 + 0.5 * sin(seconds * 1.05)), isWarm);
   let world = caveWorld(local);
   let neon = select(caveNeon(row.look.y), ${`vec3f(${GROWTH_LOOK.warm.map(f).join(', ')})`}, isWarm) * breath;
-  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, normal, vec2f(in.own.x, row.look.y), row.light.rgb, neon, world, kind);
+  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, normal, vec2f(in.own.x, row.look.y), row.light.rgb, neon, world, kind, in.onLeaf, row.look.z);
 }
 
 struct Laid {
@@ -197,7 +212,7 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     let laid = newtSkin(u32(row.kind.y) * ${NEWT_ROW_VECTORS}u, row.home.xyz, in.at, in.normal, in.own.y, size);
     let ripple = 0.8 + 0.5 * sin((seconds * row.habit.y + row.habit.z * 6.2832) * 2.0 - min(in.own.y, 1.0) * 6.0);
     let world = caveWorld(laid.at);
-    return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec2f(in.own.x * ripple, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind);
+    return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec2f(in.own.x * ripple, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind, in.onLeaf, 0.0);
   }
   let at = creatureAt(row, seconds);
   let heading = creatureLooks(row, seconds);
@@ -221,7 +236,18 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
     local += caveMedusas[u32(row.kind.y)].trail * in.own.y * in.own.y;
   }
   let world = caveWorld(local);
-  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec2f(glow, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind);
+  return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec2f(glow, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind, in.onLeaf, 0.0);
+}
+
+fn petalInCave(lit: vec3f, neon: vec3f, onLeaf: vec2f, facing: f32, depth: f32, chance: f32) -> vec3f {
+  let along = onLeaf.y;
+  let fromHeart = exp(-${f(PETAL_LOOK.heartFades)} * along);
+  let thin = 1.0 - ${f(PETAL_LOOK.ribShades)} * (1.0 - smoothstep(0.0, 0.22, abs(onLeaf.x))) * (1.0 - along);
+  let hue = mix(neon, mix(neon, paintOf(depth, 2u), ${f(PETAL_LOOK.paleHeart)}), fromHeart);
+  let rim = neon * ${f(PETAL_LOOK.rim)} * smoothstep(${f(PETAL_LOOK.rimFrom)}, 1.0, max(abs(onLeaf.x), along)) * (0.5 + chance);
+  let deep = mix(paintOf(depth, 1u), neon, fract(chance * 7.3)) * ${f(PETAL_LOOK.deepens)};
+  let round = mix(${f(PETAL_LOOK.turnedAway)}, 1.0, clamp(facing, 0.0, 1.0));
+  return (lit * ${f(PETAL_LOOK.takesLight)} + hue * fromHeart * ${f(PETAL_LOOK.lightThrough)} + deep + rim) * thin * round;
 }
 
 @fragment
@@ -243,6 +269,21 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let depth = in.shade.y;
   let glow = in.shade.x;
   let isCreature = kind >= 100.0;
+  let isPetal = !isCreature && in.onLeaf.z > ${wears('petal')} - 0.5;
+  let isLeaf = !isCreature && !isPetal && in.onLeaf.z > ${wears('leaf')} - 0.5;
+  var skin = vec3f(1.0);
+  if (isPetal || isLeaf) {
+    let place = leafPlaceOf(in.onLeaf.xy, in.local, n, in.chance);
+    if (isPetal) {
+      let grown = livingPetal(place, 0.0);
+      skin = pow(grown.tone, vec3f(${f(PETAL_LOOK.veins)}));
+      n = grown.normal;
+    } else {
+      let grown = livingLeaf(place, 0.0);
+      skin = grown.tone;
+      n = grown.normal;
+    }
+  }
   let isStone = kind == ${plant('spire')} || (kind == ${plant('seat')} && glow < 0.05);
   let above = 0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(-n.y, 0.0);
   let edge = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
@@ -255,6 +296,9 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let hot = mix(in.neon, vec3f(1.0), 0.28 * smoothstep(0.7, 1.0, glow));
   color += hot * own * ${f(CAVE_LIGHT.neonGain * 0.62)} * select(1.0, 0.0, isStone);
   color += in.neon * edge * select(select(0.05, 0.35, isCreature), ${f(GROWTH_LOOK.jellyRim)}, kind == 100.0 + ${creature('jelly')}) * select(1.0, 0.12, isStone);
-  return vec4f(color, 1.0);
+  if (isPetal) {
+    color = petalInCave(color, in.neon, in.onLeaf.xy, dot(n, view), depth, in.chance);
+  }
+  return vec4f(color * skin, 1.0);
 }
 `;

@@ -166,7 +166,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     fragment: { module: airModule, entryPoint: entries[1], targets: [{ format: SCENE_FORMAT, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list' },
   });
-  const growthBuffer: GPUVertexBufferLayout = { arrayStride: GROWTH_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }] };
+  const growthBuffer: GPUVertexBufferLayout = { arrayStride: GROWTH_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }, { shaderLocation: 3, offset: 32, format: 'float32x3' }] };
   const galleryBuffer: GPUVertexBufferLayout = { arrayStride: GALLERY_VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'float32x2' }, { shaderLocation: 3, offset: 24, format: 'uint32' }] };
   const rock = solid('cave rock', rockModule, ['rockVertex', 'rockFragment'], [caveLayout], caveVertexBuffer);
   const plants = solid('cave plants', growthModule, ['plantVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);

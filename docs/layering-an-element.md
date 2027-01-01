@@ -11,7 +11,8 @@ The five steps hold for every element. Two sections after them come from the soi
 1. Read `dreams.md` and the order of the patches, and start from the last one.
 2. Find every place that draws the element, also where it is called something else. Flowers were found in the meadows, the temple, the rift, the caves, a chalet, an airship, on a lake and on trees.
 3. Name one home for what all of them share. For flowers that is `src/engine/gpu/shaders/flower-body.wgsl.ts`. Its settings that say how the thing lives stand apart, in `src/engine/world/flower-habit.ts`.
-4. Agree with whoever works next door which files are whose. Petals and leaves are also on trees: one thread changed the shared leaf, the other took it over.
+4. Agree with whoever works next door which files are whose. Petals and leaves are also on trees: one thread changed the shared leaf, the other took it over. Say it before either starts.
+5. List the kinds from the code before you say "all". The flowers of the caves were missed, because their shader never used the word petal.
 
 ## 1. Skin
 
@@ -124,6 +125,9 @@ Draw it from standing height along the ground, from knee height, and from a hand
 | Each shader painted flowers its own way | No shared home | `lint/flowers-wear-layers.js`, `lint/one-element.js` |
 | Every plant alike, at one perfect moment | Skin was taken for realism | `tests/flower-habit.test.ts` |
 | Veins like embroidered cloth | Too pale and too even | Nothing yet: veins are mostly relief and hardly colour |
+| Two threads wrote how a leaf withers, at the same time | Nobody had said who owns it | Nothing yet: `src/engine/mappings/textures/leaf-age.wgsl.ts` is the one place now |
+| A whole kind was forgotten | The lint read shaders, and the petals were only in the mesh | `tests/every-petal-has-a-skin.test.ts` |
+| Veins drowned in strong light | They were laid on before the light was turned to ink | Nothing yet: lay the skin over the finished colour |
 | Too many corners after the stems bowed | Rows added without paying for them | `tests/wildflowers.test.ts`, `tests/temple-meadow.test.ts` |
 | Dry land never looked dry | `max` of nought and a number below it | `tests/place.test.ts` holds the joining of places, but not that of water: mix by share |
 | Stones on soil like polished beads | Smooth ovals of one clean colour | `tests/layered-textures.test.ts` |
@@ -203,7 +207,6 @@ These show how the steps carry over. None of them has been built.
 
 ## Still open
 
-- Withering leaves are written twice: `leafInTime` in `src/engine/gpu/shaders/flower-body.wgsl.ts` and the leaf of the trees in `src/engine/mappings/textures/leaf-age.wgsl.ts`. They came into being at the same time in two threads. One should take over from the other.
 - A little yellow of the heart shows between the front petals of a daisy.
 - Soil near the horizon still looks a little smeared.
 - Nobody has measured what soil costs on a real card.
