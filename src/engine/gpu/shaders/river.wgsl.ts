@@ -1,9 +1,10 @@
-/** @central The water of a river, running toward the next point of its net. Its layers, from the boils to the shivers, are those of techniques/worn-water.wgsl.ts, and whatever breaks it throws the same rings as on the sea, only that the current carries them off: they crowd together upstream and draw apart downstream. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Beside the lens the banks stand in the water: the picture that a salt lake mirrors is made at the height of the nearest reach, and water lying near that height looks its own mirrored ray up in it, bent by a calmer current but by the whole of every ring, or no ring could be seen. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. What the land says of itself (world/land-place.ts) tells a river what it carries: dark earth out of rich land, pale sand out of bare land, and the milk of ground stone where it is cold; fast shallow reaches lift it, still and deep ones run clear. RIVER_LOOK holds every knob. */
+/** @central The water of a river, running toward the next point of its net. Its layers, from the boils to the shivers, are those of techniques/worn-water.wgsl.ts, and whatever breaks it throws the same rings as on the sea, only that the current carries them off: they crowd together upstream and draw apart downstream. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Beside the lens the banks stand in the water: the picture that a salt lake mirrors is made at the height of the nearest reach, and water lying near that height looks its own mirrored ray up in it, bent by a calmer current but by the whole of every ring, or no ring could be seen. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. What the land says of itself (world/land-place.ts) tells a river what it carries: dark earth out of rich land, pale sand out of bare land, and the milk of ground stone where it is cold; fast shallow reaches lift it, still and deep ones run clear. It asks at every corner of its mesh, as if no river were there, for the bed of a river is bare stone everywhere. RIVER_LOOK holds every knob. */
 import { MURK, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { RIVER_LAND } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { withoutRivers } from './bare-land.wgsl.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { riverWaterWgsl } from './river-water.wgsl.ts';
@@ -43,8 +44,8 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
-${biomeWgsl(plan)}
-${landPlaceWgsl(plan)}
+${biomeWgsl(withoutRivers(plan))}
+${landPlaceWgsl(withoutRivers(plan))}
 
 ${WATER_NOISE_WGSL}
 ${THROUGH_LIGHT_WGSL}
