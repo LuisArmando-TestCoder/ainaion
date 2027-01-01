@@ -1,4 +1,4 @@
-import { STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
+import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
@@ -173,6 +173,7 @@ const REFLECTION_GROWTH = 1.5;
 const FOAM_DEPTH = 0.45;
 const NET_ON_BED = vec3f(0.7, 0.45, 5.0);
 const WHITECAPS = vec4f(0.62, 0.82, 0.85, 1.5);
+const MURKY_WIND = vec2f(0.45, 1.5);
 const CREST_GLOW = 0.55;
 const BEACH_SLOPE = ${f(SURF.slope)};
 const SWASH_REACH = 3.0;
@@ -337,8 +338,6 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let depth = column * downward;
   let focus = max(1.0 + clamp(rings.crest, -1.0, 1.5) * CREST_FOCUS, 0.0);
   let crestGlow = SEA_WATER.shallow * sunLight * shinesThrough(dot(direction, sun), 3.0) * smoothstep(0.0, 0.08, skin.high) * smoothstep(0.1, 0.6, depth) * CREST_GLOW;
-  let body = throughWater(SEA_WATER, seabed * netOnBed(floorPoint, up, depth, metresPerPixel, sun) * focus, column, depth, daylight * focus) + crestGlow;
-
   let fresnel = mirrorShare(SEA_WATER, depth, max(dot(-direction, n), 0.0), skin.rough);
   let mirrored = reflect(direction, n);
   let lifted = normalize(mirrored + up * (max(0.02 - dot(mirrored, up), 0.0) + 0.5 * sqrt(skin.rough)));
@@ -355,8 +354,13 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
     let foam = surf.foam * surf.covers * smoothstep(FOAM_DEPTH, FOAM_DEPTH * 0.6, depthHere) * bedFlatness(pixel, up);
     foams = max(foams, foam * 0.85);
   }
+  var murk = murkOf(smoothstep(MURKY_WIND.x, MURKY_WIND.y, stir.wind) + foams * 0.5, depth);
+  if (murk > 0.01) {
+    murk *= 0.55 + gradientNoise3(p / ${f(MURK.drifts.metres)} + vec3f(frame.camera.w * ${f(MURK.drifts.perSecond)}), 97u);
+  }
+  let body = throughWater(clouded(SEA_WATER, murk), seabed * mix(1.0, netOnBed(floorPoint, up, depth, metresPerPixel, sun), (1.0 - foams) * (1.0 - murk)) * focus, column, depth, daylight * focus) + crestGlow;
   let froth = frothOnBall(origin, direction * surface, up, foams, foot, frame.camera.w);
-  let domed = clamp(1.0 + 0.6 * (dot(normalize(up - froth.slope), sun) - dot(up, sun)), 0.5, 1.5);
+  let domed = clamp(1.0 + 0.6 * (dot(normalize(up - slope - froth.slope), sun) - dot(up, sun)), 0.5, 1.5);
   let water = mix(mix(body, reflection, fresnel), daylight * 0.85 * froth.tone * domed, froth.covers);
   return mix(straight, water, shore);
 }

@@ -1,9 +1,9 @@
-/** @central The skin of any water, from the wind that runs over a whole bay down to the shiver of a few millimetres. A skin is a grammar like that of every other material: a list of layers from coarse to fine, each with a true width in metres. `trains` are waves that run with the wind, each as fast as its own length lets it under gravity and the pull of the skin; `boils` are the swirls of water that is carried along, or the gusts that pass over it, and with `warps` they bend, by so many metres, whatever lies on them, so no crest is a ruled line. Each layer is fed by those above: it is moved along by their slopes, as small waves ride on large ones, it stands stronger or weaker on their crests (`heeds`, see heeds.ts), and with `fronts` it gathers on the steep side its parent pushes before it. What lies round the water reaches every layer through `Stir`: how hard the wind blows and how fast the water runs. `steep` is the mean slope of a layer without any stir and with the whole of it. A wave fades by the width of a pixel along its own way, so waves that run across the look hold longer than those that come toward it. A layer too fine to see leaves its slope behind as `rough`, and whoever lights the water spreads its light by that, so the far sea glitters although no wave of it is drawn. Every pattern begins anew after WATER_WRAPS metres, so a place is counted from near the lens and stays sharp anywhere on a planet. `waterSkinWgsl` writes a grammar as a function of a level place, `waterOnBallWgsl` lays it round a planet, and `waterFocusWgsl` gives the light that the layers no narrower than `from` metres gather on a bed `deep` metres below, as a share of even light: each bent patch of skin is a weak lens, and where the lenses fold the light over itself the bright net of a shallow bed appears. Whoever asks says how hard the world pulls, for waves on a lighter planet are slower. It needs WATER_SKIN_WGSL and `stillSeen`. */
+/** @central The skin of any water, from the wind that runs over a whole bay down to the shiver of a few millimetres. A skin is a grammar like that of every other material: a list of layers from coarse to fine, each with a true width in metres. `trains` are waves that run with the wind, each as fast as its own length lets it under gravity and the pull of the skin; `boils` are the swirls of water that is carried along, or the gusts that pass over it, and with `warps` they bend, by so many metres, whatever lies on them, so no crest is a ruled line. Each layer is fed by those above: it is moved along by their slopes, as small waves ride on large ones, it stands stronger or weaker on their crests (`heeds`, see heeds.ts), and with `fronts` it gathers on the steep side its parent pushes before it. What lies round the water reaches every layer through `Stir`: how hard the wind blows and how fast the water runs. `steep` is the mean slope of a layer without any stir and with the whole of it. A wave fades by the width of a pixel along its own way, so waves that run across the look hold longer than those that come toward it. A layer too fine to see leaves its slope behind as `rough`, and whoever lights the water spreads its light by that, so the far sea glitters although no wave of it is drawn. Every pattern begins anew after WATER_WRAPS metres, so a place is counted from near the lens and stays sharp anywhere on a planet. `waterSkinWgsl` writes a grammar as a function of a level place, `waterOnBallWgsl` lays it round a planet, and `waterFocusWgsl` gives the light that the layers no narrower than `from` metres gather on a bed `deep` metres below, as a share of even light: every patch of skin is a weak lens, and where their light meets lie bright borders, so the net is made of wandering cells (water-cells.wgsl.ts) bent by the slopes of those layers. The deeper the bed, the wider its meshes and the softer its lines; a fine net breaks the coarse one into knots, and wind or a fast current wear it away. Whoever asks says how hard the world pulls, for waves on a lighter planet are slower. It needs WATER_SKIN_WGSL and `stillSeen`, and the light needs SUN_NET_WGSL. */
 import { f } from '../../math/wgsl-values.ts';
 import { type Heed, heededWgsl } from './heeds.ts';
 
 export const WATER_WRAPS = 512;
-export const WATER_SKIN = { pull: 7.4e-5, drags: 0.16, repeats: 256, bends: 0.25, brightest: 4.5, blurs: 0.045, carriedFor: 2.6, probe: 0.04, chartsBlend: 0.16, boilSlope: 0.56, boilHeight: 0.2 } as const;
+export const WATER_SKIN = { pull: 7.4e-5, drags: 0.16, repeats: 256, blurs: 0.009, carriedFor: 2.6, net: { least: 0.07, grows: 0.3, starts: 0.12, levels: 5, line: 0.2, swings: 1.5, bends: 0.3, between: 0.66, gain: 3, uneven: 0.75, calmedBy: 0.3 }, chartsBlend: 0.16, boilSlope: 0.56, boilHeight: 0.2 } as const;
 
 interface SkinLayerBase {
   readonly name: string;
@@ -235,17 +235,34 @@ fn ${name}OnBall(lens: vec3f, fromLens: vec3f, up: vec3f, foot: Foot, stir: Stir
 
 const casting = ({ blows, layers }: WaterGrammar, from: number): WaterGrammar => ({ blows, layers: layers.filter(({ metres }) => metres[0] >= from) });
 
+const netAt = (level: string, seed: number): string => `netOfLight(at, ${level}, seconds, blur, ${seed}u)`;
+
+export const SUN_NET_WGSL = `
+fn netOfLight(at: vec2f, level: f32, seconds: f32, blur: f32, seed: u32) -> f32 {
+  let many = floor(${f(WATER_WRAPS / S.net.least)} * exp2(-level) + 0.5);
+  let often = many / ${f(WATER_WRAPS)};
+  let cell = waterCells(at * often, vec2i(i32(many)), seconds * ${f(S.net.swings)} * exp2(-0.5 * level), seed + u32(level));
+  let soft = ${f(S.net.line)} + blur * often;
+  let line = soft / (soft + cell.wall);
+  return line * line * line;
+}
+`;
+
 export const waterFocusWgsl = (name: string, grammar: WaterGrammar, gravity: number, from: number): string => `
 ${waterSkinWgsl(`${name}Casting`, casting(grammar, from), gravity)}
 fn ${name}Focus(place: vec2f, deep: f32, metresPerPixel: f32, stir: Stir, seconds: f32) -> f32 {
-  let wide = max(metresPerPixel, deep * ${f(S.blurs)});
-  let foot = LevelFoot(vec2f(wide, 0.0), vec2f(0.0, wide));
-  let step = max(${f(S.probe)}, wide);
-  let here = ${name}Casting(place, foot, stir, seconds).slope;
-  let east = (${name}Casting(place + vec2f(step, 0.0), foot, stir, seconds).slope - here) * (deep * ${f(S.bends)} / step);
-  let north = (${name}Casting(place + vec2f(0.0, step), foot, stir, seconds).slope - here) * (deep * ${f(S.bends)} / step);
-  let gathered = (1.0 + east.x) * (1.0 + north.y) - east.y * north.x;
-  return min(1.0 / max(abs(gathered), 1e-3), ${f(S.brightest)});
+  let blur = max(metresPerPixel, deep * ${f(S.blurs)});
+  let foot = LevelFoot(vec2f(blur, 0.0), vec2f(0.0, blur));
+  let at = place + ${name}Casting(place, foot, stir, seconds).slope * ${f(S.net.bends)} * (0.3 + deep);
+  let level = clamp(log2(${f(S.net.grows)} * (deep + ${f(S.net.starts)}) / ${f(S.net.least)}), 0.0, ${f(S.net.levels)});
+  let coarse = floor(level);
+  let net = mix(${netAt('coarse', 701)}, ${netAt('coarse + 1.0', 701)}, level - coarse);
+  let fine = ${netAt('max(coarse - 1.0, 0.0)', 751)};
+  let shown = stillSeen(${f(S.net.least)} * exp2(coarse), metresPerPixel);
+  let gathers = boiled(at, vec2f(floor(${f(WATER_WRAPS / S.net.least / 2.6)} * exp2(-coarse) + 0.5)), seconds * 0.9, 733u, foot).high;
+  let lit = net * max(1.0 + ${f(2 * S.net.uneven)} * gathers, 0.1) * (0.5 + 1.5 * fine) + 0.1 * fine;
+  let torn = ${f(S.net.calmedBy)} * clamp(stir.wind + 0.6 * stir.runs, 0.0, 1.5);
+  return mix(1.0, ${f(S.net.between)} + ${f(S.net.gain)} * lit, shown * (1.0 - torn));
 }
 `;
 

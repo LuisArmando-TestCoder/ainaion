@@ -28,4 +28,5 @@ export * from './materials/soil.ts';
 export * from './materials/stem.ts';
 export * from './materials/water.ts';
 export * from './materials/whale.ts';
+export * from './water-cells.wgsl.ts';
 export * from './water-skin.wgsl.ts';

@@ -1,4 +1,4 @@
-/** @central How still water looks, whatever holds it: a sea, a lake, a pool or a finger of water over salt. It is told only how deep the water is and how steeply the eye looks in, never where it lies or what stands around it, so two waters that meet run into each other where their depths do. `wetShare` wets a shore by degrees, `throughWater` lets the bed drown in the colour of the water with every metre, and `mirrorShare` is how much of the world above is seen instead. Thin water over a pale bed may mirror more than physics gives it; from `thickens` on it mirrors as deep water does, so whoever wades there is seen down to the feet. A water that has only one way to mirror names the same share twice. What the waves too fine for a pixel do to the light is told as `rough`, the slope they have lost (water-skin.wgsl.ts): `glancingShare` mirrors less at a slant over rough water (Bruneton 2010), and `sunOnWater` spreads the glitter of the sun over as wide a path as those slopes throw it (Cox and Munk 1954). Each water of the worlds is one line of STILL_WATERS, and the types refuse a line without a skin of the same name in WATER_SKINS. */
+/** @central How still water looks, whatever holds it: a sea, a lake, a pool or a finger of water over salt. It is told only how deep the water is and how steeply the eye looks in, never where it lies or what stands around it, so two waters that meet run into each other where their depths do. `wetShare` wets a shore by degrees, `throughWater` lets the bed drown in the colour of the water with every metre, and `mirrorShare` is how much of the world above is seen instead. Thin water over a pale bed may mirror more than physics gives it; from `thickens` on it mirrors as deep water does, so whoever wades there is seen down to the feet. A water that has only one way to mirror names the same share twice. What the waves too fine for a pixel do to the light is told as `rough`, the slope they have lost (water-skin.wgsl.ts): `glancingShare` mirrors less at a slant over rough water (Bruneton 2010), and `sunOnWater` spreads the glitter of the sun over as wide a path as those slopes throw it (Cox and Munk 1954). Each water of the worlds is one line of STILL_WATERS, and the types refuse a line without a skin of the same name in WATER_SKINS. No water is clean everywhere: where it is shallow and drags hard on its bed, `murkOf` says how much fine silt it lifts, and `clouded` is the same water with that silt in it, so it hides its bed sooner and takes the colour of earth. Still or deep water stays clear. */
 import type { WATER_SKINS } from '../mappings/textures/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { f, pair, vec3 } from '../math/wgsl-values.ts';
@@ -20,6 +20,8 @@ export interface StillWater {
 }
 
 export const SUN_ON_WATER = { disc: 0.0009, slantest: 0.2, facesEye: 0.04, gain: 0.4 } as const;
+
+export const MURK = { silt: [0.23, 0.18, 0.11], absorbs: [1.5, 1.9, 2.6], settlesWithin: 1.1, hides: 2.2, drifts: { metres: 3.4, perSecond: 0.05 } } as const;
 
 const OPEN: MirrorOfWater = { least: 0.02, by: 5 };
 const SALT: MirrorOfWater = { least: 0.7, by: 2 };
@@ -50,6 +52,18 @@ struct StillWater {
   thick: vec2f,
   thickens: vec2f,
   wetsBy: f32,
+}
+
+fn murkOf(churn: f32, depth: f32) -> f32 {
+  return clamp(churn, 0.0, 1.0) * exp(-max(depth, 0.0) / ${f(MURK.settlesWithin)});
+}
+
+fn clouded(water: StillWater, murk: f32) -> StillWater {
+  var silted = water;
+  silted.absorbs += murk * ${vec3([...MURK.absorbs])};
+  silted.shallow = mix(water.shallow, ${vec3([...MURK.silt])}, murk);
+  silted.deep = mix(water.deep, ${vec3([...MURK.silt])}, murk);
+  return silted;
 }
 
 fn wetShare(water: StillWater, depth: f32) -> f32 {

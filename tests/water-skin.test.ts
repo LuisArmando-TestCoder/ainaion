@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { wornWater } from '../lint/worn-water.js';
 import { GRAVITY } from '../src/engine/gravity/pull.ts';
-import { beatsOf, crestOf, type TrainLayer, trainsOf, WATER_SKINS, WATER_WRAPS, waterOnBallWgsl, type WaterGrammar } from '../src/engine/mappings/textures/index.ts';
+import { beatsOf, crestOf, type TrainLayer, trainsOf, wallFor, WATER_CELLS, WATER_SKINS, WATER_WRAPS, waterOnBallWgsl, type WaterGrammar } from '../src/engine/mappings/textures/index.ts';
 
 const grammars: readonly (readonly [string, WaterGrammar])[] = Object.entries(WATER_SKINS);
 
@@ -44,4 +44,17 @@ test('a water without layers is refused', () => {
   const complaints = (code: string): number => new Linter().verify(code, config, { filename: 'src/engine/gpu/shaders/well.wgsl.ts' }).length;
   assert.equal(complaints('export const WELL = `${STILL_WATER_WGSL}`;'), 1);
   assert.equal(complaints("export const WELL = `${STILL_WATER_WGSL}${wornWaterWgsl('cavePool', { lies: 'level' })}`;"), 0);
+});
+
+test('a lace of holes covers, close by, as much of the water as the white it melts into from afar', () => {
+  const dice = (x: number, y: number, seed: number): number => { const turned = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return turned - Math.floor(turned); };
+  const wallAt = (x: number, y: number): number => {
+    const away = Array.from({ length: 9 }, (_, i) => [Math.floor(x) + (i % 3) - 1, Math.floor(y) + Math.floor(i / 3) - 1] as const).map(([a, b]) => Math.hypot(a + 0.5 + WATER_CELLS.swings * Math.sin(2 * Math.PI * dice(a, b, 1)) - x, b + 0.5 + WATER_CELLS.swings * Math.sin(2 * Math.PI * dice(a, b, 2)) - y)).sort((a, b) => a - b);
+    return away[1]! - away[0]!;
+  };
+  const walls = Array.from({ length: 20000 }, (_, i) => wallAt((i * 0.7548776662) % 90, (i * 0.569840291 * 1.3) % 90));
+  for (const share of [0.15, 0.3, 0.5, 0.7, 0.9]) {
+    const covered = walls.filter((wall) => wall < wallFor(share)).length / walls.length;
+    assert.ok(Math.abs(covered - share) < 0.06, `${share} covers ${covered.toFixed(2)}`);
+  }
 });
