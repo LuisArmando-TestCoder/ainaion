@@ -120,7 +120,7 @@ export function stepHeel(before: Heel, at: Vec3, friend: Leader, canWalk: CanWal
   const [spot] = spotsBeside(friend, looked.side);
   const isBeside = canWalk(friend.at, spot!.to);
   const to = isBeside ? spot!.to : looked.aim.to;
-  const apart = distanceBetween(at, to);
+  const apart = length(tangentPart(sub(to, at), normalize(at)));
   const isWithFriend = distanceBetween(at, friend.at) < HEEL.near;
   const isResting = friend.speed < HEEL.stillBelow && isWithFriend && (before.isResting || apart < HEEL.restsWithin);
   const heel = { ...looked, crumbs: [], isResting };

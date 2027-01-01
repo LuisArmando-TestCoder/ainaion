@@ -435,3 +435,17 @@ test('they meet again only after they have parted, and nobody sings alone', () =
   assert.equal(singingShare({ secondsIn: LASTS / 2, lasts: LASTS }), 1);
   assert.equal(singingShare({ secondsIn: LASTS, lasts: LASTS }), 0);
 });
+
+test('on a slope it comes to rest beside him as it does on flat ground', () => {
+  const slope: Ground = { under: (direction) => ({ radius: PLANET.radius + 0.5 * dot(direction, east) * PLANET.radius }) };
+  const { pet, friend } = companionOn(slope);
+  walkTo({ pet, friend }, () => slope, spot(slope, 6), 1.4);
+  stay({ pet, friend }, 4);
+  let metres = 0;
+  let was = pet.at()!;
+  stay({ pet, friend, each: () => {
+    metres += distanceBetween(was, pet.at()!);
+    was = pet.at()!;
+  } }, 2);
+  assert.ok(metres < 0.01, `it went on for ${metres.toFixed(2)} m while he stood still`);
+});
