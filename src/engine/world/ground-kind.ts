@@ -52,15 +52,16 @@ export const mostIn = (mix: GroundMix): GroundKind => sharesIn(mix).reduce((best
 
 export const groundKindOf = (biome: Biome): GroundKind => mostIn(groundMixOf(biome));
 
-export function biomeOnGround(planet: Planet, direction: Vec3): Biome {
+export function groundFacing(planet: Planet, direction: Vec3): Vec3 {
   const { biome, shape } = planet.recipe;
   const ground = (toward: Vec3): Vec3 => scale(toward, surfaceRadius(planet, toward));
   const east = normalize(anyPerpendicular(direction));
   const north = cross(direction, east);
   const beside = (axis: Vec3, sign: number): Vec3 => ground(normalize(add(direction, scale(axis, (sign * biome.slopeSpan) / shape.radius))));
-  const normal = normalize(cross(sub(beside(east, 1), beside(east, -1)), sub(beside(north, 1), beside(north, -1))));
-  return planet.biomeAt(ground(direction), normal);
+  return normalize(cross(sub(beside(east, 1), beside(east, -1)), sub(beside(north, 1), beside(north, -1))));
 }
+
+export const biomeOnGround = (planet: Planet, direction: Vec3): Biome => planet.biomeAt(scale(direction, surfaceRadius(planet, direction)), groundFacing(planet, direction));
 
 export function groundMixAt(planet: Planet, direction: Vec3): GroundMix {
   return groundMixOf(biomeOnGround(planet, normalize(direction)));

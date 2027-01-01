@@ -19,6 +19,7 @@ const TECHNIQUES = {
   seenFromAfar: { marks: [/fn (stillSeen|pixelAngle|pixelOf)\(/], homes: ['engine/mappings/textures/seen-from-afar.wgsl.ts'] },
   materialGrammar: { marks: [/fn (stranded|creased|furrowed|cutAlong|branching|tippedBy)\(/], homes: ['engine/mappings/textures/material-grammar.wgsl.ts'] },
   lumps: { marks: [/fn (lumped|lumpFrom|clodsAt|clodSlope)\(/], homes: ['engine/mappings/textures/lumps.wgsl.ts', 'engine/gpu/shaders/lump-block.wgsl.ts'] },
+  places: { marks: [/struct Place \{|fn handedDown\(/, /fn landPlace(At)?\(/], homes: ['engine/mappings/places/place.wgsl.ts', 'engine/world/land-place.ts'] },
   waterside: { marks: [/fn dampAt\(/], homes: ['engine/world/waterside.ts'] },
   strewnThings: { marks: [/fn strewnIn\(/], homes: ['engine/mappings/textures/strewn.wgsl.ts'] },
   groundLayers: { marks: [/fn (groundSpot|reliefLit|earthAt)\(/, /(caveGroundWgsl|groundLayersWgsl|layeredWgsl)\('soilGrown'/], homes: ['engine/gpu/shaders/ground-layers.wgsl.ts', 'engine/techniques/cave-ground.wgsl.ts'] },

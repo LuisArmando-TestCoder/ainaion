@@ -824,6 +824,7 @@ import {
   PACKED,
   RELIEF,
 } from '../engine/gpu/shaders/ground-layers.wgsl.ts';
+import { LAND_PLACE } from '../engine/world/land-place.ts';
 import { DAMP_GROUND } from '../engine/world/waterside.ts';
 import { GRIT } from '../engine/gpu/shaders/grit-noise.wgsl.ts';
 import { VAPOUR_LOOK } from '../engine/gpu/shaders/wing-vapour.wgsl.ts';
@@ -2815,6 +2816,7 @@ export const SETTINGS = {
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
+    LAND_PLACE,
     LIVING_LEAF,
     LIVING_WOOD,
     LUMP_BLOCK,

@@ -1,6 +1,7 @@
 /** @central How the walls and floor of a dug pit are shaded: damp sand that darkens and shows strata with depth and breaks into the clods and grains of ground-layers.wgsl.ts, or packed blue-white snow, on a sheet that lies a hair under the terrain so the two never fight at the rim. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { PLACE_WGSL } from '../../mappings/places/index.ts';
 import { groundLayersWgsl, PACKED } from './ground-layers.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -17,7 +18,7 @@ export const PIT = {
   shadeBy: 1.6,
   darkest: 0.45,
   sunReaches: 0.4,
-  rich: 0.1,
+  rich: -0.5,
   evens: 1.5,
 } as const;
 
@@ -29,7 +30,7 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
-${groundLayersWgsl()}
+${PLACE_WGSL}${groundLayersWgsl()}
 struct PitVertex {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -59,7 +60,7 @@ fn pitFragment(in: PitVertex) -> @location(0) vec4f {
   let snow = mix(${rgb(PIT.snow)}, ${rgb(PIT.packedSnow)}, damp);
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
-  let earth = earthAt(lying, normalize(in.normal), view, sun, EarthPlace(${f(PACKED.dug)}, damp, ${f(PIT.rich)}));
+  let earth = earthAt(lying, normalize(in.normal), view, sun, Place(damp, 0.0, 0.0, ${f(PIT.rich)}, 0.0, 0.0), ${f(PACKED.dug)});
   let albedo = pow(max(mix(snow, sand, earthy), vec3f(0.0)), vec3f(2.2)) * mix(vec3f(1.0), earth.paint * ${f(PIT.evens)}, earthy);
   let occlusion = mix(1.0, ${PIT.darkest}, smoothstep(0.0, ${PIT.shadeBy}, depth));
   let rim = up * (length(in.world) + depth + 0.05);

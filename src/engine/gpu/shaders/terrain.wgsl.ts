@@ -21,7 +21,7 @@ import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { groundLayersWgsl, PACKED } from './ground-layers.wgsl.ts';
-import { watersideWgsl } from '../../world/waterside.ts';
+import { landPlaceWgsl } from '../../world/land-place.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { groundFinishedWgsl, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
 import { cliffRockWgsl } from '../../world/cliff-rock.ts';
@@ -300,19 +300,7 @@ fn sandField(p: vec3f) -> PrintField {
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
-const TORN_IS_DAMP = 0.3;
-const DRY_LAND_IS_RICH = 0.15;
-const MEADOW_IS_RICH = 0.6;
-const DAMP_GATHERS = 0.35;
-
-fn earthPlaceAt(p: vec3f, up: vec3f, biome: Biome, steepness: f32, packed: f32, churned: f32) -> EarthPlace {
-  let stays = 1.0 - smoothstep(0.05, 0.4, steepness);
-  let patchy = gradientNoise3(p * 0.09, SEED + 561u) + 0.5 * gradientNoise3(p * 0.37, SEED + 562u);
-  let moist = (1.0 - biome.dry) * stays;
-  let damp = max(dampAt(up, length(p) - PLANET_RADIUS - SEA_LEVEL), DAMP_GATHERS * moist * smoothstep(0.0, 0.5, patchy)) + TORN_IS_DAMP * churned;
-  let rich = biome.meadow * mix(DRY_LAND_IS_RICH, MEADOW_IS_RICH, moist) + 0.3 * patchy;
-  return EarthPlace(packed, clamp(damp, 0.0, 1.0), clamp(rich, 0.0, 1.0));
-}
+const TORN_IS_DAMP = 0.4;
 
 const PRESS_TAP = 0.12;
 const PRESS_SHADE_TAPS = 6;
@@ -344,8 +332,8 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
 ${stripedEarthWgsl(plan.recipe)}
 ${hasFringe(plan.recipe) ? `${SALT_SHADE_WGSL}${FRINGE_GRAIN_WGSL}${SALT_GROUND_WGSL}${SALT_MARK_WGSL}` : saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
+${landPlaceWgsl(plan)}
 ${groundLayersWgsl({ measures: false })}
-${watersideWgsl(plan.recipe.cover)}
 ${BROKEN_GROUND_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 
@@ -433,7 +421,8 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
-${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
+${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe, 'p')};
+  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12) * crownsLeave;
   let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01))) * (1.0 - churned);
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);
@@ -446,8 +435,10 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
   var earthShines = 0.0;
   if (earthen > 0.01) {
     let packed = mix(mix(${f(PACKED.path)}, ${f(PACKED.bed)}, bedded), ${f(PACKED.torn)}, churned);
-    let place = earthPlaceAt(p, up, biome, steepness, packed, churned);
-    let earth = earthAt(lying, n, view, sun, place);
+    var own = PLACELESS;
+    own.damp = TORN_IS_DAMP * churned;
+    own.shaded = 1.0 - crownsLeave;
+    let earth = earthAt(lying, n, view, sun, handedDown(landPlace(p, geometric, biome), own), packed);
     earthLit = mix(1.0, earth.lit, earthen);
     earthShines = earth.shines * earthen;
     earthTone = mix(vec3f(1.0), earth.paint, earthen);

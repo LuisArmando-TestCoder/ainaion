@@ -4,7 +4,7 @@ import type { StrewnThings } from '../strewn.wgsl.ts';
 
 export const SOIL_WRAPS = 96;
 
-export const SOIL_PAINT = { dry: [0.74, 0.69, 0.66], rich: [0.34, 0.31, 0.32], damp: [0.5, 0.46, 0.44], soils: 0.62 } as const;
+export const SOIL_PAINT = { dry: [0.74, 0.69, 0.66], rich: [0.34, 0.31, 0.32], damp: [0.5, 0.46, 0.44], soils: 0.62, usual: 0.35, enriches: 0.5 } as const;
 
 export const SOIL_GRAMMAR = {
   wanders: { metres: 1, by: 0 },
