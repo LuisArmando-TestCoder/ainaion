@@ -1,4 +1,7 @@
 /** @central How the woods of a planet are drawn. Leaves have no mesh: each is one small folded blade that the vertex step bends out of a stored row. A plant far away shows only the first of its leaves, each made larger, so it keeps its shape and its colour while it costs little. A small compute step gives every plant its wind and its sunlight once. The painting is the meadow's, from woodland.wgsl.ts, and an old tree's crown is bent to the room that its neighbours leave it. */
+import { landPlaceWgsl } from '../../world/land-place.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
+import { SKY_FRAME } from '../../world/sky.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { GIRTH_SPAN, MATTER, SHAPE } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
@@ -23,11 +26,11 @@ export const WOOD_PAINT = {
   rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
   mossy: { bark: 0.14, stone: 0.42 }, moss: [0.104, 0.12, 0.018], bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stoneRelief: 0.075, detailUntil: 26,
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
- parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12,
+ parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12, driesLeaves: 0.5, ages: [0.03, 0.3], cap: { gritPerMetre: 9, zones: 46, root: [0.05, 0.034, 0.022] },
 } as const;
 
 export const WOOD_INSTANCE_FLOATS = 16;
-export const WOOD_STATE_FLOATS = 20;
+export const WOOD_STATE_FLOATS = 24;
 export const CROWNLESS = { firm: -1, yields: -2 } as const;
 export const WOOD_STATE_GROUP = 64;
 export const CROWN_FLOATS = CROWN_ROOM.sectors;
@@ -115,6 +118,7 @@ struct PlantState {
   light: vec4f,
   sunLight: vec4f,
   bend: vec4f,
+  place: vec4f,
 }
 `;
 
@@ -123,6 +127,9 @@ export function woodStateWgsl(plan: PlanetPlan): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
+${landPlaceWgsl(plan, { alone: true })}
 ${STANDING_SHADOW_WGSL}
 ${WIND_WGSL}
 ${INSTANCE_WGSL}
@@ -139,6 +146,7 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   }
   let foot = plants[id.x].foot.xyz;
   let up = normalize(foot);
+  let land = landPlaceAt(up);
   let blown = blownAt(foot, up, plants[id.x].ahead.xyz, ${f(P.stillest)});
   let toward = blown.toward;
   let build = plants[id.x].build;
@@ -154,7 +162,7 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   }
   let low = groundVisibility(foot + up * 0.4, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(foot + up * ${f(P.tallest)}, frame.sun.xyz, SHADOW_STEPS_FAR);
-  states[id.x] = PlantState(vec4f(toward, strength), vec4f(bent, build.w), vec4f(low, high, 0.0, 0.0), vec4f(sunLightAt(foot + up * ${f(P.tallest / 2)}, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, 0.0), vec4f(bend, 0.0));
+  states[id.x] = PlantState(vec4f(toward, strength), vec4f(bent, build.w), vec4f(low, high, 0.0, 0.0), vec4f(sunLightAt(foot + up * ${f(P.tallest / 2)}, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, 0.0), vec4f(bend, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
 }
 `;
 }
@@ -185,6 +193,7 @@ struct LeafOut {
   @location(2) part: vec2f,
   @location(3) sunLight: vec3f,
   @location(4) @interpolate(flat) paint: vec4f,
+  @location(5) @interpolate(flat) own: vec2f,
 }
 
 struct SolidOut {
@@ -195,13 +204,19 @@ struct SolidOut {
   @location(3) grown: vec3f,
   @location(4) sunLight: vec3f,
   @location(5) @interpolate(flat) matter: u32,
-  @location(6) metresUp: f32,
+  @location(6) stands: vec3f,
+  @location(7) @interpolate(flat) land: vec2f,
 }
 
 fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
   let up = normalize(plant.foot.xyz);
   let over = state.bent.xyz * metresUp * metresUp / (metresUp + state.bent.w);
   return over - up * dot(over, over) / (2.0 * max(metresUp, 0.05));
+}
+
+fn yearsOf(plant: WoodPlant, land: vec4f) -> f32 {
+  let chance = fract(plant.ahead.w * 3.71 + 0.13);
+  return clamp(chance * chance + 0.4 * land.z, 0.0, 1.0);
 }
 
 fn lightOn(state: PlantState, metresUp: f32) -> vec3f {
@@ -229,7 +244,7 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let blown = (state.wind.xyz * (0.6 + 0.4 * sin(beat * 0.5)) + normal * sin(beat)) * ${f(P.flutters)} * leaf.normal.w * state.wind.w * part.x * reach.x;
   let world = root + along * part.x * reach.x + side * part.y * reach.y + normal * abs(part.y) * reach.y * ${f(P.folds)} + normal * leafRipple(part, plant.ahead.w * 60.0 + leaf.at.x * 40.0, shape) * reach.y - up * ${f(P.droops)} * part.x * part.x * reach.x + blown;
   let paint = brokenInstance(leaf.paint.rgb, fract(plant.ahead.w * 7.31 + leaf.at.x * 3.7 + leaf.at.z * 5.3), 0.0);
-  return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(state, metresUp), vec4f(paint, leaf.paint.a));
+  return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(state, metresUp), vec4f(paint, leaf.paint.a), vec2f(fract(plant.ahead.w * 5.17 + dot(leaf.at.xyz, vec3f(13.7, 9.1, 17.3))), clamp(yearsOf(plant, state.place) + ${f(P.driesLeaves)} * max(-state.place.x, 0.0), 0.0, 1.0)));
 }
 
 @vertex
@@ -247,7 +262,7 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   }
   let turn = normal.w * 2.0 * PI;
   let grown = vec3f(vec2f(cos(turn), sin(turn)) * fract(at.w) * ${f(GIRTH_SPAN)}, paint.w) + plant.ahead.w * ${f(P.bark.apart)};
-  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, normalTurned, paint.rgb, grown, lightOn(state, metresUp), matter, metresUp);
+  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, normalTurned, paint.rgb, grown, lightOn(state, metresUp), matter, select(vec3f(metresUp, fract(at.w) * ${f(GIRTH_SPAN)}, yearsOf(plant, state.place)), vec3f(metresUp, normal.w, paint.w), matter == ${MATTER.cap}u), state.place.xy);
 }
 
 fn openSky(n: vec3f, up: vec3f) -> vec3f {
@@ -255,20 +270,20 @@ fn openSky(n: vec3f, up: vec3f) -> vec3f {
 }
 ${SPRIG_WGSL}
 ${livingTreeWgsl()}
-fn wornBy(shape: u32, place: LeafPlace) -> LivingLeaf {
+fn wornBy(shape: u32, place: LeafPlace, age: f32) -> LivingLeaf {
   if (shape == ${SHAPE.leaf}u) {
-    return livingLeaf(place);
+    return livingLeaf(place, age);
   }
   if (shape == ${SHAPE.petal}u) {
-    return livingPetal(place);
+    return livingPetal(place, 0.5 * age);
   }
-  return livingNeedle(place);
+  return livingNeedle(place, 0.6 * age);
 }
 
 @fragment
 fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let pixel = fwidth(in.part);
-  let place = leafPlaceOf(vec2f(in.part.y * 2.0, in.part.x), in.world, normalize(in.normal), fract(in.paint.a * 37.0 + in.paint.g * 91.0));
+  let place = leafPlaceOf(vec2f(in.part.y * 2.0, in.part.x), in.world, normalize(in.normal), in.own.x);
   let isGap = isBetweenNeedles(in.part, pixel);
   if ((isGap && u32(in.paint.a) == ${SHAPE.sprig}u) || isOffLeaf(in.part, pixel, u32(in.paint.a)) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z)) {
     discard;
@@ -279,10 +294,14 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let toEye = normalize(frame.camera.xyz - in.world);
   let own = fract(in.paint.a);
   let shape = u32(in.paint.a);
-  let skin = wornBy(shape, place);
+  let skin = wornBy(shape, place, leafAge(in.own.x, in.own.y));
+  if (skin.aged.isEaten) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
   let n = select(-skin.normal, skin.normal, dot(place.n, toEye) >= 0.0);
   let isBlade = shape == ${SHAPE.blade}u;
-  let paint = skin.tone * select(in.paint.rgb, bladePaint(in.paint.rgb, in.part.x), isBlade);
+  let paint = wornPaint(skin, select(in.paint.rgb, bladePaint(in.paint.rgb, in.part.x), isBlade));
   let warmed = paint * select(${vec3(P.warms.leaf)}, ${vec3(P.warms.petal)}, shape == ${SHAPE.petal}u);
   let againstSun = max(dot(-toEye, sun), 0.0);
   let through = select(throughLeaf(againstSun), throughBlade(againstSun, 0.5, in.part.x), isBlade);
@@ -297,6 +316,7 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
 
 const STONE = ${MATTER.stone}u;
 const CAP = ${MATTER.cap}u;
+const SPINS = ${vec3(SKY_FRAME.axis)};
 fn roughOf(world: vec3f, near: f32) -> f32 {
   let broad = 0.5 + 0.55 * gradientNoise3(world * 3.1, 93u);
   if (near <= 0.0) {
@@ -309,15 +329,38 @@ fn isLivingWood(matter: u32) -> bool {
   return matter != STONE && matter != CAP;
 }
 
+fn woodAge(girth: f32, years: f32) -> f32 {
+  return smoothstep(${P.ages.map(f).join(', ')}, girth) * (0.7 + 0.3 * years);
+}
+
+@diagnostic(off, derivative_uniformity)
+fn capSkin(in: SolidOut, stance: Stance) -> LivingWood {
+  let out = in.stands.z;
+  let grit = gritOn(Spot(in.world, stance.across, stance.down), ${f(P.cap.gritPerMetre)}).w;
+  let pixel = pixelOf(stance.across, stance.down);
+  let zones = 0.5 + 0.5 * sin(out * ${f(P.cap.zones)} + 2.5 * grit);
+  let isTop = 1.0 - smoothstep(0.52, 0.6, out);
+  let holds = 1.0 - smoothstep(0.1, 0.32, min(out, 1.0 - out) * 2.0 + 0.3 * grit);
+  let wood = ${vec3(P.cap.root)} * (0.8 + 0.8 * grit);
+  let green = isTop * smoothstep(0.05, 0.5, grit + 0.5 * stance.shaded + 0.4 * holds - 0.25);
+  let banded = in.paint * (1.0 + isTop * 0.5 * (zones - 0.5)) * (1.0 + 0.6 * grit);
+  let paint = mix(mix(banded, ${vec3(P.bark.moss)} * (0.8 + grit), 0.6 * green), wood, holds);
+  let relief = (0.0018 * zones * isTop + 0.0025 * grit) * stillSeen(0.01, pixel);
+  return LivingWood(paint, tippedBy(vec2f(dpdxFine(relief), dpdyFine(relief)), stance.n, stance.across, stance.down), 1.0, 1.0 - 0.55 * holds, green);
+}
+
 @diagnostic(off, derivative_uniformity)
 fn skinOf(in: SolidOut, spot: Spot, stance: Stance) -> LivingWood {
   if (isLivingWood(in.matter)) {
     return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, ${f(P.mossy.bark)}), stance);
   }
+  if (in.matter == CAP) {
+    return capSkin(in, stance);
+  }
   let near = 1.0 - smoothstep(${f(P.detailUntil * 0.3)}, ${f(P.detailUntil)}, distance(in.world, frame.camera.xyz));
   let rough = roughOf(in.world, near);
-  let moss = mossOver(in.world, stance.facesUp, in.metresUp, select(${f(P.mossy.bark)}, ${f(P.mossy.stone)}, in.matter == STONE), near, ${vec3(P.moss)});
-  let share = select(moss.share, 0.0, in.matter == CAP);
+  let moss = mossOver(in.world, stance.facesUp, in.stands.x, ${f(P.mossy.stone)}, near, ${vec3(P.moss)});
+  let share = moss.share;
   let relief = (rough * (1.0 - share) + share * moss.relief) * near * ${f(P.stoneRelief)};
   return LivingWood(mix(in.paint * (0.55 + 1.1 * rough), moss.paint, share), tippedBy(vec2f(dpdxFine(relief), dpdyFine(relief)), stance.n, stance.across, stance.down), rough, 1.0, share);
 }
@@ -336,7 +379,7 @@ fn solidLight(in: SolidOut) -> @location(0) vec4f {
   let across = dpdxFine(in.world);
   let down = dpdyFine(in.world);
   let spot = limbSpot(in.grown, 1.0);
-  let skin = skinOf(in, spot, Stance(smoothed, across, down, dot(smoothed, up), in.metresUp, 1.0));
+  let skin = skinOf(in, spot, Stance(smoothed, across, down, dot(smoothed, up), in.stands.x, 1.0, in.land.x, shadedSide(smoothed, up, SPINS, in.land.y), woodAge(in.stands.y, in.stands.z)));
   let n = skin.normal;
   let rim = select(vec3f(0.0), barkRim(skin, toEye, sun), isLivingWood(in.matter));
   let reaches = treeShade(in.world + smoothed * 0.06) * passingShade(in.world, sun);

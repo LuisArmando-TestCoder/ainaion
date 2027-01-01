@@ -1,5 +1,6 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { FLOATING_LIGHT_WGSL, mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { SKY_FRAME } from '../../world/sky.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { LIMB_SPAN, PETAL_MARK } from '../../mesh/sanctuary/brush.ts';
@@ -360,9 +361,9 @@ fn petalPaint(in: StrokeOut) -> vec3f {
 
 fn strokeSkin(in: StrokeOut, place: LeafPlace) -> vec3f {
   if (in.isPetal == 1u) {
-    return livingPetal(place).tone;
+    return livingPetal(place, 0.0).tone;
   }
-  return livingLeaf(place).tone;
+  return livingLeaf(place, 0.0).tone;
 }
 
 fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
@@ -444,7 +445,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(EMBER_LIGHT * in.light.y * (1.25 - away), 1.0);
   }
   if (in.stuff == PETAL) {
-    let color = petalPaint(in) * livingPetal(leaf).tone;
+    let color = petalPaint(in) * livingPetal(leaf, 0.0).tone;
     return vec4f(strokeLight(in, color) + color * in.light.y * ${f(SANCTUARY_LOOK.flightGlow)}, 1.0);
   }
   if (isStroke(in.stuff)) {
@@ -470,7 +471,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(litSurface(in.world, n, turf, 1.0) + turf * thrownBack, 1.0);
   }
   if (in.stuff == BARK || in.stuff == SHOOT) {
-    let skin = livingWood(spot, WoodPaint(in.color * ${rgb(SANCTUARY_LOOK.bark.deep)}, in.color * ${rgb(SANCTUARY_LOOK.bark.lit)}, vec3f(dot(in.color, vec3f(0.3, 0.6, 0.1))) * ${rgb(SANCTUARY_LOOK.bark.grey)}, ${rgb(SANCTUARY_LOOK.bark.moss)}, ${f(SANCTUARY_LOOK.bark.mossy)}), Stance(n, across, down, dot(n, up), in.local.y - ${f(SANCTUARY.floor)}, 1.0));
+    let skin = livingWood(spot, WoodPaint(in.color * ${rgb(SANCTUARY_LOOK.bark.deep)}, in.color * ${rgb(SANCTUARY_LOOK.bark.lit)}, vec3f(dot(in.color, vec3f(0.3, 0.6, 0.1))) * ${rgb(SANCTUARY_LOOK.bark.grey)}, ${rgb(SANCTUARY_LOOK.bark.moss)}, ${f(SANCTUARY_LOOK.bark.mossy)}), Stance(n, across, down, dot(n, up), in.local.y - ${f(SANCTUARY.floor)}, 1.0, 0.0, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, 0.0), 1.0));
     let torn = 0.5 + 0.5 * gradientNoise3(in.local * 2.2, 66u);
     let edge = torn - gone() * 3.4 + 0.25;
     if (gone() > 0.0 && edge < 0.0) {

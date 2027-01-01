@@ -1,4 +1,5 @@
 /** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), and pools of light laid over the ground. */
+import { SKY_FRAME } from '../../world/sky.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
@@ -234,13 +235,13 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   var sparkle = 0.0;
   var skyOpen = 1.0;
   if (in.matter == BARK) {
-    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_MOSS.paint)}, ${f(SNOW_MOSS.mossy)}), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0));
+    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_MOSS.paint)}, ${f(SNOW_MOSS.mossy)}), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0, 0.0, shadedSide(n, up, ${vec3(SKY_FRAME.axis)}, 0.0), 1.0));
     color = skin.paint;
     n = skin.normal;
     skyOpen = skin.open;
   }
   if (in.matter == LEAF) {
-    color *= livingNeedle(leaf).tone;
+    color *= livingNeedle(leaf, 0.0).tone;
     let crusted = 0.5 + 0.5 * gradientNoise3(in.world * ${f(LEAF_SNOW.clumpsPerMetre)}, 43u);
     let snow = smoothstep(${f(LEAF_SNOW.bareBelow)}, ${f(LEAF_SNOW.whiteAbove)}, dot(n, up) + ${f(LEAF_SNOW.raggedness)} * (crusted - 0.5));
     color = mix(color, in.otherPaint, snow);

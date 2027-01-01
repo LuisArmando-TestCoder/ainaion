@@ -18,6 +18,6 @@ export const giantBarkWgsl = ({ wood, moss, size }: GiantWood): string => `
 @diagnostic(off, derivative_uniformity)
 fn giantBark(world: vec3f, grown: vec3f, n: vec3f, over: f32) -> LivingWood {
   let colours = WoodPaint(${[wood.deep, wood.lit, wood.grey, moss.paint].map(vec3).join(', ')}, ${f(moss.everywhere)});
-  return livingWood(limbSpot(grown, ${f(size)}), colours, Stance(n, dpdxFine(world), dpdyFine(world), n.y, over * ${f(moss.stretches)}, ${f(size)}));
+  return livingWood(limbSpot(grown, ${f(size)}), colours, Stance(n, dpdxFine(world), dpdyFine(world), n.y, over * ${f(moss.stretches)}, ${f(size)}, 0.2, 0.4, 1.0));
 }
 `;

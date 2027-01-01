@@ -1,6 +1,9 @@
 /** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
+import { landPlaceWgsl } from '../../world/land-place.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
+import { SKY_FRAME } from '../../world/sky.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
@@ -46,7 +49,10 @@ export const FOREST_LOOK = {
   glow: { leaf: 1.15, moss: 0.5, strand: 0.75, frond: 0.8, bloom: 0.6 },
   wraps: 0.38,
   barkGreys: [1.02, 1, 0.93],
-  mossRound: 0.1,
+  moss: { dims: 0.5, keeps: 0.18 },
+  driesLeaves: 0.5,
+  eatenDark: 0.25,
+  ages: [0.03, 0.28],
   veinDark: 0.2,
   leafShadeWide: 0.3,
   sunBounce: 0.16,
@@ -60,7 +66,7 @@ const listed = <T>(type: string, items: readonly T[], write: (item: T) => string
 const FIRST_SECONDS = 2 * Math.PI;
 
 export const INSTANCE_FLOATS = 12;
-export const STATE_FLOATS = 8;
+export const STATE_FLOATS = 12;
 export const STATE_GROUP = 64;
 
 export const TREE_PLACEMENT_WGSL = `
@@ -119,6 +125,7 @@ const STATE_WGSL = `
 struct TreeState {
   wind: vec4f,
   light: vec4f,
+  place: vec4f,
 }
 `;
 
@@ -127,6 +134,9 @@ export function forestStateWgsl(plan: PlanetPlan): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
+${landPlaceWgsl(plan, { alone: true })}
 ${STANDING_SHADOW_WGSL}
 ${WIND_WGSL}
 ${TREE_PLACEMENT_WGSL}
@@ -148,7 +158,8 @@ fn stateOfTrees(@builtin(global_invocation_id) id: vec3u) {
   let top = TALL[u32(tree.look.z)] * tree.foot.w;
   let low = groundVisibility(tree.foot.xyz + up * 1.0, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(tree.foot.xyz + up * top, frame.sun.xyz, SHADOW_STEPS_FAR);
-  states[id.x] = TreeState(vec4f(blown.toward, blown.bend), vec4f(low, high, 1.0 / top, 0.0));
+  let land = landPlaceAt(up);
+  states[id.x] = TreeState(vec4f(blown.toward, blown.bend), vec4f(low, high, 1.0 / top, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
 }
 `;
 }
@@ -189,6 +200,7 @@ struct TreeOut {
   @location(5) traits: vec4f,
   @location(6) @interpolate(flat) kinds: vec2u,
   @location(7) aside: f32,
+  @location(8) @interpolate(flat) land: vec3f,
 }
 
 fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState) -> vec3f {
@@ -249,6 +261,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   out.local = in.root + in.offset.xyz * OFFSET_SPAN + vec3f(tree.ahead.w * 60.0);
   out.traits = vec4f(vec3f(in.traits.yzw) / 255.0, own);
   out.aside = in.normal.w;
+  out.land = state.place.xyz;
   out.kinds = vec2u(matter, u32(tree.look.z));
   let open = mix(state.light.x, state.light.y, clamp(in.root.y * tree.foot.w * state.light.z, 0.0, 1.0));
   let leafLit = select(treeShadeWithin(rest + frame.sun.xyz * 0.35, ${f(FOREST_LOOK.leafShadeWide)}), 1.0, matter == WOOD);
@@ -264,19 +277,20 @@ fn barkOf(in: TreeOut, up: vec3f) -> LivingWood {
   let n = normalize(in.normal);
   let spot = limbSpot(in.paint.xyz + in.traits.w * 90.0, 1.0);
   let grey = vec3f(dot(BARK_LIT[kind], vec3f(0.3, 0.6, 0.1))) * ${rgb(FOREST_LOOK.barkGreys)};
-  return livingWood(spot, WoodPaint(BARK_DEEP[kind], BARK_LIT[kind], grey, MOSS_PAINT[kind], in.traits.z + ${f(FOREST_LOOK.mossRound)}), Stance(n, dpdxFine(in.world), dpdyFine(in.world), dot(n, up), in.paint.w, 1.0));
+  return livingWood(spot, WoodPaint(BARK_DEEP[kind], BARK_LIT[kind], grey, MOSS_PAINT[kind] * ${f(FOREST_LOOK.moss.dims)}, in.traits.z * ${f(FOREST_LOOK.moss.keeps)}), Stance(n, dpdxFine(in.world), dpdyFine(in.world), dot(n, up), in.paint.w, 1.0, in.land.x, shadedSide(n, up, ${rgb(SKY_FRAME.axis)}, in.land.y), smoothstep(${FOREST_LOOK.ages.map(f).join(', ')}, length(in.paint.xy))));
 }
 
 @diagnostic(off, derivative_uniformity)
 fn leafWorn(in: TreeOut) -> LivingLeaf {
+  let age = leafAge(in.traits.w, 0.2 + 0.4 * in.land.z + ${f(FOREST_LOOK.driesLeaves)} * max(-in.land.x, 0.0));
   let place = leafPlaceOf(vec2f(in.aside, in.traits.y), in.world, normalize(in.normal), in.traits.w);
   if (in.kinds.x == BLOOM) {
-    return livingPetal(place);
+    return livingPetal(place, 0.5 * age);
   }
   if (in.kinds.x == LEAF) {
-    return livingLeaf(place);
+    return livingLeaf(place, age);
   }
-  return livingNeedle(place);
+  return livingNeedle(place, 0.6 * age);
 }
 
 fn litTree(in: TreeOut) -> vec4f {
@@ -297,7 +311,7 @@ fn litTree(in: TreeOut) -> vec4f {
   let n = worn.normal;
   let wrap = clamp((dot(n, sun) + ${f(FOREST_LOOK.wraps)}) / ${f(1 + FOREST_LOOK.wraps)}, 0.0, 1.0);
   let through = shinesThrough(dot(-view, sun), 4.0) * GLOW[in.kinds.x];
-  let color = in.paint.rgb * worn.tone * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
+  let color = wornPaint(worn, in.paint.rgb) * select(1.0, ${f(FOREST_LOOK.eatenDark)}, worn.aged.isEaten) * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
   let glowing = color * vec3f(1.12, 1.08, 0.6);
   return vec4f(color * (in.sunLight * wrap + ambient * (0.75 + 0.35 * dot(n, up)) + bounced) + glowing * in.sunLight * through, 1.0);
 }

@@ -101,7 +101,7 @@ fn treeFragment(in: TreeOut) -> @location(0) vec4f {
   let shade = in.paint.y;
   let along = in.paint.z;
   if (in.matter == ${leaf}u) {
-    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, along), in.world, n, shade));
+    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, along), in.world, n, shade), 0.0);
     return vec4f(leafShine(in.local, shade, along, dot(worn.normal, vec3f(0.6, 0.35, 0.72))) * worn.tone, 1.0);
   }
   if (in.matter == ${bark}u) {
@@ -112,7 +112,7 @@ fn treeFragment(in: TreeOut) -> @location(0) vec4f {
   n = select(n, -n, dot(n, view) < 0.0);
   let speckle = grainAt(in.local * 0.8) * 0.5 + grainAt(in.local.zxy * 2.9) * 0.5;
   if (in.matter == ${petal}u) {
-    let worn = livingPetal(leafPlaceOf(vec2f(in.aside, along), in.world, n, shade));
+    let worn = livingPetal(leafPlaceOf(vec2f(in.aside, along), in.world, n, shade), 0.0);
     let own = grainAt(floor(in.local * 0.45) * 0.137 + 0.21);
     let hue = select(select(${vec3([...L.petal.hues[0]])}, ${vec3([...L.petal.hues[1]])}, own > 0.5), ${vec3([...L.petal.hues[2]])}, own > 0.62);
     return vec4f(hue * worn.tone * (0.1 * shoneOn(in.local, worn.normal, shade) + (0.12 + glow) * (0.4 + 0.6 * along) * ${f(L.petal.gain)}), 1.0);

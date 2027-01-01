@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, layeredWgsl, LIVING_WOOD, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -73,4 +73,17 @@ test('a layer of earth is cut where the layers above have lifted it, and a worn 
   assert.ok(places.slice(0, -1).every((place, index) => place > (places[index - 1] ?? 0)));
   assert.equal(places.at(-1), -1);
   assert.ok(meanOver(0, 0.6) > meanOver(0) && meanOver(0) > meanOver(0, 1.5));
+});
+
+test('a leaf grows old by its chance, and most leaves of a healthy plant are young', () => {
+  const ages = Array.from({ length: 1000 }, (_, index) => (index / 1000) ** LEAF_AGE.mostlyYoung);
+  assert.ok(ages.filter((age) => age < LEAF_AGE.starts).length > 600);
+  assert.match(LEAF_AGE_WGSL, /fn agedLeaf\(sheet: Sheet, age: f32\)/);
+});
+
+test('moss comes by damp and by shade, and never takes the lit dry side of a plain tree', () => {
+  const { byMossy, byDamp, byShade, lacks, comes } = LIVING_WOOD.moss;
+  const held = (mossy: number, damp: number, shaded: number): number => mossy * byMossy + damp * byDamp + shaded * byShade - lacks;
+  assert.ok(held(0.14, 1, 1) > comes[1] - 0.05);
+  assert.ok(held(0.14, -0.5, 0) < comes[0] - LIVING_WOOD.clumps.sway * 0.5);
 });

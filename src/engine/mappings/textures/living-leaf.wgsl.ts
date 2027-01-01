@@ -1,5 +1,6 @@
-/** @central The skin of every leaf of every tree, laid from the tissue of materials/. Whoever draws a leaf says only where a spot lies on it as shares, aside from the midrib (-1 to 1) and along from its foot (0 to 1), and how those shares and the world move over one pixel. How long and how wide the leaf is follows from that, so no mesh has to store it; the size is rounded to steps, or the cells, which belong to the metre, would swim. A leaf of a few pixels costs one comparison. */
+/** @central The skin of every leaf of every tree, laid from the tissue of materials/. Whoever draws a leaf says only where a spot lies on it as shares, aside from the midrib (-1 to 1) and along from its foot (0 to 1), and how those shares and the world move over one pixel. How long and how wide the leaf is follows from that, so no mesh has to store it; the size is rounded to steps, or the cells, which belong to the metre, would swim. Each is called with the age of the leaf (leaf-age.wgsl.ts), 0 for one that never grows old, and `wornPaint` lays its tissue and its age over its colour. A leaf of a few pixels costs one comparison. */
 import { f } from '../../math/wgsl-values.ts';
+import { LEAF_AGE_WGSL } from './leaf-age.wgsl.ts';
 import { LEAF_TISSUE } from './materials/leaf.ts';
 import { NEEDLE_TISSUE } from './materials/needle.ts';
 import { PETAL_TISSUE } from './materials/petal.ts';
@@ -23,6 +24,11 @@ struct LeafPlace {
 struct LivingLeaf {
   tone: vec3f,
   normal: vec3f,
+  aged: AgedLeaf,
+}
+
+fn wornPaint(leaf: LivingLeaf, paint: vec3f) -> vec3f {
+  return witheredPaint(paint * leaf.tone, leaf.aged);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -50,13 +56,15 @@ fn isBareLeaf(place: LeafPlace) -> bool {
 
 const wornWgsl = (name: string, tissue: Tissue): string => `
 ${tissueWgsl(`${name}Tissue`, tissue)}
-fn ${name}(place: LeafPlace) -> LivingLeaf {
+fn ${name}(place: LeafPlace, age: f32) -> LivingLeaf {
   if (isBareLeaf(place)) {
-    return LivingLeaf(vec3f(1.0), place.n);
+    return LivingLeaf(vec3f(1.0), place.n, agedAfar(age));
   }
-  let grown = ${name}Tissue(leafSheet(place));
-  return LivingLeaf(grown.tone, tippedBy(grown.climbs, place.n, place.across, place.down));
+  let sheet = leafSheet(place);
+  let aged = agedLeaf(sheet, age);
+  let grown = ${name}Tissue(sheet);
+  return LivingLeaf(grown.tone, tippedBy(grown.climbs, place.n, place.across, place.down), aged);
 }
 `;
 
-export const LIVING_LEAF_WGSL = `${TISSUE_SHAPES_WGSL}${LEAF_WGSL}${wornWgsl('livingLeaf', LEAF_TISSUE)}${wornWgsl('livingNeedle', NEEDLE_TISSUE)}${wornWgsl('livingPetal', PETAL_TISSUE)}`;
+export const LIVING_LEAF_WGSL = `${TISSUE_SHAPES_WGSL}${LEAF_AGE_WGSL}${LEAF_WGSL}${wornWgsl('livingLeaf', LEAF_TISSUE)}${wornWgsl('livingNeedle', NEEDLE_TISSUE)}${wornWgsl('livingPetal', PETAL_TISSUE)}`;

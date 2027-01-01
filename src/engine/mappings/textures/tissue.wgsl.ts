@@ -54,7 +54,7 @@ export type TissueBand = Rib | Branches | Fan | Cells | Florets | Mottles;
 export type Tissue = readonly TissueBand[];
 
 export const TISSUE_MEANS = { rib: 0, net: 0.285, domes: 0.626, florets: 0.46, mottles: 0.5 } as const;
-export const TISSUE = { wall: 0.28, domeWide: 0.72, ribNarrows: 0.8, wavers: 0.05, floretWide: 1.05 } as const;
+export const TISSUE = { wall: 0.28, domeWide: 0.72, ribNarrows: 0.8, wavers: 0.05, floretWide: 1.05, strays: [0.34, 0.2], strayEvery: [1.13, 2.71], fades: 0.8 } as const;
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const M = TISSUE_MEANS;
@@ -128,8 +128,14 @@ fn branched(sheet: Sheet, metres: f32, crisp: f32, mean: f32, leans: f32, curls:
   let side = select(-1.0, 1.0, sheet.at.x >= 0.0);
   let out = abs(sheet.at.x);
   let bent = curls / sheet.wide;
-  let phase = (sheet.at.y - out * (leans + bent * out)) / metres + side * 0.2 + sheet.chance;
-  return veined(sheet, phase, vec2f(-side * (leans + 2.0 * bent * out), 1.0) / metres, crisp, mean);
+  let even = (sheet.at.y - out * (leans + bent * out)) / metres + side * 0.2 + sheet.chance;
+  let strays = vec2f(${TISSUE.strays.map(f).join(', ')});
+  let often = vec2f(${TISSUE.strayEvery.map(f).join(', ')});
+  let turns = even * often + side * sheet.chance * vec2f(31.0, 57.0);
+  let phase = even + dot(strays, sin(turns));
+  let hastens = 1.0 + dot(strays * often, cos(turns));
+  let rimward = clamp(2.0 * out / sheet.wide, 0.0, 1.0);
+  return veined(sheet, phase, vec2f(-side * (leans + 2.0 * bent * out), 1.0) * hastens / metres, crisp, mean) * (1.0 - ${f(TISSUE.fades)} * rimward * rimward);
 }
 
 fn fanned(sheet: Sheet, many: f32, crisp: f32, mean: f32, foot: f32) -> vec3f {

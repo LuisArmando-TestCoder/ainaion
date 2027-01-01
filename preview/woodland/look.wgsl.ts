@@ -258,7 +258,7 @@ ${livingTreeWgsl()}
   var hollow = 1.0;
   var rimmed = vec3f(0.0);
   if (in.matter == 0u) {
-    let skin = livingWood(limbSpot(in.grown, 1.0), WoodPaint(paint * ${vec3(WOOD_PAINT.bark.deep)}, paint * ${vec3(WOOD_PAINT.bark.lit)}, paint * ${vec3(WOOD_PAINT.bark.grey)}, ${vec3(WOOD_PAINT.bark.moss)}, ${f(WOOD_PAINT.mossy.bark)}), Stance(n, dpdx(in.world), dpdy(in.world), n.y, in.world.y, 1.0));
+    let skin = livingWood(limbSpot(in.grown, 1.0), WoodPaint(paint * ${vec3(WOOD_PAINT.bark.deep)}, paint * ${vec3(WOOD_PAINT.bark.lit)}, paint * ${vec3(WOOD_PAINT.bark.grey)}, ${vec3(WOOD_PAINT.bark.moss)}, ${f(WOOD_PAINT.mossy.bark)}), Stance(n, dpdx(in.world), dpdy(in.world), n.y, in.world.y, 1.0, 0.0, 0.5, 1.0));
     hollow = skin.open;
     paint = skin.paint;
     n = skin.normal;

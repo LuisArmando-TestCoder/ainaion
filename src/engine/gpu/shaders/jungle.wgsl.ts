@@ -103,15 +103,19 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
     paint = ${vec3([...JUNGLE_WOOD.moss.paint])} * mix(vec3f(0.35, 0.42, 0.35), vec3f(1.1, 1.05, 0.7), in.paint.z) * (0.7 + 0.6 * speckle);
     gloss = 0.0;
   } else if (${isMatter('leaf')}) {
-    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y));
+    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y), leafAge(in.own.y, 0.15));
+    if (worn.aged.isEaten) {
+      discard;
+      return vec4f(0.0);
+    }
     lies = worn.normal;
     let tipped = mix(${f(leaf.tipShare[0])}, ${f(leaf.tipShare[1])}, in.own.y * 0.6 + in.paint.y * 0.4);
-    paint = mix(greens.deep, sunny, tipped) * (0.8 + 0.4 * speckle) * worn.tone;
+    paint = wornPaint(worn, mix(greens.deep, sunny, tipped) * (0.8 + 0.4 * speckle));
   } else if (${isMatter('fern')}) {
     let rib = 1.0 - smoothstep(0.0, 0.5, in.paint.z);
     paint = mix(greens.deep, greens.lit, ${f(JUNGLE_LOOK.fern.tipShare)} * (0.5 + in.paint.y)) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
   } else if (${isMatter('petal')}) {
-    let worn = livingPetal(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y));
+    let worn = livingPetal(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y), 0.0);
     lies = worn.normal;
     paint = mix(${vec3([...petal[0]])}, ${vec3([...petal[1]])}, step(0.5, in.own.z)) * worn.tone * (0.65 + 0.55 * in.paint.z);
   } else {
