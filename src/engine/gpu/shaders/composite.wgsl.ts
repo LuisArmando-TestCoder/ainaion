@@ -1,4 +1,4 @@
-import { SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+import { STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
@@ -171,17 +171,30 @@ const REFLECTION_REFINEMENTS = 4;
 const REFLECTION_FIRST_STEP = 0.25;
 const REFLECTION_GROWTH = 1.5;
 const FOAM_DEPTH = 0.45;
+const NET_ON_BED = vec3f(0.7, 0.45, 5.0);
+const WHITECAPS = vec4f(0.62, 0.82, 0.85, 1.5);
+const CREST_GLOW = 0.55;
 const BEACH_SLOPE = ${f(SURF.slope)};
 const SWASH_REACH = 3.0;
 
 ${surfWgsl((at) => `(gradientNoise3(${at}, 87u) * 0.5 + 0.5)`)}
-${SEA_WAVES_WGSL}
-fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
-  let basis = tangentsOf(up);
-  let x = dot(p, basis.east);
-  let y = dot(p, basis.north);
-  let weave = sin(x * 5.1 + seconds * 0.9) + sin((x * 0.5 + y * 0.87) * 6.3 - seconds * 1.2) + sin((x * -0.5 + y * 0.87) * 4.3 + seconds * 0.7);
-  return pow(max(1.0 - abs(weave) * 0.55, 0.0), 5.0);
+${THROUGH_LIGHT_WGSL}
+${wornWaterWgsl('sea', { lies: 'ball', focuses: { Bed: 0.15, Shaft: 1 } })}
+fn seaStir() -> Stir {
+  return Stir(windShare(frame.windCentre.w), 0.0);
+}
+
+fn sunEntersOver(p: vec3f, up: vec3f, deep: f32, sun: vec3f) -> vec3f {
+  let bent = -refract(-sun, up, 1.0 / WATER_TO_AIR);
+  return p + bent * deep / max(dot(bent, up), 0.2);
+}
+
+fn netOnBed(p: vec3f, up: vec3f, deep: f32, metresPerPixel: f32, sun: vec3f) -> f32 {
+  let shines = smoothstep(0.0, 0.25, dot(up, sun)) * smoothstep(0.02, 0.25, deep) * exp(-deep * NET_ON_BED.y) * NET_ON_BED.x;
+  if (shines < 0.01 || deep > NET_ON_BED.z) {
+    return 1.0;
+  }
+  return mix(1.0, seaSkinBedFocusOnBall(frame.camera.xyz, sunEntersOver(p, up, deep, sun) - frame.camera.xyz, up, deep, metresPerPixel, seaStir(), frame.camera.w), shines);
 }
 
 struct ScreenPoint {
@@ -298,14 +311,18 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let origin = frame.camera.xyz;
   let up = normalize(p);
   let downward = max(abs(dot(direction, up)), 0.05);
-  let footprint = surface * 2.0 / (frame.screen.y * downward);
+  let metresPerPixel = surface * 2.0 / frame.screen.y;
+  let foot = footOn(direction, up, metresPerPixel);
+  let stir = seaStir();
+  let skin = seaSkinOnBall(origin, direction * surface, up, foot, stir, frame.camera.w);
   let rings = rippleWave(p, up, vec3f(0.0));
-  let slope = waveSlope(p, up, frame.camera.w, footprint) + rings.slope;
-  let n = normalize(up - slope);
+  let slope = skin.slope + rings.slope;
+  let n = turnedToEye(normalize(up - slope), -direction);
   let depthHere = (limit - surface) * downward;
   let shore = wetShare(SEA_WATER, depthHere);
 
-  let bend = vec2f(dot(slope, tangentsOf(up).east), dot(slope, tangentsOf(up).north)) * REFRACTION_PIXELS * min(depthHere * 2.0, 1.0) * frame.screen.y / (720.0 * max(surface * 0.25, 1.0));
+  let east = eastOf(up);
+  let bend = vec2f(dot(slope, east), dot(slope, cross(up, east))) * REFRACTION_PIXELS * min(depthHere * 2.0, 1.0) * frame.screen.y / (720.0 * max(surface * 0.25, 1.0));
   let bentPixel = clamp(pixel + vec2i(bend), vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
   let bentDepth = textureLoad(sceneDepth, bentPixel, 0);
   let bentNdc = vec2f((f32(bentPixel.x) + 0.5) / frame.screen.x * 2.0 - 1.0, 1.0 - (f32(bentPixel.y) + 0.5) / frame.screen.y * 2.0);
@@ -318,26 +335,29 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let daylight = sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun);
   let depth = column * downward;
-  let ripples = caustics(floorPoint, up, frame.camera.w) * exp(-depth * 0.9) * smoothstep(0.02, 0.25, depth);
   let focus = max(1.0 + clamp(rings.crest, -1.0, 1.5) * CREST_FOCUS, 0.0);
-  let body = throughWater(SEA_WATER, seabed * (1.0 + ripples * 0.7) * focus, column, depth, daylight * focus);
+  let crestGlow = SEA_WATER.shallow * sunLight * shinesThrough(dot(direction, sun), 3.0) * smoothstep(0.0, 0.08, skin.high) * smoothstep(0.1, 0.6, depth) * CREST_GLOW;
+  let body = throughWater(SEA_WATER, seabed * netOnBed(floorPoint, up, depth, metresPerPixel, sun) * focus, column, depth, daylight * focus) + crestGlow;
 
-  let fresnel = mirrorShare(SEA_WATER, depth, max(dot(-direction, n), 0.0));
+  let fresnel = mirrorShare(SEA_WATER, depth, max(dot(-direction, n), 0.0), skin.rough);
   let mirrored = reflect(direction, n);
-  let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
-  let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0 * sunPastClouds(p);
+  let lifted = normalize(mirrored + up * (max(0.02 - dot(mirrored, up), 0.0) + 0.5 * sqrt(skin.rough)));
+  let glint = sunOnWater(n, -direction, sun, skin.rough) * sunLight * sunPastClouds(p);
   let reflection = reflectedScene(p, lifted, sun) + glint + mirroredGlow(p, lifted);
 
-  var water = mix(body, reflection, fresnel);
+  var foams = smoothstep(WHITECAPS.x, WHITECAPS.y, skin.froth) * smoothstep(WHITECAPS.z, WHITECAPS.w, stir.wind) * smoothstep(0.3, 1.2, depth);
   if (rings.crest > 0.0) {
     let breakup = gradientNoise3(p * 0.9 + vec3f(frame.camera.w * 0.2), 91u) * 0.5 + 0.5;
-    water = mix(water, daylight * 0.85, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);
+    foams = max(foams, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);
   }
   if (depthHere < FOAM_DEPTH) {
     let surf = swashOver(depthHere / BEACH_SLOPE - SWASH_REACH, dot(p, vec3f(0.577)), BEACH_SLOPE, frame.camera.w);
     let foam = surf.foam * surf.covers * smoothstep(FOAM_DEPTH, FOAM_DEPTH * 0.6, depthHere) * bedFlatness(pixel, up);
-    water = mix(water, daylight * 0.85, foam * 0.85);
+    foams = max(foams, foam * 0.85);
   }
+  let froth = frothOnBall(origin, direction * surface, up, foams, foot, frame.camera.w);
+  let domed = clamp(1.0 + 0.6 * (dot(normalize(up - froth.slope), sun) - dot(up, sun)), 0.5, 1.5);
+  let water = mix(mix(body, reflection, fresnel), daylight * 0.85 * froth.tone * domed, froth.covers);
   return mix(straight, water, shore);
 }
 

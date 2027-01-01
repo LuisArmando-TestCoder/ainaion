@@ -1,10 +1,31 @@
-/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, clear as glass where it bends over the edge and white once the air has torn it, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1, and the light through thin things. */
+/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, clear as glass where it bends over the edge and white once the air has torn it, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. Close by the strands come apart into threads and the threads into drops, each fed by the one above. That needs `boiled` of the water skin and stands by itself in FALL_BEADS_WGSL, since mist has no threads. The caller brings `gradientNoise3`, and the light through thin things. */
 import { FALLING } from '../world/woodland/waterfall.ts';
+import { WATER_WRAPS } from '../mappings/textures/index.ts';
 import { f } from '../math/wgsl-values.ts';
 
-export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.1, backlight: 1.5, tongues: { ages: [0.1, 7], reach: [0.05, 0.4], long: 0.9, short: 2.7, most: 0.45 }, dissolves: { from: 18, to: 80, frays: 0.9, covers: 0.62, puffs: { wide: 0.7, tall: 0.2, sinks: 11, from: 0.22, to: 0.62 } }, whiteLit: { evenly: 0.24, facing: 0.42, through: 0.75, sky: 1.7 } } as const;
+export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.1, backlight: 1.5, tongues: { ages: [0.1, 7], reach: [0.05, 0.4], long: 0.9, short: 2.7, most: 0.45 }, dissolves: { from: 18, to: 80, frays: 0.9, covers: 0.62, puffs: { wide: 0.7, tall: 0.2, sinks: 11, from: 0.22, to: 0.62 } }, beads: { wide: 0.045, tall: 0.5, runs: 3.4, tears: 2.6, whitens: 0.5, leans: 0.35, repeats: 512 }, whiteLit: { evenly: 0.24, facing: 0.42, through: 0.75, sky: 1.7 } } as const;
 
 const L = WATERFALL_LOOK;
+
+export const WATER_NOISE_WGSL = `
+fn noise(p: vec3f) -> f32 {
+  return clamp(0.5 + 0.72 * gradientNoise3(p, 470u), 0.0, 1.0);
+}
+`;
+
+export const FALL_BEADS_WGSL = `
+struct Beads { leans: f32, whitens: f32 }
+
+fn fallBeads(across: f32, fallen: f32, seconds: f32, sheet: f32, body: f32, metresPerPixel: f32) -> Beads {
+  let run = (sqrt(2.0 * max(fallen, 0.0) / ${f(FALLING.gravity)}) - seconds % ${f(L.beads.repeats)}) * ${f(L.beads.runs)};
+  let foot = LevelFoot(vec2f(metresPerPixel, 0.0), vec2f(0.0, metresPerPixel));
+  let thread = boiled(vec2f(across + 0.3 * body + sheet * 3.1, run), vec2f(${f(WATER_WRAPS / L.beads.wide)}, ${f(WATER_WRAPS / L.beads.tall)}), 0.0, 811u, foot);
+  let drop = boiled(vec2f(across + sheet * 5.3, run) + thread.slope * ${f(L.beads.wide / 4)}, vec2f(${f(WATER_WRAPS / L.beads.wide * L.beads.tears)}, ${f(WATER_WRAPS / L.beads.tall * L.beads.tears * 3)}), 0.0, 823u, foot);
+  let torn = smoothstep(0.2, 3.0, fallen);
+  let grown = thread.high * (0.6 + 0.8 * body) + drop.high * max(1.0 + thread.high, 0.0) * torn * 0.7;
+  return Beads((thread.slope.x + drop.slope.x * torn) * ${f(L.beads.leans)}, max(1.0 + grown * ${f(L.beads.whitens)}, 0.2));
+}
+`;
 
 export const WATERFALL_WGSL = `
 struct Falling { white: f32, covers: f32, body: f32 }

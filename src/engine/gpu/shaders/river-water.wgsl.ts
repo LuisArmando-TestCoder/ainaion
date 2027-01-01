@@ -1,4 +1,5 @@
 /** @central What all running water of the worlds has in common, under the sky and under the stone: how a sheet folds and tears as it falls, how rapids go white, how the rings of whatever breaks the water lie on it, how the shore melts into the bank without a hard line, how much of the bed a slanting look still finds, how spray that has lost its sheet is a round column that faces whoever looks, and how the water thins out where it runs into another. The files that draw it add only the light of where they are. The caller brings `noise`, `gradientNoise3`, the falling and running water of the techniques and the rings of the sea. */
+import { FALL_BEADS_WGSL } from '../../techniques/index.ts';
 import { FALLING } from '../../world/woodland/waterfall.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -29,6 +30,7 @@ export interface RiverManners {
 const W = RIVER_WATER;
 
 export const riverWaterWgsl = ({ sheet, foam, probe, melts }: RiverManners): string => `
+${FALL_BEADS_WGSL}
 @group(2) @binding(0) var groundDepth: texture_depth_2d;
 
 fn groundBehind(clip: vec4f) -> f32 {
@@ -55,13 +57,14 @@ fn againstGround(ground: f32, away: f32) -> f32 {
 
 struct FallingSheet { flow: Falling, normal: vec3f, paint: vec3f }
 
-fn fallingSheet(place: f32, half: f32, fallen: f32, speed: f32, layer: f32, ahead: vec3f, up: vec3f, aside: vec3f) -> FallingSheet {
+fn fallingSheet(place: f32, half: f32, fallen: f32, speed: f32, layer: f32, metresPerPixel: f32, ahead: vec3f, up: vec3f, aside: vec3f) -> FallingSheet {
   let flow = fallFlow(place, half, fallen, frame.camera.w, layer);
+  let bead = fallBeads(place, fallen, frame.camera.w, layer, flow.body, metresPerPixel);
   let ridge = fallFlow(place + ${f(probe)}, half, fallen, frame.camera.w, layer).body - flow.body;
   let drops = sqrt(${f(2 * FALLING.gravity)} * fallen);
   let runs = max(speed - drops, 0.5);
-  let normal = normalize(ahead * drops + up * (runs + ${f(W.folds.lifts)} * drops) + drops * aside * (place / half * ${f(W.folds.bends)} - clamp(ridge * ${f(W.folds.steep)}, ${f(-W.folds.most)}, ${f(W.folds.most)})));
-  let paint = mix(${vec3([...sheet])}, ${vec3([...foam])}, flow.white) * mix(${f(W.hollows.least)}, 1.0, smoothstep(${f(W.hollows.from)}, ${f(W.hollows.to)}, flow.body));
+  let normal = normalize(ahead * drops + up * (runs + ${f(W.folds.lifts)} * drops) + drops * aside * (place / half * ${f(W.folds.bends)} - clamp(ridge * ${f(W.folds.steep)}, ${f(-W.folds.most)}, ${f(W.folds.most)}) - bead.leans));
+  let paint = mix(${vec3([...sheet])}, ${vec3([...foam])}, flow.white) * mix(${f(W.hollows.least)}, 1.0, smoothstep(${f(W.hollows.from)}, ${f(W.hollows.to)}, flow.body)) * bead.whitens;
   return FallingSheet(flow, normal, paint);
 }
 
@@ -72,6 +75,11 @@ fn driftOf(place: vec2f, water: vec4f, layer: f32) -> Drift {
     return Drift(vec2f(water.y, place.y), 0.0);
   }
   return Drift(place, water.y);
+}
+
+fn frothLit(froth: Froth, aside: vec3f, ahead: vec3f, up: vec3f, sun: vec3f) -> f32 {
+  let domed = normalize(up - aside * froth.slope.x - ahead * froth.slope.y);
+  return froth.tone * clamp(1.0 + 0.6 * (dot(domed, sun) - dot(up, sun)), 0.5, 1.5);
 }
 
 fn rapidFoam(white: f32, froth: f32) -> f32 {

@@ -1,5 +1,5 @@
 /** @central The water of every river, fall and lake under the plateau. Its ripples are those of every running water, it falls like every waterfall, whatever breaks it throws rings that the current carries off, the walls stand in it as in the salt lake and the rivers, and where nothing is mirrored it takes the light of the mist. It is dark and clear like water under trees: the bed shows by the shore and is lost in the deep. The shore is a soft line that follows how far the bank is, never the edge of a triangle. */
-import { MATERIALS_WGSL, RUNNING_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL } from '../../techniques/index.ts';
+import { MATERIALS_WGSL, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { RIVER_MESH } from '../../mesh/river-mesh.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -14,8 +14,7 @@ export const RIFT_STREAM = {
   deep: [0.012, 0.036, 0.034],
   foam: [0.7, 0.76, 0.76],
   hidesBedOver: 0.42,
-  lively: [0.28, 0.9],
-  calmsBy: [18, 70],
+  fastest: 1.4,
   mirrors: { least: 0.1, most: 0.82, shows: 0.2, calmer: 0.55 },
   froth: [0.74, 0.95],
   frothShines: 0.22,
@@ -41,7 +40,8 @@ ${MATERIALS_WGSL}
 ${mirroredRayWgsl('frame.mirror.y')}
 
 ${WATER_NOISE_WGSL}
-${RUNNING_WATER_WGSL}
+${wornWaterWgsl('brook', { lies: 'carried' })}
+${STILL_WATER_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 ${ringsWgsl()}
@@ -82,7 +82,7 @@ fn threadCovers(place: f32, half: f32, fallen: f32) -> f32 {
 
 fn fallingStream(in: StreamOut) -> vec4f {
   let up = vec3f(0.0, 1.0, 0.0);
-  let sheet = fallingSheet(in.place.x, in.water.w, -in.water.z, in.water.x, in.ends.y, in.along, up, cross(in.along, up));
+  let sheet = fallingSheet(in.place.x, in.water.w, -in.water.z, in.water.x, in.ends.y, distance(frame.camera.xyz, in.world) * 2.0 / frame.screen.y, in.along, up, cross(in.along, up));
   let n = sheet.normal;
   let deep = deepShare(in.local);
   let sun = roots.sunlight.rgb * sunAt(in.local);
@@ -126,16 +126,16 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let away = distance(frame.camera.xyz, in.world);
   let up = vec3f(0.0, 1.0, 0.0);
   let aside = cross(in.along, up);
-  let current = currentAt(drift.place, speed, frame.camera.w);
-  let lively = (${f(L.lively[0])} + ${f(L.lively[1])} * min(speed, 1.4)) * mix(1.0, 0.25, smoothstep(${L.calmsBy.map(f).join(', ')}, away));
+  let view = normalize(roots.eye.xyz - in.local);
+  let foot = levelFoot(footOn(-view, up, away * 2.0 / frame.screen.y), aside, in.along);
+  let current = brookSkin(drift.place, foot, Stir(0.0, min(speed, ${f(L.fastest)})), frame.camera.w);
   let rings = rippleWave(in.world, normalize(in.world), rootsTurned(in.along) * speed);
   let ringed = vec3f(dot(rings.slope, roots.across.xyz), 0.0, dot(rings.slope, roots.inward.xyz));
-  let running = current.slope * lively;
-  let n = rippledBy(up, ringed, aside, in.along, running);
+  let running = current.slope;
+  let n = turnedToEye(rippledBy(up, ringed, aside, in.along, running), view);
   let calm = rippledBy(up, ringed, aside, in.along, running * ${f(L.mirrors.calmer)});
-  let view = normalize(roots.eye.xyz - in.local);
   let made = ${L.surface};
-  let glance = clamp(${f(L.mirrors.least)} + ${f(L.mirrors.shows)} * frame.mirror.z + grazingShare(made.headOn, max(dot(calm, view), 0.0)), 0.0, ${f(L.mirrors.most)});
+  let glance = clamp(${f(L.mirrors.least)} + ${f(L.mirrors.shows)} * frame.mirror.z + grazingShare(made.headOn, max(dot(calm, view), 0.0)) / (1.0 + 22.7 * pow(current.rough, 0.75)), 0.0, ${f(L.mirrors.most)});
   let bounced = reflect(-view, calm);
   let deep = deepShare(in.local);
   let sky = mix(mistToward(bounced), deepLit(in.local, bounced, 1.0, UNSHADED) * ${f(L.stoneOver)}, deep);
@@ -148,9 +148,10 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let hides = lostBelow(seenDeep, 1.0, ${f(L.hidesBedOver)});
   let froth = smoothstep(${L.froth.map(f).join(', ')}, current.froth + 0.12 * min(speed, 1.2)) * ${f(L.frothShines)};
   let rapid = rapidFoam(drift.white, frothOn(current.froth, rings.crest));
-  let foam = clamp(max(froth, rapid), 0.0, 1.0);
-  let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides), ${vec3([...L.foam])}, foam) * lit;
-  let shown = mix(body, mirrored, glance * (1.0 - rapid)) * troughShade(rings.crest) + lit * max(rings.crest, 0.0) * ${f(L.rings.light)};
+  let lies = frothCarried(drift.place, clamp(max(froth, rapid), 0.0, 1.0), foot, speed, frame.camera.w);
+  let foam = lies.covers;
+  let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides), ${vec3([...L.foam])} * frothLit(lies, aside, in.along, up, roots.sunWay.xyz), foam) * lit;
+  let shown = mix(body, mirrored, glance * (1.0 - foam)) * troughShade(rings.crest) + lit * max(rings.crest, 0.0) * ${f(L.rings.light)};
   let covers = max(max(0.25 + 0.75 * lostBelow(seenDeep, dot(up, view), ${f(L.hidesBedOver)}), glance), foam) * shore.covers * staysUntil(in.ends.x, share, current.froth);
   return vec4f(shown, covers);
 }

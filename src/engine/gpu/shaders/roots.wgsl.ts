@@ -50,7 +50,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { landGrowthWgsl, MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+import { landGrowthWgsl, MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
@@ -123,7 +123,7 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
+  salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, rings: 2.4 },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
   sun: { wallsGive: 36, castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, goneByTalls: 4.6, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
@@ -692,6 +692,7 @@ const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 const AIR_SHARE = ${f(airShare(ROOT_SPACE.radius + FAR_PLAIN))};
 ${STILL_WATER_WGSL}
 const SALAR_WATER = ${stillWater(STILL_WATERS.salar)};
+${wornWaterWgsl('salar', { lies: 'ball' })}
 ${ringsWgsl()}
 ${mirroredRayWgsl('FILM_RADIUS')}
 const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
@@ -995,12 +996,11 @@ fn overSalt(seen: vec3f, film: Film, local: vec3f, direction: vec3f, metres: f32
   }
   let up = film.up;
   let rings = rippleWave(film.at, up, vec3f(0.0));
-  let onFilm = vec3f(local.x, frame.camera.w * ${f(ROOTS_LOOK.salt.swell.drifts)}, local.z) / ${f(ROOTS_LOOK.salt.swell.metres)};
-  let swell = vec2f(grainAt(onFilm + vec3f(0.31, 0.0, 0.0)) - grainAt(onFilm - vec3f(0.31, 0.0, 0.0)), grainAt(onFilm + vec3f(0.0, 0.0, 0.31)) - grainAt(onFilm - vec3f(0.0, 0.0, 0.31))) * ${f(ROOTS_LOOK.salt.swell.slope)} / (1.0 + metres / ${f(ROOTS_LOOK.salt.swell.calmsBy)});
-  let n = normalize(up - rings.slope * ${f(ROOTS_LOOK.salt.rings)} - roots.across.xyz * swell.x - roots.inward.xyz * swell.y);
+  let skin = salarSkinOnBall(frame.camera.xyz, film.at - frame.camera.xyz, up, footOn(direction, up, distance(film.at, frame.camera.xyz) * 2.0 / frame.screen.y), Stir(windShare(frame.windCentre.w), 0.0), frame.camera.w);
+  let n = normalize(up - rings.slope * ${f(ROOTS_LOOK.salt.rings)} - skin.slope);
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(mirrored, up), 0.0));
-  let share = film.wet * mirrorShare(SALAR_WATER, film.depth, max(-dot(direction, n), 0.0)) * (1.0 - aloftShare());
+  let share = film.wet * mirrorShare(SALAR_WATER, film.depth, max(-dot(direction, n), 0.0), skin.rough) * (1.0 - aloftShare());
   var shown = vec3f(0.0);
   let held = saltMirrored();
   if (held < 1.0) {

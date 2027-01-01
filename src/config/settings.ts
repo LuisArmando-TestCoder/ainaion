@@ -389,6 +389,7 @@ import {
   CREASES,
   DOWN_PELT,
   FEATHER_GRAMMAR,
+  FROTH,
   FURROWS,
   HIDE_GRAMMAR,
   LIVING_LEAF,
@@ -478,8 +479,8 @@ import { TRAIL_LOOPS } from '../engine/world/trails/trail-loops.ts';
 import { WATERFALL_SOUND } from '../app/audio/waterfall-voice.ts';
 import {
   RAINBOW,
-  RUNNING_WATER,
   WATERFALL_LOOK,
+  WATER_SKINS,
 } from '../engine/techniques/index.ts';
 import { WOODLAND_LOOK } from '../engine/gpu/shaders/woodland.wgsl.ts';
 import { FLOATING_SEEN } from '../engine/gpu/floating-drawer.ts';
@@ -825,10 +826,11 @@ import {
   MATERIALS,
   MOSS,
   PLAIN_FILM,
-  SEA_WAVES,
   SPEED_BLUR,
   SPORES,
   STILL_WATERS,
+  SUN_ON_WATER,
+  WATER_SKIN,
   WING_VAPOUR,
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
@@ -1893,10 +1895,10 @@ export const SETTINGS = {
     PLAIN_FILM,
     PLANT_GAITS,
     ROOM_LIGHT,
-    SEA_WAVES,
     SIGN_LOOK,
     SPEED_BLUR,
     STILL_WATERS,
+    SUN_ON_WATER,
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,
@@ -1909,6 +1911,7 @@ export const SETTINGS = {
     TREE_VERTEX_BUFFER,
     VALLEY_MIST,
     VAPOUR_LOOK,
+    WATER_SKIN,
     WING_VAPOUR,
   },
   hyperdrive: {
@@ -2430,7 +2433,6 @@ export const SETTINGS = {
     RIFT_SPRINGS,
     RIFT_STREAM,
     ROOM_BEHIND,
-    RUNNING_WATER,
     SPORES,
     SPRIG,
     STANDING_BODY,
@@ -2453,6 +2455,7 @@ export const SETTINGS = {
     WATERFALL_LOOK,
     WATERFALL_SOUND,
     WATERSIDE,
+    WATER_SKINS,
     WAYSIDE,
     WINDOW_FRAME,
     WINDOW_PART,
@@ -2778,6 +2781,7 @@ export const SETTINGS = {
     FINISH,
     FLARE,
     FOG,
+    FROTH,
     FURROWS,
     GIANT_DOWN,
     GIANT_HORN,

@@ -6,7 +6,7 @@ export const UNDERWATER = {
   dimsPerMetre: 0.16,
   scatters: 0.7,
   brightestSun: 14,
-  waves: 2,
+  waves: 1.3,
   swayPixels: 60,
   shaftSteps: 5,
   shaftReach: 9,
@@ -29,12 +29,12 @@ fn depthAt(p: vec3f) -> f32 {
 fn lightShafts(lens: vec3f, direction: vec3f, path: f32, up: vec3f, sun: vec3f) -> f32 {
   let height = dot(up, sun);
   let reach = min(path, ${f(UNDERWATER.shaftReach)});
-  let bent = -refract(-sun, up, ${f(1 / UNDERWATER.waterToAir)});
   var light = 0.0;
   for (var i = 0; i < ${UNDERWATER.shaftSteps}; i++) {
     let p = lens + direction * reach * (f32(i) + 0.5) / ${UNDERWATER.shaftSteps}.0;
     let below = depthAt(p);
-    light += caustics(p + bent * below / max(dot(bent, up), 0.2), up, frame.camera.w) * exp(-below * 0.35);
+    let over = sunEntersOver(p, up, below, sun) - frame.camera.xyz;
+    light += max(seaSkinShaftFocusOnBall(frame.camera.xyz, over, up, below, 0.0, seaStir(), frame.camera.w) - 1.0, 0.0) * exp(-below * 0.35);
   }
   return light / ${UNDERWATER.shaftSteps}.0 * smoothstep(0.0, 0.3, height);
 }
@@ -49,8 +49,8 @@ fn aboveTheWater(pixel: vec2i, p: vec3f, toward: vec3f, sun: vec3f, sway: vec2f)
 
 fn undersideOfTheSea(pixel: vec2i, p: vec3f, direction: vec3f, metres: f32, deep: vec3f, sun: vec3f) -> vec3f {
   let up = normalize(p);
-  let footprint = metres * 2.0 / (frame.screen.y * max(dot(direction, up), 0.05));
-  let slope = (waveSlope(p, up, frame.camera.w, footprint) + rippleWave(p, up, vec3f(0.0)).slope) * ${f(UNDERWATER.waves)};
+  let skin = seaSkinOnBall(frame.camera.xyz, p - frame.camera.xyz, up, footOn(direction, up, metres * 2.0 / frame.screen.y), seaStir(), frame.camera.w);
+  let slope = (skin.slope + rippleWave(p, up, vec3f(0.0)).slope) * ${f(UNDERWATER.waves)};
   let n = normalize(up - slope);
   let facing = select(-n, n, dot(direction, n) > 0.0);
   let hit = tracedScene(p, reflect(direction, facing));
@@ -65,8 +65,8 @@ fn undersideOfTheSea(pixel: vec2i, p: vec3f, direction: vec3f, metres: f32, deep
   if (dot(calm, calm) < 0.5) {
     return mix(unseenSky(p, normalize(leaving + up * 0.02), sun), mirrored, max(reflectance, 0.5));
   }
-  let basis = tangentsOf(up);
-  let sway = vec2f(dot(slope, basis.east), dot(slope, basis.north)) * ${f(UNDERWATER.swayPixels)} * frame.screen.y / 720.0;
+  let east = eastOf(up);
+  let sway = vec2f(dot(slope, east), dot(slope, cross(up, east))) * ${f(UNDERWATER.swayPixels)} * frame.screen.y / 720.0;
   let outward = normalize(leaving + up * max(0.02 - dot(leaving, up), 0.0));
   return mix(aboveTheWater(pixel, p, outward, sun, sway), mirrored, reflectance);
 }
@@ -80,7 +80,7 @@ fn shadeFromBelow(pixel: vec2i, lens: vec3f, direction: vec3f, seen: vec3f, limi
   let dimmed = daylight * ${f(UNDERWATER.scatters)} * exp(-deepness * ${f(UNDERWATER.dimsPerMetre)});
   let tint = mix(SEA_WATER.shallow, SEA_WATER.deep, smoothstep(0.0, ${f(UNDERWATER.deepBelow)}, deepness)) * dimmed;
   let end = lens + direction * path;
-  var light = seen * (1.0 + caustics(end, up, frame.camera.w) * exp(-depthAt(end) * 0.5) * 0.7) * exp(-depthAt(end) * SEA_WATER.absorbs * 0.6);
+  var light = seen * netOnBed(end, up, depthAt(end), path * 2.0 / frame.screen.y, sun) * exp(-depthAt(end) * SEA_WATER.absorbs * 0.6);
   if (limit > ceiling) {
     light = undersideOfTheSea(pixel, end, direction, path, tint, sun);
   }

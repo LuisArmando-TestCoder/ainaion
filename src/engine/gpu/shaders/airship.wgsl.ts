@@ -1,6 +1,6 @@
 /** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. A bright mist lies in the hull and the gondola: whoever stands in them sees what is far fade into light (`misted`), brightest along the ship, and what it has swallowed is not reckoned at all. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, SEA_WAVES_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { type Airship, AIRSHIP_FINISHES, AIRSHIP_MIST, type AirshipFinish, airshipSpaceWgsl, liftPlan } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
@@ -541,7 +541,7 @@ ${chaletOutdoors(plan).wgsl}
 ${ROCK_PLACEMENT_WGSL}
 ${MATERIALS_WGSL}
 ${LIT_WINDOWS_WGSL}
-${SEA_WAVES_WGSL}
+${wornWaterWgsl('lagoon', { lies: 'level', measures: false, focuses: { Bed: 0.15 } })}
 ${STILL_WATER_WGSL}
 const LAGOON = ${stillWater(STILL_WATERS.lagoon)};
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
@@ -678,22 +678,21 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
 }
 
 fn poolSeen(in: Aboard, foot: f32, view: vec3f, around: Around) -> vec3f {
-  let up = normalize(in.world);
-  let slope = aboardWay(in.local.x, waveSlope(in.world * 1.7, up, secondsNow() * 0.8, foot * 1.7)) * 0.42;
-  let n = normalize(vec3f(-slope.x, 1.0, -slope.z));
+  let level = footOn(-view, vec3f(0.0, 1.0, 0.0), foot * max(view.y, 0.05));
+  let stir = Stir(0.6, 0.0);
+  let skin = lagoonSkin(in.local.xz, LevelFoot(level.ahead.xz, level.aside.xz), stir, secondsNow());
+  let n = turnedToEye(normalize(vec3f(-skin.slope.x, 1.0, -skin.slope.y)), view);
   let sun = aboardWay(in.local.x, around.toSun);
   let deep = 1.7;
   let bed = in.local - view * (deep / max(view.y, 0.25)) * 0.75;
-  let still = secondsNow() * 0.25;
-  let net = abs(gradientNoise3(vec3f(bed.xz * 0.55 + slope.xz * 2.0, still), 971u)) + abs(gradientNoise3(vec3f(bed.zx * 0.8 + 7.0, still * 1.3), 972u));
-  let caustic = pow(max(1.0 - 1.5 * net, 0.0), 5.0) * 2.6;
+  let caustic = lagoonSkinBedFocus(bed.xz, deep, foot, stir, secondsNow()) - 1.0;
   let reaches = sunReaches(in.local + vec3f(0.0, 0.2, 0.0), in.world, sun);
   let light = fillAt(in.local, vec3f(0.0, 1.0, 0.0), around) + lampsOver(in.local, vec3f(0.0, 1.0, 0.0), around.kindled);
-  let shone = light + around.sun * reaches * max(sun.y, 0.0) * (0.45 + caustic) + light * caustic * 0.25;
+  let shone = light + around.sun * reaches * max(sun.y, 0.0) * (0.95 + 0.9 * caustic) + light * max(caustic, 0.0) * 0.25;
   let through = throughWater(LAGOON, ${vec3(P.white)} * shone, deep / max(view.y, 0.25), deep, light);
   let mirrored = hallSeen(in.local, reflect(-view, n), around);
   let gleam = gleamOf(Material(0.07, 0.03), n, view, sun) * around.sun * reaches;
-  return mix(through, mirrored, mirrorShare(LAGOON, deep, max(dot(n, view), 0.0))) + gleam;
+  return mix(through, mirrored, mirrorShare(LAGOON, deep, max(dot(n, view), 0.0), skin.rough)) + gleam;
 }
 
 fn sheerSeen(in: Aboard, made: u32, foot: f32, view: vec3f, around: Around) -> vec4f {

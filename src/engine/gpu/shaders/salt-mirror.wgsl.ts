@@ -1,5 +1,5 @@
-/** @central The film of water on the salt flat, painted. It lies as still as laminar water does: no waves, only the rings of whatever steps in it, and those bend what it mirrors. The whole world above it is drawn once more by an eye under the water (salt-mirror.ts), and each point of the film looks up in that picture what its own mirrored ray meets. The planet is small, so the film is round: a ray is followed in growing steps until it passes behind something, and the last step is narrowed down, so feet stay joined to their mirrored feet while the far sky bends with the ground. Under the mirror lies white salt, seen best straight down. That picture already holds its own mist, midnight inks and embers, so it is laid over the finished picture and never inked twice. It has a small program of its own, saltFilmWgsl, because inside the great composite it made the aurora many times slower; the composite only paints the salt under the film. */
-import { STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+/** @central The film of water on the salt flat, painted. It lies all but still: wrinkles of a few millimetres that the wind draws and the salt stops, and the rings of whatever steps in it, and those bend what it mirrors. The whole world above it is drawn once more by an eye under the water (salt-mirror.ts), and each point of the film looks up in that picture what its own mirrored ray meets. The planet is small, so the film is round: a ray is followed in growing steps until it passes behind something, and the last step is narrowed down, so feet stay joined to their mirrored feet while the far sky bends with the ground. Under the mirror lies white salt, seen best straight down. That picture already holds its own mist, midnight inks and embers, so it is laid over the finished picture and never inked twice. It has a small program of its own, saltFilmWgsl, because inside the great composite it made the aurora many times slower; the composite only paints the salt under the film. */
+import { STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
@@ -94,7 +94,7 @@ fn saltUnderFilm(p: vec3f, direction: vec3f, bed: vec3f, column: f32, sun: vec3f
   let up = normalize(p);
   let facing = max(-dot(direction, up), 0.0);
   let salt = bed * ${f(M.wetSalt)} * ${vec3(M.waterTint)};
-  let share = mirrorShare(SALT_WATER, column * facing, facing);
+  let share = mirrorShare(SALT_WATER, column * facing, facing, 0.0);
   let guessed = share * (1.0 - frame.mirror.z) / (1.0 - share * frame.mirror.z + 1e-4);
   return mix(bed, mix(salt, unseenSky(p, reflect(direction, up), sun), guessed), wetShare(SALT_WATER, column * facing));
 }
@@ -118,6 +118,7 @@ ${ringsWgsl()}
 ${STILL_WATER_WGSL}
 ${SALT_WATER_WGSL}
 ${SALT_MARK_WGSL}
+${wornWaterWgsl('salt', { lies: 'ball' })}
 ${mirroredRayWgsl('SEA_RADIUS')}
 
 @fragment
@@ -146,13 +147,14 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let sun = frame.sun.xyz;
   let rings = rippleWave(p, up, vec3f(0.0));
-  let n = normalize(up - rings.slope * ${f(M.ringStrength)});
+  let skin = saltSkinOnBall(origin, direction * surface, up, footOn(direction, up, surface * 2.0 / frame.screen.y), Stir(windShare(frame.windCentre.w), 0.0), frame.camera.w);
+  let n = normalize(up - rings.slope * ${f(M.ringStrength)} - skin.slope);
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(M.liftsOffSalt)} - dot(mirrored, up), 0.0));
   let relief = saltReliefFrom(textureLoad(sceneColor, pixel, 0).a) * ${f(SALT_GROUND.reliefMetres)};
   let deep = (limit - surface) * max(-dot(direction, up), 0.0) - relief;
   let wet = salt * wetShare(SALT_WATER, deep) * frame.mirror.z;
-  let share = wet * mirrorShare(SALT_WATER, deep, max(-dot(direction, n), 0.0));
+  let share = wet * mirrorShare(SALT_WATER, deep, max(-dot(direction, n), 0.0), skin.rough);
   let sky = skyAt(pixel, surface);
   let inked = max(frame.midnightDark.w, frame.ember.w);
   let seen = mirroredAlong(p, toward) * mix(sky.transmittance, vec3f(1.0), inked) + sky.light * (1.0 - inked);

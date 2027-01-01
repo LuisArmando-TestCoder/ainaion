@@ -1,4 +1,5 @@
-/** @central How still water looks, whatever holds it: a sea, a lake, a pool or a finger of water over salt. It is told only how deep the water is and how steeply the eye looks in, never where it lies or what stands around it, so two waters that meet run into each other where their depths do. `wetShare` wets a shore by degrees, `throughWater` lets the bed drown in the colour of the water with every metre, and `mirrorShare` is how much of the world above is seen instead. Thin water over a pale bed may mirror more than physics gives it; from `thickens` on it mirrors as deep water does, so whoever wades there is seen down to the feet. A water that has only one way to mirror names the same share twice. Each water of the worlds is one line of STILL_WATERS. */
+/** @central How still water looks, whatever holds it: a sea, a lake, a pool or a finger of water over salt. It is told only how deep the water is and how steeply the eye looks in, never where it lies or what stands around it, so two waters that meet run into each other where their depths do. `wetShare` wets a shore by degrees, `throughWater` lets the bed drown in the colour of the water with every metre, and `mirrorShare` is how much of the world above is seen instead. Thin water over a pale bed may mirror more than physics gives it; from `thickens` on it mirrors as deep water does, so whoever wades there is seen down to the feet. A water that has only one way to mirror names the same share twice. What the waves too fine for a pixel do to the light is told as `rough`, the slope they have lost (water-skin.wgsl.ts): `glancingShare` mirrors less at a slant over rough water (Bruneton 2010), and `sunOnWater` spreads the glitter of the sun over as wide a path as those slopes throw it (Cox and Munk 1954). Each water of the worlds is one line of STILL_WATERS, and the types refuse a line without a skin of the same name in WATER_SKINS. */
+import type { WATER_SKINS } from '../mappings/textures/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { f, pair, vec3 } from '../math/wgsl-values.ts';
 
@@ -18,6 +19,8 @@ export interface StillWater {
   readonly thickens: readonly [number, number];
 }
 
+export const SUN_ON_WATER = { disc: 0.0009, slantest: 0.2, facesEye: 0.04, gain: 0.4 } as const;
+
 const OPEN: MirrorOfWater = { least: 0.02, by: 5 };
 const SALT: MirrorOfWater = { least: 0.7, by: 2 };
 const POOL: MirrorOfWater = { least: 0.05, by: 5 };
@@ -31,7 +34,7 @@ export const STILL_WATERS = {
   lagoon: { absorbs: [0.75, 0.13, 0.1], shallow: [0.1, 0.46, 0.45], deep: [0.03, 0.24, 0.28], deepens: [0, 3], wetsBy: 0.03, thin: POOL, thick: POOL, thickens: [0, 1] },
   cavePool: { ...CAVE, thin: POOL, thick: POOL },
   caveFilm: { ...CAVE, thin: CAVE_FILM, thick: CAVE_FILM },
-} as const satisfies Record<string, StillWater>;
+} as const satisfies Partial<Record<keyof typeof WATER_SKINS, StillWater>>;
 
 const mirror = ({ least, by }: MirrorOfWater): string => pair([least, by]);
 
@@ -53,9 +56,26 @@ fn wetShare(water: StillWater, depth: f32) -> f32 {
   return smoothstep(0.0, water.wetsBy, depth);
 }
 
-fn mirrorShare(water: StillWater, depth: f32, facing: f32) -> f32 {
+fn glancingShare(facing: f32, by: f32, rough: f32) -> f32 {
+  let spread = sqrt(rough);
+  return pow(max(1.0 - facing, 0.0), by * exp(-2.69 * spread)) / (1.0 + 22.7 * spread * sqrt(spread));
+}
+
+fn mirrorShare(water: StillWater, depth: f32, facing: f32, rough: f32) -> f32 {
   let kind = mix(water.thin, water.thick, smoothstep(water.thickens.x, water.thickens.y, depth));
-  return kind.x + (1.0 - kind.x) * pow(max(1.0 - facing, 0.0), kind.y);
+  return kind.x + (1.0 - kind.x) * glancingShare(facing, kind.y, rough);
+}
+
+fn sunOnWater(n: vec3f, toEye: vec3f, sun: vec3f, rough: f32) -> f32 {
+  let between = normalize(toEye + sun);
+  let lean = clamp(dot(n, between), 1e-3, 1.0);
+  let spread = ${f(SUN_ON_WATER.disc)} + rough;
+  let steep = (1.0 / (lean * lean) - 1.0) / (2.0 * spread);
+  return ${f(SUN_ON_WATER.gain)} * exp(-steep) / (8.0 * ${f(Math.PI)} * spread * lean * lean * lean * lean * max(dot(n, toEye), ${f(SUN_ON_WATER.slantest)}));
+}
+
+fn turnedToEye(n: vec3f, toEye: vec3f) -> vec3f {
+  return normalize(n + toEye * max(${f(SUN_ON_WATER.facesEye)} - dot(n, toEye), 0.0));
 }
 
 fn throughWater(water: StillWater, bed: vec3f, column: f32, depth: f32, daylight: vec3f) -> vec3f {

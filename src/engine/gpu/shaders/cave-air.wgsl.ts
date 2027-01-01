@@ -2,7 +2,7 @@
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
-import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES, STILL_WATER_WGSL, STILL_WATERS, stillWater } from '../../techniques/index.ts';
+import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -19,6 +19,7 @@ export const CAVE_AIR = {
   mirrorSteps: 14,
   mirrorStride: 0.45,
   mirrorGrows: 1.32,
+  airStirs: 0.35,
   beingReach: 1.1,
   doorReach: 9,
 } as const;
@@ -70,14 +71,6 @@ fn metresToWater(direction: vec3f) -> f32 {
   return far / (falls + sqrt(left));
 }
 
-fn breathOf(p: vec2f, seconds: f32) -> vec2f {
-  var slope = vec2f(0.0);
-  slope += cos(dot(p, vec2f(1.7, 2.3)) + seconds * 0.9) * vec2f(1.7, 2.3) * 0.004;
-  slope += cos(dot(p, vec2f(-3.1, 1.3)) + seconds * 1.3) * vec2f(-3.1, 1.3) * 0.003;
-  slope += cos(dot(p, vec2f(2.2, -4.7)) - seconds * 1.7) * vec2f(2.2, -4.7) * 0.0016;
-  return slope;
-}
-
 fn ringsAt(p: vec2f) -> vec2f {
   var slope = vec2f(0.0);
   for (var index = 0u; index < min(u32(frame.screen.w), ${RIPPLE_SLOTS}u); index++) {
@@ -100,6 +93,7 @@ fn ringsAt(p: vec2f) -> vec2f {
   return slope;
 }
 ${STILL_WATER_WGSL}
+${wornWaterWgsl('cavePool', { lies: 'level' })}
 const CAVE_POOL = ${stillWater(STILL_WATERS.cavePool)};
 const CAVE_FILM = ${stillWater(STILL_WATERS.caveFilm)};
 
@@ -184,7 +178,9 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let spread = distance(spot.xz, cave.pool.xz);
     if (toWater < metres && spread < cave.pool.w * ${f(POOL_SHORE)}) {
       let rings = ringsAt(spot.xz) * exp(-toWater * 0.03);
-      let slope = rings + breathOf(spot.xz, frame.camera.w) * exp(-toWater * 0.03);
+      let foot = footOn(local, vec3f(0.0, 1.0, 0.0), toWater * 2.0 / frame.screen.y);
+      let skin = cavePoolSkin(spot.xz, LevelFoot(foot.ahead.xz, foot.aside.xz), Stir(${f(CAVE_AIR.airStirs)}, 0.0), frame.camera.w);
+      let slope = rings + skin.slope;
       let lit = max(dot(rings, normalize(local.xz + vec2f(1e-5, 0.0))), 0.0);
       let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
       let deep = metres - toWater;
@@ -203,7 +199,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
         seen = mix(glow, above.rgb, above.a);
       }
       let facing = clamp(dot(-local, n), 0.0, 1.0);
-      let fresnel = select(mirrorShare(CAVE_POOL, deep, facing), mirrorShare(CAVE_FILM, deep, facing), isFilm);
+      let fresnel = select(mirrorShare(CAVE_POOL, deep, facing, skin.rough), mirrorShare(CAVE_FILM, deep, facing, skin.rough), isFilm);
       color = mix(tinted, seen, fresnel) + mix(caveNeon(cave.inward.w), vec3f(0.8), 0.2) * lit / (lit + 0.25) * ${f(POOL_RINGS.glint)};
       mark = max(mark, smoothstep(0.02, 0.25, deep));
       reach = toWater;
