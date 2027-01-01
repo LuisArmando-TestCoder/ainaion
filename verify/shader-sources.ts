@@ -31,7 +31,7 @@ import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
 import { LIGHT_TREE_WGSL } from '../src/engine/gpu/shaders/light-tree.wgsl.ts';
 import { FAR_SPARKS_WGSL } from '../src/engine/gpu/shaders/far-sparks.wgsl.ts';
 import { riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
-import { caveFlowersWgsl, riftFlowersWgsl } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
+import { caveFlowersWgsl, lightFlowersWgsl, riftFlowersWgsl } from '../src/engine/gpu/shaders/root-flower.wgsl.ts';
 import { CAVE_WEATHER, RIFT_WEATHER } from '../src/engine/gpu/shaders/lawn-light.wgsl.ts';
 import { rootsAirWgsl, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
@@ -231,6 +231,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   ...grassOnSods('cave grass', turfUnderground({ recipe: COMPARED.voluna, seed: plan.seed }, CAVE_SPACE.radius), CAVE_WEATHER),
   'root flowers': riftFlowersWgsl(plan.seed),
   'cave flowers': caveFlowersWgsl(plan.seed),
+  'light flowers': lightFlowersWgsl(plan.seed),
   jungle: JUNGLE_WGSL,
   'jungle cast': JUNGLE_CAST_WGSL,
   'stone cast': STONE_CAST_WGSL,

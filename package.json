@@ -52,6 +52,7 @@
     "verify:ring": "node scripts/verify-ring.mjs",
     "verify:work": "node scripts/frame-work.mjs",
     "card:limits": "node scripts/card-limits.mjs",
+    "card:stages": "node --experimental-strip-types --no-warnings scripts/card-stages.mjs",
     "settings:listed": "node --test tests/settings.test.ts",
     "hand:over": "node scripts/hand-over.mjs",
     "ready:live": "node scripts/ready-to-go-live.mjs",
