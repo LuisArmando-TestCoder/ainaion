@@ -147,6 +147,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       { binding: 1, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 3, visibility: VERTEX | FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' } },
       { binding: 6, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 7, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
@@ -159,7 +160,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     ],
   });
   const coast = createCoastPicture(device, GRADIENT_NOISE_WGSL, RIFT_SALT);
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 7, resource: noise.grit.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: noise.lumps.createView() }, { binding: 7, resource: noise.grit.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
   const sodLayout = createSodLayout(device);
   const lawnReach = sodReach(ROOT_SPACE.radius);
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });

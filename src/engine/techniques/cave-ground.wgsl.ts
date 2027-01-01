@@ -1,7 +1,7 @@
-/** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is and any rock elsewhere. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. `caveGroundWgsl` writes it for any other look and any other name of the grit. It needs that texture, its sampler, hash3 and MOSS_WGSL. */
+/** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is and any rock elsewhere. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, which is the same earth as on any planet (SOIL_GRAMMAR in engine/mappings/textures), and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. `caveGroundWgsl` writes it for any other look and any other name of the grit. It needs that texture, the block of `lumps`, their sampler, hash3 and MOSS_WGSL. */
 import type { SettingsLike } from '../math/settings-type.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
-import { PIXEL_OF_WGSL } from '../mappings/textures/index.ts';
+import { GROWN_WGSL, heapedKitWgsl, layeredWgsl, SOIL_GRAMMAR } from '../mappings/textures/index.ts';
 
 export const CAVE_GROUND = {
   level: [0.5, 0.86],
@@ -14,7 +14,7 @@ export const CAVE_GROUND = {
   cracks: { metres: 8.6, wide: 0.03, deep: 0.7, rare: [0.02, 0.2] },
   stains: { across: 1.9, down: 21, dark: [0.14, 0.42], pale: [0.2, 0.5] },
   rock: { grey: [0.27, 0.262, 0.245], dark: [0.12, 0.124, 0.128], ochre: [0.32, 0.215, 0.115], pale: [0.5, 0.475, 0.42], black: [0.045, 0.048, 0.05] },
-  soil: { settles: [0.42, 0.66], swells: { metres: 1.7, stands: 0.06 }, clods: { metres: 0.36, stands: 0.017 }, crumbs: { metres: 0.085, stands: 0.0045 }, dark: [0.095, 0.071, 0.049], dry: [0.22, 0.17, 0.117], silt: [0.15, 0.135, 0.1] },
+  soil: { settles: [0.42, 0.66], swells: { metres: 1.7, stands: 0.06 }, clods: { metres: 0.36 }, crumbs: { metres: 0.085 }, loose: 0.7, dark: [0.095, 0.071, 0.049], dry: [0.22, 0.17, 0.117], silt: [0.15, 0.135, 0.1] },
   stones: [{ cell: 0.62, sizes: [0.1, 0.3], share: 0.3, byWater: 0.55 }, { cell: 0.17, sizes: [0.12, 0.34], share: 0.34, byWater: 0.95 }],
   cushions: { metres: 0.62, stands: 0.075 },
   tufts: { metres: 0.07, stands: 0.006 },
@@ -41,7 +41,7 @@ const stonesIn = (cell: number, sizes: readonly [number, number], salt: number):
 const anyOf = (covers: readonly string[]): string => covers.reduce((most, one) => (most ? `max(${most}, ${one})` : one), '') || '0.0';
 
 export const caveGroundWgsl = (G: CaveGroundLook, { grit, sampler }: GritRead = GRIT_READ): string => `
-${PIXEL_OF_WGSL}
+${heapedKitWgsl({ grit, sampler })}${GROWN_WGSL}${layeredWgsl('soilGrown', SOIL_GRAMMAR)}
 const ASLANT = mat3x3f(vec3f(0.8, 0.36, -0.48), vec3f(-0.6, 0.48, -0.64), vec3f(0.0, 0.8, 0.6));
 
 fn gritAt(p: vec3f, often: vec3f, pixel: f32) -> vec4f {
@@ -126,7 +126,8 @@ struct CaveGround {
   fuzz: f32,
 }
 
-fn caveGroundAt(p: vec3f, smoothed: vec3f, pixel: f32, overWater: f32, mossy: f32) -> CaveGround {
+fn caveGroundAt(spot: Spot, smoothed: vec3f, pixel: f32, overWater: f32, mossy: f32) -> CaveGround {
+  let p = spot.at;
   let relief = broadRelief(p, smoothed, pixel);
   let chips = gritAslant(p, ${often(G.chips.metres)}, pixel);
   let pores = gritAslant(p.zyx, ${often(G.pores.metres)}, pixel);
@@ -158,9 +159,13 @@ fn caveGroundAt(p: vec3f, smoothed: vec3f, pixel: f32, overWater: f32, mossy: f3
   let crumbs = gritAt(p.zyx, vec3f(${often(G.soil.crumbs.metres)}), pixel);
   let settles = smoothstep(${range(G.soil.settles)}, smoothed.y * 0.8 - 0.35 * relief.lump - 0.3 * chips.w + 0.2 * swell.w);
   let soilHigh = clods.w + 0.5 * crumbs.w;
+  var soil = Grown(vec3f(1.0), vec2f(0.0));
+  if (settles > 0.0) {
+    soil = soilGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
+  }
   var earth = mix(${vec3(G.soil.dark)}, ${vec3(G.soil.dry)}, smoothstep(-0.5, 0.75, swell.w + 0.55 * clods.w + 0.35 * relief.mass));
-  earth = mix(earth, ${vec3(G.soil.silt)}, bed * 0.8) * (0.86 + 0.42 * clods.w + 0.4 * crumbs.w);
-  var earthLeans = relief.leans + swell.xzy * ${f(G.soil.swells.stands)} + clods.zxy * ${f(G.soil.clods.stands)} + crumbs.zyx * ${f(G.soil.crumbs.stands)};
+  earth = mix(earth, ${vec3(G.soil.silt)}, bed * 0.8) * soil.tone;
+  var earthLeans = relief.leans + swell.xzy * ${f(G.soil.swells.stands)} + leanedBy(soil.climbs * ${f(G.soil.loose)}, smoothed, spot.across, spot.down);
   var earthHollow = 0.7 * smoothstep(0.0, -0.7, soilHigh);
   let bend = vec2f(clods.w + 0.4 * crumbs.w, chips.w - 0.4 * crumbs.w) * 0.14;
   let scree = smoothstep(-0.05, 0.5, relief.mass + 0.7 * swell.w) + 0.5 * relief.wall;

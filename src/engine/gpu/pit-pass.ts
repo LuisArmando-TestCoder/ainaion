@@ -2,6 +2,7 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { pitWgsl } from './shaders/pit.wgsl.ts';
+import type { GroundLayers } from './ground-layers.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
@@ -19,12 +20,12 @@ export const MOST_PIT_VERTICES = 240000;
 const FLOAT_BYTES = 4;
 const VERTEX_BYTES = 9 * FLOAT_BYTES;
 
-export function createPitPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): PitPass {
+export function createPitPass(device: GPUDevice, world: WorldResources, layers: GroundLayers, plan: PlanetPlan): PitPass {
   const module = shaderOf(device, { label: 'pits', code: pitWgsl(plan) });
   const vertices = device.createBuffer({ label: 'pit vertices', size: MOST_PIT_VERTICES * VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const pipeline = renderPipeline(device, {
     label: 'pits',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layers.layout] }),
     vertex: {
       module,
       entryPoint: 'pitVertex',
@@ -54,6 +55,7 @@ export function createPitPass(device: GPUDevice, world: WorldResources, plan: Pl
       if (count === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, layers.group);
       pass.setVertexBuffer(0, vertices);
       pass.draw(count);
       return count / 3;

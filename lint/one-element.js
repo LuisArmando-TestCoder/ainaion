@@ -1,6 +1,6 @@
 /** @central Which system draws each type of thing in the worlds. `home` holds the files of the one system every planet and biome shall use for that type. `apart` holds the files that still draw the type in a way of their own: each is to be moved into the home and then struck from the list, and tests/lint-one-element.test.ts lets the lists only shrink. Where the home has several files, `shares` names the pieces of shader that hold what they have in common, and each of them must take one from there. `body` says why the type collides with nothing: by the shared placement `rules`, where `sown` is one kind that has them, because it `steers` away, because it `gives way` to whoever comes, by a `planned` building, or because it has no body of its own. A file that draws and stands under no type is refused, so nothing new begins beside the system that is already there. */
 const ELEMENTS = {
-  ground: { body: 'ground', home: ['terrain', 'height-bake', 'surface-bake', 'coast-bake', 'pit', 'sand'], apart: [] },
+  ground: { body: 'ground', home: ['terrain', 'height-bake', 'surface-bake', 'coast-bake', 'pit', 'sand', 'lump-block'], apart: [] },
   carvedStone: { body: 'ground', home: ['roots', 'roots-cast', 'cave-rock', 'cave-mouth', 'grit-noise'], shares: ['GRADIENT_NOISE_WGSL', 'CAVE_WALL_WGSL', 'FIRST_CAVE_WGSL', 'ROOTS_CAST_WGSL'], apart: [] },
   planetTunnels: { body: 'ground', home: ['chord'], apart: [] },
   rocks: { body: 'rules', sown: 'stone', home: ['rock', 'rock-cast'], apart: [] },

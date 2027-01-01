@@ -73,6 +73,7 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
     { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
     { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
   ] });
   const module = shaderOf(device, { label, code: caveMouthWgsl(plan) });
   const pipeline = renderPipeline(device, {
@@ -83,7 +84,7 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.grit.createView() }, { binding: 2, resource: gritSampler(device) }] }));
+  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.grit.createView() }, { binding: 2, resource: gritSampler(device) }, { binding: 3, resource: noise.lumps.createView() }] }));
   return {
     draw: (pass, view) => shelves.reduce((triangles, shelf, which) => triangles + shelf.draw(pass, (middle, reach) => {
       if (distanceBetween(middle, view.camera) - reach > MOUTH_SEEN.within || !seenBy(view)(middle, reach)) return false;

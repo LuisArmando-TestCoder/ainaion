@@ -11,6 +11,7 @@ import type { PlanetShape } from '../world/terrain-params.ts';
 import type { GroundPiece } from './ground-bake.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { terrainWgsl } from './shaders/terrain.wgsl.ts';
+import type { GroundLayers } from './ground-layers.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { HIDDEN, type Run, runsWhere } from './runs.ts';
@@ -97,7 +98,7 @@ export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: read
   });
 }
 
-export function createTerrainPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): TerrainPass {
+export function createTerrainPass(device: GPUDevice, world: WorldResources, layers: GroundLayers, plan: PlanetPlan): TerrainPass {
   const { shape } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
   const levelAt = isTiled(shape)
@@ -117,7 +118,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   const module = shaderOf(device, { label: 'terrain', code: terrainWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'terrain',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layers.layout] }),
     vertex: { module, entryPoint: 'vertexMain' },
     fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'back' },
@@ -128,7 +129,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   device.queue.writeBuffer(patch, 0, PATCH as Uint32Array<ArrayBuffer>);
   const printPipeline = renderPipeline(device, {
     label: 'giant prints',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layers.layout] }),
     vertex: { module, entryPoint: 'printVertex' },
     fragment: { module, entryPoint: 'printFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -155,6 +156,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, layers.group);
       pass.setIndexBuffer(indices, 'uint16');
       const distance = Math.hypot(...camera);
       const isClosing = isClosingFrom(plan, camera);

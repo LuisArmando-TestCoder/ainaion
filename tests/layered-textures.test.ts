@@ -1,7 +1,7 @@
-/** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
+/** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEAK_GRAMMAR, DOWN_PELT, heededWgsl, layeredWgsl, peltWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BEAK_GRAMMAR, DOWN_PELT, heededWgsl, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, repeatsIn, SAND_GRAMMAR, SOIL_GRAMMAR, SOIL_WRAPS } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -30,4 +30,17 @@ test('no down grows on the beak or over the eyes, and the brow keeps its own', (
 
 test('what is bare to the eye still holds the hand', () => {
   for (const place of [alongBeak(0.75), alongBeak(1), ...GIANT_EYES.at]) assert.ok(giantHoldAt(place) >= GIANT_COAT.shortest);
+});
+
+test('the earth and the sand of a planet begin anew where the place of the lens does, so nothing shifts as one walks', () => {
+  for (const grammar of [SOIL_GRAMMAR, SAND_GRAMMAR]) assert.ok(repeatsIn(grammar, SOIL_WRAPS));
+  assert.ok(!repeatsIn({ bands: [{ ...SOIL_GRAMMAR.bands[1], metres: 0.3 }] }, SOIL_WRAPS));
+  assert.ok(!repeatsIn(BEAK_GRAMMAR, SOIL_WRAPS));
+});
+
+test('the rows of the lumps are turned and never stretched', () => {
+  const { rows, by } = LUMP_BLOCK.turns;
+  rows.forEach((one, place) => rows.forEach((other, next) => assert.equal(one.reduce((sum, value, axis) => sum + value * other[axis]!, 0), place === next ? by * by : 0)));
+  assert.equal(meanOver(0), LUMP_BLOCK.means[0]);
+  for (let rare = 0.1; rare <= 1; rare += 0.1) assert.ok(meanOver(rare) < meanOver(rare - 0.1));
 });

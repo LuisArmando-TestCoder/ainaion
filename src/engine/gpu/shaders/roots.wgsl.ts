@@ -200,6 +200,7 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(5) var windField: texture_2d<f32>;
 @group(0) @binding(6) var saltCoast: texture_2d<f32>;
 @group(0) @binding(7) var grit: texture_3d<f32>;
+@group(0) @binding(4) var lumps: texture_3d<f32>;
 @group(0) @binding(11) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(12) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(13) var treeShadeSampler: sampler_comparison;
@@ -459,10 +460,11 @@ struct CarvedWall {
   ground: CaveGround,
 }
 
-fn carvedWall(local: vec3f, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f, turf: vec3f) -> CarvedWall {
+fn carvedWall(lying: Spot, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKnows, daylight: vec3f, turf: vec3f) -> CarvedWall {
+  let local = lying.at;
   let p = fromMouth(local);
   let green = greenInWest(local, smoothed);
-  let ground = caveGroundAt(local, smoothed, pixel, knows.overWater, mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
+  let ground = caveGroundAt(lying, smoothed, pixel, knows.overWater, mix(${f(CAVE_ROCK_LOOK.mossy[1])}, 1.0, green));
   let beyondMouth = mix(daylight, deepLit(local, ground.n, open, knows.seen), deepShare(local));
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
   let grass = grassShare(smoothed.y, knows.overWater, 1.0);
@@ -490,6 +492,7 @@ fn surfaceGleam(local: vec3f, n: vec3f, made: Material, sunned: f32, open: f32, 
 
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
+  let lying = Spot(in.local, dpdx(in.local), dpdy(in.local));
   let metresPerPixel = length(fwidth(in.world));
   let pixel = pixelOf(dpdx(in.world), dpdy(in.world));
   let way = normalize(vec3f(in.local.x, roots.up.w, in.local.z));
@@ -559,7 +562,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
   var outside = aboveGround;
   if (carved > 0.0) {
-    let wall = carvedWall(in.local, smoothed, pixel, in.open, knows, lit + above, turf);
+    let wall = carvedWall(lying, smoothed, pixel, in.open, knows, lit + above, turf);
     outside = mix(aboveGround, wall.color * underBeing(in.local), carved);
     paint = mix(paint, wall.ground.paint, carved);
     n = normalize(mix(n, wall.ground.n, carved));

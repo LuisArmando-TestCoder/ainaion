@@ -390,8 +390,11 @@ import {
   FEATHER_GRAMMAR,
   FURROWS,
   HIDE_GRAMMAR,
+  LUMP_BLOCK,
   PELT_CELL,
+  SAND_GRAMMAR,
   SEEN_FROM_AFAR,
+  SOIL_GRAMMAR,
   STRAND_LIGHT,
   WHALE_FIN_GRAMMAR,
   WHALE_PLEAT_GRAMMAR,
@@ -797,6 +800,10 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
+import {
+  LOOSENESS,
+  RELIEF,
+} from '../engine/gpu/shaders/ground-layers.wgsl.ts';
 import { GRIT } from '../engine/gpu/shaders/grit-noise.wgsl.ts';
 import { VAPOUR_LOOK } from '../engine/gpu/shaders/wing-vapour.wgsl.ts';
 import { GOLDEN_MIST_LOOK } from '../engine/gpu/shaders/golden-mist.wgsl.ts';
@@ -2766,6 +2773,8 @@ export const SETTINGS = {
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
+    LOOSENESS,
+    LUMP_BLOCK,
     MIRROR_SEEN,
     MOTION_SHEET,
     NIGHTWING_LOOK,
@@ -2776,6 +2785,7 @@ export const SETTINGS = {
     PIT_SHEET,
     POURED_WATER,
     PRISM,
+    RELIEF,
     RENDER_SCALE,
     SALT_CRUST,
     SALT_FRINGE,
@@ -2783,6 +2793,7 @@ export const SETTINGS = {
     SALT_MIRROR,
     SANCTUARY_LIFE,
     SANCTUARY_LOOK,
+    SAND_GRAMMAR,
     SEA_OF_CLOUDS,
     SHED_LOOK,
     SHIP_LOOK,
@@ -2790,6 +2801,7 @@ export const SETTINGS = {
     SKY,
     SKY_LIGHT,
     SNOWFALL_LOOK,
+    SOIL_GRAMMAR,
     STOPWATCH,
     STRAND_LIGHT,
     SUNSET_TOWERS,
@@ -2971,6 +2983,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'GAIT_CLIP_BODIES',
   'GAIT_CLIP_SWINGS',
   'GIANT_BINDINGS',
+  'GROUND_LAYERS_AT',
   'GROW',
   'GROWN_BUSHES',
   'HANDS_OFF',

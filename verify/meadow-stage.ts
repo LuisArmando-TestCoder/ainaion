@@ -9,6 +9,8 @@ import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
+import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
+import { createGroundLayers } from '../src/engine/gpu/ground-layers.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWildflowerPass, FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
@@ -120,7 +122,7 @@ async function setTheStage(planet: Planet, countsPixels: boolean) {
   const shadeMap = createTreeShadeMap(device);
   const wind = createWindTexture(device);
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], wind, shadeMap, createPassingShadeMaps(device), createGroundMap([], []).texels.map(() => 255));
-  const terrain = createTerrainPass(device, world, planet);
+  const terrain = createTerrainPass(device, world, createGroundLayers(device, createCloudNoise(device, SEED)), planet);
   const plants = [
     ...GRASS_LAYERS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
     ...FLOWER_FIELDS.map((field) => ({ name: field.layer.name, pass: createWildflowerPass(device, world, planet, field) })),

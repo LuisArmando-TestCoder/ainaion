@@ -14,6 +14,8 @@ import { createRippleField, RIPPLE_FLOATS } from '../src/engine/physics/ripples.
 import { wavesOfFalls } from '../src/engine/physics/fall-waves.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
+import { createGroundLayers } from '../src/engine/gpu/ground-layers.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWoodPass, createWoodShelf } from '../src/engine/gpu/wood-pass.ts';
@@ -177,7 +179,7 @@ async function setTheStage() {
   const errors: string[] = [];
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
-  const terrain = createTerrainPass(device, world, planet);
+  const terrain = createTerrainPass(device, world, createGroundLayers(device, createCloudNoise(device, SEED)), planet);
   const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roadsOf(SEED), SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), SEED)))]);
   const water = createRiverPass(device, world, planet);
   const shelf = createWoodShelf(device);

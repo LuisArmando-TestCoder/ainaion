@@ -6,6 +6,8 @@ import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
+import { createGroundLayers } from '../src/engine/gpu/ground-layers.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
 import { pixelAngle } from '../src/engine/techniques/index.ts';
 import { createTreeShadePass } from '../src/engine/gpu/tree-shade-pass.ts';
@@ -60,7 +62,7 @@ async function setTheStage() {
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const shadeMap = createTreeShadeMap(device);
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), shadeMap, createPassingShadeMaps(device), createGroundMap([], []).texels);
-  const terrain = createTerrainPass(device, world, planet);
+  const terrain = createTerrainPass(device, world, createGroundLayers(device, createCloudNoise(device, SEED)), planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
   const painted = (from: PlanetWoods) => ({

@@ -17,6 +17,8 @@ const TECHNIQUES = {
   crystalOptics: { marks: [/fn (throughCrystal|skinShare|thrownBack|indexFor|wallAhead|edgeSoftened)\(/], homes: ['engine/techniques/crystal-optics.wgsl.ts'] },
   seenFromAfar: { marks: [/fn (stillSeen|pixelAngle|pixelOf)\(/], homes: ['engine/mappings/textures/seen-from-afar.wgsl.ts'] },
   materialGrammar: { marks: [/fn (stranded|creased|furrowed|cutAlong|branching|tippedBy)\(/], homes: ['engine/mappings/textures/material-grammar.wgsl.ts'] },
+  lumps: { marks: [/fn (lumped|lumpFrom|clodsAt|clodSlope)\(/], homes: ['engine/mappings/textures/lumps.wgsl.ts', 'engine/gpu/shaders/lump-block.wgsl.ts'] },
+  groundLayers: { marks: [/fn (groundSpot|reliefLit)\(/, /(caveGroundWgsl|groundLayersWgsl|layeredWgsl)\('soilGrown'/], homes: ['engine/gpu/shaders/ground-layers.wgsl.ts', 'engine/techniques/cave-ground.wgsl.ts'] },
   layeredTextures: { marks: [/fn (peltPlace|ringOfStrand)\(/, /const heededWgsl =/], homes: ['engine/mappings/textures/pelt.wgsl.ts', 'engine/mappings/textures/strand-light.wgsl.ts', 'engine/mappings/textures/heeds.ts'] },
   boneThreads: { marks: [/fn threadsAt\(/], homes: ['engine/gpu/bone-threads.ts'] },
   eastOf: { marks: [/fn (eastOf|chancesOf)\(/, /cross\(select\(vec3f\(0\.0, 1\.0, 0\.0\), vec3f\(1\.0, 0\.0, 0\.0\)/, /vec3f\(12\.9898, 39\.346, 73\.156\)/], homes: ['engine/techniques/east-of.wgsl.ts'] },

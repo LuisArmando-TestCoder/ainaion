@@ -17,6 +17,7 @@ export const caveRockWgsl = (plan: PlanetPlan): string => `
 ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(0) @binding(7) var grit: texture_3d<f32>;
+@group(0) @binding(8) var lumps: texture_3d<f32>;
 ${GRADIENT_NOISE_WGSL}${MOSS_WGSL}${MATERIALS_WGSL}
 
 struct RockIn {
@@ -55,6 +56,7 @@ fn overPool(local: vec3f) -> f32 {
 fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let pixel = pixelOf(dpdx(in.world), dpdy(in.world));
   let metresPerPixel = length(fwidth(in.world));
+  let lying = Spot(in.local, dpdx(in.local), dpdy(in.local));
   if (cutAway(in.world + frame.clip.xyz * ${f(L.runsOn)})) {
     discard;
     return vec4f(0.0);
@@ -66,7 +68,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let white = smoothstep(0.8, 1.0, square + 0.34 * gritAslant(in.local, 0.16, pixel).w + smoothstep(-7.0, -2.0, in.local.z - cave.gallery.z) * step(0.5, square));
   let depth = in.dress.x * DEEPEST;
   let sownWith = 1.0 - smoothstep(${f(CAVE_MEADOW.thinsFrom)}, ${f(CAVE_MEADOW.goneAt)}, depth);
-  var at = caveGroundAt(in.local, smoothed, pixel, overPool(in.local), mix(${f(L.mossy[0])}, ${f(L.mossy[1])}, sownWith));
+  var at = caveGroundAt(lying, smoothed, pixel, overPool(in.local), mix(${f(L.mossy[0])}, ${f(L.mossy[1])}, sownWith));
   at.n = normalize(mix(at.n, smoothed, white));
   let open = in.dress.w;
   let own = mix(vec4f(${L.stone.map(f).join(', ')}, 0.0), stoneOf(depth), smoothstep(${f(L.ownFrom)}, ${f(L.ownTo)}, in.local.z));

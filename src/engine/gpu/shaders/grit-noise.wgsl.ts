@@ -6,10 +6,8 @@ export const GRIT = { size: 64, levels: 5, octaves: [{ cells: 4, stands: 1 }, { 
 
 const { size, octaves, gain, seed } = GRIT;
 
-export const GRIT_BAKE_WGSL = `
+export const REPEATING_NOISE_WGSL = `
 ${GRADIENT_NOISE_WGSL}
-@group(0) @binding(0) var baked: texture_storage_3d<rgba16float, write>;
-
 fn leanOf(cell: vec3i, cells: i32, seed: u32) -> vec3f {
   let h = hash3(((cell % cells) + cells) % cells, seed);
   return normalize(vec3f(f32(h & 1023u), f32((h >> 10u) & 1023u), f32((h >> 20u) & 1023u)) / 511.5 - 1.0 + 1e-3);
@@ -28,6 +26,11 @@ fn repeating(p: vec3f, cells: i32, seed: u32) -> f32 {
   }
   return sum;
 }
+`;
+
+export const GRIT_BAKE_WGSL = `
+${REPEATING_NOISE_WGSL}
+@group(0) @binding(0) var baked: texture_storage_3d<rgba16float, write>;
 
 fn highAt(p: vec3f) -> f32 {
   return (${octaves.map(({ cells, stands }, octave) => `${f(stands)} * repeating(p, ${cells}, ${seed + octave}u)`).join(' + ')}) * ${f(gain)};

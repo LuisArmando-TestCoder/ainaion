@@ -20,6 +20,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
+import { groundLayersWgsl, LOOSENESS } from './ground-layers.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { groundFinishedWgsl, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
 import { cliffRockWgsl } from '../../world/cliff-rock.ts';
@@ -108,6 +109,7 @@ struct VertexOut {
   @location(5) sierra: f32,
   @location(6) pressed: vec4f,
   @location(7) pressLit: f32,
+  @location(8) fromLens: vec3f,
 }
 
 const DETAIL_REACH = 70.0;
@@ -142,7 +144,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
   let weights = unpack4x8unorm(surface[slot]);
   let wild = wildOn(direction, weights, normal, storedHeight(chunk, i, j));
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, turfed(weights, wild), unpack4x8unorm(surface[slot + 1u]), wild, stripedShare(direction), vec4f(0.0), 1.0);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, turfed(weights, wild), unpack4x8unorm(surface[slot + 1u]), wild, stripedShare(direction), vec4f(0.0), 1.0, world - frame.camera.xyz);
 }
 
 ${IN_PICTURE_WGSL}
@@ -189,7 +191,7 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let coarse = pressField(world, direction);
   let normal = normalize(cross(across, along));
   let wild = wildOn(direction, weights, normal, terrainHeight(direction));
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, turfed(weights, wild), surfaceAt(place, 1u), wild, stripedShare(direction), vec4f(coarse.slope, coarse.depth), pressSelfShadow(world, direction, frame.sun.xyz, coarse.depth));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, turfed(weights, wild), surfaceAt(place, 1u), wild, stripedShare(direction), vec4f(coarse.slope, coarse.depth), pressSelfShadow(world, direction, frame.sun.xyz, coarse.depth), world - frame.camera.xyz);
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -297,20 +299,7 @@ fn sandField(p: vec3f) -> PrintField {
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
-const CLOD_METRES = vec2f(0.34, 0.11);
-const CLODS_TILT = 1.3;
-const CLODS_SHADE = vec2f(0.5, 1.04);
-
-fn clodsAt(p: vec3f) -> f32 {
-  return gradientNoise3(p / CLOD_METRES.x, SEED + 421u) + 0.6 * gradientNoise3(p / CLOD_METRES.y, SEED + 422u);
-}
-
-fn clodSlope(p: vec3f, up: vec3f, here: f32) -> vec3f {
-  let east = eastOf(up);
-  let north = cross(up, east);
-  let tap = 0.25 * CLOD_METRES.y;
-  return east * (clodsAt(p + east * tap) - here) + north * (clodsAt(p + north * tap) - here);
-}
+const TORN_DARKENS = 0.77;
 
 const PRESS_TAP = 0.12;
 const PRESS_SHADE_TAPS = 6;
@@ -342,6 +331,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
 ${stripedEarthWgsl(plan.recipe)}
 ${hasFringe(plan.recipe) ? `${SALT_SHADE_WGSL}${FRINGE_GRAIN_WGSL}${SALT_GROUND_WGSL}${SALT_MARK_WGSL}` : saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
+${groundLayersWgsl({ measures: false })}
 ${BROKEN_GROUND_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 
@@ -359,6 +349,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let overX = dpdx(p);
   let overY = dpdy(p);
+  let lying = groundSpot(in.fromLens, dpdx(in.fromLens), dpdy(in.fromLens));
   let metresPerPixel = min(length(overX), length(overY));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
 ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'p', 'frame.camera.xyz')}) {
@@ -409,7 +400,6 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   }
   var press = PrintField(0.0, vec3f(0.0));
   var churned = 0.0;
-  var clods = 0.0;
   if (trodden) {
     let fine = 1.0 - smoothstep(PRESS_FINE_BELOW, PRESS_COARSE_FROM, metresPerPixel);
     var pressLit = in.pressLit;
@@ -421,9 +411,6 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
     }
     sandLit *= mix(pressLit, 1.0, TURF_LETS_LIGHT * meadow);
     churned = churnedAt(p);
-    if (churned > 0.0) {
-      clods = clodsAt(p);
-    }
   }
   let unpressed = p - up * press.depth;
   var strata = 0.0;
@@ -433,10 +420,30 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
 ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
-  if (churned > 0.0) {
-    n = normalize(n - clodSlope(p, up, clods) * CLODS_TILT * churned);
+  let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01))) * (1.0 - churned);
+  let gardenCode = gardenAt(up * PLANET_RADIUS).x;
+  let tended = gardenTint(gardenCode);
+  let wildness = wildShare(in.wild);
+  let bedded = select(0.0, tended.a, gardenCode == GARDEN_BED);
+  let bareEarth = max(meadow - wildness, 0.0) * (1.0 - grassyFloor(grown)) * (1.0 - tended.a);
+  let earthen = max(max(bareEarth, bedded), churned);
+  var earthTone = vec3f(1.0);
+  var earthLit = 1.0;
+  if (earthen > 0.01) {
+    let soil = soilGrown(lying, UNTHREADED);
+    let loose = mix(mix(${f(LOOSENESS.path)}, ${f(LOOSENESS.bed)}, bedded), ${f(LOOSENESS.torn)}, churned);
+    let tipped = tippedBy(soil.climbs * loose * earthen, n, lying.across, lying.down);
+    earthLit = reliefLit(tipped, n, sun);
+    n = tipped;
+    earthTone = mix(vec3f(1.0), soil.tone * mix(1.0, TORN_DARKENS, churned), earthen);
   }
   let smoothNormal = n;
+  var sandTone = vec3f(1.0);
+  if (sand > 0.01) {
+    let grains = sandGrown(lying, UNTHREADED);
+    n = tippedBy(grains.climbs * sand, n, lying.across, lying.down);
+    sandTone = grains.tone * reliefLit(n, smoothNormal, sun);
+  }
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
   let grainNormal = grainNormalAt(p, metresPerPixel);
@@ -459,7 +466,6 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     rockColor = cliffRock(p, up, dot(geometric, up), stoneStands, tone, ${plan.recipe.cover.shore ? 'bank.color' : 'rockColor'}, metresPerPixel);
   }
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}
-  let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01))) * (1.0 - churned);
   let stripes = stripesOn(p, up, height, viewDistance, in.sierra);
   rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripes.rgb, 0.25 + 0.75 * grown), stripes.a);
   var grassColor = MEADOW;
@@ -473,10 +479,9 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     grassColor *= worn.tint;
     gusts = worn.gusts;
   }
-  let wildness = wildShare(in.wild);
   let trodEarth = mix(EARTH * (0.8 + 0.4 * tone), (SAND * in.wild.x + SNOW * in.wild.y + rockColor * in.wild.z) / max(wildness, 1e-3), wildness / max(meadow, 1e-3));
-  grassColor = mix(trodEarth, grassColor, grassyFloor(grown)) * turfShade(sward);
-  let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
+  grassColor = mix(trodEarth * earthTone, grassColor, grassyFloor(grown)) * turfShade(sward);
+  let sandColor = sandTone * mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   var snowColor = SNOW;
   if (detailed && snow > 0.01) {
     let streak = gradientNoise3(vec3f(dot(p, tf.wind) * 0.22, dot(p, tf.side) * 1.5, height * 0.4), SEED + 31u);
@@ -486,11 +491,9 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
   let crust = ${hasFringe(plan.recipe) ? 'fringe.paint' : 'saltCrust(up, salt, metresPerPixel, tone)'};
   let onCrust = ${hasFringe(plan.recipe) ? 'fringe.share' : 'salt'};
-  let gardenCode = gardenAt(up * PLANET_RADIUS).x;
-  let tended = gardenTint(gardenCode);
-  let blended = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, onCrust);
+  let blended = mix(mix((sandColor * sand + rockColor * rock + snowColor * snow) * mix(vec3f(1.0), earthTone, churned) + grassColor * meadow, tended.rgb * mix(vec3f(1.0), earthTone, bedded), tended.a), crust, onCrust);
   let bare = (1.0 - onCrust) * (1.0 - tended.a);
-  let albedo = mix(1.0, mix(CLODS_SHADE.x, CLODS_SHADE.y, smoothstep(-0.5, 0.5, clods)), churned) * bordered(blended, sand * bare, rock * bare, (meadow - wildness) * bare, snow * bare, ${hasFringe(plan.recipe) ? '0.0' : 'salt'}, (1.0 - grown) * meadow * bare);
+  let albedo = earthLit * bordered(blended, sand * bare, rock * bare, (meadow - wildness) * bare, snow * bare, ${hasFringe(plan.recipe) ? '0.0' : 'salt'}, (1.0 - grown) * meadow * bare);
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, onCrust);
 ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}

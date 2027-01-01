@@ -27,6 +27,7 @@ ${CANYON_STONE_WGSL}
 @group(1) @binding(0) var<storage, read> mouths: array<RockInstance>;
 @group(1) @binding(1) var grit: texture_3d<f32>;
 @group(1) @binding(2) var grainSampler: sampler;
+@group(1) @binding(3) var lumps: texture_3d<f32>;
 
 ${FIRST_CAVE_WGSL}${MOSS_WGSL}${CAVE_STONE_WGSL}
 struct MouthOut {
@@ -49,6 +50,7 @@ fn mouthVertex(@location(0) at: vec3f, @location(1) normal: vec4f, @location(2) 
 @fragment
 fn mouthFragment(in: MouthOut) -> @location(0) vec4f {
   let pixel = pixelOf(dpdx(in.world), dpdy(in.world));
+  let lying = Spot(in.local, dpdx(in.local), dpdy(in.local));
   let away = distance(frame.camera.xyz, in.world);
   let near = 1.0 - smoothstep(14.0, 60.0, away);
   if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)})) {
@@ -60,7 +62,7 @@ fn mouthFragment(in: MouthOut) -> @location(0) vec4f {
   let deep = in.dress.x;
   let canyon = canyonStone(in.world, in.local, length(in.world) - PLANET_RADIUS - terrainHeight(up), up, smoothed, near);
   let standing = normalize(vec3f(dot(smoothed, rockTurned(mouths[0], vec3f(1.0, 0.0, 0.0))), dot(smoothed, up), dot(smoothed, rockTurned(mouths[0], vec3f(0.0, 0.0, 1.0)))));
-  let ground = caveGroundAt(in.local, standing, pixel, 40.0, ${f(CAVE_ROCK_LOOK.mossy[1])});
+  let ground = caveGroundAt(lying, standing, pixel, 40.0, ${f(CAVE_ROCK_LOOK.mossy[1])});
   let turnedSlope = rockTurned(mouths[0], ground.n - standing) * max(deep, ${f(MOUTH_LOOK.grain)});
   let leaning = bulged(in.world, smoothed, canyon.relief * ${f(ROCK_LOOK.relief)} * near * (1.0 - deep));
   let n = normalize(leaning + turnedSlope - smoothed * dot(turnedSlope, smoothed));

@@ -131,10 +131,11 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 5, visibility: FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 6, visibility: VERTEX, buffer: { type: 'uniform' } },
       { binding: 7, visibility: both, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 8, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
     ],
   });
   const drops = uniform(MOST_DROPS * 16, 'cave drops');
-  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }, { binding: 7, resource: noise.grit.createView() }] });
+  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }, { binding: 7, resource: noise.grit.createView() }, { binding: 8, resource: noise.lumps.createView() }] });
   const caveGroup = groupOf(world.frame, frame);
   const mirrorGroup = groupOf(mirror.frame, mirrorCave);
   const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2, 3].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
