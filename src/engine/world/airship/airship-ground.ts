@@ -1,5 +1,5 @@
 /** @central An airship as the feet, the head and the camera meet it. The pieces of its plan are sorted into cells once and asked one cell at a time, as every built thing is; the shell of the hull, the fins and the promenades along the flanks follow curves, so they are reckoned where one stands. Heights are asked and answered along the lines the planet pulls on, so a floor is level all the way. Whoever is not beside the ship pays for one comparison. */
-import { length, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { clearanceOf, columnsOf, type FramedGround, joined, metresToBox, once, type Span } from '../bridges/index.ts';
 import { aboard, type Airship, ashore, axisAt, hullAt, hullShareAt, hullSideAt, isInHull } from './airship-frame.ts';
 import type { AirshipWish } from './airship-measures.ts';
@@ -158,6 +158,11 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
       const spot = aboard(ship, point);
       const away = metresToBox([least, most], ...spot);
       return AIRSHIP_GROUND.trusts * (away > 0 ? away : Math.min(parts()(...spot), lift.metresTo(spot), metresToShell(wish, spot), metresToWalks(wish, spot), metresToWings(wish, spot)));
+    },
+    floorMoves: (standing) => {
+      const spot = aboard(ship, standing);
+      const risen = lift.risen();
+      return risen !== 0 && lift.isAboard(spot) ? sub(ashore(ship, [spot[0], spot[1] + risen, spot[2]]), ashore(ship, spot)) : undefined;
     },
   };
 }

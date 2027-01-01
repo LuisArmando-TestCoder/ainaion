@@ -41,6 +41,7 @@ export interface Highland {
   readonly restOn: (point: Vec3) => Vec3;
   readonly raise: () => void;
   readonly landWith: (plain: Solid) => Solid;
+  readonly floorMoves: BridgeGround['floorMoves'];
 }
 
 const ON_PLAIN = 1;
@@ -288,6 +289,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     raise: () => {
       isRaised = true;
     },
+    floorMoves: bridges.floorMoves,
     landWith: (plain) => (point) => {
       if (!ground || !space.holds(point)) return false;
       const [x, y, z] = space.localOf(point);
@@ -325,6 +327,7 @@ export function withHighland(caverns: Caverns, highland: Highland, keptOutside: 
       return highland.isInside() ? keptOutside(kept) : kept;
     },
     sight: (open) => highland.sight(caverns.sight(open)),
+    floorMoves: highland.floorMoves,
     landOf: (position) => (caverns.holds(position) ? highland.foot : highland.landOf(position)),
   };
 }

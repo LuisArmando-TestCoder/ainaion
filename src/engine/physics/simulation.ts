@@ -122,6 +122,7 @@ export interface Simulation {
   readonly ride: (at: Vec3, forward: Vec3, seconds: number, isElsewhere?: boolean) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
+  readonly borneBy: () => Vec3 | undefined;
   readonly self: () => Self;
   readonly embody: (self: Self) => void;
   readonly showAs: (seen: Pick<Self, 'walker' | 'shown' | 'hands'>) => void;
@@ -325,6 +326,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const own = timbers?.withDecksUnder(land, standing) ?? land;
     return caverns?.withCaves(own, standing) ?? own;
   };
+  let borneBy: Vec3 | undefined;
   caverns?.attend(start);
   const footprints = createFootprintField();
   const ripples = shared?.ripples ?? createRippleField();
@@ -778,6 +780,25 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     gliding.abandon(shown);
     book.hang(shown);
   };
+  const carry = (passage: Passage): void => {
+    embody(carriedSelf(self(), passage));
+    (caverns?.arrive ?? caverns?.attend)?.(walker.position);
+    climbing.abandon();
+    gliding.carry(passage);
+    falling.carry(passage);
+    sprawling.carry(passage);
+    book.carry(passage);
+    touching.carry(passage);
+    stumbling.carry(passage);
+    untouched = { ...untouched, pose: carriedPose(untouched.pose, passage) };
+    joining = joining && { ...joining, from: carriedPose(joining.from, passage), ...(joining.movesWith && { movesWith: passage.point(joining.movesWith) }) };
+  };
+  const rideTheFloor = (): void => {
+    borneBy = caverns?.floorMoves?.(walker.position);
+    const move = borneBy;
+    if (move) carry({ point: (at) => add(at, move), direction: (way) => way });
+  };
+
   return {
     ground,
     groundUnder,
@@ -786,6 +807,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     wind,
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
+      rideTheFloor();
       const isRowing = boating?.isAboard() === true;
       const knock = isRowing ? null : knockedOver(seconds);
       const isSprawling = !isRowing && sprawling.isSprawling();
@@ -889,19 +911,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       gliding.hold({ pose: shown, hands }, walker, 0);
       book.hang(shown);
     },
-    carry: (passage) => {
-      embody(carriedSelf(self(), passage));
-      (caverns?.arrive ?? caverns?.attend)?.(walker.position);
-      climbing.abandon();
-      gliding.carry(passage);
-      falling.carry(passage);
-      sprawling.carry(passage);
-      book.carry(passage);
-      touching.carry(passage);
-      stumbling.carry(passage);
-      untouched = { ...untouched, pose: carriedPose(untouched.pose, passage) };
-      joining = joining && { ...joining, from: carriedPose(joining.from, passage), ...(joining.movesWith && { movesWith: passage.point(joining.movesWith) }) };
-    },
+    carry,
+    borneBy: () => borneBy,
     skip: (seconds) => {
       elapsed += Math.max(0, seconds);
     },

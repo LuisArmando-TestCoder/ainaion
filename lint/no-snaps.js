@@ -1,5 +1,5 @@
-/** @central The being goes from one place to the next through every place between. Only a portal, and an arrival nobody sees the way of, may set it down elsewhere at once, and a floor that moves, `rideBy`, takes along whoever stands on it, one small step at a time. MAY_SET_DOWN names the few functions that do; anything else that calls `teleport`, `carry` or `embody` on the simulation is refused. */
-export const MAY_SET_DOWN = ['travel', 'standAt', 'perchAt', 'meet', 'liftBy', 'rideBy'];
+/** @central The being goes from one place to the next through every place between. Only a portal, and an arrival nobody sees the way of, may set it down elsewhere at once. A floor that moves is no exception: the ground tells the physics through `floorMoves`, and the physics takes along whoever stands on it. MAY_SET_DOWN names the few functions that do; anything else that calls `teleport`, `carry` or `embody` on the simulation is refused. */
+export const MAY_SET_DOWN = ['travel', 'standAt', 'perchAt', 'meet', 'liftBy'];
 
 const SETS_DOWN = ['teleport', 'carry', 'embody'];
 

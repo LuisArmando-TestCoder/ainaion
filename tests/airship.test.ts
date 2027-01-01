@@ -6,7 +6,7 @@ import { add, length, normalize, scale, type Vec3 } from '../src/engine/math/vec
 import { hullMesh, noseMesh, podMesh, promenadeMesh } from '../src/engine/mesh/airship/airship-hull-mesh.ts';
 import { meshOf } from '../src/engine/mesh/airship/airship-pieces-mesh.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
-import { AIRSHIP, airshipIn, airshipSpans, ashore, createLift, liftPlan, type Place, ROOM_PLACES, standsOf } from '../src/engine/world/airship/index.ts';
+import { aboard, AIRSHIP, airshipIn, airshipSpans, ashore, createLift, liftPlan, type Place, ROOM_PLACES, standsOf } from '../src/engine/world/airship/index.ts';
 import { partLevels } from '../src/engine/world/parts/index.ts';
 import { type Face, sharedPlanes } from './faces-that-share-a-plane.ts';
 
@@ -165,4 +165,20 @@ test('whoever wakes in the shaft wakes in the cab', () => {
   const { at: [x, z], floors } = liftPlan(AIRSHIP);
   lift.step([[x, floors[1]! + 7, z]], 1 / 60);
   assert.ok(lift.isAboard([x, floors[1]! + 7, z]) && lift.goesTo() === 1);
+});
+
+test('the floor of the lift takes its rider straight up the shaft', () => {
+  const riding = airshipIn({ radius: RADIUS, heightAt: () => 100, seenFrom: [0, 1, 0], looksAt: [0, 0, 1] });
+  const [ship, lift, ground] = [riding.airshipOf(SEED), riding.liftOf(SEED), riding.groundOf(SEED)];
+  const { at: [x, z], floors } = liftPlan(AIRSHIP);
+  let feet = ashore(ship, [x, floors[0]!, z]);
+  lift.step([aboard(ship, feet)], 1 / 60);
+  lift.rideTo(3);
+  for (let step = 0; step < 60 * 60; step++) {
+    lift.step([aboard(ship, feet)], 1 / 60);
+    feet = add(feet, ground.floorMoves(feet) ?? [0, 0, 0]);
+  }
+  const [alongNow, height, asideNow] = aboard(ship, feet);
+  assert.ok(Math.abs(height - floors[3]!) < 0.01 && Math.hypot(alongNow - x, asideNow - z) < 0.01, `the rider ends at ${alongNow}, ${height}, ${asideNow}`);
+  assert.equal(ground.floorMoves(ashore(ship, [x, floors[3]!, z - 20])), undefined);
 });

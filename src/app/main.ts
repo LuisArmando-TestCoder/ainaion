@@ -1062,12 +1062,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (telescopeElement && telescopeElement.dataset.help !== help) telescopeElement.dataset.help = help;
   };
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
-  const rideBy = (move: Vec3): void => {
-    const passage: Passage = { point: (at) => add(at, move), direction: (way) => way };
-    simulation.carry(passage);
-    camera.carry(passage);
-  };
-  const liftRide = createLiftRide({ page: document.body, palace: voluna.recipe.airship, seed, isFree: () => !isInRoom && !arrival && !adventure.isSeated(), rideBy }, signal);
+  const liftRide = createLiftRide({ page: document.body, palace: voluna.recipe.airship, seed, isFree: () => !isInRoom && !arrival && !adventure.isSeated() }, signal);
   const seatElement = document.getElementById('seat');
   seatElement?.addEventListener('click', () => {
     input.takeSeat();
@@ -1680,6 +1675,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       growRootsRound(onlooker());
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, climbs, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
+      const borneBy = simulation.borneBy();
+      if (borneBy) camera.carry({ point: (at) => add(at, borneBy), direction: (way) => way });
       wornBody.step(simulation, seconds);
       fallTape.record({ walker: simulation.walker(), body: simulation.body(), hands: simulation.hands(), fall: simulation.falling.now() }, seconds);
       arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);

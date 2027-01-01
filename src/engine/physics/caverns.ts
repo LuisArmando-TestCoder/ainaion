@@ -48,6 +48,7 @@ export interface Caverns {
   readonly sight: (open: Sight) => Sight;
   readonly placeAt: (at: readonly [x: number, z: number]) => Vec3 | undefined;
   readonly kept?: (walker: WalkerState) => WalkerState;
+  readonly floorMoves?: (standing: Vec3) => Vec3 | undefined;
 }
 
 export interface Underground extends Caverns {
