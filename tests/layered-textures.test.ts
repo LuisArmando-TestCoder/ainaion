@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, layeredWgsl, LIVING_WOOD, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, MEAN_OF_YEAR, meanOfCheck, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, layeredWgsl, LIVING_WOOD, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -15,10 +15,10 @@ test('a layer may only heed layers that stand above it, and one without parents 
 
 test('every layer of a material is written, from coarse to fine', () => {
   const places = (code: string, names: readonly string[], ends: string): readonly number[] => names.map((name) => code.indexOf(`${name}${ends}`));
-  for (const found of [places(peltWgsl('fur', DOWN_PELT), DOWN_PELT.layers.map(({ name }) => name), 'Shown ='), ...[BEAK_GRAMMAR, BARK_GRAMMAR, MOSS_GRAMMAR].map((grammar) => places(layeredWgsl('grown', grammar), grammar.bands.map(({ name }) => name), 'Is ='))]) {
+  for (const found of [places(peltWgsl('fur', DOWN_PELT), DOWN_PELT.layers.map(({ name }) => name), 'Shown ='), ...[BEAK_GRAMMAR, BARK_GRAMMAR, MOSS_GRAMMAR, TIMBER_GRAMMAR].map((grammar) => places(layeredWgsl('grown', grammar), grammar.bands.map(({ name }) => name), 'Is ='))]) {
     assert.ok(found.every((place, index) => place > (found[index - 1] ?? 0)), found.join(' '));
   }
-  for (const list of [DOWN_PELT.layers, BEAK_GRAMMAR.bands, BARK_GRAMMAR.bands, MOSS_GRAMMAR.bands]) assert.ok(list.every(({ metres }, index) => index === 0 || metres < list[index - 1]!.metres));
+  for (const list of [DOWN_PELT.layers, BEAK_GRAMMAR.bands, BARK_GRAMMAR.bands, MOSS_GRAMMAR.bands, TIMBER_GRAMMAR.bands]) assert.ok(list.every(({ metres }, index) => index === 0 || metres < list[index - 1]!.metres));
 });
 
 const alongBeak = (share: number): Vec3 => GIANT_BEAK.brow.map((from, axis) => from + (GIANT_BEAK.hook[axis]! - from) * share) as unknown as Vec3;
@@ -99,4 +99,10 @@ test('moss comes by damp and by shade, and never takes the lit dry side of a pla
   const held = (mossy: number, damp: number, shaded: number): number => mossy * byMossy + damp * byDamp + shaded * byShade - lacks;
   assert.ok(held(0.14, 1, 1) > comes[1] - 0.05);
   assert.ok(held(0.14, -0.5, 0) < comes[0] - LIVING_WOOD.clumps.sway * 0.5);
+});
+
+test('sawn wood hears its place, and its years and splits are counted from a true mean', () => {
+  assert.match(layeredWgsl('timber', TIMBER_GRAMMAR), /damp: f32, worn: f32, aged: f32\)/);
+  assert.ok(MEAN_OF_YEAR > 0.1 && MEAN_OF_YEAR < 0.5);
+  assert.ok(meanOfCheck(0.02) > 0 && meanOfCheck(0.02) < meanOfCheck(0.2));
 });
