@@ -205,6 +205,76 @@ These show how the steps carry over. None of them has been built.
 - Its feathers and plumes carry no dirt or wear.
 - The tip of the beak is smoother than real horn.
 
+## What the trees taught: shape, joints, touch and lives
+
+**State.** O called the tree shapes perfect on 1 January 2027, from grey and painted drawings of trees standing alone. Nobody had walked or climbed among them in the game yet, and the frame rate on a real card had not been measured.
+
+**Objective.** A body whose real outline has layers, from the lean of a trunk to a rope of bark, that costs little from afar, changes detail unseen, and feels under the hand as it looks.
+
+**Context.** Everything lives in `src/engine/mappings/geometry/`. `forms/wood.ts` and `forms/leaves.ts` are the lists, `form-grammar.ts` reads them, `limb-skin.ts` lays the mesh (`layLimb`), `joins.ts` lets limbs grow out of each other and `limb-nearness.ts` answers touch (`fleshOf`). The lives of a tree are in `src/engine/world/tree-lives.ts`.
+
+### Write a form
+
+1. Write a list from coarse to fine, as for a skin. Each layer says what it is `like`, how it is `made`, how high it `stands` and as what share of the girth at most (`ofGirth`).
+2. Leave to the texture whatever is too low to change the outline. A shape is for what shows against the sky or what a hand can hold.
+3. Round every crest. A sharp one looks like crumpled paper.
+4. Draw the bare shape in grey first. Bark hides corners that are too few, and hides them until somebody comes close.
+
+### Spend corners
+
+1. Fade a layer by how many pixels tall it is, not by how wide it is or by metres (`stillStands`).
+2. Space corners only as closely as the layers that still stand ask (`spacingFor`), and give every mesh a most.
+3. Leave flat what the corners cannot carry (`keptByCorners`). A fold with fewer than two corners to a wave stands up as teeth.
+4. Split each square along the way the folds wind. Split across it, a ridge becomes a saw, and more corners do not help.
+
+### Change detail unseen
+
+1. Store in every corner how far it sinks before the next level takes over (`sinks`), and lower it in the vertex stage as the distance comes near.
+2. Measure that distance exactly as whoever picks the level does.
+3. Lay the closest mesh in a worker, and let the one that is there stand in until it is ready.
+
+### Let one part grow out of another
+
+1. Start a limb inside its parent and spread it only where it comes out (`LIMB_JOINS`). Spread earlier, it pushes rings through the skin of the parent.
+2. Start roots thin and inside. No lid is needed then, and no cut end shows.
+
+### Let it be touched
+
+1. Ask the same limbs for touch that are drawn, so a hand never closes on air.
+2. Keep a plain post for feet on the ground. It costs nothing, and nobody feels the difference while walking.
+3. Put balls round stretches of a limb and ask only those near by. That took a climbing step from 3.4 to about 1.5 milliseconds.
+4. Give a climber a way round whatever blocks it, or every fork is a trap.
+
+### Give it a life
+
+1. Do not make variants by dice alone. Make a few lives (young, sheltered, windblown, old) and let the place choose the one that fits.
+2. Say in the list how each layer hears its place (`hears`). Years raise knots and ropes, shade makes a trunk slender, wind and a steep slope make it lean.
+3. Share the meshes: every tree of one kind and one life wears the same one. The forest of Terra went from three shapes of each kind to four for this.
+
+### The same way for three other things
+
+These show how the steps carry over. None of them has been built.
+
+- **A boulder.** Breaks, ledges and chips as layers on a ball. The splits follow the bedding of the stone, and climbers feel the same ledges that are drawn.
+- **A coral.** Limbs that fork often with knobs as layers, thick in calm water and low in a current, which is its `hears`.
+- **A stone pillar in a ruin.** Flutes as `folds`, and bites of age that only an old place has.
+
+### Constraints
+
+- Bring the shape down when it breaks a limit, and leave the limit. Run the few tests that count what you changed by name, because the handover does not.
+- With all six numbers of the place at nought the form is exactly as written.
+- One way to lay a limb. `lint/shaped-trees.js` refuses a second.
+
+### What it cost
+
+The heaviest close tree went from 303,734 triangles in the first version to 178,730 in the second, and its near mesh from 41,377 to 36,994. Voluna's trees have about a fifth fewer near by. These are counts, not times.
+
+### What the trees still lack
+
+- Where several stems part at one foot, a crease still shows.
+- Climbers in the jungle and on Voluna still hold on to plain posts.
+- Around a leaning tree, 12 of 32 places to start a climb gave no hold.
+
 ## Still open
 
 - A little yellow of the heart shows between the front petals of a daisy.
