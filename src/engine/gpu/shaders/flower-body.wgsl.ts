@@ -1,5 +1,5 @@
 /** @central What every flower of every world has in common, whatever draws it: the layers of its skin and the leaves on its stem. `flowerGrown` gives a spot on any part its layers (mappings/textures/tissue.wgsl.ts): petals, green leaves, the skin of the stem and the heart. A shader says where the spot lies on its part in metres, as `vec4f(aside, along, long, wide)`, and calls `flowerSheet` before its first branch, because it measures the pixel; A petal that only knows how far along it a spot lies, and how far from its middle, asks `sheetAlong`, which finds its length by itself. Then it multiplies its paint by `tone` and leans its normal by `flowerNormal`. `flowerLeafOf` stands a leaf on a stem: lower ones are longer, they turn round it by the golden angle and arch outward. The edge of a petal and of a leaf is a curve and no polygon: the mesh only leaves room for it (`petalRoom`, `leafRoom`), and `isOffFlower` cuts it in the picture. A new flower takes all of it from here; lint/flowers-wear-layers.js sees to that. */
-import { HEART_TISSUE, LEAF_TISSUE, PETAL_TISSUE, STEM_TISSUE, TISSUE_WGSL, tissueWgsl } from '../../techniques/index.ts';
+import { HEART_TISSUE, LEAF_AGE_WGSL, LEAF_TISSUE, PETAL_TISSUE, STEM_TISSUE, TISSUE_WGSL, tissueWgsl } from '../../techniques/index.ts';
 import { FLOWER_LEAVES, FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { FLOWER_LIFE, LEAF_FORM_NAMES, LEAF_FORMS } from '../../world/flower-habit.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -12,7 +12,6 @@ export const FLOWER_BODY = {
   green: [0.085, 0.19, 0.035],
   cup: { open: 0.24, bud: 0.42 },
   dry: [1.05, 0.6, 0.28],
-  turned: [0.3, 0.24, 0.045],
   brown: [0.13, 0.07, 0.025],
   thin: [0.55, 1.1],
   lets: 0.5,
@@ -27,6 +26,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 export const FLOWER_SKIN_WGSL = `
 ${TISSUE_WGSL}
+${LEAF_AGE_WGSL}
 ${tissueWgsl('petalGrown', PETAL_TISSUE)}
 ${tissueWgsl('leafGrown', LEAF_TISSUE)}
 ${tissueWgsl('stemGrown', STEM_TISSUE)}
@@ -108,6 +108,10 @@ fn leafRoom(along: f32, form: LeafForm) -> f32 {
   return select(0.0, ${f(FLOWER_BODY.room.wider)} * max(leafWidth(along, form), max(leafWidth(along - ${f(FLOWER_BODY.room.around)}, form), leafWidth(along + ${f(FLOWER_BODY.room.around)}, form))), along > 0.0 && along < 1.0);
 }
 
+fn ageOfLeaf(sheet: Sheet, life: Life) -> f32 {
+  return max(leafAge(sheet.chance, 0.0), life.withers);
+}
+
 fn isOffFlower(part: f32, sheet: Sheet, widest: f32, roundness: f32, habit: Habit) -> bool {
   let along = sheet.at.y / sheet.long;
   let aside = 2.0 * abs(sheet.at.x) / sheet.wide;
@@ -115,7 +119,7 @@ fn isOffFlower(part: f32, sheet: Sheet, widest: f32, roundness: f32, habit: Habi
     let form = LEAF_FORMS[u32(habit.form)];
     let leaning = along - ${f(L.lobesLean)} * aside * sheet.wide / sheet.long;
     let lobed = 0.5 - 0.5 * cos(${f(2 * Math.PI)} * (leaning * form.lobes.y + 0.25 * sheet.chance * sign(sheet.at.x)));
-    return aside > leafWidth(along, form) * (1.0 - form.teeth.x * fract(along * form.teeth.y)) * (1.0 - form.lobes.x * lobed * (1.0 - smoothstep(0.86, 1.0, along)));
+    return aside > leafWidth(along, form) * (1.0 - form.teeth.x * fract(along * form.teeth.y)) * (1.0 - form.lobes.x * lobed * (1.0 - smoothstep(0.86, 1.0, along))) || agedLeaf(sheet, ageOfLeaf(sheet, habit.life)).isEaten;
   }
   let frilled = mix(${f(FLOWER_BODY.frill.deep)}, ${f(FLOWER_BODY.frill.torn)}, habit.life.withers * sheet.chance) * roundness * (0.5 - 0.5 * cos(${f(2 * Math.PI * FLOWER_BODY.frill.many)} * sheet.at.x / sheet.wide + sheet.chance * 40.0));
   return part >= 0.0 && aside > petalHalf(along / (1.0 - frilled), widest, roundness);
@@ -145,9 +149,7 @@ fn lightThroughPetal(paint: vec3f, sheet: Sheet) -> vec3f {
 }
 
 fn leafInTime(paint: vec3f, sheet: Sheet, life: Life) -> vec3f {
-  let along = sheet.at.y / sheet.long;
-  let turns = smoothstep(0.25, 0.9, life.withers * 1.1 + 0.35 * sheet.chance * sheet.chance + 0.25 * along - 0.2);
-  return mix(mix(paint, ${vec3([...FLOWER_BODY.turned])}, turns), ${vec3([...FLOWER_BODY.brown])}, smoothstep(0.75, 1.15, along + 0.55 * turns - 0.05) * turns);
+  return witheredPaint(paint, agedLeaf(sheet, ageOfLeaf(sheet, life)));
 }
 `;
 
