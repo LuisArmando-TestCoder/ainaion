@@ -15,7 +15,7 @@ export interface PartPaint {
   readonly dark?: Vec3;
 }
 
-export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'post', 'beam', 'painted post', 'painted beam', 'stone', 'bark'] as const;
+export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'post', 'beam', 'painted post', 'painted beam', 'stone', 'bark', 'broadleaf', 'twig', 'cobble'] as const;
 export type Matter = (typeof MATTERS)[number];
 
 export interface GardenPart {

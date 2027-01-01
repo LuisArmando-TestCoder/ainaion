@@ -11,6 +11,7 @@ import { f } from './wgsl-values.ts';
 
 export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, jellyRim: 0.9, lianaStrays: 0.1, lianaVeil: { gone: 1.2, whole: 4 }, sinks: 0.38, trodden: [0.25, 0.7] } as const;
 export const PETAL_LOOK = { heartFades: 4.2, lightThrough: 2.6, paleHeart: 0.55, ribShades: 0.35, rim: 0.3, rimFrom: 0.72, deepens: 0.16, turnedAway: 0.3, takesLight: 0.45, veins: 2.2 } as const;
+export const LEAF_LOOK = { worn: 0.35, veins: 1.8, dries: 0.6, headRim: 0.16 } as const;
 
 const plant = (kind: PlantKind): string => f(PLANT_KINDS.indexOf(kind));
 const wears = (skin: Skin): string => f(SKINS.indexOf(skin));
@@ -239,6 +240,39 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
   return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, spunUpright(in.normal, turn), vec2f(glow, row.habit.w), vec3f(0.05), caveNeon(row.habit.w), world, 100.0 + kind, in.onLeaf, 0.0);
 }
 
+struct GrowthSkin {
+  worn: f32,
+  tone: vec3f,
+  normal: vec3f,
+  shines: f32,
+  isEaten: bool,
+}
+
+fn growthSkin(in: GrowthOut, n: vec3f) -> GrowthSkin {
+  let worn = floor(in.onLeaf.z);
+  if (in.kind >= 100.0 || worn < 0.5) {
+    return GrowthSkin(0.0, vec3f(1.0), n, 1.0, false);
+  }
+  let chance = fract(in.onLeaf.z + in.chance);
+  let place = leafPlaceOf(in.onLeaf.xy, in.local, n, floor(chance * 64.0) / 64.0);
+  if (worn == ${wears('petal')}) {
+    let grown = livingPetal(place, 0.0);
+    return GrowthSkin(worn, pow(grown.tone, vec3f(${f(PETAL_LOOK.veins)})), grown.normal, 1.0, false);
+  }
+  if (worn == ${wears('leaf')}) {
+    let grown = livingLeaf(place, leafAge(place.chance, ${f(LEAF_LOOK.worn)}));
+    let gone = clamp(grown.aged.dry + grown.aged.spot, 0.0, 1.0);
+    return GrowthSkin(worn, pow(grown.tone, vec3f(${f(LEAF_LOOK.veins)})) * (1.0 - ${f(LEAF_LOOK.dries)} * gone) * (1.0 - 0.3 * grown.aged.yellow), grown.normal, 1.0 - gone, grown.aged.isEaten);
+  }
+  if (worn == ${wears('stem')}) {
+    let grown = livingStem(place, 0.0);
+    return GrowthSkin(worn, grown.tone, grown.normal, 1.0, false);
+  }
+  let grown = livingHead(place, 0.0);
+  let deep = clamp(dot(n, normalize(cave.eye.xyz - in.local)), 0.0, 1.0);
+  return GrowthSkin(worn, grown.tone, grown.normal, mix(${f(LEAF_LOOK.headRim)}, 1.0, deep * deep), false);
+}
+
 fn petalInCave(lit: vec3f, neon: vec3f, onLeaf: vec2f, facing: f32, depth: f32, chance: f32) -> vec3f {
   let along = onLeaf.y;
   let fromHeart = exp(-${f(PETAL_LOOK.heartFades)} * along);
@@ -269,21 +303,13 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let depth = in.shade.y;
   let glow = in.shade.x;
   let isCreature = kind >= 100.0;
-  let isPetal = !isCreature && in.onLeaf.z > ${wears('petal')} - 0.5;
-  let isLeaf = !isCreature && !isPetal && in.onLeaf.z > ${wears('leaf')} - 0.5;
-  var skin = vec3f(1.0);
-  if (isPetal || isLeaf) {
-    let place = leafPlaceOf(in.onLeaf.xy, in.local, n, in.chance);
-    if (isPetal) {
-      let grown = livingPetal(place, 0.0);
-      skin = pow(grown.tone, vec3f(${f(PETAL_LOOK.veins)}));
-      n = grown.normal;
-    } else {
-      let grown = livingLeaf(place, 0.0);
-      skin = grown.tone;
-      n = grown.normal;
-    }
+  let skin = growthSkin(in, n);
+  let isPetal = skin.worn == ${wears('petal')};
+  if (skin.isEaten) {
+    discard;
+    return vec4f(0.0);
   }
+  n = skin.normal;
   let isStone = kind == ${plant('spire')} || (kind == ${plant('seat')} && glow < 0.05);
   let above = 0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(-n.y, 0.0);
   let edge = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
@@ -292,13 +318,13 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let worn = select(1.0, (0.35 + 1.5 * smoothstep(0.3, 0.75, bands.g * 0.6 + bands.b * 0.4)) * (0.62 + 0.38 * side), kind == ${plant('spire')});
   let paint = worn * select(mix(paintOf(depth, 1u), vec3f(0.28), 0.35), vec3f(0.24), isStone);
   var color = inkedLight(paint * intoDark(in.light * ${f(CAVE_LIGHT.gain)}, 0.0) * above * 2.2 + paintOf(depth, 1u) * ${f(CAVE_LIGHT.ambient * 0.5)}, depth, 0.0);
-  let own = pow(max(glow, 0.0), 1.7) * ${f(GROWTH_LOOK.glow)} * select(1.0, ${f(GROWTH_LOOK.creatureGlow)}, isCreature);
+  let own = skin.shines * pow(max(glow, 0.0), 1.7) * ${f(GROWTH_LOOK.glow)} * select(1.0, ${f(GROWTH_LOOK.creatureGlow)}, isCreature);
   let hot = mix(in.neon, vec3f(1.0), 0.28 * smoothstep(0.7, 1.0, glow));
   color += hot * own * ${f(CAVE_LIGHT.neonGain * 0.62)} * select(1.0, 0.0, isStone);
   color += in.neon * edge * select(select(0.05, 0.35, isCreature), ${f(GROWTH_LOOK.jellyRim)}, kind == 100.0 + ${creature('jelly')}) * select(1.0, 0.12, isStone);
   if (isPetal) {
     color = petalInCave(color, in.neon, in.onLeaf.xy, dot(n, view), depth, in.chance);
   }
-  return vec4f(color * skin, 1.0);
+  return vec4f(color * skin.tone, 1.0);
 }
 `;

@@ -582,3 +582,13 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Leaving out what is too small to see saved nothing at first.** All feathers shared one measure, the largest, so they all stayed until 140 m. Give each chain its own measure, then look at the time again. No check yet.
 - **Taking hold of a wall moved him a metre in one frame.** The picture of his body was eased onto the wall, but the place the camera follows was set there at once. Ease the place and the picture together: a climb draws him in with a spring that starts at the speed he came with. Check: `he himself sprang` in `tests/cave-camera.test.ts`, which every gait and place now passes through.
 - **A camera test said the eye stood inside him, and the game never did that.** The test did not tell the camera that he climbs, so it kept the camera of a walk. A test hands over everything the game hands over (`camera.update` in `main.ts`), or it measures something nobody plays. No check yet.
+
+## Plants that are not trees
+
+- **The leaves of the wood's shrubs hung in the air.** They were strewn over a ball, and wood was added to the middle afterwards, half a metre away from most of them. Grow the branch first, then the twigs, and let every leaf start on a twig (`growShrub` in `src/engine/mesh/woodland/bushes.ts`). Check: `every leaf of a shrub grows on a twig` in `tests/every-plant-is-alive.test.ts`. Its first form allowed 45 cm, which let the fault through: a check must be as strict as the eye.
+- **Stems as thin as a finger were covered in moss and looked like bamboo.** Moss asks how high and how damp a spot is, and near the ground both say yes. In the woods it now also asks how thick the stem is (`mossy.stalk` in `wood-plants.wgsl.ts`). No check yet.
+- **The stones round the camp fires were made of leaf.** A wrong matter does no harm until leaves get veins and holes. Check: `only what grows is made of leaf`.
+- **Giant leaves had no veins although they wore the skin of a leaf.** Every corner said it lay on the middle rib, so there was nothing to either side. A skin needs a place on the leaf, across and along. Check: `a giant leaf of the jungle has ribs to lay its veins along`.
+- **All leaves of one plant were the same age.** They shared the chance of the plant. Each leaf brings its own. No check yet.
+- **A number packed beside another was still read bare by a second shader.** Grass keeps its thirst beside its sunlight, and the light on lawns in caves and the rift read both as sun. Whoever packs a number gives a function that reads it (`standsInSun`, `thirstOf`). Check: `what a blade of grass carries beside its paint is read in one place only`.
+

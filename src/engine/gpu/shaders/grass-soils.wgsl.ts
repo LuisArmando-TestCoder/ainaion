@@ -20,6 +20,7 @@ export interface Sowing {
   readonly ground: string;
   readonly grows: string;
   readonly lush: string;
+  readonly lives: string;
 }
 
 export interface Weather {
@@ -85,12 +86,13 @@ export const OPEN_LAND: Soil = {
   let turf = biome.meadow + wildShare(wild);`,
     grows: `smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, ${layout.layer.isSpared ? 'biome.meadow' : 'turf'}) * bladesOn(untrodden(direction, pathMetresAt(direction, away)))`,
     lush: '',
+    lives: 'livesOn(landPlace(root, broad, biome))',
   }),
   weather: {
     known: SUN_KNOWN,
     light: '',
     air: 'windOver(root)',
-    sunned: 'sunLightAt(root, frame.sun.xyz, frame.sun.w) * blade.look.w * passingShade(world, frame.sun.xyz)',
+    sunned: 'sunLightAt(root, frame.sun.xyz, frame.sun.w) * standsInSun(blade) * passingShade(world, frame.sun.xyz)',
     sky: 'skyOver(root, blade.ground.xyz)',
     moonUp: turfNightWgsl('in.ground'),
     more: NOTHING_MORE,
@@ -116,6 +118,7 @@ export const TEMPLE_FLOORS: Soil = {
     ground: `  let broad = direction;${ALL_MEADOW}`,
     grows: '1.0',
     lush: ' * bed.y',
+    lives: 'TENDED',
   }),
   weather: {
     known: SUN_KNOWN,
@@ -137,7 +140,7 @@ fn skyOnBlade(root: vec3f, ground: vec3f) -> vec3f {
 }
 `,
     air: 'windOver(root) * breezeAt(root)',
-    sunned: 'sunOnBlade(root, world, blade.look.w)',
+    sunned: 'sunOnBlade(root, world, standsInSun(blade))',
     sky: 'skyOnBlade(root, blade.ground.xyz)',
     moonUp: turfNightWgsl('in.ground'),
     more: { carried: '\n  @location(11) haze: vec3f,', worked: '\n  out.haze = hazeBefore(world, fract(blade.ground.w * 3.7));', seen: ' + in.haze' },
@@ -169,6 +172,7 @@ export const sodsIn = (weather: Weather): Soil => ({
       ground: `  let broad = turnedOut(foot, lean);${ALL_MEADOW}`,
       grows: 'sod.grows',
       lush: ' * sod.tall',
+      lives: 'TENDED',
     };
   },
   weather,

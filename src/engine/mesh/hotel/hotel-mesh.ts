@@ -1,12 +1,12 @@
 /** @central The faces of a hotel, room by room. A face belongs to the room that looks at it and wears its finish, a face nobody can ever look at is not made, and the edge of an opening belongs to the rooms on both of its sides. Arches, their frames, the bars of the windows and all that is turned are laid over the blocks. Each corner carries its place, its facing, its paint and the dice of its piece. */
-import type { Vec3 } from '../../math/vec3.ts';
+import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Block, block, type Doorway, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
-import { type Hotel, HOTEL_DOORS, HOTEL_PAINTS, type HotelPaint, type HotelSpot, type Solid, type Turned } from '../../world/hotel/index.ts';
+import { type Hotel, HOTEL_DOORS, HOTEL_PAINTS, type HotelPaint, type HotelSpot, type Solid, type Sprout, type Turned } from '../../world/hotel/index.ts';
 
-export const HOTEL_MESH = { floats: 8, turnedSides: 16, arch: 12, trim: { wide: 0.11, proud: 0.035 }, bar: 0.018, glassAt: 0.26 } as const;
+export const HOTEL_MESH = { floats: 8, turnedSides: 16, arch: 12, trim: { wide: 0.11, proud: 0.035 }, bar: 0.018, glassAt: 0.26, leaf: { steps: 5, folds: 0.3, widest: 0.42 } } as const;
 
 type Axis = 0 | 1 | 2;
-type Emit = (corners: readonly HotelSpot[], normals: Vec3 | readonly Vec3[], paint: HotelPaint, dice?: number) => void;
+type Emit = (corners: readonly HotelSpot[], normals: Vec3 | readonly Vec3[], paint: HotelPaint, dice?: number | readonly number[]) => void;
 
 const AXES: readonly Axis[] = [0, 1, 2];
 const EVERYWHERE = 60;
@@ -22,7 +22,7 @@ function collector(): { readonly emit: Emit; readonly floats: () => Float32Array
   const floats: number[] = [];
   return {
     emit: (corners, normals, paint, dice = 0) => {
-      for (let nth = 1; nth < corners.length - 1; nth++) for (const which of [0, nth, nth + 1]) floats.push(...corners[which]!, ...(isTriple(normals) ? normals : normals[which]!), HOTEL_PAINTS.indexOf(paint), dice);
+      for (let nth = 1; nth < corners.length - 1; nth++) for (const which of [0, nth, nth + 1]) floats.push(...corners[which]!, ...(isTriple(normals) ? normals : normals[which]!), HOTEL_PAINTS.indexOf(paint), typeof dice === 'number' ? dice : dice[which]!);
     },
     floats: () => Float32Array.from(floats),
   };
@@ -54,9 +54,19 @@ function facesToward(air: Block, solid: Block, emit: Emit, paintOf: (normal: Vec
   }
 }
 
+export const LEAF_CODE = { steps: 32, chance: 0.99 } as const;
+const RIBBED = [1, 0, -1, 0] as const;
+const leafCode = (aside: number, along: number, own: number): number => {
+  const { steps, chance } = LEAF_CODE;
+  return 1 + Math.round((aside * 0.5 + 0.5) * (steps - 1)) + steps * Math.round(along * (steps - 1)) + own * chance;
+};
+
 function turnedFaces({ at, paint, outline }: Turned, emit: Emit): void {
   const { turnedSides } = HOTEL_MESH;
   const around = Array.from({ length: turnedSides + 1 }, (_, nth) => (nth / turnedSides) * 2 * Math.PI);
+  const widest = Math.max(...outline.map(([radius]) => radius));
+  const own = diceAt(at);
+  const diceOn = (side: number, radius: number): number => (paint === 'leaf' ? leafCode(RIBBED[side % RIBBED.length]!, radius / widest, own) : own);
   outline.slice(1).forEach(([radius, up], nth) => {
     const [before, under] = outline[nth]!;
     const long = Math.max(1e-6, Math.hypot(radius - before, up - under));
@@ -65,8 +75,33 @@ function turnedFaces({ at, paint, outline }: Turned, emit: Emit): void {
       const from = around[side]!;
       const corner = (angle: number, wide: number, high: number): HotelSpot => [at[0] + wide * Math.cos(angle), at[1] + high, at[2] + wide * Math.sin(angle)];
       const facing = (angle: number): Vec3 => [out * Math.cos(angle), rise, out * Math.sin(angle)];
-      emit([corner(from, before, under), corner(turn, before, under), corner(turn, radius, up), corner(from, radius, up)], [facing(from), facing(turn), facing(turn), facing(from)], paint, diceAt(at));
+      emit([corner(from, before, under), corner(turn, before, under), corner(turn, radius, up), corner(from, radius, up)], [facing(from), facing(turn), facing(turn), facing(from)], paint, [diceOn(side, before), diceOn(side + 1, before), diceOn(side + 1, radius), diceOn(side, radius)]);
     });
+  });
+}
+
+function sproutFaces({ foot, turn, rise, droops, long, wide, own }: Sprout, emit: Emit): void {
+  const { steps, folds, widest } = HOTEL_MESH.leaf;
+  const [ahead, aside] = [Math.cos(turn), Math.sin(turn)];
+  const rows = Array.from({ length: steps + 1 }, (_, step) => {
+    const along = step / steps;
+    const slope = rise - droops * along;
+    const [out, up] = [(Math.cos(rise) + Math.cos(slope)) * 0.5 * along * long, (Math.sin(rise) + Math.sin(slope)) * 0.5 * along * long];
+    const half = wide * 0.5 * Math.sin(Math.PI * Math.min(1, along) ** (Math.log(0.5) / Math.log(widest)));
+    const normal: Vec3 = [-Math.sin(slope) * ahead, Math.cos(slope), -Math.sin(slope) * aside];
+    const edge = (side: number): { readonly at: HotelSpot; readonly normal: Vec3; readonly code: number } => ({
+      at: [foot[0] + ahead * out - aside * half * side, foot[1] + up + folds * half * Math.abs(side), foot[2] + aside * out + ahead * half * side],
+      normal: normalize([normal[0] + aside * folds * side, normal[1], normal[2] - ahead * folds * side]),
+      code: leafCode(side, along, own),
+    });
+    return [edge(-1), edge(0), edge(1)] as const;
+  });
+  rows.slice(1).forEach((over, step) => {
+    const under = rows[step]!;
+    for (const side of [0, 1] as const) {
+      const corners = [under[side], under[side + 1]!, over[side + 1]!, over[side]];
+      emit(corners.map(({ at }) => at), corners.map(({ normal }) => normal), 'leaf', corners.map(({ code }) => code));
+    }
   });
 }
 
@@ -158,6 +193,7 @@ export function meshOfCell(hotel: Hotel, name: string): Float32Array<ArrayBuffer
     if (doorway.closes === 'glass') barsOf(doorway, emit);
   }
   things.turned.forEach((each) => turnedFaces(each, emit));
+  things.sprouts.forEach((each) => sproutFaces(each, emit));
   return floats();
 }
 

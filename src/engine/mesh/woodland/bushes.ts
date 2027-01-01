@@ -238,3 +238,62 @@ const strap: Grow = (parts, dice) => each(BUSH_BODY.strap.leaves, (index, share)
 });
 
 export const GROWN_BUSHES: Readonly<Record<BushName, Grow>> = { bottlebrush, threadleaf, dewdrop, bougainvillea, croton, jade, goldleaf, strap };
+
+const SHRUB = { girth: 0.022, sides: 5, pieces: 4, twigs: 17, leavesFrom: 0.28, twig: 0.011, lift: 0.5, angle: 0.95 } as const;
+
+export interface ShrubGrown {
+  readonly foot: Vec3;
+  readonly hearts: readonly Vec3[];
+  readonly lobe: Vec3;
+  readonly size: number;
+  readonly leaves: number;
+  readonly long: number;
+  readonly paint: Paint;
+  readonly bark: Paint;
+}
+
+interface Twig {
+  readonly from: Vec3;
+  readonly along: Vec3;
+  readonly aside: Vec3;
+  readonly long: number;
+}
+
+function limbToward(foot: Vec3, heart: Vec3, size: number): (share: number) => Vec3 {
+  const way = sub(heart, foot);
+  return (share) => add(foot, [way[0] * share ** 1.3, way[1] * share ** 0.85 - 0.1 * size * (1 - share), way[2] * share ** 1.3]);
+}
+
+function twigInto({ foot, hearts, lobe, size }: ShrubGrown, index: number, dice: Dice): Twig {
+  const heart = hearts[index % hearts.length]!;
+  const nth = Math.floor(index / hearts.length);
+  const lift = 1 - (1.7 * (nth + 0.5)) / SHRUB.twigs;
+  const flat = Math.sqrt(1 - lift * lift);
+  const turn = nth * GOLDEN + index;
+  const tip = add(heart, [Math.cos(turn) * flat * lobe[0], lift * lobe[1], Math.sin(turn) * flat * lobe[2]]);
+  const from = limbToward(foot, heart, size)(0.5 + 0.5 * dice());
+  const way = sub(tip, from);
+  const along = normalize(way);
+  return { from, along, aside: normalize(cross(along, Math.abs(along[1]) > 0.95 ? [1, 0, 0] : UP)), long: Math.hypot(...way) };
+}
+
+export function growShrub(parts: Parts, grown: ShrubGrown, dice: Dice): void {
+  const { foot, hearts, size, leaves, long, paint, bark } = grown;
+  const twigs = Array.from({ length: hearts.length * SHRUB.twigs }, (_, index) => twigInto(grown, index, dice));
+  const each = Math.ceil(leaves / twigs.length);
+  for (let index = 0; index < leaves; index++) {
+    const { from, along, aside, long: reach } = twigs[index % twigs.length]!;
+    const nth = Math.floor(index / twigs.length);
+    const share = 1 - ((1 - SHRUB.leavesFrom) * nth) / (each - 1);
+    const side = nth === 0 ? 0 : (nth % 2 === 0 ? 1 : -1) * (SHRUB.angle + 0.5 * (dice() - 0.5));
+    const way = normalize(add(add(scale(along, Math.cos(side)), scale(aside, Math.sin(side))), [0.3 * (dice() - 0.5), -0.35 * dice(), 0.3 * (dice() - 0.5)]));
+    const face = add(normalize(cross(aside, along)), [0.7 * (dice() - 0.5), SHRUB.lift, 0.7 * (dice() - 0.5)]);
+    const stands = long * (0.7 + 0.6 * dice());
+    parts.leaf({ at: add(from, scale(along, reach * share)), along: way, normal: normalize(sub(face, scale(way, dot(face, way)))), long: stands, wide: stands * 0.6, paint: shaded(paint, 0.7 + 0.6 * dice()), open: 0.35 + 0.6 * share * (0.6 + 0.4 * dice()), sways: 0.3 });
+  }
+  hearts.forEach((heart) => {
+    const spot = limbToward(foot, heart, size);
+    parts.tube(Array.from({ length: SHRUB.pieces + 1 }, (_, piece) => spot(piece / SHRUB.pieces)), (share) => size * SHRUB.girth * (1.1 - 0.8 * share), SHRUB.sides, bark);
+  });
+  twigs.forEach(({ from, along, aside, long: reach }) => parts.leaf({ at: from, along, normal: normalize(cross(aside, along)), long: reach, wide: size * SHRUB.twig, paint: bark, open: 0.4, shape: 'blade', sways: 0 }));
+}

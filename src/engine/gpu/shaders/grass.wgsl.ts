@@ -4,6 +4,7 @@ import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts
 import type { PlanetPlan, Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
+import { landPlaceWgsl } from '../../world/land-place.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_BEDS_WGSL } from './grass-beds.wgsl.ts';
@@ -33,12 +34,25 @@ export const bladeVertices = ({ segments = BLADE_SEGMENTS }: Pick<GrassLayer, 's
 export const BLADE_CAST_VERTICES = 3;
 export const BLADE_FLOATS = 16;
 
+const THIRST_STEPS = 32;
 const BLADE_STRUCT = `
 struct Blade {
   root: vec4f,
   ground: vec4f,
   look: vec4f,
   comb: vec4f,
+}
+
+fn sunAndThirst(sun: f32, thirst: f32) -> f32 {
+  return floor((clamp(thirst, -1.0, 1.0) + 1.0) * ${f(THIRST_STEPS / 2)}) + 0.99 * clamp(sun, 0.0, 1.0);
+}
+
+fn standsInSun(blade: Blade) -> f32 {
+  return fract(blade.look.w) / 0.99;
+}
+
+fn thirstOf(blade: Blade) -> f32 {
+  return floor(blade.look.w) * ${f(2 / THIRST_STEPS)} - 1.0;
 }
 `;
 
@@ -56,6 +70,18 @@ export const BLADE_CLOSE = {
   roots: [0.5, 0.78, 0.5],
   wet: { share: 0.62, from: 0.12 },
   hangs: { share: 0.5, metres: [0.0016, 0.0032] },
+} as const;
+
+export const GRASS_IN_PLACE = {
+  evenAt: 0.14,
+  thirsts: 1.5,
+  tall: 0.16,
+  parched: { tint: [1.2, 1.02, 0.6], by: 0.75 },
+  drenched: { tint: [0.74, 0.98, 0.82], by: 0.55 },
+  driesMore: 0.5,
+  driesDown: 0.5,
+  dies: 0.22,
+  dewLess: 0.5,
 } as const;
 
 export const MEADOW_GRASS_LOOK = {
@@ -87,6 +113,19 @@ export const MEADOW_GRASS_LOOK = {
   shadeOnSky: 0.3,
   shadeClearsBy: 0.55,
 } as const;
+
+const G = GRASS_IN_PLACE;
+const LIVES_WGSL = `
+const TENDED = vec2f(0.0);
+
+fn livesOn(place: Place) -> vec2f {
+  return vec2f(clamp((${f(G.evenAt)} - place.damp) * ${f(G.thirsts)}, -1.0, 1.0), place.rich);
+}
+
+fn paintInPlace(thirst: f32) -> vec3f {
+  return mix(vec3f(1.0), ${vec3(G.parched.tint)}, ${f(G.parched.by)} * max(thirst, 0.0)) * mix(vec3f(1.0), ${vec3(G.drenched.tint)}, ${f(G.drenched.by)} * max(-thirst, 0.0));
+}
+`;
 
 interface Dress {
   readonly height: string;
@@ -222,7 +261,7 @@ fn leafOf(in: BladeOut) -> Leaf {
   let keel = (1.0 - smoothstep(0.4, 1.0, abs(aside) / ${f(C.keel.wide)})) * close;
   let own = fract(in.card.z * 5.71);
   var dew = dewOn(threads, floor(own * 512.0));
-  let wet = step(own, ${f(C.wet.share)}) * smoothstep(${f(C.wet.from)}, ${f(C.wet.from + 0.25)}, in.height);
+  let wet = step(own, ${f(C.wet.share)} - ${f(G.dewLess)} * in.card.x) * smoothstep(${f(C.wet.from)}, ${f(C.wet.from + 0.25)}, in.height);
   dew.covers *= wet;
   dew.silver *= wet * close;
   dew.foot *= wet;
@@ -241,9 +280,10 @@ fn leafPaint(leaf: Leaf, in: BladeOut, rise: f32) -> vec3f {
   let own = fract(in.card.z * 9.13);
   let rim = leaf.aside * leaf.aside * leaf.aside * leaf.aside;
   let light = 1.0 + leaf.grown.x + ${f(C.keel.pale)} * leaf.keel + leaf.close * (${f(C.differs)} * (own - 0.5) - ${f(C.rim)} * rim);
-  let dry = leaf.close * smoothstep(${f(C.dries.from)}, 1.0, rise) * step(own, ${f(C.dries.share)});
+  let dry = leaf.close * smoothstep(${f(C.dries.from)} - ${f(G.driesDown)} * max(in.card.x, 0.0) * own, 1.0, rise) * step(own, ${f(C.dries.share)} + ${f(G.driesMore)} * in.card.x);
+  let dead = leaf.close * step(1.0 - own, ${f(G.dies)} * max(in.card.x, 0.0)) * smoothstep(0.0, 0.5, rise);
   let rooted = mix(vec3f(1.0), mix(${vec3(C.roots)}, vec3f(1.0), smoothstep(0.0, 0.7, rise)), leaf.close);
-  return light * rooted * mix(vec3f(1.0), ${vec3(C.dries.tint)}, dry);
+  return light * rooted * mix(vec3f(1.0), ${vec3(C.dries.tint)}, max(dry, dead));
 }
 `;
 
@@ -262,6 +302,8 @@ ${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${groundMapWgsl(plan)}
 ${WILD_TURF_WGSL}
+${landPlaceWgsl(plan)}
+${LIVES_WGSL}
 ${stripedEarthWgsl(plan.recipe)}
 ${SILK_WGSL}
 ${BLADE_STRUCT}
@@ -318,16 +360,17 @@ ${soil.weather.known}${underCrownsWgsl(plan, layer)}${inGrovesWgsl(plan)}  let i
     return;
   }
   let clump = clumpAt(root);
+  let lives = ${sowing.lives};
   let stripes = stripesOn(root, direction, length(root) - PLANET_RADIUS, away, stripedShare(direction) * step(0.01, wild.z));
   let tallness = mix(unitOf(traits >> 16u), clump.y, ${f(M.clumpTallness)});
   let flat = direction * PLANET_RADIUS;
   let lie = silkLie(flat, direction, broad);
   let comb = vec4f(combedWay(flat, direction) * mix(${f(M.combs[0])}, ${f(M.combs[1])}, lie.mound), lie.shade);
   let heaped = mix(${f(M.moundTall[0])}, ${f(M.moundTall[1])}, lie.mound);
-  let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped${sowing.lush};
+  let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped * (1.0 + ${f(G.tall)} * lives.y)${sowing.lush};
   let turn = fract(clump.x + (unitOf(looks) - 0.5) * ${f(1 - M.clumpRules)} * 2.0) * 2.0 * PI;
   let facing = turn + floor(rank * ${f(GRASS.ranks)}) * 2.0 * PI;
-  blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes, growthOn(root, vec3f(1.0), ${smoothedWgsl(plan.recipe.meadow, 'root')})) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), known), comb);
+  blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes, growthOn(root, vec3f(1.0), ${smoothedWgsl(plan.recipe.meadow, 'root')})) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)) * paintInPlace(lives.x), sunAndThirst(known, lives.x)), comb);
 }
 
 @compute @workgroup_size(64)
@@ -491,7 +534,7 @@ ${clumped ? `  let deep = rootsReach(steep, 0.5 * width) * min(height, 1.0);
   out.sky = ${weather.sky};${weather.more.worked}
   out.height = level;
   out.fade = fade;
-  out.card = vec3f(side, level, blade.ground.w);
+  out.card = vec3f(${clumped ? 'side' : 'thirstOf(blade)'}, level, blade.ground.w);
   out.lean = vec4f(bend, max(gustOf(flow), wave * smoothstep(0.5, 5.0, length(flow))));
   out.strand = vec4f(tangent, blade.comb.w);
   out.leaf = ${clumped ? 'vec3f(0.0)' : 'select(vec3f(side * wide, level * height, 0.5 * wide) * vec3f(length(spreads), 1.0, length(spreads)), vec3f(hangingCorner(vertex - last - 2u), -1.0), hangs)'};

@@ -1,9 +1,11 @@
-/** @central The skin of every leaf of every tree, laid from the tissue of materials/. Whoever draws a leaf says only where a spot lies on it as shares, aside from the midrib (-1 to 1) and along from its foot (0 to 1), and how those shares and the world move over one pixel. How long and how wide the leaf is follows from that, so no mesh has to store it; the size is rounded to steps, or the cells, which belong to the metre, would swim. Each is called with the age of the leaf (leaf-age.wgsl.ts), 0 for one that never grows old, and `wornPaint` lays its tissue and its age over its colour. A leaf of a few pixels costs one comparison. LIVING_LEAF_WGSL goes beside living wood, LONE_LEAF_WGSL where no wood is drawn. */
+/** @central The skin of every leaf of every tree, laid from the tissue of materials/. Whoever draws a leaf says only where a spot lies on it as shares, aside from the midrib (-1 to 1) and along from its foot (0 to 1), and how those shares and the world move over one pixel. How long and how wide the leaf is follows from that, so no mesh has to store it; the size is rounded to steps, or the cells, which belong to the metre, would swim. Each is called with the age of the leaf (leaf-age.wgsl.ts), 0 for one that never grows old, and `wornPaint` lays its tissue and its age over its colour. A leaf of a few pixels costs one comparison. LIVING_LEAF_WGSL goes beside living wood, LONE_LEAF_WGSL where no wood is drawn, with `livingStem` and `livingHead`, a head of seeds, for the rest of a soft plant. */
 import { f } from '../../math/wgsl-values.ts';
 import { LEAF_AGE_WGSL } from './leaf-age.wgsl.ts';
+import { HEART_TISSUE } from './materials/heart.ts';
 import { LEAF_TISSUE } from './materials/leaf.ts';
 import { NEEDLE_TISSUE } from './materials/needle.ts';
 import { PETAL_TISSUE } from './materials/petal.ts';
+import { STEM_TISSUE } from './materials/stem.ts';
 import { type Tissue, TISSUE_SHAPES_WGSL, TISSUE_WGSL, tissueWgsl } from './tissue.wgsl.ts';
 
 export const LIVING_LEAF = { goneAt: 0.3, steps: 3, metres: [0.004, 6] } as const;
@@ -69,4 +71,4 @@ fn ${name}(place: LeafPlace, age: f32) -> LivingLeaf {
 
 const SKINS_WGSL = `${LEAF_AGE_WGSL}${LEAF_WGSL}${wornWgsl('livingLeaf', LEAF_TISSUE)}${wornWgsl('livingNeedle', NEEDLE_TISSUE)}${wornWgsl('livingPetal', PETAL_TISSUE)}`;
 export const LIVING_LEAF_WGSL = `${TISSUE_SHAPES_WGSL}${SKINS_WGSL}`;
-export const LONE_LEAF_WGSL = `${TISSUE_WGSL}${SKINS_WGSL}`;
+export const LONE_LEAF_WGSL = `${TISSUE_WGSL}${SKINS_WGSL}${wornWgsl('livingStem', STEM_TISSUE)}${wornWgsl('livingHead', HEART_TISSUE)}`;

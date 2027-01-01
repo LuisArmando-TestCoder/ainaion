@@ -44,6 +44,8 @@ export const roundAt = (angle: number, reach: number, y: number): Vec3 => [Math.
 const unsigned = (share: number): number => Math.round(Math.max(0, Math.min(1, share)) * 255);
 const signed = (share: number): number => Math.round(Math.max(-1, Math.min(1, share)) * 127);
 const FOLD = 0.45;
+const RIBBED = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5] as const;
+export const ribbedAt = (corner: number): number => RIBBED[corner % RIBBED.length]!;
 
 export function createBody() {
   const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number; readonly aside: number; readonly sinks?: number }[] = [];
@@ -163,8 +165,24 @@ export function createBody() {
   };
   const fan = (middle: Vec3, rim: readonly Vec3[], normal: Vec3, inside: Paint, outside: Paint): void => {
     const heart = put(middle, [0, 0, 0], normal, inside, 0);
-    rim.forEach((at) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1));
+    rim.forEach((at, index) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1, ribbedAt(index)));
     rim.forEach((_, index) => triangles.push(heart, heart + 1 + index, heart + 1 + ((index + 1) % rim.length)));
+  };
+  const sheet = (middle: Vec3, offsets: readonly (readonly Vec3[])[], reaches: readonly number[], paint: Paint): void => {
+    const columns = offsets[0]!.length;
+    const first = rows.length;
+    offsets.forEach((ring, nth) => ring.forEach((offset, column) => {
+      const outer = offsets[Math.min(offsets.length - 1, nth + 1)]![column]!;
+      const inner = offsets[Math.max(0, nth - 1)]![column]!;
+      const facing = normalize(cross(sub(ring[Math.min(columns - 1, column + 1)]!, ring[Math.max(0, column - 1)]!), sub(outer, inner)));
+      put(middle, offset, facing[1] < 0 ? scale(facing, -1) : facing, paint, reaches[nth]!);
+    }));
+    offsets.slice(1).forEach((_, nth) => {
+      for (let column = 0; column < columns - 1; column++) {
+        const at = first + nth * columns + column;
+        triangles.push(at, at + 1, at + columns, at + columns, at + 1, at + columns + 1);
+      }
+    });
   };
   const mould = (skin: WoodSkin, seen: SeenBetween, place?: Place): void => growTogether(wood, skin, seen, place);
   const packed = (): PlantBody => {
@@ -177,7 +195,7 @@ export function createBody() {
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };
-  return { tube, skin, facets, leaf, ribbon, fan, mould, packed, wood, bends };
+  return { tube, skin, facets, leaf, ribbon, fan, sheet, mould, packed, wood, bends };
 }
 
 export type Body = ReturnType<typeof createBody>;

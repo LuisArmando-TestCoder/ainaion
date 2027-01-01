@@ -138,6 +138,7 @@ import {
 } from '../engine/gpu/shaders/cave-wall.wgsl.ts';
 import {
   GROWTH_LOOK,
+  LEAF_LOOK,
   PETAL_LOOK,
 } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
@@ -287,7 +288,10 @@ import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
 import { STONE_SHADE } from '../engine/gpu/stone-shade.ts';
 import { HOTEL_DRAWN } from '../engine/gpu/hotel-drawer.ts';
 import { HOTEL_LOOK } from '../engine/gpu/shaders/hotel.wgsl.ts';
-import { HOTEL_MESH } from '../engine/mesh/hotel/hotel-mesh.ts';
+import {
+  HOTEL_MESH,
+  LEAF_CODE,
+} from '../engine/mesh/hotel/hotel-mesh.ts';
 import {
   HOTEL,
   HOTEL_DOORS,
@@ -837,6 +841,7 @@ import {
   GIANT_HORN,
   GIANT_LOOK,
 } from '../engine/gpu/shaders/giant.wgsl.ts';
+import { SNOW_LEAF } from '../engine/gpu/shaders/solid-draw.wgsl.ts';
 import { BUTTERFLY_LOOK } from '../engine/gpu/shaders/butterfly.wgsl.ts';
 import {
   SUNNY_MEADOW,
@@ -844,6 +849,7 @@ import {
 } from '../engine/world/meadow-paint.ts';
 import {
   BLADE_CLOSE,
+  GRASS_IN_PLACE,
   MEADOW_GRASS_LOOK,
 } from '../engine/gpu/shaders/grass.wgsl.ts';
 import { TREAD } from '../engine/gpu/shaders/ground-map.wgsl.ts';
@@ -1836,11 +1842,13 @@ export const SETTINGS = {
     FAR_CLUMPS,
     FAR_SWARD,
     GATHERING,
+    GRASS_IN_PLACE,
     GROUND_MAP,
     MEADOW_GRASS_LOOK,
     NEAR_BLADES,
     PATHS,
     SEEN_FROM_AFAR,
+    SNOW_LEAF,
     SUNNY_MEADOW,
     TREAD,
     TURF,
@@ -2426,6 +2434,7 @@ export const SETTINGS = {
     HALL_ECHO,
     HIDDEN_MEMORY,
     HOLLOWS,
+    LEAF_LOOK,
     LITTLE_ONES_ROOM,
     MEDUSA_DRIFT,
     MEDUSA_PARTING,
@@ -2500,6 +2509,7 @@ export const SETTINGS = {
     HOTEL_SITES,
     HOTEL_STAIRS,
     JOINS,
+    LEAF_CODE,
     LEAF_FALL,
     LEAF_OUTLINE,
     LEAF_POINTS,

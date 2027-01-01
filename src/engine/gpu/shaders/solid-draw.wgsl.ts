@@ -19,7 +19,8 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
-const SNOW_BARK = { moss: [0.045, 0.058, 0.03], mossy: -0.1, frozen: 0.2, wornLeaves: 0.1, snowTakes: 0.55 } as const;
+const SNOW_BARK = { moss: [0.045, 0.058, 0.03], mossy: -0.1, barely: -1.5, frozen: 0.2, wornLeaves: 0.1, snowTakes: 0.55 } as const;
+export const SNOW_LEAF = { worn: 0.16, dries: 0.34, wilts: 0.45, freezes: 0.5, rime: { from: 0.55, most: 0.55, inShade: 0.5 }, deepens: 0.72 } as const;
 const TAU = 2 * Math.PI;
 const matter = (name: Matter): string => `${MATTERS.indexOf(name)}.0`;
 const motion = (name: Motion): string => `${MOTIONS.indexOf(name)}u`;
@@ -57,6 +58,9 @@ ${isStretched ? `const STRETCHES = array<vec3f, ${kinds.length}>(${kinds.map(({ 
 const LAMP = ${matter('lamp')};
 const FLAME = ${matter('flame')};
 const LEAF = ${matter('leaf')};
+const COBBLE = ${matter('cobble')};
+const TWIG = ${matter('twig')};
+const BROADLEAF = ${matter('broadleaf')};
 const POST = ${matter('post')};
 const BEAM = ${matter('beam')};
 const STONE = ${matter('stone')};
@@ -163,7 +167,8 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   out.normal = east * in.normal.x + north * in.normal.z + upright * in.normal.y;
   out.faceted = paint.look.z;
   out.matter = kindOfMatter;
-  out.color = select(color, brokenInstance(color, own, f32(part)), kindOfMatter == LEAF);
+  let isLeaf = kindOfMatter == LEAF || kindOfMatter == BROADLEAF;
+  out.color = select(color, brokenInstance(color, own, f32(part)), isLeaf || kindOfMatter == COBBLE);
   out.glow = glow;
   out.rise = in.normal.w;
   out.local = in.at.xyz;
@@ -176,7 +181,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   }
   out.sunned = solid.stands.y;
   out.aboveFoot = solid.stands.z + dot(world - solid.root.xyz, up);
-  out.own = own;
+  out.own = select(own, fract(own + f32(part) * 0.618034), isLeaf);
   out.aside = (fract(in.at.w) - 0.5) / ${f(ASIDE_SPAN)};
   out.facing = in.normal.xyz;
   out.land = vec2f(solid.look.w, solid.stands.w);
@@ -215,6 +220,24 @@ fn stoneLit(in: SolidOut, n: vec3f, up: vec3f, open: f32) -> vec3f {
   return mix(in.otherPaint, in.color, facing) * (sunLight * facing + (skyAmbient(n, sun) + groundLight(n, up, sun, sunLight)) * grounded);
 }
 
+@diagnostic(off, derivative_uniformity)
+fn snowLeaf(in: SolidOut, place: LeafPlace) -> LivingLeaf {
+  let age = leafAge(in.own, ${f(SNOW_LEAF.worn)} + ${f(SNOW_LEAF.dries)} * max(-in.land.x, 0.0));
+  var skin = livingNeedle(place, age);
+  if (in.matter == BROADLEAF) {
+    skin = livingLeaf(place, age);
+  }
+  skin.tone *= 1.0 - ${f(SNOW_LEAF.wilts)} * max(skin.aged.dry, 0.5 * skin.aged.yellow);
+  return skin;
+}
+
+fn rimed(in: SolidOut, paint: vec3f) -> vec3f {
+  let deep = paint * mix(${f(SNOW_LEAF.deepens)}, 1.0, smoothstep(0.0, 0.5, in.rise));
+  let edge = smoothstep(${f(SNOW_LEAF.rime.from)}, 1.0, max(abs(in.aside), in.rise));
+  let wet = clamp(0.5 + ${f(SNOW_LEAF.freezes)} * in.land.x + ${f(SNOW_LEAF.rime.inShade)} * in.land.y, 0.0, 1.0);
+  return mix(deep, in.otherPaint, edge * wet * ${f(SNOW_LEAF.rime.most)});
+}
+
 @fragment
 fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
@@ -243,14 +266,25 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   var color = in.color;
   var sparkle = 0.0;
   var skyOpen = 1.0;
-  if (in.matter == BARK) {
-    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_BARK.moss)}, ${f(SNOW_BARK.mossy)}, in.habit), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0, in.land.x - ${f(SNOW_BARK.frozen)}, shadedSide(n, up, ${vec3(SKY_FRAME.axis)}, in.land.y), 1.0));
+  let isBark = in.matter == BARK || in.matter == TWIG;
+  let isLeaf = in.matter == LEAF || in.matter == BROADLEAF;
+  if (isBark) {
+    let mossy = select(${f(SNOW_BARK.mossy)}, ${f(SNOW_BARK.barely)}, in.matter == TWIG);
+    let skin = livingWood(spot, WoodPaint(color * 0.3, color * 1.7, vec3f(dot(color, vec3f(0.3, 0.6, 0.1)) * 1.5), ${vec3(SNOW_BARK.moss)}, mossy, in.habit), Stance(n, leaf.across, leaf.down, dot(n, up), in.aboveFoot, 1.0, in.land.x - ${f(SNOW_BARK.frozen)}, shadedSide(n, up, ${vec3(SKY_FRAME.axis)}, in.land.y), 1.0));
     color = mix(skin.paint, in.otherPaint, snowOn(in.world, dot(skin.normal, up) + ${f(SNOW_BARK.snowTakes)}));
     n = skin.normal;
     skyOpen = skin.open;
   }
-  if (in.matter == LEAF) {
-    color *= livingNeedle(leaf, 0.0).tone;
+  if (isLeaf) {
+    let skin = snowLeaf(in, leaf);
+    if (skin.aged.isEaten) {
+      discard;
+      return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+    color = rimed(in, color * skin.tone);
+    n = normalize(n + skin.normal - leaf.n);
+  }
+  if (isLeaf || in.matter == COBBLE) {
     let snow = snowOn(in.world, dot(n, up));
     color = mix(color, in.otherPaint, snow);
     let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
@@ -268,7 +302,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
     }
   }
   let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun) * skyOpen + groundLight(n, up, sun, sunLight);
-  let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * select(${f(SOLIDS.shine)}, 0.0, isWood || in.matter == BARK);
+  let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * select(${f(SOLIDS.shine)}, 0.0, isWood || isBark);
   return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
 }
 `;

@@ -8,12 +8,26 @@ import { type Body, createBody, type PlantBody, roundAt } from './plant-body.ts'
 
 export const FAR_GARDEN = {
   lotus: { rings: [{ petals: 8, lifts: 0.35, reach: 1 }, { petals: 7, lifts: 0.85, reach: 0.8 }, { petals: 5, lifts: 1.6, reach: 0.55 }], petal: [0.62, 0.3], floats: 0.05 },
-  pad: { corners: 9, wide: 1.35, floats: 0.02 },
+  pad: { corners: 28, wide: 1.35, floats: 0.02, notch: 0.16, rings: [0.004, 0.6, 0.9, 1], lifts: [0.012, 0, 0.006, 0.05], waves: 0.03 },
 } as const;
 
 const FOOT: Vec3 = [LIGHT_TREE.at[0], LIGHT_TREE.foot, LIGHT_TREE.at[1]];
 export const lakeBedAt = (x: number, z: number): number => farFloor(x + FOOT[0], z + FOOT[2]) - FOOT[1];
 const fromFoot = (spot: Vec3): Vec3 => sub(spot, FOOT);
+
+function growPad(body: Body, middle: Vec3, radius: number, turn: number): void {
+  const { corners, notch, rings, lifts, waves } = FAR_GARDEN.pad;
+  const chance = (turn / (2 * Math.PI)) % 1;
+  const offsets = rings.map((reach, ring) =>
+    Array.from({ length: corners + 1 }, (_, corner): Vec3 => {
+      const share = corner / corners;
+      const way = turn + notch * 0.5 + share * (2 * Math.PI - notch);
+      const wavy = 1 + waves * reach * Math.sin(way * 5 + turn * 3);
+      return roundAt(way, radius * reach * wavy, radius * (lifts[ring]! + waves * reach ** 4 * Math.sin(way * 3 + turn)));
+    }),
+  );
+  body.sheet(middle, offsets, rings, { matter: 'leaf', shade: chance, glow: 0.35 });
+}
 
 function growLotus(body: Body, { at: floats, wide, turn }: Lotus): void {
   const at = fromFoot(floats);
@@ -26,9 +40,7 @@ function growLotus(body: Body, { at: floats, wide, turn }: Lotus): void {
       body.leaf({ at: add(heart, scale(toward, wide * reach * long * 0.5)), along: toward, normal, long: wide * reach * long, wide: wide * broad, paint: { matter: 'petal', shade: 0.35 + 0.3 * ring, glow: 0.4 + 0.3 * ring }, tipGlow: 1, isPointed: true });
     }
   });
-  const middle = add(at, add(roundAt(turn + 2, wide * 0.9, 0), [0, pad.floats, 0]));
-  const rim = Array.from({ length: pad.corners }, (_, corner) => add(middle, roundAt(turn + (corner / pad.corners) * 2 * Math.PI, wide * pad.wide * 0.5, 0)));
-  body.fan(middle, rim, [0, 1, 0], { matter: 'moss', shade: 0.4, glow: 0.2 }, { matter: 'moss', shade: 0.9, glow: 0.5 });
+  growPad(body, add(at, add(roundAt(turn + 2, wide * 0.9, 0), [0, pad.floats, 0])), wide * pad.wide * 0.5, turn);
 }
 
 export interface FarGarden {

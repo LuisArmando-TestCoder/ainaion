@@ -11,7 +11,7 @@ import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
 import { metresToRun, TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
 import { type CellRun, GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
-import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
+import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type PlantKind } from '../world/cave/cave-life.ts';
 import { SPORES } from '../techniques/index.ts';
 import { CHAMBERS, climateAt, type StirredAir, stirredAfter } from '../world/cave/cave-look.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
@@ -42,6 +42,8 @@ import { createScriptDrawer } from './script-drawer.ts';
 import type { FrameView } from './view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { WorldResources } from './world-resources.ts';
+
+const CROWDS: ReadonlySet<PlantKind> = new Set(['cushion', 'liana', 'frostflower']);
 
 export const CAVES_SEEN = { rock: 126, plants: 42, crowds: 100, coarseFrom: 12, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90 } as const;
 
@@ -234,7 +236,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     return triangles;
   };
 
-  const plantsWithin = (kind: number): number => (growths.afar[kind] ? CAVES_SEEN.crowds : CAVES_SEEN.plants);
+  const plantsWithin = (kind: number): number => (CROWDS.has(PLANT_KINDS[Math.floor(kind / CAVE_WILD.bodies)]!) ? CAVES_SEEN.crowds : CAVES_SEEN.plants);
   const drawMirrored = (encoder: GPUCommandEncoder, view: FrameView, seen: CaveSeen, output: GPUTexture): void => {
     const { pool } = seen;
     if (!skin || !pool?.isFilm || seen.eye[1] <= pool.at[1] || distanceBetween(seen.eye, pool.at) > pool.radius + CAVE_MIRROR.sees || !sphereTouches(planes, space.worldOf(pool.at), pool.radius)) return mirror.rest();

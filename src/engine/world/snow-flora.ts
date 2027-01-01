@@ -202,23 +202,106 @@ const nightCypress = cypressOf({ count: 70, tall: 2.5, stout: 0.42, leans: 0 });
 
 const bentCypress = cypressOf({ count: 62, tall: 2, stout: 0.52, leans: 0.35 });
 
-const domeOf = (paints: readonly PaintName[], count: number, radius: number, height: number, long: number): readonly GardenPart[] =>
-  leaves(count, paints, (index, share) => {
-    const up = 1 - 0.98 * share;
-    const ring = Math.sqrt(1 - up * up);
-    const turn = index * GOLDEN_TURN;
-    return { root: [Math.cos(turn) * ring * radius * 0.7, up * height * 0.75, Math.sin(turn) * ring * radius * 0.7], turn: turn + 0.7 * (scatterOf(index, 13) - 0.5), rise: 0.12 + up * 0.8, droop: 0.3, length: long, wide: long * 0.32 };
+const BUSH_PLAIN_FROM = 21;
+const BUSH_BLADE = { sides: 4, curls: 0.16, thick: 0.05 } as const;
+const BROAD: LeafForm = { steps: 6, foot: 0.1, widest: 0.42, sharp: 1.15 };
+const STRAP: LeafForm = { steps: 7, foot: 0.5, widest: 0.36, sharp: 0.62 };
+const RUSH: LeafForm = { ...STRAP, steps: 12 };
+
+interface LeafForm {
+  readonly steps: number;
+  readonly foot: number;
+  readonly widest: number;
+  readonly sharp: number;
+}
+
+interface BushLeaf extends Blade {
+  readonly form: LeafForm;
+}
+
+const widthAlong = (reach: number, { foot, widest, sharp }: LeafForm): number =>
+  reach < widest ? foot + (1 - foot) * Math.sin((reach / widest) * Math.PI * 0.5) : Math.max(0.02, Math.cos(((reach - widest) / (1 - widest)) * Math.PI * 0.5) ** sharp);
+
+function bushLeaf({ root, turn, rise, droop, length, wide, form }: BushLeaf): Loft {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const strips = Array.from({ length: form.steps }, (_, index) => {
+    const reach = index / (form.steps - 1);
+    const falls = rise - 2 * droop * reach;
+    const out = (Math.cos(rise) + Math.cos(falls)) * 0.5 * reach * length;
+    const up = (Math.sin(rise) + Math.sin(falls)) * 0.5 * reach * length;
+    const aside = BUSH_BLADE.curls * length * reach * reach * Math.sin(turn * 7.3);
+    const share = widthAlong(reach, form);
+    return { at: [root[0] + c * out - s * aside, root[1] + up, root[2] + s * out + c * aside] as const, wide: wide * share, tall: 0.003 + wide * BUSH_BLADE.thick * (1 - 0.6 * reach) };
+  });
+  return along(strips, BUSH_BLADE.sides, rise > 1.1 ? [-c, 0.35, -s] : [0, 1, 0]);
+}
+
+type GrownLeaf = Omit<BushLeaf, 'form'> & { readonly tint: number };
+
+const bushLeaves = (grown: readonly GrownLeaf[], paints: readonly PaintName[], form: LeafForm): readonly GardenPart[] =>
+  grown.map(({ tint, ...leaf }) => gardenPart(bushLeaf({ ...leaf, form }), painted(paints[Math.floor(tint * paints.length)]!), { matter: form === BROAD ? 'broadleaf' : 'leaf' }));
+
+interface Dome {
+  readonly twigs: number;
+  readonly leavesEach: number;
+  readonly radius: number;
+  readonly height: number;
+  readonly leaf: number;
+}
+
+const twigRise = (index: number, twigs: number): number => 1.28 - 1.08 * Math.sqrt(index / (twigs - 1));
+
+function twigAt({ twigs, radius, height }: Dome, index: number, reach: number): Vec3 {
+  const turn = index * GOLDEN_TURN;
+  const rise = twigRise(index, twigs);
+  const out = Math.cos(rise) * radius * reach ** 0.85;
+  const sways = 0.05 * Math.sin(reach * 5 + index * 1.7);
+  return [Math.cos(turn) * out - Math.sin(turn) * sways, 0.03 + height * (0.18 + 0.82 * Math.sin(rise)) * reach ** 1.15, Math.sin(turn) * out + Math.cos(turn) * sways];
+}
+
+const twigsOf = (dome: Dome): readonly GardenPart[] =>
+  Array.from({ length: dome.twigs }, (_, index) =>
+    gardenPart(along([-0.15, 0.25, 0.6, 1].map((reach) => ({ at: reach < 0 ? ([0, -0.12, 0] as const) : twigAt(dome, index, reach), wide: 0.017 - 0.012 * Math.max(0, reach) })), 4, [0.3, 0.2, 1]), painted('bark', 'dark'), { matter: 'twig', bark: 'scaly' }),
+  );
+
+const leavesOfDome = (dome: Dome): readonly GrownLeaf[] =>
+  Array.from({ length: dome.twigs * dome.leavesEach }, (_, index) => {
+    const twig = Math.floor(index / dome.leavesEach);
+    const place = index % dome.leavesEach;
+    const reach = 1 - 0.68 * (place / (dome.leavesEach - 1));
+    const isTip = place === 0;
+    const side = place % 2 === 0 ? 1 : -1;
+    const length = dome.leaf * (0.78 + 0.4 * scatterOf(index, 13));
+    return {
+      root: twigAt(dome, twig, reach),
+      turn: twig * GOLDEN_TURN + (isTip ? 0 : side * (0.75 + 0.45 * scatterOf(index, 23))),
+      rise: twigRise(twig, dome.twigs) * (isTip ? 0.9 : 0.6) + 0.15 * scatterOf(index, 29),
+      droop: 0.35 + 0.3 * scatterOf(index, 31),
+      length,
+      wide: length * 0.3,
+      tint: scatterOf(index, 3),
+    };
   });
 
-const spearBush = leaves(34, ['cobalt', 'cornflower', 'glacier', 'cobalt', 'indigo'], (index, share) => ({ root: [0, -0.04, 0], turn: index * GOLDEN_TURN, rise: 1.36 - 1.05 * share, droop: 0.08 + 0.12 * share, length: 0.72 + 0.35 * scatterOf(index, 17), wide: 0.065 }));
+const domeBush = (dome: Dome, paints: readonly PaintName[]): readonly GardenPart[] => [...twigsOf(dome), ...bushLeaves(leavesOfDome(dome), paints, BROAD)];
 
-const caneBush = leaves(36, ['mauve', 'violet', 'plumGrey', 'mauve'], (index, share) => ({ root: [0, -0.02, 0], turn: index * GOLDEN_TURN, rise: 1.18 - 0.35 * share, droop: 0.62 + 0.3 * share, length: 1.15 + 0.4 * scatterOf(index, 19), wide: 0.04 }));
+const rosette = (count: number, grow: (index: number, share: number) => Omit<GrownLeaf, 'root' | 'turn' | 'tint'>): readonly GrownLeaf[] =>
+  Array.from({ length: count }, (_, index) => ({ root: [0, -0.05, 0] as const, turn: index * GOLDEN_TURN + 0.3 * scatterOf(index, 37), tint: scatterOf(index, 3), ...grow(index, index / (count - 1)) }));
 
-const berries = Array.from({ length: 12 }, (_, index) => {
-  const turn = index * GOLDEN_TURN;
-  const up = 0.9 - 0.06 * index;
-  const ring = Math.sqrt(1 - up * up);
-  return gardenPart(lathe([[0, 0.02], [0.02, 0.035], [0.045, 0.034], [0.062, 0.018]], 6, [Math.cos(turn) * ring * 0.62, up * 0.58, Math.sin(turn) * ring * 0.62]), painted('berry', 'accent'));
+const MAUVE_DOME: Dome = { twigs: 15, leavesEach: 6, radius: 0.6, height: 0.56, leaf: 0.3 };
+const BERRY_DOME: Dome = { twigs: 12, leavesEach: 6, radius: 0.6, height: 0.52, leaf: 0.27 };
+
+const spearBush = bushLeaves(rosette(38, (index, share) => ({ rise: 1.42 - 1.05 * share, droop: 0.12 + 0.3 * share, length: 0.7 + 0.35 * scatterOf(index, 17), wide: 0.05 + 0.018 * scatterOf(index, 41) })), ['cobalt', 'cornflower', 'glacier', 'cobalt', 'indigo'], STRAP);
+
+const caneBush = bushLeaves(rosette(46, (index, share) => ({ rise: 1.42 - 0.5 * share, droop: 0.85 + 0.4 * scatterOf(index, 43), length: 0.95 + 0.45 * scatterOf(index, 19), wide: 0.019 + 0.008 * scatterOf(index, 47) })), ['mauve', 'violet', 'plumGrey', 'mauve'], RUSH);
+
+const BERRIES = { twigs: 7, each: 3, hangs: 0.045, apart: 0.032 } as const;
+const berries = Array.from({ length: BERRIES.twigs * BERRIES.each }, (_, index) => {
+  const [x, y, z] = twigAt(BERRY_DOME, 1 + Math.floor(index / BERRIES.each), 0.82);
+  const around = index * GOLDEN_TURN;
+  const size = 0.8 + 0.4 * scatterOf(index, 53);
+  const foot: Vec3 = [x + Math.cos(around) * BERRIES.apart, y - BERRIES.hangs - 0.02 * (index % BERRIES.each), z + Math.sin(around) * BERRIES.apart];
+  return gardenPart(lathe(([[0, 0.012], [0.014, 0.028], [0.04, 0.027], [0.055, 0.01]] as const).map(([height, radius]) => [height * size, radius * size] as const), 6, foot), painted('berry', 'accent'));
 });
 
 export const SNOW_TREES = ['violet pine', 'bent pine', 'plum crown', 'old plum', 'night cypress', 'bent cypress'] as const;
@@ -233,10 +316,10 @@ export const SNOW_WILD_SOLIDS: SolidSet<SnowWildKind> = {
   'old plum': { parts: oldPlum, motion: 'sway', reachMetres: 130, plainFromMetres: LIMB_LOFT.until },
   'night cypress': { parts: nightCypress, motion: 'sway', reachMetres: 110 },
   'bent cypress': { parts: bentCypress, motion: 'sway', reachMetres: 110 },
-  'mauve dome': { parts: domeOf(['mauve', 'violet', 'plumGrey', 'violet'], 44, 0.6, 0.62, 0.42), motion: 'sway', reachMetres: 62 },
-  'spear bush': { parts: spearBush, motion: 'sway', reachMetres: 62 },
-  'cane bush': { parts: caneBush, motion: 'sway', reachMetres: 62 },
-  'berry bush': { parts: [...domeOf(['indigo', 'cobalt', 'cornflower', 'slate'], 40, 0.62, 0.6, 0.36), ...berries], motion: 'sway', reachMetres: 62 },
+  'mauve dome': { parts: domeBush(MAUVE_DOME, ['mauve', 'violet', 'plumGrey', 'violet']), motion: 'sway', reachMetres: 62, plainFromMetres: BUSH_PLAIN_FROM },
+  'spear bush': { parts: spearBush, motion: 'sway', reachMetres: 62, plainFromMetres: BUSH_PLAIN_FROM },
+  'cane bush': { parts: caneBush, motion: 'sway', reachMetres: 62, plainFromMetres: BUSH_PLAIN_FROM },
+  'berry bush': { parts: [...domeBush(BERRY_DOME, ['indigo', 'cobalt', 'cornflower', 'slate']), ...berries], motion: 'sway', reachMetres: 62, plainFromMetres: BUSH_PLAIN_FROM },
   'camp fire': { parts: CAMP_FIRE_PARTS, motion: 'still', reachMetres: 130, light: LAMP_LIGHTS.campFire },
   'fire basket': { parts: FIRE_BASKET_PARTS, motion: 'still', reachMetres: 130, light: LAMP_LIGHTS.fireBasket },
   'lamp post': { parts: STREET_LAMP_POST_PARTS, motion: 'still', reachMetres: 130 },

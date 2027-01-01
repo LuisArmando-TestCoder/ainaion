@@ -1,5 +1,5 @@
 /** @central The bodies of the wood's small plants, each written as a few leaves turned by the golden angle. A plant is given where it stands, how large it is and its own dice, so no two are alike. */
-import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { add, cross, length, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
 
@@ -22,12 +22,44 @@ export const PAINTS = {
 export type PlantName = 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf' | 'cover' | 'reed' | 'bush' | 'amber';
 export type Grow = (parts: Parts, at: Vec3, size: number, turn: number, dice: Dice) => void;
 
+const FERN = { stalks: 5, reaches: 0.88, stalk: 0.017, fiddles: 3, curls: 9, tall: [0.34, 0.6], coil: 0.075 } as const;
+
+function strandOf(parts: Parts, curve: (share: number) => Vec3, pieces: number, wide: number, paint: Paint): void {
+  each(pieces, (piece) => {
+    const [from, to] = [curve(piece / pieces), curve((piece + 1.15) / pieces)];
+    const along = add(to, scale(from, -1));
+    const long = length(along);
+    parts.leaf({ at: from, along: scale(along, 1 / long), normal: facing(scale(along, 1 / long)), long, wide: wide * (1.15 - 0.7 * (piece / pieces)), paint, shape: 'blade', open: 0.4, sways: 0.25 + 0.4 * (piece / pieces) });
+  });
+}
+
+function fiddlehead(parts: Parts, at: Vec3, size: number, angle: number, paint: Paint, dice: Dice): void {
+  const [tall, coil, out] = [size * (FERN.tall[0] + (FERN.tall[1] - FERN.tall[0]) * dice()), size * FERN.coil, size * 0.14];
+  const ahead: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
+  strandOf(parts, (share) => add(at, [ahead[0] * out * share ** 2, tall * share, ahead[2] * out * share ** 2]), 3, size * 0.022, paint);
+  const top = add(at, [ahead[0] * (out + coil), tall, ahead[2] * (out + coil)]);
+  strandOf(parts, (share) => {
+    const [turned, reach] = [Math.PI - share * 3.3 * Math.PI, coil * (1 - 0.8 * share)];
+    return add(top, [ahead[0] * Math.cos(turned) * reach, Math.sin(turned) * reach, ahead[2] * Math.cos(turned) * reach]);
+  }, FERN.curls, size * 0.024, paint);
+}
+
 function fern(paint: Paint): Grow {
+  return (parts, at, size, turn, dice) => {
+    fronds(paint)(parts, at, size, turn, dice);
+    each(FERN.fiddles, (fiddle) => fiddlehead(parts, at, size, turn + 0.7 + fiddle * 2.1, varied(PAINTS.stalk, dice, 0.3), dice));
+  };
+}
+
+function fronds(paint: Paint): Grow {
   return (parts, at, size, turn, dice) => each(9, (frond) => {
     const [angle, long, lift] = [turn + frond * GOLDEN, size * (0.75 + 0.4 * dice()), 0.75 + 0.5 * dice()];
     const side: Vec3 = [-Math.sin(angle), 0, Math.cos(angle)];
     const spot = (share: number): Vec3 => add(at, [Math.cos(angle) * long * share, long * (lift * share - 0.95 * share ** 2.2), Math.sin(angle) * long * share]);
     const tone = varied(paint, dice, 0.5);
+    const tip = normalize(add(spot(0.97), scale(spot(0.91), -1)));
+    parts.leaf({ at: spot(0.93), along: tip, normal: facing(tip), long: long * 0.11, wide: long * 0.06, paint: tone, open: 0.9, sways: 0.7 });
+    strandOf(parts, (share) => spot(share * FERN.reaches), FERN.stalks, long * FERN.stalk, varied(PAINTS.stalk, dice, 0.3));
     each(13, (pair) => {
       const share = (pair + 1.4) / 14.6;
       const [from, ahead] = [spot(share), normalize(add(spot(Math.min(1, share + 0.05)), scale(spot(share - 0.02), -1)))];
@@ -107,6 +139,8 @@ const susan: Grow = (parts, at, size, turn, dice) => each(5, (stem) => {
 const broadleaf: Grow = (parts, at, size, turn, dice) => each(9, (index) => {
   const along = way(turn + index * GOLDEN, 0.25 + 1.1 * dice());
   const stalk = scale(along, size * 0.25);
+  const raised = normalize(add(along, [0, 0.3, 0]));
+  parts.leaf({ at, along: raised, normal: facing(raised), long: size * 0.38, wide: size * 0.03, paint: PAINTS.stalk, shape: 'blade', open: 0.35 });
   parts.leaf({ at: add(at, stalk), along: normalize(add(along, [0, -0.25, 0])), normal: facing(along), long: size * (0.55 + 0.35 * dice()), wide: size * 0.3, paint: varied(index % 4 ? PAINTS.broad : PAINTS.gold, dice, 0.4), open: 0.35 + 0.6 * dice() });
 });
 
@@ -128,7 +162,11 @@ const reed: Grow = (parts, at, size, turn, dice) => {
 const cover: Grow = (parts, at, size, turn, dice) => each(8, (index) => {
   const angle = turn + index * GOLDEN;
   const along = way(angle, 0.25 + 0.5 * dice());
-  parts.leaf({ at: add(at, [Math.cos(angle) * size * 0.4 * dice(), size * 0.12 * dice(), Math.sin(angle) * size * 0.4 * dice()]), along, normal: normalize([along[0] * -0.3, 1, along[2] * -0.3]), long: size * 0.34, wide: size * 0.2, paint: varied(PAINTS.cover, dice, 0.6), open: 0.3 + 0.6 * dice(), sways: 0.12 });
+  const spot = add(at, [Math.cos(angle) * size * 0.4 * dice(), size * 0.12 * dice(), Math.sin(angle) * size * 0.4 * dice()]);
+  const reach = add(spot, scale(at, -1));
+  const long = Math.max(length(reach), 1e-3);
+  parts.leaf({ at, along: scale(reach, 1 / long), normal: facing(scale(reach, 1 / long)), long: long * 1.4, wide: size * 0.022, paint: PAINTS.stalk, shape: 'blade', open: 0.3 });
+  parts.leaf({ at: spot, along, normal: normalize([along[0] * -0.3, 1, along[2] * -0.3]), long: size * 0.34, wide: size * 0.2, paint: varied(PAINTS.cover, dice, 0.6), open: 0.3 + 0.6 * dice(), sways: 0.12 });
 });
 
 function leafy(paint: Paint, count: number, tall: number, long: number): Grow {

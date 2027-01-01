@@ -13,7 +13,7 @@ export const HOTEL_PIECES = {
   basin: { rim: 0.28, filled: 0.82 },
   hearth: { half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49, embers: 0.24 },
   pillar: { body: 0.26 },
-  plant: { body: 0.18 },
+  plant: { body: 0.18, leavesPerMetre: 11, leaf: { long: [0.32, 0.2], wide: 0.46 }, from: 0.14, stem: 0.009, canes: [{ off: [0.03, 0.02], tall: 1 }, { off: [-0.045, 0.03], tall: 0.78 }, { off: [0.01, -0.05], tall: 0.56 }] },
   chandelier: { candles: 8, bar: 0.04 },
 } as const;
 
@@ -29,6 +29,16 @@ export interface Turned {
   readonly outline: readonly (readonly [radius: number, up: number])[];
 }
 
+export interface Sprout {
+  readonly foot: HotelSpot;
+  readonly turn: number;
+  readonly rise: number;
+  readonly droops: number;
+  readonly long: number;
+  readonly wide: number;
+  readonly own: number;
+}
+
 export interface Lamp {
   readonly at: HotelSpot;
   readonly power: number;
@@ -41,6 +51,7 @@ export interface Stand extends Block {
 export interface Furnished {
   readonly blocks: readonly Solid[];
   readonly turned: readonly Turned[];
+  readonly sprouts: readonly Sprout[];
   readonly lamps: readonly Lamp[];
   readonly bodies: readonly Block[];
   readonly stands: readonly Stand[];
@@ -52,6 +63,7 @@ export type Placed = (ahead: Reach, up: Reach, aside: Reach, paint: HotelPaint, 
 export const together = (parts: readonly Furnishing[]): Furnished => ({
   blocks: parts.flatMap(({ blocks = [] }) => blocks),
   turned: parts.flatMap(({ turned = [] }) => turned),
+  sprouts: parts.flatMap(({ sprouts = [] }) => sprouts),
   lamps: parts.flatMap(({ lamps = [] }) => lamps),
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
   stands: parts.flatMap(({ stands = [] }) => stands),
@@ -115,13 +127,34 @@ const candleParts = (at: HotelSpot): readonly Turned[] => [
 
 export const candle = (at: HotelSpot): Furnished => standing('candle', { turned: candleParts(at) });
 
-export const plant = (at: HotelSpot, tall: number): Furnished => standing('plant', {
-  turned: [
-    { at, paint: 'pottery', outline: [[0.12, 0], [0.19, 0.18], [0.2, 0.3], [0.17, 0.34], [0.15, 0.31]] },
-    ...[0, 1, 2].map((nth): Turned => ({ at: [at[0] + 0.05 * (nth - 1), at[1] + 0.3 + nth * tall * 0.2, at[2] + 0.04 * (1 - nth)], paint: 'leaf', outline: [[0.02, 0], [0.24 - nth * 0.05, tall * 0.16], [0.17 - nth * 0.04, tall * 0.3], [0.01, tall * 0.42]] })),
-  ],
-  bodies: [bodyAround(at, HOTEL_PIECES.plant.body, 0.3 + tall * 0.82)],
-});
+const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
+
+function sproutsOn(foot: HotelSpot, tall: number): readonly Sprout[] {
+  const { leavesPerMetre, leaf, from } = HOTEL_PIECES.plant;
+  const count = Math.round(tall * leavesPerMetre);
+  const starts = foot[0] * 3.1 + foot[2] * 7.7;
+  return Array.from({ length: count }, (_, nth) => {
+    const share = nth / (count - 1);
+    const own = Math.abs(Math.sin(nth * 78.233 + starts * 12.9898));
+    const long = (leaf.long[0] + (leaf.long[1] - leaf.long[0]) * share) * (0.8 + 0.3 * own);
+    return { foot: [foot[0], foot[1] + tall * (from + (1 - from) * share), foot[2]], turn: starts + nth * GOLDEN_TURN, rise: 0.35 + 0.95 * share ** 2 + 0.25 * own, droops: 1.15 - 0.6 * share, long, wide: long * leaf.wide, own };
+  });
+}
+
+export const plant = (at: HotelSpot, tall: number): Furnished => {
+  const earth = 0.31;
+  const { stem } = HOTEL_PIECES.plant;
+  const canes = HOTEL_PIECES.plant.canes.map(({ off, tall: share }) => ({ foot: [at[0] + off[0], at[1] + earth, at[2] + off[1]] as HotelSpot, tall: tall * 0.84 * share }));
+  return standing('plant', {
+    turned: [
+      { at, paint: 'pottery', outline: [[0.12, 0], [0.19, 0.18], [0.2, 0.3], [0.17, 0.34], [0.15, earth]] },
+      { at, paint: 'slate', outline: [[0.155, earth], [0.08, earth + 0.012], [0, earth + 0.016]] },
+      ...canes.map(({ foot, tall: high }): Turned => ({ at: foot, paint: 'darkwood', outline: [[stem * 1.5, 0], [stem, high * 0.6], [0.003, high]] })),
+    ],
+    sprouts: canes.flatMap(({ foot, tall: high }) => sproutsOn(foot, high)),
+    bodies: [bodyAround(at, HOTEL_PIECES.plant.body, 0.3 + tall * 0.82)],
+  });
+};
 
 export const pillar = (at: HotelSpot, tall: number, paint: HotelPaint = 'carved'): Furnished => standing('pillar', {
   turned: [{ at, paint, outline: [[0.34, 0], [0.34, 0.12], [0.27, 0.2], [0.2, 0.32], [0.18, tall / 2], [0.17, tall - 0.4], [0.24, tall - 0.24], [0.33, tall - 0.12], [0.33, tall]] }],

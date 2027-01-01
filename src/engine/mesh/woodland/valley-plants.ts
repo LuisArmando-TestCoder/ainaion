@@ -6,6 +6,7 @@ import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
 import { PINE_REACH } from '../../world/woodland/index.ts';
+import { growShrub } from './bushes.ts';
 import { GROW } from './plants.ts';
 import { BARK } from './trees.ts';
 
@@ -29,8 +30,10 @@ function boughTo(parts: Parts, trunk: RingedLine, heart: Vec3, own: number): voi
   parts.limb(stemThrough([from, middle, heart], [girth * BOUGH.girth, girth * BOUGH.girth * 0.6, BOUGH.tip], own), 'bough', BARK, { closest: 6, isOnlyNear: true, grownFrom: grownFrom([{ line: trunk, form: parts.formOf('standing') }]) });
 }
 
+const lobesOf = (wide: number, tall: number): readonly Vec3[] => Array.from({ length: 6 }, (_, lobe): Vec3 => [Math.cos(lobe * 2.4) * wide * 0.52, (lobe / 5 - 0.35) * tall * 0.8, Math.sin(lobe * 2.4) * wide * 0.52]);
+
 function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): readonly Vec3[] {
-  const lobes = Array.from({ length: 6 }, (_, lobe): Vec3 => [Math.cos(lobe * 2.4) * wide * 0.52, (lobe / 5 - 0.35) * tall * 0.8, Math.sin(lobe * 2.4) * wide * 0.52]);
+  const lobes = lobesOf(wide, tall);
   for (let index = 0; index < count; index++) {
     const lobe = lobes[index % lobes.length]!;
     const [turn, lift] = [dice() * 6.283, dice() * 1.8 - 0.8];
@@ -41,6 +44,26 @@ function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: n
   }
   return lobes.map((lobe) => add(at, lobe));
 }
+
+interface Shrub {
+  readonly tint: 'red' | 'green' | 'pink';
+  readonly heart: number;
+  readonly wide: number;
+  readonly tall: number;
+  readonly leaves: number;
+  readonly long: number;
+}
+
+const shrub = ({ tint, heart, wide, tall, leaves, long }: Shrub) => (parts: Parts, at: Vec3, size: number, isClose: boolean, dice: Dice): void => {
+  const heartOf = add(at, [0, size * heart, 0]);
+  const [broad, high] = [size * wide, size * tall];
+  const paint = picked(TINTS[tint], dice());
+  if (!isClose) {
+    roundCrown(parts, heartOf, broad, high, leaves / 10, long * 3.45, paint, dice);
+    return;
+  }
+  growShrub(parts, { foot: at, hearts: lobesOf(broad, high).map((lobe) => add(heartOf, lobe)), lobe: [broad * 0.5, high * 0.36, broad * 0.5], size, leaves, long, paint, bark: BARK }, dice);
+};
 
 function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): readonly Vec3[] {
   const tiers = Array.from({ length: 9 }, (_, tier) => {
@@ -112,8 +135,8 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
     const hearts = isTiered ? tieredCrown(parts, at, size * 2.4, tall, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice) : roundCrown(parts, add(at, [0, tall * 0.66, 0]), size * 2.45, size * 5, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
     if (isClose) hearts.forEach((heart, index) => boughTo(parts, trunk, heart, index / hearts.length));
   },
-  red: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.75, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.red, dice()), dice),
-  green: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.7, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.green, dice()), dice),
-  pink: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.5, 0]), size * 0.8, size, isClose ? 600 : 60, isClose ? 0.1 : 0.34, picked(TINTS.pink, dice()), dice),
+  red: shrub({ tint: 'red', heart: 0.75, wide: 1.1, tall: 1.4, leaves: 900, long: 0.12 }),
+  green: shrub({ tint: 'green', heart: 0.7, wide: 1.1, tall: 1.4, leaves: 900, long: 0.12 }),
+  pink: shrub({ tint: 'pink', heart: 0.5, wide: 0.8, tall: 1, leaves: 600, long: 0.1 }),
   ivy: (parts, at, size, _, dice) => GROW.cover(parts, add(at, [0, 0.5 * size, 0]), 0.9, dice() * 6, dice),
 };

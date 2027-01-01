@@ -45,7 +45,7 @@ function ringOfStones(count: number, radius: number): readonly GardenPart[] {
   return Array.from({ length: count }, (_, index) => {
     const turn = (index / count) * 2 * Math.PI;
     const size = 0.1 + 0.035 * Math.sin(index * 2.7);
-    return gardenPart(lathe([[-0.05, size * 0.9], [size * 0.5, size], [size, size * 0.72], [size * 1.25, size * 0.3]], 7, [Math.cos(turn) * radius, 0, Math.sin(turn) * radius]), stone, { faceted: true, matter: 'leaf' });
+    return gardenPart(lathe([[-0.05, size * 0.9], [size * 0.5, size], [size, size * 0.72], [size * 1.25, size * 0.3]], 7, [Math.cos(turn) * radius, 0, Math.sin(turn) * radius]), stone, { faceted: true, matter: 'cobble' });
   });
 }
 

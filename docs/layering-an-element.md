@@ -350,6 +350,18 @@ One step of the little giant, with its path and its feet, on the test machine: a
 - No fall, no climb and no water in the engine part yet.
 - Age, place and personality do not bend an anatomy yet.
 
+## When the element is every other plant
+
+**State.** Made on 1 January 2027 for bushes, ferns, reeds, grass, lily pads, pot plants and the giant leaves of the jungle. Drawn standing alone, not yet seen in the world by O, and the frame rate on a real card has not been measured.
+
+1. Use the leaf that is there. `livingLeaf`, `livingNeedle` and `livingPetal` in `src/engine/mappings/textures/living-leaf.wgsl.ts` bring veins, relief, age and bites. A new plant only says where on its leaf a corner lies.
+2. Give that place two numbers, across and along. A round leaf has several ribs, so count the way across from the nearest one.
+3. Build from the ground up: stem, twig, leaf. Never strew leaves over a shape and add the wood later.
+4. Put the leaves in an order in which the first tenth already covers the whole plant, because from afar only the first ones are drawn, each made larger.
+5. Let each leaf have its own chance, so that one is fresh and its neighbour dry.
+6. Pay for grass once for each blade, in the pass that sows it, and never for each pixel. Thirst turns the tips to straw, takes the dew and lets some blades die. Rich ground makes them tall.
+7. A new mesh with leaves names its shader in `tests/every-plant-is-alive.test.ts`. The test fails until it does, and until that shader wears the skin and lets it age.
+
 ## Still open
 
 - A little yellow of the heart shows between the front petals of a daisy.

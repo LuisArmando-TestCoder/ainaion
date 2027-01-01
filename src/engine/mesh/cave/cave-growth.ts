@@ -1,5 +1,5 @@
 /** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. Kinds that stand in crowds have a second, coarser body in SEEN_AFAR for when they are far off. */
-import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { blade, flat, GROWTH_FLOATS, leaf, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
 
@@ -34,7 +34,7 @@ function liana(growth: Growth, roll: Roll, strands: number, nodes: number, leave
     const long = strand === 0 ? 1 : 0.55 + 0.35 * roll(strand, 24);
     const [aside, turn] = [strand * 0.03, 7 * roll(strand, 25)];
     const spine = Array.from({ length: nodes + 1 }, (_, index): Vec3 => add(round(turn, aside, (long * index) / nodes), round(index * 0.9 + turn, 0.006, 0)));
-    tube(growth, stalk(spine, (along) => 0.0014 - 0.0006 * along, (along) => 0.35 + 0.5 * along, (along) => along), 3);
+    tube(growth, stalk(spine, (along) => 0.0014 - 0.0006 * along, (along) => 0.35 + 0.5 * along, (along) => along), 3, 'stem');
     for (let node = 1; node <= nodes; node++) {
       for (let tuft = 0; tuft < leaves; tuft++) {
         const back = tuft / leaves;
@@ -65,7 +65,7 @@ function frostflower(growth: Growth, roll: Roll, body: number, { steps, tiers, s
   const { petal: shape, base } = FROST;
   const head: Vec3 = [FROST.head[0], FROST.head[1], FROST.head[2]];
   const stem = bend([0, -0.1, 0], [head[0], 0, head[2]], 1.16, 0.5, sides);
-  tube(growth, stalk(stem, (along) => 0.026 * (1 - along) ** 6 + 0.011 - 0.003 * along, (along) => 0.1 + 0.5 * along ** 5, (along) => along * FLOWER_LOOSE), sides);
+  tube(growth, stalk(stem, (along) => 0.026 * (1 - along) ** 6 + 0.011 - 0.003 * along, (along) => 0.1 + 0.5 * along ** 5, (along) => along * FLOWER_LOOSE), sides, 'stem');
   for (let index = 0; index < base.leaves; index++) {
     const turn = astray(index * GOLDEN, roll(index, 31));
     const long = base.long * (0.7 + 0.6 * roll(index, 32));
@@ -84,56 +84,106 @@ function frostflower(growth: Growth, roll: Roll, body: number, { steps, tiers, s
       leaf(growth, spine, (along) => shape.wide * reach * Math.sin(Math.PI * (shape.foot + (1 - shape.foot) * along ** shape.fullest)), round(turn + Math.PI / 2, 1, 0), (along) => age.glow * (0.95 - 0.75 * along), () => FLOWER_LOOSE, 0.45, 'petal');
     }
   }
-  turned(growth, head, [{ radius: 0, y: -0.02, glow: 1, loose: FLOWER_LOOSE }, { radius: 0.026, y: 0.012, glow: 0.8, loose: FLOWER_LOOSE }, { radius: 0, y: 0.045, glow: 1, loose: FLOWER_LOOSE }], sides + 1);
+  turned(growth, head, [{ radius: 0, y: -0.02, glow: 1, loose: FLOWER_LOOSE }, { radius: 0.026, y: 0.012, glow: 0.8, loose: FLOWER_LOOSE }, { radius: 0, y: 0.045, glow: 1, loose: FLOWER_LOOSE }], sides + 1, () => 1, 'head');
   for (let index = 0; index < stamens; index++) {
     const out = round(index * GOLDEN, 0.02 + 0.045 * roll(index, 41), 0.085 + 0.05 * roll(index, 42));
     blade(growth, head, add(head, out), 0.0045, round(index * GOLDEN + Math.PI / 2, 1, 0), [0.5, 1.15], FLOWER_LOOSE);
   }
 }
 
+const FERN = {
+  youngest: 2,
+  droops: [0.95, 0.4],
+  leaflet: { long: 0.27, wide: 0.115, glow: 0.36 },
+  near: { fronds: 8, steps: 12, folds: 2, sides: 3 },
+  afar: { fronds: 6, steps: 6, folds: 1, sides: 3 },
+} as const;
+
+function fern(growth: Growth, roll: Roll, { fronds, steps, folds, sides }: (typeof FERN)['near' | 'afar']): void {
+  const { leaflet } = FERN;
+  for (let frond = 0; frond < fronds; frond++) {
+    const turn = astray(frond * GOLDEN, roll(frond, 12));
+    const isYoung = frond < FERN.youngest;
+    const reach = (isYoung ? 0.22 : 0.55) + 0.3 * roll(frond, 1);
+    const side = round(turn + Math.PI / 2, 1, 0);
+    const spine = isYoung ? curled(turn, 0.5 + 0.35 * roll(frond, 2), steps) : bend([0, -0.05, 0], round(turn, reach, 0), 1.25 + 0.4 * roll(frond, 2), FERN.droops[0] + FERN.droops[1] * roll(frond, 3), steps);
+    tube(growth, stalk(spine, (along) => 0.013 * (1 - 0.8 * along), (along) => 0.12 + (isYoung ? 0.7 : 0.35) * along ** 3, (along) => along), sides, 'stem');
+    for (let pair = 1; pair < steps; pair++) {
+      const [at, along] = [spine[pair]!, pair / steps];
+      const ahead = normalize(sub(spine[pair + 1]!, spine[pair - 1]!));
+      const long = (isYoung ? 0.3 : 1) * (leaflet.long * Math.sin(Math.PI * (0.16 + 0.8 * along)) * (0.85 + 0.3 * roll(frond * 20 + pair, 13)) + 0.02);
+      for (const hand of [-1, 1]) {
+        const out = normalize(add(scale(side, hand), scale(ahead, 0.45)));
+        const ribs = Array.from({ length: folds + 1 }, (_, fold): Vec3 => add(at, add(scale(out, (long * fold) / folds), [0, -0.3 * long * (fold / folds) ** 2, 0])));
+        leaf(growth, ribs, (share) => leaflet.wide * long * Math.sin(Math.PI * (0.25 + 0.7 * share)), ahead, (share) => 0.07 + leaflet.glow * share ** 2 * along, () => along);
+      }
+    }
+  }
+}
+
+function curled(turn: number, tall: number, steps: number): Vec3[] {
+  const winds = 0.45;
+  const spots: Vec3[] = [[0, -0.05, 0]];
+  let lean = 0.15;
+  for (let step = 1; step <= steps; step++) {
+    const along = step / steps;
+    const long = (tall / steps) * 1.7 * (1 - 0.72 * along);
+    lean += along > winds ? 7.4 / steps * along : 0.02;
+    spots.push(add(spots.at(-1)!, round(turn, Math.sin(lean) * long, Math.cos(lean) * long)));
+  }
+  return spots;
+}
+
+const REED = {
+  head: [[0.005, -0.012, 0.4], [0.02, 0.006, 0.62], [0.029, 0.045, 0.72], [0.03, 0.09, 0.78], [0.021, 0.135, 0.85], [0.005, 0.165, 1], [0, 0.215, 1]],
+  blades: { long: 0.5, wide: 0.021 },
+  near: { stems: 7, steps: 7, sides: 5, round: 8, blades: 6, folds: 5 },
+  afar: { stems: 7, steps: 3, sides: 3, round: 5, blades: 4, folds: 2 },
+} as const;
+
+function reed(growth: Growth, roll: Roll, { stems, steps, sides, round: around, blades, folds }: (typeof REED)['near' | 'afar']): void {
+  for (let stem = 0; stem < stems; stem++) {
+    const turn = astray(stem * GOLDEN, roll(stem, 12));
+    const tall = 0.42 + 0.58 * roll(stem, 4);
+    const spine = bend(round(turn, 0.1, -0.05), round(turn, 0.3 * roll(stem, 5), 0), tall * 1.12, tall * 0.1, steps);
+    tube(growth, stalk(spine, (along) => 0.012 - 0.006 * along, (along) => 0.05 + 0.3 * along ** 2, (along) => along * along), sides, 'stem');
+    const full = 0.55 + 0.6 * roll(stem, 6);
+    turned(growth, spine.at(-1)!, REED.head.map(([radius, y, glow]) => ({ radius: radius * full, y: y * (0.6 + 0.5 * full), glow: glow * (0.55 + 0.45 * full), loose: 1 })), around, () => 1, 'head');
+  }
+  for (let index = 0; index < blades; index++) {
+    const turn = astray(index * GOLDEN + 1, roll(index, 33));
+    const long = REED.blades.long * (0.6 + 0.7 * roll(index, 34));
+    leaf(growth, bend(round(turn, 0.06, -0.04), round(turn, long * 0.7, 0), long * 1.7, long * (1 + 0.6 * roll(index, 35)), folds), (along) => REED.blades.wide * (1 - along ** 3) + 0.0005, round(turn + Math.PI / 2, 1, 0), (along) => 0.06 + 0.3 * along ** 3, (along) => along * along);
+  }
+}
+
+const TENDRIL = {
+  bead: [[0, -1.5, 0.75], [0.62, -0.75, 0.85], [0.7, -0.1, 0.75], [0.4, 0.6, 0.6], [0.1, 1.25, 0.4]],
+  near: { steps: 14, sides: 4, round: 7, rings: [0, 1, 2, 3, 4] },
+  afar: { steps: 6, sides: 3, round: 4, rings: [0, 1, 4] },
+} as const;
+
+function tendril(growth: Growth, roll: Roll, { steps, sides, round: around, rings }: (typeof TENDRIL)['near' | 'afar']): void {
+  for (let strand = 0; strand < 5; strand++) {
+    const turn = astray(strand * GOLDEN, roll(strand, 12));
+    const long = 0.45 + 0.55 * roll(strand, 6);
+    const foot = round(turn, 0.05 + 0.06 * roll(strand, 7), 0);
+    const at = (along: number): Vec3 => add(foot, [0.035 * Math.sin(along * 8.8 + strand), long * along - 0.03, 0.035 * Math.cos(along * 7.2 + strand)]);
+    tube(growth, stalk(Array.from({ length: steps + 1 }, (_, step) => at(step / steps)), (along) => 0.008 - 0.005 * along, (along) => 0.1 + 0.35 * along, (along) => along), sides, 'stem');
+    for (let bead = 0; bead < 4; bead++) {
+      const along = Math.min(1, 0.4 + 0.2 * bead + 0.12 * (roll(strand * 7 + bead, 36) - 0.5));
+      const size = (0.016 + 0.018 * along) * (0.6 + 0.8 * roll(strand * 7 + bead, 37));
+      turned(growth, at(along), rings.map((ring) => TENDRIL.bead[ring]!).map(([radius, y, glow]) => ({ radius: radius * size, y: -y * size, glow: glow * (0.6 + 0.4 * along), loose: along })).reverse(), around, () => 1, 'head');
+    }
+  }
+}
+
 const GROWN_APART = 'crystal';
 
 const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: Growth, roll: Roll, body: number) => void>> = {
-  fern: (growth, roll) => {
-    for (let frond = 0; frond < 8; frond++) {
-      const turn = astray(frond * GOLDEN, roll(frond, 12));
-      const reach = 0.55 + 0.3 * roll(frond, 1);
-      const spine = bend([0, 0, 0], round(turn, reach, 0), 1.25 + 0.4 * roll(frond, 2), 0.95 + 0.4 * roll(frond, 3), 9);
-      const side = round(turn + Math.PI / 2, 1, 0);
-      tube(growth, stalk(spine, (along) => 0.013 * (1 - 0.8 * along), (along) => 0.15 + 0.85 * along ** 3, (along) => along), 3);
-      for (let pair = 1; pair < 9; pair++) {
-        const [at, along] = [spine[pair]!, pair / 9];
-        for (const hand of [-1, 1]) {
-          const out = normalize(add(scale(side, hand), round(turn, 0.5, -0.12)));
-          const long = 0.25 * Math.sin(Math.PI * Math.min(1, along + 0.12)) + 0.02;
-          leaf(growth, [at, add(at, scale(out, long * 0.5)), add(at, scale(out, long))], (at2) => 0.035 * (1 - at2 * 0.95), round(turn, 1, 0), (at2) => 0.06 + 0.5 * at2 * at2 * along, () => along);
-        }
-      }
-    }
-  },
-  reed: (growth, roll) => {
-    for (let stem = 0; stem < 7; stem++) {
-      const turn = astray(stem * GOLDEN, roll(stem, 12));
-      const tall = 0.42 + 0.58 * roll(stem, 4);
-      const spine = bend(round(turn, 0.1, 0), round(turn, 0.16 * roll(stem, 5), 0), tall, 0, 5);
-      tube(growth, stalk(spine, (along) => 0.013 - 0.005 * along, (along) => 0.05 + 0.3 * along, (along) => along * along), 4);
-      const top = spine.at(-1)!;
-      turned(growth, top, [{ radius: 0.004, y: -0.01, glow: 0.6, loose: 1 }, { radius: 0.03, y: 0.03, glow: 1, loose: 1 }, { radius: 0.034, y: 0.07, glow: 1, loose: 1 }, { radius: 0.016, y: 0.12, glow: 1, loose: 1 }, { radius: 0, y: 0.16, glow: 0.8, loose: 1 }], 6);
-    }
-  },
-  tendril: (growth, roll) => {
-    for (let strand = 0; strand < 5; strand++) {
-      const turn = astray(strand * GOLDEN, roll(strand, 12));
-      const long = 0.45 + 0.55 * roll(strand, 6);
-      const foot = round(turn, 0.05 + 0.06 * roll(strand, 7), 0);
-      const spine = Array.from({ length: 9 }, (_, index): Vec3 => add(foot, [0.03 * Math.sin(index * 1.1 + strand), (long * index) / 8, 0.03 * Math.cos(index * 0.9 + strand)]));
-      tube(growth, stalk(spine, (along) => 0.009 - 0.005 * along, (along) => 0.12 + 0.5 * along, (along) => along), 3);
-      for (const bead of [4, 6, 8]) {
-        const [size, at] = [0.011 + 0.004 * bead * 0.6, spine[bead]!];
-        turned(growth, at, [{ radius: 0, y: size, glow: 1, loose: bead / 8 }, { radius: size * 0.7, y: 0, glow: 1, loose: bead / 8 }, { radius: 0, y: -size, glow: 1, loose: bead / 8 }].reverse(), 5);
-      }
-    }
-  },
+  fern: (growth, roll) => fern(growth, roll, FERN.near),
+  reed: (growth, roll) => reed(growth, roll, REED.near),
+  tendril: (growth, roll) => tendril(growth, roll, TENDRIL.near),
   mushroom: (growth, roll) => {
     const stool = (foot: Vec3, tall: number, wide: number): void => {
       const spine = bend(foot, round(9 * tall, 0.13 * tall, 0), tall, 0, 4);
@@ -279,6 +329,9 @@ export interface GrowthBody {
 
 const SEEN_AFAR: Partial<Record<PlantKind, (growth: Growth, roll: Roll, body: number) => void>> = {
   cushion: (growth) => cushion(growth, 11),
+  fern: (growth, roll) => fern(growth, roll, FERN.afar),
+  reed: (growth, roll) => reed(growth, roll, REED.afar),
+  tendril: (growth, roll) => tendril(growth, roll, TENDRIL.afar),
   frostflower: (growth, roll, body) => frostflower(growth, roll, body, FROST.afar),
   liana: (growth, roll) => liana(growth, roll, 2, 11, 2),
 };

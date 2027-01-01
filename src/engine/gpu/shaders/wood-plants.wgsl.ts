@@ -27,7 +27,7 @@ const COARSE_SHARE = 2 ** -((WOOD_STEPS.coarseFrom - 1) / WOOD_STEPS.perHalving)
 
 export const WOOD_PAINT = {
   rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
-  mossy: { bark: 0.14, stone: 0.42 }, moss: [0.104, 0.12, 0.018], bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stoneRelief: 0.075, detailUntil: 26,
+  mossy: { bark: 0.14, stone: 0.42, stalk: { lacks: 1.4, until: [0.05, 0.12] } }, moss: [0.104, 0.12, 0.018], bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stoneRelief: 0.075, detailUntil: 26,
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
  parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12, driesLeaves: 0.5, ages: [0.03, 0.3], cap: { gritPerMetre: 9, zones: 46, root: [0.05, 0.034, 0.022] },
 } as const;
@@ -341,6 +341,10 @@ fn habitOf(matter: u32) -> u32 {
   }
 }
 
+fn mossyOf(girth: f32) -> f32 {
+  return ${f(P.mossy.bark)} - ${f(P.mossy.stalk.lacks)} * (1.0 - smoothstep(${P.mossy.stalk.until.map(f).join(', ')}, girth));
+}
+
 fn isLivingWood(matter: u32) -> bool {
   return matter != STONE && matter != CAP;
 }
@@ -368,7 +372,7 @@ fn capSkin(in: SolidOut, stance: Stance) -> LivingWood {
 @diagnostic(off, derivative_uniformity)
 fn skinOf(in: SolidOut, spot: Spot, stance: Stance) -> LivingWood {
   if (isLivingWood(in.matter)) {
-    return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, ${f(P.mossy.bark)}, habitOf(in.matter)), stance);
+    return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, mossyOf(in.stands.y), habitOf(in.matter)), stance);
   }
   if (in.matter == CAP) {
     return capSkin(in, stance);

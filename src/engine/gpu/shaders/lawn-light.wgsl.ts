@@ -80,8 +80,8 @@ fn skyOnLawn(root: vec3f, ground: vec3f, known: f32) -> vec3f {
 }
 `)),
   air: 'airOnLawn(root)',
-  sunned: 'sunOnLawn(world, blade.look.w) * bodiesShadow(world, frame.sun.xyz)',
-  sky: 'mix(skyOnLawn(root, blade.ground.xyz, blade.look.w), skyOver(root, blade.ground.xyz), plainAt(root))',
+  sunned: 'sunOnLawn(world, standsInSun(blade)) * bodiesShadow(world, frame.sun.xyz)',
+  sky: 'mix(skyOnLawn(root, blade.ground.xyz, standsInSun(blade)), skyOver(root, blade.ground.xyz), plainAt(root))',
   moonUp: `${turfNightWgsl('in.ground')} * in.plain`,
   more: { carried: '\n  @location(11) @interpolate(flat) plain: f32,', worked: '\n  out.plain = plainAt(root);', seen: '' },
 };
@@ -98,7 +98,7 @@ fn skyOnLawn(root: vec3f, known: f32) -> vec3f {
 `)),
   air: 'airOnLawn(root)',
   sunned: 'vec3f(0.0)',
-  sky: 'skyOnLawn(root, blade.look.w)',
+  sky: 'skyOnLawn(root, standsInSun(blade))',
   moonUp: '0.0',
   more: { carried: '', worked: '', seen: '' },
 };

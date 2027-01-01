@@ -1,5 +1,6 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, dyed in the colours its room wears, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
-import { SEEN_FROM_AFAR_WGSL } from '../../mappings/textures/index.ts';
+import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
+import { LEAF_CODE } from '../../mesh/hotel/hotel-mesh.ts';
 import { HOTEL_PAINTS, type HotelPaint, SILKS } from '../../world/hotel/hotel-paints.ts';
 import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';
@@ -27,7 +28,7 @@ export const HOTEL_LOOK = {
   carved: [0.24, 0.215, 0.18],
   slate: [0.06, 0.066, 0.072],
   pottery: [0.36, 0.15, 0.075],
-  leaf: [0.055, 0.15, 0.045],
+  leaf: { paint: [0.055, 0.15, 0.045], worn: 0.02, shines: 0.55, differs: 0.5 },
   gilt: [0.78, 0.5, 0.16],
   lacquer: [0.022, 0.016, 0.018],
   water: { colour: [0.02, 0.1, 0.12], waves: 5.5 },
@@ -56,7 +57,7 @@ const chosen = (colours: readonly (readonly number[])[]): string => `array<vec3f
 
 export const HOTEL_WGSL = `
 ${ROOTS_COMMON_WGSL}
-${SEEN_FROM_AFAR_WGSL}
+${LONE_LEAF_WGSL}
 struct HotelSite { foot: vec4f, ahead: vec4f, up: vec4f, aside: vec4f }
 struct HotelShade { low: vec4f, high: vec4f }
 struct HotelLight { low: vec4f, high: vec4f, silk: vec4f, cloth: vec4f, wood: vec4f, stone: vec4f, lamp: vec4f, lamps: array<vec4f, ${MOST_LAMPS}>, shades: array<HotelShade, ${MOST_SHADES}> }
@@ -71,6 +72,7 @@ struct HotelOut {
   @location(3) @interpolate(flat) made: vec2f,
   @location(4) @interpolate(flat) cell: u32,
   @location(5) world: vec3f,
+  @location(6) onLeaf: vec2f,
 }
 
 @vertex
@@ -81,7 +83,10 @@ fn hotelVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) 
   let spot = vec3f(flat.x, at.y, flat.y);
   let facing = vec3f(normal.x * turn.x - normal.z * turn.y, normal.y, normal.x * turn.y + normal.z * turn.x);
   let world = site.foot.xyz + site.ahead.xyz * spot.x + site.up.xyz * spot.y + site.aside.xyz * spot.z;
-  return HotelOut(frame.viewProjection * vec4f(world, 1.0), spot, facing, at, made, u32(turned.w), world);
+  let code = floor(max(made.y - 1.0, 0.0));
+  let row = floor(code / ${f(LEAF_CODE.steps)});
+  let onLeaf = vec2f(code - row * ${f(LEAF_CODE.steps)}, row) / ${f(LEAF_CODE.steps - 1)};
+  return HotelOut(frame.viewProjection * vec4f(world, 1.0), spot, facing, at, made, u32(turned.w), world, vec2f(onLeaf.x * 2.0 - 1.0, onLeaf.y));
 }
 
 struct Paint {
@@ -498,7 +503,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, wide: f32) -> P
     ${caseOf('bottles')} { return bottlesAt(q, high, wide); }
     ${caseOf('chart')} { return chartAt(q, dice, wide); }
     ${caseOf('silk')} { return silkAt(q, lights[cell].silk, wide); }
-    default: { return Paint(${vec3(L.leaf)} * (0.5 + 1.1 * grainAt(p * 5.0)), 0.02 * grainAt(p * 6.0), 0.25); }
+    default: { return Paint(${vec3(L.leaf.paint)} * (1.0 + ${f(L.leaf.differs)} * (dice - 0.5)), 0.0, ${f(L.leaf.shines)}); }
   }
 }
 
@@ -578,6 +583,11 @@ fn litInHotel(cell: u32, p: vec3f, n: vec3f, toEye: vec3f, paint: Paint) -> vec3
   return lights[cell].lamp.rgb * ${f(L.lamp.gain)} * (paint.colour * (light + even) + mix(vec3f(1.0), paint.colour * 2.0, 0.6) * shines);
 }
 
+@diagnostic(off, derivative_uniformity)
+fn pottedLeaf(in: HotelOut, n: vec3f, chance: f32) -> LivingLeaf {
+  return livingLeaf(leafPlaceOf(in.onLeaf, in.spot, n, chance), leafAge(chance, ${f(L.leaf.worn)}));
+}
+
 @fragment
 fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   let wide = max(length(fwidth(in.painted)) * 0.6, 1e-5);
@@ -585,8 +595,13 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   let down = dpdy(in.painted);
   let paint = i32(in.made.x + 0.5);
   let cell = in.cell;
-  let flat = normalize(in.normal);
-  let laid = paintAt(paint, cell, in.painted, flat, in.made.y, wide);
+  let isLeaf = ${isPaint('leaf')};
+  let chance = select(in.made.y, fract(in.made.y) / ${f(LEAF_CODE.chance)}, isLeaf);
+  let eye = vec3f(dot(frame.camera.xyz - site.foot.xyz, site.ahead.xyz), dot(frame.camera.xyz - site.foot.xyz, site.up.xyz), dot(frame.camera.xyz - site.foot.xyz, site.aside.xyz));
+  let toEye = normalize(eye - in.spot);
+  let outward = normalize(in.normal);
+  let flat = select(outward, outward * sign(dot(outward, toEye) + 1e-5), isLeaf);
+  var laid = paintAt(paint, cell, in.painted, flat, chance, wide);
   let slopeAcross = clamp(dpdx(laid.height), -0.01, 0.01);
   let slopeDown = clamp(dpdy(laid.height), -0.01, 0.01);
   if (cutAway(in.world)) {
@@ -610,14 +625,22 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
     return vec4f(mix(vec3f(5.0, 0.9, 0.1), vec3f(24.0, 11.0, 3.0), smoothstep(0.16, 0.5, hot)), 1.0);
   }
   let isOutside = cell == 0u;
-  let eye = vec3f(dot(frame.camera.xyz - site.foot.xyz, site.ahead.xyz), dot(frame.camera.xyz - site.foot.xyz, site.up.xyz), dot(frame.camera.xyz - site.foot.xyz, site.aside.xyz));
-  let toEye = normalize(eye - in.spot);
   let one = cross(down, flat);
   let other = cross(flat, across);
   let whole = dot(across, one);
   let rises = sign(whole) * (one * slopeAcross + other * slopeDown);
   let bent = normalize(max(abs(whole), 1e-9) * flat - rises * stillSeen(0.02, wide));
-  let n = select(flat, bent, abs(whole) > 1e-9);
+  var n = select(flat, bent, abs(whole) > 1e-9);
+  if (isLeaf) {
+    let skin = pottedLeaf(in, flat, chance);
+    if (skin.aged.isEaten) {
+      discard;
+      return vec4f(0.0);
+    }
+    laid.colour = wornPaint(skin, laid.colour);
+    laid.gloss *= 1.0 - skin.aged.dry;
+    n = skin.normal;
+  }
   let dim = select(cornersDim(cell, in.spot, flat), 1.0, isOutside);
   var seen = litInHotel(cell, in.spot, n, toEye, laid) * dim;
   let local = rootsWay(site.ahead.xyz * n.x + site.up.xyz * n.y + site.aside.xyz * n.z);

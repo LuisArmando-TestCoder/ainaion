@@ -1,12 +1,14 @@
-/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls and leaves. A corner carries its place, its normal, how much of its own light it gives off, how freely it moves, and where it lies on its leaf: aside from the rib (-1 to 1), along from the foot (0 to 1), and which of SKINS it wears. */
+/** @central The few shapes that everything alive in the caves is built from: tubes along a bend, turned bowls and leaves. A corner carries its place, its normal, how much of its own light it gives off, how freely it moves, and where it lies on its leaf: aside from the rib (-1 to 1), along from the foot (0 to 1), and which of SKINS it wears, plus a fraction that is its own chance. Round a stem or a head the rib lies at its back. */
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export const GROWTH_FLOATS = 11;
 
-export const SKINS = ['bare', 'leaf', 'petal'] as const;
+export const SKINS = ['bare', 'leaf', 'petal', 'stem', 'head'] as const;
 export type Skin = (typeof SKINS)[number];
 type OnLeaf = readonly [aside: number, along: number, skin: number];
 const OFF_LEAF: OnLeaf = [0, 0, SKINS.indexOf('bare')];
+
+const worn = (skin: Skin, [x, y, z]: Vec3): number => SKINS.indexOf(skin) + 0.05 + 0.85 * (Math.abs(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453) % 1);
 
 interface LeafSpot {
   readonly at: Vec3;
@@ -42,21 +44,22 @@ function around(way: Vec3): readonly [Vec3, Vec3] {
   return [side, cross(way, side)];
 }
 
-export function tube(growth: Growth, rings: readonly Ring[], sides: number): void {
+export function tube(growth: Growth, rings: readonly Ring[], sides: number, skin: Skin = 'bare'): void {
+  const wears = worn(skin, rings.at(-1)!.at);
   const spots = rings.map(({ at, radius }, index) => {
     const way = normalize(sub(rings[Math.min(rings.length - 1, index + 1)]!.at, rings[Math.max(0, index - 1)]!.at));
     const [right, over] = around(way);
     return Array.from({ length: sides + 1 }, (_, side) => {
       const turn = (side / sides) * 2 * Math.PI;
       const out = add(scale(right, Math.cos(turn)), scale(over, Math.sin(turn)));
-      return { at: add(at, scale(out, radius)), out };
+      return { at: add(at, scale(out, radius)), out, onLeaf: [(side / sides) * 2 - 1, index / (rings.length - 1), wears] as const };
     });
   });
   for (let ring = 1; ring < rings.length; ring++) {
     const [low, high] = [rings[ring - 1]!, rings[ring]!];
     for (let side = 0; side < sides; side++) {
       const [a, b, c, d] = [spots[ring - 1]![side]!, spots[ring - 1]![side + 1]!, spots[ring]![side + 1]!, spots[ring]![side]!];
-      for (const [spot, own] of [[a, low], [b, low], [c, high], [a, low], [c, high], [d, high]] as const) corner(growth, spot.at, spot.out, own.glow, own.loose);
+      for (const [spot, own] of [[a, low], [b, low], [c, high], [a, low], [c, high], [d, high]] as const) corner(growth, spot.at, spot.out, own.glow, own.loose, spot.onLeaf);
     }
   }
 }
@@ -68,7 +71,8 @@ export interface Bowl {
   readonly loose?: number;
 }
 
-export function turned(growth: Growth, centre: Vec3, bowls: readonly Bowl[], sides: number, wave: (turn: number, index: number) => number = () => 1): void {
+export function turned(growth: Growth, centre: Vec3, bowls: readonly Bowl[], sides: number, wave: (turn: number, index: number) => number = () => 1, skin: Skin = 'bare'): void {
+  const wears = worn(skin, centre);
   const at = ({ radius, y }: Bowl, index: number, side: number): Vec3 => {
     const turn = (side / sides) * 2 * Math.PI;
     const reach = radius * wave(turn, index);
@@ -84,14 +88,14 @@ export function turned(growth: Growth, centre: Vec3, bowls: readonly Bowl[], sid
     for (let side = 0; side < sides; side++) {
       const quad = [[index - 1, side], [index - 1, side + 1], [index, side + 1], [index - 1, side], [index, side + 1], [index, side]] as const;
       const from = bowls[index - 1]!.radius === 0 ? 3 : 0;
-      for (const [ring, spoke] of quad.slice(from, bowls[index]!.radius === 0 ? 3 : 6)) corner(growth, at(bowls[ring]!, ring, spoke), normalAt(ring, spoke), bowls[ring]!.glow, bowls[ring]!.loose ?? 0);
+      for (const [ring, spoke] of quad.slice(from, bowls[index]!.radius === 0 ? 3 : 6)) corner(growth, at(bowls[ring]!, ring, spoke), normalAt(ring, spoke), bowls[ring]!.glow, bowls[ring]!.loose ?? 0, [(spoke / sides) * 2 - 1, ring / (bowls.length - 1), wears]);
     }
   }
 }
 
 export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: number) => number, side: Vec3, glowAt: (share: number) => number, looseAt: (share: number) => number, keel = 0.25, skin: Skin = 'leaf'): void {
   const last = spine.length - 1;
-  const wears = SKINS.indexOf(skin);
+  const wears = worn(skin, spine[last]!);
   const halfOf = (hand: -1 | 1): readonly (readonly [rib: LeafSpot, rim: LeafSpot])[] => spine.map((at, index) => {
     const along = index / last;
     const way = normalize(sub(spine[Math.min(last, index + 1)]!, spine[Math.max(0, index - 1)]!));
@@ -112,13 +116,16 @@ export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: nu
 const BLADE = { widest: 0.42, keel: 0.3 } as const;
 
 export function blade(growth: Growth, foot: Vec3, tip: Vec3, wide: number, side: Vec3, glow: readonly [foot: number, tip: number], loose: number): void {
-  const way = sub(tip, foot);
-  const middle = add(foot, scale(way, BLADE.widest));
-  const lift = scale(normalize(cross(side, way)), wide * BLADE.keel);
+  const way = normalize(sub(tip, foot));
+  const middle = add(foot, scale(sub(tip, foot), BLADE.widest));
+  const wears = worn('leaf', tip);
   const own = glow[0] + (glow[1] - glow[0]) * BLADE.widest;
   for (const hand of [-1, 1]) {
-    const edge = add(add(middle, scale(side, wide * hand)), lift);
-    flat(growth, hand > 0 ? [foot, edge, middle] : [foot, middle, edge], [glow[0], own, own], [loose, loose, loose]);
-    flat(growth, hand > 0 ? [middle, edge, tip] : [middle, tip, edge], hand > 0 ? [own, own, glow[1]] : [own, glow[1], own], [loose, loose, loose]);
+    const across = add(scale(side, hand), scale(normalize(cross(side, way)), BLADE.keel));
+    const normal = scale(normalize(cross(across, way)), hand);
+    const [root, edge, rib, end]: readonly LeafSpot[] = ([[foot, glow[0], 0, 0], [add(middle, scale(across, wide)), own, hand, BLADE.widest], [middle, own, 0, BLADE.widest], [tip, glow[1], 0, 1]] as const)
+      .map(([at, light, aside, along]) => ({ at, normal, glow: light, loose, onLeaf: [aside, along, wears] }));
+    const corners = hand > 0 ? [root, edge, rib, rib, edge, end] : [root, rib, edge, rib, end, edge];
+    for (const spot of corners) corner(growth, spot!.at, spot!.normal, spot!.glow, loose, spot!.onLeaf);
   }
 }
