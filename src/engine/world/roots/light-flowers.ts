@@ -6,7 +6,7 @@ import { SPARK_KINDS } from './far-sparks.ts';
 import { edgesOf, footOn, type Stone, type WayLamp } from './lit-ways.ts';
 import type { RootPlan } from './root-plan.ts';
 
-export const LIGHT_FLOWER: Wildflower = { name: 'way lily', form: 'open', texture: 'silken', petals: 6, layers: 2, long: 0.08, wide: 0.046, widestAt: 0.6, cup: 0.55, heartShare: 0.2, stem: [0.46, 0.66], petal: '#dfeaff', tip: '#ffffff', heart: '#fff2c8' };
+export const LIGHT_FLOWER: Wildflower = { name: 'way lily', form: 'open', leaf: 'strap', texture: 'silken', petals: 6, layers: 2, long: 0.08, wide: 0.046, widestAt: 0.6, cup: 0.55, heartShare: 0.2, stem: [0.46, 0.66], petal: '#dfeaff', tip: '#ffffff', heart: '#fff2c8' };
 
 export const LIGHT_FLOWERS = {
   every: { path: 2.4, way: 5 },

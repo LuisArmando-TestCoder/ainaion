@@ -13,7 +13,7 @@ const BLOT: SolidMesh = {
 export const wholeFlower = ({ vertices, indices }: SolidMesh): SolidMesh => ({ vertices: vertices.map((value, index) => (index % FLOWER_VERTEX_FLOATS === FLOWER_VERTEX_FLOATS - 1 ? 1 : value)), indices });
 
 export const WILDFLOWER_MESHES = {
-  bloom: wholeFlower(flowerMesh({ petals: MOST_PETALS, isCut: true, petalRows: [0, 0.3, 0.65, 0.9, 1], petalColumns: [-1, 0, 1], stemRows: [0, 0.35, 0.7, 1], heartRows: [0, 0.55, 1], heartSides: 7, leafRows: [0, 0.2, 0.45, 0.75, 1] })),
+  bloom: wholeFlower(flowerMesh({ petals: MOST_PETALS, isCut: true, petalRows: [0, 0.3, 0.65, 0.9, 1], petalColumns: [-1, 0, 1], stemRows: [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 0.87, 0.95, 1], heartRows: [0, 0.55, 1], heartSides: 9, leafRows: [0, 0.12, 0.28, 0.45, 0.62, 0.81, 1] })),
   simple: flowerMesh({ petals: FEWEST_PETALS, petalRows: [0, 0.6, 1], petalColumns: [-1, 1], stemRows: [0, 0.5, 1], heartRows: [0, 1], heartSides: 4, leafRows: [0, 0.45, 1] }),
   blot: BLOT,
 } as const;

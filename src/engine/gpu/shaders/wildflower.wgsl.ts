@@ -1,4 +1,5 @@
 /** @central Sows and draws the little flowers of wildflowers.ts on the open land, and by the same rules those of temple-flowers.ts on the floors of the temple. The scatter pass asks each cell whether it holds a flower, wherever silky grass grows, and picks its kind from the bouquet of its ground; the draw pass shapes it by flower-shape.wgsl.ts, lights them with the sun that reaches them, and lets them glow where a ray falls into shade. */
+import { landPlaceWgsl } from '../../world/land-place.ts';
 import { THROUGH_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import { TURF } from '../../world/meadow-paint.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
@@ -16,7 +17,7 @@ import { SOLID_ARGS } from '../scattered-pass.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { FLOWER_BODY } from './flower-body.wgsl.ts';
+import { FLOWER_FELT_WGSL, FLOWER_BODY } from './flower-body.wgsl.ts';
 import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, revealedWgsl } from './flower-shape.wgsl.ts';
 import { groundMapWgsl } from './ground-map.wgsl.ts';
 import { HALL_PLANT_LIGHT_WGSL } from './hall-plant-light.wgsl.ts';
@@ -28,7 +29,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
-export const WILDFLOWER_FLOATS = 12;
+export const WILDFLOWER_FLOATS = 16;
 const OFFSET_ALIGNMENT = 256;
 const T = SUN_TOUCH;
 const changingHeight = ({ from, by, times }: FlowerField['overClumps']): string => `mix(1.0, ${f(times)}, smoothstep(${f(from)}, ${f(by)}, fromWalker))`;
@@ -40,6 +41,7 @@ struct Flower {
   root: vec4f,
   ground: vec4f,
   look: vec4f,
+  felt: vec4f,
 }
 
 struct FlowerParams {
@@ -67,6 +69,7 @@ interface Rooting {
   readonly ground: string;
   readonly kind: string;
   readonly tallness: string;
+  readonly felt: string;
 }
 
 function rootingIn(field: FlowerField, plan: PlanetPlan): Rooting {
@@ -88,6 +91,7 @@ function rootingIn(field: FlowerField, plan: PlanetPlan): Rooting {
   let grows = 1.0;`,
       kind: `  let kind = min(u32(species * ${f(field.kinds.length)}), ${field.kinds.length - 1}u);`,
       tallness: 'bed.y',
+      felt: 'vec4f(0.0)',
     };
   }
   return {
@@ -107,6 +111,7 @@ ${BOUQUET_WGSL}`,
     kind: `  let bouquet = bouquetOf(biome.meadow, wild, unitOf(looks >> 4u));
   let kind = bouquet.x + min(u32(species * f32(bouquet.y)), bouquet.y - 1u);`,
     tallness: 'wildTallness(wild, turf)',
+    felt: 'feltBy(landPlace(root, broad, biome))',
   };
 }
 
@@ -121,6 +126,8 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${biomeWgsl(plan)}
+${landPlaceWgsl(plan)}
+${FLOWER_FELT_WGSL}
 ${broadNormalWgsl(recipe)}
 ${gardenWgsl(recipe)}
 ${SCATTER_HELPERS_WGSL}
@@ -183,7 +190,7 @@ ${rooting.kind}
     atomicSub(&drawArgs[counter], 1u);
     return;
   }
-  flowers[mesh * ROOM + index] = Flower(vec4f(root, stem), vec4f(broad, unitOf(looks >> 12u) * 2.0 * PI), vec4f(f32(kind), size, lit, rank));
+  flowers[mesh * ROOM + index] = Flower(vec4f(root, stem), vec4f(broad, unitOf(looks >> 12u) * 2.0 * PI), vec4f(f32(kind), size, lit, rank), ${rooting.felt});
 }
 
 @compute @workgroup_size(64)
@@ -302,6 +309,7 @@ struct FlowerOut {
   @location(10) sheet: vec4f,
   @location(11) fromLens: vec3f,
   @location(12) @interpolate(flat) grows: vec4f,
+  @location(13) @interpolate(flat) habit: vec3f,
 }
 
 ${plantMotionWgsl(PLANT_GAITS.flower)}
@@ -327,7 +335,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let seenLarger = clamp(pixel * ${f(SMALLEST_DOT.pixels)} / head, 1.0, ${f(SMALLEST_DOT.grows)});
   let size = flower.look.y * seenLarger * grown;
   let amongGrass = ${changingHeight(F.overClumps)} * ${changingHeight(F.onBareLand)};
-  let tall = flower.root.w * amongGrass * grown * keptUnderGiant(press);
+  let tall = flower.root.w * tallHere(flower.felt) * amongGrass * grown * keptUnderGiant(press);
   let seed = fract(flower.ground.w * 7.31);
   let bend = leanInWind(tangentPart(${lighting.air}, up), frame.camera.w, flower.ground.w, windWave(root, frame.camera.w)) + partFrom(frame.walker.xyz, root, up);
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
@@ -336,7 +344,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let ray = ${lighting.ray};
   let breath = 1.0 + ${f(T.breathes)} * sin(frame.camera.w * ${f((2 * Math.PI) / T.breathSeconds)} + flower.ground.w * 5.0);
   let broad = ${f(F.blots.wide)} * head * seenLarger * grown * (1.0 + ${f(T.swells)} * ray);
-  let stand = Stand(root, up, bend, top, axis, flower.ground.w, seed, tall * shortening, size, broad, 1.0 - smoothstep(${f(0.65 * F.leavesWithin)}, ${f(F.leavesWithin)}, max(away, fromWalker)));
+  let stand = Stand(root, up, bend, top, axis, flower.ground.w, seed, tall * shortening, size, broad, 1.0 - smoothstep(${f(0.65 * F.leavesWithin)}, ${f(F.leavesWithin)}, max(away, fromWalker)), lifeOf(seed, flower.felt.x), greenHere(flower.felt));
   let part = bloomPart(place, kind, stand, frame.camera.xyz, STEM_WIDTH * grown);
   let leaf = part.leaf;
   let isFloret = select(1.0, 0.0, kind.form.y == OPEN_FLOWER);
@@ -348,7 +356,8 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   out.world = leaf.world;
   out.normal = leaf.normal;
   out.sheet = leaf.sheet;
-  out.grows = vec4f(part.which, seed, kind.shape.w, place.w * isFloret);
+  out.habit = vec3f(part.life.opens, part.life.withers, kind.leaf);
+  out.grows = vec4f(part.which, fract(seed + place.x * 0.618), kind.shape.w, place.w * isFloret);
   out.fromLens = leaf.world - frame.camera.xyz;
   out.clip = clipOf(leaf.world);
   if (grown < 0.02 || leaf.shown < 0.5) {
@@ -363,9 +372,10 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let leaf = vec4f(in.spot, in.grows.xy);
   let seen = 1.0 - smoothstep(0.15, 0.6, max(fwidth(leaf.x), fwidth(leaf.y)));
   let sheet = bloomSheet(in.sheet, leaf.z, leaf.w, in.light.w);
+  let habit = Habit(Life(in.habit.x, in.habit.y), in.habit.z);
   let across = dpdx(in.fromLens);
   let down = dpdy(in.fromLens);
-  if (cutAway(in.world) || isOffBloom(leaf, sheet, in.light.w, in.grows.zw)) {
+  if (cutAway(in.world) || isOffBloom(leaf, sheet, in.light.w, in.grows.zw, habit)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -381,19 +391,19 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
     let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
     let through = select(0.0, ${f(FLOWER_BODY.lets)} * (0.2 + 0.8 * shinesThrough(dot(-view, sun), 3.0)), isLeaf);
     let gleam = pow(max(dot(n, normalize(sun + view)), 0.0), 28.0) * 0.05;
-    return vec4f(select(STEM_GREEN, LEAF_GREEN, isLeaf) * grown.tone * (sunLight * (wrap + through) * rise + ambient * (0.3 + 0.5 * rise)) + sunLight * gleam * rise${lighting.seen}, 1.0);
+    return vec4f(select(STEM_GREEN * in.petal, leafInTime(in.petal, sheet, habit.life), isLeaf) * grown.tone * (sunLight * (wrap + through) * rise + ambient * (0.3 + 0.5 * rise)) + sunLight * gleam * rise${lighting.seen}, 1.0);
   }
-${F.blots.petals > 0 ? petalledBlotWgsl(F.blots.petals) : ''}  let bloom = bloomPaint(leaf, in.petal, in.heart, in.light.w, seen);
+${F.blots.petals > 0 ? petalledBlotWgsl(F.blots.petals) : ''}  let bloom = bloomPaint(leaf, in.petal, in.heart, in.light.w, seen, sheet, habit.life, select(1.0, 0.0, front));
   let grown = flowerGrown(leaf.z, sheet);
   let paint = grown.tone * ${F.heartsOnPetals ? PAINT_WITH_HEART : 'bloom.paint'};
   let thin = bloom.thin;
   let faced = select(-in.normal, in.normal, front);
   let n = flowerNormal(grown, normalize(mix(faced, in.ground, GROUND_LIGHT)), across, down);
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
-  let through = (0.25 + 0.75 * shinesThrough(dot(-view, sun), 3.0)) * 0.45 * thin;
+  let through = (0.25 + 0.75 * shinesThrough(dot(-view, sun), 3.0)) * thin;
   let satin = pow(max(dot(n, normalize(sun + view)), 0.0), 22.0) * 0.14 * thin;
   let glow = mix(paint, vec3f(1.0), ${f(T.whitens)}) * in.light.y * ${f(T.glow)};
-  return vec4f(paint * (sunLight * (wrap + through) + ambient * 0.8) + sunLight * satin + glow${lighting.seen}, 1.0);
+  return vec4f((paint * (sunLight * wrap + ambient * 0.8) + lightThroughPetal(paint, sheet) * (sunLight * through + ambient * 0.35 * thin)) + sunLight * satin + glow${lighting.seen}, 1.0);
 }
 `;
 }

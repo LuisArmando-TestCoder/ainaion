@@ -3,19 +3,19 @@ import { type GrassLayer, GRASS_LAYERS, type GrassLayout, layoutOf } from './gra
 import { type FlowerField, FLOWERS_NEAR, type FlowerStage, type StageName, WILDFLOWER_FIELD, type Wildflower, WILDFLOWERS } from './wildflowers.ts';
 
 const FESTIVE: readonly Wildflower[] = [
-  { name: 'scarlet daisy', form: 'open', texture: 'veined', petals: 14, layers: 1, long: 0.044, wide: 0.015, widestAt: 0.7, cup: 0.22, heartShare: 0.3, stem: [0.4, 0.66], petal: '#e8352b', tip: '#ff6a4a', heart: '#f4b41e' },
-  { name: 'poppy', form: 'open', texture: 'ringed', petals: 5, layers: 2, long: 0.038, wide: 0.044, widestAt: 0.75, cup: 0.6, heartShare: 0.2, stem: [0.38, 0.6], petal: '#e2261f', tip: '#ff5a36', heart: '#2a1420' },
-  { name: 'magenta cosmos', form: 'open', texture: 'veined', petals: 8, layers: 1, long: 0.05, wide: 0.031, widestAt: 0.76, cup: 0.24, heartShare: 0.2, stem: [0.44, 0.7], petal: '#d62a86', tip: '#f56fb4', heart: '#f6c62c' },
-  { name: 'rose cosmos', form: 'open', texture: 'silken', petals: 8, layers: 1, long: 0.046, wide: 0.03, widestAt: 0.78, cup: 0.3, heartShare: 0.2, stem: [0.42, 0.68], petal: '#ef7fb6', tip: '#ffc3dd', heart: '#f2b824' },
-  { name: 'orange daisy', form: 'open', texture: 'veined', petals: 16, layers: 1, long: 0.045, wide: 0.014, widestAt: 0.66, cup: 0.18, heartShare: 0.32, stem: [0.38, 0.62], petal: '#f5821a', tip: '#ffb347', heart: '#8a3a10' },
-  { name: 'golden daisy', form: 'open', texture: 'silken', petals: 15, layers: 1, long: 0.046, wide: 0.016, widestAt: 0.68, cup: 0.2, heartShare: 0.3, stem: [0.4, 0.66], petal: '#f7c21a', tip: '#ffe35c', heart: '#d9760e' },
-  { name: 'lemon cosmos', form: 'open', texture: 'silken', petals: 8, layers: 2, long: 0.04, wide: 0.026, widestAt: 0.76, cup: 0.34, heartShare: 0.2, stem: [0.38, 0.62], petal: '#f4e04a', tip: '#fff6a0', heart: '#e09a18' },
-  { name: 'shasta daisy', form: 'open', texture: 'silken', petals: 18, layers: 1, long: 0.048, wide: 0.014, widestAt: 0.68, cup: 0.14, heartShare: 0.32, stem: [0.42, 0.68], petal: '#f6f3ee', tip: '#ffffff', heart: '#f2ba20' },
-  { name: 'baby\'s breath', form: 'cluster', texture: 'silken', petals: 24, layers: 1, long: 0.008, wide: 0.07, widestAt: 0.5, cup: 1.1, heartShare: 0, stem: [0.46, 0.74], petal: '#f4f2f6', tip: '#ffffff', heart: '#e9eedd' },
-  { name: 'sky daisy', form: 'open', texture: 'veined', petals: 14, layers: 1, long: 0.047, wide: 0.017, widestAt: 0.7, cup: 0.2, heartShare: 0.28, stem: [0.4, 0.66], petal: '#2f8fe8', tip: '#7cc6ff', heart: '#f4cf3c' },
-  { name: 'indigo aster', form: 'open', texture: 'veined', petals: 12, layers: 2, long: 0.042, wide: 0.014, widestAt: 0.7, cup: 0.3, heartShare: 0.26, stem: [0.38, 0.62], petal: '#3a34b8', tip: '#6a6af0', heart: '#f0b428' },
-  { name: 'violet aster', form: 'open', texture: 'silken', petals: 12, layers: 2, long: 0.036, wide: 0.012, widestAt: 0.7, cup: 0.32, heartShare: 0.28, stem: [0.34, 0.58], petal: '#8a3fd0', tip: '#c08cf6', heart: '#f2c430' },
-  { name: 'larkspur', form: 'spike', texture: 'speckled', petals: 24, layers: 1, long: 0.03, wide: 0.026, widestAt: 0.55, cup: 0.5, heartShare: 0, stem: [0.56, 0.86], petal: '#4a3fd6', tip: '#8f8cff', heart: '#e6e2ff' },
+  { name: 'scarlet daisy', form: 'open', leaf: 'spoon', texture: 'veined', petals: 14, layers: 1, long: 0.044, wide: 0.015, widestAt: 0.7, cup: 0.22, heartShare: 0.3, stem: [0.4, 0.66], petal: '#e8352b', tip: '#ff6a4a', heart: '#f4b41e' },
+  { name: 'poppy', form: 'open', leaf: 'cut', texture: 'ringed', petals: 5, layers: 2, long: 0.038, wide: 0.044, widestAt: 0.75, cup: 0.6, heartShare: 0.2, stem: [0.38, 0.6], petal: '#e2261f', tip: '#ff5a36', heart: '#2a1420' },
+  { name: 'magenta cosmos', form: 'open', leaf: 'cut', texture: 'veined', petals: 8, layers: 1, long: 0.05, wide: 0.031, widestAt: 0.76, cup: 0.24, heartShare: 0.2, stem: [0.44, 0.7], petal: '#d62a86', tip: '#f56fb4', heart: '#f6c62c' },
+  { name: 'rose cosmos', form: 'open', leaf: 'cut', texture: 'silken', petals: 8, layers: 1, long: 0.046, wide: 0.03, widestAt: 0.78, cup: 0.3, heartShare: 0.2, stem: [0.42, 0.68], petal: '#ef7fb6', tip: '#ffc3dd', heart: '#f2b824' },
+  { name: 'orange daisy', form: 'open', leaf: 'spoon', texture: 'veined', petals: 16, layers: 1, long: 0.045, wide: 0.014, widestAt: 0.66, cup: 0.18, heartShare: 0.32, stem: [0.38, 0.62], petal: '#f5821a', tip: '#ffb347', heart: '#8a3a10' },
+  { name: 'golden daisy', form: 'open', leaf: 'lance', texture: 'silken', petals: 15, layers: 1, long: 0.046, wide: 0.016, widestAt: 0.68, cup: 0.2, heartShare: 0.3, stem: [0.4, 0.66], petal: '#f7c21a', tip: '#ffe35c', heart: '#d9760e' },
+  { name: 'lemon cosmos', form: 'open', leaf: 'cut', texture: 'silken', petals: 8, layers: 2, long: 0.04, wide: 0.026, widestAt: 0.76, cup: 0.34, heartShare: 0.2, stem: [0.38, 0.62], petal: '#f4e04a', tip: '#fff6a0', heart: '#e09a18' },
+  { name: 'shasta daisy', form: 'open', leaf: 'spoon', texture: 'silken', petals: 18, layers: 1, long: 0.048, wide: 0.014, widestAt: 0.68, cup: 0.14, heartShare: 0.32, stem: [0.42, 0.68], petal: '#f6f3ee', tip: '#ffffff', heart: '#f2ba20' },
+  { name: 'baby\'s breath', form: 'cluster', leaf: 'strap', texture: 'silken', petals: 24, layers: 1, long: 0.008, wide: 0.07, widestAt: 0.5, cup: 1.1, heartShare: 0, stem: [0.46, 0.74], petal: '#f4f2f6', tip: '#ffffff', heart: '#e9eedd' },
+  { name: 'sky daisy', form: 'open', leaf: 'lance', texture: 'veined', petals: 14, layers: 1, long: 0.047, wide: 0.017, widestAt: 0.7, cup: 0.2, heartShare: 0.28, stem: [0.4, 0.66], petal: '#2f8fe8', tip: '#7cc6ff', heart: '#f4cf3c' },
+  { name: 'indigo aster', form: 'open', leaf: 'lance', texture: 'veined', petals: 12, layers: 2, long: 0.042, wide: 0.014, widestAt: 0.7, cup: 0.3, heartShare: 0.26, stem: [0.38, 0.62], petal: '#3a34b8', tip: '#6a6af0', heart: '#f0b428' },
+  { name: 'violet aster', form: 'open', leaf: 'lance', texture: 'silken', petals: 12, layers: 2, long: 0.036, wide: 0.012, widestAt: 0.7, cup: 0.32, heartShare: 0.28, stem: [0.34, 0.58], petal: '#8a3fd0', tip: '#c08cf6', heart: '#f2c430' },
+  { name: 'larkspur', form: 'spike', leaf: 'cut', texture: 'speckled', petals: 24, layers: 1, long: 0.03, wide: 0.026, widestAt: 0.55, cup: 0.5, heartShare: 0, stem: [0.56, 0.86], petal: '#4a3fd6', tip: '#8f8cff', heart: '#e6e2ff' },
 ];
 
 const RAINBOW = ['scarlet daisy', 'pimpernel', 'poppy', 'coral cosmos', 'pink', 'magenta cosmos', 'rose cosmos', 'orange daisy', 'marigold', 'golden daisy', 'buttercup', 'lemon cosmos', 'shasta daisy', 'candytuft', 'ox-eye daisy', 'baby\'s breath', 'windflower', 'forget-me-not', 'sky daisy', 'cornflower', 'larkspur', 'indigo aster', 'violet', 'violet aster', 'lilac spike'] as const;
@@ -72,7 +72,7 @@ export const TEMPLE_FLOWERS_NEAR: GrassLayer = {
 };
 
 export const TEMPLE_FLOWER_STAGES: Readonly<Record<Exclude<StageName, 'dot'>, FlowerStage>> = {
-  bloom: { within: 3.3, mostCorners: 1_400_000 },
+  bloom: { within: 3.15, mostCorners: 1_400_000 },
   simple: { within: LEAVES_WITHIN, mostCorners: 450_000 },
   blot: { within: TEMPLE_FLOWERS_NEAR.fadeEnd, mostCorners: 540_000 },
 };

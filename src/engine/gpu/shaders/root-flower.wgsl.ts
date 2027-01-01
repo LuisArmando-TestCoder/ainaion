@@ -64,6 +64,7 @@ struct FlowerOut {
   @location(9) sheet: vec4f,
   @location(10) fromLens: vec3f,
   @location(11) @interpolate(flat) grows: vec4f,
+  @location(12) @interpolate(flat) habit: vec3f,
 }
 
 fn companyAt(spot: vec2f) -> f32 {
@@ -109,7 +110,7 @@ fn grownOn(sod: Sod) -> Standing {
   let touched = ${ray};
   let breath = 1.0 + ${f(SUN_TOUCH.breathes)} * sin(frame.camera.w * ${f((2 * Math.PI) / SUN_TOUCH.breathSeconds)} + turn * 5.0);
   let size = own * seenLarger * grown;
-  let stand = Stand(sod.at, up, bend, top, axis, turn, looks.z, tall, size, headOf(kind) * size * (1.0 + ${f(SUN_TOUCH.swells)} * touched), 1.0 - smoothstep(${f(0.65 * WILDFLOWER_STAGES.simple.within)}, ${f(WILDFLOWER_STAGES.simple.within)}, away));
+  let stand = Stand(sod.at, up, bend, top, axis, turn, looks.z, tall, size, headOf(kind) * size * (1.0 + ${f(SUN_TOUCH.swells)} * touched), 1.0 - smoothstep(${f(0.65 * WILDFLOWER_STAGES.simple.within)}, ${f(WILDFLOWER_STAGES.simple.within)}, away), lifeOf(looks.z, 0.0), vec3f(1.0));
   return Standing(stand, kind, grown, touched, breath);
 }
 
@@ -118,14 +119,14 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) index: u32) 
   let sod = sods[index];
   let flower = grownOn(sod);
   if (flower.share <= 0.0) {
-    return FlowerOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0, vec3f(0.0), vec4f(0.0), vec3f(0.0), vec4f(0.0));
+    return FlowerOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0, vec3f(0.0), vec4f(0.0), vec3f(0.0), vec4f(0.0), vec3f(0.0));
   }
   let kind = flower.kind;
   let part = bloomPart(place, kind, flower.stand, roots.eye.xyz, ${f(ROOT_FLOWERS.stem)} * flower.share);
   let world = rootsWorld(part.leaf.world);
   let clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world, 1.0), part.leaf.shown > 0.5);
   let isFloret = select(1.0, 0.0, kind.form.y == OPEN_FLOWER);
-  return FlowerOut(clip, world, part.leaf.world, part.leaf.normal, part.petal, kind.heart.rgb, place.yz, lawnGlow(sod.at, sod.light), lawnDay(sod.at, sod.light), vec3f(flower.touched * flower.breath, isFloret, part.rise), part.leaf.sheet, part.leaf.world - roots.eye.xyz, vec4f(part.which, flower.stand.seed, kind.shape.w, place.w * isFloret));
+  return FlowerOut(clip, world, part.leaf.world, part.leaf.normal, part.petal, kind.heart.rgb, place.yz, lawnGlow(sod.at, sod.light), lawnDay(sod.at, sod.light), vec3f(flower.touched * flower.breath, isFloret, part.rise), part.leaf.sheet, part.leaf.world - roots.eye.xyz, vec4f(part.which, fract(flower.stand.seed + place.x * 0.618), kind.shape.w, place.w * isFloret), vec3f(part.life.opens, part.life.withers, kind.leaf));
 }
 
 @fragment
@@ -133,9 +134,10 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let leaf = vec4f(in.spot, in.grows.xy);
   let seen = 1.0 - smoothstep(0.15, 0.6, max(fwidth(leaf.x), fwidth(leaf.y)));
   let sheet = bloomSheet(in.sheet, leaf.z, leaf.w, in.light.y);
+  let habit = Habit(Life(in.habit.x, in.habit.y), in.habit.z);
   let across = dpdx(in.fromLens);
   let down = dpdy(in.fromLens);
-  if (cutAway(in.world) || isOffBloom(leaf, sheet, in.light.y, in.grows.zw)) {
+  if (cutAway(in.world) || isOffBloom(leaf, sheet, in.light.y, in.grows.zw, habit)) {
     discard;
     return vec4f(0.0);
   }
@@ -146,10 +148,11 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let faced = select(select(-in.normal, in.normal, front), faceForward(in.normal, in.fromLens, in.normal), isStem || isLeaf);
   let n = flowerNormal(grown, normalize(mix(faced, up, ${f(ROOT_FLOWERS.groundLight)})), across, down);
   if (isStem || isLeaf) {
-    let paint = ${vec3([...ROOT_FLOWERS.stemGreen])} * grown.tone * (0.4 + 0.6 * in.light.z);
+    let green = ${vec3([...ROOT_FLOWERS.stemGreen])};
+    let paint = select(green, leafInTime(green, sheet, habit.life), isLeaf) * grown.tone * (0.4 + 0.6 * in.light.z);
     return vec4f(${lit}, 1.0);
   }
-  let bloom = bloomPaint(leaf, in.petal, in.heart, in.light.y, seen);
+  let bloom = bloomPaint(leaf, in.petal, in.heart, in.light.y, seen, sheet, habit.life, select(1.0, 0.0, front));
   let paint = bloom.paint * grown.tone;
   return vec4f(${lit} + mix(paint, vec3f(1.0), ${f(SUN_TOUCH.whitens)}) * in.light.x * ${f(glow)}, 1.0);
 }
