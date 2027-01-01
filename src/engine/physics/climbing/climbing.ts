@@ -7,6 +7,7 @@ import { blendedTurn, joined, turnToBasis, undone } from '../../math/quaternion.
 import type { Restore } from '../../math/restore.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { type Sprung, sprungToward } from '../../mappings/rigging/index.ts';
 import { createRng } from '../../rng/rng.ts';
 import type { Climbable } from './climbable.ts';
 import { type ClimbingBody, climbingPose, hipsOver } from './climbing-posture.ts';
@@ -91,6 +92,7 @@ interface Climb {
   readonly heading: Vec3;
   readonly normal: Vec3;
   readonly slip: Vec3;
+  readonly drawnIn: Sprung<Vec3> | null;
   readonly swing: Swing;
   readonly turn: Quaternion;
   readonly upright: number;
@@ -116,6 +118,7 @@ interface Climb {
 
 const { reach: REACH, speed: SPEED, turns: TURNS, upright: UPRIGHT, body: BODY, grip: GRIP, leaves: LEAVES, hanging: HANGING, shakesOut: SHAKES_OUT, ground: GROUND, clears: CLEARS, leaps: LEAPS } = CLIMBING;
 const STILL: Vec3 = [0, 0, 0];
+const ARRIVED: Sprung<Vec3> = { value: STILL, speed: STILL };
 const TEMPER_SEED = 11;
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
 const mixed = (from: number, to: number, share: number): number => from + (to - from) * share;
@@ -179,7 +182,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
     return best;
   };
 
-  const begin = (being: Climbable, hide: Hide, bones: Bones, root: Touched, walker: WalkerState, seconds: number): void => {
+  const begin = (being: Climbable, hide: Hide, bones: Bones, root: Touched, walker: WalkerState, seconds: number, drawnIn: Sprung<Vec3> | null): void => {
     const up = normalize(root.at);
     const heading = levelled(Math.abs(dot(root.normal, up)) > UPRIGHT.full ? walker.forward : up, root.normal, walker.forward);
     const upright = 0;
@@ -188,7 +191,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
     const zone = being.zoneOf(root.contact.bone);
     isLettingGo = false;
     climb = {
-      being, hide, root: root.contact, upright, frees: { L: 0, R: 0 }, stillFor: 0, settled: 0, clear: 0, onward: null, speed: 0, lastAt: null, velocity: null, quickening: STILL, slip: STILL, hasPressed: true, gathers: 0, aim: null, flight: null, swing: caughtSwing(velocityOf(walker), { normal: root.normal, ahead: heading }),
+      being, hide, root: root.contact, upright, frees: { L: 0, R: 0 }, stillFor: 0, settled: 0, clear: 0, onward: null, speed: 0, lastAt: null, velocity: null, quickening: STILL, slip: STILL, drawnIn, hasPressed: true, gathers: 0, aim: null, flight: null, swing: caughtSwing(velocityOf(walker), { normal: root.normal, ahead: heading }),
       holds: holdsAt(hide, bones, { root, ahead: heading, aside: cross(root.normal, heading), velocity: STILL, upright }),
       heading: rotateByQuaternion(inSkin, heading),
       normal: rotateByQuaternion(inSkin, root.normal),
@@ -243,7 +246,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       if (!held) return false;
       isJumping = false;
       grip = gripAfterJolt(grip, walker.fallSpeed);
-      begin(being, hide, bones, held, walker, near.seconds);
+      begin(being, hide, bones, held, walker, near.seconds, null);
       return true;
     },
     mount: (name, walker, seconds) => {
@@ -252,7 +255,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       const perch = being.perch(seconds);
       if (!perch) return null;
       grip = 1;
-      begin(being, perch.hide, perch.bones, perch.root, walker, seconds);
+      begin(being, perch.hide, perch.bones, perch.root, walker, seconds, ARRIVED);
       return perch.root.at;
     },
     climb: (walker, ask, land, seconds, step) => {
@@ -359,14 +362,16 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
       const frame = { turn: turnToBasis(cross(along, out), along, out), at: settledFrame.at };
       const body: ClimbingBody = { frame, up, normal, ahead: heading, aside, upright, frees, hangs, settled, gathers, shaken: shakesOut ? stillFor : 0, speed: isBlocked ? 0 : speed, spots, hips: swungHipsAt, dangles: { share: swing.loose, along: leaned(scale(heading, -1), swing.legs, leaning) } };
       const reached = climbingPose(body);
-      const position = sub(body.hips, scale(up, BODY.hips));
+      const hangsAt = sub(body.hips, scale(up, BODY.hips));
+      const drawnIn = sprungToward(before.drawnIn ?? { value: sub(walker.position, hangsAt), speed: velocityOf(walker) }, STILL, BODY.drawsIn, step);
+      const position = add(hangsAt, drawnIn.value);
       const climber: WalkerState = {
         ...walker, position, forward: facingOf(turn, up), speed: body.speed, fallSpeed: 0, grounded: true, blocked: false, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, air: 0, airJumps: 0, jumpHeld: true, landing: null, pitch: 0,
       };
       const inSkin = undone(root.turn);
       const reading: ClimbReading = { on: being.name, grip, zone, isTensing, isShaking, isTiring: isTiring(load), isStone: being.nature.isGround, carriedBy, swings: swing.loose, upright, coat };
       climb = {
-        being, hide, root: root.contact, holds, upright, swing, gathers, flight: flight && flight.share < 1 ? flight : null, aim: isGathering && aim ? rotateByQuaternion(inSkin, aim) : null, frees, stillFor, settled, clear, onward: isMoving ? rotateByQuaternion(inSkin, ahead) : null, speed, velocity, quickening, zone, throwsAt: nextThrow, shakesAt, calmAt, reading,
+        being, hide, root: root.contact, holds, drawnIn, upright, swing, gathers, flight: flight && flight.share < 1 ? flight : null, aim: isGathering && aim ? rotateByQuaternion(inSkin, aim) : null, frees, stillFor, settled, clear, onward: isMoving ? rotateByQuaternion(inSkin, ahead) : null, speed, velocity, quickening, zone, throwsAt: nextThrow, shakesAt, calmAt, reading,
         lastAt: root.at, heading: rotateByQuaternion(inSkin, heading), normal: rotateByQuaternion(inSkin, normal), slip: rotateByQuaternion(inSkin, slip), turn: joined(inSkin, turn), hasPressed: ask.leaps,
       };
 

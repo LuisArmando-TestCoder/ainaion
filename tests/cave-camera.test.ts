@@ -1,4 +1,4 @@
-/** @central In the caves the camera follows without a cut: whatever way he runs or jumps along the way, the eye never springs from one frame to the next, never comes to stand inside him or in the rock, and always sees him. Every joint stays a real place beside his hips. Add a place to PLACES when the view cuts somewhere new. */
+/** @central In the caves the camera follows without a cut: whatever way he runs or jumps along the way, neither he nor the eye springs from one frame to the next, never comes to stand inside him or in the rock, and always sees him. Every joint stays a real place beside his hips. Add a place to PLACES when the view cuts somewhere new. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFollowCamera } from '../src/app/follow-camera.ts';
@@ -12,7 +12,7 @@ const TICK = 1 / 60;
 const FRAMES = 300;
 const SETTLED_AFTER = 20;
 const TURNS_BY = { gain: 8, most: 3 } as const;
-const MOST = { cut: 0.85, limbFromHips: 1.3 } as const;
+const MOST = { cut: 0.85, hisStep: 0.3, limbFromHips: 1.3 } as const;
 const LEAST = { fromHim: 0.5 } as const;
 const PLACES = [0.05, 0.1, 0.18, 0.26, 0.32, 0.4, 0.48, 0.55, 0.63, 0.7, 0.78, 0.86, 0.95] as const;
 
@@ -49,18 +49,22 @@ function follow(place: number, gait: (frame: number) => Pick<WalkerIntent, 'forw
   const camera = createFollowCamera(sight, 1);
   const view = createViewHeading(facing);
   let before: Vec3 | null = null;
+  let wasAt = simulation.walker().position;
   for (let frame = 0; frame < FRAMES; frame++) {
     const walker = simulation.walker();
     const turn = Math.max(-TURNS_BY.most, Math.min(TURNS_BY.most, headingToward(walker, wantedAt(walker.position)) * TURNS_BY.gain));
     simulation.step({ ...gait(frame), turn }, TICK);
     const [now, body] = [simulation.walker(), simulation.body()];
     const looking = frame === 0 ? facing : normalize(sub(camera.pose().target, camera.pose().eye));
-    camera.update(now, { heading: view.step(now, looking, false, TICK), yaw: 0, pitch: 0, zoom: 1, resting: false, overSteps: simulation.overSteps() }, TICK);
+    camera.update(now, { heading: view.step(now, looking, false, TICK), yaw: 0, pitch: 0, zoom: 1, resting: false, carriedBy: simulation.climbing.now()?.carriedBy, overSteps: simulation.overSteps() }, TICK);
     const { eye, target } = camera.pose();
     for (const joint of JOINTS) {
       const metres = distanceBetween(body[joint], body.pelvis);
       assert.ok(Number.isFinite(length(body[joint])) && metres < MOST.limbFromHips, `the ${joint} is ${metres.toFixed(2)} m from his hips in frame ${frame}`);
     }
+    const hisStep = distanceBetween(now.position, wasAt);
+    assert.ok(hisStep < MOST.hisStep, `he himself sprang ${hisStep.toFixed(2)} m in frame ${frame}`);
+    wasAt = now.position;
     const besideHim = sub(eye, now.position);
     if (before && frame > SETTLED_AFTER) {
       const cut = distanceBetween(besideHim, before);

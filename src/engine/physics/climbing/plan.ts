@@ -10,7 +10,7 @@ export const CLIMBING = {
   steepFrom: 0.45,
   stepsOffBelow: 0.95,
   upright: { from: 0.62, full: 0.9, shaken: 0.3, freesHands: 0.7, freesPerSecond: 3.2 },
-  body: { hips: 0.865, legs: 0.985, off: 0.27, below: { moving: 0.14, resting: 0.3, least: -0.25 }, crouches: 0.4, settles: 2.2, turns: 0.3, sways: 0.025, lean: { wall: 4, running: 8 } },
+  body: { hips: 0.865, legs: 0.985, off: 0.27, below: { moving: 0.14, resting: 0.3, least: -0.25 }, crouches: 0.4, settles: 2.2, drawsIn: { rate: 12, damping: 1 }, turns: 0.3, sways: 0.025, lean: { wall: 4, running: 8 } },
   hands: { ahead: 0.58, aside: 0.23, bar: 0.022, over: 0.018, swings: 0.16 },
   feet: { behind: 0.64, comesUnder: 1.6, aside: 0.16, standsAside: 0.115, lift: 0.07 },
   steps: { half: { wall: 0.21, back: 0.6 }, seconds: [0.17, 0.38], idles: 0.13, reach: 0.9, aimsUntil: 0.6, corrects: 0.08, follows: 0.45 },
