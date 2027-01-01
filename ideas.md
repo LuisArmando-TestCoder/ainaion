@@ -23,6 +23,27 @@ Apply the workflow used for the giants, the grass and the dew to all textures.
 - work on macro, for all textures, next is soil universally
 - for giants skill, for subsequent layering, prior ones should be fed incrementally, the first is the immediate parent layer and so on, they can be picked at will for which the coloring calculation can be local context aware, and so zoom in results is seamless, cheapest performance (just a shader calculation), fractal, and the best quality (as we are now seeing texture as groups of shader layers stacked)
 
+### How the layers feed each other
+I think it's the right next step for the giants skill. Right now each layer mostly invents its own detail, so zooming in can jump or drift in colour. If each layer reads its parent, the fine detail stays consistent with the layer above it, and zooming in feels like looking closer instead of swapping textures. That's how real materials behave: a soil grain's colour comes from the clod it sits in.
+
+A few cautions:
+
+- Cost. Each layer has to recompute its parents, so a deep stack runs every layer above it. Keep it cheap by passing down one or two summary values (colour, height, normal) rather than whole layers, and stop computing layers that are smaller than a pixel.
+- Let children drift a little. If every child copies its parent too closely, the close-up looks like a blurry, scaled-up version of the far view. Each layer still needs its own variation.
+- Define one shared input. "Picked at will" needs a clear contract for what a layer can read from its parents, so every material builds on the same thing. It also fits your rule of one central system per element.
+
+Soil is a good first test, because it naturally goes from field to clods to grains.
+
+instead recomputing, can we make the compute pipeline like completely parallel
+
+Yes, mostly. The GPU already runs every pixel in parallel. The chain is only inside each pixel, where a layer has to wait for its parent. The way to break that chain is to store the layers instead of recomputing them:
+
+- Bake each layer once into a small texture with a compute pass, in rings centred on the camera (coarse layers cover a wide area, fine layers a small one). Those textures only update when the camera moves into new ground.
+- Children just read the parent's texture. That's one cheap lookup, so every layer for every pixel runs in parallel, and the final shader stacks them.
+- The parent texture is low resolution, so this doesn't use much memory. It's the same clipmap idea big terrain engines use.
+
+The trade-off is a little memory and a short refill when the camera jumps far, in exchange for near-constant cost however deep the stack goes. I'd add it to the giants skill as the standard way layers talk to each other, and test it on soil first.
+
 ## What is the perfect life for a hippie?
 - house by the lake chilling (sitting in a chair just looking at the landscape move and animales be with a drink of gas water)
 - plant crops and nurture (learn about botanics) (flowers, medicinal, eatable)
