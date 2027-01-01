@@ -1,12 +1,13 @@
 /** @central The pass of the fireflies, on the shared scattered pass, one for each layer of FIREFLY_LAYERS. By day it sows and draws nothing. At night it adds them to a composited view, so that they shine against the sky too and keep their warm colour under the midnight inks; the scene's depth hides what stands behind things. */
 import type { Vec3 } from '../math/vec3.ts';
-import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_VERTICES } from '../world/fireflies.ts';
+import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_VERTICES, sunStepOf } from '../world/fireflies.ts';
 import { type GrassLayer, layoutOf } from '../world/grass-field.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createScatteredPass, type GrassPass, growAhead } from './scattered-pass.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from './shaders/firefly.wgsl.ts';
+import { patchSower, type Sower } from './sower.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -22,7 +23,15 @@ interface Swarm {
   readonly isOut: (centre: Vec3, sun: Vec3) => boolean;
 }
 
-function createSwarm(device: GPUDevice, world: WorldResources, plan: PlanetPlan, layer: GrassLayer, fog: GPUTextureView | undefined): Swarm {
+const sowerUnder = (sunStep: () => string, { paramBytes, round }: Sower): Sower => ({
+  paramBytes,
+  round: (walker, lens) => {
+    const sown = round(walker, lens);
+    return { ...sown, key: `${sown.key} ${sunStep()}` };
+  },
+});
+
+function createSwarm(device: GPUDevice, world: WorldResources, plan: PlanetPlan, layer: GrassLayer, fog: GPUTextureView | undefined, sunStep: () => string): Swarm {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
   const pass = createScatteredPass(device, world, {
     layout,
@@ -34,6 +43,7 @@ function createSwarm(device: GPUDevice, world: WorldResources, plan: PlanetPlan,
     vertexEntry: 'fireflyVertex',
     fragmentEntry: 'fireflyFragment',
     addsLight: true,
+    sower: sowerUnder(sunStep, patchSower(layout)),
     ...(fog && { fog }),
     boundMetres: FIREFLIES.highestMetres + FIREFLIES.wanderMetres * 2,
   });
@@ -41,10 +51,14 @@ function createSwarm(device: GPUDevice, world: WorldResources, plan: PlanetPlan,
 }
 
 export function createFireflyPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, fog?: GPUTextureView): FireflyPass {
-  const swarms = FIREFLY_LAYERS.map((layer) => createSwarm(device, world, plan, layer, fog));
+  let sunStep = '';
+  const swarms = FIREFLY_LAYERS.map((layer) => createSwarm(device, world, plan, layer, fog, () => sunStep));
   const outAt = ({ centre, sun }: Seen): readonly GrassPass[] => swarms.filter(({ isOut }) => isOut(centre, sun)).map(({ pass }) => pass);
   return {
-    sow: (pass, view) => growAhead(pass, outAt(view), view),
+    sow: (pass, view) => {
+      sunStep = sunStepOf(view.sun);
+      growAhead(pass, outAt(view), view);
+    },
     draw: (encoder, view, scene, output, region) => {
       const out = outAt(view);
       if (out.length === 0) return;

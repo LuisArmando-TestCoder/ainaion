@@ -3,7 +3,7 @@ import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
-import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS } from '../src/engine/world/fireflies.ts';
+import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, SOWN_BELOW_SUN, sunStepOf } from '../src/engine/world/fireflies.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
@@ -38,7 +38,7 @@ test('nothing is sown by day, and the swarm is ready before the first one in rea
   const centre: [number, number, number] = [0, PLANET.radius, 0];
   for (const layer of FIREFLY_LAYERS) {
     assert.ok(!areFirefliesOut(layer, centre, sunAt(0.95)));
-    const reach = layoutOf(layer, PLANET.radius).reachMetres / PLANET.radius;
+    const reach = layer.fadeEnd / PLANET.radius;
     for (const height of [0, 0.2, 0.4, 0.6, 0.8]) {
       const darkest = Math.sin(Math.asin(height) - reach);
       if (wokenShare(nightfall, darkest, 0) > 0) assert.ok(areFirefliesOut(layer, centre, sunAt(height)), `${layer.name} missing at ${height}`);
@@ -91,6 +91,22 @@ test('on every planet the scatter brings along every question it asks about hole
     for (const { called } of [...openings, ...shafts.map(({ mouth }) => mouth)]) {
       assert.ok(written.includes(`fn ${called}(`), `${called} is asked and never written`);
       assert.ok(written.includes(`${called}(direction)`), `fireflies are sown over ${called}`);
+    }
+  }
+});
+
+test('no firefly is sown in daylight, and none can wake before the sun has moved on a step and they are sown anew', () => {
+  assert.ok(fireflyScatterWgsl(plan, layoutOf(FIREFLY_LAYERS[1]!, PLANET.radius)).includes(`dot(direction, frame.sun.xyz) > ${SOWN_BELOW_SUN.toFixed(4)}`));
+  assert.ok(SOWN_BELOW_SUN < 0.25);
+  const sunAt = (angle: number): [number, number, number] => [0.6 * Math.cos(angle), Math.sin(angle), 0.8 * Math.cos(angle)];
+  for (let step = 0; step < 400; step++) {
+    const sown = sunAt(step / 200);
+    let angle = step / 200;
+    while (sunStepOf(sunAt(angle)) === sunStepOf(sown)) angle -= 0.0005;
+    const last = sunAt(angle + 0.0005);
+    for (const up of [[0, 1, 0], [0.6, 0, 0.8], [0.48, 0.6, 0.64]] as const) {
+      const [before, now] = [sown, last].map((sun) => up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2]) as [number, number];
+      if (wokenShare(nightfall, now, 0) > 0) assert.ok(before <= SOWN_BELOW_SUN + 1e-4, `left out at step ${step}`);
     }
   }
 });

@@ -1,7 +1,7 @@
-/** @central Fireflies, on every planet: pinpoint warm lights that wake one by one as the sun goes down over their own spot. Each glimmers in the grass where it lies, climbs from there into a slow wandering flight that follows the ground under it, and begins to blink; at dawn it sinks back. How they wake and how they melt into the distance are the formulas of engine/mappings/lights, and FIREFLIES.nightfall and FIREFLIES.afar hold their measures. They are scattered round the being in two layers: many close by, thick inside gardens, and a thin layer over the far land that is always there, so nothing is swapped as one walks. */
+/** @central Fireflies, on every planet: pinpoint warm lights that wake one by one as the sun goes down over their own spot. Each glimmers in the grass where it lies, climbs from there into a slow wandering flight that follows the ground under it, and begins to blink; at dawn it sinks back. How they wake and how they melt into the distance are the formulas of engine/mappings/lights, and FIREFLIES.nightfall and FIREFLIES.afar hold their measures. They are scattered round the being in two layers: many close by, thick inside gardens, and a thin layer over the far land that is always there, so nothing is swapped as one walks. Only spots whose own sun is below SOWN_BELOW_SUN are sown, and they are sown anew with every step of the sun (`sunStepOf`), so none is drawn in daylight and none comes late when the hour is dragged. */
 import { isNightNear, type LightAfar, type Nightfall } from '../mappings/lights/index.ts';
 import { dot, length, normalize, type Vec3 } from '../math/vec3.ts';
-import { type GrassLayer, layoutOf } from './grass-field.ts';
+import type { GrassLayer } from './grass-field.ts';
 import { lampLight } from './lamp-light.ts';
 
 const SOWN: Omit<GrassLayer, 'name' | 'spacing' | 'snapCells' | 'fadeStart' | 'fadeEnd' | 'salt'> = {
@@ -55,10 +55,15 @@ export const FIREFLIES = {
   afar: AFAR,
 } as const;
 
+const SUN_STEP = 0.02;
+export const SOWN_BELOW_SUN = NIGHTFALL.wakesBelowSun + SUN_STEP * Math.sqrt(3);
+
+export const sunStepOf = (sun: Vec3): string => sun.map((share) => Math.round(share / SUN_STEP)).join(' ');
+
 export const FIREFLY_VERTICES = 6;
 export const FIREFLY_FLOATS = 8;
 
 export function areFirefliesOut(layer: GrassLayer, centre: Vec3, sun: Vec3): boolean {
   const radius = length(centre);
-  return isNightNear(FIREFLIES.nightfall, dot(normalize(centre), sun), layoutOf(layer, radius).reachMetres / radius);
+  return isNightNear(FIREFLIES.nightfall, dot(normalize(centre), sun), layer.fadeEnd / radius);
 }

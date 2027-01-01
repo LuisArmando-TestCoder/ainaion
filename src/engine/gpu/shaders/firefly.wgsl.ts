@@ -3,7 +3,7 @@ import { lightAfarWgsl, nightfallWgsl } from '../../mappings/lights/index.ts';
 import { PIXEL_ANGLE_WGSL } from '../../mappings/textures/index.ts';
 import { FLOATING_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
-import { FIREFLIES } from '../../world/fireflies.ts';
+import { FIREFLIES, SOWN_BELOW_SUN } from '../../world/fireflies.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
@@ -57,7 +57,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let place = hash3(cell, SEED + 90u + SALT);
   let traits = hash3(cell, SEED + 91u + SALT);
   let direction = placeIn(cell, vec2f(unitOf(place), unitOf(place >> 16u)));
-  if (isOffFace(cell, direction)) {
+  if (isOffFace(cell, direction) || dot(direction, frame.sun.xyz) > ${f(SOWN_BELOW_SUN)}) {
     return;
   }
   let tended = gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE;
