@@ -1,8 +1,8 @@
-/** @central How the surface of any material goes on showing more, however close the lens comes. A material is a grammar: a short list of bands from coarse to fine, each a shape with a true width and height in metres. `strands` are threads that lie along a thing, and a finer band of them branches off both sides of the coarser one at an angle, as the barbs of a feather leave its shaft; a strand that stands below nought is a narrow cut between flat ropes; `furrows` are long cuts that flow over a body like the lines of a map and leave cushions, ropes or steps between them; `creases` are crumbs and grit without a direction; `lumps` are round things in a heap (lumps.wgsl.ts). `crisp` says how narrow a hair or a cut is beside the room round it, `like` what the band was drawn from. A new material is a new list and no new code. A band shows only while a pixel is narrower than its shape (seen-from-afar.wgsl.ts) and melts into its own mean before that, so nothing steps in or out as the lens moves and what is too fine to see costs one comparison. `grammarWgsl` writes a grammar as one function, `litAlongWgsl` the light that runs beside or between its coarsest threads, and `surfaceGrownWgsl` a body of two materials, one on what its bones thread and one on the rest. `layeredWgsl` writes a grammar whose bands also have tints of their own and hear the bands above them (heeds.ts): it gives a tone in three colours instead of one shade. The first three give how much lighter the spot is than its mean, and all of them how fast the surface climbs from pixel to pixel; `leanedBy` turns that climb into a slope in metres and `tippedBy` into a normal. It needs a baked block of `grit`, its sampler and MATERIAL_WGSL, and with `lumps` also their block and `heapedKitWgsl` in its place, which names grit and sampler and leaves out `stillSeen` for a shader that `measures` already. Out on a planet a place counted from its middle is too coarse a number for a grain, so a place there is counted from the last multiple of some metres, and `repeatsIn` tells whether every band of a grammar begins anew just there; a grammar of `strands` that never wanders needs only THREADS_WGSL and no block. */
+/** @central How the surface of any material goes on showing more, however close the lens comes. A material is a grammar: a short list of bands from coarse to fine, each a shape with a true width and height in metres. `strands` are threads that lie along a thing, and a finer band of them branches off both sides of the coarser one at an angle, as the barbs of a feather leave its shaft; a strand that stands below nought is a narrow cut between flat ropes; `furrows` are long cuts that flow over a body like the lines of a map and leave cushions, ropes or steps between them; `creases` are crumbs and grit without a direction; `cracks` are narrow lines where something dry has shrunk, cut where the lumps of a heap would meet, `wide` the height below which that heap lies open; `lumps` are round things in a heap (lumps.wgsl.ts). `crisp` says how narrow a hair or a cut is beside the room round it, `like` what the band was drawn from. A new material is a new list and no new code. A band shows only while a pixel is narrower than its shape (seen-from-afar.wgsl.ts) and melts into its own mean before that, so nothing steps in or out as the lens moves and what is too fine to see costs one comparison. `grammarWgsl` writes a grammar as one function, `litAlongWgsl` the light that runs beside or between its coarsest threads, and `surfaceGrownWgsl` a body of two materials, one on what its bones thread and one on the rest. `layeredWgsl` writes a grammar whose bands also have tints of their own and hear the bands above them (heeds.ts): it gives a tone in three colours instead of one shade. Where such a grammar is `raised`, each layer is cut from the block where the layers above have lifted the surface to, so it lies along their slopes and is not laid flat through them. `castingWgsl` writes how high the bands stand that are marked `casts`, and with it how much of the sun they leave each other and where a look from the lens first meets them, so lumps have a shadow and an outline. The first three give how much lighter the spot is than its mean, and all of them how fast the surface climbs from pixel to pixel; `leanedBy` turns that climb into a slope in metres and `tippedBy` into a normal. It needs a baked block of `grit`, its sampler and MATERIAL_WGSL, and with `lumps` also their block and `heapedKitWgsl` in its place, which names grit and sampler and leaves out `stillSeen` for a shader that `measures` already. Out on a planet a place counted from its middle is too coarse a number for a grain, so a place there is counted from the last multiple of some metres, and `repeatsIn` tells whether every band of a grammar begins anew just there; a grammar of `strands` that never wanders needs only THREADS_WGSL and no block. */
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { f, vec3 } from '../../math/wgsl-values.ts';
-import { type Heed, layerLinesWgsl } from './heeds.ts';
-import { lumpedWgsl, LUMP_BLOCK, meanOver } from './lumps.wgsl.ts';
+import { type Heed, heededWgsl, layerLinesWgsl } from './heeds.ts';
+import { lumpedWgsl, LUMP_BLOCK, meanOver, meanUnder } from './lumps.wgsl.ts';
 import { PIXEL_OF_WGSL, SEEN_FROM_AFAR_WGSL } from './seen-from-afar.wgsl.ts';
 
 interface BandSize {
@@ -33,12 +33,19 @@ export interface CreaseBand extends BandSize {
   readonly made: 'creases';
 }
 
+export interface CrackBand extends BandSize {
+  readonly made: 'cracks';
+  readonly wide: number;
+}
+
 export interface LumpBand extends BandSize {
   readonly made: 'lumps';
   readonly rare: number;
+  readonly worn?: number;
+  readonly casts?: boolean;
 }
 
-export type MaterialBand = StrandBand | FurrowBand | CreaseBand | LumpBand;
+export type MaterialBand = StrandBand | FurrowBand | CreaseBand | CrackBand | LumpBand;
 
 export interface ThreadLight {
   readonly like: string;
@@ -52,9 +59,11 @@ export interface MaterialGrammar {
   readonly bands: readonly MaterialBand[];
 }
 
-export type LayeredBand = MaterialBand & { readonly tints: Vec3; readonly heeds?: readonly Heed[] };
+export type LayeredBand = MaterialBand & { readonly tints: Vec3; readonly heeds?: readonly Heed[]; readonly alone?: number };
 
 export interface LayeredGrammar extends MaterialGrammar {
+  readonly raised?: boolean;
+  readonly hears?: readonly string[];
   readonly bands: readonly LayeredBand[];
 }
 
@@ -113,6 +122,15 @@ fn stranded(threads: Threads, metres: f32, stands: f32, shades: f32, crisp: f32,
   let high = max(0.5 + 0.5 * cos(turn), 1e-6);
   let falls = -${f(Math.PI)} * crisp * pow(high, crisp - 1.0) * sin(turn) * stands / metres;
   return vec3f((pow(high, crisp) - mean) * shades, threads.acrossGoes * falls) * shown;
+}
+
+fn outOf(spot: Spot) -> vec3f {
+  let out = cross(spot.down, spot.across);
+  return out / max(length(out), 1e-20);
+}
+
+fn raisedBy(spot: Spot, out: vec3f, high: vec3f) -> Spot {
+  return Spot(spot.at + out * high.x, spot.across + out * high.y, spot.down + out * high.z);
 }
 
 fn leanedBy(climbs: vec2f, n: vec3f, across: vec3f, down: vec3f) -> vec3f {
@@ -208,8 +226,8 @@ export const MATERIAL_WGSL = materialKitWgsl();
 export const heapedKitWgsl = (kit: MaterialKit = {}): string => `${materialKitWgsl(kit)}${lumpedWgsl(kit.sampler ?? 'gritSampler')}`;
 
 export const repeatsIn = ({ bands }: Pick<MaterialGrammar, 'bands'>, metres: number): boolean => bands.every((band) => {
-  if (band.made !== 'lumps' && band.made !== 'creases') return false;
-  const times = metres / (band.metres * (band.made === 'lumps' ? LUMP_BLOCK.perBlock * LUMP_BLOCK.turns.by : CREASES.perBlock));
+  if (band.made !== 'lumps' && band.made !== 'cracks' && band.made !== 'creases') return false;
+  const times = metres / (band.metres * (band.made !== 'creases' ? LUMP_BLOCK.perBlock * LUMP_BLOCK.turns.by : CREASES.perBlock));
   return Math.abs(times - Math.round(times)) < 1e-6 * times;
 });
 
@@ -228,6 +246,8 @@ export const meanOfHair = (crisp: number): number => {
 
 const movedBy = (metres: number): Vec3 => [1, 2, 3].map((axis) => (Math.abs(Math.log2(metres)) * axis * 0.381966) % 1) as unknown as Vec3;
 
+const heapOf = ({ rare, worn = 1 }: LumpBand): readonly [number, number, number] => [rare, worn, meanOver(rare, worn)];
+
 interface Shaped {
   readonly lies: readonly string[];
   readonly drawn: string;
@@ -238,7 +258,8 @@ const shapeOf = (band: MaterialBand, coarser: Written['coarser'], stands: number
   const { name, metres } = band;
   const given = (...others: readonly number[]): string => [metres, stands, shades, ...others].map(number).join(', ');
   if (band.made === 'creases') return { lies: [], drawn: `creased(spot, ${given()})`, coarser };
-  if (band.made === 'lumps') return { lies: [], drawn: `lumped(spot, ${given(band.rare, meanOver(band.rare))}, ${vec3(movedBy(metres))})`, coarser };
+  if (band.made === 'cracks') return { lies: [], drawn: `cracked(spot, ${given(band.wide, meanUnder(band.wide))}, ${vec3(movedBy(metres))})`, coarser };
+  if (band.made === 'lumps') return { lies: [], drawn: `lumped(spot, ${given(...heapOf(band))}, ${vec3(movedBy(metres))})`, coarser };
   if (band.made === 'furrows') {
     const ways = band.ways.map((way) => vec3(normalize(way))).join(', ');
     return { lies: [], drawn: `furrowed(spot, ${given(band.crisp, band.leans, band.bends, band.crosses)}, ${ways})`, coarser };
@@ -279,24 +300,84 @@ struct Grown {
 }
 `;
 
-const withLayer = ({ lines, coarser }: Written, band: LayeredBand, index: number, bands: readonly LayeredBand[]): Written => {
+const withLayer = ({ raised = false, hears }: LayeredGrammar) => ({ lines, coarser }: Written, band: LayeredBand, index: number, bands: readonly LayeredBand[]): Written => {
   const { lies, drawn, coarser: next } = shapeOf(band, coarser, 1, 1);
-  const { name, stands, shades, tints, heeds } = band;
-  const heard = { name, stands: number(stands), tones: tints.map((tint) => tint + shades) as unknown as Vec3, heeds };
+  const { name, stands, shades, tints, heeds, alone } = band;
+  const heard = { name, stands: number(stands), tones: tints.map((tint) => tint + shades) as unknown as Vec3, heeds, hears, alone };
   return {
-    lines: [...lines, ...lies, ...layerLinesWgsl(heard, drawn, bands.slice(0, index).map((each) => each.name))],
+    lines: [...lines, ...lies, ...layerLinesWgsl(heard, drawn, bands.slice(0, index).map((each) => each.name)), ...(raised && index < bands.length - 1 ? [`spot = raisedBy(spot, out, ${name}By * ${number(stands)} * ${name}Is);`] : [])],
     coarser: next,
   };
 };
 
-export const layeredWgsl = (name: string, { wanders, bands }: LayeredGrammar): string => {
-  const { lines } = bands.reduce(withLayer, { lines: [], coarser: null } as Written);
+const heardBy = (hears: readonly string[] = []): string => hears.map((each) => `, ${each}: f32`).join('');
+
+export const layeredWgsl = (name: string, grammar: LayeredGrammar): string => {
+  const { wanders, bands, raised, hears } = grammar;
+  const { lines } = bands.reduce(withLayer(grammar), { lines: [], coarser: null } as Written);
   return `
-fn ${name}(spot: Spot, threads: Threads) -> Grown {
+fn ${name}(${raised ? 'lying' : 'spot'}: Spot, threads: Threads${heardBy(hears)}) -> Grown {${raised ? '\n  var spot = lying;\n  let out = outOf(lying);' : ''}
   let bent = ${bentBy(wanders)};
   var grown = Grown(vec3f(1.0), vec2f(0.0));
   ${lines.join('\n  ')}
   return grown;
+}
+`;
+};
+
+export const CASTING = { taps: [0.12, 0.35, 1], reach: 0.14, soft: 0.006, steps: 4, lowest: 0.25 } as const;
+
+export const castingWgsl = (name: string, { bands, hears }: LayeredGrammar): string => {
+  const casting = bands.filter((band) => band.made === 'lumps' && band.casts) as readonly (LumpBand & LayeredBand)[];
+  const given = ['', ...(hears ?? [])].join(', ');
+  const highs = casting.map(({ metres, stands, heeds = [], alone, ...band }) => `high += ${number(stands)} * ${heededWgsl(heeds.filter(({ of }) => typeof of === 'string'), [], hears, alone)} * lumpHigh(at, pixel, ${[metres, ...heapOf({ metres, stands, ...band })].map(number).join(', ')}, ${vec3(movedBy(metres))});`);
+  const highest = casting.reduce((sum, band) => sum + band.stands * (1 - meanOver(band.rare, band.worn)), 0);
+  return `
+fn ${name}High(at: vec3f, pixel: f32${heardBy(hears)}) -> f32 {
+  var high = 0.0;
+  ${highs.join('\n  ')}
+  return high;
+}
+
+fn ${name}Lit(spot: Spot, out: vec3f, sun: vec3f${heardBy(hears)}) -> f32 {
+  let pixel = pixelOf(spot.across, spot.down);
+  if (stillSeen(${number(Math.max(...casting.map(({ metres }) => metres)))}, pixel) <= 0.0) {
+    return 1.0;
+  }
+  let climb = dot(sun, out);
+  let along = sun - out * climb;
+  let toward = along / max(length(along), 1e-4);
+  let rises = max(climb, 0.05) / max(length(along), 1e-4);
+  let here = ${name}High(spot.at, pixel${given});
+  var hidden = 0.0;
+  for (var tap = 0; tap < ${CASTING.taps.length}; tap++) {
+    let far = ${f(CASTING.reach)} * array(${CASTING.taps.map(f).join(', ')})[tap];
+    hidden = max(hidden, smoothstep(0.0, ${f(CASTING.soft)}, ${name}High(spot.at + toward * far, pixel${given}) - here - far * rises));
+  }
+  return 1.0 - hidden;
+}
+
+fn ${name}Met(spot: Spot, out: vec3f, view: vec3f${heardBy(hears)}) -> Spot {
+  let pixel = pixelOf(spot.across, spot.down);
+  let shown = stillSeen(${number(Math.min(...casting.map(({ metres }) => metres)))}, pixel);
+  if (shown <= 0.0) {
+    return spot;
+  }
+  let slides = (view - out * dot(view, out)) / max(dot(view, out), ${f(CASTING.lowest)}) * shown;
+  let fall = ${number(2 * highest)} / ${f(CASTING.steps)};
+  var ray = ${number(highest)};
+  var above = ray - ${name}High(spot.at + slides * ray, pixel${given});
+  for (var step = 0; step < ${CASTING.steps}; step++) {
+    let next = ray - fall;
+    let over = next - ${name}High(spot.at + slides * next, pixel${given});
+    if (over <= 0.0) {
+      ray -= fall * above / max(above - over, 1e-6);
+      break;
+    }
+    ray = next;
+    above = over;
+  }
+  return Spot(spot.at + slides * ray, spot.across, spot.down);
 }
 `;
 };

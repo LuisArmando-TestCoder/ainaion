@@ -14,7 +14,7 @@ export const CAVE_GROUND = {
   cracks: { metres: 8.6, wide: 0.03, deep: 0.7, rare: [0.02, 0.2] },
   stains: { across: 1.9, down: 21, dark: [0.14, 0.42], pale: [0.2, 0.5] },
   rock: { grey: [0.27, 0.262, 0.245], dark: [0.12, 0.124, 0.128], ochre: [0.32, 0.215, 0.115], pale: [0.5, 0.475, 0.42], black: [0.045, 0.048, 0.05] },
-  soil: { settles: [0.42, 0.66], swells: { metres: 1.7, stands: 0.06 }, clods: { metres: 0.36 }, crumbs: { metres: 0.085 }, loose: 0.7, dark: [0.095, 0.071, 0.049], dry: [0.22, 0.17, 0.117], silt: [0.15, 0.135, 0.1] },
+  soil: { settles: [0.42, 0.66], swells: { metres: 1.7, stands: 0.06 }, clods: { metres: 0.36 }, crumbs: { metres: 0.085 }, packed: 0.35, dark: [0.095, 0.071, 0.049], dry: [0.22, 0.17, 0.117], silt: [0.15, 0.135, 0.1] },
   stones: [{ cell: 0.62, sizes: [0.1, 0.3], share: 0.3, byWater: 0.55 }, { cell: 0.17, sizes: [0.12, 0.34], share: 0.34, byWater: 0.95 }],
   cushions: { metres: 0.62, stands: 0.075 },
   tufts: { metres: 0.07, stands: 0.006 },
@@ -161,11 +161,11 @@ fn caveGroundAt(spot: Spot, smoothed: vec3f, pixel: f32, overWater: f32, mossy: 
   let soilHigh = clods.w + 0.5 * crumbs.w;
   var soil = Grown(vec3f(1.0), vec2f(0.0));
   if (settles > 0.0) {
-    soil = soilGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
+    soil = soilGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), ${f(G.soil.packed)}, wet);
   }
   var earth = mix(${vec3(G.soil.dark)}, ${vec3(G.soil.dry)}, smoothstep(-0.5, 0.75, swell.w + 0.55 * clods.w + 0.35 * relief.mass));
   earth = mix(earth, ${vec3(G.soil.silt)}, bed * 0.8) * soil.tone;
-  var earthLeans = relief.leans + swell.xzy * ${f(G.soil.swells.stands)} + leanedBy(soil.climbs * ${f(G.soil.loose)}, smoothed, spot.across, spot.down);
+  var earthLeans = relief.leans + swell.xzy * ${f(G.soil.swells.stands)} + leanedBy(soil.climbs, smoothed, spot.across, spot.down);
   var earthHollow = 0.7 * smoothstep(0.0, -0.7, soilHigh);
   let bend = vec2f(clods.w + 0.4 * crumbs.w, chips.w - 0.4 * crumbs.w) * 0.14;
   let scree = smoothstep(-0.05, 0.5, relief.mass + 0.7 * swell.w) + 0.5 * relief.wall;

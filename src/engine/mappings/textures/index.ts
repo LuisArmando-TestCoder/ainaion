@@ -5,6 +5,7 @@ export * from './material-grammar.wgsl.ts';
 export * from './pelt.wgsl.ts';
 export * from './seen-from-afar.wgsl.ts';
 export * from './strand-light.wgsl.ts';
+export * from './strewn.wgsl.ts';
 export * from './tissue.wgsl.ts';
 export * from './materials/beak.ts';
 export * from './materials/blade.ts';

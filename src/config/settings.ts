@@ -385,6 +385,7 @@ import { DEW } from '../engine/techniques/dew.wgsl.ts';
 import {
   BEAK_GRAMMAR,
   BLADE_GRAMMAR,
+  CASTING,
   CREASES,
   DOWN_PELT,
   FEATHER_GRAMMAR,
@@ -393,9 +394,13 @@ import {
   LUMP_BLOCK,
   PELT_CELL,
   SAND_GRAMMAR,
+  SAND_LITTER,
   SEEN_FROM_AFAR,
   SOIL_GRAMMAR,
+  SOIL_LITTER,
+  SOIL_PAINT,
   STRAND_LIGHT,
+  STREWN,
   WHALE_FIN_GRAMMAR,
   WHALE_PLEAT_GRAMMAR,
   WHALE_SKIN_GRAMMAR,
@@ -801,9 +806,10 @@ import {
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
 import {
-  LOOSENESS,
+  PACKED,
   RELIEF,
 } from '../engine/gpu/shaders/ground-layers.wgsl.ts';
+import { DAMP_GROUND } from '../engine/world/waterside.ts';
 import { GRIT } from '../engine/gpu/shaders/grit-noise.wgsl.ts';
 import { VAPOUR_LOOK } from '../engine/gpu/shaders/wing-vapour.wgsl.ts';
 import { GOLDEN_MIST_LOOK } from '../engine/gpu/shaders/golden-mist.wgsl.ts';
@@ -2750,6 +2756,7 @@ export const SETTINGS = {
     BREA_LOOK,
     CARD_LOSSES,
     CASTERS,
+    CASTING,
     CLOUDSCAPE_LOOK,
     CLOUD_LAYER,
     CLOUD_LIGHT,
@@ -2760,6 +2767,7 @@ export const SETTINGS = {
     COAT_LOOK,
     CREASES,
     CREATURE_GROUND_SHADE,
+    DAMP_GROUND,
     DOWN_PELT,
     EMBER_LOOK,
     FEATHER_GRAMMAR,
@@ -2773,12 +2781,12 @@ export const SETTINGS = {
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
-    LOOSENESS,
     LUMP_BLOCK,
     MIRROR_SEEN,
     MOTION_SHEET,
     NIGHTWING_LOOK,
     OCCLUSION,
+    PACKED,
     PASSING_SHADE,
     PELT_CELL,
     PIT,
@@ -2794,6 +2802,7 @@ export const SETTINGS = {
     SANCTUARY_LIFE,
     SANCTUARY_LOOK,
     SAND_GRAMMAR,
+    SAND_LITTER,
     SEA_OF_CLOUDS,
     SHED_LOOK,
     SHIP_LOOK,
@@ -2802,8 +2811,11 @@ export const SETTINGS = {
     SKY_LIGHT,
     SNOWFALL_LOOK,
     SOIL_GRAMMAR,
+    SOIL_LITTER,
+    SOIL_PAINT,
     STOPWATCH,
     STRAND_LIGHT,
+    STREWN,
     SUNSET_TOWERS,
     TEMPORAL,
     TREE_FLARE,

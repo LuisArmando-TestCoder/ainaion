@@ -62,7 +62,7 @@ const meanOf = ({ shortest, narrows }: PeltLayer): number => ((1 + shortest) / 2
 const highest = (layers: readonly PeltLayer[], index: number): number => {
   const { heeds = [] } = layers[index]!;
   const peak = (layer: PeltLayer): number => 1 / meanOf(layer) - 1;
-  const heard = heeds.reduce((sum, { of, by }) => sum + Math.max(by * peak(layers[index - of]!), -by), 1);
+  const heard = heeds.reduce((sum, { of, by }) => sum + Math.max(by * (typeof of === 'number' ? peak(layers[index - of]!) : 1), -by), 1);
   return 1 + Math.max(heard, 0) * peak(layers[index]!);
 };
 

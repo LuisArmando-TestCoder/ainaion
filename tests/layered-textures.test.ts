@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SOIL_GRAMMAR, SOIL_WRAPS, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -34,14 +34,16 @@ test('what is bare to the eye still holds the hand', () => {
 
 test('the earth and the sand of a planet begin anew where the place of the lens does, so nothing shifts as one walks', () => {
   for (const grammar of [SOIL_GRAMMAR, SAND_GRAMMAR]) assert.ok(repeatsIn(grammar, SOIL_WRAPS));
-  assert.ok(!repeatsIn({ bands: [{ ...SOIL_GRAMMAR.bands[1], metres: 0.3 }] }, SOIL_WRAPS));
+  assert.ok(!repeatsIn({ bands: [{ ...SOIL_GRAMMAR.bands[4], metres: 0.3 }] }, SOIL_WRAPS));
   assert.ok(!repeatsIn(BEAK_GRAMMAR, SOIL_WRAPS));
+  for (const litter of [SOIL_LITTER, SAND_LITTER]) assert.ok(strewnRepeatsIn(litter, SOIL_WRAPS));
+  assert.ok(!strewnRepeatsIn({ ...SOIL_LITTER, things: [{ ...SOIL_LITTER.things[0], long: 0.4 }] }, SOIL_WRAPS));
 });
 
 test('the rows of the lumps are turned and never stretched', () => {
   const { rows, by } = LUMP_BLOCK.turns;
   rows.forEach((one, place) => rows.forEach((other, next) => assert.equal(one.reduce((sum, value, axis) => sum + value * other[axis]!, 0), place === next ? by * by : 0)));
-  assert.equal(meanOver(0), LUMP_BLOCK.means[0]);
+  assert.ok(Math.abs(meanOver(0) - LUMP_BLOCK.means[0]) < 1e-9);
   for (let rare = 0.1; rare <= 1; rare += 0.1) assert.ok(meanOver(rare) < meanOver(rare - 0.1));
 });
 
@@ -52,4 +54,17 @@ test('a living sheet is written layer by layer, and one too far away costs a sin
     assert.ok(places.every((place, index) => place > (places[index - 1] ?? 0)), places.join(' '));
     assert.ok(code.indexOf('return grown;') < places[0]!);
   }
+});
+
+test('a layer hears the place it lies in by name, and only a place its grammar hears', () => {
+  assert.equal(heededWgsl([{ of: 'damp', by: -1 }], [], ['damp'], 0.5), 'max(0.5 + -1.0000 * damp, 0.0)');
+  assert.throws(() => heededWgsl([{ of: 'damp', by: 1 }], ['clodIs.x'], ['packed']), /does not hear/);
+  assert.match(layeredWgsl('soilGrown', SOIL_GRAMMAR), /packed: f32, damp: f32\) -> Grown/);
+});
+
+test('a layer of earth is cut where the layers above have lifted it, and a worn lump keeps its own mean', () => {
+  const places = SOIL_GRAMMAR.bands.map(({ name }) => layeredWgsl('soilGrown', SOIL_GRAMMAR).indexOf(`raisedBy(spot, out, ${name}By`));
+  assert.ok(places.slice(0, -1).every((place, index) => place > (places[index - 1] ?? 0)));
+  assert.equal(places.at(-1), -1);
+  assert.ok(meanOver(0, 0.6) > meanOver(0) && meanOver(0) > meanOver(0, 1.5));
 });

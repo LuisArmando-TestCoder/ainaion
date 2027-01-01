@@ -20,7 +20,8 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
-import { groundLayersWgsl, LOOSENESS } from './ground-layers.wgsl.ts';
+import { groundLayersWgsl, PACKED } from './ground-layers.wgsl.ts';
+import { watersideWgsl } from '../../world/waterside.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { groundFinishedWgsl, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
 import { cliffRockWgsl } from '../../world/cliff-rock.ts';
@@ -299,7 +300,19 @@ fn sandField(p: vec3f) -> PrintField {
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
-const TORN_DARKENS = 0.77;
+const TORN_IS_DAMP = 0.3;
+const DRY_LAND_IS_RICH = 0.15;
+const MEADOW_IS_RICH = 0.6;
+const DAMP_GATHERS = 0.35;
+
+fn earthPlaceAt(p: vec3f, up: vec3f, biome: Biome, steepness: f32, packed: f32, churned: f32) -> EarthPlace {
+  let stays = 1.0 - smoothstep(0.05, 0.4, steepness);
+  let patchy = gradientNoise3(p * 0.09, SEED + 561u) + 0.5 * gradientNoise3(p * 0.37, SEED + 562u);
+  let moist = (1.0 - biome.dry) * stays;
+  let damp = max(dampAt(up, length(p) - PLANET_RADIUS - SEA_LEVEL), DAMP_GATHERS * moist * smoothstep(0.0, 0.5, patchy)) + TORN_IS_DAMP * churned;
+  let rich = biome.meadow * mix(DRY_LAND_IS_RICH, MEADOW_IS_RICH, moist) + 0.3 * patchy;
+  return EarthPlace(packed, clamp(damp, 0.0, 1.0), clamp(rich, 0.0, 1.0));
+}
 
 const PRESS_TAP = 0.12;
 const PRESS_SHADE_TAPS = 6;
@@ -332,6 +345,7 @@ ${stripedEarthWgsl(plan.recipe)}
 ${hasFringe(plan.recipe) ? `${SALT_SHADE_WGSL}${FRINGE_GRAIN_WGSL}${SALT_GROUND_WGSL}${SALT_MARK_WGSL}` : saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
 ${groundLayersWgsl({ measures: false })}
+${watersideWgsl(plan.recipe.cover)}
 ${BROKEN_GROUND_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 
@@ -429,20 +443,22 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
   let earthen = max(max(bareEarth, bedded), churned);
   var earthTone = vec3f(1.0);
   var earthLit = 1.0;
+  var earthShines = 0.0;
   if (earthen > 0.01) {
-    let soil = soilGrown(lying, UNTHREADED);
-    let loose = mix(mix(${f(LOOSENESS.path)}, ${f(LOOSENESS.bed)}, bedded), ${f(LOOSENESS.torn)}, churned);
-    let tipped = tippedBy(soil.climbs * loose * earthen, n, lying.across, lying.down);
-    earthLit = reliefLit(tipped, n, sun);
-    n = tipped;
-    earthTone = mix(vec3f(1.0), soil.tone * mix(1.0, TORN_DARKENS, churned), earthen);
+    let packed = mix(mix(${f(PACKED.path)}, ${f(PACKED.bed)}, bedded), ${f(PACKED.torn)}, churned);
+    let place = earthPlaceAt(p, up, biome, steepness, packed, churned);
+    let earth = earthAt(lying, n, view, sun, place);
+    earthLit = mix(1.0, earth.lit, earthen);
+    earthShines = earth.shines * earthen;
+    earthTone = mix(vec3f(1.0), earth.paint, earthen);
+    n = normalize(mix(n, earth.n, earthen));
   }
   let smoothNormal = n;
   var sandTone = vec3f(1.0);
   if (sand > 0.01) {
-    let grains = sandGrown(lying, UNTHREADED);
-    n = tippedBy(grains.climbs * sand, n, lying.across, lying.down);
-    sandTone = grains.tone * reliefLit(n, smoothNormal, sun);
+    let dune = duneAt(lying, n, sun);
+    sandTone = dune.paint * dune.lit;
+    n = normalize(mix(n, dune.n, sand));
   }
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -509,6 +525,10 @@ ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}
 
   let sparkle = glintAt(p, halfway, metresPerPixel) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
   color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
+  if (earthShines > 0.01) {
+    let glance = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 5.0);
+    color += earthShines * (glance * skyAmbient(normalize(reflect(-view, n) + up * 0.2), sun) + 0.05 * sunLight * shadow * earthLit * pow(clamp(dot(n, halfway), 0.0, 1.0), 40.0));
+  }
 ${wetSheenWgsl(plan.recipe.cover)}  if (gardenCode == GARDEN_POND) {
     let pond = pondLook(p, up, tf.wind, tf.side, view, frame.camera.w);
     let mirrored = skyAmbient(reflect(-view, pond.normal), sun) * ${GARDENS.pondMirrors.toFixed(2)};

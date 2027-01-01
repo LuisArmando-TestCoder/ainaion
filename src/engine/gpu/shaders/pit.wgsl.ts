@@ -1,7 +1,7 @@
 /** @central How the walls and floor of a dug pit are shaded: damp sand that darkens and shows strata with depth and breaks into the clods and grains of ground-layers.wgsl.ts, or packed blue-white snow, on a sheet that lies a hair under the terrain so the two never fight at the rim. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { groundLayersWgsl, LOOSENESS } from './ground-layers.wgsl.ts';
+import { groundLayersWgsl, PACKED } from './ground-layers.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -17,6 +17,8 @@ export const PIT = {
   shadeBy: 1.6,
   darkest: 0.45,
   sunReaches: 0.4,
+  rich: 0.1,
+  evens: 1.5,
 } as const;
 
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.join(', ')})`;
@@ -53,18 +55,19 @@ fn pitFragment(in: PitVertex) -> @location(0) vec4f {
   let damp = smoothstep(0.0, ${PIT.dampBy}, depth);
   let strata = 1.0 - ${PIT.strataDepth} * smoothstep(0.35, 0.5, abs(fract(depth / ${PIT.strataEvery}) - 0.5));
   let sand = mix(${rgb(PIT.drySand)}, ${rgb(PIT.dampSand)}, damp) * strata;
-  let soil = soilGrown(lying, UNTHREADED);
   let earthy = 1.0 - clamp(in.earth.x, 0.0, 1.0);
   let snow = mix(${rgb(PIT.snow)}, ${rgb(PIT.packedSnow)}, damp);
-  let albedo = pow(max(mix(snow, sand, earthy), vec3f(0.0)), vec3f(2.2)) * mix(vec3f(1.0), soil.tone, earthy);
+  let sun = frame.sun.xyz;
+  let view = normalize(frame.camera.xyz - in.world);
+  let earth = earthAt(lying, normalize(in.normal), view, sun, EarthPlace(${f(PACKED.dug)}, damp, ${f(PIT.rich)}));
+  let albedo = pow(max(mix(snow, sand, earthy), vec3f(0.0)), vec3f(2.2)) * mix(vec3f(1.0), earth.paint * ${f(PIT.evens)}, earthy);
   let occlusion = mix(1.0, ${PIT.darkest}, smoothstep(0.0, ${PIT.shadeBy}, depth));
   let rim = up * (length(in.world) + depth + 0.05);
-  let sun = frame.sun.xyz;
-  let normal = tippedBy(soil.climbs * earthy * ${f(LOOSENESS.dug)}, normalize(in.normal), lying.across, lying.down);
+  let normal = normalize(mix(normalize(in.normal), earth.n, earthy));
   let sunLight = sunLightAt(rim, sun, frame.sun.w) * terrainShadow(rim, sun, SHADOW_STEPS_NEAR) * mix(1.0, ${PIT.sunReaches}, smoothstep(0.0, ${PIT.shadeBy}, depth));
   let wrap = clamp((dot(normal, sun) + 0.25) / 1.25, 0.0, 1.0);
   let sky = skyAmbient(up, sun) * (0.6 + 0.4 * dot(normal, up)) * occlusion;
-  return vec4f(albedo * (sunLight * wrap + sky), 1.0);
+  return vec4f(albedo * (sunLight * wrap * mix(1.0, earth.lit, earthy) + sky), 1.0);
 }
 `;
 }
