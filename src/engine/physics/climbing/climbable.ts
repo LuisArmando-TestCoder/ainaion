@@ -1,5 +1,5 @@
 /** @central What climbing needs to know of a great being, and the giants and the space whales told in those words. `middle` is cheap and is all that is ever asked from afar; the bones and the hide are only worked out for a being that is near. Beings of one kind share one hide, laid bit by bit so that no step waits for it. Any new being that can be climbed is one more list of `Climbable`. */
-import { giantCoatAt } from '../../world/giant-coat.ts';
+import { giantHoldAt } from '../../world/giant-coat.ts';
 import type { Giant } from '../../life/giant/pair.ts';
 import { GIANT, LEG_NAMES } from '../../life/giant/plan.ts';
 import type { GiantAsset } from '../../life/giant/rig.ts';
@@ -103,7 +103,7 @@ export function giantsToClimb(asset: GiantAsset, giants: readonly Giant[]): read
       zoneOf,
       stir: (temper, _, lifted) => giant.stir(temper, lifted === null ? null : (LEG_NAMES.find((leg) => asset.bones[lifted]!.name.startsWith(leg)) ?? null)),
       notices: giant.notice,
-      coatAt: (rest) => giantCoatAt(scale(rest, 1 / metres)),
+      coatAt: (rest) => giantHoldAt(scale(rest, 1 / metres)),
       limbs: () => giant.capsules().map(({ from, to, fromRadius, toRadius }) => ({ from, to, radius: Math.max(fromRadius, toRadius) })),
     };
   });

@@ -1,4 +1,4 @@
-/** @central The coat of a giant: how thick the down on its hide stands. It covers nearly all of the body and only changes in length, softly, so no patch is left bald but the beak, which is horn, and the eyes, which must see. One formula over the body at rest is read by the picture, which grows the down there, and by climbing, where thick down is easier to hold than thin; so what looks like a hold is one. `GIANT_BEAK` is where the horn begins and how it lies: a line from the brow to the hook. Places are in giant heights. */
+/** @central The coat of a giant: how thick the down on its hide stands. It covers nearly all of the body and only changes in length, softly, so no patch is left bald but the beak, which is horn, and the eyes, which must see. One formula over the body at rest is read by the picture, which grows the down there, and by climbing, where thick down is easier to hold than thin. Climbing reads it as `giantHoldAt`, before the beak and the eyes are stripped, so dressing the head never makes it harder to climb. `GIANT_BEAK` is where the horn begins and how it lies: a line from the brow to the hook. Places are in giant heights. */
 import { smoothstep } from '../math/smoothstep.ts';
 import { cross, dot, length, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
@@ -27,10 +27,9 @@ const giantLidsAt = (place: Vec3): number => Math.min(...GIANT_EYES.at.map((eye)
 
 const longerBy = (share: number): number => GIANT_COAT.shortest + (1 - GIANT_COAT.shortest) * share;
 
-export const giantCoatAt = (place: Vec3): number => {
-  const [x, y, z] = place;
-  return longerBy(smoothstep(THICKENS[0], THICKENS[1], gradientNoise3(x * PATCHES[0], y * PATCHES[1], z * PATCHES[2], SEED))) * (1 - giantBeakAt(place)) * giantLidsAt(place);
-};
+export const giantHoldAt = ([x, y, z]: Vec3): number => longerBy(smoothstep(THICKENS[0], THICKENS[1], gradientNoise3(x * PATCHES[0], y * PATCHES[1], z * PATCHES[2], SEED)));
+
+export const giantCoatAt = (place: Vec3): number => giantHoldAt(place) * (1 - giantBeakAt(place)) * giantLidsAt(place);
 
 export const GIANT_COAT_WGSL = `
 fn inBeak(place: vec3f) -> vec3f {
