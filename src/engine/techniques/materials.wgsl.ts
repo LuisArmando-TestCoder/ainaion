@@ -11,6 +11,7 @@ export const MATERIALS = {
   wetRock: { rough: 0.3, headOn: 0.04 },
   freshSnow: { rough: 0.48, headOn: 0.02 },
   darkPaint: { rough: 0.24, headOn: 0.05 },
+  horn: { rough: 0.27, headOn: 0.045 },
 } as const satisfies Record<string, Material>;
 
 export const materialWgsl = ({ rough, headOn }: Material): string => `Material(${f(rough)}, ${f(headOn)})`;

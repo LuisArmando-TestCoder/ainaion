@@ -1,7 +1,7 @@
 /** @central What the ground, the walls and the roofs under the earth are made of, for every cave there is and any rock elsewhere. Limestone lies in bent beds that stand out as ledges, is cut by cracks and stained by the water that ran down it. Where it is level, soil gathers in its hollows, stones lie in the soil, and moss takes what is damp and lies up. By water everything is dark, smooth and shining, and under it the bed is gravel and silt. `broadRelief` is the relief that is wide enough to be cut into the mesh itself; the pixels take their normal from the same lines, so the painted and the real relief are one. Heights are metres, and every layer melts away before it grows smaller than a pixel. `caveGroundWgsl` writes it for any other look and any other name of the grit. It needs that texture, its sampler, hash3 and MOSS_WGSL. */
 import type { SettingsLike } from '../math/settings-type.ts';
 import { f, vec3 } from '../math/wgsl-values.ts';
-import { PIXEL_OF_WGSL } from './seen-from-afar.wgsl.ts';
+import { PIXEL_OF_WGSL } from '../mappings/textures/index.ts';
 
 export const CAVE_GROUND = {
   level: [0.5, 0.86],

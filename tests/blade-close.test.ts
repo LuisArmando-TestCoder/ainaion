@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { BLADE_SEGMENTS, bladeVertices, grassDrawWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { DEW, DEW_WGSL } from '../src/engine/techniques/dew.wgsl.ts';
 import { cauchyOf, FRAUNHOFER, indexAt } from '../src/engine/world/crystal/crystal-matter.ts';
-import { BLADE_GRAMMAR } from '../src/engine/techniques/material-grammar.wgsl.ts';
+import { BLADE_GRAMMAR } from '../src/engine/mappings/textures/index.ts';
 import { BLADES, curvedMost, GRASS, GRASS_LAYERS, layoutOf, STRANDS } from '../src/engine/world/grass-field.ts';
 import { FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
 import { TEMPLE_GRASS } from '../src/engine/world/temple-flowers.ts';

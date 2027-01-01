@@ -1,4 +1,4 @@
-/** @central Fine detail on a surface fades by how wide a pixel is there, never by how many metres away the lens stands. A distance in metres is wrong on every other screen, zoom and size of a thing: the detail ends too soon or shimmers. `stillSeen` in engine/techniques/seen-from-afar.wgsl.ts is that measure, and engine/techniques/material-grammar.wgsl.ts lays the bands. The files listed fade by metres from before; the list only gets shorter. */
+/** @central Fine detail on a surface fades by how wide a pixel is there, never by how many metres away the lens stands. A distance in metres is wrong on every other screen, zoom and size of a thing: the detail ends too soon or shimmers. `stillSeen` in engine/mappings/textures/seen-from-afar.wgsl.ts is that measure, and engine/mappings/textures/material-grammar.wgsl.ts lays the bands. The files listed fade by metres from before; the list only gets shorter. */
 const BY_METRES = /let (?:near|nearness|close|fine|detail) = 1\.0 - smoothstep\([^;]*(?:distance\([^;]*frame\.camera|, away\))/;
 const STILL_BY_METRES = [
   'cave-mouth.wgsl.ts',

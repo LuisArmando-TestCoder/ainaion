@@ -1,5 +1,5 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, dyed in the colours its room wears, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
-import { SEEN_FROM_AFAR_WGSL } from '../../techniques/seen-from-afar.wgsl.ts';
+import { SEEN_FROM_AFAR_WGSL } from '../../mappings/textures/index.ts';
 import { HOTEL_PAINTS, type HotelPaint, SILKS } from '../../world/hotel/hotel-paints.ts';
 import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';

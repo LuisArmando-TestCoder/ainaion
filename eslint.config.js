@@ -55,6 +55,9 @@ const knowsNoLand = (mayAsk, message) => ({ 'no-restricted-imports': ['error', {
 const GROWING_KNOWS_NO_LAND = knowsNoLand(['noise', 'dice', 'density/density'], 'Nets and burrows grow in any land, so they may know none. Take what this file needs from the recipe, the Surroundings or the Rock, and name the land in a file of its own such as world/roots/rift-nets.ts or world/hotel/hotel-growing.ts.');
 const WRITING_KNOWS_NO_LAND = knowsNoLand(['noise', 'turns', 'script/lettering', 'script/typeset', 'script/wall-sign'], 'Writing stands on any wall, so it may know no place. Take what this file needs from the WritingRules or the WallContext, and name the place in world/clues/refrain.ts.');
 
+const LAYERED_TEXTURES_STAND_ALONE = 'Layered textures import only math and each other, so they can be lifted out as a library. What a place or a being is made of goes into materials/, and whoever wears it hands over its places, its bones and its light.';
+const standsAlone = (within) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: within, message: LAYERED_TEXTURES_STAND_ALONE }] }] });
+
 const RIGID_KNOWS_ONLY_MATH = { 'no-restricted-imports': ['error', { patterns: [{ regex: String.raw`^(?!\./|\.\./\.\./math/)`, message: 'The rigid-body core imports only math, so it can be lifted out as a library. Hand it the ground as a Land, the pull as pullAt and a thing as a BodyPlan, from physics/rigid-bodies.ts.' }] }] };
 
 const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
@@ -184,6 +187,14 @@ export default tseslint.config(
   layer(['src/engine/life/**'], ['world', 'physics', 'gpu', 'mesh', 'camera', 'app', 'clock', 'anim'], 'Creatures are pure behaviour and body math: they sense the world only through an injected terrain and the sounds they are given.'),
   layer(['src/engine/physics/**'], ['gpu', 'mesh', 'camera', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
   layer(['src/engine/gpu/**'], ['physics', 'camera', 'app', 'clock', 'rng'], 'The GPU layer draws what it is given; it never reads physics or app state.'),
+  {
+    files: ['src/engine/mappings/textures/*.ts'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/)`),
+  },
+  {
+    files: ['src/engine/mappings/textures/materials/**'],
+    rules: standsAlone(String.raw`^(?!\.\./[a-z-]+(\.wgsl)?\.ts$|\.\./\.\./\.\./math/)`),
+  },
   {
     files: ['src/engine/physics/rigid/**'],
     rules: RIGID_KNOWS_ONLY_MATH,

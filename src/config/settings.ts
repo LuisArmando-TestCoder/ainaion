@@ -383,12 +383,16 @@ import {
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
 import { DEW } from '../engine/techniques/dew.wgsl.ts';
 import {
+  BEAK_GRAMMAR,
   BLADE_GRAMMAR,
   CREASES,
+  DOWN_PELT,
   FEATHER_GRAMMAR,
   FURROWS,
   HIDE_GRAMMAR,
+  PELT_CELL,
   SEEN_FROM_AFAR,
+  STRAND_LIGHT,
   WHALE_FIN_GRAMMAR,
   WHALE_PLEAT_GRAMMAR,
   WHALE_SKIN_GRAMMAR,
@@ -766,6 +770,7 @@ import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import {
   GIANT_DOWN,
+  GIANT_HORN,
   GIANT_LOOK,
 } from '../engine/gpu/shaders/giant.wgsl.ts';
 import { BUTTERFLY_LOOK } from '../engine/gpu/shaders/butterfly.wgsl.ts';
@@ -972,7 +977,12 @@ import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { SHED_LOOK } from '../engine/gpu/shaders/shed-water.wgsl.ts';
 import { SHED_WATER } from '../engine/life/giant/shed-water.ts';
 import { GIANT_THREADS } from '../engine/life/giant/rig.ts';
-import { GIANT_COAT } from '../engine/world/giant-coat.ts';
+import {
+  GIANT_BEAK,
+  GIANT_COAT,
+  GIANT_EYES,
+} from '../engine/world/giant-coat.ts';
+import { COAT_LIGHT } from '../engine/gpu/shaders/coat-light.wgsl.ts';
 import { GIANT_ANSWERS } from '../engine/life/giant/plan.ts';
 import { GIANT_TRAIL } from '../engine/life/giant/trail.ts';
 import { POURED_WATER } from '../engine/gpu/shaders/poured-water.wgsl.ts';
@@ -2040,8 +2050,10 @@ export const SETTINGS = {
     FORMATION,
     GIANT,
     GIANT_ANSWERS,
+    GIANT_BEAK,
     GIANT_BODIES,
     GIANT_COAT,
+    GIANT_EYES,
     GIANT_GIRTH,
     GIANT_LEVELS,
     GIANT_MEETING,
@@ -2727,6 +2739,7 @@ export const SETTINGS = {
     TIME_ZONE,
   },
   picture: {
+    BEAK_GRAMMAR,
     BREA_LOOK,
     CARD_LOSSES,
     CASTERS,
@@ -2736,9 +2749,11 @@ export const SETTINGS = {
     CLOUD_RENEWAL,
     CLOUD_SHELL,
     COAST,
+    COAT_LIGHT,
     COAT_LOOK,
     CREASES,
     CREATURE_GROUND_SHADE,
+    DOWN_PELT,
     EMBER_LOOK,
     FEATHER_GRAMMAR,
     FINISH,
@@ -2746,6 +2761,7 @@ export const SETTINGS = {
     FOG,
     FURROWS,
     GIANT_DOWN,
+    GIANT_HORN,
     GIANT_LOOK,
     HIDE_GRAMMAR,
     HUMAN_LOOK,
@@ -2755,6 +2771,7 @@ export const SETTINGS = {
     NIGHTWING_LOOK,
     OCCLUSION,
     PASSING_SHADE,
+    PELT_CELL,
     PIT,
     PIT_SHEET,
     POURED_WATER,
@@ -2774,6 +2791,7 @@ export const SETTINGS = {
     SKY_LIGHT,
     SNOWFALL_LOOK,
     STOPWATCH,
+    STRAND_LIGHT,
     SUNSET_TOWERS,
     TEMPORAL,
     TREE_FLARE,
