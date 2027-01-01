@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_TISSUE, layeredWgsl, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -14,10 +14,10 @@ test('a layer may only heed layers that stand above it, and one without parents 
 
 test('every layer of a material is written, from coarse to fine', () => {
   const places = (code: string, names: readonly string[], ends: string): readonly number[] => names.map((name) => code.indexOf(`${name}${ends}`));
-  for (const found of [places(peltWgsl('fur', DOWN_PELT), DOWN_PELT.layers.map(({ name }) => name), 'Shown ='), places(layeredWgsl('horn', BEAK_GRAMMAR), BEAK_GRAMMAR.bands.map(({ name }) => name), 'Is =')]) {
+  for (const found of [places(peltWgsl('fur', DOWN_PELT), DOWN_PELT.layers.map(({ name }) => name), 'Shown ='), ...[BEAK_GRAMMAR, BARK_GRAMMAR, MOSS_GRAMMAR].map((grammar) => places(layeredWgsl('grown', grammar), grammar.bands.map(({ name }) => name), 'Is ='))]) {
     assert.ok(found.every((place, index) => place > (found[index - 1] ?? 0)), found.join(' '));
   }
-  for (const list of [DOWN_PELT.layers, BEAK_GRAMMAR.bands]) assert.ok(list.every(({ metres }, index) => index === 0 || metres < list[index - 1]!.metres));
+  for (const list of [DOWN_PELT.layers, BEAK_GRAMMAR.bands, BARK_GRAMMAR.bands, MOSS_GRAMMAR.bands]) assert.ok(list.every(({ metres }, index) => index === 0 || metres < list[index - 1]!.metres));
 });
 
 const alongBeak = (share: number): Vec3 => GIANT_BEAK.brow.map((from, axis) => from + (GIANT_BEAK.hook[axis]! - from) * share) as unknown as Vec3;
@@ -48,7 +48,7 @@ test('the rows of the lumps are turned and never stretched', () => {
 });
 
 test('a living sheet is written layer by layer, and one too far away costs a single comparison', () => {
-  for (const tissue of [PETAL_TISSUE, LEAF_TISSUE, STEM_TISSUE, HEART_TISSUE]) {
+  for (const tissue of [PETAL_TISSUE, LEAF_TISSUE, NEEDLE_TISSUE, STEM_TISSUE, HEART_TISSUE]) {
     const code = tissueWgsl('grownHere', tissue);
     const places = tissue.map(({ name }) => code.indexOf(`let ${name}Is =`));
     assert.ok(places.every((place, index) => place > (places[index - 1] ?? 0)), places.join(' '));

@@ -319,7 +319,6 @@ import {
   PLANT_BENDING,
   STIFF,
 } from '../engine/world/plant-bending.ts';
-import { WOOD_BARK } from '../engine/gpu/shaders/bark.wgsl.ts';
 import { SPRIG } from '../engine/gpu/shaders/sprig.wgsl.ts';
 import { MOTES } from '../engine/gpu/shaders/motes.wgsl.ts';
 import { LEAF_FALL } from '../engine/gpu/shaders/leaf-fall.wgsl.ts';
@@ -383,6 +382,7 @@ import {
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
 import { DEW } from '../engine/techniques/dew.wgsl.ts';
 import {
+  BARK_GRAMMAR,
   BEAK_GRAMMAR,
   BLADE_GRAMMAR,
   CASTING,
@@ -391,8 +391,12 @@ import {
   FEATHER_GRAMMAR,
   FURROWS,
   HIDE_GRAMMAR,
+  LIVING_LEAF,
+  LIVING_WOOD,
   LUMP_BLOCK,
+  MOSS_GRAMMAR,
   PELT_CELL,
+  PLATE_CUTS,
   SAND_GRAMMAR,
   SAND_LITTER,
   SEEN_FROM_AFAR,
@@ -514,7 +518,7 @@ import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
 import { LIGHT_TREE_SEEN } from '../engine/gpu/light-tree-drawer.ts';
 import { LIGHT_TREE_LOOK } from '../engine/gpu/shaders/light-tree.wgsl.ts';
 import { TREE_GROUND } from '../engine/world/tree-ground.ts';
-import { BARK_LOOK } from '../engine/gpu/shaders/jungle-bark.wgsl.ts';
+import { JUNGLE_WOOD } from '../engine/gpu/shaders/jungle-wood.ts';
 import {
   FOLIAGE,
 } from '../engine/gpu/shaders/jungle-light.wgsl.ts';
@@ -2456,7 +2460,6 @@ export const SETTINGS = {
     WINDOW_SHAPE,
     WOODLAND_LOOK,
     WOODS,
-    WOOD_BARK,
     WOOD_CAST,
     WOOD_GROUNDS,
     WOOD_MIST,
@@ -2520,7 +2523,6 @@ export const SETTINGS = {
     VOLUNA_TRAILS,
   },
   stoneRoots: {
-    BARK_LOOK,
     BEING_MARK,
     BIOME_RULES,
     BOATS_BY,
@@ -2598,6 +2600,7 @@ export const SETTINGS = {
     JUNGLE_SEEN,
     JUNGLE_SOWN,
     JUNGLE_TREES,
+    JUNGLE_WOOD,
     LABYRINTH,
     LAND_CLOSES,
     LAND_FOG,
@@ -2752,6 +2755,7 @@ export const SETTINGS = {
     TIME_ZONE,
   },
   picture: {
+    BARK_GRAMMAR,
     BEAK_GRAMMAR,
     BREA_LOOK,
     CARD_LOSSES,
@@ -2781,8 +2785,11 @@ export const SETTINGS = {
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
+    LIVING_LEAF,
+    LIVING_WOOD,
     LUMP_BLOCK,
     MIRROR_SEEN,
+    MOSS_GRAMMAR,
     MOTION_SHEET,
     NIGHTWING_LOOK,
     OCCLUSION,
@@ -2791,6 +2798,7 @@ export const SETTINGS = {
     PELT_CELL,
     PIT,
     PIT_SHEET,
+    PLATE_CUTS,
     POURED_WATER,
     PRISM,
     RELIEF,

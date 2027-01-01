@@ -3,6 +3,7 @@ import { createAirLayer, FLAT_PIECE } from '../src/engine/gpu/air-layer.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { createBridgeShelf, createMasonryShelfPatiently } from '../src/engine/gpu/bridge-works.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
+import { bakeGrit } from '../src/engine/gpu/grit-bake.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createMasonryPass } from '../src/engine/gpu/masonry-pass.ts';
@@ -184,7 +185,7 @@ async function setTheStage() {
   const water = createRiverPass(device, world, planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
-  const plants = createWoodPass(device, world, planet, shelf, shown);
+  const plants = createWoodPass(device, world, planet, shelf, shown, bakeGrit(device));
   const mist = createAirLayer(device, world, 'fall mist', fallMistWgsl(planet), { vertices: FLAT_PIECE, pieces: rivers.fallsOf(SEED).length });
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);

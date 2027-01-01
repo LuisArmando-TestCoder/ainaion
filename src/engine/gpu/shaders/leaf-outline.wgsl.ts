@@ -2,7 +2,7 @@
 import { SHAPE } from '../../mesh/woodland/parts.ts';
 import { f } from './wgsl-values.ts';
 
-export const LEAF_OUTLINE = { stations: [0, 0.07, 0.22, 0.42, 0.64, 0.84, 1], loose: 1.1, far: { behind: 0.2, widest: 0.38, wide: 0.72 }, cutFrom: 0.3, ripples: 0.22, rippleEvery: 13, midrib: 0.055, veins: 8, veinLeans: 2.6 } as const;
+export const LEAF_OUTLINE = { stations: [0, 0.07, 0.22, 0.42, 0.64, 0.84, 1], loose: 1.1, far: { behind: 0.2, widest: 0.38, wide: 0.72 }, cutFrom: 0.3, ripples: 0.22, rippleEvery: 13 } as const;
 export const LEAF_POINTS = { close: 60, near: 12, far: 6 } as const;
 
 const O = LEAF_OUTLINE;
@@ -46,15 +46,5 @@ fn isOffLeaf(part: vec2f, pixel: vec2f, shape: u32) -> bool {
 
 fn leafRipple(part: vec2f, own: f32, shape: u32) -> f32 {
   return select(0.0, ${f(O.ripples)} * abs(part.y) * sin(part.x * ${f(O.rippleEvery)} + own), shape == ${SHAPE.leaf}u);
-}
-
-fn leafVeins(part: vec2f, pixel: vec2f) -> f32 {
-  let aside = abs(part.y);
-  let row = fract(part.x * ${f(O.veins)} - aside * ${f(O.veinLeans)}) - 0.5;
-  let seen = 1.0 - smoothstep(0.02, 0.09, max(pixel.x, pixel.y));
-  let side = 1.0 - smoothstep(0.03, 0.12, abs(row));
-  let midrib = 1.0 - smoothstep(0.4, 1.0, aside / (${f(O.midrib)} * (1.15 - part.x)));
-  let quilted = 0.9 + 0.2 * smoothstep(0.0, 0.5, abs(row));
-  return mix(1.0, (0.92 + 0.24 * side) * quilted, seen) + 0.55 * midrib * max(seen, 0.3);
 }
 `;

@@ -37,8 +37,9 @@ export function leaf(brush: TreeBrush, { root, from, heading, outward, long, sli
   const lift = half * GREEN_SHAPES.leafFold;
   const belly = sum([from, 1], [heading, long * GREEN_SHAPES.leafWidest], [face, lift]);
   const soft = (way: Vec3): Vec3 => unitOf(mixed(way, outward, GREEN_SHAPES.softens));
-  const point = (offset: Vec3, normal: Vec3, along: number): TreePoint => ({ root, offset, normal, swing, along });
-  brush.piece([point(from, soft(face), 0), point(plus(belly, side, -half), soft(plus(face, side, -0.5)), 0.5), point(plus(from, heading, long), soft(face), 1), point(plus(belly, side, half), soft(plus(face, side, 0.5)), 0.5)], [0, 1, 2, 0, 2, 3], coat);
+  const point = (offset: Vec3, normal: Vec3, along: number, aside = 0): TreePoint => ({ root, offset, normal, swing, along, aside });
+  const edge = (hand: number): TreePoint => point(plus(belly, side, half * hand), soft(plus(face, side, 0.5 * hand)), GREEN_SHAPES.leafWidest, hand);
+  brush.piece([point(from, soft(face), 0), edge(-1), point(plus(from, heading, long), soft(face), 1), edge(1)], [0, 1, 2, 0, 2, 3], coat);
 }
 
 export interface RibbonShape {
@@ -113,7 +114,7 @@ export function rosette(brush: TreeBrush, root: Vec3, normal: Vec3, long: number
     const [side, reach] = [crossOf(up, outward), long * (1 - 0.55 * heart)];
     const curls = 1.5 - 1.1 * heart;
     const half = reach * 0.1;
-    const point = (share: number, edge: number): TreePoint => ({ root, offset: plus(arch(outward, up, reach, curls, share), side, half * edge * (1.25 - share)), normal: unitOf(sum([up, 1], [outward, -0.3 + share], [side, edge * 0.3])), swing: 0, along: share });
+    const point = (share: number, edge: number): TreePoint => ({ root, offset: plus(arch(outward, up, reach, curls, share), side, half * edge * (1.25 - share)), normal: unitOf(sum([up, 1], [outward, -0.3 + share], [side, edge * 0.3])), swing: 0, along: share, aside: edge });
     brush.piece([point(0, -1), point(0, 1), point(0.55, -1), point(0.55, 1), point(1, 0)], [0, 1, 3, 0, 3, 2, 2, 3, 4], coatOf(heart));
   }
 }

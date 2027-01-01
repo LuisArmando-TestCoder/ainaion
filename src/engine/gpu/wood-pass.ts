@@ -7,6 +7,7 @@ import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { type PlanetWoods, type Storey, type WoodPlot, WOODS } from '../world/woodland/index.ts';
 import { createFarWoodsPainter, farPaintsOf, type FarPaints } from './far-woods-painter.ts';
+import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -94,11 +95,12 @@ const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: N
 
 const storage = (binding: number, visibility: number): GPUBindGroupLayoutEntry => ({ binding, visibility, buffer: { type: 'read-only-storage' } });
 
-export function createWoodPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WoodShelf, woods: PlanetWoods): WoodPass {
-  const { VERTEX, COMPUTE } = GPUShaderStage;
+export function createWoodPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WoodShelf, woods: PlanetWoods, grit: GPUTexture): WoodPass {
+  const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const label = 'woods';
   const stirring = device.createBindGroupLayout({ label, entries: [storage(0, COMPUTE), { binding: 1, visibility: COMPUTE, buffer: { type: 'storage' } }, { binding: 2, visibility: COMPUTE, buffer: { type: 'uniform' } }] });
-  const drawing = device.createBindGroupLayout({ label, entries: [0, 1, 2, 3].map((binding) => storage(binding, VERTEX)) });
+  const drawing = device.createBindGroupLayout({ label, entries: [...[0, 1, 2, 3].map((binding) => storage(binding, VERTEX)), { binding: 4, visibility: FRAGMENT, texture: { viewDimension: '3d' } }, { binding: 5, visibility: FRAGMENT, sampler: {} }] });
+  const gritty = [grit.createView(), gritSampler(device)];
   const stir = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }), compute: { module: shaderOf(device, { label: 'wood state', code: woodStateWgsl(plan) }), entryPoint: 'stateOfPlants' } });
   const module = shaderOf(device, { label, code: woodDrawWgsl(plan) });
   const painted = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], constants?: Record<string, number>) => renderPipeline(device, {
@@ -131,8 +133,8 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
       device.queue.writeBuffer(rows, 0, lists.plants(), 0, lists.count() * WOOD_INSTANCE_FLOATS);
       device.queue.writeBuffer(rims, 0, lists.crowns());
       device.queue.writeBuffer(counted, 0, new Uint32Array([lists.count(), 0, 0, 0]));
-      const bound = (layout: GPUBindGroupLayout, buffers: readonly GPUBuffer[]): GPUBindGroup => device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-      groups = { stirred: bound(stirring, [rows, winds, counted]), drawn: bound(drawing, [rows, winds, rims, held.leaves]) };
+      const bound = (layout: GPUBindGroupLayout, buffers: readonly GPUBuffer[], others: readonly GPUBindingResource[] = []): GPUBindGroup => device.createBindGroup({ label, layout, entries: [...buffers.map((buffer) => ({ buffer })), ...others].map((resource, binding) => ({ binding, resource })) });
+      groups = { stirred: bound(stirring, [rows, winds, counted]), drawn: bound(drawing, [rows, winds, rims, held.leaves], gritty) };
     },
     hasToStir: () => runs.length > 0 && groups !== undefined,
     stir: (pass) => {

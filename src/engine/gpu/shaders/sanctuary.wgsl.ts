@@ -1,6 +1,8 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { FLOATING_LIGHT_WGSL, mossInStrokesWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { LIMB_SPAN, PETAL_MARK } from '../../mesh/sanctuary/brush.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
@@ -69,6 +71,7 @@ export const SANCTUARY_LOOK = {
   emberLight: [5.2, 1.1, 2.6],
   inlayGlow: 1.5,
   inlayNight: 0.6,
+  bark: { deep: [0.3, 0.27, 0.28], lit: [1.5, 1.4, 1.35], grey: [1.45, 1.4, 1.4], moss: [0.062, 0.082, 0.02], mossy: 0.14 },
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
@@ -85,6 +88,9 @@ ${POURED_WATER_WGSL}
 ${turfGroundWgsl(turfOf(plan))}
 
 ${sanctuaryFrameWgsl(plan)}
+@group(1) @binding(1) var grit: texture_3d<f32>;
+@group(1) @binding(2) var gritSampler: sampler;
+${livingTreeWgsl()}
 const RUST = ${rgb(STONE_PAINT.rust)};
 const VERDIGRIS = ${rgb(STONE_PAINT.verdigris)};
 const STONE = ${stuff('stone')};
@@ -121,6 +127,8 @@ struct StrokeOut {
   @location(6) @interpolate(flat) own: f32,
   @location(7) @interpolate(flat) stuff: u32,
   @location(8) loose: f32,
+  @location(9) grown: vec3f,
+  @location(10) @interpolate(flat) isPetal: u32,
 }
 
 fn gone() -> f32 {
@@ -151,18 +159,18 @@ fn crownScale() -> f32 {
   return mix(${f(TREE_GROWTH.treeStartsAt)}, 1.0, smoothstep(${f(TREE_GROWTH.treeFrom)}, 1.0, growth()));
 }
 
-struct Grown {
+struct Risen {
   middle: vec3f,
   size: f32,
 }
 
-fn grownPart(middle: vec3f, kind: u32, born: f32) -> Grown {
+fn grownPart(middle: vec3f, kind: u32, born: f32) -> Risen {
   if (kind == SHOOT || kind == SPROUT) {
-    return Grown(middle, partShare(born, ${f(TREE_GROWTH.shootGrowsOver)}) * (1.0 - smoothstep(${f(TREE_GROWTH.shootFadesFrom)}, ${f(TREE_GROWTH.shootFadesBy)}, growth())));
+    return Risen(middle, partShare(born, ${f(TREE_GROWTH.shootGrowsOver)}) * (1.0 - smoothstep(${f(TREE_GROWTH.shootFadesFrom)}, ${f(TREE_GROWTH.shootFadesBy)}, growth())));
   }
   let scale = crownScale();
   let foot = vec3f(0.0, sanctuary.tree.z, 0.0);
-  return Grown(foot + (middle - foot) * scale, partShare(born, ${f(TREE_GROWTH.partGrowsOver)}) * sqrt(scale));
+  return Risen(foot + (middle - foot) * scale, partShare(born, ${f(TREE_GROWTH.partGrowsOver)}) * sqrt(scale));
 }
 
 fn isStroke(kind: u32) -> bool {
@@ -244,7 +252,7 @@ fn sprayed(in: StrokeIn) -> vec3f {
 
 @vertex
 fn strokeVertex(in: StrokeIn) -> StrokeOut {
-  let kind = in.stroke.z;
+  let kind = in.stroke.z % ${PETAL_MARK}u;
   let raised = vec3f(0.0, lift(), 0.0);
   let corner = vec2f(in.stroke.xy) / 255.0;
   var out: StrokeOut;
@@ -255,6 +263,8 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   out.local = in.at;
   out.light = vec2f(1.0, 0.0);
   out.loose = 0.0;
+  out.isPetal = in.stroke.z / ${PETAL_MARK}u;
+  out.grown = vec3f((corner * 2.0 - 1.0) * length(in.at - in.middle), in.normal.w * ${f(LIMB_SPAN)}) + in.paint.a * 53.0;
   var normal = in.normal.xyz;
   var offset = in.at - in.middle;
   var local = in.at + raised;
@@ -348,6 +358,13 @@ fn petalPaint(in: StrokeOut) -> vec3f {
   return mix(vec3f(1.0), in.color, 1.0 - ${f(GIFT.pale)} * (1.0 - across) * (0.5 + 0.5 * ahead));
 }
 
+fn strokeSkin(in: StrokeOut, place: LeafPlace) -> vec3f {
+  if (in.isPetal == 1u) {
+    return livingPetal(place).tone;
+  }
+  return livingLeaf(place).tone;
+}
+
 fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
   let sun = frame.sun.xyz;
   let up = normalize(in.world);
@@ -408,6 +425,11 @@ fn fallingWater(in: StrokeOut) -> vec3f {
 @fragment
 fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
+  let along = select(in.stroke.y, abs(in.stroke.y * 2.0 - 1.0), in.isPetal == 1u);
+  let leaf = leafPlaceOf(vec2f(in.stroke.x * 2.0 - 1.0, along), in.world, normalize(in.normal), in.own);
+  let spot = limbSpot(in.grown, 1.0);
+  let across = dpdx(in.world);
+  let down = dpdy(in.world);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -422,11 +444,12 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(EMBER_LIGHT * in.light.y * (1.25 - away), 1.0);
   }
   if (in.stuff == PETAL) {
-    let color = petalPaint(in);
+    let color = petalPaint(in) * livingPetal(leaf).tone;
     return vec4f(strokeLight(in, color) + color * in.light.y * ${f(SANCTUARY_LOOK.flightGlow)}, 1.0);
   }
   if (isStroke(in.stuff)) {
-    let color = in.color * bristles(in);
+    let skin = strokeSkin(in, leaf);
+    let color = in.color * bristles(in) * skin;
     return vec4f(strokeLight(in, color) + color * in.light.y * ${f(SANCTUARY_LOOK.flightGlow)}, 1.0);
   }
   let sun = frame.sun.xyz;
@@ -447,7 +470,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     return vec4f(litSurface(in.world, n, turf, 1.0) + turf * thrownBack, 1.0);
   }
   if (in.stuff == BARK || in.stuff == SHOOT) {
-    let grain = 0.5 + 0.5 * gradientNoise3(in.local * vec3f(5.0, 1.3, 5.0), 65u);
+    let skin = livingWood(spot, WoodPaint(in.color * ${rgb(SANCTUARY_LOOK.bark.deep)}, in.color * ${rgb(SANCTUARY_LOOK.bark.lit)}, vec3f(dot(in.color, vec3f(0.3, 0.6, 0.1))) * ${rgb(SANCTUARY_LOOK.bark.grey)}, ${rgb(SANCTUARY_LOOK.bark.moss)}, ${f(SANCTUARY_LOOK.bark.mossy)}), Stance(n, across, down, dot(n, up), in.local.y - ${f(SANCTUARY.floor)}, 1.0));
     let torn = 0.5 + 0.5 * gradientNoise3(in.local * 2.2, 66u);
     let edge = torn - gone() * 3.4 + 0.25;
     if (gone() > 0.0 && edge < 0.0) {
@@ -455,7 +478,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
       return vec4f(0.0, 0.0, 0.0, 1.0);
     }
     let ember = select(0.0, 1.0 - smoothstep(0.0, 0.12, edge), gone() > 0.0);
-    return vec4f(litSurface(in.world, n, in.color * (0.6 + 0.8 * grain), 0.85) + vec3f(1.0, 0.45, 0.5) * ember, 1.0);
+    return vec4f(drySurface(in.world, skin.normal, skin.paint, skin.open) + vec3f(1.0, 0.45, 0.5) * ember, 1.0);
   }
   let night = 1.0 - smoothstep(-0.12, 0.12, dot(up, sun));
   if (in.stuff == INLAY) {

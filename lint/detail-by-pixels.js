@@ -3,9 +3,7 @@ const BY_METRES = /let (?:near|nearness|close|fine|detail) = 1\.0 - smoothstep\(
 const STILL_BY_METRES = [
   'cave-mouth.wgsl.ts',
   'chalet.wgsl.ts',
-  'forest.wgsl.ts',
   'giant.wgsl.ts',
-  'jungle-bark.wgsl.ts',
   'jungle.wgsl.ts',
   'masonry.wgsl.ts',
   'mountain-works.wgsl.ts',

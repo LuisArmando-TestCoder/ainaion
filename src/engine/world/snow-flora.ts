@@ -103,7 +103,7 @@ function blade({ root, turn, rise, droop, length, wide }: Blade): Loft {
 const leaves = (count: number, paints: readonly PaintName[], at: (index: number, share: number) => Blade): readonly GardenPart[] =>
   Array.from({ length: count }, (_, index) => gardenPart(blade(at(index, index / (count - 1))), painted(paints[Math.floor(scatterOf(index, 3) * paints.length)]!), { faceted: true, matter: 'leaf' }));
 
-const trunk = (profile: readonly Turned[], lean: readonly [number, number] = [0, 0], foot: Vec3 = [0, 0, 0]): GardenPart => gardenPart(lathe(profile, 9, foot, lean), painted('bark', 'dark'), { faceted: true });
+const trunk = (profile: readonly Turned[], lean: readonly [number, number] = [0, 0], foot: Vec3 = [0, 0, 0]): GardenPart => gardenPart(lathe(profile, 9, foot, lean), painted('bark', 'dark'), { matter: 'bark' });
 
 const violetPine = [
   trunk([[-0.5, 0.26], [0, 0.22], [2.5, 0.13], [5.4, 0.03]]),

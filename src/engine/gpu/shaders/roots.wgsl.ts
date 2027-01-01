@@ -39,7 +39,7 @@ import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { SALT_GROUND, SALT_GROUND_WGSL, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
-import { BARK_LOOK } from './jungle-bark.wgsl.ts';
+import { JUNGLE_WOOD } from './jungle-wood.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { airShare } from '../../world/atmosphere.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -115,7 +115,7 @@ fn isPierced(local: vec3f) -> bool {
 export const ROOTS_LOOK = {
   stone: [0.058, 0.074, 0.086],
   seam: [0.1, 0.132, 0.15],
-  wood: { ...BARK_LOOK.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
+  wood: { ...JUNGLE_WOOD.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
   moss: CAVE_LAWN.moss,
   lawn: PLATEAU_LAWN.ground,
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },

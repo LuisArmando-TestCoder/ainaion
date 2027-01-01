@@ -60,9 +60,7 @@ const PHI = (1 + Math.sqrt(5)) / 2;
 const M = TISSUE_MEANS;
 const number = (value: number): string => value.toFixed(6);
 
-export const TISSUE_WGSL = `
-${THREADS_WGSL}
-${GROWN_WGSL}
+export const TISSUE_SHAPES_WGSL = `
 struct Sheet {
   at: vec2f,
   across: vec2f,
@@ -248,6 +246,11 @@ fn mottled(sheet: Sheet, metres: f32) -> vec3f {
   return vec3f(mix(mix(a, b, s.x), mix(c, d, s.x), s.y) - ${f(M.mottles)}, overPixel(sheet, slope)) * shown;
 }
 `;
+
+export const TISSUE_WGSL = `
+${THREADS_WGSL}
+${GROWN_WGSL}
+${TISSUE_SHAPES_WGSL}`;
 
 interface Shaped {
   readonly size: string;

@@ -13,7 +13,7 @@ import { pourFalls, stoneChores, type Chore } from './stone.ts';
 import { cloudsOf, treeChores } from './tree.ts';
 import { vineChores } from './vines.ts';
 
-export { SANCTUARY_VERTEX, STUFFS, type SanctuaryMesh } from './brush.ts';
+export { SANCTUARY_VERTEX, STUFFS, stuffIn, type SanctuaryMesh } from './brush.ts';
 
 export const SHADE_VOLUME = { across: 256, high: 52, cell: 0.55, lowest: -1, channels: 2, leafDensity: 0.55 } as const;
 

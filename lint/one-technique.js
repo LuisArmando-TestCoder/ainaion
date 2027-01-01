@@ -23,6 +23,7 @@ const TECHNIQUES = {
   groundLayers: { marks: [/fn (groundSpot|reliefLit|earthAt)\(/, /(caveGroundWgsl|groundLayersWgsl|layeredWgsl)\('soilGrown'/], homes: ['engine/gpu/shaders/ground-layers.wgsl.ts', 'engine/techniques/cave-ground.wgsl.ts'] },
   layeredTextures: { marks: [/fn (peltPlace|ringOfStrand)\(/, /const heededWgsl =/], homes: ['engine/mappings/textures/pelt.wgsl.ts', 'engine/mappings/textures/strand-light.wgsl.ts', 'engine/mappings/textures/heeds.ts'] },
   tissue: { marks: [/fn (fanned|branched|ribbed|walled|domed|floreted|mottled|sheetOf)\(/], homes: ['engine/mappings/textures/tissue.wgsl.ts'] },
+  livingTree: { marks: [/fn (livingWood|livingLeaf|barkRim|limbSpot|leafPlaceOf|plated|bark(At|Height|Paint|Rough)|leafVeins)\(/], homes: ['engine/mappings/textures/living-wood.wgsl.ts', 'engine/mappings/textures/living-leaf.wgsl.ts', 'engine/mappings/textures/plates.wgsl.ts'] },
   boneThreads: { marks: [/fn threadsAt\(/], homes: ['engine/gpu/bone-threads.ts'] },
   eastOf: { marks: [/fn (eastOf|chancesOf)\(/, /cross\(select\(vec3f\(0\.0, 1\.0, 0\.0\), vec3f\(1\.0, 0\.0, 0\.0\)/, /vec3f\(12\.9898, 39\.346, 73\.156\)/], homes: ['engine/techniques/east-of.wgsl.ts'] },
   sunCast: { marks: [/fn seenBySun\(/, /dot\(away, lens\.right\.xyz\) \/ REACH/], homes: ['engine/gpu/shaders/sun-cast.wgsl.ts'] },

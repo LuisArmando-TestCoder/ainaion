@@ -4,9 +4,12 @@ import { PALETTE_BLEND_WGSL } from '../../src/engine/world/palette-blend.ts';
 import { WORLD_WGSL } from '../../src/engine/world/world.wgsl.ts';
 import { surfWgsl } from '../../src/engine/gpu/shaders/surf.wgsl.ts';
 import { COAST } from './coast-land.ts';
-import { WOOD_BARK, BARK_WGSL } from '../../src/engine/gpu/shaders/bark.wgsl.ts';
+import { livingTreeWgsl } from '../../src/engine/mappings/textures/index.ts';
+import { GIRTH_SPAN } from '../../src/engine/mesh/woodland/parts.ts';
+import { WOOD_PAINT } from '../../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { SPRIG_WGSL } from '../../src/engine/gpu/shaders/sprig.wgsl.ts';
-import { THROUGH_LIGHT_WGSL, WATERFALL_WGSL } from '../../src/engine/techniques/index.ts';
+import { WATERFALL_WGSL } from '../../src/engine/techniques/index.ts';
+import { f, vec3 } from '../../src/engine/gpu/shaders/wgsl-values.ts';
 import { WOODLAND_WGSL } from '../../src/engine/gpu/shaders/woodland.wgsl.ts';
 
 export const LAMPS = 40;
@@ -66,7 +69,7 @@ fn noise(p: vec3f) -> f32 {
   return mix(mix(mix(hash(i), hash(i + vec3f(1, 0, 0)), u.x), mix(hash(i + vec3f(0, 1, 0)), hash(i + vec3f(1, 1, 0)), u.x), u.y), mix(mix(hash(i + vec3f(0, 0, 1)), hash(i + vec3f(1, 0, 1)), u.x), mix(hash(i + vec3f(0, 1, 1)), hash(i + vec3f(1, 1, 1)), u.x), u.y), u.z);
 }
 
-${THROUGH_LIGHT_WGSL}
+
 ${WATERFALL_WGSL}
 ${surfWgsl((at) => `noise(${at})`)}
 
@@ -231,17 +234,21 @@ struct SolidOut {
   @location(2) paint: vec3f,
   @location(3) grain: vec2f,
   @location(4) @interpolate(flat) matter: u32,
+  @location(5) grown: vec3f,
 }
 
 @vertex fn solid(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) paint: vec4f) -> SolidOut {
   let isSurf = u32(at.w) == 7u && normal.w > -${COAST.runsUp.toFixed(1)};
   let lift = select(0.0, surfAt(normal.w, at.x, ${COAST.slope}, scene.eye.w).height, isSurf);
   let world = at.xyz + vec3f(0.0, lift, 0.0);
-  return SolidOut(scene.toClip * vec4f(world, 1.0), world, normal.xyz, paint.rgb, vec2f(normal.w, paint.w), u32(at.w));
+  return SolidOut(scene.toClip * vec4f(world, 1.0), world, normal.xyz, paint.rgb, vec2f(normal.w, paint.w), u32(at.w), vec3f(vec2f(cos(normal.w * 6.2831853), sin(normal.w * 6.2831853)) * fract(at.w) * ${GIRTH_SPAN}.0, paint.w));
 }
 
 ${SPRIG_WGSL}
-${BARK_WGSL}
+@group(0) @binding(3) var grit: texture_3d<f32>;
+@group(0) @binding(4) var gritSampler: sampler;
+${livingTreeWgsl()}
+@diagnostic(off, derivative_uniformity)
 @fragment fn solidLight(in: SolidOut) -> @location(0) vec4f {
   var n = normalize(in.normal);
   let toEye = normalize(scene.eye.xyz - in.world);
@@ -249,12 +256,13 @@ ${BARK_WGSL}
   var paint = in.paint;
   var rough = 0.0;
   var hollow = 1.0;
+  var rimmed = vec3f(0.0);
   if (in.matter == 0u) {
-    rough = barkHeight(in.grain, smoothstep(40.0, 12.0, away));
-    hollow = barkOpen(rough);
-    paint = barkPaint(paint, rough);
-    let moss = mossOver(in.world, in.normal.y, in.world.y, 0.12, smoothstep(14.0, 4.0, away), vec3f(0.135, 0.125, 0.016));
-    paint = mix(paint, moss.paint, moss.share);
+    let skin = livingWood(limbSpot(in.grown, 1.0), WoodPaint(paint * ${vec3(WOOD_PAINT.bark.deep)}, paint * ${vec3(WOOD_PAINT.bark.lit)}, paint * ${vec3(WOOD_PAINT.bark.grey)}, ${vec3(WOOD_PAINT.bark.moss)}, ${f(WOOD_PAINT.mossy.bark)}), Stance(n, dpdx(in.world), dpdy(in.world), n.y, in.world.y, 1.0));
+    hollow = skin.open;
+    paint = skin.paint;
+    n = skin.normal;
+    rimmed = barkRim(skin, toEye, scene.sunWay.xyz);
   } else {
     rough = noise(in.world * 3.1) * 0.55 + noise(in.world * 11.0) * 0.3 + noise(in.world * 34.0) * 0.15;
     paint *= 0.55 + 0.9 * rough;
@@ -266,12 +274,12 @@ ${BARK_WGSL}
   }
   let slopeX = dpdx(in.world);
   let slopeY = dpdy(in.world);
-  let bump = select(0.03, ${WOOD_BARK.relief}, in.matter == 0u) * smoothstep(40.0, 3.0, away);
+  let bump = 0.03 * smoothstep(40.0, 3.0, away);
   let crossX = cross(slopeY, n);
   let crossY = cross(n, slopeX);
   let area = dot(slopeX, crossX);
   let uneven = n * abs(area) - sign(area) * bump * (dpdx(rough) * crossX + dpdy(rough) * crossY);
-  n = normalize(select(n, uneven, in.matter < 3u && dot(uneven, uneven) > 0.0));
+  n = normalize(select(n, uneven, in.matter > 0u && in.matter < 3u && dot(uneven, uneven) > 0.0));
   if (in.matter == 1u) {
     let moss = mossOver(in.world, in.normal.y, 1.0, 0.42, smoothstep(14.0, 4.0, away), vec3f(0.135, 0.125, 0.016));
     paint = mix(paint, moss.paint, moss.share);
@@ -331,8 +339,7 @@ ${BARK_WGSL}
     return vec4f(mix(deep, white, foam), 1.0);
   }
   let tints = groundTints(in.world, away, select(0.0, 1.0, in.matter == 2u));
-  let rim = select(vec3f(0.0), barkRim(n, toEye, scene.sunWay.xyz, rough), in.matter == 0u);
-  let light = scene.sun.rgb * tints.light * reaches * (max(dot(n, scene.sunWay.xyz), 0.0) + rim + bouncedLight(n.y, scene.sunWay.y)) * paint * hollow + skyOn(n) * tints.shade * paint * hollow * near * 0.62 + lampsOn(in.world, n, 0.15) * paint + scene.lamp.rgb * glow * 6.0;
+  let light = scene.sun.rgb * tints.light * reaches * (max(dot(n, scene.sunWay.xyz), 0.0) + rimmed + bouncedLight(n.y, scene.sunWay.y)) * paint * hollow + skyOn(n) * tints.shade * paint * hollow * near * 0.62 + lampsOn(in.world, n, 0.15) * paint + scene.lamp.rgb * glow * 6.0;
   return vec4f(light, 1.0);
 }
 

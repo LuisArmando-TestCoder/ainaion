@@ -1,6 +1,7 @@
 /** @central Draws one scene of the wood study: the sun's own view for shade, the surfaces, the air, the lens and the finish, in that order. A scene is only leaves, solids and a look, so every biome is drawn by the same five steps. */
 import { type Capture, createCaptureTexture, readTexture } from '../../src/engine/gpu/capture.ts';
 import { createGpuContext } from '../../src/engine/gpu/context.ts';
+import { bakeGrit, gritSampler } from '../../src/engine/gpu/grit-bake.ts';
 import { invert, lookAt, type Mat4, multiply, orthographic, perspectiveReversedInfinite } from '../../src/engine/math/mat4.ts';
 import { add, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
 import type { StateShares } from '../../src/engine/world/day-state.ts';
@@ -79,7 +80,7 @@ export async function createDrawing(canvas: HTMLCanvasElement): Promise<Drawing>
   const [sunModule, surface, air, gather, glow, grade] = [SUN_VIEW_WGSL, SURFACE_WGSL, AIR_WGSL, GATHER_WGSL, GLOW_WGSL, GRADE_WGSL].map(module) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const sunPipe = (entryPoint: string, slots: GPUVertexBufferLayout) => device.createRenderPipeline({ layout: 'auto', vertex: { module: sunModule, entryPoint, buffers: [slots] }, primitive: { topology: 'triangle-list' }, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 } });
   const seen = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
-  const lit = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: seen, buffer: {} }, { binding: 1, visibility: seen, texture: { sampleType: 'depth' } }, { binding: 2, visibility: seen, sampler: { type: 'comparison' } }] });
+  const lit = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: seen, buffer: {} }, { binding: 1, visibility: seen, texture: { sampleType: 'depth' } }, { binding: 2, visibility: seen, sampler: { type: 'comparison' } }, { binding: 3, visibility: seen, texture: { viewDimension: '3d' } }, { binding: 4, visibility: seen, sampler: {} }] });
   const litLayout = device.createPipelineLayout({ bindGroupLayouts: [lit] });
   const surfacePipe = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], writes = true, frays = false) => device.createRenderPipeline({ layout: litLayout, vertex: { module: surface, entryPoint: vertex, buffers }, fragment: { module: surface, entryPoint: fragment, targets: [{ format: HDR }] }, multisample: { count: 4, alphaToCoverageEnabled: frays }, depthStencil: { format: 'depth32float', depthWriteEnabled: writes, depthCompare: writes ? 'greater' : 'equal' } });
   const flat = (code: GPUShaderModule, entryPoint: string, target: GPUTextureFormat, adds = false) => device.createRenderPipeline({ layout: 'auto', vertex: { module: code, entryPoint: 'cover' }, fragment: { module: code, entryPoint, targets: [{ format: target, ...(adds ? { blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } } as GPUBlendState } : {}) }] } });
@@ -91,7 +92,7 @@ export async function createDrawing(canvas: HTMLCanvasElement): Promise<Drawing>
   const bind = (pipe: GPURenderPipeline, group: number, ...resources: GPUBindingResource[]): GPUBindGroup => device.createBindGroup({ layout: pipe.getBindGroupLayout(group), entries: resources.map((resource, binding) => ({ binding, resource })) });
   const frame = { buffer: uniform };
   const [sunLeafBind, sunSolidBind] = [bind(pipes.sunLeaf, 0, frame), bind(pipes.sunSolid, 0, frame)];
-  const litBind = device.createBindGroup({ layout: lit, entries: [{ binding: 0, resource: frame }, { binding: 1, resource: sunDepth }, { binding: 2, resource: compare }] });
+  const litBind = device.createBindGroup({ layout: lit, entries: [{ binding: 0, resource: frame }, { binding: 1, resource: sunDepth }, { binding: 2, resource: compare }, { binding: 3, resource: bakeGrit(device).createView() }, { binding: 4, resource: gritSampler(device) }] });
   const upload = (data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ size: Math.max(16, data.byteLength), usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);

@@ -1,6 +1,6 @@
 /** @central Where every point of a jungle plant stands before the wind and the being move it: turned and sized by its own row, and with the feet of the giants laid along the ground that was walked round each of them (ground-lay.ts), so a root goes over an edge and down its face instead of out into the air. The picture of the jungle and its shade both stand their plants here, so a shadow always lies under what casts it. */
 import { GROUND_LAY } from '../../world/roots/ground-lay.ts';
-import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
+import { ASIDE_STEPS, JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
 import { f } from './wgsl-values.ts';
 
 const G = GROUND_LAY;
@@ -59,6 +59,10 @@ fn foldedAt(normal: vec3f, at: vec3f, laid: Laid) -> vec3f {
 
 fn matterOf(in: PlantIn) -> u32 {
   return u32(round(in.paint.x * 255.0)) / ${MATTER_STEP}u;
+}
+
+fn asideOf(in: PlantIn) -> f32 {
+  return f32(u32(round(in.paint.x * 255.0)) % ${MATTER_STEP}u) / ${f(ASIDE_STEPS)} - 1.0;
 }
 
 fn standsAt(in: PlantIn, size: f32) -> Stands {

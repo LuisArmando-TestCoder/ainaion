@@ -1,4 +1,4 @@
-/** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes, its normal and how far along its loft it sits, which flames and leaves are coloured by. */
+/** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes and, as the rest of that number, how far aside from the middle of its loft it lies, its normal and how far along its loft it sits, which flames and leaves are coloured by. */
 import type { Vec3 } from '../math/vec3.ts';
 import { MATTERS } from '../world/garden-part.ts';
 import { ringPoint, type Loft } from '../world/loft.ts';
@@ -7,6 +7,7 @@ import type { SolidKind, SolidSet } from '../world/solid-set.ts';
 
 export const SOLID_VERTEX_FLOATS = 8;
 export const PAINT_FLOATS = 12;
+export const ASIDE_SPAN = 0.25;
 
 export interface SolidMesh {
   readonly vertices: Float32Array;
@@ -73,7 +74,7 @@ export function solidMesh(kind: SolidKind, firstPaint: number): SolidMesh {
     const { rings, sides } = part.shape;
     indices.push(...stitchedRings(part.shape, vertices.length / SOLID_VERTEX_FLOATS));
     const { points, normals } = loftSurface(part.shape);
-    points.forEach((point, vertex) => vertices.push(...point, firstPaint + index, ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1)));
+    points.forEach((point, vertex) => vertices.push(...point, firstPaint + index + 0.5 + ASIDE_SPAN * Math.cos(((vertex % sides) / sides) * 2 * Math.PI), ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1)));
   });
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

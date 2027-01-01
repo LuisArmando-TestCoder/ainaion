@@ -78,7 +78,7 @@ export interface SolidPass extends GrassPass {
   readonly lights: readonly LampLightPass[];
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer, grit: GPUTexture): SolidPass {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
   const scattered = createScatteredPass(device, world, {
     layout,
@@ -90,6 +90,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, plan: 
     vertexEntry: 'solidVertex',
     fragmentEntry: 'solidFragment',
     solids,
+    grit,
     casts: {},
     boundMetres: layout.reachMetres,
   });

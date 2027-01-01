@@ -252,7 +252,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const rockShelf = createRockShelf(device, rocks.models);
   const woodShelf = createWoodShelf(device);
   const isWooded = ways.woods.names.length > 0;
-  const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods));
+  const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods, noise.grit));
   const beyondMotes = part('woods', () => createAirLayer(device, onVoluna, 'motes', motesWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: MOTES.grains }));
   const beyondGolden = part('woods', () => createAirLayer(device, onVoluna, 'golden mist', goldenMistWgsl(ways.beyondRoots)));
   const beyondVapour = part('woods', () => createAirLayer(device, onVoluna, 'wing vapour', wingVapourWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: VAPOUR_PUFFS }));
@@ -263,7 +263,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const greenNear = createGreenNear(ways.beyondRoots, SUNWING_LAYER.fadeEnd);
   const seesCoast = createCoastSeen(ways.beyondRoots);
   const seesLake = createLakeSeen(ways.beyondRoots);
-  const forest = part('trees', () => createForestPainter(device, world, planet));
+  const forest = part('trees', () => createForestPainter(device, world, planet, noise.grit));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
   const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, foot: ways.roots.space.riftFoot });
@@ -335,7 +335,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const hullDust = part('plumes', () => createHullDust(device, world));
   const traces = part('traces', () => createTracePass(device, world, planet));
   yield;
-  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet));
+  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet, noise.grit));
   yield;
   const pits = part('pits', () => createPitPass(device, world, layers, planet));
   const butterflies = part('butterflies', () => createButterflyPass(device, world, planet, ways.butterflies));
@@ -431,7 +431,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const pipeline = yield* createViewPipelinePatiently(
     device,
     { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
-    { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise.grit) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise.grit)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
     stopwatch,

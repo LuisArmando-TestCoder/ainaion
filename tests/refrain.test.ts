@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { SANCTUARY_VERTEX, sanctuaryWork, STUFFS } from '../src/engine/mesh/index.ts';
+import { SANCTUARY_VERTEX, sanctuaryWork, stuffIn } from '../src/engine/mesh/index.ts';
 import { canWrite, caveContext, fromSanctuary, galleryContext, KNITTED, planCave, planGallery, REFRAIN, refrainInCaves, refrainInGallery, refrainOnRuin, ruinContext, type Sanctuary, sanctuariesOf, shapeCave, turfAt, type WallContext, type WallSign, WORLD_SEED, writeInGallery, writeInHallway, writeOnDome, writeStory, writeUpTower, type Writing } from '../src/engine/world/index.ts';
 
 const ruins = sanctuariesOf(WORLD_SEED);
@@ -81,7 +81,6 @@ const reaches = (from: Vec3, to: Vec3, [a, b, c]: readonly [Vec3, Vec3, Vec3]): 
 };
 
 test('nothing drawn of a ruin stands before a sign', () => {
-  const stone = STUFFS.indexOf('stone');
   for (const ruin of ruins) {
     const { chores, finished } = sanctuaryWork(ruin);
     chores.forEach((chore) => chore());
@@ -93,7 +92,7 @@ test('nothing drawn of a ruin stands before a sign', () => {
       const near: (readonly [Vec3, Vec3, Vec3])[] = [];
       for (let at = 0; at < indices.length; at += 3) {
         const corners = [indices[at]!, indices[at + 1]!, indices[at + 2]!] as const;
-        if (marks[corners[0] * SANCTUARY_VERTEX.bytes + SANCTUARY_VERTEX.stroke + 2] !== stone) continue;
+        if (stuffIn(marks[corners[0] * SANCTUARY_VERTEX.bytes + SANCTUARY_VERTEX.stroke + 2]!) !== 'stone') continue;
         const triangle = corners.map(cornerAt) as unknown as readonly [Vec3, Vec3, Vec3];
         const low = Math.min(...triangle.map(([, y]) => y));
         if (low < centre[1] + 2 && triangle.some(([x, , z]) => Math.hypot(x - middle[0], z - middle[2]) < reach)) near.push(triangle);
@@ -108,7 +107,6 @@ test('nothing drawn of a ruin stands before a sign', () => {
 });
 
 test('no plant of a ruin hangs over it', () => {
-  const plant = STUFFS.indexOf('plant');
   for (const ruin of ruins) {
     const { chores, finished } = sanctuaryWork(ruin);
     chores.forEach((chore) => chore());
@@ -118,7 +116,7 @@ test('no plant of a ruin hangs over it', () => {
     const signs = refrainOnRuin(ruin.plan).flatMap((writing) => writing.signs).map((sign) => ({ ...sign, centre: middleOf(sign) }));
     let over = 0;
     for (let vertex = 0; vertex < vertices.byteLength; vertex += bytes) {
-      if (marks[vertex + stroke + 2] !== plant) continue;
+      if (stuffIn(marks[vertex + stroke + 2]!) !== 'plant') continue;
       const from = (vertex + middle) / 4;
       const spot: Vec3 = [metres[from]!, metres[from + 1]!, metres[from + 2]!];
       if (signs.some(({ centre, size, out }) => Math.hypot(...sub(spot, centre)) < size / 2 + 0.6 && Math.abs(dot(sub(spot, centre), out)) < 0.6 && Math.hypot(...sub(sub(spot, centre), scale(out, dot(sub(spot, centre), out)))) < size / 2)) over++;

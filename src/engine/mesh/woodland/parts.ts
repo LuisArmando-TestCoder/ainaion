@@ -1,10 +1,14 @@
-/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. */
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
 export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8 } as const;
 export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3, sprig: 4 } as const;
+
+export const GIRTH_SPAN = 8;
+const GIRTH_MOST = 0.998;
+const girthIn = (metres: number): number => Math.min(GIRTH_MOST, metres / GIRTH_SPAN);
 
 export type Paint = readonly [number, number, number];
 
@@ -71,7 +75,8 @@ export function createParts(): Parts {
         for (let side = 0; side <= sides; side++) {
           const angle = (side / sides) * 2 * Math.PI;
           const out = add(scale(right, Math.cos(angle)), scale(over, Math.sin(angle)));
-          const here = corner(add(point, scale(out, girthAt(piece / (points.length - 1), angle))), out, paint, MATTER[matter], side / sides, far);
+          const girth = girthAt(piece / (points.length - 1), angle);
+          const here = corner(add(point, scale(out, girth)), out, paint, MATTER[matter] + girthIn(girth), side / sides, far);
           if (piece && side) triangles.push(here - sides - 2, here - sides - 1, here - 1, here - 1, here - sides - 1, here);
         }
       });

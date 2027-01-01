@@ -68,7 +68,7 @@ export function blossom(brush: Strokes, spot: Vec3, normal: Vec3, size: number, 
   for (let petal = 0; petal < petals; petal++) {
     const angle = turn + (petal / petals) * Math.PI;
     const across = unitOf([aside[0] * Math.cos(angle) + UP[0], aside[1] * Math.cos(angle) + Math.sin(angle), aside[2] * Math.cos(angle) + 0.01]);
-    brush.dab({ at: plus(spot, normal, petal * 0.004), normal, along: across, wide: size * 0.6, tall: size * 1.2, sway }, { colour, stuff, own: dice(), born });
+    brush.dab({ at: plus(spot, normal, petal * 0.004), normal, along: across, wide: size * 0.6, tall: size * 1.2, sway }, { colour, stuff, own: dice(), born, isPetal: true });
   }
 }
 

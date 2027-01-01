@@ -4,6 +4,7 @@ import { sidePlanes } from '../math/frustum.ts';
 import { bandShare } from '../world/forest.ts';
 import { createTreeLists, easedReach, type TreeRun } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
+import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
@@ -23,8 +24,8 @@ export interface ForestPainter {
   readonly passFor: (shelf: ForestShelf) => ForestPass;
 }
 
-export function createForestPainter(device: GPUDevice, world: WorldResources, plan: PlanetPlan): ForestPainter {
-  const { VERTEX, COMPUTE } = GPUShaderStage;
+export function createForestPainter(device: GPUDevice, world: WorldResources, plan: PlanetPlan, grit: GPUTexture): ForestPainter {
+  const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const stirring = device.createBindGroupLayout({
     label: 'forest state',
     entries: [
@@ -38,8 +39,11 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, pl
     entries: [
       { binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: FRAGMENT, texture: { viewDimension: '3d' } },
+      { binding: 3, visibility: FRAGMENT, sampler: {} },
     ],
   });
+  const gritty = [grit.createView(), gritSampler(device)].map((resource, place) => ({ binding: 2 + place, resource }));
   const stir = computePipeline(device, {
     label: 'forest state',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }),
@@ -79,7 +83,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, pl
           device.queue.writeBuffer(trees.buffer, 0, lists.data(), 0, count * INSTANCE_FLOATS);
           device.queue.writeBuffer(counted, 0, new Uint32Array([count, 0, 0, 0]));
           stirred = device.createBindGroup({ layout: stirring, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }, { binding: 2, resource: { buffer: counted } }] });
-          drawn = device.createBindGroup({ layout: drawing, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }] });
+          drawn = device.createBindGroup({ layout: drawing, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }, ...gritty] });
         },
         stir: (pass) => {
           if (lists.count() === 0 || !stirred) return;

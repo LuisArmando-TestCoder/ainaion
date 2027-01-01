@@ -11,6 +11,7 @@ import { crownShadeAt } from '../world/tree-growth.ts';
 import { type CastingSanctuary, packShade } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
+import { gritSampler } from './grit-bake.ts';
 import { createSanctuaryLawns, type PlantedLawn } from './sanctuary-lawns.ts';
 import type { SodBall } from './sower.ts';
 import type { FrameView } from './view.ts';
@@ -121,9 +122,10 @@ interface Building {
   next: number;
 }
 
-export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): SanctuaryPass {
+export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, grit: GPUTexture): SanctuaryPass {
   const module = shaderOf(device, { label: 'sanctuary', code: sanctuaryWgsl(plan) });
-  const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
+  const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] });
+  const gritty = [grit.createView(), gritSampler(device)].map((resource, place) => ({ binding: 1 + place, resource }));
   const pipeline = renderPipeline(device, {
     label: 'sanctuary',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -166,7 +168,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       shade,
       lawn: lawns.plant(lawn),
       uniform,
-      group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
+      group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }, ...gritty] }),
       writing: ruinInk.write(written),
     };
   };

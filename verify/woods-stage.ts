@@ -1,6 +1,7 @@
 /** @central The woods on the round planet, on a real graphics card, with the ground under them and their own shade, and without the rest of the world. */
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
+import { bakeGrit } from '../src/engine/gpu/grit-bake.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
@@ -66,7 +67,7 @@ async function setTheStage() {
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
   const painted = (from: PlanetWoods) => ({
-    pass: createWoodPass(device, world, planet, shelf, from),
+    pass: createWoodPass(device, world, planet, shelf, from, bakeGrit(device)),
     shade: createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, from)),
   });
   const painters = { woods: painted(woods), nursery: painted(inNursery) };

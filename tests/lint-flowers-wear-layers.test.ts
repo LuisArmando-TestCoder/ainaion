@@ -11,11 +11,8 @@ const complaints = (code: string, file: string): readonly string[] => new Linter
 test('a new flower painted flat is refused, one that wears the shared layers is not', () => {
   assert.deepEqual(complaints('export const ORCHID = `let petal = vec3f(0.9);`;', 'orchid'), ['plain']);
   assert.deepEqual(complaints('export const ORCHID = `${FLOWER_SKIN_WGSL} let petal = vec3f(0.9);`;', 'orchid'), []);
+  assert.deepEqual(complaints('export const ORCHID_TREE = `let petal = livingPetal(place).tone;`;', 'orchid-tree'), []);
   assert.deepEqual(complaints('/** no petals here */ export const STONE = `let paint = vec3f(0.9);`;', 'pebble'), []);
-});
-
-test('a flower that got its layers is struck from the list of those that wait', () => {
-  assert.deepEqual(complaints('export const JUNGLE = `${FLOWER_SKIN_WGSL} let petal = vec3f(0.9);`;', 'jungle'), ['done']);
 });
 
 test('a part that is compared as a whole number must come flat', () => {

@@ -4,7 +4,7 @@ import { dot } from '../src/engine/math/vec3.ts';
 import { AWAKENING, embersOf, goneOf, isMature, opennessOf, type Ruins, ruinsAsleep, stepRuins } from '../src/engine/physics/awakening.ts';
 import { TOP_SPEED } from '../src/engine/physics/walker.ts';
 import { gardenDoors } from '../src/engine/world/garden-portals.ts';
-import { SANCTUARY_VERTEX, sanctuaryModel, STUFFS } from '../src/engine/mesh/sanctuary/model.ts';
+import { SANCTUARY_VERTEX, sanctuaryModel, stuffIn } from '../src/engine/mesh/sanctuary/model.ts';
 import { farthestRuins, RUIN_PORTAL, ruinPortal } from '../src/engine/world/ruin-portals.ts';
 import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
 import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
@@ -124,7 +124,7 @@ test('however the watching is broken up, the mature tree is the first tree, ever
   const bytes = new Uint8Array(first.vertices);
   const latest = Math.max(...Array.from({ length: bytes.length / SANCTUARY_VERTEX.bytes }, (_, vertex) => {
     const at = vertex * SANCTUARY_VERTEX.bytes + SANCTUARY_VERTEX.stroke;
-    return ['bark', 'canopy'].includes(STUFFS[bytes[at + 2]!]!) ? bytes[at + 3]! / 255 : 0;
+    return ['bark', 'canopy'].includes(stuffIn(bytes[at + 2]!)) ? bytes[at + 3]! / 255 : 0;
   }).reduce<number[]>((most, born) => [Math.max(most[0]!, born)], [0]));
   assert.ok(latest + TREE_GROWTH.partGrowsOver <= 1, 'every part is full grown at maturity');
 });

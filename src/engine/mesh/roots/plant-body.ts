@@ -1,4 +1,4 @@
-/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
+/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
 import { degrees, neededPoints, sharpestTurn } from '../curve.ts';
@@ -9,6 +9,7 @@ export const ROUND = degrees(8);
 export const JUNGLE_VERTEX_FLOATS = 8;
 export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, moss: 5 } as const;
 export const MATTER_STEP = 32;
+export const ASIDE_STEPS = 15;
 
 export interface PlantBody {
   readonly vertices: ArrayBuffer;
@@ -43,11 +44,11 @@ const signed = (share: number): number => Math.round(Math.max(-1, Math.min(1, sh
 const FOLD = 0.45;
 
 export function createBody() {
-  const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number }[] = [];
+  const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number; readonly aside: number }[] = [];
   const triangles: number[] = [];
   const parts: WoodPart[] = [];
   const wood: Wood = { parts, triangles, rowAt: (row) => rows[row]!, lay: (row, { at, normal }) => { rows[row] = { ...rows[row]!, at, normal }; } };
-  const put = (at: Vec3, out: Vec3, normal: Vec3, paint: Paint, along: number): number => rows.push({ at, out, normal, paint, along }) - 1;
+  const put = (at: Vec3, out: Vec3, normal: Vec3, paint: Paint, along: number, aside = 0): number => rows.push({ at, out, normal, paint, along, aside }) - 1;
   const capped = (first: number, sides: number, tip: Vec3, way: Vec3, paint: Paint, along: number): void => {
     const end = put(tip, rows[first]!.out, way, paint, along);
     for (let side = 0; side < sides; side++) triangles.push(first + side, first + ((side + 1) % sides), end);
@@ -134,12 +135,12 @@ export function createBody() {
     const half = (share: number): Vec3 => scale(side, (wide / 2) * share);
     const [left, right] = [normalize(sub(normal, scale(side, FOLD))), normalize(add(normal, scale(side, FOLD)))];
     const base = put(at, scale(along, -long / 2), normal, paint, 0);
-    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(-1)), left, paint, isPointed ? 0.34 : 0.5);
-    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(1)), right, paint, isPointed ? 0.34 : 0.5);
+    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(-1)), left, paint, isPointed ? 0.34 : 0.5, -1);
+    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(1)), right, paint, isPointed ? 0.34 : 0.5, 1);
     triangles.push(base, base + 1, base + 2);
     if (isPointed) {
-      put(at, add(scale(along, long * 0.2), half(-0.66)), left, paint, 0.7);
-      put(at, add(scale(along, long * 0.2), half(0.66)), right, paint, 0.7);
+      put(at, add(scale(along, long * 0.2), half(-0.66)), left, paint, 0.7, -0.66);
+      put(at, add(scale(along, long * 0.2), half(0.66)), right, paint, 0.7, 0.66);
       triangles.push(base + 2, base + 1, base + 3, base + 2, base + 3, base + 4);
     }
     const tip = put(at, scale(along, long / 2), normal, { ...paint, glow: tipGlow }, 1);
@@ -151,8 +152,10 @@ export function createBody() {
       const side = sideAt(piece);
       const way = sub(points[Math.min(points.length - 1, piece + 1)]!, points[Math.max(0, piece - 1)]!);
       const normal = normalize(cross(side, way));
-      const here = put(point, scale(side, -wideAt(share) / 2), normalize(add(normal, scale(side, trough))), paintAt(share), 0);
-      put(point, scale(side, wideAt(share) / 2), normalize(sub(normal, scale(side, trough))), paintAt(share), 1);
+      const paint = paintAt(share);
+      const [near, far] = paint.matter === 'petal' ? [share, share] : [0, 1];
+      const here = put(point, scale(side, -wideAt(share) / 2), normalize(add(normal, scale(side, trough))), paint, near, -1);
+      put(point, scale(side, wideAt(share) / 2), normalize(sub(normal, scale(side, trough))), paint, far, 1);
       if (piece > 0) triangles.push(here - 2, here - 1, here, here, here - 1, here + 1);
     });
   };
@@ -165,10 +168,10 @@ export function createBody() {
   const packed = (): PlantBody => {
     const vertices = new ArrayBuffer(rows.length * JUNGLE_VERTEX_FLOATS * 4);
     const [metres, small, bytes] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];
-    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along }, index) => {
+    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along, aside }, index) => {
       metres.set([...at, ...out], index * JUNGLE_VERTEX_FLOATS);
       small.set([...normal.map(signed), signed(sways)], index * JUNGLE_VERTEX_FLOATS * 4 + 24);
-      bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP, unsigned(glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
+      bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP + ASIDE_STEPS + Math.round(ASIDE_STEPS * aside), unsigned(glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };

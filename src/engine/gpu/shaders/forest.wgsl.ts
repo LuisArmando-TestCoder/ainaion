@@ -1,5 +1,6 @@
 /** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
@@ -12,8 +13,7 @@ import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { BULGED_WGSL } from './bulged.wgsl.ts';
-import { MOSS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { SIGHT_KEEPS_WGSL } from './sight-veil.wgsl.ts';
@@ -44,10 +44,8 @@ export const FOREST_LOOK = {
   looksFor: 30,
   glow: { leaf: 1.15, moss: 0.5, strand: 0.75, frond: 0.8, bloom: 0.6 },
   wraps: 0.38,
-  detailUntil: 34,
-  grainsAcross: 15,
-  grainsAlong: 1.7,
-  barkRelief: 0.035,
+  barkGreys: [1.02, 1, 0.93],
+  mossRound: 0.1,
   veinDark: 0.2,
   leafShadeWide: 0.3,
   sunBounce: 0.16,
@@ -83,6 +81,8 @@ struct TreeIn {
 
 const WOOD = ${TREE_MATTERS.indexOf('wood')}u;
 const STRAND = ${TREE_MATTERS.indexOf('strand')}u;
+const LEAF = ${TREE_MATTERS.indexOf('leaf')}u;
+const BLOOM = ${TREE_MATTERS.indexOf('bloom')}u;
 const MOSS_BLADE = ${TREE_MATTERS.indexOf('moss')}u;
 const OFFSET_SPAN = ${f(TREE_VERTEX.offsetSpan)};
 const BARK_SPAN = ${f(TREE_VERTEX.barkSpan)};
@@ -155,11 +155,13 @@ ${BROKEN_COLOUR_WGSL}
 ${INTERLEAVED_WGSL}
 ${SIGHT_KEEPS_WGSL}
 ${THROUGH_LIGHT_WGSL}
-${MOSS_WGSL}
+${livingTreeWgsl()}
 ${TREE_PLACEMENT_WGSL}
 ${STATE_WGSL}
 @group(1) @binding(0) var<storage, read> trees: array<TreeInstance>;
 @group(1) @binding(1) var<storage, read> states: array<TreeState>;
+@group(1) @binding(2) var grit: texture_3d<f32>;
+@group(1) @binding(3) var gritSampler: sampler;
 
 const BARK_LIT = ${listed('vec3f', TREE_KINDS, (kind) => rgb(FOREST_PAINT[kind].bark[0]))};
 const BARK_DEEP = ${listed('vec3f', TREE_KINDS, (kind) => rgb(FOREST_PAINT[kind].bark[1]))};
@@ -177,6 +179,7 @@ struct TreeOut {
   @location(4) local: vec3f,
   @location(5) traits: vec4f,
   @location(6) @interpolate(flat) kinds: vec2u,
+  @location(7) aside: f32,
 }
 
 fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState) -> vec3f {
@@ -236,6 +239,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   out.normal = treeTurned(tree, in.normal.xyz);
   out.local = in.root + in.offset.xyz * OFFSET_SPAN + vec3f(tree.ahead.w * 60.0);
   out.traits = vec4f(vec3f(in.traits.yzw) / 255.0, own);
+  out.aside = in.normal.w;
   out.kinds = vec2u(matter, u32(tree.look.z));
   let open = mix(state.light.x, state.light.y, clamp(in.root.y * tree.foot.w * state.light.z, 0.0, 1.0));
   let leafLit = select(treeShadeWithin(rest + frame.sun.xyz * 0.35, ${f(FOREST_LOOK.leafShadeWide)}), 1.0, matter == WOOD);
@@ -245,28 +249,25 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   return out;
 }
 
-struct Skin {
-  color: vec3f,
-  normal: vec3f,
-}
-
-${BULGED_WGSL}
-fn barkOf(in: TreeOut, up: vec3f) -> Skin {
+@diagnostic(off, derivative_uniformity)
+fn barkOf(in: TreeOut, up: vec3f) -> LivingWood {
   let kind = in.kinds.y;
   let n = normalize(in.normal);
-  let near = 1.0 - smoothstep(${f(FOREST_LOOK.detailUntil * 0.4)}, ${f(FOREST_LOOK.detailUntil)}, distance(in.world, frame.camera.xyz));
-  let fibre = in.paint.xyz * vec3f(${f(FOREST_LOOK.grainsAcross)}, ${f(FOREST_LOOK.grainsAcross)}, ${f(FOREST_LOOK.grainsAlong)}) + in.traits.w * 90.0;
-  let broad = 0.5 + 0.5 * gradientNoise3(fibre * 0.35, 83u);
-  var ridges = broad;
-  if (near > 0.01) {
-    let folds = 1.0 - abs(gradientNoise3(fibre, 84u)) * 1.8;
-    let grit = gradientNoise3(fibre * vec3f(2.7, 2.7, 6.0), 86u);
-    ridges = mix(broad, folds * 0.6 + broad * 0.35 + grit * 0.25, near);
+  let spot = limbSpot(in.paint.xyz + in.traits.w * 90.0, 1.0);
+  let grey = vec3f(dot(BARK_LIT[kind], vec3f(0.3, 0.6, 0.1))) * ${rgb(FOREST_LOOK.barkGreys)};
+  return livingWood(spot, WoodPaint(BARK_DEEP[kind], BARK_LIT[kind], grey, MOSS_PAINT[kind], in.traits.z + ${f(FOREST_LOOK.mossRound)}), Stance(n, dpdxFine(in.world), dpdyFine(in.world), dot(n, up), in.paint.w, 1.0));
+}
+
+@diagnostic(off, derivative_uniformity)
+fn leafWorn(in: TreeOut) -> LivingLeaf {
+  let place = leafPlaceOf(vec2f(in.aside, in.traits.y), in.world, normalize(in.normal), in.traits.w);
+  if (in.kinds.x == BLOOM) {
+    return livingPetal(place);
   }
-  let bark = mix(BARK_DEEP[kind], BARK_LIT[kind], smoothstep(0.12, 0.95, ridges)) * (0.8 + 0.4 * broad);
-  let moss = mossOver(in.local, dot(n, up), in.paint.w, in.traits.z, near, MOSS_PAINT[kind]);
-  let relief = (ridges * (1.0 - moss.share) + moss.relief * 1.4) * ${f(FOREST_LOOK.barkRelief)} * near;
-  return Skin(mix(bark, moss.paint, moss.share), bulged(in.world, n, relief));
+  if (in.kinds.x == LEAF) {
+    return livingLeaf(place);
+  }
+  return livingNeedle(place);
 }
 
 fn litTree(in: TreeOut) -> vec4f {
@@ -280,13 +281,14 @@ fn litTree(in: TreeOut) -> vec4f {
     let skin = barkOf(in, up);
     let n = skin.normal;
     let shade = treeShade(in.world + normalize(in.normal) * 0.06) * passingShade(in.world, sun);
-    let lit = in.sunLight * shade * clamp((dot(n, sun) + 0.12) / 1.12, 0.0, 1.0);
-    return vec4f(skin.color * (lit + ambient * (0.65 + 0.45 * dot(n, up)) + bounced * GROUND_WARMTH * (0.6 - 0.4 * dot(n, up))), 1.0);
+    let lit = in.sunLight * shade * (clamp((dot(n, sun) + 0.12) / 1.12, 0.0, 1.0) + barkRim(skin, view, sun));
+    return vec4f(skin.paint * (lit + ambient * skin.open * (0.65 + 0.45 * dot(n, up)) + bounced * GROUND_WARMTH * (0.6 - 0.4 * dot(n, up))), 1.0);
   }
-  let n = normalize(in.normal);
+  let worn = leafWorn(in);
+  let n = worn.normal;
   let wrap = clamp((dot(n, sun) + ${f(FOREST_LOOK.wraps)}) / ${f(1 + FOREST_LOOK.wraps)}, 0.0, 1.0);
   let through = shinesThrough(dot(-view, sun), 4.0) * GLOW[in.kinds.x];
-  let color = in.paint.rgb * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
+  let color = in.paint.rgb * worn.tone * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
   let glowing = color * vec3f(1.12, 1.08, 0.6);
   return vec4f(color * (in.sunLight * wrap + ambient * (0.75 + 0.35 * dot(n, up)) + bounced) + glowing * in.sunLight * through, 1.0);
 }

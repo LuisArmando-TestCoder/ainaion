@@ -1,8 +1,9 @@
-/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. The giants stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from jungle-bark.wgsl.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
+/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. The giants stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from the living wood of engine/mappings/textures in the colours of jungle-wood.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
+import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { BOW_WGSL, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { JUNGLE_MATTER } from '../../mesh/roots/plant-body.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
-import { BARK_LOOK, BARK_WGSL } from './jungle-bark.wgsl.ts';
+import { giantBarkWgsl, JUNGLE_WOOD } from './jungle-wood.ts';
 import { FOLIAGE, FOLIAGE_WGSL } from './jungle-light.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { JUNGLE_STANDS_WGSL } from './jungle-stands.wgsl.ts';
@@ -32,7 +33,8 @@ export const JUNGLE_WGSL = `
 ${ROOTS_COMMON_WGSL}
 ${SIGHT_VEIL_WGSL}
 ${FOLIAGE_WGSL}
-${BARK_WGSL}
+${livingTreeWgsl({ sampler: 'grainSampler' })}
+${giantBarkWgsl(JUNGLE_WOOD)}
 ${JUNGLE_STANDS_WGSL}
 struct PlantOut {
   @builtin(position) clip: vec4f,
@@ -44,6 +46,7 @@ struct PlantOut {
   @location(5) @interpolate(flat) matter: u32,
   @location(6) over: f32,
   @location(7) grown: vec3f,
+  @location(8) aside: f32,
 }
 
 ${plantMotionWgsl(PLANT_GAITS.frond)}
@@ -68,9 +71,10 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let local = in.place.xyz + bowAt(upright + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
   let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));
-  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark));
+  return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark), asideOf(in));
 }
 
+@diagnostic(off, derivative_uniformity)
 @fragment
 fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   if (cutAway(in.world) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
@@ -90,25 +94,26 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   var lies = n;
   var gloss = 1.0;
   if (${isMatter('bark')}) {
-    let bark = barkAt(in.world, in.local, in.grown, n, in.over, away);
+    let bark = giantBark(in.world, in.grown, n, in.over);
     paint = bark.paint;
     lies = bark.normal;
     lets = 0.0;
     gloss = 0.0;
   } else if (${isMatter('moss')}) {
-    paint = ${vec3([...BARK_LOOK.moss.paint])} * mix(vec3f(0.35, 0.42, 0.35), vec3f(1.1, 1.05, 0.7), in.paint.z) * (0.7 + 0.6 * speckle);
+    paint = ${vec3([...JUNGLE_WOOD.moss.paint])} * mix(vec3f(0.35, 0.42, 0.35), vec3f(1.1, 1.05, 0.7), in.paint.z) * (0.7 + 0.6 * speckle);
     gloss = 0.0;
   } else if (${isMatter('leaf')}) {
-    let vein = close * (1.0 - smoothstep(0.0, 0.14, abs(fract(in.paint.z * 5.0) - 0.5)));
+    let worn = livingLeaf(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y));
+    lies = worn.normal;
     let tipped = mix(${f(leaf.tipShare[0])}, ${f(leaf.tipShare[1])}, in.own.y * 0.6 + in.paint.y * 0.4);
-    paint = mix(greens.deep, sunny, tipped) * (0.8 + 0.4 * speckle + 0.2 * vein);
+    paint = mix(greens.deep, sunny, tipped) * (0.8 + 0.4 * speckle) * worn.tone;
   } else if (${isMatter('fern')}) {
     let rib = 1.0 - smoothstep(0.0, 0.5, in.paint.z);
     paint = mix(greens.deep, greens.lit, ${f(JUNGLE_LOOK.fern.tipShare)} * (0.5 + in.paint.y)) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
   } else if (${isMatter('petal')}) {
-    paint = mix(${vec3([...petal[0]])}, ${vec3([...petal[1]])}, step(0.5, in.own.z));
-    let lines = abs(fract(in.paint.z * 7.0 + grainAt(in.local * 0.6)) - 0.5) * 2.0;
-    paint *= 0.45 + 0.55 * in.paint.z + 0.4 * lines * close;
+    let worn = livingPetal(leafPlaceOf(vec2f(in.aside, in.paint.z), in.world, n, in.own.y));
+    lies = worn.normal;
+    paint = mix(${vec3([...petal[0]])}, ${vec3([...petal[1]])}, step(0.5, in.own.z)) * worn.tone * (0.65 + 0.55 * in.paint.z);
   } else {
     paint = ${vec3([...JUNGLE_LOOK.beard])} * (0.7 + 0.6 * speckle);
   }

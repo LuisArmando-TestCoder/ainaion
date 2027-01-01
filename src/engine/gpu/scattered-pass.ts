@@ -2,6 +2,7 @@
 import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { GRASS, type GrassLayout } from '../world/grass-field.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
+import { gritSampler } from './grit-bake.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { createSight, type SightPlan, type SightRole } from './sight.ts';
 import { patchSower, type Sower } from './sower.ts';
@@ -28,6 +29,7 @@ export interface ScatteredShape {
   readonly boundMetres: number;
   readonly goneFrom?: number;
   readonly fog?: GPUTextureView;
+  readonly grit?: GPUTexture;
   readonly place?: PlantedPlace;
   readonly motions?: Shown;
   readonly sower?: Sower;
@@ -208,9 +210,10 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
       ...(drawing.table ? [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' as const } }] : []),
       ...(shape.fog ? [{ binding: 2, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'float' as const, viewDimension: '3d' as const } }] : []),
+      ...(shape.grit ? [{ binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' as const } }, { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] : []),
     ],
   });
-  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : [])] }));
+  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : []), ...(shape.grit ? [{ binding: 3, resource: shape.grit.createView() }, { binding: 4, resource: gritSampler(device) }] : [])] }));
   const drawModule = shaderOf(device, { label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
   const drawnBy = (label: string, constants: Record<string, number>): Late<GPURenderPipeline> => renderPipeline(device, {
