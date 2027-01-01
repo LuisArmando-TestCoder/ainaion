@@ -20,6 +20,8 @@ Apply the workflow used for the giants, the grass and the dew to all textures.
 - In O's words: "same technique no geometry triangles". Not confirmed what it means: either use the same approach for the shapes too, or draw the detail without adding triangles.
 - First, search which geometries and textures have not gone through the workflow yet, and list them.
 - In each workflow references can be asked but proactivity for procedural layering is applauded, preferred aesthetics lie on the blindingly heavenly stunning spectrum, yet cohesive within local contextual ambient sentiment
+- work on macro, for all textures, next is soil universally
+- for giants skill, for subsequent layering, prior ones should be fed incrementally, the first is the immediate parent layer and so on, they can be picked at will for which the coloring calculation can be local context aware, and so zoom in results is seamless, cheapest performance (just a shader calculation), fractal, and the best quality (as we are now seeing texture as groups of shader layers stacked)
 
 ## What is the perfect life for a hippie?
 - house by the lake chilling (sitting in a chair just looking at the landscape move and animales be with a drink of gas water)
