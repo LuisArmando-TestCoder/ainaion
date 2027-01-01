@@ -540,6 +540,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A climber got stuck in every fork.** One blocked way up ended the climb. It now looks for a way round before it stands still, and stands only when ground is right under it. No check yet.
 - **Four variants of a tree were four throws of the same dice.** They are four lives now: young, sheltered, windblown and old (`TREE_LIVES`), and the place where a tree stands picks the one that fits. Check: `a place finds the life that was lived there` in `tests/tree-lives.test.ts`.
 - **A table of settings was given a name that was taken.** `JOINS` of the limbs hid behind `JOINS` of the woods, and the registry saw one of them and was content. It is `LIMB_JOINS` now. Search for a name before giving it. Check: `no two tables share a name` in `tests/settings.test.ts`, which knows the few that still do.
+- **The leaves that fall had no skin, and their outline was a zigzag.** They are drawn in the pass of the air, so no rule about trees found them. They wear `livingLeaf` and an outline of an oak leaf with a stalk now. When all of a kind is asked for, search by what it is called in the world as well as by the shaders that draw it. Check: `a falling leaf wears the skin of a leaf` in `tests/autumn-crown.test.ts`.
 
 ## One real space
 

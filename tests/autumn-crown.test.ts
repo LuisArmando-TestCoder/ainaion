@@ -63,3 +63,9 @@ test('no leaf falls where the lens is high above the crowns that shed it', () =>
   assert.ok(thins < ends && ends < 100);
   assert.match(leafFallWgsl(planet)!, /let share = .*length\(lens\) - PLANET_RADIUS - terrainHeight\(up\)/);
 });
+
+test('a falling leaf wears the skin of a leaf', () => {
+  const code = leafFallWgsl(planet)!;
+  assert.match(code, /let skin = livingLeaf\(/);
+  assert.match(code, /wornPaint\(skin, /);
+});
