@@ -1,4 +1,4 @@
-/** @central The light a small thing throws round itself, drawn as one square that covers the ball it reaches. Lamps (lamp-light.wgsl.ts) and whatever burns (fire.wgsl.ts) share it. `surfaceLit` finds the surface under a pixel from the depth of the scene and tells what share of the light reaches it, by distance and facing, unless something close on the screen stands between; the last `within` metres before the light are never asked, so a burning body does not stand in its own light. `brightened` turns that light into how many times brighter the surface becomes, so a lamp gives the same light however dark it is around. `litAir` is the glow of the air round it. It needs the frame, `eastOf`, `unproject` and a `sceneDepth`. */
+/** @central The light a small thing throws round itself, drawn as one square that covers the ball it reaches. Lamps (lamp-light.wgsl.ts) and whatever burns (fire.wgsl.ts) share it. `surfaceLit` finds the surface under a pixel from the depth of the scene and tells what share of the light reaches it, by distance and facing, unless something close on the screen stands between; it looks the less often the fewer pixels lie between, and then takes things for as thick as its steps are long, so no shadow slips through; the last `within` metres before the light are never asked, so a burning body does not stand in its own light. `brightened` turns that light into how many times brighter the surface becomes, so a lamp gives the same light however dark it is around. `litAir` is the glow of the air round it. It needs the frame, `eastOf`, `unproject` and a `sceneDepth`. */
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { f } from './wgsl-values.ts';
 
@@ -23,19 +23,31 @@ fn metresTo(pixel: vec2i, ndc: vec2f) -> f32 {
   return select(FAR, distance(unproject(ndc, max(depth, 1e-9)), frame.camera.xyz), depth > 0.0);
 }
 
+fn onScreen(at: vec3f) -> vec3f {
+  let clip = frame.viewProjection * vec4f(at, 1.0);
+  return vec3f(clip.xy / max(clip.w, 1e-6), clip.w);
+}
+
+fn shadeStepsFrom(p: vec3f, end: vec3f) -> f32 {
+  let last = onScreen(end);
+  let pixels = length((last.xy - onScreen(p).xy) * 0.5 * frame.screen.xy);
+  return select(clamp(ceil(pixels / ${f(R.shadePixels)}), ${f(R.fewestShadeSteps)}, ${f(R.shadeSteps)}), ${f(R.shadeSteps)}, last.z <= 0.0);
+}
+
 fn unshaded(p: vec3f, toLight: vec3f, metres: f32, jitter: f32) -> f32 {
   let reach = min(metres * 0.8, ${f(R.shadeMetres)});
-  for (var i = 0; i < ${R.shadeSteps}; i++) {
-    let probe = p + toLight * reach * (f32(i) + 0.4 + 0.6 * jitter) / ${f(R.shadeSteps)};
-    let clip = frame.viewProjection * vec4f(probe, 1.0);
-    let ndc = clip.xy / max(clip.w, 1e-6);
-    if (clip.w <= 0.0 || any(abs(ndc) >= vec2f(1.0))) {
+  let steps = shadeStepsFrom(p, p + toLight * reach);
+  let thick = max(${f(R.shadeThickness)}, reach / steps * ${f(R.shadeOverlaps)});
+  for (var step = 0.0; step < steps; step += 1.0) {
+    let probe = p + toLight * reach * (step + 0.4 + 0.6 * jitter) / steps;
+    let on = onScreen(probe);
+    if (on.z <= 0.0 || any(abs(on.xy) >= vec2f(1.0))) {
       return 1.0;
     }
-    let pixel = vec2i((ndc * vec2f(0.5, -0.5) + 0.5) * frame.screen.xy);
-    let behind = distance(probe, frame.camera.xyz) - metresTo(pixel, ndc);
-    if (behind > 0.03 && behind < ${f(R.shadeThickness)}) {
-      return mix(${f(R.shadeDarkest)}, 1.0, f32(i) / ${f(R.shadeSteps)});
+    let pixel = vec2i((on.xy * vec2f(0.5, -0.5) + 0.5) * frame.screen.xy);
+    let behind = distance(probe, frame.camera.xyz) - metresTo(pixel, on.xy);
+    if (behind > 0.03 && behind < thick) {
+      return mix(${f(R.shadeDarkest)}, 1.0, step / steps);
     }
   }
   return 1.0;

@@ -585,20 +585,26 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       upload(view);
       if (isLandShown) uploadOverLand(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
+        stopwatch.part('caves');
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
+        stopwatch.part('sky');
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         stopwatch.part('giant weather');
         if (hasArrived('stone roots') && roots.isLaid()) giantBeyond.blow(encoder, view.seconds);
         if (surface && runs('tree shade')) treeShade.renew(encoder, [], shadeSeenIn(view, output.height));
         if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed), isLandShown ? EVERYWHERE : IN_THE_HOTELS);
         const under = { seconds: view.seconds, sun: around.sun, eye: around.camera };
+        stopwatch.part('sun rays');
         if (surface) raysBeyond.cast(encoder, under, hasArrived);
         if (runs('plumes')) hullDust.step(encoder, view);
         if (runs('fires')) [fires, beyondFires].forEach((pass) => pass.burn(encoder, view.camera, view.seconds));
         if (!isLandShown) return;
+        stopwatch.part('sun rays');
         sunRays.cast(encoder, under, hasArrived);
+        stopwatch.part('ships');
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, shadeSeenIn(around, output.height));
+        stopwatch.part('sky');
         shell?.renew(encoder, around);
         if (runs('cloud shade')) cloudShade.draw(encoder);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
