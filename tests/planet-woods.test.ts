@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { createWorkbench } from '../src/engine/clock/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
+import { HOVER } from '../src/engine/physics/hover-ride.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
 import { LEAF_POINTS } from '../src/engine/gpu/shaders/leaf-outline.wgsl.ts';
 import { createWoodLists, leavesShown, WOOD_SEEN } from '../src/engine/gpu/wood-lists.ts';
@@ -204,11 +206,45 @@ test('the woods grow on only after the walker has gone some way, and give up wor
 const missingNear = (from: typeof woods, up: Vec3, reach: Readonly<Record<'standing' | 'low', number>>): number =>
   (['standing', 'low'] as const).flatMap((storey) => from.plotsNear(up, reach[storey]).filter((plot) => !from.grownAt(plot, storey))).length;
 
-test('whoever arrives in the woods finds the trees around already standing', () => {
+test('no step that asks the woods to grow grows anything itself, not even after a jump', () => {
   const arriving = grown();
-  assert.ok(missingNear(arriving, deepest, WOODS.readyWithin) > 0);
-  arriving.growthWanted(deepest);
-  assert.equal(missingNear(arriving, deepest, WOODS.readyWithin), 0);
+  for (const { up } of wooded) {
+    const before = missingNear(arriving, up, WOODS.readyWithin);
+    assert.ok(arriving.growthWanted(up));
+    assert.ok(arriving.isBehind());
+    assert.equal(missingNear(arriving, up, WOODS.readyWithin), before);
+  }
+});
+
+test('whoever arrives in the woods finds the trees around already standing', () => {
+  const awaited = grown();
+  assert.ok(!awaited.isReady(deepest));
+  const elsewhere = awaited.growthWanted(wooded[1]!.up)!;
+  const coming = awaited.growBefore(deepest);
+  assert.ok(elsewhere.next().done, 'what was grown elsewhere makes way');
+  hurried(coming);
+  assert.ok(awaited.isReady(deepest));
+  assert.equal(missingNear(awaited, deepest, WOODS.readyWithin), 0);
+  const work = awaited.growthWanted(deepest)!;
+  while (awaited.isBehind()) assert.ok(!work.next().done);
+});
+
+const RIDE = { metres: 120, perSecond: 60, turns: 16 } as const;
+const between = (from: Vec3, metres: number): Vec3 => normalize(add(from, scale(anyPerpendicular(from), metres / radius)));
+
+test('at the top speed of the board everything near stands before the rider comes, with a few turns of work for each picture', () => {
+  const riding = grown();
+  hurried(riding.growAhead(deepest));
+  const bench = createWorkbench();
+  const speed = HOVER.paces.top;
+  for (let picture = 1; (picture * speed) / RIDE.perSecond < RIDE.metres; picture++) {
+    const seconds = picture / RIDE.perSecond;
+    const up = between(deepest, speed * seconds);
+    const work = riding.growthWanted(up, seconds);
+    if (work) void bench.lay(work, 'now');
+    bench.workTurns(RIDE.turns);
+    if (picture % RIDE.perSecond === 0) assert.equal(missingNear(riding, up, WOODS.besideWithin), 0, `${Math.round(speed * seconds)} m`);
+  }
 });
 
 test('woods that were grown ahead are whole on arrival', () => {

@@ -39,6 +39,14 @@ test('what is needed now does not wait for what is done ahead, and neither starv
   assert.deepEqual(done, ['now0', 'ahead0', 'now1', 'ahead1', 'ahead2', 'ahead3']);
 });
 
+test('work that is counted in turns does as many pieces whatever the clock says', () => {
+  const done: string[] = [];
+  const bench = createWorkbench(() => Infinity);
+  void bench.lay(pieces(9, done, 'a'));
+  bench.workTurns(4);
+  assert.equal(done.length, 4);
+});
+
 test('works that go in turns each take a step, until all are done', () => {
   const done: string[] = [];
   hurried(inTurns(pieces(1, done, 'a'), pieces(3, done, 'b')));

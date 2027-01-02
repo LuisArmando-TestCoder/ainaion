@@ -13,10 +13,10 @@ import { PLANET, type PortalPair, rootSpace, volunaAt, VOLUNA_LANDMARKS } from '
 const PAIR = {} as PortalPair;
 
 function landsInTheMaking() {
-  const made = { stands: false, shows: false };
+  const made = { stands: false, shows: false, isWooded: true };
   const told = { begun: 0, arrivals: 0 };
-  const whole = { canStand: () => true, canShow: () => true, begin: () => undefined };
-  const lands = createFarLands({ caves: whole, voluna: { canStand: () => made.stands, canShow: () => made.shows, begin: () => void (told.begun += 1) } }, () => void (told.arrivals += 1));
+  const whole = { canStand: () => true, canShow: () => true, hasTrees: () => true, begin: () => undefined };
+  const lands = createFarLands({ caves: whole, voluna: { canStand: () => made.stands, canShow: () => made.shows, hasTrees: () => made.isWooded, begin: () => void (told.begun += 1) } }, () => void (told.arrivals += 1));
   return { made, told, lands };
 }
 
@@ -27,7 +27,9 @@ test('a door stands only when every land behind it can be both stood on and draw
   assert.equal(lands.door(PAIR, FAR_LANDS), null, 'a picture without ground is a wall');
   Object.assign(made, { shows: false, stands: true });
   assert.equal(lands.door(PAIR, FAR_LANDS), null, 'ground without a picture is a hole');
-  made.shows = true;
+  Object.assign(made, { shows: true, isWooded: false });
+  assert.equal(lands.door(PAIR, FAR_LANDS), null, 'a land whose trees still come is not whole');
+  made.isWooded = true;
   assert.equal(lands.door(PAIR, FAR_LANDS), PAIR);
 });
 
@@ -43,6 +45,22 @@ test('a place in a land still in the making is gone to once, by itself, when the
   assert.deepEqual([gone, told.arrivals], [1, 1]);
   assert.equal(lands.goTo(['voluna'], () => true), 'there');
   assert.equal(lands.goTo(['voluna'], () => false), 'nowhere');
+});
+
+test('a place whose trees do not stand yet is begun once and gone to when they do', () => {
+  const { made, told, lands } = landsInTheMaking();
+  Object.assign(made, { stands: true, shows: true });
+  const trees = { stand: false, begun: 0 };
+  let gone = 0;
+  const ground = { isReady: () => trees.stand, begin: () => void (trees.begun += 1) };
+  assert.equal(lands.goTo(['voluna'], () => (gone += 1) > 0, () => ground), 'awaited');
+  lands.step();
+  lands.step();
+  assert.deepEqual([gone, trees.begun, told.begun], [0, 1, 0]);
+  trees.stand = true;
+  lands.step();
+  assert.deepEqual([gone, told.arrivals], [1, 1]);
+  assert.equal(lands.goTo(['voluna'], () => true, () => ground), 'there');
 });
 
 test('only the latest wish is kept', () => {

@@ -122,7 +122,7 @@ import { createSharedWays, SHARED_WAYS, sharedBy } from './shared-ways.ts';
 import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
-import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
+import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type PlaceGround, type Reached } from './far-lands.ts';
 import { airshipPiecesFlesh, besideStone, besideThings, builtFlesh, createRoomFlesh, createSolidFlesh, caveFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
@@ -162,7 +162,8 @@ const FIRST_ROCK_RADIUS = 5;
 const HOMECOMING_VIEW = { behindMetres: 9, besideMetres: 2.5 } as const;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
-const WORK_MILLISECONDS = { underTheStory: 8, inTheRoom: 14, inTheWorld: 4 } as const;
+const WORK_MILLISECONDS = { underTheStory: 8, inTheRoom: 14, inTheWorld: 4, whereTreesAreMissing: 10 } as const;
+const FROZEN_TURNS = 16;
 const LESSON_VIEW = { lookUp: -0.12, zoom: 1.3 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 const isLittleGiantAbout = ({ giants }: Life): boolean => giants !== undefined && giants.little !== 'elsewhere';
@@ -283,7 +284,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   const ledger = createFrameLedger();
   const oncePicture = createOncePicture();
-  const turnTheWorld = (seconds: number): void => stepDiary.step(millisecondsNow, () => scene.step(seconds));
+  const turnTheWorld = (seconds: number): void => {
+    stepDiary.step(millisecondsNow, () => scene.step(seconds));
+    if (isFrozen) bench.workTurns(FROZEN_TURNS);
+  };
   if (!isFrozen) {
     startFixedStepLoop({
       step: (seconds, isLastBeforePicture) => {
@@ -295,7 +299,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         if (showing === 'world') ledger.spend('drawing', () => drawWorld?.(blend, frameSeconds));
         if (showing === 'room') roomScene.draw(present(), blend);
         if (showing === 'story') storyteller.giveWayToRoom({ isReady: isEverythingReady(), isComingBack: life !== undefined });
-        ledger.spend('building', () => bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']));
+        const isBare = showing === 'world' && (volunaWoods.isBehind() || woods.isBehind());
+        ledger.spend('building', () => bench.workFor(WORK_MILLISECONDS[isBare ? 'whereTreesAreMissing' : showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']));
         ledger.close();
       },
       timeScale: () => paceOfTime(),
@@ -439,7 +444,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     caveMedusasGlide = createInBetween(caveMedusas.rows().length, { stride: CAVE_MEDUSA_ROW.floats, farthestMove: 0.5 });
     volume.forget();
   });
+  let isRiftWooded = isFrozen;
   const growWoodsAhead = async (): Promise<void> => {
+    await lay(volunaWoods.growReady(normalize(rootsRoom.riftFoot)), 'now');
+    isRiftWooded = true;
     await lay(volunaFlesh.growPatiently());
     const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
     for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growReady(place.up));
@@ -684,8 +692,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let pair: PortalPair | null = gardenPairNear(doors, home);
   const passage = rootsRoom.passInto(caveRoom.door, planRoots().pass);
   const farLands = createFarLands({
-    caves: { canStand: caverns.isOpen, canShow: renderer.areCavesOpen, begin: () => undefined },
-    voluna: { canStand: highland.isOpen, canShow: renderer.areRootsOpen, begin: () => rootGrowth.begin(onlooker()) },
+    caves: { canStand: caverns.isOpen, canShow: renderer.areCavesOpen, hasTrees: () => true, begin: () => undefined },
+    voluna: { canStand: highland.isOpen, canShow: renderer.areRootsOpen, hasTrees: () => isRiftWooded, begin: () => rootGrowth.begin(onlooker()) },
   }, () => menu.close());
   const cavesDoor = (): PortalPair | null => farLands.door(passage, FAR_LANDS);
   const riftDoor = (): PortalPair | null => farLands.door(rootsRoom.pair, FAR_LANDS);
@@ -760,11 +768,17 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (caverns.holds(at)) return ['caves'];
     return beneath.holds(at) || rootsRoom.reaches(at) ? ['voluna'] : [];
   };
+  const isOnFarPlanet = (at: Vec3): boolean => landsAround(at).includes('voluna');
+  const treesRound = (at: Vec3): PlaceGround => {
+    const up = normalize(at);
+    return { isReady: () => volunaWoods.isReady(up), begin: () => void lay(volunaWoods.growBefore(up), 'now').catch(failed) };
+  };
   const landsOf = (...ends: readonly Portal[]): readonly FarLand[] => ends.flatMap(({ origin }) => landsAround(origin));
   const sharedWays = createSharedWays({
-    isReady: ({ near, far }) => farLands.door({ near, far }, landsOf(near, far)) !== null,
+    isReady: ({ near, far }) => farLands.door({ near, far }, landsOf(near, far)) !== null && [near, far].every(({ origin }) => !isOnFarPlanet(origin) || treesRound(origin).isReady()),
     prepare: ({ near, far }) => {
       if (landsOf(near, far).includes('voluna')) rootGrowth.begin(onlooker());
+      for (const { origin } of [near, far]) if (isOnFarPlanet(origin)) treesRound(origin).begin();
       for (const { origin } of [near, far]) if (landsAround(origin).length === 0) lay(forest.plantAround(normalize(origin), SHARED_WAYS.plants)).catch(failed);
     },
   });
@@ -1072,10 +1086,15 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const facingOn = ({ at, toward }: Viewpoint): Standpoint => ({ at, facing: toward });
   const timesShown = new Map<CheatPlace, number>();
+  const comingOf = <Each>(name: CheatPlace, all: readonly Each[]): Each | undefined => all[(timesShown.get(name) ?? 0) % all.length];
   const nextOf = <Each>(name: CheatPlace, all: readonly Each[]): Each | undefined => {
-    const shown = timesShown.get(name) ?? 0;
-    timesShown.set(name, shown + 1);
-    return all[shown % all.length];
+    const coming = comingOf(name, all);
+    timesShown.set(name, (timesShown.get(name) ?? 0) + 1);
+    return coming;
+  };
+  const groundBefore = (place: CheatPlace): PlaceGround | undefined => {
+    const up = isLandmark(place) ? comingOf(place, volunaLand.landmarks[place])?.up : beyondRift[place]?.up;
+    return up && treesRound(up);
   };
   const standpointBefore = (name: Landmark): Standpoint | undefined => {
     const landmark = nextOf(name, volunaLand.landmarks[name]);
@@ -1206,7 +1225,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       adventure.abandonSeat();
       perchAt(meeting.at, meeting.facing);
       return true;
-    });
+    }, () => (isOnFarPlanet(found.at) ? treesRound(found.at) : undefined));
   };
   const menu = bindMenu(
     document.body,
@@ -1328,7 +1347,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         arriveAt(there, place === 'tree' ? sub(treeSite.up, there) : gate && scaled(gate.normal, -1));
         if (place === 'tree') input.lookTo(0, TREE_VIEW.lookUp);
         return true;
-      }),
+      }, () => groundBefore(place)),
       setHour: (hour) => {
         tape.clear();
         simulation.skip(untilHour(hour, simulation.walker().position));
@@ -1422,6 +1441,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (isOnVoluna(kept)) {
       rootGrowth.begin(kept.being.at);
       await rootGrowth.standable();
+      await lay(volunaWoods.growReady(normalize(kept.being.at)), 'now');
     }
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
@@ -1732,8 +1752,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const tendWoods = (): void => {
     const here = onlooker();
-    const work = highland.holds(here) ? volunaWoods.growthWanted(normalize(here)) : woods.growthWanted(normalize(surface()));
-    if (work) lay(work, 'now').catch(failed);
+    const [around, up] = highland.holds(here) ? [volunaWoods, normalize(here)] as const : [woods, normalize(surface())] as const;
+    const isStill = isFrozen && (hasArrived || !around.isReady(up));
+    const work = around.growthWanted(up, simulation.seconds());
+    if (isStill && work) hurried(work);
+    else if (work) bench.lay(work, 'now').catch(failed);
   };
   const isLedAway = (): boolean => ending.phase() !== 'free' || adventure.isLed() || adventure.isSeated() || arrival !== undefined;
   const mayLeaveTheBody = (): boolean => !isLedAway() && !simulation.isAboard() && simulation.isOnFoot() && simulation.walker().grounded && !simulation.gliding.isFlying() && !simulation.seating.isSeated() && !travel.lag();

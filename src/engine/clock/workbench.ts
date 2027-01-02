@@ -7,6 +7,7 @@ export type Row = 'now' | 'ahead';
 export interface Workbench {
   readonly lay: <Result>(work: Patient<Result>, row?: Row) => Promise<Result>;
   readonly workFor: (milliseconds: number) => void;
+  readonly workTurns: (turns: number) => void;
 }
 
 export function createWorkbench(now: () => number = () => performance.now()): Workbench {
@@ -15,6 +16,17 @@ export function createWorkbench(now: () => number = () => performance.now()): Wo
   const nextRow = (): Row | undefined => {
     const other = last === 'now' ? 'ahead' : 'now';
     return [other, last].find((row): row is Row => waiting[row as Row].length > 0);
+  };
+  const workWhile = (hasTime: () => boolean): void => {
+    for (let row = nextRow(); row; row = nextRow()) {
+      last = row;
+      const isFinished = waiting[row][0]!();
+      if (isFinished) {
+        waiting[row].shift();
+        return;
+      }
+      if (!hasTime()) return;
+    }
   };
   return {
     lay: (work, row = 'ahead') =>
@@ -32,15 +44,11 @@ export function createWorkbench(now: () => number = () => performance.now()): Wo
       }),
     workFor: (milliseconds) => {
       const until = now() + milliseconds;
-      for (let row = nextRow(); row; row = nextRow()) {
-        last = row;
-        const isFinished = waiting[row][0]!();
-        if (isFinished) {
-          waiting[row].shift();
-          return;
-        }
-        if (now() >= until) return;
-      }
+      workWhile(() => now() < until);
+    },
+    workTurns: (turns) => {
+      let left = turns;
+      workWhile(() => (left -= 1) > 0);
     },
   };
 }
