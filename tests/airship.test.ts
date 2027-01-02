@@ -182,3 +182,8 @@ test('the floor of the lift takes its rider straight up the shaft', () => {
   assert.ok(Math.abs(height - floors[3]!) < 0.01 && Math.hypot(alongNow - x, asideNow - z) < 0.01, `the rider ends at ${alongNow}, ${height}, ${asideNow}`);
   assert.equal(ground.floorMoves(ashore(ship, [x, floors[3]!, z - 20])), undefined);
 });
+
+test('no air aboard veils the far end of a hall', () => {
+  const painted = readFileSync(new URL('../src/engine/gpu/shaders/airship.wgsl.ts', import.meta.url), 'utf8').replace(/^\/\*\*.*?\*\//s, '');
+  assert.doesNotMatch(painted, /mist|fog|haze/i);
+});

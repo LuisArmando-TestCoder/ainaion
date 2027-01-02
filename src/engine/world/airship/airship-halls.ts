@@ -90,7 +90,7 @@ export function chandelier(at: Place): Bay {
 
 const URN = moulded([0.95, 0], [['straight', 0.95, 0.16], ['round', 0.8, 0.3], ['hollow', 0.4, 0.62], ['round', 0.4, 0.8], ['ogee', 1.12, 1.9], ['hollow', 1.02, 2.2], ['round', 1.16, 2.4]]);
 
-const flowers = (at: Place, half: Place, many: number, size: number = L.blossom.size, seen: Piece['seen'] = 'detail'): Piece => soft(blockOf('flowers', at, [{ form: 'blossoms', at: HERE, half, many, size, finish: 'blossom', seen }]));
+const flowers = (at: Place, half: Place, many: number, size: number = L.blossom.size, seen: Piece['seen'] = 'whole'): Piece => soft(blockOf('flowers', at, [{ form: 'blossoms', at: HERE, half, many, size, finish: 'blossom', seen }]));
 
 export const urn = (at: Place, seen: Piece['seen'] = 'whole'): Bay => [blockOf('urn', at, [turned(HERE, URN, 'gilt', seen), flowers([0, 2.9, 0], [1.7, 1.35, 1.7], 70)])];
 
@@ -180,12 +180,12 @@ function terraceBay(wish: AirshipWish): Bay {
     ...SIDES.flatMap((side): Bay => [
       ...[-bay / 4, bay / 4].flatMap((x): Bay => [
         ...column([x, 0, side * nave], tall, 1.35),
-        soft(blockOf('garland', [x, 0.8, side * nave], [{ form: 'garland', at: HERE, radius: 1.55, tall: tall - 4, turns: 3.5, many: 170, size: 0.36, finish: 'blossom', seen: 'detail' }])),
+        soft(blockOf('garland', [x, 0.8, side * nave], [{ form: 'garland', at: HERE, radius: 1.55, tall: tall - 4, turns: 3.5, many: 170, size: 0.36, finish: 'blossom', seen: 'whole' }])),
       ]),
       soft(box([0, tall, side * nave], [bay / 2, 2], 1.7, 'stucco')),
       soft(box([0, tall + 1.7, side * nave], [bay / 2, 2.6], 0.6, 'gilt')),
       box([0, 0, side * (nave - 14)], [9, 3], 0.7, 'marble'),
-      flowers([0, 1, side * (nave - 14)], [8.4, 1.5, 2.6], 320, 0.42, 'whole'),
+      flowers([0, 1, side * (nave - 14)], [8.4, 1.5, 2.6], 320, 0.42),
       ...lampPost([bay / 2 - 2, 0, side * (nave - 6)]),
     ]),
   ];
@@ -212,7 +212,6 @@ function arcadeBay(wish: AirshipWish): Bay {
       blockOf('basin', [side * 9, 0, side * (nave - 13)], [turned(HERE, [[6.2, 0], [6.2, 0.75], [6, 0.9], [0, 0.9]], 'marble')]),
       flowers([side * 12, 1.4, side * (nave - 13)], [2.2, 1.1, 2.2], 130, 0.4),
       { form: 'sheet', at: [side * bay / 4, 1, side * nave], runs: 'ahead', wide: arch.opens - 0.5, tall: arch.spring + 5, leans: 0, finish: 'drape', seen: 'whole', isSoft: true },
-      { form: 'billow', at: [-side * 14, 0.4, side * (nave + 17)], half: [16, 10, 9], finish: 'billow', seen: 'whole', isSoft: true },
       soft(blockOf('ceiling lamp', [0, storey - 0.5, side * (nave - 14)], [turned(HERE, [[5, 0], [5.4, -0.3], [5.8, 0]], 'gilt'), turned([0, 0.3, 0], [[5, 0], [0, 0]], 'lamp')])),
     ]),
     ...shafts(nave, arch.opens, arch.spring + arch.crown).map((piece) => ({ ...piece, at: [-bay / 4, piece.at[1], piece.at[2]] as const })),

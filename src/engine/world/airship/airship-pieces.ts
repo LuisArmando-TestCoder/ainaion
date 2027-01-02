@@ -119,11 +119,6 @@ export interface HoopPiece extends Made {
   readonly leans: number;
 }
 
-export interface BillowPiece extends Made {
-  readonly form: 'billow';
-  readonly half: Place;
-}
-
 export interface RunPiece extends Made {
   readonly form: 'run';
   readonly runs: 'ahead' | 'aside';
@@ -139,7 +134,7 @@ export interface BlockPiece extends Made {
   readonly pieces: readonly Piece[];
 }
 
-export type Piece = RunPiece | BlockPiece | BoxPiece | TurnedPiece | ArchPiece | FlightPiece | WedgePiece | VaultPiece | DomePiece | BlossomPiece | GarlandPiece | AngelPiece | SheetPiece | StrutPiece | ShaftPiece | HoopPiece | BillowPiece;
+export type Piece = RunPiece | BlockPiece | BoxPiece | TurnedPiece | ArchPiece | FlightPiece | WedgePiece | VaultPiece | DomePiece | BlossomPiece | GarlandPiece | AngelPiece | SheetPiece | StrutPiece | ShaftPiece | HoopPiece;
 
 const STONE = { stone: 'dressed', seen: 'whole' } as const;
 const SMOOTH_ROUND = { misses: 0.02, most: 16 } as const;

@@ -1,6 +1,6 @@
 /** @central Draws the pieces of an airship's plan: every form of `Piece` has its one way of becoming triangles here, from the same lengths the feet are stopped by. `meshOf` sorts what it draws by how far off it is worth seeing and by whether light goes through it. Flowers and folds follow the golden angle, so no two lie alike and every visit finds the same ones. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { type AirshipSeen, type AngelPiece, type ArchPiece, type BillowPiece, type BlossomPiece, type DomePiece, type FlightPiece, type GarlandPiece, type HoopPiece, isVeiled, movedBy, type Piece, type SheetPiece, type ShaftPiece, type TurnedPiece, type VaultPiece, type WedgePiece } from '../../world/airship/index.ts';
+import { type AirshipSeen, type AngelPiece, type ArchPiece, type BlossomPiece, type DomePiece, type FlightPiece, type GarlandPiece, type HoopPiece, isVeiled, movedBy, type Piece, type SheetPiece, type ShaftPiece, type TurnedPiece, type VaultPiece, type WedgePiece } from '../../world/airship/index.ts';
 import { type PartLevel, partLevels, roundness, simplified } from '../../world/parts/index.ts';
 import { block, type Brush, flat, grid, rod, runBody, smoothGrid, turnedBody } from './airship-shapes.ts';
 
@@ -198,15 +198,6 @@ function drawHoop(brush: Brush, { at: [x, y, z], radius, deep, thick, leans, fin
   ring([outer, outer], [-1, 1], (u) => [0, Math.cos(u * TURN), Math.sin(u * TURN)]);
 }
 
-function drawBillow(brush: Brush, { at: [x, y, z], half: [ahead, tall, aside] }: BillowPiece): void {
-  const lump = (a: number, b: number): number => 1 + 0.16 * Math.sin(3 * a + 1) * Math.sin(4 * b) + 0.11 * Math.sin(7 * a + 2 * b) + 0.07 * Math.sin(11 * a - 5 * b);
-  smoothGrid(brush, [36, 12], (u, v) => {
-    const [a, b] = [u * TURN, (v * Math.PI) / 2];
-    const swell = lump(a, b);
-    return [x + Math.cos(a) * Math.cos(b) * ahead * swell, y + Math.sin(b) * tall * swell, z + Math.sin(a) * Math.cos(b) * aside * swell];
-  }, (u, v) => [u, v], (at) => [at[0] - x, at[1] - y + 1, at[2] - z]);
-}
-
 export interface PieceMeshes {
   readonly solid: Readonly<Record<AirshipSeen, Float32Array<ArrayBuffer>>>;
   readonly veiled: Float32Array<ArrayBuffer>;
@@ -243,7 +234,6 @@ export function meshOf(pieces: readonly Piece[], level: PartLevel = FINEST): Pie
       case 'strut': return rod(brush, piece.at, add(piece.at, piece.to), piece.thick, 8);
       case 'shaft': return drawShaft(brush, piece);
       case 'hoop': return drawHoop(brush, piece);
-      case 'billow': return drawBillow(brush, piece);
     }
   });
   const laid = (numbers: readonly number[]): Float32Array<ArrayBuffer> => new Float32Array(numbers);

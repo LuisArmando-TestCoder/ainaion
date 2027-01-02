@@ -1,7 +1,7 @@
 /** @central How finely a repeated part is made at each distance, and which of its copies are drawn together. A level may miss the true shape by no more than a pixel hides where that level begins, so the eye finds no swap; PART_LEVELS says how wide a pixel is and where each level ends. `clustered` gathers copies that stand near one another, in rows that run on from bay to bay, so one draw call can take many. It knows no building: whoever repeats something hands it places. */
 import type { Vec3 } from '../../math/vec3.ts';
 
-export const PART_LEVELS = { until: [16, 60, 130], pixel: 0.0011, finest: 0.004, thins: [1, 0.6, 0.3, 0.15], cell: 24 } as const;
+export const PART_LEVELS = { until: [16, 60, 130, 320], pixel: 0.0011, finest: 0.004, thins: [1, 0.6, 0.3, 0.15, 0.06], cell: 24 } as const;
 
 export interface PartLevel {
   readonly from: number;

@@ -17,7 +17,6 @@ import { BAKED_FACE } from '../engine/gpu/shaders/baked-faces.wgsl.ts';
 import { AIRSHIP } from '../engine/world/airship/airship-measures.ts';
 import { AIRSHIP_GROUND } from '../engine/world/airship/airship-ground.ts';
 import { AIRSHIP_LOOK } from '../engine/gpu/shaders/airship.wgsl.ts';
-import { AIRSHIP_MIST } from '../engine/world/airship/airship-mist.ts';
 import { AIRSHIP_MOORING } from '../engine/world/airship/airship-moorings.ts';
 import { AIRSHIP_SEEN } from '../engine/gpu/airship-pass.ts';
 import { SIGN_LOOK } from '../engine/world/airship/airship-signs.ts';
@@ -1993,7 +1992,6 @@ export const SETTINGS = {
     AIRSHIP,
     AIRSHIP_GROUND,
     AIRSHIP_LOOK,
-    AIRSHIP_MIST,
     AIRSHIP_MOORING,
     AIRSHIP_SEEN,
     AIRSHIP_SHADE,

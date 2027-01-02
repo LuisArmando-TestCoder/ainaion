@@ -1,7 +1,7 @@
-/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. A bright mist lies in the hull and the gondola: whoever stands in them sees what is far fade into light (`misted`), brightest along the ship, and what it has swallowed is not reckoned at all. Glass, sheer cloth, water, shafts of light and the billows on the water are drawn by `veilFragment` once the rest stands. */
+/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. The air inside is clear from end to end: no mist, haze or billow is drawn in a ship, and what is far is spared by coarser parts instead. Glass, sheer cloth, water and shafts of light are drawn by `veilFragment` once the rest stands. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
-import { type Airship, AIRSHIP_FINISHES, AIRSHIP_MIST, type AirshipFinish, airshipSpaceWgsl, liftPlan } from '../../world/airship/index.ts';
+import { type Airship, AIRSHIP_FINISHES, type AirshipFinish, airshipSpaceWgsl, liftPlan } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
 import { PART_PAINTS } from './part-bake.wgsl.ts';
@@ -19,14 +19,12 @@ export const AIRSHIP_LOOK = {
   lamps: { hangs: 26, power: 900, near: 14, warm: [1, 0.7, 0.42] },
   cracks: { kept: [2, 6], hull: 0.0095, hullWide: 0.55 },
   shafts: { long: 95, falls: 170, gain: 0.05 },
-  mist: { light: 0.9, aside: 0.66, below: 0.78, sunward: 0.35, white: [1, 1, 0.965], cool: [0.93, 0.95, 1], halo: [0.94, 1, 0.92], drifts: 0.5 },
   curtain: { sways: 0.35 },
   petal: { long: 0.38, wide: 0.34 },
 } as const;
 
 const L = AIRSHIP_LOOK;
 const P = L.paints;
-const M = AIRSHIP_MIST;
 const is = (...finishes: readonly AirshipFinish[]): string => `(${finishes.map((finish) => `made == ${AIRSHIP_FINISHES.indexOf(finish)}u`).join(' || ')})`;
 
 const hallsWgsl = ({ wish: { halls, storey, bay, deck, gondola } }: Airship): string => {
@@ -67,7 +65,7 @@ const ownSunOf = ({ ahead, up, aside }: Airship): Vec3 => {
   return normalize(add(add(scale(ahead, along), scale(up, over)), scale(aside, across)));
 };
 
-const lightWgsl = (ship: Airship, { bay, halls: { arcade } } = ship.wish): string => `
+const lightWgsl = (ship: Airship): string => `
 const OWN_SUN = ${vec3([...ownSunOf(ship)])};
 
 fn outdoorShare() -> f32 {
@@ -178,42 +176,6 @@ fn fillAt(q: vec3f, n: vec3f, around: Around) -> vec3f {
   return (around.day * 0.8 + glow * (${f(L.shell.glows)} + ${f(L.fill.bounce)} * (0.6 - 0.4 * n.y)) * vec3f(1.0, 0.95, 0.87)) * share * turned;
 }
 
-fn holdsMist(q: vec3f) -> bool {
-  return isHeld(q) || isInGondola(q);
-}
-
-fn mistGathers(eye: vec3f) -> f32 {
-  let fromEnds = min(eye.x - ${f(arcade.bays[0] * bay)}, ${f(arcade.bays[1] * bay)} - eye.x);
-  return select(smoothstep(0.0, ${f(M.gathers)}, fromEnds), 1.0, isHeld(eye));
-}
-
-fn mistAt(q: vec3f, eye: vec3f) -> f32 {
-  let isBeyondTheShell = q.y > GONDOLA_ROOF && hullGauge(q) > 1.01;
-  if (isBeyondTheShell || !holdsMist(eye)) {
-    return 0.0;
-  }
-  let far = distance(q, eye);
-  let way = (q - eye) / max(far, 1e-3);
-  let drift = vec3f(${f(L.mist.drifts)} * secondsNow(), 0.0, 0.2 * secondsNow());
-  let wisps = gradientNoise3((eye + way * min(far * 0.6, 40.0) + drift) * 0.045, 951u) + gradientNoise3((eye + way * min(far * 0.7, 140.0) - drift) * 0.017, 952u);
-  let ground = hallAt(eye.y).ground;
-  let high = max(vec2f(eye.y, q.y) - ground, vec2f(0.0)) / ${f(M.over)};
-  let apart = high.y - high.x;
-  let pooled = select((exp(-high.x) - exp(-high.y)) / apart, exp(-high.x), abs(apart) < 1e-2);
-  let deep = far * (${f(M.thickens)} * (1.0 + ${f(M.wisps)} * wisps) + ${f(M.pools)} * pooled * (1.0 + wisps));
-  let share = 1.0 - exp(-pow(max(deep, 0.0), ${f(M.curve)}));
-  return mix(share, 1.0, smoothstep(${f(M.reach * M.whole[0])}, ${f(M.reach * M.whole[1])}, far)) * mistGathers(eye);
-}
-
-fn mistSeen(way: vec3f, around: Around) -> vec3f {
-  let along = pow(abs(way.x), 5.0);
-  let sunward = pow(max(dot(way, aboardWay(0.0, around.toSun)), 0.0), 4.0);
-  let shines = dot(around.sun * 0.55 + around.day, vec3f(0.2126, 0.7152, 0.0722)) * ${f(L.mist.light)};
-  let glow = mix(${f(L.mist.aside)}, 1.0, along) * mix(1.0, ${f(L.mist.below)}, clamp(-way.y * 2.0, 0.0, 1.0)) + ${f(L.mist.sunward)} * sunward;
-  let tint = mix(mix(${vec3(L.mist.cool)}, ${vec3(L.mist.halo)}, smoothstep(0.05, 0.45, along)), ${vec3(L.mist.white)}, smoothstep(0.4, 0.9, along));
-  return tint * shines * glow;
-}
-
 fn hallSeen(q: vec3f, way: vec3f, around: Around) -> vec3f {
   let hall = hallAt(q.y);
   let sky = skyAmbient(ashoreWay(q.x, way), frame.sun.xyz) * 1.25;
@@ -225,8 +187,6 @@ fn hallSeen(q: vec3f, way: vec3f, around: Around) -> vec3f {
   let toWall = (hall.nave - side * q.z) / max(abs(way.z), 1e-3);
   let toRoof = (hall.ground + hall.tall - 4.0 - q.y) / max(way.y, 1e-3);
   let away = max(min(toWall, toRoof), 0.0);
-  let swallows = 1.0 - exp(-pow(away * ${f(M.thickens)}, ${f(M.curve)}));
-  let mist = mistSeen(way, around);
   let there = q + way * away;
   let lit = fillAt(there, -way, around) + lampsOver(there, -way, around.kindled);
   let lamp = vec3f((floor(there.x / BAY) + 0.5) * BAY, hall.ground + ${f(L.lamps.hangs)}, 0.0) - q;
@@ -235,11 +195,11 @@ fn hallSeen(q: vec3f, way: vec3f, around: Around) -> vec3f {
   if (toWall < toRoof) {
     let open = select(archOpen(hall, there.x, there.y - hall.ground), 0.85, toWall <= 0.0);
     let gilt = smoothstep(0.7, 0.0, abs(there.y - hall.ground - hall.spring));
-    return mix(mix(mix(${vec3(P.white)}, ${vec3(P.gold)}, gilt) * lit, sky + around.sun * ${f(L.shell.glows * 0.5)}, open) + shine, mist, swallows);
+    return mix(mix(${vec3(P.white)}, ${vec3(P.gold)}, gilt) * lit, sky + around.sun * ${f(L.shell.glows * 0.5)}, open) + shine;
   }
   let cell = abs(fract(there.xz / 6.0) - 0.5);
   let beam = smoothstep(0.36, 0.44, max(cell.x, cell.y));
-  return mix(mix(${vec3(P.white)}, ${vec3(P.gold)}, beam) * lit + shine, mist, swallows);
+  return mix(${vec3(P.white)}, ${vec3(P.gold)}, beam) * lit + shine;
 }
 `;
 
@@ -665,16 +625,11 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
   }
   let view = normalize(in.eye.xyz - in.local);
   let around = aroundAt(in.world);
-  let share = mistAt(in.local, in.eye.xyz);
-  let mist = mistSeen(-view, around);
-  if (share > 0.985) {
-    return vec4f(mist, 1.0);
-  }
   var n = normalize(in.normal);
   if (dot(n, view) < 0.0) {
     n = -n;
   }
-  return vec4f(mix(solidSeen(in, made, n, foot, gauge, around), mist, share), 1.0);
+  return vec4f(solidSeen(in, made, n, foot, gauge, around), 1.0);
 }
 
 fn poolSeen(in: Aboard, foot: f32, view: vec3f, around: Around) -> vec3f {
@@ -716,14 +671,6 @@ fn sheerSeen(in: Aboard, made: u32, foot: f32, view: vec3f, around: Around) -> v
     let lit = vec3f(0.92, 0.91, 0.88) * (fillAt(in.local, vec3f(0.0, 0.2, 0.98), around) * 1.15 + around.sun * reaches * (0.25 + 0.5 * abs(sun.z)) + lampsOver(in.local, view, around.kindled));
     return vec4f(lit * thick, thick);
   }
-  if ${is('billow')} {
-    let drift = in.local + vec3f(secondsNow() * 0.35, 0.0, 0.0);
-    let wisps = gradientNoise3(drift * 0.16, 981u) + 0.5 * gradientNoise3(drift * 0.38, 982u) + 0.25 * gradientNoise3(drift * 0.9, 983u);
-    let edge = abs(dot(n, view));
-    let thick = smoothstep(0.12, 0.75, edge + wisps * 0.55) * smoothstep(0.0, 0.12, in.on.y + 0.05 * wisps) * smoothstep(4.0, 14.0, distance(in.eye.xyz, in.local));
-    let lit = vec3f(0.95, 0.94, 0.93) * (fillAt(in.local, n, around) * (1.0 + 0.35 * wisps) + around.sun * sunReaches(in.local, in.world, sun) * (0.35 + 0.35 * dot(n, sun)));
-    return vec4f(max(lit, vec3f(0.0)) * thick, thick) * 0.92;
-  }
   let isOutside = !isInGondola(in.eye.xyz) || abs(in.eye.z) > ${f(wish.gondola.sides[1])};
   let facing = abs(dot(n, view));
   let away = normalize(in.world - frame.camera.xyz);
@@ -738,21 +685,11 @@ fn sheerSeen(in: Aboard, made: u32, foot: f32, view: vec3f, around: Around) -> v
 fn veilFragment(in: Aboard) -> @location(0) vec4f {
   let foot = max(length(fwidth(in.local)), 1e-4);
   let made = u32(in.made + 0.5);
-  if (isCut(in.world) || (${is('hull')} && windowGauge(in.local) >= 1.0)) {
+  if (isCut(in.world)) {
     discard;
   }
   let view = normalize(in.eye.xyz - in.local);
-  let around = aroundAt(in.world);
-  let share = mistAt(in.local, in.eye.xyz);
-  let mist = mistSeen(-view, around);
-  if ${is('hull')} {
-    return vec4f(mist * share, share);
-  }
-  let seen = sheerSeen(in, made, foot, view, around);
-  if ${is('glass')} {
-    return vec4f(mix(seen.rgb, mist, share), mix(seen.a, 1.0, share));
-  }
-  return vec4f(mix(seen.rgb, mist * seen.a, share), seen.a);
+  return sheerSeen(in, made, foot, view, aroundAt(in.world));
 }
 `;
 }

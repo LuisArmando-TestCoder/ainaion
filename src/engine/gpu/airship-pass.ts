@@ -1,4 +1,4 @@
-/** @central Draws an airship, and less of it the farther it is. Its bays share their meshes, so a hall of nineteen bays is one bay on the graphics card laid nineteen times; the small things of a bay are drawn only from close by, and what a bay repeats, its columns, railings, urns and lamps, are blocks laid by `partWorks`, one mesh for all. Inside, a bright mist swallows everything past AIRSHIP_MIST.reach, so nothing beyond it is drawn. The halls are drawn only for an eye that is in the hull, or on the stair that leads up to it, because the shell hides them from everyone else. The gondola with all that stands in it is drawn from close by, and from afar one pane of dark glass takes its place. The outer shapes are laid in several `levels`, each coarser than the one before, and the distance to the ship chooses one. The propellers turn in the vertex shader. AIRSHIP_SEEN holds how far off each part is drawn. */
+/** @central Draws an airship, and less of it the farther it is. Its bays share their meshes, so a hall of nineteen bays is one bay on the graphics card laid nineteen times; the small things of a bay are drawn only from close by, and what a bay repeats, its columns, railings, urns and lamps, are blocks laid by `partWorks`, one mesh for all. The air inside is clear, so a hall is drawn to its far end, and what it repeats grows coarser with every level of PART_LEVELS. The halls are drawn only for an eye that is in the hull, or on the stair that leads up to it, because the shell hides them from everyone else. The gondola with all that stands in it is drawn from close by, and from afar one pane of dark glass takes its place. The outer shapes are laid in several `levels`, each coarser than the one before, and the distance to the ship chooses one. The propellers turn in the vertex shader. AIRSHIP_SEEN holds how far off each part is drawn. */
 import type { Patient } from '../math/patience.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, normalize, sub, type Vec3 } from '../math/vec3.ts';
@@ -6,7 +6,7 @@ import { cabinMesh, ductMesh, finMesh, hullMesh, loopMesh, noseMesh, podMesh, pr
 import { meshOf, type PieceMeshes } from '../mesh/airship/airship-pieces-mesh.ts';
 import { ballOf, slicedAlong } from '../mesh/measured.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
-import { aboard, type Airship, AIRSHIP_MIST, ashore, axisAt, type BlockPiece, finLowAt, isInGondola, isInHull, liftPieces, liftPlan, type LiftShown, metresToAirship, type Piece, type Place, rampOf, roomIn, type Stand, standsOf } from '../world/airship/index.ts';
+import { aboard, type Airship, ashore, axisAt, type BlockPiece, finLowAt, isInGondola, isInHull, liftPieces, liftPlan, type LiftShown, metresToAirship, type Piece, type Place, rampOf, roomIn, type Stand, standsOf } from '../world/airship/index.ts';
 import type { PartLevel } from '../world/parts/index.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { createPartFaces } from './part-faces.ts';
@@ -21,7 +21,6 @@ export const AIRSHIP_SEEN = {
   outside: 60000,
   levels: [{ within: 900, fineness: 1 }, { within: 3600, fineness: 0.5 }, { within: Infinity, fineness: 0.22 }],
   fromInside: 1,
-  halls: AIRSHIP_MIST.reach,
   detail: 170,
   fine: 60,
   cabin: 700,
@@ -87,16 +86,13 @@ function outsideWorks(ship: Airship, fineness: number): readonly StandingWork[] 
 
 const isBelow = ({ wish: { halls, storey, slab } }: Airship, { at }: Stand): boolean => at[1] < halls.arcade.floor + storey + slab;
 
-const seenWithin = (ship: Airship, stand: Stand): number => (isBelow(ship, stand) ? Infinity : AIRSHIP_SEEN.halls);
-
 const RING_TURNS = 0.045;
 const turningOf = ({ name }: Stand): Turning => (name.startsWith('ring ') ? { speed: RING_TURNS * (Number(name.slice(5)) % 2 === 0 ? 1 : -1.4), leans: 0 } : STILL);
 
 function standWorks(ship: Airship, stand: Stand, { solid, veiled }: PieceMeshes): Readonly<Record<'solids' | 'veils', readonly StandingWork[]>> {
   const turning = turningOf(stand);
-  const seen = seenWithin(ship, stand);
   const laid = (mesh: Mesh, within: number): readonly StandingWork[] => (mesh.length > 0 ? [standing(ship, mesh, stand.at, within, turning)] : []);
-  return { solids: [...laid(solid.whole, seen), ...laid(solid.detail, AIRSHIP_SEEN.detail), ...laid(solid.fine, AIRSHIP_SEEN.fine)], veils: laid(veiled, seen) };
+  return { solids: [...laid(solid.whole, Infinity), ...laid(solid.detail, AIRSHIP_SEEN.detail), ...laid(solid.fine, AIRSHIP_SEEN.fine)], veils: laid(veiled, Infinity) };
 }
 
 const isBlock = (piece: Piece): piece is BlockPiece => piece.form === 'block';
@@ -114,7 +110,6 @@ function keptBlockMeshes(): BlockMeshes {
 }
 
 function blockWorks(ship: Airship, stand: Stand, blockMesh: BlockMeshes): readonly StandingWork[] {
-  const seen = seenWithin(ship, stand);
   const places = new Map<string, { readonly block: BlockPiece; readonly at: Place[] }>();
   for (const block of stand.pieces.filter(isBlock)) {
     const same = places.get(block.name) ?? { block, at: [] };
@@ -125,7 +120,7 @@ function blockWorks(ship: Airship, stand: Stand, blockMesh: BlockMeshes): readon
     standing: (mesh, middle, within) => standing(ship, mesh, middle, within),
     meshesAt: (level) => {
       const { solid } = blockMesh(block, level);
-      return [{ mesh: solid.whole, within: seen }, { mesh: solid.detail, within: AIRSHIP_SEEN.detail }, { mesh: solid.fine, within: AIRSHIP_SEEN.fine }];
+      return [{ mesh: solid.whole, within: Infinity }, { mesh: solid.detail, within: AIRSHIP_SEEN.detail }, { mesh: solid.fine, within: AIRSHIP_SEEN.fine }];
     },
   }));
 }
@@ -148,12 +143,11 @@ export function* layAirshipPatiently(device: GPUDevice, ship: Airship): Patient<
     works[isBelow(ship, stand) ? 'gondolaVeils' : 'holdVeils'].push(...veils);
     if (index % AIRSHIP_SEEN.standsAtOnce === 0) yield;
   }
-  const bare = (mesh: Mesh, within: number): readonly StandingWork[] => slicedAlong(mesh, WORK_VERTEX_FLOATS, AIRSHIP_SEEN.slice).map((slice) => standing(ship, slice, [0, 0, 0], within));
-  works.hold.push(...bare(skeletonMesh(ship.wish), AIRSHIP_SEEN.halls));
+  const bare = (mesh: Mesh): readonly StandingWork[] => slicedAlong(mesh, WORK_VERTEX_FLOATS, AIRSHIP_SEEN.slice).map((slice) => standing(ship, slice, [0, 0, 0], Infinity));
+  works.hold.push(...bare(skeletonMesh(ship.wish)));
   yield;
-  works.hold.push(...bare(promenadeMesh(ship.wish), AIRSHIP_SEEN.halls), ...bare(noseMesh(ship.wish), AIRSHIP_SEEN.halls));
+  works.hold.push(...bare(promenadeMesh(ship.wish)), ...bare(noseMesh(ship.wish)));
   yield;
-  const panes = slicedAlong(hullMesh(ship.wish, AIRSHIP_SEEN.levels[AIRSHIP_SEEN.fromInside].fineness), WORK_VERTEX_FLOATS, AIRSHIP_SEEN.slice * 2).map((slice) => standing(ship, slice, [0, 0, 0], AIRSHIP_SEEN.outside));
   return {
     ship,
     levels,
@@ -161,7 +155,7 @@ export function* layAirshipPatiently(device: GPUDevice, ship: Airship): Patient<
     gondola: shelveWorks(device, 'airship gondola', inRows(works.gondola)),
     gondolaVeils: shelveWorks(device, 'airship gondola glass', inRows(works.gondolaVeils)),
     hold: shelveWorks(device, 'airship halls', inRows(works.hold)),
-    holdVeils: shelveWorks(device, 'airship veils', [...panes, ...inRows(works.holdVeils)]),
+    holdVeils: shelveWorks(device, 'airship veils', inRows(works.holdVeils)),
     lift: shelveWorks(device, 'airship lift', liftWorks(ship)),
   };
 }
