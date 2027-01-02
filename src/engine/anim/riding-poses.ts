@@ -39,6 +39,7 @@ export const RIDING_STYLES = {
   toeward: style(0.27, 0.64, 0, 0, 0.4, [0.3, 0.35, 1.6], [0.7, 0.1, 0.1]),
   heelward: style(0.32, 0.09, -0.01, -0.06, 0.4, [-0.3, 0.2, 0.35], [0.4, 0.3, 1.6]),
   crossed: style(0.32, 0.63, 0.24, 0, 0.4, [-0.4, 0.3, 1.35], [0.9, 0.15, 0.05]),
+  weddle: style(0.36, 0.02, -0.43, 0.01, 0.6, [1.41, 1.3, -0.27], [-0.4, 0.3, 1.4]),
   spread: style(-0.1, -0.3, 0, 0, 0.3, [0.1, 0.05, 1.55], [0.1, 0.05, 1.55]),
 } as const satisfies Record<string, RidingStyle>;
 
@@ -50,6 +51,7 @@ export const GRABS = {
   toeward: { hand: 'rear', at: [0.95, 0] },
   heelward: { hand: 'lead', at: [-0.95, 0.116] },
   crossed: { hand: 'rear', at: [0.95, 0.62] },
+  weddle: { hand: 'lead', at: [0.95, 0.3] },
 } as const;
 
 export type GrabName = keyof typeof GRABS;
@@ -88,6 +90,9 @@ export interface RideFeel {
   readonly seconds: number;
   readonly trick: TrickName | null;
   readonly tricking: number;
+  readonly folds: number;
+  readonly winds: number;
+  readonly alsoGrabs: GrabName | null;
   readonly busy: Readonly<Record<Side, boolean>>;
 }
 
@@ -120,6 +125,7 @@ export function styleOf(feel: RideFeel): RidingStyle {
     ['floating', feel.aloft],
     ['spinning', feel.aloft * feel.spinning],
     ['alighting', feel.aloft * feel.falling * (1 - feel.tricking)],
+    ['folded', feel.aloft * feel.folds],
     ...(feel.trick ? [[feel.trick, feel.aloft * feel.tricking] as const] : []),
   ];
   return steps.reduce<RidingStyle>((mixedStyle, [name, share]) => toward(mixedStyle, name, share), RIDING_STYLES.easy);
@@ -150,12 +156,13 @@ export function ridingPose(feel: RideFeel): BodyPose {
     return Math.abs(x) < groundStarts ? feel.plank.topAt(x, along) : -feel.clearance + x * tipped;
   };
   const arms = { lead: { ...mixedStyle.lead, aside: mixedStyle.lead.aside + shakes * wobble.arms }, rear: { ...mixedStyle.rear, aside: mixedStyle.rear.aside - shakes * wobble.arms } };
-  const shape: SlideStyle = { leans: mixedStyle.leans, twists: mixedStyle.twists * -sideSign(feel.lead), tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts, arms };
+  const shape: SlideStyle = { leans: mixedStyle.leans, twists: mixedStyle.twists * -sideSign(feel.lead) + feel.winds * feel.aloft, tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts, arms };
   const pose = slidden({ aside, ahead: feel.ahead, edge: Math.max(-1, Math.min(1, -feel.lean * 1.5)) * (1 - feel.aloft), dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks }, ground, shape);
-  const grab = feel.trick && feel.trick in GRABS ? grabPlace(feel.trick as GrabName, feel.lead, feel.plank) : null;
   const held = smoothstep(0.35, 1, feel.tricking) * feel.aloft;
-  if (!grab || held <= 0 || feel.busy[grab.side]) return pose;
-  const reached = { ...onTheEdge(pose, grab.side, grab.at, held) } as MutablePose;
+  const wanted = [feel.trick !== null && feel.trick in GRABS ? (feel.trick as GrabName) : null, feel.alsoGrabs].filter((name) => name !== null);
+  const grabs = held > 0 ? wanted.map((name) => grabPlace(name, feel.lead, feel.plank)).filter(({ side }) => !feel.busy[side]) : [];
+  if (grabs.length === 0) return pose;
+  const reached = { ...grabs.reduce((holding, { side, at }) => onTheEdge(holding, side, at, held), pose) } as MutablePose;
   enforceLimits(reached);
   return reached;
 }

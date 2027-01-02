@@ -7,7 +7,7 @@ export const SKATE_FIELD = {
   tightest: 0.5,
   tallest: { radii: 0.75, least: 0.6 },
   ahead: { least: 3, seconds: 2.1, most: 60, looks: 26, fadesFrom: 0.72 },
-  crests: { firmest: 11, loosest: 0.4 },
+  crests: { firmest: 18, loosest: 0.4 },
   behind: { least: 1.2, seconds: 1.1, looks: 11 },
   aside: { reach: [1.2, 5.5], radius: [0.6, 5], bank: [0.45, 2.6], looks: 4, widestBy: 13 },
   lane: { half: 0.55, perSpeed: 0.02 },

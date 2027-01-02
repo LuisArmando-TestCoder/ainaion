@@ -41,6 +41,7 @@ export interface RigidKind {
 
 export const RIGID_KINDS = {
   loosePage: { is: 'dynamic', layer: 'debris', matter: 'paper' },
+  hoverboard: { is: 'dynamic', layer: 'debris', matter: 'board' },
   looseBoard: { is: 'dynamic', layer: 'debris', matter: 'board' },
   emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
   rowedBoat: { is: 'dynamic', layer: 'afloat', matter: 'hull' },

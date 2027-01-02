@@ -16,7 +16,7 @@ export interface Belongings {
   readonly burning: number;
 }
 
-export const BELONGINGS_WIRE = { perTurn: 10_000, reach: 12, longestTurn: 1.1, shortestTurn: 0.05, mostBurning: 2 ** 28, room: 48 } as const;
+export const BELONGINGS_WIRE = { perTurn: 10_000, reach: 80, longestTurn: 1.1, shortestTurn: 0.05, mostBurning: 2 ** 28, room: 48 } as const;
 
 const BOARD_AT = WAY_FIELDS;
 const PLACE_AT = BOARD_AT + 1;

@@ -1722,6 +1722,12 @@ import { BOARD_CARRIED } from '../engine/physics/board-in-hand.ts';
 import { ON_THE_BOARD } from '../engine/physics/boarding.ts';
 import { ACCEPTS } from '../engine/physics/carrying.ts';
 import { HOVER } from '../engine/physics/hover-ride.ts';
+import { BOARD_HOMING } from '../engine/physics/board-homing.ts';
+import { TRICK_FLIGHT } from '../engine/physics/trick-flight.ts';
+import {
+  BOARD_TRICKS,
+  TRICK_MOTION,
+} from '../engine/anim/board-tricks.ts';
 import { SKATE_FIELD } from '../engine/physics/skate-field.ts';
 import {
   BOARD_ROW,
@@ -3207,8 +3213,10 @@ export const SETTINGS = {
   hoverboard: {
     ACCEPTS,
     BOARD_CARRIED,
+    BOARD_HOMING,
     BOARD_PLAY,
     BOARD_ROW,
+    BOARD_TRICKS,
     GRABS,
     HOVER,
     HOVERBOARD,
@@ -3216,6 +3224,8 @@ export const SETTINGS = {
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,
+    TRICK_FLIGHT,
+    TRICK_MOTION,
   },
   gallery: {
     FAR_HALL,

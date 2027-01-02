@@ -63,6 +63,6 @@ export function createWornBody(): WornBody {
       const { stage, carried } = being.book;
       return stage() === 'taking' ? book : moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', stowedShare(carried())));
     },
-    onItsBelt: (board, being) => (being.boarding.isRiding() ? board : moved(board, BOARD_ROW.at, shiftOf(being, 'pelvis', stowedShare(being.boarding.carried())))),
+    onItsBelt: (board, being) => (['riding', 'away'].includes(being.boarding.stage()) ? board : moved(board, BOARD_ROW.at, shiftOf(being, 'pelvis', stowedShare(being.boarding.carried())))),
   };
 }

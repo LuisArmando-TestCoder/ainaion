@@ -1,6 +1,7 @@
-/** @central The being and its hoverboard together. One number, `carried`, says where the board is when nobody rides it: 0 small on the belt at the left hip, 1 whole in the left hand, and everything between is the way from one to the other. `mount` lays it under the feet with whatever speed the being has, from standing, from a fall or from a flight, and physics/hover-ride.ts moves it from there; `stepOff` lets it slow down first, or leaves at once high in the air. What the ride feels is told to anim/riding-poses.ts, the joint springs take the jolts, and both hands stay free for whatever else is carried. The body keeps its own facing when the board turns half round in the air, so a landing the other way is the same stance with the other foot ahead. */
+/** @central The being and its hoverboard together. One number, `carried`, says where the board is when nobody rides it: 0 small on the belt at the left hip, 1 whole in the left hand, and everything between is the way from one to the other. `mount` lays it under the feet with whatever speed the being has, from standing, from a fall or from a flight, and physics/hover-ride.ts moves it from there; `stepOff` lets it slow down first, or leaves at once high in the air. Whoever `bails` loses it, and physics/board-homing.ts brings it back. Tricks turn the rider about their own middle, so the board swings out beneath them, and a flip turns the board alone. What the ride feels is told to anim/riding-poses.ts, the joint springs take the jolts, and both hands stay free for whatever else is carried. The body keeps its own facing when the board turns half round in the air, so a landing the other way is the same stance with the other foot ahead. */
 import { armOf, type ArmHolds, turnedToward, withArmsHolding } from '../anim/holding.ts';
 import { compressed, type JointSprings, RELAXED, stepJointSprings } from '../anim/joint-springs.ts';
+import { BOARD_TRICK_NAMES, BOARD_TRICKS, type BoardTrickName, trickAt } from '../anim/board-tricks.ts';
 import type { Reached } from '../anim/reaching.ts';
 import { grabPlace, GRABS, type GrabName, type RideFeel, ridingPose, type TrickName } from '../anim/riding-poses.ts';
 import { JOINTS, type BodyPose, type Side } from '../body/anatomy.ts';
@@ -11,22 +12,25 @@ import { frameOf } from '../body/frames.ts';
 import { blendedBodily } from '../body/pose-blend.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
-import { placedBy, type Pose, poseBetween } from '../math/pose.ts';
-import { turnToBasis } from '../math/quaternion.ts';
+import { placedBy, type Pose, poseBetween, riding as carriedOn } from '../math/pose.ts';
+import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../math/quaternion.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BOARD_ROW, BOARD_ROW_FLOATS, HOVERBOARD } from '../world/hoverboard.ts';
 import type { Passage } from '../world/portal.ts';
 import { inTheWorld } from './boating.ts';
+import { driven, fliesFrom, type Homing, hurriedHome, placeOf, type Rider, thrownOff, BOARD_HOMING } from './board-homing.ts';
 import { UNDER_THE_FEET } from './board-body.ts';
 import { BOARD_CARRIED, boardAtTheHip, boardInHand } from './board-in-hand.ts';
 import { BOOK_ARMS, carryingTurns } from './book-carrying.ts';
 import { ACCEPTS, handOf, NO_HANDS } from './carrying.ts';
 import type { GliderRod } from './gliding.ts';
-import { isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide } from './hover-ride.ts';
+import { isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut } from './hover-ride.ts';
+import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
 import { gapToward, solidIn } from './surface.ts';
+import { GRAVITY } from '../gravity/pull.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
 export const ON_THE_BOARD = {
@@ -44,13 +48,15 @@ export const ON_THE_BOARD = {
   leansIn: 0.3,
   weighs: 0.8,
   poolsWithin: 12,
+  mountsWithin: 2.6,
   pushes: 0.045,
   shades: 0.09,
   hopsOff: 1.1,
+  deckFollows: 11,
   number: 7,
 } as const;
 
-export type BoardStage = 'none' | 'belt' | 'hand' | 'moving' | 'riding';
+export type BoardStage = 'none' | 'belt' | 'hand' | 'moving' | 'riding' | 'away';
 
 export interface BoardRide extends Reached {
   readonly walker: WalkerState;
@@ -59,6 +65,7 @@ export interface BoardRide extends Reached {
   readonly isLaunching: boolean;
   readonly struck: number;
   readonly landed: number;
+  readonly bailedFrom: Vec3 | null;
   readonly effort: number;
 }
 
@@ -72,11 +79,12 @@ export interface RidingNow {
   readonly surging: number;
   readonly charge: number;
   readonly trick: TrickName | null;
+  readonly flies: BoardTrickName | null;
   readonly velocity: Vec3;
   readonly turned: Vec3;
 }
 
-export interface Boarding {
+export interface Boarding extends Embodied {
   readonly stage: () => BoardStage;
   readonly carried: () => number;
   readonly isRiding: () => boolean;
@@ -91,6 +99,9 @@ export interface Boarding {
   readonly waits: () => boolean;
   readonly keepsForLanding: () => void;
   readonly forget: () => void;
+  readonly recall: () => void;
+  readonly drive: (rider: Rider, ground: Ground, seconds: number) => void;
+  readonly isBeside: () => boolean;
   readonly ride: (walker: WalkerState, ask: RiderAsk, ground: Ground, busy: Readonly<Record<Side, boolean>>, seconds: number) => BoardRide;
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly hang: (body: BodyPose) => void;
@@ -114,9 +125,11 @@ interface Riding {
   readonly ahead: number;
   readonly from: Pose;
   readonly stood: Vec3;
+  readonly deck: Pose;
 }
 
 interface BoardState {
+  readonly away: Homing | null;
   readonly isOwned: boolean;
   readonly isHidden: boolean;
   readonly carried: number;
@@ -134,11 +147,12 @@ const HAND = ACCEPTS.board.alone;
 const LEADS: Side = 'L';
 const OTHER: Readonly<Record<Side, Side>> = { L: 'R', R: 'L' };
 const AT_ORIGIN: Pose = { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 };
-const NO_BOARD: BoardState = { isOwned: false, isHidden: false, carried: 0, wish: 0, isHurried: false, waits: false, placed: AT_ORIGIN, arms: NO_HOLDS, riding: null, settling: null };
+const NO_BOARD: BoardState = { away: null, isOwned: false, isHidden: false, carried: 0, wish: 0, isHurried: false, waits: false, placed: AT_ORIGIN, arms: NO_HOLDS, riding: null, settling: null };
 
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.ledge !== null || walker.hold !== null || isDown(walker.landing);
+const HALF_ROUND = turnAbout([0, 1, 0], Math.PI);
 const turnedRound = (pose: BodyPose): BodyPose => Object.fromEntries(JOINTS.map((joint) => [joint, [-pose[joint][0], pose[joint][1], -pose[joint][2]]])) as unknown as BodyPose;
 
 export function trickOf({ crouches, slides, steer, throttle }: RiderAsk): TrickName | null {
@@ -188,16 +202,42 @@ function lookingAlong(body: BodyPose, { position, forward }: WalkerState): numbe
 }
 
 const boardTurn = (up: Vec3, nose: Vec3): Pose['turn'] => turnToBasis(cross(up, nose), up, nose);
-const rideFrame = ({ at, up, nose }: RideState): Pose => ({ at, turn: boardTurn(up, nose), size: 1 });
-const bodyFrame = ({ at, up, nose, isSwitch }: RideState): Pose => ({ at, turn: boardTurn(up, scale(nose, isSwitch ? -1 : 1)), size: 1 });
+const bodyFrame = (state: RideState): Pose => ({ at: add(state.at, swungOut(state)), turn: boardTurn(state.up, scale(state.nose, state.isSwitch ? -1 : 1)), size: 1 });
 const movedBy = (pose: Pose, by: Vec3): Pose => ({ ...pose, at: add(pose.at, by) });
 
+export const tricksFor = (busy: Readonly<Record<Side, boolean>>): readonly BoardTrickName[] => {
+  if (busy.L && busy.R) return [];
+  return busy.L || busy.R ? BOARD_TRICK_NAMES.filter((name) => BOARD_TRICKS[name].grabs.length === 0) : BOARD_TRICK_NAMES;
+};
+
+function deckUnder(before: Pose, { trick, isDeckTurned }: RideState, seconds: number): Pose {
+  const follows = 1 - Math.exp(-ON_THE_BOARD.deckFollows * seconds);
+  const wholly = isDeckTurned ? HALF_ROUND : NO_TURN;
+  const moment = trick && trickAt(trick.name, trick.share, trick.lead);
+  const turn = moment ? joined(moment.deck, wholly) : blendedTurn([before.turn, wholly], [1 - follows, follows]);
+  const gap = -(moment?.gap ?? 0);
+  return { at: [0, moment ? gap : before.at[1] * (1 - follows), 0], turn, size: 1 };
+}
+
 export function createBoarding(): Boarding {
+  let rigid = createRigidBodies();
   let own = NO_BOARD;
   const change = (next: Partial<BoardState>): void => {
     own = { ...own, ...next };
   };
   const goFor = (wish: number, isHurried: boolean): void => change({ wish, isHurried });
+
+  let lastSeen: { readonly rider: Rider; readonly land: RideLand } = { rider: { at: [0, 0, 1], forward: [0, 1, 0], isDown: false }, land: { gravity: GRAVITY, heightAt: () => 0 } };
+  const isNear = (): boolean => own.away !== null && own.away.stage !== 'thrown' && distanceBetween(own.placed.at, lastSeen.rider.at) < ON_THE_BOARD.mountsWithin;
+  const fetched = (): void => {
+    if (own.away?.stage === 'thrown') rigid.remove(own.away.body);
+    change({ away: null, settling: { from: own.placed, stood: lastSeen.rider.at, spent: 0 } });
+  };
+  const grabbedNow = ({ trick }: RideState): TrickName | null => {
+    if (!trick) return null;
+    const { holds, grabs } = trickAt(trick.name, trick.share, trick.lead);
+    return holds > 0.02 ? (grabs[0] ?? null) : null;
+  };
 
   const pushedIn = (before: Riding, state: RideState, ask: RiderAsk, seconds: number): Pick<Riding, 'braking' | 'ahead'> => {
     const speed = length(state.velocity);
@@ -209,6 +249,7 @@ export function createBoarding(): Boarding {
   const feelOf = (ride: Riding, state: RideState, land: RideLand, busy: RideFeel['busy']): RideFeel => {
     const speed = length(state.velocity);
     const isAloft = isOffTheField(state);
+    const moment = state.trick && trickAt(state.trick.name, state.trick.share, state.trick.lead);
     return {
       plank: UNDER_THE_FEET,
       lead: state.isSwitch ? OTHER[LEADS] : LEADS,
@@ -226,6 +267,9 @@ export function createBoarding(): Boarding {
       seconds: ride.seconds,
       trick: ride.trick,
       tricking: smoothstep(0, 1, ride.tricking),
+      folds: moment?.folds ?? 0,
+      winds: moment?.winds ?? 0,
+      alsoGrabs: moment?.grabs[1] ?? null,
       busy,
     };
   };
@@ -246,9 +290,13 @@ export function createBoarding(): Boarding {
   };
 
   return {
+    enter: (shared) => {
+      rigid = shared;
+    },
     stage: () => {
       if (!own.isOwned) return 'none';
       if (own.riding) return 'riding';
+      if (own.away) return 'away';
       if (own.carried !== own.wish) return 'moving';
       return own.carried === 1 ? 'hand' : 'belt';
     },
@@ -260,12 +308,13 @@ export function createBoarding(): Boarding {
       if (!riding) return null;
       const { state, trick, tricking } = riding;
       const speed = length(state.velocity);
-      return { speed, pace: paceShare(speed), isAloft: isOffTheField(state), clearance: state.clearance, lean: state.lean, sliding: state.sliding, surging: state.surging, charge: state.charge, trick: tricking > 0 ? trick : null, velocity: state.velocity, turned: state.turned };
+      return { speed, pace: paceShare(speed), isAloft: isOffTheField(state), clearance: state.clearance, lean: state.lean, sliding: state.sliding, surging: state.surging, charge: state.charge, trick: tricking > 0 ? trick : null, flies: state.trick?.name ?? null, velocity: state.velocity, turned: state.turned };
     },
     claims: () => (own.isOwned && !own.riding && own.wish > 0 ? handOf('board') : NO_HANDS),
     give: () => change({ isOwned: true }),
     turnHand: () => {
       if (!own.isOwned || own.riding) return false;
+      if (own.away) fetched();
       goFor(own.wish > 0 ? 0 : 1, false);
       return true;
     },
@@ -274,10 +323,14 @@ export function createBoarding(): Boarding {
     },
     mount: (walker, body, velocity = velocityOf(walker)) => {
       if (!own.isOwned || own.riding) return false;
+      if (own.away && !isNear()) {
+        change({ away: hurriedHome(own.away, rigid, lastSeen.rider, lastSeen.land) });
+        return false;
+      }
       const up = normalize(walker.position);
       const state = setOff(add(walker.position, scale(up, ON_THE_BOARD.setsOffAbove)), walker.forward, velocity);
-      const from = own.carried > 0 ? own.placed : boardAtTheHip(body);
-      change({ riding: { state, springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, braking: 0, ahead: 0, from, stood: walker.position }, arms: NO_HOLDS, carried: 0, wish: 0, waits: false, settling: null });
+      const from = own.carried > 0 || own.away ? own.placed : boardAtTheHip(body);
+      change({ riding: { state, springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, braking: 0, ahead: 0, from, stood: walker.position, deck: AT_ORIGIN }, away: null, arms: NO_HOLDS, carried: 0, wish: 0, waits: false, settling: null });
       return true;
     },
     stepOff: () => {
@@ -288,35 +341,50 @@ export function createBoarding(): Boarding {
     waits: () => own.waits,
     keepsForLanding: () => change({ waits: true }),
     forget: () => change({ waits: false }),
+    recall: () => {
+      if (own.away) fetched();
+    },
+    drive: (rider, ground, seconds) => {
+      if (!own.away) return;
+      const land = rideLandOf(ground, own.placed.at);
+      lastSeen = { rider, land };
+      const away = driven(own.away, rigid, rider, land, seconds);
+      change({ away, placed: placeOf(away, rigid, rider, land) });
+      const isLeft = away.stage === 'waiting' && distanceBetween(own.placed.at, rider.at) > BOARD_HOMING.leftBehind;
+      if (isLeft) fetched();
+    },
+    isBeside: () => own.away !== null && isNear(),
     ride: (walker, asked, ground, busy, seconds) => {
       const before = own.riding!;
       const land = rideLandOf(ground, before.state.at);
-      const ask: RiderAsk = before.isLeaving ? { ...NO_RIDER_ASK, steer: asked.steer, throttle: -1 } : asked;
-      const { state, struck, landed } = stepRide(before.state, ask, land, seconds);
+      const ask: RiderAsk = before.isLeaving ? { ...NO_RIDER_ASK, steer: asked.steer, throttle: -1 } : { ...asked, tricks: tricksFor(busy) };
+      const { state, struck, landed, bails } = stepRide(before.state, ask, land, seconds);
       const isAloft = isOffTheField(state);
-      const wanted = isAloft ? trickOf(ask) : null;
+      const wanted = isAloft ? (grabbedNow(state) ?? trickOf(ask)) : null;
       const isSame = wanted === before.trick;
       const tricking = toward(before.tricking, wanted && isSame ? 1 : 0, seconds / ON_THE_BOARD.tricksIn);
       const trick = tricking > 0 ? before.trick : wanted;
       const springs = stepJointSprings(before.springs, Math.max(0, state.load - 1) * ON_THE_BOARD.weighs, seconds);
-      const ride: Riding = { ...before, state, springs, trick, tricking, ...pushedIn(before, state, ask, seconds), seconds: before.seconds + seconds };
+      const ride: Riding = { ...before, state, springs, trick, tricking, deck: deckUnder(before.deck, state, seconds), ...pushedIn(before, state, ask, seconds), seconds: before.seconds + seconds };
       const feel = feelOf(ride, state, land, busy);
       const shown = posed(ride, feel, state.isSwitch, seconds);
       const next = walkerOn(walker, state);
       const lays = smoothstep(0, ON_THE_BOARD.lays, ride.seconds);
-      const frame = rideFrame(state);
+      const frame = carriedOn(bodyFrame(state), ride.deck);
       const placed = lays < 1 ? poseBetween(movedBy(before.from, sub(state.at, before.stood)), frame, lays) : frame;
       const speed = length(state.velocity);
       const isHigh = isAloft && state.clearance > ON_THE_BOARD.leavesAloft;
       const hasLeft = before.isLeaving && (isHigh || (!isAloft && speed < ON_THE_BOARD.leavesBelow));
       const isLaunching = isAloft && state.airFor > ON_THE_BOARD.launches.after && state.clearance > ON_THE_BOARD.launches.above;
-      change({ isHidden: false, placed, riding: hasLeft ? null : { ...ride, shown }, ...(hasLeft && { settling: { from: frame, stood: state.at, spent: 0 } }) });
+      if (bails) change({ isHidden: false, placed, riding: null, away: thrownOff(rigid, frame, state.velocity, before.state.spin) });
+      else change({ isHidden: false, placed, riding: hasLeft ? null : { ...ride, shown }, ...(hasLeft && { settling: { from: frame, stood: state.at, spent: 0 } }) });
       const body = inTheWorld({ pose: shown, hands: handsOn(ride, feel.lead, busy) }, bodyFrame(state));
-      return { ...body, walker: hasLeft && !isHigh ? { ...next, grounded: false, fallSpeed: -ON_THE_BOARD.hopsOff } : next, hasLeft, looks: lookingAlong(body.pose, next), isLaunching, struck, landed, effort: 0.1 + 0.25 * state.crouch + 0.2 * Math.min(1, Math.abs(state.lean)) + 0.15 * state.sliding };
+      return { ...body, walker: hasLeft && !isHigh ? { ...next, grounded: false, fallSpeed: -ON_THE_BOARD.hopsOff } : next, hasLeft, looks: lookingAlong(body.pose, next), isLaunching, struck, landed, bailedFrom: bails ? state.at : null, effort: 0.1 + 0.25 * state.crouch + 0.2 * Math.min(1, Math.abs(state.lean)) + 0.15 * state.sliding };
     },
     hold: (body, walker, seconds) => {
       if (!own.isOwned) return body;
       change({ isHidden: false });
+      if (own.away) return body;
       if (isBusy(walker) && own.wish > 0) goFor(0, true);
       const { hipReached, drawSeconds, hurries, grows, lays } = ON_THE_BOARD;
       const carried = toward(own.carried, own.wish, (seconds / drawSeconds) * (own.isHurried ? hurries : 1));
@@ -339,13 +407,16 @@ export function createBoarding(): Boarding {
       change({ carried, arms, placed, settling: settling && spent < 1 ? { ...settling, spent } : null });
       return held;
     },
-    hang: (body) => change({ carried: 0, wish: 0, arms: NO_HOLDS, riding: null, settling: null, isHidden: false, placed: boardAtTheHip(body) }),
+    hang: (body) => {
+      if (!own.away) change({ carried: 0, wish: 0, arms: NO_HOLDS, riding: null, settling: null, isHidden: false, placed: boardAtTheHip(body) });
+    },
     hide: () => change({ isHidden: true }),
     carry: (passage) => {
       const through = (pose: Pose): Pose => {
         const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((axis) => normalize(passage.direction(rotateByQuaternion(pose.turn, axis)))) as [Vec3, Vec3, Vec3];
         return { at: passage.point(pose.at), turn: turnToBasis(x, y, z), size: pose.size };
       };
+      if (own.away) fetched();
       const { riding, settling } = own;
       const way = passage.direction;
       change({
@@ -353,13 +424,14 @@ export function createBoarding(): Boarding {
         settling: settling && { ...settling, from: through(settling.from), stood: passage.point(settling.stood) },
         riding: riding && {
           ...riding, from: through(riding.from), stood: passage.point(riding.stood),
-          state: { ...riding.state, at: passage.point(riding.state.at), velocity: way(riding.state.velocity), up: normalize(way(riding.state.up)), nose: normalize(way(riding.state.nose)), normal: normalize(way(riding.state.normal)), way: normalize(way(riding.state.way)), memory: { ...riding.state.memory, felt: [] } },
+          state: { ...riding.state, at: passage.point(riding.state.at), velocity: way(riding.state.velocity), up: normalize(way(riding.state.up)), nose: normalize(way(riding.state.nose)), normal: normalize(way(riding.state.normal)), level: normalize(way(riding.state.level)), trick: null, way: normalize(way(riding.state.way)), memory: { ...riding.state.memory, felt: [] } },
         },
       });
     },
     keep: () => {
-      const kept = own;
+      const kept: BoardState = own.away?.stage === 'thrown' ? { ...own, away: fliesFrom(own.placed, lastSeen.rider) } : own;
       return () => {
+        if (own.away?.stage === 'thrown') rigid.remove(own.away.body);
         own = kept;
       };
     },

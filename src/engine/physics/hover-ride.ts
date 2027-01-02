@@ -1,16 +1,18 @@
-/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. Across the board is the grip, and a slide is less grip with the nose turned in: speed is kept, the way bends late, and the slide fills `charge`, which is paid back as a surge. In the air the same keys turn the board about itself, and the landing gives back a board that points along its way, whichever end leads. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
+/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. Across the board is the grip, and a slide is less grip with the nose turned in: speed is kept, the way bends late, and the slide fills `charge`, which is paid back as a surge. In the air the same keys turn the board about itself, and while none is pressed it does a trick of its own (physics/trick-flight.ts) that fits the air there is; the turning goes about the middle of the rider, not about the board. Whoever comes down too far from the slope `bails`. The landing gives back a board that points along its way, whichever end leads. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
 import { shareOfSmoothstep, smoothstep } from '../math/smoothstep.ts';
 import { turnBetween } from '../math/quaternion.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { BoardTrickName } from '../anim/board-tricks.ts';
+import { begun, chosen, flownOn, forecast, remembered, type TrickFlight } from './trick-flight.ts';
 import { feltSurface, type RadiusToward, NOTHING_FELT, type SkateMemory, type SkateSurface } from './skate-field.ts';
 
 export const HOVER = {
-  paces: { top: 145 / 7, cruises: 13, gathersIn: 3.6, surgesIn: 1.7, stopsIn: 1.5, settles: 0.7, shedsAbove: 1.5 },
+  paces: { top: 145 / 7, cruises: 13, gathersIn: 3.6, surgesIn: 1.7, stopsIn: 1.5, settles: 0.7, shedsAbove: 1.5, driverless: { quickens: 2.6, rollsBack: 0.3 } },
   climbs: { wholly: 0.72, notAt: 0.35, overLand: [0.6, 2.4] },
   hangs: { still: 0.34, fast: 0.6, fastBy: 16, crouched: 0.16 },
   spring: { still: 1.5, fast: 2.4, damped: 0.42, hardest: 190, presses: 0.8 },
-  holds: { still: 9, fast: 16, until: 1.5 },
+  holds: { still: 9, fast: 11, until: 1.5 },
   cushions: { pushes: 70, from: 0.35 },
   clears: 0.1,
   surge: { lasts: 1.3, fillsAt: 0.55 },
@@ -21,8 +23,8 @@ export const HOVER = {
   slips: 0.95,
   leans: { most: 0.62, perPush: 0.55, follows: 9 },
   leaps: { least: 2.8, most: 7.2, fillsIn: 0.55 },
-  air: { spins: 7.2, flips: 6.6, rolls: 7.4, quickens: 8, settles: 3.2, from: 0.08, steers: 2.5 },
-  lands: { clean: 0.45, rough: 1.25, keeps: 0.55, wobbles: 1.1 },
+  air: { spins: 7.2, flips: 6.6, rolls: 7.4, quickens: 8, settles: 3.2, from: 0.08, steers: 2.5, middle: 0.95, lifts: 7, levels: 4, looseAbove: 2, triesFor: 0.5 },
+  lands: { clean: 0.45, rough: 1.25, bails: 1.05, keeps: 0.55, wobbles: 1.1 },
   walls: { rises: 0.9, bounces: 0.12, keeps: 0.9, feels: 0.45, lifts: 0.5, over: 3, mostUp: 18, paysBack: 24 },
   trunks: { looks: [0.08, 0.2, 0.4, 0.7], beside: 0.55, lanes: 5, pushes: 45, fullBy: 9, high: 0.9, glances: { by: [0.35, 0.7, 1.05, 1.4, 1.9, 2.5], clears: 0.6 } },
   travels: 1.5,
@@ -35,6 +37,8 @@ export interface RiderAsk {
   readonly surges: boolean;
   readonly crouches: boolean;
   readonly slides: boolean;
+  readonly isDriverless?: true;
+  readonly tricks?: readonly BoardTrickName[];
 }
 
 export const NO_RIDER_ASK: RiderAsk = { steer: 0, throttle: 0, surges: false, crouches: false, slides: false };
@@ -66,6 +70,12 @@ export interface RideState {
   readonly clearance: number;
   readonly normal: Vec3;
   readonly way: Vec3;
+  readonly trick: TrickFlight | null;
+  readonly lately: readonly BoardTrickName[];
+  readonly isSteered: boolean;
+  readonly isDeckTurned: boolean;
+  readonly level: Vec3;
+  readonly swings: number;
   readonly memory: SkateMemory;
 }
 
@@ -73,6 +83,7 @@ export interface RideStep {
   readonly state: RideState;
   readonly struck: number;
   readonly landed: number;
+  readonly bails: boolean;
 }
 
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
@@ -94,8 +105,10 @@ export const isOffTheField = ({ airFor }: Pick<RideState, 'airFor'>): boolean =>
 export function setOff(at: Vec3, nose: Vec3, velocity: Vec3 = [0, 0, 0]): RideState {
   const up = normalize(at);
   const ahead = normalize(tangentPart(nose, up));
-  return { at, velocity, up, nose: ahead, isSwitch: false, turning: 0, crouch: 0, sliding: 0, charge: 0, surging: 0, airFor: 0, spin: [0, 0, 0], turned: [0, 0, 0], lean: 0, load: 1, wobble: 0, clearance: 0, normal: up, way: ahead, memory: NOTHING_FELT };
+  return { at, velocity, up, nose: ahead, isSwitch: false, turning: 0, crouch: 0, sliding: 0, charge: 0, surging: 0, airFor: 0, spin: [0, 0, 0], turned: [0, 0, 0], lean: 0, load: 1, wobble: 0, clearance: 0, normal: up, way: ahead, trick: null, lately: [], isSteered: false, isDeckTurned: false, level: up, swings: 0, memory: NOTHING_FELT };
 }
+
+export const swungOut = ({ up, level, swings }: RideState): Vec3 => scale(sub(level, up), HOVER.air.middle * swings);
 
 const hangingAt = (speed: number, crouch: number): number => mixed(HOVER.hangs.still, HOVER.hangs.fast, smoothstep(0, HOVER.hangs.fastBy, speed)) - HOVER.hangs.crouched * crouch;
 
@@ -143,22 +156,26 @@ interface Drive {
   readonly throttle: number;
   readonly surges: boolean;
   readonly isPaidBack: boolean;
+  readonly quickens: number;
+  readonly rollsBack: number;
 }
+
+const RIDDEN = { quickens: 1, rollsBack: 0 };
 
 const isPushed = ({ throttle, surges, isPaidBack }: Drive): boolean => throttle > 0 || surges || isPaidBack;
 
 function paced(along: number, drive: Drive, held: number, seconds: number): number {
   const { top, cruises, gathersIn, surgesIn, stopsIn, settles } = HOVER.paces;
   const { steady, perSpeed } = HOVER.coasts;
-  const { throttle, surges, isPaidBack } = drive;
-  if ((throttle < 0 && !isPaidBack) || (isPushed(drive) && along < 0)) {
+  const { throttle, surges, isPaidBack, rollsBack } = drive;
+  if ((throttle < 0 && !isPaidBack) || (isPushed(drive) && along < -rollsBack)) {
     const from = Math.max(top, Math.abs(along));
     return Math.sign(along) * from * smoothstep(0, 1, shareOfSmoothstep(Math.abs(along) / from) - (held * seconds) / stopsIn);
   }
   if (!isPushed(drive)) return toward(along, 0, (steady + perSpeed * Math.abs(along)) * Math.min(1, held + 0.1) * seconds);
   const goal = surges || isPaidBack ? top : cruises * throttle;
   if (along >= goal) return mixed(along, goal, follows(settles * held, seconds));
-  return goal * smoothstep(0, 1, shareOfSmoothstep(along / goal) + (held * seconds) / (isPaidBack ? surgesIn : gathersIn));
+  return goal * smoothstep(0, 1, shareOfSmoothstep(Math.max(0, along) / goal) + (held * seconds) / (isPaidBack ? surgesIn : gathersIn));
 }
 
 function weightAlong(nose: Vec3, { normal, height, floor }: SkateSurface, up: Vec3, gravity: number): number {
@@ -196,10 +213,10 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const charge = clamp(before.charge + (sliding > 0.5 && Math.abs(slip) > 0.15 ? surge.fillsAt * Math.abs(slip) * 1.6 : sliding > 0.1 ? 0 : -2) * seconds, 0, 1);
   const isPaidBack = before.sliding > 0.1 && sliding <= 0.1 && before.charge > 0.15;
   const surging = isPaidBack ? before.charge : Math.max(0, before.surging - (held * seconds) / surge.lasts);
-  const drive: Drive = { throttle: brakesInTurn ? 0 : ask.throttle, surges: ask.surges, isPaidBack: surging > 0 };
+  const drive: Drive = { throttle: brakesInTurn ? 0 : ask.throttle, surges: ask.surges, isPaidBack: surging > 0, ...(ask.isDriverless ? HOVER.paces.driverless : RIDDEN) };
   const backsUp = drive.throttle < 0 && along < 0.3 && along > -backs.most;
   const [onward, whole] = [along * carries, kept * carries];
-  const gains = (from: number): number => paced(from, drive, held, seconds) - from;
+  const gains = (from: number): number => paced(from, drive, held, seconds * drive.quickens) - from;
   const climbing = drive.throttle > 0 && onward >= 0 ? weightAlong(nose, surface, normalize(before.at), land.gravity) * held * seconds : 0;
   const isDriven = backsUp || isPushed(drive);
   const fades = isDriven || whole < 1e-3 ? 1 : 1 + gains(whole) / whole;
@@ -229,6 +246,25 @@ function tumbled({ up, nose, spin, turned, velocity, way }: RideState, ask: Ride
   return { up: level, nose: heading(tiltedToward(ahead, leads, calms), level, ahead), spin: next, turned: [turned[0] + next[0] * seconds, turned[1] + next[1] * seconds, turned[2] + next[2] * seconds] };
 }
 
+type Turned = Pick<RideState, 'up' | 'nose' | 'spin' | 'turned' | 'trick' | 'lately' | 'isSteered' | 'isDeckTurned'>;
+
+const takesOver = ({ steer, crouches, slides }: RiderAsk): boolean => steer !== 0 || crouches || slides;
+
+function turnedAloft(state: RideState, ask: RiderAsk, land: RideLand, seconds: number): Turned {
+  const isSteered = state.isSteered || takesOver(ask);
+  const lookAhead = (): ReturnType<typeof forecast> => forecast(state.at, state.velocity, land);
+  const mayBegin = !isSteered && !state.trick && (ask.tricks?.length ?? 0) > 0 && state.airFor < HOVER.air.triesFor;
+  const seen = mayBegin ? lookAhead() : null;
+  const name = seen && chosen(seen, ask.tricks ?? [], state.lately);
+  const trick = isSteered ? null : name ? begun(name, seen, state, state.isSwitch ? -1 : 1) : state.trick;
+  const level = { up: state.normal, nose: heading(scale(state.way, dot(state.way, trick?.nose ?? state.nose) < 0 ? -1 : 1), state.normal, state.nose) };
+  const flown = trick && flownOn(trick, level, lookAhead, seconds);
+  const lately = name ? remembered(state.lately, name) : state.lately;
+  if (!flown) return { ...tumbled(state, ask, state.normal, seconds), trick: null, lately, isSteered: isSteered || trick !== null, isDeckTurned: state.isDeckTurned };
+  const { up, nose, spin, turnsDeck } = flown;
+  return { up, nose, spin, turned: add(state.turned, scale(spin, seconds)), trick: flown.flight, lately, isSteered, isDeckTurned: state.isDeckTurned !== turnsDeck };
+}
+
 function upTheWall(before: RideState, velocity: Vec3, sunk: number, { heightAt, gravity }: RideLand): { readonly velocity: Vec3; readonly into: number } {
   const { feels, bounces, keeps, lifts, over, mostUp } = HOVER.walls;
   const up = normalize(before.at);
@@ -247,7 +283,7 @@ function upTheWall(before: RideState, velocity: Vec3, sunk: number, { heightAt, 
 function carriedRound(state: RideState, at: Vec3): RideState {
   const turn = turnBetween(state.at, at);
   const through = (direction: Vec3): Vec3 => rotateByQuaternion(turn, direction);
-  return { ...state, at, velocity: through(state.velocity), up: normalize(through(state.up)), nose: normalize(through(state.nose)), normal: through(state.normal), way: normalize(tangentPart(through(state.way), normalize(at))) };
+  return { ...state, at, velocity: through(state.velocity), up: normalize(through(state.up)), nose: normalize(through(state.nose)), normal: through(state.normal), level: normalize(through(state.level)), way: normalize(tangentPart(through(state.way), normalize(at))) };
 }
 
 export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, seconds: number): RideStep {
@@ -257,18 +293,23 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
   const way = speed > travels ? heading(before.velocity, over, before.way) : tiltedToward(before.way, heading(before.nose, over, before.way), follows(6, seconds));
   const surface = feltSurface({ at: before.at, way: normalize(tangentPart(way, over)), speed, gravity: land.gravity, heightAt: land.heightAt, ...(land.roomOver && { roomOver: land.roomOver }) }, before.memory);
   const clearance = (length(before.at) - surface.height) * dot(surface.normal, over);
-  const { push, held } = springOff(surface, clearance, before, land.gravity);
   const wasOff = isOffTheField(before);
+  const isLoose = before.trick !== null || (wasOff && before.isSteered && length(before.at) - surface.floor > HOVER.air.looseAbove);
+  const { push, held } = isLoose ? { push: 0, held: 0 } : springOff(surface, clearance, before, land.gravity);
   const airFor = held < 0.4 ? before.airFor + seconds : 0;
   const hasLanded = wasOff && airFor === 0;
-
-  let state: RideState = { ...before, way, airFor, normal: surface.normal, clearance, memory: surface.memory, wobble: before.wobble * Math.exp(-3 * seconds), load: before.load + ((push + land.gravity * (1 - held)) / Math.max(1, land.gravity) - before.load) * follows(14, seconds) };
-  if (hasLanded) {
-    const askew = Math.acos(clamp(dot(before.up, surface.normal), -1, 1));
-    const rough = smoothstep(lands.clean, lands.rough, askew);
-    state = { ...state, velocity: scale(state.velocity, mixed(1, lands.keeps, rough)), wobble: Math.max(state.wobble, rough * lands.wobbles), spin: [0, 0, 0], turned: [0, 0, 0] };
+  const askew = hasLanded ? Math.acos(clamp(dot(before.up, surface.normal), -1, 1)) : 0;
+  if (askew > lands.bails) {
+    const falling = { ...before, ...tumbled(before, NO_RIDER_ASK, surface.normal, seconds), velocity: add(before.velocity, scale(over, -land.gravity * seconds)) };
+    return { state: carriedRound(falling, add(before.at, scale(falling.velocity, seconds))), struck: 0, landed: 0, bails: true };
   }
-  const isBackward = airFor === 0 && ask.throttle >= 0 && dot(before.nose, before.velocity) < -(hasLanded ? 0.5 : HOVER.swaps);
+
+  let state: RideState = { ...before, way, airFor, swings: before.swings + ((airFor > 0 ? 1 : 0) - before.swings) * follows(HOVER.air.lifts, seconds), level: tiltedToward(before.level, before.trick?.up ?? surface.normal, follows(HOVER.air.levels, seconds)), normal: surface.normal, clearance, memory: surface.memory, wobble: before.wobble * Math.exp(-3 * seconds), load: before.load + ((push + land.gravity * (1 - held)) / Math.max(1, land.gravity) - before.load) * follows(14, seconds) };
+  if (hasLanded) {
+    const rough = smoothstep(lands.clean, lands.rough, askew);
+    state = { ...state, velocity: scale(state.velocity, mixed(1, lands.keeps, rough)), wobble: Math.max(state.wobble, rough * lands.wobbles), spin: [0, 0, 0], turned: [0, 0, 0], trick: null, isSteered: false };
+  }
+  const isBackward = !ask.isDriverless && airFor === 0 && ask.throttle >= 0 && dot(heading(before.nose, surface.normal, before.way), onPlane(before.velocity, surface.normal)) < -(hasLanded ? 0.5 : HOVER.swaps);
   if (isBackward) state = { ...state, nose: scale(before.nose, -1), isSwitch: !before.isSwitch, turning: 0 };
   const crouch = ask.crouches && !wasOff ? Math.min(1, before.crouch + seconds / leaps.fillsIn) : 0;
   const leaves = before.crouch > 0 && !ask.crouches && held > 0.3;
@@ -277,7 +318,7 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
   state = { ...state, velocity: moved.velocity, turning: moved.turning, sliding: moved.sliding, charge: moved.charge, surging: moved.surging, lean: moved.lean, crouch };
   if (isAloft) {
     const side = cross(over, way);
-    state = { ...state, ...tumbled(state, ask, surface.normal, seconds), velocity: add(state.velocity, scale(add(scale(side, -ask.steer), scale(way, Math.max(0, ask.throttle))), HOVER.air.steers * (ask.crouches ? 0 : 1) * seconds)) };
+    state = { ...state, ...turnedAloft(state, ask, land, seconds), velocity: add(state.velocity, scale(add(scale(side, -ask.steer), scale(way, Math.max(0, ask.throttle))), HOVER.air.steers * (ask.crouches ? 0 : 1) * seconds)) };
   } else {
     const leant = rotateAround(surface.normal, moved.nose, -moved.lean);
     const top = tiltedToward(before.up, leant, follows(HOVER.leans.follows, seconds) * Math.max(held, 0.15));
@@ -311,5 +352,5 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
     const falls = Math.min(0, dot(velocity, surface.normal));
     velocity = add(velocity, scale(surface.normal, -falls));
   }
-  return { state: carriedRound({ ...state, velocity }, at), struck, landed: hasLanded ? Math.max(0, -dot(before.velocity, surface.normal)) : 0 };
+  return { state: carriedRound({ ...state, velocity }, at), struck, landed: hasLanded ? Math.max(0, -dot(before.velocity, surface.normal)) : 0, bails: false };
 }
