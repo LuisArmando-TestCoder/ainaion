@@ -6,6 +6,7 @@ import { farthestFirst, type RiverPiece } from '../mesh/river-mesh.ts';
 import type { HidesBall } from '../world/roots/out-of-sight.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
+import type { LevelWater } from '../world/water-in-picture.ts';
 import { createHeldMirror } from './held-mirror.ts';
 import { shaderOf } from './late-pipeline.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
@@ -17,6 +18,7 @@ export const STREAM_SEEN = { within: 260 } as const;
 export interface StreamDrawer {
   readonly fill: (waters: CaveWaters) => void;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
+  readonly shownFrom: (eye: Spot, planes: readonly Plane[], hides: HidesBall) => readonly LevelWater[];
   readonly draw: (overGround: () => GPURenderPassEncoder, own: GPUBindGroup, eye: Spot, planes: readonly Plane[], hides: HidesBall) => number;
 }
 
@@ -25,6 +27,9 @@ interface Laid {
   readonly indices: GPUBuffer;
   readonly pieces: readonly (RiverPiece & { readonly world: Vec3 })[];
 }
+
+const seenFrom = (eye: Spot, planes: readonly Plane[], hides: HidesBall) => ({ middle, reach, world }: Laid['pieces'][number]): boolean =>
+  distanceBetween(middle, eye) - reach < STREAM_SEEN.within && sphereTouches(planes, world, reach) && !hides(middle, reach);
 
 export function createStreamDrawer(device: GPUDevice, own: GPUBindGroupLayout, sampler: GPUSampler, space: Pick<RootSpace, 'worldOf'>): StreamDrawer {
   const label = 'rift stream';
@@ -46,9 +51,9 @@ export function createStreamDrawer(device: GPUDevice, own: GPUBindGroupLayout, s
       }));
     },
     mirrorIn: mirror.mirrorIn,
+    shownFrom: (eye, planes, hides) => bodies.flatMap(({ pieces }) => pieces.filter((piece) => !piece.isFalling && seenFrom(eye, planes, hides)(piece)).map(({ world, reach }) => ({ middle: world, reach }))),
     draw: (overGround, ownGroup, eye, planes, hides) => {
-      const isSeen = ({ middle, reach, world }: Laid['pieces'][number]): boolean => distanceBetween(middle, eye) - reach < STREAM_SEEN.within && !hides(middle, reach) && sphereTouches(planes, world, reach);
-      const shown = bodies.map((body) => ({ ...body, pieces: farthestFirst(body.pieces.filter(isSeen), eye) })).filter(({ pieces }) => pieces.length > 0);
+      const shown = bodies.map((body) => ({ ...body, pieces: farthestFirst(body.pieces.filter(seenFrom(eye, planes, hides)), eye) })).filter(({ pieces }) => pieces.length > 0);
       if (shown.length === 0) return 0;
       const pass = overGround();
       pass.setBindGroup(0, ownGroup);

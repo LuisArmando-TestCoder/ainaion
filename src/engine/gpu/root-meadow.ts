@@ -1,12 +1,13 @@
-/** @central Keeps the lawns of the root land ready to be sown round a being. One buffer has a bed of sods for each tile that can be near at once; the nearest unlaid tile takes the bed left longest unseen. All that is close is laid at once, the rest a tile a frame. `tend` says whether there is any lawn near at all, so where none is, nothing is sown. It is a `SodField`, so the meadow's own grass finds its ground in it, and the flowers find their plots. A meadow that takes the place of another counts its revisions on from there, so nobody takes the new ground for the old. */
+/** @central Keeps the lawns of the root land ready to be sown round a being. One buffer has a bed of sods for each tile that can be near at once; the nearest unlaid tile takes the bed left longest unseen. What is close is laid first, a few tiles a frame, and the rest one at a time. Which tiles can matter at all is asked again only after some metres of way. `tend` says whether there is any lawn near at all, so where none is, nothing is sown. It is a `SodField`, so the meadow's own grass finds its ground in it, and the flowers find their plots. A meadow that takes the place of another counts its revisions on from there, so nobody takes the new ground for the old. */
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { RootTile } from '../mesh/roots/root-load.ts';
 import { type Lawn, lawnSods } from '../mesh/roots/root-lawn.ts';
+import { keptForFew } from '../math/last-few.ts';
 import { laySods, type SodPlot, type SodRun, SODS } from '../mesh/strewn/sods.ts';
 import { ROOT_FLOWERS } from '../world/root-flowers.ts';
 import type { SodField } from './sower.ts';
 
-export const ROOT_MEADOW = { beds: 150, atOnce: 34, room: 1.15 } as const;
+export const ROOT_MEADOW = { beds: 150, atOnce: 34, mostAtOnce: 4, room: 1.15, looksAgain: 6 } as const;
 
 interface Bed {
   readonly tile: RootTile | undefined;
@@ -45,19 +46,23 @@ export function createRootMeadow(device: GPUDevice, lawn: Lawn, tiles: readonly 
     places.set(tile, bed);
     revision++;
   };
+  const lawnsAround = keptForFew(
+    (before: { readonly being: Vec3; readonly within: number }, now) => before.within === now.within && distanceBetween(before.being, now.being) <= ROOT_MEADOW.looksAgain,
+    ({ being, within }) => lawns.filter((tile) => distanceBetween(tile.centre, being) - tile.radius < within + ROOT_MEADOW.looksAgain),
+  );
   return {
     buffer,
     field: () => ({ revision, runs: beds.map(({ runs }) => runs) }),
     plots: () => beds.flatMap(({ plots }) => plots),
     tend: (being, within) => {
       turn++;
-      const near = lawns.map((tile) => ({ tile, metres: distanceBetween(tile.centre, being) - tile.radius })).filter(({ metres }) => metres < within);
+      const near = lawnsAround({ being, within }).map((tile) => ({ tile, metres: distanceBetween(tile.centre, being) - tile.radius })).filter(({ metres }) => metres < within);
       for (const { tile } of near) {
         const bed = places.get(tile);
         if (bed !== undefined) beds[bed] = { ...beds[bed]!, seenAt: turn };
       }
       const bare = near.filter(({ tile }) => !places.has(tile)).sort((one, other) => one.metres - other.metres);
-      bare.filter(({ metres }, index) => index === 0 || metres < ROOT_MEADOW.atOnce).forEach(({ tile }) => lay(tile));
+      bare.slice(0, ROOT_MEADOW.mostAtOnce).filter(({ metres }, index) => index === 0 || metres < ROOT_MEADOW.atOnce).forEach(({ tile }) => lay(tile));
       return near.length > 0;
     },
   };

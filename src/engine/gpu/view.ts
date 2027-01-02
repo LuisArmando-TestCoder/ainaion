@@ -113,6 +113,9 @@ export interface MirrorSeen {
   readonly isMirrored: boolean;
   readonly share: number;
   readonly radius?: number | undefined;
+  readonly water?: ScreenRegion | undefined;
+  readonly shows?: ScreenRegion | undefined;
+  readonly over?: Vec3 | undefined;
 }
 
 export interface WhiteSide {

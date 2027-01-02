@@ -1,6 +1,6 @@
 /** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. The land can be laid again and again as more of it is grown (`lay`); what stands and grows on it comes once, with the whole (`fill`). */
 import { type BallShelf, shelveBalls } from '../math/ball-shelf.ts';
-import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { aheadPlane, type Plane, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipelines, type JungleDrawer } from './jungle-drawer.ts';
@@ -65,7 +65,8 @@ import { createLightTreeDrawer } from './light-tree-drawer.ts';
 import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
 import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
-import type { MirrorHeld } from './salt-mirror.ts';
+import type { LevelWater } from '../world/water-in-picture.ts';
+import { type MirrorHeld, sidesSeen } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import { inPicture } from '../world/in-view.ts';
 import { createJungleShade } from './jungle-shade.ts';
@@ -127,6 +128,7 @@ export interface RootsPass {
   readonly shade: ShadeCaster;
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly lawnRound: (seen: RootsSeen, isMirrored: boolean) => readonly GrassPass[];
+  readonly watersIn: (view: FrameView, seen: RootsSeen) => readonly LevelWater[];
   readonly drawSolids: (pass: GPURenderPassEncoder, view: FrameView, seen: RootsSeen, film?: number) => number;
   readonly drawWaters: (overGround: () => GPURenderPassEncoder, seen: RootsSeen, film?: number) => number;
   readonly drawCrystals: (encoder: GPUCommandEncoder, scene: SceneTargets, region: ScreenRegion | undefined) => number;
@@ -251,7 +253,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  const shelved = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tiles: readonly Tile[]): BallShelf<Tile> => shelveBalls(tiles, ({ centre }) => space.worldOf(centre));
+  const shelved = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tiles: readonly Tile[]): BallShelf<Tile> => shelveBalls(tiles, ({ centre, radius }) => ({ middle: space.worldOf(centre), radius }));
   const keptIn = <Tile extends StrandTile>({ vertices, triangles, tiles }: Strands & { readonly tiles: readonly Tile[] }): Pieces<Tile> => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles, shelf: shelved(tiles) });
   const ball: SodBall = { up: space.up, across: space.across, inward: space.inward, radius: ROOT_SPACE.radius };
   const lawnNow = (): SodLawn => {
@@ -261,7 +263,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const grass = createSodGrass(device, onBeyond, { plan: turfOf(beyond), weather: RIFT_WEATHER, air: { layout: ownLayout, group: own } }, sodLayout, lawnNow);
   let shown: LaidLand | undefined;
   let dwellers: Dwellers | undefined;
+  const planesOf = (view: FrameView): readonly Plane[] => [...sidesSeen(view), aheadPlane(view.viewProjection)];
   let planes: readonly Plane[] = [];
+  let hasLawn = false;
   let grown: readonly GrassPass[] = [];
   let isLandClosing = false;
   let isInRift = false;
@@ -323,7 +327,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     },
     look: (view, seen) => {
       coast.bake();
-      planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
+      planes = planesOf(view);
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
       hotel.look(view.camera, planes, view.walker);
@@ -358,10 +362,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       device.queue.writeBuffer(frame, 0, frameData);
     },
     lawnRound: ({ being }, isMirrored) => {
-      const hasLawn = shown?.meadow.tend(being, lawnReach);
+      if (!isMirrored) hasLawn = shown?.meadow.tend(being, lawnReach) ?? false;
       grown = !hasLawn ? [] : isMirrored ? grass.sparing : grass.layers;
       return grown;
     },
+    watersIn: (view, seen) => stream.shownFrom(seen.eye, planesOf(view), hiddenFrom(seen, undefined)),
     drawSolids: (pass, view, { eye, inChord }, film) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;

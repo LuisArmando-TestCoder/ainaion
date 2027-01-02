@@ -1,4 +1,5 @@
 /** @central The rivers, falls, paths and bridges of Voluna on a graphics card, with the ground under them and without the rest of the world. Every sight is found in the river net and in the paths themselves, so it follows them when they change: the tallest fall, a reach of the longest river, its mouth, and the longest bridge of every level. */
+import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { createAirLayer, FLAT_PIECE } from '../src/engine/gpu/air-layer.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { createBridgeShelf, createMasonryShelfPatiently } from '../src/engine/gpu/bridge-works.ts';
@@ -221,7 +222,7 @@ export async function photograph(name: string, width: number, height: number): P
     plants.stir(stirring);
     stirring.end();
     const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.6, 2.1, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
-    terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+    terrain.draw(pass, camera, sidePlanes(viewProjection), new Float32Array(GIANT_PRINT_FLOATS));
     plants.draw(pass);
     built = works.draw(pass, { camera, viewProjection });
     pass.end();

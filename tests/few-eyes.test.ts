@@ -15,7 +15,7 @@ test('eyes that take turns each work out their answer once', () => {
 
 test('a shelf of balls gives the very things that a ball by ball look gives, in the same order', () => {
   const balls = Array.from({ length: 400 }, (_, index) => ({ middle: [Math.sin(index) * 20, Math.cos(index * 1.7) * 20, Math.sin(index * 2.3) * 20] as const, radius: 0.2 + (index % 7) * 0.4 }));
-  const shelf = shelveBalls(balls, ({ middle }) => middle);
+  const shelf = shelveBalls(balls, ({ middle, radius }) => ({ middle, radius }));
   for (let turn = 0; turn < 8; turn++) {
     const planes: readonly Plane[] = [[Math.cos(turn), 0, Math.sin(turn), 2], [0, Math.cos(turn), Math.sin(turn), 5]];
     const expected = balls.filter(({ middle, radius }) => sphereTouches(planes, middle, radius));

@@ -1,4 +1,6 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { BALL_SHELF } from '../engine/math/ball-shelf.ts';
+import { WATER_IN_PICTURE } from '../engine/world/water-in-picture.ts';
 import { WHALE_THREADS } from '../engine/world/whale-rig.ts';
 import { DUSK_STYLE } from '../engine/world/hotel/dusk-style.ts';
 import { DAWN_STYLE } from '../engine/world/hotel/dawn-style.ts';
@@ -2799,6 +2801,7 @@ export const SETTINGS = {
     VOLUNA_TRAILS,
   },
   stoneRoots: {
+    BALL_SHELF,
     BEING_MARK,
     BIOME_RULES,
     BROOKS,
@@ -2955,6 +2958,7 @@ export const SETTINGS = {
     VOLUNA_SKY,
     VOLUNA_SUN,
     VOLUNA_TERRAIN,
+    WATER_IN_PICTURE,
     WAY_LANTERN,
     WHOLE_STONE,
     WOODS_BEYOND,

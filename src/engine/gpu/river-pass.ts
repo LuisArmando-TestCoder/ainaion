@@ -1,13 +1,13 @@
 /** @central Draws the rivers of a planet over the land that is already there. A piece that is behind the eye, too far off or under the horizon costs nothing, and a planet without rivers draws none. */
-import { distanceBetween, length } from '../math/vec3.ts';
+import { distanceBetween } from '../math/vec3.ts';
 import { farthestFirst, riverBody, type RiverPiece } from '../mesh/river-mesh.ts';
 import { seenBy, type ViewingLens } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { createHeldMirror } from './held-mirror.ts';
 import { shaderOf } from './late-pipeline.ts';
-import { RIVER_LOOK, riverWgsl } from './shaders/river.wgsl.ts';
-import { type MirrorHeld, type MirrorLevel, riverMirror } from './salt-mirror.ts';
+import { riverWgsl } from './shaders/river.wgsl.ts';
+import { heldInWater, type MirrorHeld, type MirrorLevel, riverMirror } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { createWaterPipelines } from './water-pipelines.ts';
@@ -42,8 +42,7 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
   return {
     mirrorsAt: (view, outlook) => {
       const level = levelOver(view.camera);
-      const isLevelSeen = level.share > 0 && outlook !== null && shownIn(view, outlook).some(({ middle, reach }) => Math.abs(length(middle) - level.radius) < reach + RIVER_LOOK.banks.level[1]);
-      return isLevelSeen ? level : { ...level, share: 0 };
+      return outlook ? heldInWater(level, view, () => shownIn(view, outlook).filter(({ isFalling }) => !isFalling)) : { ...level, share: 0 };
     },
     mirrorIn: mirror.mirrorIn,
     draw: (overGround, view) => {

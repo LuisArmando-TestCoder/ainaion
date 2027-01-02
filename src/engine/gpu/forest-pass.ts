@@ -1,10 +1,10 @@
 /** @central Draws the meadow trees of one view. Each view sorts the planted trees into its own lists, a compute step gives every listed tree its wind and sunlight, and one instanced draw follows for each model in each band. FOREST_DRAW holds how much nearer the bands move when the machine struggles, and how slowly, so a change of sharpness never swaps many trees at once. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes } from '../math/frustum.ts';
 import { createTreeLists, easedReach, shownIn, type TreeRun } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
 import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
+import { sidesSeen } from './salt-mirror.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -74,7 +74,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, pl
           const wanted = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
           bands = { reach: easedReach(bands, wanted, view.seconds, FOREST_DRAW.bandsMovePerSecond), seconds: view.seconds };
           const { reach } = bands;
-          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], being: view.walker, bandOf: (metres, band) => shownIn(metres / reach, band) });
+          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidesSeen(view), view.clip], being: view.walker, bandOf: (metres, band) => shownIn(metres / reach, band) });
           const count = lists.count();
           if (count === 0) return;
           const trees = { buffer: instances.atLeast(count * INSTANCE_FLOATS * 4) };

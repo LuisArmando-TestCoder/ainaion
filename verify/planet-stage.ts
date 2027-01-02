@@ -1,4 +1,5 @@
 /** @central The bare ground of any planet, on a real graphics card, without the rest of the world: `standOn` bakes it round the eyes, `measureTiles` compares what the shaders read there with what the being walks on, and `photograph` draws it. */
+import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { bareSight } from './planet-sight.ts';
 import { brightestOf, pictureOf, readBack, wide } from './read-back.ts';
 import { cubeSphereWgsl, terrainFieldWgsl } from '../src/engine/gpu/shaders/terrain-field.wgsl.ts';
@@ -137,7 +138,7 @@ export async function photograph(name: string, width: number, height: number): P
   let drawn = { chunks: 0, triangles: 0 };
   const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
     const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.1, 1.7, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
-    drawn = terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+    drawn = terrain.draw(pass, camera, sidePlanes(viewProjection), new Float32Array(GIANT_PRINT_FLOATS));
     pass.end();
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));

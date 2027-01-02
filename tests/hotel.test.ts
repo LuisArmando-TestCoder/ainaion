@@ -9,7 +9,7 @@ import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import { bareWall } from '../src/engine/world/roots/bare-wall.ts';
 import { HOTEL_MOUTH } from '../src/engine/world/hotel/hotel-mouth.ts';
 import { villagePlaces, villageShare } from '../src/engine/world/roots/wall-villages.ts';
-import { rootSpace } from '../src/engine/world/roots/root-space.ts';
+import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { type Block, type Cell, doMeet, type Doorway, grown, inBlock, OUTSIDE } from '../src/engine/world/burrow/index.ts';
 import { type Hotel, HOTELS, type HotelSpot, openness, spotInHotel, worldOfHotel } from '../src/engine/world/hotel/index.ts';
@@ -18,7 +18,7 @@ const STEP_UP = 0.45;
 const HEAD = 1.75;
 const SUNK_IN_WALL = 0.05;
 const AT_A_DOOR = 0.5;
-const BENT_AT_MOST = 0.25;
+const LAID_WITHIN = 0.02;
 const BY_THE_MOUTH = 6;
 const CLEAR_BEFORE_WINDOWS = 5;
 const MEETS = 1e-6;
@@ -249,12 +249,14 @@ test('the ball that decides whether the hotel is in the picture holds all of it'
 }));
 
 test('a spot of the hotel goes out to the world and back unchanged, and lies where the rift has it', inEveryHotel((hotel) => {
-  const { inRift, frameIn } = hotel;
+  const { inRift, frameIn, site: { sill: [, deep] } } = hotel;
+  const { radius } = ROOT_SPACE;
+  const bends = (metres: number): number => (metres * Math.abs(deep)) / radius + metres ** 2 / (2 * radius) + LAID_WITHIN;
   const space = rootSpace({ foot: [0, 421, 30], inward: [1, 0, 0] });
   const place = frameIn(space);
   for (const spot of [[4, 5.8, 0], [-6, 0, -28], [8, 8, 30]] as const) {
     const world = worldOfHotel(place, spot);
     assert.ok(length(sub(spotInHotel(place, world), spot)) < 1e-6);
-    assert.ok(length(sub(world, space.worldOf(inRift(spot)))) < BENT_AT_MOST, `${spot}`);
+    assert.ok(length(sub(world, space.worldOf(inRift(spot)))) < bends(length(spot)), `${spot}`);
   }
 }));

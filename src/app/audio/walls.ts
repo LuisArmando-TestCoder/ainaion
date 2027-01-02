@@ -1,10 +1,10 @@
-/** @central What walls do to sound. The being feels how closed in it is by sending a few short lines of sight out each step and keeping a running share of those that reach open air; the middle of those open ways is where outside sound comes in. A whale or another far voice is also checked along its own straight line. `behindWalls` turns both into one share, and `throughWalls` turns that share into a tone and a level, so highs go first and nothing jumps when he walks in or out. */
+/** @central What walls do to sound. The being feels how closed in it is by sending short lines of sight out, one every other step, and keeping a running share of those that reach open air; the middle of those open ways is where outside sound comes in. A whale or another far voice is also checked along its own straight line, in the steps between, so no step ever pays for more than one line. `behindWalls` turns both into one share, and `throughWalls` turns that share into a tone and a level, so highs go first and nothing jumps when he walks in or out. */
 import { add, cross, length, normalize, scale, smoothstep, sub, type Vec3 } from '../../engine/math/index.ts';
 import type { Sight } from '../../engine/world/index.ts';
 
 export const WALL_SOUND = {
   feelsMetres: 45,
-  linesPerStep: 1,
+  turns: 2,
   lowestLine: -0.05,
   remembersSeconds: 0.7,
   lineSettlesSeconds: 0.45,
@@ -51,29 +51,35 @@ function lineOut(index: number, up: Vec3): Vec3 {
 
 export function createWalls(sight: Pick<Sight, 'clear'>): Walls {
   let share = 1;
+  let heardShare = 1;
   let opening: Vec3 = [0, 0, 0];
   let line = 0;
   let turn = 0;
+  let steps = 0;
   let blocked: number[] = [];
+  const feelAround = (head: Vec3, seconds: number): void => {
+    const learns = 1 - Math.exp(-seconds / WALL_SOUND.remembersSeconds);
+    const way = lineOut(++line, normalize(head));
+    const isOpen = sight.clear(head, add(head, scale(way, WALL_SOUND.feelsMetres)));
+    share += ((isOpen ? 1 : 0) - share) * learns;
+    opening = between(opening, isOpen ? way : [0, 0, 0], learns);
+  };
+  const lookToVoice = (head: Vec3, voices: readonly Vec3[], seconds: number): void => {
+    turn = (turn + 1) % Math.max(1, voices.length);
+    const voice = voices[turn];
+    if (!voice) return;
+    const way = normalize(sub(voice, head));
+    const goal = sight.clear(head, add(head, scale(way, Math.min(WALL_SOUND.feelsMetres, length(sub(voice, head)))))) ? 0 : 1;
+    blocked[turn]! += (goal - blocked[turn]!) * (1 - Math.exp((-seconds * voices.length) / WALL_SOUND.lineSettlesSeconds));
+  };
   return {
     step: (head, voices, seconds) => {
-      const up = normalize(head);
-      const learns = 1 - Math.exp(-seconds / (WALL_SOUND.remembersSeconds * WALL_SOUND.linesPerStep));
-      for (let sent = 0; sent < WALL_SOUND.linesPerStep; sent++) {
-        const way = lineOut(++line, up);
-        const isOpen = sight.clear(head, add(head, scale(way, WALL_SOUND.feelsMetres)));
-        share += ((isOpen ? 1 : 0) - share) * learns;
-        opening = between(opening, isOpen ? way : [0, 0, 0], learns);
-      }
+      const passed = seconds * WALL_SOUND.turns;
       blocked = voices.map((_, index) => blocked[index] ?? 0);
-      turn = (turn + 1) % Math.max(1, voices.length);
-      const voice = voices[turn];
-      if (voice) {
-        const way = normalize(sub(voice, head));
-        const goal = sight.clear(head, add(head, scale(way, Math.min(WALL_SOUND.feelsMetres, length(sub(voice, head)))))) ? 0 : 1;
-        blocked[turn]! += (goal - blocked[turn]!) * (1 - Math.exp((-seconds * voices.length) / WALL_SOUND.lineSettlesSeconds));
-      }
-      const openness = smoothstep(WALL_SOUND.openFrom, WALL_SOUND.openAt, share);
+      if (steps++ % WALL_SOUND.turns === 0) feelAround(head, passed);
+      else lookToVoice(head, voices, passed);
+      heardShare += (share - heardShare) * (1 - Math.exp(-seconds / WALL_SOUND.followSeconds));
+      const openness = smoothstep(WALL_SOUND.openFrom, WALL_SOUND.openAt, heardShare);
       return { openness, opening, behindWalls: blocked.map((one) => Math.max(one * (1 - (1 - WALL_SOUND.oneWallAlone) * openness), WALL_SOUND.roomAlone * (1 - openness))) };
     },
   };

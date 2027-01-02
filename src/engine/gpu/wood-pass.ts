@@ -1,7 +1,6 @@
 /** @central Draws the woods of a planet whose recipe has `biomes`: the shelf holds the body of every kind once, the pass sorts what each view sees, and the shade caster draws the same plants into the shade pictures beside trees and rocks. The woods near the eye are sown a little at a time in `tend`, so no picture waits for a forest. */
 import { SOLID_FLOATS } from '../mesh/woodland/parts.ts';
 import { meanPaintOf, type WoodModels, woodModelsPatiently } from '../mesh/woodland/models.ts';
-import { sidePlanes } from '../math/frustum.ts';
 import { keptForFew } from '../math/last-few.ts';
 import type { Patient } from '../math/patience.ts';
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
@@ -12,6 +11,7 @@ import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
+import { sidesSeen } from './salt-mirror.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
@@ -38,7 +38,7 @@ export interface WoodShelf {
 }
 
 export interface WoodPass {
-  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail'>, isMirrored?: boolean) => void;
+  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'mirror'>, isMirrored?: boolean) => void;
   readonly hasToStir: () => boolean;
   readonly stir: (pass: GPUComputePassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
@@ -125,10 +125,12 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   let runs: readonly WoodRun[] = [];
   let groups: { readonly stirred: GPUBindGroup; readonly drawn: GPUBindGroup } | undefined;
   return {
-    sort: ({ camera, viewProjection, detail }, isMirrored = false) => {
+    sort: (view, isMirrored = false) => {
       const held = shelf.held();
-      runs = held ? lists.sort(standing(camera, WOODS.reach.standing), low(camera, WOODS.reach.low), { eye: camera, planes: sidePlanes(viewProjection), detail, isMirrored }, held.models) : [];
-      if (held) far.sort(camera, sidePlanes(viewProjection), held.farPaints);
+      const { camera, detail } = view;
+      const planes = sidesSeen(view);
+      runs = held ? lists.sort(standing(camera, WOODS.reach.standing), low(camera, WOODS.reach.low), { eye: camera, planes, detail, isMirrored }, held.models) : [];
+      if (held) far.sort(camera, planes, held.farPaints);
       if (!held || runs.length === 0) return;
       const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);
       const rims = crowns.atLeast(lists.crowns().byteLength);

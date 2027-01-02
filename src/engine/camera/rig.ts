@@ -1,4 +1,4 @@
-/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near and comes back only slowly, so a rough wall that he walks along does not shake it, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. */
+/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near and comes back only slowly, so a rough wall that he walks along does not shake it, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. The feelers that foresee walls beside the boom take turns, a third of them in each step, and the others tell what they felt last; the boom itself is felt along in every step. */
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { elevationOf, levelOf, topOver } from './pitch.ts';
@@ -38,7 +38,7 @@ const LIFT = { none: 2.2, full: 0.7, radians: 0.85, rate: 5, leastPitch: 0.14, w
 const PULL_IN_RATE = 25;
 const PULL_IN_FASTEST = 15;
 const RECOVER_RATE = 1.8;
-const FEELERS = { apart: 0.1, each: 6, metresPerRadian: 6 } as const;
+const FEELERS = { apart: 0.1, each: 6, metresPerRadian: 6, turns: 3 } as const;
 const FEELER_ANGLES = Array.from({ length: FEELERS.each }, (_, index) => (index + 1) * FEELERS.apart);
 const ORBIT_FREEDOM = 0.2;
 const CLEAR_OF_THE_HORIZON = 0.2;
@@ -65,6 +65,8 @@ export function createCameraRig(): CameraRig {
   let lift = 0;
   let beside = 1;
   let snapNext = true;
+  let steps = 0;
+  let felt: readonly number[] = [];
 
   return {
     kick: shake.kick,
@@ -72,6 +74,7 @@ export function createCameraRig(): CameraRig {
       snapNext = true;
     },
     carry: (through) => {
+      felt = [];
       focus = focus && through(focus);
     },
     update: (input, occluder, seconds) => {
@@ -122,7 +125,9 @@ export function createCameraRig(): CameraRig {
         const direct = roomAlong(offset);
         const beside = FEELER_ANGLES.flatMap((angle) => [-angle, angle].map((aside) => ({ angle, ray: rotateAround(offset, up, aside) })));
         const above = FEELER_ANGLES.map((angle) => ({ angle, ray: boomAt(pitch + angle) }));
-        const anticipated = Math.min(...[...beside, ...above].map(roomToward));
+        steps += 1;
+        felt = [...beside, ...above].map((feeler, index) => (snapNext || felt[index] === undefined || (index + steps) % FEELERS.turns === 0 ? roomToward(feeler) : felt[index]));
+        const anticipated = Math.min(...felt);
         const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
         return { limit: Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom), allowed: collided + (wanted - collided) * freedom };
       };

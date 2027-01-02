@@ -1,6 +1,6 @@
 /** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. Every plant is judged by the ball its own model was measured to fill, with room for its largest leaves and the wind; `CROWNS` only says how large a crown is when its leaves are thinned. The bushes in `FINE` are all small leaves, and thick: they show them as plain ones almost from the start, for a narrow leaf looks the same plain. Trees and stones stand firm when the being passes, and every other plant bends. */
 import { modelOf, type WoodKind, type WoodModel } from '../mesh/woodland/models.ts';
-import { ballFloats, ballTouches } from '../math/ball-shelf.ts';
+import { type BallShelf, shelveBalls } from '../math/ball-shelf.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { bendingOf } from '../world/plant-bending.ts';
@@ -89,8 +89,8 @@ interface LaidPlant {
 
 interface LaidPlot {
   readonly farthest: number;
-  readonly plants: LaidPlant[];
-  readonly balls: Float64Array;
+  readonly standing: BallShelf<LaidPlant>;
+  readonly lying: LaidPlant[];
 }
 
 interface SeenPlant {
@@ -102,10 +102,6 @@ interface SeenPlant {
 const ROW = { share: 8, crown: 9 } as const;
 
 const widestSeen = ({ model, plant, bare }: Pick<LaidPlant, 'model' | 'plant' | 'bare'>): number => Math.max(bare, reachShown(model, widest(plant), WOOD_SEEN.fewest * plant.full));
-
-function noteBall(balls: Float64Array, place: number, laid: LaidPlant): void {
-  balls.set([...laid.crownMiddle, widestSeen(laid)], place * ballFloats);
-}
 
 function laidPlant(plant: WoodPlant, models: readonly WoodModel[], lying: Lying | undefined): LaidPlant {
   const { kind, up, size, wide, full, own, crown } = plant;
@@ -137,9 +133,8 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
     if (found) return found;
     const plants = plot.plants.map((plant) => laidPlant(plant, models, lyingOf(plant)));
     const farthest = plants.reduce((most, { plant, model }) => Math.max(most, distanceBetween(plant.foot, plot.middle) + model.ball.height * plant.size + reachShown(model, widest(plant), WOOD_SEEN.fewest)), 0);
-    const balls = new Float64Array(plants.length * ballFloats);
-    plants.forEach((each, place) => noteBall(balls, place, each));
-    const laid = { farthest, plants, balls };
+    const standing = shelveBalls(plants.filter(({ lying }) => !lying), (laid) => ({ middle: laid.crownMiddle, radius: widestSeen(laid) }));
+    const laid = { farthest, standing, lying: plants.filter(({ lying }) => lying) };
     known.set(plot, laid);
     return laid;
   };
@@ -155,31 +150,29 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
       const runs = new Map<number, SeenPlant[]>();
       const shownAt = (isCasting ? detail : detailSeen(detail)) * (isMirrored ? WOOD_SEEN.mirrored : 1);
       const isSeen = ({ crownMiddle, bare, model, plant }: LaidPlant, share: number): boolean => sphereTouches(planes, crownMiddle, bare) || sphereTouches(planes, crownMiddle, reachShown(model, widest(plant), share));
+      const consider = (laid: LaidPlant, until: number): void => {
+        const { plant, isTall, isBroad, which } = laid;
+        if (onlyTrees && !isTall) return;
+        const metres = distanceBetween(plant.foot, eye);
+        if (metres > (isTall ? until : Math.min(until, WOOD_SEEN.smallUntil))) return;
+        const share = plant.full * leavesShown(metres, isCasting ? laid.castWhole : laid.seenWhole, shownAt);
+        if (!isSeen(laid, share)) return;
+        const key = which * WOOD_SEEN.steps + stepOf(share, isBroad && !isPlain && metres < WOOD_SEEN.closeWithin);
+        const run = runs.get(key);
+        if (run) run.push({ laid, share, metres });
+        else runs.set(key, [{ laid, share, metres }]);
+      };
       const look = (plots: readonly WoodPlot[], until: number): void => {
-        const smallUntil = Math.min(until, WOOD_SEEN.smallUntil);
         for (const plot of plots) {
-          const { farthest, plants: laidPlants, balls } = laidOut(plot, models);
+          const { farthest, standing, lying } = laidOut(plot, models);
           if (!sphereTouches(planes, plot.middle, farthest) || !isOverHorizon(eye, plot.middle, farthest)) continue;
-          for (let place = 0; place < laidPlants.length; place++) {
-            let laid = laidPlants[place]!;
-            const lying = laid.lying && lyingOf(laid.plant);
-            if (lying !== laid.lying) {
-              laid = laidPlant(laid.plant, models, lying);
-              laidPlants[place] = laid;
-              noteBall(balls, place, laid);
-            }
-            if (!ballTouches(planes, balls, place)) continue;
-            const { plant, isTall, isBroad, which } = laid;
-            if (onlyTrees && !isTall) continue;
-            const metres = distanceBetween(plant.foot, eye);
-            if (metres > (isTall ? until : smallUntil)) continue;
-            const share = plant.full * leavesShown(metres, isCasting ? laid.castWhole : laid.seenWhole, shownAt);
-            if (!isSeen(laid, share)) continue;
-            const key = which * WOOD_SEEN.steps + stepOf(share, isBroad && !isPlain && metres < WOOD_SEEN.closeWithin);
-            const run = runs.get(key);
-            if (run) run.push({ laid, share, metres });
-            else runs.set(key, [{ laid, share, metres }]);
-          }
+          for (const laid of standing.inView(planes)) consider(laid, until);
+          lying.forEach((before, place) => {
+            const now = lyingOf(before.plant);
+            const laid = now === before.lying ? before : laidPlant(before.plant, models, now);
+            lying[place] = laid;
+            consider(laid, until);
+          });
         }
       };
       look(standing, Number.POSITIVE_INFINITY);

@@ -80,8 +80,8 @@ export interface GrassPass {
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
 
-export function growAhead(pass: GPUComputePassEncoder, layers: readonly GrassPass[], { camera, centre, seconds }: { readonly camera: Vec3; readonly centre: Vec3; readonly seconds: number }): void {
-  layers.forEach((layer) => layer.scatter(pass, camera, centre, seconds));
+export function growAhead(pass: GPUComputePassEncoder, layers: readonly GrassPass[], { camera, centre, seconds, mirror }: { readonly camera: Vec3; readonly centre: Vec3; readonly seconds: number; readonly mirror?: { readonly over?: Vec3 | undefined } | undefined }): void {
+  layers.forEach((layer) => layer.scatter(pass, mirror?.over ?? camera, centre, seconds));
   layers.forEach((layer) => layer.look(pass, camera, centre));
 }
 

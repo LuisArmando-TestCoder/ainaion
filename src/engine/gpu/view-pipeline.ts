@@ -11,7 +11,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLast, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
-import { createSaltMirror, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
+import { createSaltMirror, heldInWater, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, SEA_RADIUS, sidesSeen, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { HumanPass } from './human-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
@@ -27,7 +27,6 @@ import type { ForestPass } from './forest-pass.ts';
 import { goldenHour } from '../techniques/index.ts';
 import type { createGreenNear } from '../world/green-near.ts';
 import type { createCoastSeen, createLakeSeen } from '../world/woodland/coast-seen.ts';
-import { sidePlanes } from '../math/frustum.ts';
 import type { AirLayer } from './air-layer.ts';
 import type { WoodPass } from './wood-pass.ts';
 import type { RiverPass } from './river-pass.ts';
@@ -338,7 +337,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const hall = isIndoors ? drawTemples() : 0;
     const land = outside(() => {
       const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('woods') ? level.woods.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
-      const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
+      const drawn = runs('terrain') ? terrain.draw(pass, view.camera, sidesSeen(view), view.giantPrints) : { chunks: 0, triangles: 0 };
       const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view) : 0) + (runs('pits') ? pits.draw(pass) : 0);
       return { chunks: drawn.chunks, triangles: wood + drawn.triangles + stone };
     });
@@ -540,8 +539,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (runs('rivers')) beyondFalls.draw(pass, scene);
       if (!runs('woods')) return;
       if (seesLand(seen) && !beyondRays.isEmpty()) beyondRays.draw(pass, scene);
-      if (seesCoast(view.camera, sidePlanes(view.viewProjection))) beyondMist.draw(pass, scene);
-      if (goldenHour(dot(normalize(view.camera), view.sun)) > 0 && seesLake(view.camera, sidePlanes(view.viewProjection))) beyondGolden.draw(pass, scene);
+      if (seesCoast(view.camera, sidesSeen(view))) beyondMist.draw(pass, scene);
+      if (goldenHour(dot(normalize(view.camera), view.sun)) > 0 && seesLake(view.camera, sidesSeen(view))) beyondGolden.draw(pass, scene);
       if (!view.mirror?.isMirrored) beyondMotes.draw(pass, scene);
       beyondLeaves.draw(pass, scene);
       if (isWingOpen(view.glider)) beyondVapour.draw(pass, scene);
@@ -580,7 +579,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const built = beyondBridges.draw(pass, looking) + (runs('boats') ? beyondBoats.draw(pass, looking) : 0);
       if (!showsLand) return stone + built;
       const aloft = airship?.draw(pass, looking) ?? 0;
-      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS, mirroredBy(looking)).triangles;
+      const land = beyondRoots.draw(pass, looking.camera, sidesSeen(looking), NO_PRINTS, mirroredBy(looking)).triangles;
       growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       if (outlook !== WHOLE_SCREEN) confine(pass, region ?? WHOLE_SCREEN, scene.color);
       return stone + grown + built + housed + aloft + land;
@@ -593,8 +592,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       drawGlass: (pass, looking) => (chalet?.drawGlass(pass, looking) ?? 0) + (outlook === WHOLE_SCREEN ? (airship?.drawGlass(pass, looking) ?? 0) : 0),
     })(shot);
   };
-  const overVoluna = (eye: Spot, view: FrameView): MirrorLevel => {
-    const waters = [volunaMirror(eye), riftMirror(eye)];
+  const overVoluna = (seen: RootsSeen, view: FrameView): MirrorLevel => {
+    const waters = [heldInWater(volunaMirror(seen.eye), view), heldInWater(riftMirror(seen.eye), view, () => roots.watersIn(view, seen))];
     return waters.find(({ share }) => share > 0) ?? beyondRivers.mirrorsAt(view, fromChalet(view));
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
@@ -629,6 +628,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 
+  const saltFilm = (view: FrameView): MirrorLevel => heldInWater({ share: mirrorShare(view, seed), radius: SEA_RADIUS }, view);
+
   const drawMouthsTurn = (window: PortalWindow, shown: MouthShown, output: GPUTexture, runs: Runs, depth: number): void => {
     const { side, view, target, done } = wormhole.turn(window, shown, output);
     const level = side === 'near' ? { ...levelAt(0), targets: levelAt(depth).targets } : levelAt(depth);
@@ -646,7 +647,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
     const isMirrorSeen = runsOutside('sky') && !isRushing(view.rush);
     const overSalt = runs('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const film = overSalt ? overVoluna(overSalt.eye, view) : { share: mirrorShare(view, seed) };
+    const film = overSalt ? overVoluna(overSalt, view) : saltFilm(view);
     const shown: FrameView = { ...view, window, mirror: { isMirrored: false, ...film, share: isMirrorSeen ? film.share : 0 } };
     describe(shown, output);
     if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);

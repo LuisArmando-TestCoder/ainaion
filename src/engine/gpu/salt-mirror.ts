@@ -12,6 +12,9 @@ import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
 import { farShareAt } from '../world/roots/far-zone.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
+import type { ScreenRegion } from '../world/portal.ts';
+import type { ViewingLens } from '../world/in-view.ts';
+import { type LevelWater, mirroredPart, waterInPicture } from '../world/water-in-picture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
 import type { FrameView, PassName } from './view.ts';
@@ -20,7 +23,7 @@ export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, asho
 
 export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'human', 'giants', 'boats', 'mountain works', 'chalet', 'airship', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
-const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
+export const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
 const WIDTH = SALT_FLAT.crustFrom + SALT_FLAT.wanders;
 
 export function mirrorShare(view: Pick<FrameView, 'camera' | 'viewProjection' | 'white'>, seed: number): number {
@@ -39,7 +42,15 @@ export const VOLUNA_FILM = ROOT_SPACE.radius + FAR_PLAIN;
 export interface MirrorLevel {
   readonly share: number;
   readonly radius: number;
+  readonly water?: ScreenRegion | undefined;
 }
+
+export function heldInWater(level: MirrorLevel, lens: ViewingLens, piecesIn?: () => readonly LevelWater[]): MirrorLevel {
+  const water = level.share > 0 ? waterInPicture(level.radius, lens, piecesIn?.()) : null;
+  return water ? { ...level, water } : { ...level, share: 0 };
+}
+
+export const sidesSeen = ({ viewProjection, mirror }: Pick<FrameView, 'viewProjection' | 'mirror'>): Side[] => sidePlanes(viewProjection, mirror?.shows);
 
 export function volunaMirror([x, y, z]: Spot): MirrorLevel {
   const above = y - FAR_PLAIN;
@@ -94,7 +105,7 @@ export function mirrorLens({ viewProjection, camera }: Pick<FrameView, 'viewProj
 export function mirroredView(view: FrameView): FrameView {
   const lens = mirrorLens(view, view.mirror?.radius);
   const isOwnLens = view.figure?.viewProjection === view.viewProjection;
-  return { ...view, ...lens, figure: isOwnLens && view.figure ? { ...lens, clip: view.clip } : undefined, ownBodyShown: 1, window: undefined, portals: [], mirror: { isMirrored: true, share: 0, radius: view.mirror?.radius } };
+  return { ...view, ...lens, figure: isOwnLens && view.figure ? { ...lens, clip: view.clip } : undefined, ownBodyShown: 1, window: undefined, portals: [], mirror: { isMirrored: true, share: 0, radius: view.mirror?.radius, shows: view.mirror?.water && mirroredPart(view.mirror.water, SALT_MIRROR.widens), over: view.camera } };
 }
 
 export interface MirrorHeld {

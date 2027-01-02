@@ -107,15 +107,18 @@ interface Contact {
   readonly approach: number;
 }
 
-export const ALOFT = { above: 0.25, moved: 0.004 } as const;
+export const ALOFT = { above: 0.25, moved: 0.004, settled: 0.0001 } as const;
 const CARRIES_THE_BODY: readonly Joint[] = ['pelvis', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR'];
 
 function placedAloft(ground: Ground): Place {
   const onGround = placedOn(ground);
   let known: PlacedLimb | undefined;
   return (point) => {
-    const isAloft = known && length(point) - known.floor > ALOFT.above && distanceBetween(point, known.point) < ALOFT.moved;
-    if (known && isAloft) return { point, up: normalize(point), height: length(point), floor: known.floor };
+    if (known) {
+      const moved = distanceBetween(point, known.point);
+      const isAloft = length(point) - known.floor > ALOFT.above;
+      if (moved < (isAloft ? ALOFT.moved : ALOFT.settled)) return { point, up: normalize(point), height: length(point), floor: isAloft ? known.floor : known.floor + moved };
+    }
     known = onGround(point);
     return known;
   };

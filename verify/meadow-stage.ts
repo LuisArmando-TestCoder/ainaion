@@ -1,4 +1,5 @@
 /** @central The meadow of a planet up close and far away, on a real graphics card: its ground, its grass and its little flowers, without the rest of the world. A sight may hang a canopy with one gap over the grass, so that a single ray of light falls into shade. */
+import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
@@ -294,7 +295,7 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   growAhead(choosing, plants.map(({ pass }) => pass), { camera, centre: walker, seconds: secondsShown });
   choosing.end();
   const baring = encoder.beginRenderPass(target('clear'));
-  terrain.draw(baring, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+  terrain.draw(baring, camera, sidePlanes(viewProjection), new Float32Array(GIANT_PRINT_FLOATS));
   baring.end();
   const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
   const bareLand = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });

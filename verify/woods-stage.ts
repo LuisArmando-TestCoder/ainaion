@@ -1,4 +1,5 @@
 /** @central The woods on the round planet, on a real graphics card, with the ground under them and their own shade, and without the rest of the world. */
+import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { bakeGrit } from '../src/engine/gpu/grit-bake.ts';
@@ -158,7 +159,7 @@ export async function photograph({ metresUp, turn, pitch, beingAhead, beingBesid
   stirring.end();
   const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.6, 2.1, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
   const triangles = woodPass.draw(pass);
-  terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+  terrain.draw(pass, camera, sidePlanes(viewProjection), new Float32Array(GIANT_PRINT_FLOATS));
   pass.end();
   encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   device.queue.submit([encoder.finish()]);

@@ -1,6 +1,6 @@
 import { gridIndices } from '../mesh/indexed.ts';
 import { buildLodIndices, LOD_STRIDES } from '../mesh/chunk-indices.ts';
-import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
+import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { GIANT_PRINT, giantPrintHeight, giantPrintPlace, giantPrintsIn } from '../world/giant-print.ts';
@@ -33,7 +33,7 @@ export interface TerrainDraw {
 }
 
 export interface TerrainPass {
-  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array, mirroredBy?: number) => TerrainDraw;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, planes: readonly Plane[], giantPrints: Float32Array, mirroredBy?: number) => TerrainDraw;
 }
 
 function visible({ radius }: PlanetShape, chunk: GroundPiece, camera: Vec3, distance: number): boolean {
@@ -151,9 +151,8 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, laye
   };
 
   return {
-    draw: (pass, camera, viewProjection, giantPrints, mirroredBy) => {
+    draw: (pass, camera, planes, giantPrints, mirroredBy) => {
       if (mirroredBy === undefined) world.ground.attend(camera);
-      const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, layers.group);

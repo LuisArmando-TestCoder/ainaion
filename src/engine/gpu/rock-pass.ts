@@ -3,11 +3,11 @@ import type { Planet } from '../world/planet.ts';
 import { landPlaceAt } from '../world/land-place.ts';
 import type { GroundLayers } from './ground-layers.ts';
 import type { Place } from '../mappings/places/index.ts';
-import { sidePlanes } from '../math/frustum.ts';
 import type { Rock } from '../world/rocks.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { createRockLists, ROCK_INSTANCE_FLOATS, type RockRun } from './rock-lists.ts';
 import { ROCK_VERTEX_BUFFER, type RockShelf } from './rock-shelf.ts';
+import { sidesSeen } from './salt-mirror.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { rockWgsl } from './shaders/rock.wgsl.ts';
 import type { FrameView } from './view.ts';
@@ -50,7 +50,7 @@ export function createRockPainter(device: GPUDevice, world: WorldResources, plan
       return {
         sort: (view) => {
           shelf.attend();
-          runs = lists.sort(rocks, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip] });
+          runs = lists.sort(rocks, { eye: view.camera, planes: [...sidesSeen(view), view.clip] });
           if (runs.length === 0) return;
           const buffer = instances.atLeast(lists.count() * ROCK_INSTANCE_FLOATS * 4);
           device.queue.writeBuffer(buffer, 0, lists.data(), 0, lists.count() * ROCK_INSTANCE_FLOATS);
