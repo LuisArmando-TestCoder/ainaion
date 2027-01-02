@@ -632,6 +632,8 @@ import {
 } from '../engine/gpu/jungle-drawer.ts';
 import { JUNGLE_LOOK } from '../engine/gpu/shaders/jungle.wgsl.ts';
 import { ROOT_GROUND } from '../engine/world/roots/root-ground.ts';
+import { CLOSER_CELLS } from '../engine/world/roots/closer-cells.ts';
+import { ASKED_BEFORE } from '../engine/math/asked-before.ts';
 import { ROOTS } from '../engine/world/roots/root-plan.ts';
 import { ROOT_STONE } from '../engine/world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../engine/world/roots/root-space.ts';
@@ -2748,6 +2750,7 @@ export const SETTINGS = {
     VOLUNA_TRAILS,
   },
   stoneRoots: {
+    ASKED_BEFORE,
     BEING_MARK,
     BIOME_RULES,
     BROOKS,
@@ -2769,6 +2772,7 @@ export const SETTINGS = {
     CHORD_LOOK,
     CHORD_MOUTH,
     CHORD_SEEN,
+    CLOSER_CELLS,
     CROWN_LEAVES,
     CRYSTALS,
     CRYSTAL_HABIT,

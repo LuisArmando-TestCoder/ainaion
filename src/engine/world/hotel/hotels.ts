@@ -1,7 +1,7 @@
 /** @central The hotels, whole: each with its stone, its front, its furniture and the ball round it, where it stands in the world, and how the feet, the head and the camera meet it: by its frame on the ball of the roots, its walls, floors and stairs as the same kind of ground the great bridges are, and the air of its cells, in which the rock round it does not count. */
 import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle } from '../bridges/index.ts';
-import { type Ball, ballRound, boundsOf, type Block, type BurrowStone, type Cell, grown, inBlock, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
+import { type Ball, ballRound, type Block, type BurrowStone, type Cell, grown, holderOf, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
 import type { Spot } from '../roots/root-plan.ts';
 import type { RootSpace } from '../roots/root-space.ts';
 import { frontOf, type HotelFront } from './hotel-front.ts';
@@ -26,11 +26,6 @@ export interface Hotel extends HotelPlan {
 
 const HEAD_ROOM = 0.05;
 
-function holderOf(passages: readonly Block[]): Hotel['holds'] {
-  const whole = boundsOf(passages);
-  return (spot) => inBlock(whole, spot, HEAD_ROOM) && passages.some((passage) => inBlock(passage, spot, HEAD_ROOM));
-}
-
 function hotelOf(plan: HotelPlan): Hotel {
   const { cells, doorways, recipe, site: { side, sill } } = plan;
   const stone = stoneOf(plan, recipe, HOTEL_STAIRS);
@@ -48,7 +43,7 @@ function hotelOf(plan: HotelPlan): Hotel {
     furniture,
     wearOf: (cell) => wearOf(plan, cell),
     shadesOf: ({ name }) => furniture.get(name)!.blocks.filter(({ shades }) => shades).slice(0, MOST_SHADES),
-    holds: holderOf([...cells, ...doorways.filter(({ closes }) => closes !== 'glass')]),
+    holds: holderOf([...cells, ...doorways.filter(({ closes }) => closes !== 'glass')], HEAD_ROOM),
     frameIn: ({ worldOf, across, inward }) => {
       const foot = worldOf(sill);
       const up = normalize(foot);

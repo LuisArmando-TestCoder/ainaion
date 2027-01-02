@@ -1,6 +1,7 @@
 /** @central The numbers in the corners: the local hour with its time zone, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
+import { nothingSpent, type SpentTime, waitedMilliseconds } from './frame-ledger.ts';
 import { PART_WORDS } from './part-words.ts';
 
 export interface FrameStats {
@@ -8,7 +9,7 @@ export interface FrameStats {
   readonly width: number;
   readonly height: number;
   readonly triangles: number;
-  readonly stepMilliseconds: number;
+  readonly spent: SpentTime;
   readonly partCosts: PartCosts;
 }
 
@@ -40,11 +41,24 @@ function costLines(costs: PartCosts): readonly string[] {
   return [['carta graphic', whole] as const, ...dearest.map(([name, spent]) => [PART_WORDS[name] ?? name, spent] as const)].map(([name, spent]) => `${spent.toFixed(1)} ms ${name}`);
 }
 
+function spentLines(spent: SpentTime, averageMilliseconds: number): readonly string[] {
+  const each = spent.steps > 0 ? spent.simulation / spent.steps : 0;
+  return [
+    `${spent.simulation.toFixed(1)} ms de simulation (${spent.steps.toFixed(1)} \u00d7 ${each.toFixed(1)})`,
+    `${spent.drawing.toFixed(1)} ms de ordines al carta`,
+    `${spent.building.toFixed(1)} ms de construction`,
+    `${waitedMilliseconds(averageMilliseconds, spent).toFixed(1)} ms de attender`,
+  ];
+}
+
+const addedUp = (one: SpentTime, other: SpentTime): SpentTime => ({ simulation: one.simulation + other.simulation, drawing: one.drawing + other.drawing, building: one.building + other.building, steps: one.steps + other.steps });
+const sharedOut = ({ simulation, drawing, building, steps }: SpentTime, frames: number): SpentTime => ({ simulation: simulation / frames, drawing: drawing / frames, building: building / frames, steps: steps / frames });
+
 export function speedLines(stats: FrameStats, averageSeconds: number): readonly string[] {
   return [
     `${Math.round(1 / averageSeconds)} imagines/s`,
     `${(averageSeconds * 1000).toFixed(1)} ms per imagine`,
-    `${stats.stepMilliseconds.toFixed(1)} ms de simulation`,
+    ...spentLines(stats.spent, averageSeconds * 1000),
     `${stats.width} \u00d7 ${stats.height}`,
     `${Math.round(stats.triangles / 1000)}k triangulos`,
     ...costLines(stats.partCosts),
@@ -70,6 +84,7 @@ export interface ClockPlaces {
 export function createReadout(clockPlaces: ClockPlaces, speedElements: readonly (HTMLElement | null)[]): Readout {
   let frames = 0;
   let seconds = 0;
+  let spent = nothingSpent;
   let wasShown = false;
   let hourShown = '';
   let zoneShown = '';
@@ -80,16 +95,18 @@ export function createReadout(clockPlaces: ClockPlaces, speedElements: readonly 
       [hourShown, zoneShown] = [hour, clock.zone];
       frames++;
       seconds += stats.frameSeconds;
+      spent = addedUp(spent, stats.spent);
       const isDue = frames >= REFRESH_FRAMES || (isShown && !wasShown);
       wasShown = isShown;
       if (!isDue) return;
       write(clockPlaces.inMenu, clockLines(clock));
       if (isShown) {
-        const speeds = speedLines(stats, seconds / frames);
+        const speeds = speedLines({ ...stats, spent: sharedOut(spent, frames) }, seconds / frames);
         for (const element of speedElements) write(element, speeds);
       }
       frames = 0;
       seconds = 0;
+      spent = nothingSpent;
     },
   };
 }

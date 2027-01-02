@@ -1,3 +1,4 @@
+/** @central How many pixels are drawn. The picture shrinks while it comes too slowly and grows again when there is room. It answers only for the card: where the processor alone would have taken nearly as long, a smaller picture is no quicker, so such a picture counts as one the card kept up with (`cardSeconds`). */
 export const RENDER_SCALE = {
   levels: [0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 2],
   startLevel: 4,
@@ -9,6 +10,7 @@ export const RENDER_SCALE = {
   probeGraceSeconds: 2,
   raiseHoldsSeconds: 8,
   slowFrameCostsCalm: 0.25,
+  processorHolds: 0.8,
   paceReview: { seconds: 3, sameWithin: 0.1 },
   paceTrial: { levelsDown: 2, seconds: 0.5, quickerShare: 0.85, soonestSeconds: 15, latestSeconds: 60 },
 } as const;
@@ -138,4 +140,8 @@ export function nextScale(scale: RenderScale, frameSeconds: number, ceiling: num
   if (counted.trial) return afterTrial(counted, counted.trial, ceiling);
   const reviewed = withDisplayPaceReviewed(counted);
   return reviewed.trial ? reviewed : withDetailFitted(withRaiseReviewed(reviewed, frameSeconds), frameSeconds, ceiling);
+}
+
+export function cardSeconds(frameSeconds: number, processorAloneSeconds: number): number {
+  return processorAloneSeconds >= frameSeconds * RENDER_SCALE.processorHolds ? Math.min(frameSeconds, RENDER_SCALE.slowFrameSeconds) : frameSeconds;
 }

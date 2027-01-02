@@ -1,4 +1,5 @@
 /** @central The bridges as the feet, the head and the camera meet them. It works as Minecraft does: the parts of a bridge are sorted once into square cells, and whoever moves asks only the one cell it is over, so a fortress with thousands of stones costs no more than a garden wall. Every answer depends on how high the one who asks stands: stone below the knees is floor, stone before the body is a wall, and stone over the head is a roof one walks under. The iron of a gate joins the stones at the height it hangs at. `clearOf` tells how many metres around a spot are free of all of it. Nothing is ever switched off, for a falling body meets the same stones as a walking one. */
+import { askedBefore } from '../../math/asked-before.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Gates, gateSpan, hangGates } from './bridge-gates.ts';
 import { type Bridge, deckTopAt } from './bridge-levels.ts';
@@ -45,14 +46,8 @@ export function columnsOf(parts: readonly Part[], cell: number = BRIDGE_GROUND.c
       else cells.set(key, [part]);
     }
   });
-  let asked: { readonly x: number; readonly z: number; readonly found: readonly Span[] } = { x: NaN, z: NaN, found: [] };
   return {
-    spansAt: (x, z) => {
-      if (asked.x === x && asked.z === z) return asked.found;
-      const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? [];
-      asked = { x, z, found: joined(near.flatMap((part) => spansOf(part, x, z))) };
-      return asked.found;
-    },
+    spansAt: askedBefore((x, z) => joined((cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? []).flatMap((part) => spansOf(part, x, z)))),
     mostInCell: Math.max(0, ...[...cells.values()].map(({ length: count }) => count)),
   };
 }

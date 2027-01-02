@@ -9,7 +9,7 @@ import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigureMesh } from '../engine/body/index.ts';
-import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
+import { startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
@@ -36,8 +36,9 @@ import { createMenuMotion } from './menu-motion.ts';
 import { bindHourSlider, type HeldHour } from './hour-slider.ts';
 import { createLifeTape, LIFE_TAPE, type Moment } from './life-tape.ts';
 import { createTimeHand } from './time-hand.ts';
+import { aloneSeconds, createFrameLedger } from './frame-ledger.ts';
 import { createReadout } from './readout.ts';
-import { detailOf, highestLevel, nextScale, pixelRatioOf, RENDER_SCALE, startingScale, strugglingScale } from './render-scale.ts';
+import { cardSeconds, detailOf, highestLevel, nextScale, pixelRatioOf, RENDER_SCALE, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
 import { type AtDoor, exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
@@ -266,17 +267,19 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
   const cavesWorkedOut = workedOutBeside(caveThread, loadCavePatiently, lay, signal);
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
+  const ledger = createFrameLedger();
   if (!isFrozen) {
     startFixedStepLoop({
       step: (seconds) => {
-        if (storyteller.hasEnded()) scene.step(seconds);
+        if (storyteller.hasEnded()) ledger.spend('simulation', () => scene.step(seconds));
       },
       draw: (blend, frameSeconds) => {
         const showing = showingOf({ isWorldOpen: drawWorld !== undefined, isRoomReady: roomPass.isReady(), isStoryOver: storyteller.hasEnded() });
-        if (showing === 'world') drawWorld?.(blend, frameSeconds);
+        if (showing === 'world') ledger.spend('drawing', () => drawWorld?.(blend, frameSeconds));
         if (showing === 'room') roomScene.draw(present(), blend);
         if (showing === 'story') storyteller.giveWayToRoom({ isReady: isEverythingReady(), isComingBack: life !== undefined });
-        bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']);
+        ledger.spend('building', () => bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']));
+        ledger.close();
       },
       timeScale: () => paceOfTime(),
       stopped: (error) => unlessCardIsLost(() => {
@@ -1427,10 +1430,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return { step: (seconds) => (isInRoom ? stepBeforeDoor : stepAfterDoor)(seconds), draw: worldScene.draw };
   };
 
-  let stepMilliseconds = 0;
   const step = (seconds: number): void => {
     farLands.step();
-    stepMilliseconds = elapsedMilliseconds(() => (fallReplay.isPlaying() ? watchFall(seconds) : lifePace() < 0 ? stepBack() : advance(seconds)));
+    if (fallReplay.isPlaying()) watchFall(seconds);
+    else if (lifePace() < 0) stepBack();
+    else advance(seconds);
     lifeWriter.step(seconds);
   };
   const wayKeeper = createWayKeeper(trails);
@@ -1892,14 +1896,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     classroom.tell();
-    if (!holdsCamera()) scale = nextScale(scale, frameSeconds, losses.finestLevel(highestLevel(devicePixelRatio), RENDER_SCALE.startLevel));
+    if (!holdsCamera()) scale = nextScale(scale, cardSeconds(frameSeconds, aloneSeconds(ledger.last())), losses.finestLevel(highestLevel(devicePixelRatio), RENDER_SCALE.startLevel));
     losses.calm(frameSeconds);
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
     laboratory.mirror(output);
-    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, clock, isSpeedShown);
+    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, spent: ledger.last(), partCosts: renderer.partCosts() }, clock, isSpeedShown);
   };
 
   const monsterState = (where: typeof simulation): { readonly errand: string; readonly metres: number; readonly openness: number } => {

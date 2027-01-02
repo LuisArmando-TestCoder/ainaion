@@ -1,5 +1,7 @@
 /** @central The ground of the roots, read from the very triangles that are drawn, so a foot can never sink into the picture or stand above it. A line straight up through one place meets the skin again and again, and between a face that looks down and the next that looks up there is stone. Many storeys lie over one another, so a question about the ground always says how high the one who asks stands. Where skins of different fineness overlap, each place belongs to the one of highest rank that reaches it, and a part without a reach of its own only adds stone. */
+import { askedBefore } from '../../math/asked-before.ts';
 import type { Box } from '../density/density.ts';
+import { closerCells } from './closer-cells.ts';
 
 export const ROOT_GROUND = { cell: 1.6, outside: 40, headroom: 1.75 } as const;
 
@@ -72,15 +74,29 @@ interface Crossing {
 
 const depthUnder = (met: readonly Crossing[]): number => (met.find(({ isLaid }) => !isLaid)?.isTop ? 1 : 0);
 
+const isInBox = ({ min, max }: Box, x: number, y: number, z: number): boolean => x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2];
+
+function reaches({ within = [] }: SkinPart, x: number, y: number, z: number): boolean {
+  for (const box of within) if (isInBox(box, x, y, z)) return true;
+  return false;
+}
+
+function isAmong(parts: readonly SkinPart[], x: number, y: number, z: number): boolean {
+  for (const part of parts) if (reaches(part, x, y, z)) return true;
+  return false;
+}
+
 export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): RootGround {
   const { corners, triangles, parts = [] } = skin;
-  const reaches = ({ within = [] }: SkinPart, x: number, y: number, z: number): boolean =>
-    within.some(({ min, max }) => x >= min[0] && x < max[0] && y >= min[1] && y < max[1] && z >= min[2] && z < max[2]);
-  const partOf = (corner: number): SkinPart | undefined => parts.findLast(({ first }) => first <= corner);
-  const isGround = (own: SkinPart | undefined, x: number, y: number, z: number): boolean =>
-    !own?.within || (reaches(own, x, y, z) && !parts.some((other) => other.rank > own.rank && reaches(other, x, y, z)));
-  const { cell } = ROOT_GROUND;
-  const { left, near, wide, long, starts, listed } = cells;
+  const firsts = Uint32Array.from(parts, ({ first }) => first);
+  const outranking = parts.map(({ rank }) => parts.filter((other) => other.within && other.rank > rank));
+  const partOf = (corner: number): number => {
+    let part = firsts.length - 1;
+    while (part >= 0 && firsts[part]! > corner) part--;
+    return part;
+  };
+  const isGround = (own: number, x: number, y: number, z: number): boolean => !parts[own]?.within || (reaches(parts[own], x, y, z) && !isAmong(outranking[own]!, x, y, z));
+  const trianglesOver = closerCells(skin, cells, ROOT_GROUND.cell);
   const sideOf = (one: number, other: number, x: number, z: number): number => {
     const isTurned = one > other;
     const a = isTurned ? other : one;
@@ -90,17 +106,9 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
     return isTurned ? -settled : settled;
   };
 
-  let asked = { x: NaN, z: NaN, found: [] as readonly Storey[] };
-  const storeys = (x: number, z: number): readonly Storey[] => {
-    if (asked.x !== x || asked.z !== z) asked = { x, z, found: storeysOver(x, z) };
-    return asked.found;
-  };
-  const storeysOver = (x: number, z: number): readonly Storey[] => {
-    const [i, k] = [Math.floor((x - left) / cell), Math.floor((z - near) / cell)];
-    if (i < 0 || k < 0 || i >= wide || k >= long) return [];
+  const storeys = askedBefore((x, z): readonly Storey[] => {
     const met: Crossing[] = [];
-    for (let at = starts[k * wide + i]!; at < starts[k * wide + i + 1]!; at++) {
-      const triangle = listed[at]!;
+    for (const triangle of trianglesOver(x, z)) {
       const a = triangles[triangle]! * 3;
       const b = triangles[triangle + 1]! * 3;
       const toC = sideOf(a, b, x, z);
@@ -112,7 +120,7 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
       if (toB < 0 !== isTop) continue;
       const y = (corners[a + 1]! * toA + corners[b + 1]! * toB + corners[c + 1]! * toC) / (toA + toB + toC);
       const own = partOf(a / 3);
-      if (isGround(own, x, y, z)) met.push({ y, isTop, isLaid: own !== undefined && !own.within });
+      if (isGround(own, x, y, z)) met.push({ y, isTop, isLaid: own >= 0 && !parts[own]!.within });
     }
     met.sort((one, other) => one.y - other.y);
     const found: Storey[] = [];
@@ -124,7 +132,7 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
       else if (!isTop && depth === 1) bottom = y;
     }
     return found;
-  };
+  });
   return {
     storeys,
     topUnder: (x, z, level, reach) => storeys(x, z).find(({ bottom }) => bottom < level + reach)?.top,
