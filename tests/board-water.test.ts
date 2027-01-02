@@ -1,4 +1,4 @@
-/** @central A hoverboard over water rides lower and softer than over land, its jet takes a moment to fill and lifts the nose, and the jet comes out of the very nozzle that is seen and struck. */
+/** @central A hoverboard over water rides lower and softer than over land, its jet takes a moment to fill and lifts the nose, and leaves from under the tail, where nothing is built. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dot, length, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -7,7 +7,7 @@ import { HOVER, NO_RIDER_ASK, type RideLand, type RideState, setOff, stepRide } 
 import { BOARD_NOZZLE } from '../src/engine/physics/thrust.ts';
 import { BOARD_AT } from '../src/engine/gpu/rowboat-pass.ts';
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
-import { HOVERBOARD_PARTS } from '../src/engine/world/hoverboard.ts';
+import { HOVERBOARD } from '../src/engine/world/hoverboard.ts';
 
 const STEP = 1 / 60;
 const RADIUS = 420;
@@ -43,12 +43,11 @@ test('the jet takes a moment to fill, then pushes harder than the field does ove
   assert.ok(noseUp(water[120]!) > 0.05 && Math.abs(noseUp(land[120]!)) < 0.03, `${noseUp(water[120]!)} ${noseUp(land[120]!)}`);
 });
 
-test('the nozzle that is drawn and struck ends where the jet begins, and is open', () => {
-  const [x, y, z] = BOARD_NOZZLE.at;
-  const mouth = HOVERBOARD_PARTS.flatMap(({ shape }) => shape.rings).filter(({ isHollow }) => isHollow).map(({ at, wide }) => ({ at, radius: length(wide) }));
-  assert.ok(mouth.some(({ at, radius }) => Math.abs(at[2] - z) < 1e-9 && at[1] === y && Math.abs(radius - BOARD_NOZZLE.wide / 2) < 1e-9));
+test('the jet leaves from under the tail, clear of the board, and no pipe is built there', () => {
   const outsideAt = (at: Vec3): number => hoverboardBody.outside(at, 1);
-  assert.ok(outsideAt([x, y, z + 0.02]) < 0 && outsideAt([x, y - 0.07, z + 0.02]) > 0.03);
+  const { at: [x, y, z], wide } = BOARD_NOZZLE;
+  assert.ok(Math.abs(z) <= HOVERBOARD.long / 2 && outsideAt([x, y, z]) > wide / 2);
+  assert.ok(outsideAt([x, -0.05, z + 0.08]) > 0.01);
 });
 
 test('no board is taken for a hull in the water, so no weed grows on it', () => {

@@ -5,7 +5,6 @@ import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { type Place, PLACELESS } from '../mappings/places/index.ts';
-import { HOVERBOARD } from '../world/hoverboard.ts';
 import { asMatter, type MatterHere, type MatterShares, mattersIn } from '../world/grounds.ts';
 import { PURE } from '../world/ground-kind.ts';
 import type { FootDrag } from './footprints.ts';
@@ -32,7 +31,7 @@ export const THRUST = {
   track: { wide: 0.7, deep: 0.032 },
 } as const;
 
-export const BOARD_NOZZLE: Nozzle = HOVERBOARD.nozzle;
+export const BOARD_NOZZLE: Nozzle = { at: [0, -0.03, -0.43], wide: 0.05 };
 
 export interface Nozzle {
   readonly at: Vec3;
