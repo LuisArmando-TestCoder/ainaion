@@ -4,6 +4,7 @@ import { defineStruct } from '../struct-layout.ts';
 import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
 import { TREE_FLARE_WGSL } from './tree-flare.wgsl.ts';
 import { COVER_WGSL, INTERLEAVED_WGSL } from './screen.wgsl.ts';
+import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const FINISH = {
   exposure: 0.42,
@@ -343,6 +344,7 @@ ${LENS_WGSL}
 ${COVER_WGSL}
 ${LUMINANCE_WGSL}
 ${INTERLEAVED_WGSL}
+${VOID_MARK_WGSL}
 fn filmic(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
 }
@@ -460,7 +462,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let adapted = textureLoad(eye, vec2i(0), 0).rg;
   let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
-  let light = hazed(vec2i(clip.xy), uv, seen, adapted.g) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
+  let light = mix(seen, hazed(vec2i(clip.xy), uv, seen, adapted.g), paintsOver(here.a)) + glow * max(here.a, 0.0) * paintsOver(here.a) * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);

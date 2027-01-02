@@ -996,7 +996,6 @@ import {
   WEB_LINK,
 } from '../engine/net/index.ts';
 import { OTHERS } from '../app/company.ts';
-import { INK_DRIES } from '../app/worn-body.ts';
 import { SHARED_WAYS } from '../app/shared-ways.ts';
 import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
@@ -3406,7 +3405,6 @@ export const SETTINGS = {
     BELONGINGS_WIRE,
     DELTA_LINE,
     FAR_PERSON,
-    INK_DRIES,
     OPEN_WORLD,
     OTHERS,
     PAST_PLACES,

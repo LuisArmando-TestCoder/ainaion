@@ -41,7 +41,6 @@ export interface Company {
   readonly setOn: (isOn: boolean) => void;
   readonly step: (own: Own, isInWorld: boolean, seconds: number, ways?: readonly PortalPair[]) => void;
   readonly push: () => Vec3;
-  readonly ownColour: () => number;
   readonly vessels: () => readonly OwnedVessel[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
   readonly shown: (eyes: readonly Vec3[], being: Standpoint) => CompanyShown;
@@ -109,7 +108,6 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       if (gathering && gathering.others().length > 0) bakeSteps();
     },
     push: () => gathering?.push() ?? NO_PUSH,
-    ownColour: () => gathering?.ownColour() ?? NO_COLOUR,
     vessels: () => (isAmongOthers && gathering ? gathering.vessels() : []),
     ways: () => (isAmongOthers && gathering ? gathering.ways() : NO_WAYS),
     shown: (eyes, being) => {

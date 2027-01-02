@@ -1,7 +1,6 @@
-/** @central Draws the being: its lit body among the other solids, and over the finished solids the black shape of whatever part of it they hide. */
+/** @central Draws the being: its black body among the other solids, and over the finished solids the black shape of whatever part of it they hide. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
-import type { HallAir } from './hall-air.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { figureWgsl, hiddenFigureWgsl } from './shaders/figure.wgsl.ts';
@@ -15,11 +14,11 @@ export interface FigurePass {
 
 const HIDDEN = 'hidden figure';
 
-export function createFigurePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape, air: HallAir): FigurePass {
+export function createFigurePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape): FigurePass {
   const module = shaderOf(device, { label: 'figure', code: figureWgsl(plan, shape.boneCount) });
   const pipeline = renderPipeline(device, {
     label: 'figure',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shape.boneLayout, air.layout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shape.boneLayout] }),
     vertex: { module, entryPoint: 'vertexMain', buffers: [...FIGURE_VERTEX_BUFFERS] },
     fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -35,16 +34,16 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, plan:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
   });
-  const drawWith = (pass: GPURenderPassEncoder, drawn: typeof pipeline, seen: GPUBindGroup): void => {
+  const drawWith = (pass: GPURenderPassEncoder, drawn: typeof pipeline, seen?: GPUBindGroup): void => {
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, shape.boneGroup);
-    pass.setBindGroup(2, seen);
+    if (seen) pass.setBindGroup(2, seen);
     pass.setPipeline(drawn.now);
     shape.draw(pass);
   };
   return {
     upload: shape.pose,
-    draw: (pass) => drawWith(pass, pipeline, air.group),
+    draw: (pass) => drawWith(pass, pipeline),
     drawHidden: (pass, { depth }) => drawWith(pass, hidden, device.createBindGroup({ label: HIDDEN, layout: depthLayout, entries: [{ binding: 0, resource: depth.createView() }] })),
   };
 }

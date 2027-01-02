@@ -3,7 +3,7 @@ const SKILLS = ['skin', 'shape', 'body'];
 
 const OBJECTS = {
   'the person': {
-    where: 'On nearly every picture, in every place there is; skin, hair and cloth, with a black shape and a golden outline only where something hides the being.',
+    where: 'On nearly every picture, in every place there is; skin, hair and cloth on everybody else, and the being itself whole black, with a golden outline only where something hides it.',
     paintedBy: ['figure', 'human', 'halo'],
     builtIn: [],
     things: ['black being', 'people', 'clothes', 'cape'],

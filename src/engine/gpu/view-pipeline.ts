@@ -477,6 +477,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
+  const wholeBlack: Stage = ({ view, scene, output, runs, encoder }) => {
+    if (view.figure && runs('figure')) halo.blacken(encoder(), scene.color, output, view.figure, view.being ?? view.walker);
+    return {};
+  };
+
   const blackness: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('brea')) brea.draw(encoder(), view, scene, output, region);
     return {};
@@ -654,7 +659,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region, IN_THE_HOTELS);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), blackness, flames(beyondFires), hotelGuests, airOverVoluna(seen), portals, mistInOpening(roots), aboard];
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, mistOver(seen), wholeBlack, blackness, flames(beyondFires), hotelGuests, airOverVoluna(seen), portals, mistInOpening(roots), aboard];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, flames(fires), burning, drifting, portals, aboard];
 

@@ -1,4 +1,4 @@
-/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal, and where something see-through stands in front only the greater part of each small patch counts; then one line is laid around everything marked. A body that fades from its own sight loses the line before it turns into loose dots. A being that is halfway through a portal is one shape with one outline. */
+/** @central The golden line around the being. Only the part of it that something hides has one. First the pixels where the finished picture shows that part are marked, whether they were drawn here or seen through a portal, and where something see-through stands in front only the greater part of each small patch counts; then one line is laid around everything marked. A body that fades from its own sight loses the line before it turns into loose dots. A being that is halfway through a portal is one shape with one outline. */
 import { FRAME } from '../frame-layout.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
@@ -10,7 +10,7 @@ ${VOID_MARK_WGSL}
 @group(0) @binding(0) var picture: texture_2d<f32>;
 ${COVER_WGSL}
 fn voidAt(pixel: vec2i) -> f32 {
-  return step(abs(textureLoad(picture, clamp(pixel, vec2i(0), vec2i(textureDimensions(picture)) - vec2i(1)), 0).a), VOID_MARK_BELOW);
+  return step(abs(textureLoad(picture, clamp(pixel, vec2i(0), vec2i(textureDimensions(picture)) - vec2i(1)), 0).a), VOID_LINE_BELOW);
 }
 
 @fragment
@@ -23,6 +23,20 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     }
   }
   return vec4f(step(mix(${HALO_MASK.filledFrom}, ${HALO_MASK.keptFrom}, own), share));
+}
+`;
+
+export const BLACKEN_WGSL = `
+${VOID_MARK_WGSL}
+@group(0) @binding(0) var scene: texture_2d<f32>;
+${COVER_WGSL}
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  if (textureLoad(scene, vec2i(clip.xy), 0).a >= VOID_MARK_BELOW) {
+    discard;
+    return vec4f(0.0);
+  }
+  return vec4f(0.0);
 }
 `;
 

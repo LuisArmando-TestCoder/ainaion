@@ -1,9 +1,9 @@
-/** @central How the being is known in a picture and how it shows through what hides it. Its lit body carries `bodyMark`; only where something stands before it is it drawn as a black shape with a golden line, which carries `mark`. HIDDEN_BODY says what counts as hiding: whatever stands at least `metresBefore` nearer to the eye and covers `covers` of the small patch round a pixel, so neither the staff on the back nor a blade of grass brings the shape out. */
+/** @central How the being is known in a picture and how it shows through what hides it. Everything marked below `markBelow` is the being, and is whole black: whatever paints air, light or glow leaves it alone. In the clear it carries `bodyMark` and has no line; only the part that something hides carries a mark below `lineBelow`, and the golden line goes round that. HIDDEN_BODY says what counts as hiding: whatever stands at least `metresBefore` nearer to the eye and covers `covers` of the small patch round a pixel, so neither the staff on the back nor a blade of grass brings the shape out. */
 export const VOID_FIGURE = {
   mark: 0,
+  lineBelow: 0.05,
+  bodyMark: 0.1,
   markBelow: 0.5,
-  bodyMark: 0.7,
-  bodyMarks: [0.6, 0.78],
   rimPixels: 1.6,
   glowPixels: 5,
   referenceHeight: 720,

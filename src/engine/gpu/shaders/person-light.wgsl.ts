@@ -1,4 +1,4 @@
-/** @central How every person is painted and lit, the being as well as everybody else. The paint is that of skin, hair and clothes; whoever has a colour of their own wears it over that paint, which keeps its lights and darks. A person is lit by the place they stand in, does not stand in the shadow of their own limbs, and carries a soft light so that nobody sinks into the dark. A colour is a whole number, as net/person-colour.ts gives it, and nought is none. */
+/** @central How everybody but the being is painted and lit; the being itself is whole black (figure.wgsl.ts). The paint is that of skin, hair and clothes; whoever has a colour of their own wears it over that paint, which keeps its lights and darks. A person is lit by the place they stand in, does not stand in the shadow of their own limbs, and carries a soft light so that nobody sinks into the dark. A colour is a whole number, as net/person-colour.ts gives it, and nought is none. */
 import { PERSON_COLOURS } from '../../net/person-colour.ts';
 import { BODY_LIGHT_WGSL } from './body-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';

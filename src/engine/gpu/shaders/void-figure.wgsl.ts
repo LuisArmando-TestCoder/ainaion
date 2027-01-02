@@ -6,10 +6,11 @@ const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join('
 export const VOID_MARK_WGSL = `
 const VOID_MARK = ${f(LOOK.mark)};
 const VOID_MARK_BELOW = ${f(LOOK.markBelow)};
+const VOID_LINE_BELOW = ${f(LOOK.lineBelow)};
 const BODY_MARK = ${f(LOOK.bodyMark)};
 
-fn carriesBodyMark(mark: f32) -> bool {
-  return mark > ${f(LOOK.bodyMarks[0])} && mark < ${f(LOOK.bodyMarks[1])};
+fn paintsOver(mark: f32) -> f32 {
+  return smoothstep(BODY_MARK, VOID_MARK_BELOW, abs(mark));
 }
 `;
 

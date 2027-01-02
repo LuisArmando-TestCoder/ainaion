@@ -372,10 +372,7 @@ fn isVoid(pixel: vec2i) -> bool {
 }
 
 fn beingMark(pixel: vec2i) -> f32 {
-  if (isVoid(pixel)) {
-    return VOID_MARK;
-  }
-  return select(1.0, BODY_MARK, carriesBodyMark(textureLoad(sceneColor, pixel, 0).a));
+  return select(1.0, textureLoad(sceneColor, pixel, 0).a, isVoid(pixel));
 }
 
 ${UNDERWATER_WGSL}
@@ -416,7 +413,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   if (inWater) {
     if (isVoid(pixel)) {
-      return vec4f(0.0);
+      return vec4f(vec3f(0.0), beingMark(pixel));
     }
     color = shadeFromBelow(pixel, lens, direction, color, limit - lensMetres(origin, direction), sun);
     return vec4f(color * waterline(lens), 1.0);
@@ -439,7 +436,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     limit = surface;
   }
   if (!submerged && isVoid(pixel)) {
-    return vec4f(0.0);
+    return vec4f(vec3f(0.0), beingMark(pixel));
   }
   var sky = skyAt(pixel, limit);
   let swimmer = textureLoad(spaceLayer, pixel, 0);

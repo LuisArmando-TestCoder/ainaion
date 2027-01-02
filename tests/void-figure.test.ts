@@ -10,12 +10,20 @@ import { WHITE_SIDE } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { lensOf } from '../src/app/portal-views.ts';
 import { haloBearings, haloStrength, HIDDEN_BODY, hidingPatch, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
 
-test('the being is lit where the eye has a free way to it, and is black ink only on the paper of the white room', () => {
+test('the being is whole black in the clear, and has a golden line only where something hides it', () => {
   const shader = figureWgsl(firstPlan(7), 4);
-  assert.match(shader, /personLit\(in\.world, normalize\(in\.normal\), inOwnColour\(in\.albedo, frame\.ownBody\.z\)/);
-  assert.match(shader, /select\(BODY_MARK, VOID_MARK, ink > 0\.5\)/);
-  const [from, to] = VOID_FIGURE.bodyMarks;
-  assert.ok(VOID_FIGURE.mark < VOID_FIGURE.markBelow && VOID_FIGURE.markBelow < from && from < VOID_FIGURE.bodyMark && VOID_FIGURE.bodyMark < to);
+  assert.match(shader, /FigureOut\(vec4f\(0\.0, 0\.0, 0\.0, select\(BODY_MARK, VOID_MARK, frame\.ownBody\.y > 0\.5\)\)/);
+  assert.match(hiddenFigureWgsl(firstPlan(7), 4), /return vec4f\(0\.0, 0\.0, 0\.0, VOID_MARK\)/);
+  const { mark, lineBelow, bodyMark, markBelow } = VOID_FIGURE;
+  assert.ok(mark < lineBelow && lineBelow < bodyMark && bodyMark < markBelow);
+  assert.match(SHADERS['void mask']!, /VOID_LINE_BELOW\);/);
+});
+
+test('neither air, lamp, glow nor haze lifts the black of the being', () => {
+  assert.equal(SHADERS.composite!.match(/isVoid\(pixel\)\) \{\s*return vec4f\(vec3f\(0\.0\), beingMark\(pixel\)\)/g)?.length, 2);
+  assert.match(SHADERS['black being']!, /\.a >= VOID_MARK_BELOW/);
+  const finish = readFileSync(new URL('../src/engine/gpu/shaders/finish.wgsl.ts', import.meta.url), 'utf8');
+  assert.match(finish, /adapted\.g\), paintsOver\(here\.a\)\) \+ glow \* max\(here\.a, 0\.0\) \* paintsOver\(here\.a\)/);
 });
 
 test('the black shape is drawn only over what hides the being', () => {
@@ -26,7 +34,7 @@ test('the black shape is drawn only over what hides the being', () => {
   assert.ok(HIDDEN_BODY.covers > 0.5 && HIDDEN_BODY.metresBefore > 0.5, 'a staff on the back or a blade of grass would bring the shape out');
 });
 
-test('no mark of the body is taken for the relief of the salt', () => assert.ok(VOID_FIGURE.bodyMarks[1] < 1 - SALT_GROUND.mark - 0.01));
+test('no mark of the being is taken for the relief of the salt', () => assert.ok(VOID_FIGURE.markBelow < 1 - SALT_GROUND.mark - 0.01));
 
 test('the halo looks for the silhouette evenly in every direction, so no angle loses its rim', () => {
   const bearings = haloBearings();
