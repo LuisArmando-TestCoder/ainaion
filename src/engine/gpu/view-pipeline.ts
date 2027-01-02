@@ -574,8 +574,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
     const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') && greenNear(view.camera) ? [beyondWings] : [])];
     const sown = [...growing, ...(outlook ? roots.lawnRound(seen, mirrors !== undefined) : [])];
-    if (showsWoods) beyondWoods.sort(view, mirrors !== undefined);
-    const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
+    if (showsWoods) beyondWoods.sort(view);
+    const swaysWoods = showsWoods && beyondWoods.hasToStir(metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin);
     const showsFireflies = !mirrors && showsLand && runs('fireflies');
     if (sown.length > 0 || swaysWoods || showsFireflies) {
       const reckoning = encoder().beginComputePass({ label: 'sowing and sight beyond the roots' });

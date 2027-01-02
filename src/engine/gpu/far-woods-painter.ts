@@ -20,9 +20,13 @@ export interface FarLists {
   readonly rows: () => Float32Array<ArrayBuffer>;
 }
 
-export interface FarWoodsPainter {
+export interface FarWoodsView {
   readonly sort: (eye: Vec3, planes: readonly Plane[], paints: FarPaints) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
+}
+
+export interface FarWoodsPainter {
+  readonly forEye: () => FarWoodsView;
 }
 
 const FLOAT = 4;
@@ -71,24 +75,27 @@ export function createFarWoodsPainter(device: GPUDevice, world: WorldResources, 
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const lists = createFarLists(woods);
-  const held = createGrowingBuffer(device, label, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-  let count = 0;
-  let group: GPUBindGroup | undefined;
-  return {
-    sort: (eye, planes, paints) => {
-      count = lists.gather(eye, planes, paints);
-      if (count === 0) return;
-      const buffer = held.atLeast(count * GROVE_FLOATS * FLOAT);
-      device.queue.writeBuffer(buffer, 0, lists.rows(), 0, count * GROVE_FLOATS);
-      group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-    },
-    draw: (pass) => {
-      if (count === 0 || !group) return 0;
-      pass.setPipeline(pipeline.now);
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, group);
-      pass.draw(GROVE_POINTS, count);
-      return (count * GROVE_POINTS) / 3;
-    },
+  const forEye = (): FarWoodsView => {
+    const held = createGrowingBuffer(device, label, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+    let count = 0;
+    let group: GPUBindGroup | undefined;
+    return {
+      sort: (eye, planes, paints) => {
+        count = lists.gather(eye, planes, paints);
+        if (count === 0) return;
+        const buffer = held.atLeast(count * GROVE_FLOATS * FLOAT);
+        device.queue.writeBuffer(buffer, 0, lists.rows(), 0, count * GROVE_FLOATS);
+        group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
+      },
+      draw: (pass) => {
+        if (count === 0 || !group) return 0;
+        pass.setPipeline(pipeline.now);
+        pass.setBindGroup(0, world.group);
+        pass.setBindGroup(1, group);
+        pass.draw(GROVE_POINTS, count);
+        return (count * GROVE_POINTS) / 3;
+      },
+    };
   };
+  return { forEye };
 }

@@ -36,7 +36,10 @@ export interface WoodLists {
   readonly plants: () => Float32Array<ArrayBuffer>;
   readonly crowns: () => Float32Array<ArrayBuffer>;
   readonly count: () => number;
+  readonly stillLies: () => boolean;
 }
+
+export type LaidPlots = (plot: WoodPlot, models: readonly WoodModel[]) => LaidPlot;
 
 const CROWNS: Partial<Record<string, number>> = { fallenOak: 5, oldTree: 11, golden: 12, crimsonOak: 9, amberOak: 9, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, dewdrop: 3.4, bougainvillea: 3.4 };
 
@@ -122,12 +125,13 @@ function laidPlant(plant: WoodPlant, models: readonly WoodModel[], lying: Lying 
   };
 }
 
-export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined = () => undefined): WoodLists {
-  let plants = new Float32Array(1024 * WOOD_INSTANCE_FLOATS);
-  let crowns = new Float32Array(64 * CROWN_FLOATS);
-  let count = 0;
+type LyingOf = (plant: WoodPlant) => Lying | undefined;
+
+const NOTHING_LIES: LyingOf = () => undefined;
+
+export function layPlots(lyingOf: LyingOf = NOTHING_LIES): LaidPlots {
   const known = new WeakMap<WoodPlot, LaidPlot>();
-  const laidOut = (plot: WoodPlot, models: readonly WoodModel[]): LaidPlot => {
+  return (plot, models) => {
     const found = known.get(plot);
     if (found) return found;
     const plants = plot.plants.map((plant) => laidPlant(plant, models, lyingOf(plant)));
@@ -137,6 +141,13 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
     known.set(plot, laid);
     return laid;
   };
+}
+
+export function createWoodLists(lyingOf: LyingOf = NOTHING_LIES, laidOut: LaidPlots = layPlots(lyingOf)): WoodLists {
+  let plants = new Float32Array(1024 * WOOD_INSTANCE_FLOATS);
+  let crowns = new Float32Array(64 * CROWN_FLOATS);
+  let count = 0;
+  let lain: readonly LaidPlant[] = [];
   const larger = (data: Float32Array<ArrayBuffer>, floats: number): Float32Array<ArrayBuffer> => {
     if (floats <= data.length) return data;
     const grown = new Float32Array(Math.max(floats, data.length * 2));
@@ -147,6 +158,8 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
     sort: (standing, low, { eye, planes, detail, isCasting = false, onlyTrees = false, isMirrored = false }, models) => {
       const isPlain = isCasting || isMirrored;
       const runs = new Map<number, SeenPlant[]>();
+      const lies: LaidPlant[] = [];
+      lain = lies;
       const shownAt = (isCasting ? detail : detailSeen(detail)) * (isMirrored ? WOOD_SEEN.mirrored : 1);
       const isSeen = ({ crownMiddle, bare, model, plant }: LaidPlant, share: number): boolean => sphereTouches(planes, crownMiddle, bare) || sphereTouches(planes, crownMiddle, reachShown(model, widest(plant), share));
       const consider = (laid: LaidPlant, until: number): void => {
@@ -170,6 +183,7 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
             const now = lyingOf(before.plant);
             const laid = now === before.lying ? before : laidPlant(before.plant, models, now);
             lying[place] = laid;
+            lies.push(laid);
             consider(laid, until);
           });
         }
@@ -201,5 +215,6 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
     plants: () => plants,
     crowns: () => crowns,
     count: () => count,
+    stillLies: () => lain.every(({ plant, lying }) => lyingOf(plant) === lying),
   };
 }

@@ -11,14 +11,14 @@ import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
-import { sidesSeen } from '../world/in-view.ts';
+import { type Slack, STEADY_LOOK, steadyLook, type SteadyLook, stillHolds } from '../world/steady-look.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import { CROWN_FLOATS, WOOD_CAST_WGSL, WOOD_INSTANCE_FLOATS, WOOD_STATE_FLOATS, WOOD_STATE_GROUP, woodDrawWgsl, woodStateWgsl } from './shaders/wood-plants.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
-import { createWoodLists, type LeafShape, type WoodRun } from './wood-lists.ts';
+import { createWoodLists, layPlots, type LeafShape, type WoodRun } from './wood-lists.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const WOOD_CAST = { low: 24, details: [0.5, 0.15] } as const;
@@ -38,11 +38,17 @@ export interface WoodShelf {
 }
 
 export interface WoodPass {
-  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'mirror'>, isMirrored?: boolean) => void;
-  readonly hasToStir: () => boolean;
+  readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'mirror'>) => void;
+  readonly hasToStir: (sways: boolean) => boolean;
   readonly stir: (pass: GPUComputePassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
 }
+
+type WoodEye = WoodPass;
+
+type HeldWoods = NonNullable<ReturnType<WoodShelf['held']>>;
+
+const isSameRow = <Each>(one: readonly Each[], other: readonly Each[]): boolean => one.length === other.length && one.every((each, index) => each === other[index]);
 
 export const NO_WOODS: WoodPass = { sort: () => undefined, hasToStir: () => false, stir: () => undefined, draw: () => 0 };
 
@@ -78,7 +84,7 @@ export function createPlotsAround(woods: PlanetWoods, storey: Storey): (eye: Vec
   };
 }
 
-const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: NonNullable<ReturnType<WoodShelf['held']>>, pipelines: { readonly leaf: LeafPipelines; readonly solid: GPURenderPipeline }): number => {
+const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: HeldWoods, pipelines: { readonly leaf: LeafPipelines; readonly solid: GPURenderPipeline }): number => {
   const leafy = SHAPES.reduce((sofar, shape) => {
     const points = LEAF_POINTS[shape];
     pass.setPipeline(pipelines.leaf[shape]);
@@ -116,22 +122,20 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
   });
   const leaf = leafPipelines((points) => painted('leafVertex', 'leafLight', [], points));
   const solid = painted('solidVertex', 'solidLight', [CORNER_BUFFER]);
-  const lists = createWoodLists(woods.lyingOf);
-  const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
+  const laidOut = layPlots(woods.lyingOf);
+  const farWoods = createFarWoodsPainter(device, world, plan, woods);
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
-  const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
-  const counted = device.createBuffer({ label: 'wood count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const far = createFarWoodsPainter(device, world, plan, woods);
-  let runs: readonly WoodRun[] = [];
-  let groups: { readonly stirred: GPUBindGroup; readonly drawn: GPUBindGroup } | undefined;
-  return {
-    sort: (view, isMirrored = false) => {
-      const held = shelf.held();
-      const { camera, detail } = view;
-      const planes = sidesSeen(view);
-      runs = held ? lists.sort(standing(camera, WOODS.reach.standing), low(camera, WOODS.reach.low), { eye: camera, planes, detail, isMirrored }, held.models) : [];
-      if (held) far.sort(camera, planes, held.farPaints);
-      if (!held || runs.length === 0) return;
+  const forEye = (slack: Slack, isMirrored: boolean): WoodEye => {
+    const lists = createWoodLists(woods.lyingOf, laidOut);
+    const [standing, low] = [createPlotsAround(woods, 'standing'), createPlotsAround(woods, 'low')];
+    const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
+    const counted = device.createBuffer({ label: 'wood count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const far = farWoods.forEye();
+    let chosenFrom: { readonly look: SteadyLook; readonly plots: readonly WoodPlot[]; readonly detail: number } | undefined;
+    let runs: readonly WoodRun[] = [];
+    let isUnlit = false;
+    let groups: { readonly stirred: GPUBindGroup; readonly drawn: GPUBindGroup } | undefined;
+    const send = (held: HeldWoods): void => {
       const rows = plants.atLeast(lists.count() * WOOD_INSTANCE_FLOATS * FLOAT);
       const rims = crowns.atLeast(lists.crowns().byteLength);
       const winds = states.atLeast(lists.count() * WOOD_STATE_FLOATS * FLOAT);
@@ -140,24 +144,54 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
       device.queue.writeBuffer(counted, 0, new Uint32Array([lists.count(), 0, 0, 0]));
       const bound = (layout: GPUBindGroupLayout, buffers: readonly GPUBuffer[], others: readonly GPUBindingResource[] = []): GPUBindGroup => device.createBindGroup({ label, layout, entries: [...buffers.map((buffer) => ({ buffer })), ...others].map((resource, binding) => ({ binding, resource })) });
       groups = { stirred: bound(stirring, [rows, winds, counted]), drawn: bound(drawing, [rows, winds, rims, held.leaves], gritty) };
+    };
+    return {
+      sort: (view) => {
+        const held = shelf.held();
+        if (!held) return;
+        const { camera, detail } = view;
+        const [trees, brush] = [standing(camera, WOODS.reach.standing), low(camera, WOODS.reach.low)];
+        const plots = [...trees, ...brush];
+        if (chosenFrom?.detail === detail && stillHolds(chosenFrom.look, view) && isSameRow(chosenFrom.plots, plots) && lists.stillLies()) return;
+        const look = steadyLook(view, slack);
+        const { planes } = look;
+        chosenFrom = { look, plots, detail };
+        runs = lists.sort(trees, brush, { eye: camera, planes, detail, isMirrored }, held.models);
+        far.sort(camera, planes, held.farPaints);
+        if (runs.length === 0) return;
+        send(held);
+        isUnlit = true;
+      },
+      hasToStir: (sways) => runs.length > 0 && groups !== undefined && (sways || isUnlit),
+      stir: (pass) => {
+        if (runs.length === 0 || !groups) return;
+        isUnlit = false;
+        pass.setPipeline(stir.now);
+        pass.setBindGroup(0, world.group);
+        pass.setBindGroup(1, groups.stirred);
+        pass.dispatchWorkgroups(Math.ceil(lists.count() / WOOD_STATE_GROUP));
+      },
+      draw: (pass) => {
+        const held = shelf.held();
+        if (!held) return 0;
+        const groves = far.draw(pass);
+        if (runs.length === 0 || !groups) return groves;
+        pass.setBindGroup(0, world.group);
+        pass.setBindGroup(1, groups.drawn);
+        return groves + drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
+      },
+    };
+  };
+  const [own, mirrored] = [forEye(STEADY_LOOK.ownEye, false), forEye(STEADY_LOOK.mirror, true)];
+  let eye = own;
+  return {
+    sort: (view) => {
+      eye = view.mirror?.isMirrored ? mirrored : own;
+      eye.sort(view);
     },
-    hasToStir: () => runs.length > 0 && groups !== undefined,
-    stir: (pass) => {
-      if (runs.length === 0 || !groups) return;
-      pass.setPipeline(stir.now);
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, groups.stirred);
-      pass.dispatchWorkgroups(Math.ceil(lists.count() / WOOD_STATE_GROUP));
-    },
-    draw: (pass) => {
-      const held = shelf.held();
-      if (!held) return 0;
-      const groves = far.draw(pass);
-      if (runs.length === 0 || !groups) return groves;
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, groups.drawn);
-      return groves + drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
-    },
+    hasToStir: (sways) => eye.hasToStir(sways),
+    stir: (pass) => eye.stir(pass),
+    draw: (pass) => eye.draw(pass),
   };
 }
 

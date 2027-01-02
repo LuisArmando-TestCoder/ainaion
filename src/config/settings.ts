@@ -1156,6 +1156,7 @@ import { SALT_GRAMMAR } from '../engine/mappings/textures/materials/salt.ts';
 import { SNOW_GRAMMAR } from '../engine/mappings/textures/materials/snow.ts';
 import { HARD_GROUND } from '../engine/gpu/shaders/hard-ground.wgsl.ts';
 import { SALT_CRUST } from '../engine/gpu/shaders/salt-crust.wgsl.ts';
+import { STEADY_LOOK } from '../engine/world/steady-look.ts';
 import { SALT_MIRROR } from '../engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { MESA } from '../engine/world/mesas.ts';
 import { PATHS } from '../engine/world/paths.ts';
@@ -3264,6 +3265,7 @@ export const SETTINGS = {
     SOIL_LITTER,
     SOIL_PAINT,
     SOOT_GRAMMAR,
+    STEADY_LOOK,
     STONEWORK,
     STONE_FIT,
     STOPWATCH,
