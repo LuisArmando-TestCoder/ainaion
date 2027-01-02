@@ -58,6 +58,9 @@ fn strewnIn(spot: Spot, out: vec3f, metres: f32, half: vec2f, stands: f32, bends
   }
   let place = spot.at / metres;
   let home = floor(place);
+  if (abs(dot(place - home - 0.5, out)) > ${f(S.lifted + (S.strays * Math.sqrt(3)) / 2)}) {
+    return NOTHING_STREWN;
+  }
   let h = hash3(((vec3i(home) % cells) + cells) % cells, salt);
   let own = f32(h >> 24u) / 255.0;
   let middle = home + 0.5 + (vec3f(f32(h & 31u), f32((h >> 5u) & 31u), f32((h >> 10u) & 31u)) / 31.0 - 0.5) * ${f(S.strays)};

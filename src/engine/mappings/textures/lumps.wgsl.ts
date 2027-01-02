@@ -45,14 +45,6 @@ fn lumpsAt(at: vec3f, pixel: f32, metres: f32, moved: vec3f) -> vec4f {
   return vec4f((found.xyz * HEAP_TURNS) * often, found.w);
 }
 
-fn lumpHigh(at: vec3f, pixel: f32, metres: f32, rare: f32, worn: f32, mean: f32, moved: vec3f) -> f32 {
-  let shown = stillSeen(metres, pixel);
-  if (shown <= 0.0) {
-    return 0.0;
-  }
-  return (pow(max(lumpsAt(at, pixel, metres, moved).w - rare, 1e-4), worn) - mean) * shown;
-}
-
 fn cracked(spot: Spot, metres: f32, stands: f32, shades: f32, wide: f32, mean: f32, moved: vec3f) -> vec3f {
   let pixel = pixelOf(spot.across, spot.down);
   let shown = stillSeen(metres, pixel);

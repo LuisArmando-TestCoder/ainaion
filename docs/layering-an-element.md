@@ -78,7 +78,7 @@ A flower is a thing with an outline. Ground goes on to the horizon, is seen from
 ### Make it a heap and not a pattern
 
 1. Let small lumps gather in the hollows of large ones, and raise each layer on the one below. Layers that do not hear each other look like sheets laid on top of each other.
-2. Let lumps throw shadows and hide each other (`castingWgsl`). Paint alone stays flat under a low sun. Ask first whether a lump can stand high enough to hide anything, and leave when it cannot.
+2. Let lumps throw shadows and hide each other (`casts` in a `FractalGrammar`). Paint alone stays flat under a low sun. Ask first whether a lump can stand high enough to hide anything, and leave when it cannot.
 3. Loose things are not a layer. Stones, straw and roots each have a spot, a way they lie and a colour of their own (`strewnWgsl`). Say how `rough` a stone is and let earth cling to its foot, or it looks like a bead.
 4. Cut cracks from the low places of the lumps. Along the noughts of a noise they look like worms.
 
@@ -91,6 +91,27 @@ A flower is a thing with an outline. Ground goes on to the horizon, is seen from
 ### Look at it
 
 Draw it from standing height along the ground, from knee height, and from a hand away, always beside the version before. Draw trodden ground and loose ground, and every planet.
+
+## When one pattern would repeat at every size
+
+**State.** Written on 2 January 2027 with the soil as the first case. Drawn outside the game on a software card. O had not judged it yet, and the frame rate on a real card had not been measured.
+
+**Objective.** Each size has a character of its own and still belongs to the one above it, and far ground stays crisp.
+
+**Context.** `src/engine/mappings/textures/fractal.wgsl.ts` writes the whole stack (`fractalWgsl`), `footprint.wgsl.ts` measures a pixel both ways, and `SOIL_GRAMMAR` is the list. A material moves over by calling `fractalWgsl` instead of `layeredWgsl`. It can hold `lumps`, `cracks` and `creases` only.
+
+1. Let a large, soft band decide where the finer ones are strong (`heeds` of the patch). Real ground is smooth here and cloddy there, and this does more than any new shape.
+2. Use `washes` for what a steep flank loses.
+3. Use `follows` only on a coarse band that hears a much larger one. On crumbs and grains it drew stripes along every clod.
+4. Mark one band with `casts`. It is met by the eye, drawn and shaded from the same lumps.
+5. Before you blame a pattern for a smear, draw the picture four times as large and shrink it. If the smear goes, the blur was at fault and not the pattern.
+6. Draw from a hand away with `packed` at 0.1 and at 0.85, at three places. One place hid the stripes.
+
+**Constraints.** Measure looking down, at knee height, and along the ground. Count how much the picture changes when the lens turns by a third of a pixel, because crisp ground can shimmer.
+
+**What it cost.** Whole pictures on a software card, 900 by 600: a hand away 148 to 129 ms, straight down 213 to 184, straight down from 9 m 417 to 336, knee height the same, along the ground from 280 to 298, from a hill 305 to 318.
+
+**Still lacking.** A view from a hill shimmers more than before: 6.2 levels out of 255 instead of 4.9 for a turn of a third of a pixel. A picture without any fault would change by 4.5. Rings baked round the lens were not built. The shared block already gives one look for each layer, and looks for layers are only about two fifths of what soil costs.
 
 ## The shared sense of place
 

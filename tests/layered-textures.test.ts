@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARK_GRAMMAR, MEAN_OF_YEAR, meanOfCheck, BEAK_GRAMMAR, DOWN_PELT, HEART_TISSUE, heededWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, layeredWgsl, LIVING_WOOD, LUMP_BLOCK, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, strewnRepeatsIn, STEM_TISSUE, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, BEAK_GRAMMAR, DOWN_PELT, type FractalGrammar, fractalKitWgsl, fractalWgsl, HEART_TISSUE, heededWgsl, layeredWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, LIVING_WOOD, LUMP_BLOCK, MEAN_OF_YEAR, meanOfCheck, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, STEM_TISSUE, strewnRepeatsIn, STRIP, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -105,4 +105,20 @@ test('sawn wood hears its place, and its years and splits are counted from a tru
   assert.match(layeredWgsl('timber', TIMBER_GRAMMAR), /damp: f32, worn: f32, aged: f32\)/);
   assert.ok(MEAN_OF_YEAR > 0.1 && MEAN_OF_YEAR < 0.5);
   assert.ok(meanOfCheck(0.02) > 0 && meanOfCheck(0.02) < meanOfCheck(0.2));
+});
+
+test('a fractal band takes its place from its parents, and only one size casts, from the lumps it draws', () => {
+  const code = fractalWgsl('soilFractal', SOIL_GRAMMAR);
+  const kin = (SOIL_GRAMMAR as FractalGrammar).bands.filter(({ follows, washes }) => follows || washes);
+  assert.ok(kin.length > 0);
+  for (const { name } of kin) assert.ok(code.indexOf(`let ${name}Falls = leanedBy(grown.climbs`) < code.indexOf(`let ${name}Is =`), name);
+  const [met, drawn, lit] = ['soilFractalMet(spot.at', 'let clodIs =', 'soilFractalLit(spot.at'].map((part) => code.indexOf(part));
+  assert.ok(0 < met! && met! < drawn! && drawn! < lit!);
+  assert.throws(() => fractalWgsl('twice', { ...SOIL_GRAMMAR, bands: SOIL_GRAMMAR.bands.map((band) => (band.made === 'lumps' ? { ...band, casts: true } : band)) }), /only one size/);
+});
+
+test('a fractal measures a pixel both ways, so far ground is never smeared by one number for its width', () => {
+  const code = `${fractalKitWgsl()}${fractalWgsl('soilFractal', SOIL_GRAMMAR)}`;
+  assert.ok(!code.includes('pixelOf('));
+  assert.ok(STRIP.looks >= 2 && STRIP.even > 1);
 });
