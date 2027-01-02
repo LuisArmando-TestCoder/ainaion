@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cellOf, CORNER_FLOATS, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
 import { seenOf } from '../src/engine/mesh/hotel/hotel-reach.ts';
+import { add, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import type { Block } from '../src/engine/world/burrow/index.ts';
 import { type Hotel, HOTEL_PAINTS, HOTELS, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
 
 const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / CORNER_FLOATS }, (_, nth) => [...floats.subarray(nth * CORNER_FLOATS, (nth + 1) * CORNER_FLOATS)]);
 const MESHES = new Map(HOTELS.map((hotel) => [hotel, new Map(hotel.cells.map((cell) => [cell.name, cornersOf(meshOfCell(hotel, cell.name))]))]));
-const MOST_TRIANGLES = 27000;
+const MOST_TRIANGLES = { room: 27000, library: 46000 } as const;
 const inEveryHotel = (check: (hotel: Hotel) => void) => (): void => HOTELS.forEach(check);
 
 const inReveal = ({ doorways }: Hotel, name: string, spot: readonly number[]): boolean => doorways.some(({ from, to, low, high }) => (from === name || to === name) && spot.every((metres, axis) => metres > low[axis]! - 0.2 && metres < high[axis]! + 0.2));
@@ -72,11 +74,36 @@ test('every part of a room belongs to one piece, and its plain self costs less t
   }
 }));
 
+const SHARES = [0.02, 0.5, 0.98] as const;
+const WAYS = [-1, 0, 1].flatMap((ahead) => [-1, 0, 1].flatMap((up) => [-1, 0, 1].map((aside) => normalize([ahead, up, aside])))).filter((way) => length(way) > 0.5);
+
+const shareOf = ({ low, high }: Block, shares: Vec3): Vec3 => low.map((least, axis) => least + (high[axis]! - least) * shares[axis]!) as unknown as Vec3;
+
+test('a shelf seen from within its room is never a painted board', inEveryHotel((hotel) => {
+  for (const room of hotel.cells) {
+    const cell = cellOf(hotel, room.name);
+    for (const ahead of SHARES) for (const up of SHARES) for (const aside of SHARES) {
+      const { plain } = seenOf(cell, shareOf(room, [ahead, up, aside]), []);
+      for (const { painted } of cell.pieces) assert.ok(painted === undefined || plain.every(({ from, count }) => painted.from < from || painted.from >= from + count), room.name);
+    }
+  }
+}));
+
+test('how finely a thing is made hangs on its distance alone and never on the side it is seen from', inEveryHotel((hotel) => {
+  for (const { name } of hotel.cells) {
+    const { pieces, ...cell } = cellOf(hotel, name);
+    for (const piece of pieces) for (const way of WAYS) for (const share of [0.98, 1.02]) {
+      const eye = add(shareOf(piece.box, way.map((each) => (Math.sign(each) + 1) / 2) as unknown as Vec3), scale(way, piece.until * share));
+      assert.equal(seenOf({ ...cell, pieces: [piece] }, eye, []).near.length, share < 1 ? 1 : 0, name);
+    }
+  }
+}));
+
 test('a room seen from its middle stays under its share of triangles', inEveryHotel((hotel) => {
   for (const { name, low, high, kind } of hotel.cells.filter((cell) => cell.kind === 'room')) {
     const cell = cellOf(hotel, name);
     const { plain, near } = seenOf(cell, [(low[0] + high[0]) / 2, low[1] + 1.7, (low[2] + high[2]) / 2], []);
     const triangles = (plain.reduce((sum, { count }) => sum + count, 0) + near.reduce((sum, nth) => sum + cell.pieces[nth]!.near().length / CORNER_FLOATS, 0)) / 3;
-    assert.ok(triangles < MOST_TRIANGLES, `${kind} ${name}: ${triangles}`);
+    assert.ok(triangles < MOST_TRIANGLES[cell.pieces.some(({ painted }) => painted) ? 'library' : 'room'], `${kind} ${name}: ${triangles}`);
   }
 }));

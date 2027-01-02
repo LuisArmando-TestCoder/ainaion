@@ -2,7 +2,7 @@
 import { goneFrom } from '../mappings/geometry/index.ts';
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, sub, type Vec3 } from '../math/vec3.ts';
-import { type DoorLeaf, type Fineness, cellOf, CORNER_FLOATS, leavesOf, meshOfCell, meshOfThing } from '../mesh/hotel/hotel-mesh.ts';
+import { type DoorLeaf, type Fineness, cellOf, CORNER_FLOATS, leavesOf, meshOfCell, OPEN_AIR, meshOfThing } from '../mesh/hotel/hotel-mesh.ts';
 import { type CellMesh, HOTEL_REACH, seenOf } from '../mesh/hotel/hotel-reach.ts';
 import { type BurrowSeen, type Doorway, inBlock, OUTSIDE } from '../world/burrow/index.ts';
 import { type Hotel, HOTEL, hotelPlace, HOTELS, type Lamp, MOST_LAMPS, openness, SILKS, smallThingsOf, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
@@ -28,7 +28,7 @@ export interface HotelDrawer {
 
 interface Made {
   readonly buffer: GPUBuffer;
-  readonly cell: Pick<CellMesh, 'shell' | 'pieces'>;
+  readonly cell: Omit<CellMesh, 'floats'>;
 }
 
 const TURNED_FLOATS = 8;
@@ -40,7 +40,7 @@ const PIERCED_FLOATS = 4;
 
 const namesOf = ({ cells }: Hotel): readonly string[] => [OUTSIDE, ...cells.map(({ name }) => name)];
 
-const whole = (floats: Float32Array<ArrayBuffer>): CellMesh => ({ floats, shell: { from: 0, count: floats.length / CORNER_FLOATS }, pieces: [] });
+const whole = (floats: Float32Array<ArrayBuffer>): CellMesh => ({ air: OPEN_AIR, floats, shell: { from: 0, count: floats.length / CORNER_FLOATS }, pieces: [] });
 
 const windowPlaces = ({ windows, frameIn }: Hotel, space: RootSpace): readonly Spot[] => {
   const frame = frameIn(space);

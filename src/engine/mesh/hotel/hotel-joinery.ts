@@ -1,6 +1,6 @@
 /** @central How the faces of a room are dressed. A style only names a finish for its floor, walls and ceiling; here each finish is laid the way its craft would lay it, out of the mouldings, bays and posts of mappings/geometry: panels between stiles under a rail, coffers between beams, a runner on marble, steps with a nose, a carpet and its rods. A wall also gets the skirting and the cornice that go with what it is covered in. A plain paint is laid as it is. */
-import { bayCount, bayFaces, coursesIn, hewnDeep, hewnFaces, mouldingFaces, postOutline, type Profile, raisedFaces, type Rowed, ROWED, rowedIn, type SettlingCorner, sweptFaces } from '../../mappings/geometry/index.ts';
-import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { bayCount, bayFaces, type Bound, boundFaces, coursesIn, hewnDeep, hewnFaces, mouldingFaces, postOutline, type Profile, raisedFaces, type Rowed, ROWED, rowedIn, type SettlingCorner, sweptFaces } from '../../mappings/geometry/index.ts';
+import { add, scale, type Vec3 } from '../../math/vec3.ts';
 import { type Block, block, type Handrail, middleOf, type Stone } from '../../world/burrow/index.ts';
 import { type Grain, HOTEL_PIECES, type HotelFinish, type HotelPaint, type HotelSpot } from '../../world/hotel/index.ts';
 import { carpetFaces } from './hotel-carpet.ts';
@@ -21,8 +21,8 @@ export const HOTEL_JOINERY = {
   frame: [[0, 0], [0.032, 0.003], [0.04, 0.014], [0.03, 0.034], [0.018, 0.042], [0.028, 0.054], [0.024, 0.064], [0.012, 0.07]],
   masonry: { wall: { tall: [0.2, 0.34], long: [0.36, 0.8] }, thing: { tall: [0.12, 0.2], long: [0.2, 0.46] }, joint: 0.014, rise: [0.01, 0.03], bevel: 0.011, leans: 0.012, bed: 0.008 },
   rock: { meets: 0.4 },
-  bottles: { wide: 0.1, tall: [0.14, 0.23], belly: [0.026, 0.042], neck: 0.013, gone: 0.1, back: 0.06, round: 5, outline: [[0.92, 0], [1, 0.05], [1, 0.52], [0.7, 0.68]] },
-  books: { wide: 0.037, tall: [0.19, 0.3], back: 0.03, deep: 0.16, gone: 0.06, round: 0.004 },
+  bottles: { wide: 0.1, tall: [0.14, 0.23], belly: [0.026, 0.042], neck: 0.013, gone: 0.1, back: 0.06, round: { near: 5, plain: 3 }, outline: { near: [[0.92, 0], [1, 0.05], [1, 0.52], [0.7, 0.68]], plain: [[1, 0], [1, 0.52]] } },
+  books: { wide: 0.037, tall: [0.19, 0.3], back: 0.045, deep: 0.16, gone: 0.06, leans: { most: 0.17, clear: 0.7 }, pieces: { near: 4, plain: 1 } },
 } as const satisfies Readonly<Record<string, unknown>>;
 
 export interface Dressing {
@@ -32,6 +32,7 @@ export interface Dressing {
   readonly hasCoffers: boolean;
   readonly middle: HotelSpot;
   readonly fineness: Fineness;
+  readonly isPainted: boolean;
   readonly room: Block;
   readonly finishOn: (normal: HotelSpot) => HotelFinish;
   readonly openings: readonly Block[];
@@ -187,39 +188,35 @@ const dressMasonry: DressFace = (face, { isCell, fineness }, emit) => {
   return undefined;
 };
 
-interface Book {
-  readonly from: number;
-  readonly until: number;
-  readonly stands: number;
+interface Book extends Bound {
+  readonly middle: number;
   readonly sits: number;
   readonly own: number;
-  readonly bares: readonly (-1 | 1)[];
 }
 
 function shelved(rowed: readonly Rowed[], start: number): readonly Book[] {
-  const { tall, back, gone } = J.books;
-  const all = rowed.map(({ from, until, chances: [stands, sits, own, stays] }) => (stays > gone ? { from: start + from, until: start + until, stands: between(tall, stands), sits: -back * sits, own } : undefined));
-  return all.flatMap((book, nth): readonly Book[] => {
+  const { tall, back, deep, gone, leans: { most, clear } } = J.books;
+  const stood = rowed.map(({ from, until, chances: [stands, sits, own, stays] }, nth) => {
+    const beside = rowed[nth + 1];
+    const high = between(tall, stands);
+    const leans = beside !== undefined && beside.chances[3] <= gone ? Math.min(most, ((beside.until - beside.from) * clear) / high) : 0;
+    return stays <= gone ? undefined : { middle: start + (from + until) / 2, wide: until - from, tall: high, deep, leans, sits: -back * sits, own };
+  });
+  return stood.flatMap((book, nth): readonly Book[] => {
     if (book === undefined) return [];
     const isBare = (side: -1 | 1): boolean => {
-      const beside = all[nth + side];
-      return beside === undefined || beside.stands < book.stands || beside.sits < book.sits;
+      const beside = stood[nth + side];
+      return beside === undefined || beside.tall < book.tall || beside.sits < book.sits || beside.leans !== book.leans;
     };
     return [{ ...book, bares: ([-1, 1] as const).filter(isBare) }];
   });
 }
 
-function layBook({ from, until, stands, sits, bares }: Book, { wall, foot, normal }: { readonly wall: Wall; readonly foot: number; readonly normal: Vec3 }, dice: number, emit: Emit): void {
-  const { deep, round } = J.books;
+function layBook({ middle, sits, own, ...bound }: Book, { wall, foot, normal }: { readonly wall: Wall; readonly foot: number; readonly normal: Vec3 }, pieces: number, emit: Emit): void {
   const aside = unit(wall.along, 1);
-  const middle = (from + until) / 2;
-  const spot = (along: number, up: number, out: number): HotelSpot => add(wall.spot(along, foot + up), scale(normal, out));
-  const lay = (four: readonly HotelSpot[], facing: Vec3 | readonly Vec3[], ends: readonly (readonly [number, number])[]): void => emit(four, facing, 'book', dice, ends.map((within): Extra => ({ within })));
-  for (const [side, edge] of [[-1, from], [1, until]] as const) {
-    lay([spot(edge, 0, sits - round), spot(middle, 0, sits), spot(middle, stands, sits), spot(edge, stands, sits - round)], [side, 0, 0, side].map((leans) => normalize(add(normal, scale(aside, leans * 0.8)))), [[side, 0], [0, 0], [0, stands], [side, stands]]);
-    if (bares.includes(side)) lay([spot(edge, 0, sits - round), spot(edge, 0, sits - deep), spot(edge, stands, sits - deep), spot(edge, stands, sits - round)], scale(aside, side), [[side, 0], [side, 0], [side, stands], [side, stands]]);
-  }
-  lay([spot(from, stands, sits - round), spot(until, stands, sits - round), spot(until, stands, sits - deep), spot(from, stands, sits - deep)], UP, [[-1, -1], [1, -1], [1, -1], [-1, -1]]);
+  const stand = add(wall.spot(middle, foot), scale(normal, sits));
+  const turned = ([along, up, out]: Vec3): Vec3 => add(add(scale(aside, along), [0, up, 0]), scale(normal, out));
+  boundFaces(bound, pieces, (corners) => emit(corners.map(({ at }) => add(stand, turned(at))), corners.map((each) => turned(each.normal)), 'book', grained(own, 'up'), corners.map(({ within }): Extra => ({ within }))));
 }
 
 interface Shelves {
@@ -229,14 +226,14 @@ interface Shelves {
   readonly lay: (things: readonly Rowed[], on: { readonly wall: Wall; readonly foot: number; readonly normal: Vec3 }) => void;
 }
 
-function dressRows(face: Face, { middle, fineness }: Dressing, emit: Emit, { afar, back, wide, lay }: Shelves): void {
+function dressRows(face: Face, { middle, isPainted }: Dressing, emit: Emit, { afar, back, wide, lay }: Shelves): void {
   const { corners: [at], normal } = face;
   const axis = longestOf({ low: [0, 0, 0], high: [Math.abs(normal[0]), Math.abs(normal[1]), Math.abs(normal[2])] });
   const wall = wallOf(face);
   if (axis === 1 || (middle[axis] - at[axis]) * normal[axis] < 0) return;
   const { pitch } = HOTEL_PIECES.shelf;
   const seed = Math.floor(diceAt(at) * ROWED.seeds);
-  if (fineness === 'plain') {
+  if (isPainted) {
     const corners = behind(face, back);
     emit(corners, normal, afar, grained((seed + 0.5) / ROWED.seeds, 'up'), corners.map((each): Extra => ({ within: [each[wall.along] - wall.from, each[1] - wall.foot] })));
     return;
@@ -244,7 +241,7 @@ function dressRows(face: Face, { middle, fineness }: Dressing, emit: Emit, { afa
   for (let row = 0; row < Math.round((wall.head - wall.foot) / pitch); row++) lay(rowedIn({ seed, row, wide, long: wall.to - wall.from }), { wall, foot: wall.foot + row * pitch, normal });
 }
 
-const dressBooks: DressFace = (face, dressing, emit) => dressRows(face, dressing, emit, { afar: 'bookrow', back: J.books.back / 2, wide: J.books.wide, lay: (things, on) => shelved(things, on.wall.from).forEach((book) => layBook(book, on, grained(book.own, 'up'), emit)) });
+const dressBooks: DressFace = (face, dressing, emit) => dressRows(face, dressing, emit, { afar: 'bookrow', back: J.books.back / 2, wide: J.books.wide, lay: (things, on) => shelved(things, on.wall.from).forEach((book) => layBook(book, on, J.books.pieces[dressing.fineness], emit)) });
 
 const meets = (away: number): number => {
   const share = Math.min(1, Math.max(0, away / J.rock.meets));
@@ -265,11 +262,12 @@ const dressRock: DressFace = (face, { room, openings, finishOn }, emit) => {
   hewnFaces({ ...face, pullAt }, (corners) => emit(corners.map(({ at }) => at), corners.map(({ normal }) => normal), 'rock', own));
 };
 
-const layBottle = ({ from, until, chances: [stands, girth, own, stays] }: Rowed, { wall, foot, normal }: { readonly wall: Wall; readonly foot: number; readonly normal: Vec3 }, emit: Emit): void => {
-  const { tall, belly, neck, gone, back, round, outline } = J.bottles;
+const layBottle = ({ from, until, chances: [stands, girth, own, stays] }: Rowed, { wall, foot, normal }: { readonly wall: Wall; readonly foot: number; readonly normal: Vec3 }, fineness: Fineness, emit: Emit): void => {
+  const { tall, belly, neck, gone, back, round: { [fineness]: round }, outline: { [fineness]: outline } } = J.bottles;
   if (stays <= gone) return;
   const [high, wide] = [between(tall, stands), Math.min(between(belly, girth), (until - from) * 0.46)];
-  const rows = [...outline.map(([share, up]) => [share * wide, up] as const), [neck, 0.8], [neck, 0.94], [neck * 1.35, 0.95], [neck * 1.35, 1], [0, 1]] as const;
+  const cork = [[neck, 0.94], [neck * 1.35, 0.95]] as const;
+  const rows = [...outline.map(([share, up]) => [share * wide, up] as const), [neck, 0.8], ...(fineness === 'near' ? cork : []), [neck * 1.35, 1], [0, 1]] as const;
   const middle = add(wall.spot((from + until) / 2, foot), scale(normal, -back));
   const aside = unit(wall.along, 1);
   const turned = rows.map(([radius, up]) => Array.from({ length: round + 1 }, (_, nth) => {
@@ -283,7 +281,7 @@ const layBottle = ({ from, until, chances: [stands, girth, own, stays] }: Rowed,
   }));
 };
 
-const dressBottles: DressFace = (face, dressing, emit) => dressRows(face, dressing, emit, { afar: 'bottlerow', back: J.bottles.back, wide: J.bottles.wide, lay: (things, on) => things.forEach((each) => layBottle({ ...each, from: on.wall.from + each.from, until: on.wall.from + each.until }, on, emit)) });
+const dressBottles: DressFace = (face, dressing, emit) => dressRows(face, dressing, emit, { afar: 'bottlerow', back: J.bottles.back, wide: J.bottles.wide, lay: (things, on) => things.forEach((each) => layBottle({ ...each, from: on.wall.from + each.from, until: on.wall.from + each.until }, on, dressing.fineness, emit)) });
 
 const DRESSED = { panels: dressPanels, coffers: dressCoffers, beams: dressBeams, runner: dressRunner, masonry: dressMasonry, books: dressBooks, bottles: dressBottles, picture: dressPicture } as const satisfies Readonly<Record<Exclude<HotelFinish, HotelPaint>, DressFace>>;
 const needsCraft = (finish: HotelFinish): finish is keyof typeof DRESSED => finish in DRESSED;

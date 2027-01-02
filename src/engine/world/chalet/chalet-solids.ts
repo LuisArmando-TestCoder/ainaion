@@ -20,6 +20,7 @@ export interface Block extends Worn {
   readonly runs?: Axis;
   readonly leans?: number;
   readonly fits?: boolean;
+  readonly bound?: { readonly leans: number };
 }
 
 export interface Cushion extends Worn {

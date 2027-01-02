@@ -61,7 +61,7 @@ test('a body still meets the whole shelf', () => {
 test('stones that have settled still lie before their mortar', () => {
   const deep: Record<string, number[]> = { mortar: [], ashlar: [] };
   const face = { corners: [[0, 0, 0], [0, 0, 3], [0, 2, 3], [0, 2, 0]], normal: OUT } as const;
-  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1], fineness: 'near', room: block([0, 1], [0, 2], [0, 3]), openings: [], finishOn: () => 'plaster' }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
+  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1], fineness: 'near', isPainted: false, room: block([0, 1], [0, 2], [0, 3]), openings: [], finishOn: () => 'plaster' }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
   assert.ok(Math.min(...deep['ashlar']!) > Math.max(...deep['mortar']!) + 0.004);
 });
 
@@ -137,7 +137,7 @@ test('no block of furniture has a slit to look through, near or far', () => {
   const air = block([-900, 900], [-900, 900], [-900, 900]);
   for (const { furniture } of HOTELS) for (const [name, { blocks }] of furniture) for (const solid of blocks.filter(({ paint, framed }) => framed === undefined && SOLIDS_TRIED.includes(paint))) for (const fineness of ['near', 'plain'] as const) {
     const laid: (readonly Vec3[])[] = [];
-    solidFaces(air, solid, { middle: [0, 0, 0], fineness, room: air, openings: [], finishOn: () => 'plaster' }, (corners) => void laid.push(corners));
+    solidFaces(air, solid, { middle: [0, 0, 0], fineness, isPainted: false, room: air, openings: [], finishOn: () => 'plaster' }, (corners) => void laid.push(corners));
     assert.equal(openEdges(laid), 0, `${name}, ${solid.paint}, ${fineness}`);
   }
 });

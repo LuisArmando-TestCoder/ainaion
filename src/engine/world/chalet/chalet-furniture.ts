@@ -315,6 +315,8 @@ export const logBasket = (): PieceMade => ({
 
 const SPINES: readonly FinishName[] = ['bookRed', 'bookTan', 'bookBlue', 'bookGreen', 'leather', 'bookTan', 'bookRed', 'paper', 'bookBlue'];
 
+const LEANS_INTO_GAP = 0.03;
+
 const rowOfBooks = (long: number, tall: number, own: number): readonly Solid[] => {
   const row: Solid[] = [];
   let z = -long / 2;
@@ -322,8 +324,10 @@ const rowOfBooks = (long: number, tall: number, own: number): readonly Solid[] =
     const dice = Math.abs(Math.sin((nth + 1) * 12.99 + own * 7.7) * 43758.5) % 1;
     const wide = 0.022 + 0.03 * dice;
     if (z + wide > long / 2) break;
-    if ((nth + own) % 11 !== 10) row.push(block([-0.1, 0.075 - 0.03 * dice], [0, tall * (0.68 + 0.28 * ((dice * 7) % 1))], [z, z + wide - 0.002], SPINES[(nth * 5 + own) % SPINES.length]!, { runs: 1 }));
-    z += wide * ((nth + own) % 11 === 10 ? 2.4 : 1);
+    const [isGap, isBesideGap] = [(nth + own) % 11 === 10, (nth + own) % 11 === 9];
+    const high = tall * (0.68 + 0.28 * ((dice * 7) % 1));
+    if (!isGap) row.push(block([-0.1, 0.075 - 0.03 * dice], [0, high], [z, z + wide - 0.002], SPINES[(nth * 5 + own) % SPINES.length]!, { runs: 1, bound: { leans: isBesideGap ? LEANS_INTO_GAP / high : 0 } }));
+    z += wide * (isGap ? 2.4 : 1);
   }
   return row;
 };

@@ -55,6 +55,7 @@ export const HOTEL_LOOK = {
   stars: { every: 0.42, night: [0.012, 0.02, 0.06], glows: 3.2 },
   gem: { glows: 1.5 },
   logs: { coals: 1.1, top: 0.78 },
+  books: { between: 0.6, foot: 0.45, under: 0.4, into: 0.8 },
   bottles: { glass: [[0.5, 0.2, 0.03], [0.08, 0.26, 0.07], [0.42, 0.03, 0.05], [0.05, 0.16, 0.4], [0.3, 0.07, 0.36], [0.32, 0.4, 0.3]] },
 } as const;
 
@@ -367,16 +368,27 @@ fn chartAt(q: vec2f, dice: f32, wide: f32) -> Paint {
 }
 
 fn bookAt(within: vec2f, own: f32, wide: f32) -> Paint {
-  let cloth = ${chosen(L.cloths)}[i32(fract(own * 7.0) * 3.99)] * (0.5 + 0.7 * fract(own * 23.0));
-  let isPages = within.y < -0.5;
+  let cloth = ${chosen(L.cloths)}[i32(fract(own * 7.0) * 3.99)] * (0.46 + 0.74 * fract(own * 23.0));
+  let isHead = within.y < -0.5;
+  let isPages = isHead && within.y < -1.06 && abs(within.x) < 0.84;
   let seen = stillSeen(0.012, wide);
-  let bands = max(smoothstep(0.004, 0.003, abs(within.y - 0.035 - 0.02 * fract(own * 41.0))), smoothstep(0.004, 0.003, abs(within.y - 0.15 - 0.02 * fract(own * 13.0))));
+  let apart = 0.036 + 0.016 * fract(own * 41.0);
+  let fromBand = abs(fract(within.y / apart + fract(own * 5.0)) - 0.5) * apart;
+  let isRound = 1.0 - smoothstep(0.95, 1.0, abs(within.x));
+  let band = smoothstep(0.0034, 0.0008, fromBand) * isRound * step(0.3, fract(own * 19.0));
+  let creased = smoothstep(0.0095, 0.0036, fromBand) * (1.0 - band) * isRound * step(0.3, fract(own * 19.0));
+  let gilds = max(smoothstep(0.0032, 0.0022, abs(within.y - 0.035 - 0.02 * fract(own * 41.0))), smoothstep(0.0032, 0.0022, abs(within.y - 0.155 - 0.02 * fract(own * 13.0)))) * step(0.35, fract(own * 53.0));
   let label = step(0.45, fract(own * 31.0)) * smoothstep(0.02, 0.018, abs(within.y - 0.12)) * step(abs(within.x), 0.8);
   let lines = step(0.3, fract(within.y * 180.0)) * step(0.3, hashOf(floor(vec2f(within.x * 6.0 + own * 90.0, within.y * 180.0))));
-  let gilt = clamp(bands + label * lines * 0.8, 0.0, 1.0) * seen;
-  let spine = mix(cloth * (1.0 - 0.45 * label * seen), ${vec3(L.gilt)}, gilt);
+  let gilt = clamp(gilds + label * lines * 0.8, 0.0, 1.0) * seen * isRound;
+  let spine = mix(cloth * (1.0 - 0.45 * label * seen) * mix(1.0, 0.62, creased * seen) * mix(1.0, 1.25, band * seen), ${vec3(L.gilt)}, gilt);
   let pages = vec3f(0.5, 0.42, 0.3) * (0.75 + 0.25 * sin(within.x * 60.0) * seen);
-  return plain(select(spine, pages, isPages), 0.0, select(0.22 + 0.5 * gilt, 0.02, isPages));
+  let beside = 1.0 - ${f(L.books.between)} * pow(min(abs(within.x), 1.0), 5.0);
+  let foot = mix(${f(1 - L.books.foot)}, 1.0, smoothstep(0.0, 0.03, within.y));
+  let under = 1.0 - ${f(L.books.under)} * smoothstep(0.08, ${f(HOTEL_PIECES.shelf.pitch)}, within.y);
+  let into = 1.0 - ${f(L.books.into)} * smoothstep(0.0, 0.6, select(abs(within.x) - 1.0, -1.0 - within.y, isHead));
+  let shade = select(beside * foot * under, ${f(1 - L.books.under * 0.6)}, isHead) * into;
+  return plain(select(spine, pages, isPages) * shade, 0.0016 * band * seen, select(0.22 + 0.5 * gilt, 0.02, isPages) * shade);
 }
 
 fn bookrowAt(within: vec2f, own: f32, wide: f32) -> Paint {
@@ -387,8 +399,7 @@ fn bookrowAt(within: vec2f, own: f32, wide: f32) -> Paint {
   let across = clamp((within.x - book.starts) / (book.ends - book.starts) * 2.0 - 1.0, -1.0, 1.0);
   var laid = bookAt(vec2f(across, up), book.chances.z * ${f(LEAST_CHANCE)}, wide);
   let isThere = step(${f(HOTEL_JOINERY.books.gone)}, book.chances.w) * smoothstep(wide, -wide, up - stands);
-  let round = mix(1.0, 1.15 - 0.5 * across * across, stillSeen(${f(HOTEL_JOINERY.books.wide)}, wide));
-  laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour * round, isThere);
+  laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour, isThere);
   laid.gloss *= isThere;
   return laid;
 }

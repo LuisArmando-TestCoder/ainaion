@@ -81,7 +81,7 @@ const rodPart = ({ paint, sides, isCut = false, staysAfar = false, ...limb }: Ro
 };
 
 const EVERYWHERE = 60;
-const OPEN_AIR: Block = block([-EVERYWHERE, 0], [-EVERYWHERE, EVERYWHERE], [-EVERYWHERE, EVERYWHERE]);
+export const OPEN_AIR: Block = block([-EVERYWHERE, 0], [-EVERYWHERE, EVERYWHERE], [-EVERYWHERE, EVERYWHERE]);
 
 const THIN_AS_A_CARPET = 0.03;
 const isCarpet = ({ paint, low, high }: Stone | Solid): boolean => paint === 'rug' && high[1] - low[1] < THIN_AS_A_CARPET;
@@ -166,10 +166,10 @@ export const doorwaysOf = ({ doorways }: Hotel, name: string): readonly Doorway[
 
 export const airOf = ({ cellNamed }: Hotel, name: string): Block => (name === OUTSIDE ? OPEN_AIR : cellNamed(name));
 
-export const dressingOf = (hotel: Hotel, name: string, fineness: Fineness): Dressing => {
+export const dressingOf = (hotel: Hotel, name: string, fineness: Fineness, isPainted = false): Dressing => {
   const air = airOf(hotel, name);
   const isCell = name !== OUTSIDE;
-  return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness, room: air, finishOn: (normal) => finishOf(hotel, name, normal), openings: doorwaysOf(hotel, name) };
+  return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness, isPainted, room: air, finishOn: (normal) => finishOf(hotel, name, normal), openings: doorwaysOf(hotel, name) };
 };
 
 export function blockFaces(air: Block, solid: Solid, dressing: Dressing, emit: Emit): void {
@@ -227,9 +227,9 @@ export const meshOfCell = (hotel: Hotel, name: string, fineness: Fineness = 'nea
 
 export function cellOf(hotel: Hotel, name: string): CellMesh {
   const air = airOf(hotel, name);
-  const laidAs = (things: Furnishing, fineness: Fineness): Float32Array<ArrayBuffer> => laidWith((emit) => thingFaces(things, air, dressingOf(hotel, name, fineness), emit));
+  const laidAs = (things: Furnishing, fineness: Fineness, isPainted = false): Float32Array<ArrayBuffer> => laidWith((emit) => thingFaces(things, air, dressingOf(hotel, name, fineness, isPainted), emit));
   const shell = laidWith((emit) => shellFaces(hotel, name, dressingOf(hotel, name, 'near'), emit));
-  return joinedCell(shell, reachedIn(thingsIn(hotel, name)).map(({ things, until }) => ({ until, near: () => laidAs(things, 'near'), plain: laidAs(things, 'plain') })));
+  return joinedCell(air, shell, reachedIn(thingsIn(hotel, name)).map(({ things, until, isHeld }) => ({ until, near: () => laidAs(things, 'near'), plain: laidAs(things, 'plain'), ...(isHeld && { painted: laidAs(things, 'plain', true) }) })));
 }
 
 export const meshOfThing = (hotel: Hotel, { cell, piece }: HousedThing, fineness: Fineness): Float32Array<ArrayBuffer> => laidWith((emit) => thingFaces(piece, airOf(hotel, cell), dressingOf(hotel, cell, fineness), emit));

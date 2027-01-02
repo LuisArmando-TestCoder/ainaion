@@ -1,5 +1,5 @@
 /** @central The shapes of a chalet, one function for each kind of solid, all of them laid for one pixel: how wide that is in metres says how many sides a thing gets, which of its bends are worth a corner and which edges are still worth rounding, so a bowl before the lens is round and a house across the bay is boxes, by the same formula and with no list of copies. Wood that was sawn or hewn is a worn stick (mappings/geometry/sawn-form.ts) whose kind hangs on its finish: what lies outdoors frays and cups, a hewn beam keeps the waver of the axe, and what a joiner made only loses its edges. Logs swell like the limbs they were, and a leaf or a petal is a bent sheet. Feet hollow sawn wood where the house says they walk. A corner carries its place, its facing and where it lies on its face in metres; wood says instead where it lies in the stick it was cut from: across its wide side, through it, and along the grain. */
-import { chanceOf, cornersPerBow, edgeRises, layLimb, type LimbLine, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, wornStick } from '../../mappings/geometry/index.ts';
+import { BOUND, boundFaces, chanceOf, cornersPerBow, edgeRises, layLimb, type LimbLine, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, wornStick } from '../../mappings/geometry/index.ts';
 import { cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Axis, type Block, CHALET_FINISHES, type Cloth, type Cushion, type FinishName, isWooden, type Leaf, type Panel, type Rod, type Slope, type Solid, stickOf, type Turned } from '../../world/chalet/index.ts';
 import { type Corner, type Emit, type Grained, isMasonry, isWorth, type Laying, type Pair, placedBy, posed } from './chalet-laying.ts';
@@ -83,7 +83,17 @@ function stickFaces({ half, finish, runs = longest(half), ...pose }: Block, { pi
 
 const courseOn = ([x, y, z]: Vec3) => (at: Vec3, axis: Axis): Pair => grainOn(2)([at[0] + x, at[1] + y, at[2] + z], axis);
 
+const ROUND_BACK = { fewest: 1, most: 4 } as const;
+
+function bookFaces({ half, bound, ...pose }: Block & Required<Pick<Block, 'bound'>>, { pixel, emit }: Laying): void {
+  const [deep, tall, wide] = [half[0] * 2, half[1] * 2, half[2] * 2];
+  const pieces = Math.min(ROUND_BACK.most, Math.max(ROUND_BACK.fewest, Math.ceil(Math.sqrt((wide * BOUND.bulge) / pixel))));
+  const laid = posed(pose, emit);
+  boundFaces({ wide, tall, deep, leans: bound.leans, bares: [-1, 1] }, pieces, (corners) => laid(corners.map(({ at: [along, up, out], normal: [beside, over, ahead] }): Corner => ({ at: [out + half[0], up - half[1], along], normal: [ahead, over, beside], on: over > 0.5 ? [along, out] : [up, along + out] }))));
+}
+
 function blockFaces(solid: Block, laying: Laying): void {
+  if (solid.bound) return bookFaces({ ...solid, bound: solid.bound }, laying);
   const { half, round = 0, finish, runs = longest(half), fits = false, ...pose } = solid;
   if (isMasonry(finish) && isWorth(CHALET_FINISHES[finish].deep, laying.pixel)) return stoneFaces(solid, laying);
   const isRound = Math.min(...half) > CHALET_SHAPES.plainUnder && isWorth(round, laying.pixel);

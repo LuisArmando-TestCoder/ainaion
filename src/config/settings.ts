@@ -733,6 +733,7 @@ import { MASK_FIT } from '../engine/mesh/skull-mask-fit.ts';
 import { MASK_MESH } from '../engine/mesh/skull-mask-mesh.ts';
 import {
   BOULDER,
+  BOUND,
   CORNER_SETTLES,
   GRAIN_WAYS,
   HEWN,
@@ -2277,6 +2278,7 @@ export const SETTINGS = {
     BANDS,
     BOND_SLIDES,
     BOULDER,
+    BOUND,
     BOW,
     CHALET,
     CHALET_BODY,

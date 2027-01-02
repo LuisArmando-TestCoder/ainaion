@@ -15,6 +15,8 @@ export const HOTEL_SOLIDS = {
 const EASED: ReadonlySet<HotelFinish> = new Set<HotelPaint>(['wood', 'darkwood', 'wainscot', 'marble', 'carved', 'slate', 'brass', 'gilt', 'lacquer', 'pottery', 'mosaic']);
 const STUFFED: ReadonlySet<HotelFinish> = new Set<HotelPaint>(['velvet', 'plush', 'quilt', 'linen', 'silk']);
 
+export const HELD: ReadonlySet<HotelFinish> = new Set<HotelFinish>(['books', 'bottles']);
+
 const towards = (at: Vec3, normal: Vec3, middle: Vec3): number => dot(sub(middle, at), normal);
 const thinnestAxis = ({ low, high }: Block): 0 | 1 | 2 => ([0, 1, 2] as const).reduce((least, axis) => (high[axis] - low[axis] < high[least] - low[least] ? axis : least));
 
@@ -40,5 +42,5 @@ export function solidFaces(air: Block, solid: Solid, dressing: SolidDressing, em
     framedFaces(front, framed, paint === 'picture' ? 'canvas' : (paint as HotelPaint), emit);
   } else if (STUFFED.has(paint) && thin >= HOTEL_SOLIDS.cushion.least) cushionFaces(solid, cushionOf(thin), lay, isSeen, dressing.fineness);
   else if (dressing.fineness === 'near' && EASED.has(paint) && thin >= HOTEL_SOLIDS.eased.least) easedFaces(solid, Math.min(HOTEL_SOLIDS.eased.round, thin * HOTEL_SOLIDS.eased.share), lay, isSeen);
-  else for (const face of facesSeen(air, solid)) flatFace(face, solid, dressing, emit);
+  else for (const face of facesSeen(air, solid).filter(({ normal }) => !HELD.has(paint) || Math.abs(normal[thinnestAxis(solid)]) > 0.5)) flatFace(face, solid, dressing, emit);
 }

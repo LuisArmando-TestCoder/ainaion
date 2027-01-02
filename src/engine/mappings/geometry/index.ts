@@ -4,6 +4,7 @@ export * from './bonds.ts';
 export * from './carved.ts';
 export * from './bedded-rock.wgsl.ts';
 export * from './boulder.ts';
+export * from './bound.ts';
 export * from './corner-settles.wgsl.ts';
 export * from './corners-for.ts';
 export * from './coursed.ts';
