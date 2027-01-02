@@ -1,4 +1,5 @@
-/** @central How the land of stone roots comes together from its chores. `growRoots` says early which chores it will want and later waits for each answer, and does itself only what has to be done in one piece. `loadRootsPatiently` does every chore on the spot, in small slices. `loadRootsTogether` hands them to several workers, each with a few chores ahead, so none stands idle while the pieces are being joined. Both give the very same land, down to the last byte. Whoever already stands there passes a `RootWatch`: then the ground round them is grown first and shown at once over a rough cast of the rest, a wider piece follows round wherever they have got to, and the whole land comes last. */
+/** @central How the land of stone roots comes together from its chores. `growRoots` says early which chores it will want and later waits for each answer, and does itself only what has to be done in one piece. `loadRootsPatiently` does every chore on the spot, in small slices. `loadRootsTogether` hands them to several workers (math/hands-at-work.ts), all of them until the first ground can be stood on and only a few after that. Both give the very same land, down to the last byte. Whoever already stands there passes a `RootWatch`: then the ground round them is grown first and shown at once over a rough cast of the rest, a wider piece follows round wherever they have got to, and the whole land comes last. */
+import { createHandsAtWork, type Hand, everyoneStays, type Rest } from '../../math/hands-at-work.ts';
 import type { Patient } from '../../math/patience.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { templePosts } from '../../world/roots/far-temple.ts';
@@ -116,59 +117,39 @@ export function* loadRootsPatiently(watch?: RootWatch): Patient<RootLoad> {
   return step.value;
 }
 
-export type RootHand = (chore: RootChore) => Promise<unknown>;
+export type RootHand = Hand<RootChore>;
 
-interface Waiting {
-  readonly asked: Asked;
-  readonly settle: () => void;
-  readonly fail: (reason: unknown) => void;
-}
-
-function urgencyFrom(eye: Spot): (waiting: Waiting) => number {
-  return ({ asked: { chore } }) => {
+function urgencyFrom(eye: Spot): (chore: RootChore) => number {
+  return (chore) => {
     if (chore.does === 'cubes') return metresToPlot((chore as ChoreOf<'cubes'>).box, eye);
     if (chore.does === 'dress' || chore.does === 'rough') return -1;
     return chore.does === 'afar' ? GROWING.around : Infinity;
   };
 }
 
-function mostUrgent(waiting: readonly Waiting[], watch: RootWatch | undefined): number {
+function mostUrgent(waiting: readonly RootChore[], watch: RootWatch | undefined): number {
   if (!watch) return 0;
   const metres = waiting.map(urgencyFrom(watch.eye()));
   return metres.indexOf(Math.min(...metres));
 }
 
-export async function loadRootsTogether(hands: readonly RootHand[], watch?: RootWatch): Promise<RootLoad> {
-  const busy = hands.map(() => 0);
-  const waiting: Waiting[] = [];
+export async function loadRootsTogether(hands: readonly RootHand[], watch?: RootWatch, rest: Rest = everyoneStays): Promise<RootLoad> {
   const answered = new Map<Asked, Promise<void>>();
-  let isUnderfoot = watch === undefined;
-  const share = (): void => {
-    while (waiting.length > 0) {
-      const free = busy.indexOf(Math.min(...busy));
-      if (busy[free]! >= (isUnderfoot ? GROWING.ahead : 1)) return;
-      const [{ asked, settle, fail }] = waiting.splice(mostUrgent(waiting, watch), 1) as [Waiting];
-      busy[free]! += 1;
-      hands[free]!(asked.chore as RootChore).then((answer) => {
-        asked.answer = answer as AnswerTo<ChoreName>;
-        busy[free]! -= 1;
-        settle();
-        share();
-      }).catch(fail);
-    }
-  };
+  const work = createHandsAtWork(hands, { ahead: GROWING.ahead, mostUrgent: (waiting) => mostUrgent(waiting, watch), rest });
+  if (!watch) work.calm();
   const shown = watch && {
     ...watch,
     show: (land: RootLand): void => {
-      isUnderfoot = true;
+      work.calm();
       watch.show(land);
     },
   };
   const growth = growRoots(shapeRoots(), (asked) => {
-    const answer = new Promise<void>((settle, fail) => waiting.push({ asked, settle, fail }));
+    const answer = work.ask(asked.chore as RootChore).then((told) => {
+      asked.answer = told as AnswerTo<ChoreName>;
+    });
     answer.catch(() => undefined);
     answered.set(asked, answer);
-    share();
   }, shown);
   let step = growth.next();
   while (!step.done) {
