@@ -116,7 +116,7 @@ export interface Boating extends Embodied {
   readonly layAgain: () => void;
   readonly nudge: (walker: Pick<WalkerState, 'position' | 'forward' | 'speed'>) => void;
   readonly thrusts: () => readonly HullThrust[];
-  readonly casting: (from: Vec3, elapsed: number) => readonly (readonly HullCapsule[])[];
+  readonly casting: (from: Vec3, elapsed: number, behind?: (row: number) => Vec3) => readonly (readonly HullCapsule[])[];
   readonly pack: (elapsed: number, target: Float32Array) => Float32Array;
   readonly record: () => BoatsRecord;
   readonly resume: (record: BoatsRecord) => void;
@@ -476,7 +476,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
         boats[index] = { ...boat, velocity: add(boat.velocity, scale(tangentPart(forward, boat.up), push)) };
       });
     },
-    casting: (from, elapsed) => {
+    casting: (from, elapsed, behind = () => [0, 0, 0]) => {
       const { under, lines, ribs } = BOARDING.castsFrom;
       return boats
         .map((boat, index) => ({ boat, index, metres: distanceBetween(scale(boat.up, boat.radius), from) }))
@@ -484,7 +484,8 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
         .sort((a, b) => a.metres - b.metres)
         .slice(0, BOARDING.mostCasting)
         .map(({ boat, index }) => {
-          const hull = hullPlaced(settled[index] ? bobbing(boat, elapsed) : boat);
+          const placed = hullPlaced(settled[index] ? bobbing(boat, elapsed) : boat);
+          const hull = { ...placed, at: add(placed.at, behind(index * ROWS_PER_BOAT)) };
           const shown = ribs.map((rib) => ({ radius: rib.radius, points: lines.map((line) => placedPoint(hull, [line * rib.wide, -under, rib.along])) }));
           return shown.slice(1).flatMap((rib, before) => rib.points.map((to, line) => ({ from: shown[before]!.points[line]!, to, fromRadius: shown[before]!.radius, toRadius: rib.radius })));
         });

@@ -1,4 +1,5 @@
 /** @central The lift of an airship: one closed shaft that passes every storey, a cab in it and a door at each floor. The plan of it, `liftPlan`, is told by the wish alone, so the floors part around the shaft wherever the wish puts it. It begins under whoever wakes in the shaft. The cab comes by itself to whoever waits before a door, stands open there, and goes to the floor its rider chooses with `rideTo`. It never leaves while anybody stands in the doorway, a door is open only where the cab stands, and the feet, the camera and the picture read the same height. `roomIn` says whether a place is within the shaft. */
+import type { Restore } from '../../math/restore.ts';
 import { smoothstep } from '../noise.ts';
 import { metresToBox, type Span } from '../bridges/index.ts';
 import type { AirshipWish, HallName } from './airship-measures.ts';
@@ -38,6 +39,7 @@ export interface AirshipLift {
   readonly spansAt: (x: number, z: number) => readonly Span[];
   readonly metresTo: (spot: Place) => number;
   readonly shown: (blend: number) => LiftShown;
+  readonly keep: () => Restore;
 }
 
 interface Moment {
@@ -115,6 +117,13 @@ export function createLift(wish: AirshipWish): AirshipLift {
       metresToBox([[atX - within, now.height + cab.tall, atZ - within], [atX + within, now.height + cab.tall + cab.roof, atZ + within]], x, y, z),
       ...floors.map((floor) => metresToBox([[atX - door.half, floor, doorZ - wall / 2], [atX + door.half, floor + door.tall, doorZ + wall / 2]], x, y, z)),
     ),
+    keep: () => {
+      const kept = { goal, speed, now, hasStarted };
+      return () => {
+        before = now;
+        ({ goal, speed, now, hasStarted } = kept);
+      };
+    },
     shown: (blend) => ({
       foot: [atX, before.height + (now.height - before.height) * blend, atZ],
       doors: floors.map((floor, stop) => [atX, floor + smoothstep(0, 1, before.opened[stop]! + (now.opened[stop]! - before.opened[stop]!) * blend) * door.tall, doorZ]),

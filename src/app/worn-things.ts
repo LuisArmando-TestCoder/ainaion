@@ -2,6 +2,7 @@
 import { mix, type Quaternion, type Vec3 } from '../engine/math/index.ts';
 import { carriedTurning, type Carriers, type GliderRod, shownAt, type Simulation, type Standing, standingBeyond, standingFrom } from '../engine/physics/index.ts';
 import { BOARD_ROW, BOARD_ROW_FLOATS, GLIDER_ROW, GLIDER_ROW_FLOATS, HELD_BOOK_ROW, type Passage } from '../engine/world/index.ts';
+import { blendedRow } from './blended-row.ts';
 import type { WornBody } from './worn-body.ts';
 
 export const WORN_THINGS = { numberLeaps: 2 } as const;
@@ -41,7 +42,6 @@ const THINGS = Object.keys(ROWS) as ThingName[];
 const ofEach = <Made>(make: (name: ThingName) => Made): Record<ThingName, Made> => Object.fromEntries(THINGS.map((name) => [name, make(name)])) as Record<ThingName, Made>;
 const placeIn = (row: Float32Array, at: number): Vec3 => [row[at]!, row[at + 1]!, row[at + 2]!];
 const turnIn = (row: Float32Array, at: number): Quaternion => [row[at]!, row[at + 1]!, row[at + 2]!, row[at + 3]!];
-const facing = (from: Quaternion, to: Quaternion): 1 | -1 => (from.reduce((sum, part, which) => sum + part * to[which]!, 0) < 0 ? -1 : 1);
 
 export function notedThings(simulation: Simulation, worn: Pick<WornBody, 'atItsHip' | 'onItsBack' | 'onItsBelt'>, pelvis: Vec3, bookShade = 0): ThingsNoted {
   const { book, gliding, boarding } = simulation;
@@ -62,14 +62,7 @@ export function notedThings(simulation: Simulation, worn: Pick<WornBody, 'atItsH
 function rowBetween(name: ThingName, before: ThingNoted, after: ThingNoted, carriers: Carriers, blend: number): Float32Array {
   const { turn, at, sameWhile } = ROWS[name];
   const isAnother = sameWhile?.named.some((column) => before.row[column] !== after.row[column]) === true;
-  const between = after.row.map((newest, column) => {
-    const moved = newest - before.row[column]!;
-    const staysNewest = Math.abs(moved) > WORN_THINGS.numberLeaps || (isAnother && column >= sameWhile!.from);
-    return staysNewest ? newest : newest - moved * (1 - blend);
-  });
-  const [turnedFrom, turnedTo] = [turnIn(before.row, turn), turnIn(after.row, turn)];
-  const way = facing(turnedFrom, turnedTo);
-  between.set(turnedTo.map((part, which) => part * blend + turnedFrom[which]! * way * (1 - blend)), turn);
+  const between = blendedRow(before.row, after.row, turn, blend, (column, moved) => Math.abs(moved) > WORN_THINGS.numberLeaps || (isAnother && column >= sameWhile!.from));
   between.set(shownAt(before.stands, after.stands, carriers, blend), at);
   return between;
 }

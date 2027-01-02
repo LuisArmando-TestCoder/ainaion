@@ -1,5 +1,5 @@
 /** @central The ride in the lift of the palace, from the side of the person. Each step moves the lift, and the ground of the palace tells the physics how far its floor moved, so whoever stands in the cab goes along. While somebody is aboard the page lists the floors, and a press or the key with the number of the floor sends the cab there. Without a palace nothing of this happens. */
-import type { Vec3 } from '../engine/math/index.ts';
+import type { Restore, Vec3 } from '../engine/math/index.ts';
 import { aboard, type Airship, type AirshipLift, type LiftShown, type PlanetRecipe } from '../engine/world/index.ts';
 
 export interface RideParts {
@@ -12,9 +12,10 @@ export interface RideParts {
 export interface LiftRide {
   readonly step: (feet: Vec3, seconds: number) => void;
   readonly shown: (blend: number) => LiftShown | undefined;
+  readonly keep: () => Restore;
 }
 
-const NO_RIDE: LiftRide = { step: () => undefined, shown: () => undefined };
+const NO_RIDE: LiftRide = { step: () => undefined, shown: () => undefined, keep: () => () => undefined };
 const FLOOR_KEY = /^(?:Digit|Numpad)([1-9])$/;
 
 export function createLiftRide({ page, palace, seed, isFree }: RideParts, signal: AbortSignal): LiftRide {
@@ -51,5 +52,6 @@ export function createLiftRide({ page, palace, seed, isFree }: RideParts, signal
       showFloors(isRiding);
     },
     shown: lift.shown,
+    keep: lift.keep,
   };
 }
