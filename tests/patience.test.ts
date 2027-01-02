@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWorkbench, timed } from '../src/engine/clock/index.ts';
 import { compiled, isReady, partLater, partOf, renderPipeline } from '../src/engine/gpu/index.ts';
-import { atOnce, hurried, inTurns, mappedPatiently, type Patient } from '../src/engine/math/index.ts';
+import { atOnce, type Awaiting, hurried, inTurns, mappedPatiently, type Patient, WAITS } from '../src/engine/math/index.ts';
 
 function* pieces(count: number, done: string[], name: string): Patient<string> {
   for (let piece = 0; piece < count; piece++) {
@@ -45,6 +45,29 @@ test('work that is counted in turns does as many pieces whatever the clock says'
   void bench.lay(pieces(9, done, 'a'));
   bench.workTurns(4);
   assert.equal(done.length, 4);
+});
+
+test('work that waits for an answer costs one look a picture, and what lies behind it goes on', async () => {
+  const done: string[] = [];
+  let hasAnswer = false;
+  let looks = 0;
+  const bench = createWorkbench(() => 0);
+  const waiting = bench.lay((function* (): Awaiting<string> {
+    while (!hasAnswer) {
+      looks += 1;
+      yield WAITS;
+    }
+    return 'answered';
+  })());
+  void bench.lay(pieces(3, done, 'behind'));
+  bench.workTurns(50);
+  assert.deepEqual([looks, done.length], [1, 3]);
+  bench.workTurns(50);
+  assert.equal(looks, 2);
+  hasAnswer = true;
+  bench.workTurns(1);
+  assert.equal(await waiting, 'answered');
+  assert.throws(() => hurried(inTurns((function* (): Awaiting<void> { yield WAITS; })())), /cannot be hurried/);
 });
 
 test('works that go in turns each take a step, until all are done', () => {

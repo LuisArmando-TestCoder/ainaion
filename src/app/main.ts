@@ -13,9 +13,9 @@ import { stepDiary } from '../engine/math/index.ts';
 import { createOncePicture, millisecondsNow, startFixedStepLoop, STEP_SECONDS, createWorkbench, type Row, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING, STILLNESS } from '../engine/life/index.ts';
-import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
+import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Awaiting } from '../engine/math/index.ts';
 import { carriedPose, createFallenOaks, createHighland, withFeltBuildings, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createHandling, createThrown, createThrust, jetsOnWater, createGiants, giantsAsBodies, giantsToClimb, whalesToClimb, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, withPlantedTrees, RIPPLE_FLOATS, createBoating, createGliding, createTimbers, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, limbsOf, flowingWorld, createLandingDents, wavesOfFalls, wingsAtLens, FLYING_LENS, HEAVY_THINGS } from '../engine/physics/index.ts';
-import { allFires, builtFires, laidFires, passingFires, snowFires, createSnowStands, SNOW_WILD_SOLIDS, templeFires, hotelFires, isInHotel, STANDING_FIRES, CALM_AIR, diceOf, type FeltAir, type PageView, CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, spacePlace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, withStones, listenToRivers, bookHome, hotelGround, hotelRests, hotelsLaid, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, metresFromNearest, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, gardenBenchesOn, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, groundsAt, asMatter, type MatterHere, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, landPlaceAt, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeFloorAt, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, restsIn, THING_ROW_FLOATS, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, streetKeptClear, lampPostsOn, laySandPillars, gardenFurnitureOn, SAND_SOLIDS, GARDEN_FURNITURE, allStanding, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, boatsByPlaces, heldBook, CHALET_GROUNDS, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
+import { allFires, builtFires, laidFires, passingFires, snowFires, createSnowStands, SNOW_WILD_SOLIDS, templeFires, hotelFires, isInHotel, STANDING_FIRES, CALM_AIR, diceOf, type FeltAir, type PageView, CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, spacePlace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, withStones, listenToRivers, bookHome, hotelGround, hotelRests, hotelsLaid, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, metresFromNearest, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, gardenBenchesOn, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, groundsAt, asMatter, type MatterHere, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, landPlaceAt, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeFloorAt, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, restsIn, THING_ROW_FLOATS, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, streetKeptClear, lampPostsOn, laySandPillars, gardenFurnitureOn, SAND_SOLIDS, GARDEN_FURNITURE, allStanding, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, lakeBoat, boatsByPlaces, heldBook, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
 import { frameNumber, type PlanetName, starMapOf } from '../game/space.ts';
 import { bodiesBetween, headingOf, keepingOff } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
@@ -124,6 +124,8 @@ import { createSharedWays, SHARED_WAYS, sharedBy } from './shared-ways.ts';
 import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
+import { askVolunaWoods } from './woods/wood-asking.ts';
+import { berthsOfVoluna, volunaWoodGrounds } from './woods/voluna-grounds.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type PlaceGround, type Reached } from './far-lands.ts';
 import { airshipPiecesFlesh, besideStone, besideThings, builtFlesh, createRoomFlesh, createSolidFlesh, caveFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
@@ -281,7 +283,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const storyteller = createStoryteller();
   let isEverythingReady = (): boolean => false;
   const bench = createWorkbench();
-  const lay = async <Result>(work: Patient<Result>, row?: Row): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work, row));
+  const lay = async <Result>(work: Awaiting<Result>, row?: Row): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work, row));
   const cavesWorkedOut = workedOutBeside(caveThread, loadCavePatiently, lay, signal);
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   const ledger = createFrameLedger();
@@ -301,7 +303,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         if (showing === 'world') ledger.spend('drawing', () => drawWorld?.(blend, frameSeconds));
         if (showing === 'room') roomScene.draw(present(), blend);
         if (showing === 'story') storyteller.giveWayToRoom({ isReady: isEverythingReady(), isComingBack: life !== undefined });
-        const isBare = showing === 'world' && (volunaWoods.isBehind() || woods.isBehind() || farLands.isAwaiting());
+        const isBare = showing === 'world' && (volunaWoods.isBehind() || woods.isBehind() || (farLands.isAwaiting() && !forest.isWhole()));
         ledger.spend('building', () => bench.workFor(WORK_MILLISECONDS[isBare ? 'whereTreesAreMissing' : showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']));
         ledger.close();
       },
@@ -314,7 +316,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   }
 
   const timings: Record<string, number> = {};
-  const built = async <Result>(name: string, work: Patient<Result>): Promise<Result> => {
+  const built = async <Result>(name: string, work: Awaiting<Result>): Promise<Result> => {
     const result = await lay(timed(timings, name, work));
     signal.throwIfAborted();
     reached(name);
@@ -355,14 +357,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const caveSite = await built('cave site', caveSiteNearPatiently(home, caveLand));
   const riftSite = await built('rift site', caveSiteNearPatiently(home, { ...caveLand, mountains: caveLand.mountains.filter(({ up, reach }) => distanceBetween(up, normalize(caveSite.foot)) * PLANET.radius > reach + RIFT.keepsFromCaves) }));
   const rootsRoom = rootSpace(riftSite);
+  const askBeside = isFrozen ? undefined : askVolunaWoods(riftSite, seed, signal);
   const rootsView = createRootsView(rootsRoom);
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
   const starMap = starMapOf(planet.recipe, voluna.recipe);
   await built('chalet', voluna.recipe.chalet?.layPatiently(seed) ?? atOnce(() => undefined));
   await built('voluna ways', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
-  const riverBerths = [...(voluna.recipe.rivers ? riverBoats(voluna.recipe.rivers, seed) : []), ...[voluna.recipe.chalet?.berthOf(seed)].filter((berth) => berth !== undefined)];
-  const isOffBerths = clearOfBerths(riverBerths);
-  const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
+  const riverBerths = berthsOfVoluna(voluna, seed);
+  const volunaWoods = createWoods(voluna, { ...volunaWoodGrounds(voluna, seed), askBeside });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
   const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? [], feltWalls, seed));
   const roadFlesh = createRoadFlesh(seed);
@@ -452,7 +454,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     isRiftWooded = true;
     await lay(volunaFlesh.growPatiently());
     const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
-    for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growReady(place.up));
+    for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growInLulls(place.up));
   };
   const layRoots = ({ skin, cells, waters }: RootLand, trunks?: ReturnType<typeof layTrunks>): void => {
     CAVE_RIVER.take(waters.caves.net);

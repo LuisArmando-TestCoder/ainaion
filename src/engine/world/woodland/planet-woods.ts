@@ -2,7 +2,7 @@
 import { FALLEN_OAK, laidDown, type Lying, nearestOnLog } from './fallen-oak.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
-import { hurried, inTurns, mappedPatiently, type Patient } from '../../math/patience.ts';
+import { hurried, inTurns, mappedPatiently, type Awaiting, type Patient, WAITS } from '../../math/patience.ts';
 import { type Cell, createCellGrid } from '../cell-grid.ts';
 import { gradientNoiseDerivative3 } from '../noise.ts';
 import { apartIn, type BiomeRules, type ElementRule, type Grown, sowingOrder } from '../placement-rules.ts';
@@ -39,7 +39,7 @@ export interface Arrival {
 
 export const ARRIVES = { low: { fullAt: 0.22, smallest: 0.6, surveyed: 20 }, standing: { fullAt: 1, smallest: 0.4, surveyed: 8 } } as const satisfies Readonly<Record<string, Arrival>>;
 
-export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, stemSquare: 2, standsKept: 48, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, crowded: 0.6, ages: 0.8, remembers: 2600, keepsWithin: 300, jumps: 60, looksAhead: 4, besideWithin: { standing: 20, low: 10 }, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
+export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, stemSquare: 2, standsKept: 48, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, crowded: 0.6, ages: 0.8, remembers: 2600, keepsWithin: 300, jumps: 60, looksAhead: 4, asksAtOnce: 12, besideWithin: { standing: 20, low: 10 }, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
 
 const SURVEY = { toTrail: 0, toTrunk: 1, wet: 2, slope: 3, first: 4 } as const;
 
@@ -61,9 +61,15 @@ export interface WoodPlot {
   readonly plants: readonly WoodPlant[];
 }
 
+export interface PlotAsk {
+  readonly up: Vec3;
+  readonly storey: Storey;
+}
+
 export interface WoodGrounds {
   readonly isClear: (up: Vec3, metres: number) => boolean;
   readonly pathMetres: (up: Vec3) => number;
+  readonly askBeside?: ((ask: PlotAsk) => Promise<WoodPlot>) | undefined;
 }
 
 export interface PlanetWoods {
@@ -75,13 +81,14 @@ export interface PlanetWoods {
   readonly growPatiently: (plot: number, storey: Storey) => Patient<WoodPlot>;
   readonly trailMetres: (up: Vec3) => number;
   readonly wayMetres: (up: Vec3) => number;
-  readonly growthWanted: (up: Vec3, seconds?: number) => Patient<void> | undefined;
+  readonly growthWanted: (up: Vec3, seconds?: number) => Awaiting<void> | undefined;
   readonly isBehind: () => boolean;
   readonly isReady: (up: Vec3) => boolean;
-  readonly growBefore: (up: Vec3) => Patient<void>;
-  readonly growAhead: (up: Vec3) => Patient<void>;
-  readonly growNear: (up: Vec3, metres: number) => Patient<void>;
-  readonly growReady: (up: Vec3) => Patient<void>;
+  readonly growBefore: (up: Vec3) => Awaiting<void>;
+  readonly growAhead: (up: Vec3) => Awaiting<void>;
+  readonly growNear: (up: Vec3, metres: number) => Awaiting<void>;
+  readonly growReady: (up: Vec3) => Awaiting<void>;
+  readonly growInLulls: (up: Vec3) => Awaiting<void>;
   readonly plotUnder: (up: Vec3) => number;
   readonly thickness: (up: Vec3) => number;
   readonly far: FarWoods;
@@ -228,7 +235,7 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
   });
 }
 
-export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
+export function createWoods(planet: Planet, { isClear, pathMetres, askBeside }: WoodGrounds): PlanetWoods {
   const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings, tallGroves, trails } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
@@ -580,27 +587,55 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
 
   const isAround = (eye: Vec3): boolean => wooded.length > 0 && Math.hypot(...eye) > radius * WOODS.seenFrom;
 
-  function* growWithin(up: Vec3, reach: Readonly<Record<Storey, number>>, isWanted: () => boolean): Patient<void> {
+  const pending = new Set<string>();
+  let isHelped = askBeside !== undefined;
+  const askFor = (plot: number, storey: Storey): void => {
+    const name = `${storey} ${plot}`;
+    if (!askBeside || pending.has(name)) return;
+    pending.add(name);
+    askBeside({ up: middleOf(plot), storey }).then((grown) => {
+      pending.delete(name);
+      const { plots } = known[storey];
+      if (plots.has(plot)) return;
+      plots.set(plot, grown);
+      forgetBeyond(plots);
+    }, () => {
+      pending.clear();
+      isHelped = false;
+    });
+  };
+  const isGrown = (up: Vec3, reach: Readonly<Record<Storey, number>>): boolean => (['standing', 'low'] as const).every((storey) => plotsNear(up, reach[storey]).every((plot) => known[storey].plots.has(plot)));
+  function* growWithin(up: Vec3, reach: Readonly<Record<Storey, number>>, isWanted: () => boolean): Awaiting<void> {
     for (const storey of ['standing', 'low'] as const) for (const plot of plotsNear(up, reach[storey])) {
       if (!isWanted()) return;
+      while (isHelped && pending.size >= WOODS.asksAtOnce && isWanted()) yield WAITS;
       if (known[storey].plots.has(plot)) continue;
-      yield* growPatiently(plot, storey);
-      yield;
+      if (isHelped) askFor(plot, storey);
+      else {
+        yield* growPatiently(plot, storey);
+        yield;
+      }
     }
   }
+  function* growWhole(up: Vec3, reach: Readonly<Record<Storey, number>>): Awaiting<void> {
+    if (wooded.length === 0) return;
+    const isWanted = (): boolean => true;
+    yield* growWithin(up, reach, isWanted);
+    while (isHelped && !isGrown(up, reach)) {
+      yield WAITS;
+      yield* growWithin(up, reach, isWanted);
+    }
+    yield* growWithin(up, reach, isWanted);
+  }
 
-  const growAhead = function* (up: Vec3): Patient<void> {
+  const growAhead = function* (up: Vec3): Awaiting<void> {
     yield* far.growAround(up, () => wooded.length > 0);
-    yield* growWithin(up, WOODS.reach, () => wooded.length > 0);
+    yield* growWhole(up, WOODS.reach);
   };
 
-  const growNear = function* (up: Vec3, metres: number): Patient<void> {
-    if (wooded.length > 0) yield* growWithin(up, { low: 0, standing: metres }, () => true);
-  };
+  const growNear = (up: Vec3, metres: number): Awaiting<void> => growWhole(up, { low: 0, standing: metres });
 
-  const growReady = function* (up: Vec3): Patient<void> {
-    if (wooded.length > 0) yield* growWithin(up, WOODS.readyWithin, () => true);
-  };
+  const growReady = (up: Vec3): Awaiting<void> => growWhole(up, WOODS.readyWithin);
 
   let farCentre: Vec3 | undefined;
   function* growHorizon(up: Vec3, isWanted: () => boolean): Patient<void> {
@@ -608,7 +643,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     yield* far.growAround(up, isWanted);
     if (isWanted()) farCentre = up;
   }
-  const isReady = (up: Vec3): boolean => wooded.length === 0 || (['standing', 'low'] as const).every((storey) => plotsNear(up, WOODS.readyWithin[storey]).every((plot) => known[storey].plots.has(plot)));
+  const isReady = (up: Vec3): boolean => wooded.length === 0 || isGrown(up, WOODS.readyWithin);
 
   interface Round {
     readonly up: Vec3;
@@ -625,38 +660,46 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     const leads = Math.min(WOODS.reach.standing, (walked / (seconds - tended.seconds)) * WOODS.looksAhead);
     return Array.from({ length: Math.ceil(leads / WOODS.readyWithin.low) }, (_, index) => normalize(add(up, scale(heading, Math.min(leads, (index + 1) * WOODS.readyWithin.low) / radius))));
   };
-  function* growRound(begun: Round): Patient<void> {
+  function* growRound(begun: Round): Awaiting<void> {
     const isWanted = (): boolean => round === begun;
     yield* growWithin(begun.up, WOODS.besideWithin, isWanted);
     yield* growWithin(begun.up, WOODS.readyWithin, isWanted);
     if (behind === begun) behind = undefined;
     for (const place of begun.ahead) yield* growWithin(place, WOODS.readyWithin, isWanted);
   }
-  function* growOutward(begun: Round): Patient<void> {
+  function* growOutward(begun: Round): Awaiting<void> {
     const { up } = begun;
     const isWanted = (): boolean => round === begun;
     yield* inTurns(growRound(begun), growHorizon(up, isWanted));
     yield* growWithin(up, { ...WOODS.readyWithin, low: WOODS.reach.low }, isWanted);
     yield* growWithin(up, WOODS.reach, isWanted);
+    if (isWanted()) round = undefined;
   }
+  const growInLulls = function* (up: Vec3): Awaiting<void> {
+    while (round && !isReady(up)) yield WAITS;
+    yield* growReady(up);
+  };
   const begin = (up: Vec3, ahead: readonly Vec3[]): Round => {
     const begun = { up, ahead };
     [round, behind] = [begun, begun];
     return begun;
   };
-  const growthWanted = (up: Vec3, seconds = 0): Patient<void> | undefined => {
+  const growthWanted = (up: Vec3, seconds = 0): Awaiting<void> | undefined => {
     if (wooded.length === 0 || (tended && apartBy(tended.up, up) * radius < WOODS.tendsAfter)) return undefined;
     const ahead = wayAhead(up, seconds);
     tended = { up, seconds };
     centre = up;
     return growOutward(begin(up, ahead));
   };
-  const growBefore = (up: Vec3): Patient<void> => {
-    if (!isReady(up)) {
-      tended = undefined;
-      begin(up, []);
-    }
-    return growReady(up);
+  function* growAwaited(begun: Round): Awaiting<void> {
+    yield* growReady(begun.up);
+    if (round === begun) round = undefined;
+    if (behind === begun) behind = undefined;
+  }
+  const growBefore = (up: Vec3): Awaiting<void> => {
+    if (isReady(up)) return growReady(up);
+    tended = undefined;
+    return growAwaited(begin(up, []));
   };
 
   return {
@@ -666,12 +709,13 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     lyingOf,
     lay: (plant, at) => lying.set(plant, at),
     growthWanted,
-    isBehind: () => behind !== undefined,
+    isBehind: () => !isHelped && behind !== undefined,
     isReady,
     growBefore,
     growAhead,
     growNear,
     growReady,
+    growInLulls,
     plotUnder: (up) => indexOf(grid.cellOf(up)),
     plotsNear,
     growPatiently,

@@ -1,5 +1,5 @@
 /** @central Where the loose pages of the magic book come down. PAGE_PLACES gives every chapter the place its story belongs to, by the sign it opens with, and `workWanted` seeks the places of a land, a little at a time, as soon as that land can be stood on. A page itself is laid only when someone comes within `laidWithin` of its place, so no wood is grown for a page nobody is near. From then on it waits there, and physics/page-gathering.ts lets it fall before whoever comes and looks. */
-import { distanceBetween, normalize, scale, type Patient, type Vec3 } from '../engine/math/index.ts';
+import { distanceBetween, normalize, scale, type Awaiting, type Vec3 } from '../engine/math/index.ts';
 import type { PagePlaced } from '../engine/physics/index.ts';
 import type { Footing } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
@@ -42,7 +42,7 @@ export interface PageLand {
   readonly find: Outlooks;
   readonly footingAt: (place: Vec3) => Footing;
   readonly isLandOpen: (planet: PlanetName) => boolean;
-  readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Patient<void>;
+  readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Awaiting<void>;
   readonly isFree: (direction: Vec3, way: FoundWay) => boolean;
   readonly isGathered: (chapter: string) => boolean;
   readonly lay: (page: PagePlaced) => void;
@@ -54,7 +54,7 @@ export interface PagePlace {
 }
 
 export interface PageLaying {
-  readonly workWanted: (being: Vec3) => Patient<void> | undefined;
+  readonly workWanted: (being: Vec3) => Awaiting<void> | undefined;
   readonly waiting: () => readonly PagePlace[];
 }
 
@@ -71,7 +71,7 @@ export function createPageLaying({ home, find, footingAt, isLandOpen, plantAroun
     const up = normalize(place);
     return scale(up, footingAt(place).under(up).radius);
   };
-  function* seekOn(planet: PlanetName): Patient<void> {
+  function* seekOn(planet: PlanetName): Awaiting<void> {
     for (const [chapter, way] of Object.entries(PAGE_PLACES)) {
       if (FOUND_LANDS[way].planet !== planet || isGathered(chapter)) continue;
       const view = yield* find[way](home);
@@ -79,12 +79,12 @@ export function createPageLaying({ home, find, footingAt, isLandOpen, plantAroun
       yield;
     }
   }
-  function* layAt({ chapter, way, at }: Sought): Patient<void> {
+  function* layAt({ chapter, way, at }: Sought): Awaiting<void> {
     waiting = waiting.filter((each) => each.chapter !== chapter);
     yield* plantAround(normalize(at), PAGE_LAYING.planted, FOUND_LANDS[way].planet);
     if (!isGathered(chapter)) lay({ chapter, at, isFree: (direction) => isFree(direction, way) });
   }
-  function* alone(work: Patient<void>): Patient<void> {
+  function* alone(work: Awaiting<void>): Awaiting<void> {
     isAtWork = true;
     try {
       yield* work;

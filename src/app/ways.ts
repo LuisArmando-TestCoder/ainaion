@@ -1,5 +1,5 @@
 /** @central Where portals made by hand can lead: to the places the being has visited, on either planet, and to nothing it has not seen. `reach` in FOUND_LANDS says how near the being must have come to the outlook of a place for it to count. What is remembered of a visit is where the being stood, and the portal opens at the outlook nearest to there. Each way is made ready a little at a time, with its trees planted and a level spot found to step out on; a place without room is simply not offered. A place that was far when it was last looked for is not looked for again until the being could have come near it. `last` is no place of its own: it is wherever the entrance before stood, which joins any two spots one has walked to. */
-import { distanceBetween, normalize, type Patient, sub, type Vec3 } from '../engine/math/index.ts';
+import { distanceBetween, normalize, type Awaiting, type Patient, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Footing, PLANET, type Portal, portalNear, ringAround, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
 
@@ -62,7 +62,7 @@ export interface Visit {
 export interface WayFinders {
   readonly home: Vec3;
   readonly find: Readonly<Record<FoundWay, (from: Vec3) => Patient<Viewpoint | undefined>>>;
-  readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Patient<void>;
+  readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Awaiting<void>;
   readonly footingAt: (place: Vec3) => Footing;
   readonly isFree: (direction: Vec3, way: FoundWay) => boolean;
   readonly isLandOpen: (planet: PlanetName) => boolean;
@@ -88,7 +88,7 @@ export interface Standing {
 }
 
 export interface Ways {
-  readonly workWanted: (standing: Standing | undefined, isPreparing: boolean) => Patient<void> | undefined;
+  readonly workWanted: (standing: Standing | undefined, isPreparing: boolean) => Awaiting<void> | undefined;
   readonly ready: () => ReadonlyMap<FoundWay, Portal>;
   readonly record: () => readonly Visit[];
   readonly resume: (visits: readonly Visit[]) => void;
@@ -105,7 +105,7 @@ export function createWays({ home, find, plantAround, footingAt, isFree, isLandO
   let noticedAt: Vec3 | undefined;
   let isAtWork = false;
 
-  function* notice(standing: Standing): Patient<void> {
+  function* notice(standing: Standing): Awaiting<void> {
     for (const way of FOUND_WAYS) {
       const { planet, reach } = FOUND_LANDS[way];
       const before = searched.get(way);
@@ -119,7 +119,7 @@ export function createWays({ home, find, plantAround, footingAt, isFree, isLandO
     }
   }
   const untried = (): readonly Visit[] => [...visited].map(([way, from]) => ({ way, from })).filter(({ way }) => !tried.has(way) && isLandOpen(FOUND_LANDS[way].planet));
-  function* prepare({ way, from }: Visit): Patient<void> {
+  function* prepare({ way, from }: Visit): Awaiting<void> {
     tried.add(way);
     const view = yield* find[way](from);
     if (!view) return;
@@ -129,7 +129,7 @@ export function createWays({ home, find, plantAround, footingAt, isFree, isLandO
     const portal = portalNear(view.at, view.toward, footingAt(view.at), [...others(), ...ready.values()], (direction) => isFree(direction, way));
     if (portal) ready.set(way, portal);
   }
-  function* workOn(places: readonly Standing[], isPreparing: boolean): Patient<void> {
+  function* workOn(places: readonly Standing[], isPreparing: boolean): Awaiting<void> {
     isAtWork = true;
     try {
       for (const place of places) yield* notice(place);

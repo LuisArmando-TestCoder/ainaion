@@ -14,7 +14,7 @@ import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
 import { PLANT_BENDING, softerBy, stemOf } from '../src/engine/world/plant-bending.ts';
 import { apartBy, roomGrown } from '../src/engine/world/plant-spacing.ts';
-import { buildPlanet, createWoods, FIRST_PLANET, RIFT_FRAME, STORYBOOK_BIOMES, twin, volunaAt, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, createWoods, FIRST_PLANET, type PlotAsk, RIFT_FRAME, STORYBOOK_BIOMES, twin, volunaAt, type WoodPlot, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { FOREST_KINDS, TREES_KEPT } from '../src/engine/world/woodland/biomes.ts';
 import { countryAt, HABITAT, type WoodName } from '../src/engine/world/woodland/habitats.ts';
 
@@ -251,6 +251,64 @@ test('woods that were grown ahead are whole on arrival', () => {
   const ahead = grown();
   hurried(ahead.growAhead(deepest));
   assert.equal(missingNear(ahead, deepest, WOODS.reach), 0);
+});
+
+const RIDDEN_BESIDE = { metres: 200, turns: 8, threadSeconds: 0.012 } as const;
+
+function threadBeside() {
+  const grower = grown();
+  const asked: (() => void)[] = [];
+  let owed = 0;
+  return {
+    askBeside: ({ up, storey }: PlotAsk) => new Promise<WoodPlot>((resolve) => asked.push(() => resolve(grower.plotAt(grower.plotUnder(up), storey)))),
+    workFor: (seconds: number): void => {
+      owed = asked.length > 0 ? owed + seconds : 0;
+      while (asked.length > 0 && owed > 0) {
+        asked.shift()!();
+        owed -= RIDDEN_BESIDE.threadSeconds;
+      }
+    },
+  };
+}
+
+for (const perSecond of [15, 60]) test(`with a thread beside it a wood keeps ahead of the fastest rider at ${perSecond} pictures a second`, async () => {
+  const thread = threadBeside();
+  const riding = createWoods(planet, { isClear: () => true, pathMetres: () => FAR, askBeside: thread.askBeside });
+  const bench = createWorkbench();
+  let isReadyThere = false;
+  void bench.lay(riding.growBefore(deepest), 'now').then(() => {
+    isReadyThere = true;
+  });
+  const picture = async (): Promise<void> => {
+    bench.workTurns(RIDDEN_BESIDE.turns);
+    thread.workFor(1 / perSecond);
+    await new Promise((resolve) => { setImmediate(resolve); });
+  };
+  while (!isReadyThere) await picture();
+  assert.equal(missingNear(riding, deepest, WOODS.readyWithin), 0);
+  const speed = HOVER.paces.top;
+  for (let count = 1; (count * speed) / perSecond < RIDDEN_BESIDE.metres; count++) {
+    const seconds = count / perSecond;
+    const up = between(deepest, speed * seconds);
+    const work = riding.growthWanted(up, seconds);
+    if (work) void bench.lay(work, 'now');
+    await picture();
+    if (seconds > 1) assert.equal(missingNear(riding, up, WOODS.readyWithin), 0, `${Math.round(speed * seconds)} m`);
+  }
+});
+
+test('a wood whose thread is refused grows by itself, and is the same wood', async () => {
+  const alone = createWoods(planet, { isClear: () => true, pathMetres: () => FAR, askBeside: () => Promise.reject(new Error('no thread')) });
+  const bench = createWorkbench();
+  let isDone = false;
+  void bench.lay(alone.growReady(deepest)).then(() => {
+    isDone = true;
+  });
+  while (!isDone) {
+    bench.workTurns(500);
+    await new Promise((resolve) => { setImmediate(resolve); });
+  }
+  for (const plot of woods.plotsNear(deepest, 30)) assert.deepEqual(alone.grownAt(alone.plotUnder(woods.plotAt(plot, 'standing').middle), 'standing'), woods.plotAt(plot, 'standing'));
 });
 
 test('the forest floor is as full everywhere as it is beside a trail', () => {

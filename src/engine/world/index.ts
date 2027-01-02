@@ -11,7 +11,7 @@ export * from './giant-print.ts';
 export * from './colour.ts';
 export * from './flora.ts';
 export * from './vegetation-layers.ts';
-export { createWoods, daysUntilMist, type PlanetWoods, STORYBOOK_BIOMES, STORYBOOK_LAYERS, WOODS } from './woodland/index.ts';
+export { createWoods, daysUntilMist, type PlanetWoods, type PlotAsk, STORYBOOK_BIOMES, STORYBOOK_LAYERS, type WoodGrounds, type WoodPlot, WOODS } from './woodland/index.ts';
 export * from './forest.ts';
 export { type AtRiver, directionIn, fallsAmong, listenToRivers, type OpenWater, openWaterOf, runningIn, type RunningWater, type RiverHeard, type RiverFalling, type RiverLand, type RiverNet, RIVER_LAND, RIVERS } from './rivers/index.ts';
 export * from './rock-shapes.ts';
