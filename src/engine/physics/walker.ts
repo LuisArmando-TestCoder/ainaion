@@ -77,6 +77,7 @@ export interface WalkerState {
 export interface WalkerIntent {
   readonly forward: number;
   readonly turn: number;
+  readonly comesClose?: boolean;
   readonly slide?: boolean;
   readonly jump?: boolean;
   readonly aim?: number;
@@ -143,7 +144,7 @@ const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
 const LANDING_LOOKS = 3;
 const EDGE_IN_THE_AIR = { overFeet: 0.1, overGround: 0.5 } as const;
-export const WALL_ROOM = { ahead: 0.4, behind: 0.36, feelsAgainAt: [0.15, 0.075, 0] } as const;
+export const WALL_ROOM = { ahead: 0.4, behind: 0.36, feelsAgainAt: [0.15, 0.075, 0], closeTo: { ahead: 0.2, behind: 0.12 } } as const;
 const STEPS_DOWN_AT = 3;
 export const TOP_SPEED = PARKOUR.bullet.launch + PARKOUR.bullet.perSpeed * SLIDE.fastest;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
@@ -472,7 +473,8 @@ function moved(state: WalkerState, intent: WalkerIntent, seconds: number, land: 
   const onward = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(onward);
   const heading = Math.sign(speed || intent.forward);
-  const feelerAt = (further: number): Vec3 => normalize(add(state.position, scale(forward, heading * (further + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
+  const room = intent.comesClose ? WALL_ROOM.closeTo : WALL_ROOM;
+  const feelerAt = (further: number): Vec3 => normalize(add(state.position, scale(forward, heading * (further + (heading > 0 ? room.ahead : room.behind)))));
   const feelers = state.blocked ? WALL_ROOM.feelsAgainAt.map(feelerAt) : [feelerAt(Math.abs(speed) * seconds)];
   const feeler = feelers.reduce((highest, next) => (ground.under(next).radius > ground.under(highest).radius ? next : highest));
   const swept = slick.share > 0 ? Math.abs(state.slope * speed) * seconds * SWEEPS : 0;

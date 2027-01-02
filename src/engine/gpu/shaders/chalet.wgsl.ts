@@ -185,6 +185,8 @@ const bindings = (group: number): string => `
 @group(${group}) @binding(5) var lightSampler: sampler;
 ${LIGHT_KINDS.map((kind, index) => `@group(${group}) @binding(${6 + index}) var ${kind}Kept: texture_3d<f32>;`).join('\n')}
 @group(${group}) @binding(10) var lumps: texture_3d<f32>;
+struct LaidThing { home: vec4f, now: vec4f }
+@group(${group}) @binding(11) var<storage, read> things: array<LaidThing>;
 `;
 
 export const chaletWgsl = ({ wgsl, group }: ChaletOutdoors): string => `
@@ -215,10 +217,26 @@ struct Covered {
   @location(0) world: vec3f,
 }
 
+fn carriedTo(thing: LaidThing, at: vec3f, moves: f32) -> vec3f {
+  let away = at - thing.home.xyz * moves;
+  let turn = vec2f(cos(thing.home.w), sin(thing.home.w));
+  return thing.now.xyz * moves + vec3f(away.x * turn.x - away.z * turn.y, away.y, away.x * turn.y + away.z * turn.x);
+}
+
+struct Stood { at: vec3f, normal: vec3f }
+
+fn stoodAt(at: vec3f, normal: vec3f, told: f32) -> Stood {
+  let thing = u32(told) / ${CHALET_MESH.finishes}u;
+  if (thing == 0u) {
+    return Stood(at, normal);
+  }
+  return Stood(carriedTo(things[thing - 1u], at, 1.0), carriedTo(things[thing - 1u], normal, 0.0));
+}
+
 @vertex
-fn coverVertex(@location(0) at: vec3f, @builtin(instance_index) index: u32) -> Covered {
+fn coverVertex(@location(0) at: vec3f, @location(2) made: vec4f, @builtin(instance_index) index: u32) -> Covered {
   let work = works[index];
-  let world = work.foot.xyz + rockTurned(work, at);
+  let world = work.foot.xyz + rockTurned(work, stoodAt(at, vec3f(0.0), made.w).at);
   return Covered(clipOf(world), world);
 }
 
@@ -233,9 +251,10 @@ fn coverFragment(in: Covered) -> @location(0) vec4f {
 @vertex
 fn chaletVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec4f, @builtin(instance_index) index: u32) -> ChaletOut {
   let work = works[index];
-  let world = work.foot.xyz + rockTurned(work, at);
+  let stood = stoodAt(at, normal, made.w);
+  let world = work.foot.xyz + rockTurned(work, stood.at);
   let day = daylightAt(work.foot.xyz);
-  return ChaletOut(clipOf(world), world, normal, at, made.xyz, min(u32(made.w), ${FINISH_NAMES.length - 1}u), fract(made.w) / ${f(CHALET_MESH.dice)}, vec4f(day.sky, day.lamps), vec4f(day.soil, day.fire));
+  return ChaletOut(clipOf(world), world, stood.normal, stood.at, made.xyz, min(u32(made.w) % ${CHALET_MESH.finishes}u, ${FINISH_NAMES.length - 1}u), fract(made.w) / ${f(CHALET_MESH.dice)}, vec4f(day.sky, day.lamps), vec4f(day.soil, day.fire));
 }
 
 fn diamondsAt(at: vec2f, motif: f32) -> vec3f {

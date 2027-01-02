@@ -28,6 +28,7 @@ export * from './salt-flat.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';
 export * from './resting-places.ts';
+export * from './laid-things.ts';
 export * from './shrine.ts';
 export * from './shelter.ts';
 export * from './hangings.ts';

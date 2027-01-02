@@ -44,7 +44,7 @@ function visit(place: RestingPlace, [across, out]: readonly [number, number], ha
 
 function seated(visited: Visit, each?: () => void): number {
   const { simulation, pass } = visited;
-  assert.ok(simulation.turnSeat(), 'the being could not go to the seat');
+  assert.ok(simulation.tendAtHand(), 'the being could not go to the seat');
   let seconds = 0;
   while (simulation.seating.share() < 1 && seconds < 14) {
     pass(STEP / 2, 0, each);
@@ -68,7 +68,7 @@ test('wherever the help is shown round a seat, the being gets there and sits dow
     for (const start of [starts[index % 2]!, starts[2 + (index % 2)]!]) {
       const visited = visit(place, start, false, simulation);
       const [x, y, z] = besideSeat(place, simulation.walker().position);
-      if (Math.abs(y) > 0.4 || Math.hypot(x - start[0], z - start[1]) > 0.3 || !simulation.nearSeat()) continue;
+      if (Math.abs(y) > 0.4 || Math.hypot(x - start[0], z - start[1]) > 0.3 || !simulation.atHand()) continue;
       let before = simulation.body().pelvis;
       const seconds = seated(visited, () => {
         assert.ok(distanceBetween(simulation.body().pelvis, before) < 0.04, `${index} from ${start.join(', ')} leaps ${distanceBetween(simulation.body().pelvis, before).toFixed(2)} m at ${simulation.seating.share().toFixed(2)}, ${besideSeat(place, simulation.walker().position).map((metres) => metres.toFixed(2)).join(', ')}`);
@@ -126,7 +126,7 @@ test('on a bench the feet stay flat where they are, and the hands lie on the thi
 test('any movement gets the being up, but keys still held from the walk do not', () => {
   const visited = visit(bench, [0, 1.4]);
   const { simulation, pass } = visited;
-  assert.ok(simulation.turnSeat());
+  assert.ok(simulation.tendAtHand());
   pass(1.2, 1);
   pass(9);
   assert.equal(simulation.seating.share(), 1);
@@ -143,7 +143,7 @@ test('any movement gets the being up, but keys still held from the walk do not',
   assert.ok(distanceBetween(from, simulation.walker().position) > 0.4, 'it walks on');
   const other = visit(bench, [0, 1.4]);
   seated(other);
-  assert.ok(other.simulation.turnSeat(), 'the same key gets it up');
+  assert.ok(other.simulation.tendAtHand(), 'the same key gets it up');
   other.pass(2);
   assert.ok(!other.simulation.seating.isSeated());
 });
@@ -194,8 +194,9 @@ test('the camera turns to the view, opens and lets one look around', () => {
 
 test('the help says how to sit when a seat is in reach, how to get up at first, and then leaves the view alone', () => {
   const hint = createSeatHint();
-  assert.equal(hint.step(false, false, 1), 'none');
-  assert.equal(hint.step(false, true, 1), 'sit');
-  assert.equal(hint.step(true, false, 1), 'rise');
-  assert.equal(hint.step(true, false, RESTING_HELP.shownFor), 'none');
+  assert.equal(hint.step(false, null, 1), 'none');
+  assert.equal(hint.step(false, { does: 'sit' }, 1), 'sit');
+  assert.equal(hint.step(false, { does: 'put' }, 1), 'put');
+  assert.equal(hint.step(true, null, 1), 'rise');
+  assert.equal(hint.step(true, null, RESTING_HELP.shownFor), 'none');
 });

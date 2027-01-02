@@ -14,7 +14,7 @@ const RADIUS = 2400;
 const UP: Vec3 = normalize([0.3, 0.8, 0.4]);
 const AHEAD: Vec3 = normalize([0.8, -0.3, 0]);
 const ASKED_FOR = ['armchair', 'balustrade', 'bed', 'chandelier', 'coffee table', 'curtain', 'deck chair', 'floor lamp', 'footstool', 'glazed gable', 'hearth', 'jetty', 'kitchen', 'lantern', 'mantel things', 'mirror', 'picture', 'rug', 'side table', 'sofa', 'stairs'];
-const MOST = [{ whole: 38000, detail: 82000, small: 36000, fine: 34000 }, { whole: 3600, detail: 24000, small: 13000, fine: 12000 }, { whole: 2700, detail: 5600, small: 9000, fine: 9500 }] as const;
+const MOST = [{ whole: 38000, detail: 82000, small: 36000, fine: 34000, things: 8000 }, { whole: 3600, detail: 24000, small: 13000, fine: 12000, things: 3200 }, { whole: 2700, detail: 5600, small: 9000, fine: 9500, things: 2400 }] as const;
 const MOST_CASTING = 12000;
 const HEADROOM = 1.75;
 

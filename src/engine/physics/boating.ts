@@ -83,6 +83,7 @@ export interface Berth {
   readonly spot: Vec3;
   readonly facing: Vec3;
   readonly backs?: boolean;
+  readonly passes?: boolean;
 }
 
 export interface BoatsRecord {

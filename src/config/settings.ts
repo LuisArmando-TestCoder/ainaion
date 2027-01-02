@@ -766,6 +766,7 @@ import {
   HOLLOWS,
   MOSS_IN,
   PLANTING,
+  THING_LEASH,
 } from '../engine/world/index.ts';
 import {
   AIRBORNE,
@@ -813,18 +814,26 @@ import {
 } from '../engine/body/index.ts';
 import {
   ARM_LIMITS,
+  BOWING,
   GLIDING_POSE,
   HOLDING,
+  LYING,
   SITTING,
 } from '../engine/anim/index.ts';
+import {
+  LEVEL_0,
+  SNAPPING,
+} from '../engine/mappings/levels/index.ts';
 import {
   BALANCE,
   FLIGHT,
   GAZE,
   GLIDER_ARMS,
   GLIDING,
+  HANDLING,
   SEATING,
   TOUCHDOWN,
+  WAY_ROUND,
 } from '../engine/physics/index.ts';
 import {
   GLIDER,
@@ -1544,7 +1553,10 @@ import {
   ROWERS_EYES,
   ROWING_HELP,
 } from '../app/rowing.ts';
-import { RESTING_HELP } from '../app/resting.ts';
+import {
+  LAID_GLIDE,
+  RESTING_HELP,
+} from '../app/resting.ts';
 import {
   BOAT_DETAIL,
   OAR_DETAIL,
@@ -2464,10 +2476,18 @@ export const SETTINGS = {
     STRAIGHT,
   },
   seats: {
+    BOWING,
+    HANDLING,
+    LAID_GLIDE,
+    LEVEL_0,
+    LYING,
     RESTING_HELP,
     RESTS,
     SEATING,
     SITTING,
+    SNAPPING,
+    THING_LEASH,
+    WAY_ROUND,
   },
   rigidBodies: {
     AFLOAT,

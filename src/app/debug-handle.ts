@@ -4,6 +4,7 @@ import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import type { Way } from './ways.ts';
 import type { LastCanyon, PortalPair, RestingPlace } from '../engine/world/index.ts';
+import type { AtHand, MovedThing } from '../engine/physics/index.ts';
 import { SETTINGS } from '../config/settings.ts';
 
 export interface AtDoor {
@@ -27,7 +28,7 @@ export interface DebugState {
   readonly portals: { readonly stage: string; readonly isOwned: boolean; readonly help: string; readonly isChoosing: boolean; readonly offered: readonly Way[]; readonly chosen: Way | undefined; readonly ready: readonly string[]; readonly pair: PortalPair | null };
   readonly doors: PortalPair | null;
   readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
-  readonly seat: { readonly share: number; readonly isNear: boolean };
+  readonly seat: { readonly share: number; readonly atHand: AtHand | null; readonly moved: readonly MovedThing[] };
   readonly book: { readonly stage: string; readonly carried: number; readonly sheet: number; readonly isNear: boolean; readonly hasBook: boolean; readonly chapters: readonly string[]; readonly translated: number };
   readonly pages: Readonly<Record<'lying' | 'waiting', readonly { readonly chapter: string; readonly at: readonly number[] }[]>>;
   readonly fall: { readonly isFalling: boolean; readonly isReplaying: boolean; readonly isKept: boolean; readonly above: number; readonly speed: number; readonly move: string | null; readonly clean: number; readonly landsIn: number };

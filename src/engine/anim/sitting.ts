@@ -34,6 +34,7 @@ export interface SeatSize {
   readonly tall: number;
   readonly deep: number;
   readonly isLow: boolean;
+  readonly leans?: number;
 }
 
 const TURN = 2 * Math.PI;
@@ -78,7 +79,7 @@ export function sittingStance(share: number, seat: SeatSize, seconds = 0): Stanc
   const down = smooth(share, 0.08, 1);
   const hips = hipsOf(share, seat);
   const breath = Math.sin((TURN * seconds) / breathes.every) * breathes.leans * down;
-  const trunk = { hips, facing: AHEAD, lean: bows[kind] * Math.sin(Math.PI * smooth(share, 0, 1)) ** 1.2 + leans[kind] * down + breath, turn: 0, hipShare: SITTING.hipShare, headShare: SITTING.headShare };
+  const trunk = { hips, facing: AHEAD, lean: bows[kind] * Math.sin(Math.PI * smooth(share, 0, 1)) ** 1.2 + (leans[kind] - (seat.leans ?? 0)) * down + breath, turn: 0, hipShare: SITTING.hipShare, headShare: SITTING.headShare };
   const hand = (side: Side): Stance['hands'][Side] => {
     const out = sideSign(side);
     const shoulder = shoulderOf(trunk, side);

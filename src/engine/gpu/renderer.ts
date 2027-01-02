@@ -460,6 +460,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     glider.upload(view.glider);
     flyingLens.upload(view.flyingLens);
     heldBook.upload(view.heldBook, view.loosePages);
+    beyondChalet?.layThings(view.laidThings);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);

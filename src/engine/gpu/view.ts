@@ -58,6 +58,7 @@ export interface FrameView {
   readonly glider: Float32Array | undefined;
   readonly heldBook: Float32Array | undefined;
   readonly loosePages: readonly ShownBook[];
+  readonly laidThings: Float32Array;
   readonly wendigo: readonly WendigoCopy[];
   readonly humans: readonly HumanCopy[];
   readonly visitors: readonly HumanCopy[];

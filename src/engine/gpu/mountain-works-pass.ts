@@ -88,8 +88,6 @@ export const workVertexBuffer: GPUVertexBufferLayout = {
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
 
-const placedAlone: GPUVertexBufferLayout = { arrayStride: WORK_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
-
 const PLACE_FLOATS = 3;
 
 const placeVertexBuffer: GPUVertexBufferLayout = { arrayStride: PLACE_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
@@ -274,18 +272,18 @@ export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, '
   };
 }
 
-export function createWorksCover(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: StillShelf, { label, code, vertex, fragment }: Pick<WorksBrush, 'label' | 'code' | 'vertex' | 'fragment'>): (pass: GPURenderPassEncoder, view: Looking) => void {
-  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+export function createWorksCover(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: StillShelf, { label, code, vertex, fragment, layout: more = [], entries = [] }: Omit<WorksBrush, 'blend' | 'isCovered'>): (pass: GPURenderPassEncoder, view: Looking) => void {
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });
   const module = shaderOf(device, { label, code });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: { module, entryPoint: vertex, buffers: [placedAlone] },
+    vertex: { module, entryPoint: vertex, buffers: [workVertexBuffer] },
     fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT, writeMask: 0 }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater', depthBias: -WORKS_SEEN.coverBehind, depthBiasSlopeScale: -1 },
   });
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }, ...entries] });
   return (pass, view) => {
     pass.setPipeline(pipeline.now);
     pass.setBindGroup(0, world.group);

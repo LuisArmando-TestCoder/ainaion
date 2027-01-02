@@ -1,4 +1,5 @@
-/** @central The kit the chalet is built from. A solid is a shape with a finish, a piece is a named thing made of solids: a wall, a sofa, a book. A piece says by its `bodies` what of it stops the feet and holds back the light, and by its `lamps` what in it burns, so whatever is drawn can also be bumped into and lights the room. A piece is made round its own middle with its front along x, and `placed` puts it where it belongs. */
+/** @central The kit the chalet is built from. A solid is a shape with a finish, a piece is a named thing made of solids: a wall, a sofa, a book. A piece says by its `bodies` what of it stops the feet and holds back the light, by its `lamps` what in it burns, and by `accepts` who may sit or lie on it and what may be put there. What has a `hold` is a thing of its own, and a piece it was laid on keeps it among its `things`, so it can be taken up again; what is `fast` stays where it is, so whatever is drawn can also be bumped into and lights the room. A piece is made round its own middle with its front along x, and `placed` puts it where it belongs. */
+import { type Accepting, type Footing, type Hold, movedAccepting, type Taken } from '../../mappings/levels/index.ts';
 import type { Box, Flat, Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
 
@@ -99,6 +100,16 @@ export interface Body {
   readonly turn: number;
 }
 
+export interface Thing {
+  readonly name: string;
+  readonly at: Spot;
+  readonly turn: number;
+  readonly footing: Footing;
+  readonly tall: number;
+  readonly hold: Hold;
+  readonly solids: readonly Solid[];
+}
+
 export interface Piece {
   readonly name: string;
   readonly seen: Seen;
@@ -107,9 +118,12 @@ export interface Piece {
   readonly lamps: readonly Lamp[];
   readonly flames: readonly Flame[];
   readonly panes: readonly Pane[];
+  readonly accepts: readonly Accepting[];
+  readonly things: readonly Thing[];
+  readonly fast: readonly Taken[];
 }
 
-export type PieceMade = Pick<Piece, 'name' | 'solids'> & { readonly seen?: Seen; readonly bodies?: readonly Box[]; readonly lamps?: readonly Lamp[]; readonly flames?: readonly Flame[]; readonly panes?: readonly Pane[] };
+export type PieceMade = Pick<Piece, 'name' | 'solids'> & { readonly seen?: Seen; readonly bodies?: readonly Box[]; readonly lamps?: readonly Lamp[]; readonly flames?: readonly Flame[]; readonly panes?: readonly Pane[]; readonly accepts?: readonly Accepting[]; readonly hold?: Hold; readonly things?: readonly Thing[]; readonly fast?: readonly Taken[] };
 
 export const turnedBy = ([x, y, z]: Spot, turn: number): Spot => [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)];
 const movedBy = (at: Spot, [x, y, z]: Spot, turn: number): Spot => {
@@ -117,7 +131,51 @@ const movedBy = (at: Spot, [x, y, z]: Spot, turn: number): Spot => {
   return [ax + x, ay + y, az + z];
 };
 
-export function placed({ name, solids, seen = 'detail', bodies = [], lamps = [], flames = [], panes = [] }: PieceMade, to: Spot = [0, 0, 0], turn = 0): Piece {
+export const movedThing = (thing: Thing, to: Spot, turn: number): Thing => ({ ...thing, at: movedBy(thing.at, to, turn), turn: thing.turn + turn });
+export const thingSolids = ({ name, solids, at, turn }: Thing): readonly Solid[] => placed({ name, solids }, at, turn).solids;
+
+interface Reach {
+  readonly out: readonly [x: number, z: number];
+  readonly from: number;
+  readonly to: number;
+  readonly isRound: boolean;
+}
+
+function solidReach(solid: Solid): Reach | null {
+  const [x, y, z] = solid.at;
+  switch (solid.shape) {
+    case 'block':
+    case 'cushion': {
+      const [hx, hy, hz] = solid.half;
+      const [cos, sin] = [Math.abs(Math.cos(solid.turn ?? 0)), Math.abs(Math.sin(solid.turn ?? 0))];
+      return { out: [Math.abs(x) + hx * cos + hz * sin, Math.abs(z) + hx * sin + hz * cos], from: y - hy, to: y + hy, isRound: false };
+    }
+    case 'turned': {
+      const radius = Math.max(...solid.outline.map(([wide]) => wide));
+      const ups = solid.outline.map(([, up]) => up);
+      return { out: [Math.abs(x) + radius, Math.abs(z) + radius], from: y + Math.min(...ups), to: y + Math.max(...ups), isRound: true };
+    }
+    case 'rod': {
+      const { path, thick } = solid;
+      return { out: [Math.max(...path.map(([px]) => Math.abs(px + x))) + thick, Math.max(...path.map(([, , pz]) => Math.abs(pz + z))) + thick], from: Math.min(...path.map(([, up]) => up)) + y - thick, to: Math.max(...path.map(([, up]) => up)) + y + thick, isRound: false };
+    }
+    default: return null;
+  }
+}
+
+const STANDS_ON = 0.05;
+
+export function sizeOf(solids: readonly Solid[]): Pick<Thing, 'footing' | 'tall'> {
+  const reaches = solids.flatMap((solid) => solidReach(solid) ?? []);
+  const low = Math.min(...reaches.map(({ from }) => from));
+  const beneath = reaches.filter(({ from }) => from < low + STANDS_ON);
+  return {
+    footing: { out: [Math.max(0, ...beneath.map(({ out }) => out[0])), Math.max(0, ...beneath.map(({ out }) => out[1]))], isRound: beneath.every(({ isRound }) => isRound) },
+    tall: Math.max(0, ...reaches.map(({ to }) => to)),
+  };
+}
+
+export function placed({ name, solids, seen = 'detail', bodies = [], lamps = [], flames = [], panes = [], accepts = [], things = [], fast = [] }: PieceMade, to: Spot = [0, 0, 0], turn = 0): Piece {
   return {
     name,
     seen,
@@ -126,6 +184,9 @@ export function placed({ name, solids, seen = 'detail', bodies = [], lamps = [],
     lamps: lamps.map((lamp): Lamp => ({ ...lamp, at: movedBy(lamp.at, to, turn) })),
     flames: flames.map((flame): Flame => ({ ...flame, at: movedBy(flame.at, to, turn) })),
     panes: panes.map(({ corners, ...pane }): Pane => ({ ...pane, corners: corners.map((corner) => movedBy(corner, to, turn)) })),
+    accepts: accepts.map((each) => movedAccepting(each, to, turn)),
+    things: things.map((thing) => movedThing(thing, to, turn)),
+    fast: fast.map((each) => ({ ...each, at: movedBy(each.at, to, turn), turn: each.turn + turn })),
   };
 }
 

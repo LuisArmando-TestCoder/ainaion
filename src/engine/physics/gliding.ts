@@ -43,7 +43,7 @@ export const GLIDING = {
   openSeconds: 2.8,
   takeSeconds: 1.3,
   hurries: 2.6,
-  back: { lean: 35 * DEGREE, at: [0, -0.06, -0.155], grips: 0.45, seated: { lean: 68 * DEGREE, slides: 0.12 } },
+  back: { lean: 35 * DEGREE, at: [0, -0.06, -0.155], grips: 0.45, seated: { lean: 68 * DEGREE, slides: 0.12 }, laid: { lean: 4 * DEGREE, at: [0.4, -0.1, -0.06] } },
   hand: { at: [0.31, 1.13, 0.2], tips: 7 * DEGREE, grips: 0 },
   overhead: { at: [0, 0.486, -0.21], grips: 0.28, nose: 3 * DEGREE },
   tailClears: 0.05,
@@ -102,7 +102,7 @@ export interface Gliding {
   readonly turnWings: () => boolean;
   readonly turnHand: () => boolean;
   readonly putAway: () => void;
-  readonly hold: (body: Reached, walker: WalkerState, seconds: number, seated?: number) => Reached;
+  readonly hold: (body: Reached, walker: WalkerState, seconds: number, seated?: number, laid?: number) => Reached;
   readonly footing: () => Vec3;
   readonly grasp: (body: Reached, seconds: number) => Reached;
   readonly leavesGround: (walker: WalkerState, land: Ground) => boolean;
@@ -135,13 +135,16 @@ function staffTurn(head: Vec3, over: Vec3): Quaternion {
   return turnToBasis(cross(y, z), y, z);
 }
 
-export function onTheBack(body: BodyPose, seated = 0): Placed {
+export function onTheBack(body: BodyPose, seated = 0, laid = 0): Placed {
   const chest = frameOf(body, 'chest');
-  const { at, seated: sits } = GLIDING.back;
-  const lean = GLIDING.back.lean + (sits.lean - GLIDING.back.lean) * seated;
+  const { at: stands, seated: sits, laid: lies } = GLIDING.back;
+  const down = Math.abs(laid);
+  const leans = GLIDING.back.lean + (sits.lean - GLIDING.back.lean) * seated;
+  const lean = leans + (lies.lean - leans) * down;
+  const at = mix(stands, [Math.sign(laid) * lies.at[0], lies.at[1], lies.at[2]], down);
   const local = ([x, y, z]: Vec3): Vec3 => add(add(scale(chest.right, x), scale(chest.up, y)), scale(chest.forward, z));
   const head = local([Math.sin(lean), Math.cos(lean), 0]);
-  return { turn: staffTurn(head, scale(chest.forward, -1)), at: add(add(body.chest, local(at)), scale(head, sits.slides * seated)) };
+  return { turn: staffTurn(head, scale(chest.forward, -1)), at: add(add(body.chest, local(at)), scale(head, sits.slides * seated * (1 - down))) };
 }
 
 function byTheBody(body: BodyPose, walker: Pick<WalkerState, 'position' | 'forward'>, [x, y, z]: Vec3): Vec3 {
@@ -382,7 +385,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
     putAway: () => {
       if (isOwned && wish !== CARRIED.back) goFor(CARRIED.back, true);
     },
-    hold: (body, walker, seconds, seated = 0) => {
+    hold: (body, walker, seconds, seated = 0, laid = 0) => {
       isHidden = false;
       if (taking !== null) {
         taking += seconds / GLIDING.takeSeconds;
@@ -411,7 +414,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       reading = { airspeed: 0, angle: 0, load: 0.12 * spreadOf(carried) + Math.min(0.5, (walker.speed / 9) ** 2), sink: 0, isStalled: false };
       spin += (walker.speed * seconds) / 6;
       if (carried <= 0) {
-        placed = onTheBack(body.pose, seated);
+        placed = onTheBack(body.pose, seated, laid);
         letGo();
         return body;
       }

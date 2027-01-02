@@ -2,9 +2,10 @@
 import { atOnce, hurried, type Patient } from '../../math/patience.ts';
 import { add, dot, length, normalize, scale, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { type FramedGround, groundOfFrames } from '../bridges/index.ts';
+import type { LaidPlace } from '../laid-things.ts';
 import type { TroddenGround, TroddenLine } from '../trails/trail-land.ts';
 import type { RiverBerth } from '../river-moorings.ts';
-import { type Chalet, type ChaletLand, chaletSite, framedChalet, metresFromChalet } from './chalet-site.ts';
+import { type Chalet, type ChaletLand, chaletSite, framedChalet, laidIn, metresFromChalet } from './chalet-site.ts';
 import type { ChaletWish, Flat } from './chalet-measures.ts';
 
 export const CHALET_GROUNDS = { strip: 1.9, inset: 1.5, over: 0.5, walk: { aside: 5, ends: 1.1, room: 1.4, farthest: 400 }, keepsTreesOff: 6, jetty: 5, outlook: 1.4, berth: { aside: 2.6, ashore: 0.9, step: 0.25, farthest: 20 } } as const;
@@ -32,6 +33,7 @@ export interface ChaletOf {
   readonly outlooksOf: (seed: number) => readonly Outlook[];
   readonly shelteredWgsl: (seed: number) => string;
   readonly berthOf: (seed: number) => RiverBerth | undefined;
+  readonly laidOf: (seed: number) => LaidPlace | undefined;
 }
 
 const G = CHALET_GROUNDS;
@@ -116,6 +118,10 @@ export function chaletIn({ radius, heightAt, toWater, isFree, watersOf, wish }: 
       return chalet ? [outlookFrom(chalet, radius)] : [];
     },
     shelteredWgsl: (seed) => shelterWgsl(chaletOf(seed)),
+    laidOf: (seed) => {
+      const chalet = chaletOf(seed);
+      return chalet && laidIn(chalet);
+    },
     berthOf: (seed) => {
       const chalet = chaletOf(seed);
       return chalet && berthBeside(chalet, landOf(seed));
