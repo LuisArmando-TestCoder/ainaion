@@ -11,6 +11,7 @@ import { f, LUMA, vec3 } from './wgsl-values.ts';
 export const FIRE_LOOK = {
   grain: 0.25,
   wavers: 0.13,
+  breathes: 0.07,
   clearsEye: [0.12, 0.5],
   light: { gain: 0.7, reach: 9, outdoors: R.surfaceShare },
 } as const;
@@ -37,8 +38,10 @@ struct BurnLight {
 @group(1) @binding(3) var gritVolume: texture_3d<f32>;
 @group(1) @binding(4) var gritSampler: sampler;
 
-fn flameNoise(at: vec3f) -> f32 {
-  return textureSampleLevel(gritVolume, gritSampler, at * ${f(L.grain)}, 0.0).w * 1.7;
+@group(1) @binding(5) var<storage, read> fires: array<FireBody>;
+
+fn flameNoise4(at: vec3f, smoothed: f32) -> vec4f {
+  return textureSampleLevel(gritVolume, gritSampler, at * ${f(L.grain)}, smoothed) * vec4f(vec3f(0.45), 1.7);
 }
 ${FLAME_WGSL}
 ${THROWN_LIGHT_WGSL}
@@ -52,12 +55,10 @@ struct FlameOut {
   @location(4) at: vec3f,
 }
 
-fn grownBy(flame: Flame, pixel: f32) -> vec2f {
-  return max(vec2f(flame.root.w, flame.tip.w), vec2f(pixel * 0.75, pixel * 1.6));
-}
-
-fn grownFlame(flame: Flame, grown: vec2f) -> Flame {
-  return Flame(vec4f(flame.root.xyz, grown.x), vec4f(flame.tip.xyz, grown.y), flame.lean, flame.traits);
+fn grownBy(body: FireBody, pixel: f32) -> vec2f {
+  let size = vec2f(body.half.w, body.made.z);
+  let breathes = 1.0 + ${f(L.breathes)} * sin(frame.camera.w * 1.7 + body.middle.w * 31.0);
+  return max(size * vec2f(1.0, breathes), vec2f(pixel * 0.75, pixel * 1.6)) / size;
 }
 
 fn wavering(own: f32) -> f32 {
@@ -66,23 +67,23 @@ fn wavering(own: f32) -> f32 {
 
 @vertex
 fn flameVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) nth: u32) -> FlameOut {
-  let own = flames[nth];
-  let far = distance(own.root.xyz, frame.camera.xyz);
-  let pixel = far * pixelAngle();
-  let grown = grownBy(own, pixel);
-  let flame = grownFlame(own, grown);
-  let box = flameFrame(flame, flameRises(flame));
+  let body = fires[nth];
+  let pixel = distance(body.middle.xyz, frame.camera.xyz) * pixelAngle();
+  let grown = grownBy(body, pixel);
+  let rises = normalize(body.middle.xyz);
+  let along = fireAlong(rises);
   let bit = 1u << vertex;
   let corner = vec3f(f32((0x287au & bit) != 0u), f32((0x02afu & bit) != 0u), f32((0x31e3u & bit) != 0u)) * 2.0 - 1.0;
-  let world = box.middle + box.along * corner.x * box.half.x + box.rises * corner.y * box.half.y + box.aside * corner.z * box.half.z;
+  let half = body.half.xyz * max(grown.x, grown.y);
+  let world = body.middle.xyz + along * corner.x * half.x + rises * corner.y * half.y + cross(along, rises) * corner.z * half.z;
   var out: FlameOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (cutAway(own.root.xyz)) {
+  if (cutAway(body.middle.xyz)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.nth = nth;
   out.pixel = pixel;
-  out.strength = own.root.w * own.tip.w / (grown.x * grown.y) * wavering(own.traits.x) * (1.0 - own.traits.y);
+  out.strength = min(1.0, 1.0 / (grown.x * max(grown.y, 1.0))) * wavering(body.middle.w);
   out.grown = grown;
   out.at = world;
   return out;
@@ -92,15 +93,17 @@ fn flameVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) nth:
 fn flameFragment(in: FlameOut) -> @location(0) vec4f {
   let way = normalize(in.at - frame.camera.xyz);
   let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);
-  let flame = grownFlame(flames[in.nth], in.grown);
-  let rises = flameRises(flame);
-  var span = flameSpan(flameFrame(flame, rises), frame.camera.xyz, way);
-  span.y = min(span.y, metresTo(vec2i(in.clip.xy), ndc));
-  if (span.y <= span.x) {
+  var body = fires[in.nth];
+  fireGrown = in.grown;
+  body.half = vec4f(body.half.xyz * max(in.grown.x, in.grown.y), body.half.w);
+  let rises = normalize(body.middle.xyz);
+  let solid = metresTo(vec2i(in.clip.xy), ndc);
+  let span = fireSpan(body, rises, frame.camera.xyz, way);
+  if (min(span.far, solid) <= span.near) {
     return vec4f(0.0);
   }
-  let seen = flameSeen(flame, rises, frame.camera.xyz, way, span, in.pixel, frame.camera.w, interleaved(in.clip.xy, frame.screen.z));
-  return seen * in.strength * smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, span.y);
+  let seen = fireSeen(body, rises, frame.camera.xyz, way, span, solid, in.pixel, frame.camera.w);
+  return vec4f(seen.rgb * in.strength, seen.a * min(in.strength, 1.0)) * smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, min(span.far, solid));
 }
 
 struct SparkOut {
@@ -118,9 +121,9 @@ fn sparkVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let dice = fract(sin(vec3f(floor(turn) + nth * 17.0) * vec3f(12.9898, 78.233, 37.719) + flame.traits.x * 91.0) * 43758.5453);
   let up = normalize(flame.root.xyz);
   let east = eastOf(up);
-  let angle = dice.z * 6.2831853 + life * 3.0;
+  let angle = dice.z * 6.2831853 + life * (3.0 + 6.0 * dice.x);
   let strays = (east * cos(angle) + cross(up, east) * sin(angle)) * life * ${f(SPARKS.strays)} * flame.tip.w;
-  let centre = mix(flame.root.xyz, flame.tip.xyz, dice.x) + flameRises(flame) * flame.tip.w * (0.1 + life * ${f(SPARKS.climbs)} * (0.5 + 0.5 * dice.y)) + strays;
+  let centre = mix(flame.root.xyz, flame.tip.xyz, dice.x) + (up + mix(flame.lean.xyz, flame.traits.yzw, life) * 0.6) * flame.tip.w * (0.1 + life * ${f(SPARKS.climbs)} * (0.5 + 0.5 * dice.y)) + strays;
   let pixel = distance(centre, frame.camera.xyz) * pixelAngle();
   let wide = max(${f(SPARKS.wide)}, pixel * 0.8);
   let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;

@@ -1,5 +1,5 @@
 /** @central A flame behind glass, and the light that gets out past its cage. `pastCage` says how much of a caged lamp goes in a direction: the lid keeps it from what is above, the dish from what is below, and each bar throws a soft stripe, blurred by the width of the flame, so the shape of the lantern falls on whatever is near. Some light is scattered by the glass and goes everywhere. `behindGlass` is what one sees in the pane: the ray is followed to the middle of the lantern and finds the flame, the candle that it stands on, or the warm haze between, and where a pixel is wider than the flame only the mean of it all is left. */
-import { FIRE_KINDS, FLAME_WGSL } from '../../mappings/fire/index.ts';
+import { FIRE_KINDS, GLASS_FLAME_WGSL } from '../../mappings/fire/index.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';
 import { f } from './wgsl-values.ts';
 
@@ -21,7 +21,7 @@ const L = LANTERN_LIGHT;
 const pairOf = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 
 export const LANTERN_LIGHT_WGSL = `
-${FLAME_WGSL}
+${GLASS_FLAME_WGSL}
 fn pastCage(away: vec3f) -> f32 {
   let flat = length(away.xz);
   let climbs = away.y / max(flat, 1e-4);

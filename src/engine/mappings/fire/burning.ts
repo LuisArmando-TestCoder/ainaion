@@ -12,7 +12,7 @@ export interface TakesFire {
 }
 
 export const TAKES_FIRE = {
-  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, tall: [0.2, 0.58] },
+  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, tall: [0.28, 0.8] },
 } as const satisfies Readonly<Record<string, TakesFire>>;
 
 export const BURNING = {
@@ -26,6 +26,8 @@ export const BURNING = {
   smothered: 7,
   strongest: 1,
   air: { rate: 8.5, damping: 0.38 },
+  tail: { rate: 5.2, damping: 0.3 },
+  flares: { by: 0.5, over: 0.45 },
   leastHeat: 0.01,
   leaps: 1.5,
 } as const;
@@ -43,6 +45,8 @@ interface LimbBurns {
   readonly power: number;
   readonly hasCaught: boolean;
   readonly air: Sprung<Vec3>;
+  readonly tail: Sprung<Vec3>;
+  readonly since: number;
   readonly middle: Vec3 | null;
 }
 
@@ -56,7 +60,7 @@ export interface BurningAir {
   readonly isRolling: boolean;
 }
 
-const COLD: LimbBurns = { heat: 0, fuel: 0, power: 0, hasCaught: false, air: { value: STILL, speed: STILL }, middle: null };
+const COLD: LimbBurns = { heat: 0, fuel: 0, power: 0, hasCaught: false, air: { value: STILL, speed: STILL }, tail: { value: STILL, speed: STILL }, since: 0, middle: null };
 export const nothingBurns: Burning = { limbs: [] };
 
 export const isBurning = ({ limbs }: Burning): boolean => limbs.some(({ heat }) => heat > 0);
@@ -103,6 +107,8 @@ const leanOf = (wind: Vec3, moved: Vec3, tall: number): Vec3 => {
   return much > FLAME.leansMost ? scale(lean, FLAME.leansMost / much) : lean;
 };
 
+const flaresBy = ({ since }: LimbBurns): number => 1 + BURNING.flares.by * Math.exp(-since / BURNING.flares.over);
+
 const tallOf = ({ tall: [least, most] }: TakesFire, { power }: LimbBurns): number => least + (most - least) * Math.sqrt(power / BURNING.strongest);
 
 function burnedDown(own: LimbBurns, limb: Limb, taker: TakesFire, { wind, isRolling }: BurningAir, isWet: boolean, seconds: number): LimbBurns {
@@ -112,7 +118,8 @@ function burnedDown(own: LimbBurns, limb: Limb, taker: TakesFire, { wind, isRoll
   const middle = middleOf(limb);
   const leapt = own.middle ? sub(middle, own.middle) : STILL;
   const moved = length(leapt) < BURNING.leaps ? scale(leapt, 1 / seconds) : STILL;
-  return { ...own, fuel, heat: heat < BURNING.leastHeat ? 0 : heat, middle, air: sprungToward(own.air, leanOf(wind, moved, tallOf(taker, own)), BURNING.air, seconds) };
+  const air = sprungToward(own.air, leanOf(wind, moved, tallOf(taker, own)), BURNING.air, seconds);
+  return { ...own, fuel, heat: heat < BURNING.leastHeat ? 0 : heat, middle, air, tail: sprungToward(own.tail, air.value, BURNING.tail, seconds), since: heat > 0 ? own.since + seconds : 0 };
 }
 
 export function stepBurning(burning: Burning, limbs: readonly Limb[], fires: readonly Flame[], taker: TakesFire, air: BurningAir, seconds: number): Burning {
@@ -130,7 +137,7 @@ export const flamesOf = ({ limbs: burns }: Burning, limbs: readonly Limb[], take
   const limb = limbs[nth];
   if (!limb || own.heat <= 0) return [];
   const grown = Math.sqrt(own.heat);
-  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown), power: own.power * own.heat, lean: own.air.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1 }];
+  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown) * flaresBy(own), power: own.power * own.heat, lean: own.air.value, curl: own.tail.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1, isWorn: true }];
 });
 
 export interface FireLight {
@@ -158,7 +165,7 @@ export const burnsAsTold = (told: number): Burning => {
   const limbs: LimbBurns[] = [];
   for (let left = told; left > 0; left = Math.floor(left / TOLD.each)) {
     const strong = (left % TOLD.each) / TOLD.steps;
-    limbs.push({ ...COLD, heat: strong, power: strong, hasCaught: strong > 0 });
+    limbs.push({ ...COLD, heat: strong, power: strong, hasCaught: strong > 0, since: BURNING.flares.over * 9 });
   }
   return { limbs };
 };

@@ -1,6 +1,6 @@
 /** @central What hangs in the air of a lantern room, added over the picture once the rock and the things stand: the clear glass of the oil lamps with the flame in it, the thin sheets of light between a laser and its figure, and the smoke. Smoke and lasers ask each other: a sheet of light is faint in clean air and blazes up on every ribbon of smoke it cuts, in just the line where it cuts it. The smoke takes its light from the same lamps as the room. Everything fades softly where it meets a surface, and with distance. */
 import { LASER_FIGURE, SMOKE_RIBBON, SMOKE_RIBBON_WGSL } from '../../techniques/index.ts';
-import { FLAME_WGSL } from '../../mappings/fire/index.ts';
+import { GLASS_FLAME_WGSL } from '../../mappings/fire/index.ts';
 import { OIL_FLAME } from '../../world/cave/lantern-things.ts';
 import { METRES_TO_WGSL } from './cave-air.wgsl.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
@@ -28,10 +28,10 @@ ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}${METRES_TO_WGSL}${LANTERN_ROOM_LIGHT_WGSL}${SMOKE_RIBBON_WGSL}${LANTERN_CORNER_WGSL}
-fn flameNoise(at: vec3f) -> f32 {
-  return textureSampleLevel(grain, grainSampler, at * 0.25, 0.0).w * 1.7;
+fn flameNoise4(at: vec3f, smoothed: f32) -> vec4f {
+  return textureSampleLevel(grain, grainSampler, at * 0.25, smoothed) * vec4f(vec3f(0.45), 1.7);
 }
-${FLAME_WGSL}
+${GLASS_FLAME_WGSL}
 fn metresBehind(clip: vec4f, local: vec3f) -> f32 {
   let uv = clip.xy / frame.screen.xy;
   let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);

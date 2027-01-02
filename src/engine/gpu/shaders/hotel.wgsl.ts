@@ -432,8 +432,12 @@ fn planeOf(p: vec3f, n: vec3f) -> vec2f {
   return select(p.xy, p.zy, size.x > size.z);
 }
 
+fn flameNoise4(at: vec3f, smoothed: f32) -> vec4f {
+  return textureSampleLevel(grit, grainSampler, at * 0.25, smoothed) * vec4f(vec3f(0.45), 1.7);
+}
+
 fn flameNoise(at: vec3f) -> f32 {
-  return textureSampleLevel(grit, grainSampler, at * 0.25, 0.0).w * 1.7;
+  return flameNoise4(at, 0.0).w;
 }
 
 ${CHARRED_WGSL}
