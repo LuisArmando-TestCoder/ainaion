@@ -118,7 +118,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { besideStone, createBridgeFlesh, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, heardRaising, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
+import { besideStone, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -318,7 +318,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const doors = gardenDoors(seed);
   const sanctuaries = await built('sanctuaries', atOnce(() => createSanctuaries(seed)));
-  const sanctuaryFlesh = createSanctuaryFlesh(sanctuaries.standing);
+  const feltWalls = createFeltWalls();
+  const sanctuaryFlesh = createSanctuaryFlesh(sanctuaries.standing, feltWalls);
   const { paths, moorings } = survey;
   const route = routeThrough(survey.route);
   const freeGround = freeGroundOn(planet, sites, route);
@@ -348,7 +349,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const isOffBerths = clearOfBerths(riverBerths);
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
-  const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? []));
+  const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? [], feltWalls));
   const roadFlesh = createRoadFlesh(seed);
   const bridgeGround = [roadFlesh.ground, voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom, hotelFlesh)].reduce(besideOther, ofBridges);
   let wrecks: Pick<ReturnType<typeof createShipAdventure>, 'topAt'> = { topAt: () => -Infinity };
@@ -393,7 +394,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const startsAt: Vec3 = life?.being.at ?? scaled(start, PLANET.radius);
   const passPlaces = passesByPlace({ temple: temple?.foot, caveMouth: caveSite.foot, rift: rootsRoom.riftFoot, isInCaves: caverns.holds, isAmongRoots: rootsRoom.reaches });
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: createWallLayer(signal), raise: paintedFlesh.hearing(heardRaising(createRaising(signal, lay), sanctuaryFlesh)), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: feltWalls.hearing(createWallLayer(signal)), raise: paintedFlesh.hearing(createRaising(signal, lay)), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;
@@ -473,7 +474,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const hollows = [caveShelter(caveRoom, caveShape), rootsShelter(rootsRoom), greatCaveShelter(rootsRoom)];
   const shelter = createShelter(() => [...halls, ...hollows, ...sanctuaries.standing().map(sanctuaryPlace)], skyline);
   const isClearOfPlants: typeof openGround = (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres);
-  const templeFlesh = temple && createTempleFlesh(temple);
+  const templeFlesh = temple && createTempleFlesh(temple, feltWalls);
   const land = { ...withPlantedTrees(withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction) => Math.max(fences.topAt(direction), benches.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, templeFlesh?.topAt(direction) ?? -Infinity, woods.topAt(direction)) }, besideStone(besideStone(createForestFlesh(forest, planet.seed, airInTrees), templeFlesh), sanctuaryFlesh), rocks)), paintedFlesh), shelter };
   const berths = [...moorings.map((mooring) => strandedOn(planet, mooring)), ...riverBerths, lakeBoat(rootsRoom), ...boatsByPlaces(rootsRoom)];
   const timbers = createTimbers(withGalleries(timberwork, temple));

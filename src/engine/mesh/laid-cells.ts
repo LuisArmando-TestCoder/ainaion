@@ -1,5 +1,6 @@
 /** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. A wall comes as `WallFaces`, its plain mesh and beside it the `stones` that are cut to one face instead of laid in a bond, and `marks`, what a face tells whoever paints its stones, above the CODE_BITS of its kind. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
 import { type Patient } from '../math/patience.ts';
+import type { FeltMesh } from '../mappings/collision/index.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type BondedStone, CARVED_CODE, type CarvedLevel, carvedLevelAt, carvedLitUntil, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, STONE_BONDS, STONE_LEVELS, STONE_SHAPES, type StoneLevel, stoneLevelAt, stonesSeen, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
 import { STONE_ORDER } from './bridges/index.ts';
@@ -49,6 +50,16 @@ export interface Cell {
 export interface IndexedWall {
   readonly cells: ReadonlyMap<string, Cell>;
 }
+
+export type LaidCell = Pick<Cell, 'kind' | 'place'> & { readonly key: string };
+
+export interface WallBeside {
+  readonly cells: readonly LaidCell[];
+  readonly lay: (key: string, level: LaidLevel) => Promise<LaidMesh>;
+  readonly feel: (key: string) => Promise<FeltMesh>;
+}
+
+export type IndexWall = (faces: readonly WallFaces[], work: object) => Promise<WallBeside>;
 
 const cornerOf = (mesh: WallMesh, quad: number, nth: number): WallCorner => {
   const at = quad + CORNERS[nth]! * WORK_VERTEX_FLOATS;
@@ -233,10 +244,8 @@ export interface LaidFace {
   readonly mark: number;
 }
 
-export function* laidFaces(wall: IndexedWall, cell: Cell, isWanted: (corners: readonly WallCorner[]) => boolean = () => true): Generator<LaidFace> {
-  const { kind } = cell;
-  const plots = cell.plots.filter(({ faces: { mesh }, quad }) => isWanted(quadAt(mesh, quad)));
-  if (plots.length === 0) return;
+export function* laidFaces(wall: IndexedWall, cell: Cell): Generator<LaidFace> {
+  const { kind, plots } = cell;
   const size = LAID_CELLS.size[kind];
   const near = sidesNear(wall, cell);
   for (const plot of plots) {

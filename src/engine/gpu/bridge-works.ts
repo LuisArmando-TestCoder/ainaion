@@ -87,7 +87,7 @@ export function* createMasonryShelfPatiently(device: GPUDevice, bridges: readonl
   const walls: Walled[] = [];
   for (const [index, bridge] of ofStone.entries()) {
     const works = yield* stoneWorksPatiently(bridge, seed + index, index);
-    walls.push({ worldOf: (local) => placeOn(bridge, local), faces: works.map(({ mesh }) => ({ mesh })), row: standing.length });
+    walls.push({ work: bridge, worldOf: (local) => placeOn(bridge, local), faces: works.map(({ mesh }) => ({ mesh })), row: standing.length });
     standing.push(...works.map((work) => placed(bridge, work)));
   }
   yield;

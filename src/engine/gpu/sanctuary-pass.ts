@@ -1,6 +1,7 @@
 /** @central Draws the sanctuaries. Each is raised beside the running world (mesh/raised.ts), one after another and the one that wakes first, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. East, up and north turn the other way round than the axes a wall is laid in, so here the back of a laid stone is what the card calls its front. */
 import type { CloudNoise } from './cloud-noise.ts';
-import { createLaidWalls, type IndexWall, laidVertexBuffer, type LaidWalls } from './laid-walls.ts';
+import { createLaidWalls, laidVertexBuffer, type LaidWalls } from './laid-walls.ts';
+import type { IndexWall } from '../mesh/laid-cells.ts';
 import { mirroredBy } from './salt-mirror.ts';
 import type { Planet } from '../world/planet.ts';
 import { landPlaceAt } from '../world/land-place.ts';
@@ -167,7 +168,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }, ...gritty] }),
       writing: ruinInk.write(written),
       land: landPlaceAt(plan, up),
-      walls: createLaidWalls(device, [{ worldOf: (local) => drawn.find((plot) => plot.key === key)!.worldOf(local), faces: [mesh.wall], row: 0 }], indexWall),
+      walls: createLaidWalls(device, [{ work: key, worldOf: (local) => drawn.find((plot) => plot.key === key)!.worldOf(local), faces: [mesh.wall], row: 0 }], indexWall),
     };
   };
   const arrived = new Map<object, SanctuaryModel>();

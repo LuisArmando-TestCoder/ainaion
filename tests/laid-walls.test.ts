@@ -1,7 +1,8 @@
 /** @central Showing the stones of a wall holds up no picture: drawing only ever asks for a cell, one at a time and the nearest first, two eyes in one picture never undo each other's work, and no cell of the fortress is more than a mason can lay in a moment. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLaidWalls, type LaidCell } from '../src/engine/gpu/laid-walls.ts';
+import { createLaidWalls } from '../src/engine/gpu/laid-walls.ts';
+import type { LaidCell } from '../src/engine/mesh/laid-cells.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { masonryMesh } from '../src/engine/mesh/bridges/index.ts';
@@ -24,8 +25,9 @@ async function laidFor(eyes: readonly Vec3[], cells: readonly LaidCell[]): Promi
   const asked: string[] = [];
   const device = { createBuffer: () => ({ destroy: () => undefined }), queue: { writeBuffer: () => undefined } } as unknown as GPUDevice;
   const pass = { setVertexBuffer: () => undefined, draw: () => undefined } as unknown as GPURenderPassEncoder;
-  const walls = createLaidWalls(device, [{ worldOf: (local) => local, faces: [], row: 0 }], () => Promise.resolve({
+  const walls = createLaidWalls(device, [{ work: device, worldOf: (local) => local, faces: [], row: 0 }], () => Promise.resolve({
     cells,
+    feel: () => Promise.reject(new Error('nobody touches it')),
     lay: (key) => {
       asked.push(key);
       return Promise.resolve({ words: new Uint32Array(30), corners: 3 });

@@ -113,7 +113,7 @@ const OBJECTS = {
     builtIn: ['gpu/sanctuary-pass.ts', 'mesh/sanctuary/'],
     things: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds', 'paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats', 'pouring water'],
     skin: { livingTreeWgsl: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds'], laidStoneBesideTreeWgsl: ['paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats'] },
-    body: { createNearMesh: ['pink tree'], createLaidFlesh: ['paving', 'walls and arches', 'columns', 'domes and vaults'] },
+    body: { createNearMesh: ['pink tree'], createSanctuaryFlesh: ['paving', 'walls and arches', 'columns', 'domes and vaults'] },
     shape: { layLimb: ['pink tree', 'seedling'], createLaidWalls: ['paving', 'walls and arches', 'stairs and seats'] },
   },
   flowers: {
@@ -268,7 +268,7 @@ const OBJECTS = {
     things: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs', 'banners', 'flagstone road'],
     skin: { laidStoneWgsl: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs', 'flagstone road'] },
     shape: { createLaidWalls: ['bridge arches', 'bridge walls', 'bridge towers'], wornFlag: ['flagstone road'] },
-    body: { createStoneFlesh: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs'], createRoadFlesh: ['flagstone road'] },
+    body: { createBridgeFlesh: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs'], createRoadFlesh: ['flagstone road'] },
   },
   'great temple': {
     where: 'On the mountain of Terra over snow and salt, hall and courts; red lacquer, gold, painted beams, plaster, tiles.',
@@ -277,7 +277,7 @@ const OBJECTS = {
     things: ['temple walls', 'temple roofs', 'temple columns', 'painted ceiling', 'galleries', 'altar', 'golden giant', 'offerings', 'hanging lamps', 'drum and bell', 'hanging cloths', 'chimes', 'stained glass', 'temple stairway', 'pagoda', 'white rooms', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'],
     skin: { laidStoneWgsl: ['temple stairway', 'stone guardians'] },
     shape: { createLaidWalls: ['temple stairway'], CARVINGS: ['stone guardians'] },
-    body: { createStoneFlesh: ['temple stairway'], carvedBody: ['stone guardians'] },
+    body: { createTempleFlesh: ['temple stairway', 'stone guardians'] },
   },
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',
@@ -401,7 +401,7 @@ const OBJECTS = {
 
 const SHAPE_TOOLS = [
   'mesh/airship/airship-shapes.ts', 'mesh/carvings.ts', 'mesh/packed-paint.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
-  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/laid-flesh.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
+  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/beside-stone.ts', 'mesh/felt-walls.ts', 'mesh/laid-felt.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/raised.ts', 'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',
   'mesh/roots/perches.ts', 'mesh/roots/root-asking.ts', 'mesh/roots/root-chores.ts', 'mesh/roots/root-field.ts', 'mesh/roots/root-growing.ts', 'mesh/roots/root-load.ts', 'mesh/roots/root-plots.ts',

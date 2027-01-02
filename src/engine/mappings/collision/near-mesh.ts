@@ -19,6 +19,7 @@ export interface NearMesh {
   readonly outside: LayeredBody['outside'];
   readonly meets: (from: Vec3, way: Vec3, reach: number) => number | undefined;
   readonly layRound: (at: Vec3) => void;
+  readonly forget: (place: Pick<LayeredBody, 'middle' | 'reach'>) => void;
 }
 
 interface Cells {
@@ -47,8 +48,8 @@ const LEAST = 1e-9;
 const MIDDLE: Vec3 = [0, 0, 0];
 const BESIDE = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): Vec3 => [x, y, z]))).toSorted((one, other) => Math.hypot(...one) - Math.hypot(...other));
 
-export function createNearMesh(near: (middle: Vec3, reach: number) => readonly StandingMesh[], tally: Tally = { triangles: 0 }): NearMesh {
-  const { cube: size, margin, cells: along, enough, looksOn, most, roundabout } = NEAR_MESH;
+export function createNearMesh(near: (middle: Vec3, reach: number) => readonly StandingMesh[], tally: Tally = { triangles: 0 }, looksOn: number = NEAR_MESH.looksOn): NearMesh {
+  const { cube: size, margin, cells: along, enough, most, roundabout } = NEAR_MESH;
   const cell = size / along;
   const cubes = new Map<number, Cube>();
   const reach = size * ROUND + margin;
@@ -56,7 +57,7 @@ export function createNearMesh(near: (middle: Vec3, reach: number) => readonly S
   const laidCube = (middle: Vec3): Cube => {
     const places: number[] = [];
     const triangles: number[] = [];
-    let [clear, winds] = [looksOn as number, 0];
+    let [clear, winds] = [looksOn, 0];
     for (const { felt, back, forth, shrinks } of near(middle, looksOn)) {
       const home = back(middle);
       winds += Math.max(0, windsRound(felt, home, tally));
@@ -147,5 +148,9 @@ export function createNearMesh(near: (middle: Vec3, reach: number) => readonly S
     }
   };
 
-  return { outside, meets, layRound };
+  const forget: NearMesh['forget'] = ({ middle, reach: wide }) => {
+    for (const [key, cube] of cubes) if (distanceBetween(cube.middle, middle) < wide + looksOn) cubes.delete(key);
+  };
+
+  return { outside, meets, layRound, forget };
 }

@@ -1,19 +1,10 @@
 /** @central Shows the stones of a wall to whoever stands close to it (mesh/laid-cells.ts). The laying itself is never done here: `IndexWall` does it beside the running world, and until a cell has come the plain wall is seen, which carries the picture of the same stones. The walls are handed over the first time one of them is in sight. After that the nearest missing cell is asked for, one at a time, and a cell is kept as long as one of the eyes that look is near it. There may be more than one eye in a picture, for a doorway shows another place; what was found for an eye stays with it until it has moved (`looksAgain`), so eyes never undo each other's work. A mirror is no eye: who draws one leaves the stones out. A wall may move, as what rises from the sea does: `worldOf` says where it stands now. A cell is laid before its stones would show and its stones sink into their bed before it goes, so nothing steps in or out. A buffer is let go some draws after its last use (`rests`), since the picture it was drawn in may not be sent yet. */
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { type Cell, LAID_CELLS, LAID_WORDS, LAID_LEVELS, laidLevelAt, type LaidLevel, type LaidMesh, laidSeen, type WallFaces } from '../mesh/laid-cells.ts';
+import { type IndexWall, LAID_CELLS, type LaidCell, LAID_WORDS, LAID_LEVELS, laidLevelAt, type LaidLevel, type LaidMesh, laidSeen, type WallBeside, type WallFaces } from '../mesh/laid-cells.ts';
 import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 
 export const LAID_WALLS = { ahead: 1.25, keeps: 1.6, looksAgain: 0.75, eyeStays: 90, rests: 16 } as const;
-
-export type LaidCell = Pick<Cell, 'kind' | 'place'> & { readonly key: string };
-
-export interface WallBeside {
-  readonly cells: readonly LaidCell[];
-  readonly lay: (key: string, level: LaidLevel) => Promise<LaidMesh>;
-}
-
-export type IndexWall = (faces: readonly WallFaces[]) => Promise<WallBeside>;
 
 export const laidVertexBuffer: GPUVertexBufferLayout = {
   arrayStride: LAID_WORDS * 4,
@@ -21,6 +12,7 @@ export const laidVertexBuffer: GPUVertexBufferLayout = {
 };
 
 export interface Walled {
+  readonly work: object;
   readonly worldOf: (local: Vec3) => Vec3;
   readonly faces: readonly WallFaces[];
   readonly row: number;
@@ -80,7 +72,7 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
   const handOver = (): void => {
     if (isHandedOver || !indexWall) return;
     isHandedOver = true;
-    walls.forEach((walled) => void indexWall(walled.faces).then((beside) => {
+    walls.forEach((walled) => void indexWall(walled.faces, walled.work).then((beside) => {
       all = [...all, ...nearsOf(walled, beside)];
       eyes = [];
     }, () => undefined));

@@ -1,4 +1,4 @@
-/** @central A body made of the closed skin that is drawn, whatever its form: the very triangles of the mesh. `skinsIn` finds the skins one mesh is laid of. `feltMesh` prepares some of them to be touched: the end of a limb, which the drawing hides inside another and leaves open or lays the wrong way round, gets a lid. Where the drawing knows what a corner is laid round, `heartOf`, an open skin is filled down to there instead, so that a patch over a joint is as solid as the limb it covers. A skin whose drawn `facing` looks inward is turned, and a tree of boxes is laid over all of them (box-tree.ts). That takes a while for a large mesh, and what comes out are plain lists, so a thread beside the picture can do it. `drawnAs` says which corner of the drawing a place is, for whoever wants to read more there than where it is. `meshBody` makes a body of it: a place is within when a straight way out of it leaves the skins oftener than it enters them. `skinOf` does all of it for one skin, when somebody first comes near. */
+/** @central A body made of the closed skin that is drawn, whatever its form: the very triangles of the mesh. `skinsIn` finds the skins one mesh is laid of. `feltMesh` prepares some of them to be touched: the end of a limb, which the drawing hides inside another and leaves open or lays the wrong way round, gets a lid. Where the drawing knows what a corner is laid round, `heartOf`, an open skin is filled down to there instead, so that a patch over a joint is as solid as the limb it covers; hearts closer than `heartsApart` are one. A skin whose drawn `facing` looks inward is turned, and a tree of boxes is laid over all of them (box-tree.ts). That takes a while for a large mesh, and what comes out are plain lists, so a thread beside the picture can do it. `drawnAs` says which corner of the drawing a place is, for whoever wants to read more there than where it is. `meshBody` makes a body of it: a place is within when a straight way out of it leaves the skins oftener than it enters them. `skinOf` does all of it for one skin, when somebody first comes near. */
 import { cross, distanceBetween, dot, sub, type Vec3 } from '../../math/vec3.ts';
 import { bounded, type LayeredBody, TOUCHED_BODY } from './body.ts';
 import { type BoxTree, nearestIn, sortedTree, type Tally, woundAlong } from './box-tree.ts';
@@ -11,6 +11,7 @@ export interface DrawnMesh {
   readonly triangles: Uint32Array;
   readonly facing: (corner: number) => Vec3;
   readonly heartOf?: (corner: number) => Vec3;
+  readonly heartsApart?: number;
 }
 
 export interface SkinSpan {
@@ -100,13 +101,13 @@ function lidsOn(skin: readonly number[], { metres, drawnAs }: Places): readonly 
   });
 }
 
-function wedgesUnder(skin: readonly number[], { drawnAs, named }: Places, heartOf: (corner: number) => Vec3): readonly number[] {
+function wedgesUnder(skin: readonly number[], { drawnAs, named }: Places, heartOf: (corner: number) => Vec3, heartsApart: number): readonly number[] {
   const rims = rimsOf(skin);
   if (rims.length === 0) return [];
   const hearts = new Map<number, number>();
   const laid: { readonly at: Vec3; readonly name: number }[] = [];
   const laidNear = (at: Vec3, corner: number): number => {
-    const beside = laid.find((heart) => distanceBetween(heart.at, at) < SKIN_BODY.heartsApart);
+    const beside = heartsApart > 0 ? laid.find((heart) => distanceBetween(heart.at, at) < heartsApart) : undefined;
     if (beside) return beside.name;
     const name = named(corner, ...(at as [number, number, number]));
     laid.push({ at, name });
@@ -139,12 +140,12 @@ function litFrom(skin: readonly number[], { metres, drawnAs }: Places, facing: D
   return outward;
 }
 
-export function feltMesh({ metres, floats, triangles, facing, heartOf }: DrawnMesh, spans: readonly SkinSpan[]): FeltMesh {
+export function feltMesh({ metres, floats, triangles, facing, heartOf, heartsApart = SKIN_BODY.heartsApart }: DrawnMesh, spans: readonly SkinSpan[]): FeltMesh {
   const places = createPlaces();
   const felt: number[] = [];
   for (const { from, to } of spans) {
     const skin = Array.from(triangles.subarray(from, to), (corner) => places.named(corner, metres[corner * floats]!, metres[corner * floats + 1]!, metres[corner * floats + 2]!));
-    const closed = [...skin, ...(heartOf ? wedgesUnder(skin, places, heartOf) : lidsOn(skin, places))];
+    const closed = [...skin, ...(heartOf ? wedgesUnder(skin, places, heartOf, heartsApart) : lidsOn(skin, places))];
     const isInsideOut = litFrom(skin, places, facing) < 0;
     for (let at = 0; at < closed.length; at += CORNER) felt.push(closed[at]!, closed[at + (isInsideOut ? 2 : 1)]!, closed[at + (isInsideOut ? 1 : 2)]!);
   }

@@ -46,20 +46,26 @@ function shodSpans(part: Part, x: number, z: number): readonly Span[] {
   return spansOf(part, x, z).map(({ low, top }) => ({ low, top: top + stands }));
 }
 
+interface Standing {
+  readonly part: Part;
+  readonly reach: ReturnType<typeof reachOf>;
+}
+
 export function columnsOf(parts: readonly Part[], cell: number = BRIDGE_GROUND.cell): PartColumns {
-  const cells = new Map<number, Part[]>();
+  const cells = new Map<number, Standing[]>();
   const keyOf = (column: number, row: number): number => (column + 4096) * 8192 + row + 4096;
   parts.filter(({ isSoft }) => !isSoft).forEach((part) => {
-    const [x0, x1, z0, z1] = reachOf(part).map((metres) => Math.floor(metres / cell)) as unknown as readonly [number, number, number, number];
+    const reach = reachOf(part);
+    const [x0, x1, z0, z1] = reach.map((metres) => Math.floor(metres / cell)) as unknown as Standing['reach'];
     for (let column = x0; column <= x1; column++) for (let row = z0; row <= z1; row++) {
       const key = keyOf(column, row);
       const held = cells.get(key);
-      if (held) held.push(part);
-      else cells.set(key, [part]);
+      if (held) held.push({ part, reach });
+      else cells.set(key, [{ part, reach }]);
     }
   });
   return {
-    spansAt: keptByPlace((x, z) => joined((cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? []).flatMap((part) => shodSpans(part, x, z)))),
+    spansAt: keptByPlace((x, z) => joined((cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? []).flatMap(({ part, reach: [x0, x1, z0, z1] }) => (x < x0 || x > x1 || z < z0 || z > z1 ? [] : shodSpans(part, x, z))))),
     mostInCell: Math.max(0, ...[...cells.values()].map(({ length: count }) => count)),
   };
 }
@@ -83,7 +89,7 @@ export interface Framed {
 
 export type FramedGround = Omit<BridgeGround, 'gates'>;
 
-const localIn = ({ foot, ahead, up, aside }: BuiltFrame, point: Vec3): Vec3 => {
+export const localIn = ({ foot, ahead, up, aside }: BuiltFrame, point: Vec3): Vec3 => {
   const away = sub(point, foot);
   return [dot(away, ahead), dot(away, up), dot(away, aside)];
 };

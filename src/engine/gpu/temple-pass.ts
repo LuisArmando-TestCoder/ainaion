@@ -24,7 +24,8 @@ import { HALL_DAY_BYTES, hallNumbers } from './shaders/temple-light.wgsl.ts';
 import { templeWgsl } from './shaders/temple.wgsl.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { gritSampler } from './grit-bake.ts';
-import { createLaidWalls, type IndexWall, laidVertexBuffer } from './laid-walls.ts';
+import { createLaidWalls, laidVertexBuffer } from './laid-walls.ts';
+import type { IndexWall } from '../mesh/laid-cells.ts';
 import { mirroredBy } from './salt-mirror.ts';
 import { createHallAir, type HallAir } from './hall-air.ts';
 import { createSunShafts } from './hall-shafts.ts';
@@ -174,7 +175,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   const hall = standing(temple.shell, 0, within);
   const courts = alongStair(temple.courts, within);
   const worldOf = ([x, y, z]: Vec3): Vec3 => add(temple.foot, add(scale(temple.ahead, x), add(scale(up, y), scale(aside, z))));
-  const laid = createLaidWalls(device, [{ worldOf, faces: [templeStones(temple.courts)], row: 1 }], indexWall);
+  const laid = createLaidWalls(device, [{ work: temple.foot, worldOf, faces: [templeStones(temple.courts)], row: 1 }], indexWall);
   const farStatue = standing(temple.statue, 1, within);
   const risen = new Map<RaisedName, readonly TemplePart[]>();
   const arrived: (() => void)[] = [];

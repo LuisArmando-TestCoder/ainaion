@@ -123,7 +123,7 @@ import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
 import { createForestPainter } from './forest-pass.ts';
-import type { IndexWall } from './laid-walls.ts';
+import type { IndexWall } from '../mesh/laid-cells.ts';
 import { createForestShelf, type LayCloser } from './forest-shelf.ts';
 import { createAirLayer, FLAT_PIECE } from './air-layer.ts';
 import { fallMistWgsl } from './shaders/fall-mist.wgsl.ts';

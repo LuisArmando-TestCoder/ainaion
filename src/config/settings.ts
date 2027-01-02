@@ -674,12 +674,10 @@ import {
   ASKING,
   BODY_SHAPES,
   BOX_TREE,
-  CARVED_BODY,
   COLUMN_BODY,
   FACED_BODY,
   FOOTING,
   GIVES_WAY,
-  LAID_BODY,
   LIMB_BODY,
   MESH_TOPS,
   NEAR_MESH,
@@ -708,7 +706,8 @@ import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
 import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
 import { TEMPLE_STONES } from '../engine/mesh/temple-stones.ts';
 import { LAID_CELLS } from '../engine/mesh/laid-cells.ts';
-import { LAID_FLESH } from '../engine/mesh/laid-flesh.ts';
+import { FELT_WALLS } from '../engine/mesh/felt-walls.ts';
+import { LAID_FELT } from '../engine/mesh/laid-felt.ts';
 import { TEMPLE_FLESH } from '../engine/mesh/temple-flesh.ts';
 import { CARVINGS } from '../engine/mesh/carvings.ts';
 import { GUARDIAN } from '../engine/mesh/temple-guardian.ts';
@@ -3016,7 +3015,6 @@ export const SETTINGS = {
     BRIDGE_RULES,
     BUILT_GROUND,
     CARVED,
-    CARVED_BODY,
     CARVINGS,
     COVERED,
     DOPPLER,
@@ -3024,15 +3022,15 @@ export const SETTINGS = {
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,
+    FELT_WALLS,
     GATES,
     GREAT_BRIDGE,
     GREAT_ROAD,
     GUARDIAN,
     JET_SOUND,
     JOINED_WAY,
-    LAID_BODY,
     LAID_CELLS,
-    LAID_FLESH,
+    LAID_FELT,
     LAID_WALLS,
     LINE_INDEX,
     LINE_ROWS,

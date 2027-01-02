@@ -176,28 +176,6 @@ function frameOf({ corners, sides: kinds }: WallFace): Frame | null {
   };
 }
 
-export interface FaceSpot {
-  readonly on: readonly [number, number];
-  readonly over: number;
-  readonly out: Vec3;
-}
-
-export type SpotOn = (at: Vec3) => FaceSpot;
-
-export function spotsOn({ corners: [a, b, c] }: WallFace): SpotOn | null {
-  const [one, other] = [sub(b!.at, a!.at), sub(c!.at, a!.at)];
-  const across = cross(one, other);
-  const size = dot(across, across);
-  if (size < LAID_STONES.least ** 2) return null;
-  const out = scale(across, Math.sign(dot(across, a!.normal)) / Math.sqrt(size));
-  const [alongOne, alongOther] = [scale(cross(other, across), 1 / size), scale(cross(across, one), 1 / size)];
-  const wayOf = (axis: 0 | 1): Vec3 => add(scale(alongOne, b!.on[axis] - a!.on[axis]), scale(alongOther, c!.on[axis] - a!.on[axis]));
-  const [along, up] = [wayOf(0), wayOf(1)];
-  const startsAt = (way: Vec3, from: number): number => from - dot(way, a!.at);
-  const [fromAlong, fromUp, level] = [startsAt(along, a!.on[0]), startsAt(up, a!.on[1]), dot(out, a!.at)];
-  return (at) => ({ on: [fromAlong + dot(along, at), fromUp + dot(up, at)], over: dot(out, at) - level, out });
-}
-
 function loweredAt({ deep, boss }: StoneShape): readonly (readonly [until: number, most: number])[] {
   const fromCorner: readonly (readonly [number, number])[] = boss ? [[0, deep], [boss.margin, deep], [boss.margin + boss.slope, deep + boss.stands]] : [[0, deep]];
   return fromCorner.map(([until, most]) => [until - deep, most]);
