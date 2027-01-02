@@ -40,6 +40,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { SALT_GROUND, SALT_GROUND_WGSL, SALT_MARK_WGSL } from './salt-ground.wgsl.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
+import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 import { GROUND_VEIL_WGSL, SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { JUNGLE_WOOD } from './jungle-wood.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -810,6 +811,7 @@ fn directionAt(ndc: vec2f) -> vec3f {
   return normalize(unproject(ndc, 0.0001) - frame.camera.xyz);
 }
 
+${VOID_MARK_WGSL}
 fn ndcAt(at: vec4f) -> vec2f {
   let uv = at.xy / frame.screen.xy;
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
@@ -1085,6 +1087,9 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let direction = directionAt(ndc);
   let scene = textureLoad(sceneColor, vec2i(at.xy), 0);
   let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
+  if (depth > 0.0 && scene.a < VOID_MARK_BELOW) {
+    return vec4f(vec3f(0.0), scene.a);
+  }
   if (depth > 0.0 && (roots.eye.w > 0.0 || isDownTheChord(unproject(ndc, depth)))) {
     return vec4f(scene.rgb, 1.0);
   }

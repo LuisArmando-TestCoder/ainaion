@@ -21,6 +21,9 @@ test('the being is whole black in the clear, and has a golden line only where so
 
 test('neither air, lamp, glow nor haze lifts the black of the being', () => {
   assert.equal(SHADERS.composite!.match(/isVoid\(pixel\)\) \{\s*return vec4f\(vec3f\(0\.0\), beingMark\(pixel\)\)/g)?.length, 2);
+  const airs = Object.values(SHADERS).filter((code) => /let scene = textureLoad\(sceneColor[\s\S]*fn openingFragment/.test(code));
+  assert.ok(airs.length >= 2);
+  airs.forEach((code) => assert.match(code, /(mark|scene\.a) < VOID_MARK_BELOW\) \{\s*return vec4f\(vec3f\(0\.0\), \1\)/));
   assert.match(SHADERS['black being']!, /\.a >= VOID_MARK_BELOW/);
   const finish = readFileSync(new URL('../src/engine/gpu/shaders/finish.wgsl.ts', import.meta.url), 'utf8');
   assert.match(finish, /adapted\.g\), paintsOver\(here\.a\)\) \+ glow \* max\(here\.a, 0\.0\) \* paintsOver\(here\.a\)/);
