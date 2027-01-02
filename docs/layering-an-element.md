@@ -403,6 +403,8 @@ One step of the little giant, with its path and its feet, on the test machine: a
 5. Draw only the faces that look at the eye once a box is plain: three of six are enough.
 6. Number the parts of a thing by what they are and not by the order they are laid in. Its years are read from that number, and a level that leaves parts out would otherwise show another board.
 7. Let the grain go whole where a pixel is wider than 14 mm. A band that is half gone costs as much as a whole one.
+8. Lay what is nearest the eye first. A boat seen from its seat was painted two to three times over, and the order of its corners alone halved the cost without moving a pixel (`FROM_THE_TOP` in `src/engine/mesh/rowboat-mesh.ts`).
+9. Use all four numbers of a look at the grit. One look gives clumps, and its slopes give clouds and lichen.
 
 ### What it cost
 
@@ -410,9 +412,9 @@ Milliseconds on a software renderer at 1280 x 720 with plain light in place of t
 
 | | near | middle | far |
 | --- | --- | --- | --- |
-| Rope bridge | 13.5 to 42 (1.6 m) | 4.5 to 4.2 (14 m) | 3.0 to 2.7 (105 m) |
+| Rope bridge | 13.7 to 32 (1.6 m) | 4.0 to 3.5 (14 m) | 2.9 to 2.4 (105 m) |
 | Its triangles | 4,356 to 15,098 | 4,356 to 2,424 | 4,356 to 2,424 |
-| Rowing boat | 31 to 71 (4 m) | 2.2 to 2.3 (32 m) | 1.3 to 1.1 (100 m) |
+| Rowing boat | 128 to 115 (on its seat), 29 to 49 (4 m) | 2.7 to 2.3 (32 m) | 1.4 to 1.2 (100 m) |
 | Its triangles | 10,696 to 10,968 | 4,488 to 2,536 | 3,128 to 1,112 |
 
 ### What it still lacks

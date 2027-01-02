@@ -140,8 +140,8 @@ export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<Clou
           pass.setBindGroup(1, group);
           shown.forEach(({ boat, metres }) => {
             const first = boat * ROWBOATS_SEEN.rowsEach;
-            corners += lay(pass, hulls[hullAt(metres)], 1, first);
             if (metres < ROWBOATS_SEEN.oarsWithin) corners += lay(pass, oars[oarAt(metres)], 2, first + 1);
+            corners += lay(pass, hulls[hullAt(metres)], 1, first);
           });
           return corners / 3;
         },

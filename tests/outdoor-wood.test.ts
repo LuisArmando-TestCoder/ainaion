@@ -7,6 +7,7 @@ import { LAID_ROPE, stationsFor, STICK_RING, turnedShare, WORN_STICK, wornStick,
 import { OLD_PAINT_GRAMMAR, ROPE_GRAMMAR } from '../src/engine/mappings/textures/index.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, OAR_DETAIL, oarMesh, PARTS_APART, rowboatMesh } from '../src/engine/mesh/rowboat-mesh.ts';
+import { ROWBOAT } from '../src/engine/world/rowboat.ts';
 import type { Piece, TimberSite } from '../src/engine/world/timberwork.ts';
 
 const STICKS: readonly Stick[] = [[0.13, 0.014, 0.6], [0.075, 0.075, 0.7], [0.13, 0.022, 0.5], [0.03, 0.02, 0.1]].flatMap((half) => [0.07, 0.38, 0.81].map((own) => ({ half: half as unknown as Vec3, own })));
@@ -59,4 +60,13 @@ test('only boards within reach are laid worn, and from some metres on a bridge i
   assert.deepEqual(near.map(({ stage }) => stage), ['worn', 'box']);
   assert.equal(near.reduce((sum, { count }) => sum + count, 0), pieces.length);
   assert.deepEqual(timberRuns(pieces, site, 12, [0, 1.6, -12]), [{ stage: 'box', first: 0, count: 40 }]);
+});
+
+test('what lies inside a boat is laid before its hull, so the hull is not painted only to be covered', () => {
+  for (const detail of Object.values(BOAT_DETAIL)) {
+    const { vertices, indices } = rowboatMesh(detail);
+    const parts = Array.from(indices, (corner) => Math.floor(vertices[corner * BOAT_VERTEX_FLOATS + 3]! / PARTS_APART));
+    const firstOfHull = parts.findIndex((part) => part < 4 * ROWBOAT.strakes);
+    assert.ok(firstOfHull > 0 && parts.slice(firstOfHull).every((part) => part <= 4 * ROWBOAT.strakes));
+  }
 });

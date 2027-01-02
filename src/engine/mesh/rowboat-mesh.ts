@@ -1,4 +1,4 @@
-/** @central The rowing boat as triangles. The planks lap over each other, each one its own strip with its own lower edge, outside and in; everything else comes from the lofts in world/rowboat.ts, and what people sit and step on is worn like any other stick (engine/mappings/geometry/sawn-form.ts). Each level of BOAT_DETAIL leaves out only what is lost in a pixel where it takes over: `allowed` is how far a surface may move, `courses` how many planks are drawn as one. A vertex holds its place, its paint and the number of its part (the same in every level, since its years are read from it), its normal, how open to the sky it is, where it lies in the grain of its wood (across, through and along it, in metres) and how worn that part is. */
+/** @central The rowing boat as triangles. The planks lap over each other, each one its own strip with its own lower edge, outside and in; everything else comes from the lofts in world/rowboat.ts, and what people sit and step on is worn like any other stick (engine/mappings/geometry/sawn-form.ts). Each level of BOAT_DETAIL leaves out only what is lost in a pixel where it takes over: `allowed` is how far a surface may move, `courses` how many planks are drawn as one. What lies over something else for an eye inside the boat is laid first, and the outside of the hull last, so the card hardly paints anything twice. A vertex holds its place, its paint and the number of its part (the same in every level, since its years are read from it), its normal, how open to the sky it is, where it lies in the grain of its wood (across, through and along it, in metres) and how worn that part is. */
 import { type LaidStick, WORN_STICK, wornStick } from '../mappings/geometry/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { BOAT_PAINTS, floorboardAt, insideAt, keelAt, OAR_PARTS, ROWBOAT, ROWBOAT_FITTINGS, sectionPoint, sheerAt, TRANSOM, type BoatPaint, type BoatPart, type SeatBoard } from '../world/rowboat.ts';
@@ -150,8 +150,8 @@ function hullInto(builder: Builder, { stations, courses, acrossPlank, hasLaps }:
       const lapped = (up: number): number => plank * (1 - ((up - from) / (to - from)) * 0.95);
       const paint = strake === sheer ? 'sheer' : 'hull';
       const strip = { from, to, side, stations, across: acrossPlank, part: strake + (side > 0 ? 0 : strakes) };
-      stripInto(builder, { ...strip, skin: offsetSkin(lapped), facing: 1, look: () => ({ paint, open: 1 }) });
       stripInto(builder, { ...strip, part: strip.part + PARTS.inside, skin: offsetSkin((up) => lapped(up) - plank), facing: -1, look: (at) => ({ paint: 'cedar', open: openInside(at) }) });
+      stripInto(builder, { ...strip, skin: offsetSkin(lapped), facing: 1, look: () => ({ paint, open: 1 }) });
       if (hasLaps) stripInto(builder, { ...strip, across: 1, skin: (z, up) => offsetSkin(() => plank * (up - from) * strakes)(z, from), facing: 1, look: () => ({ paint, open: BESIDE_PLANK }) });
     });
   }
@@ -180,16 +180,19 @@ function transomInto(builder: Builder): void {
 
 const meshOf = ({ vertices, indices }: Builder): SolidMesh => ({ vertices: new Float32Array(vertices), indices: new Uint32Array(indices) });
 
+const highest = ({ shape }: BoatPart): number => Math.max(...shape.rings.map(({ at }) => at[1]));
+const FROM_THE_TOP = ROWBOAT_FITTINGS.map((fitting, index) => ({ fitting, index })).sort((one, other) => highest(other.fitting) - highest(one.fitting));
+
 export function rowboatMesh(detail: BoatDetail): SolidMesh {
   const builder: Builder = { vertices: [], indices: [] };
   const leaves: readonly BoatPaint[] = detail.leaves;
-  hullInto(builder, detail);
-  transomInto(builder);
-  ROWBOAT_FITTINGS.forEach((fitting, index) => {
+  FROM_THE_TOP.forEach(({ fitting, index }) => {
     if (leaves.includes(fitting.paint)) return;
     if (detail.isWorn && fitting.board) boardInto(builder, PARTS.fittings + index, fitting, fitting.board, openInside);
     else loftInto(builder, PARTS.fittings + index, fitting, openInside, detail.allowed);
   });
+  hullInto(builder, detail);
+  transomInto(builder);
   return meshOf(builder);
 }
 
