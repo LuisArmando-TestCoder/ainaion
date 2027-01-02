@@ -41,9 +41,10 @@ export function loftSurface(loft: Loft): { readonly points: readonly Vec3[]; rea
     }
     const size = Math.sqrt(dot(sum, sum));
     const away = minus(point, rings[ring]!.at);
-    const outward = dot(away, away) > 1e-10 ? away : minus(point, ring === 0 ? rings[rings.length - 1]!.at : ring === rings.length - 1 ? rings[0]!.at : middle);
+    const isRim = dot(away, away) > 1e-10;
+    const outward = isRim ? away : minus(point, ring === 0 ? rings[rings.length - 1]!.at : ring === rings.length - 1 ? rings[0]!.at : middle);
     if (size < 1e-12) return unitOr(outward);
-    const facing = dot(sum, outward) < 0 ? -1 / size : 1 / size;
+    const facing = (dot(sum, outward) < 0) !== (isRim && rings[ring]!.isHollow === true) ? -1 / size : 1 / size;
     return [sum[0] * facing, sum[1] * facing, sum[2] * facing];
   });
   return { points, normals };

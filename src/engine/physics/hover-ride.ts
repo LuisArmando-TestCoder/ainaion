@@ -14,6 +14,7 @@ export const HOVER = {
   hangs: { still: 0.34, fast: 0.6, fastBy: 16, crouched: 0.16 },
   spring: { still: 1.5, fast: 2.4, damped: 0.42, hardest: 190, presses: 0.8 },
   holds: { still: 9, fast: 11, until: 1.5 },
+  water: { hangs: 0.68, spring: 0.62, sinksIn: 3.5, jet: { spoolsIn: 0.6, from: 0.45, most: 1.3, raisesNose: 0.11 } },
   cushions: { pushes: 70, from: 0.35 },
   clears: 0.1,
   surge: { lasts: 1.3, fillsAt: 0.55 },
@@ -50,6 +51,7 @@ export interface RideLand {
   readonly roomOver?: (floor: Vec3, most: number) => number;
   readonly isTrunk?: (point: Vec3) => boolean;
   readonly holds?: number;
+  readonly isWater?: boolean;
 }
 
 export interface RideState {
@@ -68,6 +70,8 @@ export interface RideState {
   readonly turned: Vec3;
   readonly lean: number;
   readonly load: number;
+  readonly overWater: number;
+  readonly jet: number;
   readonly wobble: number;
   readonly clearance: number;
   readonly normal: Vec3;
@@ -115,21 +119,21 @@ export const isOffTheField = ({ airFor }: Pick<RideState, 'airFor'>): boolean =>
 export function setOff(at: Vec3, nose: Vec3, velocity: Vec3 = [0, 0, 0]): RideState {
   const up = normalize(at);
   const ahead = normalize(tangentPart(nose, up));
-  return { at, velocity, up, nose: ahead, isSwitch: false, turning: 0, crouch: 0, sliding: 0, charge: 0, surging: 0, airFor: 0, spin: [0, 0, 0], turned: [0, 0, 0], lean: 0, load: 1, wobble: 0, clearance: 0, normal: up, way: ahead, trick: null, lately: [], isSteered: false, isDeckTurned: false, level: up, swings: 0, memory: NOTHING_FELT };
+  return { at, velocity, up, nose: ahead, isSwitch: false, turning: 0, crouch: 0, sliding: 0, charge: 0, surging: 0, airFor: 0, spin: [0, 0, 0], turned: [0, 0, 0], lean: 0, load: 1, overWater: 0, jet: 0, wobble: 0, clearance: 0, normal: up, way: ahead, trick: null, lately: [], isSteered: false, isDeckTurned: false, level: up, swings: 0, memory: NOTHING_FELT };
 }
 
 export const swungOut = ({ up, level, swings }: RideState): Vec3 => scale(sub(level, up), HOVER.air.middle * swings);
 
-const hangingAt = (speed: number, crouch: number): number => mixed(HOVER.hangs.still, HOVER.hangs.fast, smoothstep(0, HOVER.hangs.fastBy, speed)) - HOVER.hangs.crouched * crouch;
+const hangingAt = (speed: number, crouch: number, overWater: number): number => (mixed(HOVER.hangs.still, HOVER.hangs.fast, smoothstep(0, HOVER.hangs.fastBy, speed)) - HOVER.hangs.crouched * crouch) * mixed(1, HOVER.water.hangs, overWater);
 
-function springOff(surface: SkateSurface, clearance: number, { at, velocity, crouch }: RideState, gravity: number): { readonly push: number; readonly held: number } {
+function springOff(surface: SkateSurface, clearance: number, { at, velocity, crouch, overWater }: RideState, gravity: number): { readonly push: number; readonly held: number } {
   const { spring, holds, cushions } = HOVER;
   const speed = length(velocity);
   const fast = smoothstep(0, HOVER.hangs.fastBy, speed);
-  const hangs = hangingAt(speed, crouch);
+  const hangs = hangingAt(speed, crouch, overWater);
   const closing = dot(velocity, surface.normal);
   const held = 1 - smoothstep(hangs + 0.25, hangs + holds.until, clearance);
-  const stiff = 2 * Math.PI * mixed(spring.still, spring.fast, fast);
+  const stiff = 2 * Math.PI * mixed(spring.still, spring.fast, fast) * mixed(1, HOVER.water.spring, overWater);
   const wanted = gravity * dot(surface.normal, normalize(at)) + stiff * stiff * Math.min(spring.presses, hangs - clearance) - 2 * spring.damped * stiff * closing;
   const nears = clearance - hangs * cushions.from;
   const stops = closing < 0 && nears > 0 ? (closing * closing) / (2 * Math.max(0.05, nears)) : 0;
@@ -171,6 +175,16 @@ interface Drive {
 }
 
 const RIDDEN = { quickens: 1, rollsBack: 0 };
+
+function jetOf(before: RideState, { isWater = false }: RideLand, isThrusting: boolean, seconds: number): Pick<RideState, 'overWater' | 'jet'> {
+  const { sinksIn, jet } = HOVER.water;
+  return {
+    overWater: before.overWater + ((isWater ? 1 : 0) - before.overWater) * follows(sinksIn, seconds),
+    jet: toward(before.jet, isWater && isThrusting ? 1 : 0, seconds / jet.spoolsIn),
+  };
+}
+
+const jetPush = ({ overWater, jet }: RideState): number => mixed(1, mixed(HOVER.water.jet.from, HOVER.water.jet.most, smoothstep(0, 1, jet)), overWater);
 
 const isPushed = ({ throttle, surges, isPaidBack }: Drive): boolean => throttle > 0 || surges || isPaidBack;
 
@@ -225,7 +239,7 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const drive: Drive = { throttle: brakesInTurn ? 0 : ask.throttle, surges: ask.surges, isPaidBack: surging > 0, ...(ask.isDriverless ? HOVER.paces.driverless : RIDDEN) };
   const backsUp = drive.throttle < 0 && along < 0.3 && along > -backs.most;
   const [onward, whole] = [along * carries, kept * carries];
-  const gains = (from: number): number => paced(from, drive, held, seconds * drive.quickens) - from;
+  const gains = (from: number): number => paced(from, drive, held, seconds * drive.quickens * (isPushed(drive) ? jetPush(before) : 1)) - from;
   const climbing = drive.throttle > 0 && onward >= 0 ? weightAlong(nose, surface, normalize(before.at), land.gravity) * held * seconds : 0;
   const isDriven = backsUp || isPushed(drive);
   const fades = isDriven || whole < 1e-3 ? 1 : 1 + gains(whole) / whole;
@@ -314,7 +328,7 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
     return { state: carriedRound(falling, add(before.at, scale(falling.velocity, seconds))), struck: 0, landed: 0, bails: true };
   }
 
-  let state: RideState = { ...before, way, airFor, swings: before.swings + ((airFor > 0 ? 1 : 0) - before.swings) * follows(HOVER.air.lifts, seconds), level: tiltedToward(before.level, before.trick?.up ?? surface.normal, follows(HOVER.air.levels, seconds)), normal: surface.normal, clearance, memory: surface.memory, wobble: before.wobble * Math.exp(-3 * seconds), load: before.load + ((push + land.gravity * (1 - held)) / Math.max(1, land.gravity) - before.load) * follows(14, seconds) };
+  let state: RideState = { ...before, ...jetOf(before, land, airFor === 0 && (ask.throttle > 0 || ask.surges || before.surging > 0), seconds), way, airFor, swings: before.swings + ((airFor > 0 ? 1 : 0) - before.swings) * follows(HOVER.air.lifts, seconds), level: tiltedToward(before.level, before.trick?.up ?? surface.normal, follows(HOVER.air.levels, seconds)), normal: surface.normal, clearance, memory: surface.memory, wobble: before.wobble * Math.exp(-3 * seconds), load: before.load + ((push + land.gravity * (1 - held)) / Math.max(1, land.gravity) - before.load) * follows(14, seconds) };
   if (hasLanded) {
     const rough = smoothstep(lands.clean, lands.rough, askew);
     state = { ...state, velocity: scale(state.velocity, mixed(1, lands.keeps, rough)), wobble: Math.max(state.wobble, rough * lands.wobbles), spin: [0, 0, 0], turned: [0, 0, 0], trick: null, isSteered: false };
@@ -330,7 +344,8 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
     const side = cross(over, way);
     state = { ...state, ...turnedAloft(state, ask, land, seconds), velocity: add(state.velocity, scale(add(scale(side, -ask.steer), scale(way, Math.max(0, ask.throttle))), HOVER.air.steers * (ask.crouches ? 0 : 1) * seconds)) };
   } else {
-    const leant = rotateAround(surface.normal, moved.nose, moved.lean);
+    const trimmed = normalize(sub(surface.normal, scale(moved.nose, HOVER.water.jet.raisesNose * state.jet * state.overWater)));
+    const leant = rotateAround(trimmed, moved.nose, moved.lean);
     const top = tiltedToward(before.up, leant, follows(HOVER.leans.follows, seconds) * Math.max(held, 0.15));
     state = { ...state, up: top, nose: leantAlong(moved.nose, top, surface.normal, before.nose) };
   }

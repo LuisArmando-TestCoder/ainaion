@@ -170,10 +170,12 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   const nearby = Math.cos(ON_THE_BOARD.poolsWithin / length(at));
   const isSea = isOutside && !flows;
   const bare = ground.beneathTrees ?? ground.under;
+  const isWater = level > bare(up).radius;
   const isSolid = solidIn(ground);
   return {
     gravity: gravityOf(ground, at),
-    holds: holdUnder(ground, up, level > bare(up).radius),
+    holds: holdUnder(ground, up, isWater),
+    isWater,
     heightAt: (direction) => {
       const floor = bare(direction).radius;
       return level > floor && (isSea || dot(direction, up) > nearby) ? level : floor;

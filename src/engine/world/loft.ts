@@ -1,4 +1,4 @@
-/** @central Lofts: solid shapes made by joining a row of closed rings, the one way every garden object, gate, street lamp and piece of furniture is modelled. A ring is round, square or anything between, may be fluted like a column or lobed like a rope, and closes to a point where its size is zero. A ring may also carry a `relief`, how far each of its sides reaches as a share of a plain ring, which is how a limb of layered geometry becomes a loft (limb-loft.ts). */
+/** @central Lofts: solid shapes made by joining a row of closed rings, the one way every garden object, gate, street lamp and piece of furniture is modelled. A ring is round, square or anything between, may be fluted like a column or lobed like a rope, and closes to a point where its size is zero. A ring may also carry a `relief`, how far each of its sides reaches as a share of a plain ring, which is how a limb of layered geometry becomes a loft (limb-loft.ts). A ring that `isHollow` is seen from within, like the bore of a pipe. */
 import type { Vec3 } from '../math/index.ts';
 
 export interface Ring {
@@ -9,6 +9,7 @@ export interface Ring {
   readonly flute?: number;
   readonly twist?: number;
   readonly relief?: readonly number[];
+  readonly isHollow?: boolean;
 }
 
 export interface Loft {
@@ -40,6 +41,11 @@ export type Turned = readonly [height: number, radius: number, shape?: { readonl
 
 export function lathe(profile: readonly Turned[], sides: number, foot: Vec3 = [0, 0, 0], lean: readonly [number, number] = [0, 0]): Loft {
   const rings = profile.map(([height, radius, shape]): Ring => ({ at: [foot[0] + lean[0] * height, foot[1] + height, foot[2] + lean[1] * height], wide: [radius, 0, 0], tall: [0, 0, radius], ...shape }));
+  return { rings: closed(rings), sides };
+}
+
+export function barrel(profile: readonly { readonly back: number; readonly radius: number; readonly isHollow?: boolean }[], sides: number, front: Vec3): Loft {
+  const rings = profile.map(({ back, radius, isHollow = false }): Ring => ({ isHollow, at: [front[0], front[1], front[2] - back], wide: [-radius, 0, 0], tall: [0, radius, 0] }));
   return { rings: closed(rings), sides };
 }
 
