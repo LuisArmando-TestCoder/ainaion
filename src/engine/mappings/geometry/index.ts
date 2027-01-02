@@ -3,6 +3,7 @@ export * from './boulder.ts';
 export * from './corner-settles.wgsl.ts';
 export * from './corners-for.ts';
 export * from './coursed.ts';
+export * from './eased.ts';
 export * from './form-grammar.ts';
 export * from './joinery.ts';
 export * from './joins.ts';

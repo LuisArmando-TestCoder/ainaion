@@ -1,11 +1,12 @@
 /** @central The faces of a hotel, room by room. A face belongs to the room that looks at it and wears its finish, a face nobody can ever look at is not made, and the edge of an opening belongs to the rooms on both of its sides. Arches, their frames, the bars of the windows and all that is turned are laid over the blocks. Each corner carries its place, its facing, its paint and the dice of its piece. */
 import { boulderFaces, casingFaces, chanceOf, type Raised, raisedFaces, restingFace, sweptFaces } from '../../mappings/geometry/index.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
-import { type Block, block, type Doorway, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
+import { type Block, block, type Doorway, middleOf, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
 import { type Hotel, HOTEL_DOORS, type HotelFinish, type HotelPaint, type HotelSpot, type RaisedPart, type RockPart, type Rod, type Solid, type Sprout } from '../../world/hotel/index.ts';
 import { carpetFaces } from './hotel-carpet.ts';
 import { AXES, type Axis, collector, diceAt, type Emit, facesSeen, type Fineness, grained, grainOf, leafCode, turnedFaces } from './hotel-corners.ts';
 import { aboveOn, dressFace, type Dressing, handrailFaces, postFaces, railFaces, stepFaces } from './hotel-joinery.ts';
+import { solidFaces } from './hotel-solids.ts';
 
 export type { Fineness } from './hotel-corners.ts';
 export { CORNER_FLOATS, LEAF_CODE, WITHIN_SPAN } from './hotel-corners.ts';
@@ -153,14 +154,15 @@ export function meshOfCell(hotel: Hotel, name: string, fineness: Fineness = 'nea
   const isOutside = name === OUTSIDE;
   const air: Block = isOutside ? OPEN_AIR : hotel.cellNamed(name);
   const things = isOutside ? hotel.front.furnished : hotel.furniture.get(name)!;
-  const shell: Dressing = { floor: air.low[1], ceiling: air.high[1], isCell: !isOutside, hasCoffers: !isOutside && finishOf(hotel, name, [0, -1, 0]) === 'coffers' };
+  const shell: Dressing = { floor: air.low[1], ceiling: air.high[1], isCell: !isOutside, hasCoffers: !isOutside && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)] };
   const stones: readonly (Stone | Solid)[] = isOutside ? hotel.front.built : hotel.stone.ofCell.get(name)!;
   things.raised.forEach((each) => raisedPart(each, fineness, emit));
   things.rocks.forEach((each) => rockPart(each, fineness, emit));
   for (const solid of [...stones, ...things.blocks]) {
     if (isCarpet(solid)) carpetFaces(solid, emit);
     else if (isStonePaint(solid.paint)) STONES[solid.paint](air, solid, emit);
-    else for (const face of facesSeen(air, solid)) dressFace(face, solid.paint ?? finishOf(hotel, name, face.normal), solid.paint === undefined ? shell : { floor: solid.low[1], ceiling: solid.high[1], isCell: false, hasCoffers: false }, grainOf(solid), emit);
+    else if (solid.paint !== undefined) solidFaces(air, solid as Solid, shell, emit);
+    else for (const face of facesSeen(air, solid)) dressFace(face, finishOf(hotel, name, face.normal), shell, grainOf(solid), emit);
   }
   hotel.stone.handrails.get(name)?.forEach((each) => handrailFaces(each, emit));
   for (const doorway of doorwaysOf(hotel, name)) {

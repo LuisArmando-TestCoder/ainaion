@@ -43,12 +43,10 @@ function hallwayThings(burrow: Burrow, cell: Cell): Furnished {
   const lamps = spread(HOTEL_LIGHTS.every, MOST_LAMPS).map((along) => lantern(at(along, 2.3, middleOf(cell, across)), high[1] - low[1] - 2.3, HOTEL_LIGHTS.hallway));
   const hung = (along: number, side: -1 | 1): Furnished => {
     const wall = side < 0 ? low[across] : high[across];
-    const slab = (wide: number, up: readonly [number, number], from: number, to: number, paint: 'gilt' | 'picture'): Furnished['blocks'][number] => {
-      const [one, other] = [at(along - wide / 2, up[0], wall - side * from), at(along + wide / 2, up[1], wall - side * to)];
-      return { low: [0, 1, 2].map((axis) => Math.min(one[axis]!, other[axis]!)) as unknown as HotelSpot, high: [0, 1, 2].map((axis) => Math.max(one[axis]!, other[axis]!)) as unknown as HotelSpot, paint, isSoft: true };
-    };
     const [from, to] = picture.up;
-    return standing('picture', { blocks: [slab(picture.wide, [from, to], 0, 0.03, 'gilt'), slab(picture.wide - 0.14, [from + 0.07, to - 0.07], 0.02, 0.04, 'picture')] });
+    const [one, other] = [at(along - picture.wide / 2, from, wall), at(along + picture.wide / 2, to, wall - side * 0.01)];
+    const [least, furthest] = [Math.min, Math.max].map((pick) => [0, 1, 2].map((axis) => pick(one[axis]!, other[axis]!)) as unknown as HotelSpot) as [HotelSpot, HotelSpot];
+    return standing('picture', { blocks: [{ low: least, high: furthest, paint: 'picture', framed: 'gilt', isSoft: true }] });
   };
   const pictures = spread(every, 8).flatMap((along) => ([-1, 1] as const).map((side) => hung(along, side)));
   const corners = [low[runs] + 0.35, high[runs] - 0.35].flatMap((along) => [low[across] + 0.32, high[across] - 0.32].map((beside) => ({ along, beside })));

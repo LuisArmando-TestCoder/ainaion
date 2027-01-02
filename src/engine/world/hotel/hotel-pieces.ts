@@ -1,5 +1,5 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
-import type { Boulder, PlainLimb, Raised } from '../../mappings/geometry/index.ts';
+import { type Boulder, curvedProfile, type PlainLimb, postOutline, type Raised } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
@@ -8,14 +8,14 @@ export const HOTEL_PIECES = {
   chair: { leg: 0.045, spread: 0.17, seat: [0.44, 0.42], sits: [0.44, 0.49], back: 1.05, rails: [0.62, 0.78, 0.94] },
   table: { leg: 0.08, inset: 0.09, frame: [0.64, 0.72], top: 0.77 },
   bench: { leg: 0.07, frame: 0.42, top: 0.47 },
-  shelf: { pitch: 0.36, crown: 0.07, lip: 0.05 },
+  shelf: { pitch: 0.36, crown: 0.07, lip: 0.05, board: 0.025, recess: 0.03 },
   bed: { long: 2.1, post: 0.07, tall: 2.25 },
   couch: { deep: 0.85, sits: 0.44, back: 1.02, arm: 0.1 },
   basin: { rim: 0.28, filled: 0.82 },
   hearth: { half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49, embers: 0.24 },
-  pillar: { body: 0.26 },
+  pillar: { body: 0.26, flutes: 16 },
   plant: { body: 0.18, leavesPerMetre: 11, leaf: { long: [0.32, 0.2], wide: 0.46 }, from: 0.14, stem: 0.009, canes: [{ off: [0.03, 0.02], tall: 1 }, { off: [-0.045, 0.03], tall: 0.78 }, { off: [0.01, -0.05], tall: 0.56 }] },
-  chandelier: { candles: 8, bar: 0.04 },
+  chandelier: { candles: 8, bar: 0.011 },
   lantern: { glass: { wide: 0.09, half: 0.09 }, sides: 12, bars: 6, bar: 0.006, rims: [{ wide: 0.102, up: -0.095 }, { wide: 0.108, up: 0.09 }], bulge: 0.112 },
 } as const;
 
@@ -23,6 +23,7 @@ export interface Solid extends Block {
   readonly paint: HotelFinish;
   readonly isSoft?: boolean;
   readonly shades?: boolean;
+  readonly framed?: HotelPaint;
 }
 
 export interface Turned {
@@ -30,6 +31,7 @@ export interface Turned {
   readonly paint: HotelPaint;
   readonly outline: readonly (readonly [radius: number, up: number])[];
   readonly sides?: number;
+  readonly flutes?: number;
 }
 
 export type Grain = 'ahead' | 'up' | 'aside';
@@ -162,9 +164,9 @@ export const lantern = (at: HotelSpot, cord: number, power: number, metal: Hotel
 };
 
 const candleParts = (at: HotelSpot): readonly Turned[] => [
-  { at, paint: 'brass', outline: [[0.07, 0], [0.07, 0.015], [0.02, 0.03], [0.02, 0.08], [0.04, 0.09]] },
-  { at, paint: 'linen', outline: [[0.022, 0.09], [0.02, 0.24], [0.004, 0.25]] },
-  { at, paint: 'glow', outline: [[0.004, 0.255], [0.014, 0.275], [0.002, 0.32]] },
+  { at, paint: 'brass', sides: 10, outline: [[0.07, 0], [0.07, 0.015], [0.02, 0.03], [0.02, 0.08], [0.04, 0.09]] },
+  { at, paint: 'linen', sides: 8, outline: [[0.022, 0.09], [0.02, 0.24], [0.004, 0.25]] },
+  { at, paint: 'glow', sides: 6, outline: [[0.004, 0.255], [0.014, 0.275], [0.002, 0.32]] },
 ];
 
 export const candle = (at: HotelSpot): Furnished => standing('candle', { turned: candleParts(at) });
@@ -189,7 +191,7 @@ export const plant = (at: HotelSpot, tall: number): Furnished => {
   const canes = HOTEL_PIECES.plant.canes.map(({ off, tall: share }) => ({ foot: [at[0] + off[0], at[1] + earth, at[2] + off[1]] as HotelSpot, tall: tall * 0.84 * share }));
   return standing('plant', {
     turned: [
-      { at, paint: 'pottery', outline: [[0.12, 0], [0.19, 0.18], [0.2, 0.3], [0.17, 0.34], [0.15, earth]] },
+      { at, paint: 'pottery', sides: 20, outline: [[0.19, 0], [0.215, 0.025], [0.2, 0.03], [0.14, 0.012], [0.125, 0.02], [0.17, 0.2], [0.182, 0.27], [0.205, 0.275], [0.21, 0.33], [0.2, 0.342], [0.178, 0.336], [0.165, earth]] },
       { at, paint: 'slate', outline: [[0.155, earth], [0.08, earth + 0.012], [0, earth + 0.016]] },
       ...canes.map(({ foot, tall: high }): Turned => ({ at: foot, paint: 'darkwood', outline: [[stem * 1.5, 0], [stem, high * 0.6], [0.003, high]] })),
     ],
@@ -199,16 +201,24 @@ export const plant = (at: HotelSpot, tall: number): Furnished => {
 };
 
 export const pillar = (at: HotelSpot, tall: number, paint: HotelPaint = 'carved'): Furnished => standing('pillar', {
-  turned: [{ at, paint, outline: [[0.34, 0], [0.34, 0.12], [0.27, 0.2], [0.2, 0.32], [0.18, tall / 2], [0.17, tall - 0.4], [0.24, tall - 0.24], [0.33, tall - 0.12], [0.33, tall]] }],
+  turned: [
+    { at, paint, sides: 24, outline: curvedProfile([[0.34, 0], [0.34, 0.1], [0.3, 0.11], [0.325, 0.15], [0.3, 0.19], [0.25, 0.2], [0.265, 0.235], [0.25, 0.27], [0.205, 0.3]], 2) },
+    { at, paint, flutes: HOTEL_PIECES.pillar.flutes, outline: [[0.19, 0.3], [0.19, 0.36], [0.186, tall * 0.45], [0.166, tall - 0.46], [0.166, tall - 0.4]] },
+    { at, paint, sides: 24, outline: curvedProfile([[0.17, tall - 0.4], [0.195, tall - 0.385], [0.17, tall - 0.37], [0.18, tall - 0.3], [0.26, tall - 0.16], [0.33, tall - 0.13], [0.33, tall]], 2) },
+  ],
   bodies: [bodyAround(at, HOTEL_PIECES.pillar.body, tall)],
 });
+
+const legOf = (ahead: number, aside: number, wide: number, up: Reach, place: Placed, paint: HotelPaint): Turned => {
+  const { low, high } = place(around(ahead, wide), up, around(aside, wide), paint);
+  return { at: [(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2], paint, sides: 10, outline: postOutline(high[1] - low[1], wide / 2) };
+};
 
 export function chair(place: Placed, ahead: number, aside: number, backs: 1 | -1): Furnished {
   const { leg, spread, seat, sits, back, rails } = HOTEL_PIECES.chair;
   const behind = ahead + backs * (spread + 0.02);
   const pair = [-spread, spread];
-  return standing('chair', { blocks: [
-    ...pair.flatMap((one) => pair.map((other) => place(around(ahead + one, leg), [0, sits[0]], around(aside + other, leg), 'darkwood', 'soft'))),
+  return standing('chair', { turned: pair.flatMap((one) => pair.map((other) => legOf(ahead + one, aside + other, leg, [0, sits[0]], place, 'darkwood'))), blocks: [
     place(around(ahead, seat[0]), sits, around(aside, seat[1]), 'wood', 'shades'),
     ...pair.map((other) => place(around(behind, leg), [sits[1], back], around(aside + other, leg), 'darkwood', 'soft')),
     ...rails.map((up) => place(around(behind, 0.025), [up, up + 0.08], around(aside, 2 * spread), 'wood', 'soft')),
@@ -217,8 +227,7 @@ export function chair(place: Placed, ahead: number, aside: number, backs: 1 | -1
 
 export function table(place: Placed, ahead: number, aside: number, long: number, wide: number): Furnished {
   const { leg, inset, frame, top } = HOTEL_PIECES.table;
-  return standing('table', { blocks: [
-    ...[-1, 1].flatMap((one) => [-1, 1].map((other) => place(around(ahead + one * (long / 2 - inset), leg), [0, frame[1]], around(aside + other * (wide / 2 - inset), leg), 'darkwood', 'soft'))),
+  return standing('table', { turned: [-1, 1].flatMap((one) => [-1, 1].map((other) => legOf(ahead + one * (long / 2 - inset), aside + other * (wide / 2 - inset), leg, [0, frame[1]], place, 'darkwood'))), blocks: [
     place(around(ahead, long - 0.12), frame, around(aside, wide - 0.12), 'darkwood', 'soft'),
     place(around(ahead, long), [frame[1], top], around(aside, wide), 'wood', 'shades'),
   ] });
@@ -233,17 +242,24 @@ export function bench(place: Placed, ahead: Reach, aside: number): Furnished {
 }
 
 export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, isFacingOn: boolean): Furnished {
-  const { pitch, crown, lip } = HOTEL_PIECES.shelf;
+  const { pitch, crown, lip, board, recess } = HOTEL_PIECES.shelf;
   const boards = Math.floor(tall / pitch);
   const runsAside = aside[1] - aside[0] > ahead[1] - ahead[0];
-  const inner = (reach: Reach): Reach => [reach[0] + 0.03, reach[1] - 0.03];
-  const before = (reach: Reach, isFacingOn: boolean): Reach => (isFacingOn ? [reach[1] - 0.05, reach[1] + 0.012] : [reach[0] - 0.012, reach[0] + 0.05]);
-  const crowned = (reach: Reach): Reach => [reach[0] - lip, reach[1] + lip];
-  return standing('shelf', { blocks: [
-    place(ahead, [0, tall], aside, 'darkwood', 'shades'),
-    place(runsAside ? before(ahead, isFacingOn) : inner(ahead), [0.05, boards * pitch - 0.02], runsAside ? inner(aside) : before(aside, isFacingOn), 'books', 'soft'),
-    place(runsAside ? ahead : crowned(ahead), [tall, tall + crown], runsAside ? crowned(aside) : aside, 'wood', 'soft'),
-  ] });
+  const [deep, long] = runsAside ? [ahead, aside] : [aside, ahead];
+  const from = (front: number, until: number): Reach => (isFacingOn ? [deep[1] - until, deep[1] - front] : [deep[0] + front, deep[0] + until]);
+  const lay = (depth: Reach, up: Reach, along: Reach, paint: HotelFinish, manner: 'soft' | 'shades' = 'soft'): Solid => (runsAside ? place(depth, up, along, paint, manner) : place(along, up, depth, paint, manner));
+  const whole = deep[1] - deep[0];
+  const inner: Reach = [long[0] + board, long[1] - board];
+  return standing('shelf', {
+    bodies: [lay(deep, [0, tall], long, 'darkwood')],
+    blocks: [
+      lay(from(whole - board, whole), [0, tall], long, 'darkwood', 'shades'),
+      ...([[long[0], inner[0]], [inner[1], long[1]]] as const).map((end) => lay(from(0, whole), [0, tall], end, 'darkwood')),
+      ...Array.from({ length: boards + 1 }, (_, nth) => lay(from(board / 2, whole - board), [nth * pitch, nth * pitch + board], inner, 'darkwood')),
+      lay(from(recess, whole - board), [board, boards * pitch], inner, 'books'),
+      lay(from(-lip, whole), [tall, tall + crown], [long[0] - lip, long[1] + lip], 'wood'),
+    ],
+  });
 }
 
 export function bed(place: Placed, head: number, wall: number, wide: number, { wood, quilt }: { readonly wood: HotelPaint; readonly quilt: HotelPaint }): Furnished {
@@ -252,13 +268,14 @@ export function bed(place: Placed, head: number, wall: number, wide: number, { w
   const across: Reach = [wall - wide, wall];
   const ends = [foot + 0.04, head - 0.04];
   const sides = [across[0] + 0.04, across[1] - 0.04];
-  return standing('bed', { blocks: [
-    ...ends.flatMap((ahead) => sides.map((aside) => place(around(ahead, post), [0, tall - 0.05], around(aside, post), wood, 'soft'))),
+  const middle = (across[0] + across[1]) / 2;
+  const pillows: readonly Reach[] = wide > 1.2 ? [[across[0] + 0.08, middle - 0.02], [middle + 0.02, across[1] - 0.08]] : [[across[0] + 0.1, across[1] - 0.1]];
+  return standing('bed', { turned: ends.flatMap((ahead) => sides.map((aside) => legOf(ahead, aside, post, [0, tall - 0.05], place, wood))), blocks: [
     place([foot, head], [0.18, 0.4], across, wood),
     place([foot + 0.05, head - 0.05], [0.4, 0.6], [across[0] + 0.03, across[1] - 0.03], 'linen', 'shades'),
     place([foot + 0.03, head - 0.62], [0.42, 0.64], [across[0] + 0.01, across[1] - 0.01], quilt, 'soft'),
-    place([head - 0.5, head - 0.12], [0.6, 0.72], [across[0] + 0.14, across[1] - 0.14], 'linen', 'soft'),
-    place([head - 0.06, head], [0.4, 1.25], across, wood, 'soft'),
+    ...pillows.map((aside) => place([head - 0.52, head - 0.1], [0.58, 0.73], aside, 'linen', 'soft')),
+    { ...place([head - 0.06, head], [0.4, 1.25], across, quilt, 'soft'), framed: wood },
     ...ends.map((ahead) => place(around(ahead, 0.06), [tall - 0.11, tall - 0.03], across, wood, 'soft')),
     ...sides.map((aside) => place([foot, head], [tall - 0.11, tall - 0.03], around(aside, 0.06), wood, 'soft')),
     place([foot + 0.02, head - 0.02], [tall - 0.03, tall], across, quilt, 'soft'),
@@ -293,26 +310,24 @@ const offWall = (wall: number) => (least: number, most: number): Reach => sorted
 export function hearth({ place, spot, tall }: Room, middle: number, wall: number, power: number, stone: HotelPaint = 'carved'): Furnished {
   const { half, mantel, deep, open, embers } = HOTEL_PIECES.hearth;
   const off = offWall(wall);
+  const [near, far] = off(0.1, deep - 0.12);
   return standing('hearth', {
+    rods: [[-0.25, 0.16], [0, 0.15], [0.22, 0.17], [-0.1, 0.27]].map(([side, up], nth): Rod => ({ paint: 'darkwood', sides: 10, points: [spot(middle + side! - 0.05 * nth, up!, near), spot(middle + side! + 0.02, up! + 0.01, (near + far) / 2), spot(middle + side! + 0.04 * nth, up!, far)], girths: [0.062, 0.068, 0.058] })),
     lamps: [{ at: spot(middle, 0.5, wall - Math.sign(wall) * (deep - 0.15)), power }],
     blocks: [
       ...[-1, 1].map((side) => place(around(middle + side * (half + open) / 2, half - open), [0, mantel], off(0, deep), stone, 'shades')),
       place(around(middle, 2 * half + 0.24), [mantel, mantel + 0.18], off(0, deep + 0.15), stone, 'shades'),
-      place(around(middle, 2 * half - 0.24), [mantel + 0.18, tall], off(0, deep - 0.25), 'ashlar', 'soft'),
+      place(around(middle, 2 * half - 0.24), [mantel + 0.18, tall], off(0, deep - 0.25), 'masonry', 'soft'),
       place(around(middle, 2 * open), [0, mantel], off(0, 0.05), 'slate', 'soft'),
       place(around(middle, 2 * half + 0.4), [0, 0.06], off(deep, deep + 0.5), 'slate', 'soft'),
-      ...[-0.25, 0, 0.22].map((side) => place(around(middle + side, 0.13), [0.1, 0.23], off(0.1, deep - 0.12), 'darkwood', 'soft')),
       place(around(middle, 0.72), [embers, 0.62], off(deep / 2 - 0.04, deep / 2 + 0.04), 'fire', 'soft'),
     ],
   });
 }
 
-export const frame = (place: Placed, ahead: Reach, up: Reach, wall: number, paint: HotelPaint, edge: HotelPaint = 'gilt'): Furnished => {
+export const frame = (place: Placed, ahead: Reach, up: Reach, wall: number, paint: HotelFinish, edge: HotelPaint = 'gilt'): Furnished => {
   const flat = offWall(wall);
-  return standing('picture', { blocks: [
-    place(ahead, up, flat(0, 0.03), edge, 'soft'),
-    place([ahead[0] + 0.07, ahead[1] - 0.07], [up[0] + 0.07, up[1] - 0.07], flat(0.02, 0.04), paint, 'soft'),
-  ] });
+  return standing('picture', { blocks: [{ ...place(ahead, up, flat(0, 0.01), paint, 'soft'), framed: edge }] });
 };
 
 export const carpetOf = (place: Placed, ahead: Reach, aside: Reach): Solid => place(ahead, [0, 0.012], aside, 'rug', 'soft');
@@ -320,7 +335,7 @@ export const carpetOf = (place: Placed, ahead: Reach, aside: Reach): Solid => pl
 export function vase(at: HotelSpot, tall: number, paint: HotelPaint): Furnished {
   const wide = Math.min(1, 0.35 + tall);
   const outline: Turned['outline'] = [[0.1, 0], [0.13, 0.04], [0.24, tall * 0.4], [0.2, tall * 0.65], [0.08, tall * 0.85], [0.13, tall]];
-  return standing('vase', { turned: [{ at, paint, outline: outline.map(([radius, up]) => [radius * wide, up]) }], bodies: [bodyAround(at, 0.17 * wide, tall)] });
+  return standing('vase', { turned: [{ at, paint, sides: 24, outline: curvedProfile(outline.map(([radius, up]) => [radius * wide, up]), 4) }], bodies: [bodyAround(at, 0.17 * wide, tall)] });
 }
 
 export function chandelier([ahead, up, aside]: HotelSpot, wide: number, cord: number, power: number): Furnished {
@@ -328,14 +343,14 @@ export function chandelier([ahead, up, aside]: HotelSpot, wide: number, cord: nu
   const ring = Array.from({ length: candles }, (_, nth) => (nth / candles) * 2 * Math.PI);
   return standing('chandelier', {
     turned: [
-      { at: [ahead, up, aside], paint: 'brass', outline: [[wide + 0.03, -0.02], [wide + 0.05, 0.02], [wide - 0.03, 0.04], [wide - 0.05, 0], [wide + 0.03, -0.02]] },
-      { at: [ahead, up, aside], paint: 'brass', outline: [[0.02, -0.2], [0.1, -0.1], [0.05, 0.05], [0.02, 0.4], [0.01, cord]] },
+      { at: [ahead, up, aside], paint: 'brass', sides: 48, outline: [[wide + 0.03, -0.02], [wide + 0.05, 0.02], [wide - 0.03, 0.04], [wide - 0.05, 0], [wide + 0.03, -0.02]] },
+      { at: [ahead, up, aside], paint: 'brass', outline: [...curvedProfile([[0.004, -0.24], [0.03, -0.215], [0.018, -0.18], [0.1, -0.1], [0.04, 0.02], [0.055, 0.1], [0.025, 0.16], [0.045, 0.3], [0.012, 0.4]], 2), [0.008, cord]] },
       ...ring.flatMap((turn) => candleParts([ahead + wide * Math.cos(turn), up + 0.02, aside + wide * Math.sin(turn)])),
     ],
-    blocks: [
-      { ...block([ahead - wide, ahead + wide], [up - 0.01, up + 0.02], around(aside, bar)), paint: 'brass', isSoft: true },
-      { ...block(around(ahead, bar), [up - 0.01, up + 0.02], [aside - wide, aside + wide]), paint: 'brass', isSoft: true },
-    ],
+    rods: ring.map((turn): Rod => {
+      const along = (share: number, over: number): HotelSpot => [ahead + share * wide * Math.cos(turn), up + over, aside + share * wide * Math.sin(turn)];
+      return { paint: 'brass', sides: 6, points: [along(0.05, 0.02), along(0.25, -0.07), along(0.5, -0.05), along(0.75, 0.05), along(0.9, 0.05), along(1, 0.02)], girths: [1.3, 1, 1, 0.8, 0.8, 0.9].map((thick) => thick * bar) };
+    }),
     lamps: [{ at: [ahead, up + 0.25, aside], power }],
   });
 }

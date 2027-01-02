@@ -1,6 +1,6 @@
 /** @central Which layered skin each surface of a hotel wears. One general list of bands from mappings/textures is enough for many paints; PAINT_SKINS only says which, how fine, how much hands and feet have worn it, how much moss it lets grow, and how much farther than others it `lasts` when its pattern is what one knows it by, like the veins of marble. `skinnedAs` counts a spot from the piece it belongs to, x across its grain, y out of it and z along it, so no two stones share a cloud, and a paint without a skin comes back untouched. Every band goes by itself when a pixel is wider than it, so far away a skin costs next to nothing. */
 import {
-  CUT_STONE_GRAMMAR, type LayeredGrammar, layeredWgsl, MARBLE_GRAMMAR, METAL_GRAMMAR, MORTAR_GRAMMAR, MOSS_GRAMMAR, PILE_GRAMMAR, PLASTER_GRAMMAR, POTTERY_GRAMMAR, ringedKitWgsl, RUBBLE_GRAMMAR, SAWN_WGSL, STRETCHED_GRAMMAR, THRIFT_WGSL, TIMBER_GRAMMAR, WEAVE_GRAMMAR, WORKED_STONE_PAINT,
+  CUT_STONE_GRAMMAR, type LayeredGrammar, layeredWgsl, LEATHER_GRAMMAR, MARBLE_GRAMMAR, METAL_GRAMMAR, MORTAR_GRAMMAR, MOSS_GRAMMAR, PILE_GRAMMAR, PLASTER_GRAMMAR, POTTERY_GRAMMAR, ringedKitWgsl, RUBBLE_GRAMMAR, SAWN_WGSL, STRETCHED_GRAMMAR, THRIFT_WGSL, TIMBER_GRAMMAR, WEAVE_GRAMMAR, WORKED_STONE_PAINT,
 } from '../../mappings/textures/index.ts';
 import { lumpedWgsl } from '../../mappings/textures/lumps.wgsl.ts';
 import { MOSS_ON_STONES_WGSL } from '../../techniques/moss.wgsl.ts';
@@ -17,6 +17,7 @@ const SKINS = {
   timber: TIMBER_GRAMMAR,
   plaster: PLASTER_GRAMMAR,
   pottery: POTTERY_GRAMMAR,
+  leather: LEATHER_GRAMMAR,
   weave: WEAVE_GRAMMAR,
   stretched: STRETCHED_GRAMMAR,
 } as const satisfies Readonly<Record<string, LayeredGrammar>>;
@@ -53,6 +54,8 @@ export const PAINT_SKINS: Readonly<Partial<Record<HotelPaint, PaintSkin>>> = {
   plaster: { skin: 'plaster', worn: 0.1 },
   rose: { skin: 'plaster', worn: 0.3 },
   silk: { skin: 'stretched', worn: 0.1, finer: 1.8 },
+  canvas: { skin: 'stretched', worn: 0.2, finer: 1.4 },
+  book: { skin: 'leather', worn: 0.2, finer: 5 },
   linen: { skin: 'weave', worn: 0.3 },
   quilt: { skin: 'weave', worn: 0.3 },
   velvet: { skin: 'pile', worn: 0.5, finer: 3 },

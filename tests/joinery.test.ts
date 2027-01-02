@@ -1,11 +1,11 @@
 /** @central Holds what is laid along the walls and stairs of a building: a moulding and a bay sink into the very wall they stand on, bays fill their wall without a gap, and a handrail runs at one height over every step of its flight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayFaces, mouldingFaces, type SettlingCorner } from '../src/engine/mappings/geometry/index.ts';
+import { bayFaces, cushionFaces, easedFaces, mouldingFaces, type SettlingCorner } from '../src/engine/mappings/geometry/index.ts';
 import { add, type Vec3 } from '../src/engine/math/vec3.ts';
 import { block, flightsIn, handrailsIn } from '../src/engine/world/burrow/index.ts';
-import { HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
-import { HOTEL_STAIRS } from '../src/engine/world/hotel/index.ts';
+import { dressFace, HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
+import { HOTEL_STAIRS, HOTELS, roomIn, shelf } from '../src/engine/world/hotel/index.ts';
 
 const OUT: Vec3 = [1, 0, 0];
 const HAIR = 1e-9;
@@ -38,4 +38,28 @@ test('a handrail runs at one height over every step', () => {
     assert.ok(share > 0 && share < 1);
     assert.ok(Math.abs(from[1] + share * (to[1] - from[1]) - high[1] - HOTEL_STAIRS.rail) < HAIR);
   }
+});
+
+test('a cushion swells out of its block and an eased edge stays inside it', () => {
+  const box = { low: [0, 0, 0], high: [1, 0.4, 0.6] } as const;
+  const reach = (corners: readonly SettlingCorner[]): number => Math.max(...corners.map(({ at }) => at[1]));
+  const [eased, cushion]: SettlingCorner[][] = [[], []];
+  easedFaces(box, 0.006, (corners) => void eased!.push(...corners));
+  cushionFaces(box, { round: 0.05, swells: 0.03 }, (corners) => void cushion!.push(...corners));
+  for (const { at, sinks } of eased!) for (const axis of [0, 1, 2] as const) assert.ok(at[axis] >= -HAIR && at[axis] + sinks[axis] <= box.high[axis] + HAIR);
+  assert.ok(Math.abs(reach(cushion!) - 0.43) < HAIR);
+});
+
+test('a body still meets the whole shelf', () => {
+  const room = roomIn(HOTELS[0]!.cells.find(({ kind }) => kind === 'room')!);
+  const { bodies, blocks } = shelf(room.place, [1, 2.4], [-1, -0.7], 2.2, true);
+  const [whole] = bodies;
+  for (const { low, high } of blocks.filter(({ paint }) => paint === 'darkwood')) for (const axis of [0, 1, 2] as const) assert.ok(low[axis] >= whole!.low[axis] - HAIR && high[axis] <= whole!.high[axis] + 0.03);
+});
+
+test('stones that have settled still lie before their mortar', () => {
+  const deep: Record<string, number[]> = { mortar: [], ashlar: [] };
+  const face = { corners: [[0, 0, 0], [0, 0, 3], [0, 2, 3], [0, 2, 0]], normal: OUT } as const;
+  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1] }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
+  assert.ok(Math.min(...deep['ashlar']!) > Math.max(...deep['mortar']!) + 0.004);
 });

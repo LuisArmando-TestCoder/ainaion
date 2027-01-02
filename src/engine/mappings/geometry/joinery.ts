@@ -1,4 +1,4 @@
-/** @central What a joiner and a plasterer lay along a wall. A moulding is one profile drawn along a line: a skirting, a rail, a cornice, the nose of a stair. A bay is a rectangle that steps in and out towards its middle: a panel between its stiles, a coffer between its beams. A casing is a profile led round an opening. A post is an outline for the lathe. Each is told its measures and nothing of where it stands, and every corner says where it settles when its relief is lost from afar (corner-settles.wgsl.ts). */
+/** @central What a joiner and a plasterer lay along a wall. A moulding is one profile drawn along a line: a skirting, a rail, a cornice, the nose of a stair. A bay is a rectangle that steps in and out towards its middle: a panel between its stiles, a coffer between its beams. A casing is a profile led round an opening. A post is an outline for the lathe, and `curvedProfile` leads a smooth line through the few places of a rough one. Each is told its measures and nothing of where it stands, and every corner says where it settles when its relief is lost from afar (corner-settles.wgsl.ts). */
 import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { SettlingCorner } from './raised.ts';
 
@@ -88,3 +88,12 @@ const KNOB: Profile = [[0.8, 1], [1.5, 1.015], [1.5, 1.03], [0.7, 1.045], [1.35,
 export const postOutline = (tall: number, girth: number, hasKnob = false): Profile => [...POST, ...(hasKnob ? KNOB.slice(1) : [])].map(([wide, up]) => [wide * girth, up * tall]);
 
 export const bayCount = (long: number, every: number): number => Math.max(1, Math.round(long / every));
+
+export function curvedProfile(profile: Profile, steps: number): Profile {
+  const at = (nth: number): readonly [number, number] => profile[Math.min(profile.length - 1, Math.max(0, nth))]!;
+  const between = (a: number, b: number, c: number, d: number, share: number): number => b + 0.5 * share * (c - a + share * (2 * a - 5 * b + 4 * c - d + share * (3 * (b - c) + d - a)));
+  return [...profile.slice(1).flatMap((_, nth) => Array.from({ length: steps }, (__, step): readonly [number, number] => {
+    const [before, from, to, after] = [at(nth - 1), at(nth), at(nth + 1), at(nth + 2)];
+    return [Math.max(0.001, between(before[0], from[0], to[0], after[0], step / steps)), between(before[1], from[1], to[1], after[1], step / steps)];
+  })), profile[profile.length - 1]!];
+}

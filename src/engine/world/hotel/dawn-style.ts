@@ -185,7 +185,7 @@ const ROOMS: readonly Theme[] = [
   {
     name: 'the great kitchen',
     room: { deep: 7.2, wide: 6.8, tall: 3.6, windows: 0 },
-    wear: { floor: 'paving', wall: 'ashlar', ceiling: 'beams', silk: [0.5, 0.44, 0.34], pattern: 'stripes', cloth: [0.1, 0.24, 0.36], wood: [1, 0.76, 0.5], stone: [0.08, 0.24, 0.4], lamp: [1, 0.72, 0.42] },
+    wear: { floor: 'paving', wall: 'masonry', ceiling: 'beams', silk: [0.5, 0.44, 0.34], pattern: 'stripes', cloth: [0.1, 0.24, 0.36], wood: [1, 0.76, 0.5], stone: [0.08, 0.24, 0.4], lamp: [1, 0.72, 0.42] },
     furnish: (room) => [
       range(room, [1.6, 4.8]),
       table(room.place, 3.2, 0.6, 3.4, 1.2),

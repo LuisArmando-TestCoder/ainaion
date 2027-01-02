@@ -298,6 +298,7 @@ import {
   HOTEL_MESH,
   LEAF_CODE,
 } from '../engine/mesh/hotel/hotel-mesh.ts';
+import { HOTEL_SOLIDS } from '../engine/mesh/hotel/hotel-solids.ts';
 import {
   HOTEL,
   HOTEL_DOORS,
@@ -2618,6 +2619,7 @@ export const SETTINGS = {
     HOTEL_PLACE,
     HOTEL_RECIPE,
     HOTEL_SITES,
+    HOTEL_SOLIDS,
     HOTEL_STAIRS,
     JOINS,
     KNOTTED_CARPET,

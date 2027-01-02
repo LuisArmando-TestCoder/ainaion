@@ -21,7 +21,7 @@ export const HOTEL_LOOK = {
   boards: { wide: 0.17, long: 2.3, gap: 0.0035, nail: 0.0045, colour: [0.34, 0.185, 0.085] },
   parquet: { wide: 0.09, long: 0.45, colour: [0.36, 0.2, 0.09] },
   paving: { wide: 0.72, joint: 0.009, colour: [0.27, 0.235, 0.2], inlay: [0.1, 0.13, 0.13] },
-  ashlar: { wide: 0.78, tall: 0.36, joint: 0.012, colour: [0.15, 0.135, 0.115] },
+  ashlar: { colour: [0.19, 0.17, 0.145] },
   plaster: [0.66, 0.55, 0.41],
   panels: { colour: [0.3, 0.16, 0.08] },
   beams: { colour: [0.2, 0.115, 0.06] },
@@ -182,15 +182,6 @@ fn pavingAt(p: vec2f, wide: f32) -> Paint {
   let joint = jointAt(edge, ${f(L.paving.joint)}, wide);
   let colour = mix(stone, vec3f(0.075, 0.068, 0.055), joint);
   return laidOf(colour, 0.006 * smoothstep(0.0, 0.03, edge), 0.38 * (1.0 - joint), ${HOTEL_PAINTS.indexOf('paving')}, own);
-}
-
-fn ashlarAt(p: vec2f, wide: f32) -> Paint {
-  let row = floor(p.y / ${f(L.ashlar.tall)});
-  let shifted = p.x / ${f(L.ashlar.wide)} + 0.5 * row + 0.3 * hashOf(vec2f(row, 9.0));
-  let own = hashOf(vec2f(floor(shifted), row) + 60.0);
-  let edge = min((0.5 - abs(fract(shifted) - 0.5)) * ${f(L.ashlar.wide)}, (0.5 - abs(fract(p.y / ${f(L.ashlar.tall)}) - 0.5)) * ${f(L.ashlar.tall)});
-  let joint = jointAt(edge, ${f(L.ashlar.joint)}, wide);
-  return laidOf(${vec3(L.ashlar.colour)} * (0.75 + 0.5 * own) * (1.0 - 0.65 * joint), 0.012 * smoothstep(0.0, 0.03, edge), 0.08, ${HOTEL_PAINTS.indexOf('ashlar')}, own);
 }
 
 fn clothAt(p: vec2f, dice: f32, dye: vec3f, wide: f32) -> Paint {
@@ -356,18 +347,17 @@ fn chartAt(q: vec2f, dice: f32, wide: f32) -> Paint {
   return plain(mix(paper, vec3f(0.09, 0.05, 0.03), clamp(coast + lines, 0.0, 0.85)), 0.0, 0.04);
 }
 
-fn booksAt(p: vec2f, high: f32, dice: f32, wide: f32) -> Paint {
-  let shelf = floor(high / 0.36);
-  let up = high - shelf * 0.36;
-  let nth = floor(p.x / 0.04);
-  let own = hashOf(vec2f(nth, shelf + dice * 91.0) + 20.0);
-  let across = fract(p.x / 0.04) - 0.5;
-  let isBook = up > 0.025 && up < 0.2 + 0.11 * own && own > 0.12;
+fn bookAt(within: vec2f, own: f32, wide: f32) -> Paint {
   let cloth = ${chosen(L.cloths)}[i32(fract(own * 7.0) * 3.99)] * (0.5 + 0.7 * fract(own * 23.0));
-  let gilt = step(abs(up - 0.07), 0.004) + step(abs(up - 0.15), 0.003);
-  let spine = mix(cloth * (1.0 - 1.6 * across * across), ${vec3(L.brass)}, min(gilt, 1.0) * stillSeen(0.02, wide));
-  let row = select(select(vec3f(0.02, 0.012, 0.008), spine, isBook), ${vec3(L.darkwood)} * 1.4, up < 0.025);
-  return plain(mix(row, vec3f(0.12, 0.07, 0.045), 1.0 - stillSeen(0.05, wide)), select(0.0, 0.012 * (1.0 - 4.0 * across * across), isBook), 0.2);
+  let isPages = within.y < -0.5;
+  let seen = stillSeen(0.012, wide);
+  let bands = max(smoothstep(0.004, 0.003, abs(within.y - 0.035 - 0.02 * fract(own * 41.0))), smoothstep(0.004, 0.003, abs(within.y - 0.15 - 0.02 * fract(own * 13.0))));
+  let label = step(0.45, fract(own * 31.0)) * smoothstep(0.02, 0.018, abs(within.y - 0.12)) * step(abs(within.x), 0.8);
+  let lines = step(0.3, fract(within.y * 180.0)) * step(0.3, hashOf(floor(vec2f(within.x * 6.0 + own * 90.0, within.y * 180.0))));
+  let gilt = clamp(bands + label * lines * 0.8, 0.0, 1.0) * seen;
+  let spine = mix(cloth * (1.0 - 0.45 * label * seen), ${vec3(L.gilt)}, gilt);
+  let pages = vec3f(0.5, 0.42, 0.3) * (0.75 + 0.25 * sin(within.x * 60.0) * seen);
+  return plain(select(spine, pages, isPages), 0.0, select(0.22 + 0.5 * gilt, 0.02, isPages));
 }
 
 fn keysAt(p: vec2f, high: f32, wide: f32) -> Paint {
@@ -381,11 +371,35 @@ fn keysAt(p: vec2f, high: f32, wide: f32) -> Paint {
   return plain(mix(niche, ${vec3(L.brass)} * 1.3, key), 0.01 * smoothstep(0.012, 0.004, edge) + 0.003 * key, 0.4 * key + 0.1);
 }
 
-fn pictureAt(p: vec2f, high: f32, dice: f32) -> Paint {
-  let hills = high - 1.55 - 0.09 * sin(p.x * 7.0 + dice * 30.0) - 0.05 * grainAt(vec3f(p.x, dice, 0.2));
-  let sky = mix(vec3f(0.62, 0.36, 0.16), vec3f(0.12, 0.2, 0.3), smoothstep(0.0, 0.35, hills));
-  let land = mix(vec3f(0.05, 0.1, 0.07), vec3f(0.17, 0.2, 0.08), smoothstep(-0.25, 0.0, hills));
-  return plain(select(land, sky, hills > 0.0) * (0.75 + 0.5 * grainAt(vec3f(p * 3.0, dice))), 0.0006 * grainAt(vec3f(p * 9.0, dice)), 0.25);
+fn ridgeAt(x: f32, layer: f32, own: f32) -> f32 {
+  let phase = vec3f(own * 41.0, own * 83.0, own * 131.0) + layer * vec3f(2.1, 4.7, 1.3);
+  return 0.55 * sin(x * 1.7 + phase.x) + 0.28 * sin(x * 4.3 + phase.y) + 0.12 * sin(x * 11.0 + phase.z) + 0.05 * sin(x * 27.0 + phase.x * 2.0);
+}
+
+fn canvasAt(within: vec2f, q: vec2f, own: f32, wide: f32) -> Paint {
+  let strokes = mix(0.5, grainAt(vec3f(q.x * 5.0 + within.y, q.y * 26.0, own * 7.0)), stillSeen(0.012, wide));
+  let at = within + vec2f(0.0, (strokes - 0.5) * 0.02);
+  let hour = fract(own * 17.0);
+  let glow = mix(vec3f(0.95, 0.55, 0.26), vec3f(0.85, 0.76, 0.55), hour);
+  let high = mix(vec3f(0.16, 0.27, 0.48), vec3f(0.3, 0.5, 0.68), hour);
+  let sun = vec2f(1.1 * (fract(own * 29.0) - 0.5), 0.12 + 0.3 * fract(own * 53.0));
+  var seen = mix(glow, high, smoothstep(-0.2, 0.9, at.y)) + vec3f(0.35, 0.25, 0.12) * exp(-5.0 * length(at - sun));
+  seen = mix(seen, vec3f(1.0, 0.86, 0.58), smoothstep(0.085, 0.07, length(at - sun)));
+  seen = mix(seen, glow * 1.15, 0.5 * smoothstep(0.2, 0.9, sin(at.y * 13.0 + sin(at.x * 3.0 + own * 9.0) * 1.6)) * smoothstep(0.1, 0.5, at.y));
+  let hasLake = fract(own * 71.0) > 0.45;
+  let shore = -0.42;
+  for (var layer = 0.0; layer < 3.0; layer += 1.0) {
+    let crest = 0.16 - 0.24 * layer + (0.2 - 0.03 * layer) * ridgeAt(at.x * (1.0 + 0.35 * layer), layer, own);
+    let near = (layer + 1.0) / 3.0;
+    let slope = mix(mix(high, glow, 0.45) * 0.75, mix(vec3f(0.13, 0.33, 0.09), vec3f(0.55, 0.34, 0.09), fract(own * 97.0)), near);
+    let lit = 0.7 + 0.6 * smoothstep(-0.5, 0.1, at.y - crest) + 0.25 * (strokes - 0.5);
+    seen = mix(seen, slope * lit, smoothstep(0.012 + wide, -0.012 - wide, at.y - crest));
+  }
+  if (hasLake && at.y < shore) {
+    let ripple = 0.5 + 0.5 * sin(at.y * 90.0 + 4.0 * strokes + sin(at.x * 7.0) * 2.0);
+    seen = mix(mix(glow, high, 0.55) * 0.55, glow, 0.5 * ripple * smoothstep(0.35, 0.0, abs(at.x - sun.x) - 0.1));
+  }
+  return plain(seen * (1.2 + 0.2 * strokes), 0.0008 * strokes, 0.22);
 }
 
 fn planeOf(p: vec3f, n: vec3f) -> vec2f {
@@ -406,7 +420,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
   switch (paint) {
     ${caseOf('boards')} { var laid = boardsAt(q, wide); laid.colour *= wood; return laid; }
     ${caseOf('parquet')} { var laid = parquetAt(q, wide); laid.colour *= wood; return laid; }
-    ${caseOf('paving')} { if (n.y > 0.5) { return pavingAt(q, wide); } return ashlarAt(q, wide); }
+    ${caseOf('paving')} { return pavingAt(q, wide); }
     ${caseOf('slabs')} { return slabsAt(q, stone, wide); }
     ${caseOf('plaster')} { return plain(${vec3(L.plaster)} * 0.94, 0.0, 0.03); }
     ${caseOf('wainscot')} { return plain(${vec3(L.panels.colour)} * wood * (0.84 + 0.32 * own), 0.0, 0.38); }
@@ -420,9 +434,9 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
       let edges = select(within, vec2f(${f(WITHIN_SPAN)}), within.x == 0.0 && within.y == 0.0);
       return rugAt(select(q, q.yx, grain != 0 || abs(n.y) < 0.5), edges, own, cloth, wide);
     }
-    ${caseOf('books')} { return booksAt(q, high, dice, wide); }
+    ${caseOf('book')} { return bookAt(within, dice, wide); }
     ${caseOf('keys')} { return keysAt(q, high, wide); }
-    ${caseOf('picture')} { return pictureAt(q, high, dice); }
+    ${caseOf('canvas')} { return canvasAt(within, q, dice, wide); }
     ${caseOf('brass')} { return plain(${vec3(L.brass)}, 0.0, 0.9); }
     ${caseOf('iron')} { return plain(mix(${vec3(L.iron.colour)}, ${vec3(L.iron.rust)}, 0.45 * clamp(site.foot.w + 0.3, 0.0, 1.0) * smoothstep(0.45, 0.7, grainAt(p * 2.7))), 0.0, 0.55); }
     ${caseOf('stone')} { return plain(stoneInPlace(${vec3(L.stone)}, site.foot.w, site.ahead.w) * (0.72 + 0.56 * dice) * mix(vec3f(1.03, 1.0, 0.94), vec3f(0.96, 1.0, 1.07), fract(dice * 7.7)), 0.0, 0.05 + 0.25 * max(site.foot.w, 0.0)); }
@@ -430,7 +444,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
     ${caseOf('mortar')} { return plain(stoneInPlace(${vec3(L.mortar)}, site.foot.w, site.ahead.w), 0.0, 0.0); }
     ${caseOf('rubble')} { return plain(stoneInPlace(${vec3(L.rubble)}, site.foot.w, site.ahead.w) * (0.7 + 0.6 * dice), 0.0, 0.06 + 0.3 * max(site.foot.w, 0.0)); }
     ${caseOf('plank')} { return plain(${vec3(L.plank)} * select(wood, vec3f(1.0), cell == 0u) * (0.78 + 0.44 * dice), 0.0, 0.22); }
-    ${caseOf('ashlar')} { return ashlarAt(q, wide); }
+    ${caseOf('ashlar')} { return plain(${vec3(L.ashlar.colour)} * (0.85 + 0.3 * own), 0.0, 0.08); }
     ${caseOf('carved')} { return plain(${vec3(L.carved)} * (0.85 + 0.3 * own), 0.0, 0.1); }
     ${caseOf('slate')} { return plain(${vec3(L.slate)} * (0.85 + 0.3 * own), 0.0, 0.3); }
     ${caseOf('pottery')} { return plain(${vec3(L.pottery)}, 0.0, 0.6); }
