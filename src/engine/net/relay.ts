@@ -1,10 +1,11 @@
-/** @central One room of the open world. It runs in ticks of a fixed length: words come in whenever they come, and at each tick everybody gets at most one packet with whatever is new since the last. Whoever is near is told of at each tick and whoever is far only now and then, so a crowd spread over the planet costs little. A line that is still busy, or has not answered for a while, is left out, and hears the newest state later instead of all the old ones. The relay has the last word on who stands where: it judges each meeting as the one who moved saw it. Browsers never learn of each other's internet address, because they speak only to the relay. A portal that somebody holds open is told to everyone in the room who knows portals, until they confirm it, and whoever looks through one counts as standing at its other end too. It knows no server: the live relay and the local run both hand it their lines, their clock and its ticks. A line that says too much, says nonsense or falls silent is closed. */
+/** @central One room of the open world. It runs in ticks of a fixed length: words come in whenever they come, and at each tick everybody gets at most one packet with whatever is new since the last. Whoever is near is told of at each tick and whoever is far only now and then, so a crowd spread over the planet costs little. A line that is still busy, or has not answered for a while, is left out, and hears the newest state later instead of all the old ones. The relay has the last word on who stands where: it judges each meeting as the one who moved saw it. Browsers never learn of each other's internet address, because they speak only to the relay. A portal that somebody holds open is told to everyone in the room who knows portals, until they confirm it, and whoever looks through one counts as standing at its other end too. Where things were put is remembered as long as anybody is in the room. It knows no server: the live relay and the local run both hand it their lines, their clock and its ticks. A line that says too much, says nonsense or falls silent is closed. */
 import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { createDeltaLine, type DeltaLine, sameRow } from './delta-line.ts';
 import type { Link } from './link.ts';
-import { behindIn, browserKnowsWays, lengthOf, looksAtIn, NOTE_SLOT, OWN_SLOT, OWN_WAY_SLOT, relayNote, SEATS_MOST, waySlotOf } from './notes.ts';
+import { behindIn, browserKnowsThings, browserKnowsWays, lengthOf, looksAtIn, NOTE_SLOT, OWN_SLOT, OWN_THINGS_SLOT, OWN_WAY_SLOT, relayNote, SEATS_MOST, waySlotOf } from './notes.ts';
 import { farPlaceIn, forwardIn, isAfootIn, isPerson, isPilotIn, placeIn, frameIn, secondsIn } from './person-wire.ts';
 import { NO_PUSH, pushApart } from './standing-apart.ts';
+import { createThingsLedger, type SharedThing, type ThingsLedger, thingsIn, thingsRow } from './things-wire.ts';
 import { createTrail, type Trail } from './trail.ts';
 import { isWayRow, NO_WAY } from './way-wire.ts';
 
@@ -31,6 +32,7 @@ interface Seated {
   readonly line: DeltaLine;
   readonly trail: Trail;
   readonly passed: Map<number, Passed>;
+  readonly ledger: ThingsLedger;
   heardAt: number;
   toldAt: number;
   allowed: number;
@@ -39,6 +41,7 @@ interface Seated {
   shift: Vec3;
   way: Int32Array;
   knowsWays: boolean;
+  knowsThings: boolean;
   looksAt: Vec3 | undefined;
 }
 
@@ -51,11 +54,13 @@ const isLookedAt = (place: Vec3 | undefined, row: Int32Array): boolean => place 
 
 export function createRelay(now: () => number): Relay {
   const seated = new Map<number, Seated>();
+  const things = new Map<number, SharedThing>();
   const besides = (seat: number): readonly (readonly [number, Seated])[] => [...seated].filter(([other]) => other !== seat);
 
   const rise = (seat: number, who: Seated): void => {
     if (seated.get(seat) !== who) return;
     seated.delete(seat);
+    if (seated.size === 0) things.clear();
     who.link.close();
     for (const listener of seated.values()) listener.passed.delete(seat);
   };
@@ -82,9 +87,12 @@ export function createRelay(now: () => number): Relay {
     const row = heard.rows.get(OWN_SLOT);
     if (!row) return undefined;
     const way = heard.rows.get(OWN_WAY_SLOT) ?? who.way;
-    if (!isPerson(row) || !isWayRow(way)) return rise(seat, who);
+    const moved = heard.rows.get(OWN_THINGS_SLOT);
+    const put = moved ? thingsIn(moved) : [];
+    if (!isPerson(row) || !isWayRow(way) || !put) return rise(seat, who);
+    put.forEach((one) => things.set(one.thing, one));
     const note = heard.rows.get(NOTE_SLOT);
-    [who.way, who.knowsWays, who.looksAt] = [way, browserKnowsWays(note), looksAtIn(note)];
+    [who.way, who.knowsWays, who.knowsThings, who.looksAt] = [way, browserKnowsWays(note), browserKnowsThings(note), looksAtIn(note)];
     who.row = row;
     who.trail.add(row);
     who.shift = shiftOf(seat, who, row, behindIn(note));
@@ -101,16 +109,21 @@ export function createRelay(now: () => number): Relay {
     const slot = waySlotOf(holder, seat);
     return sameRow(way, line.confirmed(slot) ?? NO_WAY) ? [] : [[slot, way] as const];
   }));
+  const thingsFor = (seat: number, { knowsThings, ledger, line }: Seated): ReadonlyMap<number, Int32Array> => {
+    ledger.confirm(line.confirmed(seat));
+    const missing = knowsThings ? ledger.missing(things) : [];
+    return new Map(missing.length > 0 ? [[seat, thingsRow(missing)]] : []);
+  };
   const tell = (seat: number, who: Seated): void => {
     const isStalled = who.line.unanswered() >= RELAY.mostUnanswered && now() - who.toldAt < RELAY.stalledEvery;
     if (isStalled || !who.link.isClear()) return;
-    const [news, ways] = [newsFor(seat, who), waysFor(seat, who)];
+    const [news, besidesPeople] = [newsFor(seat, who), new Map([...waysFor(seat, who), ...thingsFor(seat, who)])];
     const note = relayNote({ here: [...seated.keys()], seat, shift: who.shift });
-    if (news.size + ways.size === 0 && !who.isOwedAnswer && sameRow(note, who.line.confirmed(NOTE_SLOT))) return;
+    if (news.size + besidesPeople.size === 0 && !who.isOwedAnswer && sameRow(note, who.line.confirmed(NOTE_SLOT))) return;
     news.forEach((row, other) => who.passed.set(other, { row, at: now() }));
     who.toldAt = now();
     who.isOwedAnswer = false;
-    who.link.say(who.line.pack(new Map([...news, ...ways, [NOTE_SLOT, note]])));
+    who.link.say(who.line.pack(new Map([...news, ...besidesPeople, [NOTE_SLOT, note]])));
   };
 
   return {
@@ -118,7 +131,7 @@ export function createRelay(now: () => number): Relay {
     enter: (link) => {
       const seat = freeSeat();
       if (seat === undefined) return undefined;
-      const who: Seated = { link, line: createDeltaLine(lengthOf), trail: createTrail(), passed: new Map(), heardAt: now(), toldAt: -Infinity, allowed: RELAY.wordsAtOnce, isOwedAnswer: false, row: undefined, shift: NO_PUSH, way: NO_WAY, knowsWays: false, looksAt: undefined };
+      const who: Seated = { link, line: createDeltaLine(lengthOf), trail: createTrail(), passed: new Map(), ledger: createThingsLedger(), heardAt: now(), toldAt: -Infinity, allowed: RELAY.wordsAtOnce, isOwedAnswer: false, row: undefined, shift: NO_PUSH, way: NO_WAY, knowsWays: false, knowsThings: false, looksAt: undefined };
       seated.set(seat, who);
       return {
         hear: (bytes) => {

@@ -3,10 +3,12 @@ import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { createDeltaLine, sameRow } from './delta-line.ts';
 import { type GatesAt, NO_GATES } from './gates.ts';
 import type { Dial, Link } from './link.ts';
-import { browserNote, lengthOf, NOTE_SLOT, OWN_SLOT, OWN_WAY_SLOT, readRelayNote, relayKnowsWays, SEATS_MOST, wayHolderIn } from './notes.ts';
+import { browserNote, lengthOf, NOTE_SLOT, OWN_SLOT, OWN_THINGS_SLOT, OWN_WAY_SLOT, readRelayNote, relayKnowsThings, relayKnowsWays, SEATS_MOST, wayHolderIn } from './notes.ts';
 import { type Person, personIn, rowOf } from './person-wire.ts';
 import { createPlayback, type Playback } from './playback.ts';
 import { createReconciling } from './reconciling.ts';
+import { createSharedThings, type ThingsHere } from './shared-things.ts';
+import { thingsIn, thingsRow } from './things-wire.ts';
 import { NO_PUSH, pushApart, type Standing } from './standing-apart.ts';
 import type { Vessel } from './vessel-wire.ts';
 import { NO_WAY, type SharedWay, wayIn, wayRow } from './way-wire.ts';
@@ -47,15 +49,16 @@ interface Other {
   silentFor: number;
 }
 
-const createCall = () => ({ line: createDeltaLine(lengthOf), reconciling: createReconciling(), seat: NO_SEAT, knowsWays: false });
+const createCall = () => ({ line: createDeltaLine(lengthOf), reconciling: createReconciling(), seat: NO_SEAT, knowsWays: false, knowsThings: false });
 
 export const nearestFirst = (people: readonly Person[], from: Vec3): readonly Person[] => people.toSorted((a, b) => distanceBetween(a.pose.pelvis, from) - distanceBetween(b.pose.pelvis, from));
 
-export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gathering {
+export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsHere?: ThingsHere): Gathering {
   const { soonest, latest, slower } = OPEN_WORLD.dialsAgain;
   const seats = new Map<number, Other>();
   const wayRows = new Map<number, Int32Array>();
   const ways = new Map<number, SharedWay>();
+  const things = createSharedThings(thingsHere);
   let call = createCall();
   let link: Link | undefined;
   let isOpen = false;
@@ -63,6 +66,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
   let nextWait: number = soonest;
   let now = 0;
   let sinceWord = 0;
+  let lastBehind = 0;
   let push = NO_PUSH;
   let isHere: (person: Person) => boolean = () => true;
 
@@ -88,7 +92,8 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
   };
   const heed = (row: Int32Array, answers: number): void => {
     const { here, seat, shift } = readRelayNote(row);
-    [call.seat, call.knowsWays] = [seat, relayKnowsWays(row)];
+    if (call.seat === NO_SEAT && here.every((one) => one === seat)) things.bringAll();
+    [call.seat, call.knowsWays, call.knowsThings] = [seat, relayKnowsWays(row), relayKnowsThings(row)];
     call.reconciling.judged(answers, shift);
     for (const known of [...seats.keys()]) if (!here.includes(known)) seats.delete(known);
     for (const holder of [...ways.keys()]) if (!here.includes(holder)) closeWay(holder);
@@ -100,7 +105,8 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
     const note = heard.rows.get(NOTE_SLOT);
     if (note) heed(note, heard.answers);
     heard.rows.forEach((row, slot) => {
-      if (slot < SEATS_MOST) hearOf(slot, row);
+      if (slot === call.seat) things.hear(thingsIn(row) ?? [], call.line.confirmed(OWN_THINGS_SLOT), now + lastBehind);
+      else if (slot < SEATS_MOST) hearOf(slot, row);
       else if (slot !== NOTE_SLOT) hearOfWay(wayHolderIn(slot, call.seat), row);
     });
   };
@@ -110,6 +116,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
     [link, isOpen, push] = [undefined, false, NO_PUSH];
     seats.clear();
     wayRows.clear();
+    things.beginAnew();
     ways.clear();
     ended?.close();
   };
@@ -141,12 +148,17 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
     const row = wayRow(way);
     return !call.knowsWays || sameRow(row, call.line.confirmed(OWN_WAY_SLOT) ?? NO_WAY) ? [] : [[OWN_WAY_SLOT, row]];
   };
+  const thingsNews = (): readonly (readonly [number, Int32Array])[] => {
+    const news = call.knowsThings ? things.news(call.line.confirmed(OWN_THINGS_SLOT)) : [];
+    return news.length > 0 ? [[OWN_THINGS_SLOT, thingsRow(news)]] : [];
+  };
   const speak = ({ person, at, pushed, way, looksAt }: Own, seconds: number): void => {
     sinceWord += seconds;
     const every = seats.size > 0 ? 1 / OPEN_WORLD.wordsPerSecond : OPEN_WORLD.aloneEvery;
     if (!isOpen || !link || sinceWord < every || !link.isClear()) return;
     sinceWord %= every;
-    const bytes = call.line.pack(new Map([[OWN_SLOT, rowOf({ seconds: now, person: person() })], ...wayNews(way), [NOTE_SLOT, browserNote({ behind: behindAt(at), looksAt })]]));
+    lastBehind = behindAt(at);
+    const bytes = call.line.pack(new Map([[OWN_SLOT, rowOf({ seconds: now, person: person() })], ...wayNews(way), ...thingsNews(), [NOTE_SLOT, browserNote({ behind: lastBehind, looksAt })]]));
     call.reconciling.said(call.line.lastSent(), pushed);
     link.say(bytes);
   };
@@ -171,6 +183,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES): Gather
       }
       dialsIn -= seconds;
       if (!link && dialsIn <= 0) dialAnew();
+      things.step(now);
       push = pushOn(own);
       speak(own, seconds);
     },

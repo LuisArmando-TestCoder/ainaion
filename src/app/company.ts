@@ -3,7 +3,7 @@ import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index
 import { type Likeness, type PeopleMotion } from '../engine/anim/index.ts';
 import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { createGathering, type Dial, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, webDial } from '../engine/net/index.ts';
+import { createGathering, type Dial, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
 import { metresFromNearest, type PortalPair } from '../engine/world/index.ts';
 import { gatesAt, type Half, halvesOf } from './half-through.ts';
 import { shadowCasters } from './shadow-casters.ts';
@@ -65,9 +65,9 @@ function besideFeet({ pose, forward }: Person): Standpoint {
   return { at: add(feet, scale(forward, -OTHERS.meetsAt)), facing: forward };
 }
 
-export function createCompany(dial: Dial | undefined, page: Document, signal: AbortSignal, farSteps?: FarSteps): Company {
+export function createCompany(dial: Dial | undefined, page: Document, signal: AbortSignal, farSteps?: FarSteps, things?: ThingsHere): Company {
   let ways: readonly PortalPair[] = [];
-  const gathering = dial && createGathering(dial, (place) => gatesAt(ways, place));
+  const gathering = dial && createGathering(dial, (place) => gatesAt(ways, place), things);
   const wardrobe = createWardrobe();
   const bones = Array.from({ length: OTHERS.mostShown }, () => new Float32Array(DRAWN_BONES.length * DUAL_QUATERNION_FLOATS));
   let isOn = true;
@@ -134,7 +134,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
   };
 }
 
-export const companyOf = (page: Document, signal: AbortSignal, farSteps: FarSteps): Company => {
+export const companyOf = (page: Document, signal: AbortSignal, farSteps: FarSteps, things: ThingsHere): Company => {
   const address = relayAddress(page.location);
-  return createCompany(address === undefined ? undefined : webDial(address), page, signal, farSteps);
+  return createCompany(address === undefined ? undefined : webDial(address), page, signal, farSteps, things);
 };

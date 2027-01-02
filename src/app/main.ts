@@ -1128,7 +1128,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return true;
   };
   const speedElement = document.getElementById('stats');
-  const company = companyOf(document, signal, { bake: () => stepsBeside(figureMeshes, lay, signal), failed });
+  const company = companyOf(document, signal, { bake: () => stepsBeside(figureMeshes, lay, signal), failed }, simulation.handling);
   const visitNearest = (): Reached => {
     const nearest = () => company.meetingPlace(simulation.walker().position);
     const found = nearest();

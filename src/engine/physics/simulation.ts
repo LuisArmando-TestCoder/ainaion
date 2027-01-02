@@ -176,7 +176,7 @@ export interface Simulation {
   readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'letGo' | 'limbs'>;
   readonly nearHold: () => 'beast' | 'stone' | null;
   readonly mount: (being: string) => boolean;
-  readonly handling: Pick<Handling, 'isCarrying' | 'rows' | 'moved' | 'place'>;
+  readonly handling: Pick<Handling, 'isCarrying' | 'rows' | 'lying' | 'moved' | 'place'>;
   readonly atHand: () => AtHand | null;
   readonly tendAtHand: () => boolean;
   readonly turnWings: () => boolean;

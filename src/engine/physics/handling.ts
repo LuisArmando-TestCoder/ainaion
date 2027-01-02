@@ -1,4 +1,4 @@
-/** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `moved` and `place` tell and take the same as whole numbers, for the people who share the world. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
+/** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `lying`, `moved` and `place` tell and take the same as whole numbers, for the people who share the world. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
 import { type BowTo, bowingStance, bowTo } from '../anim/bowing.ts';
 import { type ArmHold, armOf, turnedToward, turnsHolding, withArmsHolding } from '../anim/holding.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
@@ -15,6 +15,9 @@ import { THING_LEASH, type LaidPlace, type LaidThing, THING_ROW_FLOATS } from '.
 import { type Berth, inTheWorld } from './boating.ts';
 import type { Ground, WalkerState } from './walker.ts';
 import { roomToStand, wayOnFoot } from './way-round.ts';
+
+const whole = (value: number): number => Math.round(value * HANDLING.wrap);
+const inNumbers = (thing: number, { at, turn }: Lies): MovedThing => ({ thing, at: [whole(at[0]), whole(at[1]), whole(at[2])], turn: whole(turn) });
 
 const DEGREE = Math.PI / 180;
 const QUARTER = Math.PI / 2;
@@ -98,6 +101,7 @@ export interface Handling {
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly letGo: () => void;
   readonly rows: () => Float32Array;
+  readonly lying: () => readonly MovedThing[];
   readonly moved: () => readonly MovedThing[];
   readonly place: (moved: readonly MovedThing[]) => void;
 }
@@ -369,10 +373,11 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     },
     letGo: goHome,
     rows: () => rows,
-    moved: () => places.flatMap((place) => lies.get(place)!.flatMap(({ at, turn }, thing): readonly MovedThing[] => {
+    lying: () => (places[0] ? lies.get(places[0])!.map((lie, thing) => inNumbers(thing, lie)) : []),
+    moved: () => places.flatMap((place) => lies.get(place)!.flatMap((lie, thing): readonly MovedThing[] => {
       const home = place.things[thing]!;
-      const whole = (value: number): number => Math.round(value * HANDLING.wrap);
-      return over(home.at, at) < 1e-3 && Math.abs(home.at[1] - at[1]) < 1e-3 ? [] : [{ thing, at: [whole(at[0]), whole(at[1]), whole(at[2])], turn: whole(turn) }];
+      const { at } = lie;
+      return over(home.at, at) < 1e-3 && Math.abs(home.at[1] - at[1]) < 1e-3 ? [] : [inNumbers(thing, lie)];
     })),
     place: (moved) => moved.forEach(({ thing, at, turn }) => {
       const place = places[0];
