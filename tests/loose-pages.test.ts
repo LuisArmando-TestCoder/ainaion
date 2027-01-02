@@ -4,8 +4,8 @@ import { createBookHint } from '../src/app/book-play.ts';
 import { createPageLaying, PAGE_PLACES } from '../src/app/page-places.ts';
 import type { Outlooks, Viewpoint } from '../src/app/ways.ts';
 import { add, distanceBetween, hurried, normalize, type Patient, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { createPageGathering, newHeldBookRow, PAGE_GATHERING } from '../src/engine/physics/index.ts';
-import { BOOK_CHAPTERS, CHAPTER_SIGNS, heldBook, PAGE_LAYING, pageSpot, PLANET } from '../src/engine/world/index.ts';
+import { createPageGathering, createRigidBodies, type Ground, newHeldBookRow, PAGE_GATHERING, type PageGathering } from '../src/engine/physics/index.ts';
+import { BOOK_CHAPTERS, CHAPTER_SIGNS, diceOf, heldBook, type PageView, PLANET } from '../src/engine/world/index.ts';
 import { mesa, type Outing, outing, STEP, UP } from './support/glider-outing.ts';
 
 const live = (out: Outing, seconds: number): void => {
@@ -97,46 +97,59 @@ const GROUND: Vec3 = [0, PLANET.radius, 0];
 const BESIDE: Vec3 = [1.5, PLANET.radius + 1, 0];
 const HIP = { at: BESIDE, turn: [0, 0, 0, 1], size: 0.17 } as const;
 
+const UPWARD: PageView = { eye: [-5, PLANET.radius + 2.5, 0], toward: [1, -0.1, 0], sees: (middle, reach) => middle[1] < PLANET.radius + 5 + reach, isClear: () => true };
+
+function lyingPage(): PageGathering {
+  const ground: Ground = { under: () => ({ radius: PLANET.radius }) };
+  const pages = createPageGathering({ groundUnder: () => ground, windAt: () => [0, 0, 0], chance: diceOf(1, 3) });
+  const rigid = createRigidBodies();
+  pages.company.enter(rigid);
+  pages.lay({ chapter: 'o', at: GROUND, isFree: () => true });
+  for (let spent = 0; spent < 14; spent += STEP) {
+    pages.company.act({ at: GROUND, isLimp: false }, STEP);
+    pages.company.follow(rigid.step(ground, STEP));
+    pages.step(GROUND, HIP, UPWARD, STEP);
+  }
+  return pages;
+}
+
 test('a page in reach flies to the one who calls it, is handed over once and is gone from the world', () => {
-  const pages = createPageGathering();
-  pages.lay('o', GROUND);
-  assert.equal(pages.near([PAGE_GATHERING.reach * 2, PLANET.radius, 0]), undefined);
-  assert.equal(pages.near(BESIDE), 'o');
+  const pages = lyingPage();
+  assert.equal(pages.near([-PAGE_GATHERING.reach, PLANET.radius, 0]), undefined);
+  const beside = add(pages.lying()[0]!.at, [-1.5, 1, 0]);
+  assert.equal(pages.near(beside), 'o');
   pages.gather('o');
   assert.ok(pages.isFlying());
-  assert.equal(pages.near(BESIDE), undefined);
+  assert.equal(pages.near(beside), undefined);
+  const hip = { ...HIP, at: beside };
   const handed: string[] = [];
-  let before = pages.shown(BESIDE, 1)[0]!.at;
+  let before = pages.shown(beside, 1)[0]!.at;
   for (let step = 0; step < 120; step++) {
-    const arrived = pages.step(BESIDE, HIP, 1 / 60);
+    const arrived = pages.step(beside, hip, UPWARD, STEP);
     if (arrived) handed.push(arrived);
-    const now = pages.shown(BESIDE, 1)[0];
+    const now = pages.shown(beside, 1)[0];
     if (!now) continue;
     assert.ok(distanceBetween(now.at, before) < 0.12, 'the page jumps');
     before = now.at;
   }
-  assert.ok(distanceBetween(before, HIP.at) < 0.1);
+  assert.ok(distanceBetween(before, hip.at) < 0.1);
   assert.deepEqual(handed, ['o']);
-  assert.deepEqual(pages.lying(), []);
+  assert.deepEqual([pages.lying(), pages.waiting()], [[], []]);
 });
 
 test('between two steps a page is shown on the way from one place to the next, never at two places in turn', () => {
-  const pages = createPageGathering();
-  pages.lay('o', GROUND);
-  const placeAt = (being: Vec3, blend: number): Vec3 => pages.shown(being, blend)[0]!.at;
-  const beings = Array.from({ length: 90 }, (_, step): Vec3 => [-1.5 + step * 0.05, PLANET.radius + 1, 0.1]);
+  const pages = lyingPage();
+  const beings = Array.from({ length: 90 }, (_, step): Vec3 => [step * 0.05, PLANET.radius + 1, 0.1]);
   let last: Vec3 | undefined;
-  const watched = (being: Vec3): void => {
-    pages.step(being, { ...HIP, at: being }, STEP);
+  pages.gather('o');
+  beings.forEach((being) => {
+    pages.step(being, { ...HIP, at: being }, UPWARD, STEP);
     if (pages.shown(being, 1).length === 0) return;
-    const [start, middle, end] = [placeAt(being, 0), placeAt(being, 0.5), placeAt(being, 1)];
+    const [start, middle, end] = [0, 0.5, 1].map((blend) => pages.shown(being, blend)[0]!.at) as [Vec3, Vec3, Vec3];
     if (last) assert.ok(distanceBetween(start, last) < 1e-9, 'a step does not begin where the last one ended');
     assert.ok(distanceBetween(middle, scale(add(start, end), 0.5)) < 1e-9, 'it is not half way');
     last = end;
-  };
-  beings.forEach(watched);
-  pages.gather('o');
-  beings.forEach(watched);
+  });
 });
 
 test('a gathered page is drawn by the one who carries it from the very step it arrives', () => {
@@ -150,41 +163,12 @@ test('a gathered page is drawn by the one who carries it from the very step it a
 });
 
 test('a rewound life has its pages back where they were', () => {
-  const pages = createPageGathering();
-  pages.lay('o', GROUND);
+  const pages = lyingPage();
   const restore = pages.keep();
   pages.gather('o');
-  pages.step(BESIDE, HIP, 2);
+  pages.step(BESIDE, HIP, UPWARD, 2);
   restore();
   assert.deepEqual(pages.lying().map(({ chapter }) => chapter), ['o']);
-});
-
-test('a page is laid on free and level ground before the outlook, never in water or on a cliff', () => {
-  const here = normalize([0, 1, 0]);
-  const wetAhead = (direction: Vec3): number => (direction[0] > 0.001 ? -5 : direction[2] > 0.001 ? 30 : 0);
-  const footing = { under: (direction: Vec3) => ({ radius: PLANET.radius + wetAhead(direction) }), waterRadius: PLANET.radius - 1 };
-  const spot = pageSpot({ at: here, toward: [1, 0, 0] }, footing, { isFree: ([, , z]) => z < 0, isClear: () => true })!;
-  assert.ok(Math.abs(Math.hypot(...spot) - PLANET.radius) < 1e-6 && spot[2] < 0);
-  assert.ok(distanceBetween(spot, scale(here, PLANET.radius)) <= Math.max(...PAGE_LAYING.rings) + 0.1);
-  assert.equal(pageSpot({ at: here, toward: [1, 0, 0] }, footing, { isFree: () => false, isClear: () => true }), undefined);
-});
-
-test('a page gives way to a body that walks through it, never touches it, and comes back to rest', () => {
-  const pages = createPageGathering();
-  pages.lay('o', GROUND);
-  const rest = pages.shown(GROUND, 1)[0]!.at;
-  const apart = (being: Vec3): number => Math.hypot(...([0, 2] as const).map((axis) => pages.shown(being, 1)[0]!.at[axis]! - being[axis]!));
-  let before = rest;
-  for (let x = -4; x < 4; x += 5 / 60) {
-    const being: Vec3 = [x, PLANET.radius + 1, 0.02];
-    pages.step(being, HIP, 1 / 60);
-    assert.ok(apart(being) > PAGE_GATHERING.keepsOff - 0.02, `it is ${apart(being)} m from the body`);
-    const now = pages.shown(being, 1)[0]!.at;
-    assert.ok(distanceBetween(now, before) < 0.4, 'the page jumps');
-    before = now;
-  }
-  for (let step = 0; step < 240; step++) pages.step([10, PLANET.radius, 0], HIP, 1 / 60);
-  assert.ok(distanceBetween(pages.shown(GROUND, 1)[0]!.at, rest) < 0.12);
 });
 
 test('the help offers a page in reach, and tells again how to open once a new page has come', () => {
@@ -217,8 +201,7 @@ test('a page is laid only when someone comes near its place, one piece of work a
     },
     isFree: () => true,
     isGathered: (chapter) => chapter === 's',
-    isClear: () => true,
-    lay: (chapter) => void laid.push(chapter),
+    lay: ({ chapter }) => void laid.push(chapter),
   });
   const seeking = laying.workWanted(GROUND)!;
   seeking.next();

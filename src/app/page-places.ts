@@ -1,6 +1,7 @@
-/** @central Where the loose pages of the magic book lie. PAGE_PLACES gives every chapter the place its story belongs to, by the sign it opens with, and `workWanted` seeks the places of a land, a little at a time, as soon as that land can be stood on. A page itself is laid only when someone comes within `laidWithin` of its place, so no wood is grown for a page nobody is near. The ground itself is chosen by pageSpot in engine/world/clues/page-spot.ts, a few steps before the outlook of the place, so whoever visits the place sees the page. */
+/** @central Where the loose pages of the magic book come down. PAGE_PLACES gives every chapter the place its story belongs to, by the sign it opens with, and `workWanted` seeks the places of a land, a little at a time, as soon as that land can be stood on. A page itself is laid only when someone comes within `laidWithin` of its place, so no wood is grown for a page nobody is near. From then on it waits there, and physics/page-gathering.ts lets it fall before whoever comes and looks. */
 import { distanceBetween, normalize, scale, type Patient, type Vec3 } from '../engine/math/index.ts';
-import { type Footing, PAGE_LAYING, pageSpot } from '../engine/world/index.ts';
+import type { PagePlaced } from '../engine/physics/index.ts';
+import type { Footing } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
 import { FOUND_LANDS, type FoundWay, type Outlooks } from './ways.ts';
 
@@ -32,6 +33,8 @@ export const PAGE_PLACES: Readonly<Record<string, FoundWay>> = {
   m: 'snow',
 };
 
+export const PAGE_LAYING = { planted: 30, laidWithin: 220 } as const;
+
 const PLANET_NAMES = ['terra', 'voluna'] as const satisfies readonly PlanetName[];
 
 export interface PageLand {
@@ -42,8 +45,7 @@ export interface PageLand {
   readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Patient<void>;
   readonly isFree: (direction: Vec3, way: FoundWay) => boolean;
   readonly isGathered: (chapter: string) => boolean;
-  readonly isClear: (ground: Vec3) => boolean;
-  readonly lay: (chapter: string, ground: Vec3) => void;
+  readonly lay: (page: PagePlaced) => void;
 }
 
 export interface PagePlace {
@@ -58,10 +60,9 @@ export interface PageLaying {
 
 interface Sought extends PagePlace {
   readonly way: FoundWay;
-  readonly toward: Vec3;
 }
 
-export function createPageLaying({ home, find, footingAt, isLandOpen, plantAround, isFree, isGathered, isClear, lay }: PageLand): PageLaying {
+export function createPageLaying({ home, find, footingAt, isLandOpen, plantAround, isFree, isGathered, lay }: PageLand): PageLaying {
   const sought = new Set<PlanetName>();
   let waiting: readonly Sought[] = [];
   let isAtWork = false;
@@ -74,15 +75,14 @@ export function createPageLaying({ home, find, footingAt, isLandOpen, plantAroun
     for (const [chapter, way] of Object.entries(PAGE_PLACES)) {
       if (FOUND_LANDS[way].planet !== planet || isGathered(chapter)) continue;
       const view = yield* find[way](home);
-      if (view) waiting = [...waiting, { chapter, way, toward: view.toward, at: onTheGround(view.at) }];
+      if (view) waiting = [...waiting, { chapter, way, at: onTheGround(view.at) }];
       yield;
     }
   }
-  function* layAt({ chapter, way, at, toward }: Sought): Patient<void> {
+  function* layAt({ chapter, way, at }: Sought): Patient<void> {
     waiting = waiting.filter((each) => each.chapter !== chapter);
     yield* plantAround(normalize(at), PAGE_LAYING.planted, FOUND_LANDS[way].planet);
-    const spot = pageSpot({ at, toward }, footingAt(at), { isFree: (direction) => isFree(direction, way), isClear });
-    if (spot && !isGathered(chapter)) lay(chapter, spot);
+    if (!isGathered(chapter)) lay({ chapter, at, isFree: (direction) => isFree(direction, way) });
   }
   function* alone(work: Patient<void>): Patient<void> {
     isAtWork = true;

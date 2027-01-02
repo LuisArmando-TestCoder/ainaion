@@ -14,7 +14,7 @@ import { cardAnswers, createGpuContext, type FrameView, type PassName, type Rend
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, giantsAsBodies, giantsToClimb, whalesToClimb, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents, wavesOfFalls, FLYING_LENS, HEAVY_THINGS } from '../engine/physics/index.ts';
-import { frameNumber, type PlanetName, CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, createStarMap, spacePlace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, metresFromNearest, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, landPlaceAt, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, boatsByPlaces, heldBook, CHALET_GROUNDS, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
+import { diceOf, frameNumber, type PageView, type PlanetName, CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, createStarMap, spacePlace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, listenToRivers, bookHome, hotelGround, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, metresFromNearest, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, landPlaceAt, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, boatsByPlaces, heldBook, CHALET_GROUNDS, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
 import { bodiesBetween, headingOf, keepingOff } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -717,7 +717,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     ready: ways.ready,
     keep: openPortalKeep(seed),
   });
-  const pages = createPageGathering();
+  const pages = createPageGathering({ groundUnder: simulation.groundUnder, windAt: simulation.wind.at, chance: diceOf(seed, 29) });
   const pageLaying = createPageLaying({
     home,
     find: outlooks,
@@ -726,15 +726,18 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     plantAround: (direction, metres, land) => (land === 'terra' ? forest.plantAround(direction, metres) : volunaWoods.growNear(direction, metres)),
     isFree: (direction, way) => (FOUND_LANDS[way].planet === 'voluna' ? standsFree(direction) : isFreeOnTerra(direction, way)),
     isGathered: (chapter) => simulation.book.chapters().includes(chapter),
-    isClear: pages.isClear,
     lay: pages.lay,
   });
+  const pageView = (): PageView => {
+    const pose = cameraPose();
+    return { eye: pose.eye, toward: sub(pose.target, pose.eye), sees: seenBy(lensOf(pose, aspectShown())), isClear: sight.clear };
+  };
   const tendPages = (seconds: number): void => {
     const work = pageLaying.workWanted(simulation.walker().position);
     if (work) lay(work).catch(failed);
     const { book } = simulation;
     const { at, turn, scale: size } = heldBook(wornBody.atItsHip(book.pack(heldBookRow, 0), simulation));
-    const arrived = pages.step(simulation.walker().position, { at, turn, size }, seconds);
+    const arrived = pages.step(simulation.walker().position, { at, turn, size }, pageView(), seconds);
     if (arrived) book.gather(arrived);
   };
   const revealing = createRevealing(survey.revealingTree, sanctuaries.treeSeed, making);
@@ -1060,7 +1063,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const { forward } = simulation.walker();
     simulation.sprawling.strike({ at: simulation.body().chest, way: forward, speed, kilograms: HEAVY_THINGS.trial.kilograms });
   };
-  [fallenOaks, adventure.solids, giantsAsBodies(giants.each)].forEach(simulation.accompany);
+  [fallenOaks, adventure.solids, giantsAsBodies(giants.each), pages.company].forEach(simulation.accompany);
   const fallFromTheSky = (): boolean => {
     const there = overVoluna[FALL_PLAY.over](simulation.walker().position);
     if (!there) return false;
@@ -2000,7 +2003,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         doors: pair,
         boat: { isAboard: simulation.isAboard(), speed: walker.speed, sweeps: boating.sweeps() },
         book: { stage: simulation.book.stage(), carried: simulation.book.carried(), sheet: simulation.book.sheet(), isNear: nearBook(), hasBook: simulation.book.hasBook(), chapters: simulation.book.chapters(), translated: simulation.book.translated() },
-        pages: { lying: pages.lying(), waiting: pageLaying.waiting().map(({ chapter, at }) => ({ chapter, at })) },
+        pages: { lying: pages.lying(), waiting: [...pageLaying.waiting(), ...pages.waiting()].map(({ chapter, at }) => ({ chapter, at })) },
         fall: { isFalling: simulation.falling.isFalling(), isReplaying: fallReplay.isPlaying(), isKept: fallTape.isReady(), above: simulation.falling.now()?.above ?? 0, speed: length(simulation.falling.now()?.velocity ?? STILL_AIR), move: simulation.falling.now()?.performing?.name ?? null, clean: simulation.falling.flow().clean, landsIn: simulation.falling.now()?.landsIn ?? 0 },
         glider: { stage: simulation.gliding.stage(), carried: simulation.gliding.carried(), airspeed: simulation.gliding.flight()?.airspeed ?? 0, sink: simulation.gliding.flight()?.sink ?? 0, bank: simulation.gliding.flight()?.bank ?? 0, prone: simulation.gliding.flight()?.prone ?? 0, above: length(walker.position) - ground.under(normalize(walker.position)).radius },
         landing: walker.landing && { kind: walker.landing.kind, stage: walker.landing.stage, shock: walker.landing.shock },

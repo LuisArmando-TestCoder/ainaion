@@ -680,8 +680,16 @@ import {
 } from '../engine/physics/index.ts';
 import { PAGE_BEND } from '../engine/world/cave/page-bend.ts';
 import { BOOK_PLAY } from '../app/book-play.ts';
-import { PAGE_PLACES } from '../app/page-places.ts';
-import { PAGE_LAYING } from '../engine/world/clues/page-spot.ts';
+import {
+  PAGE_LAYING,
+  PAGE_PLACES,
+} from '../app/page-places.ts';
+import { PAGE_SPOT } from '../engine/world/clues/page-spot.ts';
+import {
+  GRIPS_PAPER,
+  PAGE_FALL,
+} from '../engine/physics/page-fall.ts';
+import { THIN_PLATE } from '../engine/physics/thin-plate.ts';
 import { WRITING_LOOK } from '../engine/gpu/shaders/cave-writing.wgsl.ts';
 import { BOOK_WAYS } from '../engine/life/floating-book.ts';
 import { BOOK_MESH } from '../engine/mesh/cave/book-mesh.ts';
@@ -2441,6 +2449,7 @@ export const SETTINGS = {
     RIGID_LAND,
     RIGID_LAYERS,
     SOLIDS_MEET,
+    THIN_PLATE,
   },
   timber: {
     BRIDGE_SWAY,
@@ -2922,13 +2931,16 @@ export const SETTINGS = {
     BOOK_CARRYING,
     BOOK_GRIPS,
     BOOK_PLAY,
+    GRIPS_PAPER,
     HELD_LOOK,
     HELD_SEEN,
     IN_HANDS,
+    PAGE_FALL,
     PAGE_GATHERING,
     PAGE_LAYING,
     PAGE_PAPER,
     PAGE_PLACES,
+    PAGE_SPOT,
     PAGE_TURNING,
     PAPER_NET,
     SHEET_STEPS,

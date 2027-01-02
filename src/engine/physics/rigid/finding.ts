@@ -39,7 +39,7 @@ function onLand(body: Body, land: Land, known: ReadonlyMap<string, Contact>, loo
   return body.feelers.flatMap(({ at, radius }, feature) => {
     const point = add(body.at, rotateByQuaternion(body.turn, at));
     const met = land.meets(body.at, point, scale(speedAt(body, point), seconds), radius + looksAhead);
-    return met ? [goneOn(known, null, body, { feature, at: sub(point, scale(met.normal, radius)), normal: met.normal, gap: met.gap - radius })] : [];
+    return met ? [goneOn(known, null, body, { feature, at: sub(point, scale(met.normal, radius)), normal: met.normal, gap: met.gap - radius, ...(met.friction !== undefined && { friction: met.friction }) })] : [];
   });
 }
 

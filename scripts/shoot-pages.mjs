@@ -2,9 +2,9 @@ import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { add, normalize, scale } from '../src/engine/math/vec3.ts';
+import { add, cross, normalize, rotateAround, scale } from '../src/engine/math/vec3.ts';
 
-const [folder = 'dist/pages', chosen = 'garden,garden-behind,garden-flies,unfolded,in-hand,wood,wood-behind,signs,turning,words,leafed,lifted,carried,over,falling,back', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
+const [folder = 'dist/pages', chosen = 'garden-enters,garden-falls,garden-lands,garden,garden-behind,garden-flies,unfolded,in-hand,wood-falls,wood,wood-behind,signs,turning,words,leafed,lifted,carried,over,falling,back', width = '960', height = '540', frames = '3'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -43,20 +43,38 @@ const besidePage = (at, metres) => {
   const aside = normalize([up[1], -up[0], 0]);
   return { feet: add(at, scale(aside, metres)), aside, up };
 };
+const TURNS = 8;
+const pageOf = async (chapter) => (await state()).pages.lying.find((each) => each.chapter === chapter);
+const lookRoundFor = async (chapter, place) => {
+  const up = normalize(place);
+  const ahead = normalize(cross(up, Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  for (let turn = 0; turn < TURNS; turn++) {
+    await page.evaluate((spot, face) => window.ainaion.standAt(spot, face), place, rotateAround(ahead, up, (2 * Math.PI * turn) / TURNS));
+    await pass(1);
+    if (await pageOf(chapter)) return;
+  }
+};
+const watchFall = async (chapter, name) => {
+  const stops = [['enters', 0.6], ['falls', 1.2], ['lands', 2.2]];
+  for (const [stop, seconds] of name ? stops : []) {
+    await pass(seconds);
+    await shoot(`${name}-${stop}`, null);
+  }
+  for (let spent = 0; spent < 20 && !(await pageOf(chapter))?.isStill; spent++) await pass(1);
+  expect((await pageOf(chapter))?.isStill, `the page ${chapter} never came to rest`);
+};
 const gather = async (chapter, name) => {
   const place = (await state()).pages.waiting.find((each) => each.chapter === chapter);
-  if (place) {
-    await page.evaluate((spot) => window.ainaion.standAt(spot), place.at);
-    await pass(0.1);
-  }
-  const { at } = (await state()).pages.lying.find((each) => each.chapter === chapter);
+  await lookRoundFor(chapter, place.at);
+  expect(await pageOf(chapter), `the page ${chapter} does not come down`);
+  await watchFall(chapter, name);
+  const { at } = await pageOf(chapter);
   const { feet, aside } = besidePage(at, 1.7);
   await page.evaluate((spot, face) => window.ainaion.standAt(spot, face), feet, scale(aside, -1));
   await pass(2.5);
   expect((await help()) === 'gather', `no help beside the page ${chapter}`);
   if (name) {
-    const lying = (await state()).pages.lying.find((each) => each.chapter === chapter).at;
-    await shoot(name, add(lying, scale(aside, 2.1)), lying);
+    await shoot(name, add(at, add(scale(aside, 1.5), scale(normalize(at), 1.1))), at);
     await shoot(`${name}-behind`, null);
   }
   await press('KeyR', 0.5);

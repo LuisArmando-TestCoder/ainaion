@@ -28,6 +28,7 @@ export const MATTERS = {
   stone: { name: 'stone', friction: 0.7, bounce: 0.15 },
   bark: { name: 'bark', friction: 0.7, bounce: 0.05 },
   metal: { name: 'metal', friction: 0.4, bounce: 0.2 },
+  paper: { name: 'paper', friction: 0.45, bounce: 0 },
 } as const satisfies Readonly<Record<string, Matter>>;
 
 export interface RigidKind {
@@ -39,6 +40,7 @@ export interface RigidKind {
 }
 
 export const RIGID_KINDS = {
+  loosePage: { is: 'dynamic', layer: 'debris', matter: 'paper' },
   looseBoard: { is: 'dynamic', layer: 'debris', matter: 'board' },
   emptyBoat: { is: 'dynamic', layer: 'craft', matter: 'hull' },
   rowedBoat: { is: 'dynamic', layer: 'afloat', matter: 'hull' },

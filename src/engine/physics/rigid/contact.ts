@@ -9,6 +9,7 @@ export interface Pressing {
   readonly at: Vec3;
   readonly normal: Vec3;
   readonly gap: number;
+  readonly friction?: number;
 }
 
 export interface Contact {
@@ -46,14 +47,14 @@ export const newContact = (key: string, pair: string, other: Body): Contact => (
 
 const slipOf = (one: Body | null, other: Body, at: Vec3): Vec3 => sub(speedAt(other, at), one ? speedAt(one, at) : NOWHERE);
 
-export function noteContact(contact: Contact, one: Body | null, other: Body, { at, normal, gap }: Pressing): void {
+export function noteContact(contact: Contact, one: Body | null, other: Body, { at, normal, gap, friction = other.matter.friction }: Pressing): void {
   Object.assign(contact, {
     one, other, at, normal, gap,
     sank: 0,
     total: 0,
     meets: -dot(slipOf(one, other, at), normal),
     isNew: contact.press.pushed === 0,
-    friction: one ? Math.sqrt(one.matter.friction * other.matter.friction) : other.matter.friction,
+    friction: one ? Math.sqrt(one.matter.friction * other.matter.friction) : friction,
     bounce: Math.max(one?.matter.bounce ?? 0, other.matter.bounce),
   });
 }

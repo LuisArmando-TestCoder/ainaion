@@ -286,12 +286,13 @@ One house stands on Voluna, at the shore of a lake. Nothing about it is placed b
 
 ## The loose pages of the book
 
-- The book is empty when it is found. Every chapter is a page that hovers at the place its story belongs to, on either planet. `R` takes a page in reach. Without the book a gathered page is that one sheet, in the knitted signs; there is nothing to leaf through until a second page is gathered. The book tells the gathered chapters in full and no others. It binds them when it is taken, opens at the newest, and the signs turn into words before the reader's eyes. A page gathered later goes straight into the book and turns there.
+- The book is empty when it is found. Every chapter is a page that belongs to the place of its story, on either planet. It falls there like a leaf, before whoever comes and looks. `R` takes a page in reach, in the air as well as on the ground. Without the book a gathered page is that one sheet, in the knitted signs; there is nothing to leaf through until a second page is gathered. The book tells the gathered chapters in full and no others. It binds them when it is taken, opens at the newest, and the signs turn into words before the reader's eyes. A page gathered later goes straight into the book and turns there.
 - A chapter is known by the sign it opens with, so no two may share one. `CHAPTER_SIGNS` in `world/script/book-text.ts` lists them, and `heldPages` in `world/cave/cave-book.ts` says which pages someone holds. A new chapter also needs a place in `PAGE_PLACES` (`app/page-places.ts`).
-- `physics/page-gathering.ts` moves the pages, and `PAGE_GATHERING` holds its measures. A page is a light body on a spring that gives way to whoever walks into it, and a picture between two steps shows it between its two places. `world/clues/page-spot.ts` lays it on free, level, dry ground, or not at all.
+- How a page comes down: `physics/page-gathering.ts` keeps it waiting until someone is within `comesWithin` metres of its place. `world/clues/page-spot.ts` then looks in the middle of the picture for free, dry ground in reach, whatever its slope, and starts the fall just above the upper edge of the picture. `physics/page-fall.ts` carries it: `physics/thin-plate.ts` is the air on any thin flat thing, and the landing and the sliding are those of the rigid bodies. `GRIPS_PAPER` says how each ground holds paper.
+- No page is ever lost. It falls only while it is seen: whoever looks away stops it, and after `patience` seconds it waits again and falls anew at the next look. On water it floats and drifts. One that lies out of reach or far behind waits again too, but never while somebody sees it.
 - `gpu/held-book-pass.ts` draws the pages with the drawer of the held book, at most `HELD_SEEN.most` books and pages at once.
 - Nothing says how many pages there are: the book shows no gap for a missing one.
-- `npm run shot:pages -- <folder> <names>` plays it with a real keyboard and takes pictures. Tests: `tests/loose-pages` and `tests/book-pages`.
+- `npm run shot:pages -- <folder> <names>` plays it with a real keyboard and takes pictures. Tests: `tests/page-falls`, `tests/loose-pages`, `tests/page-places-voluna` and `tests/book-pages`.
 
 ## The magic book in the hands
 
