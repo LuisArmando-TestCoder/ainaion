@@ -4,6 +4,7 @@ export * from './corner-settles.wgsl.ts';
 export * from './corners-for.ts';
 export * from './coursed.ts';
 export * from './form-grammar.ts';
+export * from './joinery.ts';
 export * from './joins.ts';
 export * from './limb-nearness.ts';
 export * from './limb-skin.ts';

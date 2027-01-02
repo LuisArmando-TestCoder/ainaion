@@ -1,10 +1,10 @@
 /** @central Holds the faces of the hotel: every room is closed all round but for its openings, no face lies outside its own room, and a door swings into a room and never through its frame. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOTEL_MESH, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
+import { CORNER_FLOATS, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
 import { type Hotel, HOTEL_PAINTS, HOTELS, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
 
-const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / HOTEL_MESH.floats }, (_, nth) => [...floats.subarray(nth * HOTEL_MESH.floats, (nth + 1) * HOTEL_MESH.floats)]);
+const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / CORNER_FLOATS }, (_, nth) => [...floats.subarray(nth * CORNER_FLOATS, (nth + 1) * CORNER_FLOATS)]);
 const MESHES = new Map(HOTELS.map((hotel) => [hotel, new Map(hotel.cells.map((cell) => [cell.name, cornersOf(meshOfCell(hotel, cell.name))]))]));
 const inEveryHotel = (check: (hotel: Hotel) => void) => (): void => HOTELS.forEach(check);
 

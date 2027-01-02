@@ -1,4 +1,4 @@
-/** @central What cloth is made of. `WEAVE_GRAMMAR` is a fabric on a loom: threads along z, threads along x that dip under them, and the twist and fuzz of each. `PILE_GRAMMAR` stands up from its ground: velvet, plush and the tufts of a carpet, in patches a hand has brushed one way or the other. Their frame has z along the warp, x across it and y out of the cloth, in metres; whoever wants a finer or a coarser fabric scales the spot and the threads it hands over. Both hear how `damp`, how `worn`, which mats the pile and fuzzes the thread, and how `aged`, which fades it in patches. */
+/** @central What cloth is made of. `WEAVE_GRAMMAR` is a fabric on a loom: threads along z, threads along x that dip under them, and the twist and fuzz of each. `STRETCHED_GRAMMAR` is the same fabric pulled tight over a wall or a frame, without a rumple in it. `PILE_GRAMMAR` stands up from its ground: velvet, plush and the tufts of a carpet, in patches a hand has brushed one way or the other. Their frame has z along the warp, x across it and y out of the cloth, in metres; whoever wants a finer or a coarser fabric scales the spot and the threads it hands over. Both hear how `damp`, how `worn`, which mats the pile and fuzzes the thread, and how `aged`, which fades it in patches. */
 import type { LayeredGrammar } from '../material-grammar.wgsl.ts';
 
 const HEARS = ['damp', 'worn', 'aged'] as const;
@@ -28,3 +28,5 @@ export const PILE_GRAMMAR = {
     { name: 'hair', like: 'the cut ends of its wool', made: 'plates', metres: 0.0007, longer: 3.5, cut: 0.5, stands: 0.00018, shades: 0.4, tints: [0.03, 0.01, 0], heeds: [{ of: 1, by: 0.6 }, { of: 'damp', by: -0.4 }] },
   ],
 } as const satisfies LayeredGrammar;
+
+export const STRETCHED_GRAMMAR = { ...WEAVE_GRAMMAR, bands: WEAVE_GRAMMAR.bands.filter(({ name }) => name !== 'rumple') } as const satisfies LayeredGrammar;

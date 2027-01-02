@@ -1,5 +1,5 @@
 /** @central The stone, floors and stairs round the cells of a burrow. One list for each cell serves everybody: the picture shows its faces, and the feet and hands meet it, so nothing that can be seen can be walked through. A part without a paint of its own wears the finish of the cell that looks at it. */
-import { type Block, block, type Reach } from './block.ts';
+import { type Block, block, type BurrowSpot, type Reach } from './block.ts';
 import type { Burrow, Cell, Doorway } from './burrow.ts';
 
 export type StonePaint = 'treads' | 'rail' | 'post';
@@ -7,6 +7,7 @@ export type StonePaint = 'treads' | 'rail' | 'post';
 export interface Stone extends Block {
   readonly paint?: StonePaint;
   readonly isSoft?: boolean;
+  readonly climbs?: 1 | -1;
 }
 
 export interface StairMeasures {
@@ -64,34 +65,63 @@ export function liningOf({ low, high, through }: Doorway, wall: number): readonl
   ];
 }
 
-export function flightsIn({ low, high }: Block, storey: number, measures: StairMeasures): readonly Stone[] {
-  const { steps, tread, landing, gap, thick, rail } = measures;
-  const floor = low[1];
+interface Flight {
+  readonly climbs: 1 | -1;
+  readonly from: number;
+  readonly floor: number;
+  readonly rises: number;
+  readonly aside: Reach;
+  readonly rail: number;
+}
+
+const BALUSTER = 0.035;
+
+function flightsOf({ low, high }: Block, storey: number, { steps, tread, landing, gap }: StairMeasures): readonly Flight[] {
   const middle = (low[2] + high[2]) / 2;
-  const rises = storey / (2 * steps);
   const from = low[0] + landing;
-  const turnsAt = from + steps * tread;
-  const step = (nth: number, isBack: boolean): Stone => {
-    const at = isBack ? turnsAt - (nth + 1) * tread : from + nth * tread;
-    const top = floor + (nth + 1 + (isBack ? steps : 0)) * rises;
-    return { ...block([at, at + tread], [Math.max(floor, top - 2 * rises - 0.1), top], isBack ? [low[2], middle - gap] : [middle + gap, high[2]]), paint: 'treads' };
-  };
-  const rails = (nth: number, isBack: boolean): readonly Stone[] => {
-    const own = step(nth, isBack);
-    const aside: Reach = isBack ? [middle - gap, middle - gap + 0.07] : [middle + gap - 0.07, middle + gap];
-    const at = (own.low[0] + own.high[0]) / 2;
-    return [
-      { ...block([at - 0.025, at + 0.025], [own.high[1] - 0.3, own.high[1] + rail], aside), paint: 'post', isSoft: true },
-      { ...block([own.low[0], own.high[0]], [own.high[1] + rail - 0.06, own.high[1] + rail + rises], [aside[0] - 0.02, aside[1] + 0.02]), paint: 'rail', isSoft: true },
-    ];
-  };
-  const top = floor + storey;
+  const rises = storey / (2 * steps);
   return [
-    ...[false, true].flatMap((isBack) => Array.from({ length: steps }, (_, nth) => [step(nth, isBack), ...rails(nth, isBack)]).flat()),
-    { ...block([turnsAt, high[0]], [floor + storey / 2 - thick, floor + storey / 2], [low[2], high[2]]), paint: 'treads' },
-    { ...block([low[0], from], [top - thick, top], [low[2], high[2]]), paint: 'treads' },
-    ...railing([from - 0.08, from], top, [middle + gap, high[2]], measures),
+    { climbs: 1, from, floor: low[1], rises, aside: [middle + gap, high[2]], rail: middle + gap - BALUSTER },
+    { climbs: -1, from: from + steps * tread, floor: low[1] + storey / 2, rises, aside: [low[2], middle - gap], rail: middle - gap + BALUSTER },
   ];
+}
+
+export function flightsIn(cell: Block, storey: number, measures: StairMeasures): readonly Stone[] {
+  const { steps, tread, landing, gap, thick, rail } = measures;
+  const { low, high } = cell;
+  const flights = flightsOf(cell, storey, measures);
+  const climbed = flights.flatMap(({ climbs, from, floor, rises, aside, rail: along }) => Array.from({ length: steps }, (_, nth): readonly Stone[] => {
+    const ends = [from + climbs * nth * tread, from + climbs * (nth + 1) * tread].sort((one, other) => one - other) as [number, number];
+    const top = floor + (nth + 1) * rises;
+    const at = (ends[0] + ends[1]) / 2;
+    return [
+      { ...block(ends, [Math.max(low[1], top - 2 * rises - 0.1), top], aside), paint: 'treads', climbs },
+      { ...block([at - 0.025, at + 0.025], [top, top + rail], [along - 0.025, along + 0.025]), paint: 'post', isSoft: true },
+    ];
+  }).flat());
+  const from = low[0] + landing;
+  const top = low[1] + storey;
+  return [
+    ...climbed,
+    { ...block([from + steps * tread, high[0]], [low[1] + storey / 2 - thick, low[1] + storey / 2], [low[2], high[2]]), paint: 'treads' },
+    { ...block([low[0], from], [top - thick, top], [low[2], high[2]]), paint: 'treads' },
+    ...railing([from - 0.08, from], top, [(low[2] + high[2]) / 2 + gap, high[2]], measures),
+  ];
+}
+
+export interface Handrail {
+  readonly from: BurrowSpot;
+  readonly to: BurrowSpot;
+  readonly stands: number;
+}
+
+export function handrailsIn(cell: Block, storey: number, measures: StairMeasures): readonly Handrail[] {
+  const { steps, tread, rail } = measures;
+  return flightsOf(cell, storey, measures).map(({ climbs, from, floor, rises, rail: along }) => {
+    const before = tread / 4;
+    const railAt = (walked: number): BurrowSpot => [from + climbs * walked, floor + rail + rises * (walked / tread + 0.5), along];
+    return { from: railAt(-before), to: railAt(steps * tread + before), stands: rail };
+  });
 }
 
 export function railing(ahead: Reach, floor: number, aside: Reach, { rail }: Pick<StairMeasures, 'rail'>): readonly Stone[] {
@@ -117,6 +147,7 @@ const isBalcony = ({ through, low }: Doorway, { kind, level }: Cell, storey: num
 export interface BurrowStone {
   readonly ofCell: ReadonlyMap<string, readonly Stone[]>;
   readonly ofDoorway: ReadonlyMap<Doorway, readonly Stone[]>;
+  readonly handrails: ReadonlyMap<string, readonly Handrail[]>;
 }
 
 export function stoneOf({ cells, doorways }: Burrow, { storey, wall }: { readonly storey: number; readonly wall: number }, measures: StairMeasures): BurrowStone {
@@ -126,6 +157,7 @@ export function stoneOf({ cells, doorways }: Burrow, { storey, wall }: { readonl
       const own = doorways.filter(({ from, to }) => from === cell.name || to === cell.name);
       return [cell.name, [...shellOf(cell, own, wall), ...(cell.kind === 'stairs' ? flightsIn(cell, storey, measures) : [])]];
     })),
+    handrails: new Map(cells.filter(({ kind }) => kind === 'stairs').map((cell) => [cell.name, handrailsIn(cell, storey, measures)])),
     ofDoorway: new Map(doorways.map((doorway) => [doorway, [...liningOf(doorway, wall), ...(balconies.includes(doorway) ? railing([doorway.low[0], doorway.low[0] + 0.12], doorway.low[1], [doorway.low[2], doorway.high[2]], measures) : [])]])),
   };
 }

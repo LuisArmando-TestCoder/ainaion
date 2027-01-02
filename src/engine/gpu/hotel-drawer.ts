@@ -2,7 +2,7 @@
 import { goneFrom } from '../mappings/geometry/index.ts';
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, sub, type Vec3 } from '../math/vec3.ts';
-import { type DoorLeaf, type Fineness, HOTEL_MESH, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
+import { type DoorLeaf, type Fineness, CORNER_FLOATS, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
 import { type BurrowSeen, type Doorway, inBlock, OUTSIDE } from '../world/burrow/index.ts';
 import { type Hotel, HOTEL, hotelPlace, HOTELS, type Lamp, MOST_LAMPS, openness, SILKS, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
@@ -82,7 +82,7 @@ export function createHotelPipeline(device: GPUDevice, roots: GPUBindGroupLayout
     label: 'hotel',
     layout: device.createPipelineLayout({ bindGroupLayouts: [roots, layout] }),
     vertex: { module, entryPoint: 'hotelVertex', buffers: [
-      { arrayStride: HOTEL_MESH.floats * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }, { shaderLocation: 4, offset: 32, format: 'snorm8x4' }, { shaderLocation: 5, offset: 36, format: 'snorm8x4' }, { shaderLocation: 6, offset: 40, format: 'snorm16x2' }] },
+      { arrayStride: CORNER_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }, { shaderLocation: 4, offset: 32, format: 'snorm8x4' }, { shaderLocation: 5, offset: 36, format: 'snorm8x4' }, { shaderLocation: 6, offset: 40, format: 'snorm16x2' }] },
       { arrayStride: TURNED_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }] },
     ] },
     fragment: { module, entryPoint: 'hotelFragment', targets: [{ format: SCENE_FORMAT }] },
@@ -115,7 +115,7 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
     const known = held.get(name);
     if (known) return known;
     const floats = make();
-    const made = { buffer: filled(floats, GPUBufferUsage.VERTEX), corners: floats.length / HOTEL_MESH.floats };
+    const made = { buffer: filled(floats, GPUBufferUsage.VERTEX), corners: floats.length / CORNER_FLOATS };
     held.set(name, made);
     return made;
   };

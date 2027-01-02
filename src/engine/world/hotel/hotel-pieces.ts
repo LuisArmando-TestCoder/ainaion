@@ -2,7 +2,7 @@
 import type { Boulder, PlainLimb, Raised } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
-import type { HotelPaint } from './hotel-paints.ts';
+import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
 
 export const HOTEL_PIECES = {
   chair: { leg: 0.045, spread: 0.17, seat: [0.44, 0.42], sits: [0.44, 0.49], back: 1.05, rails: [0.62, 0.78, 0.94] },
@@ -20,7 +20,7 @@ export const HOTEL_PIECES = {
 } as const;
 
 export interface Solid extends Block {
-  readonly paint: HotelPaint;
+  readonly paint: HotelFinish;
   readonly isSoft?: boolean;
   readonly shades?: boolean;
 }
@@ -83,7 +83,7 @@ export interface Furnished {
 }
 
 export type Furnishing = Partial<Furnished>;
-export type Placed = (ahead: Reach, up: Reach, aside: Reach, paint: HotelPaint, manner?: 'solid' | 'soft' | 'shades') => Solid;
+export type Placed = (ahead: Reach, up: Reach, aside: Reach, paint: HotelFinish, manner?: 'solid' | 'soft' | 'shades') => Solid;
 
 export const together = (parts: readonly Furnishing[]): Furnished => ({
   blocks: parts.flatMap(({ blocks = [] }) => blocks),

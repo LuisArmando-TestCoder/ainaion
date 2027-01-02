@@ -291,6 +291,8 @@ import { HOTEL_LOOK } from '../engine/gpu/shaders/hotel.wgsl.ts';
 import { PAINT_SKINS } from '../engine/gpu/shaders/hotel-skins.wgsl.ts';
 import { LANTERN_LIGHT } from '../engine/gpu/shaders/lantern-light.wgsl.ts';
 import { KNOTTED_CARPET } from '../engine/gpu/shaders/carpet.wgsl.ts';
+import { HOTEL_CARPET } from '../engine/mesh/hotel/hotel-carpet.ts';
+import { HOTEL_JOINERY } from '../engine/mesh/hotel/hotel-joinery.ts';
 import {
   HOTEL_MESH,
   LEAF_CODE,
@@ -456,6 +458,7 @@ import {
   SOIL_PAINT,
   SOOT_GRAMMAR,
   STRAND_LIGHT,
+  STRETCHED_GRAMMAR,
   STREWN,
   STRIP,
   THRIFT,
@@ -2592,12 +2595,14 @@ export const SETTINGS = {
     HABITAT,
     HABITATS,
     HOTEL,
+    HOTEL_CARPET,
     HOTEL_DOORS,
     HOTEL_DRAWN,
     HOTEL_DRESSING,
     HOTEL_FRONT,
     HOTEL_GUESTS,
     HOTEL_GUEST_SWIM,
+    HOTEL_JOINERY,
     HOTEL_LIGHTS,
     HOTEL_LOOK,
     HOTEL_MESH,
@@ -3070,6 +3075,7 @@ export const SETTINGS = {
     SOOT_GRAMMAR,
     STOPWATCH,
     STRAND_LIGHT,
+    STRETCHED_GRAMMAR,
     STREWN,
     STRIP,
     SUNSET_TOWERS,
