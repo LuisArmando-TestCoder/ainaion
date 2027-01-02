@@ -504,6 +504,7 @@ export const HOTEL_GROWN: Readonly<Record<HotelName, Burrow>> = {
       {"name":"the kitchen","kind":"room","level":0,"dice":0.8893401324748993,"doorAt":"far","low":[0.5,0,3.9],"high":[6.5,3.4,8.7]},
       {"name":"hallway 0.0","kind":"hallway","level":0,"dice":0.6152180433273315,"doorAt":"far","low":[6.8,0,-8.7],"high":[8.9,2.95,8.7]},
       {"name":"the fireside","kind":"room","level":0,"dice":0.7398547232151031,"doorAt":"near","low":[9.2,0,-8.7],"high":[14,3.3,-3.899999999999999]},
+      {"name":"the gathering room","kind":"room","level":0,"dice":0.9006266295909882,"doorAt":"near","low":[9.2,0,-3.5999999999999996],"high":[14.3,3.4,3.5999999999999996]},
       {"name":"the study","kind":"room","level":0,"dice":0.5368098020553589,"doorAt":"near","low":[9.2,0,3.9],"high":[14,3.3,8.7]},
     ],
     windows: [
@@ -517,6 +518,7 @@ export const HOTEL_GROWN: Readonly<Record<HotelName, Burrow>> = {
       {"from":"hall","to":"hallway 0.0","through":0,"closes":"never","rise":0.8,"low":[6.5,0,-0.8],"high":[6.8,2.6,0.8]},
       {"from":"the kitchen","to":"hallway 0.0","through":0,"closes":"door","rise":0.4,"low":[6.5,0,5.75],"high":[6.8,2.25,6.85]},
       {"from":"hallway 0.0","to":"the fireside","through":0,"closes":"door","rise":0.4,"low":[8.9,0,-6.85],"high":[9.2,2.25,-5.75]},
+      {"from":"hallway 0.0","to":"the gathering room","through":0,"closes":"never","rise":0.8,"low":[8.9,0,-0.8],"high":[9.2,2.6,0.8]},
       {"from":"hallway 0.0","to":"the study","through":0,"closes":"door","rise":0.4,"low":[8.9,0,5.75],"high":[9.2,2.25,6.85]},
       {"from":"outside","to":"the plum bedroom","through":0,"closes":"glass","rise":0.609,"low":[-2.55,0.85,-6.909],"high":[0.5,2.6625,-5.691]},
       {"from":"outside","to":"the kitchen","through":0,"closes":"glass","rise":0.609,"low":[-2.95,0.85,5.691],"high":[0.5,2.6625,6.909]},

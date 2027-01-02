@@ -1,5 +1,6 @@
-/** @central Level 1: what stands together in one place, told by two small pictures seen from above. In `what` each colour says what goes there, in `holds` each colour says how it is held: white is free and fills itself by dice, and four colours lock a thing there, each looking another way. Every field of one colour becomes an `Accepting`, the same as a table or a chair gives, so a room, a market or a field of crops is filled by the same rule as a table top. A colour that is a little off, as paint programs leave it, snaps to the nearest one in the key. */
+/** @central Level 1: what stands together in one place, told by two small pictures seen from above. In `what` each colour says what goes there, in `holds` each colour says how it is held: white is free and fills itself by dice, and four colours lock a thing there, each looking another way. Every field of one colour becomes an `Accepting`, the same as a table or a chair gives, so a room, a market or a field of crops is filled by the same rule as a table top. A colour that is a little off, as paint programs leave it, snaps to the nearest one in the key. `slotsOf` makes the fields the patches of a mapping, whose middle lies `ahead` of the first row: a locked thing stands exactly in the middle of its field and is another one than in the next field of its colour. */
 import type { Accepting, Spot, TypeId } from '../accepting.ts';
+import type { Slot } from '../mapping.ts';
 
 export interface Picture {
   readonly colours: readonly string[];
@@ -76,3 +77,8 @@ export function fieldsOf(map: ColourMap, key: ColourKey): readonly Field[] {
     return [{ isLocked: turn !== undefined, accepting: { takes, ...(only !== undefined && { only }), how: { does: 'stands' }, where, limits: { most: turn === undefined ? most : 1, tall: COLOUR_MAP.tall, kilograms: Infinity, apart } } }];
   }));
 }
+
+export const slotsOf = (fields: readonly Field[], ahead: number): readonly Slot[] => fields.map(({ isLocked, accepting }) => {
+  const { at: [x, y, z] } = accepting.where;
+  return { ...accepting, where: { ...accepting.where, at: [x - ahead, y, z] }, fills: isLocked ? { kinds: 'each another', strays: 0 } : { kinds: 'alike' } };
+});

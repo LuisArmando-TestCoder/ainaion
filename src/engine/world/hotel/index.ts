@@ -1,3 +1,4 @@
+export * from './hotel-composed.ts';
 export * from './hotel-doors.ts';
 export * from './hotel-front.ts';
 export * from './hotel-furniture.ts';

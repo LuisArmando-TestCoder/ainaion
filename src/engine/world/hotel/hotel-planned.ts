@@ -1,11 +1,11 @@
-/** @central A building in the wall that somebody drew, as the plan world/burrow cuts. The pictures of its floor say where its hall, its passages, its rooms and its openings lie (`floorPlanOf`), and `HOUSE_KEY` what each colour means. A locked room is the room of its colour and lies the way its lock looks. A free room takes, by dice, any room of the style that no colour names and that fits it to the centimetre. Each room is then furnished from its own two pictures (hotel-painted.ts). */
+/** @central A building in the wall that somebody drew, as the plan world/burrow cuts. The pictures of its floor say where its hall, its passages, its rooms and its openings lie (`floorPlanOf`), and `HOUSE_KEY` what each colour means. A locked room is the room of its colour and lies the way its lock looks. A free room takes, by dice, any room of the style that no colour names and that fits it to the centimetre. A composed room is a mapping of the levels (hotel-composed.ts) and throws dice of its own, so adding one moves nothing in the others. Each room is then furnished from its own two pictures (hotel-painted.ts). */
 import { type Accepted, type ColourKey, type ColourMap, type Field, filled, floorPlanOf, type Opening, sidesOf } from '../../mappings/levels/index.ts';
 import { type BurrowPlan, type BurrowRecipe, block, type Cell, floorOf, type OpeningKind, type PlannedOpening } from '../burrow/index.ts';
 import { type Dice, diceOf } from '../dice.ts';
 import type { HotelStyle, Theme } from './hotel-theme.ts';
 import { ROOM_PICTURES } from './room-pictures.ts';
 
-export const PLANNED_HOUSE = { metres: 0.3, salt: 733, fits: 0.01 } as const;
+export const PLANNED_HOUSE = { metres: 0.3, salt: 733, composedSalt: 1742, fits: 0.01 } as const;
 
 export const HOUSE_KEY: ColourKey = {
   '#1c1c1c': null,
@@ -14,6 +14,7 @@ export const HOUSE_KEY: ColourKey = {
   '#9b4f9f': { takes: 'room', only: 'the plum bedroom' },
   '#c9582f': { takes: 'room', only: 'the kitchen' },
   '#8fb0c9': { takes: 'room' },
+  '#4f3fae': { takes: 'composed', only: 'the gathering room' },
   '#e02020': { takes: 'gate' },
   '#7a4a21': { takes: 'door' },
   '#f2a5c0': { takes: 'arch' },
@@ -43,6 +44,11 @@ function roomsFor(places: readonly Field[], { rooms }: HotelStyle, dice: Dice): 
     if (!stood) throw new Error(`no room of the style fits ${only ?? 'a free room'} of ${2 * sidesOf(field).ahead} by ${2 * sidesOf(field).aside} m`);
     taken.set(field, stood.thing.theme);
   }
+  for (const field of places.filter(({ accepting }) => accepting.takes === 'composed')) {
+    const own = offers.find(({ id }) => id === field.accepting.only);
+    if (!own || !fitsIn(field, own)) throw new Error(`the style has no ${field.accepting.only} as large as its field`);
+    taken.set(field, own.theme);
+  }
   return taken;
 }
 
@@ -55,18 +61,20 @@ export function plannedHouse(picture: 'wall-house', recipe: BurrowRecipe, style:
   const rooms = roomsFor(places, style, dice);
   const front = recipe.hall.front - PLANNED_HOUSE.metres;
   const floor = floorOf(recipe, 0);
+  const ownDice = diceOf(recipe.seed, PLANNED_HOUSE.composedSalt);
   const passages = places.filter(({ accepting }) => accepting.takes === 'hallway');
   const cellOf = (field: Field): Cell => {
     const { accepting: { takes, where: { at: [ahead, , aside], turn } }, isLocked } = field;
     const sides = sidesOf(field);
     const theme = rooms.get(field);
-    const kind = takes as Cell['kind'];
+    const isComposed = takes === 'composed';
+    const kind = isComposed ? 'room' : (takes as Cell['kind']);
     const tall = theme?.room.tall ?? (kind === 'hall' ? recipe.hall.tall : recipe.hallway.tall);
     return {
       name: theme?.name ?? (kind === 'hall' ? 'hall' : `hallway 0.${passages.indexOf(field)}`),
       kind,
       level: 0,
-      dice: (1 + dice()) / 2,
+      dice: (1 + (isComposed ? ownDice : dice)()) / 2,
       doorAt: isLocked ? (Math.cos(turn) > 0 ? 'far' : 'near') : doorOf(openings, field),
       ...block([front + ahead - sides.ahead, front + ahead + sides.ahead], [floor, floor + tall], [aside - sides.aside, aside + sides.aside]),
     };

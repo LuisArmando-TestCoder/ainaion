@@ -413,7 +413,14 @@ import {
   PAINTED_ROOM,
   PLANNED_HOUSE,
   ROOM_KEY,
+  TEA_TABLE,
 } from '../engine/world/hotel/index.ts';
+import { SUPPER_TABLE } from '../engine/world/hotel/levels/0/tables.ts';
+import { ROOM_CORNER } from '../engine/world/hotel/levels/1/corners.ts';
+import {
+  GATHERING_KEY,
+  GATHERING_ROOM,
+} from '../engine/world/hotel/levels/1/gathering-room.ts';
 import { BURROW_SIGHT } from '../engine/world/burrow/index.ts';
 import { BARE_WALL } from '../engine/world/roots/bare-wall.ts';
 import { WALL_WINDOWS } from '../engine/gpu/shaders/wall-windows.wgsl.ts';
@@ -989,6 +996,7 @@ import {
 } from '../engine/anim/index.ts';
 import {
   COLOUR_MAP,
+  COMPOSING,
   FILLING,
   LEVEL_0,
   LOCKS,
@@ -2846,6 +2854,7 @@ export const SETTINGS = {
   seats: {
     BOWING,
     COLOUR_MAP,
+    COMPOSING,
     FILLING,
     HANDLING,
     LAID_GLIDE,
@@ -3042,6 +3051,8 @@ export const SETTINGS = {
     FOREST_KINDS,
     FRONTIER,
     FUNGI,
+    GATHERING_KEY,
+    GATHERING_ROOM,
     GIANT_FLESH,
     GIANT_SWAYS,
     GIVES_WAY,
@@ -3118,6 +3129,7 @@ export const SETTINGS = {
     RIFT_SPRINGS,
     RIFT_STREAM,
     ROOM_BEHIND,
+    ROOM_CORNER,
     ROOM_FLESH,
     ROOM_KEY,
     SEALED,
@@ -3130,11 +3142,13 @@ export const SETTINGS = {
     STORYBOOK_LAYERS,
     STREAM,
     STREAM_SEEN,
+    SUPPER_TABLE,
     SURF,
     SWAYS_GIVES,
     SWAY_BEATS,
     SWAY_LAYERS,
     TALL_GROVES,
+    TEA_TABLE,
     TINTS,
     TOUCHED_BODY,
     TREES_KEPT,

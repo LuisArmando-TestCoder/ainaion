@@ -63,7 +63,7 @@ const SET_ON = 'tea table';
 const TEAPOT = { belly: [[0.07, 0], [0.12, 0.05], [0.12, 0.12], [0.05, 0.17], [0.015, 0.2], [0.02, 0.225]], spout: [[0.1, 0.06], [0.15, 0.09], [0.175, 0.16]], handle: [[-0.095, 0.14], [-0.16, 0.15], [-0.175, 0.1], [-0.11, 0.05]], reach: 0.19, half: 0.12 } as const;
 const TEACUP = [[0.025, 0], [0.045, 0.03], [0.05, 0.07], [0.042, 0.068], [0.03, 0.02]] as const;
 
-function teapot({ place, spot }: Room, [ahead, up, aside]: HotelSpot): Furnished {
+export function teapot({ place, spot }: Room, [ahead, up, aside]: HotelSpot): Furnished {
   const { belly, spout, handle, reach, half } = TEAPOT;
   const bent = (points: readonly (readonly [out: number, up: number])[], girths: readonly number[]): Rod => ({ paint: 'pottery', sides: 10, staysAfar: true, points: points.map(([out, over]) => spot(ahead + out, up + over, aside)), girths });
   const made = standingIn(SET_ON, place(around(ahead, 2 * reach), [up, up + belly.at(-1)![1]], around(aside, 2 * half), 'pottery'), {
@@ -73,22 +73,28 @@ function teapot({ place, spot }: Room, [ahead, up, aside]: HotelSpot): Furnished
   return carriable(made, { by: 'stem', up: 0.17, radius: 0.05, kilograms: 1.4 }, 'teapot');
 }
 
-const teacup = (at: HotelSpot): Furnished => carriable(standing(SET_ON, { turned: [{ at, paint: 'marble', outline: curvedProfile(TEACUP, 3) }] }), { by: 'stem', up: 0.045, radius: 0.047, kilograms: 0.3 }, 'cup');
+export const teacup = (at: HotelSpot): Furnished => carriable(standing(SET_ON, { turned: [{ at, paint: 'marble', outline: curvedProfile(TEACUP, 3) }] }), { by: 'stem', up: 0.045, radius: 0.047, kilograms: 0.3 }, 'cup');
+
+export const TEA_TABLE = { long: 1.3, wide: 0.9, tall: 0.36 } as const;
+
+export function lowTable(place: Placed, ahead: number, aside: number): Furnished {
+  const { long, wide, tall } = TEA_TABLE;
+  return standing('tea table', {
+    accepts: [laysOn(place, { ahead: around(ahead, long), aside: around(aside, wide), tall })],
+    blocks: [
+      place(around(ahead, long), [0.29, tall], around(aside, wide), 'lacquer', 'shades'),
+      ...[-1, 1].flatMap((one) => [-1, 1].map((other) => place(around(ahead + one * 0.56, 0.08), [0, 0.29], around(aside + other * 0.36, 0.08), 'lacquer', 'soft'))),
+    ],
+  });
+}
 
 export function teaTable(room: Room, ahead: number, aside: number): Furnished {
-  const { place, spot } = room;
-  const [long, wide, tall] = [1.3, 0.9, 0.36];
+  const { tall } = TEA_TABLE;
   const cups = [[-0.35, 0.2], [0.3, 0.25], [-0.25, -0.25], [0.38, -0.2]] as const;
   return together([
-    standing('tea table', {
-      accepts: [laysOn(place, { ahead: around(ahead, long), aside: around(aside, wide), tall })],
-      blocks: [
-        place(around(ahead, long), [0.29, tall], around(aside, wide), 'lacquer', 'shades'),
-        ...[-1, 1].flatMap((one) => [-1, 1].map((other) => place(around(ahead + one * 0.56, 0.08), [0, 0.29], around(aside + other * 0.36, 0.08), 'lacquer', 'soft'))),
-      ],
-    }),
+    lowTable(room.place, ahead, aside),
     teapot(room, [ahead, tall, aside + 0.2]),
-    ...cups.map(([away, beside]) => teacup(spot(ahead + away, tall, aside + beside))),
+    ...cups.map(([away, beside]) => teacup(room.spot(ahead + away, tall, aside + beside))),
   ]);
 }
 

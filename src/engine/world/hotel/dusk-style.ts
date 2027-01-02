@@ -4,7 +4,7 @@ import type { Colour } from './hotel-paints.ts';
 import { basin, bed, bench, candle, carpetOf, carriable, chair, chandelier, couch, frame, hearth, HOTEL_PIECES, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
 import { carpet, crown, cushion, type HotelStyle, hung, OFF, taking, type Theme, thing } from './hotel-theme.ts';
 import { paintedRoom } from './hotel-painted.ts';
-import { keyRack, openBook, stacked, stool } from './hotel-trinkets.ts';
+import { keyRack, openBook, plate, stacked, stool } from './hotel-trinkets.ts';
 import { drawnUp, laysOn, liesOn } from './hotel-uses.ts';
 import { chessman, chest, crystals, fountain, harp, piano, planets, shellBath, shipsWheel, stage, still, teaTable, telescope } from './hotel-wonders.ts';
 
@@ -226,7 +226,7 @@ const ROOMS: readonly Theme[] = [
         table(room.place, 3.4, aside, 4.6, 1),
         thing('table runner', room.place([1.2, 5.6], [0.77, 0.776], around(aside, 0.4), 'rug', 'soft')),
         ...([-1, 1] as const).map((way) => bench(room.place, [1.3, 5.5], drawnUp(aside + way / 2, way, 0.32), way === 1 ? -1 : 1)),
-        ...[1.7, 2.8, 3.9, 5].flatMap((ahead) => [-0.32, 0.32].map((away) => carriable(standing('plate', { turned: [{ at: room.spot(ahead, 0.776, aside + away), paint: 'marble', outline: [[0.06, 0], [0.1, 0.012], [0.125, 0.025], [0.09, 0.016], [0, 0.014]] }] }), { by: 'rim', out: [0.125, 0.125], up: 0.018, radius: 0.007, kilograms: 0.4, isRound: true }))),
+        ...[1.7, 2.8, 3.9, 5].flatMap((ahead) => [-0.32, 0.32].map((away) => plate(room.spot(ahead, 0.776, aside + away)))),
         crown(room, 3.4, 2.2, aside, 0.5, 9),
       ]),
       ...[-1, 1].map((side) => frame(room.place, [2.4, 4.4], [1.2, 2.5], side * room.half, 'picture')),

@@ -164,7 +164,9 @@ export function sack({ place, spot }: Room, ahead: number, aside: number): Furni
   });
 }
 
-const loaf = (at: HotelSpot, wide: number): Furnished => carriable(standing('dough', { turned: [{ at, paint: 'linen', sides: 20, outline: curvedProfile([[wide * 0.86, 0], [wide, wide * 0.3], [wide * 0.84, wide * 0.7], [wide * 0.4, wide * 0.95], [0.002, wide]], 2) }] }), { by: 'rim', out: [wide, wide], up: wide * 0.3, radius: wide * 0.3, kilograms: 0.8, isRound: true });
+export const plate = (at: HotelSpot): Furnished => carriable(standing('plate', { turned: [{ at: at, paint: 'marble', outline: [[0.06, 0], [0.1, 0.012], [0.125, 0.025], [0.09, 0.016], [0, 0.014]] }] }), { by: 'rim', out: [0.125, 0.125], up: 0.018, radius: 0.007, kilograms: 0.4, isRound: true });
+
+export const loaf = (at: HotelSpot, wide: number): Furnished => carriable(standing('dough', { turned: [{ at, paint: 'linen', sides: 20, outline: curvedProfile([[wide * 0.86, 0], [wide, wide * 0.3], [wide * 0.84, wide * 0.7], [wide * 0.4, wide * 0.95], [0.002, wide]], 2) }] }), { by: 'rim', out: [wide, wide], up: wide * 0.3, radius: wide * 0.3, kilograms: 0.8, isRound: true });
 
 export const loaves = ({ spot }: Room, [ahead, up, aside]: HotelSpot): Furnished => together(([[-0.22, 0.05, 0.1], [0, -0.06, 0.095], [0.21, 0.04, 0.085]] as const).map(([along, beside, wide]) => loaf(spot(ahead + along, up, aside + beside), wide)));
 

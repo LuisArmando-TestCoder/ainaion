@@ -1,19 +1,14 @@
-/** @central Rooms laid out by a picture. The picture of a room says which field of its floor holds what, and whether it is locked there or free (`fieldsOf`). A locked field is the same for ever: its one piece fills it and looks the way its colour says. A free field is filled by the dice of the room, from every piece of that type, each turned to the nearest table with room to sit down before it. What lies on the tables, the light over them and the carpet under them follow by themselves. Paint the pictures in assets/rooms and run `node scripts/read-room-maps.mjs`. */
-import { type Accepted, type ColourKey, type ColourMap, type Field, fieldsOf, filled, LEVEL_0, SMALL_THING, type Spot, type Stood, takesThings } from '../../mappings/levels/index.ts';
+/** @central Rooms laid out by a picture. The picture of a room says which field of its floor holds what, and whether it is locked there or free (`fieldsOf`). A locked field is the same for ever: its one piece fills it and looks the way its colour says. A free field is filled by the dice of the room, from the things of level 0 (levels/0) that are of that type, each turned to the nearest table with room to sit down before it. What lies on the tables, the light over them and the carpet under them follow by themselves. Paint the pictures in assets/rooms and run `node scripts/read-room-maps.mjs`. */
+import { type ColourKey, type ColourMap, type Field, fieldsOf, filled, type Spot, type Stood, takesThings } from '../../mappings/levels/index.ts';
 import { around, type Reach } from '../burrow/index.ts';
 import { diceOf } from '../dice.ts';
 import { range } from './dawn-wonders.ts';
-import { bed, candle, chair, couch, type Furnished, type Furnishing, hearth, HOTEL_PIECES, plant, type Room, shelf, spotBy, table, vase } from './hotel-pieces.ts';
-import { carpet, crown, cushion } from './hotel-theme.ts';
-import { OPEN_SIZE, SHUT_SIZE } from '../cave/book-measures.ts';
-import { openBook, pileOfBooks } from './hotel-trinkets.ts';
+import { HOTEL_CATALOGUE, seedOf } from './hotel-composed.ts';
+import { bed, type Furnishing, hearth, HOTEL_PIECES, type Room, shelf, spotBy, table } from './hotel-pieces.ts';
+import { carpet, crown } from './hotel-theme.ts';
 import { facing, type Looks } from './hotel-uses.ts';
+import { type HotelMapping, roomAt } from './level-piece.ts';
 import { ROOM_PICTURES } from './room-pictures.ts';
-
-type Made = (room: Room, spot: Spot, looks: Looks) => Furnished;
-interface Offer extends Accepted {
-  readonly made: Made;
-}
 
 export const PAINTED_ROOM = { metres: 0.2, salt: 631, shelfTall: 3, cupboardTall: 2, fire: 9, light: { up: 2.5, wide: 0.6, power: 13 }, carpet: [0.9, 0.7], onTable: { most: 2, reach: 0.36, apart: 0.12 } } as const;
 
@@ -30,39 +25,15 @@ export const ROOM_KEY: ColourKey = {
 };
 
 const QUARTER = Math.PI / 2;
-const FAR = 0.02;
-const { stepsIn } = LEVEL_0.sits;
 
 const looksAt = (turn: number): Looks => {
   const [ahead, aside] = [Math.round(Math.cos(turn)), Math.round(Math.sin(turn))];
   return ahead === 0 ? [0, aside < 0 ? -1 : 1] : [ahead < 0 ? -1 : 1, 0];
 };
 
-const seat = (id: string, deep: number, wide: number, made: Made): Offer => ({
-  id, types: ['seat'], tall: 1.1, kilograms: 40, footing: { out: [(deep + stepsIn) / 2, wide / 2] },
-  made: (room, [x, , z], looks) => made(room, [x - (looks[0] * stepsIn) / 2, 0, z - (looks[1] * stepsIn) / 2], looks),
-});
-const pot = (id: string, half: number, made: Made): Offer => ({ id, types: ['pot'], tall: 1.9, kilograms: 30, footing: { out: [half, half] }, made });
-const small = (id: string, out: readonly [number, number], made: Made): Offer => ({ id, types: [SMALL_THING], tall: 0.5, kilograms: 2, footing: { out }, made });
-
-const sofa = (wide: number): Offer => seat('couch', HOTEL_PIECES.couch.deep, wide, (room, [x, , z], looks) => couch(facing(room.place, x, z, looks), 0, 0, wide, -1));
-
-const FLOOR_OFFERS: readonly Offer[] = [
-  seat('chair', HOTEL_PIECES.chair.seat[0] + FAR, HOTEL_PIECES.chair.seat[1], ({ place }, [x, , z], looks) => chair(place, x, z, looks)),
-  seat('cushion', 0.55, 0.55, ({ place }, [x, , z], looks) => cushion(place, x, z, [0.55, 0.14], looks, 'velvet')),
-  sofa(1),
-  sofa(1.4),
-  pot('plant', 0.24, ({ spot }, [x, , z]) => plant(spot(x, 0, z), 1.5)),
-  pot('young plant', 0.24, ({ spot }, [x, , z]) => plant(spot(x, 0, z), 0.9)),
-  pot('vase', 0.25, ({ spot }, [x, , z]) => vase(spot(x, 0, z), 0.9, 'pottery')),
-];
-
-const TABLE_OFFERS: readonly Offer[] = [
-  small('candle', [0.07, 0.07], ({ spot }, at) => candle(spot(...at))),
-  small('books', [SHUT_SIZE.tall / 2, SHUT_SIZE.deep / 2], ({ place }, at) => pileOfBooks(place, at, ['quilt', 'velvet'])),
-  small('open book', [OPEN_SIZE.long / 2, OPEN_SIZE.tall / 2], (room, at) => openBook(room, [...at])),
-  small('vase', [0.16, 0.16], ({ spot }, at) => vase(spot(...at), 0.28, 'pottery')),
-];
+const offered = (id: string): HotelMapping => HOTEL_CATALOGUE.named(id);
+const FLOOR_OFFERS = ['chair', 'cushion', 'armchair', 'couch', 'plant', 'young plant', 'floor vase'].map(offered);
+const TABLE_OFFERS = ['candle', 'books', 'open book', 'table vase'].map(offered);
 
 type Locked = (room: Room, ahead: Reach, aside: Reach, looks: Looks) => readonly Furnishing[];
 
@@ -113,7 +84,7 @@ function lockedIn(room: Room, field: Field): readonly Furnishing[] {
   return made(room, ...reachesOf(field), looksAt(field.accepting.where.turn));
 }
 
-function onTable(field: Field, dice: () => number): readonly Stood<Offer>[] {
+function onTable(field: Field, dice: () => number): readonly Stood<HotelMapping>[] {
   const [ahead, aside] = reachesOf(field);
   const { most, reach, apart } = PAINTED_ROOM.onTable;
   const strip = takesThings({ tall: HOTEL_PIECES.table.top, half: reach / 2, deep: (ahead[1] - ahead[0]) / 2 });
@@ -139,10 +110,10 @@ export function painted(map: ColourMap, key: ColourKey): (room: Room) => readonl
   const tables = locked.filter(({ accepting }) => accepting.takes === 'table');
   const gathersRound = locked.filter(({ accepting }) => GATHERS.includes(accepting.takes));
   return (room) => {
-    const dice = diceOf(Math.floor(room.cell.dice * 0x1000000), PAINTED_ROOM.salt);
+    const dice = diceOf(seedOf(room), PAINTED_ROOM.salt);
     const turnAt = turnsTo(gathersRound);
     const stood = [...free.flatMap(({ accepting }) => filled(accepting, FLOOR_OFFERS, { dice, kinds: 'alike', turnAt })), ...tables.flatMap((each) => onTable(each, dice))];
-    return [...locked.flatMap((field) => lockedIn(room, field)), ...stood.map(({ thing: { made }, at, turn }) => made(room, at, looksAt(turn)))];
+    return [...locked.flatMap((field) => lockedIn(room, field)), ...stood.flatMap(({ thing: { made }, at, turn }) => (made ? [made(roomAt(room, at, turn))] : []))];
   };
 }
 
