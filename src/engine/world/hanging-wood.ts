@@ -2,7 +2,7 @@
 import { hash3 } from './noise.ts';
 import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { FOREST, type PlantedTree, type Plot, type TreeKind } from './forest.ts';
-import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { placeOn, type Rock, type Rocks } from './rocks.ts';
 import type { RockModel } from './rock-shapes.ts';
 import type { RockSkin } from './rock-skin.ts';
@@ -43,7 +43,6 @@ const SALT = 270;
 const isHung = (kind: string): kind is Hung => kind in HANGING.most;
 
 interface Shelf {
-  readonly at: Vec3;
   readonly ring: number;
   readonly angle: number;
   readonly inward: number;
@@ -60,24 +59,23 @@ function shelvesOf({ rings, segments, out, rise, top }: RockModel): readonly She
       if (outer - inner < HANGING.shelf || Math.abs(high - low) > (outer - inner) * HANGING.steepestShelf || low < top * HANGING.lowest) continue;
       const isHead = ring + 3 >= rings;
       if (isHead && inner <= 0.01) {
-        shelves.push({ at: [Math.cos(angle) * outer * 0.55, low + (high - low) * 0.45, Math.sin(angle) * outer * 0.55], ring: ring + 0.45, angle, inward: 0, isHead });
+        shelves.push({ ring: ring + 0.45, angle, inward: 0, isHead });
         continue;
       }
-      const middle = (outer + inner) / 2;
-      shelves.push({ at: [Math.cos(angle) * middle, (low + high) / 2, Math.sin(angle) * middle], ring: ring + 0.5, angle, inward: 0, isHead: low > top * 0.8 });
+      shelves.push({ ring: ring + 0.5, angle, inward: 0, isHead: low > top * 0.8 });
     }
   }
-  return [...shelves, ...shelves, ...cracksOf({ segments, out, rise }, rings - 8, 1)];
+  return [...shelves, ...shelves, ...cracksOf({ segments, rise }, rings - 8, 1)];
 }
 
-function cracksOf({ segments, out, rise }: Pick<RockModel, 'segments' | 'out' | 'rise'>, below: number, headroom: number): readonly Shelf[] {
+function cracksOf({ segments, rise }: Pick<RockModel, 'segments' | 'rise'>, below: number, headroom: number): readonly Shelf[] {
   const cracks: Shelf[] = [];
   for (let segment = 0; segment < segments; segment += 2) {
     const angle = (segment / segments) * FULL_TURN;
     for (let ring = 3; ring < below; ring++) {
-      const [reach, height] = [out[ring * segments + segment]!, rise[ring * segments + segment]!];
+      const height = rise[ring * segments + segment]!;
       const above = rise[(ring + headroom) * segments + segment]!;
-      if (height > HANGING.lowestCrack && above > height + 0.6 * headroom) cracks.push({ at: [Math.cos(angle) * (reach - 0.1), height, Math.sin(angle) * (reach - 0.1)], ring, angle, inward: 0.1, isHead: false });
+      if (height > HANGING.lowestCrack && above > height + 0.6 * headroom) cracks.push({ ring, angle, inward: 0.1, isHead: false });
     }
   }
   return cracks;
@@ -90,10 +88,10 @@ function woodOn(rock: Rock, skin: RockSkin, shelves: readonly Shelf[], kind: Hun
   const chosen: Vec3[] = [];
   for (let index = 0; index < HANGING.tries[kind] && trees.length < HANGING.most[kind] && shelves.length > 0; index++) {
     const shelf = shelves[Math.floor(roll(index, 0) * shelves.length)]!;
-    if (chosen.some((other) => Math.hypot(other[0] - shelf.at[0], other[1] - shelf.at[1], other[2] - shelf.at[2]) * rock.size < hungApart)) continue;
-    chosen.push(shelf.at);
     const [out, rise] = skin.seatAt(shelf.ring, shelf.angle);
     const foot = placeOn(rock, [Math.cos(shelf.angle) * (out - shelf.inward), rise - (shelf.isHead ? HANGING.headSinks : HANGING.sinks), Math.sin(shelf.angle) * (out - shelf.inward)]);
+    if (chosen.some((other) => distanceBetween(other, foot) < hungApart)) continue;
+    chosen.push(foot);
     const turn = roll(index, 1) * FULL_TURN;
     const tree: PlantedTree = {
       kind: GROWS[Math.floor(roll(index, 2) * GROWS.length)]!,

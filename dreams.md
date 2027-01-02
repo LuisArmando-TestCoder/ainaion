@@ -772,7 +772,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A patch of weather was read from far off where a pixel covered all of it.** The coarsest level of the grit still holds four patches, so a look from farther away is wasted and may shimmer. Ask with `gritStill`.
 - **The walking pose was built nine times over, two and three times a step.** The loop that raises the heels went on for all its rounds though nothing had changed since the last one. A loop that seeks a settled answer ends when the answer no longer moves. The pose is the very same and takes two fifths of the time. No check: the result never told.
 - **A slow picture made itself slower.** It catches up with up to four steps, and ships, medusas, footprints and the planting of woods were stepped in each, though nobody sees what lies between two pictures. What is far off goes through `paced` of `src/engine/clock/once-a-picture.ts` and takes them as one. Check: `tests/once-a-picture.test.ts`.
-
+- **Trees on a cliff crowded each other once the rock got its layers.** Their distance was still measured on the plain rock, and then each foot was set on the layered skin, 0.72 m from the next instead of 1 m. Whatever must keep apart is measured where it really stands. The plain place is gone from `Shelf`, so it cannot be asked again. Check: `the trees and the stones of the first planet stand by their rules`, and a change to the shape of rocks runs `tests/biome-rules.test.ts` too.
 
 ## Wind in the trees
 
