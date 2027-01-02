@@ -1,4 +1,4 @@
-/** @central A fractal whose sizes are kin and not copies. Blowing one pattern up and down gives a surface that looks the same at every size, and nothing real does: a crumb breaks off a clod, rolls down its flank and comes to rest at its foot. So a `FractalGrammar` is a layered grammar whose finer bands also take their place from the ones above. `follows` is how far a band slides down the slope of its parents, in its own widths, so it lies drawn out along their flanks and gathers below them; `washes` is how much of it a steep flank loses. Each size reads the block turned another way, so no two sizes share a face. `fractalWgsl` writes the whole stack as one function. Each layer is cut where those above have lifted the ground, and the band that `casts` is met by the eye, drawn and shaded from the very same lumps, so a shadow belongs to the clod one sees; `casts` in the answer is how much of that is left at this distance, and it ends sooner than the lumps themselves, by `KIN.castsUntil` of their width. Pixels are measured by footprint.wgsl.ts, both ways, so far ground stays crisp. All sizes read one baked block, so nothing waits for the lens and each costs one look, and a few only where it is seen aslant and close to the width of a pixel. A band its parents or its place have silenced is not looked up at all. Only bands cut from a block can be written so: `lumps`, `cracks` and `creases`. It needs the kit of `heapedKitWgsl` and `fractalKitWgsl`, and the older `layeredWgsl` still reads such a grammar, without the kinship. */
+/** @central A fractal whose sizes are kin and not copies. Blowing one pattern up and down gives a surface that looks the same at every size, and nothing real does: a crumb breaks off a clod, rolls down its flank and comes to rest at its foot. So a `FractalGrammar` is a layered grammar whose finer bands also take their place from the ones above. `follows` is how far a band slides down the slope of its parents, in its own widths, so it lies drawn out along their flanks and gathers below them; `washes` is how much of it a steep flank loses. Each size reads the block turned another way, so no two sizes share a face. `fractalWgsl` writes the whole stack as one function. Each layer is cut where those above have lifted the ground, and the band that `casts` is met by the eye, drawn and shaded from the very same lumps, so a shadow belongs to the clod one sees; `casts` in the answer is how much of that is left at this distance, and it ends sooner than the lumps themselves, by `KIN.castsUntil` of their width. Pixels are measured by footprint.wgsl.ts, both ways, so far ground stays crisp. All sizes read one baked block, so nothing waits for the lens and each costs one look, and a few only where it is seen aslant and close to the width of a pixel. A band its parents or its place have silenced is not looked up at all. What a grammar `spares` is how it grows thrifty: a pixel wider than `pixel` metres counts as wider than it is, `most` times at the end, so from the middle distance on fine bands go sooner, those left are read more coarsely, and a strip needs no more than one look. Only bands cut from a block can be written so: `lumps`, `cracks` and `creases`. It needs the kit of `heapedKitWgsl` and `fractalKitWgsl`, and the older `layeredWgsl` still reads such a grammar, without the kinship. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { f, vec3 } from '../../math/wgsl-values.ts';
 import { STRIP, FOOTPRINT_WGSL } from './footprint.wgsl.ts';
@@ -10,6 +10,7 @@ export type FractalBand = LayeredBand & (LumpBand | CrackBand | CreaseBand) & { 
 
 export interface FractalGrammar extends LayeredGrammar {
   readonly bands: readonly FractalBand[];
+  readonly spares?: { readonly pixel: number; readonly most: number };
 }
 
 export interface FractalKit {
@@ -17,8 +18,10 @@ export interface FractalKit {
   readonly sampler?: string;
 }
 
+export const sparedPixel = ({ spares }: Pick<FractalGrammar, 'spares'>, pixel: number): number => (spares ? pixel * Math.min(spares.most, 1 + (pixel / spares.pixel) ** 2) : pixel);
+
 export const CASTING = { taps: [0.12, 0.35, 1], reach: 0.14, soft: 0.006, steps: 4, lowest: 0.25, slight: 0.15 } as const;
-export const KIN = { castsUntil: 0.4 } as const;
+export const KIN = { castsUntil: 0.12 } as const;
 
 const blockLookWgsl = (name: string, block: string, sampler: string): string => `
 fn ${name}(place: vec3f, strip: vec3f, seen: Footprint, texelsEach: f32) -> vec4f {
@@ -156,7 +159,7 @@ const kinLines = ({ name, metres, follows = 0, washes = 0 }: FractalBand): reado
   ...(washes ? [`let ${name}Steep = min(length(${name}Falls), 1.0);`] : []),
 ];
 
-export const fractalWgsl = (name: string, { bands, hears = [] }: FractalGrammar): string => {
+export const fractalWgsl = (name: string, { bands, hears = [], spares }: FractalGrammar): string => {
   const casting = bands.findIndex(isCasting);
   if (bands.filter(isCasting).length > 1) throw new Error(`only one size of ${name} can cast, and the others lie on it`);
   const linesOf = (band: FractalBand, index: number): readonly string[] => {
@@ -180,7 +183,8 @@ export const fractalWgsl = (name: string, { bands, hears = [] }: FractalGrammar)
   const casts = cast && isCasting(cast) ? `${metWgsl(`${name}Met`, cast, casting)}${litWgsl(`${name}Lit`, cast, casting)}` : '';
   return `${casts}
 fn ${name}(lying: Spot, out: vec3f, view: vec3f, sun: vec3f${heardBy(hears)}) -> Fractal {
-  let seen = footprintOf(lying.across, lying.down);
+  ${spares ? 'var' : 'let'} seen = footprintOf(lying.across, lying.down);${spares ? `
+  seen.pixel *= min(${f(spares.most)}, 1.0 + pow(seen.pixel / ${f(spares.pixel)}, 2.0));` : ''}
   let climb = dot(sun, out);
   let along = sun - out * climb;
   let level = max(length(along), 1e-4);

@@ -355,11 +355,14 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let lying = groundSpot(in.fromLens, dpdx(in.fromLens), dpdy(in.fromLens));
   let metresPerPixel = min(length(overX), length(overY));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
+  let up = normalize(p);
+  let rock = in.weights.x;
+${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}  let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
+  let stony = ${hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock * (1.0 - salt)'};
 ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'p', 'frame.camera.xyz')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let up = normalize(p);
   let toCamera = frame.camera.xyz - p;
   let viewDistance = length(toCamera);
   let view = toCamera / viewDistance;
@@ -369,7 +372,6 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   let steepness = 1.0 - dot(geometric, up);
   let height = length(p) - PLANET_RADIUS;
   let biome = Biome(in.weights.x, in.weights.y, in.weights.z, in.weights.w, in.climate.x, in.climate.y, in.climate.z, 0.0);
-  let rock = biome.rock;
   let snow = biome.snow;
   let meadow = biome.meadow;
   let sand = biome.sand;
@@ -416,16 +418,14 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
     churned = churnedAt(p);
   }
   let unpressed = p - up * press.depth;
-  var strata = 0.0;
-  if (rock > 0.01) {
-    let bedsSeen = stillSeen(0.7, max(length(overX), length(overY)));
-    if (bedsSeen > 0.0) {
-      strata = bedsSeen * ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
-    }
+${plan.recipe.cliffs ? '' : `  var strata = 0.0;
+  let bedsSeen = stony * (1.0 - in.sierra) * stillSeen(${f(HARD_GROUND.beds)}, max(length(overX), length(overY)));
+  if (bedsSeen > 0.0) {
+    strata = bedsSeen * ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
   }
-  var n = normalize(geometric - rippleSlope);
+`}  var n = normalize(geometric - rippleSlope);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
-${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe, 'p')};
+${reliefTiltsWgsl(plan.recipe)}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe, 'p')};
   let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12) * crownsLeave;
   let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01))) * (1.0 - churned);
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
@@ -448,8 +448,6 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
     earthTone = mix(vec3f(1.0), earth.paint, earthen);
     n = normalize(mix(n, earth.n, earthen));
   }
-  let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
-  let stony = ${hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock * (1.0 - salt)'};
   let salty = max(salt, rock - stony);
   let snowy = snow * (1.0 - salt);
   var stoneTone = vec3f(1.0);
@@ -509,8 +507,8 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
   shadow = mix(shadow, facing, smoothstep(SHADOW_REACH * ${LONG_SHADOWS.keepsOver}, SHADOW_REACH, viewDistance)) * sandLit;
 ${hasFringe(plan.recipe) ? fringeShownWgsl : ''}${GROUND_SUNNED_WGSL}  n = normalize(n + layered);
   let tone = in.climate.w;
-  var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
-${plan.recipe.cliffs ? `  if (rock > 0.01) {
+  var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone${plan.recipe.cliffs ? '' : ' + 0.3 * strata'}, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
+${plan.recipe.cliffs ? `  if (stony > 0.01) {
     rockColor = cliffRock(p, up, dot(geometric, up), stoneStands, tone, ${plan.recipe.cover.shore ? 'bank.color' : 'rockColor'}, metresPerPixel);
   }
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}

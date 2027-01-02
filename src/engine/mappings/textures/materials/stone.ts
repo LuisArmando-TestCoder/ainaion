@@ -71,7 +71,10 @@ export const SANDSTONE_GRAMMAR = {
   ],
 } as const satisfies LayeredGrammar;
 
+const SPARES = { pixel: 0.006, most: 3 } as const;
+
 export const BEDROCK_GRAMMAR = {
+  spares: SPARES,
   wanders: STILL,
   raised: true,
   hears: RUBBLE_GRAMMAR.hears,
@@ -87,6 +90,7 @@ export const BEDROCK_GRAMMAR = {
 } as const satisfies FractalGrammar;
 
 export const SCREE_GRAMMAR = {
+  spares: SPARES,
   wanders: STILL,
   raised: true,
   hears: RUBBLE_GRAMMAR.hears,

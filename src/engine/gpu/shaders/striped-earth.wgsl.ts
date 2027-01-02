@@ -19,7 +19,6 @@ export const STRIPES = {
   frayMetres: 0.625,
   rillMetres: 2.6,
   rillDark: 0.2,
-  gritMetres: 0.2,
 } as const;
 
 export const SIERRA_PAINT = {
@@ -28,7 +27,7 @@ export const SIERRA_PAINT = {
   tread: [0.66, 0.46, 0.32],
 } as const;
 
-const WAVES = [STRIPES.bendMetres, STRIPES.rippleMetres, STRIPES.frayMetres, STRIPES.rillMetres, STRIPES.gritMetres];
+const WAVES = [STRIPES.bendMetres, STRIPES.rippleMetres, STRIPES.frayMetres, STRIPES.rillMetres];
 
 const colour = (value: readonly number[]): string => `vec3f(${value.map(f).join(', ')})`;
 const table = (name: string, values: readonly (readonly number[])[]): string => `const ${name} = array<vec3f, ${values.length}>(${values.map(colour).join(', ')});`;
@@ -62,10 +61,10 @@ fn sierraBand(index: f32) -> vec3f {
 }
 
 fn stripedEarth(p: vec3f, height: f32, away: f32, slants: f32) -> vec3f {
-  let waves = array<f32, 5>(${WAVES.map((metres) => f(1 / metres)).join(', ')});
-  let seen = array<f32, 5>(1.0, 1.0, 1.0 - smoothstep(30.0, 90.0, away), 1.0 - smoothstep(60.0, 180.0, away), 1.0 - smoothstep(10.0, 40.0, away));
-  var noise = array<f32, 5>();
-  for (var wave = 0u; wave < 5u; wave++) {
+  let waves = array<f32, 4>(${WAVES.map((metres) => f(1 / metres)).join(', ')});
+  let seen = array<f32, 4>(1.0, 1.0, 1.0 - smoothstep(30.0, 90.0, away), 1.0 - smoothstep(60.0, 180.0, away));
+  var noise = array<f32, 4>();
+  for (var wave = 0u; wave < 4u; wave++) {
     if (seen[wave] > 0.0) {
       noise[wave] = gradientNoise3(p * waves[wave], 273u + wave);
     }
@@ -79,8 +78,7 @@ fn stripedEarth(p: vec3f, height: f32, away: f32, slants: f32) -> vec3f {
   let family = mix(sierraFamily(floor(wide)), sierraFamily(floor(wide) + 1.0), smoothstep(0.86, 1.0, fract(wide)));
   let band = mix(sierraBand(floor(thin)), sierraBand(floor(thin) + 1.0), smoothstep(1.0 - soft, 1.0, fract(thin)));
   let rill = smoothstep(0.1, 0.5, noise[3]) * seen[3];
-  let grit = 1.0 + 0.12 * noise[4] * seen[4];
-  return mix(family, band, ${f(STRIPES.bandShare)}) * (1.0 - ${f(STRIPES.rillDark)} * rill) * grit;
+  return mix(family, band, ${f(STRIPES.bandShare)}) * (1.0 - ${f(STRIPES.rillDark)} * rill);
 }
 
 fn stripesOn(p: vec3f, up: vec3f, height: f32, away: f32, share: f32) -> vec4f {

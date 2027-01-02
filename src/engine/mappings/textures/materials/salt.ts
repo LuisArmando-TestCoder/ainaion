@@ -2,6 +2,7 @@
 import type { FractalGrammar } from '../fractal.wgsl.ts';
 
 export const SALT_GRAMMAR = {
+  spares: { pixel: 0.006, most: 3 },
   wanders: { metres: 1, by: 0 },
   raised: true,
   hears: ['damp'],

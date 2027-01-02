@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARK_GRAMMAR, BEAK_GRAMMAR, BEDROCK_GRAMMAR, SALT_GRAMMAR, SCREE_GRAMMAR, SCREE_LITTER, SNOW_GRAMMAR, DOWN_PELT, type FractalGrammar, fractalKitWgsl, fractalWgsl, HEART_TISSUE, heededWgsl, layeredWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, LIVING_WOOD, LUMP_BLOCK, MEAN_OF_YEAR, meanOfCheck, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, STEM_TISSUE, strewnRepeatsIn, STRIP, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, BEAK_GRAMMAR, BEDROCK_GRAMMAR, SALT_GRAMMAR, SCREE_GRAMMAR, SCREE_LITTER, SNOW_GRAMMAR, DOWN_PELT, type FractalGrammar, fractalKitWgsl, fractalWgsl, sparedPixel, stillSeen, HEART_TISSUE, heededWgsl, layeredWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, LIVING_WOOD, LUMP_BLOCK, MEAN_OF_YEAR, meanOfCheck, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, STEM_TISSUE, strewnRepeatsIn, STRIP, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -44,6 +44,12 @@ test('the down thins out over the cere before the horn begins, without a cut', (
 test('a layer hears what its being says of a spot, and a pelt takes it as an argument', () => {
   assert.match(peltWgsl('fur', DOWN_PELT), /pixel: f32, matted: f32\)/);
   assert.match(layeredWgsl('horn', BEAK_GRAMMAR), /worn: f32, soiled: f32\)/);
+});
+
+test('hard ground reads fewer sizes the farther it lies, and none that a pixel hides', () => {
+  const pixelAt = (metres: number): number => (metres * 2 * Math.tan(Math.PI / 6)) / 1080;
+  const readAt = (grammar: FractalGrammar, metres: number): number => grammar.bands.filter((band) => stillSeen(band.metres, sparedPixel(grammar, pixelAt(metres))) > 0).length;
+  for (const grammar of [BEDROCK_GRAMMAR, SCREE_GRAMMAR, SNOW_GRAMMAR, SALT_GRAMMAR]) assert.deepEqual([[20, 4], [80, 3], [250, 1]].filter(([metres, most]) => readAt(grammar, metres!) > most!), []);
 });
 
 test('every ground of a planet begins anew where the place of the lens does, so nothing shifts as one walks', () => {

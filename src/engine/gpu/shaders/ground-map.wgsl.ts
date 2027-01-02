@@ -15,6 +15,8 @@ export const TREAD = {
   trailsSeen: [120, 220],
 } as const;
 
+const FRAYS_REACH = 1.05 * TREAD.frays;
+
 export const trailsWgsl = ({ recipe, seed }: PlanetPlan, already: Parameters<typeof declaredWgsl>[2] = []): string => {
   const { biomes = {}, openings = [], shafts = [], woodsOpen, trails, grasslands } = recipe;
   const closedWoods = woodsOpen ? ' + noWood' : '';
@@ -75,6 +77,9 @@ fn pathMetresAt(direction: vec3f, eyeMetres: f32) -> f32 {
 }
 
 fn untrodden(direction: vec3f, pathMetres: f32) -> f32 {
+  if (pathMetres > ${f(TREAD.whole + FRAYS_REACH)} || pathMetres < ${f(TREAD.bare - FRAYS_REACH)}) {
+    return step(${f(TREAD.bare)}, pathMetres);
+  }
   let frayed = pathMetres + ${f(TREAD.frays)} * gradientNoise3(direction * PLANET_RADIUS * ${f(1 / TREAD.frayMetres)}, SEED + 246u);
   return smoothstep(${f(TREAD.bare)}, ${f(TREAD.whole)}, frayed);
 }
