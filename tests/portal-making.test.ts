@@ -315,6 +315,27 @@ test('nothing about a portal changes while someone passes through it', () => {
   assert.equal(making.isChoosing(), false);
 });
 
+test('a portal waits for whoever else is in it, but nobody can keep it from its maker', () => {
+  const making = opened();
+  const inside = standing(feet, { company: [making.pair()!.near.origin] });
+  making.step(inside, { ...STILL, toggles: true }, STEP_SECONDS);
+  wait(making, PORTAL_MAKING.waitsFor / 2, inside);
+  assert.ok(!making.pair()!.near.isClosing && making.pair()!.near.openness === 1);
+  wait(making, 1);
+  assert.equal(making.pair(), null);
+
+  const kept = opened();
+  kept.step(inside, { ...STILL, toggles: true }, STEP_SECONDS);
+  wait(kept, PORTAL_MAKING.waitsFor + 1, inside);
+  assert.equal(kept.pair(), null);
+});
+
+test('no portal opens on top of somebody', () => {
+  const alone = portalBefore({ feet, forward }, flat, [], open)!;
+  const beside = portalBefore({ feet, forward, company: [alone.origin] }, flat, [], open)!;
+  assert.ok(distanceBetween(beside.origin, alone.origin) > alone.mouth! + MADE_PORTAL.clearOfPeople);
+});
+
 test('a press beside a portal closes it, a press elsewhere moves it, and one left behind closes by itself', () => {
   const making = opened();
   making.step(standing(), { ...STILL, toggles: true }, STEP_SECONDS);

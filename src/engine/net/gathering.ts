@@ -44,6 +44,7 @@ export interface Gathering {
   readonly step: (own: Own, seconds: number) => void;
   readonly leave: () => void;
   readonly others: () => readonly Person[];
+  readonly places: () => readonly Vec3[];
   readonly vessels: () => readonly OwnedVessel[];
   readonly boards: () => readonly OwnedBoard[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
@@ -157,7 +158,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
   const behindAt = (from: Vec3): number => shownWithSeats().toSorted((a, b) => distanceBetween(a.person.pose.pelvis, from) - distanceBetween(b.person.pose.pelvis, from))[0]?.behind ?? 0;
   const belongingsNews = (own: Belongings, pelvis: Vec3): readonly (readonly [number, Int32Array])[] => {
     const row = belongingsRow(own, pelvis);
-    return !call.knowsBelongings || sameRow(row, call.line.confirmed(OWN_BELONGINGS_SLOT) ?? NO_BELONGINGS) ? [] : [[OWN_BELONGINGS_SLOT, row]];
+    return !call.knowsBelongings || call.line.isSettled(OWN_BELONGINGS_SLOT, row, NO_BELONGINGS) ? [] : [[OWN_BELONGINGS_SLOT, row]];
   };
   const thingsNews = (): readonly (readonly [number, Int32Array])[] => {
     const news = call.knowsThings ? things.news(call.line.confirmed(OWN_THINGS_SLOT)) : [];
@@ -182,6 +183,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
     const missing = call.reconciling.missing(pushed);
     return length(missing) > length(foreseen) ? missing : foreseen;
   };
+  const places = (): readonly Vec3[] => shownWithSeats().flatMap(({ seat, person }) => [person.pose.pelvis, ...seats.get(seat)!.playback.toCome()]);
   const others = (): readonly Person[] => shownWithSeats().map(({ person }) => person);
 
   return {
@@ -204,6 +206,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
       [dialsIn, nextWait] = [0, soonest];
     },
     others,
+    places,
     vessels: () => [...seats].flatMap(([seat, { playback }]) => {
       const vessel = playback.shown()?.vessel;
       return vessel ? [{ seat, vessel }] : [];

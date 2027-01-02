@@ -1,4 +1,4 @@
-/** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has jumped and stands there at once, unless a gate leads from the one place to the other: then the step goes on through it without a break, and the body is shown on the side where its middle is. */
+/** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has jumped and stands there at once, unless a gate leads from the one place to the other: then the step goes on through it without a break, and the body is shown on the side where its middle is. `toCome` tells the places that were heard already and not shown yet, so nothing is taken away that somebody is about to be seen in. */
 import { JOINTS, type BodyPose } from '../body/anatomy.ts';
 import { blendedHands } from '../body/hands.ts';
 import { poseBetween } from '../math/pose.ts';
@@ -15,6 +15,7 @@ export interface Playback {
   readonly step: (seconds: number) => void;
   readonly shown: () => Person | undefined;
   readonly behind: () => number;
+  readonly toCome: () => readonly Vec3[];
 }
 
 interface Pace {
@@ -105,5 +106,6 @@ export function createPlayback(gatesAt: GatesAt = NO_GATES): Playback {
       return from ? personBetween(from.person, to.person, (at - from.seconds) / (to.seconds - from.seconds), gatesAt) : to.person;
     },
     behind: () => Math.max(0, (told.at(-1)?.seconds ?? at) - at),
+    toCome: () => told.filter(({ seconds }) => seconds > at).map(({ person }) => person.pose.pelvis),
   };
 }

@@ -1,10 +1,10 @@
-/** @central The power to make portals, once the pink tree has given it. One press opens an entrance in front of the being; while the being stands before it, the ways are turned through and the round mouth shows each one live; walking in crosses, and there is nothing to confirm. One pair stands at a time. A press beside it closes it, a press elsewhere moves the entrance, and it closes by itself once left far behind. Nothing changes while the being or the camera is passing through. */
+/** @central The power to make portals, once the pink tree has given it. One press opens an entrance in front of the being; while the being stands before it, the ways are turned through and the round mouth shows each one live; walking in crosses, and there is nothing to confirm. One pair stands at a time. A press beside it closes it, a press elsewhere moves the entrance, and it closes by itself once left far behind. Nothing changes while the being or the camera is passing through, and a portal with somebody else in it waits for them, though never longer than `waitsFor`, so nobody can keep it from its maker. */
 import { distanceBetween, type Vec3 } from '../engine/math/index.ts';
-import { type Footing, footOf, inDoorway, type Maker, type Portal, portalBefore, type PortalPair, PORTAL, turnedToward } from '../engine/world/index.ts';
+import { type Footing, footOf, inDoorway, isInUse, type Maker, type Portal, portalBefore, type PortalPair, PORTAL, turnedToward } from '../engine/world/index.ts';
 import type { PortalKeep } from './portal-keep.ts';
 import { type FoundWay, type Way, WAYS } from './ways.ts';
 
-export const PORTAL_MAKING = { opensIn: 0.8, closesIn: 0.4, blinksTo: 0.25, blinksIn: 0.16, reach: 9.5, closesWithin: 7.8, leftBehind: 45, waysApart: 40, lastApart: 12, saysFor: 6, greetsFor: 14 } as const;
+export const PORTAL_MAKING = { opensIn: 0.8, closesIn: 0.4, blinksTo: 0.25, blinksIn: 0.16, reach: 9.5, closesWithin: 7.8, leftBehind: 45, waysApart: 40, lastApart: 12, waitsFor: 3, saysFor: 6, greetsFor: 14 } as const;
 
 export type PortalHelp = 'none' | 'given' | 'choose' | 'no-room' | 'soon' | 'not-yet';
 
@@ -56,6 +56,8 @@ export function createPortalMaking({ footingAt, others, isClear, ready, keep }: 
   let opened: Opened | undefined;
   let next: Opened | 'nothing' | undefined;
   let openness = 0;
+  let isClosing = false;
+  let waited = 0;
   let isChoosing = false;
   let help: PortalHelp = 'none';
   let saysFor = 0;
@@ -101,17 +103,24 @@ export function createPortalMaking({ footingAt, others, isClear, ready, keep }: 
     next = 'nothing';
     say('none');
   };
-  const breathe = (seconds: number): void => {
+  const waitsForOthers = (company: readonly Vec3[], seconds: number): boolean => {
+    if (isClosing || !opened || !isInUse(opened, company)) return false;
+    waited += seconds;
+    return waited < PORTAL_MAKING.waitsFor;
+  };
+  const breathe = (company: readonly Vec3[], seconds: number): void => {
     if (!opened) return;
     if (next === undefined) {
       openness = Math.min(1, openness + seconds / PORTAL_MAKING.opensIn);
       return;
     }
+    if (waitsForOthers(company, seconds)) return;
+    isClosing = true;
     const isSamePlace = next !== 'nothing' && next.near === opened.near;
     const [floor, takes] = isSamePlace ? [PORTAL_MAKING.blinksTo, PORTAL_MAKING.blinksIn] : [0, PORTAL_MAKING.closesIn];
     openness = Math.max(floor, openness - seconds / takes);
     if (openness > floor) return;
-    [opened, next] = [next === 'nothing' ? undefined : next, undefined];
+    [opened, next, isClosing, waited] = [next === 'nothing' ? undefined : next, undefined, false, 0];
   };
   return {
     isOwned: () => isOwned,
@@ -129,7 +138,7 @@ export function createPortalMaking({ footingAt, others, isClear, ready, keep }: 
       if (saysFor <= 0) help = 'none';
       if (maker.isPassing) {
         isChoosing = false;
-        if (next === undefined) breathe(seconds);
+        if (next === undefined) breathe([], seconds);
         return;
       }
       if (toggles && maker.mayAct) press(maker);
@@ -140,10 +149,10 @@ export function createPortalMaking({ footingAt, others, isClear, ready, keep }: 
         if (picks) turnTo(picks);
         else if (turns !== 0) turnTo(turned(waysFrom(opened.near, opened.before), typeof next === 'object' ? next.way : opened.way, turns));
       }
-      breathe(seconds);
+      breathe(maker.company ?? [], seconds);
     },
     pair: () => {
-      const state = { openness, isClosing: next !== undefined };
+      const state = { openness, isClosing };
       return opened ? { near: { ...opened.near, ...state }, far: { ...opened.far, ...state } } : null;
     },
     offered: () => (opened ? waysFrom(opened.near, opened.before) : []),

@@ -1,7 +1,7 @@
-/** @central Who gets through a door, and when. A door lets a body through as soon as its hole is wide enough for the shoulders and low enough for the feet to step over its sill. letsThrough is the only place that decides it, for every door in the world, and the hole it reads is the one that is drawn. */
+/** @central Who gets through a door, and when. A door lets a body through as soon as its hole is wide enough for the shoulders and low enough for the feet to step over its sill. Whoever stands in one is asked for through isInUse, so that no door closes on a body. letsThrough is the only place that decides it, for every door in the world, and the hole it reads is the one that is drawn. */
 import { add, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { holeOf } from './portal-opening.ts';
-import { type Crossing, doorwaysOf, inDoorway, inOpening, inPortal, type DoorOpening, PORTAL, type Portal, type PortalPair, reachesOut, steppedThrough } from './portal.ts';
+import { type Crossing, doorwaysOf, inDoorway, inOpening, inPortal, metresAwayFrom, type DoorOpening, PORTAL, type Portal, type PortalPair, reachesOut, steppedThrough } from './portal.ts';
 
 const sillOf = (portal: DoorOpening): number => {
   const { middle, height } = holeOf(portal);
@@ -16,6 +16,8 @@ export function letsThrough(door: DoorOpening): boolean {
 export function isPassable({ near, far }: PortalPair): boolean {
   return letsThrough(near) && letsThrough(far);
 }
+
+export const isInUse = ({ near, far }: PortalPair, bodies: readonly Vec3[]): boolean => bodies.some((middle) => [near, far].some((portal) => metresAwayFrom(portal, middle) < PORTAL.hidesBeside));
 
 export function opened(portal: Portal): Portal {
   const { share, middle, width, height } = holeOf(portal);

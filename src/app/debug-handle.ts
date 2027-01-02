@@ -1,5 +1,5 @@
 import type { fire } from '../engine/mappings/index.ts';
-import type { SlowStep } from '../engine/math/index.ts';
+import type { SlowStep, Vec3 } from '../engine/math/index.ts';
 import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
@@ -29,6 +29,7 @@ export interface DebugState {
   readonly music: { readonly song: string; readonly piece: string | null };
   readonly portals: { readonly stage: string; readonly isOwned: boolean; readonly help: string; readonly isChoosing: boolean; readonly offered: readonly Way[]; readonly chosen: Way | undefined; readonly ready: readonly string[]; readonly pair: PortalPair | null };
   readonly doors: PortalPair | null;
+  readonly company: { readonly others: readonly Vec3[]; readonly ways: readonly PortalPair[] };
   readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
   readonly seat: { readonly share: number; readonly atHand: AtHand | null; readonly moved: readonly MovedThing[] };
   readonly book: { readonly stage: string; readonly carried: number; readonly sheet: number; readonly isNear: boolean; readonly hasBook: boolean; readonly chapters: readonly string[]; readonly translated: number };

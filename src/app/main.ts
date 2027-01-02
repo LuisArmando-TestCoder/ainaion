@@ -1859,8 +1859,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     revealing.step({ feet, forward, eye: seen.eye }, isFreeOnFoot, seconds);
     tendWays();
     if (controls.portal && making.isOwned()) travel.catchUp();
-    making.step({ feet, forward, eye: seen.eye, mayAct: isFreeOnFoot && grounded, isPassing: travel.lag() !== null }, { toggles: controls.portal, turns: controls.turns, picks: picked }, seconds);
-    sharedWays.step(company.ways(), onlooker(), seconds);
+    const bodies = company.places();
+    making.step({ feet, forward, eye: seen.eye, company: bodies, mayAct: isFreeOnFoot && grounded, isPassing: travel.lag() !== null }, { toggles: controls.portal, turns: controls.turns, picks: picked }, seconds);
+    sharedWays.step(company.ways(), onlooker(), seconds, [simulation.body().pelvis, ...bodies]);
     rootsRoom.keepDoors([making.pair(), ...sharedWays.pairs()].flatMap((held) => (held ? [held.near.origin, held.far.origin] : [])));
     picked = undefined;
     pair = travel.lag() ? widened(pair, pairInPlay()) : pairInPlay();
@@ -2129,6 +2130,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         music: { song: listening.song, piece: listening.piece },
         portals: { stage: revealing.stage(), isOwned: making.isOwned(), help: making.help(), isChoosing: making.isChoosing(), offered: making.offered(), chosen: making.chosen(), ready: [...ways.ready().keys()], pair: making.pair() },
         doors: pair,
+        company: { others: company.places(), ways: sharedWays.pairs() },
         boat: { isAboard: simulation.isAboard(), speed: walker.speed, sweeps: boating.sweeps() },
         book: { stage: simulation.book.stage(), carried: simulation.book.carried(), sheet: simulation.book.sheet(), isNear: nearBook(), hasBook: simulation.book.hasBook(), chapters: simulation.book.chapters(), translated: simulation.book.translated() },
         pages: { lying: pages.lying(), waiting: [...pageLaying.waiting(), ...pages.waiting()].map(({ chapter, at }) => ({ chapter, at })) },

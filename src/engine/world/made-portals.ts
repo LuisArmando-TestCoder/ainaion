@@ -1,4 +1,4 @@
-/** @central Where a portal made by hand may stand. It needs a level floor as wide as its ball with room to step in and out, dry, clear of other portals, in open sight of whoever makes it, and never between the camera and its maker. The same rules find the spot in front of the maker and the spot where the portal leads. */
+/** @central Where a portal made by hand may stand. It needs a level floor as wide as its ball with room to step in and out, dry, clear of other portals and of whoever stands around, in open sight of whoever makes it, and never between the camera and its maker. The same rules find the spot in front of the maker and the spot where the portal leads. */
 import { add, distanceBetween, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { standsBetween, type Portal } from './portal.ts';
 import { mouthOn, WORMHOLE } from './wormhole.ts';
@@ -14,6 +14,7 @@ export const MADE_PORTAL = {
   dry: 0.2,
   apart: 10,
   waist: 1.2,
+  clearOfPeople: 1,
   farRings: 14,
   farRingMetres: 2.5,
   farBearings: 12,
@@ -43,9 +44,12 @@ export interface Maker {
   readonly feet: Vec3;
   readonly forward: Vec3;
   readonly eye?: Vec3;
+  readonly company?: readonly Vec3[];
 }
 
-export function portalBefore({ feet, forward, eye }: Maker, footing: Footing, others: readonly Portal[], isClear: (from: Vec3, to: Vec3) => boolean): Portal | undefined {
+const isClearOfPeople = ({ origin }: Portal, people: readonly Vec3[]): boolean => people.every((middle) => distanceBetween(origin, middle) > WORMHOLE.radius + MADE_PORTAL.clearOfPeople);
+
+export function portalBefore({ feet, forward, eye, company = [] }: Maker, footing: Footing, others: readonly Portal[], isClear: (from: Vec3, to: Vec3) => boolean): Portal | undefined {
   const up = normalize(feet);
   const waist = add(feet, scale(up, MADE_PORTAL.waist));
   const spots = MADE_PORTAL.aside.flatMap((angle) => MADE_PORTAL.ahead.map((metres) => normalize(add(feet, scale(rotateAround(forward, up, angle), metres)))));
@@ -55,7 +59,7 @@ export function portalBefore({ feet, forward, eye }: Maker, footing: Footing, ot
     const ground = scale(spot, radius);
     if (Math.abs(radius - footing.under(up).radius) > MADE_PORTAL.mostAbove || !isApart(ground, others)) continue;
     const portal = mouthOn(ground, feet);
-    if (eye && standsBetween(portal, eye, feet)) continue;
+    if (!isClearOfPeople(portal, company) || (eye && standsBetween(portal, eye, feet))) continue;
     if (isClear(waist, add(ground, scale(spot, MADE_PORTAL.waist))) && isClear(waist, add(portal.origin, scale(portal.up, WORMHOLE.radius * 0.7)))) return portal;
   }
   return undefined;

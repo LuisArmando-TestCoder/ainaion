@@ -1,8 +1,8 @@
-/** @central All that a person shows besides their body, in one row: the portal they hold open, the board they ride or carry, how they burn, what they wear, and the colour the relay gave them. The relay passes the row on whole and knows only where the colour goes, so whatever is put in the room that is left at its end reaches the others without a new relay. The row goes out together with the body it belongs to, and only when it has changed. The place of the board is told from the pelvis, which makes it a small number. What comes in was sent by a stranger, so each part that makes no sense is taken for nothing. */
+/** @central All that a person shows besides their body, in one row: the portal they hold open, the board they ride or carry, how they burn, what they wear, and the colour the relay gave them. The relay passes the row on and reads only two parts of it: it puts the colour in, and judges the portal by the same rule as every page (`heldWayIn`), so whatever is put in the room that is left at its end reaches the others without a new relay. The row goes out together with the body it belongs to, and only when it has changed. The place of the board is told from the pelvis, which makes it a small number. What comes in was sent by a stranger, so each part that makes no sense is taken for nothing. */
 import { type Outfit, outfitBits, outfitIn } from '../body/garments.ts';
 import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PERSON_WIRE } from './person-wire.ts';
-import { type SharedWay, WAY_FIELDS, wayIn, wayRow } from './way-wire.ts';
+import { isHeldFrom, NO_WAY, type SharedWay, WAY_FIELDS, wayIn, wayRow } from './way-wire.ts';
 
 export type Turn = readonly [x: number, y: number, z: number, w: number];
 
@@ -43,6 +43,17 @@ export const wornColour = (row: Int32Array, colour: number): Int32Array => row.w
 export const colourIn = (row: Int32Array): number => row[COLOUR_AT]!;
 export const wayPartOf = (row: Int32Array): Int32Array => row.subarray(0, WAY_FIELDS);
 
+export function heldWayIn(row: Int32Array, holder: Vec3): SharedWay | undefined {
+  const way = wayIn(wayPartOf(row));
+  return way && isHeldFrom(way, holder) ? way : undefined;
+}
+
+export function withoutWay(row: Int32Array): Int32Array {
+  const bare = row.slice();
+  bare.set(NO_WAY);
+  return bare;
+}
+
 function boardIn(row: Int32Array, pelvis: Vec3): SharedBoard | undefined {
   if (row[BOARD_AT] !== 1) return undefined;
   const offset = scale([row[PLACE_AT]!, row[PLACE_AT + 1]!, row[PLACE_AT + 2]!], 1 / PERSON_WIRE.perMetre);
@@ -54,5 +65,5 @@ function boardIn(row: Int32Array, pelvis: Vec3): SharedBoard | undefined {
 
 export function belongingsIn(row: Int32Array, pelvis: Vec3): Belongings {
   const burning = row[BURNING_AT]!;
-  return { way: wayIn(wayPartOf(row)), board: boardIn(row, pelvis), burning: burning > 0 && burning < BELONGINGS_WIRE.mostBurning ? burning : 0, outfit: outfitIn(row[OUTFIT_AT]!) };
+  return { way: heldWayIn(row, pelvis), board: boardIn(row, pelvis), burning: burning > 0 && burning < BELONGINGS_WIRE.mostBurning ? burning : 0, outfit: outfitIn(row[OUTFIT_AT]!) };
 }

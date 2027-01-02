@@ -44,6 +44,7 @@ export interface Company {
   readonly vessels: () => readonly OwnedVessel[];
   readonly boards: () => readonly OwnedBoard[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
+  readonly places: () => readonly Vec3[];
   readonly shown: (eyes: readonly Vec3[], being: Standpoint) => CompanyShown;
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
@@ -112,6 +113,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
     vessels: () => (isAmongOthers && gathering ? gathering.vessels() : []),
     boards: () => (isAmongOthers && gathering ? gathering.boards() : []),
     ways: () => (isAmongOthers && gathering ? gathering.ways() : NO_WAYS),
+    places: () => (isAmongOthers && gathering ? gathering.places() : []),
     shown: (eyes, being) => {
       if (!gathering || !isAmongOthers) return ALONE;
       const metresOff = ({ pose }: Person): number => metresFromNearest(eyes, pose.pelvis);

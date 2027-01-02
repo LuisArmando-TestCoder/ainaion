@@ -1,4 +1,4 @@
-/** @central One end of a line on which packets may be lost, late or dropped, as they may over UDP. Every packet has a number and says which one was last heard from the other side, so both know what the other has. A row is sent as its change since the last packet that was confirmed, and whole when none was. So nothing is ever asked for again: what matters is said in each packet until it is confirmed, and an old movement is simply forgotten. Both ends run this same code, and it knows nothing of what the rows mean. */
+/** @central One end of a line on which packets may be lost, late or dropped, as they may over UDP. Every packet has a number and says which one was last heard from the other side, so both know what the other has. A row is sent as its change since the last packet that was confirmed, and whole when none was. So nothing is ever asked for again: what matters is said in each packet until it is confirmed, and an old movement is simply forgotten. `isSettled` tells when the other side surely has the newest state of a row: a row that was changed and changed back before the answer came is not settled, because the other side may still hold what was in between. Both ends run this same code, and it knows nothing of what the rows mean. */
 import { createBitReader, createBitWriter } from './bits.ts';
 import { readDelta, writeDelta } from './delta.ts';
 
@@ -24,12 +24,18 @@ export interface DeltaLine {
   readonly pack: (rows: Rows) => Uint8Array<ArrayBuffer>;
   readonly open: (bytes: Uint8Array) => Heard | undefined;
   readonly confirmed: (slot: number) => Int32Array | undefined;
+  readonly isSettled: (slot: number, row: Int32Array, atFirst: Int32Array) => boolean;
   readonly unanswered: () => number;
   readonly lastSent: () => number;
 }
 
 interface Known {
   readonly number: number;
+  readonly row: Int32Array;
+}
+
+interface Said {
+  readonly since: number;
   readonly row: Int32Array;
 }
 
@@ -44,6 +50,7 @@ export function createDeltaLine(lengthOf: LengthOf): DeltaLine {
   const sent = new Map<number, Rows>();
   const heard = new Map<number, Rows>();
   const known = new Map<number, Known>();
+  const said = new Map<number, Said>();
   let lastSent = NEVER;
   let lastHeard = NEVER;
   let lastAnswered = NEVER;
@@ -71,6 +78,7 @@ export function createDeltaLine(lengthOf: LengthOf): DeltaLine {
       writer.write(lastHeard, NUMBER_BITS);
       writer.write(rows.size, SLOT_BITS + 1);
       rows.forEach((row, slot) => {
+        if (!sameRow(row, said.get(slot)?.row)) said.set(slot, { since: lastSent, row });
         const since = sinceFor(slot, row.length);
         writer.write(slot, SLOT_BITS);
         writer.write(lastSent - since.number, AGE_BITS);
@@ -103,6 +111,10 @@ export function createDeltaLine(lengthOf: LengthOf): DeltaLine {
       return { answers, rows };
     },
     confirmed: (slot) => known.get(slot)?.row,
+    isSettled: (slot, row, atFirst) => {
+      const last = said.get(slot);
+      return last ? sameRow(row, last.row) && (known.get(slot)?.number ?? NEVER) >= last.since : sameRow(row, atFirst);
+    },
     unanswered: () => lastSent - lastAnswered,
     lastSent: () => lastSent,
   };
