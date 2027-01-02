@@ -362,6 +362,8 @@ import {
   HOTEL_RECIPE,
   HOTEL_SITES,
   HOTEL_STAIRS,
+  PAINTED_ROOM,
+  ROOM_KEY,
 } from '../engine/world/hotel/index.ts';
 import { BURROW_SIGHT } from '../engine/world/burrow/index.ts';
 import { BARE_WALL } from '../engine/world/roots/bare-wall.ts';
@@ -884,7 +886,10 @@ import {
   SITTING,
 } from '../engine/anim/index.ts';
 import {
+  COLOUR_MAP,
+  FILLING,
   LEVEL_0,
+  LOCKS,
   SNAPPING,
 } from '../engine/mappings/levels/index.ts';
 import {
@@ -2587,9 +2592,12 @@ export const SETTINGS = {
   },
   seats: {
     BOWING,
+    COLOUR_MAP,
+    FILLING,
     HANDLING,
     LAID_GLIDE,
     LEVEL_0,
+    LOCKS,
     LYING,
     RESTING_HELP,
     RESTS,
@@ -2827,6 +2835,7 @@ export const SETTINGS = {
     OAK_BODY,
     OAK_CROWN,
     OLD_TREE,
+    PAINTED_ROOM,
     PAINTS,
     PAINT_SKINS,
     PINE_TWIGS,
@@ -2839,6 +2848,7 @@ export const SETTINGS = {
     RIFT_SPRINGS,
     RIFT_STREAM,
     ROOM_BEHIND,
+    ROOM_KEY,
     SPORES,
     SPRIG,
     STANDING_BODY,
@@ -3585,6 +3595,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'RIGID_ROW',
   'ROCK_NAMES',
   'ROOM_HOLDS',
+  'ROOM_PICTURES',
   'SANCTUARY_VERTEX',
   'SETTINGS',
   'SHED_FLOATS',

@@ -6,6 +6,7 @@ export * from './hotel-guests.ts';
 export * from './hotel-laid.ts';
 export * from './hotel-measures.ts';
 export * from './hotel-mouth.ts';
+export * from './hotel-painted.ts';
 export * from './hotel-paints.ts';
 export * from './hotel-pieces.ts';
 export * from './hotel-place.ts';

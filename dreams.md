@@ -817,3 +817,10 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The logs looked like salt in the hotel and right on the stage.** The finest grain was read without asking how wide a pixel is, and ash was painted as bright as it looks in daylight, beside a lamp that stands a hand away. Fine grain fades with the width of a pixel (`fine` in `CHARRED`).
 - **A burning body lit nothing warm at deep midnight.** Midnight repaints the land in one ink, and the firelight had been laid on before that. Light that must keep its colour is laid on after the air (`fire-pass.ts`), and a light is looked at in the darkest place, burning beside not burning, before it is called done.
 - **A shader wrote `eastOf` a second time, and the game stopped.** Blocks of shader code bring others along. Every new shader goes into `verify/shader-sources.ts` at once, for both planets, and is compiled there before the game is opened.
+
+## Rooms laid out by pictures
+
+- **A garden rule was written a second time although the tests already held a copy of it.** Search `tests/support` and `scripts` as well as `src` for the thing before writing it. No check yet.
+- **Things strewn wholly by chance looked spilled.** `filled` spreads the places evenly over a field first and lets the dice stray only a little, and one field holds one kind of seat. Check: `however the dice fall, nothing stands in another thing or outside the room` in `tests/colour-map.test.ts`.
+- **A seat placed by its own size had no room before it.** What is placed carries the room it needs to be used (`stepsIn`) in its footing. Check: `every seat and every bed of both hotels can be walked up to`.
+- **A picture changed and the code did not.** The rows in `room-pictures.ts` are written by `node scripts/read-room-maps.mjs`. Check: `the code says what the pictures of the rooms say`.

@@ -3,6 +3,7 @@ import { around } from '../burrow/index.ts';
 import type { Colour } from './hotel-paints.ts';
 import { basin, bed, bench, candle, carpetOf, carriable, chair, chandelier, couch, frame, hearth, HOTEL_PIECES, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
 import { carpet, crown, cushion, type HotelStyle, hung, OFF, taking, type Theme, thing } from './hotel-theme.ts';
+import { paintedRoom } from './hotel-painted.ts';
 import { keyRack, openBook, stacked, stool } from './hotel-trinkets.ts';
 import { drawnUp, laysOn, liesOn } from './hotel-uses.ts';
 import { chessman, chest, crystals, fountain, harp, piano, planets, shellBath, shipsWheel, stage, still, teaTable, telescope } from './hotel-wonders.ts';
@@ -214,18 +215,7 @@ const ROOMS: readonly Theme[] = [
     name: 'the library',
     room: { deep: 6.4, wide: 7, tall: 3.7, windows: 0 },
     wear: { floor: 'parquet', wall: 'panels', ceiling: 'coffers', silk: [0.05, 0.13, 0.1], pattern: 'stripes', cloth: [0.07, 0.24, 0.16], wood: [0.8, 0.62, 0.45], stone: [0.35, 0.31, 0.25], lamp: [1, 0.68, 0.38] },
-    furnish: (room) => [
-      ...[-1, 1].flatMap((side) => [0.4, 3.3].map((ahead) => shelf(room.place, [ahead, ahead + 2.8], side < 0 ? [-room.half + 0.01, -room.half + 0.34] : [room.half - 0.34, room.half - 0.01], 3, side < 0))),
-      ...[-2.05, 0.15].map((aside) => shelf(room.place, [0.02, 0.35], [aside, aside + 1.95], 3, true)),
-      table(room.place, 3, 0, 1.9, 1),
-      chair(room.place, drawnUp(2.05, -1, CHAIR), 0, [1, 0]),
-      chair(room.place, drawnUp(3.95, 1, CHAIR), 0, [-1, 0]),
-      candle(room.spot(3.6, 0.77, 0.25)),
-      carriable(thing('books', room.place(around(2.7, 0.32), [0.77, 0.83], around(-0.2, 0.24), 'quilt', 'soft')), { by: 'rim', out: [0.16, 0.12], up: 0.03, radius: 0.03, kilograms: 1.5 }),
-      ...[-1.9, 1.9].map((aside) => couch(room.place, 3.6, aside, 1, 1)),
-      carpet(room, [1.2, 5], [-1.2, 1.2]),
-      crown(room, 3, 2.5, 0, 0.6, 13),
-    ],
+    furnish: paintedRoom('library'),
   },
   {
     name: 'the dining hall',

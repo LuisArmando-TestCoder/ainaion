@@ -10,7 +10,7 @@ import { bounds, centred, type Form, joined, listed, moved, moving, placed, plac
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, hoverboard, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
-import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
+import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, readingRoom, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
 import { PALACE_ROOMS } from './palace-rooms.ts';
 import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, palaceAloft, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
@@ -449,6 +449,7 @@ export const PICTURES = {
     gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
     'story-dome': () => picture(paintedDome(), { pitch: 0.2, seconds: 9 }),
     hotel: () => picture(hotelInRock(), { pitch: 0.16, sways: true }),
+    library: () => picture(readingRoom(), { pitch: 0.16, sways: true }),
     'great-cave': () => picture(greatCavern(), { pitch: 0.14, sways: true }),
     'blue-tree': () => picture(blueTreeOfLight(), { pitch: 0.2, seconds: 9 }),
     'cave-temple': () => picture(templeInCave(), { pitch: 0.16, sways: true }),

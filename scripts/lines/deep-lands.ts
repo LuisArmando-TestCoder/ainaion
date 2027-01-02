@@ -51,6 +51,19 @@ export function hotelInRock(): Form {
   return joined(...storeys, roof, terrace, ...cliff, person(0.2, [0.16, foot, 0.5]));
 }
 
+export function readingRoom(): Form {
+  const [foot, back] = [-0.66, -0.5];
+  const boards = listed(6, (share) => strand([[-0.78, foot + 1.3 * share, back], [0.78, foot + 1.3 * share, back]]));
+  const spines = listed(5, (_, shelf) => joined(...listed(22, (share, nth) => {
+    const [x, y] = [-0.72 + 1.44 * share, foot + 0.26 * shelf];
+    return strand([[x, y, back], [x + 0.02 * scattered(nth, shelf), y + 0.15 + 0.07 * scattered(shelf, nth), back]]);
+  })));
+  const top = foot + 0.34;
+  const table = joined(strand([[-0.36, top, -0.02], [0.36, top, -0.02], [0.36, top, 0.34], [-0.36, top, 0.34]], true), ...SIDES.flatMap((side) => [0.02, 0.3].map((z) => strand([[side * 0.32, foot, z], [side * 0.32, top, z]]))));
+  const book = joined(...SIDES.map((side) => strand([[0, top + 0.01, 0.1], [side * 0.11, top + 0.05, 0.1], [side * 0.11, top + 0.05, 0.25], [0, top + 0.01, 0.25]], true)));
+  return joined(facing([[-0.78, foot], [0.78, foot], [0.78, foot + 1.3], [-0.78, foot + 1.3]], back), ...boards, ...spines, table, book, person(0.62, [0.58, foot, 0.2]));
+}
+
 export function greatCavern(): Form {
   const [foot, lit] = [-0.7, -0.15];
   const hole = moved(circle([0, 0, 0], 0.26, 18, 'y'), ([x, y, z]) => [x * (1 + 0.12 * Math.sin(9 * x)), y + 0.56, z + lit]);
