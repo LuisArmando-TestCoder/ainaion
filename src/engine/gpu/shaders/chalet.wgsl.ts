@@ -1,5 +1,6 @@
 /** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears the layers of its matter (chalet-matter.wgsl.ts) and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
 import { CHARRED_WGSL, GRIT_FLAME_NOISE_WGSL } from '../../mappings/fire/index.ts';
+import { SPARKLING_WGSL } from '../../mappings/textures/index.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { CHALET_FINISHES, CHALET_MATTERS, type Finish, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
 import { CHALET_MESH } from '../../mesh/chalet/chalet-mesh.ts';
@@ -19,6 +20,7 @@ export const CHALET_LOOK = {
   polish: 2.6,
   blurs: [0.06, 0.38],
   walls: [0.27, 0.175, 0.105],
+  sparkling: { bends: 0.752, clear: 0.9, gas: 0.55, skews: 0.5 },
   glass: { headOn: 0.05, rough: 0.03, dust: 0.012 },
   sheen: 0.7,
   ownLight: [0.25, 0.7],
@@ -32,7 +34,7 @@ export interface ChaletOutdoors {
 }
 
 const L = CHALET_LOOK;
-const LOOKS = ['plain', 'metal', 'soft', 'kilim', 'picture', 'mirror', 'shine', 'leaf', 'petal'] as const satisfies readonly FinishLook[];
+const LOOKS = ['plain', 'metal', 'soft', 'kilim', 'picture', 'mirror', 'shine', 'leaf', 'petal', 'sparkling'] as const satisfies readonly FinishLook[];
 const isLook = (look: FinishLook): string => `(look == ${LOOKS.indexOf(look)}u)`;
 
 export const finishRows = (): Float32Array<ArrayBuffer> => new Float32Array(FINISH_NAMES.flatMap((name) => {
@@ -216,7 +218,9 @@ struct Covered {
 }
 
 fn carriedTo(thing: LaidThing, at: vec3f, moves: f32) -> vec3f {
-  let away = at - thing.home.xyz * moves;
+  let stood = at - thing.home.xyz * moves;
+  let tips = vec2f(cos(thing.now.w), sin(thing.now.w));
+  let away = vec3f(stood.x * tips.x + stood.y * tips.y, stood.y * tips.x - stood.x * tips.y, stood.z);
   let turn = vec2f(cos(thing.home.w), sin(thing.home.w));
   return thing.now.xyz * moves + vec3f(away.x * turn.x - away.z * turn.y, away.y, away.x * turn.y + away.z * turn.x);
 }
@@ -296,6 +300,7 @@ fn paintingAt(at: vec2f, dice: f32) -> vec3f {
   return mix(vec3f(0.55, 0.5, 0.4), colour, step(0.075, frame_));
 }
 
+${SPARKLING_WGSL}
 ${GRIT_FLAME_NOISE_WGSL}
 ${CHARRED_WGSL}
 @diagnostic(off, derivative_uniformity)
@@ -373,6 +378,14 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
     let mirrored = mirroredIn(in.world, lifted, held, bounce, rough);
     let share = paint + (1.0 - paint) * pow(max(1.0 - facing, 0.0), 5.0) * (1.0 - rough);
     return shownWith(share * (mirrored * crevice + gleam * ${f(L.polish * 2)}) + paint * 0.12 * (lit + sunLight * max(dot(n, sun), 0.0)), mark);
+  }
+  if (${isLook('sparkling')}) {
+    let gas = sparkleAt(in.lies.xy, sqrt(length(acrossHere) * length(downHere)), secondsNow());
+    let bent = normalize(n + toWorld(vec3f(0.0, gas.x, gas.y)) * ${f(L.sparkling.skews)});
+    let through = roomSeen(in.world, in.local, toLocal(refract(-view, bent, ${f(L.sparkling.bends)})));
+    let mirrored = roomSeen(in.world, in.local, toLocal(reflect(-view, n)));
+    let lights = (arrived + sunLight) * gas.z * ${f(L.sparkling.gas)};
+    return shownWith(mix(through * ${f(L.sparkling.clear)}, mirrored, glazed(skin_, n, view)) + lights + gleam * ${f(L.polish)}, mark);
   }
   var shown = paint * (lit + sunLight * max(dot(n, sun), 0.0));
   if (${isLook('soft')}) {

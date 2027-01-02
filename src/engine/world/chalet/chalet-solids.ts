@@ -1,6 +1,6 @@
 /** @central The kit the chalet is built from. A solid is a shape with a finish, a piece is a named thing made of solids: a wall, a sofa, a book. A piece says by its `bodies` what of it stops the feet and holds back the light, by its `lamps` what in it burns, and by `accepts` who may sit or lie on it and what may be put there. What has a `hold` is a thing of its own, and a piece it was laid on keeps it among its `things`, so it can be taken up again; what is `fast` stays where it is, so whatever is drawn can also be bumped into and lights the room. A piece is made round its own middle with its front along x, and `placed` puts it where it belongs. */
 import type { Kindled } from '../../mappings/fire/index.ts';
-import { type Accepting, type Footing, type Hold, movedAccepting, type Taken } from '../../mappings/levels/index.ts';
+import { type Accepting, type Drink, type Footing, type Hold, movedAccepting, type Taken } from '../../mappings/levels/index.ts';
 import type { Box, Flat, Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
 
@@ -104,6 +104,7 @@ export interface Thing {
   readonly footing: Footing;
   readonly tall: number;
   readonly hold: Hold;
+  readonly drink?: Drink;
   readonly solids: readonly Solid[];
 }
 
@@ -120,7 +121,7 @@ export interface Piece {
   readonly fast: readonly Taken[];
 }
 
-export type PieceMade = Pick<Piece, 'name' | 'solids'> & { readonly seen?: Seen; readonly bodies?: readonly Box[]; readonly lamps?: readonly Lamp[]; readonly flames?: readonly Kindled[]; readonly panes?: readonly Pane[]; readonly accepts?: readonly Accepting[]; readonly hold?: Hold; readonly things?: readonly Thing[]; readonly fast?: readonly Taken[] };
+export type PieceMade = Pick<Piece, 'name' | 'solids'> & { readonly seen?: Seen; readonly bodies?: readonly Box[]; readonly lamps?: readonly Lamp[]; readonly flames?: readonly Kindled[]; readonly panes?: readonly Pane[]; readonly accepts?: readonly Accepting[]; readonly hold?: Hold; readonly drink?: Drink; readonly things?: readonly Thing[]; readonly fast?: readonly Taken[] };
 
 export const turnedBy = ([x, y, z]: Spot, turn: number): Spot => [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)];
 const movedBy = (at: Spot, [x, y, z]: Spot, turn: number): Spot => {

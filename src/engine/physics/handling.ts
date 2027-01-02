@@ -1,20 +1,23 @@
-/** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `lying`, `moved` and `place` tell and take the same as whole numbers, for the people who share the world. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
+/** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `lying`, `moved` and `place` tell and take the same as whole numbers, for the people who share the world. Whoever carries something to drink (`drink` of the thing) takes a sip of it with `sip` (sipping.ts), and it is never used up. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
 import { hurried } from '../math/patience.ts';
 import type { Restore } from '../math/restore.ts';
 import { type BowTo, bowingStance, bowTo } from '../anim/bowing.ts';
 import { type ArmHold, armOf, turnedToward, turnsHolding, withArmsHolding } from '../anim/holding.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
 import type { BodyPose, Side } from '../body/anatomy.ts';
-import { type ArmTurns, barInHand } from '../body/arm-joints.ts';
+import { type ArmTurns, barInHand, mixedTurns } from '../body/arm-joints.ts';
 import { supportingShape } from '../body/book-grip.ts';
 import { gripAround } from '../body/grip.ts';
 import type { HandShape } from '../body/hands.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { type Accepting, grippedFrom, overPatch, onPatch, refusalOf, SMALL_THING, snapped, type Spot, type Taken } from '../mappings/levels/index.ts';
+import { type Accepting, type Drink, grippedFrom, overPatch, onPatch, refusalOf, SMALL_THING, snapped, type Spot, type Taken } from '../mappings/levels/index.ts';
+import { localIn } from '../world/bridges/bridge-ground.ts';
 import { THING_LEASH, type LaidPlace, type LaidThing, THING_ROW_FLOATS } from '../world/laid-things.ts';
 import { type Berth, inTheWorld } from './boating.ts';
+import { brimAtLips, lipsOf, NO_SIP, type Sip, sipAt, SIPPING } from './sipping.ts';
+import { withLoose } from './loose-things.ts';
 import type { Ground, WalkerState } from './walker.ts';
 import { roomToStand, waysOnFoot } from './way-round.ts';
 
@@ -68,6 +71,7 @@ export interface MovedThing {
 interface Lies {
   readonly at: Spot;
   readonly turn: number;
+  readonly tilt?: number;
 }
 
 interface Aim {
@@ -108,9 +112,13 @@ export interface Handling {
   readonly begin: () => void;
   readonly isTending: () => boolean;
   readonly isCarrying: () => boolean;
+  readonly hasDrink: () => boolean;
+  readonly sip: () => boolean;
+  readonly hasSwallowed: () => boolean;
   readonly tend: (walker: WalkerState, seconds: number) => Reached & Tending;
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly letGo: () => void;
+  readonly withThings: (land: Ground) => Ground;
   readonly keep: () => Restore;
   readonly rows: () => Float32Array;
   readonly lying: () => readonly MovedThing[];
@@ -132,6 +140,7 @@ const wayOf = ({ frame: { ahead, aside } }: LaidPlace, angle: number): Vec3 => a
 const angleOf = ({ frame: { ahead, aside } }: LaidPlace, way: Vec3): number => Math.atan2(dot(way, aside), dot(way, ahead));
 const handSide = (place: LaidPlace, forward: Vec3): number => angleOf(place, scale(forward, -1)) + HANDLING.fromTheRight * handedness(place);
 const turnedSpot = ([x, y, z]: Spot, turn: number): Spot => [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)];
+const tippedSpot = ([x, y, z]: Spot, tilt: number): Spot => [x * Math.cos(tilt) + y * Math.sin(tilt), y * Math.cos(tilt) - x * Math.sin(tilt), z];
 const nearAngle = (angle: number, other: number): number => angle + 2 * Math.PI * Math.round((other - angle) / (2 * Math.PI));
 const over = ([ax, , az]: Spot, [bx, , bz]: Spot): number => Math.hypot(ax - bx, az - bz);
 
@@ -141,16 +150,19 @@ interface Bar {
   readonly radius: number;
 }
 
-function barOn(place: LaidPlace, { hold }: LaidThing, { at, turn }: Lies, from: number): Bar {
+function barOn(place: LaidPlace, { hold, turn: home }: LaidThing, { at, turn, tilt = 0 }: Lies, from: number): Bar {
   const grip = grippedFrom(hold, from - turn);
-  const [x, y, z] = turnedSpot(grip.at, turn);
-  const along = turnedSpot(grip.along, turn);
+  const carriedRound = (spot: Spot): Spot => turnedSpot(tippedSpot(turnedSpot(spot, home), tilt), turn - home);
+  const [x, y, z] = carriedRound(grip.at);
+  const along = carriedRound(grip.along);
   const { ahead, up, aside } = place.frame;
   const thumbward = add(scale(ahead, along[0]), add(scale(up, along[1]), scale(aside, along[2])));
   return { at: inWorld(place, [at[0] + x, at[1] + y, at[2] + z]), thumbward: hold.by === 'rim' ? scale(thumbward, -handedness(place)) : thumbward, radius: hold.radius };
 }
 
 const shapeFor = ({ hold }: LaidThing): HandShape => (hold.by === 'stem' ? gripAround(hold.radius).shape : supportingShape(hold.radius));
+
+const turnedBack = ([x, y, z]: Vec3, turn: number): Vec3 => [x * Math.cos(turn) + z * Math.sin(turn), y, z * Math.cos(turn) - x * Math.sin(turn)];
 
 export function createHandling(places: readonly LaidPlace[]): Handling {
   const lies = new Map(places.map((place) => [place, place.things.map(({ at, turn }): Lies => ({ at, turn }))]));
@@ -164,10 +176,14 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
   let share = 0;
   let slip: Vec3 = [0, 0, 0];
   let bar: Bar | null = null;
+  let sipped: number | null = null;
+  let hasSwallowed = false;
 
-  const write = (place: LaidPlace, thing: number, { at, turn }: Lies): void => {
+  const sipNow = (): Sip => (sipped === null ? NO_SIP : sipAt(sipped));
+  const drinkOf = (held: Carried | null): Drink | undefined => held?.place.things[held.thing]!.drink;
+  const write = (place: LaidPlace, thing: number, { at, turn, tilt = 0 }: Lies): void => {
     const home = place.things[thing]!;
-    rows.set([...home.at, turn - home.turn, ...at, 0], (from.get(place)! + thing) * THING_ROW_FLOATS);
+    rows.set([...home.at, turn - home.turn, ...at, tilt], (from.get(place)! + thing) * THING_ROW_FLOATS);
   };
   let noted: ReadonlyMap<LaidPlace, readonly Lies[]> | null = null;
   const lay = (place: LaidPlace, thing: number, lie: Lies): void => {
@@ -178,6 +194,13 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
   places.forEach((place) => place.things.forEach(({ at, turn }, thing) => write(place, thing, { at, turn })));
 
   const inNumbersOf = ({ place, thing }: (typeof numbered)[number], nth: number): MovedThing => inNumbers(nth, lies.get(place)![thing]!);
+  const standing = numbered.filter(({ place, thing }) => place.things[thing]!.body);
+  const isInHand = ({ place, thing }: (typeof numbered)[number]): boolean => [carried, tending === null ? null : aim].some((held) => held?.place === place && held.thing === thing);
+  const standingNow = standing.length === 0 ? undefined : (point: Vec3, within: number): number => standing.reduce((least, each) => {
+    if (isInHand(each)) return least;
+    const { at, turn } = lies.get(each.place)![each.thing]!;
+    return Math.min(least, each.place.things[each.thing]!.body!.outside(turnedBack(sub(localIn(each.place.frame, point), at), turn), least));
+  }, within);
   const placeAround = (at: Vec3): LaidPlace | undefined => places.find(({ frame, reach }) => distanceBetween(frame.foot, at) < reach);
   const isCovered = (place: LaidPlace, thing: number): boolean => {
     const [own, all] = [place.things[thing]!, lies.get(place)!];
@@ -290,7 +313,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
 
   const goHome = (): void => {
     if (carried) lay(carried.place, carried.thing, carried.from);
-    [carried, aim, tending, arm, share, bar] = [null, null, null, null, 0, null];
+    [carried, aim, tending, arm, share, bar, sipped] = [null, null, null, null, 0, null, null];
   };
 
   const carryingBar = (walker: WalkerState, body: BodyPose, { place, thing, yaw }: Carried): Bar => {
@@ -303,16 +326,33 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     return { ...held, at: grip };
   };
 
+  const atTheLips = (walker: WalkerState, body: BodyPose, { place, thing }: Carried, drink: Drink): Bar => {
+    const own = place.things[thing]!;
+    const { foot, axis } = brimAtLips(lipsOf(body), drink, { up: normalize(walker.position), toward: scale(walker.forward, -1) }, SIPPING.tilt);
+    return { at: add(foot, scale(axis, own.hold.up)), thumbward: axis, radius: own.hold.radius };
+  };
+
+  const takeSip = (seconds: number): void => {
+    const before = sipped;
+    if (before === null || !carried) return;
+    const now = before + seconds / SIPPING.seconds;
+    hasSwallowed = before < SIPPING.swallows && now >= SIPPING.swallows;
+    sipped = now < 1 ? now : null;
+    const towardTheLips = nearAngle(Math.PI + carried.place.things[carried.thing]!.turn, carried.yaw);
+    carried = { ...carried, yaw: towardTheLips + (carried.yaw - towardTheLips) * Math.exp(-seconds / HANDLING.settles) };
+  };
+
   const followHand = (pose: BodyPose, turns: ArmTurns, walker: WalkerState, seconds: number): void => {
     const { place, thing, yaw } = carried!;
     const own = place.things[thing]!;
     const before = lies.get(place)![thing]!;
     const turn = nearAngle(angleOf(place, walker.forward) + yaw, before.turn);
+    const { tilt } = sipNow();
     const { at } = barInHand(armOf(pose, SIDE, turns), SIDE, own.hold.radius);
-    const grip = barOn(place, own, { at: [0, 0, 0], turn }, handSide(place, walker.forward));
+    const grip = barOn(place, own, { at: [0, 0, 0], turn, tilt }, handSide(place, walker.forward));
     const hangs = sub(at, sub(grip.at, place.frame.foot));
     slip = scale(slip, Math.exp(-seconds / HANDLING.settles));
-    lay(place, thing, { at: inPlace(place, add(hangs, slip)), turn });
+    lay(place, thing, { at: inPlace(place, add(hangs, slip)), turn, tilt });
   };
 
   return {
@@ -340,6 +380,13 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     },
     isTending: () => tending !== null,
     isCarrying: () => carried !== null,
+    hasDrink: () => tending === null && drinkOf(carried) !== undefined,
+    sip: () => {
+      if (tending !== null || !drinkOf(carried)) return false;
+      sipped ??= 0;
+      return true;
+    },
+    hasSwallowed: () => hasSwallowed,
     tend: (walker, seconds) => {
       const { bow, place, thing, lies: lie, does } = aim!;
       const before = tending!;
@@ -364,6 +411,9 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       return { ...body, walker: { ...walker, speed: 0, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, landing: null }, hasLeft };
     },
     hold: (body, walker, seconds) => {
+      hasSwallowed = false;
+      if (tending !== null) sipped = null;
+      takeSip(seconds);
       if (carried && distanceBetween(walker.position, carried.place.frame.foot) > carried.place.reach + THING_LEASH.out) goHome();
       const isReaching = tending !== null && aim !== null;
       if (!isReaching && !carried) {
@@ -388,7 +438,9 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       if (!isReaching) bar = before!;
       else if (isPutting) bar = before ? between(before, overhead(lowered), during(now, HANDLING.brings)) : overhead(raised);
       else bar = before ? between(overhead(raised), before, during(now, HANDLING.comesUp)) : overhead(lowered);
-      const wanted = turnsHolding(body.pose, SIDE, bar, HANDLING.easy[own.hold.by]);
+      const carries = turnsHolding(body.pose, SIDE, bar, HANDLING.easy[own.hold.by]);
+      const drink = sipped === null ? undefined : drinkOf(carried);
+      const wanted = drink ? mixedTurns(carries, turnsHolding(body.pose, SIDE, atTheLips(walker, body.pose, carried!, drink), SIPPING.easy), sipNow().raised) : carries;
       arm = arm ? turnedToward(arm, wanted, seconds, HANDLING.quickest) : wanted;
       share = !isReaching ? 1 : isPutting ? 1 - during(now, HANDLING.lets) : Math.max(share, during(now, HANDLING.takes));
       const hold: ArmHold = { turns: arm, share, shape: shapeFor(own), opens: isReaching && !carried && !isPutting ? 1 - during(now, [HANDLING.touches - 0.08, HANDLING.touches]) : 0 };
@@ -397,12 +449,13 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       return held;
     },
     letGo: goHome,
+    withThings: (land) => withLoose(land, standingNow),
     keep: () => {
       noted ??= new Map([...lies].map(([place, things]) => [place, [...things]]));
-      const kept = { noted, aim, carried, tending, arm, share, slip, bar };
+      const kept = { noted, aim, carried, tending, arm, share, slip, bar, sipped };
       return () => {
         if (noted !== kept.noted) kept.noted.forEach((things, place) => things.forEach((lie, thing) => lay(place, thing, lie)));
-        ({ noted, aim, carried, tending, arm, share, slip, bar } = kept);
+        ({ noted, aim, carried, tending, arm, share, slip, bar, sipped } = kept);
       };
     },
     rows: () => rows,

@@ -64,6 +64,7 @@ import { DAWN_STYLE } from '../engine/world/hotel/dawn-style.ts';
 import { HOUSE_STYLE } from '../engine/world/hotel/house-style.ts';
 import { WEAVE } from '../engine/techniques/land-growth.wgsl.ts';
 import { ROOT_PLOTS } from '../engine/mesh/roots/root-plots.ts';
+import { SPARKLING_LAYERS } from '../engine/mappings/textures/sparkling.wgsl.ts';
 import { TISSUE } from '../engine/mappings/textures/tissue.wgsl.ts';
 import { SHEET_LEAVES } from '../engine/mappings/geometry/forms/leaves.ts';
 import { HUNG_CLOTH } from '../engine/mappings/geometry/hung-cloth.ts';
@@ -1012,8 +1013,10 @@ import {
   GLIDER_ARMS,
   GLIDING,
   HANDLING,
+  RISES,
   SEATING,
   SETTLING,
+  SIPPING,
   TOUCHDOWN,
   WAY_ROUND,
 } from '../engine/physics/index.ts';
@@ -1440,6 +1443,7 @@ import {
   ROUTE,
   SHAPES,
   SHIP_PILOT,
+  STILLNESS,
   STORY,
   STUNT,
   STUNTS,
@@ -2865,11 +2869,15 @@ export const SETTINGS = {
     LYING,
     RESTING_HELP,
     RESTS,
+    RISES,
     SEATING,
     SETTLING,
+    SIPPING,
     SITTING,
     SNAPPING,
     SOFTNESS,
+    SPARKLING_LAYERS,
+    STILLNESS,
     THING_LEASH,
     WAY_ROUND,
   },
@@ -3947,6 +3955,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_RIDER_ASK',
   'NO_SEARCH',
   'NO_SHIP',
+  'NO_SIP',
   'NO_SKID',
   'NO_SWELLS',
   'NO_WOODS',

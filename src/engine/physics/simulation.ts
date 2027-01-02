@@ -27,6 +27,7 @@ import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/
 import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
 import { createPopulation, type Population } from '../life/population.ts';
+import { createStillness, type Stillness } from '../life/stillness.ts';
 import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintField } from './footprints.ts';
 import { createMonster, type DoorSpot, type Form, type Guest, type Legs, lulled, risingAt, stepMonster, turnedInto, type Monster } from '../life/monster.ts';
@@ -35,7 +36,7 @@ import { footfallsBetween } from '../life/footfalls.ts';
 import { alightMotion, isDown, isRollingOver, isLandingCutShort, loadIn } from './landing.ts';
 import { BOARD_NOZZLE, createThrust, THRUST, type Strike, type Thrust } from './thrust.ts';
 import { LIMB_IN_WATER, type Stir, STIRRED_WATER } from './stirred-water.ts';
-import { waterLevelAt } from './water-over.ts';
+import { standingWaterOn, waterLevelAt } from './water-over.ts';
 import { createTouchdowns, type Struck, type Touchdown } from './touchdowns.ts';
 import { centreOf, isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
@@ -70,6 +71,7 @@ import { keptTogether, type OnItsCarrier } from './on-its-carrier.ts';
 import { type BookCarrying, type BookFound, createBookCarrying } from './book-carrying.ts';
 import type { Way } from './page-turning.ts';
 import { createHandling, type Handling, type Handy } from './handling.ts';
+import { createRises, type Rise } from './rises.ts';
 import { heldOutside, isInside } from './entering.ts';
 import { type Climbing, createClimbing, NO_CLIMB_ASK } from './climbing/climbing.ts';
 import { CLIMBING } from './climbing/plan.ts';
@@ -194,7 +196,8 @@ export interface Simulation {
   readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'isLoose' | 'letGo' | 'limbs'>;
   readonly nearHold: () => 'beast' | 'stone' | null;
   readonly mount: (being: string) => boolean;
-  readonly handling: Pick<Handling, 'isCarrying' | 'rows' | 'lying' | 'moved' | 'place'>;
+  readonly stillness: Pick<Stillness, 'now'>;
+  readonly handling: Pick<Handling, 'isCarrying' | 'hasDrink' | 'rows' | 'lying' | 'moved' | 'place'>;
   readonly atHand: () => AtHand | null;
   readonly tendAtHand: () => boolean;
   readonly turnWings: () => boolean;
@@ -209,6 +212,9 @@ export type AtHand = Omit<Handy, 'does'> & { readonly does: Handy['does'] | 'sit
 const NO_SAILING: Simulation['sailing'] = { isAloft: () => false, mayRise: () => false };
 const QUIETEST_STEP = 0.4;
 const POSE_PACE_CHANGE = 22;
+const SIP_STRENGTH = 0.4;
+const dryNoise = (noise: Noise): Noise => ({ ...noise, wet: false, waterDepth: -1 });
+const ringNoise = ({ at, deep, strength }: Rise): Noise => ({ kind: 'drip', position: at, strength, wet: true, waterDepth: deep, own: false, ground: 'sand' });
 const HERD_SEED = 1;
 const NOBODY: Population = { step: () => undefined, creatures: () => [], awake: () => [], keep: () => () => undefined };
 const MONSTER_SEED = 3;
@@ -367,7 +373,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const solidGround = caverns?.withCaves(bare) ?? bare;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(open) ?? open;
-  const ground = caverns?.withCaves(decked) ?? decked;
+  const ground = handling.withThings(caverns?.withCaves(decked) ?? decked);
   const groundUnder = (standing: () => Vec3): Ground => {
     const roomy = withRoomUnderfoot(land, standing);
     const own = timbers?.withDecksUnder(roomy, standing) ?? roomy;
@@ -407,6 +413,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     },
   };
   const herd: Population = shared ? NOBODY : createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
+  const stillness = createStillness();
+  const rises = createRises(standingWaterOn(ground));
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const shelter = land.shelter ?? OPEN_AIR;
   const wind = shared?.wind ?? createWindField((direction) => Math.max(floorUnder(ground, direction), ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter, land.radius);
@@ -929,7 +937,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const floor = underfoot();
     const [rest, thing] = [seating.inReach(walker, floor), handling.handy(walker)];
     const isBed = rest?.does === 'lie';
-    if (thing && (!rest || thing.metres <= rest.metres || handling.isCarrying())) return thing;
+    if (thing && (!rest || thing.metres <= rest.metres || (handling.isCarrying() && !handling.hasDrink()))) return thing;
     return isBed && handling.isCarrying() ? null : rest;
   };
   const teleport = (direction: Vec3, heading: Vec3 = walker.forward): void => {
@@ -1055,10 +1063,13 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       stepDiary.part('beasts', () => {
-        herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt }, seconds, terrain);
+        stillness.step(isSitting && seating.share() === 1, seconds);
+        herd.step({ seconds: elapsed, stranger: { ...walker, calm: stillness.now() }, sounds: steps, clockAt }, seconds, terrain);
         stepCompany(walker.position, seconds);
       });
+      const rise = shared || caverns?.isBeneath() ? null : rises.step(walker, stillness.now(), seconds);
       noises = [
+        ...(handling.hasSwallowed() ? [dryNoise(noiseAt('sip', shown.head, SIP_STRENGTH, true, waters))] : []),
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,
         ...(moved.struck?.touchdown ? [noiseAt('thud', moved.struck.touchdown.at, moved.struck.thud, true, waters)] : []),
@@ -1069,9 +1080,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
       const drips = (caverns?.dripped(walker.position, seconds) ?? []).filter(({ strength }) => strength > 0);
+      if (rise) ripples.add(rise.at, elapsed, rise.strength);
       drips.filter(({ waterDepth }) => waterDepth > 0).forEach(({ position, strength }) => ripples.add(position, elapsed, strength * DRIP_RING));
       noises.filter((heard) => heard.wet && !(isRowing && heard.own)).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
-      noises = [...noises, ...drips.map(({ position, strength, waterDepth }): Noise => ({ kind: 'drip', position, strength, wet: waterDepth > 0, waterDepth, own: false, ground: 'rock' }))];
+      noises = [...noises, ...(rise ? [ringNoise(rise)] : []), ...drips.map(({ position, strength, waterDepth }): Noise => ({ kind: 'drip', position, strength, wet: waterDepth > 0, waterDepth, own: false, ground: 'rock' }))];
       sinceWaterSearch += seconds;
       if (sinceWaterSearch >= WATER_SEARCH_SECONDS) {
         water = caverns?.isBeneath() ? null : nearestWater(walker.position, walker.forward, waters);
@@ -1136,7 +1148,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), handsInRange.keep(), touching.keep(), yielding.keep(), ...(boating ? [boating.hands.keep()] : []), stumbling.keep(), descending.keep(), nearness.keep(), felt.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
+      const restores = [herd.keep(), stillness.keep(), rises.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), handsInRange.keep(), touching.keep(), yielding.keep(), ...(boating ? [boating.hands.keep()] : []), stumbling.keep(), descending.keep(), nearness.keep(), felt.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
       return () => {
         embody(own);
         ({ untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);
@@ -1198,10 +1210,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     climbing,
     nearHold: () => (mayTakeHold() ? climbing.inReach() : null),
     seating,
+    stillness,
     handling,
     atHand,
     tendAtHand: () => {
-      if (seating.isSeated()) return seating.rise();
+      if (seating.isSeated()) return handling.sip() || seating.rise();
       if (comingAlongside !== null) {
         comingAlongside = null;
         return false;

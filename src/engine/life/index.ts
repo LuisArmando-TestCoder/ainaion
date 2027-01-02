@@ -43,6 +43,7 @@ export * from './ship-story.ts';
 export * from './swirl.ts';
 export * from './throttle.ts';
 export * from './species.ts';
+export * from './stillness.ts';
 export * from './newts.ts';
 export * from './bats/bats.ts';
 export * from './bats/plan.ts';

@@ -1,13 +1,13 @@
 /** @central Where a chalet stands and how it meets the land. `chaletSite` knows no planet: it asks a `ChaletLand` how high the ground is, how far the water, and whether a place is free, tries every bank of every water it is given, and takes the most level one that looks over the water at the highest land. The floor lies a little over the highest ground under the house, and all that stands on the ground is measured down to it. `builtChalet` is the whole house on that spot: its pieces, what stops the feet, and the lamps that burn in it. The roof is a slope, so its columns are worked out and not stacked. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { type BuiltFrame, columnsOf, type Framed, joined, type Part, prism, type Span } from '../bridges/index.ts';
-import { type LaidPlace, laidOut } from '../laid-things.ts';
+import { type LaidPlace, type LaidThing, laidOut } from '../laid-things.ts';
 import { FULL_TURN } from '../turns.ts';
-import { chaletBody } from './chalet-body.ts';
+import { chaletBody, looseBody } from './chalet-body.ts';
 import { CHALET, chaletPlan, type ChaletWish, type Flat, type GroundAt, type House, houseOf } from './chalet-measures.ts';
 import { chaletRooms } from './chalet-rooms.ts';
 import { chaletShell } from './chalet-shell.ts';
-import type { Body, Piece } from './chalet-solids.ts';
+import type { Body, Piece, Thing } from './chalet-solids.ts';
 
 export const CHALET_SITE = {
   ways: 40, step: 1, farthest: 140, offWater: 4, round: 17, aside: 2,
@@ -106,7 +106,10 @@ export function framedChalet(chalet: Chalet): Framed {
   };
 }
 
-export const laidIn = (chalet: Chalet): LaidPlace => ({ frame: chalet, reach: chalet.reach, ...laidOut(chalet.pieces) });
+export function laidIn(chalet: Chalet): LaidPlace {
+  const felt = (thing: Thing): Thing & Pick<LaidThing, 'body'> => (thing.drink ? { ...thing, body: looseBody(thing.solids, chalet.house) } : thing);
+  return { frame: chalet, reach: chalet.reach, ...laidOut(chalet.pieces.map((piece) => ({ ...piece, things: piece.things.map(felt) }))) };
+}
 
 export const localIn = ({ foot, up, ahead, aside }: BuiltFrame, point: Vec3): Vec3 => {
   const away = sub(point, foot);

@@ -43,6 +43,11 @@ export interface Accepted {
 
 export type Hold = { readonly by: 'stem'; readonly up: number; readonly radius: number; readonly kilograms: number } | { readonly by: 'rim'; readonly up: number; readonly radius: number; readonly kilograms: number; readonly out: readonly [ahead: number, across: number]; readonly isRound?: boolean };
 
+export interface Drink {
+  readonly brim: number;
+  readonly out: number;
+}
+
 export interface Gripped {
   readonly at: Spot;
   readonly along: Spot;

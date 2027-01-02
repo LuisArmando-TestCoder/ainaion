@@ -2,7 +2,7 @@
 import { HEWN_STICK, JOINED_STICK, type SawnForm, WORN_STICK } from '../../mappings/geometry/index.ts';
 
 export type Paint = readonly [number, number, number];
-export type FinishLook = 'plain' | 'metal' | 'soft' | 'kilim' | 'picture' | 'mirror' | 'shine' | 'leaf' | 'petal';
+export type FinishLook = 'plain' | 'metal' | 'soft' | 'kilim' | 'picture' | 'mirror' | 'shine' | 'leaf' | 'petal' | 'sparkling';
 export const CHALET_MATTERS = ['grown', 'timber', 'bark', 'rubble', 'paving', 'soot', 'marble', 'metal', 'weave', 'pile', 'fleece', 'wicker', 'leather', 'pottery'] as const;
 export type Matter = (typeof CHALET_MATTERS)[number];
 
@@ -75,6 +75,7 @@ export const CHALET_FINISHES = {
   pottery: fired([0.6, 0.57, 0.5], [0.82, 0.8, 0.74]),
   enamel: fired([0.04, 0.09, 0.075], [0.065, 0.14, 0.115], 0.16, { deep: 0.5, aged: 0 }),
   counter: finishOf('marble', [0.3, 0.29, 0.27], [0.58, 0.56, 0.52], 0.24, { headOn: 0.045 }),
+  sparkling: fired([0.5, 0.56, 0.58], [0.86, 0.92, 0.94], 0.03, { aged: 0, look: 'sparkling' }),
   wax: fired([0.72, 0.66, 0.54], [0.86, 0.81, 0.69], 0.5, { deep: 0.6, aged: 0 }),
   paper: cloth([0.6, 0.55, 0.44], [0.8, 0.75, 0.64], 0.3),
   bookRed: cloth([0.2, 0.025, 0.02], [0.33, 0.05, 0.04], 0.6),

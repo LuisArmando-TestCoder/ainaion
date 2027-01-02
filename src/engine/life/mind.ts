@@ -3,6 +3,7 @@ import { add, distanceBetween, dot, normalize, rotateAround, scale, sub, tangent
 import { loudestHeard, type Sound } from './hearing.ts';
 import { dueTask, DAILY, NOTHING_PLANNED, ticked, today, type Chore, type Clock, type Routine, type Task } from './routine.ts';
 import type { Species } from './species.ts';
+import { cautionOf, drawOf, STILLNESS } from './stillness.ts';
 
 export type Mood = 'rest' | 'wander' | 'investigate' | 'watch' | 'flee' | 'chore';
 
@@ -21,6 +22,7 @@ export interface Stranger {
   readonly position: Vec3;
   readonly forward: Vec3;
   readonly speed: number;
+  readonly calm?: number;
 }
 
 export interface Senses {
@@ -49,7 +51,7 @@ function between(rng: Rng, [low, high]: readonly [number, number]): number {
 
 function threatened(species: Species, senses: Senses): boolean {
   const { stranger, position } = senses;
-  const distance = distanceBetween(stranger.position, position);
+  const distance = distanceBetween(stranger.position, position) / cautionOf(stranger.calm ?? 0);
   const toward = dot(stranger.forward, normalize(sub(position, stranger.position)));
   const approaching = Math.abs(stranger.speed) > APPROACH_SPEED && toward * Math.sign(stranger.speed) > APPROACH_ALIGNMENT;
   return distance < species.startleDistance || (distance < species.wariness && approaching);
@@ -74,6 +76,20 @@ function wanderGoal(species: Species, senses: Senses, rng: Rng): Vec3 {
   const east = normalize(tangentPart([up[1], up[2], up[0]], up));
   const direction = rotateAround(east, up, rng() * 2 * Math.PI);
   return add(senses.position, scale(direction, species.wanderRadius * (0.4 + 0.6 * rng())));
+}
+
+function drawnNearer(species: Species, { position, stranger }: Senses): Vec3 {
+  const away = sub(stranger.position, position);
+  const left = Math.max(0, distanceBetween(stranger.position, position) - species.curiosityDistance * STILLNESS.keepsOff);
+  return add(position, scale(normalize(away), Math.min(species.wanderRadius, left)));
+}
+
+function strolls(species: Species, senses: Senses, rng: Rng): Reaction {
+  const draw = drawOf(senses.stranger.calm ?? 0);
+  const isBeside = distanceBetween(senses.stranger.position, senses.position) < species.curiosityDistance;
+  if (draw > 0 && isBeside) return { mood: 'watch', goal: null, lookAt: senses.stranger.position, until: senses.seconds + between(rng, species.watchSeconds) };
+  const isDrawn = draw > 0 && rng() < draw;
+  return { mood: 'wander', goal: isDrawn ? drawnNearer(species, senses) : wanderGoal(species, senses, rng), lookAt: null, until: senses.seconds };
 }
 
 function resting(now: number, routine: Routine): Reaction {
@@ -112,12 +128,12 @@ function react(species: Species, mind: Mind, senses: Senses, rng: Rng): Reaction
   }
   if (mind.mood === 'investigate') {
     if (senses.arrived) return { mood: 'watch', goal: null, lookAt: mind.lookAt, until: now + between(rng, species.watchSeconds) };
-    return now < mind.until ? mind : { mood: 'wander', goal: wanderGoal(species, senses, rng), lookAt: null, until: now };
+    return now < mind.until ? mind : strolls(species, senses, rng);
   }
   const heard = loudestHeard(senses.sounds, senses.position, species.hearingRange);
   if (mind.mood === 'watch') {
     if (heard) return { ...mind, lookAt: heard.position };
-    return now < mind.until ? mind : { mood: 'wander', goal: wanderGoal(species, senses, rng), lookAt: null, until: now };
+    return now < mind.until ? mind : strolls(species, senses, rng);
   }
   if (heard) return investigate(species, heard, senses);
   if (mind.mood === 'chore' && mind.chore !== null) return carryOn(mind, mind.chore, senses);
@@ -125,5 +141,5 @@ function react(species: Species, mind: Mind, senses: Senses, rng: Rng): Reaction
   const due = idle ? dueTask(mind.routine, senses.clock.hour) : null;
   if (due) return setOut(species, due, mind, senses, rng);
   if (mind.mood === 'wander') return senses.arrived ? { mood: 'rest', goal: null, lookAt: null, until: now + between(rng, species.restSeconds) } : mind;
-  return now < mind.until ? mind : { mood: 'wander', goal: wanderGoal(species, senses, rng), lookAt: null, until: now };
+  return now < mind.until ? mind : strolls(species, senses, rng);
 }

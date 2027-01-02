@@ -12,3 +12,14 @@ export function waterOver(ground: Ground, at: Vec3, floor = floorUnder(ground, n
   const radius = waterLevelAt(ground, at);
   return radius > floor ? { radius, runs: ground.flowAt?.(at)?.runs ?? STILL } : undefined;
 }
+
+export interface StandingWater {
+  readonly radius: number;
+  readonly deep: number;
+}
+
+export const standingWaterOn = (ground: Ground) => (at: Vec3): StandingWater | undefined => {
+  const floor = floorUnder(ground, normalize(at));
+  const water = waterOver(ground, at, floor);
+  return water && { radius: water.radius, deep: water.radius - floor };
+};

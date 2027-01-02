@@ -42,7 +42,7 @@ const isHeap = ({ solids }: PieceMade): boolean => solids.length === 0;
 
 function laidOn(whole: PieceMade, [thing, at, turn = 0]: Laid, mayBeTaken: boolean): PieceMade {
   const { things = [], fast = [], accepts = [] } = whole;
-  if (thing.hold && mayBeTaken) return { ...whole, things: [...things, { name: thing.name, at, turn, ...sizeOf(thing.solids), hold: thing.hold, solids: thing.solids }] };
+  if (thing.hold && mayBeTaken) return { ...whole, things: [...things, { name: thing.name, at, turn, ...sizeOf(thing.solids), hold: thing.hold, ...(thing.drink && { drink: thing.drink }), solids: thing.solids }] };
   return {
     ...whole,
     solids: [...whole.solids, ...thing.solids.map((solid) => moved(solid, at, turn))],
@@ -232,6 +232,16 @@ export function chair(): PieceMade {
 
 const plate = (): PieceMade => ({ name: 'plate', hold: byTheRim([0.13, 0.13], 0.014, 0.008, 0.5, true), solids: [turned([0, 0, 0], 'pottery', [[0.07, 0], [0.075, 0.004], [0.13, 0.017], [0.13, 0.02], [0.078, 0.008], [0.001, 0.007]])] });
 const goblet = (): PieceMade => ({ name: 'goblet', hold: byTheStem(0.06, 0.012, 0.3), solids: [turned([0, 0, 0], 'steel', [[0.032, 0], [0.03, 0.004], [0.006, 0.012], [0.006, 0.06], [0.028, 0.085], [0.036, 0.12], [0.03, 0.155], [0.028, 0.153], [0.03, 0.1]])] });
+const TUMBLER = { foot: 0.029, brim: 0.036, tall: 0.118, full: 0.1, glass: 0.002 } as const;
+export const sparklingWater = (): PieceMade => {
+  const { foot, brim, tall, full, glass } = TUMBLER;
+  return {
+    name: 'glass of sparkling water',
+    hold: byTheStem(0.056, 0.0325, 0.35),
+    drink: { brim: tall, out: brim },
+    solids: [turned([0, 0, 0], 'sparkling', [[0.001, 0], [foot, 0], [foot + glass, 0.003], [brim, tall - glass], [brim - glass / 2, tall], [brim - glass, tall - glass], [brim - 2 * glass, full], [0.001, full]])],
+  };
+};
 const bowlOf = (finish: FinishName, fruit?: FinishName): PieceMade => ({
   name: 'bowl',
   hold: byTheRim([0.15, 0.15], 0.085, 0.01, 0.7, true),

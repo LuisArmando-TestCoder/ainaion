@@ -1,11 +1,11 @@
 /** @central Where the things of a chalet go. Every place is told by the walls, the hearth and the glass of the plan it stands in, never as a number in the open, so the rooms fill themselves for a house of any size. Whoever comes first has the room: a thing that would stand in another, in a wall, under too low a roof or on a way that must stay free (`waysIn`) is left out, which is why no two things ever meet. */
 import { boxOf, type Box, type House, type Spot } from './chalet-measures.ts';
-import { armchair, bed, bench, bookcase, chairsAbout, chandelier, chest, coffeeTable, curtain, diningTable, flowerPot, floorLamp, footstool, framedPicture, FURNITURE, kitchen, laden, lantern, logBasket, mantelThings, nightstand, ovalMirror, rug, sideTable, sofa, tableLamp, throwOver, washstand, woodPile } from './chalet-furniture.ts';
+import { armchair, bed, bench, bookcase, chairsAbout, chandelier, chest, coffeeTable, curtain, diningTable, flowerPot, floorLamp, footstool, framedPicture, FURNITURE, kitchen, laden, lantern, logBasket, mantelThings, nightstand, ovalMirror, rug, sideTable, sofa, sparklingWater, tableLamp, throwOver, washstand, woodPile } from './chalet-furniture.ts';
 import { deckChair, DECK_CHAIR_WIDE } from './chalet-deck-chair.ts';
 import { type Body, type Piece, type PieceMade, placed } from './chalet-solids.ts';
 
 const QUARTER = Math.PI / 2;
-export const CHALET_ROOMS = { apart: 0.02, underRoof: 0.02, way: 0.66, lounge: { seats: 2, apart: 0.1, fromEdge: 0.03, fromEnd: 1.55 } } as const;
+export const CHALET_ROOMS = { apart: 0.02, underRoof: 0.02, way: 0.66, lounge: { seats: 2, apart: 0.1, fromEdge: 0.03, fromEnd: 1.55, drinks: { behind: 1.45, apart: 0.11 } } } as const;
 
 type Placing = readonly [thing: PieceMade, at: Spot, turn?: number];
 
@@ -111,9 +111,12 @@ const abreast = ([x, y, edge]: Spot, wide: number, count: number, apart: number)
 function outdoors({ groundAt, plan: { room, deck, jetty } }: House): readonly Placing[] {
   const { lounge } = CHALET_ROOMS;
   const end = deck.front + jetty.long;
+  const between = jetty.sides[0] + lounge.fromEdge + DECK_CHAIR_WIDE + lounge.apart / 2;
+  const drinks = [-1, 1].map((side) => [sparklingWater(), [0, 0.555, side * lounge.drinks.apart] as Spot] as const);
   const walk = Array.from({ length: 3 }, (_, nth) => deck.front + 1.6 + nth * 2.1);
   return [
     ...abreast([end - lounge.fromEnd, deck.top, jetty.sides[0] + lounge.fromEdge], DECK_CHAIR_WIDE, lounge.seats, lounge.apart).map((at): Placing => [deckChair(), at]),
+    [sideTable(...drinks), [end - lounge.fromEnd - lounge.drinks.behind, deck.top, between]],
     ...[-1, 1].map((side): Placing => [flowerPot('redPetal'), [room.front + 0.65, deck.top, side * (deck.half - 0.45)]]),
     [woodPile(1.3, 1), [room.front + 0.42, deck.top, -room.half + 0.65]],
     ...[-1, 1].map((side): Placing => [lantern(0.5), [deck.front - 0.18, deck.top, side * (deck.steps[1] + 0.25)]]),

@@ -19,6 +19,7 @@ export * from './rings.wgsl.ts';
 export * from './rope-skin.wgsl.ts';
 export * from './sawn.wgsl.ts';
 export * from './seen-from-afar.wgsl.ts';
+export * from './sparkling.wgsl.ts';
 export * from './stone-fit.ts';
 export * from './stonework.wgsl.ts';
 export * from './strand-light.wgsl.ts';

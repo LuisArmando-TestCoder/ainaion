@@ -1,4 +1,4 @@
-/** @central The chalet as hands meet it: every solid of every piece as the body its own numbers describe, so a hand lies on the arm of a chair and passes between its legs. Cloth and leaves give way to a hand and have no body; what lies loose is held by whoever takes it up (`laid-things.ts`). Feet and the trunk of a person keep to the `bodies` of the pieces, for nobody walks between the legs of a chair. */
+/** @central The chalet as hands meet it: every solid of every piece as the body its own numbers describe, so a hand lies on the arm of a chair and passes between its legs. Cloth and leaves give way to a hand and have no body; what lies loose is held by whoever takes it up (`laid-things.ts`), and what one drinks from is also felt where it stands (`looseBody`). Feet and the trunk of a person keep to the `bodies` of the pieces, for nobody walks between the legs of a chair. */
 import { boxOf, carried, cutPostOf, drawnOf, type LayeredBody, postOf, raised, remembered, together, turnedOf } from '../../mappings/collision/index.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { isWooden, stickOf } from './chalet-finishes.ts';
@@ -124,6 +124,8 @@ export function solidBody(solid: Solid, house: House): LayeredBody | undefined {
     case 'leaf': return undefined;
   }
 }
+
+export const looseBody = (solids: readonly Solid[], house: House): LayeredBody => together(solids.flatMap((solid) => solidBody(solid, house) ?? []));
 
 export const chaletBody = (pieces: readonly Pick<Piece, 'solids' | 'panes'>[], house: House): LayeredBody => remembered(together(pieces.flatMap(({ solids, panes }) => [
   ...solids.flatMap((solid) => solidBody(solid, house) ?? []),
