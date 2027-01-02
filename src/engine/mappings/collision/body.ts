@@ -9,6 +9,7 @@ export interface LayeredBody {
   readonly middle: Vec3;
   readonly reach: number;
   readonly outside: Outside;
+  readonly meets?: (from: Vec3, way: Vec3, reach: number) => number | undefined;
 }
 
 export interface CollisionLayer {

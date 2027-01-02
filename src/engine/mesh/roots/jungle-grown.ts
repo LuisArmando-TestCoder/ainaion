@@ -1,8 +1,9 @@
-/** @central Every plant of the jungle, grown once in every form it takes, with the ball its bodies fit in. Growing them takes seconds, so it is done with the rest of the land beside the running world, never while a picture waits. */
+/** @central Every plant of the jungle, grown once in every form it takes, with the ball its bodies fit in, and for a giant with what of it can be touched. Growing them takes seconds, so it is done with the rest of the land beside the running world, never while a picture waits. */
 import type { Patient } from '../../math/patience.ts';
 import { JUNGLE_KINDS, type JungleKind } from '../../world/roots/jungle.ts';
 import { isGiant, JUNGLE_TREES } from '../../world/roots/jungle-trees.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
+import { type FeltGiant, feltGiant } from './felt-giant.ts';
 import { growSmallPlant } from './jungle-plants.ts';
 import { growJungleTree } from './jungle-trees.ts';
 import { JUNGLE_MATTER, JUNGLE_VERTEX_FLOATS, MATTER_STEP, type PlantBody } from './plant-body.ts';
@@ -17,6 +18,7 @@ export type InEveryDetail<Shape> = Readonly<Record<TreeDetail, Shape>>;
 export interface GrownForm {
   readonly bodies: InEveryDetail<PlantBody>;
   readonly ball: UprightBall;
+  readonly felt?: FeltGiant;
 }
 
 export type GrownJungle = ReadonlyMap<JungleKind, readonly GrownForm[]>;
@@ -45,7 +47,7 @@ export function* growJunglePatiently(): Patient<GrownJungle> {
     const forms: GrownForm[] = [];
     for (let form = 0; form < (isGiant(kind) ? JUNGLE_TREES[kind].forms : 1); form++) {
       const bodies = grownAs(kind, form);
-      forms.push({ bodies, ball: bodyBall([...new Set(Object.values(bodies))]) });
+      forms.push({ bodies, ball: bodyBall([...new Set(Object.values(bodies))]), ...(isGiant(kind) && { felt: feltGiant(bodies.whole) }) });
       yield;
     }
     grown.set(kind, forms);

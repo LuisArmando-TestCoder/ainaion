@@ -63,7 +63,7 @@ function nearestFace({ corners, lowest, highest }: Wedge, at: Vec3, within: numb
   let least = within;
   for (let ring = 0; ring < lowest.length; ring++) {
     if (lowest[ring]! > at[1] + least || highest[ring]! < at[1] - least) continue;
-    for (const face of facesOver(ring)) least = Math.min(least, metresToTriangle(corners, at, ...face));
+    for (const face of facesOver(ring)) least = Math.min(least, metresToTriangle(corners, ...at, ...face));
   }
   return least;
 }

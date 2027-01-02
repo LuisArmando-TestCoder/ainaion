@@ -12,6 +12,7 @@ import type { WritingMesh } from '../cave/writing-mesh.ts';
 import type { SignAtlas } from '../script/sign-atlas.ts';
 import { type Building, type BuildingTile, joinedBuildings } from './buildings.ts';
 import type { CrystalField } from '../crystal/crystal-field.ts';
+import { feltBuffersOf } from './felt-giant.ts';
 import type { FarGarden } from './far-garden.ts';
 import type { LightTreeBody } from './light-tree-body.ts';
 import type { LightFlowers } from './light-trails.ts';
@@ -212,5 +213,5 @@ export const landBuffersOf = ({ skin, vertices, afar, cells, waters }: RootLand)
 
 export const rootBuffersOf = (load: RootLoad): ArrayBuffer[] => {
   const { signs, writing, strands, built, jungle, posts, grown, windows, garden, crystals, lightTree, sparks, lightFlowers } = load;
-  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, posts.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
+  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[lightTree.felt, ...[...grown.values()].flat().flatMap(({ felt }) => felt ?? [])].flatMap(feltBuffersOf), ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, posts.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
 };

@@ -27,7 +27,7 @@ export function rayMeets(corners: Float64Array, from: Vec3, way: Vec3, one: numb
 
 const clamped = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : value);
 
-export function metresToTriangle(corners: Float64Array, at: Vec3, one: number, other: number, third: number): number {
+export function metresToTriangle(corners: Float64Array | Float32Array, x: number, y: number, z: number, one: number, other: number, third: number): number {
   const fromX = corners[one]!;
   const fromY = corners[one + 1]!;
   const fromZ = corners[one + 2]!;
@@ -37,9 +37,9 @@ export function metresToTriangle(corners: Float64Array, at: Vec3, one: number, o
   const edgeX = corners[third]! - fromX;
   const edgeY = corners[third + 1]! - fromY;
   const edgeZ = corners[third + 2]! - fromZ;
-  const awayX = at[0] - fromX;
-  const awayY = at[1] - fromY;
-  const awayZ = at[2] - fromZ;
+  const awayX = x - fromX;
+  const awayY = y - fromY;
+  const awayZ = z - fromZ;
   const sides = sideX * sideX + sideY * sideY + sideZ * sideZ;
   const edges = edgeX * edgeX + edgeY * edgeY + edgeZ * edgeZ;
   const both = sideX * edgeX + sideY * edgeY + sideZ * edgeZ;

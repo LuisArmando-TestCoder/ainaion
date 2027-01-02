@@ -1,10 +1,11 @@
 /** @central The giants of the jungle are touched where their bark is drawn and nowhere else: what is drawn is felt, what is felt is drawn, and whoever walks, climbs or rides among them meets the trunk that stands there and no post beside it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { type FeltGiant, feltGiant } from '../src/engine/mesh/roots/felt-giant.ts';
 import { createGiantFlesh } from '../src/engine/mesh/roots/giant-flesh.ts';
 import type { JungleRun } from '../src/engine/mesh/roots/jungle-sown.ts';
+import { ballOf, createNearMesh, meshBody, woundAlong } from '../src/engine/mappings/collision/index.ts';
 import { growJungleTree } from '../src/engine/mesh/roots/jungle-trees.ts';
 import { JUNGLE_MATTER, JUNGLE_VERTEX_FLOATS, MATTER_STEP, type PlantBody } from '../src/engine/mesh/roots/plant-body.ts';
 import { createHighland, createSimulation, type Ground, NO_CLIMB_ASK, type Simulation, type WalkerIntent, withHighland } from '../src/engine/physics/index.ts';
@@ -18,19 +19,25 @@ const LEVEL = SALAR.level + 2;
 const bankAt = (x: number, z: number): number => LEVEL + 0.8 * Math.sin(x / 9) * Math.cos(z / 11);
 const KINDS = ['umbrella', 'spire', 'gnarled'] as const satisfies readonly GiantKind[];
 const SIZE = 0.9;
+const MOST_ASKED = 20_000;
 const space = rootSpace({ foot: [0, PLANET.radius, 0], inward: [0.2, 0.1, 1] });
+
+const bodyOf = (kind: GiantKind): { readonly body: PlantBody; readonly felt: FeltGiant } => {
+  const body = growJungleTree(kind, 0, 'whole');
+  return { body, felt: feltGiant(body) };
+};
 
 const standing = KINDS.map((kind, index) => {
   const [x, z] = [index * 160 - 160, 120];
   const foot: Vec3 = [x, bankAt(x, z), z];
-  return { kind, foot, turn: 0.7 * index + 0.4, lay: layRound(foot, SIZE, (east, _, north) => bankAt(east, north)), body: growJungleTree(kind, 0, 'whole') };
+  return { kind, foot, turn: 0.7 * index + 0.4, lay: layRound(foot, SIZE, (east, _, north) => bankAt(east, north)), ...bodyOf(kind) };
 });
 const rows = Float32Array.from(standing.flatMap(({ kind, foot, turn }, index) => [...foot, turn, SIZE, 0.3, 0.3, 700, 0, index, 2, JUNGLE_TREES[kind].tall * SIZE, 0]));
 const runs = standing.map(({ kind, foot }, first): JungleRun => ({ kind, form: 0, centre: foot, first, count: 1 }));
-const grown = new Map(standing.map(({ kind, body }) => [kind, [{ bodies: { whole: body, spare: body, far: body, distant: body, speck: body }, ball: { height: 0, reach: 0 } }]] as const));
-const bare: PlantBody = { vertices: new ArrayBuffer(0), triangles: new Uint32Array(0) };
+const grown = new Map(standing.map(({ kind, body, felt }) => [kind, [{ bodies: { whole: body, spare: body, far: body, distant: body, speck: body }, ball: { height: 0, reach: 0 }, felt }]] as const));
+const bare = feltGiant({ vertices: new ArrayBuffer(0), triangles: new Uint32Array(0) });
 const flesh = createGiantFlesh(space, CALM_AIR);
-hurried(flesh.takePatiently({ jungle: { rows, runs, lays: joinedLays(standing.map(({ lay }) => lay)) }, grown, lightTree: { near: bare } }));
+flesh.take({ jungle: { rows, runs, lays: joinedLays(standing.map(({ lay }) => lay)) }, grown, lightTree: { felt: bare } });
 
 const WAYS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): Vec3 => [x, y, z]))).filter((way) => way.some(Boolean)).map(normalize);
 
@@ -59,6 +66,23 @@ test('the bark of a giant is felt where it is drawn, from its roots to its leade
     const { count, spotOn } = barkOf(tree.body);
     const open = Array.from({ length: 250 }, () => standsAt(tree, spotOn(Math.floor(roll() * count), roll))).filter((at) => !flesh.holds(at) && !WAYS.some((way) => flesh.holds(add(at, scale(way, 0.01)))));
     assert.ok(open.length <= 2, `${open.length} of 250 places on the ${tree.kind} are not felt`);
+  }
+});
+
+test('the bark stood up round a person is the bark of the whole mesh, and its inside is inside from every side', () => {
+  const roll = diceOf(7, 2);
+  const same = (at: Vec3): Vec3 => at;
+  const tally = { triangles: 0 };
+  for (const { kind, felt: { still } } of standing) {
+    const whole = meshBody(still);
+    const near = createNearMesh(() => [{ felt: still, reaches: ballOf(still), shrinks: 1, back: same, forth: same }]);
+    for (let place = 0; place < 1500; place++) {
+      const [out, turn] = [6 * roll(), 2 * Math.PI * roll()];
+      const at: Vec3 = [Math.cos(turn) * out, 4 * roll(), Math.sin(turn) * out];
+      const isHeld = whole.outside(at, 0.2) < 0;
+      assert.equal(near.outside(at, 0.2) < 0, isHeld, `the ${kind} is told two ways at ${at.map((metres) => metres.toFixed(2)).join(', ')}`);
+      if (place < 200) WAYS.forEach((way) => assert.equal(woundAlong(still, { from: add(at, scale(way, 200)), to: at }, tally) > 0, isHeld, `the ${kind} has a hole`));
+    }
   }
 });
 
@@ -96,7 +120,9 @@ test('whoever walks at a giant is stopped by its bark, and nobody is stopped in 
     const simulation = walksAt(tree, turn);
     for (let step = 0, stoodFor = 0; step < 500 && stoodFor < 5; step++) {
       const before = simulation.walker().position;
+      const asked = flesh.asked();
       simulation.step(ahead(simulation), 1 / 60);
+      assert.ok(flesh.asked() - asked < MOST_ASKED, `one step beside the ${tree.kind} looks at ${flesh.asked() - asked} triangles`);
       const { position } = simulation.walker();
       stoodFor = step > 60 && distanceBetween(position, before) < 1e-3 ? stoodFor + 1 : 0;
       assert.ok(stoodFor === 0 || nearestBark(position) < 0.9, `somebody is stopped ${nearestBark(position).toFixed(1)} m before the ${tree.kind}`);

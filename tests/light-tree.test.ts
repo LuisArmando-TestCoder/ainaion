@@ -11,7 +11,6 @@ import { isBuried } from '../src/engine/mesh/roots/wood-grown.ts';
 import { buttressAt, crestAt, type WoodSkin } from '../src/engine/world/roots/jungle-trees.ts';
 import { LIGHT_TREE, lightTreePlan } from '../src/engine/world/roots/light-tree.ts';
 import { createGiantFlesh } from '../src/engine/mesh/roots/giant-flesh.ts';
-import { hurried } from '../src/engine/math/patience.ts';
 import { CALM_AIR, PLANET, rootSpace } from '../src/engine/world/index.ts';
 
 const DEEPEST_OF_THE_TRUNK = -4;
@@ -61,7 +60,7 @@ test('the crest of a buttress and its reach tell the same curve', () => {
 test('nobody walks through a buttress of the tree of light', () => {
   const space = rootSpace({ foot: [0, PLANET.radius, 0], inward: [0.2, 0.1, 1] });
   const flesh = createGiantFlesh(space, CALM_AIR);
-  hurried(flesh.takePatiently({ jungle: { rows: new Float32Array(0), runs: [], lays: new Float32Array(0) }, grown: new Map(), lightTree: tree }));
+  flesh.take({ jungle: { rows: new Float32Array(0), runs: [], lays: new Float32Array(0) }, grown: new Map(), lightTree: tree });
   lightTreePlan.buttresses.forEach((_, index) => {
     for (let y = 3; y > DEEPEST_OF_THE_TRUNK; y -= 0.25) {
       const [x, , z] = crestOf(index, y);

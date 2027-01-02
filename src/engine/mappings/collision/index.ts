@@ -9,4 +9,6 @@ export * from './remembering.ts';
 export * from './shapes.ts';
 export * from './triangles.ts';
 export * from './yielding.ts';
+export * from './box-tree.ts';
+export * from './near-mesh.ts';
 export * from './skin-body.ts';

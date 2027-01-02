@@ -1,10 +1,9 @@
-/** @central A body made of the closed skin that is drawn, whatever its form: the very triangles of the mesh, kept where the mesh keeps them. `skinsIn` finds the closed skins one mesh is laid of, and `skinOf` makes a body of one: a point is within when a ray that leaves it goes out of the skin oftener than in, and the metres are those to the nearest triangle. What a ray can meet is found on a grid across its way, which is laid the first time somebody is near. */
+/** @central A body made of the closed skin that is drawn, whatever its form: the very triangles of the mesh. `skinsIn` finds the skins one mesh is laid of. `feltMesh` prepares some of them to be touched: the end of a limb, which the drawing hides inside another and leaves open or lays the wrong way round, gets a lid, a skin that is inside out is turned, and a tree of boxes is laid over all of them (box-tree.ts). That takes a while for a large mesh, and what comes out are plain lists, so a thread beside the picture can do it. `drawnAs` says which corner of the drawing a place is, for whoever wants to read more there than where it is. `meshBody` makes a body of it: a place is within when a straight way out of it leaves the skins oftener than it enters them. `skinOf` does all of it for one skin, when somebody first comes near. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { bounded, type LayeredBody, TOUCHED_BODY } from './body.ts';
-import { together } from './joining.ts';
-import { metresToTriangle } from './triangles.ts';
+import { type BoxTree, nearestIn, sortedTree, type Tally, woundAlong } from './box-tree.ts';
 
-export const SKIN_BODY = { finest: 0.05, widens: 0.6, patch: 8, tilts: [0.0371, 0.0193] } as const;
+export const SKIN_BODY = { tilts: [0.0371, 0.0193] } as const;
 
 export interface DrawnMesh {
   readonly metres: Float32Array;
@@ -18,6 +17,8 @@ export interface SkinSpan {
 }
 
 const CORNER = 3;
+const NAMES = 2 ** 26;
+const AXES = [0, 1, 2] as const;
 
 export function skinsIn({ triangles }: DrawnMesh, isWanted: (corner: number) => boolean): readonly SkinSpan[] {
   const skins: { from: number; to: number }[] = [];
@@ -33,101 +34,123 @@ export function skinsIn({ triangles }: DrawnMesh, isWanted: (corner: number) => 
   return skins;
 }
 
-function ballOf(corners: Float64Array, from: number, to: number): Pick<LayeredBody, 'middle' | 'reach'> {
-  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
-  for (let at = from; at < to; at++) {
-    low[at % CORNER] = Math.min(low[at % CORNER]!, corners[at]!);
-    high[at % CORNER] = Math.max(high[at % CORNER]!, corners[at]!);
+export interface FeltMesh extends BoxTree {
+  readonly drawnAs: Uint32Array;
+}
+
+interface Places {
+  readonly metres: number[];
+  readonly drawnAs: number[];
+  readonly named: (corner: number, x: number, y: number, z: number) => number;
+}
+
+const SPREADS = [7919.13, 104_729.7, 1_299_709.3] as const;
+
+function createPlaces(): Places {
+  const metres: number[] = [];
+  const drawnAs: number[] = [];
+  const names = new Map<number, number>();
+  const isAt = (name: number, x: number, y: number, z: number): boolean => metres[name * CORNER] === x && metres[name * CORNER + 1] === y && metres[name * CORNER + 2] === z;
+  return {
+    metres,
+    drawnAs,
+    named: (corner, x, y, z) => {
+      let key = x * SPREADS[0] + y * SPREADS[1] + z * SPREADS[2];
+      for (let known = names.get(key); known !== undefined; known = names.get(++key)) if (isAt(known, x, y, z)) return known;
+      names.set(key, drawnAs.length);
+      metres.push(x, y, z);
+      return drawnAs.push(corner) - 1;
+    },
+  };
+}
+
+function rimsOf(skin: readonly number[]): readonly (readonly [number, number])[] {
+  const turns = new Map<number, { readonly side: readonly [number, number]; oftener: number }>();
+  for (let at = 0; at < skin.length; at += CORNER) for (let side = 0; side < CORNER; side++) {
+    const [from, to] = [skin[at + side]!, skin[at + ((side + 1) % CORNER)]!];
+    if (from === to) continue;
+    const [low, high] = [Math.min(from, to), Math.max(from, to)];
+    const name = low * NAMES + high;
+    const known = turns.get(name) ?? { side: [low, high], oftener: 0 };
+    known.oftener += from < to ? 1 : -1;
+    turns.set(name, known);
   }
-  const middle = low.map((least, axis) => (least + high[axis]!) / 2) as unknown as Vec3;
-  let reach = 0;
-  for (let at = from; at < to; at += CORNER) reach = Math.max(reach, Math.hypot(corners[at]! - middle[0], corners[at + 1]! - middle[1], corners[at + 2]! - middle[2]));
-  return { middle, reach };
+  return [...turns.values()].flatMap(({ side: [low, high], oftener }) => Array.from({ length: Math.abs(oftener) }, () => (oftener > 0 ? [low, high] : [high, low]) as readonly [number, number]));
 }
 
-function cornersOf({ metres, floats, triangles }: DrawnMesh, { from, to }: SkinSpan): Float64Array {
-  const corners = new Float64Array((to - from) * CORNER);
-  for (let at = from; at < to; at++) for (let axis = 0; axis < CORNER; axis++) corners[(at - from) * CORNER + axis] = metres[triangles[at]! * floats + axis]!;
-  return corners;
-}
-
-const ballRound = (mesh: DrawnMesh, span: SkinSpan): Pick<LayeredBody, 'middle' | 'reach'> => ballOf(cornersOf(mesh, span), 0, (span.to - span.from) * CORNER);
-
-interface SkinGrid {
-  readonly isInside: (at: Vec3) => boolean;
-  readonly nearest: (at: Vec3, within: number) => number;
-}
-
-function patchesOf(corners: Float64Array): readonly LayeredBody[] {
-  const size = SKIN_BODY.patch * CORNER * CORNER;
-  return Array.from({ length: Math.ceil(corners.length / size) }, (_, patch) => {
-    const [first, end] = [patch * size, Math.min(corners.length, (patch + 1) * size)];
-    return {
-      ...ballOf(corners, first, end),
-      outside: (at, within) => {
-        let least = within;
-        for (let corner = first; corner < end; corner += CORNER * CORNER) least = Math.min(least, metresToTriangle(corners, at, corner, corner + CORNER, corner + 2 * CORNER));
-        return least;
-      },
-    };
+function lidsOn(skin: readonly number[], { metres, drawnAs }: Places): readonly number[] {
+  const sides = rimsOf(skin);
+  const ropes = new Map<number, number>();
+  const endOf = (place: number): number => {
+    let end = place;
+    while (ropes.has(end)) end = ropes.get(end)!;
+    return end;
+  };
+  for (const [from, to] of sides) if (endOf(from) !== endOf(to)) ropes.set(endOf(from), endOf(to));
+  const rings = new Map<number, (readonly [number, number])[]>();
+  for (const side of sides) rings.set(endOf(side[0]), [...(rings.get(endOf(side[0])) ?? []), side]);
+  return [...rings.values()].flatMap((ring) => {
+    const middle = drawnAs.push(drawnAs[ring[0]![0]]!) - 1;
+    metres.push(...AXES.map((axis) => ring.reduce((sum, [from]) => sum + metres[from * CORNER + axis]!, 0) / ring.length));
+    return ring.flatMap(([from, to]) => [to, from, middle]);
   });
 }
 
-const acrossRay = (x: number, y: number, z: number): readonly [number, number] => [y - SKIN_BODY.tilts[0] * x, z - SKIN_BODY.tilts[1] * x];
-
-function gridOf(corners: Float64Array): SkinGrid {
-  const count = corners.length / CORNER;
-  const places = new Float64Array(count * 2);
-  for (let corner = 0; corner < count; corner++) places.set(acrossRay(corners[corner * CORNER]!, corners[corner * CORNER + 1]!, corners[corner * CORNER + 2]!), corner * 2);
-  const spanOf = (first: number, count: number, side: 0 | 1): readonly [number, number] => {
-    let [least, most] = [Infinity, -Infinity];
-    for (let corner = first; corner < first + count; corner++) {
-      least = Math.min(least, places[corner * 2 + side]!);
-      most = Math.max(most, places[corner * 2 + side]!);
-    }
-    return [least, most];
-  };
-  const [[left, right], [foot, head]] = [spanOf(0, count, 0), spanOf(0, count, 1)];
-  const cell = Math.max(SKIN_BODY.finest, Math.sqrt(((right - left) * (head - foot) * CORNER) / (count)) * SKIN_BODY.widens);
-  const [columns, rows] = [Math.floor((right - left) / cell) + 1, Math.floor((head - foot) / cell) + 1];
-  const held: number[][] = Array.from({ length: columns * rows }, () => []);
-  for (let corner = 0; corner < count; corner += CORNER) {
-    const [across, over] = [spanOf(corner, CORNER, 0), spanOf(corner, CORNER, 1)];
-    for (let row = Math.floor((over[0] - foot) / cell); row <= Math.floor((over[1] - foot) / cell); row++) for (let column = Math.floor((across[0] - left) / cell); column <= Math.floor((across[1] - left) / cell); column++) held[row * columns + column]!.push(corner);
+function roomIn(skin: readonly number[], { metres }: Places): number {
+  const [x, y, z] = AXES.map((axis) => metres[skin[0]! * CORNER + axis]!) as [number, number, number];
+  let room = 0;
+  for (let at = 0; at < skin.length; at += CORNER) {
+    const [a, b, c] = [skin[at]! * CORNER, skin[at + 1]! * CORNER, skin[at + 2]! * CORNER];
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = [metres[a]! - x, metres[a + 1]! - y, metres[a + 2]! - z, metres[b]! - x, metres[b + 1]! - y, metres[b + 2]! - z, metres[c]! - x, metres[c + 1]! - y, metres[c + 2]! - z];
+    room += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
   }
-  const crossed = (corner: number, across: number, over: number, x: number): number => {
-    const first = corner * 2;
-    const x0 = places[first]! - across;
-    const y0 = places[first + 1]! - over;
-    const x1 = places[first + 2]! - across;
-    const y1 = places[first + 3]! - over;
-    const third = x0 * y1 - x1 * y0;
-    const x2 = places[first + 4]! - across;
-    const y2 = places[first + 5]! - over;
-    const one = x1 * y2 - x2 * y1;
-    if (one > 0 !== third > 0) return 0;
-    const other = x2 * y0 - x0 * y2;
-    if (other > 0 !== third > 0) return 0;
-    const meets = (corners[corner * CORNER]! * one + corners[corner * CORNER + 3]! * other + corners[corner * CORNER + 6]! * third) / (one + other + third);
-    return meets > x ? Math.sign(one) : 0;
-  };
+  return room;
+}
+
+export function feltMesh({ metres, floats, triangles }: DrawnMesh, spans: readonly SkinSpan[]): FeltMesh {
+  const places = createPlaces();
+  const felt: number[] = [];
+  for (const { from, to } of spans) {
+    const skin = Array.from(triangles.subarray(from, to), (corner) => places.named(corner, metres[corner * floats]!, metres[corner * floats + 1]!, metres[corner * floats + 2]!));
+    const closed = [...skin, ...lidsOn(skin, places)];
+    const isInsideOut = roomIn(closed, places) < 0;
+    for (let at = 0; at < closed.length; at += CORNER) felt.push(closed[at]!, closed[at + (isInsideOut ? 2 : 1)]!, closed[at + (isInsideOut ? 1 : 2)]!);
+  }
+  return { ...sortedTree(Float32Array.from(places.metres), Uint32Array.from(felt)), drawnAs: Uint32Array.from(places.drawnAs) };
+}
+
+export function ballOf({ boxes, triangles }: BoxTree): Pick<LayeredBody, 'middle' | 'reach'> {
+  if (triangles.length === 0) return { middle: [0, 0, 0], reach: 0 };
   return {
-    isInside: ([x, y, z]) => {
-      const [across, over] = acrossRay(x, y, z);
-      const [column, row] = [Math.floor((across - left) / cell), Math.floor((over - foot) / cell)];
-      if (column < 0 || row < 0 || column >= columns || row >= rows) return false;
-      return held[row * columns + column]!.reduce((winds, corner) => winds + crossed(corner, across, over, x), 0) !== 0;
-    },
-    nearest: together(patchesOf(corners)).outside,
+    middle: AXES.map((axis) => (boxes[axis]! + boxes[axis + CORNER]!) / 2) as unknown as Vec3,
+    reach: Math.hypot(...AXES.map((axis) => boxes[axis + CORNER]! - boxes[axis]!)) / 2,
   };
 }
 
-export function skinOf(mesh: DrawnMesh, span: SkinSpan): LayeredBody {
-  const { middle, reach } = ballRound(mesh, span);
-  let grid: SkinGrid | undefined;
+export function windsRound(tree: BoxTree, [x, y, z]: Vec3, tally: Tally): number {
+  const out = Math.max(0, tree.boxes[CORNER]! - x) + 1;
+  return woundAlong(tree, { from: [x + out, y + out * SKIN_BODY.tilts[0], z + out * SKIN_BODY.tilts[1]], to: [x, y, z] }, tally);
+}
+
+export function meshBody(tree: BoxTree, tally: Tally = { triangles: 0 }): LayeredBody {
+  const { middle, reach } = ballOf(tree);
   return bounded(middle, reach, (at, within) => {
-    grid ??= gridOf(cornersOf(mesh, span));
-    const side = grid.isInside(at) ? -1 : 1;
-    return side * (within <= TOUCHED_BODY.asksOnlySide ? within : grid.nearest(at, within));
+    const side = windsRound(tree, at, tally) > 0 ? -1 : 1;
+    return side * (within <= TOUCHED_BODY.asksOnlySide ? within : nearestIn(tree, at, within, tally));
+  });
+}
+
+export function skinOf(mesh: DrawnMesh, span: SkinSpan): LayeredBody {
+  let felt: LayeredBody | undefined;
+  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  for (let at = span.from; at < span.to; at++) for (const axis of AXES) {
+    const metres = mesh.metres[mesh.triangles[at]! * mesh.floats + axis]!;
+    low[axis] = Math.min(low[axis]!, metres);
+    high[axis] = Math.max(high[axis]!, metres);
+  }
+  const middle = low.map((least, axis) => (least + high[axis]!) / 2) as unknown as Vec3;
+  return bounded(middle, Math.hypot(...low.map((least, axis) => high[axis]! - least)) / 2, (at, within) => {
+    felt ??= meshBody(feltMesh(mesh, [span]));
+    return felt.outside(at, within);
   });
 }

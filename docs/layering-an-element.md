@@ -376,7 +376,14 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 
 ### A body from the mesh itself
 
-Where a thing is a closed mesh of many limbs, such as a giant of the jungle, `skinOf(mesh, span)` in `src/engine/mappings/collision/skin-body.ts` makes a body of the very triangles. `skinsIn` finds the closed skins in a mesh. A ray says which side a place is on, and balls round small patches of triangles say how far the skin is. It is laid when somebody first comes near, once for each form, and every tree of that form asks it in its own stance (`src/engine/mesh/roots/giant-flesh.ts`). Take it for shapes that no short function describes, and keep `familyBody` for single limbs.
+Where a thing is a mesh of many limbs, such as a giant of the jungle, the body is made of its very triangles. Take it for shapes that no short function describes, and keep `familyBody` for single limbs.
+
+1. Prepare it once for each form, in the thread that grows the form: `skinsIn` finds the skins, and `feltMesh` closes them and lays a tree of boxes over them. What comes out are plain lists, so list their buffers with the others that are handed over (`feltBuffersOf`).
+2. Stand it up only round the player with `createNearMesh`. It asks for the meshes near a place, each with `back` and `forth`, the rule of the shader in both directions. It keeps the bark of a cube of a metre and lays the next cube ahead (`layRound`).
+3. What sways gets a near mesh of its own at rest, inside `yielding`.
+4. Hand one `Tally` to all of them, and let a check hold the triangles of a step. Time changes from one machine to the next, that number does not.
+
+For one small closed mesh, `skinOf(mesh, span)` does all of it when somebody first comes near.
 
 A post is a body only for what somebody set up straight. Walk, climb and ride at the thing in a check, for each finds other holes.
 

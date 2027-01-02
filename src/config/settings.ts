@@ -654,6 +654,7 @@ import {
   JUNGLE_TREES,
   PLAIN_SKIN,
 } from '../engine/world/roots/jungle-trees.ts';
+import { FELT_GIANT } from '../engine/mesh/roots/felt-giant.ts';
 import { GIANT_FLESH } from '../engine/mesh/roots/giant-flesh.ts';
 import { ROOTS_WIND } from '../engine/world/roots/roots-wind.ts';
 import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
@@ -670,10 +671,12 @@ import { LIMB_JOINS } from '../engine/mappings/geometry/index.ts';
 import {
   ASKING,
   BODY_SHAPES,
+  BOX_TREE,
   COLUMN_BODY,
   FOOTING,
   GIVES_WAY,
   LIMB_BODY,
+  NEAR_MESH,
   REMEMBERS,
   SKIN_BODY,
   TOUCHED_BODY,
@@ -2838,6 +2841,7 @@ export const SETTINGS = {
     BENDING_VARIES,
     BLAZES,
     BODY_SHAPES,
+    BOX_TREE,
     BREEZE,
     BROAD_OAK,
     BURROW_SIGHT,
@@ -2858,6 +2862,7 @@ export const SETTINGS = {
     FALLING,
     FAR_WOODS,
     FAR_WOODS_LOOK,
+    FELT_GIANT,
     FLORA,
     FOOTING,
     FOREST_DENSITY,
@@ -2918,6 +2923,7 @@ export const SETTINGS = {
     MIST_SPELLS,
     MIST_WANTED,
     MOTES,
+    NEAR_MESH,
     OAKS_KEPT,
     OAK_BODY,
     OAK_CROWN,

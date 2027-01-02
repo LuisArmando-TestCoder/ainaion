@@ -437,7 +437,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     takeWhole: (load) => {
       layRoots(load, layTrunks(load.posts));
       renderer.openRoots(load, highland.restOn);
-      lay(giantFlesh.takePatiently(load)).catch(failed);
+      giantFlesh.take(load);
       if (!isFrozen) growWoodsAhead().catch(failed);
     },
   }, failed);

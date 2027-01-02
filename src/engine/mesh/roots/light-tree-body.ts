@@ -2,6 +2,7 @@
 import { lightTreePlan } from '../../world/roots/light-tree.ts';
 import type { UprightBall } from '../measured.ts';
 import { lakeBedAt } from './far-garden.ts';
+import { type FeltGiant, feltGiant } from './felt-giant.ts';
 import { bodyBall } from './jungle-grown.ts';
 import { growGiant } from './jungle-trees.ts';
 import type { PlantBody } from './plant-body.ts';
@@ -10,9 +11,10 @@ export interface LightTreeBody {
   readonly near: PlantBody;
   readonly afar: PlantBody;
   readonly ball: UprightBall;
+  readonly felt: FeltGiant;
 }
 
 export function growLightTree(): LightTreeBody {
   const [near, afar] = (['whole', 'spare'] as const).map((detail) => growGiant(lightTreePlan, detail, { crown: 'whole', groundAt: lakeBedAt })) as [PlantBody, PlantBody];
-  return { near, afar, ball: bodyBall([near, afar]) };
+  return { near, afar, ball: bodyBall([near, afar]), felt: feltGiant(near, true) };
 }

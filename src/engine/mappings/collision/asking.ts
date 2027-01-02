@@ -6,6 +6,7 @@ export const ASKING = { settles: 0.002, stride: 1, onMark: 1e-6, leastRoom: 0.02
 
 interface Touchable {
   readonly outside: Outside;
+  readonly meets?: (from: Vec3, way: Vec3, reach: number) => number | undefined;
 }
 
 export interface Marks {
@@ -15,7 +16,8 @@ export interface Marks {
 
 const EXACT: Marks = { every: ASKING.settles, first: 0 };
 
-export function metTowards({ outside }: Touchable, from: Vec3, way: Vec3, reach: number, { every, first }: Marks = EXACT): number | undefined {
+export function metTowards({ outside, meets }: Touchable, from: Vec3, way: Vec3, reach: number, { every, first }: Marks = EXACT): number | undefined {
+  if (meets) return meets(from, way, reach);
   const freeAt = (metres: number, within: number): number => outside(add(from, scale(way, metres)), within);
   const settledIn = (free: number, met: number): number => {
     if (met - free <= ASKING.settles) return free;

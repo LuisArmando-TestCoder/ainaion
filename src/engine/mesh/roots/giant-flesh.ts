@@ -1,95 +1,45 @@
-/** @central The giants of the jungle as bodies: every closed skin of bark in the very mesh that is drawn close by, from the trunk and its buttresses to the twigs, stood up as the shader stands them: turned, sized, and with their feet laid along the ground. Whatever comes out of the ground stands still, and a limb with all its branches gives in the wind as far as it is drawn to. One form is worked out once, when somebody first comes near a tree of it. */
-import { add, distanceBetween, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { mappedPatiently, type Patient } from '../../math/patience.ts';
+/** @central The giants of the jungle as bodies: every closed skin of bark in the very mesh that is drawn close by, from the trunk and its buttresses to the twigs, stood up as the shader stands them: turned, sized, and with their feet laid along the ground. Whatever comes out of the ground stands still, and a limb with all its branches gives in the wind as far as it is drawn to. What can be touched of a form is prepared with the form itself, beside the picture (felt-giant.ts), and of a tree only the bark round the player is stood up (createNearMesh), a cube a step ahead of them. `asked` counts the triangles looked at so far. */
+import { add, distanceBetween, dot, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
-import { carried, createFooting, createGathering, isWithin, type DrawnMesh, type LayeredBody, skinOf, type SkinSpan, skinsIn, together, yielding, type YieldingBody } from '../../mappings/collision/index.ts';
+import { ballOf, createFooting, createNearMesh, type FeltMesh, FOOTING, isWithin, type LayeredBody, metTowards, type NearMesh, type StandingMesh, together, yielding, type YieldingBody } from '../../mappings/collision/index.ts';
 import { type Breeze, mostSwayed, swayedBy } from '../../mappings/swaying/index.ts';
 import { BREEZE_STRONGEST, breezeFelt, type FeltAir } from '../../world/breeze.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { laidOn, LAY_FLOATS, unlaidFrom } from '../../world/roots/ground-lay.ts';
-import { type GiantKind, isGiant, planTree } from '../../world/roots/jungle-trees.ts';
+import { isGiant } from '../../world/roots/jungle-trees.ts';
 import { ROOTS_WIND } from '../../world/roots/roots-wind.ts';
 import { LIGHT_TREE } from '../../world/roots/light-tree.ts';
 import type { RootSpace } from '../../world/roots/root-space.ts';
-import { carriedByFirst, type Flesh, type WoodBodies, type YieldingWood } from '../forest/tree-flesh.ts';
+import { carriedByFirst, type Flesh } from '../forest/tree-flesh.ts';
 import type { LightTreeBody } from './light-tree-body.ts';
-import { type GiantSways, giantSways } from './giant-sways.ts';
+import { type FeltGiant, givenAt } from './felt-giant.ts';
 import { type Jungle, JUNGLE_ROW_FLOATS } from './jungle-sown.ts';
 import type { GrownJungle } from './jungle-grown.ts';
-import { JUNGLE_MATTER, JUNGLE_VERTEX_FLOATS, MATTER_STEP, type PlantBody, TREE_SWAYS } from './plant-body.ts';
-import { growLimbs } from './tree-limbs.ts';
-import { trunkOf } from './tree-trunk.ts';
 
-export const GIANT_FLESH = { square: 16, folds: 0.7, bends: 0.95, branch: 24, rootedUnder: 1, stride: 100 } as const;
+export const GIANT_FLESH = { square: 16, squares: 1024, folds: 0.7, bends: 0.95 } as const;
 
-const FLOAT = 4;
-const PAINT_AT = 7;
-const SIGNED = 127;
 const UP: Vec3 = [0, 1, 0];
 const STILL: Breeze = { toward: [1, 0, 0], up: UP, strength: 0, beat: 0, seen: [0, 0, 0] };
 
-interface GiantWood extends WoodBodies {
-  readonly whole: LayeredBody;
-}
+type Ball = Pick<LayeredBody, 'middle' | 'reach'>;
 
 interface Giant {
-  readonly stance: Stance;
-  readonly reaches: LayeredBody;
-  readonly trunk: LayeredBody;
-  readonly branches: readonly YieldingBody[];
+  readonly reaches: Ball;
+  readonly trunk: StandingMesh;
+  readonly branches: YieldingBody;
 }
 
 export interface Grown {
   readonly jungle: Pick<Jungle, 'rows' | 'runs' | 'lays'>;
   readonly grown: GrownJungle;
-  readonly lightTree: Pick<LightTreeBody, 'near'>;
+  readonly lightTree: Pick<LightTreeBody, 'felt'>;
 }
 
 export interface GiantFlesh extends Flesh {
   readonly topOver: (floor: Vec3, standing: Vec3) => number;
   readonly hides: (at: Vec3) => boolean;
-  readonly takePatiently: (load: Grown) => Patient<void>;
-}
-
-function swaysOf(kind: GiantKind, form: number): GiantSways['givesAt'] {
-  let givesAt: GiantSways['givesAt'] | undefined;
-  return (at) => {
-    if (!givesAt) {
-      const plan = planTree(kind, form);
-      const trunk = trunkOf(plan);
-      givesAt = giantSways(growLimbs(plan, trunk), trunk, plan.recipe.forks).givesAt;
-    }
-    return givesAt(at);
-  };
-}
-
-interface Skin {
-  readonly body: LayeredBody;
-  readonly gives: number;
-}
-
-function* skinsOf({ vertices, triangles }: PlantBody): Patient<readonly Skin[]> {
-  const mesh: DrawnMesh = { metres: new Float32Array(vertices), floats: JUNGLE_VERTEX_FLOATS, triangles };
-  const [bytes, small] = [new Uint8Array(vertices), new Int8Array(vertices)];
-  const isBark = (corner: number): boolean => Math.floor(bytes[(corner * JUNGLE_VERTEX_FLOATS + PAINT_AT) * FLOAT]! / MATTER_STEP) === JUNGLE_MATTER.bark;
-  const loosest = ({ from, to }: SkinSpan): number => triangles.subarray(from, to).reduce((most, corner) => Math.max(most, small[(corner * JUNGLE_VERTEX_FLOATS + PAINT_AT) * FLOAT - 1]!), 0);
-  const isRooted = ({ from, to }: SkinSpan): boolean => triangles.subarray(from, to).some((corner) => mesh.metres[corner * JUNGLE_VERTEX_FLOATS + 1]! < GIANT_FLESH.rootedUnder);
-  return yield* mappedPatiently(skinsIn(mesh, isBark), (span): Skin => ({ body: skinOf(mesh, span), gives: isRooted(span) ? 0 : (loosest(span) / SIGNED) * TREE_SWAYS.span }), GIANT_FLESH.stride);
-}
-
-const branchesOf = (skins: readonly Skin[]): readonly (readonly Skin[])[] => Array.from({ length: Math.ceil(skins.length / GIANT_FLESH.branch) }, (_, index) => skins.slice(index * GIANT_FLESH.branch, (index + 1) * GIANT_FLESH.branch));
-
-function* woodOf(kind: GiantKind, form: number, body: PlantBody): Patient<GiantWood> {
-  const skins = yield* skinsOf(body);
-  const givesAt = swaysOf(kind, form);
-  const still = together(skins.filter(({ gives }) => gives === 0).map((skin) => skin.body));
-  const branches = branchesOf(skins.filter(({ gives }) => gives > 0)).map((branch): YieldingWood => ({ body: together(branch.map((skin) => skin.body)), most: Math.max(...branch.map(({ gives }) => gives)), givesAt }));
-  return { still, yielding: branches, whole: together([still, ...branches.map((branch) => branch.body)]) };
-}
-
-function* stillWoodOf(body: PlantBody): Patient<GiantWood> {
-  const still = together((yield* skinsOf(body)).map((skin) => skin.body));
-  return { still, yielding: [], whole: still };
+  readonly asked: () => number;
+  readonly take: (load: Grown) => void;
 }
 
 interface Row {
@@ -114,7 +64,6 @@ interface Stance {
   readonly shrinks: number;
   readonly back: (at: Vec3) => Vec3;
   readonly forth: (grown: Vec3) => Vec3;
-  readonly wayBack: (way: Vec3) => Vec3;
   readonly upright: (grown: Vec3) => Vec3;
 }
 
@@ -126,7 +75,6 @@ function stanceOf({ foot, turn, size, uneven, lay }: Row): Stance {
     foot, size, reaches: uneven, shrinks: size * GIANT_FLESH.folds,
     back: (at) => unturned(unlaidFrom(lay, scale(sub(at, foot), 1 / size))),
     forth: (grown) => add(foot, scale(laidOn(lay, turned(grown)), size)),
-    wayBack: (way) => scale(unturned(way), 1 / size),
     upright: (grown) => scale(turned(grown), size),
   };
 }
@@ -134,22 +82,10 @@ function stanceOf({ foot, turn, size, uneven, lay }: Row): Stance {
 const LIGHT_TREE_STANCE: Stance = (() => {
   const foot: Vec3 = [LIGHT_TREE.at[0], LIGHT_TREE.foot, LIGHT_TREE.at[1]];
   const same = (at: Vec3): Vec3 => at;
-  return { foot, size: 1, reaches: 0, shrinks: 1, back: (at) => sub(at, foot), forth: (grown) => add(foot, grown), wayBack: same, upright: same };
+  return { foot, size: 1, reaches: 0, shrinks: 1, back: (at) => sub(at, foot), forth: (grown) => add(foot, grown), upright: same };
 })();
 
-const standsAs = (body: LayeredBody, { foot, size, reaches, shrinks, back, upright }: Stance): LayeredBody => carried(body, { middle: add(foot, upright(body.middle)), reach: body.reach * size + reaches, shrinks, back });
-
-function blownBranches({ yielding: branches }: GiantWood, { size, wayBack, upright }: Stance, breeze: () => Breeze): readonly YieldingBody[] {
-  return branches.map(({ body, most, givesAt }) => {
-    const farthest = mostSwayed(most * size, BREEZE_STRONGEST) / size;
-    return yielding(body, {
-      farthest,
-      most: () => (farthest * breeze().strength) / BREEZE_STRONGEST,
-      shiftAt: (rest) => wayBack(swayedBy(upright(rest), givesAt(rest) * size, breeze())),
-    });
-  });
-}
-
+const ballIn = ({ middle, reach }: Ball, { foot, size, reaches, upright }: Stance): Ball => ({ middle: add(foot, upright(middle)), reach: reach * size + reaches });
 const rootsAir = ({ across, inward, worldOf }: RootSpace, { over, seconds }: FeltAir): FeltAir => ({
   seconds,
   over: (place) => {
@@ -161,58 +97,87 @@ const rootsAir = ({ across, inward, worldOf }: RootSpace, { over, seconds }: Fel
 
 export function createGiantFlesh(space: RootSpace, air: FeltAir): GiantFlesh {
   const { square, bends } = GIANT_FLESH;
-  const felt = rootsAir(space, air);
+  const blowing = rootsAir(space, air);
   let giants: readonly Giant[] = [];
-  const squares = new Map<string, readonly Giant[]>();
-  const nearest = (at: Vec3): readonly Giant[] => {
-    const local = space.localOf(at);
-    const cube = local.map((metres) => Math.floor(metres / square));
-    const key = cube.join();
+  const isNear = ({ middle, reach }: Ball, at: Vec3, within: number): boolean => distanceBetween(middle, at) < reach + within;
+  const squares = new Map<number, readonly Giant[]>();
+  const nearest = ([x, y, z]: Vec3): readonly Giant[] => {
+    const [over, up, ahead] = [Math.floor(x / square), Math.floor(y / square), Math.floor(z / square)];
+    const key = ((over + GIANT_FLESH.squares) * 2 * GIANT_FLESH.squares + up + GIANT_FLESH.squares) * 2 * GIANT_FLESH.squares + ahead;
     const known = squares.get(key);
     if (known) return known;
-    const middle = cube.map((each) => (each + 0.5) * square) as unknown as Vec3;
-    const near = giants.filter(({ reaches }) => distanceBetween(reaches.middle, middle) < reaches.reach + square * Math.sqrt(3));
+    const middle: Vec3 = [(over + 0.5) * square, (up + 0.5) * square, (ahead + 0.5) * square];
+    const near = giants.filter(({ reaches }) => isNear(reaches, middle, square));
     squares.set(key, near);
     return near;
   };
-  const inWorld = (body: LayeredBody): LayeredBody => carried(body, { middle: space.worldOf(body.middle), reach: body.reach / bends, shrinks: bends, back: space.localOf });
-  const giantOf = (wood: GiantWood, stance: Stance, breeze: () => Breeze = () => STILL): Giant => ({ stance, reaches: standsAs(wood.whole, stance), trunk: wood.still, branches: blownBranches(wood, stance, breeze) });
-  const trunkOfGiant = ({ trunk, stance }: Giant): LayeredBody => inWorld(standsAs(trunk, stance));
-  const giantsAt = createGathering(nearest, trunkOfGiant, ({ branches, stance }) => inWorld(standsAs(together(branches), stance)));
-  const trunksAt = createGathering(nearest, trunkOfGiant);
+  const tally = { triangles: 0 };
+  const standsIn = (felt: FeltMesh, stance: Stance): StandingMesh => {
+    const { middle, reach } = ballIn(ballOf(felt), stance);
+    return { felt, reaches: { middle: space.worldOf(middle), reach: reach / bends }, shrinks: stance.shrinks * bends, back: (at) => stance.back(space.localOf(at)), forth: (grown) => space.worldOf(stance.forth(grown)) };
+  };
+  const giantOf = (felt: FeltGiant, stance: Stance, breeze: () => Breeze = () => STILL): Giant => {
+    const [trunk, crown] = [standsIn(felt.still, stance), standsIn(felt.loose, stance)];
+    const farthest = mostSwayed(felt.gives * stance.size, BREEZE_STRONGEST) / bends;
+    const resting = createNearMesh(() => [crown], tally);
+    const branches = yielding({ ...crown.reaches, outside: resting.outside }, {
+      farthest,
+      most: () => (farthest * breeze().strength) / BREEZE_STRONGEST,
+      shiftAt: (rest) => {
+        const grown = crown.back(rest);
+        const [x, y, z] = swayedBy(stance.upright(grown), givenAt(felt, grown, tally) * stance.size, breeze());
+        return add(scale(space.up, y), add(scale(space.across, x), scale(space.inward, z)));
+      },
+    });
+    const reach = Math.max(trunk.reaches.reach, distanceBetween(trunk.reaches.middle, crown.reaches.middle) + crown.reaches.reach + farthest);
+    return { trunk, branches, reaches: { middle: trunk.reaches.middle, reach } };
+  };
+  const trunksAhead = (): NearMesh => createNearMesh((middle, reach) => giants.map(({ trunk }) => trunk).filter(({ reaches }) => isNear(reaches, middle, reach)), tally);
+  let trunks = trunksAhead();
+  const everywhere = { middle: space.up, reach: Infinity };
+  const gathered = new WeakMap<readonly Giant[], LayeredBody>();
+  const giantsAt = (at: Vec3): LayeredBody => {
+    const near = nearest(at);
+    const known = gathered.get(near);
+    if (known) return known;
+    const crowns = together(near.map(({ branches }) => branches));
+    const marks = (from: Vec3) => ({ every: FOOTING.marksEvery, first: length(from) % FOOTING.marksEvery });
+    const whole: LayeredBody = {
+      ...everywhere,
+      outside: (place, within) => {
+        const toTrunks = trunks.outside(place, within);
+        return toTrunks <= 0 ? toTrunks : Math.min(toTrunks, crowns.outside(place, within));
+      },
+      meets: (from, way, reach) => {
+        const onTrunks = trunks.meets(from, way, reach);
+        return metTowards(crowns, from, way, onTrunks ?? reach, marks(from)) ?? onTrunks;
+      },
+    };
+    gathered.set(near, whole);
+    return whole;
+  };
+  const footing = createFooting(giantsAt);
+  let stoodAt: Vec3 = space.up;
   return {
-    *takePatiently({ jungle, grown, lightTree }) {
-      const woods = new Map<GiantKind, GiantWood[]>();
-      for (const [kind, forms] of grown) {
-        if (!isGiant(kind)) continue;
-        for (const [form, { bodies }] of forms.entries()) {
-          const wood = yield* woodOf(kind, form, bodies.whole);
-          woods.set(kind, [...(woods.get(kind) ?? []), wood]);
-          yield;
-          isWithin(wood.still, UP);
-          yield;
-        }
-      }
+    take({ jungle, grown, lightTree }) {
       const sown = jungle.runs.flatMap(({ kind, form, first, count }) => (isGiant(kind) ? Array.from({ length: count }, (_, index) => {
         const row = rowAt(jungle, first + index);
         const { foot, turn, tall, own } = row;
-        return giantOf(woods.get(kind)![form]!, stanceOf(row), breezeFelt({ foot, up: UP, calmly: [Math.cos(turn), 0, Math.sin(turn)], tall, own }, felt));
+        return giantOf(grown.get(kind)![form]!.felt!, stanceOf(row), breezeFelt({ foot, up: UP, calmly: [Math.cos(turn), 0, Math.sin(turn)], tall, own }, blowing));
       }) : []));
-      const shining = yield* stillWoodOf(lightTree.near);
       squares.clear();
-      giants = [giantOf(shining, LIGHT_TREE_STANCE), ...sown];
+      giants = [giantOf(lightTree.felt, LIGHT_TREE_STANCE), ...sown];
+      trunks = trunksAhead();
     },
     holds: (at) => isWithin(giantsAt(at), at),
-    hides: (at) => isWithin(trunksAt(at), at),
+    hides: (at) => isWithin(trunks, at),
     freeAt: (at, within) => giantsAt(at).outside(at, within),
-    carries: (at) => {
-      const local = space.localOf(at);
-      for (const { branches, stance } of nearest(at)) {
-        const place = carriedByFirst(branches)(stance.back(local));
-        if (place) return () => space.worldOf(stance.forth(place()));
-      }
-      return undefined;
+    carries: (at) => carriedByFirst(nearest(at).map(({ branches }) => branches))(at),
+    topOver: (floor, standing) => {
+      if (distanceBetween(standing, stoodAt) > 0) trunks.layRound(standing);
+      stoodAt = standing;
+      return footing.topOver(floor, standing);
     },
-    topOver: createFooting(giantsAt).topOver,
+    asked: () => tally.triangles,
   };
 }

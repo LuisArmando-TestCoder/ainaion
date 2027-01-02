@@ -1,7 +1,7 @@
 /** @central What somebody stands on where a body is not simply ground: a root, a bough, a ledge or the floor under one. It is measured from the height of whoever stands there, so the way under a thing stays free. Where their own body would not fit there is a wall, but only where that lies deeper than where they already stand, so nobody is ever lifted, dropped or held. */
 import { distanceBetween, length, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { metTowards } from './asking.ts';
-import { isWithin, type LayeredBody } from './body.ts';
+import { isWithin, type LayeredBody, TOUCHED_BODY } from './body.ts';
 
 export const FOOTING = { heights: [0.35, 0.7], stepsOnto: 0.35, underfoot: 0.25, looksDown: 0.9, marksEvery: 0.1, wall: 9, deepest: 0.25 } as const;
 
@@ -24,8 +24,8 @@ export function createFooting(bodyAt: (at: Vec3) => LayeredBody): Footing {
     const up = normalize(floor);
     const level = Math.max(length(floor), length(standing));
     const [from, falls] = [level + stepsOnto, stepsOnto + Math.min(looksDown, level - length(floor))];
-    const free = body.outside(scale(up, from), falls);
-    if (free >= falls) return -Infinity;
+    const free = body.outside(scale(up, from), body.meets ? TOUCHED_BODY.asksOnlySide : falls);
+    if (!body.meets && free >= falls) return -Infinity;
     const feet = scale(up, level);
     const stood = scale(normalize(standing), level);
     const isOwnSpot = distanceBetween(feet, stood) < underfoot;
