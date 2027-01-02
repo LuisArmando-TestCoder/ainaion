@@ -14,7 +14,7 @@ import { layRootGround } from '../src/engine/world/roots/root-ground.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { layTrunks } from '../src/engine/world/roots/trunks.ts';
 
-const MOST_TRIANGLES = { closeBy: 82_000, afar: 55_000 } as const;
+const MOST_TRIANGLES = { closeBy: 66_000, afar: 50_000 } as const;
 const temple = farTemple();
 const { corners, normals, triangles } = withStones(temple.masonry, [temple.fittings]);
 const { footings } = temple;

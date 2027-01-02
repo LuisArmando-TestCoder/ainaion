@@ -1,4 +1,4 @@
-/** @central The tools a mason has in the land of roots. `loft` joins outlines laid one over the other, `lathe` turns a profile round an upright axis, `hewn` cuts a block with bevelled edges and `swept` draws a rod along a way. `worn` lays a stone form (mappings/geometry) on any of them, always inward, as many of its layers as corners `apart` can carry, and `closer` lays the rows of a profile close enough for it. An outline runs from x towards z, a profile from below upwards on the outside, so every face looks out by itself. A profile point is [half, height, swell]: the swell pushes the outline out in lobes, or in when it is below zero, which makes petals and flutes. `softened` gives the finished faces smooth normals wherever they meet at less than the crease, and leaves the edges beyond it crisp. */
+/** @central The tools a mason has in the land of roots. `loft` joins outlines laid one over the other, `lathe` turns a profile round an upright axis, `hewn` cuts a block with bevelled edges, or sharp ones where nobody comes near and `swept` draws a rod along a way. `worn` lays a stone form (mappings/geometry) on any of them, always inward, as many of its layers as corners `apart` can carry, and `closer` lays the rows of a profile close enough for it. An outline runs from x towards z, a profile from below upwards on the outside, so every face looks out by itself. A profile point is [half, height, swell]: the swell pushes the outline out in lobes, or in when it is below zero, which makes petals and flutes. `softened` gives the finished faces smooth normals wherever they meet at less than the crease, and leaves the edges beyond it crisp. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { courseAt, keptByCourses, type Relief, type StoneForm, stoneRelief } from '../../mappings/geometry/index.ts';
 import type { RootSolid } from './root-mesh.ts';
@@ -65,11 +65,12 @@ export const moulded = (profile: readonly ProfilePoint[], plan: Plan): Carved =>
 
 export function hewn([x, y, z]: Vec3, [wide, tall, deep]: Vec3, bevel: number): Carved {
   const outline = (inset: number, height: number): Outline => [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([toX, toZ]): Vec3 => [x + toX! * (wide - inset), y + height, z + toZ! * (deep - inset)]);
-  const middle = (height: number): Outline => Array.from({ length: 4 }, (): Vec3 => [x, y + height, z]);
-  return loft([middle(-tall), outline(bevel, -tall), outline(0, bevel - tall), outline(0, tall - bevel), outline(bevel, tall), middle(tall)]);
+  const [foot, head] = [outline(bevel, -tall), outline(bevel, tall)];
+  const sides = bevel > 0 ? [foot, outline(0, bevel - tall), outline(0, tall - bevel), head] : [foot, head];
+  return [...quad(foot[0]!, foot[1]!, foot[2]!, foot[3]!), ...loft(sides), ...quad(head[3]!, head[2]!, head[1]!, head[0]!)];
 }
 
-export function swept(points: readonly Vec3[], girths: readonly number[], sides: number): Carved {
+export function swept(points: readonly Vec3[], girths: readonly number[], sides: number, starts: 'closed' | 'open' = 'closed'): Carved {
   let right: Vec3 = [1, 0, 0];
   const rows = points.map((point, at) => {
     const way = normalize(sub(points[Math.min(points.length - 1, at + 1)]!, points[Math.max(0, at - 1)]!));
@@ -79,7 +80,7 @@ export function swept(points: readonly Vec3[], girths: readonly number[], sides:
     return Array.from({ length: sides }, (_, side): Vec3 => add(point, scale(add(scale(right, Math.cos((side / sides) * TURN)), scale(over, Math.sin((side / sides) * TURN))), girths[at]!)));
   });
   const closed = (point: Vec3): Outline => Array.from({ length: sides }, () => point);
-  return loft([closed(points[0]!), ...rows, closed(points.at(-1)!)]);
+  return loft([...(starts === 'closed' ? [closed(points[0]!)] : []), ...rows, closed(points.at(-1)!)]);
 }
 
 export const moved = (carved: Carved, place: (at: Vec3) => Vec3): Carved => carved.map(([a, b, c]): Triangle => [place(a), place(b), place(c)]);
@@ -101,7 +102,18 @@ export const closer = (profile: readonly ProfilePoint[], apart: number): readonl
 const ALWAYS = { first: 0, last: 0 } as const;
 const keyOf = (at: Vec3, scaled: number): string => at.map((part) => Math.round(part * scaled)).join();
 
-export function worn(carved: Carved, form: StoneForm, { apart, own }: { readonly apart: number; readonly own: number }): Carved {
+export interface Wear {
+  readonly apart: number;
+  readonly own: number;
+}
+
+export function sinksIn(form: StoneForm, { apart, own }: Wear): (at: Vec3) => number {
+  const relief = stoneRelief(keptByCourses(form, apart), ALWAYS);
+  const felt: Relief = { whole: 0, lasting: 0 };
+  return (at) => Math.min(0, relief({ at, course: courseAt(form.courses, at, own), own }, felt).whole - form.sunk);
+}
+
+export function worn(carved: Carved, form: StoneForm, wear: Wear): Carved {
   const facing = new Map<string, Vec3>();
   for (const [a, b, c] of carved) {
     const face = cross(sub(b, a), sub(c, a));
@@ -110,12 +122,8 @@ export function worn(carved: Carved, form: StoneForm, { apart, own }: { readonly
       facing.set(key, add(facing.get(key) ?? [0, 0, 0], face));
     }
   }
-  const relief = stoneRelief(keptByCourses(form, apart), ALWAYS);
-  const felt: Relief = { whole: 0, lasting: 0 };
-  const weathered = (at: Vec3): Vec3 => {
-    const inward = Math.min(0, relief({ at, course: courseAt(form.courses, at, own), own }, felt).whole - form.sunk);
-    return add(at, scale(normalize(facing.get(keyOf(at, MASONRY_CARVING.keyed))!), inward));
-  };
+  const sinks = sinksIn(form, wear);
+  const weathered = (at: Vec3): Vec3 => add(at, scale(normalize(facing.get(keyOf(at, MASONRY_CARVING.keyed))!), sinks(at)));
   return moved(carved, weathered);
 }
 

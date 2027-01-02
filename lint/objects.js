@@ -279,7 +279,7 @@ const OBJECTS = {
     builtIn: ['mesh/roots/far-temple-stones.ts', 'mesh/roots/buildings.ts', 'mesh/roots/carved-stone.ts', 'mesh/roots/way-lantern.ts'],
     things: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'],
     skin: { CUT_STONE_GRAMMAR: ['cave temple columns', 'lotus table'], POTTERY_GRAMMAR: ['cave temple roof', 'cave temple drum'], METAL_GRAMMAR: ['way lantern'] },
-    shape: { STONE_FORMS: ['cave temple columns', 'lotus table', 'way lantern'] },
+    shape: { STONE_FORMS: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'] },
   },
   'windows in the rift': {
     where: 'Cut into the walls of the rift, a lit room behind each; carved frames in cave stone.',
@@ -287,6 +287,7 @@ const OBJECTS = {
     builtIn: ['mesh/roots/wall-windows.ts', 'mesh/roots/window-frame.ts'],
     things: ['window frames', 'rooms behind windows'],
     skin: { CUT_STONE_GRAMMAR: ['window frames'], TIMBER_GRAMMAR: ['rooms behind windows'] },
+    shape: { raisedFaces: ['window frames'] },
   },
   'both hotels': {
     where: 'Grown into the walls of the rift on Voluna; boards, plaster, velvet and brass in warm lamplight, each room its own.',

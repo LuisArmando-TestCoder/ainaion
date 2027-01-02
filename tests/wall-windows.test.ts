@@ -94,3 +94,7 @@ test('the stone leaves the opening free and the opening is whole', () => {
   const whole = 2 * half * (tall - half) + (Math.PI * half * half) / 2;
   assert.ok(Math.abs(open - whole) < whole * 0.01, `${open} of ${whole} square metres`);
 });
+
+test('from afar a frame is less than half its stones', () => {
+  assert.ok(windowFrame('afar').length * 2 < windowFrame('near').length);
+});

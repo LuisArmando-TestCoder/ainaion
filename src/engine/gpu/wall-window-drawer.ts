@@ -2,7 +2,7 @@
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import { WALL_WINDOW_FLOATS } from '../mesh/roots/wall-windows.ts';
-import { WINDOW_FRAME, windowFrame } from '../mesh/roots/window-frame.ts';
+import { type FrameFineness, WINDOW_FRAME, windowFrame } from '../mesh/roots/window-frame.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { WALL_VILLAGES } from '../world/roots/wall-villages.ts';
@@ -67,10 +67,13 @@ export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: Retu
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const shape = windowFrame();
-  const corners = shape.length / WINDOW_FRAME.floats;
+  const bodyOf = (fineness: FrameFineness): { readonly body: GPUBuffer; readonly corners: number } => {
+    const shape = windowFrame(fineness);
+    return { body: filled(shape), corners: shape.length / WINDOW_FRAME.floats };
+  };
+  const [near, afar] = [bodyOf('near'), bodyOf('afar')];
   const rows = Float32Array.from([inWalls, ...ofHotels].flatMap((part) => [...part]));
-  const [laid, body] = [filled(rows), filled(shape)];
+  const laid = filled(rows);
   const villages = ofHotels.reduce<readonly Village[]>((before, own) => [...before, villageOf(own, before.reduce((sum, { count }) => sum + count, 0))], villagesOf(inWalls));
   const inSight = (eye: Spot, planes: readonly Plane[], reach: number): readonly Village[] => villages.filter(({ centre, radius }) => distanceBetween(centre, eye) - radius < WALL_WINDOWS.seen && sphereTouches(planes, space.worldOf(centre), radius + reach));
   return {
@@ -79,9 +82,14 @@ export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: Retu
       if (!seen.length) return 0;
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, laid);
-      pass.setVertexBuffer(1, body);
-      for (const { first, count } of seen) pass.draw(corners, count, 0, first);
-      return seen.reduce((sum, { count }) => sum + (count * corners) / 3, 0);
+      let triangles = 0;
+      for (const { first, count, centre, radius } of seen) {
+        const { body, corners } = distanceBetween(centre, eye) - radius < WINDOW_FRAME.near ? near : afar;
+        pass.setVertexBuffer(1, body);
+        pass.draw(corners, count, 0, first);
+        triangles += (count * corners) / 3;
+      }
+      return triangles;
     },
     drawShine: (pass, eye, planes) => {
       const seen = inSight(eye, planes, WALL_WINDOWS.shines.reach);

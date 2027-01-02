@@ -1,4 +1,4 @@
-/** @central What stone is shaped like, from the mass that broke loose down to the last chip a finger can feel. What is lower than that belongs to the skin of layered textures. `sunk` is how far the layers together are drawn into the plain body, so a stone never grows past the room it was given; `treads` is how much of them is left where the stone lies level, little wherever stairs, trees and feet must rest on it. `boulder` is measured in shares of its own reach, as one shape serves pebbles and blocks; `limestone`, a piece that fell from a cave roof, and `meteor` are measured so too, the last of iron that air has melted thumbprints into; `sandstone` is a cliff in metres, `canyon` the same stone in the great coloured beds of the desert, and `column` what wind and sand leave of a dressed one. */
+/** @central What stone is shaped like, from the mass that broke loose down to the last chip a finger can feel. What is lower than that belongs to the skin of layered textures. `sunk` is how far the layers together are drawn into the plain body, so a stone never grows past the room it was given; `treads` is how much of them is left where the stone lies level, little wherever stairs, trees and feet must rest on it. `boulder` is measured in shares of its own reach, as one shape serves pebbles and blocks; `limestone`, a piece that fell from a cave roof, and `meteor` are measured so too, the last of iron that air has melted thumbprints into; `sandstone` is a cliff in metres, `canyon` the same stone in the great coloured beds of the desert, `column` what wind and sand leave of a dressed one, and `tiledRoof` how an old roof of glazed tiles lies. */
 import { checkedForm } from '../form-grammar.ts';
 import type { StoneForm } from '../stone-grammar.ts';
 
@@ -48,6 +48,16 @@ export const STONE_FORMS = {
       { name: 'bowl', like: 'hollows the glowing air has dug', made: 'pits', metres: 0.4, longer: 0.9, often: 0.6, stands: 0.05 },
       { name: 'thumb', like: 'thumbprints, side by side in the melted iron', made: 'pits', metres: 0.21, longer: 0.9, often: 0.9, stands: 0.04, heeds: [{ of: 2, by: 0.5 }] },
       { name: 'dimple', like: 'small prints on the crests between the large', made: 'pits', metres: 0.1, longer: 1, often: 0.8, stands: 0.014, heeds: [{ of: 3, by: 0.6 }] },
+    ]),
+  },
+  tiledRoof: {
+    courses: { metres: 0.46, dips: [0, 0], bends: 0, bendMetres: 1 },
+    sunk: 0.035,
+    treads: 1,
+    layers: checkedForm([
+      { name: 'sag', like: 'the waves of a roof whose rafters have given way a little', made: 'swells', metres: 2.1, longer: 1, stands: 0.03 },
+      { name: 'slip', like: 'a patch of tiles that has slid in its mortar', made: 'blocks', metres: 1, longer: 1, cut: 0.05, stands: 0.022, heeds: [{ of: 1, by: -0.4 }] },
+      { name: 'knock', like: 'tiles that are broken or were pushed in', made: 'breaks', metres: 0.5, longer: 0.9, stands: 0.02, heeds: [{ of: 2, by: 0.5 }] },
     ]),
   },
   column: {

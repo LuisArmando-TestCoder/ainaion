@@ -1,8 +1,9 @@
-/** @central The small temple in the far caves, carved part by part with the tools of carved-stone.ts and handed over by `farTemple` as a Building (see buildings.ts). The profiles are those of a mason: moulded steps, fluted columns between a turned foot and a lotus head, a table on a lotus throne with a rosette on every side, stepped coffers that close in a dome, brackets and rafters under the eaves, and roofs of half-round tiles that run straight down each side to a hip that curls up. TEMPLE_CARVING says how finely each is cut. */
+/** @central The small temple in the far caves, carved part by part with the tools of carved-stone.ts and handed over by `farTemple` as a Building (see buildings.ts). The profiles are those of a mason: moulded steps, fluted columns between a turned foot and a lotus head, a table on a lotus throne with a rosette on every side, stepped coffers that close in a dome, brackets and rafters under the eaves, and roofs of half-round tiles that run straight down each side to a hip that curls up, sagging and slipped by age. TEMPLE_CARVING says how finely each is cut. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { FAR_TEMPLE, TEMPLE_COLUMNS } from '../../world/roots/far-temple.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
 import { STONE_FORMS } from '../../mappings/geometry/index.ts';
-import { type Carved, closer, grid, hewn, lathe, loft, moulded, moved, type Outline, type Plan, type ProfilePoint, quarterTurns, softened, squared, swept, worn } from './carved-stone.ts';
+import { type Carved, closer, grid, hewn, lathe, loft, moulded, moved, type Outline, type Plan, type ProfilePoint, quarterTurns, sinksIn, softened, squared, swept, worn } from './carved-stone.ts';
 import type { Building } from './buildings.ts';
 import type { RootSolid } from './root-mesh.ts';
 
@@ -10,13 +11,14 @@ export const TEMPLE_CARVING = {
   flutes: { count: 16, cuts: 3, deep: 0.075 },
   tiles: { wide: 0.34, cuts: 3, rises: 0.075, rows: 7, thick: 0.13 },
   sags: 1.75,
-  hip: { girth: 0.1, pieces: 10, sides: 7, curls: 0.42 },
+  hip: { girth: 0.1, pieces: 10, sides: 6, curls: 0.42 },
   rafters: { apart: 0.44, girth: 0.055 },
   lattice: { bars: 7, girth: 0.022 },
   lantern: { ribs: 6, girth: 0.2 },
   footings: { under: 0.02, reaches: 0.3 },
-  wears: { apart: 0.26, stepAlong: 40 },
+  wears: { apart: 0.26, stepAlong: 38 },
   afar: { sides: 16 },
+  roofs: { apart: 0.46, keepsHip: 0.6, drumAlong: 8 },
 } as const;
 
 type Roof = (typeof FAR_TEMPLE.roofs)[number];
@@ -33,7 +35,8 @@ const VAULT_PLANS = { round: { round: 9, arc: 10, along: 2 }, eased: { round: 0.
 const COLUMN = {
   foot: [[0.34, 0], [0.34, 0.09], [0.32, 0.12], [0, 0.12]],
   turned: [[0.29, 0.12], [0.32, 0.145], [0.325, 0.175], [0.3, 0.215], [0.255, 0.235], [0.245, 0.265], [0.265, 0.285], [0.27, 0.31], [0.25, 0.335], [0.232, 0.345]],
-  shaft: [[0.232, 0.345], [0.224, 0.4], [0.222, 0.43, -1], [0.224, 1.3, -1], [0.194, 2.56, -1], [0.194, 2.59], [0.215, 2.61], [0.222, 2.635], [0.215, 2.66], [0.196, 2.68]],
+  shaft: [[0.232, 0.345], [0.222, 0.43, -1], [0.224, 1.3, -1], [0.194, 2.56, -1], [0.194, 2.59]],
+  neck: [[0.194, 2.585], [0.215, 2.61], [0.222, 2.635], [0.215, 2.66], [0.196, 2.68]],
   head: [[0.196, 2.68], [0.205, 2.74, 0.1], [0.25, 2.82, 0.2], [0.31, 2.9, 0.24], [0.33, 2.945, 0.16], [0.3, 2.96], [0.2, 2.965]],
   rest: [[0, 2.93], [0.29, 2.93], [0.34, 2.99], [0.36, 3.02], [0.36, 3.09], [0.33, 3.12], [0.33, 3.2]],
 } as const satisfies Record<string, readonly ProfilePoint[]>;
@@ -52,9 +55,13 @@ const TABLE = {
 const VAULT = [
   ['round', 0, 4.86], ['round', 0.1, 4.88], ['round', 0.2, 4.94], ['round', 0.26, 4.99], ['round', 0.4, 5], ['round', 0.8, 4.92], ['round', 1.1, 4.76], ['round', 1.3, 4.54], ['round', 1.36, 4.42], ['round', 1.42, 4.4], ['round', 1.46, 4.36],
   ['eased', 1.75, 4.36], ['eased', 1.75, 4.24], ['eased', 1.8, 4.18], ['eased', 1.88, 4.16],
-  ['square', 2.25, 4.16], ['square', 2.25, 4], ['square', 2.3, 3.94], ['square', 2.38, 3.92], ['square', 2.6, 3.92], ['square', 2.6, 3.72], ['square', 2.66, 3.66], ['square', 2.75, 3.64], ['square', 2.95, 3.64],
-  ['square', 2.95, 3.28], ['square', 3.02, 3.2], ['square', 3.46, 3.2], ['square', 3.53, 3.26], ['square', 3.53, 3.4], ['square', 3.56, 3.42], ['square', 3.62, 3.45], ['square', 3.62, 3.54], ['square', 3.58, 3.57], ['square', 3.55, 3.6], ['square', 3.55, 3.76], ['square', 3.64, 3.87],
+  ['square', 2.25, 4.16],
 ] as const satisfies readonly (readonly [keyof typeof VAULT_PLANS, number, number])[];
+
+const CORNICE = [
+  [2.25, 4.16], [2.25, 4], [2.3, 3.94], [2.38, 3.92], [2.6, 3.92], [2.6, 3.72], [2.66, 3.66], [2.75, 3.64], [2.95, 3.64],
+  [2.95, 3.28], [3.02, 3.2], [3.46, 3.2], [3.53, 3.26], [3.53, 3.4], [3.56, 3.42], [3.62, 3.45], [3.62, 3.54], [3.58, 3.57], [3.55, 3.6], [3.55, 3.76], [3.64, 3.87],
+] as const satisfies readonly ProfilePoint[];
 
 const DRUM_BANDS = [
   [[2.24, 5.38], [2.26, 5.46], [2.22, 5.56], [2.12, 5.6], [1.96, 5.62], [1.9, 5.68], [1.82, 5.7], [1.68, 5.7]],
@@ -72,19 +79,27 @@ const LANTERN = {
   hood: [[0, 2.29], [0.2, 2.29], [0.31, 2.27], [0.32, 2.285], [0.22, 2.34], [0.12, 2.42], [0.07, 2.47], [0.06, 2.5], [0.075, 2.53], [0.05, 2.56], [0, 2.57]],
 } as const satisfies Record<string, readonly ProfilePoint[]>;
 
-const rimOf = ({ half, top }: Step): readonly ProfilePoint[] => [[half - 0.06, top - 0.6], [half - 0.06, top - 0.15], [half - 0.03, top - 0.135], [half, top - 0.1], [half, top - 0.045], [half - 0.015, top - 0.015], [half - 0.05, top], [half - 0.6, top]];
-const stepBody = ({ half, top }: Step): Carved[] => [moulded([[half - 0.06, -T.sunk], [half - 0.06, top - 0.6]], STEP_PLAN), moulded([[half - 0.6, top], [1, top], [0, top]], STEP_PLAN)];
+const isLowest = (step: Step): boolean => step === T.steps.at(-1);
+const rimFrom = (step: Step): number => step.top - (isLowest(step) ? 0.6 : 0.28);
+const rimOf = (step: Step): readonly ProfilePoint[] => {
+  const { half, top } = step;
+  return [[half - 0.06, rimFrom(step)], [half - 0.06, top - 0.15], [half - 0.03, top - 0.135], [half, top - 0.1], [half, top - 0.045], [half - 0.015, top - 0.015], [half - 0.05, top], [half - 0.6, top]];
+};
+const stepBody = (step: Step): Carved[] => {
+  const { half, top } = step;
+  return [moulded([[half - 0.06, -T.sunk], [half - 0.06, rimFrom(step)]], STEP_PLAN), moulded([[half - 0.6, top], [1, top], [0, top]], STEP_PLAN)];
+};
 
 function column(): readonly Carved[] {
   const { count, cuts, deep } = C.flutes;
   const fluted = COLUMN.shaft.map(([girth, height, isCut]: ProfilePoint): ProfilePoint => [girth, height, isCut ? -deep : 0]);
-  return [moulded(COLUMN.foot, CRISP), lathe(COLUMN.turned, 24), lathe(closer(fluted, C.wears.apart), count * cuts, count), lathe(COLUMN.head, 32, 8), moulded(COLUMN.rest, CRISP)];
+  return [moulded(COLUMN.foot, CRISP), lathe(COLUMN.turned, 16), lathe(closer(fluted, C.wears.apart), count * cuts, count), lathe(COLUMN.neck, 16), lathe(COLUMN.head, 24, 8), moulded(COLUMN.rest, CRISP)];
 }
 
 function columnAfar(): readonly Carved[] {
   const { sides } = C.afar;
   const girths = (profile: readonly ProfilePoint[]): readonly ProfilePoint[] => profile.map(([girth, height]) => [girth, height]);
-  return [moulded(COLUMN.foot, CRISP), lathe(COLUMN.turned, sides), lathe(girths(COLUMN.shaft), sides), lathe(COLUMN.head, sides, sides / 2), moulded(COLUMN.rest, CRISP)];
+  return [moulded(COLUMN.foot, CRISP), lathe(COLUMN.turned, sides), lathe(girths(COLUMN.shaft), sides), lathe(COLUMN.neck, sides), lathe(COLUMN.head, sides, sides / 2), moulded(COLUMN.rest, CRISP)];
 }
 
 const colonnade = (parts: readonly Carved[], wears: (part: Carved, own: number) => Carved): Carved[] =>
@@ -96,13 +111,13 @@ const weathered = (part: Carved, own: number): Carved => worn(part, STONE_FORMS.
 
 function tableFittings(): Carved[] {
   const face = 0.58;
-  const post = moved(lathe(TABLE.post, 12), ([x, y, z]) => [x + face, y, z + face]);
-  const rosette = moved(lathe(TABLE.rosette, 32, 8), ([x, y, z]) => [x, 0.385 - z, y + face]);
+  const post = moved(lathe(TABLE.post, 8), ([x, y, z]) => [x + face, y, z + face]);
+  const rosette = moved(lathe(TABLE.rosette, 16, 8), ([x, y, z]) => [x, 0.385 - z, y + face]);
   const leaf = [-1, 1].map((side) => hewn([side * 0.36, 0.385, face], [0.1, 0.09, 0.012], 0.01));
   return [post, rosette, ...leaf].flatMap(quarterTurns);
 }
 
-const vault = (): Carved => loft(VAULT.map(([plan, half, height]) => squared(half, height, VAULT_PLANS[plan])));
+const vault = (): Carved[] => [loft(VAULT.map(([plan, half, height]) => squared(half, height, VAULT_PLANS[plan]))), moulded(CORNICE, { round: VAULT_PLANS.square.round, arc: 2, along: 1 })];
 
 function bracketsAlong(rest: number, base: number, places: readonly number[], share: number): Carved[] {
   return places.flatMap((place) => {
@@ -120,9 +135,14 @@ function bracketsAlong(rest: number, base: number, places: readonly number[], sh
 
 const shareAt = ({ eaves, top }: Roof, half: number): number => (eaves - half) / (eaves - top);
 const liftAt = ({ turnsUp }: Roof, aside: number, share: number): number => turnsUp * Math.min(1, Math.abs(aside)) ** 3 * (1 - share) ** 3;
+const ROOF_SINKS = T.roofs.map((_, own) => sinksIn(STONE_FORMS.tiledRoof, { apart: C.roofs.apart, own }));
+const sinksOn = (roof: Roof, along: number, half: number): number => {
+  const free = smoothstep(0, C.roofs.keepsHip, half - Math.abs(along));
+  return free === 0 ? 0 : free * ROOF_SINKS[T.roofs.indexOf(roof)]!([along, roof.from, half]);
+};
 const tileTop = (roof: Roof, along: number, half: number): number => {
   const share = shareAt(roof, half);
-  return roof.from + C.tiles.thick + roof.tall * share ** C.sags + liftAt(roof, along / half, share);
+  return roof.from + C.tiles.thick + roof.tall * share ** C.sags + liftAt(roof, along / half, share) + sinksOn(roof, along, half);
 };
 
 function tiledSide(roof: Roof): Carved[] {
@@ -160,20 +180,20 @@ function raftersOf({ eaves, rests, from, turnsUp }: Roof): Carved[] {
   return Array.from({ length: 2 * each - 1 }, (_, at) => (at + 1) / each - 1).map((aside) => {
     const lift = turnsUp * Math.abs(aside) ** 3;
     const [near, far] = [rests - 0.1, eaves - 0.12];
-    return swept([[aside * near, from + C.tiles.thick - girth, near], [aside * far, from + lift - girth * 0.6, far]], [girth, girth], 6);
+    return swept([[aside * near, from + C.tiles.thick - girth, near], [aside * far, from + lift - girth * 0.6, far]], [girth, girth], 6, 'open');
   });
 }
 
 const roofOf = (roof: Roof): Carved[] => [...tiledSide(roof), hipOf(roof)].flatMap(quarterTurns);
 
-const drum = (): Carved[] => DRUM_BANDS.map((band) => moulded(band, CRISP));
+const drum = (along: number): Carved[] => DRUM_BANDS.map((band) => moulded(band, { ...CRISP, along }));
 
 function lattice(): Carved[] {
   const { bars, girth } = C.lattice;
   const [low, high, half] = [5.7, 6.12, 1.7];
-  const post = moved(lathe([[0.07, low - 0.02], [0.09, low + 0.03], [0.065, low + 0.08], [0.065, high - 0.08], [0.09, high - 0.03], [0.07, high + 0.02]], 14), ([x, y, z]) => [x + half, y, z + half]);
-  const upright = Array.from({ length: bars * 2 - 1 }, (_, at) => hewn([((at + 1) / bars - 1) * half, (low + high) / 2, half], [girth, (high - low) / 2, girth], 0.006));
-  const level = [0.3, 0.7].map((share) => hewn([0, low + (high - low) * share, half], [half, girth, girth], 0.006));
+  const post = moved(lathe([[0.07, low - 0.02], [0.09, low + 0.03], [0.065, low + 0.08], [0.065, high - 0.08], [0.09, high - 0.03], [0.07, high + 0.02]], 8), ([x, y, z]) => [x + half, y, z + half]);
+  const upright = Array.from({ length: bars * 2 - 1 }, (_, at) => hewn([((at + 1) / bars - 1) * half, (low + high) / 2, half], [girth, (high - low) / 2, girth], 0));
+  const level = [0.3, 0.7].map((share) => hewn([0, low + (high - low) * share, half], [half, girth, girth], 0));
   return [post, ...upright, ...level].flatMap(quarterTurns);
 }
 
@@ -186,12 +206,12 @@ function lantern(): Carved[] {
       return [Math.cos(turn) * out, height, Math.sin(turn) * out];
     }), [0.012, 0.012, 0.012, 0.012, 0.012], 5);
   });
-  return [lathe(LANTERN.bowl, 24), lathe(LANTERN.hood, 24, 6), ...rods, swept([[0, 2.55, 0], [0, 4.9, 0]], [0.014, 0.014], 6)];
+  return [lathe(LANTERN.bowl, 16), lathe(LANTERN.hood, 18, 6), ...rods, swept([[0, 2.55, 0], [0, 4.9, 0]], [0.014, 0.014], 6)];
 }
 
-const plain = (): readonly Carved[] => [...T.steps.flatMap(stepBody), vault(), ...T.roofs.flatMap(roofOf), ...drum(), lathe(SPIRE, 32, 8)];
-const masonry = (): readonly Carved[] => [...T.steps.map((step, own) => weathered(moulded(closer(rimOf(step), C.wears.apart), { ...STEP_PLAN, along: C.wears.stepAlong }), own)), ...colonnade(column(), weathered), weathered(table(), 0), ...plain()];
-const masonryAfar = (): readonly Carved[] => [...T.steps.map((step) => moulded(rimOf(step), STEP_PLAN)), ...colonnade(columnAfar(), (part) => part), table(), ...plain()];
+const plain = (): readonly Carved[] => [...T.steps.flatMap(stepBody), ...vault(), ...T.roofs.flatMap(roofOf), lathe(SPIRE, 16, 8)];
+const masonry = (): readonly Carved[] => [...T.steps.map((step, own) => weathered(moulded(closer(rimOf(step), C.wears.apart), { ...STEP_PLAN, along: C.wears.stepAlong }), own)), ...colonnade(column(), weathered), weathered(table(), 0), ...drum(C.roofs.drumAlong).map((band, own) => worn(band, STONE_FORMS.tiledRoof, { apart: C.roofs.apart, own })), ...plain()];
+const masonryAfar = (): readonly Carved[] => [...T.steps.map((step) => moulded(rimOf(step), STEP_PLAN)), ...colonnade(columnAfar(), (part) => part), table(), ...drum(CRISP.along), ...plain()];
 
 function fittings(): readonly Carved[] {
   const { row, inner } = T.columns;
