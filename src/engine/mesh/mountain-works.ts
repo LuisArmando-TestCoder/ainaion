@@ -1,6 +1,6 @@
 /** @central What people have built on the coloured ranges, as triangles: the fence and the log steps of one trail. The sizes come from world/sierra-trails.ts, which is also what stops and carries a walker. */
 import { add, normalize, scale, sub } from '../math/vec3.ts';
-import { FENCE, type SierraTrail } from '../world/sierra-trails.ts';
+import { FENCE, SIERRA_TRAIL, type SierraTrail } from '../world/sierra-trails.ts';
 import { finished, type Paint, stick, WORK_PAINT, type Works } from './work-shapes.ts';
 
 export function trailWorks({ posts, rails, logs }: Pick<SierraTrail, 'posts' | 'rails' | 'logs'>): Float32Array<ArrayBuffer> {
@@ -16,6 +16,6 @@ export function trailWorks({ posts, rails, logs }: Pick<SierraTrail, 'posts' | '
     stick(works, sub(from, reach), middle, FENCE.railThick, aged(index + 50), 'wood', 4);
     stick(works, middle, add(to, reach), FENCE.railThick * 0.9, aged(index + 50), 'wood', 4);
   });
-  logs.forEach(([from, to], index) => stick(works, from, to, 0.075, aged(index + 90), 'wood', 6));
+  logs.forEach(([from, to], index) => stick(works, from, to, SIERRA_TRAIL.logThick, aged(index + 90), 'wood', 6));
   return finished(works);
 }

@@ -243,11 +243,11 @@ const OBJECTS = {
   'wooden ways': {
     where: 'Stairs, rope bridges and plank bridges up the pillars, over rivers and the rift; worn boards, posts and rope in wind and wet.',
     paintedBy: ['timber', 'mountain-works', 'masonry'],
-    builtIn: ['world/timberwork.ts', 'world/timber-body.ts', 'gpu/shaders/timber.wgsl.ts', 'mesh/mountain-works.ts', 'mesh/work-shapes.ts', 'mesh/bridges/bridge-flesh.ts', 'mesh/bridges/timber-bridges.ts'],
+    builtIn: ['world/timberwork.ts', 'world/timber-body.ts', 'gpu/shaders/timber.wgsl.ts', 'mesh/mountain-works.ts', 'mesh/trail-flesh.ts', 'mesh/work-shapes.ts', 'mesh/bridges/bridge-flesh.ts', 'mesh/bridges/timber-bridges.ts'],
     things: ['wooden stairs', 'landings', 'rope bridges', 'plank bridges', 'trail fence', 'log steps'],
     skin: { weatheredWoodWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
     shape: { sawnFormWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
-    body: { createBridgeFlesh: ['plank bridges'], timberBody: ['wooden stairs', 'landings', 'rope bridges'] },
+    body: { createBridgeFlesh: ['plank bridges'], timberBody: ['wooden stairs', 'landings', 'rope bridges'], createTrailFlesh: ['trail fence', 'log steps'] },
   },
   'rowing boats': {
     where: 'On the shores, lakes and rivers of both planets, and in the air; silvered wood, old paint, bronze.',

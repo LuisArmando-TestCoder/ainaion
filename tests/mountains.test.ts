@@ -4,7 +4,7 @@ import { mayTowerOn, sitesOn, TOWERS_KEEP_OFF } from '../src/app/survey.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { trailWorks } from '../src/engine/mesh/mountain-works.ts';
 import { matterOf, WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
-import { bareAt, buildPlanet, createFences, FENCE, gardenSites, hangingWoods, PLANET, ringAround, rockModels, rockSkin, ROCK_KINDS, sierraLift, sierrasOf, SIERRA, SIERRA_SITES, sierraTrails, surfaceRadius } from '../src/engine/world/index.ts';
+import { bareAt, buildPlanet, createFences, FENCE, gardenSites, hangingWoods, PLANET, ringAround, rockModels, rockSkin, ROCK_KINDS, sierraLift, SIERRA_TRAIL, sierrasOf, SIERRA, SIERRA_SITES, sierraTrails, surfaceRadius } from '../src/engine/world/index.ts';
 
 const SEED = 7;
 const planet = buildPlanet(SEED);
@@ -38,7 +38,7 @@ test('trails run on the ground of their range, and their fences stand beside the
   const fences = createFences(planet, trails);
   for (const { sierra, path, posts, rails, spans } of trails) {
     assert.ok(posts.length > 40 && rails.length > posts.length);
-    path.points.forEach((point) => assert.equal(fences.topAt(point), -Infinity));
+    path.points.forEach((point) => assert.ok(fences.topAt(point) < surfaceRadius(planet, point) + SIERRA_TRAIL.logThick + 2 * SIERRA_TRAIL.logLies, 'a fence stands in the way'));
     const [from, to] = spans[Math.floor(spans.length / 2)]!;
     const [x, y] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
     const middle = normalize([0, 1, 2].map((axis) => sierra.up[axis]! + (sierra.ahead[axis]! * x + sierra.aside[axis]! * y) / PLANET.radius) as unknown as Vec3);

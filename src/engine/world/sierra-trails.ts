@@ -19,6 +19,8 @@ export const SIERRA_TRAIL = {
   step: 1.1,
   logsFrom: 0.16,
   logHalf: 0.92,
+  logThick: 0.075,
+  logLies: 0.01,
   looksAhead: 8,
   looksFrom: 7,
 } as const;
@@ -42,6 +44,7 @@ export const FENCE = {
 } as const;
 
 type Flat = readonly [x: number, y: number];
+type Span = readonly [from: Flat, to: Flat];
 
 export interface FencePost {
   readonly foot: Vec3;
@@ -60,7 +63,8 @@ export interface SierraTrail {
   readonly posts: readonly FencePost[];
   readonly rails: readonly FenceRail[];
   readonly logs: readonly (readonly [Vec3, Vec3])[];
-  readonly spans: readonly (readonly [Flat, Flat])[];
+  readonly steps: readonly Span[];
+  readonly spans: readonly Span[];
 }
 
 const T = SIERRA_TRAIL;
@@ -158,7 +162,7 @@ function trailOver(planet: Planet, sierra: Sierra, name: number): SierraTrail {
   });
   const posts: FencePost[] = [];
   const rails: FenceRail[] = [];
-  const spans: (readonly [Flat, Flat])[] = [];
+  const spans: Span[] = [];
   [1, -1].forEach((side, hand) => {
     const rowOf = line.map((point, index): Flat => [point[0] - headings[index]![1] * FENCE.aside * side, point[1] + headings[index]![0] * FENCE.aside * side]);
     const isClear = (at: Flat): boolean => line.every((point) => gap(point, at) > FENCE.clearOfTrail);
@@ -194,15 +198,16 @@ function trailOver(planet: Planet, sierra: Sierra, name: number): SierraTrail {
       last = { at, post };
     }
   });
-  const logs = line.flatMap((point, index): readonly (readonly [Vec3, Vec3])[] => {
+  const steps = line.flatMap((point, index): readonly Span[] => {
     const next = line[index + 1];
     if (!next || Math.abs(heightAt(next) - heightAt(point)) / T.step < T.logsFrom) return [];
     const [hx, hy] = headings[index]!;
     const half = (hand: number): Flat => [point[0] - hy * T.logHalf * hand * (0.9 + 0.2 * roll(index, 13 + hand)), point[1] + hx * T.logHalf * hand * (0.9 + 0.2 * roll(index, 13 + hand))];
-    return [[localOf(half(1), 0.01), localOf(half(-1), 0.01)]];
+    return [[half(1), half(-1)]];
   });
+  const logs = steps.map(([from, to]) => [localOf(from, T.logLies), localOf(to, T.logLies)] as const);
   const points = line.map(directionOf);
-  return { sierra, path: { points, metres: (points.length - 1) * T.step }, posts, rails, logs, spans };
+  return { sierra, path: { points, metres: (points.length - 1) * T.step }, posts, rails, logs, steps, spans };
 }
 
 export const sierraTrails = (planet: Planet): readonly SierraTrail[] => sierrasOf(planet.seed).map((sierra, index) => trailOver(planet, sierra, index));
@@ -218,33 +223,50 @@ export function sierraViewNear(trails: readonly SierraTrail[], from: Vec3): { re
 const BIN = 3;
 const binOf = ([x, y]: Flat): number => (Math.floor(x / BIN) + 64) * 128 + Math.floor(y / BIN) + 64;
 
-export function createFences(planet: Planet, trails: readonly SierraTrail[]): { readonly topAt: (direction: Vec3) => number } {
-  const farthest = Math.cos((T.startsAt + 4) / PLANET.radius);
-  const ranges = trails.map(({ sierra, spans }) => {
-    const bins = new Map<number, (readonly [Flat, Flat])[]>();
-    for (const span of spans) {
-      const reached = new Set<number>();
-      for (let share = 0; share <= 1; share += 0.125) for (const [dx, dy] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const) {
-        const [x, y] = between(span[0], span[1], share);
-        reached.add(binOf([x + dx, y + dy]));
-      }
-      reached.forEach((bin) => bins.set(bin, [...(bins.get(bin) ?? []), span]));
+export interface TrailGround {
+  readonly topAt: (direction: Vec3) => number;
+  readonly floorAt: (direction: Vec3) => number;
+}
+
+const BESIDE = [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const;
+
+function binned(spans: readonly Span[]): (at: Flat) => readonly Span[] {
+  const bins = new Map<number, Span[]>();
+  for (const span of spans) {
+    const reached = new Set<number>();
+    for (let share = 0; share <= 1; share += 0.125) for (const [dx, dy] of BESIDE) {
+      const [x, y] = between(span[0], span[1], share);
+      reached.add(binOf([x + dx, y + dy]));
     }
-    return { sierra, bins };
-  });
-  const isIn = (at: Flat, [from, to]: readonly [Flat, Flat]): boolean => {
-    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    const share = Math.min(1, Math.max(0, ((at[0] - from[0]) * dx + (at[1] - from[1]) * dy) / (dx * dx + dy * dy)));
-    return gap(at, between(from, to, share)) < FENCE.solid;
+    reached.forEach((bin) => bins.set(bin, [...(bins.get(bin) ?? []), span]));
+  }
+  return (at) => bins.get(binOf(at)) ?? [];
+}
+
+function metresFrom(at: Flat, [from, to]: Span): number {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const share = Math.min(1, Math.max(0, ((at[0] - from[0]) * dx + (at[1] - from[1]) * dy) / (dx * dx + dy * dy)));
+  return gap(at, between(from, to, share));
+}
+
+export function createFences(planet: Planet, trails: readonly SierraTrail[]): TrailGround {
+  const farthest = Math.cos((T.startsAt + 4) / PLANET.radius);
+  const ranges = trails.map(({ sierra, spans, steps }) => ({ sierra, fencesNear: binned(spans), logsNear: binned(steps) }));
+  const rangeAt = (direction: Vec3): (typeof ranges)[number] | undefined => ranges.find(({ sierra }) => dot(direction, sierra.up) >= farthest);
+  const floorAt = (direction: Vec3): number => {
+    const range = rangeAt(direction);
+    if (!range) return -Infinity;
+    const at = flatOn(range.sierra, direction);
+    const beside = range.logsNear(at).reduce((least, log) => Math.min(least, metresFrom(at, log)), Infinity);
+    return beside < T.logThick ? surfaceRadius(planet, direction) + T.logLies + Math.sqrt(T.logThick ** 2 - beside ** 2) : -Infinity;
   };
   return {
+    floorAt,
     topAt: (direction) => {
-      for (const { sierra, bins } of ranges) {
-        if (dot(direction, sierra.up) < farthest) continue;
-        const at = flatOn(sierra, direction);
-        if (bins.get(binOf(at))?.some((span) => isIn(at, span))) return surfaceRadius(planet, direction) + FENCE.tall;
-      }
-      return -Infinity;
+      const range = rangeAt(direction);
+      if (!range) return -Infinity;
+      const at = flatOn(range.sierra, direction);
+      return range.fencesNear(at).some((span) => metresFrom(at, span) < FENCE.solid) ? surfaceRadius(planet, direction) + FENCE.tall : floorAt(direction);
     },
   };
 }
