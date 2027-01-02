@@ -1,5 +1,6 @@
-/** @central The two wings a thrust throws, of water or of whatever ground it runs over, in one shape for all: a joined sheet on each side of the way that rises and curls outward. Ground brings its own colour and grain in `matter` and frays into grains; its stones, dust and leaves are puffs (physics/thrown.ts). Water comes in layers: a torn sheet on each side of the way, drops that fly as thrown things do, and mist that the air soon stops. Every place, drop and puff is worked out from one strike and its age, so nothing is stored, slow motion stays smooth, and the spray hangs where it was thrown while the vessel runs on. A drop narrower than a pixel is drawn as one and the fewer of them for it, so the spray thins with its size on screen and never by metres. Nothing is drawn between the vessel and what lies under it. */
-import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
+/** @central The two wings a thrust throws, of water or of whatever ground it runs over, in one shape for all: a joined sheet on each side of the way that rises and curls outward. Ground brings its own colour and grain in `matter` and frays into grains; its stones, dust and leaves are puffs (physics/thrown.ts). Water comes in layers: a torn sheet on each side of the way, drops that fly as thrown things do, and mist that the air soon stops. Every place, drop and puff is worked out from one strike and its age, so nothing is stored, slow motion stays smooth, and the spray hangs where it was thrown while the vessel runs on. A drop narrower than a pixel is drawn as one and the fewer of them for it, so the spray thins with its size on screen and never by metres. Nothing is drawn between the vessel and what lies under it. Where a wing comes near the lens it opens: its one sheet parts sideways into `leaves` that lie on one another from afar, each torn into ever finer threads, and what would touch the lens dissolves before the near side of the picture could cut it. */
+import { clearOfLensWgsl } from '../../mappings/lens/index.ts';
+import { SEEN_FROM_AFAR_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { THROWN_WATER } from '../../world/thrown-water.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -21,13 +22,15 @@ export const THROWN_LOOK = {
   ridges: { metres: [0.09, 0.03], leans: [0.55, 0.4] },
   drop: { rim: 0.9, heart: 0.35, glint: 2.2 },
   through: 0.5,
+  byLens: { gone: 0.12, clear: 0.7, mist: 0.35 },
+  opens: { within: [0.5, 2.6], leaves: [0, -1, 1, 0.45], out: 0.5, thins: 1.5, loosens: 3.4, drawn: 0.72, threads: [{ metres: 0.035, weighs: 1.3 }, { metres: 0.011, weighs: 1 }, { metres: 0.0035, weighs: 0.8 }] },
   ground: { apart: 4, clings: 2, shade: 0.85, hollows: 0.74, loosens: 1.1, thins: 0.9, speckles: 0.45 },
 } as const;
 
 const L = THROWN_LOOK;
 const QUAD = 6;
-const SHEET_VERTICES = 2 * L.sheet.along * L.sheet.up * QUAD;
-const DROPS_FROM = SHEET_VERTICES;
+const LEAF_VERTICES = 2 * L.sheet.along * L.sheet.up * QUAD;
+const DROPS_FROM = L.opens.leaves.length * LEAF_VERTICES;
 const MIST_FROM = DROPS_FROM + L.drops.each * QUAD;
 export const THROWN_VERTICES = MIST_FROM + L.mist.each * QUAD;
 
@@ -37,8 +40,9 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${INTERLEAVED_WGSL}
+${clearOfLensWgsl(L.byLens)}
 ${THROUGH_LIGHT_WGSL}
-
+${SEEN_FROM_AFAR_WGSL}
 struct Strike {
   at: vec3f,
   age: f32,
@@ -68,6 +72,7 @@ struct ThrownOut {
   @location(5) @interpolate(flat) layer: u32,
   @location(6) @interpolate(flat) matter: vec4f,
   @location(7) @interpolate(flat) thick: f32,
+  @location(8) @interpolate(flat) leaf: f32,
 }
 
 @group(1) @binding(0) var<uniform> thrown: Thrown;
@@ -76,25 +81,30 @@ const SHEET = 0u;
 const DROP = 1u;
 const MIST = 2u;
 const CORNERS = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
-const UNSEEN = ThrownOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec2f(0.0), 0.0, 0.0, 0.0, 0u, vec4f(0.0), 0.0);
+const UNSEEN = ThrownOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec2f(0.0), 0.0, 0.0, 0.0, 0u, vec4f(0.0), 0.0, 0.0);
+const LEAVES = array<f32, ${L.opens.leaves.length}>(${L.opens.leaves.map(f).join(', ')});
 
 fn rollOf(own: f32, salt: f32) -> f32 {
   return fract(sin(own * 12.9898 + salt * 78.233) * 43758.5453);
 }
 
 fn shownAt(world: vec3f, spot: vec2f, over: f32, left: f32, own: f32, layer: u32) -> ThrownOut {
-  return ThrownOut(frame.viewProjection * vec4f(world, 1.0), world, spot, over, left, own, layer, vec4f(0.0), 1.0);
+  return ThrownOut(frame.viewProjection * vec4f(world, 1.0), world, spot, over, left, own, layer, vec4f(0.0), 1.0, 0.0);
 }
 
 fn pixelAt(world: vec3f) -> f32 {
   return distance(world, frame.camera.xyz) * 2.0 / frame.screen.y;
 }
 
+fn opensBy(world: vec3f) -> f32 {
+  return 1.0 - smoothstep(${L.opens.within.map(f).join(', ')}, distance(world, frame.camera.xyz));
+}
+
 fn climbTo(high: f32, pull: f32) -> f32 {
   return sqrt(2.0 * pull * max(high, 0.0));
 }
 
-fn sheetVertex(strike: Strike, newer: Strike, vertex: u32) -> ThrownOut {
+fn sheetVertex(strike: Strike, newer: Strike, vertex: u32, leaf: f32) -> ThrownOut {
   let quad = vertex / ${QUAD}u;
   let corner = CORNERS[vertex % ${QUAD}u];
   let isRight = quad >= ${L.sheet.along * L.sheet.up}u;
@@ -113,7 +123,11 @@ fn sheetVertex(strike: Strike, newer: Strike, vertex: u32) -> ThrownOut {
   let over = thrownUp * age - 0.5 * strike.pull * age * age;
   let flight = max(2.0 * thrownUp / strike.pull, 0.05);
   let struck = (strike.number + share) * thrown.head.y;
-  return shownAt(start + pace * age + up * over, vec2f(struck * ${f(L.sheet.threads)}, rises), over, (1.0 - age / flight) * sqrt(force), select(0.37, 0.71, isRight), SHEET);
+  let whole = start + pace * age + up * over;
+  let world = whole + aside * leaf * opensBy(whole) * ${f(L.opens.out)} * (0.3 + 0.7 * rises);
+  var out = shownAt(world, vec2f(struck * ${f(L.sheet.threads)}, rises), over, (1.0 - age / flight) * sqrt(force), select(0.37, 0.71, isRight) + leaf, SHEET);
+  out.leaf = leaf;
+  return out;
 }
 
 fn flownFrom(strike: Strike, own: f32, drag: f32) -> array<vec3f, 2> {
@@ -178,6 +192,10 @@ fn isGround(matter: vec4f) -> bool {
   return matter.w > 0.0;
 }
 
+fn isByLens(strike: Strike) -> bool {
+  return distance(strike.at, frame.camera.xyz) < ${f(L.opens.within[1] + THROWN_WATER.reach)};
+}
+
 fn layerVertex(strike: Strike, index: u32, vertex: u32) -> ThrownOut {
   if (strike.share.z == 1.0) {
     return UNSEEN;
@@ -194,7 +212,11 @@ fn layerVertex(strike: Strike, index: u32, vertex: u32) -> ThrownOut {
   if (strike.share.z < 1.5) {
     return UNSEEN;
   }
-  return sheetVertex(strike, thrown.strikes[index - 1u], vertex);
+  let leaf = LEAVES[vertex / ${LEAF_VERTICES}u];
+  if (leaf != 0.0 && !isByLens(strike)) {
+    return UNSEEN;
+  }
+  return sheetVertex(strike, thrown.strikes[index - 1u], vertex % ${LEAF_VERTICES}u, leaf);
 }
 
 @vertex
@@ -218,6 +240,19 @@ fn sheetHolds(in: ThrownOut) -> f32 {
   return ${f(L.sheet.holds)} * in.left * edge * (1.15 - 0.5 * in.spot.y) * mix(${f(L.sheet.foot)}, 1.0, smoothstep(0.0, 0.12, in.spot.y)) + 0.28 - 0.55 * strands * 0.6 - (torn * 0.42 + fine * ${f(L.sheet.frays)}) * (0.5 + in.spot.y) + 0.1;
 }
 
+fn openedUp(in: ThrownOut) -> f32 {
+  let opens = opensBy(in.world);
+  let shut = select(0.0, (1.0 - opens) * ${f(L.opens.loosens)}, in.leaf != 0.0);
+  if (opens <= 0.0) {
+    return -shut;
+  }
+  let up = normalize(in.world);
+  let drawn = in.world - up * dot(in.world, up) * ${f(L.opens.drawn)};
+  let pixel = pixelAt(in.world);
+  let strings = ${L.opens.threads.map(({ metres, weighs }, layer) => `gradientNoise3(drawn / ${f(metres)} + in.own * 7.0, ${161 + layer}u) * ${f(weighs)} * stillSeen(${f(metres)}, pixel)`).join(' + ')};
+  return opens * (strings * ${f(L.opens.loosens)} - ${f(L.opens.thins)}) - shut;
+}
+
 fn grainsOf(in: ThrownOut) -> f32 {
   let wide = max(in.matter.w * ${f(L.ground.apart)}, pixelAt(in.world) * 1.5);
   return f32(hash3(vec3i(floor(in.world / wide)), SEED + 158u) & 1023u) / 1023.0 - 0.5;
@@ -233,11 +268,15 @@ fn ridgesAt(in: ThrownOut) -> vec3f {
 
 @fragment
 fn thrownFragment(in: ThrownOut) -> @location(0) vec4f {
+  let kept = clearOfLens(distance(in.world, frame.camera.xyz) * select(1.0, ${f(L.byLens.mist)}, in.layer == MIST));
+  if (kept <= interleaved(in.clip.xy, frame.screen.z % 64.0)) {
+    discard;
+  }
   let round = dot(in.spot, in.spot);
   let lies = cross(dpdx(in.world), dpdy(in.world));
   var deep = 1.0;
   if (in.layer == SHEET) {
-    deep = sheetHolds(in) * 4.0;
+    deep = sheetHolds(in) * 4.0 + openedUp(in);
     if (isGround(in.matter)) {
       deep += grainsOf(in) * ${f(L.ground.loosens)} * (0.4 + in.spot.y) - (1.0 - in.thick) * ${f(L.ground.thins)};
     }

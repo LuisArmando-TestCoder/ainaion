@@ -4,6 +4,7 @@ import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { FIRE_COLOURS } from '../../mappings/fire/index.ts';
 import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
+import { clearOfLensWgsl } from '../../mappings/lens/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const PLUME_LOOK = {
@@ -21,6 +22,7 @@ export const PLUME_LOOK = {
   grains: { apart: 7, cells: [3, 90], fills: 0.55, threads: [2.6, 1.1], size: 0.34, mean: 0.85, lit: [0.7, 0.25] },
   softMetres: 1.4,
   clearsEye: [0.8, 5],
+  byLens: { gone: 0.12, clear: 0.7 },
 } as const;
 
 export const PUFF_FLOATS = 16;
@@ -32,6 +34,7 @@ export function plumeWgsl(plan: PlanetPlan, near: number): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PIXEL_ANGLE_WGSL}
+${clearOfLensWgsl(L.byLens)}
 struct Puff {
   at: vec4f,
   along: vec4f,
@@ -73,7 +76,8 @@ fn puffVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   let isCloud = ${isKind('smoke')} || ${isKind('dust')} || ${isKind('steam')};
-  let clear = select(1.0, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')} || ${isKind('vapour')});
+  let isMatter = ${isKind('piece')} || ${isKind('grains')} || ${isKind('sliver')};
+  let clear = select(select(1.0, clearOfLens(far), isMatter), smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')} || ${isKind('vapour')});
   out.at = corner;
   out.kind = kind;
   out.matter = puff.colour;

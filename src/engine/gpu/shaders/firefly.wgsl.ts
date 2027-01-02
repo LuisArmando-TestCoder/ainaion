@@ -1,5 +1,6 @@
 /** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; `fireflyShowsWgsl` leaves out, before each view, whatever would give no light in it, by the same formulas that light it; the draw pass wakes each by the sun over its own spot, moves it over the ground under it and draws it as a small glowing disc that faces the viewer. They are laid over the finished view, so they show against the sky as well, and take the fog and the air before them by themselves. */
-import { lightAfarWgsl, lightNearWgsl, nightfallWgsl } from '../../mappings/lights/index.ts';
+import { clearOfLensWgsl } from '../../mappings/lens/index.ts';
+import { lightAfarWgsl, nightfallWgsl } from '../../mappings/lights/index.ts';
 import { PIXEL_ANGLE_WGSL } from '../../mappings/textures/index.ts';
 import { FLOATING_LIGHT_WGSL, sownCellWgsl } from '../../techniques/index.ts';
 import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
@@ -150,7 +151,7 @@ ${FIREFLY_STRUCT}
 ${fogBeforeWgsl(isFogged)}
 ${fireflyLightWgsl(layout)}
 ${OVER_THE_SEA_WGSL}
-${lightNearWgsl(FIREFLIES.byLens)}
+${clearOfLensWgsl(FIREFLIES.byLens)}
 ${INTERLEAVED_WGSL}
 ${FLOATING_LIGHT_WGSL}
 struct FireflyOut {

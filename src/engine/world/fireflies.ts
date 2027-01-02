@@ -1,5 +1,6 @@
 /** @central Fireflies, on every planet: pinpoint warm lights that wake one by one as the sun goes down over their own spot. Each glimmers in the grass where it lies, climbs from there into a slow wandering flight that follows the ground under it, and begins to blink; at dawn it sinks back. How they wake and how they melt into the distance are the formulas of engine/mappings/lights, and FIREFLIES.nightfall and FIREFLIES.afar hold their measures. They are scattered round the being in two layers: many close by, thick inside gardens, and a thin layer over the far land that is always there, so nothing is swapped as one walks. Their light fades exponentially with the distance from the camera (`afar.airMetres`) until it is fainter than `faintest`, and one that comes very close to it dissolves before it could be cut (`byLens`). Before each view the card leaves out every one that is asleep, dark between two blinks, too faint, or wholly outside the picture with all the room it flies in (`FIREFLY_ROOM`), so only what shines in the picture is drawn. Only spots whose own sun is below SOWN_BELOW_SUN are sown, and they are sown anew with every step of the sun (`sunStepOf`), so none is drawn in daylight and none comes late when the hour is dragged. */
-import { isNightNear, type LightAfar, type LightNear, type Nightfall } from '../mappings/lights/index.ts';
+import type { NearLens } from '../mappings/lens/index.ts';
+import { isNightNear, type LightAfar, type Nightfall } from '../mappings/lights/index.ts';
 import { dot, length, normalize, type Vec3 } from '../math/vec3.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { lampLight } from './lamp-light.ts';
@@ -32,7 +33,7 @@ const AFAR: LightAfar = {
   edge: { nearest: 0.45, fades: 0.35 },
 };
 
-const BY_LENS: LightNear = { gone: 0.3, clear: 1 };
+const BY_LENS: NearLens = { gone: 0.3, clear: 1 };
 
 export const FIREFLIES = {
   share: 0.3,

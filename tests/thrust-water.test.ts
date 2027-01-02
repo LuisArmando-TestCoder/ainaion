@@ -4,6 +4,9 @@ import { dopplerShift } from '../src/app/audio/placing.ts';
 import { scale, type Vec3 } from '../src/engine/math/index.ts';
 import { turnToBasis } from '../src/engine/math/quaternion.ts';
 import { BOARD_NOZZLE, createSimulation, createThrown, createThrust, type Ground, jetsOnWater, NO_RIDER_ASK, packThrownWater, type Strike, wakesOf } from '../src/engine/physics/index.ts';
+import { NEAR } from '../src/app/portal-views.ts';
+import { PLUME_LOOK } from '../src/engine/gpu/shaders/plume.wgsl.ts';
+import { THROWN_LOOK } from '../src/engine/gpu/shaders/thrown-water.wgsl.ts';
 import { asMatter, PLANET, THROWN_FLOATS, THRUST_WAKE } from '../src/engine/world/index.ts';
 
 const PACE = 20;
@@ -100,7 +103,7 @@ test('whoever rides from the shore out over water throws a jet there, the strong
   const ride = (seconds: number): void => {
     for (let spent = 0; spent < seconds; spent += 1 / 60) simulation.step({ forward: 0, turn: 0, rider: { ...NO_RIDER_ASK, throttle: 1 } }, 1 / 60);
   };
-  ride(3);
+  ride(6);
   const wet = (): readonly Strike[] => simulation.strikes().filter(({ matter }) => matter.water === 1);
   const early = wet();
   ride(3);
@@ -113,4 +116,10 @@ test('whoever rides from the shore out over water throws a jet there, the strong
 test('nothing that is drawn joins a vessel to the water or the ground under it: the card is never told where the jet leaves it', () => {
   const over = (from: Vec3): Float32Array => packThrownWater(ridden(6, { from }), 5 * BEAT, new Float32Array(THROWN_FLOATS));
   assert.deepEqual(over([0, 1000.3, 0]), over([5, 1009, 7]));
+});
+
+test('what a thrust throws has dissolved before the near side of the picture could cut it, and a wing opens before it begins to dissolve', () => {
+  [THROWN_LOOK.byLens, PLUME_LOOK.byLens].forEach(({ gone, clear }) => assert.ok(gone > 2 * NEAR && clear > gone));
+  const [wide, begins] = THROWN_LOOK.opens.within;
+  assert.ok(begins > THROWN_LOOK.byLens.clear && wide < THROWN_LOOK.byLens.clear);
 });

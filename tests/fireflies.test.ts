@@ -2,7 +2,8 @@
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearOfLens, climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
+import { clearOfLens } from '../src/engine/mappings/lens/index.ts';
+import { climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
 import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_ROOM, SOWN_BELOW_SUN, sunStepOf } from '../src/engine/world/fireflies.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl, fireflyShowsWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
