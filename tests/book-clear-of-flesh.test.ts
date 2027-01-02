@@ -95,7 +95,7 @@ test('no skin of either body is in the book while it is drawn and put away', () 
   assert.equal(out.simulation.book.stage(), 'hip');
 });
 
-const MOST_PLACES_ASKED = 400;
+const MOST_PLACES_ASKED = 600;
 
 function placesAskedIn(pass: () => void): number {
   const asked = mock.method(SHUT_BOOK, 'outside');

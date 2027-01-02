@@ -1,4 +1,4 @@
-/** @central How a solid thing that someone carries stays out of their own flesh. The thing is a body of mappings/collision in its own frame, the flesh is round limbs. `roomBetween` is how many metres lie between the two, less than nothing where they meet. `leastGiving` finds how far something must give way until there is room, and no farther: the thing may be pushed out, or an arm may swing aside; whoever asks says what giving way means, and by `lever` how many metres one unit of it moves the thing at most. It begins `from` the answer of the step before. What lacks so many metres of room cannot have it before it has moved as far, and what has more than enough may come back as far without asking again, so one or two questions a step keep up with a body that runs. HELD_ROOM says how much room is enough, how much may lack of it, how far the thing looks round itself, which is also the most it comes back in one step, and how short a stride and how many of them are worth a question. */
+/** @central How a solid thing that someone carries stays out of their own flesh. The thing is a body of mappings/collision in its own frame, the flesh is round limbs. `roomBetween` is how many metres lie between the two, less than nothing where they meet. `leastGiving` finds how far something must give way until there is room, and no farther: the thing may be pushed out, or an arm may swing aside; whoever asks says what giving way means, and by `lever` how many metres one unit of it moves the thing at most. It begins `from` the answer of the step before. What lacks so many metres of room cannot have it before it has moved as far, and what has more than enough may come back as far without asking again, and where nothing is near it comes all the way back at once, so one or two questions a step keep up with a body that runs. HELD_ROOM says how much room is enough, how much may lack of it, how far the thing looks round itself, and how short a stride and how many of them are worth a question. */
 import type { Capsule } from '../body/shapes.ts';
 import type { LayeredBody } from '../mappings/collision/index.ts';
 import { foundIn, type Pose } from '../math/pose.ts';
@@ -24,15 +24,25 @@ export interface GivingWay {
   readonly lever?: number;
 }
 
-export function leastGiving(roomAt: (giving: number) => number, { from, most, lever = 1 }: GivingWay): number {
-  const { clear, lacks, stride, strides } = HELD_ROOM;
-  let [best, widest, giving] = [from, -Infinity, from];
-  for (let asked = 0; asked < strides; asked++) {
-    const room = roomAt(giving);
-    if (room >= clear - lacks) return Math.max(0, giving - Math.max(0, room - clear) / lever);
-    if (room > widest) [best, widest] = [giving, room];
-    if (giving >= most) return best;
-    giving = Math.min(most, giving + Math.max(stride, clear - room) / lever);
+function nearestFlesh(roomAt: (giving: number) => number, { from, lever = 1 }: GivingWay): readonly [giving: number, room: number] {
+  const { clear, looks } = HELD_ROOM;
+  let [giving, room] = [from, roomAt(from)];
+  while (room >= looks && giving > 0) {
+    giving = Math.max(0, giving - (room - clear) / lever);
+    room = roomAt(giving);
   }
-  return best;
+  return [giving, room];
+}
+
+export function leastGiving(roomAt: (giving: number) => number, asked: GivingWay): number {
+  const { clear, lacks, stride, strides } = HELD_ROOM;
+  const { most, lever = 1 } = asked;
+  let [giving, room] = nearestFlesh(roomAt, asked);
+  let [best, widest] = [giving, room];
+  for (let strode = 0; strode < strides && room < clear - lacks && giving < most; strode++) {
+    giving = Math.min(most, giving + Math.max(stride, clear - room) / lever);
+    room = roomAt(giving);
+    if (room > widest) [best, widest] = [giving, room];
+  }
+  return Math.max(0, best - Math.max(0, widest - clear) / lever);
 }
