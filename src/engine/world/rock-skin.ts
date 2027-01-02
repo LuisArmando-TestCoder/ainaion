@@ -1,13 +1,14 @@
 /** @central The stone of a rock as it is seen and felt: its plain body (rock-shapes.ts) with the layers of its stone on it (mappings/geometry/forms/stone.ts), at every level of fineness. Nothing is stored before somebody looks: a column of the skin is worked out when the mesh or a foot first asks for it, and kept. Feet and hands ask the columns of the finest level, which are the very ones the near mesh is drawn from, so what is seen is what is solid. `seatAt` says where a ring of the plan (or a place between two) has come to lie, for whatever was planned on it, such as a tree on a shelf. Layers stand out of steep stone; what lies level stays nearly as the plan has it (`treads`), since stairs, trees and feet rest on it. Which way a layer stands out is judged over a stretch as long as the layers are high (`leansOver`), and no ring sinks farther below the one under it than the plan does, so the skin never folds into itself. Each corner also carries how `deep` it lies among the layers and its `course`, for whoever paints it. ROCK_STONES says which stone a kind is made of. The finest level has `finest` sides, more on a wide rock, so its corners stand no more than `apart` metres from each other. */
 import { type BodyLevel, courseAt, keptByCourses, levelsFor, type Relief, STANDS_OUT, STONE_FORMS, type StoneForm, stoneRelief } from '../mappings/geometry/index.ts';
+import { columnBody, type LayeredBody } from '../mappings/collision/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { smoothstep } from './noise.ts';
-import { NO_ROCK, ROCK_KINDS, type RockKind, type RockModel, type RockOutline, rockOutline, topOfColumns } from './rock-shapes.ts';
+import { NO_ROCK, ROCK_KINDS, type RockColumn, type RockColumns, type RockKind, type RockModel, type RockOutline, rockOutline, topOfColumns } from './rock-shapes.ts';
 import { FULL_TURN } from './turns.ts';
 
 export const ROCK_STONES: Readonly<Record<RockKind, StoneForm>> = { mesa: STONE_FORMS.canyon, butte: STONE_FORMS.canyon, spire: STONE_FORMS.canyon, pillar: STONE_FORMS.sandstone, meteor: STONE_FORMS.meteor, boulder: STONE_FORMS.boulder, bluff: STONE_FORMS.sandstone };
 
-export const ROCK_SKIN = { finest: [160, 320], apart: 0.4, closest: 0.6, leansOver: 0.45, steep: [0.3, 0.75], heart: [0.02, 0.2], deepens: 1.1 } as const;
+export const ROCK_SKIN = { finest: [160, 320], apart: 0.4, closest: 0.6, leansOver: 0.45, steep: [0.3, 0.75], heart: [0.02, 0.2], deepens: 1.1, bodyTall: 1.2 } as const;
 
 const COLUMN = { out: 0, rise: 1, deep: 2, course: 3, floats: 4 } as const;
 
@@ -20,6 +21,8 @@ export interface SkinLevel extends BodyLevel {
 export interface RockSkin {
   readonly kind: RockKind;
   readonly levels: readonly SkinLevel[];
+  readonly body: LayeredBody;
+  readonly hull: LayeredBody;
   readonly topAt: (ahead: number, aside: number, spreads?: number) => number;
   readonly seatAt: (ring: number, angle: number) => readonly [out: number, rise: number];
 }
@@ -36,6 +39,13 @@ function ringsFor({ kept, metres }: RockOutline, apart: number): readonly number
     const steps = Math.max(1, Math.round(((next - share) * metres) / apart));
     return Array.from({ length: steps }, (_, step) => share + ((next - share) * step) / steps);
   });
+}
+
+function reachOver(column: Float32Array, ring: number, metres: number): number {
+  const until = riseIn(column, ring) + metres;
+  let most = outIn(column, ring);
+  for (let above = ring + 1; above * COLUMN.floats < column.length && riseIn(column, above) < until; above++) most = Math.max(most, outIn(column, above));
+  return most;
 }
 
 interface Stone {
@@ -94,18 +104,22 @@ function laidAt(stone: Stone, level: BodyLevel): SkinLevel {
 
 const sidesOn = (reach: number): number => Math.round(Math.min(ROCK_SKIN.finest[1], Math.max(ROCK_SKIN.finest[0], (FULL_TURN * reach) / ROCK_SKIN.apart)));
 
-export function rockSkin({ kind, variant, widest }: Pick<RockModel, 'kind' | 'variant' | 'widest'>, seed: number): RockSkin {
+export function rockSkin({ kind, variant, widest, top }: Pick<RockModel, 'kind' | 'variant' | 'widest' | 'top'>, seed: number): RockSkin {
   const form = ROCK_STONES[kind];
   const outline = rockOutline(kind, variant, seed);
   const { reach } = ROCK_KINDS[kind];
   const stone = { outline, form, own: variant / 7, reach, widest };
   const levels = levelsFor(reach, sidesOn(reach), ROCK_SKIN.closest * STANDS_OUT.pixel).map((level) => laidAt(stone, level));
   const [{ rings, around, cornerAt, columnAt }] = levels as [SkinLevel];
-  const columns = { rings: rings.length, segments: around, outAt: (ring: number, segment: number) => outIn(columnAt(segment), ring), riseAt: (ring: number, segment: number) => riseIn(columnAt(segment), ring) };
+  const known: (RockColumn | undefined)[] = [];
+  const columns: RockColumns = { rings: rings.length, segments: around, stride: COLUMN.floats, columnAt: (segment) => (known[segment] ??= { out: columnAt(segment), rise: columnAt(segment).subarray(COLUMN.rise) }) };
   const seatAt = (ring: number, angle: number): readonly [number, number] => {
     const [low, high] = [outline.planned[Math.floor(ring)]!, outline.planned[Math.ceil(ring)]!];
     const [out, rise] = cornerAt(low + (high - low) * (ring % 1), angle) as [number, number];
     return [out, rise];
   };
-  return { kind, levels, seatAt, topAt: (ahead, aside, spreads) => (Math.hypot(ahead, aside) >= widest ? NO_ROCK : topOfColumns(columns, ahead, aside, spreads)) };
+  const plan = { rings: rings.length, around, widest, tall: top + form.layers.reduce((sum, { stands }) => sum + stands, 0), riseAt: (ring: number, side: number) => riseIn(columnAt(side), ring) };
+  const body = columnBody({ ...plan, outAt: (ring, side) => outIn(columnAt(side), ring) });
+  const hull = columnBody({ ...plan, outAt: (ring, side) => reachOver(columnAt(side), ring, ROCK_SKIN.bodyTall) });
+  return { kind, levels, body, hull, seatAt, topAt: (ahead, aside, spreads) => (Math.hypot(ahead, aside) >= widest ? NO_ROCK : topOfColumns(columns, ahead, aside, spreads)) };
 }

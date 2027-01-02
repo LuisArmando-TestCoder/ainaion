@@ -336,7 +336,7 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 
 **Objective.** Whatever is drawn is also felt, by the same function and not by a second set of boxes. It is rough where nobody is and exact beside a person or the camera, and the more of the world uses it, the less the simulation costs.
 
-**Context.** `src/engine/mappings/collision/` imports only math and the geometry beside it. `body.ts` holds the contract, `shapes.ts` and `limb-body.ts` make bodies, `joining.ts` puts them together, `gathering.ts` and `remembering.ts` keep what was asked, `asking.ts` finds a top or a free place, and `attention.ts` says how near anybody is. The first wearer is `src/engine/mesh/woodland/wood-flesh.ts`. The rigid core in `src/engine/physics/rigid/` stays the only one.
+**Context.** `src/engine/mappings/collision/` imports only math and the geometry beside it. `body.ts` holds the contract, `shapes.ts`, `limb-body.ts` and `column-body.ts` make bodies, `joining.ts` puts them together, `gathering.ts` and `remembering.ts` keep what was asked, `asking.ts` finds a top or a free place, and `footing.ts` says what somebody stands on. The first wearer is `src/engine/mesh/woodland/wood-flesh.ts`. The rigid core in `src/engine/physics/rigid/` stays the only one.
 
 ### Make a body
 
@@ -350,8 +350,9 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 ### Prove that it matches
 
 1. Take the corners of the drawn mesh, stand them up as the shader does, and look how far the body is from each. Do it for every kind, every life, the smallest and the largest size.
-2. Name the limit and let a check hold it. For the trees it is 1 cm beside a person (`tests/drawn-and-touched.test.ts`), and farther off one pixel on a limb (`tests/layered-collision.test.ts`).
-3. Draw the body over the thing for O, near, middle and far. A picture also shows what corners cannot, such as wood without a body.
+2. Name the limit and let a check hold it. It is 1 cm, wherever the camera is (`tests/drawn-and-touched.test.ts`). For rocks 2.5 of 100 faces may miss it, where slivers of the mesh fold over each other.
+3. Check which side is inside as well as where the skin is. A body turned inside out has its skin in the right place.
+4. Draw the body over the thing for O, near, middle and far. A picture also shows what corners cannot, such as wood without a body.
 
 | | First version | Second version |
 |---|---|---|
@@ -361,12 +362,21 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 
 ### Let somebody touch it
 
-1. Ask with `fine` 0 within three metres of a person or the camera. Beyond that, take the size of a pixel, so that what is felt loses detail together with what is seen. It changes smoothly and not in steps.
+1. Be precise round whoever touches, never by the camera. Zooming out, turning or a camera behind a wall must not change what a hand meets. A body is always as fine as the closest picture of the thing, and it stays cheap because a question far from a skin stops at a rougher layer of the body. The picture may be coarser while the camera is far, and that small gap is fine. `ainaion/touch-heeds-no-camera` refuses an eye, a lens or a pixel in that code.
 2. Give hands and feet the same body. Feet on a post and hands on bark do not meet: where the post is wider than the trunk, nobody gets near enough to take hold.
 3. Measure a floor from the height of whoever stands there, so a bough bears them and the way under it stays free.
 4. Make a wall only of what lies deeper in the wood than where they already stand. Whoever is caught inside can then always walk out, and is never lifted to the top.
 5. Put the marks of a search at fixed heights in the world. Counted from the feet, a thin edge is found from one height and missed from the next, and the person trembles in the air.
 6. Grow bodies while the world loads (`growPatiently`). One tree takes up to 40 milliseconds the first time.
+
+### A rock with ledges
+
+The first rocks were felt by asking for the highest stone over a spot. That fills in everything under a ledge, so hands stopped up to a metre short of a butte.
+
+1. `columnBody` holds a point against the faces level with it. It is laid from the same columns as the mesh.
+2. A body as tall as a person does not fit under every ledge. `hull` is the same stone with each ledge reaching 1.2 metres down. The climber's body and the feet follow the hull, the hands and the toes reach through it to the stone (`grips` in `src/engine/physics/climbing/stone.ts`).
+3. Over ten rocks and forty starts, the nearer hand lay 5 cm from the drawn stone before and 1 to 2 cm after, at most 41 cm before and 18 cm after. Walking beside a rock cost about the same, 5 to 7 ms a step before and 4 to 6 ms after.
+4. One start of the forty no longer gives a hold, on a bluff.
 
 ### The same way for three other things
 

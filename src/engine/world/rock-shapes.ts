@@ -271,30 +271,38 @@ export function* rockModelsPatiently(seed: number): Patient<readonly RockModel[]
 
 export const NO_ROCK = -Infinity;
 
+export interface RockColumn {
+  readonly out: Float32Array;
+  readonly rise: Float32Array;
+}
+
 export interface RockColumns {
   readonly rings: number;
   readonly segments: number;
-  readonly outAt: (ring: number, segment: number) => number;
-  readonly riseAt: (ring: number, segment: number) => number;
+  readonly stride: number;
+  readonly columnAt: (segment: number) => RockColumn;
 }
 
-export function topOfColumns({ rings, segments, outAt, riseAt }: RockColumns, ahead: number, aside: number, spreads = 0): number {
+export function topOfColumns({ rings, segments, stride, columnAt }: RockColumns, ahead: number, aside: number, spreads = 0): number {
   const foot = Math.sqrt(ahead * ahead + aside * aside);
   const turn = ((Math.atan2(aside, ahead) / FULL_TURN + 1) % 1) * segments;
   const [first, share] = [Math.floor(turn) % segments, turn - Math.floor(turn)];
-  const second = (first + 1) % segments;
-  const read = (table: RockColumns['outAt'], ring: number): number => mix(table(ring, first), table(ring, second), share);
-  for (let ring = rings - 2; ring >= 0; ring--) {
-    const [reached, risen] = [read(outAt, ring), read(riseAt, ring)];
+  const { out, rise } = columnAt(first);
+  const { out: outBeside, rise: riseBeside } = columnAt((first + 1) % segments);
+  for (let at = (rings - 2) * stride; at >= 0; at -= stride) {
+    const reached = mix(out[at]!, outBeside[at]!, share);
+    if (reached < foot) continue;
+    const risen = mix(rise[at]!, riseBeside[at]!, share);
     const away = foot * (1 + risen * spreads);
     if (reached < away) continue;
-    const inner = read(outAt, ring + 1);
-    return mix(read(riseAt, ring + 1), risen, reached === inner ? 0 : Math.max(0, away - inner) / (reached - inner));
+    const above = at + stride;
+    const inner = mix(out[above]!, outBeside[above]!, share);
+    return mix(mix(rise[above]!, riseBeside[above]!, share), risen, reached === inner ? 0 : Math.max(0, away - inner) / (reached - inner));
   }
   return NO_ROCK;
 }
 
 export function rockTopAt({ rings, segments, out, rise, widest }: RockModel, ahead: number, aside: number, spreads = 0): number {
   if (Math.hypot(ahead, aside) >= widest) return NO_ROCK;
-  return topOfColumns({ rings, segments, outAt: (ring, segment) => out[ring * segments + segment]!, riseAt: (ring, segment) => rise[ring * segments + segment]! }, ahead, aside, spreads);
+  return topOfColumns({ rings, segments, stride: segments, columnAt: (segment) => ({ out: out.subarray(segment), rise: rise.subarray(segment) }) }, ahead, aside, spreads);
 }

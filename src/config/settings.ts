@@ -633,11 +633,13 @@ import { LIMB_LAID } from '../engine/mesh/sanctuary/brush.ts';
 import { LIMB_JOINS } from '../engine/mappings/geometry/index.ts';
 import {
   ASKING,
-  ATTENTION,
   BODY_SHAPES,
+  COLUMN_BODY,
+  FOOTING,
   LIMB_BODY,
   REMEMBERS,
   TOUCHED_BODY,
+  TRIANGLES,
 } from '../engine/mappings/collision/index.ts';
 import {
   ROUND_SINKS,
@@ -645,7 +647,7 @@ import {
 } from '../engine/mesh/woodland/parts.ts';
 import { TRUNK_HEARS } from '../engine/mesh/woodland/trees.ts';
 import { TREE_FLESH } from '../engine/mesh/forest/tree-flesh.ts';
-import { WOOD_FOOTING } from '../engine/mesh/woodland/wood-flesh.ts';
+import { WOOD_FLESH } from '../engine/mesh/woodland/wood-flesh.ts';
 import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
@@ -2205,7 +2207,7 @@ export const SETTINGS = {
     VAPOUR_LOOK,
     WATER_SKIN,
     WING_VAPOUR,
-    WOOD_FOOTING,
+    WOOD_FLESH,
     WOOD_FORMS,
     WOOD_LAID,
     WORN_STICK,
@@ -2698,7 +2700,6 @@ export const SETTINGS = {
   woodland: {
     ARRIVES,
     ASKING,
-    ATTENTION,
     AUTUMN_CROWN,
     BARE_WALL,
     BENDING_VARIES,
@@ -2713,6 +2714,7 @@ export const SETTINGS = {
     COARSE,
     COAST_RULES,
     COAST_SEEN,
+    COLUMN_BODY,
     CROWN_DRAWS_IN,
     CROWN_KINDS,
     CROWN_RULES,
@@ -2724,6 +2726,7 @@ export const SETTINGS = {
     FAR_WOODS,
     FAR_WOODS_LOOK,
     FLORA,
+    FOOTING,
     FOREST_DENSITY,
     FOREST_DRESS,
     FOREST_KINDS,
@@ -2811,6 +2814,7 @@ export const SETTINGS = {
     TREES_KEPT,
     TREE_HABIT,
     TREE_SWAYS,
+    TRIANGLES,
     UNDERGROWTH,
     VALLEY_RULES,
     WALL_VILLAGES,

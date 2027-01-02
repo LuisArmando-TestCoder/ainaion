@@ -18,6 +18,7 @@ import type { ClimbAsk } from './climbing/climbing.ts';
 import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
+import type { Footing } from '../mappings/collision/index.ts';
 import type { GroundMix } from '../world/ground-kind.ts';
 import type { Shelter } from '../world/shelter.ts';
 
@@ -26,10 +27,18 @@ export interface StandingWood {
   readonly holds: (point: Vec3) => boolean;
 }
 
+export interface StandingStones extends Footing {
+  readonly topAt: (direction: Vec3) => number;
+  readonly besideAt: (direction: Vec3) => number;
+  readonly holds: (point: Vec3) => boolean;
+  readonly bears: (point: Vec3) => boolean;
+}
+
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
   readonly wood?: StandingWood;
+  readonly stones?: StandingStones;
   readonly sea?: number;
   readonly flowAt?: (position: Vec3) => FloatingWater | undefined;
   readonly radius?: number;

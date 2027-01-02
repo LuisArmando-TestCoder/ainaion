@@ -6,7 +6,7 @@ import type { Climbable } from './climbable.ts';
 import type { Hide, Touched } from './hold.ts';
 import { NATURES } from './plan.ts';
 
-export const STONE_HOLDS = { lifts: [0.22, 0.1, 0.04], deepest: 0.35, wraps: 0.12, corners: 2, farthestRound: 0.95, farthestJump: 0.6, tooGentle: 0.5, feelsEvery: 6 } as const;
+export const STONE_HOLDS = { lifts: [0.22, 0.1, 0.04], deepest: 0.35, wraps: 0.12, corners: 2, farthestRound: 0.95, farthestJump: 0.6, tooGentle: 0.5, feelsEvery: 6, overHull: 0.05, intoLedge: 0.45, fromLedge: 1.2 } as const;
 
 type Way = readonly [ahead: number, up: number, aside: number];
 
@@ -19,8 +19,11 @@ function resting({ at, normal }: Pick<SurfacePoint, 'at' | 'normal'>): Touched {
 }
 
 export function createStoneHide(ground: Solids): Hide {
-  const isInside = solidIn(ground);
+  const { stones } = ground;
+  const holds = solidIn(ground);
+  const isInside: typeof holds = stones ? (point) => holds(point) || stones.bears(point) : holds;
   const feel = createFeel(isInside);
+  const feelsExactly = createFeel(holds);
 
   const along = ({ at, normal }: Pick<SurfacePoint, 'at' | 'normal'>, moved: Vec3, within: number, corners: number): SurfacePoint | null => {
     const flat = tangentPart(moved, normal);
@@ -40,19 +43,29 @@ export function createStoneHide(ground: Solids): Hide {
     return round && onward(round, scale(normal, -1), round.gap - STONE_HOLDS.wraps);
   };
 
+  const ontoHull = (under: SurfacePoint): SurfacePoint => feel(add(under.at, scale(under.normal, STONE_HOLDS.fromLedge)), scale(under.normal, -1), STONE_HOLDS.fromLedge) ?? under;
+
   return {
     farthestRound: STONE_HOLDS.farthestRound,
     farthestJump: STONE_HOLDS.farthestJump,
-    isInside,
+    isInside: holds,
+    grips: (from, moved, within) => {
+      const met = along(from, moved, Math.min(within, STONE_HOLDS.deepest), STONE_HOLDS.corners);
+      if (!met || !stones) return met && resting(met);
+      const exact = feelsExactly(add(met.at, scale(met.normal, STONE_HOLDS.overHull)), scale(met.normal, -1), STONE_HOLDS.overHull + STONE_HOLDS.intoLedge);
+      return exact && resting(exact);
+    },
     nearest: (at, within, _, facing) => {
       const up = normalize(at);
       const beside = cross(facing, up);
-      const nearestOf = (ways: readonly Way[]): SurfacePoint | undefined => {
-        const felt = ways.flatMap(([ahead, rises, aside]) => feel(at, add(add(scale(facing, ahead), scale(up, rises)), scale(beside, aside)), within) ?? []);
+      const nearestOf = (ways: readonly Way[], feels = feel): SurfacePoint | undefined => {
+        const felt = ways.flatMap(([ahead, rises, aside]) => feels(at, add(add(scale(facing, ahead), scale(up, rises)), scale(beside, aside)), within) ?? []);
         return felt.filter(({ normal }) => dot(normal, up) < STONE_HOLDS.tooGentle).sort((a, b) => a.gap - b.gap)[0];
       };
       const nearest = nearestOf(WAYS) ?? nearestOf(WIDER_WAYS);
-      return nearest ? resting(nearest) : null;
+      if (nearest) return resting(nearest);
+      const under = stones && nearestOf(WAYS, feelsExactly);
+      return under ? resting(ontoHull(under)) : null;
     },
     beside: (from, moved, within) => {
       const met = along(from, moved, Math.min(within, STONE_HOLDS.deepest), STONE_HOLDS.corners);

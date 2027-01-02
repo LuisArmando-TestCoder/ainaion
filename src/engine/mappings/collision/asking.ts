@@ -16,7 +16,7 @@ export interface Marks {
 const EXACT: Marks = { every: ASKING.settles, first: 0 };
 
 export function metTowards({ outside }: Touchable, from: Vec3, way: Vec3, reach: number, { every, first }: Marks = EXACT): number | undefined {
-  const freeAt = (metres: number, within: number): number => outside(add(from, scale(way, metres)), 0, within);
+  const freeAt = (metres: number, within: number): number => outside(add(from, scale(way, metres)), within);
   const settledIn = (free: number, met: number): number => {
     if (met - free <= ASKING.settles) return free;
     const middle = (free + met) / 2;
@@ -34,7 +34,7 @@ export function metTowards({ outside }: Touchable, from: Vec3, way: Vec3, reach:
 
 export function hasRoom(body: Touchable, at: Vec3, half: Vec3): boolean {
   const size = length(half);
-  const free = body.outside(at, 0, size);
+  const free = body.outside(at, size);
   if (free >= size) return true;
   if (free <= 0) return false;
   if (size <= ASKING.leastRoom) return true;

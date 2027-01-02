@@ -1,4 +1,6 @@
 /** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, or in a boat the oars, hull and rower in their place, or in the air the glider and its flyer or the being that falls free, or on a great being the climb, or knocked over the limp body and its way back up, then wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
+import { createFooting } from '../mappings/collision/index.ts';
+import { withRoomUnderStones } from './surface.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { airDensityAt } from '../world/air.ts';
 import { planetMass } from '../world/masses.ts';
@@ -232,14 +234,16 @@ const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => 
 const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, holdsWood?: (point: Vec3) => boolean): Ground {
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, holdsWood?: (point: Vec3) => boolean, stones?: Pick<Rocks, 'feltAt' | 'hullAt' | 'holds' | 'bears'>): Ground {
   const mass = planetMass(planet.recipe);
   const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
     let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
     for (const each of standing()) radius = radiusOnSanctuary(each, direction, radius);
     return radius;
   };
-  const beneathTreesAt = (direction: Vec3, spot: FaceSpot): number => Math.max(beneathRocks(direction, spot), rocks.topAt(direction, spot));
+  const besideStones = (direction: Vec3, spot: FaceSpot): number => Math.max(beneathRocks(direction, spot), rocks.topAt(direction, spot));
+  const stoneTopAt = (direction: Vec3, spot: FaceSpot): number => Math.max(rocks.topAt(direction, spot), stones?.feltAt(direction, spot) ?? -Infinity);
+  const beneathTreesAt = (direction: Vec3, spot: FaceSpot): number => Math.max(beneathRocks(direction, spot), stoneTopAt(direction, spot));
   return {
     under: (direction) => {
       const spot = faceSpotOf(direction);
@@ -247,6 +251,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
     },
     ...(holdsWood && { wood: { isPost: (direction: Vec3) => isOnTrunk(forest, direction), holds: holdsWood } }),
     beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
+    ...(stones && { stones: { topAt: stones.feltAt, besideAt: (direction: Vec3) => besideStones(direction, faceSpotOf(direction)), holds: stones.holds, bears: stones.bears, ...createFooting(stones.hullAt) } }),
     looseAt: trodden.pressAt,
     sea: seaRadiusOf(planet),
     radius: planet.recipe.shape.radius,
@@ -254,7 +259,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
     airAt: (position) => airDensityAt(mass, mass.radius, length(position)),
     mixAt: (direction) => {
       const spot = faceSpotOf(direction);
-      return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? PURE.rock : groundMixAt(planet, direction);
+      return stoneTopAt(direction, spot) > beneathRocks(direction, spot) ? PURE.rock : groundMixAt(planet, direction);
     },
   };
 }
@@ -334,13 +339,16 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     source.enter(rigid);
     sprawling.meet(source.heavies);
   });
-  const bare = boating?.withHulls(land) ?? land;
+  let standsAt = start;
+  const open = withRoomUnderStones(land, () => standsAt);
+  const bare = boating?.withHulls(open) ?? open;
   const solidGround = caverns?.withCaves(bare) ?? bare;
   const decked = timbers?.withDecks(bare) ?? bare;
-  const ashore = timbers?.withDecks(land) ?? land;
+  const ashore = timbers?.withDecks(open) ?? open;
   const ground = caverns?.withCaves(decked) ?? decked;
   const groundUnder = (standing: () => Vec3): Ground => {
-    const own = timbers?.withDecksUnder(land, standing) ?? land;
+    const roomy = withRoomUnderStones(land, standing);
+    const own = timbers?.withDecksUnder(roomy, standing) ?? roomy;
     return caverns?.withCaves(own, standing) ?? own;
   };
   let borneBy: Vec3 | undefined;
@@ -369,7 +377,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let effort = RESTED;
   let breath = CALM;
   const lean = createLeanFilter();
-  const terrain = { under: bare.under, waterRadius: land.sea ?? -Infinity };
+  const terrain = { under: (boating?.withHulls(land) ?? land).under, waterRadius: land.sea ?? -Infinity };
   const waters: Waters = {
     ground,
     get waterRadius() {
@@ -524,6 +532,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
 
   const attend = (being: WalkerState): void => {
+    standsAt = being.position;
     timbers?.attend(being);
     caverns?.attend(being.position);
   };

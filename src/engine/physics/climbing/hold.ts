@@ -22,5 +22,6 @@ export interface Hide {
   readonly farthestJump: number;
   readonly nearest: (at: Vec3, within: number, bones: Bones, facing: Vec3) => Touched | null;
   readonly isInside: (at: Vec3) => boolean;
+  readonly grips?: (root: Touched, moved: Vec3, within: number) => Touched | null;
   readonly beside: (from: Touched, moved: Vec3, within: number, bones: Bones) => Touched | null;
 }

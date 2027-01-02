@@ -1,5 +1,6 @@
 /** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. Whoever walks is kept off a tree by a plain post, but a hand asks for the wood itself: where a Ground knows its `wood`, the post is air and the skin of the trunk is what is felt. */
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { FOOTING } from '../mappings/collision/index.ts';
 import type { Ground, StandingWood } from './walker.ts';
 
 export const FEELING = { step: 0.1, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3 } as const;
@@ -15,11 +16,36 @@ export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | n
 
 export const woodWhile = ({ isPost, holds }: StandingWood, isThere: () => boolean): StandingWood => ({ isPost: (direction) => isThere() && isPost(direction), holds: (point) => isThere() && holds(point) });
 
-export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood'>;
+export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' | 'stones'>;
 
 export const floorUnder = ({ under, beneathTrees, wood }: Solids, direction: Vec3): number => (beneathTrees && wood?.isPost(direction) ? beneathTrees : under)(direction).radius;
 
-export const solidIn = (ground: Solids): Solid => ground.isSolid ?? ((point) => length(point) < floorUnder(ground, normalize(point)) || (ground.wood?.holds(point) ?? false));
+export function solidIn(ground: Solids): Solid {
+  const { isSolid, wood, stones } = ground;
+  return isSolid ?? ((point) => {
+    const [high, direction] = [length(point), normalize(point)];
+    const [floor, stoneTop] = [floorUnder(ground, direction), stones?.topAt(direction) ?? -Infinity];
+    if (high < stoneTop && floor <= stoneTop) return high < stones!.besideAt(direction) || stones!.holds(point);
+    return high < floor || (wood?.holds(point) ?? false);
+  });
+}
+
+export function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground {
+  const { stones } = land;
+  if (!stones) return land;
+  return {
+    ...land,
+    under: (direction) => {
+      const whole = land.under(direction);
+      const from = standing();
+      const level = length(from) + FOOTING.stepsOnto;
+      if (whole.radius <= level || stones.topAt(direction) < whole.radius) return whole;
+      const beside = stones.besideAt(direction);
+      const top = stones.topOver(scale(normalize(direction), beside), from);
+      return top > level ? whole : { radius: Math.max(beside, top) };
+    },
+  };
+}
 
 export function gapToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
   if (isSolid(from)) return null;

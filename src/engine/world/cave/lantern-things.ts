@@ -178,15 +178,15 @@ export const THING_FORMS: Readonly<Record<Exclude<LanternThing, 'rug'>, ThingFor
 export const BEAM_LEAVES_AT: Vec3 = [PROJECTOR_LENS, 0.045, 0];
 
 const swapped = ([x, y, z]: Vec3): Vec3 => [y, x, z];
-const reswung = (body: LayeredBody, middle: Vec3, back: (at: Vec3) => Vec3): LayeredBody => bounded(middle, body.reach, (at, fine, within) => body.outside(back(at), fine, within));
+const reswung = (body: LayeredBody, middle: Vec3, back: (at: Vec3) => Vec3): LayeredBody => bounded(middle, body.reach, (at, within) => body.outside(back(at), within));
 
 const onFace = (faces: WovenPart['faces'], [x, y, z]: Vec3): Vec3 => (faces === 'ahead' ? [z, y, x] : faces === 'aside' ? [x, y, z] : [x, z, y]);
 
 function wovenBody({ form, middle, half, faces }: WovenPart): LayeredBody {
   const slab = boxOf([0, 0, 0], [half[0], half[1], form.deep / 2]);
-  return bounded(middle, slab.reach, (at, fine, within) => {
+  return bounded(middle, slab.reach, (at, within) => {
     const [across, up, out] = onFace(faces, [at[0] - middle[0], at[1] - middle[1], at[2] - middle[2]]);
-    const toSlab = slab.outside([across, up, out], fine, within);
+    const toSlab = slab.outside([across, up, out], within);
     const clears = form.pitch / 2 - form.lath / 2;
     return fitsThrough(form, [across, up]) ? Math.max(toSlab, Math.min(...[0, 1].map((family) => {
       const turn = form.turned + (family * Math.PI) / 2;

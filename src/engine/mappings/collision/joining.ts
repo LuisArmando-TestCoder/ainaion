@@ -6,6 +6,7 @@ export interface Standing {
   readonly at: Vec3;
   readonly ahead: Vec3;
   readonly up: Vec3;
+  readonly aside?: Vec3;
   readonly size: number;
 }
 
@@ -47,30 +48,29 @@ function knotOf(bodies: readonly LayeredBody[]): Knot {
 
 const toBall = ({ middle, reach }: Knot, [x, y, z]: Vec3): number => Math.sqrt((x - middle[0]) ** 2 + (y - middle[1]) ** 2 + (z - middle[2]) ** 2) - reach;
 
-function leastOutside(knot: Knot, at: Vec3, fine: number, least: number): number {
-  if (knot.body) return Math.min(least, knot.body.outside(at, fine, least));
+function leastOutside(knot: Knot, at: Vec3, least: number): number {
+  if (knot.body) return Math.min(least, knot.body.outside(at, least));
   const one = knot.parts![0];
   const other = knot.parts![1];
   const toOne = toBall(one, at);
   const toOther = toBall(other, at);
   const isOneNearer = toOne < toOther;
   if (Math.min(toOne, toOther) >= least) return least;
-  const found = leastOutside(isOneNearer ? one : other, at, fine, least);
-  return found < 0 || Math.max(toOne, toOther) >= found ? found : leastOutside(isOneNearer ? other : one, at, fine, found);
+  const found = leastOutside(isOneNearer ? one : other, at, least);
+  return found < 0 || Math.max(toOne, toOther) >= found ? found : leastOutside(isOneNearer ? other : one, at, found);
 }
 
 export function together(bodies: readonly LayeredBody[]): LayeredBody {
   if (bodies.length === 0) return { middle: [0, 0, 0], reach: 0, outside: () => Infinity };
   const root = knotOf(bodies);
-  return bounded(root.middle, root.reach, (at, fine, within) => leastOutside(root, at, fine, within));
+  return bounded(root.middle, root.reach, (at, within) => leastOutside(root, at, within));
 }
 
-export const hollowed = (body: LayeredBody, hole: LayeredBody): LayeredBody => bounded(body.middle, body.reach, (at, fine, within) => Math.max(body.outside(at, fine, within), -hole.outside(at, fine)));
+export const hollowed = (body: LayeredBody, hole: LayeredBody): LayeredBody => bounded(body.middle, body.reach, (at, within) => Math.max(body.outside(at, within), -hole.outside(at)));
 
-export const carried = (body: LayeredBody, { middle, reach, back, shrinks }: Carrying): LayeredBody => bounded(middle, reach, (at, fine, within) => body.outside(back(at), fine / shrinks, within / shrinks) * shrinks);
+export const carried = (body: LayeredBody, { middle, reach, back, shrinks }: Carrying): LayeredBody => bounded(middle, reach, (at, within) => body.outside(back(at), within / shrinks) * shrinks);
 
-export function placed(body: LayeredBody, { at: foot, ahead, up, size }: Standing): LayeredBody {
-  const aside = normalize(cross(up, ahead));
+export function placed(body: LayeredBody, { at: foot, ahead, up, aside = normalize(cross(up, ahead)), size }: Standing): LayeredBody {
   const out = ([x, y, z]: Vec3): Vec3 => add(foot, scale(add(add(scale(ahead, x), scale(up, y)), scale(aside, z)), size));
   return carried(body, {
     middle: out(body.middle),

@@ -1,6 +1,6 @@
 /** @central The wood of trees as a body: a hand or a foot rests on the swelling of a trunk, a root or a strong bough and never in it, because the body (layered collision) is made of the very limbs that are drawn. A tree of the meadow is carried to where it stands by the rule of the forest shader, turned back: its size, its width and the slope of the ground. Only what is thicker than a hand can close on counts. The wood of a model is grown the first time anyone comes near one of its trees. */
 import { add, cross, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Attention, carried, createGathering, isWithin, type LayeredBody, limbBody, together } from '../../mappings/collision/index.ts';
+import { carried, createGathering, isWithin, type LayeredBody, limbBody, together } from '../../mappings/collision/index.ts';
 import type { LimbAsked, RingedLine } from '../../mappings/geometry/index.ts';
 import type { GivesAlong } from '../../mappings/swaying/index.ts';
 import { type Forest, type PlantedTree, TREE_KINDS } from '../../world/forest.ts';
@@ -39,7 +39,7 @@ function standingWood(tree: PlantedTree, model: LayeredBody): LayeredBody {
   });
 }
 
-export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number, attention?: Attention): Flesh {
+export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number): Flesh {
   const models = new Map<string, LayeredBody>();
   const modelOf = ({ kind, variant }: PlantedTree): LayeredBody => {
     const name = `${TREE_KINDS.indexOf(kind)} ${variant}`;
@@ -51,5 +51,5 @@ export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number, at
     return grown;
   };
   const treesAt = createGathering(forest.near, (tree) => standingWood(tree, modelOf(tree)));
-  return (at) => isWithin(treesAt(at), at, attention?.fineAt(at));
+  return (at) => isWithin(treesAt(at), at);
 }

@@ -253,7 +253,7 @@ const rugBody = (room: LaidRoom): LayeredBody => {
   });
 };
 
-const grownBy = (body: LayeredBody, metres: number): LayeredBody => bounded(body.middle, body.reach + metres, (at, fine, within) => body.outside(at, fine, within + metres) - metres);
+const grownBy = (body: LayeredBody, metres: number): LayeredBody => bounded(body.middle, body.reach + metres, (at, within) => body.outside(at, within + metres) - metres);
 const blocksBy = (thing: LanternThing): number => (thing === 'lattice screen' ? LANTERN_ROOM.screenBlocks : thing === 'low table' ? LANTERN_ROOM.tableBlocks : LANTERN_ROOM.lampBlocks);
 
 export interface RoomBodies {

@@ -14,15 +14,15 @@ export function remembered(body: LayeredBody): LayeredBody {
     const answer = known.get(key);
     if (answer !== undefined) return answer;
     if (known.size >= REMEMBERS.most) known.clear();
-    const worked = body.outside(middle, 0, REMEMBERS.within);
+    const worked = body.outside(middle, REMEMBERS.within);
     known.set(key, worked);
     return worked;
   };
-  return bounded(body.middle, body.reach, (at, fine, within) => {
+  return bounded(body.middle, body.reach, (at, within) => {
     const [x, y, z] = [cubeAt(at[0]), cubeAt(at[1]), cubeAt(at[2])];
     const middle: Vec3 = [middleOf(x), middleOf(y), middleOf(z)];
     const answer = answerIn(middle, (wrapped(x) * REMEMBERS.span + wrapped(y)) * REMEMBERS.span + wrapped(z));
     const left = Math.abs(answer) - distanceBetween(at, middle);
-    return left > 0 && left >= Math.min(within, REMEMBERS.enough) ? Math.sign(answer) * left : body.outside(at, fine, within);
+    return left > 0 && left >= Math.min(within, REMEMBERS.enough) ? Math.sign(answer) * left : body.outside(at, within);
   });
 }

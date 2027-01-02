@@ -1,10 +1,10 @@
 /** @central Holds the promises of layered collision: the sign of a body is right and its number never larger than the truth, however bodies are joined, a rough answer is the shape as it is drawn from there, a tree is met where it is drawn, and no wood ever lifts, drops or holds the one who stands beside it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boxOf, createAttention, drawnOf, hasRoom, hollowed, isWithin, type LayeredBody, limbBody, metTowards, placed, postOf, raised, remembered, together, turnedOf } from '../src/engine/mappings/collision/index.ts';
+import { boxOf, drawnOf, FOOTING, hasRoom, hollowed, isWithin, type LayeredBody, limbBody, metTowards, placed, postOf, raised, remembered, together, turnedOf } from '../src/engine/mappings/collision/index.ts';
 import { layLimb, limbLine, pixelFrom, WOOD_FORMS } from '../src/engine/mappings/geometry/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { createWoodFlesh, WOOD_FOOTING } from '../src/engine/mesh/index.ts';
+import { createWoodFlesh, WOOD_FLESH } from '../src/engine/mesh/index.ts';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import type { WoodPlant } from '../src/engine/world/woodland/index.ts';
 
@@ -48,7 +48,7 @@ test('no body says a point is farther from its skin than it is', () => {
 test('whoever asks no further than a given distance gets the same side', () => {
   for (const [name, body] of Object.entries(BODIES)) for (let each = 0; each < 200; each++) {
     const at = somewhere(body);
-    const [whole, near] = [body.outside(at), body.outside(at, 0, 0.1)];
+    const [whole, near] = [body.outside(at), body.outside(at, 0.1)];
     assert.ok(Math.sign(whole) === Math.sign(near) && (near >= 0.1 || Math.abs(near) <= Math.abs(whole) + 1e-9 || whole < 0), `${name}: ${whole} and ${near}`);
   }
 });
@@ -63,23 +63,6 @@ test('a limb is met on the skin that is drawn', () => {
   }
 });
 
-test('a rough answer is the shape that is drawn from so far, and nothing is rough beside whoever attends', () => {
-  const attention = createAttention();
-  assert.equal(attention.fineAt([0, 0, 0]), 0);
-  attention.attend([[0, 0, 0], [50, 0, 0]]);
-  assert.equal(attention.fineAt([52, 0, 0]), 0);
-  const fine = attention.fineAt([25, 0, 0]);
-  assert.ok(fine > 0 && fine <= pixelFrom(25));
-  const { rings, around, offsets } = layLimb(LINE, { form: WOOD_FORMS.trunk, seen: { first: fine, last: fine }, bends: [0, 1], most: { around: 64, along: 200 } });
-  rings.slice(1, -1).forEach(({ at }, row) => {
-    for (let corner = 0; corner < around; corner++) {
-      const out = Array.from(offsets.subarray(((row + 1) * around + corner) * 3, ((row + 1) * around + corner) * 3 + 3)) as unknown as Vec3;
-      const [inner, outer] = [-fine, fine].map((by) => add(at, scale(out, 1 + by / length(out)))) as [Vec3, Vec3];
-      assert.ok(isWithin(limb, inner, fine) && !isWithin(limb, outer, fine), `ring ${row}, corner ${corner}`);
-    }
-  });
-});
-
 test('the top of a thing is found from above, and a box knows whether it has room', () => {
   const seat = boxOf([0, 0.4, 0], [0.3, 0.05, 0.3]);
   assert.ok(Math.abs(metTowards(seat, [0.1, 1, 0], [0, -1, 0], 2)! - 0.55) < 0.005);
@@ -90,7 +73,7 @@ test('the top of a thing is found from above, and a box knows whether it has roo
 });
 
 const GROUND = 400;
-const TREES = WOOD_FOOTING.grows.map((kind): WoodPlant => {
+const TREES = WOOD_FLESH.grows.map((kind): WoodPlant => {
   const up = normalize([0.3, 0.9, 0.2]);
   return { wood: 'golden valley', kind, size: 1, wide: 1, full: 1, up, foot: scale(up, GROUND), own: 0.6 };
 });
@@ -105,16 +88,16 @@ test('feet stop at the bark from every side, and nobody is lifted, dropped or he
       const way = add(scale(east, Math.cos(turn)), scale(cross(tree.up, east), Math.sin(turn)));
       const spotAt = (metres: number): Vec3 => scale(normalize(add(tree.foot, scale(way, metres))), GROUND);
       let [metres, stood] = [4, spotAt(4)];
-      while (metres > 0 && topOver(spotAt(metres - 0.3), stood) < GROUND + WOOD_FOOTING.wall) {
+      while (metres > 0 && topOver(spotAt(metres - 0.3), stood) < GROUND + FOOTING.wall) {
         metres -= 0.02;
         const top = topOver(spotAt(metres), stood);
-        assert.ok(top <= length(stood) + WOOD_FOOTING.stepsOnto + 1e-6, `${tree.kind} lifts by ${top - length(stood)}`);
+        assert.ok(top <= length(stood) + FOOTING.stepsOnto + 1e-6, `${tree.kind} lifts by ${top - length(stood)}`);
         stood = scale(spotAt(metres), Math.max(GROUND, top) / GROUND);
       }
       assert.ok(metres > 0.2, `${tree.kind} lets a person through`);
       for (const within of [0, 0.1, 0.2]) {
         const caught = spotAt(within);
-        assert.ok(topOver(caught, caught) <= GROUND + WOOD_FOOTING.stepsOnto, `${tree.kind} lifts who stands in it`);
+        assert.ok(topOver(caught, caught) <= GROUND + FOOTING.stepsOnto, `${tree.kind} lifts who stands in it`);
       }
     }
   }

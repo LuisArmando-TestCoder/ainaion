@@ -62,13 +62,13 @@ export function drawnOf(outline: Outline, half: number): LayeredBody {
   });
 }
 
-export function raised(body: LayeredBody, most: number, heightAt: (at: Vec3, fine: number) => number): LayeredBody {
+export function raised(body: LayeredBody, most: number, heightAt: (at: Vec3) => number): LayeredBody {
   return layeredOf({
     middle: body.middle,
     reach: body.reach + most,
     layers: [
       { strays: most, outside: body.outside },
-      { strays: 0, outside: (at, fine) => (body.outside(at, fine) - heightAt(at, fine)) * BODY_SHAPES.slantsBy },
+      { strays: 0, outside: (at) => (body.outside(at) - heightAt(at)) * BODY_SHAPES.slantsBy },
     ],
   });
 }

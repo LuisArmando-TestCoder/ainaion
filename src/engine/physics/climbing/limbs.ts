@@ -52,7 +52,7 @@ export const swingSeconds = (speed: number, upright: number): number => {
 export function spotNear(hide: Hide, bones: Bones, root: Touched, wanted: Vec3): Contact {
   for (const share of [1, 0.6, 0.3]) {
     const goal = mix(root.at, wanted, share);
-    const found = hide.beside(root, sub(goal, root.at), STEPS.reach, bones);
+    const found = hide.grips ? hide.grips(root, sub(goal, root.at), STEPS.reach) : hide.beside(root, sub(goal, root.at), STEPS.reach, bones);
     if (found && distanceBetween(found.at, goal) < hide.farthestRound) return found.contact;
   }
   return root.contact;

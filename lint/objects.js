@@ -27,11 +27,12 @@ const OBJECTS = {
   rocks: {
     where: 'Strewn over meadows, shores and deserts, between grass and trees; sandstone in beds, mossy boulders, dark iron.',
     paintedBy: ['rock'],
-    builtIn: ['mesh/rock-mesh.ts', 'mesh/rock-surface.ts', 'mesh/strewn/broken-rocks.ts'],
+    builtIn: ['mesh/rock-mesh.ts', 'mesh/rock-surface.ts', 'mesh/strewn/broken-rocks.ts', 'world/rocks.ts'],
     kinds: { 'world/rock-shapes.ts': 'ROCK_KINDS' },
     things: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'],
     skin: { livingStoneWgsl: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'] },
     shape: { SkinLevel: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'] },
+    body: { createGathering: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'] },
   },
   meteorites: {
     where: 'Round the planets in empty space, seen from ships; bare rock with ice in its hollows.',
