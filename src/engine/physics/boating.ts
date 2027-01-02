@@ -2,14 +2,15 @@
 import { boardingAt, BOARD_KEYS, eased, leadOf, paceOfPress } from '../anim/boarding.ts';
 import { flightOf, type HopFlight, hoppingAt, HOP, type HopWay, limbsFree } from '../anim/hopping.ts';
 import { reachedPose, type HeldBar, type Reached } from '../anim/reaching.ts';
-import { rowerLean, rowerStance, ROWER, type RowerReach } from '../anim/row.ts';
+import { balancedRower, SEATED_STILL } from '../anim/rower-balance.ts';
+import { rowerLean, ROWER, type RowerReach } from '../anim/row.ts';
 import { SWIM } from '../anim/swim.ts';
 import { JOINTS, LIMB, type BodyPose, type Side } from '../body/anatomy.ts';
 import { bentWithinRange } from '../body/joint-limits.ts';
 import { blendedBodily } from '../body/pose-blend.ts';
 import type { HandsPose } from '../body/hands.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
-import { blendedTurn, joined, turnAbout } from '../math/quaternion.ts';
+import { blendedTurn, joined, turnAbout, undone } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createAfloat } from './afloat.ts';
@@ -268,6 +269,8 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
   let load: Load = NO_LOAD;
   let shove = 0;
   let isLeaving = false;
+  let balance = SEATED_STILL;
+  let wentWith: Vec3 | null = null;
   const pushes: (Push | null)[] = boats.map(() => null);
 
   const resumed = ({ index, up, bow, radius: kept, isAloft }: BoatsRecord['moved'][number]): BoatState => {
@@ -400,6 +403,15 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
     const reached = reachedPose(moment.stance);
     return inTheWorld({ ...reached, pose: blendedBodily(reached.pose, bentWithinRange(reached.pose), limbsFree(at, flight)) }, hull);
   };
+  const keptInBalance = (boat: BoatState, reach: RowerReach, isDrifting: boolean, seconds: number): Reached => {
+    const inHull = (way: Vec3): Vec3 => rotateByQuaternion(undone(hullPlaced(boat).turn), way);
+    const speedsUp = scale(sub(boat.velocity, wentWith ?? boat.velocity), 1 / seconds);
+    const gravity = gravityOf(groundOf(world, boat), scale(boat.up, boat.radius));
+    const balanced = balancedRower(balance, reach, { up: inHull(boat.up), speedsUp: inHull(speedsUp), gravity, isDrifting }, seconds);
+    [balance, wentWith] = [balanced.balance, boat.velocity];
+    [load, shove] = [{ share: 1, across: balanced.shifts[0], along: SEAT[2] + balanced.shifts[2] }, 0];
+    return balanced.reached;
+  };
   const cross = (now: Crossing, boat: BoatState, seconds: number): Reached => {
     if (now.hop) return hopOn(now, now.hop, boat, seconds);
     const hull = hullPlaced(boat);
@@ -525,6 +537,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       const effort = Math.max(...commands.map(({ pull, hold }) => (hold ? 0.4 : Math.abs(pull)))) * (commands.some(({ hard }) => hard) ? 0.85 : 0.42);
       const shared = { middle: boat.up, radius: boat.radius, sway: swayOf(boat), dips, blades: bladesOf(boat), hasLeft: false, isAloft: airShare(boat) > 0 };
       if (crossing) {
+        [balance, wentWith] = [SEATED_STILL, null];
         const now = crossing;
         const reached = cross(now, boat, seconds);
         const at = crossing?.at ?? (now.hop ? now.hop.flight.seconds : now.way > 0 ? BOARD_KEYS.seconds : 0);
@@ -536,10 +549,10 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
         if (hasLeft) [aboard, load, shove] = [null, NO_LOAD, 0];
         return ride;
       }
-      [load, shove] = [{ share: 1, across: 0, along: SEAT[2] }, 0];
       const reach = rowerReach(boat, out[index]!);
       swing = out[index]! * ((2 * (rowerLean(rowerReach(boat)) - ROWER.leanBack)) / (ROWER.leanForward - ROWER.leanBack) - 1);
-      return { ...shared, ...inTheWorld(reachedPose(rowerStance(reach)), hullPlaced(boat)), walker: carriedWalker(walker, boat, fromTheSide(boat, 1), 1, groundOf(world, boat)), load, effort: isRowing ? effort : 0.1 };
+      const reached = keptInBalance(boat, reach, isRowing && commands.every(({ pull, hold }) => pull === 0 && !hold), seconds);
+      return { ...shared, ...inTheWorld(reached, hullPlaced(boat)), walker: carriedWalker(walker, boat, fromTheSide(boat, 1), 1, groundOf(world, boat)), load, effort: isRowing ? effort : 0.1 };
     },
     drift,
     follow: (step, seconds) => {
@@ -635,6 +648,7 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       });
       if (record.aboard === null || !(record.aboard in boats)) return;
       [aboard, crossing, isLeaving, load, shove] = [record.aboard, null, false, NO_LOAD, 0];
+      [balance, wentWith] = [SEATED_STILL, null];
       [settled[aboard], out[aboard]] = [false, 0];
     },
   };

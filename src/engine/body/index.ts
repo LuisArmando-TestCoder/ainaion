@@ -18,6 +18,7 @@ export * from './hand-rig.ts';
 export * from './hands.ts';
 export * from './joint-limits.ts';
 export * from './joint-speeds.ts';
+export * from './limbs-apart.ts';
 export * from './mass-centre.ts';
 export * from './pose-blend.ts';
 export * from './plain-figure.ts';

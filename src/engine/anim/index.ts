@@ -19,6 +19,7 @@ export * from './sliding.ts';
 export * from './people-motion.ts';
 export * from './reaching.ts';
 export * from './row.ts';
+export * from './rower-balance.ts';
 export * from './second-order.ts';
 export * from './shield.ts';
 export * from './sitting.ts';

@@ -38,13 +38,13 @@ export function steppedPoise({ side, toward, speed }: ArmPoise, goal: Vec3, spri
   return { side, toward: normalize(turnedTo(toward, goal, Math.max(0, turned.value), side)), speed: Math.max(0, turned.speed) };
 }
 
-export function withArmToward(pose: BodyPose, { side, toward }: ArmPoise, share: number): BodyPose {
+export function withArmToward(pose: BodyPose, { side, toward }: Omit<ArmPoise, 'speed'>, share: number, elbowTo = ELBOW_BEHIND): BodyPose {
   if (share <= 0) return pose;
   const [shoulder, elbow, wrist, hand] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`], pose[`hand${side}`]];
   const now = armDirection(pose, side);
   const pointed = turnedTo(now, toward, angleBetween(now, toward) * share, side);
   const far = length(sub(wrist, shoulder)) * (1 - share) + (LIMB.upperArm + LIMB.forearm) * FREE_ARM.straight * share;
-  const arm = solveTwoBone(shoulder, add(shoulder, scale(pointed, far)), LIMB.upperArm, LIMB.forearm, mix(sub(elbow, mix(shoulder, wrist, 0.5)), ELBOW_BEHIND, share));
+  const arm = solveTwoBone(shoulder, add(shoulder, scale(pointed, far)), LIMB.upperArm, LIMB.forearm, mix(sub(elbow, mix(shoulder, wrist, 0.5)), elbowTo, share));
   const palm = scale(normalize(mix(normalize(sub(hand, wrist)), pointed, share)), LIMB.hand);
   return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, palm) };
 }
