@@ -33,7 +33,6 @@ struct FireBody {
 }
 
 var<private> fireGrown: vec2f = vec2f(1.0);
-var<private> fireWay: vec3f;
 var<private> fireMet: u32 = 0xffffffffu;
 
 struct FireSpan {
@@ -219,7 +218,6 @@ fn fireGathered(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, through: F
     wraps = wide * ${f(FLAME.wraps.within)} * smoothstep(${pair(FLAME.wraps.from)}, fireAt(body, rises, eye + way * solid, seconds).full);
   }
   let span = FireSpan(met.near, min(met.far, solid + wraps));
-  fireWay = way;
   let carried = carriedShare() > 0.0;
   let most = i32(select(1.0, ${f(FLAME.stepsInTank)}, carried) * mix(${f(FLAME.steps[0])}, ${f(FLAME.steps[1])}, clamp(tall / (pixel * 60.0), 0.0, 1.0)));
   let least = max(wide * ${f(FLAME.stride)}, select((span.far - span.near) / f32(most), 0.0, carried));
@@ -227,7 +225,7 @@ fn fireGathered(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, through: F
   var on = span.near;
   var before = fireBefore(body, rises, eye, way, on, solid, seconds);
   for (var step = 1; step < most; step++) {
-    let stride = min(max(least, before.apart * ${f(FLAME.trusts)}), span.far - on);
+    let stride = min(max(least, before.apart * 0.45), span.far - on);
     if (stride <= 0.0) {
       break;
     }

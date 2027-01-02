@@ -21,9 +21,7 @@ export const FIRE_TANK = {
 } as const;
 
 const T = FIRE_TANK;
-const HEAD_ROWS = 3;
-export const SHOWN_ROW = 2;
-export const TANK_AIR_FLOATS = (HEAD_ROWS + T.sources * 3) * 4;
+export const TANK_AIR_FLOATS = (2 + T.sources * 3) * 4;
 
 export interface FireTank {
   readonly origin: Vec3;
@@ -87,7 +85,7 @@ export function packTankAir(tank: FireTank, before: FireTank | undefined, clock:
   sources.forEach((flame, nth) => {
     const ends = [flame.from, flame.to].map((end) => scale(inTank(tank, sub(end, origin)), 1 / unit));
     const moves = scale(inTank(tank, movedBy(flame, before, elapsed)), 1 / unit);
-    out.set([...ends[0]!, Math.max(T.thinnest, Math.max(flame.wide, flame.across * T.fills) / unit), ...ends[1]!, flame.heat * rich, ...moves, flame.own], (HEAD_ROWS + nth * 3) * 4);
+    out.set([...ends[0]!, Math.max(T.thinnest, Math.max(flame.wide, flame.across * T.fills) / unit), ...ends[1]!, flame.heat * rich, ...moves, flame.own], (2 + nth * 3) * 4);
   });
 }
 

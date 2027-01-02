@@ -29,7 +29,6 @@ export const FLAME = {
   stride: 0.35,
   steps: [8, 24],
   stepsInTank: 1.6,
-  trusts: 0.45,
   strays: 0.6,
   straysAside: 0.4,
   joinsWithin: 0.45,
