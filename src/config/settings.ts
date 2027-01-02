@@ -1744,6 +1744,8 @@ import {
   RAIN,
 } from '../app/audio/lake-crash.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
+import { EYES_IN_THE_HEAD } from '../app/own-eyes.ts';
+import { EYE_ROOM } from '../engine/camera/eye-room.ts';
 import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
 import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
@@ -3755,6 +3757,8 @@ export const SETTINGS = {
   controls: {
     CHEAT_SUN,
     ENDING,
+    EYES_IN_THE_HEAD,
+    EYE_ROOM,
     FOUND_LANDS,
     FREE_SPOT,
     GALLERY_SWAY,

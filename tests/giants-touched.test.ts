@@ -14,6 +14,7 @@ import { CALM_AIR, diceOf, type GiantKind, JUNGLE_TREES, NO_BRIDGES, planTree, P
 import { joinedLays, laidOn, layRound } from '../src/engine/world/roots/ground-lay.ts';
 import { trunkOf } from '../src/engine/mesh/roots/tree-trunk.ts';
 import { NO_CAVES } from './caveless.ts';
+import { throughItsEyes } from './support/through-its-eyes.ts';
 
 const LEVEL = SALAR.level + 2;
 const bankAt = (x: number, z: number): number => LEVEL + 0.8 * Math.sin(x / 9) * Math.cos(z / 11);
@@ -146,6 +147,21 @@ test('whoever climbs a giant keeps to its bark', () => {
     return highest;
   }));
   assert.ok(climbed.some((metres) => metres > 4), `nobody climbed a giant: ${climbed.map((metres) => metres.toFixed(1)).join(' ')}`);
+});
+
+test('whoever climbs a giant in first person never looks into its bark', () => {
+  const climbs = standing.map((tree) => {
+    const simulation = walksAt(tree, 1);
+    const { look, seen } = throughItsEyes(simulation);
+    for (let step = 0; step < 700; step++) {
+      const isJumping = step > 360 && step % 30 < 8 && !simulation.climbing.isClimbing();
+      simulation.step(simulation.climbing.isClimbing() ? ahead(simulation, 1) : { ...ahead(simulation), jump: isJumping }, 1 / 60);
+      if (step > 300) look();
+    }
+    return { ...seen, kind: tree.kind };
+  });
+  assert.ok(climbs.some(({ wouldHaveBeenInside }) => wouldHaveBeenInside > 0), 'no climb would have shown the inside');
+  for (const { kind, leapt } of climbs) assert.ok(leapt < 0.1, `the eye leapt ${(leapt * 100).toFixed(1)} cm on the ${kind}`);
 });
 
 const plateau: RideLand = {

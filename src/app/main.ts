@@ -82,6 +82,7 @@ import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
 import { createShownLittleGiant } from './little-giant-shown.ts';
 import { type Gateways, lensesOf, lensOf, type RoomSeen } from './portal-views.ts';
+import { createOwnEyes } from './own-eyes.ts';
 import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel, sightThrough } from './portal-travel.ts';
 import { type Controls, createInput } from './input.ts';
@@ -633,6 +634,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const listener = createListener({ seed, temple, tree: treeSite.base, standing: sanctuaries.standing, plots: forest.plots, butterflies, sight });
   const digging = createDigging(planet, dug, volume, kindUnder);
   const pointOfView = createPointOfView();
+  const ownEyes = createOwnEyes();
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
   const thrown = createThrown();
@@ -836,6 +838,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       camera.carry,
       renderer.carry,
       (passage) => pointOfView.carry(passage.direction),
+      (passage) => ownEyes.carry(passage.direction),
       (passage) => {
         previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
       },
@@ -1626,7 +1629,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     limbsAround = clung ? simulation.climbing.limbs() : [];
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, highland.isInside() ? zoomOverVoluna(pointOfView.zoom(controls.zoom)) : pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, carriedBy: clung?.carriedBy, isOnColossus: isOnColossus(clung), fallsBy: fall ? scaled(fall.velocity, seconds) : undefined, ridesAt: riding?.pace, gliding: (isFlying && !fall) || simulation.sailing.isAloft() || (!riding && simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps(), isUnseen: adventure.isSeated() }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated || riding !== null, facesAhead: isFlying || isSeated || riding !== null, looksLevel: isSeated };
-    camera.look(pointOfView.view(camera.pose(), wornBody.eyesOver(rowersEyes.standing(rower, seconds)), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
+    const feet = wornBody.eyesOver(rowersEyes.standing(rower, seconds));
+    camera.look(pointOfView.view(camera.pose(), feet, rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
+    const isBodyElsewhere = adventure.isSeated() || travel.lag() !== null;
+    if (isBodyElsewhere) ownEyes.forget();
+    else camera.look(ownEyes.view(camera.pose(), { share: pointOfView.atTheEyes(), feet, body: simulation.body(), clings: clung !== null, ground: simulation.ground }, seconds));
     camera.look(readingEye.view(camera.pose(), simulation.book, followed.walker, { turned: controls.turned, zoom: controls.zoom }));
     input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);
     if (!adventure.isSeated()) {
