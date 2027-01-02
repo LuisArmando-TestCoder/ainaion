@@ -289,7 +289,7 @@ const OBJECTS = {
     things: ['temple walls', 'temple roofs', 'temple columns', 'painted ceiling', 'galleries', 'altar', 'golden giant', 'offerings', 'hanging lamps', 'drum and bell', 'hanging cloths', 'chimes', 'stained glass', 'temple stairway', 'pagoda', 'white rooms', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'],
     skin: { laidStoneWgsl: ['temple stairway', 'stone guardians'] },
     shape: { createLaidWalls: ['temple stairway'], CARVINGS: ['stone guardians'] },
-    body: { createTempleFlesh: ['temple walls', 'temple roofs', 'temple columns', 'galleries', 'altar', 'offerings', 'hanging lamps', 'drum and bell', 'stained glass', 'temple stairway', 'pagoda', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'] },
+    body: { createTempleFlesh: ['temple walls', 'temple roofs', 'temple columns', 'galleries', 'altar', 'golden giant', 'offerings', 'hanging lamps', 'drum and bell', 'stained glass', 'temple stairway', 'pagoda', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'] },
   },
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',

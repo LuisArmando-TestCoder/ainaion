@@ -1,8 +1,11 @@
 /** @central Holds the great temple to what is drawn of it: a hand meets its wood, its rails and its roofs where they are seen, the doors are open and the walls are not, and a step beside a column stays cheap. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { add, cross, hurried, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createFeltWalls, type Raise, raisedPatiently } from '../src/engine/mesh/index.ts';
+import { parseGiant } from '../src/engine/life/giant/rig.ts';
+import { altarGiant, GIANT_STATUE, gardenGiant } from '../src/engine/mesh/giant-statue.ts';
 import { courtTrim } from '../src/engine/mesh/temple-courts.ts';
 import { createTempleFlesh } from '../src/engine/mesh/temple-flesh.ts';
 import { shellTrim } from '../src/engine/mesh/temple-shell.ts';
@@ -21,10 +24,12 @@ const NORMAL = 3;
 const TICK = 1 / 60;
 const MOST_ASKED = 20_000;
 const FELT = new Set(['lacquer', 'wood', 'bronze', 'gold']);
+const ON_A_GIANT = 12;
 
 const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const { shrine } = temple;
+const skin = parseGiant(readFileSync('assets/giant.bin'));
 const tally = { triangles: 0 };
 let raised: Promise<unknown> = Promise.resolve();
 const raise: Raise = (ask) => {
@@ -32,7 +37,7 @@ const raise: Raise = (ask) => {
   raised = given.then(() => undefined);
   return given;
 };
-const flesh = createTempleFlesh(temple, createFeltWalls(), raise, tally);
+const flesh = createTempleFlesh(temple, createFeltWalls(), { raise, skin, tally });
 flesh.outside(temple.foot, 1);
 await raised;
 
@@ -45,6 +50,14 @@ const feltOf = (mesh: Float32Array): Float32Array => Float32Array.from(spots(mes
   test(`a hand meets the rails, brackets and lamps of the ${name} where they are drawn`, () => {
     const drawn = { mesh: feltOf(mesh), floats: WORK_VERTEX_FLOATS, normalAt: NORMAL };
     const missed = missedOn(drawn, placesOn(drawn, PLACES, diceOf(WORLD_SEED, 3)), (at, within) => flesh.outside(place(at), within));
+    assert.deepEqual(missed.map(({ at }) => at), []);
+  });
+});
+
+([['altar', altarGiant(skin), inHall], ['garden', gardenGiant(skin, GIANT_STATUE.near), inCourts]] as const).forEach(([name, mesh, place]) => {
+  test(`a hand meets the golden giant of the ${name} where it is drawn`, () => {
+    const drawn = { mesh, floats: WORK_VERTEX_FLOATS, normalAt: NORMAL };
+    const missed = missedOn(drawn, placesOn(drawn, ON_A_GIANT, diceOf(WORLD_SEED, 7)), (at, within) => flesh.outside(place(at), within));
     assert.deepEqual(missed.map(({ at }) => at), []);
   });
 });

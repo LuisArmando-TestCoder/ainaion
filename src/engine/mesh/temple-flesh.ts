@@ -7,6 +7,7 @@ import { fromShrine, inShrine, SHRINE } from '../world/shrine.ts';
 import { CARVINGS, type PlacedCarving, turnedWith } from './carvings.ts';
 import type { FeltWalls, StoneFlesh } from './felt-walls.ts';
 import { localIn } from '../world/bridges/index.ts';
+import type { GiantSkin } from './giant-statue.ts';
 import type { Raise } from './raised.ts';
 import { guardianPlaces } from './temple-courts.ts';
 import type { FeltTemple } from './temple-felt.ts';
@@ -44,7 +45,13 @@ const standsIn = (felt: BoxTree, forth: (at: Vec3) => Vec3, back: (at: Vec3) => 
   return { felt, reaches: { middle: forth(middle), reach }, shrinks: 1, back, forth };
 };
 
-function createTempleWood(temple: Temple, raise: Raise | undefined, tally: Tally | undefined): TempleWood {
+export interface TempleHands {
+  readonly raise?: Raise;
+  readonly skin?: GiantSkin;
+  readonly tally?: Tally;
+}
+
+function createTempleWood(temple: Temple, { raise, skin, tally }: TempleHands): TempleWood {
   const { shrine, foot } = temple;
   const { asksWithin, looksOn, thin } = TEMPLE_FLESH;
   const walls = together(wallsOf(inHall).map(wallBody));
@@ -57,7 +64,7 @@ function createTempleWood(temple: Temple, raise: Raise | undefined, tally: Tally
   const ask = (): void => {
     isAsked = true;
     const { treads, landings } = temple;
-    raise?.({ raises: 'feltTemple', temple: { treads, landings } }).then(stand, () => undefined);
+    raise?.({ raises: 'feltTemple', temple: { treads, landings }, ...(skin && { skin }) }).then(stand, () => undefined);
   };
   return {
     isFelt: () => standing.length > 0,
@@ -70,8 +77,8 @@ function createTempleWood(temple: Temple, raise: Raise | undefined, tally: Tally
   };
 }
 
-export function createTempleFlesh(temple: Temple, walls: Pick<FeltWalls, 'of'>, raise?: Raise, tally?: Tally): TempleFlesh {
-  const wood = createTempleWood(temple, raise, tally);
+export function createTempleFlesh(temple: Temple, walls: Pick<FeltWalls, 'of'>, hands: TempleHands = {}): TempleFlesh {
+  const wood = createTempleWood(temple, hands);
   const figures = guardianPlaces().map((placed) => {
     const carving = CARVINGS[placed.figure]();
     const topOver = meshTops(carving.plain().map(({ at }) => at));

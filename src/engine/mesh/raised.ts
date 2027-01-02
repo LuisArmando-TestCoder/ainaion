@@ -28,7 +28,7 @@ interface Work {
   readonly mossCushions: { readonly asks: { readonly temple: OfTemple }; readonly gives: readonly RaisedPart[] };
   readonly gardenGiant: { readonly asks: { readonly temple: OfTemple; readonly skin: GiantSkin }; readonly gives: readonly RaisedPart[] };
   readonly hall: { readonly asks: { readonly temple: OfTemple; readonly skin: GiantSkin; readonly cloths: readonly Drape[] }; readonly gives: readonly RaisedPart[] };
-  readonly feltTemple: { readonly asks: { readonly temple: Pick<Temple, 'treads' | 'landings'> }; readonly gives: FeltTemple };
+  readonly feltTemple: { readonly asks: { readonly temple: Pick<Temple, 'treads' | 'landings'>; readonly skin?: GiantSkin }; readonly gives: FeltTemple };
   readonly sanctuary: { readonly asks: Pick<Sanctuary, 'plan' | 'biome'>; readonly gives: SanctuaryModel };
   readonly loneTree: { readonly asks: { readonly seed: number; readonly biome: FloraBiome }; readonly gives: SanctuaryModel };
 }
@@ -86,7 +86,7 @@ const RAISERS: { readonly [Name in RaisedName]: (ask: Work[Name]['asks']) => Pat
   *hall({ temple, skin, cloths }) {
     return [raisedPart(yield* chored(hallWork(skin, cloths)), inHallOf(temple))];
   },
-  feltTemple: ({ temple }) => feltTemplePatiently(temple),
+  feltTemple: ({ temple, skin }) => feltTemplePatiently(temple, skin),
   sanctuary: (ask) => modelOf(sanctuaryWork(ask)),
   loneTree: ({ seed, biome }) => modelOf(loneTreeWork(seed, biome)),
 };

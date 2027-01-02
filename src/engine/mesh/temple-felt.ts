@@ -1,7 +1,8 @@
-/** @central The wood, lacquer, bark and bronze of the temple as faces to be touched, out of the same works that are drawn (temple-shell.ts, temple-hall.ts, temple-courts.ts). What hangs and gives way is left out, the stones are felt as they are laid (felt-walls.ts), and the walls of the hall have doors that only the shader cuts, so they are a body of their own in temple-flesh.ts. A thread does this work, the hall first. */
+/** @central The wood, lacquer, bark and bronze of the temple as faces to be touched, out of the same works that are drawn (temple-shell.ts, temple-hall.ts, temple-courts.ts). What hangs and gives way is left out, the stones are felt as they are laid (felt-walls.ts), and the walls of the hall have doors that only the shader cuts, so they are a body of their own in temple-flesh.ts. Both golden giants are felt where their skin is handed in. A thread does this work, the hall first. */
 import type { BoxTree } from '../mappings/collision/index.ts';
 import type { Patient } from '../math/patience.ts';
 import { treeOfWorks } from './felt-works.ts';
+import { GIANT_STATUE, gardenGiant, type GiantSkin } from './giant-statue.ts';
 import { courtMasses, courtTrim, type TempleStairs } from './temple-courts.ts';
 import { hallWork } from './temple-hall.ts';
 import { shellTrim, templeShell } from './temple-shell.ts';
@@ -22,14 +23,14 @@ export interface FeltTemple {
   readonly courts: BoxTree;
 }
 
-export function* feltTemplePatiently(stairs: TempleStairs): Patient<FeltTemple> {
-  const { chores, finished } = hallWork();
+export function* feltTemplePatiently(stairs: TempleStairs, skin?: GiantSkin): Patient<FeltTemple> {
+  const { chores, finished } = hallWork(skin);
   for (const chore of chores) {
     chore();
     yield;
   }
   const hall = treeOfWorks([templeShell(), shellTrim(), finished()], all([...GIVES_WAY, ...FELT_AS_FLOOR, ...FELT_AS_WALLS]));
   yield;
-  const courts = treeOfWorks([courtMasses(stairs), courtTrim(stairs)], all([...GIVES_WAY, ...FELT_AS_FLOOR, ...FELT_AS_STONES]));
+  const courts = treeOfWorks([courtMasses(stairs), courtTrim(stairs), ...(skin ? [gardenGiant(skin, GIANT_STATUE.near)] : [])], all([...GIVES_WAY, ...FELT_AS_FLOOR, ...FELT_AS_STONES]));
   return { hall, courts };
 }
