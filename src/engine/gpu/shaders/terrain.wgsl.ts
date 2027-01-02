@@ -21,6 +21,7 @@ import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { groundLayersWgsl, PACKED } from './ground-layers.wgsl.ts';
+import { HARD_GROUND, HARD_GROUND_WGSL } from './hard-ground.wgsl.ts';
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { groundFinishedWgsl, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
@@ -333,7 +334,7 @@ ${stripedEarthWgsl(plan.recipe)}
 ${hasFringe(plan.recipe) ? `${SALT_SHADE_WGSL}${FRINGE_GRAIN_WGSL}${SALT_GROUND_WGSL}${SALT_MARK_WGSL}` : saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
 ${landPlaceWgsl(plan)}
-${groundLayersWgsl({ measures: false })}
+${groundLayersWgsl({ measures: false })}${HARD_GROUND_WGSL}
 ${BROKEN_GROUND_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 
@@ -417,9 +418,12 @@ ${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isSt
   let unpressed = p - up * press.depth;
   var strata = 0.0;
   if (rock > 0.01) {
-    strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+    let bedsSeen = stillSeen(0.7, max(length(overX), length(overY)));
+    if (bedsSeen > 0.0) {
+      strata = bedsSeen * ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+    }
   }
-  var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
+  var n = normalize(geometric - rippleSlope);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
 ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock')}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe, 'p')};
   let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12) * crownsLeave;
@@ -444,6 +448,40 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
     earthTone = mix(vec3f(1.0), earth.paint, earthen);
     n = normalize(mix(n, earth.n, earthen));
   }
+  let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
+  let stony = ${hasFringe(plan.recipe) ? STONE_OFF_SALT : 'rock * (1.0 - salt)'};
+  let salty = max(salt, rock - stony);
+  let snowy = snow * (1.0 - salt);
+  var stoneTone = vec3f(1.0);
+  var snowTone = vec3f(1.0);
+  var saltTone = vec3f(1.0);
+  var layered = vec3f(0.0);
+  if (max(max(stony, snowy), salty) > 0.01 && stillSeen(${f(HARD_GROUND.widest)}, metresPerPixel) > 0.0) {
+    var weather = Weather(0.0, 0.0, 0.0);
+    let weathers = stillSeen(${f(HARD_GROUND.weathers)}, metresPerPixel);
+    if (weathers > 0.0) {
+      let hard = landPlace(p, geometric, biome);
+      weather = Weather(weathers * hard.damp, weathers * hard.aged, weathers * hard.cold);
+    }
+    if (stony > 0.01) {
+      let stone = rockGroundAt(lying, n, view, sun, weather, biome.scree);
+      stoneTone = stone.paint;
+      earthLit *= mix(1.0, stone.lit, stony);
+      layered += (stone.n - n) * stony;
+    }
+    if (snowy > 0.01) {
+      let fallen = snowGroundAt(lying, n, view, sun, weather);
+      snowTone = fallen.paint;
+      earthLit *= mix(1.0, fallen.lit, snowy);
+      layered += (fallen.n - n) * snowy;
+    }
+    if (salty > 0.01) {
+      let dried = saltGroundAt(lying, n, view, sun, weather);
+      saltTone = dried.paint;
+      earthLit *= mix(1.0, dried.lit, salty);
+      layered += (dried.n - n) * salty;
+    }
+  }
   let smoothNormal = n;
   var sandTone = vec3f(1.0);
   if (sand > 0.01) {
@@ -453,8 +491,10 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
   }
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
-  let grainNormal = grainNormalAt(p, metresPerPixel);
-  n = normalize(n + (grainNormal - n * dot(grainNormal, n)) * grainStrength);
+  if (grainStrength > 0.0) {
+    let grainNormal = grainNormalAt(p, metresPerPixel);
+    n = normalize(n + (grainNormal - n * dot(grainNormal, n)) * grainStrength);
+  }
 
   var shadow = 1.0;
   let facing = smoothstep(-0.15, 0.25, dot(geometric, sun));
@@ -467,7 +507,8 @@ ${hasFringe(plan.recipe) ? BY_SALT_WGSL : ''}${reliefTiltsWgsl(plan.recipe, hasF
     shadow = facing;
   }
   shadow = mix(shadow, facing, smoothstep(SHADOW_REACH * ${LONG_SHADOWS.keepsOver}, SHADOW_REACH, viewDistance)) * sandLit;
-${hasFringe(plan.recipe) ? fringeShownWgsl : ''}${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
+${hasFringe(plan.recipe) ? fringeShownWgsl : ''}${GROUND_SUNNED_WGSL}  n = normalize(n + layered);
+  let tone = in.climate.w;
   var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
 ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     rockColor = cliffRock(p, up, dot(geometric, up), stoneStands, tone, ${plan.recipe.cover.shore ? 'bank.color' : 'rockColor'}, metresPerPixel);
@@ -475,6 +516,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}
   let stripes = stripesOn(p, up, height, viewDistance, in.sierra);
   rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripes.rgb, 0.25 + 0.75 * grown), stripes.a);
+  rockColor *= stoneTone;
   var grassColor = MEADOW;
   let sward = swardShown(viewDistance) * step(0.01, meadow);
   var gusts = 0.0;
@@ -495,8 +537,8 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let salt = ${hasFringe(plan.recipe) ? 'bySalt.z' : mostOfWgsl(plan.recipe.cover.salt, 'up')};
-  let crust = ${hasFringe(plan.recipe) ? 'fringe.paint' : 'saltCrust(up, salt, metresPerPixel, tone)'};
+  snowColor *= snowTone;
+  let crust = ${hasFringe(plan.recipe) ? 'fringe.paint' : 'saltCrust(up, salt, metresPerPixel, tone)'} * saltTone;
   let onCrust = ${hasFringe(plan.recipe) ? 'fringe.share' : 'salt'};
   let blended = mix(mix((sandColor * sand + rockColor * rock + snowColor * snow) * mix(vec3f(1.0), earthTone, churned) + grassColor * meadow, tended.rgb * mix(vec3f(1.0), earthTone, bedded), tended.a), crust, onCrust);
   let bare = (1.0 - onCrust) * (1.0 - tended.a);
@@ -514,8 +556,10 @@ ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}
   let halfway = normalize(sun + view);
   color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow * powder;
 
-  let sparkle = glintAt(p, halfway, metresPerPixel) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
-  color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
+  let sparkles = (sand + snow * SNOW_SPARKLE) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
+  if (sparkles > 0.0) {
+    color += glintAt(p, halfway, metresPerPixel) * sparkles * 2.0 * sunLight * shadow;
+  }
   if (earthShines > 0.01) {
     let glance = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 5.0);
     color += earthShines * (glance * skyAmbient(normalize(reflect(-view, n) + up * 0.2), sun) + 0.05 * sunLight * shadow * earthLit * pow(clamp(dot(n, halfway), 0.0, 1.0), 40.0));

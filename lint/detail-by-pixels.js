@@ -8,7 +8,6 @@ const STILL_BY_METRES = [
   'mountain-works.wgsl.ts',
   'rock.wgsl.ts',
   'salt-ground.wgsl.ts',
-  'stone-relief.wgsl.ts',
   'temple.wgsl.ts',
   'wood-plants.wgsl.ts',
 ];

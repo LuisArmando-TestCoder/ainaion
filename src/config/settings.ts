@@ -1092,6 +1092,9 @@ import { MIRROR_SEEN } from '../engine/gpu/salt-mirror.ts';
 import { COAST } from '../engine/gpu/coast-bake.ts';
 import { SALT_FRINGE } from '../engine/world/salt-fringe.ts';
 import { SALT_GROUND } from '../engine/gpu/shaders/salt-ground.wgsl.ts';
+import { SALT_GRAMMAR } from '../engine/mappings/textures/materials/salt.ts';
+import { SNOW_GRAMMAR } from '../engine/mappings/textures/materials/snow.ts';
+import { HARD_GROUND } from '../engine/gpu/shaders/hard-ground.wgsl.ts';
 import { SALT_CRUST } from '../engine/gpu/shaders/salt-crust.wgsl.ts';
 import { SALT_MIRROR } from '../engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { MESA } from '../engine/world/mesas.ts';
@@ -1112,8 +1115,11 @@ import {
 import { BODY_LEVELS } from '../engine/mappings/geometry/levels.ts';
 import { STONE_FORMS } from '../engine/mappings/geometry/forms/stone.ts';
 import {
+  BEDROCK_GRAMMAR,
   BOULDER_GRAMMAR,
   SANDSTONE_GRAMMAR,
+  SCREE_GRAMMAR,
+  SCREE_LITTER,
 } from '../engine/mappings/textures/materials/stone.ts';
 import { LIVING_MOSS } from '../engine/mappings/textures/living-moss.wgsl.ts';
 import { LIVING_STONE } from '../engine/mappings/textures/living-stone.wgsl.ts';
@@ -3014,6 +3020,7 @@ export const SETTINGS = {
     BARK_GRAMMAR,
     BARK_HABITS,
     BEAK_GRAMMAR,
+    BEDROCK_GRAMMAR,
     BODY_LIGHT,
     BOULDER_GRAMMAR,
     BREA_LOOK,
@@ -3046,6 +3053,7 @@ export const SETTINGS = {
     GIANT_EYE,
     GIANT_HORN,
     GIANT_LOOK,
+    HARD_GROUND,
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
@@ -3087,6 +3095,7 @@ export const SETTINGS = {
     RUBBLE_GRAMMAR,
     SALT_CRUST,
     SALT_FRINGE,
+    SALT_GRAMMAR,
     SALT_GROUND,
     SALT_MIRROR,
     SANCTUARY_LIFE,
@@ -3095,6 +3104,8 @@ export const SETTINGS = {
     SAND_GRAMMAR,
     SAND_LITTER,
     SAWN,
+    SCREE_GRAMMAR,
+    SCREE_LITTER,
     SEA_OF_CLOUDS,
     SHED_LOOK,
     SHIP_LOOK,
@@ -3102,6 +3113,7 @@ export const SETTINGS = {
     SKY,
     SKY_LIGHT,
     SNOWFALL_LOOK,
+    SNOW_GRAMMAR,
     SOIL_GRAMMAR,
     SOIL_LITTER,
     SOIL_PAINT,

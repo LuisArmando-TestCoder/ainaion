@@ -1,4 +1,6 @@
-/** @central What stone is made of, one list for each way it is met, in a building or in the open. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. `BOULDER_GRAMMAR` and `SANDSTONE_GRAMMAR` are stone no hand has touched, silver granite and a bedded cliff: they break, chip and glitter as rubble does, since it is the same stone, so those layers are taken from it and only what time in one place has done to a rock is their own. The frame of worked stone has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Rock in the open has its own frame, y upright, in metres; a bedded one gives its course for y, `SANDSTONE_FLAT` times as high as it is, so its beds run where its ledges do and its pieces lie flat. Ledges, joints and broken faces wider than a hand are shape and not skin (mappings/geometry/forms/stone.ts). Whoever lays the stones says where a block ends; these lists know no joint. */
+/** @central What stone is made of, one list for each way it is met, in a building or in the open. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. `BOULDER_GRAMMAR` and `SANDSTONE_GRAMMAR` are stone no hand has touched, silver granite and a bedded cliff: they break, chip and glitter as rubble does, since it is the same stone, so those layers are taken from it and only what time in one place has done to a rock is their own. `BEDROCK_GRAMMAR` is the same stone where it is the ground itself, and `SCREE_GRAMMAR` what frost has broken out of it and a slope has sorted, with the single stones of `SCREE_LITTER` lying on it; both are fractals in the frame of the ground, and every size in them divides SOIL_WRAPS. The frame of worked stone has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Rock in the open has its own frame, y upright, in metres; a bedded one gives its course for y, `SANDSTONE_FLAT` times as high as it is, so its beds run where its ledges do and its pieces lie flat. Ledges, joints and broken faces wider than a hand are shape and not skin (mappings/geometry/forms/stone.ts). Whoever lays the stones says where a block ends; these lists know no joint. */
+import type { FractalGrammar } from '../fractal.wgsl.ts';
+import type { StrewnThings } from '../strewn.wgsl.ts';
 import type { LayeredGrammar } from '../material-grammar.wgsl.ts';
 
 export const WORKED_STONE_PAINT = { damp: [0.5, 0.52, 0.52], aged: [0.86, 0.82, 0.72], moss: [0.17, 0.24, 0.08], salt: [1.5, 1.52, 1.5] } as const;
@@ -68,6 +70,49 @@ export const SANDSTONE_GRAMMAR = {
     BREAK, SEAM, CHIP, GRIT, DUST,
   ],
 } as const satisfies LayeredGrammar;
+
+export const BEDROCK_GRAMMAR = {
+  wanders: STILL,
+  raised: true,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'weather', like: 'pale and rusty stretches of a bare mountain', made: 'creases', metres: 1.6, stands: 0.03, shades: 0.4, tints: [0.05, 0, -0.06] },
+    { name: 'face', like: 'the broad worn backs of bedrock', made: 'lumps', metres: 0.8, stands: 0.085, shades: 0.32, rare: 0, tints: [0.02, 0, -0.03], heeds: [{ of: 1, by: 0.5 }] },
+    { ...SEAM, metres: 0.64, stands: 0.035, shades: 0.7, heeds: [{ of: 2, by: 0.6 }, { of: 'aged', by: 0.5 }] },
+    { ...BREAK, metres: 0.256, stands: 0.05, shades: 0.42, worn: 0.8, casts: true, heeds: [{ of: 1, by: 0.9 }, { of: 2, by: 0.6 }, { of: 'aged', by: -0.4 }] },
+    { ...CHIP, metres: 0.064, stands: 0.013, follows: 0.2, heeds: [{ of: 4, by: 0.7 }, { of: 1, by: 0.4 }] },
+    { ...GRIT, metres: 0.0128, stands: 0.0026 },
+    { ...DUST, metres: 0.0032, stands: 0.0006 },
+  ],
+} as const satisfies FractalGrammar;
+
+export const SCREE_GRAMMAR = {
+  wanders: STILL,
+  raised: true,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'drift', like: 'coarse and fine tongues of a stony slope', made: 'creases', metres: 3.2, stands: 0.03, shades: 0.3, tints: [0.03, 0, -0.04] },
+    { name: 'heap', like: 'the lie of stones buried under the others', made: 'lumps', metres: 0.32, stands: 0.05, shades: 0.3, rare: 0, tints: [0.03, 0, -0.03], heeds: [{ of: 1, by: 0.5 }] },
+    { name: 'rubble', like: 'small stones wedged between the large', made: 'lumps', metres: 0.08, stands: 0.022, shades: 0.55, rare: 0, worn: 0.8, casts: true, follows: 0.25, tints: [0.05, 0, -0.04], heeds: [{ of: 2, by: -0.5 }] },
+    { ...CHIP, metres: 0.02, stands: 0.0045, shades: 0.5, washes: 0.3, heeds: [{ of: 3, by: -0.4 }] },
+    { ...DUST, metres: 0.005, stands: 0.001, shades: 0.42 },
+  ],
+} as const satisfies FractalGrammar;
+
+const SLABS = [[0.42, 0.41, 0.42], [1.12, 1.06, 1]] as const;
+
+export const SCREE_LITTER = {
+  salt: 1341,
+  things: [
+    { name: 'splinter', like: 'splinters the frost has split off', metres: 0.096, long: 0.25, wide: 0.17, stands: 0.1, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'flake', like: 'flakes that broke off a larger stone', metres: 0.16, long: 0.25, wide: 0.19, stands: 0.08, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'shard', like: 'flat shards as long as a finger', metres: 0.24, long: 0.25, wide: 0.15, stands: 0.1, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'cobble', like: 'stones that lie well in a hand', metres: 0.32, long: 0.25, wide: 0.2, stands: 0.12, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'stone', like: 'stones that take two hands', metres: 0.48, long: 0.25, wide: 0.18, stands: 0.11, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'block', like: 'blocks that still have the corners they broke with', metres: 0.8, long: 0.25, wide: 0.2, stands: 0.12, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+    { name: 'slab', like: 'slabs that slid down and lie on the others', metres: 1.2, long: 0.25, wide: 0.17, stands: 0.1, share: 0.9, bends: 0, rough: 1, paints: SLABS },
+  ],
+} as const satisfies StrewnThings;
 
 export const MORTAR_GRAMMAR = {
   wanders: STILL,

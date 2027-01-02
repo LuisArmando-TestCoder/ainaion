@@ -46,7 +46,11 @@ struct GroundTints {
 
 fn groundTints(p: vec3f, distance: f32, reach: f32) -> GroundTints {
   let near = 1.0 - smoothstep(${f(BROKEN_COLOUR.nearUntil * 0.3)}, ${f(BROKEN_COLOUR.nearUntil)}, distance);
-  let dab = (gradientNoise3(p * ${f(1 / (BROKEN_COLOUR.stroke * BROKEN_COLOUR.farStroke))}, 211u) + near * gradientNoise3(p * ${f(1 / BROKEN_COLOUR.stroke)}, 212u)) * ${f(BROKEN_COLOUR.dabs)};
+  var dab = gradientNoise3(p * ${f(1 / (BROKEN_COLOUR.stroke * BROKEN_COLOUR.farStroke))}, 211u);
+  if (near > 0.0) {
+    dab += near * gradientNoise3(p * ${f(1 / BROKEN_COLOUR.stroke)}, 212u);
+  }
+  dab *= ${f(BROKEN_COLOUR.dabs)};
   let light = mix(frame.lightTint.rgb, frame.shadeTint.rgb, clamp(${f(BROKEN_COLOUR.mingled)} + dab, 0.0, 1.0));
   let shade = mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(${f(BROKEN_COLOUR.mingled)} - dab, 0.0, 1.0));
   return GroundTints(mix(vec3f(1.0), light, reach), mix(vec3f(1.0), shade, reach));

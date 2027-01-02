@@ -20,7 +20,9 @@ const OBJECTS = {
     where: 'Mountains, shores and the salt flat of Terra, the cliffs and peaks of Voluna; lies against soil, grass and water.',
     paintedBy: ['terrain'],
     builtIn: [],
+    asks: ['skin'],
     things: ['bare rock ground', 'cliff faces', 'striped ranges', 'scree', 'snow', 'salt crust'],
+    skin: { HARD_GROUND_WGSL: ['bare rock ground', 'cliff faces', 'striped ranges', 'scree', 'snow', 'salt crust'] },
   },
   rocks: {
     where: 'Strewn over meadows, shores and deserts, between grass and trees; sandstone in beds, mossy boulders, dark iron.',

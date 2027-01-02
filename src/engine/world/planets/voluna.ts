@@ -139,7 +139,7 @@ export const VOLUNA_PEAKS = { tall: 620, foldMetres: 520, folds: 6, erosion: 1.1
 
 export const VOLUNA_CLIFFS = {
   stone: [[0.085, 0.09, 0.092], [0.2, 0.2, 0.19]],
-  beds: { metres: 1.9, blocks: 1.5, stand: 0.55, hollow: 0.4, seenWithin: [110, 200] },
+  beds: { metres: 1.9, blocks: 1.5, stand: 0.55, hollow: 0.4, seenAs: 0.6 },
   layers: { metres: 2.6, bends: 3.2, bendMetres: 38, tints: [[0.78, 0.82, 0.88], [1.3, 1.26, 1.16]], afar: { metres: 34, bends: 46, bendMetres: 240, takesOver: [0.03, 0.12] } },
   cracks: { metres: 1.5, tall: 7, dark: 0.22, fades: [0.04, 0.14] },
   moss: { from: 0.5, full: 0.8, tint: [0.095, 0.15, 0.045], patchMetres: 5 },

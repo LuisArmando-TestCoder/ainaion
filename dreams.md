@@ -665,6 +665,14 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Cliffs looked like dough although their shape was right.** Nothing in the skin was between a hand and a metre wide, so the faces between two ledges were smooth. Write the sizes of all layers of shape and skin in one row and fill the gap. No check yet.
 - **Trees on a cliff would have hung in the air once the stone under them moved.** Whatever is planned on a plan has to ask where its place has come to lie (`seatAt`), or it stands beside the thing. Check: `small trees hold on to every pillar`.
 - **A saving made the cliffs smooth again.** Letting fine layers go sooner (`thriftOf`) is right for a wall of cut blocks and wrong for broken stone, whose look is in those layers. Draw the same views again after every saving, not only the clock. `thriftiest` in `src/engine/mappings/textures/living-stone.wgsl.ts` holds how far stone may save. No check yet.
+- **The game no longer started, because a shader that two passes shared got one more input.** The layered stone needed `settled` in `castVertex`, and the mountain works and the cave mouths, drawn by the same shader, send no such thing. Before a shared shader gets an input, look up everyone who draws with it, and give the new need an entry of its own. Types, lint and pictures of the rocks alone saw nothing. Check: `hand:over` now compares what each buffer brings with what its shader asks (`scripts/card-stages.mjs`).
+
+## Hard ground
+
+- **Lit twice, scree turned black and white.** The ground already sharpens the sun on its normal, and the layers brought `reliefLit` as well. One of the two counts a slope: the layers give `lit`, and their normal is only added after GROUND_SUNNED_WGSL, for the sky and the gleam. No check yet.
+- **Lumps are not stones.** Heaps of any size with any edge looked like porridge. What lies loose is strewn as single things (`strewnWgsl`), and only what it lies on is a heap. No check yet.
+- **Steep walls flickered with dots.** The slope of a ledge was read from one pixel to the next, and a whole ledge fell between two of them; five kilometres from the middle of a planet a number also steps by half a millimetre. A height that is known as a formula gives its own slope (`gradientNoiseDerivative3`). No check yet.
+- **Noise was worked out and then multiplied by nothing.** Grains, glints, dabs and frays were computed at every distance and faded to zero by a factor. Put the fade first and ask for the noise only if something is left. No check yet.
 
 ## Layered collision
 

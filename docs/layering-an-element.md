@@ -502,4 +502,6 @@ The boulder and the sandstone cliffs of Terra are the first. `world/rock-skin.ts
 - Feet and hands ask the columns the finest mesh is drawn from (`feltAt`), and a column is worked out when somebody first touches it.
 - Built stone and wild stone share the layers from `RUBBLE_GRAMMAR`. Moss is one for wood and stone (`living-moss.wgsl.ts`).
 
+Stone that is the ground itself has no shape of its own, for the land is its shape. `gpu/shaders/hard-ground.wgsl.ts` lays the skins of bare rock, scree, snow and salt on it, each as a share of the colour the ground already has, so a planet keeps its paint. Scree is a floor of rubble with single stones strewn on it (`SCREE_LITTER`); lumps alone never look like stones. To name a new ground, write a `FractalGrammar` whose sizes divide SOIL_WRAPS and add it to the test that says so.
+
 To give another kind of rock its layers, write its form in `forms/stone.ts`, name it in `ROCK_STONES`, and give its colours to `livingStone`.

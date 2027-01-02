@@ -63,20 +63,23 @@ fn sierraBand(index: f32) -> vec3f {
 
 fn stripedEarth(p: vec3f, height: f32, away: f32, slants: f32) -> vec3f {
   let waves = array<f32, 5>(${WAVES.map((metres) => f(1 / metres)).join(', ')});
+  let seen = array<f32, 5>(1.0, 1.0, 1.0 - smoothstep(30.0, 90.0, away), 1.0 - smoothstep(60.0, 180.0, away), 1.0 - smoothstep(10.0, 40.0, away));
   var noise = array<f32, 5>();
   for (var wave = 0u; wave < 5u; wave++) {
-    noise[wave] = gradientNoise3(p * waves[wave], 273u + wave);
+    if (seen[wave] > 0.0) {
+      noise[wave] = gradientNoise3(p * waves[wave], 273u + wave);
+    }
   }
   let bent = ${f(STRIPES.bends)} * mix(${f(STRIPES.levelBends)}, 1.0, slants) * noise[0] + ${f(STRIPES.ripples)} * noise[1];
-  let frayed = ${f(STRIPES.frays)} * noise[2] * (1.0 - smoothstep(30.0, 90.0, away));
+  let frayed = ${f(STRIPES.frays)} * noise[2] * seen[2];
   let bed = dot(p, normalize(${colour(STRIPES.dips)})) * ${f(STRIPES.lies)} * slants + height * mix(${f(STRIPES.levelClimbs)}, ${f(STRIPES.climbs)}, slants) + bent + frayed;
   let wide = bed * ${f(1 / STRIPES.familyMetres)};
   let thin = bed * ${f(1 / STRIPES.bandMetres)};
   let soft = clamp(away * 0.0022, 0.1, 0.5);
   let family = mix(sierraFamily(floor(wide)), sierraFamily(floor(wide) + 1.0), smoothstep(0.86, 1.0, fract(wide)));
   let band = mix(sierraBand(floor(thin)), sierraBand(floor(thin) + 1.0), smoothstep(1.0 - soft, 1.0, fract(thin)));
-  let rill = smoothstep(0.1, 0.5, noise[3]) * (1.0 - smoothstep(60.0, 180.0, away));
-  let grit = 1.0 + 0.12 * noise[4] * (1.0 - smoothstep(10.0, 40.0, away));
+  let rill = smoothstep(0.1, 0.5, noise[3]) * seen[3];
+  let grit = 1.0 + 0.12 * noise[4] * seen[4];
   return mix(family, band, ${f(STRIPES.bandShare)}) * (1.0 - ${f(STRIPES.rillDark)} * rill) * grit;
 }
 
