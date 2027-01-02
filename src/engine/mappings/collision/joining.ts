@@ -66,7 +66,7 @@ export function together(bodies: readonly LayeredBody[]): LayeredBody {
   return bounded(root.middle, root.reach, (at, within) => leastOutside(root, at, within));
 }
 
-export const hollowed = (body: LayeredBody, hole: LayeredBody): LayeredBody => bounded(body.middle, body.reach, (at, within) => Math.max(body.outside(at, within), -hole.outside(at)));
+export const hollowed = (body: LayeredBody, hole: LayeredBody): LayeredBody => bounded(body.middle, body.reach, (at, within) => Math.max(body.outside(at, within), -hole.outside(at, within)));
 
 export const carried = (body: LayeredBody, { middle, reach, back, shrinks }: Carrying): LayeredBody => bounded(middle, reach, (at, within) => body.outside(back(at), within / shrinks) * shrinks);
 

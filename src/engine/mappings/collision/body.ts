@@ -3,7 +3,7 @@ import { distanceBetween, type Vec3 } from '../../math/vec3.ts';
 
 export const TOUCHED_BODY = { ballClears: 0.2, asksNoFurther: 1e-6 } as const;
 
-export type Outside = (at: Vec3, within?: number) => number;
+export type Outside = (at: Vec3, within: number) => number;
 
 export interface LayeredBody {
   readonly middle: Vec3;
@@ -13,7 +13,7 @@ export interface LayeredBody {
 
 export interface CollisionLayer {
   readonly strays: number;
-  readonly outside: (at: Vec3) => number;
+  readonly outside: Outside;
 }
 
 export interface Layered {
@@ -28,7 +28,7 @@ export function bounded(middle: Vec3, reach: number, outside: (at: Vec3, within:
   return {
     middle,
     reach,
-    outside: (at, within = Infinity) => {
+    outside: (at, within) => {
       const beyond = distanceBetween(at, middle) - reach;
       return beyond > Math.min(within, TOUCHED_BODY.ballClears) ? beyond : outside(at, within);
     },
@@ -37,9 +37,9 @@ export function bounded(middle: Vec3, reach: number, outside: (at: Vec3, within:
 
 export function layeredOf({ middle, reach, layers }: Layered): LayeredBody {
   const last = layers.length - 1;
-  return bounded(middle, reach, (at) => {
+  return bounded(middle, reach, (at, within) => {
     for (const [index, { strays, outside }] of layers.entries()) {
-      const metres = outside(at);
+      const metres = outside(at, within + strays);
       if (Math.abs(metres) > strays) return towardNought(metres, strays);
       if (index === last) return metres;
     }

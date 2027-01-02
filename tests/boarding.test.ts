@@ -159,7 +159,7 @@ test('every grab takes the real edge of the board, in both stances, and bends no
       const pose = ridingPose({ ...aloft, lead, trick: name });
       assert.ok(handMisses(pose, name, lead, UNDER_THE_FEET) < 0.05, `${name} misses by ${handMisses(pose, name, lead, UNDER_THE_FEET).toFixed(3)} m`);
       assert.ok(mostBent(pose) < 1);
-      const nearest = Math.min(hoverboardBody.outside(pose.handL), hoverboardBody.outside(pose.handR));
+      const nearest = Math.min(hoverboardBody.outside(pose.handL, 1), hoverboardBody.outside(pose.handR, 1));
       assert.ok(nearest > -0.012, `a hand is ${(-nearest).toFixed(3)} m inside the board`);
     }
   }

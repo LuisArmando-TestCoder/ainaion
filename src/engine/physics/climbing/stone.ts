@@ -65,7 +65,7 @@ export function createStoneHide(ground: Solids): Hide {
       };
       const nearest = nearestOf(WAYS) ?? nearestOf(WIDER_WAYS);
       if (nearest) return resting(nearest);
-      const under = stones && nearestOf(WAYS, feelsExactly);
+      const under = stones?.near(up, within) && nearestOf(WAYS, feelsExactly);
       return under ? resting(ontoHull(under)) : null;
     },
     beside: (from, moved, within) => {

@@ -39,7 +39,7 @@ const somewhere = ({ middle, reach }: LayeredBody): Vec3 => {
 
 test('no body says a point is farther from its skin than it is', () => {
   for (const [name, body] of Object.entries(BODIES)) {
-    const felt = Array.from({ length: 500 }, () => somewhere(body)).map((at) => ({ at, outside: body.outside(at) }));
+    const felt = Array.from({ length: 500 }, () => somewhere(body)).map((at) => ({ at, outside: body.outside(at, Infinity) }));
     const [inside, outside] = [felt.filter((one) => one.outside < 0), felt.filter((one) => one.outside > 0)];
     assert.ok(inside.length > 5 && outside.length > 5, name);
     for (const one of inside) for (const other of outside) assert.ok(Math.abs(one.outside) + other.outside <= distanceBetween(one.at, other.at) + 1e-6, `${name} between ${one.at} and ${other.at}`);
@@ -49,7 +49,7 @@ test('no body says a point is farther from its skin than it is', () => {
 test('whoever asks no further than a given distance gets the same side', () => {
   for (const [name, body] of Object.entries(BODIES)) for (let each = 0; each < 200; each++) {
     const at = somewhere(body);
-    const [whole, near] = [body.outside(at), body.outside(at, 0.1)];
+    const [whole, near] = [body.outside(at, Infinity), body.outside(at, 0.1)];
     assert.ok(Math.sign(whole) === Math.sign(near) && (near >= 0.1 || Math.abs(near) <= Math.abs(whole) + 1e-9 || whole < 0), `${name}: ${whole} and ${near}`);
   }
 });

@@ -562,7 +562,8 @@ Every rock of Terra that stands in the open is made this way: boulders, pillars,
 - Shape stops at a hand, skin begins there. Look for a size between the two that neither has, for stone without it looks like dough.
 - Let paint know the shape. Each corner carries how `deep` it lies and which bed it is in (`course`), so dark seams, pale edges and the colour of a bed lie on the very ledges that are drawn, and cost no noise.
 - Choose a level by pixels for each corner (`levels.ts`), never by metres. Each corner knows its place on the next level and goes there before the level changes. A close level is laid when somebody first comes near and rises out of the coarser one.
-- Feet and hands ask the columns the finest mesh is drawn from (`feltAt`), and a column is worked out when somebody first touches it.
+- Feet and hands ask the columns the finest mesh is drawn from (`feltAt`), and a column is worked out when somebody first touches it. `layAhead` lays one column a step on the side of every rock within `ROCK_LAND.laidWithin` of the player, so a hand finds it ready.
+- Whoever asks a body how far its skin is always says how far that matters (`outside(at, within)`). There is no question without an end: on top of a mesa such a question went through the whole rock in one step.
 - Built stone and wild stone share the layers from `RUBBLE_GRAMMAR`. Moss is one for wood and stone (`living-moss.wgsl.ts`).
 
 Stone that is the ground itself has no shape of its own, for the land is its shape. `gpu/shaders/hard-ground.wgsl.ts` lays the skins of bare rock, scree, snow and salt on it, each as a share of the colour the ground already has, so a planet keeps its paint. Scree is a floor of rubble with single stones strewn on it (`SCREE_LITTER`); lumps alone never look like stones. To name a new ground, write a `FractalGrammar` whose sizes divide SOIL_WRAPS and add it to the test that says so.

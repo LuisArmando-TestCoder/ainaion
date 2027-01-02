@@ -86,7 +86,7 @@ test('the light of a joint never jumps', () => {
 test('a hand meets a joint where the eye does', () => {
   for (const [kind, { wood: { trunks, boughs, roots }, patches }] of joined.slice(0, 2)) {
     const body = woodBody([...trunks, ...roots, ...boughs].map((tube) => ({ line: tube.line, asked: closestAsked(tube), gives: tube.gives })));
-    const gaps = patches.flatMap(({ corners }) => corners.filter((_, index) => index % 9 === 0).map(({ at }) => body.outside(at)));
+    const gaps = patches.flatMap(({ corners }) => corners.filter((_, index) => index % 9 === 0).map(({ at }) => body.outside(at, Infinity)));
     assert.ok(gaps.every((metres) => Math.abs(metres) < JOINED.felt), `${kind}: ${Math.min(...gaps)} to ${Math.max(...gaps)}`);
   }
 });

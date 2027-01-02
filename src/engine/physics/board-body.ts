@@ -22,7 +22,7 @@ export const hoverboardBody: LayeredBody = together([...planks, ...ENDS.flatMap(
 
 function onItsSkin(at: Vec3): Vec3 {
   const outward = normalize([Math.sign(at[0]), 0, at[0] === 0 ? Math.sign(at[2]) : 0]);
-  return add(at, scale(outward, -hoverboardBody.outside(at)));
+  return add(at, scale(outward, -hoverboardBody.outside(at, long)));
 }
 
 export const UNDER_THE_FEET: Plank = {

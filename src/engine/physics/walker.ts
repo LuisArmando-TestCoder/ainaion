@@ -33,6 +33,8 @@ export interface StandingStones extends Footing {
   readonly besideAt: (direction: Vec3) => number;
   readonly holds: (point: Vec3) => boolean;
   readonly bears: (point: Vec3) => boolean;
+  readonly near: (direction: Vec3, metres: number) => boolean;
+  readonly layAhead: (at: Vec3) => void;
 }
 
 export interface Ground {

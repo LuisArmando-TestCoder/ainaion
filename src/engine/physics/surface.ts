@@ -1,7 +1,7 @@
 /** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. Whoever walks is kept off a tree by a plain post, but a hand asks for the wood itself: where a Ground knows its `wood`, the post is air and the skin of the trunk is what is felt. */
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTING } from '../mappings/collision/index.ts';
-import type { Ground, StandingWood } from './walker.ts';
+import type { Ground, StandingStones, StandingWood } from './walker.ts';
 
 export const FEELING = { step: 0.1, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3 } as const;
 
@@ -15,6 +15,18 @@ export type Solid = (point: Vec3) => boolean;
 export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | null;
 
 export const woodWhile = ({ isPost, holds, carries }: StandingWood, isThere: () => boolean): StandingWood => ({ isPost: (direction) => isThere() && isPost(direction), holds: (point) => isThere() && holds(point), ...(carries && { carries: (point) => (isThere() ? carries(point) : undefined) }) });
+
+export const stonesWhile = ({ topAt, besideAt, topOver, holds, bears, near, layAhead }: StandingStones, isThere: () => boolean): StandingStones => ({
+  topAt: (direction) => (isThere() ? topAt(direction) : -Infinity),
+  besideAt: (direction) => (isThere() ? besideAt(direction) : -Infinity),
+  topOver: (floor, standing) => (isThere() ? topOver(floor, standing) : -Infinity),
+  holds: (point) => isThere() && holds(point),
+  bears: (point) => isThere() && bears(point),
+  near: (direction, metres) => isThere() && near(direction, metres),
+  layAhead: (at) => {
+    if (isThere()) layAhead(at);
+  },
+});
 
 export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' | 'stones'>;
 

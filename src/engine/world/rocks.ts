@@ -1,7 +1,7 @@
 /** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. `topAt` is the plain body, by which ways, stairs and trees are planned; `feltAt` is the stone with all its layers (rock-skin.ts), as it is drawn and as feet, hands and wings meet it. */
 import { createGathering, isWithin, type LayeredBody, placed } from '../mappings/collision/index.ts';
 import { hurried, type Patient } from '../math/patience.ts';
-import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { type Cell, type CellGrid, createCellGrid } from './cell-grid.ts';
 import { faceSpotOf, type FaceSpot } from './cube-sphere.ts';
@@ -35,6 +35,8 @@ export const ROCK_LAND = {
   narrowestCell: 0.72,
   shrinks: 0.9,
   remembersCells: 400,
+  laidWithin: 12,
+  looksAgainAfter: 2,
 } as const;
 
 export const ROCK_VIEW = { towers: 9, crowdMetres: 85, crowd: 4, pillars: 6, backMetres: { canyon: [26], mountain: [58, 70, 48, 38, 31, 24] }, openMetres: 4, thinWood: 0.35, openShare: 0.4, wayStep: 3 } as const;
@@ -96,6 +98,7 @@ export interface Rocks {
   readonly holds: (point: Vec3) => boolean;
   readonly hullAt: (at: Vec3) => LayeredBody;
   readonly bears: (point: Vec3) => boolean;
+  readonly layAhead: (at: Vec3) => void;
   readonly near: Clearance;
   readonly crowdsTrees: Clearance;
   readonly clearOf: (direction: Vec3, metres?: number) => Vec3;
@@ -223,6 +226,8 @@ interface Layer {
   readonly slots: Map<number, Rock>;
 }
 
+const BARE: readonly Rock[] = [];
+
 export type StrewnRocks = readonly (readonly Rock[])[];
 
 function rockNearIn(layers: readonly Layer[], direction: Vec3, metres: number): Rock | undefined {
@@ -290,14 +295,31 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
   const standingAt = (at: Vec3): readonly Rock[] => {
     const spot = faceSpotOf(scale(at, 1 / length(at)));
     const cells = layers.map(({ grid }) => grid.indexAt(spot));
+    const found = layers.flatMap(({ slots }, tier) => slots.get(cells[tier]!) ?? []).filter(({ reach }) => reach >= ROCK_LAND.solidFrom);
+    if (found.length === 0) return BARE;
     const key = cells.join();
-    const known = standing.get(key) ?? layers.flatMap(({ slots }, tier) => slots.get(cells[tier]!) ?? []).filter(({ reach }) => reach >= ROCK_LAND.solidFrom);
+    const known = standing.get(key) ?? found;
     if (standing.size >= ROCK_LAND.remembersCells) standing.clear();
     standing.set(key, known);
     return known;
   };
   const gathered = (made: 'body' | 'hull'): ((at: Vec3) => LayeredBody) => createGathering(standingAt, ({ model, foot, up, ahead, aside, size }: Rock) => placed(skins[model]![made], { at: foot, ahead, up, aside, size }));
   const [bodyAt, hullAt] = [gathered('body'), gathered('hull')];
+  const around = (at: Vec3): readonly Rock[] => {
+    const direction = normalize(at);
+    const points = [direction, ...ringAround(direction, ROCK_LAND.laidWithin, 8)];
+    const met = layers.flatMap(({ grid, slots }) => points.flatMap((point) => slots.get(grid.indexOf(grid.cellOf(point))) ?? []));
+    return [...new Set(met)].filter(({ up, reach }) => reach >= ROCK_LAND.solidFrom && metresBetween(up, direction) < reach + ROCK_LAND.laidWithin);
+  };
+  let lookedLast: { readonly from: Vec3; readonly unlaid: Set<Rock> } | undefined;
+  const layAhead = (at: Vec3): void => {
+    if (!lookedLast || distanceBetween(lookedLast.from, at) > ROCK_LAND.looksAgainAfter) lookedLast = { from: at, unlaid: new Set(around(at)) };
+    const [rock] = lookedLast.unlaid;
+    if (!rock) return;
+    const away = sub(at, rock.foot);
+    const isLaying = skins[rock.model]!.layToward(dot(away, rock.ahead) / rock.size, dot(away, rock.aside) / rock.size, ROCK_LAND.laidWithin / rock.size);
+    if (!isLaying) lookedLast.unlaid.delete(rock);
+  };
   const isInAny = (bodiesAt: (at: Vec3) => LayeredBody) => (point: Vec3): boolean => length(point) < HIGHEST && isWithin(bodiesAt(point), point);
   return {
     all,
@@ -308,6 +330,7 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     hullAt,
     holds: isInAny(bodyAt),
     bears: isInAny(hullAt),
+    layAhead,
     near: (direction, metres) => rockNear(direction, metres) !== undefined,
     crowdsTrees: (direction, metres) => rockNear(direction, metres) !== undefined,
     viewOf: (scenery, from) => {

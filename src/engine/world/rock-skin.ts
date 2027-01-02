@@ -16,6 +16,7 @@ export interface SkinLevel extends BodyLevel {
   readonly rings: readonly number[];
   readonly cornerAt: CornerOn;
   readonly columnAt: (segment: number) => Float32Array;
+  readonly isLaid: (segment: number) => boolean;
 }
 
 export interface RockSkin {
@@ -24,6 +25,7 @@ export interface RockSkin {
   readonly body: LayeredBody;
   readonly hull: LayeredBody;
   readonly topAt: (ahead: number, aside: number, spreads?: number) => number;
+  readonly layToward: (ahead: number, aside: number, within: number) => boolean;
   readonly seatAt: (ring: number, angle: number) => readonly [out: number, rise: number];
 }
 
@@ -99,7 +101,7 @@ function laidAt(stone: Stone, level: BodyLevel): SkinLevel {
   const rings = ringsFor(stone.outline, apart);
   const cornerAt = cornerOn(stone, level, apart);
   const columns: (Float32Array | undefined)[] = Array.from({ length: level.around });
-  return { ...level, rings, cornerAt, columnAt: (segment) => (columns[segment] ??= columnOf(stone.outline, cornerAt, rings, (segment / level.around) * FULL_TURN)) };
+  return { ...level, rings, cornerAt, isLaid: (segment) => columns[segment] !== undefined, columnAt: (segment) => (columns[segment] ??= columnOf(stone.outline, cornerAt, rings, (segment / level.around) * FULL_TURN)) };
 }
 
 const sidesOn = (reach: number): number => Math.round(Math.min(ROCK_SKIN.finest[1], Math.max(ROCK_SKIN.finest[0], (FULL_TURN * reach) / ROCK_SKIN.apart)));
@@ -110,7 +112,7 @@ export function rockSkin({ kind, variant, widest, top }: Pick<RockModel, 'kind' 
   const { reach } = ROCK_KINDS[kind];
   const stone = { outline, form, own: variant / 7, reach, widest };
   const levels = levelsFor(reach, sidesOn(reach), ROCK_SKIN.closest * STANDS_OUT.pixel).map((level) => laidAt(stone, level));
-  const [{ rings, around, cornerAt, columnAt }] = levels as [SkinLevel];
+  const [{ rings, around, cornerAt, columnAt, isLaid }] = levels as [SkinLevel];
   const known: (RockColumn | undefined)[] = [];
   const columns: RockColumns = { rings: rings.length, segments: around, stride: COLUMN.floats, columnAt: (segment) => (known[segment] ??= { out: columnAt(segment), rise: columnAt(segment).subarray(COLUMN.rise) }) };
   const seatAt = (ring: number, angle: number): readonly [number, number] => {
@@ -121,5 +123,16 @@ export function rockSkin({ kind, variant, widest, top }: Pick<RockModel, 'kind' 
   const plan = { rings: rings.length, around, widest, tall: top + form.layers.reduce((sum, { stands }) => sum + stands, 0), riseAt: (ring: number, side: number) => riseIn(columnAt(side), ring) };
   const body = columnBody({ ...plan, outAt: (ring, side) => outIn(columnAt(side), ring) });
   const hull = columnBody({ ...plan, outAt: (ring, side) => reachOver(columnAt(side), ring, ROCK_SKIN.bodyTall) });
-  return { kind, levels, body, hull, seatAt, topAt: (ahead, aside, spreads) => (Math.hypot(ahead, aside) >= widest ? NO_ROCK : topOfColumns(columns, ahead, aside, spreads)) };
+  const layToward = (ahead: number, aside: number, within: number): boolean => {
+    const facing = Math.round((Math.atan2(aside, ahead) / FULL_TURN) * around);
+    const most = Math.min(around / 2, (within / (FULL_TURN * Math.hypot(ahead, aside))) * around);
+    for (let beside = 0; beside <= most; beside++) for (const way of [beside, -beside]) {
+      const segment = (((facing + way) % around) + around) % around;
+      if (isLaid(segment)) continue;
+      columnAt(segment);
+      return true;
+    }
+    return false;
+  };
+  return { kind, levels, body, hull, seatAt, layToward, topAt: (ahead, aside, spreads) => (Math.hypot(ahead, aside) >= widest ? NO_ROCK : topOfColumns(columns, ahead, aside, spreads)) };
 }

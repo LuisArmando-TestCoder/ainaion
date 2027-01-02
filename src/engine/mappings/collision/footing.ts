@@ -3,15 +3,15 @@ import { distanceBetween, length, normalize, scale, type Vec3 } from '../../math
 import { metTowards } from './asking.ts';
 import { isWithin, type LayeredBody } from './body.ts';
 
-export const FOOTING = { heights: [0.35, 0.7], stepsOnto: 0.35, underfoot: 0.25, looksDown: 0.9, marksEvery: 0.1, wall: 9 } as const;
+export const FOOTING = { heights: [0.35, 0.7], stepsOnto: 0.35, underfoot: 0.25, looksDown: 0.9, marksEvery: 0.1, wall: 9, deepest: 0.25 } as const;
 
 export interface Footing {
   readonly topOver: (floor: Vec3, standing: Vec3) => number;
 }
 
 export function createFooting(bodyAt: (at: Vec3) => LayeredBody): Footing {
-  const { heights, stepsOnto, underfoot, looksDown, marksEvery, wall } = FOOTING;
-  const roomOver = (body: LayeredBody, feet: Vec3): number => Math.min(...heights.map((metres) => body.outside(scale(feet, 1 + metres / length(feet)))));
+  const { heights, stepsOnto, underfoot, looksDown, marksEvery, wall, deepest } = FOOTING;
+  const roomOver = (body: LayeredBody, feet: Vec3): number => Math.max(-deepest, Math.min(...heights.map((metres) => body.outside(scale(feet, 1 + metres / length(feet)), deepest))));
 
   let stoodLast: { readonly body: LayeredBody; readonly at: Vec3; readonly room: number } | undefined;
   const roomWhereStood = (body: LayeredBody, at: Vec3): number => {

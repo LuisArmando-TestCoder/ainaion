@@ -68,7 +68,7 @@ export function raised(body: LayeredBody, most: number, heightAt: (at: Vec3) => 
     reach: body.reach + most,
     layers: [
       { strays: most, outside: body.outside },
-      { strays: 0, outside: (at) => (body.outside(at) - heightAt(at)) * BODY_SHAPES.slantsBy },
+      { strays: 0, outside: (at, within) => (body.outside(at, within / BODY_SHAPES.slantsBy + most) - heightAt(at)) * BODY_SHAPES.slantsBy },
     ],
   });
 }
