@@ -41,7 +41,7 @@ const PACKED_VERTEX_BUFFER: GPUVertexBufferLayout = {
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'snorm16x2' }, { shaderLocation: 2, offset: 20, format: 'unorm16x4' }],
 };
 
-type TempleWork = Exclude<RaisedName, 'sanctuary' | 'loneTree'>;
+type TempleWork = Exclude<RaisedName, 'sanctuary' | 'loneTree' | 'feltTemple'>;
 
 interface CardMesh {
   readonly vertices: GPUBuffer;

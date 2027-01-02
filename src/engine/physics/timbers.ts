@@ -322,6 +322,13 @@ export function createTimbers(work: Timberwork): Timbers {
     },
     withDecks: (land) => ({
       ...land,
+      ...(land.beneathTrees && {
+        beneathTrees: (direction) => {
+          const bare = land.beneathTrees!(direction);
+          const deck = isNear ? deckRadius(normalize(direction)) : undefined;
+          return deck && !deck.isRail && deck.radius > bare.radius ? { radius: deck.radius } : bare;
+        },
+      }),
       wood: { isPost: (direction) => land.wood?.isPost(direction) ?? false, ...(land.wood?.carries && { carries: land.wood.carries }), holds: (point) => (land.wood?.holds(point) ?? false) || (isNear && outside(point, TOUCHED_BODY.asksOnlySide) < 0) },
       freeAt: (point, within) => Math.min(land.freeAt?.(point, within) ?? within, isNear ? outside(point, within) : within),
       under: (direction) => {

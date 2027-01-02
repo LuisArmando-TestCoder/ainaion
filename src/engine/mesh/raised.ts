@@ -9,6 +9,7 @@ import { GIANT_STATUE, gardenGiant, type GiantSkin } from './giant-statue.ts';
 import { type MeshBall, slicedAlong, type Standing, standingBall } from './measured.ts';
 import { packedWork, type PackedWork } from './packed-work.ts';
 import { loneTreeWork, type SanctuaryModel, type SanctuaryWork, sanctuaryWork } from './sanctuary/model.ts';
+import { feltTemplePatiently, type FeltTemple } from './temple-felt.ts';
 import { courtTrim } from './temple-courts.ts';
 import { hallWork } from './temple-hall.ts';
 import { mossCushions } from './temple-moss.ts';
@@ -27,6 +28,7 @@ interface Work {
   readonly mossCushions: { readonly asks: { readonly temple: OfTemple }; readonly gives: readonly RaisedPart[] };
   readonly gardenGiant: { readonly asks: { readonly temple: OfTemple; readonly skin: GiantSkin }; readonly gives: readonly RaisedPart[] };
   readonly hall: { readonly asks: { readonly temple: OfTemple; readonly skin: GiantSkin; readonly cloths: readonly Drape[] }; readonly gives: readonly RaisedPart[] };
+  readonly feltTemple: { readonly asks: { readonly temple: Pick<Temple, 'treads' | 'landings'> }; readonly gives: FeltTemple };
   readonly sanctuary: { readonly asks: Pick<Sanctuary, 'plan' | 'biome'>; readonly gives: SanctuaryModel };
   readonly loneTree: { readonly asks: { readonly seed: number; readonly biome: FloraBiome }; readonly gives: SanctuaryModel };
 }
@@ -84,6 +86,7 @@ const RAISERS: { readonly [Name in RaisedName]: (ask: Work[Name]['asks']) => Pat
   *hall({ temple, skin, cloths }) {
     return [raisedPart(yield* chored(hallWork(skin, cloths)), inHallOf(temple))];
   },
+  feltTemple: ({ temple }) => feltTemplePatiently(temple),
   sanctuary: (ask) => modelOf(sanctuaryWork(ask)),
   loneTree: ({ seed, biome }) => modelOf(loneTreeWork(seed, biome)),
 };
@@ -92,5 +95,6 @@ export const raisedPatiently = <Name extends RaisedName>(ask: RaiseAsk<Name>): P
 
 export function raisedBuffersOf(raised: RaisedFrom<RaisedName>): readonly ArrayBufferLike[] {
   if ('mesh' in raised) return [raised.mesh.vertices, raised.mesh.indices.buffer, raised.mesh.wall.mesh.buffer, raised.lawn.rows, raised.shade.buffer, ...buffersOf(raised.bark)];
+  if ('courts' in raised) return [raised.hall, raised.courts].flatMap(({ places, triangles, boxes }) => [places.buffer, triangles.buffer, boxes.buffer]);
   return raised.flatMap(({ vertices, indices }) => [vertices, indices.buffer]);
 }

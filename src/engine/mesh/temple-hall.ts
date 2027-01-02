@@ -340,7 +340,7 @@ export interface HallWork {
   readonly finished: () => Float32Array<ArrayBuffer>;
 }
 
-export function hallWork(skin: GiantSkin, drapes: readonly Drape[] = []): HallWork {
+export function hallWork(skin?: GiantSkin, drapes: readonly Drape[] = []): HallWork {
   const works: Works = { data: [] };
   let giant = new Float32Array();
   return {
@@ -351,7 +351,7 @@ export function hallWork(skin: GiantSkin, drapes: readonly Drape[] = []): HallWo
       () => ceiling(works),
       () => highDome(works),
       () => {
-        giant = altarGiant(skin);
+        giant = skin ? altarGiant(skin) : giant;
       },
       () => altarAndSpheres(works),
       () => offerings(works),

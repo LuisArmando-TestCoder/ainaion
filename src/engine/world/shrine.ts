@@ -121,12 +121,22 @@ function floorInHall(front: number, side: number): number {
 
 export const inHallFootprint = (front: number, side: number): boolean => front > -plinth.back && front < plinth.front + step.count * step.deep && Math.abs(side) < plinth.side;
 
-export function shrineTopAt(front: number, side: number): number {
-  if (Math.abs(front) < hall.front + hall.wall && Math.abs(side) < hall.side + hall.wall) return floorInHall(front, side);
-  if (PORCH.some(({ at: [f, s] }) => (front - f!) ** 2 + (side - s!) ** 2 < (porch.reach + 0.1) ** 2)) return gallery.level - gallery.thick;
+function besideHall(front: number, side: number): number {
   if (front > -plinth.back && front < plinth.front && Math.abs(side) < plinth.side) return 0;
   const stairs = Math.ceil((plinth.front + step.count * step.deep - front) / step.deep);
   return front > 0 && Math.abs(side) < step.side && stairs > 0 ? (stairs / (step.count + 1) - 1) * SHRINE.floor : -Infinity;
+}
+
+export function shrineTopAt(front: number, side: number): number {
+  if (Math.abs(front) < hall.front + hall.wall && Math.abs(side) < hall.side + hall.wall) return floorInHall(front, side);
+  if (PORCH.some(({ at: [f, s] }) => (front - f!) ** 2 + (side - s!) ** 2 < (porch.reach + 0.1) ** 2)) return gallery.level - gallery.thick;
+  return besideHall(front, side);
+}
+
+export function shrineFloorAt(front: number, side: number): number {
+  const across = Math.abs(side);
+  const isOnTreads = front < flight.landing && across > flight.inner;
+  return isOnTreads ? Math.max(0, flightAt(front, across)) : besideHall(front, side);
 }
 
 export interface Shrine {

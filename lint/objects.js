@@ -283,11 +283,11 @@ const OBJECTS = {
   'great temple': {
     where: 'On the mountain of Terra over snow and salt, hall and courts; red lacquer, gold, painted beams, plaster, tiles.',
     paintedBy: ['temple', 'mountain-works', 'stained-glass'],
-    builtIn: ['gpu/temple-pass.ts', 'mesh/temple-courts.ts', 'mesh/temple-flesh.ts', 'mesh/temple-guardian.ts', 'mesh/temple-hall.ts', 'mesh/temple-hangings.ts', 'mesh/temple-roofs.ts', 'mesh/temple-shell.ts', 'mesh/temple-stones.ts', 'mesh/torii-gate.ts', 'mesh/giant-statue.ts'],
+    builtIn: ['gpu/temple-pass.ts', 'mesh/temple-courts.ts', 'mesh/temple-felt.ts', 'mesh/temple-flesh.ts', 'mesh/temple-guardian.ts', 'mesh/temple-hall.ts', 'mesh/temple-hangings.ts', 'mesh/temple-roofs.ts', 'mesh/temple-shell.ts', 'mesh/temple-stones.ts', 'mesh/torii-gate.ts', 'mesh/giant-statue.ts'],
     things: ['temple walls', 'temple roofs', 'temple columns', 'painted ceiling', 'galleries', 'altar', 'golden giant', 'offerings', 'hanging lamps', 'drum and bell', 'hanging cloths', 'chimes', 'stained glass', 'temple stairway', 'pagoda', 'white rooms', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'],
     skin: { laidStoneWgsl: ['temple stairway', 'stone guardians'] },
     shape: { createLaidWalls: ['temple stairway'], CARVINGS: ['stone guardians'] },
-    body: { createTempleFlesh: ['temple stairway', 'stone guardians'] },
+    body: { createTempleFlesh: ['temple walls', 'temple roofs', 'temple columns', 'galleries', 'altar', 'offerings', 'hanging lamps', 'drum and bell', 'stained glass', 'temple stairway', 'pagoda', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'] },
   },
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',

@@ -6,7 +6,7 @@ import type { RevealingTree } from './revealing-tree.ts';
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { MOUNT, mountOf, summitRadius } from './mount.ts';
 import { type Planet, surfaceRadius } from './planet.ts';
-import { hallDecks, inHallFootprint, inShrine, isWallOf, SHRINE, type Shrine, shrineOn, shrineTopAt } from './shrine.ts';
+import { hallDecks, inHallFootprint, inShrine, isWallOf, SHRINE, type Shrine, shrineFloorAt, shrineOn, shrineTopAt } from './shrine.ts';
 import type { Sight } from './voxel-sight.ts';
 import { PLANET } from './terrain-params.ts';
 import { TORII } from './torii.ts';
@@ -213,11 +213,15 @@ export const summitSeats: readonly Seat[] = [
 const seatsWith = madeOnce((landings: readonly Level[]): readonly Seat[] => [...summitSeats, ...landings.map(({ x, z, top }): Seat => ({ at: [x[1] - 1.4, (z[0] + z[1]) / 2 + Math.sign(z[0]) * 1.5], low: top, isAlong: false, faces: [1, 0] }))]);
 export const seatsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Seat[] => seatsWith(landings);
 
-const seatAt = (x: number, z: number, seats: readonly Seat[]): number =>
-  seats.reduce((top, { at, low, isAlong }) => {
-    const [along, across] = isAlong ? [x - at[0], z - at[1]] : [z - at[1], x - at[0]];
-    return Math.abs(along) < T.bench.half && Math.abs(across) < T.bench.deep ? Math.max(top, low + T.bench.tall) : top;
-  }, -Infinity);
+function seatAt(x: number, z: number, seats: readonly Seat[]): number {
+  const { half, deep, tall } = T.bench;
+  let top = -Infinity;
+  for (const { at, low, isAlong } of seats) {
+    const [ahead, aside] = [Math.abs(x - at[0]), Math.abs(z - at[1])];
+    if (ahead < (isAlong ? half : deep) && aside < (isAlong ? deep : half)) top = Math.max(top, low + tall);
+  }
+  return top;
+}
 
 export const walkColumns: readonly (readonly [number, number])[] = [1, -1].flatMap((sign) => Array.from({ length: walkBays + 1 }, (_, bay) => bay).flatMap((bay) => [T.walk.inner, T.walk.outer].map((z) => [T.walk.from + bay * T.walk.pitch, sign * z] as const)));
 
@@ -275,16 +279,19 @@ function inGiantBase(x: number, z: number): boolean {
   return Math.abs(dx * cos + dz * sin) < half[0] && Math.abs(dz * cos - dx * sin) < half[1];
 }
 
+const plinthReach = Math.max(...T.guardians.slabs.map(({ half }) => half * Math.hypot(1, T.guardians.slabWide)));
+
 function plinthAt(x: number, z: number): number {
   const { at, turn, slabs, slabWide } = T.guardians;
   return at.reduce((top, [atX, atZ]) => {
+    if (!isRound(x, z, atX, atZ, plinthReach)) return top;
     const [dx, dz, cos, sin] = [x - atX, z - atZ, Math.cos(turn), -Math.sign(atZ) * Math.sin(turn)];
     const [front, side] = [Math.abs(dx * cos + dz * sin), Math.abs(dz * cos - dx * sin)];
     return slabs.reduce((high, { low, half, tall }) => (front < half && side < half * slabWide ? Math.max(high, T.laid + low + tall + STONE_SHAPES.paving.deep) : high), top);
   }, NONE);
 }
 
-function standsAt(x: number, z: number): number {
+function standsAt(x: number, z: number, isBare: boolean): number {
   let top = NONE;
   const raise = (height: number): void => {
     if (height > top) top = height;
@@ -292,7 +299,9 @@ function standsAt(x: number, z: number): number {
   for (const [atX, atZ] of T.lamps) if (isRound(x, z, atX, atZ, T.lamp.reach)) raise((atX > court.to ? T.laid : court.top) + T.lamp.tall);
   raise(plinthAt(x, z));
   if (inGiantBase(x, z)) raise(T.laid + T.giant.base.tall);
-  for (const [atX, atZ] of walkColumns) if (isRound(x, z, atX, atZ, T.walk.reach + 0.06)) raise(court.top + T.walk.tall);
+  const { inner, outer, reach: walkReach } = T.walk;
+  const isInWalk = Math.abs(Math.abs(z) - (inner + outer) / 2) < (outer - inner) / 2 + walkReach + 0.06;
+  if (!isBare && isInWalk) for (const [atX, atZ] of walkColumns) if (isRound(x, z, atX, atZ, T.walk.reach + 0.06)) raise(court.top + T.walk.tall);
   for (const [atX, atZ] of T.tower.at) if (isBox(x, z, atX - T.tower.half, atX + T.tower.half, T.tower.half, atZ)) raise(T.tower.tall + 3);
   const [pagodaX, pagodaZ] = [Math.abs(x - T.pagoda.at[0]), Math.abs(z - T.pagoda.at[1])];
   const pagoda = Math.max(pagodaX, pagodaZ);
@@ -302,8 +311,8 @@ function standsAt(x: number, z: number): number {
   const [danceX, danceZ] = [Math.abs(x - dance.at[0]), Math.abs(z - dance.at[1])];
   const stage = Math.max(danceX, danceZ);
   if (stage < dance.half + 1.1) raise(S.dance.top + Math.min(dance.floor, (Math.floor((dance.half + 1.1 - stage) / 0.3) + 1) * 0.175));
-  if (danceColumns.some(([atX, atZ]) => isRound(x, z, atX, atZ, dance.column + 0.06))) raise(S.dance.top + dance.floor + dance.tall);
-  for (const [atX, atZ] of shelters.at) {
+  if (!isBare && stage < dance.half + 1.1 && danceColumns.some(([atX, atZ]) => isRound(x, z, atX, atZ, dance.column + 0.06))) raise(S.dance.top + dance.floor + dance.tall);
+  if (!isBare) for (const [atX, atZ] of shelters.at) {
     const [out, across] = [Math.abs(x - atX), Math.abs(z - atZ)];
     if (Math.abs(out - shelters.half) < shelters.column + 0.06 && Math.abs(across - shelters.half) < shelters.column + 0.06) raise(shelters.tall + 0.6);
   }
@@ -314,7 +323,7 @@ export const danceColumns: readonly (readonly [number, number])[] = [-1, 0, 1].f
 
 export const isRimOpen = (x: number, z: number): boolean => (x > 0 && Math.abs(z) < T.rim.opens) || [...S.backStages, ...S.frontStages].some((level) => onLevel(x, z, level, -0.2));
 
-function builtAt(temple: Temple, x: number, z: number): number {
+function builtAt(temple: Temple, x: number, z: number, isBare = false): number {
   let top: number = NONE;
   const raise = (height: number): void => {
     if (height > top) top = height;
@@ -324,7 +333,7 @@ function builtAt(temple: Temple, x: number, z: number): number {
   for (const level of levelsOf(temple)) {
     if (!onLevel(x, z, level)) continue;
     raise(level.top);
-    raise(railAt(x, z, level));
+    if (!isBare) raise(railAt(x, z, level));
   }
   for (const flight of flightsOf) raise(flightAt(x, z, flight));
   for (const shrine of smallShrinesOf(temple)) if (Math.abs(x - shrine.at[0]) + Math.abs(z - shrine.at[1]) < 9) raise(smallShrineAt(x, z, shrine));
@@ -332,7 +341,7 @@ function builtAt(temple: Temple, x: number, z: number): number {
   raise(stairAt(temple, x, z));
   if (out > T.reach + 8) return top;
   for (const sign of [1, -1]) if (isBox(x, sign * z, T.walk.from - 0.8, T.walk.to + 0.8, (T.walk.outer - T.walk.inner) / 2 + 0.8, (T.walk.outer + T.walk.inner) / 2)) raise(court.top + T.walk.floor);
-  raise(standsAt(x, z));
+  raise(standsAt(x, z, isBare));
   if (Math.abs(out - T.rim.at) < T.rim.half && !isRimOpen(x, z)) raise(T.rim.tall);
   return top;
 }
@@ -353,17 +362,31 @@ function stairAt({ treads, landings: opened }: Temple, x: number, z: number): nu
   return isPillar ? top + 6 : across > half && !isLanding ? top + wallTall : top + STONE_SHAPES.paving.deep;
 }
 
-export function templeTopAt(temple: Temple, direction: Vec3): number {
+function topAt(temple: Temple, direction: Vec3, isBare: boolean): number {
   if (dot(direction, temple.up) < Math.cos((MOUNT.reach + 2) / PLANET.radius)) return NONE;
   const [x, z] = onTemple(temple, direction);
-  const outside = summitRadius + builtAt(temple, x, z);
+  const outside = summitRadius + builtAt(temple, x, z, isBare);
   if (Math.hypot(x, z) > T.reach) return outside;
   const { shrine } = temple;
   const base = length(shrine.floor);
   const [front, , side] = inShrine(shrine, scale(direction, base / dot(direction, shrine.up)));
-  const hall = inHallFootprint(front, side) ? shrineTopAt(front, side) : NONE;
+  const hall = inHallFootprint(front, side) ? (isBare ? shrineFloorAt : shrineTopAt)(front, side) : NONE;
   return Math.max(outside, hall === NONE ? hall : (base + hall) / dot(direction, shrine.up));
 }
+
+type HeightOver = (temple: Temple, direction: Vec3) => number;
+
+function lastAsked(heightOver: HeightOver): HeightOver {
+  let last: { readonly temple: Temple; readonly direction: Vec3; readonly height: number } | undefined;
+  return (temple, direction) => {
+    if (last?.direction !== direction || last.temple !== temple) last = { temple, direction, height: heightOver(temple, direction) };
+    return last.height;
+  };
+}
+
+export const templeTopAt = lastAsked((temple, direction) => topAt(temple, direction, false));
+
+export const templeFloorAt = lastAsked((temple, direction) => topAt(temple, direction, true));
 
 export function templeLidAt(temple: Temple, direction: Vec3): number {
   const { summit, stair } = T.lid;

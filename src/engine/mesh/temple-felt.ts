@@ -1,0 +1,35 @@
+/** @central The wood, lacquer, bark and bronze of the temple as faces to be touched, out of the same works that are drawn (temple-shell.ts, temple-hall.ts, temple-courts.ts). What hangs and gives way is left out, the stones are felt as they are laid (felt-walls.ts), and the walls of the hall have doors that only the shader cuts, so they are a body of their own in temple-flesh.ts. A thread does this work, the hall first. */
+import type { BoxTree } from '../mappings/collision/index.ts';
+import type { Patient } from '../math/patience.ts';
+import { treeOfWorks } from './felt-works.ts';
+import { courtMasses, courtTrim, type TempleStairs } from './temple-courts.ts';
+import { hallWork } from './temple-hall.ts';
+import { shellTrim, templeShell } from './temple-shell.ts';
+import type { WorkMatter } from './work-shapes.ts';
+
+const GIVES_WAY: readonly WorkMatter[] = ['cloth', 'silk', 'weave', 'chime', 'ember'];
+const FELT_AS_FLOOR: readonly WorkMatter[] = ['meadow', 'gravel'];
+const FELT_AS_WALLS: readonly WorkMatter[] = ['plaster', 'mural'];
+const FELT_AS_STONES: readonly WorkMatter[] = ['stone', 'ashlar'];
+
+const all = (matters: readonly WorkMatter[]) => {
+  const left = new Set(matters);
+  return (matter: WorkMatter): boolean => !left.has(matter);
+};
+
+export interface FeltTemple {
+  readonly hall: BoxTree;
+  readonly courts: BoxTree;
+}
+
+export function* feltTemplePatiently(stairs: TempleStairs): Patient<FeltTemple> {
+  const { chores, finished } = hallWork();
+  for (const chore of chores) {
+    chore();
+    yield;
+  }
+  const hall = treeOfWorks([templeShell(), shellTrim(), finished()], all([...GIVES_WAY, ...FELT_AS_FLOOR, ...FELT_AS_WALLS]));
+  yield;
+  const courts = treeOfWorks([courtMasses(stairs), courtTrim(stairs)], all([...GIVES_WAY, ...FELT_AS_FLOOR, ...FELT_AS_STONES]));
+  return { hall, courts };
+}
