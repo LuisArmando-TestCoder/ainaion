@@ -1,4 +1,5 @@
 /** @central Light thrown by lamps and fires, drawn as one square for each light that covers its sphere. First, before the air is laid over the scene, every pixel finds its surface from the scene's depth and brightens it by distance and facing, unless something close on the screen stands between; brightening multiplies what is there, so colours keep their hue and the being stays black. Then the glow of the lit air is added over the finished view. */
+import { LIGHT_BEATS } from '../../mappings/fire/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FLOATING_LANTERN_WGSL } from '../../world/floating-lanterns.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
@@ -47,7 +48,7 @@ fn lampLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
     lit = pose.lit;
     at += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z;
   } else if (light.wavers > 0.0) {
-    lit = mix(${f(R.dayGlow)}, 1.0, lit) * (1.0 + light.wavers * (sin(frame.camera.w * 11.0 + own * 30.0) * 0.6 + sin(frame.camera.w * 17.3 + own * 50.0) * 0.4));
+    lit = mix(${f(R.dayGlow)}, 1.0, lit) * (1.0 + light.wavers * (sin(frame.camera.w * ${f(LIGHT_BEATS.quick)} + own * 30.0) * 0.6 + sin(frame.camera.w * ${f(LIGHT_BEATS.slow)} + own * 50.0) * 0.4));
   }
   let metres = distance(at, frame.camera.xyz);
   let seen = 1.0 - smoothstep(${f(R.seenWithin * (1 - R.fadesOver))}, ${f(R.seenWithin)}, metres);

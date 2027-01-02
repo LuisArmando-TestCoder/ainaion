@@ -1,6 +1,6 @@
 /** @central Draws everything that burns, from a wick to a burning body: each flame as the box it stands in, through which mappings/fire walks a ray as far as the first solid thing, then the sparks it throws, and the light of what burns and moves on the surfaces round it. A flame smaller than a pixel is drawn a pixel wide and that much fainter, so a far fire keeps its strength and never flickers out. Light is added and a large flame hides a little of what is behind it; the mark of the being in the picture stays as it was. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { FIRE_COLOURS, FLAME_WGSL, SMALL_FIRE_WGSL, SPARKS } from '../../mappings/fire/index.ts';
+import { FIRE_COLOURS, FLAME_WGSL, LIGHT_BEATS, SMALL_FIRE_WGSL, SPARKS } from '../../mappings/fire/index.ts';
 import { FLAME_LIGHT_WGSL, PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -11,7 +11,6 @@ import { f, LUMA, vec3 } from './wgsl-values.ts';
 export const FIRE_LOOK = {
   grain: 0.25,
   wavers: 0.13,
-  breathes: 0.07,
   clearsEye: [0.12, 0.5],
   light: { gain: 0.7, reach: 9, outdoors: R.surfaceShare },
 } as const;
@@ -61,12 +60,11 @@ struct FlameOut {
 
 fn grownBy(body: FireBody, pixel: f32) -> vec2f {
   let size = vec2f(body.half.w, body.made.z);
-  let breathes = 1.0 + ${f(L.breathes)} * sin(frame.camera.w * 1.7 + body.middle.w * 31.0);
-  return max(size * vec2f(1.0, breathes), vec2f(pixel * 0.75, pixel * 1.6)) / size;
+  return max(size, vec2f(pixel * 0.75, pixel * 1.6)) / size;
 }
 
 fn wavering(own: f32) -> f32 {
-  return flameWavers(${f(L.wavers)}, frame.camera.w * 7.1 + own * 31.0, frame.camera.w * 3.7 + own * 17.0) * flameWavers(${f(L.wavers * 0.6)}, frame.camera.w * 17.3 + own * 47.0, frame.camera.w * 5.9);
+  return flameWavers(${f(L.wavers)}, frame.camera.w * ${f(LIGHT_BEATS.quick)} + own * 31.0, frame.camera.w * ${f(LIGHT_BEATS.slow)} + own * 17.0);
 }
 
 @vertex

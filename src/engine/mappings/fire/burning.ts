@@ -9,14 +9,16 @@ export interface TakesFire {
   readonly climbsIn: number;
   readonly sinksIn: number;
   readonly tall: readonly [least: number, most: number];
+  readonly across: number;
 }
 
 export const TAKES_FIRE = {
-  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, tall: [0.28, 0.8] },
+  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, tall: [0.28, 0.8], across: 0.5 },
 } as const satisfies Readonly<Record<string, TakesFire>>;
 
 export const BURNING = {
   spreadsFrom: 0.25,
+  climbsBy: 2.16,
   keepsPower: 0.93,
   diesOver: 2.2,
   reachOfHeat: 0.045,
@@ -102,7 +104,7 @@ function climbedOnto(nth: number, limbs: readonly Limb[], burns: readonly LimbBu
 }
 
 const leanOf = (wind: Vec3, moved: Vec3, tall: number): Vec3 => {
-  const lean = scale(sub(wind, moved), 1 / (FLAME.risesBy * Math.sqrt(tall) * 1.6));
+  const lean = scale(sub(wind, moved), 1 / (BURNING.climbsBy * Math.sqrt(tall)));
   const much = length(lean);
   return much > FLAME.leansMost ? scale(lean, FLAME.leansMost / much) : lean;
 };
@@ -137,7 +139,7 @@ export const flamesOf = ({ limbs: burns }: Burning, limbs: readonly Limb[], take
   const limb = limbs[nth];
   if (!limb || own.heat <= 0) return [];
   const grown = Math.sqrt(own.heat);
-  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown) * flaresBy(own), power: own.power * own.heat, lean: own.air.value, curl: own.tail.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1, isWorn: true }];
+  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown) * flaresBy(own), across: taker.across, power: own.power * own.heat, lean: own.air.value, curl: own.tail.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1, isWorn: true }];
 });
 
 export interface FireLight {

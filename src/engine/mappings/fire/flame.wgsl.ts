@@ -105,14 +105,15 @@ fn gasOf(flame: Flame, rises: vec3f, at: vec3f, carried: vec3f) -> InFire {
 }
 
 fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32) -> InFire {
-  let tall = body.made.z * fireGrown.y;
-  let wild = smoothstep(${pair(FLAME.wildFrom)}, tall);
+  let tall = body.made.z;
+  let wild = smoothstep(${pair(FLAME.wildFrom)}, tall * fireGrown.y);
   let streams = normalize(rises + body.flow.xyz);
-  let speed = ${f(FLAME.risesBy)} * sqrt(max(tall, 0.02));
+  let climbed = seconds * body.flow.w;
   let off = at - body.middle.xyz;
-  let flows = off - streams * (dot(off, streams) * ${f(1 - FLAME.stretched)});
+  let along = dot(off, streams);
+  let flows = (off - streams * along) / tall + rises * (along / tall * ${f(FLAME.stretched)});
   let first = body.middle.w * vec3f(7.3, 3.1, 5.7);
-  let swirl = flameNoise4((flows * ${f(swirl.cells)} - streams * seconds * speed * ${f(swirl.rises * swirl.cells * FLAME.stretched)}) / tall + first, ${f(swirl.smooth)});
+  let swirl = flameNoise4(flows * ${f(swirl.cells)} - rises * (climbed * ${f(swirl.rises * swirl.cells * FLAME.stretched)}) + first, ${f(swirl.smooth)});
   let level = swirl.xyz - rises * dot(swirl.xyz, rises);
   let carried = (level * ${f(swirl.strength)} + cross(rises, level) * ${f(swirl.curls)}) * wild;
   var fire = InFire(-9.0, 0.0, 9.0, 1.0);
@@ -127,8 +128,8 @@ fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32) -> InFire {
   if (wild <= 0.0 || fire.full < ${f(FLAME.coldBelow)}) {
     return fire;
   }
-  let drift = flows + carried * tall * ${f(folds.follows)} * fire.high;
-  fire.fold = mix(1.0, flameNoise4((drift * ${f(folds.cells)} - streams * seconds * speed * ${f(folds.rises * folds.cells * FLAME.stretched)}) / tall + first.zxy, ${f(folds.smooth)}).w, wild);
+  let drift = flows + carried * ${f(folds.follows)} * fire.high;
+  fire.fold = mix(1.0, flameNoise4(drift * ${f(folds.cells)} - rises * (climbed * ${f(folds.rises * folds.cells * FLAME.stretched)}) + first.zxy, ${f(folds.smooth)}).w, wild);
   fire.full += wild * fire.high * (swirl.w * ${f(FLAME.climbs)} - ${f(FLAME.thins)} * fire.high) - wild * ${f(FLAME.ends.by)} * smoothstep(${pair(FLAME.ends.over)}, fire.high);
   return fire;
 }

@@ -1,8 +1,10 @@
 /** @central Flames that stand close burn as one body. `joinedFires` finds which belong together, and `fireBodyOf` says where such a body stands, how far its tongues may reach and which way it streams, so that one box holds it and one walk through that box draws it. */
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { type Flame, FLAME } from './fire-grammar.ts';
+import { paceAcross } from './fire-pace.ts';
 
 export const FIRE_BODY_FLOATS = 16;
+const WORN_OWN = 0.37;
 
 export interface FireBody {
   readonly middle: Vec3;
@@ -11,6 +13,7 @@ export interface FireBody {
   readonly tall: number;
   readonly flow: Vec3;
   readonly own: number;
+  readonly pace: number;
   readonly isWorn: boolean;
 }
 
@@ -60,13 +63,14 @@ export function fireBodyOf(flames: readonly Flame[]): FireBody {
     wide: meanOf(({ wide }) => wide),
     tall: Math.max(...flames.map(({ tall }) => tall)),
     flow: scale(flames.reduce<Vec3>((sum, { lean }) => add(sum, lean), [0, 0, 0]), 1 / flames.length),
-    own: flames[0]!.own,
+    own: flames[0]!.isWorn ? WORN_OWN : Math.min(...flames.map(({ own }) => own)),
+    pace: paceAcross(Math.max(...flames.map(({ across }) => across))),
     isWorn: flames[0]!.isWorn,
   };
 }
 
 export const radiusOf = ({ half }: FireBody): number => length(half);
 
-export function packFireBody({ middle, half, wide, tall, flow, own, isWorn }: FireBody, first: number, count: number, out: Float32Array, row: number): void {
-  out.set([...middle, own, ...half, wide, first, count, tall, isWorn ? 1 : 0, ...flow, 0], row * FIRE_BODY_FLOATS);
+export function packFireBody({ middle, half, wide, tall, flow, own, pace, isWorn }: FireBody, first: number, count: number, out: Float32Array, row: number): void {
+  out.set([...middle, own, ...half, wide, first, count, tall, isWorn ? 1 : 0, ...flow, pace], row * FIRE_BODY_FLOATS);
 }

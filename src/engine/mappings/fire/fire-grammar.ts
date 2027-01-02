@@ -17,7 +17,6 @@ export const FIRE_LAYERS = {
 
 export const FLAME = {
   stretched: 0.3,
-  risesBy: 1.35,
   wildFrom: [0.08, 0.3],
   foot: 1,
   swells: 1,
@@ -56,19 +55,20 @@ export const VEIL_LIGHT = {
   hides: 0.6,
 } as const;
 
-export const SPARKS = { each: 7, seconds: 1.5, climbs: 2.6, strays: 0.5, wide: 0.0035, gain: 30, fromTall: 0.28 } as const;
+export const SPARKS = { each: 7, seconds: 3, climbs: 2.6, strays: 0.5, wide: 0.0035, gain: 30, fromTall: 0.28 } as const;
 
 export const FIRE_KINDS = {
-  candle: { wide: 0.0085, tall: 0.05, power: 0.02 },
-  lamp: { wide: 0.014, tall: 0.07, power: 0.05 },
-  hearth: { wide: 0.085, tall: 0.64, power: 1 },
-  campFire: { wide: 0.12, tall: 1.1, power: 1.2 },
-  wreck: { wide: 0.5, tall: 3.4, power: 3 },
+  candle: { wide: 0.0085, tall: 0.05, across: 0.02, power: 0.02 },
+  lamp: { wide: 0.014, tall: 0.07, across: 0.03, power: 0.05 },
+  hearth: { wide: 0.085, tall: 0.64, across: 0.55, power: 1 },
+  campFire: { wide: 0.12, tall: 1.1, across: 0.7, power: 1.2 },
+  wreck: { wide: 0.5, tall: 3.4, across: 2.5, power: 3 },
 } as const satisfies Readonly<Record<string, FireKind>>;
 
 export interface FireKind {
   readonly wide: number;
   readonly tall: number;
+  readonly across: number;
   readonly power: number;
 }
 
@@ -79,6 +79,7 @@ export interface Flame {
   readonly to: Vec3;
   readonly wide: number;
   readonly tall: number;
+  readonly across: number;
   readonly power: number;
   readonly lean: Vec3;
   readonly curl: Vec3;
@@ -104,8 +105,8 @@ const ownOf = ([x, y, z]: Vec3): number => {
 export const STILL: Vec3 = [0, 0, 0];
 
 export const flameOn = (kind: FireKindName, from: Vec3, to: Vec3 = from, share = 1): Flame => {
-  const { wide, tall, power } = FIRE_KINDS[kind];
-  return { from, to, wide, tall: tall * share, power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), isWorn: false };
+  const { wide, tall, across, power } = FIRE_KINDS[kind];
+  return { from, to, wide, tall: tall * share, across, power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), isWorn: false };
 };
 
 export const kindledAt = ({ burns, from, to, share }: Kindled, placeOf: (spot: Vec3) => Vec3): Flame => flameOn(burns, placeOf(from), placeOf(to), share);
