@@ -1,7 +1,7 @@
-/** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays. */
+/** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays, which is measured over the ground: a being in a ship high up or in a hall deep under the rock is above or below its animal and not away from it. */
 import type { Restore } from '../math/restore.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
-import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
+import { add, anyPerpendicular, distanceBetween, length, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { createCreature, headOf, stepCreature, type Creature, type World } from './creature.ts';
 import type { Terrain } from './pathfinding.ts';
 import type { Species } from './species.ts';
@@ -23,12 +23,17 @@ interface Herd {
 
 function placeNear(centre: Vec3, terrain: Terrain, rng: Rng): Vec3 {
   const up = normalize(centre);
+  const ground = onSurface(terrain, centre);
   const candidate = (): Vec3 => {
     const direction = rotateAround(anyPerpendicular(up), up, rng() * 2 * Math.PI);
-    return onSurface(terrain, add(centre, scale(direction, HERD.nearest + (HERD.farthest - HERD.nearest) * rng())));
+    return onSurface(terrain, add(ground, scale(direction, HERD.nearest + (HERD.farthest - HERD.nearest) * rng())));
   };
   const tries = Array.from({ length: HERD.placementTries }, candidate);
   return tries.find((point) => Math.hypot(...point) > terrain.waterRadius) ?? tries[0];
+}
+
+function metresOverGround(creature: Vec3, being: Vec3): number {
+  return distanceBetween(creature, scale(normalize(being), length(creature)));
 }
 
 function headingFrom(at: Vec3, rng: Rng): Vec3 {
@@ -69,7 +74,7 @@ export function createPopulation(species: Species, seed: number, around: Vec3, t
       herds = herds.map((herd, place) => {
         const accompanies = place === followed;
         const kept = (creature: Creature, index: number): Creature => {
-          const strayed = accompanies && distanceBetween(headOf(creature), world.stranger.position) > HERD.strayDistance;
+          const strayed = accompanies && metresOverGround(headOf(creature), world.stranger.position) > HERD.strayDistance;
           return strayed ? spawn(place * HERD.count + index, world.stranger.position) : creature;
         };
         return {

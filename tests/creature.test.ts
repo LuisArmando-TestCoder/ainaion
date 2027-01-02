@@ -8,7 +8,7 @@ import type { Terrain } from '../src/engine/life/pathfinding.ts';
 import { createPopulation, HERD } from '../src/engine/life/population.ts';
 import { MIDNIGHT } from '../src/engine/life/routine.ts';
 import { DUNE_SKINK, type Species } from '../src/engine/life/species.ts';
-import { distanceBetween, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { surfaceRadius, buildPlanet } from '../src/engine/world/planet.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
@@ -130,6 +130,17 @@ test('the same seed replays the same herd', () => {
     return herd.creatures().map(headOf);
   };
   assert.deepEqual(positions(), positions());
+});
+
+test('a being high above or deep below the ground keeps its one animal and does not get a new one in every step', () => {
+  for (const metres of [-300, 400]) {
+    const ground = pointAt(0, 0);
+    const position = scale(ground, 1 + metres / length(ground));
+    const herd = createPopulation(DUNE_SKINK, 11, position, FLAT);
+    const placed = herd.creatures().map(headOf);
+    for (let t = 0; t < 1; t += STEP) herd.step({ seconds: t, stranger: { ...FAR_AWAY, position }, sounds: [] }, STEP, FLAT);
+    herd.creatures().forEach((creature, index) => assert.ok(distanceBetween(headOf(creature), placed[index]) < DUNE_SKINK.speeds.flee * 2, `placed anew at ${metres} m`));
+  }
 });
 
 test('a herd stays where it was when the being leaves for another place, and is found again on return', () => {
