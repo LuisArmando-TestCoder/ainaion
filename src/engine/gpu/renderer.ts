@@ -75,6 +75,7 @@ import { createShipSkin } from './ship-skin.ts';
 import { createGreatShipPass } from './great-ship-pass.ts';
 import { createShipInteriorPass } from './ship-interior-pass.ts';
 import { createHullDust } from './hull-dust-pass.ts';
+import { createFireFluid } from './fire-fluid.ts';
 import { createFirePass } from './fire-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createTracePass } from './trace-pass.ts';
@@ -363,8 +364,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, planet));
   const beyondGreatShip = part('ships', () => createGreatShipPass(device, onVoluna, shipSkin, ways.beyondRoots));
   const interior = part('ship interior', () => createShipInteriorPass(device, world, planet));
-  const fires = part('fires', () => createFirePass(device, world, noise, planet));
-  const beyondFires = part('fires', () => createFirePass(device, onVoluna, noise, ways.beyondRoots));
+  const fireFluid = part('fires', () => createFireFluid(device));
+  const fires = part('fires', () => createFirePass(device, world, noise, planet, fireFluid));
+  const beyondFires = part('fires', () => createFirePass(device, onVoluna, noise, ways.beyondRoots, fireFluid));
   const plumes = part('plumes', () => createPlumePass(device, world, planet));
   const beyondPlumes = part('plumes', () => createPlumePass(device, onVoluna, ways.beyondRoots));
   const hullDust = part('plumes', () => createHullDust(device, world));
@@ -592,6 +594,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         const under = { seconds: view.seconds, sun: around.sun, eye: around.camera };
         if (surface) raysBeyond.cast(encoder, under, hasArrived);
         if (runs('plumes')) hullDust.step(encoder, view);
+        if (runs('fires')) [fires, beyondFires].forEach((pass) => pass.burn(encoder, view.camera, view.seconds));
         if (!isLandShown) return;
         sunRays.cast(encoder, under, hasArrived);
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);

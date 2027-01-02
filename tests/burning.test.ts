@@ -68,5 +68,5 @@ test('the pattern of a burning body stays on the body while its limbs swing, lea
   const walks = fireBodyOf(flamesOf(burnt(wholeAlight, 1, [], { ...calm, wind: [0, 0, 4] }), burningLimbsOf(swung), person));
   assert.ok(distanceBetween(still.middle, walks.middle) > NEAR * 10);
   assert.ok(distanceBetween(still.stands, walks.stands) < NEAR);
-  assert.deepEqual([walks.grown, walks.pace, walks.own], [still.grown, still.pace, still.own]);
+  assert.deepEqual([walks.grown, walks.puffs, walks.own], [still.grown, still.puffs, still.own]);
 });

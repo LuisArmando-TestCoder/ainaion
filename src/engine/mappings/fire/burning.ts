@@ -1,24 +1,25 @@
-/** @central How anything made of limbs burns. A flame lights the limb it touches, and its power decides the rest: a candle's fire stays on the hand, a camp fire climbs from the feet over whatever is joined to them. Every limb burns for a while, dies down, and does not catch again until the whole has gone out. Water puts out the limbs it covers, and rolling on the ground smothers all of them. Each flame has an air of its own on a spring: it trails behind a limb that moves, comes back without swinging past when the limb stops, and leans with the wind. The pattern of the whole fire stands on the middle of the body (`standsOn`), which neither a stride nor a lean moves, so walking never makes it run. What burns for how long, `TAKES_FIRE` says; what is not there does not burn. */
+/** @central How anything made of limbs burns. A flame lights the limb it touches, and its power decides the rest: a candle's fire stays on the hand, a camp fire climbs from the feet over whatever is joined to them. Every limb burns for a while, dies down, and does not catch again until the whole has gone out. Water puts out the limbs it covers, and rolling on the ground smothers all of them. Each flame has an air of its own on a spring: it trails behind a limb that moves, comes back without swinging past when the limb stops, and leans with the wind. The pattern of the whole fire stands on the ground under the middle of the body (`standsOn`), which neither a stride nor a lean moves, so walking never makes it run. What burns for how long, `TAKES_FIRE` says; what is not there does not burn. */
 import { add, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Sprung, sprungToward } from '../rigging/springs.ts';
 import { type Flame, FLAME, STILL } from './fire-grammar.ts';
+import { FIRE_LAWS, flameHeight, gasSpeed } from './fire-laws.ts';
 
 export interface TakesFire {
   readonly seconds: number;
   readonly catchesIn: number;
   readonly climbsIn: number;
   readonly sinksIn: number;
-  readonly tall: readonly [least: number, most: number];
+  readonly kilowatts: readonly [least: number, most: number];
+  readonly standsHigh: number;
   readonly across: number;
 }
 
 export const TAKES_FIRE = {
-  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, tall: [0.28, 0.8], across: 0.5 },
+  person: { seconds: 9, catchesIn: 0.35, climbsIn: 0.28, sinksIn: 1, kilowatts: [21, 73], standsHigh: 0.9, across: 0.5 },
 } as const satisfies Readonly<Record<string, TakesFire>>;
 
 export const BURNING = {
   spreadsFrom: 0.25,
-  climbsBy: 2.16,
   keepsPower: 0.93,
   diesOver: 2.2,
   reachOfHeat: 0.045,
@@ -103,15 +104,16 @@ function climbedOnto(nth: number, limbs: readonly Limb[], burns: readonly LimbBu
   return caught(own, Math.max(...sources.map(({ power }) => power)) * BURNING.keepsPower, seconds / quickest, taker.seconds);
 }
 
-const leanOf = (wind: Vec3, moved: Vec3, tall: number): Vec3 => {
-  const lean = scale(sub(wind, moved), 1 / (BURNING.climbsBy * Math.sqrt(tall)));
+const leanOf = (wind: Vec3, moved: Vec3, climbs: number): Vec3 => {
+  const lean = scale(sub(wind, moved), 1 / climbs);
   const much = length(lean);
   return much > FLAME.leansMost ? scale(lean, FLAME.leansMost / much) : lean;
 };
 
 const flaresBy = ({ since }: LimbBurns): number => 1 + BURNING.flares.by * Math.exp(-since / BURNING.flares.over);
 
-const tallOf = ({ tall: [least, most] }: TakesFire, { power }: LimbBurns): number => least + (most - least) * Math.sqrt(power / BURNING.strongest);
+const heatOf = ({ kilowatts: [least, most] }: TakesFire, { power }: LimbBurns): number => least + (most - least) * (power / BURNING.strongest);
+const tallOf = (taker: TakesFire, own: LimbBurns): number => flameHeight({ across: taker.across, kilowatts: heatOf(taker, own) });
 
 function burnedDown(own: LimbBurns, limb: Limb, taker: TakesFire, { wind, isRolling }: BurningAir, isWet: boolean, seconds: number): LimbBurns {
   const fuel = isWet ? 0 : Math.max(0, own.fuel - seconds * (isRolling ? BURNING.smothered : 1));
@@ -120,7 +122,7 @@ function burnedDown(own: LimbBurns, limb: Limb, taker: TakesFire, { wind, isRoll
   const middle = middleOf(limb);
   const leapt = own.middle ? sub(middle, own.middle) : STILL;
   const moved = length(leapt) < BURNING.leaps ? scale(leapt, 1 / seconds) : STILL;
-  const air = sprungToward(own.air, leanOf(wind, moved, tallOf(taker, own)), BURNING.air, seconds);
+  const air = sprungToward(own.air, leanOf(wind, moved, FIRE_LAWS.edge * gasSpeed(tallOf(taker, own), heatOf(taker, own))), BURNING.air, seconds);
   return { ...own, fuel, heat: heat < BURNING.leastHeat ? 0 : heat, middle, air, tail: sprungToward(own.tail, air.value, BURNING.tail, seconds), since: heat > 0 ? own.since + seconds : 0 };
 }
 
@@ -135,18 +137,19 @@ export function stepBurning(burning: Burning, limbs: readonly Limb[], fires: rea
   return next.some(({ heat }) => heat > 0) ? { limbs: next } : nothingBurns;
 }
 
-function standsOn(limbs: readonly Limb[]): Vec3 {
+function standsOn(limbs: readonly Limb[], { standsHigh }: TakesFire): Vec3 {
   const whole = limbs.reduce((sum, { wide }) => sum + wide, 0);
-  return limbs.reduce<Vec3>((sum, limb) => add(sum, scale(middleOf(limb), limb.wide / whole)), STILL);
+  const middle = limbs.reduce<Vec3>((sum, limb) => add(sum, scale(middleOf(limb), limb.wide / whole)), STILL);
+  return sub(middle, scale(normalize(middle), standsHigh));
 }
 
 export function flamesOf({ limbs: burns }: Burning, limbs: readonly Limb[], taker: TakesFire): readonly Flame[] {
-  const stands = standsOn(limbs);
+  const stands = standsOn(limbs, taker);
   return burns.flatMap((own, nth): readonly Flame[] => {
   const limb = limbs[nth];
   if (!limb || own.heat <= 0) return [];
   const grown = Math.sqrt(own.heat);
-  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown) * flaresBy(own), across: taker.across, power: own.power * own.heat, lean: own.air.value, curl: own.tail.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1, stands, grown: taker.tall[1], isWorn: true }];
+  return [{ from: limb.from, to: limb.to, wide: limb.wide * (0.75 + 0.45 * grown), tall: tallOf(taker, own) * (0.35 + 0.65 * grown) * flaresBy(own), across: taker.across, power: own.power * own.heat, lean: own.air.value, curl: own.tail.value, heat: grown, own: (nth * 0.618034 + 0.37) % 1, stands, grown: flameHeight({ across: taker.across, kilowatts: taker.kilowatts[1] }), kilowatts: taker.kilowatts[1], isWorn: true }];
   });
 }
 

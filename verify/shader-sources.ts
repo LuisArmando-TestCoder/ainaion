@@ -97,6 +97,7 @@ import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
+import { fireFluidWgsl } from '../src/engine/gpu/shaders/fire-fluid.wgsl.ts';
 import { fireWgsl } from '../src/engine/gpu/shaders/fire.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
 import { SKIN_BAKE_WGSL, SKIN_SHRINK_WGSL } from '../src/engine/gpu/shaders/ship-skin.wgsl.ts';
@@ -320,6 +321,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'rays over land': raysOverLandWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'box fluid': STILL_BOX_WGSL,
   'whale fluid': whaleFluidWgsl(),
+  'fire fluid': fireFluidWgsl(),
   'hull air': hullAirWgsl(),
   'hull dust': hullDustWgsl(hullShell().length),
   'picked colours': pickedColoursWgsl(),

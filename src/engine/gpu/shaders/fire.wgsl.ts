@@ -4,6 +4,7 @@ import { FIRE_COLOURS, FLAME_WGSL, LIGHT_BEATS, SMALL_FIRE_WGSL, SPARKS } from '
 import { FLAME_LIGHT_WGSL, PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { TANK_FIRE_WGSL } from './fire-fluid.wgsl.ts';
 import { INTERLEAVED_WGSL, UNPROJECT_WGSL } from './screen.wgsl.ts';
 import { THROWN_LIGHT_WGSL } from './thrown-light.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
@@ -45,6 +46,7 @@ fn flameNoise4(at: vec3f, smoothed: f32) -> vec4f {
   return textureSampleLevel(gritVolume, gritSampler, at * ${f(L.grain)}, smoothed) * vec4f(vec3f(0.45), 1.7);
 }
 ${FLAME_WGSL}
+${TANK_FIRE_WGSL}
 ${SMALL_FIRE_WGSL}
 ${THROWN_LIGHT_WGSL}
 

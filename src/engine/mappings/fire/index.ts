@@ -4,5 +4,6 @@ export * from './charred.wgsl.ts';
 export * from './fire-body.ts';
 export * from './fire-budget.ts';
 export * from './fire-grammar.ts';
-export * from './fire-pace.ts';
+export * from './fire-laws.ts';
+export * from './fire-tank.ts';
 export * from './flame.wgsl.ts';

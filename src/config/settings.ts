@@ -5,8 +5,9 @@ import {
   FIRE_BUDGET,
   FIRE_COLOURS,
   FIRE_KINDS,
+  FIRE_LAWS,
   FIRE_LAYERS,
-  FIRE_PACE,
+  FIRE_TANK,
   FLAME,
   LIGHT_BEATS,
   SPARKS,
@@ -1656,6 +1657,8 @@ import { FINAL_MIX } from '../app/audio/final-mix.ts';
 import { TREE_FLARE } from '../engine/gpu/shaders/tree-flare.wgsl.ts';
 import { UNDERWATER } from '../engine/gpu/shaders/underwater.wgsl.ts';
 import { SHIP_LOOK } from '../engine/gpu/shaders/ship.wgsl.ts';
+import { FIRE_FLUID } from '../engine/gpu/shaders/fire-fluid.wgsl.ts';
+import { FIRES_CARRIED } from '../engine/gpu/fire-fluid.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { PERSON_LOOK } from '../engine/gpu/shaders/person-light.wgsl.ts';
@@ -2078,14 +2081,17 @@ export const SETTINGS = {
     FIRE,
     FIREFLIES,
     FIREFLY_LAYERS,
+    FIRES_CARRIED,
     FIRES_DRAWN,
     FIRE_BUDGET,
     FIRE_COLOURS,
+    FIRE_FLUID,
     FIRE_KINDS,
+    FIRE_LAWS,
     FIRE_LAYERS,
     FIRE_LOOK,
-    FIRE_PACE,
     FIRE_PLAY,
+    FIRE_TANK,
     FIRST_NIGHT,
     FLAME,
     FLOATING_LANTERNS,
