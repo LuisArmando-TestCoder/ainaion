@@ -52,6 +52,8 @@
     "verify:ring": "node scripts/verify-ring.mjs",
     "verify:work": "node scripts/frame-work.mjs",
     "card:limits": "node scripts/card-limits.mjs",
+    "shaders:compile": "node --experimental-strip-types --no-warnings scripts/shaders-compile.mjs",
+    "shaders:listed": "node --test tests/shader-registry.test.ts",
     "card:stages": "node --experimental-strip-types --no-warnings scripts/card-stages.mjs",
     "shaders:sound": "node --test tests/shader-names.test.ts",
     "settings:listed": "node --test tests/settings.test.ts",
@@ -101,7 +103,8 @@
     "meshoptimizer": "^0.22.0",
     "puppeteer-core": "^26.3.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.76.0",
+    "webgpu": "^0.6.2"
   },
   "type": "module",
   "dependencies": {
