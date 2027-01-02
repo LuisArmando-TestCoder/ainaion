@@ -2,7 +2,7 @@
 import { add, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { bent, danceColumns, flightsOf, isOpenEdge, isRimOpen, type Level, levelsOf, seatsOf, smallShrinesOf, type SmallShrine, summitLevels, TEMPLE, type Temple, toriiOnStair, type Tread, walkColumns } from '../world/temple.ts';
 import { deepestUnderSummit, MOUNT, mountHeight } from '../world/mount.ts';
-import { blended, ellipsoid, limb, type SoftSolid, softSolid } from './blended-solid.ts';
+import { CARVINGS, type PlacedCarving, placedCarving, soiledBy, turnedWith } from './carvings.ts';
 import { bracketRow, gabledRoof, roofOver, templeRoof, turned } from './temple-roofs.ts';
 import { hangingLamp } from './temple-shell.ts';
 import { strawRope, toriiGate, toriiRope } from './torii-gate.ts';
@@ -357,34 +357,14 @@ function smallShrine(works: Works, shrine: SmallShrine): void {
 const heightOnStair = (treads: readonly Tread[], metres: number): number => treads.find(({ from, to }) => metres <= from && metres > to)?.top ?? laid;
 const gatePlace = ({ treads }: TempleStairs, metres: number): Place => movedTo(onGround, metres, heightOnStair(treads, metres), 0);
 
-export function guardian(): SoftSolid {
-  const skin = (x: number, y: number, z: number): number => {
-    const side = Math.abs(z);
-    let body = ellipsoid(x + 0.16, y - 0.34, z, [0.36, 0.34, 0.27]);
-    body = blended(body, limb(x, y, z, [-0.1, 0.4, 0], [0.16, 0.78, 0], 0.23), 0.16);
-    body = blended(body, limb(x, y, side, [0.2, 0.62, 0.14], [0.27, 0.06, 0.15], 0.085), 0.08);
-    body = blended(body, limb(x, y, side, [0.27, 0.05, 0.15], [0.37, 0.05, 0.15], 0.075), 0.05);
-    body = blended(body, limb(x, y, side, [-0.14, 0.26, 0.24], [0.1, 0.07, 0.27], 0.11), 0.08);
-    const tail = blended(limb(x, y, z, [-0.44, 0.3, 0], [-0.54, 0.72, 0], 0.09), ellipsoid(x + 0.55, y - 0.84, z, [0.13, 0.19, 0.11]), 0.08);
-    const curls = Math.sin(Math.atan2(y - 1.02, x - 0.1) * 11) * Math.sin(z * 24) * 0.022;
-    const mane = ellipsoid(x - 0.1, y - 0.98, z, [0.29, 0.34, 0.31]) + curls;
-    let head = blended(ellipsoid(x - 0.27, y - 1.06, z, [0.22, 0.2, 0.2]), ellipsoid(x - 0.46, y - 1, z, [0.13, 0.1, 0.14]), 0.07);
-    head = blended(head, ellipsoid(x - 0.44, y - 0.88, z, [0.12, 0.045, 0.12]), 0.02);
-    head = blended(head, ellipsoid(x - 0.57, y - 1.05, z, [0.045, 0.04, 0.06]), 0.03);
-    head = blended(head, ellipsoid(x - 0.41, y - 1.17, side - 0.1, [0.08, 0.045, 0.07]), 0.03);
-    head = blended(head, ellipsoid(x - 0.16, y - 1.28, side - 0.17, [0.08, 0.11, 0.05]), 0.04);
-    return blended(blended(blended(body, tail, 0.06), mane, 0.07), head, 0.04);
-  };
-  return softSolid(skin, [-0.8, -0.06, -0.5], [0.75, 1.5, 0.5], 0.048);
-}
+export const GUARDIAN_STANDS = { lift: 1.02, turn: 0.32 } as const;
+
+export const guardianPlaces = (): readonly PlacedCarving[] => guardians.at.map(([x, z]) => placedCarving('guardian', P.granite, movedTo(onGround, x, laid + GUARDIAN_STANDS.lift, z, z > 0 ? -GUARDIAN_STANDS.turn : GUARDIAN_STANDS.turn)));
 
 function stoneGuardians(works: Works): void {
-  const { corners } = guardian();
-  for (const [x, z] of guardians.at) {
-    const turn = z > 0 ? -0.32 : 0.32;
-    const place = movedTo(onGround, x, laid + 1.02, z, turn);
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    for (const [at, normal] of corners) works.data.push(...place(at[0], at[1], at[2]), normal[0] * cos - normal[2] * sin, normal[1], normal[0] * sin + normal[2] * cos, ...P.granite, paintedAs('stone', [0, 1, 0]));
+  for (const placed of guardianPlaces()) {
+    const stone = paintedAs('stone', [0, 1, 0]);
+    for (const { at, normal, open } of CARVINGS[placed.figure]().plain()) works.data.push(...add(placed.at, turnedWith(placed, at)), ...turnedWith(placed, normal), ...scale(placed.paint, soiledBy(open)), stone);
   }
 }
 

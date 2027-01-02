@@ -51,7 +51,7 @@ function holdsNoBusyCell(faces: readonly WallFaces[]): void {
   const wall = hurried(indexedWallPatiently(faces));
   const busiest = [...wall.cells.values()].toSorted((one, other) => other.plots.length - one.plots.length);
   assert.ok(busiest[0]!.plots.length <= MOST.faces, `${busiest[0]!.plots.length} faces in one cell`);
-  const sampled = Object.keys(LAID_CELLS.size).flatMap((kind) => busiest.filter((cell) => cell.kind === kind).filter((_, at) => at < SAMPLED.busiest || at % SAMPLED.every === 0));
+  const sampled = Object.keys(LAID_CELLS.size).filter((kind) => kind !== 'carved').flatMap((kind) => busiest.filter((cell) => cell.kind === kind).filter((_, at) => at < SAMPLED.busiest || at % SAMPLED.every === 0));
   const most = Math.max(...sampled.map((cell) => laidMesh(wall, cell, 'rough').corners / 3));
   assert.ok(most <= MOST.triangles, `${most} triangles in one cell`);
 }

@@ -1,24 +1,31 @@
 /** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. A wall comes as `WallFaces`, its plain mesh and beside it the `stones` that are cut to one face instead of laid in a bond, and `marks`, what a face tells whoever paints its stones, above the CODE_BITS of its kind. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
 import { type Patient } from '../math/patience.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { type BondedStone, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, STONE_BONDS, STONE_SHAPES, type StoneLevel, type StoneShape, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
+import { type BondedStone, CARVED_CODE, type CarvedLevel, carvedLevelAt, carvedLitUntil, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, STONE_BONDS, STONE_LEVELS, STONE_SHAPES, type StoneLevel, stoneLevelAt, stonesSeen, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
 import { STONE_ORDER } from './bridges/index.ts';
+import { CARVINGS, type PlacedCarving, turnedWith } from './carvings.ts';
+import { packedPaint } from './packed-paint.ts';
 import { WORK_VERTEX_FLOATS } from './work-shapes.ts';
 
-export const LAID_CELLS = { size: { ashlar: 4, bossed: 4, paving: 3 }, facesAtOnce: 1000, goesOn: { past: 0.02, level: 0.01 }, buried: 0.98 } as const;
+export const LAID_CELLS = { size: { ashlar: 4, bossed: 4, paving: 3, carved: 1 }, facesAtOnce: 1000, goesOn: { past: 0.02, level: 0.01 }, buried: 0.98 } as const;
 
-export type LaidKind = keyof typeof STONE_BONDS;
+export type BondedKind = keyof typeof STONE_BONDS;
+export type LaidKind = BondedKind | 'carved';
+export type LaidLevel = StoneLevel | CarvedLevel;
+export const LAID_LEVELS: readonly LaidLevel[] = [...STONE_LEVELS, 'proud', 'fine'];
 export type WallMesh = Float32Array<ArrayBuffer>;
 
 export interface WallFaces {
   readonly mesh: WallMesh;
   readonly stones?: ReadonlyMap<number, BondedStone>;
   readonly marks?: ReadonlyMap<number, number>;
+  readonly carvings?: readonly PlacedCarving[];
 }
 
-const KINDS = Object.keys(STONE_BONDS) as readonly LaidKind[];
+const KINDS = Object.keys(STONE_BONDS) as readonly BondedKind[];
 const KIND_OF = new Map(KINDS.map((kind) => [STONE_ORDER.indexOf(kind), kind]));
-export const shapeOf = (kind: LaidKind): StoneShape => STONE_SHAPES[kind];
+export const laidSeen = (kind: LaidKind): number => (kind === 'carved' ? carvedLitUntil('proud') : stonesSeen(STONE_SHAPES[kind]));
+export const laidLevelAt = (kind: LaidKind, away: number): LaidLevel => (kind === 'carved' ? carvedLevelAt(away) : stoneLevelAt(STONE_SHAPES[kind], away));
 export const WALL_QUAD = 6 * WORK_VERTEX_FLOATS;
 const CORNERS = [0, 1, 2, 5] as const;
 const FLAT = 0.003;
@@ -36,6 +43,7 @@ export interface Cell {
   readonly code: number;
   readonly place: Vec3;
   readonly plots: Plot[];
+  readonly carving?: PlacedCarving;
 }
 
 export interface IndexedWall {
@@ -73,7 +81,11 @@ const cellPlace = (at: Vec3, size: number): Vec3 => at.map((each) => Math.floor(
 export function* indexedWallPatiently(walls: readonly WallFaces[]): Patient<IndexedWall> {
   const cells = new Map<string, Cell>();
   for (const faces of walls) {
-    const { mesh } = faces;
+    const { mesh, carvings = [] } = faces;
+    for (const carving of carvings) {
+      const place = cellPlace(carving.at, LAID_CELLS.size.carved);
+      cells.set(keyOf(CARVED_CODE, place), { kind: 'carved', code: CARVED_CODE, place, plots: [], carving });
+    }
     for (let quad = 0; quad < mesh.length; quad += WALL_QUAD) {
       if (quad % (LAID_CELLS.facesAtOnce * WALL_QUAD) === 0) yield;
       const code = mesh[quad + WORK_VERTEX_FLOATS - 1]!;
@@ -204,8 +216,21 @@ function createCornerStore(): { readonly keep: (corner: LaidCorner, made: number
   };
 }
 
-export function laidMesh(wall: IndexedWall, cell: Cell, level: StoneLevel): LaidMesh {
-  const { kind, code, plots } = cell;
+function carvedMesh(placed: PlacedCarving, level: CarvedLevel): LaidMesh {
+  const laid = createCornerStore();
+  const { figure, at, paint } = placed;
+  const made = CARVED_CODE + packedPaint(paint) * 2 ** CODE_BITS;
+  const turned = (way: Vec3): Vec3 => turnedWith(placed, way);
+  for (const corner of CARVINGS[figure]().corners(level)) {
+    laid.keep({ at: add(at, turned(corner.at)), normal: turned(corner.normal), out: turned(corner.rests), on: [corner.open, 0], sky: 1, over: corner.over, rough: corner.fine, past: turned(corner.proud), own: 0 }, made);
+  }
+  return laid.finished();
+}
+
+export function laidMesh(wall: IndexedWall, cell: Cell, seen: LaidLevel): LaidMesh {
+  const { kind, code, plots, carving } = cell;
+  if (kind === 'carved') return carvedMesh(carving!, seen as CarvedLevel);
+  const level = seen as StoneLevel;
   const size = LAID_CELLS.size[kind];
   const near = sidesNear(wall, cell);
   const laid = createCornerStore();
@@ -217,7 +242,7 @@ export function laidMesh(wall: IndexedWall, cell: Cell, level: StoneLevel): Laid
     const [across, over] = [spanned(corners, 0, size), spanned(corners, 1, size)];
     const isMine = ({ along, up }: BondedStone): boolean => held(Math.floor((along[0] + along[1]) / 2 / size), across) === plot.along && held(Math.floor((up[0] + up[1]) / 2 / size), over) === plot.up;
     const sides = corners.map((_, nth) => sideOf(near, plot, corners, nth, spotNear(corners, (plot.along + 0.5) * size, (plot.up + 0.5) * size)));
-    facesOf(corners, sides, stone).forEach((face) => layStones(face, STONE_BONDS[kind], shapeOf(kind), isMine, level, (piece) => {
+    facesOf(corners, sides, stone).forEach((face) => layStones(face, STONE_BONDS[kind], STONE_SHAPES[kind], isMine, level, (piece) => {
       for (let nth = 2; nth < piece.length; nth++) [0, nth - 1, nth].forEach((corner) => laid.keep(piece[corner]!, made));
     }));
   }

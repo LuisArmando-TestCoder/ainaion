@@ -271,10 +271,10 @@ const OBJECTS = {
   'great temple': {
     where: 'On the mountain of Terra over snow and salt, hall and courts; red lacquer, gold, painted beams, plaster, tiles.',
     paintedBy: ['temple', 'mountain-works', 'stained-glass'],
-    builtIn: ['gpu/temple-pass.ts', 'mesh/temple-courts.ts', 'mesh/temple-hall.ts', 'mesh/temple-hangings.ts', 'mesh/temple-roofs.ts', 'mesh/temple-shell.ts', 'mesh/temple-stones.ts', 'mesh/torii-gate.ts', 'mesh/giant-statue.ts'],
+    builtIn: ['gpu/temple-pass.ts', 'mesh/temple-courts.ts', 'mesh/temple-guardian.ts', 'mesh/temple-hall.ts', 'mesh/temple-hangings.ts', 'mesh/temple-roofs.ts', 'mesh/temple-shell.ts', 'mesh/temple-stones.ts', 'mesh/torii-gate.ts', 'mesh/giant-statue.ts'],
     things: ['temple walls', 'temple roofs', 'temple columns', 'painted ceiling', 'galleries', 'altar', 'golden giant', 'offerings', 'hanging lamps', 'drum and bell', 'hanging cloths', 'chimes', 'stained glass', 'temple stairway', 'pagoda', 'white rooms', 'small shrine', 'stone guardians', 'torii and rope', 'temple railings', 'temple benches'],
     skin: { laidStoneWgsl: ['temple stairway', 'stone guardians'] },
-    shape: { createLaidWalls: ['temple stairway'] },
+    shape: { createLaidWalls: ['temple stairway'], CARVINGS: ['stone guardians'] },
   },
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',
@@ -396,7 +396,7 @@ const OBJECTS = {
 };
 
 const SHAPE_TOOLS = [
-  'mesh/airship/airship-shapes.ts', 'mesh/blended-solid.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
+  'mesh/airship/airship-shapes.ts', 'mesh/carvings.ts', 'mesh/packed-paint.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
   'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/raised.ts', 'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',

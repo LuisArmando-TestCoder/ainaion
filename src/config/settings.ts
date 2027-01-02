@@ -690,6 +690,7 @@ import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
   BOND_SLIDES,
+  CARVED,
   LAID_STONES,
   STONE_BONDS,
   STONE_SHAPES,
@@ -698,6 +699,9 @@ import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
 import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
 import { TEMPLE_STONES } from '../engine/mesh/temple-stones.ts';
 import { LAID_CELLS } from '../engine/mesh/laid-cells.ts';
+import { CARVINGS } from '../engine/mesh/carvings.ts';
+import { GUARDIAN_STANDS } from '../engine/mesh/temple-courts.ts';
+import { GUARDIAN } from '../engine/mesh/temple-guardian.ts';
 import {
   BOULDER,
   CORNER_SETTLES,
@@ -2989,6 +2993,8 @@ export const SETTINGS = {
     BRIDGE_LIMITS,
     BRIDGE_RULES,
     BUILT_GROUND,
+    CARVED,
+    CARVINGS,
     COVERED,
     DOPPLER,
     FALLS_HEARD,
@@ -2997,6 +3003,8 @@ export const SETTINGS = {
     GATES,
     GREAT_BRIDGE,
     GREAT_ROAD,
+    GUARDIAN,
+    GUARDIAN_STANDS,
     JET_SOUND,
     JOINED_WAY,
     LAID_CELLS,

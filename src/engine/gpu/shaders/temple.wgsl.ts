@@ -1,10 +1,12 @@
 /** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. The floors are the ground of a prairie: dark between the near blades, and dotted with the colours of the flowers where these are too far off to be drawn. Beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { BOND_TILE, bondedPieceWgsl, CODE_BITS, STONE_BONDS } from '../../mappings/geometry/index.ts';
+import { BOND_TILE, bondedPieceWgsl, CARVED_CODE, CODE_BITS, STONE_BONDS } from '../../mappings/geometry/index.ts';
 import { laidStoneWgsl } from '../../mappings/textures/index.ts';
 import { STONE_ORDER } from '../../mesh/bridges/index.ts';
 import { UNFOLDED_NORMAL_WGSL } from '../../mesh/packed-work.ts';
-import { BED_SPOT_WGSL, UNPACKED_PAINT_WGSL } from '../../mesh/temple-stones.ts';
+import { SOILED_FOLDS } from '../../mesh/carvings.ts';
+import { UNPACKED_PAINT_WGSL } from '../../mesh/packed-paint.ts';
+import { BED_SPOT_WGSL } from '../../mesh/temple-stones.ts';
 import { WORK_MATTERS, WORK_PIECE_WGSL, type WorkMatter } from '../../mesh/work-shapes.ts';
 import { lampFlames } from '../../mesh/temple-courts.ts';
 import { longestCloth } from '../../mesh/temple-hangings.ts';
@@ -15,7 +17,7 @@ import { SOLIDS } from '../../world/solid-set.ts';
 import { linearOf } from '../../world/colour.ts';
 import { TEMPLE_FIELD, TEMPLE_FLOWERS, TEMPLE_FLOWERS_NEAR } from '../../world/temple-flowers.ts';
 import { BONDED_PIECES_WGSL } from './baked-faces.wgsl.ts';
-import { CUT_STONES_WGSL, LAID_VERTEX_WGSL } from './laid-vertex.wgsl.ts';
+import { CUT_STONES_WGSL, LAID_VERTEX_WGSL, SETTLED_CARVING_WGSL } from './laid-vertex.wgsl.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { soddedWgsl } from './thatched.wgsl.ts';
 import { TURF_SHADE } from './turf-ground.wgsl.ts';
@@ -74,7 +76,7 @@ ${soddedWgsl(plan.recipe.pathEarth)}
 ${laidStoneWgsl()}
 const TILE = ${f(BOND_TILE)};
 ${BONDED_PIECES_WGSL}
-${LAID_VERTEX_WGSL}${CUT_STONES_WGSL}
+${LAID_VERTEX_WGSL}${CUT_STONES_WGSL}${SETTLED_CARVING_WGSL}
 ${BED_SPOT_WGSL}
 ${WORK_PIECE_WGSL}
 ${UNPACKED_PAINT_WGSL}
@@ -117,11 +119,16 @@ fn templeVertex(@location(0) placeAndCode: vec4f, @location(1) folded: vec2f, @l
 fn laidVertex(corner: LaidCorner, @builtin(instance_index) index: u32) -> TempleOut {
   let work = works[index];
   let ground = work.foot.xyz;
-  let isOnePiece = (corner.made & ${2 ** CODE_BITS - 1}u) == ${OF_ONE_PIECE}u;
+  let kind = corner.made & ${2 ** CODE_BITS - 1}u;
+  let isCarved = kind == ${CARVED_CODE}u;
+  let isOnePiece = isCarved || kind == ${OF_ONE_PIECE}u;
   let away = distance(ground + rockTurned(work, corner.at), frame.camera.xyz);
-  let settled = settledCut(corner, isOnePiece, away, ${f(L.arrisLit)});
+  var settled = settledCut(corner, isOnePiece, away, ${f(L.arrisLit)});
+  if (isCarved) {
+    settled = settledCarving(corner, away);
+  }
   let world = ground + rockTurned(work, settled.local);
-  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, settled.normal, unpackedPaint(corner.made >> ${CODE_BITS}u), settled.local, select(${matter('ashlar')}, ${matter('stone')}, isOnePiece), rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, 0u, vec3f(0.0, 1.0, 0.0), corner.on, vec2f(settled.kept, settled.stands), vec2f(0.0));
+  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, settled.normal, unpackedPaint(corner.made >> ${CODE_BITS}u), settled.local, select(${matter('ashlar')}, ${matter('stone')}, isOnePiece), rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, 0u, vec3f(0.0, 1.0, 0.0), corner.on, select(vec2f(settled.kept, settled.stands), vec2f(1.0), isCarved), select(vec2f(0.0), vec2f(-1.0), isCarved));
 }
 
 fn courtStone(in: TempleOut, n: vec3f, paint: vec3f, pixel: Pixel) -> LaidStone {
@@ -138,10 +145,12 @@ fn courtStone(in: TempleOut, n: vec3f, paint: vec3f, pixel: Pixel) -> LaidStone 
   } else if (in.size.x > 0.0) {
     let inside = min(in.on, in.size - in.on);
     gap = min(inside.x, inside.y);
+  } else if (in.size.x < 0.0) {
+    tone *= ${f(1 - SOILED_FOLDS)} + ${f(SOILED_FOLDS)} * in.on.x;
   }
   let joint = mix(shareDrawn(gap, ${f(L.joint)}, wide), 1.0 - in.shaped.y, in.shaped.x);
   tone *= 1.0 - ${f(L.soiled.by)} * shareDrawn(gap, ${f(L.soiled.metres)}, wide);
-  let trodden = select(0.0, ${f(L.trodden)}, in.matter == ${matter('stone')}) * smoothstep(0.7, 0.95, n.y);
+  let trodden = select(0.0, ${f(L.trodden)}, in.matter == ${matter('stone')} && in.size.x >= 0.0) * smoothstep(0.7, 0.95, n.y);
   return laidStone(lies, body, false, LaidPaint(tone, tone * ${vec3([...L.mortar])}, tone * ${vec3([...L.stain])}, ${vec3([...L.moss])}, ${f(L.mossy)}),
     LaidStance(n, pixel.right, pixel.down, n.y, joint, 1.0, ${f(L.damp)}, 0.0, ${f(L.aged)}, trodden, max(in.at.y, 0.0)));
 }

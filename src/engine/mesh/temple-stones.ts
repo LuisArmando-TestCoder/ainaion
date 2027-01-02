@@ -2,15 +2,16 @@
 import { distanceBetween, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { type BondedStone, singleStone } from '../mappings/geometry/index.ts';
 import { STONE_ORDER } from './bridges/index.ts';
+import { guardianPlaces } from './temple-courts.ts';
 import { WALL_QUAD, type WallFaces } from './laid-cells.ts';
-import { matterOf, type Paint, WORK_VERTEX_FLOATS } from './work-shapes.ts';
+import { packedPaint } from './packed-paint.ts';
+import { matterOf, WORK_VERTEX_FLOATS } from './work-shapes.ts';
 
 export const TEMPLE_STONES = { level: 0.8, least: 0.08, same: 1e-4 } as const;
 
 const TRIANGLE = 3 * WORK_VERTEX_FLOATS;
 const QUAD_CORNERS = [0, 1, 2, 5] as const;
 const OPEN_SKY = 1;
-const SHADES = 255;
 
 export function bedSpot(at: Vec3, [x, y, z]: Vec3): readonly [along: number, up: number] {
   if (Math.abs(y) > TEMPLE_STONES.level) return [at[2], at[0]];
@@ -23,15 +24,6 @@ fn bedSpot(at: vec3f, n: vec3f) -> vec2f {
     return at.zx;
   }
   return vec2f(dot(at.xz, normalize(vec2f(-n.z, n.x))), at.y);
-}
-`;
-
-export const packedPaint = (paint: Paint): number => paint.reduce((packed, share, channel) => packed + Math.round(Math.sqrt(share) * SHADES) * 256 ** channel, 0);
-
-export const UNPACKED_PAINT_WGSL = `
-fn unpackedPaint(mark: u32) -> vec3f {
-  let root = vec3f(vec3u(mark, mark >> 8u, mark >> 16u) & vec3u(255u)) / ${SHADES}.0;
-  return root * root;
 }
 `;
 
@@ -85,5 +77,5 @@ export function templeStones(mesh: Float32Array<ArrayBuffer>): WallFaces {
       faces.set([...at, ...normal, ...on, OPEN_SKY, STONE_ORDER.indexOf(isOnePiece ? 'paving' : 'ashlar')], quad + corner * WORK_VERTEX_FLOATS);
     });
   });
-  return { mesh: faces, stones, marks };
+  return { mesh: faces, stones, marks, carvings: guardianPlaces() };
 }

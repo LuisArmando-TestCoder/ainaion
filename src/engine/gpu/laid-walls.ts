@@ -1,7 +1,6 @@
 /** @central Shows the stones of a wall to whoever stands close to it (mesh/laid-cells.ts). The laying itself is never done here: `IndexWall` does it beside the running world, and until a cell has come the plain wall is seen, which carries the picture of the same stones. The walls are handed over the first time one of them is in sight. After that the nearest missing cell is asked for, one at a time, and a cell is kept as long as one of the eyes that look is near it. There may be more than one eye in a picture, for a doorway shows another place; what was found for an eye stays with it until it has moved (`looksAgain`), so eyes never undo each other's work. A mirror is no eye: who draws one leaves the stones out. A wall may move, as what rises from the sea does: `worldOf` says where it stands now. A cell is laid before its stones would show and its stones sink into their bed before it goes, so nothing steps in or out. A buffer is let go some draws after its last use (`rests`), since the picture it was drawn in may not be sent yet. */
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { STONE_LEVELS, type StoneLevel, stoneLevelAt, stonesSeen } from '../mappings/geometry/index.ts';
-import { type Cell, LAID_CELLS, LAID_WORDS, type LaidMesh, shapeOf, type WallFaces } from '../mesh/laid-cells.ts';
+import { type Cell, LAID_CELLS, LAID_WORDS, LAID_LEVELS, laidLevelAt, type LaidLevel, type LaidMesh, laidSeen, type WallFaces } from '../mesh/laid-cells.ts';
 import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 
@@ -11,7 +10,7 @@ export type LaidCell = Pick<Cell, 'kind' | 'place'> & { readonly key: string };
 
 export interface WallBeside {
   readonly cells: readonly LaidCell[];
-  readonly lay: (key: string, level: StoneLevel) => Promise<LaidMesh>;
+  readonly lay: (key: string, level: LaidLevel) => Promise<LaidMesh>;
 }
 
 export type IndexWall = (faces: readonly WallFaces[]) => Promise<WallBeside>;
@@ -37,7 +36,7 @@ interface Near {
 
 interface Laid {
   readonly near: Near;
-  readonly level: StoneLevel;
+  readonly level: LaidLevel;
   readonly corners: number;
   readonly vertices: GPUBuffer | null;
 }
@@ -63,10 +62,10 @@ function nearsOf({ worldOf, row }: Walled, { cells, lay }: WallBeside): readonly
   });
 }
 
-const reachOf = ({ cell: { kind } }: Near): number => stonesSeen(shapeOf(kind));
+const reachOf = ({ cell: { kind } }: Near): number => laidSeen(kind);
 const awayFrom = (eye: Vec3, { middle, reach }: Near): number => Math.max(0, distanceBetween(middle(), eye) - reach);
-const levelAt = ({ cell: { kind } }: Near, away: number): StoneLevel => stoneLevelAt(shapeOf(kind), away);
-const isFiner = (one: StoneLevel, other: StoneLevel): boolean => STONE_LEVELS.indexOf(one) > STONE_LEVELS.indexOf(other);
+const levelAt = ({ cell: { kind } }: Near, away: number): LaidLevel => laidLevelAt(kind, away);
+const isFiner = (one: LaidLevel, other: LaidLevel): boolean => LAID_LEVELS.indexOf(one) > LAID_LEVELS.indexOf(other);
 
 export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], indexWall?: IndexWall): LaidWalls {
   const laid = new Map<Near, Laid>();
@@ -117,7 +116,7 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
     letGo();
     return eye;
   };
-  const shelve = (near: Near, level: StoneLevel, { words, corners }: LaidMesh): void => {
+  const shelve = (near: Near, level: LaidLevel, { words, corners }: LaidMesh): void => {
     const before = laid.get(near);
     if (before) retire(before);
     const vertices = corners === 0 ? null : device.createBuffer({ label: `laid ${near.cell.kind}`, size: words.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
@@ -126,7 +125,7 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
   };
   const layNext = ({ at, close }: Eye): void => {
     if (isLaying) return;
-    const wanted = (near: Near, by: number): StoneLevel => levelAt(near, awayFrom(at, near) / by);
+    const wanted = (near: Near, by: number): LaidLevel => levelAt(near, awayFrom(at, near) / by);
     const isMissing = (near: Near): boolean => {
       const known = laid.get(near);
       return !known || isFiner(wanted(near, LAID_WALLS.ahead), known.level);

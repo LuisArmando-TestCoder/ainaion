@@ -227,16 +227,16 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
         pass.setIndexBuffer(indices, format);
         pass.drawIndexed(count, 1, 0, 0, index);
       });
+      const isMirror = outlook === null || mirroredBy(view) !== undefined;
+      if (!isMirror) pass.setPipeline(stones.now);
+      const stood = isMirror ? 0 : laid.draw(pass, view);
       if (metres < TEMPLES_SEEN.depthFirstWithin) {
         pass.setPipeline(depthFirst.now);
         drawAll();
       }
       pass.setPipeline(pipeline.now);
       drawAll();
-      const plain = shown.reduce((points, { count }) => points + count, 0) / 3;
-      if (outlook === null || mirroredBy(view) !== undefined) return plain;
-      pass.setPipeline(stones.now);
-      return plain + laid.draw(pass, view);
+      return stood + shown.reduce((points, { count }) => points + count, 0) / 3;
     },
   };
 }

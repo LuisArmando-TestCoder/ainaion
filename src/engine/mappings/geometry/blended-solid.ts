@@ -1,5 +1,5 @@
 /** @central Turns a soft shape, given as a function that says how far a point is from its skin, into smooth triangles: a grid of small cells, one corner in every cell the skin runs through, joined to its neighbours. Statues are made this way, because their limbs flow into each other. */
-import { normalize, type Vec3 } from '../math/vec3.ts';
+import { normalize, type Vec3 } from '../../math/vec3.ts';
 
 export type Skin = (x: number, y: number, z: number) => number;
 
@@ -23,6 +23,8 @@ export function limb(x: number, y: number, z: number, [ax, ay, az]: Vec3, [bx, b
   const share = Math.max(0, Math.min(1, ((x - ax) * wx + (y - ay) * wy + (z - az) * wz) / (wx * wx + wy * wy + wz * wz)));
   return Math.hypot(x - ax - wx * share, y - ay - wy * share, z - az - wz * share) - radius;
 }
+
+export const skinFacing = (skin: Skin, [x, y, z]: Vec3, e: number): Vec3 => normalize([skin(x + e, y, z) - skin(x - e, y, z), skin(x, y + e, z) - skin(x, y - e, z), skin(x, y, z + e) - skin(x, y, z - e)]);
 
 const NEXT = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
 
@@ -51,8 +53,7 @@ export function softSolid(skin: Skin, low: Vec3, high: Vec3, cell: number): Soft
       met++;
     }
     const place: Vec3 = [low[0] + (i + x / met) * cell, low[1] + (j + y / met) * cell, low[2] + (k + z / met) * cell];
-    const e = cell * 0.4;
-    const normal = normalize([skin(place[0] + e, place[1], place[2]) - skin(place[0] - e, place[1], place[2]), skin(place[0], place[1] + e, place[2]) - skin(place[0], place[1] - e, place[2]), skin(place[0], place[1], place[2] + e) - skin(place[0], place[1], place[2] - e)]);
+    const normal = skinFacing(skin, place, cell * 0.4);
     const corner = [place, normal] as const;
     places.set(at(i, j, k), corner);
     return corner;

@@ -1,8 +1,8 @@
 /** @central The thread that lays the stones of walls. It is handed a wall once, sorts its faces into cells and tells which there are; from then on it lays any cell it is asked for and hands the stones over without copying. */
 import { hurried } from '../../engine/math/index.ts';
-import { type IndexedWall, indexedWallPatiently, laidMesh, type StoneLevel, type WallFaces } from '../../engine/mesh/index.ts';
+import { type IndexedWall, indexedWallPatiently, laidMesh, type LaidLevel, type WallFaces } from '../../engine/mesh/index.ts';
 
-export type WallAsk = { readonly wall: number; readonly faces: readonly WallFaces[] } | { readonly wall: number; readonly key: string; readonly level: StoneLevel };
+export type WallAsk = { readonly wall: number; readonly faces: readonly WallFaces[] } | { readonly wall: number; readonly key: string; readonly level: LaidLevel };
 
 const thread = globalThis as unknown as { onmessage: (event: MessageEvent<WallAsk>) => void; postMessage: (answer: unknown, handed: readonly ArrayBufferLike[]) => void };
 const walls = new Map<number, IndexedWall>();

@@ -54,6 +54,7 @@ export interface LaidCorner extends WallCorner {
 }
 
 export const CODE_BITS = 8;
+export const CARVED_CODE = 2 ** CODE_BITS - 1;
 const SIZES = { steps: 1000, bits: 12 } as const;
 
 export const singleStone = (long: number, deep: number, own: number): BondedStone => ({ along: [0, long], up: [0, deep], own: [own, own, 1 - own, own] });
