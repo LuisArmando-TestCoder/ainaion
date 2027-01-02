@@ -6,6 +6,7 @@ export const FOLIAGE = {
   lit: [0.15, 0.16, 0.035],
   patch: 0.03,
   lets: 0.85,
+  lampsThrough: 0.45,
   letsSun: 1.15,
   ownGain: 1.35,
 } as const;
@@ -31,11 +32,12 @@ fn foliageLight(n: vec3f, local: vec3f, lets: f32, sun: f32) -> vec3f {
   let through = mistToward(-n) * lets * 0.4;
   let toSun = dot(n, roots.sunWay.xyz);
   let shone = roots.sunlight.rgb * sun * (max(toSun, 0.0) + max(-toSun, 0.0) * lets * ${f(FOLIAGE.letsSun)});
+  let lamps = lampsOn(local, n, ${f(FOLIAGE.lampsThrough)});
   let deep = deepShare(local);
   if (deep >= 1.0) {
-    return deepFoliage(n, local, lets);
+    return deepFoliage(n, local, lets) + lamps;
   }
   let open = ((litByMist(n, 0.9) + above * 0.5 + through + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local)) * skyLeft(local) + shone) * ${f(FOLIAGE.ownGain)};
-  return mix(open, deepFoliage(n, local, lets), deep);
+  return mix(open, deepFoliage(n, local, lets), deep) + lamps;
 }
 `;

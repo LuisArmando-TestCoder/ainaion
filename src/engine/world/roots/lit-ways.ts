@@ -2,7 +2,8 @@
 import { HOTEL } from '../hotel/hotel-measures.ts';
 import { HOTEL_PLANS } from '../hotel/hotel-plan.ts';
 import { apart, type Spot, type Thread, topOf } from '../nets/thread.ts';
-import { SPARK_KINDS } from './far-sparks.ts';
+import type { StandingLamp } from '../near-lamps.ts';
+import { type FarSparks, SPARK_FLOATS, SPARK_KINDS } from './far-sparks.ts';
 import { HOTEL_WAYS } from './rift-nets.ts';
 import type { RootPlan } from './root-plan.ts';
 
@@ -12,6 +13,7 @@ export const LIT_WAYS = {
   beside: 0.8,
   lamp: { up: 2.05, halo: 0.34 },
   door: { halo: 0.62 },
+  power: 8,
   ground: { over: 3, under: 1.5, step: 0.25, halvings: 4 },
   room: 3,
   apart: 6,
@@ -87,3 +89,8 @@ const DOOR_LAMPS: readonly WayLamp[] = HOTEL_PLANS.flatMap(({ inRift }) => {
 
 export const lampsOf = (lanterns: readonly Spot[]): readonly WayLamp[] => [...lanterns.map(([x, y, z]) => ({ at: [x, y + L.lamp.up, z] as const, halo: L.lamp.halo, kind: SPARK_KINDS.lamp })), ...DOOR_LAMPS];
 export const lanternPosts = (lanterns: readonly Spot[]): readonly (readonly number[])[] => lanterns.map((foot) => [...foot, L.girth]);
+
+export const lampsAmong = ({ rows }: FarSparks): readonly StandingLamp[] =>
+  Array.from({ length: rows.length / SPARK_FLOATS }, (_, nth) => rows.subarray(nth * SPARK_FLOATS, (nth + 1) * SPARK_FLOATS))
+    .filter(({ 4: kind }) => kind === SPARK_KINDS.lamp)
+    .map(([x, y, z, halo]) => ({ at: [x!, y!, z!], power: L.power * halo! }));

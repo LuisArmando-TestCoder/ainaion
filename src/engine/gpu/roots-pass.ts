@@ -41,6 +41,8 @@ import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-
 import type { CloudShell } from './cloudscape.ts';
 import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
 import { riftFlowersWgsl } from './shaders/root-flower.wgsl.ts';
+import { nearLamps, type StandingLamp } from '../world/near-lamps.ts';
+import { lampsAmong } from '../world/roots/lit-ways.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { rootWritingWgsl } from './shaders/root-writing.wgsl.ts';
@@ -261,6 +263,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let isInRift = false;
   let seenFrom: Spot = [0, 0, 0];
   let floatsSpores = false;
+  let lamps: readonly StandingLamp[] = [];
   const hiddenFrom = ({ eye, inChord }: Pick<RootsSeen, 'eye' | 'inChord'>, film: number | undefined): HidesBall => {
     const [groundHides, rockHides] = [groundHidesFrom(eye, film === undefined ? undefined : film - ROOT_SPACE.radius), inChord === undefined ? hiddenFromFar(eye) : hiddenFromChord(inChord)];
     return (centre, radius) => groundHides(centre, radius) || rockHides(centre, radius);
@@ -301,6 +304,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       lay(load);
       crystals.fill(grownCrystals);
       farGarden.fill(garden, sparks);
+      lamps = lampsAmong(sparks);
       lightTree.fill(tree);
       lightFlowers.fill(trails);
       dwellers = {
@@ -327,6 +331,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
       put('inward', [...space.inward, surfaceLight(seen.eye).open]);
+      put('lamps', nearLamps(lamps, seen.eye));
       put('eye', [...seen.eye, seen.inChord ?? 0]);
       put('being', [...seen.being, 0]);
       const sun = view.sun;

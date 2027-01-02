@@ -8,7 +8,7 @@ const CLEARS_THE_SKIN = 0.35;
 
 export const HOTEL = {
   windowSize: WINDOW_SIZE,
-  porch: { half: 4.4, from: -0.9, to: 6.4, paved: { half: 2.2, out: 4.6, thick: 0.3 }, lanterns: { aside: 1.62, up: 2.3, out: 0.42 } },
+  porch: { half: 4.4, from: -0.9, to: 6.4, paved: { half: 2.2, out: 4.6, thick: 0.3, reach: 2 }, lanterns: { aside: 1.62, up: 2.3, out: 0.42 } },
 } as const;
 
 export const HOTEL_RECIPE = {

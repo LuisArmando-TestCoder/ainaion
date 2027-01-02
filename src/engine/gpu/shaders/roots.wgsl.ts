@@ -6,6 +6,7 @@ import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { MOUTH } from '../../world/roots/rift-mouth.ts';
+import { NEAR_LAMPS } from '../../world/near-lamps.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { FAR_PLAIN, PLATEAU_BALL, RIFT_FRAME, RIFT_SALT } from '../../world/roots/salar.ts';
 import { OVER_WATER } from '../../world/roots/over-water.ts';
@@ -50,7 +51,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
-import { landGrowthWgsl, MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
+import { nearLampsWgsl, landGrowthWgsl, MATERIALS, MATERIALS_WGSL, MOSS_WGSL, overWaterWgsl, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { ringsWgsl, SKY } from './sea-surface.wgsl.ts';
@@ -77,6 +78,7 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'sunlight', type: 'vec4f' },
   { name: 'skyFill', type: 'vec4f' },
   { name: 'caveDay', type: 'vec4f' },
+  { name: 'lamps', type: `array<vec4f, ${NEAR_LAMPS.most}>` },
   { name: 'pierced', type: `array<vec4f, ${HOTEL_WINDOWS}>` },
 ]);
 
@@ -113,6 +115,7 @@ fn isPierced(local: vec3f) -> bool {
 `;
 
 export const ROOTS_LOOK = {
+  lamps: { onStone: 0.08, onGrass: 0.45 },
   stone: [0.058, 0.074, 0.086],
   seam: [0.1, 0.132, 0.15],
   wood: { ...JUNGLE_WOOD.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
@@ -147,7 +150,6 @@ const EDGE = ROOTS_LOOK.edge;
 const chord = chordIn(RIFT_FRAME);
 const STONE = ROOT_STONE.bounds;
 
-export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
 export const BY_THE_SALT_WGSL = coastReadWgsl(RIFT_SALT, 'saltCoast', 'grainSampler');
 export const NO_SALT_WGSL = `
@@ -252,6 +254,7 @@ fn litByMist(n: vec3f, open: f32) -> vec3f {
   return (mistToward(n) * 0.62 + ${vec3([...mist.deep])} * behind * 0.55 * roots.across.w) * mix(0.22, 1.0, open * open);
 }
 
+${nearLampsWgsl('roots.lamps')}
 fn gapsBefore(local: vec3f, metres: f32) -> f32 {
   let q = vec2f(dot(local, roots.sunAcross.xyz), dot(local, cross(roots.sunWay.xyz, roots.sunAcross.xyz))) * 6.2831853 / metres;
   let weave = sin(q.x + 1.7 * sin(q.y * 0.53 + 0.4)) + sin(q.y * 1.13 + 1.4 * sin(q.x * 0.41)) + 0.6 * sin((q.x + q.y) * 2.3 + sin(q.x * 1.7));
@@ -569,6 +572,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     made = Material(mix(made.rough, wall.ground.polish, carved), made.headOn);
   }
   outside += surfaceGleam(in.local, n, made, sunned, in.open, knows, carved) * mix(1.0, ${f(ROOTS_LOOK.wet.mossy)}, green) * (1.0 - salt) * underCrowns;
+  outside += paint * lampsOn(in.local, n, ${f(ROOTS_LOOK.lamps.onStone)} + ${f(ROOTS_LOOK.lamps.onGrass - ROOTS_LOOK.lamps.onStone)} * turfed) * underBeing(in.local);
   let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grittyAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
   let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * max(green, bared * (1.0 - salt)) * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
   let floor = mix(turf, fringe.paint * meadowShade(in.world), bared);

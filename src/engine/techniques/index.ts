@@ -16,6 +16,7 @@ export * from './mist-walk.wgsl.ts';
 export * from '../mappings/textures/index.ts';
 export * from './land-growth.wgsl.ts';
 export * from './moss.wgsl.ts';
+export * from './near-lamps.wgsl.ts';
 export * from './mountains.ts';
 export * from './sown-cell.wgsl.ts';
 export * from './spores.wgsl.ts';

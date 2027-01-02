@@ -623,3 +623,9 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The lawn ended in a hard rim.** It lost half its tufts toward the edge but kept their height. Let grass grow shorter toward its rim instead of thinner. Check: `a lawn grows shorter toward its rim, and hardly thinner`.
 - **The pattern of the turf ran down the walls in long streaks.** It was read from the direction out of the planet, which hardly changes along a steep wall. On carved ground read it from the place itself. No check yet.
 - **The stone under the grass was painted and then hidden.** Draw what hides before what is costly. Check: `the grass is drawn before the stone it hides`.
+
+## Light of lamps
+
+- **The grass before the hotel door was black between two burning lanterns.** The lanterns lit only the hotel's own stone, because their list belonged to its shader alone. A lamp belongs to the land: `nearLamps` picks those round the eye and `lampsOn` lays their light on grass, leaves, turf and rock alike. Checks: `grass, leaves and stone all ask the same lamps` and `a hotel lantern throws the same light on the grass as on its own stone` in `tests/near-lamps.test.ts`.
+- **Grass grew through the paved step and in the doorway.** The lawn asked about rivers, temples and ways, but not about the hotels. Whoever paves says so to the lawn (`isPaved`). Check: `no grass grows through the paved step of a hotel or in its door`.
+- **A limit on the number of lamps makes them jump on and off.** Let each fade before the next one takes its place. Check: `no lamp is switched on or off while one walks past a long row of them`.

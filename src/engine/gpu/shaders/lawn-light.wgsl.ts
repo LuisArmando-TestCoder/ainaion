@@ -76,7 +76,7 @@ fn skyOnLawn(root: vec3f, ground: vec3f, known: f32) -> vec3f {
   let above = ${vec3([...L.fromAbove])} * max(n.y, 0.0) * known * roots.across.w;
   let open = roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local) * known;
   let gorge = (litByMist(n, known) + above + open) * skyLeft(local) * ${f(L.gorge)};
-  return mix(lawnGlow(local, known) * ${f(CAVE_LAWN.shines)}, gorge, lawnDay(local, known));
+  return mix(lawnGlow(local, known) * ${f(CAVE_LAWN.shines)}, gorge, lawnDay(local, known)) + lampsOn(local, n, ${f(ROOTS_LOOK.lamps.onGrass)}) * ${f(L.gorge)};
 }
 `)),
   air: 'airOnLawn(root)',

@@ -6,6 +6,8 @@ import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
 import { metresInside } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
+import { isPaved } from '../../world/hotel/hotel-front.ts';
+import { HOTEL_PLANS } from '../../world/hotel/hotel-plan.ts';
 import { saltInland } from '../../world/roots/salar.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
@@ -15,7 +17,7 @@ import { CAVE_BERTHS, metresToBerth } from '../../world/roots/cave-berths.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Growth, type Sod, sodsOver, type Triangle } from '../strewn/sods.ts';
 
-export const ROOT_LAWN = { levelFrom: 0.42, thickFrom: 0.56, shortAtRim: 0.5, sparseAtRim: 0.85, keepsFromStones: 0.25, trodden: { within: 7, shortest: 0.18, reach: [1.4, 0.6, 1] } } as const;
+export const ROOT_LAWN = { levelFrom: 0.42, thickFrom: 0.56, shortAtRim: 0.5, sparseAtRim: 0.85, keepsFromStones: 0.25, keepsFromPaving: 0.04, trodden: { within: 7, shortest: 0.18, reach: [1.4, 0.6, 1] } } as const;
 
 export interface LawnGround {
   readonly corners: Float32Array;
@@ -40,7 +42,7 @@ const isOnTop = ([, y]: Spot): boolean => y > GORGE.rim - GORGE.lip;
 export function isBareAt({ clue }: Pick<LawnGround, 'clue'>, spot: Spot): boolean {
   if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return true;
   if (isUnder(RIFT_RIVER, spot) || isUnder(CAVE_RIVER, spot) || metresToBerth(spot) < CAVE_BERTHS.bare) return true;
-  if (isBareInTemple(spot)) return true;
+  if (isBareInTemple(spot) || HOTEL_PLANS.some((plan) => isPaved(plan, spot, ROOT_LAWN.keepsFromPaving))) return true;
   return isOnTop(spot) && (saltInland(spot[0], spot[2]) <= 0 || isBuiltOn(spot[0], spot[2], ROOT_LAWN.keepsFromStones));
 }
 

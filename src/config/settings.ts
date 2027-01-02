@@ -225,6 +225,7 @@ import {
   LIGHT_FLOWER,
   LIGHT_FLOWERS,
 } from '../engine/world/roots/light-flowers.ts';
+import { NEAR_LAMPS } from '../engine/world/near-lamps.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
 import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
@@ -1759,6 +1760,7 @@ export const SETTINGS = {
     MIDNIGHT_LOOK,
     MOON,
     MOONLIGHT,
+    NEAR_LAMPS,
     NEBULA,
     NIGHTWINGS,
     NIGHTWING_PAINT,

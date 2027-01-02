@@ -1,6 +1,6 @@
 /** @central The front door of a hotel, all that is built of it outside: a wall of cut stone that fills the back of its little cave, a paved step before it, and two lanterns. */
 import { block, walled } from '../burrow/index.ts';
-import { HOTEL } from './hotel-measures.ts';
+import { HOTEL, type HotelSpot } from './hotel-measures.ts';
 import { type Furnished, lantern, type Solid, together } from './hotel-pieces.ts';
 import { gatesOf, type HotelPlan } from './hotel-plan.ts';
 
@@ -23,3 +23,8 @@ export const frontOf = (plan: HotelPlan): HotelFront => ({
   ],
   furnished: FURNISHED,
 });
+
+export function isPaved({ inHotel }: HotelPlan, spot: HotelSpot, wider: number): boolean {
+  const [ahead, up, aside] = inHotel(spot);
+  return ahead > -paved.out - wider && ahead < to && Math.abs(aside) < paved.half + wider && Math.abs(up) < paved.reach;
+}

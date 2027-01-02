@@ -2,6 +2,7 @@
 const TECHNIQUES = {
   mountains: { marks: [/\b(softRanges|erodedRanges)\s*=|\bfunction (softRanges|erodedRanges)\b|fn (softly|eroded)Ranged\(/], homes: ['engine/techniques/mountains.ts'] },
   moss: { marks: [/fn moss(Over|ed|iness|Paint)\(/], homes: ['engine/techniques/moss.wgsl.ts'] },
+  nearLamps: { marks: [/fn lampsOn\(/], homes: ['engine/techniques/near-lamps.wgsl.ts'] },
   leafCuts: { marks: [/fn (leafHalf|isOffLeaf|isBetweenNeedles)\(/], homes: ['engine/gpu/shaders/leaf-outline.wgsl.ts', 'engine/gpu/shaders/sprig.wgsl.ts'] },
   copies: { marks: [/fn (unitOf|faceDirection|tangentBasis)\(/], homes: ['engine/gpu/shaders/scatter-helpers.wgsl.ts'] },
   softShadow: { marks: [/fn (terrainShadow|treeShade)\(/], homes: ['engine/gpu/shaders/terrain-field.wgsl.ts', 'engine/gpu/shaders/tree-shade.wgsl.ts'] },
