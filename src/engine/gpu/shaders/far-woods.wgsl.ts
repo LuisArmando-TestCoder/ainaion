@@ -1,4 +1,4 @@
-/** @central How a grove looks from hundreds of metres away: one picture that turns to the eye, on which a few trees of one kind stand side by side. Each has a trunk and a crown, a cone for the pines and a round head for the others, whose edge is torn like leaves. The groves come in as dots where the trees that are grown one by one end, and go out as dots at the farthest reach. */
+/** @central How a grove looks from hundreds of metres away: one picture that turns to the eye, on which a few trees of one kind stand side by side. Each has a trunk and a crown, a cone for the pines and a round head for the others, whose edge is torn like leaves. The groves come in as dots where the trees that are grown one by one end, unless those are not grown yet, for then a grove stands in for them however near it is; and they go out as dots at the farthest reach. */
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FAR_WOODS, WOODS } from '../../world/woodland/index.ts';
@@ -16,6 +16,7 @@ export const FAR_WOODS_LOOK = {
 } as const;
 
 export const GROVE_FLOATS = 12;
+export const GROVE_TRAITS = { at: 11, alone: 1, standsIn: 2 } as const;
 export const GROVE_POINTS = 6;
 
 const L = FAR_WOODS_LOOK;
@@ -46,6 +47,14 @@ struct GroveOut {
   @location(4) @interpolate(flat) shown: f32,
 }
 
+fn isAlone(shape: vec4f) -> f32 {
+  return f32(u32(shape.w) & ${GROVE_TRAITS.alone}u);
+}
+
+fn standsIn(shape: vec4f) -> f32 {
+  return f32((u32(shape.w) & ${GROVE_TRAITS.standsIn}u) / ${GROVE_TRAITS.standsIn}u);
+}
+
 fn crownWide(shape: vec4f, tall: f32) -> f32 {
   return max(shape.x, ${f(L.slimmest)} * tall) * ${f(L.fuller)};
 }
@@ -61,12 +70,12 @@ fn groveVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) insta
   let rise = normalize(cross(toEye, right));
   let level = clamp(dot(rise, up), 0.0, 1.0);
   let wide = crownWide(grove.shape, tall);
-  let half = vec2f(${f(L.spreads)} * (1.0 - grove.shape.w) + wide, 0.5 * tall * level + wide * sqrt(max(1.0 - level * level, 0.0)));
+  let half = vec2f(${f(L.spreads)} * (1.0 - isAlone(grove.shape)) + wide, 0.5 * tall * level + wide * sqrt(max(1.0 - level * level, 0.0)));
   var corners = array<vec2f, ${GROVE_POINTS}>(vec2f(-1.0, 0.0), vec2f(1.0, 0.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
   let corner = corners[index];
   let world = middle + right * corner.x * half.x + rise * (corner.y * 2.0 - 1.0) * half.y;
   let metres = distance(up, normalize(frame.camera.xyz)) * length(grove.foot.xyz);
-  let shown = smoothstep(${f(L.comesIn[0])}, ${f(L.comesIn[1])}, metres) * (1.0 - smoothstep(${f(L.goesOut[0])}, ${f(L.goesOut[1])}, metres));
+  let shown = max(standsIn(grove.shape), smoothstep(${f(L.comesIn[0])}, ${f(L.comesIn[1])}, metres)) * (1.0 - smoothstep(${f(L.goesOut[0])}, ${f(L.goesOut[1])}, metres));
   let clip = select(frame.viewProjection * vec4f(world, 1.0), vec4f(0.0, 0.0, 2.0, 1.0), shown <= 0.0);
   return GroveOut(clip, world, vec2f(corner.x * half.x, corner.y), instance, sunLightAt(middle, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, shown);
 }
@@ -91,12 +100,12 @@ fn groveLight(in: GroveOut) -> @location(0) vec4f {
   let leafed = vec3f(in.part.x, in.part.y * grove.foot.w, own * 400.0);
   let clumped = gradientNoise3(leafed / max(${f(L.clump)} * wide, ${f(L.leaf)}), 611u);
   let leafy = clamp(0.5 + 0.6 * clumped + 0.4 * gradientNoise3(leafed / ${f(L.leaf)}, 612u), 0.0, 1.0);
-  let trees = select(${L.trees}, 1, grove.shape.w > 0.5);
+  let trees = select(${L.trees}, 1, isAlone(grove.shape) > 0.5);
   var found = vec4f(0.0);
   for (var tree = 0; tree < min(trees, ${L.trees}); tree++) {
     let owns = ownOf(own, f32(tree));
     let rise = in.part.y / mix(${f(L.shortest)}, 1.0, select(owns.x, 1.0, tree == 0));
-    let aside = in.part.x - (owns.y * 2.0 - 1.0) * ${f(L.spreads)} * (1.0 - grove.shape.w);
+    let aside = in.part.x - (owns.y * 2.0 - 1.0) * ${f(L.spreads)} * (1.0 - isAlone(grove.shape));
     let reach = crownHalf(grove.shape, rise) * wide * (${f(L.torn[0])} + ${f(L.torn[1])} * leafy);
     if (abs(aside) < reach) {
       found = vec4f(aside / wide, rise, owns.z, 2.0);

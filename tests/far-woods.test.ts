@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFarLists, farPaintsOf } from '../src/engine/gpu/far-woods-painter.ts';
-import { FAR_WOODS_LOOK, GROVE_FLOATS } from '../src/engine/gpu/shaders/far-woods.wgsl.ts';
+import { FAR_WOODS_LOOK, GROVE_FLOATS, GROVE_TRAITS } from '../src/engine/gpu/shaders/far-woods.wgsl.ts';
 import { createWoodLists } from '../src/engine/gpu/wood-lists.ts';
 import { add, anyPerpendicular, cross, distanceBetween, hurried, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
+import { HOVER } from '../src/engine/physics/hover-ride.ts';
 import { buildPlanet, createWoods, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
 import type { ElementRule } from '../src/engine/world/placement-rules.ts';
 import { TREE_HABIT } from '../src/engine/world/plant-age.ts';
@@ -106,4 +107,40 @@ test('no far grove stands where the ground is taken, as in a town', () => {
   const groves = beside.far.plotsNear(home).flatMap((plot) => beside.far.grownAt(plot)!.groves);
   assert.ok(everywhere.some(({ up }) => isTaken(up, 0)) && groves.length > 3000);
   assert.ok(groves.every(({ up }) => !isTaken(up, FAR_WOODS.offBuilt)));
+});
+
+const RIDE = { pictures: 240, perSecond: 60, steps: 4, looksEvery: 30 } as const;
+
+test('at the top speed of the board a grove stays until the trees of its own place are grown, whatever their kind', () => {
+  const riding = grown();
+  hurried(riding.growAhead(home));
+  const lists = createFarLists(riding);
+  let up = home;
+  let work = riding.growthWanted(up);
+  let standIns = 0;
+  for (let picture = 1; picture <= RIDE.pictures; picture++) {
+    up = walked(up, HOVER.paces.top / RIDE.perSecond, 0);
+    work = riding.growthWanted(up) ?? work;
+    for (let step = 0; step < RIDE.steps; step++) work?.next();
+    if (picture % RIDE.looksEvery > 0) continue;
+    const count = lists.gather(scale(up, surfaceRadius(planet, up) + 2), [], PAINTS);
+    for (let row = 0; row < count; row++) {
+      const at = row * GROVE_FLOATS;
+      const [x, y, z] = lists.rows().subarray(at, at + 3) as unknown as Vec3;
+      const foot = normalize([x, y, z]);
+      if (distanceBetween(foot, up) * radius > FAR_WOODS_LOOK.comesIn[1]) continue;
+      const isStandingIn = (lists.rows()[at + GROVE_TRAITS.at]! & GROVE_TRAITS.standsIn) > 0;
+      assert.equal(isStandingIn, !riding.grownAt(riding.plotUnder(foot), 'standing'));
+      standIns += Number(isStandingIn);
+    }
+  }
+  assert.ok(standIns > 100, `${standIns} groves stood in for trees to come`);
+});
+
+test('what stands around the one who looks is never forgotten, however many places are grown ahead', () => {
+  const kept = grown();
+  hurried(kept.growthWanted(home)!);
+  for (let place = 1; place * WOODS.reach.standing ** 2 * Math.PI < 2 * WOODS.remembers * WOODS.plotMetres ** 2; place++) hurried(kept.growNear(walked(home, 700 * place, 0), WOODS.reach.standing));
+  const gone = kept.plotsNear(home, WOODS.reach.standing).filter((plot) => !kept.grownAt(plot, 'standing'));
+  assert.equal(gone.length, 0);
 });

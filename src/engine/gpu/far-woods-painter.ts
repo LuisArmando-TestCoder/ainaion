@@ -1,12 +1,12 @@
-/** @central Draws the groves of the far woods, all of them in one instanced draw. The groves of a plot are laid out once as rows, and each view gathers the rows of the plots it sees. */
+/** @central Draws the groves of the far woods, all of them in one instanced draw. The groves of a plot are laid out once as rows, and each view gathers the rows of the plots it sees. A grove near the eye is marked as standing in for as long as the trees of its own place are not grown, and only then does it stay when he comes near. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
-import { normalize, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { FarKind, FarPlot, PlanetWoods } from '../world/woodland/index.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { farWoodsWgsl, GROVE_FLOATS, GROVE_POINTS } from './shaders/far-woods.wgsl.ts';
+import { FAR_WOODS_LOOK, farWoodsWgsl, GROVE_FLOATS, GROVE_POINTS, GROVE_TRAITS } from './shaders/far-woods.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export type FarPaints = Readonly<Record<FarKind, Vec3>>;
@@ -33,19 +33,30 @@ const FLOAT = 4;
 const CONE: ReadonlySet<FarKind> = new Set(['conifer']);
 const ALONE: ReadonlySet<FarKind> = new Set(['golden']);
 
-export function createFarLists({ far, isAround }: Pick<PlanetWoods, 'far' | 'isAround'>): FarLists {
+export function createFarLists({ far, isAround, grownAt, plotUnder }: Pick<PlanetWoods, 'far' | 'isAround' | 'grownAt' | 'plotUnder'>): FarLists {
   let rows = new Float32Array(256 * GROVE_FLOATS);
   const laid = new WeakMap<FarPlot, Float32Array>();
   const laidOut = (plot: FarPlot, paints: FarPaints): Float32Array => {
-    const found = laid.get(plot) ?? Float32Array.from(plot.groves.flatMap(({ kind, foot, tall, wide, crownFrom, own }) => [...foot, tall, ...paints[kind], own, wide, crownFrom, Number(CONE.has(kind)), Number(ALONE.has(kind))]));
+    const found = laid.get(plot) ?? Float32Array.from(plot.groves.flatMap(({ kind, foot, tall, wide, crownFrom, own }) => [...foot, tall, ...paints[kind], own, wide, crownFrom, Number(CONE.has(kind)), ALONE.has(kind) ? GROVE_TRAITS.alone : 0]));
     laid.set(plot, found);
     return found;
   };
+  const under = new WeakMap<FarPlot, readonly number[]>();
+  const plotsUnder = (plot: FarPlot): readonly number[] => {
+    const found = under.get(plot) ?? plot.groves.map(({ up }) => plotUnder(up));
+    under.set(plot, found);
+    return found;
+  };
+  const isNear = ({ middle, reach }: FarPlot, up: Vec3): boolean => distanceBetween(middle, scale(up, length(middle))) < FAR_WOODS_LOOK.comesIn[1] + reach;
+  const markStandIns = (plot: FarPlot, first: number): void => plotsUnder(plot).forEach((near, index) => {
+    if (!grownAt(near, 'standing')) rows[(first + index) * GROVE_FLOATS + GROVE_TRAITS.at]! += GROVE_TRAITS.standsIn;
+  });
   return {
     rows: () => rows,
     gather: (eye, planes, paints) => {
       if (!isAround(eye)) return 0;
-      return far.plotsNear(normalize(eye)).reduce((count, each) => {
+      const up = normalize(eye);
+      return far.plotsNear(up).reduce((count, each) => {
         const plot = far.grownAt(each);
         if (!plot || plot.groves.length === 0 || !sphereTouches(planes, plot.middle, plot.reach)) return count;
         const own = laidOut(plot, paints);
@@ -55,6 +66,7 @@ export function createFarLists({ far, isAround }: Pick<PlanetWoods, 'far' | 'isA
           rows = larger;
         }
         rows.set(own, count * GROVE_FLOATS);
+        if (isNear(plot, up)) markStandIns(plot, count);
         return count + plot.groves.length;
       }, 0);
     },

@@ -9,7 +9,7 @@ import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigureMesh } from '../engine/body/index.ts';
-import { createOncePicture, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
+import { createOncePicture, startFixedStepLoop, STEP_SECONDS, createWorkbench, type Row, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
@@ -267,7 +267,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const storyteller = createStoryteller();
   let isEverythingReady = (): boolean => false;
   const bench = createWorkbench();
-  const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
+  const lay = async <Result>(work: Patient<Result>, row?: Row): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work, row));
   const cavesWorkedOut = workedOutBeside(caveThread, loadCavePatiently, lay, signal);
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   const ledger = createFrameLedger();
@@ -414,7 +414,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const growWoodsAhead = async (): Promise<void> => {
     await lay(volunaFlesh.growPatiently());
     const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
-    for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growAhead(place.up));
+    for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growReady(place.up));
   };
   const layRoots = ({ skin, cells, waters }: RootLand, trunks?: ReturnType<typeof layTrunks>): void => {
     CAVE_RIVER.take(waters.caves.net);
@@ -1687,7 +1687,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const tendWoods = (): void => {
     const here = onlooker();
     const work = highland.holds(here) ? volunaWoods.growthWanted(normalize(here)) : woods.growthWanted(normalize(surface()));
-    if (work) lay(work).catch(failed);
+    if (work) lay(work, 'now').catch(failed);
   };
   const isLedAway = (): boolean => ending.phase() !== 'free' || adventure.isLed() || adventure.isSeated() || arrival !== undefined;
   const mayLeaveTheBody = (): boolean => !isLedAway() && !simulation.isAboard() && simulation.isOnFoot() && simulation.walker().grounded && !simulation.gliding.isFlying() && !simulation.seating.isSeated() && !travel.lag();

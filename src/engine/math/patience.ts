@@ -12,6 +12,18 @@ export function* atOnce<Result>(work: () => Result): Patient<Result> {
   return work();
 }
 
+export function* inTurns(...works: readonly Patient<unknown>[]): Patient<void> {
+  for (let left = works; left.length > 0; ) {
+    const unfinished: Patient<unknown>[] = [];
+    for (const work of left) {
+      if (work.next().done) continue;
+      unfinished.push(work);
+      yield;
+    }
+    left = unfinished;
+  }
+}
+
 const USUAL_STRIDE = 256;
 
 export function* mappedPatiently<Item, Result>(items: readonly Item[], map: (item: Item, index: number) => Result, stride = USUAL_STRIDE): Patient<Result[]> {

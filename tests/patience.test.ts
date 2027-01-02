@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWorkbench, timed } from '../src/engine/clock/index.ts';
 import { compiled, isReady, partLater, partOf, renderPipeline } from '../src/engine/gpu/index.ts';
-import { atOnce, hurried, mappedPatiently, type Patient } from '../src/engine/math/index.ts';
+import { atOnce, hurried, inTurns, mappedPatiently, type Patient } from '../src/engine/math/index.ts';
 
 function* pieces(count: number, done: string[], name: string): Patient<string> {
   for (let piece = 0; piece < count; piece++) {
@@ -28,6 +28,21 @@ test('the bench does its work in the order it was laid, a few pieces at a time',
   for (let picture = 0; picture < 20; picture++) bench.workFor(2);
   assert.deepEqual(await both, ['a', 'b']);
   assert.deepEqual(done, ['a0', 'a1', 'a2', 'b0', 'b1']);
+});
+
+test('what is needed now does not wait for what is done ahead, and neither starves', async () => {
+  const done: string[] = [];
+  const bench = createWorkbench(() => 0);
+  const both = Promise.all([bench.lay(pieces(4, done, 'ahead')), bench.lay(pieces(2, done, 'now'), 'now')]);
+  for (let picture = 0; picture < 4; picture++) bench.workFor(1);
+  await both;
+  assert.deepEqual(done, ['now0', 'ahead0', 'now1', 'ahead1', 'ahead2', 'ahead3']);
+});
+
+test('works that go in turns each take a step, until all are done', () => {
+  const done: string[] = [];
+  hurried(inTurns(pieces(1, done, 'a'), pieces(3, done, 'b')));
+  assert.deepEqual(done, ['a0', 'b0', 'b1', 'b2']);
 });
 
 test('work that fails tells whoever laid it, and the bench goes on', async () => {

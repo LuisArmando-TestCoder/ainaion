@@ -1,18 +1,25 @@
-/** @central Where long work waits its turn while pictures are drawn. Whoever draws gives the bench a few milliseconds after each picture; pieces of work are done in the order they were laid down. */
+/** @central Where long work waits its turn while pictures are drawn. Whoever draws gives the bench a few milliseconds after each picture; pieces of work are done in the order they were laid down. What the one who looks needs `now` has a row of its own, and the two rows take turns, so long work that is done ahead never holds up what stands around him, nor the other way round. */
 import type { Patient } from '../math/patience.ts';
 import { elapsedMilliseconds } from './stopwatch.ts';
 
+export type Row = 'now' | 'ahead';
+
 export interface Workbench {
-  readonly lay: <Result>(work: Patient<Result>) => Promise<Result>;
+  readonly lay: <Result>(work: Patient<Result>, row?: Row) => Promise<Result>;
   readonly workFor: (milliseconds: number) => void;
 }
 
 export function createWorkbench(now: () => number = () => performance.now()): Workbench {
-  const waiting: (() => boolean)[] = [];
+  const waiting: Readonly<Record<Row, (() => boolean)[]>> = { now: [], ahead: [] };
+  let last: Row = 'ahead';
+  const nextRow = (): Row | undefined => {
+    const other = last === 'now' ? 'ahead' : 'now';
+    return [other, last].find((row): row is Row => waiting[row as Row].length > 0);
+  };
   return {
-    lay: (work) =>
+    lay: (work, row = 'ahead') =>
       new Promise((resolve, reject) => {
-        waiting.push(() => {
+        waiting[row].push(() => {
           try {
             const { done, value } = work.next();
             if (done) resolve(value);
@@ -25,10 +32,11 @@ export function createWorkbench(now: () => number = () => performance.now()): Wo
       }),
     workFor: (milliseconds) => {
       const until = now() + milliseconds;
-      while (waiting.length > 0) {
-        const isFinished = waiting[0]!();
+      for (let row = nextRow(); row; row = nextRow()) {
+        last = row;
+        const isFinished = waiting[row][0]!();
         if (isFinished) {
-          waiting.shift();
+          waiting[row].shift();
           return;
         }
         if (now() >= until) return;

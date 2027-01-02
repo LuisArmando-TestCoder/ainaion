@@ -3583,6 +3583,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'GIANT_BINDINGS',
   'GROUNDS',
   'GROUND_LAYERS_AT',
+  'GROVE_TRAITS',
   'GROW',
   'GROWN_BUSHES',
   'HANDS_OFF',
