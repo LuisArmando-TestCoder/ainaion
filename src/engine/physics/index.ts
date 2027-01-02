@@ -83,6 +83,7 @@ export * from './fallen-oaks.ts';
 export * from './standing-body.ts';
 export * from './led-bodies.ts';
 export * from './timbers.ts';
+export * from './thrust.ts';
 export * from './touchdowns.ts';
 export * from './trodden.ts';
 export * from './landing-dents.ts';

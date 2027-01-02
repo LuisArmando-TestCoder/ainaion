@@ -1,13 +1,7 @@
-/** @central Every ground there is, on any planet, and the layers it wears, in one list. `GroundName` is put together from the lists the engine already keeps: the kinds of ground a foot can meet, the grass that grows on each of them, every way earth is laid open, and the grounds that are only drawn. So a new kind of ground, a new wild grass or a new way to dig does not compile until this list says what it is made of. `layers` is its grammar from coarse to fine, `drawnBy` the one function that paints it, `in` the shaders that lay it. tests/grounds.test.ts holds every planet to it, and the lint rule `grounds-wear-layers` refuses a shader that paints ground past this list. */
+/** @central Every ground there is, on any planet, and the layers it wears, in one list. The names come from world/grounds.ts, which puts them together from the lists the engine already keeps, so a new kind of ground, a new wild grass or a new way to dig does not compile until this list says what it is made of. `layers` is its grammar from coarse to fine, `drawnBy` the one function that paints it, `in` the shaders that lay it. tests/grounds.test.ts holds every planet to it, and the lint rule `grounds-wear-layers` refuses a shader that paints ground past this list. */
 import { BEDROCK_GRAMMAR, type LayeredGrammar, ROOTED_SOIL_GRAMMAR, SALT_GRAMMAR, SAND_GRAMMAR, SCREE_GRAMMAR, SNOW_GRAMMAR, SOIL_GRAMMAR, THATCH_LITTER, TIMBER_GRAMMAR } from '../../mappings/textures/index.ts';
-import type { GroundKind } from '../../world/ground-kind.ts';
-import type { WildGround } from '../../world/wild-turf.ts';
-import type { PACKED } from './ground-layers.wgsl.ts';
+import type { GroundName } from '../../world/grounds.ts';
 import { SOD } from './thatched.wgsl.ts';
-
-export const DRAWN_GROUNDS = ['cave floor', 'sod on stone', 'salt crust', 'cliff', 'striped range'] as const;
-
-export type GroundName = GroundKind | `grass on ${WildGround}` | `earth, ${keyof typeof PACKED}` | (typeof DRAWN_GROUNDS)[number];
 
 export interface GroundLayersOf {
   readonly layers: readonly { readonly metres: number }[];

@@ -1,5 +1,4 @@
-/** @central Turns footprints and dragged feet into what is pressed into the sand each frame, and keeps the trail place independent: `createSandPlaces` holds one feed per sand bed, so leaving through a portal, teleporting or flying starts or resumes another bed instead of wiping the trail left behind. */
-import type { Side } from '../body/anatomy.ts';
+/** @central Turns footprints, dragged feet and the track a thrust blows free into what is pressed into the sand each frame, and keeps the trail place independent: `createSandPlaces` holds one feed per sand bed, so leaving through a portal, teleporting or flying starts or resumes another bed instead of wiping the trail left behind. */
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { ploughFor, type Plough } from '../world/footprint.ts';
 import { bedHolds, SAND_BEDS, sandCellOf, type SandBed } from '../world/sand-bed.ts';
@@ -61,7 +60,7 @@ export function pressedInto(print: Footprint, response: PrintResponse): PressedP
 export function furrowBehind(start: Vec3 | undefined, foot: FootDrag, wader: Wader, response: PrintResponse = printResponse('sand'), startDepth?: number): Furrow | null {
   if (start === undefined || wader.swim > 0) return null;
   const dragged = distanceBetween(start, foot.position);
-  const plough = ploughFor(wader.slide, foot.lift);
+  const plough = foot.plough ?? ploughFor(wader.slide, foot.lift);
   const depth = plough.depth * response.depth * (1 - WADING_SOFTENS * wader.wading);
   const from = startDepth ?? depth;
   const joined = dragged > TRAIL.shortestStep && dragged < TRAIL.longestStep && Math.max(depth, from) > 0;
@@ -73,8 +72,8 @@ export function createSandFeed(): SandFeed {
   let face = -1;
   let centre: readonly [number, number] = NOWHERE;
   let weatheredAt = 0;
-  const draggedTo = new Map<Side, Vec3>();
-  const draggedDepth = new Map<Side, number>();
+  const draggedTo = new Map<FootDrag['side'], Vec3>();
+  const draggedDepth = new Map<FootDrag['side'], number>();
   return {
     next: (wader, prints, printed, seconds, kindAt = ALL_SAND) => {
       const cell = sandCellOf(normalize(wader.position));

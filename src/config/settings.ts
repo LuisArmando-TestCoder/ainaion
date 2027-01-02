@@ -1723,6 +1723,10 @@ import {
 } from '../engine/anim/riding-poses.ts';
 import { BOARD_CARRIED } from '../engine/physics/board-in-hand.ts';
 import { ON_THE_BOARD } from '../engine/physics/boarding.ts';
+import {
+  BOARD_NOZZLE,
+  THRUST,
+} from '../engine/physics/thrust.ts';
 import { ACCEPTS } from '../engine/physics/carrying.ts';
 import { HOVER } from '../engine/physics/hover-ride.ts';
 import { BOARD_HOMING } from '../engine/physics/board-homing.ts';
@@ -3218,6 +3222,7 @@ export const SETTINGS = {
     ACCEPTS,
     BOARD_CARRIED,
     BOARD_HOMING,
+    BOARD_NOZZLE,
     BOARD_PLAY,
     BOARD_ROW,
     BOARD_TRICKS,
@@ -3228,6 +3233,7 @@ export const SETTINGS = {
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,
+    THRUST,
     TRICK_FLIGHT,
     TRICK_MOTION,
   },

@@ -1,5 +1,6 @@
 import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { Plough } from '../world/footprint.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
 import type { Ground } from './walker.ts';
 
@@ -29,9 +30,10 @@ export function pressedBy(point: Vec3, forward: Vec3, press: number, ground: Gro
 }
 
 export interface FootDrag {
-  readonly side: Side;
+  readonly side: Side | 'thrust';
   readonly position: Vec3;
   readonly lift: number;
+  readonly plough?: Plough;
 }
 
 export function dragOf(pose: BodyPose, side: Side, ground: Ground): FootDrag {

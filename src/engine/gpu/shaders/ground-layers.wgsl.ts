@@ -1,10 +1,11 @@
 /** @central The layers that loose ground wears wherever it lies open to the eye: a path, the prints of a giant, a garden bed, a dune or a dug pit. `groundLayersWgsl` brings the two blocks the layers are cut from, the grammars of soil and sand, and what lies strewn on them; `groundSpot` finds a place in them from how far it lies from the lens, so a grain is as sharp at the far side of a large planet as in the middle of it. What is larger than the soil speaks to it through its `Place` (engine/mappings/places), which the shader brings with PLACE_WGSL; only how `packed` by feet it is belongs to soil alone, and `PACKED` says it for each way earth is laid open. `rootedAt` is the earth under grass, with fewer and sooner fading layers, and `looksMixed` joins it to a path. `earthAt` gives the whole look in one call: its paint as a share of the earth of the planet, its normal, how much of the sun reaches it and how it shines. The ground of a planet is lit with so much contrast that a small slope would drown in full sun, so `reliefLit` gives how much more or less sun a clod catches than the ground it lies on, within `RELIEF`; its lumps also throw shadows on each other and hide each other from the eye. From afar, where the clods have gone, the ground keeps the shade they had together (`settles`), while the swells that a pixel can still show go on catching the sun. Where grass grows, `thatched` (thatched.wgsl.ts) lays its old blades over either ground, and on sand `driftOn` says where the wind has gathered them. Bands that a pixel cannot show cost nothing, so this needs no distance of its own. */
 import { fractalKitWgsl, fractalWgsl, GROWN_WGSL, heapedKitWgsl, layeredWgsl, type MaterialKit, ROOTED_SOIL_GRAMMAR, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_PAINT, SOIL_WRAPS, STREWN, strewnKitWgsl, strewnWgsl, THATCH } from '../../mappings/textures/index.ts';
+import type { Earth } from '../../world/grounds.ts';
 import { thatchedWgsl } from './thatched.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const GROUND_LAYERS_AT = { group: 1, grit: 0, lumps: 1, sampler: 2 } as const;
-export const PACKED = { path: 0.85, turf: 0.6, bed: 0.1, dug: 0.45, torn: 0 } as const;
+export const PACKED = { path: 0.85, turf: 0.6, bed: 0.1, dug: 0.45, torn: 0 } as const satisfies Readonly<Record<Earth, number>>;
 export const RELIEF = { fills: 0.14, darkest: 0.2, brightest: 1.5, castDark: 0.3, settles: 0.9, shine: 0.5 } as const;
 
 const AT = GROUND_LAYERS_AT;

@@ -101,6 +101,7 @@ export { isInGrassland } from './grasslands.ts';
 export * from './hanging-wood.ts';
 export * from './walkways.ts';
 export * from './ground-kind.ts';
+export * from './grounds.ts';
 export * from './ground-colours.ts';
 export * from './height-grid.ts';
 export * from './home.ts';
