@@ -2,11 +2,13 @@
 import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle } from '../bridges/index.ts';
 import { type Ball, ballRound, type Block, type BurrowStone, type Cell, grown, holderOf, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
+import type { LaidPlace } from '../laid-things.ts';
 import { type RestingPlace, restsIn } from '../resting-places.ts';
 import type { Spot } from '../roots/root-plan.ts';
 import type { RootSpace } from '../roots/root-space.ts';
 import { frontOf, type HotelFront } from './hotel-front.ts';
 import { furnitureOf, MOST_SHADES, wearOf } from './hotel-furniture.ts';
+import { laidInRooms } from './hotel-laid.ts';
 import { HOTEL_STAIRS, type HotelSpot } from './hotel-measures.ts';
 import type { Wear } from './hotel-paints.ts';
 import type { Furnished } from './hotel-pieces.ts';
@@ -70,9 +72,13 @@ export const worldOfHotel = ({ foot, ahead, up, aside }: BuiltFrame, spot: Hotel
 
 export const hotelRests = (space: RootSpace): readonly RestingPlace[] => HOTELS.flatMap(({ furniture, frameIn }) => restsIn(frameIn(space), [...furniture.values()].flatMap(({ accepts }) => accepts)));
 
-export const hotelGround = (space: RootSpace): FramedGround => framedGround(HOTELS.map(({ solids, ball, holds, frameIn }) => ({
-  ...frameIn(space),
-  parts: solids.map(partOf),
-  reach: Math.hypot(...ball.centre) + ball.radius,
-  isHollow: holds,
+const reachOf = ({ ball }: Hotel): number => Math.hypot(...ball.centre) + ball.radius;
+
+export const hotelsLaid = (space: RootSpace): readonly LaidPlace[] => HOTELS.map((hotel) => ({ frame: hotel.frameIn(space), reach: reachOf(hotel), ...laidInRooms(hotel.furniture) }));
+
+export const hotelGround = (space: RootSpace): FramedGround => framedGround(HOTELS.map((hotel) => ({
+  ...hotel.frameIn(space),
+  parts: hotel.solids.map(partOf),
+  reach: reachOf(hotel),
+  isHollow: hotel.holds,
 })));

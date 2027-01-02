@@ -3,6 +3,7 @@ export * from './hotel-front.ts';
 export * from './hotel-furniture.ts';
 export * from './hotel-guest-places.ts';
 export * from './hotel-guests.ts';
+export * from './hotel-laid.ts';
 export * from './hotel-measures.ts';
 export * from './hotel-mouth.ts';
 export * from './hotel-paints.ts';

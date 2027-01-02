@@ -59,7 +59,7 @@ export interface FrameView {
   readonly hoverboards: Float32Array;
   readonly heldBook: Float32Array | undefined;
   readonly loosePages: readonly ShownBook[];
-  readonly laidThings: Float32Array;
+  readonly laidThings: { readonly house: Float32Array; readonly hotels: Float32Array };
   readonly wendigo: readonly WendigoCopy[];
   readonly humans: readonly HumanCopy[];
   readonly visitors: readonly HumanCopy[];

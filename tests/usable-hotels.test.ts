@@ -1,16 +1,17 @@
-/** @central Holds every seat and bed of both hotels to its word, on the ground the game itself walks on there: somebody in the room finds a way to it past whatever else was set down, and one of each kind is used from the first step to the last without a leap or a forced joint. */
+/** @central Holds every seat, bed and table of both hotels to its word, on the ground the game itself walks on there: somebody in the room finds a way to it past whatever else was set down, and one of each kind is used from the first step to the last without a leap or a forced joint. Every small thing can be reached where it stands, and is put down as smoothly as it was taken up. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JOINTS } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
-import { type Accepting, PERSON } from '../src/engine/mappings/levels/index.ts';
-import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { type Caverns, createHighland, createSeating, createSimulation, type Ground, type Simulation, withHighland } from '../src/engine/physics/index.ts';
+import { type Accepting, PERSON, SMALL_THING } from '../src/engine/mappings/levels/index.ts';
+import { distanceBetween, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { type Caverns, createHandling, createHighland, createSeating, createSimulation, type Ground, type Simulation, withHighland } from '../src/engine/physics/index.ts';
 import { roomToStand } from '../src/engine/physics/way-round.ts';
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
 import type { Cell } from '../src/engine/world/burrow/index.ts';
-import { type Hotel, hotelGround, hotelRests, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
+import { type Hotel, hotelGround, hotelRests, HOTELS, hotelsLaid, type HotelSpot, smallThingsOf, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { PLANET, rootSpace } from '../src/engine/world/index.ts';
+import type { LaidPlace } from '../src/engine/world/laid-things.ts';
 import { restsIn } from '../src/engine/world/resting-places.ts';
 
 const STEP = 1 / 60;
@@ -21,6 +22,9 @@ const NARROW = 0.25;
 const BODY = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]] as const;
 const MOST = { seconds: 9.5, leap: 0.23, forced: 3, forcedFrom: 0.3 } as const;
 const USED: readonly string[] = ['the tea room', 'the library', "the captain's cabin", "the weaver's room", 'the belly of the whale', 'the balloon room'];
+
+const TAKEN: readonly string[] = ['bell', 'plate', 'mantel clock', 'vase', 'cup'];
+const ARM = [0.6, 0.8, 1.05] as const;
 
 const NO_CAVES: Caverns = {
   open: () => undefined, isOpen: () => false, rests: () => [], attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
@@ -47,6 +51,12 @@ function spotsRound({ cell: { low, high }, accepting: { where: { at: [x, , z], t
   })).filter(([ahead, , aside]) => ahead > low[0] + NARROW && ahead < high[0] - NARROW && aside > low[2] + NARROW && aside < high[2] - NARROW);
 }
 
+function isOpenAt(ground: Ground, { hotel, spot: [x, y, z] }: { readonly hotel: Hotel; readonly spot: HotelSpot }): boolean {
+  const frame = hotel.frameIn(space);
+  const hasRoom = roomToStand(ground, Math.hypot(...worldOfHotel(frame, [x, y, z])));
+  return BODY.every(([ahead, aside]) => hasRoom(worldOfHotel(frame, [x + ahead, y, z + aside])));
+}
+
 function standingBy(place: Place): { readonly ground: Ground; readonly at: Vec3 } | undefined {
   const frame = place.hotel.frameIn(space);
   const seating = createSeating(() => restsIn(frame, [place.accepting]));
@@ -54,9 +64,7 @@ function standingBy(place: Place): { readonly ground: Ground; readonly at: Vec3 
     const at = worldOfHotel(frame, spot);
     beneath.attend(at);
     const ground = beneath.withCaves(bare);
-    const hasRoom = roomToStand(ground, Math.hypot(...at));
-    const isOpen = BODY.every(([ahead, aside]) => hasRoom(worldOfHotel(frame, [spot[0] + ahead, spot[1], spot[2] + aside])));
-    if (isOpen && seating.choose(at, ground)) return { ground, at };
+    if (isOpenAt(ground, { hotel: place.hotel, spot }) && seating.choose(at, ground)) return { ground, at };
   }
   return undefined;
 }
@@ -66,12 +74,11 @@ test('every seat and every bed of both hotels can be walked up to', () => {
   assert.deepEqual(places.filter((place) => !standingBy(place)).map(told), []);
 });
 
-function visitorAt(at: Vec3, ahead: Vec3): Simulation {
+function visitorAt(at: Vec3, ahead: Vec3, laid: readonly LaidPlace[] = []): Simulation {
   let simulation: Simulation | null = null;
   const stands = (): Vec3 => simulation?.walker().position ?? at;
   const indoors = beneath.withCaves(bare, stands, () => true);
-  const rests = hotelRests(space);
-  simulation = createSimulation(indoors, normalize(at), ahead, undefined, undefined, undefined, undefined, undefined, createSeating(() => rests));
+  simulation = createSimulation(indoors, normalize(at), ahead, undefined, undefined, undefined, undefined, undefined, createSeating(() => hotelRests(space)), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, createHandling(laid));
   return simulation;
 }
 
@@ -100,5 +107,65 @@ test('he walks up to one place in each of these rooms, settles on it and gets up
     assert.ok(simulation.tendAtHand());
     const up = leapsWhile(simulation, () => simulation.isOnFoot() && !simulation.seating.isSeated());
     assert.ok(up.leap < MOST.leap && up.seconds < MOST.seconds, `${told(place)}: ${up.leap.toFixed(2)} m getting up`);
+  }
+});
+
+interface Small {
+  readonly name: string;
+  readonly at: HotelSpot;
+  readonly cell: Cell;
+  readonly hotel: Hotel;
+  readonly alone: LaidPlace;
+}
+
+const laid = hotelsLaid(space);
+const small: readonly Small[] = HOTELS.flatMap((hotel, nth) => smallThingsOf(hotel.furniture).map((thing): Small => {
+  const place = laid[nth]!;
+  const others = place.things.filter(({ at }) => at !== thing.at);
+  return { name: thing.name, at: thing.at, cell: hotel.cellNamed(thing.cell), hotel, alone: { ...place, things: place.things.filter(({ at }) => at === thing.at), fast: [...place.fast, ...others] } };
+}));
+
+function takerOf({ at, cell, hotel, alone }: Small): { readonly at: Vec3; readonly ahead: Vec3 } | undefined {
+  const frame = hotel.frameIn(space);
+  const foot = worldOfHotel(frame, [at[0], cell.low[1], at[2]]);
+  for (const far of ARM) for (let nth = 0; nth < ROUND; nth++) {
+    const away = (nth / ROUND) * 2 * Math.PI;
+    const spot: HotelSpot = [at[0] + Math.cos(away) * far, cell.low[1], at[2] + Math.sin(away) * far];
+    const stands = worldOfHotel(frame, spot);
+    beneath.attend(stands);
+    const ground = beneath.withCaves(bare);
+    const ahead = normalize(sub(foot, stands));
+    if (isOpenAt(ground, { hotel, spot }) && createHandling([alone]).choose({ ...visitorAt(stands, ahead).walker(), position: stands, forward: ahead }, ground)) return { at: stands, ahead };
+  }
+  return undefined;
+}
+
+test('no table of either hotel can be walked through', () => {
+  const tops = HOTELS.flatMap((hotel) => hotel.cells.flatMap((cell) => hotel.furniture.get(cell.name)!.accepts.filter(({ takes }) => takes === SMALL_THING).map((accepting) => ({ hotel, cell, accepting }))));
+  const hollow = tops.filter(({ hotel, cell, accepting: { where } }) => {
+    const floor = worldOfHotel(hotel.frameIn(space), [where.at[0], cell.low[1], where.at[2]]);
+    beneath.attend(floor);
+    return beneath.withCaves(bare).under(normalize(floor)).radius - Math.hypot(...floor) < where.tall - 0.1;
+  });
+  assert.deepEqual(hollow.map(told), []);
+});
+
+test('every small thing in both hotels is within reach of somebody beside it', () => {
+  assert.ok(small.length > 40, `${small.length} small things`);
+  assert.deepEqual(small.filter((thing) => !takerOf(thing)).map(({ name, cell }) => `${name} in ${cell.name}`), []);
+});
+
+test('a small thing is taken up and put down again without a leap', () => {
+  for (const wanted of TAKEN) {
+    const thing = small.find(({ name }) => name === wanted)!;
+    const { at, ahead } = takerOf(thing)!;
+    const simulation = visitorAt(at, ahead, [thing.alone]);
+    for (let step = 0; step < 20; step++) simulation.step(STILL, STEP);
+    for (const isTaking of [true, false]) {
+      assert.ok(simulation.tendAtHand(), wanted);
+      const seen = leapsWhile(simulation, () => simulation.handling.isCarrying() === isTaking);
+      assert.ok(seen.seconds < MOST.seconds && seen.leap < MOST.leap, `${wanted}: ${seen.seconds.toFixed(1)} s, ${seen.leap.toFixed(2)} m`);
+      for (let step = 0; step < 130; step++) simulation.step(STILL, STEP);
+    }
   }
 });

@@ -1,5 +1,6 @@
 /** @central What stands and hangs in every cell of a hotel, and what the cell wears. The hall and the guest rooms take theirs from the style of their hotel in hotel-styles.ts, and a hallway furnishes itself: it is dyed in the colours of its storey, lights its length evenly, and sets pictures, vases and plants wherever its walls are free of doors. A piece belongs to one cell and is only ever made, drawn or lit with it. */
 import { type Block, type Burrow, type Cell, doMeet, middleOf } from '../burrow/index.ts';
+import { settled } from './hotel-laid.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { Wear } from './hotel-paints.ts';
 import { type Furnished, lantern, plant, roomIn, standing, together, vase } from './hotel-pieces.ts';
@@ -69,4 +70,4 @@ function furnished(plan: HotelPlan, cell: Cell): Furnished {
   }
 }
 
-export const furnitureOf = (plan: HotelPlan): ReadonlyMap<string, Furnished> => new Map(plan.cells.map((cell) => [cell.name, furnished(plan, cell)]));
+export const furnitureOf = (plan: HotelPlan): ReadonlyMap<string, Furnished> => new Map(plan.cells.map((cell) => [cell.name, settled(furnished(plan, cell))]));

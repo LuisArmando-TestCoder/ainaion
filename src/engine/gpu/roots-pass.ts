@@ -329,6 +329,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       planes = planesSeen(view);
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
+      hotel.layThings(view.laidThings.hotels);
       hotel.look(view.camera, planes, view.walker);
       put('pierced', hotel.pierced());
       chord.look(view);

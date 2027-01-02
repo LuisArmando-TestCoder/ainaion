@@ -21,6 +21,7 @@ const inNumbers = (thing: number, { at, turn }: Lies): MovedThing => ({ thing, a
 
 const DEGREE = Math.PI / 180;
 const QUARTER = Math.PI / 2;
+const ON_TOP = 0.05;
 
 export const HANDLING = {
   side: 'R',
@@ -78,6 +79,14 @@ interface Aim {
   readonly facing: Vec3;
 }
 
+interface Offer {
+  readonly lies: Lies;
+  readonly on?: Accepting;
+  readonly metres: number;
+}
+
+type Within = Offer & Pick<Aim, 'place' | 'thing' | 'does'>;
+
 interface Carried {
   readonly place: LaidPlace;
   readonly thing: number;
@@ -106,6 +115,8 @@ export interface Handling {
   readonly place: (moved: readonly MovedThing[]) => void;
 }
 
+const handedness = ({ frame: { ahead, up, aside } }: LaidPlace): number => Math.sign(dot(cross(ahead, up), aside));
+
 const SIDE: Side = HANDLING.side;
 const during = (value: number, [from, to]: readonly [number, number]): number => smoothstep(from, to, value);
 
@@ -116,7 +127,7 @@ const inPlace = ({ frame: { foot, ahead, up, aside } }: LaidPlace, point: Vec3):
 };
 const wayOf = ({ frame: { ahead, aside } }: LaidPlace, angle: number): Vec3 => add(scale(ahead, Math.cos(angle)), scale(aside, Math.sin(angle)));
 const angleOf = ({ frame: { ahead, aside } }: LaidPlace, way: Vec3): number => Math.atan2(dot(way, aside), dot(way, ahead));
-const handSide = (place: LaidPlace, forward: Vec3): number => angleOf(place, scale(forward, -1)) + HANDLING.fromTheRight;
+const handSide = (place: LaidPlace, forward: Vec3): number => angleOf(place, scale(forward, -1)) + HANDLING.fromTheRight * handedness(place);
 const turnedSpot = ([x, y, z]: Spot, turn: number): Spot => [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)];
 const nearAngle = (angle: number, other: number): number => angle + 2 * Math.PI * Math.round((other - angle) / (2 * Math.PI));
 const over = ([ax, , az]: Spot, [bx, , bz]: Spot): number => Math.hypot(ax - bx, az - bz);
@@ -133,14 +144,16 @@ function barOn(place: LaidPlace, { hold }: LaidThing, { at, turn }: Lies, from: 
   const along = turnedSpot(grip.along, turn);
   const { ahead, up, aside } = place.frame;
   const thumbward = add(scale(ahead, along[0]), add(scale(up, along[1]), scale(aside, along[2])));
-  return { at: inWorld(place, [at[0] + x, at[1] + y, at[2] + z]), thumbward: hold.by === 'rim' ? scale(thumbward, -1) : thumbward, radius: hold.radius };
+  return { at: inWorld(place, [at[0] + x, at[1] + y, at[2] + z]), thumbward: hold.by === 'rim' ? scale(thumbward, -handedness(place)) : thumbward, radius: hold.radius };
 }
 
 const shapeFor = ({ hold }: LaidThing): HandShape => (hold.by === 'stem' ? gripAround(hold.radius).shape : supportingShape(hold.radius));
 
 export function createHandling(places: readonly LaidPlace[]): Handling {
   const lies = new Map(places.map((place) => [place, place.things.map(({ at, turn }): Lies => ({ at, turn }))]));
-  const rows = new Float32Array(Math.max(1, ...places.map(({ things }) => things.length)) * THING_ROW_FLOATS);
+  const from = new Map(places.map((place, nth) => [place, places.slice(0, nth).reduce((sum, { things }) => sum + things.length, 0)]));
+  const numbered = places.flatMap((place) => place.things.map((_, thing) => ({ place, thing })));
+  const rows = new Float32Array(Math.max(1, numbered.length) * THING_ROW_FLOATS);
   let aim: Aim | null = null;
   let carried: Carried | null = null;
   let tending: number | null = null;
@@ -151,7 +164,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
 
   const write = (place: LaidPlace, thing: number, { at, turn }: Lies): void => {
     const home = place.things[thing]!;
-    rows.set([...home.at, turn - home.turn, ...at, 0], thing * THING_ROW_FLOATS);
+    rows.set([...home.at, turn - home.turn, ...at, 0], (from.get(place)! + thing) * THING_ROW_FLOATS);
   };
   const lay = (place: LaidPlace, thing: number, lie: Lies): void => {
     lies.get(place)![thing] = lie;
@@ -159,6 +172,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
   };
   places.forEach((place) => place.things.forEach(({ at, turn }, thing) => write(place, thing, { at, turn })));
 
+  const inNumbersOf = ({ place, thing }: (typeof numbered)[number], nth: number): MovedThing => inNumbers(nth, lies.get(place)![thing]!);
   const placeAround = (at: Vec3): LaidPlace | undefined => places.find(({ frame, reach }) => distanceBetween(frame.foot, at) < reach);
   const isCovered = (place: LaidPlace, thing: number): boolean => {
     const [own, all] = [place.things[thing]!, lies.get(place)!];
@@ -185,7 +199,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
 
   const standingOn = (place: LaidPlace, { where }: Accepting, except: number): readonly Taken[] => {
     const level = where.at[1] + where.tall;
-    const isOnIt = ({ at }: Pick<Taken, 'at'>): boolean => Math.abs(at[1] - level) < 0.05;
+    const isOnIt = ({ at }: Pick<Taken, 'at'>): boolean => Math.abs(at[1] - level) < ON_TOP;
     return [...place.fast.filter(isOnIt), ...lies.get(place)!.map((lie, thing) => ({ ...lie, footing: place.things[thing]!.footing })).filter((lie, thing) => thing !== except && isOnIt(lie))];
   };
 
@@ -198,7 +212,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     });
   };
 
-  const spotBefore = (place: LaidPlace, walker: WalkerState, thing: number): { readonly lies: Lies; readonly on: Accepting; readonly metres: number } | null => {
+  const spotsBefore = (place: LaidPlace, walker: WalkerState, thing: number): readonly Offer[] => {
     const own = place.things[thing]!;
     const me = inPlace(place, walker.position);
     const yaw = nearAngle(angleOf(place, walker.forward) + carried!.yaw, own.turn);
@@ -208,24 +222,27 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       const [ahead, across] = onPatch(where, me);
       const inward = HANDLING.inward + Math.min(...own.footing.out);
       const wished = overPatch(where, [Math.max(inward - where.deep, Math.min(where.deep - inward, ahead)), Math.max(inward - where.half, Math.min(where.half - inward, across))]);
-      if (isAtHand(place, walker, wished) === Infinity) return [];
-      return layings(place, thing, wished, accepting, yaw)
+      const [homeAhead, homeAcross] = onPatch(where, carried!.from.at);
+      const isFromHere = Math.abs(carried!.from.at[1] - where.at[1] - where.tall) < ON_TOP && Math.abs(homeAhead) <= where.deep && Math.abs(homeAcross) <= where.half;
+      return [wished, ...(isFromHere ? [carried!.from.at] : [])]
+        .filter((spot) => isAtHand(place, walker, spot) < Infinity)
+        .flatMap((spot) => layings(place, thing, spot, accepting, yaw))
         .map((lie) => ({ lies: lie, on: accepting, metres: isAtHand(place, walker, lie.at) }))
         .filter(({ metres }) => metres < Infinity);
     });
-    return offers.reduce<(typeof offers)[number] | null>((best, offer) => (offer.metres < (best?.metres ?? Infinity) ? offer : best), null);
+    return offers.sort((one, other) => one.metres - other.metres);
   };
 
-  const handyFor = (walker: WalkerState): (Pick<Aim, 'place' | 'thing' | 'does' | 'lies' | 'on'> & { readonly metres: number }) | null => {
-    if (tending !== null) return null;
+  const handyFor = (walker: WalkerState): readonly Within[] => {
+    if (tending !== null) return [];
     const place = carried?.place ?? placeAround(walker.position);
-    if (!place) return null;
+    if (!place) return [];
     if (carried) {
-      const spot = spotBefore(place, walker, carried.thing);
-      return spot && { place, thing: carried.thing, does: 'put', ...spot };
+      const { thing } = carried;
+      return spotsBefore(place, walker, thing).map((spot) => ({ place, thing, does: 'put', ...spot }));
     }
     const found = thingBefore(place, walker);
-    return found && { place, thing: found.thing, does: 'take', lies: lies.get(place)![found.thing]!, metres: found.metres };
+    return found ? [{ place, thing: found.thing, does: 'take', lies: lies.get(place)![found.thing]!, metres: found.metres }] : [];
   };
 
   const reachFor = (place: LaidPlace, thing: number, lie: Lies, stands: Vec3, facing: Vec3): BowTo | null => {
@@ -294,15 +311,17 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
 
   return {
     handy: (walker) => {
-      const found = handyFor(walker);
-      return found && { does: found.does, name: found.place.things[found.thing]!.name, metres: found.metres };
+      const [found] = handyFor(walker);
+      return found ? { does: found.does, name: found.place.things[found.thing]!.name, metres: found.metres } : null;
     },
     choose: (walker, ground) => {
-      const found = handyFor(walker);
-      const way = found && wayUpTo(found, walker, ground);
-      if (!way) return false;
-      aim = { ...found, ...way };
-      return true;
+      for (const found of handyFor(walker)) {
+        const way = wayUpTo(found, walker, ground);
+        if (!way) continue;
+        aim = { ...found, ...way };
+        return true;
+      }
+      return false;
     },
     berth: (walker) => {
       if (!aim || tending !== null) return null;
@@ -373,16 +392,16 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     },
     letGo: goHome,
     rows: () => rows,
-    lying: () => (places[0] ? lies.get(places[0])!.map((lie, thing) => inNumbers(thing, lie)) : []),
-    moved: () => places.flatMap((place) => lies.get(place)!.flatMap((lie, thing): readonly MovedThing[] => {
-      const home = place.things[thing]!;
-      const { at } = lie;
-      return over(home.at, at) < 1e-3 && Math.abs(home.at[1] - at[1]) < 1e-3 ? [] : [inNumbers(thing, lie)];
-    })),
-    place: (moved) => moved.forEach(({ thing, at, turn }) => {
-      const place = places[0];
-      if (!place?.things[thing] || carried?.thing === thing) return;
-      lay(place, thing, { at: [at[0] / HANDLING.wrap, at[1] / HANDLING.wrap, at[2] / HANDLING.wrap], turn: turn / HANDLING.wrap });
+    lying: () => numbered.map(inNumbersOf),
+    moved: () => numbered.flatMap((each, nth): readonly MovedThing[] => {
+      const home = each.place.things[each.thing]!;
+      const { at } = lies.get(each.place)![each.thing]!;
+      return over(home.at, at) < 1e-3 && Math.abs(home.at[1] - at[1]) < 1e-3 ? [] : [inNumbersOf(each, nth)];
+    }),
+    place: (moved) => moved.forEach(({ thing: nth, at, turn }) => {
+      const known = numbered[nth];
+      if (!known || (carried?.place === known.place && carried.thing === known.thing)) return;
+      lay(known.place, known.thing, { at: [at[0] / HANDLING.wrap, at[1] / HANDLING.wrap, at[2] / HANDLING.wrap], turn: turn / HANDLING.wrap });
     }),
   };
 }

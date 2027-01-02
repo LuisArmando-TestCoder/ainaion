@@ -1,7 +1,7 @@
 /** @central The style of the first hotel: a hall of dark panels round a fire, storeys in the dyes of old silk, and rooms that glow like lamps. Add a room by adding it to the list, and `node scripts/grow-hotel.mjs` finds it a place. */
 import { around } from '../burrow/index.ts';
 import type { Colour } from './hotel-paints.ts';
-import { basin, bed, bench, candle, carpetOf, chair, chandelier, couch, frame, hearth, HOTEL_PIECES, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
+import { basin, bed, bench, candle, carpetOf, carriable, chair, chandelier, couch, frame, hearth, HOTEL_PIECES, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
 import { carpet, crown, cushion, type HotelStyle, hung, OFF, taking, type Theme, thing } from './hotel-theme.ts';
 import { keyRack, openBook, stacked, stool } from './hotel-trinkets.ts';
 import { drawnUp, laysOn, liesOn } from './hotel-uses.ts';
@@ -19,7 +19,7 @@ const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
     standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'panels', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')], accepts: [laysOn(place, { ahead: [4.92, 7.48], aside: [half - 1.83, half - 1.09], tall: 1.12 })] }),
     openBook(room, [6.1, 1.12, half - 1.45], [0.4, 0.3], 'guest book'),
     candle(spot(5.4, 1.12, half - 1.4)),
-    standing('bell', { turned: [{ at: spot(6.8, 1.12, half - 1.5), paint: 'brass', outline: [[0.08, 0], [0.08, 0.02], [0.07, 0.05], [0.03, 0.08], [0.008, 0.1]] }] }),
+    carriable(standing('bell', { turned: [{ at: spot(6.8, 1.12, half - 1.5), paint: 'brass', outline: [[0.08, 0], [0.08, 0.02], [0.07, 0.05], [0.03, 0.08], [0.008, 0.1]] }] }), { by: 'stem', up: 0.075, radius: 0.04, kilograms: 0.5 }),
     keyRack(room, [5.05, 1.35, half], [6, 6]),
     hearth(room, 4.1, -half, 6, 'marble'),
     couch(place, 2.7, -half + 2, 1.5, -1),
@@ -221,7 +221,7 @@ const ROOMS: readonly Theme[] = [
       chair(room.place, drawnUp(2.05, -1, CHAIR), 0, [1, 0]),
       chair(room.place, drawnUp(3.95, 1, CHAIR), 0, [-1, 0]),
       candle(room.spot(3.6, 0.77, 0.25)),
-      thing('books', room.place(around(2.7, 0.32), [0.77, 0.83], around(-0.2, 0.24), 'quilt', 'soft')),
+      carriable(thing('books', room.place(around(2.7, 0.32), [0.77, 0.83], around(-0.2, 0.24), 'quilt', 'soft')), { by: 'rim', out: [0.16, 0.12], up: 0.03, radius: 0.03, kilograms: 1.5 }),
       ...[-1.9, 1.9].map((aside) => couch(room.place, 3.6, aside, 1, 1)),
       carpet(room, [1.2, 5], [-1.2, 1.2]),
       crown(room, 3, 2.5, 0, 0.6, 13),
@@ -236,7 +236,7 @@ const ROOMS: readonly Theme[] = [
         table(room.place, 3.4, aside, 4.6, 1),
         thing('table runner', room.place([1.2, 5.6], [0.77, 0.776], around(aside, 0.4), 'rug', 'soft')),
         ...([-1, 1] as const).map((way) => bench(room.place, [1.3, 5.5], drawnUp(aside + way / 2, way, 0.32), way === 1 ? -1 : 1)),
-        ...[1.7, 2.8, 3.9, 5].flatMap((ahead) => [-0.32, 0.32].map((away) => standing('plate', { turned: [{ at: room.spot(ahead, 0.776, aside + away), paint: 'marble', outline: [[0.06, 0], [0.1, 0.012], [0.125, 0.025], [0.09, 0.016], [0, 0.014]] }] }))),
+        ...[1.7, 2.8, 3.9, 5].flatMap((ahead) => [-0.32, 0.32].map((away) => carriable(standing('plate', { turned: [{ at: room.spot(ahead, 0.776, aside + away), paint: 'marble', outline: [[0.06, 0], [0.1, 0.012], [0.125, 0.025], [0.09, 0.016], [0, 0.014]] }] }), { by: 'rim', out: [0.125, 0.125], up: 0.018, radius: 0.007, kilograms: 0.4, isRound: true }))),
         crown(room, 3.4, 2.2, aside, 0.5, 9),
       ]),
       ...[-1, 1].map((side) => frame(room.place, [2.4, 4.4], [1.2, 2.5], side * room.half, 'picture')),

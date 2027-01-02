@@ -2,7 +2,7 @@
 import { boulderFaces, casingFaces, chanceOf, drapedFaces, plateFaces, type Raised, raisedFaces, restingFace, sidesFor, type SweptCorner, sweptFaces } from '../../mappings/geometry/index.ts';
 import { add, normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Block, block, type Doorway, middleOf, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
-import { type Hotel, HOTEL_DOORS, type HotelFinish, type HotelPaint, type Furnished, type Furnishing, type HotelSpot, type PlatePart, type RaisedPart, type RockPart, type Rod, type SheetPart, type Solid, type Sprout } from '../../world/hotel/index.ts';
+import { type Hotel, HOTEL_DOORS, type HotelFinish, type HotelPaint, type Furnished, type Furnishing, type HotelSpot, type HousedThing, type PlatePart, type RaisedPart, type RockPart, type Rod, type SheetPart, type Solid, type Sprout } from '../../world/hotel/index.ts';
 import { carpetFaces } from './hotel-carpet.ts';
 import { AXES, type Axis, collector, diceAt, type Emit, facesSeen, type Fineness, grained, grainOf, leafCode, HOTEL_STRAYS, turnedFaces } from './hotel-corners.ts';
 import { aboveOn, dressFace, type Dressing, handrailFaces, postFaces, railFaces, stepFaces } from './hotel-joinery.ts';
@@ -226,6 +226,8 @@ export function cellOf(hotel: Hotel, name: string): CellMesh {
   const shell = laidWith((emit) => shellFaces(hotel, name, dressingOf(hotel, name, 'near'), emit));
   return joinedCell(shell, reachedIn(thingsIn(hotel, name)).map(({ things, until }) => ({ until, near: () => laidAs(things, 'near'), plain: laidAs(things, 'plain') })));
 }
+
+export const meshOfThing = (hotel: Hotel, { cell, piece }: HousedThing, fineness: Fineness): Float32Array<ArrayBuffer> => laidWith((emit) => thingFaces(piece, airOf(hotel, cell), dressingOf(hotel, cell, fineness), emit));
 
 export interface DoorLeaf {
   readonly hinge: readonly [ahead: number, aside: number];

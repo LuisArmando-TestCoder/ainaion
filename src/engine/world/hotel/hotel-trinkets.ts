@@ -3,7 +3,7 @@ import { curvedProfile, ringOf } from '../../mappings/geometry/index.ts';
 import { around, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
-import { type Furnished, type PlatePart, type Rod, type Room, sorted, standing, standingIn, type Turned } from './hotel-pieces.ts';
+import { carriable, type Furnished, type PlatePart, type Rod, type Room, sorted, standing, standingIn, together, type Turned } from './hotel-pieces.ts';
 import { liesOn, sitsOn } from './hotel-uses.ts';
 import { wayIn } from './hotel-wonders.ts';
 
@@ -32,11 +32,11 @@ export function mantelClock(room: Room, [ahead, up, aside]: HotelSpot, tall: num
   const { place, spot } = room;
   const [half, deep] = [tall * 0.34, tall * 0.25];
   const arch = [[-half, 0.08 * tall], [half, 0.08 * tall], ...ringOf(half, 24).slice(0, 13).map(([away, over]) => [away, over + tall * 0.58] as const)] as const;
-  return standingIn('mantel clock', place(around(ahead, half * 2.3), [up, up + tall], around(aside, deep * 1.3), 'wood'), {
+  return carriable(standingIn('mantel clock', place(around(ahead, half * 2.3), [up, up + tall], around(aside, deep * 1.3), 'wood'), {
     plates: [{ paint: 'wood', outer: arch.map(([away, over]) => spot(ahead + away, up + over, aside + deep / 2)), thick: wayIn(room, [0, 0, -deep]) }],
     blocks: [place(around(ahead, half * 2.24), [up, up + 0.08 * tall], around(aside, deep * 1.25), 'darkwood', 'soft')],
     turned: [{ at: spot(ahead, up + tall * 0.9, aside), paint: 'gilt', sides: 14, outline: curvedProfile([[0.022, 0], [0.01, 0.01], [0.016, 0.02], [0.002, tall * 0.1]], 2) }],
-  }, dialParts(room, { at: [ahead, up + tall * 0.55, aside - deep / 2 - 0.001], radius: half * 0.68 }));
+  }, dialParts(room, { at: [ahead, up + tall * 0.55, aside - deep / 2 - 0.001], radius: half * 0.68 })), { by: 'rim', out: [half * 1.12, deep * 0.625], up: 0.04 * tall, radius: 0.04 * tall, kilograms: 2 });
 }
 
 export function alarmClock(room: Room, [ahead, up, aside]: HotelSpot, wide: number): Furnished {
@@ -45,14 +45,14 @@ export function alarmClock(room: Room, [ahead, up, aside]: HotelSpot, wide: numb
   const middle = up + radius * 1.12;
   const bell = (side: number): Turned => ({ at: spot(ahead + side * radius * 0.55, middle + radius * 0.86, aside), paint: 'gilt', sides: 16, outline: curvedProfile([[radius * 0.36, 0], [radius * 0.32, radius * 0.16], [radius * 0.06, radius * 0.3], [0.002, radius * 0.34]], 2) });
   const strut = (points: readonly HotelSpot[], girth: number): Rod => ({ paint: 'gilt', sides: 8, points, girths: points.map(() => girth) });
-  return standingIn('alarm clock', place(around(ahead, wide), [up, up + wide * 1.3], around(aside, deep), 'brass'), {
+  return carriable(standingIn('alarm clock', place(around(ahead, wide), [up, up + wide * 1.3], around(aside, deep), 'brass'), {
     rods: [
       { paint: 'brass', sides: 28, staysAfar: true, points: [-0.5, -0.42, 0.42, 0.5].map((share) => spot(ahead, middle, aside + share * deep)), girths: [radius * 0.9, radius, radius, radius * 0.9] },
       ...[-1, 1].map((side) => strut([spot(ahead + side * radius * 0.5, middle - radius * 0.7, aside), spot(ahead + side * radius * 0.72, up, aside)], radius * 0.08)),
       strut([-1, -0.5, 0.5, 1].map((side) => spot(ahead + side * radius * 0.55, middle + radius * (Math.abs(side) === 1 ? 1.18 : 1.4), aside)), radius * 0.05),
     ],
     turned: [bell(-1), bell(1)],
-  }, dialParts(room, { at: [ahead, middle, aside - deep / 2 - 0.001], radius: radius * 0.76 }));
+  }, dialParts(room, { at: [ahead, middle, aside - deep / 2 - 0.001], radius: radius * 0.76 })), { by: 'rim', out: [radius * 0.5, radius * 0.06], up: radius * 2.52, radius: radius * 0.05, kilograms: 0.5 });
 }
 
 export function foldingScreen({ place, spot }: Room, ahead: number, aside: number): Furnished {
@@ -78,11 +78,11 @@ export function foldingScreen({ place, spot }: Room, ahead: number, aside: numbe
 export function openBook({ place, spot }: Room, [ahead, up, aside]: HotelSpot, [long, wide]: readonly [number, number], name = 'open book'): Furnished {
   const { rises, thick, steps } = BOOK;
   const leaf = (side: number, paint: HotelPaint, lift: number) => ({ paint, behind: spot(ahead, up - 1, aside), steps: [steps, 1] as const, at: (across: number, down: number): HotelSpot => spot(ahead + side * across * (long / 2 - 0.012), up + 0.004 + lift * Math.sin(Math.PI * Math.min(1, across * 0.9 + 0.1)) ** 0.6 + 0.012 * (1 - across), aside + (down - 0.5) * (wide - 0.024)) });
-  return standingIn(name, place(around(ahead, long), [up, up + rises + thick], around(aside, wide), 'linen'), {
+  return carriable(standingIn(name, place(around(ahead, long), [up, up + rises + thick], around(aside, wide), 'linen'), {
     blocks: [place(around(ahead, long), [up, up + 0.006], around(aside, wide), 'velvet', 'soft')],
     sheets: [leaf(-1, 'chart', rises), leaf(1, 'chart', rises)],
     rods: [{ paint: 'velvet', sides: 4, points: [spot(ahead, up + 0.02, aside - wide / 2 + 0.01), spot(ahead + 0.006, up + 0.02, aside), spot(ahead + 0.02, up + 0.006, aside + wide / 2 + 0.03)], girths: [0.004, 0.004, 0.005] }],
-  });
+  }), { by: 'rim', out: [long / 2, wide / 2], up: rises / 2, radius: rises / 2, kilograms: 1.2 });
 }
 
 export function keyRack({ place, spot }: Room, [ahead, up, wall]: HotelSpot, [columns, rows]: readonly [number, number]): Furnished {
@@ -149,9 +149,9 @@ export function sack({ place, spot }: Room, ahead: number, aside: number): Furni
   });
 }
 
-export const loaves = ({ spot }: Room, [ahead, up, aside]: HotelSpot): Furnished => standing('dough', {
-  turned: [[-0.16, 0.05, 0.1], [0.02, -0.06, 0.095], [0.18, 0.04, 0.085]].map(([along, beside, wide]): Turned => ({ at: spot(ahead + along!, up, aside + beside!), paint: 'linen', sides: 20, outline: curvedProfile([[wide! * 0.86, 0], [wide!, wide! * 0.3], [wide! * 0.84, wide! * 0.7], [wide! * 0.4, wide! * 0.95], [0.002, wide!]], 2) })),
-});
+const loaf = (at: HotelSpot, wide: number): Furnished => carriable(standing('dough', { turned: [{ at, paint: 'linen', sides: 20, outline: curvedProfile([[wide * 0.86, 0], [wide, wide * 0.3], [wide * 0.84, wide * 0.7], [wide * 0.4, wide * 0.95], [0.002, wide]], 2) }] }), { by: 'rim', out: [wide, wide], up: wide * 0.3, radius: wide * 0.3, kilograms: 0.8, isRound: true });
+
+export const loaves = ({ spot }: Room, [ahead, up, aside]: HotelSpot): Furnished => together(([[-0.22, 0.05, 0.1], [0, -0.06, 0.095], [0.21, 0.04, 0.085]] as const).map(([along, beside, wide]) => loaf(spot(ahead + along, up, aside + beside), wide)));
 
 export function boat(room: Room, ahead: number, aside: number): Furnished {
   const { place, spot } = room;

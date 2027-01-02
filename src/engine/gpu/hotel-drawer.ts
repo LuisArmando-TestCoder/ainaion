@@ -1,11 +1,12 @@
-/** @central Draws the hotels in the walls of the rift, each by itself and all of them as one. The front of a hotel is there from as far as its windows are. A room is made on the graphics card the first time a look can reach it, is drawn only while one does, and is given back once nobody is near any more; what lies behind a shut door or round a bend of the hallway is neither made nor drawn. `pierced` names the windows close by, in whose openings the skin of the rock is left out. `showsRift` tells whether anything of the world outside can be seen, so that nobody draws the rift for an eye that looks at a wall. */
+/** @central Draws the hotels in the walls of the rift, each by itself and all of them as one. The front of a hotel is there from as far as its windows are. A room is made on the graphics card the first time a look can reach it, is drawn only while one does, and is given back once nobody is near any more; what lies behind a shut door or round a bend of the hallway is neither made nor drawn. A small thing is drawn by itself, wherever a hand has put it, in the light of the room it is in now. `pierced` names the windows close by, in whose openings the skin of the rock is left out. `showsRift` tells whether anything of the world outside can be seen, so that nobody draws the rift for an eye that looks at a wall. */
 import { goneFrom } from '../mappings/geometry/index.ts';
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, sub, type Vec3 } from '../math/vec3.ts';
-import { type DoorLeaf, type Fineness, cellOf, CORNER_FLOATS, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
-import { type CellMesh, seenOf } from '../mesh/hotel/hotel-reach.ts';
+import { type DoorLeaf, type Fineness, cellOf, CORNER_FLOATS, leavesOf, meshOfCell, meshOfThing } from '../mesh/hotel/hotel-mesh.ts';
+import { type CellMesh, HOTEL_REACH, seenOf } from '../mesh/hotel/hotel-reach.ts';
 import { type BurrowSeen, type Doorway, inBlock, OUTSIDE } from '../world/burrow/index.ts';
-import { type Hotel, HOTEL, hotelPlace, HOTELS, type Lamp, MOST_LAMPS, openness, SILKS, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
+import { type Hotel, HOTEL, hotelPlace, HOTELS, type Lamp, MOST_LAMPS, openness, SILKS, smallThingsOf, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
+import { THING_ROW_FLOATS } from '../world/laid-things.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { ROOM_BEHIND, WINDOW_SHAPE } from '../world/roots/window-shape.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
@@ -16,6 +17,7 @@ import { HOTEL_LIGHT_FLOATS, HOTEL_LIGHT_OFFSETS, HOTEL_LOOK, HOTEL_SITE_FLOATS,
 export const HOTEL_DRAWN = { front: 230, given: 24, made: 1 } as const;
 
 export interface HotelDrawer {
+  readonly layThings: (rows: Float32Array) => void;
   readonly look: (camera: Vec3, planes: readonly Plane[], being: Vec3) => ReadonlySet<string>;
   readonly draw: (pass: GPURenderPassEncoder) => number;
   readonly showsRift: () => boolean;
@@ -29,7 +31,7 @@ interface Made {
   readonly cell: Pick<CellMesh, 'shell' | 'pieces'>;
 }
 
-const TURNED_FLOATS = 4;
+const TURNED_FLOATS = 8;
 const SHOWS_ITS_ROOM = 1;
 const PIECE = ', piece ';
 const PLAIN_FRONT = 'plain front';
@@ -87,7 +89,7 @@ export function createHotelPipeline(device: GPUDevice, roots: GPUBindGroupLayout
     layout: device.createPipelineLayout({ bindGroupLayouts: [roots, layout] }),
     vertex: { module, entryPoint: 'hotelVertex', buffers: [
       { arrayStride: CORNER_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }, { shaderLocation: 4, offset: 32, format: 'snorm8x4' }, { shaderLocation: 5, offset: 36, format: 'snorm8x4' }, { shaderLocation: 6, offset: 40, format: 'snorm16x2' }] },
-      { arrayStride: TURNED_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }] },
+      { arrayStride: TURNED_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }, { shaderLocation: 7, offset: 16, format: 'float32x3' }] },
     ] },
     fragment: { module, entryPoint: 'hotelFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -111,8 +113,11 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
   ([[place.foot, damp], [place.ahead, aged], [place.up, rich], [place.aside, 0]] as const).forEach(([way, said], nth) => site.set([...way, said], nth * 4));
   const group = device.createBindGroup({ label: 'hotel', layout, entries: [filled(site, GPUBufferUsage.UNIFORM), filled(lightRows(hotel), GPUBufferUsage.STORAGE)].map((buffer, binding) => ({ binding, resource: { buffer } })) });
   const doors: readonly { readonly doorway: Doorway; readonly leaf: DoorLeaf }[] = doorways.flatMap((doorway) => leavesOf(hotel, doorway).map((leaf) => ({ doorway, leaf })));
-  const turned = new Float32Array((names.length + doors.length) * TURNED_FLOATS);
+  const things = smallThingsOf(hotel.furniture).map((thing) => ({ thing, radius: Math.hypot(...thing.footing.out, thing.tall), at: thing.at as Vec3, cell: thing.cell }));
+  const thingsFrom = names.length + doors.length;
+  const turned = new Float32Array((thingsFrom + things.length) * TURNED_FLOATS);
   names.forEach((_, nth) => turned.set([0, 0, 0, nth], nth * TURNED_FLOATS));
+  things.forEach(({ thing: { at: [ahead, , aside], cell } }, nth) => turned.set([ahead, aside, 0, names.indexOf(cell)], (thingsFrom + nth) * TURNED_FLOATS));
   const turns = filled(turned, GPUBufferUsage.VERTEX);
   const held = new Map<string, Made>();
   const madeOf = (name: string, make: () => CellMesh): Made => {
@@ -154,7 +159,18 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
     pierced = windows.flatMap(({ cell }, nth) => (seen.cells.has(cell) && held.has(cell) ? [...places[nth]!, HOTEL.windowSize] : []));
   };
 
+  const roomAround = (spot: Vec3, before: string): string => cells.find((cell) => inBlock(cell, spot))?.name ?? (hotel.holds(spot) ? before : OUTSIDE);
+  const isThingSeen = ({ at, cell, radius }: (typeof things)[number]): boolean => seen.cells.has(cell) && sphereTouches(planesHere, at, radius);
+
   return {
+    layThings: (rows) => things.forEach((each, nth) => {
+      const [homeAhead, homeUp, homeAside, turn, ahead, up, aside] = rows.subarray(nth * THING_ROW_FLOATS) as unknown as readonly [number, number, number, number, number, number, number];
+      if (each.at[0] !== ahead || each.at[1] !== up || each.at[2] !== aside) {
+        each.at = [ahead, up, aside];
+        each.cell = roomAround(each.at, each.cell);
+      }
+      turned.set([homeAhead, homeAside, turn, names.indexOf(each.cell), ahead - homeAhead, up - homeUp, aside - homeAside], (thingsFrom + nth) * TURNED_FLOATS);
+    }),
     look: (camera, planes, being) => {
       eye = spotInHotel(place, camera);
       const away = length(sub(eye, ball.centre)) - ball.radius;
@@ -202,6 +218,11 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
       doors.forEach(({ doorway, leaf }, nth) => {
         if (seen.doorways.has(doorway)) drawn(madeOf(`door ${nth}`, () => whole(leaf.floats)), names.length + nth);
       });
+      things.forEach((each, nth) => {
+        if (!isThingSeen(each)) return;
+        const fineness = length(sub(each.at, eye)) - each.radius < HOTEL_REACH.piece ? 'near' : 'plain';
+        drawn(madeOf(`thing ${nth}${PIECE}${fineness}`, () => whole(meshOfThing(hotel, each.thing, fineness))), thingsFrom + nth);
+      });
       return corners / 3;
     },
     isInside: () => isInside,
@@ -219,7 +240,10 @@ export function createHotelDrawer(device: GPUDevice, pipeline: ReturnType<typeof
     const inside = drawers.find((drawer) => drawer.isInside());
     return !inside || inside.showsRift() ? drawers : [inside];
   };
+  const counts = HOTELS.map(({ furniture }) => smallThingsOf(furniture).length);
+  const startOf = (hotel: number): number => counts.slice(0, hotel).reduce((sum, count) => sum + count, 0) * THING_ROW_FLOATS;
   return {
+    layThings: (rows) => drawers.forEach((drawer, nth) => drawer.layThings(rows.subarray(startOf(nth), startOf(nth + 1)))),
     look: (camera, planes, being) => new Set(drawers.flatMap((drawer) => [...drawer.look(camera, planes, being)])),
     draw: (pass) => inSight().reduce((sum, drawer) => sum + drawer.draw(pass), 0),
     showsRift: () => drawers.every((drawer) => drawer.showsRift()),

@@ -462,7 +462,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     flyingLens.upload(view.flyingLens);
     boatShelf.uploadBoards(view.hoverboards);
     heldBook.upload(view.heldBook, view.loosePages);
-    beyondChalet?.layThings(view.laidThings);
+    beyondChalet?.layThings(view.laidThings.house);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);

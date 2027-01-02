@@ -95,13 +95,13 @@ struct HotelOut {
 }
 
 @vertex
-fn hotelVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec2f, @location(3) turned: vec4f, @location(4) sinks: vec4f, @location(5) rests: vec4f, @location(6) within: vec2f) -> HotelOut {
+fn hotelVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec2f, @location(3) turned: vec4f, @location(4) sinks: vec4f, @location(5) rests: vec4f, @location(6) within: vec2f, @location(7) moved: vec3f) -> HotelOut {
   let eye = frame.camera.xyz - site.foot.xyz;
-  let corner = settledCorner(at, normal, sinks, rests.xyz, distance(at, vec3f(dot(eye, site.ahead.xyz), dot(eye, site.up.xyz), dot(eye, site.aside.xyz))));
+  let corner = settledCorner(at, normal, sinks, rests.xyz, distance(at + moved, vec3f(dot(eye, site.ahead.xyz), dot(eye, site.up.xyz), dot(eye, site.aside.xyz))));
   let turn = vec2f(cos(turned.z), sin(turned.z));
   let arm = corner.at.xz - turned.xy;
   let flat = turned.xy + vec2f(arm.x * turn.x - arm.y * turn.y, arm.x * turn.y + arm.y * turn.x);
-  let spot = vec3f(flat.x, corner.at.y, flat.y);
+  let spot = vec3f(flat.x, corner.at.y, flat.y) + moved;
   let facing = vec3f(corner.normal.x * turn.x - corner.normal.z * turn.y, corner.normal.y, corner.normal.x * turn.y + corner.normal.z * turn.x);
   let world = site.foot.xyz + site.ahead.xyz * spot.x + site.up.xyz * spot.y + site.aside.xyz * spot.z;
   let code = floor(max(made.y - 1.0, 0.0));

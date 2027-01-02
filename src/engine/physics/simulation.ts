@@ -585,7 +585,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
-    const floor = comingAlongside === null || goesFor !== 'seat' ? underfoot() : staysOnFloor(underfoot(), length(walker.position));
+    const floor = comingAlongside === null || (goesFor !== 'seat' && goesFor !== 'thing') ? underfoot() : staysOnFloor(underfoot(), length(walker.position));
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
     const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.landing === null && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
@@ -858,7 +858,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const floor = underfoot();
     const [rest, thing] = [seating.inReach(walker, floor), handling.handy(walker)];
     const isBed = rest?.does === 'lie';
-    if (thing && (!rest || thing.metres <= rest.metres || (isBed && handling.isCarrying()))) return thing;
+    if (thing && (!rest || thing.metres <= rest.metres || handling.isCarrying())) return thing;
     return isBed && handling.isCarrying() ? null : rest;
   };
   const teleport = (direction: Vec3, heading: Vec3 = walker.forward): void => {

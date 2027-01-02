@@ -1,7 +1,8 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
-import type { Accepting } from '../../mappings/levels/index.ts';
+import type { Accepting, Hold } from '../../mappings/levels/index.ts';
 import { type Boulder, curvedProfile, type PlainLimb, type Plate, postOutline, type Raised, type SheetAt } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
+import type { LaidThing } from '../laid-things.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
 import { facing, laysOn, liesOn, type Looks, sitsOn, type Way } from './hotel-uses.ts';
@@ -17,6 +18,7 @@ export const HOTEL_PIECES = {
   hearth: { half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49, embers: 0.24 },
   pillar: { body: 0.26, flutes: 16 },
   plant: { body: 0.18, leavesPerMetre: 11, leaf: { long: [0.32, 0.2], wide: 0.46 }, from: 0.14, stem: 0.009, canes: [{ off: [0.03, 0.02], tall: 1 }, { off: [-0.045, 0.03], tall: 0.78 }, { off: [0.01, -0.05], tall: 0.56 }] },
+  vase: { mostNeck: 0.062 },
   chandelier: { candles: 8, bar: 0.011 },
   lantern: { glass: { wide: 0.09, half: 0.09 }, sides: 12, bars: 6, bar: 0.006, rims: [{ wide: 0.102, up: -0.095 }, { wide: 0.108, up: 0.09 }], bulge: 0.112 },
 } as const;
@@ -89,6 +91,10 @@ export interface Stand extends Block {
   readonly name: string;
 }
 
+export interface SmallThing extends LaidThing {
+  readonly piece: Furnished;
+}
+
 export interface Furnished {
   readonly blocks: readonly Solid[];
   readonly turned: readonly Turned[];
@@ -102,6 +108,7 @@ export interface Furnished {
   readonly bodies: readonly Block[];
   readonly stands: readonly Stand[];
   readonly accepts: readonly Accepting[];
+  readonly laid: readonly SmallThing[];
 }
 
 export type Furnishing = Partial<Furnished>;
@@ -120,6 +127,7 @@ export const together = (parts: readonly Furnishing[]): Furnished => ({
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
   stands: parts.flatMap(({ stands = [] }) => stands),
   accepts: parts.flatMap(({ accepts = [] }) => accepts),
+  laid: parts.flatMap(({ laid = [] }) => laid),
 });
 
 export const boxOfTurned = ({ at, outline }: Turned): Block => {
@@ -134,6 +142,14 @@ export function standing(name: string, ...parts: readonly Furnishing[]): Furnish
 }
 
 export const standingIn = (name: string, { low, high }: Block, ...parts: readonly Furnishing[]): Furnished => ({ ...together(parts), stands: [{ name, low, high }] });
+
+export const standsAt = ({ low, high }: Block): Pick<LaidThing, 'at' | 'turn' | 'footing'> => ({ at: [(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2], turn: 0, footing: { out: [(high[0] - low[0]) / 2, (high[2] - low[2]) / 2] } });
+
+export function carriable(piece: Furnished, hold: Hold, name = piece.stands[0]?.name): Furnished {
+  const [stand] = piece.stands;
+  if (!stand || name === undefined || piece.stands.length > 1) throw new Error(`Only a piece that stands alone can be taken up, and this has ${piece.stands.length} stands`);
+  return { ...together([]), stands: piece.stands, laid: [{ ...standsAt(stand), name, tall: stand.high[1] - stand.low[1], hold, piece }] };
+}
 
 export interface Room {
   readonly cell: Cell;
@@ -194,7 +210,7 @@ const candleParts = (at: HotelSpot): readonly Turned[] => [
   { at, paint: 'glow', sides: 6, outline: [[0.004, 0.255], [0.014, 0.275], [0.002, 0.32]] },
 ];
 
-export const candle = (at: HotelSpot): Furnished => standing('candle', { turned: candleParts(at) });
+export const candle = (at: HotelSpot): Furnished => carriable(standing('candle', { turned: candleParts(at) }), { by: 'stem', up: 0.16, radius: 0.021, kilograms: 0.6 });
 
 const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 
@@ -257,7 +273,7 @@ export function chair(room: Placed, ahead: number, aside: number, looks: Looks):
 
 export function table(place: Placed, ahead: number, aside: number, long: number, wide: number): Furnished {
   const { leg, inset, frame, top } = HOTEL_PIECES.table;
-  return standing('table', { turned: [-1, 1].flatMap((one) => [-1, 1].map((other) => legOf(ahead + one * (long / 2 - inset), aside + other * (wide / 2 - inset), leg, [0, frame[1]], place, 'darkwood'))), blocks: [
+  return standing('table', { bodies: [place(around(ahead, long), [0, top], around(aside, wide), 'wood')], turned: [-1, 1].flatMap((one) => [-1, 1].map((other) => legOf(ahead + one * (long / 2 - inset), aside + other * (wide / 2 - inset), leg, [0, frame[1]], place, 'darkwood'))), blocks: [
     place(around(ahead, long - 0.12), frame, around(aside, wide - 0.12), 'darkwood', 'soft'),
     place(around(ahead, long), [frame[1], top], around(aside, wide), 'wood', 'shades'),
   ], accepts: [laysOn(place, { ahead: around(ahead, long), aside: around(aside, wide), tall: top })] });
@@ -393,8 +409,10 @@ export const carpetOf = (place: Placed, ahead: Reach, aside: Reach): Solid => pl
 
 export function vase(at: HotelSpot, tall: number, paint: HotelPaint): Furnished {
   const wide = Math.min(1, 0.35 + tall);
+  const neck = { up: tall * 0.85, radius: 0.08 * wide };
   const outline: Turned['outline'] = [[0.1, 0], [0.13, 0.04], [0.24, tall * 0.4], [0.2, tall * 0.65], [0.08, tall * 0.85], [0.13, tall]];
-  return standing('vase', { turned: [{ at, paint, sides: 24, outline: curvedProfile(outline.map(([radius, up]) => [radius * wide, up]), 4) }], bodies: [bodyAround(at, 0.17 * wide, tall)] });
+  const made = standing('vase', { turned: [{ at, paint, sides: 24, outline: curvedProfile(outline.map(([radius, up]) => [radius * wide, up]), 4) }], bodies: [bodyAround(at, 0.17 * wide, tall)] });
+  return neck.radius > HOTEL_PIECES.vase.mostNeck ? made : carriable(made, { by: 'stem', ...neck, kilograms: 5 * tall });
 }
 
 export function chandelier([ahead, up, aside]: HotelSpot, wide: number, cord: number, power: number): Furnished {
