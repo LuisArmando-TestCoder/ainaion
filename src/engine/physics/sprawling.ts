@@ -14,9 +14,10 @@ import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, sca
 import type { Passage } from '../world/portal.ts';
 import { carriedPose, carriedRagdoll } from './gateway.ts';
 import { type Blow, blowOf, givenBy, type Heavy, type HeavyThings } from './heavy-things.ts';
+import { NO_INERTIA, thrownOn, felt, middleOfMass as driftOf } from './inertia.ts';
 import { createLimpBody } from './limp-body.ts';
 import { bodyToWorld } from './posture.ts';
-import { type Impact, liftedClearOfGround, MASS, type RagdollState } from './ragdoll.ts';
+import { type Impact, liftedClearOfGround, type RagdollState } from './ragdoll.ts';
 import type { RigidStep } from './rigid/index.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { limbsOutOfWalls, type Room, roomAround } from './walls.ts';
@@ -90,8 +91,6 @@ export interface Sprawling extends Embodied {
 }
 
 const eachJoint = (make: (joint: Joint) => Vec3): BodyPose => Object.fromEntries(JOINTS.map((joint) => [joint, make(joint)])) as BodyPose;
-const WHOLE = JOINTS.reduce((sum, joint) => sum + MASS[joint], 0);
-const driftOf = (velocity: BodyPose): Vec3 => scale(JOINTS.reduce<Vec3>((sum, joint) => add(sum, scale(velocity[joint], MASS[joint])), [0, 0, 0]), 1 / WHOLE);
 const clamped = (value: number, most: number): number => Math.max(-most, Math.min(most, value));
 const floorOf = (ground: Ground, at: Vec3): number => ground.under(normalize(at)).radius;
 
@@ -142,6 +141,7 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawl
   let body = createLimpBody(rigid);
   let state: State | null = null;
   let given: Blow | null = null;
+  let inertia = NO_INERTIA;
   let sources: readonly HeavyThings[] = [];
   const heavies = (): readonly Heavy[] => sources.flatMap((things) => things());
 
@@ -247,8 +247,10 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawl
       const moves = sub(scale(walker.forward, walker.speed), scale(up, walker.fallSpeed));
       const blow = given ?? (state?.stage === 'limp' ? null : blowOf(shown, moves, heavies(), seconds));
       given = null;
+      const carried = inertia;
+      inertia = felt(carried, before, shown, seconds);
       if (!blow) return null;
-      if (state?.stage !== 'limp') body.begin(shown, eachJoint((joint) => scale(sub(shown[joint], before[joint]), 1 / seconds)));
+      if (state?.stage !== 'limp') body.begin(shown, thrownOn(inertia, carried, before, shown, blow.trips ?? 0, seconds));
       body.strike(blow);
       state = { stage: 'limp', seconds: 0, calmFor: 0, heaves: 0, heavedAt: 0 };
       return blow;
@@ -257,6 +259,7 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawl
     now: () => state && { stage: state.stage, seconds: state.seconds },
     sprawl: (walker, asksToMove, ground, seconds) => (state!.stage === 'limp' ? fallsLimp(walker, state as Limp, ground, seconds) : getsUp(walker, state as Rising, asksToMove, ground, seconds)),
     carry: (passage) => {
+      inertia = { before: passage.direction(inertia.before), velocity: passage.direction(inertia.velocity), quickened: passage.direction(inertia.quickened) };
       if (state?.stage === 'limp') {
         const { pose, velocity } = carriedRagdoll(body.now(), passage);
         body.begin(pose, velocity);
@@ -267,13 +270,13 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawl
     },
     abandon: () => {
       body.end();
-      [state, given] = [null, null];
+      [state, given, inertia] = [null, null, NO_INERTIA];
     },
     keep: () => {
-      const kept = { state, given };
+      const kept = { state, given, inertia };
       const lies = state?.stage === 'limp' ? body.now() : null;
       return () => {
-        ({ state, given } = kept);
+        ({ state, given, inertia } = kept);
         body.end();
         if (lies) body.begin(lies.pose, lies.velocity);
       };

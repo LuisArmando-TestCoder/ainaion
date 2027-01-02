@@ -28,7 +28,7 @@ export const HOVER = {
   air: { spins: 7.2, flips: 6.6, rolls: 7.4, quickens: 8, settles: 3.2, from: 0.08, steers: 2.5, middle: 0.95, lifts: 7, levels: 4, looseAbove: 2, triesFor: 0.5 },
   lands: { clean: 0.45, rough: 1.25, bails: 1.05, keeps: 0.55, wobbles: 1.1 },
   walls: { rises: 0.9, bounces: 0.12, keeps: 0.9, feels: 0.45, lifts: 0.5, over: 3, mostUp: 18, paysBack: 24 },
-  trunks: { looks: [0.08, 0.2, 0.4, 0.7], beside: 0.55, lanes: 5, pushes: 45, fullBy: 9, high: 0.9, glances: { by: [0.35, 0.7, 1.05, 1.4, 1.9, 2.5], clears: 0.6 } },
+  trunks: { looks: [0.08, 0.2, 0.4, 0.7], beside: 0.55, lanes: 5, pushes: 45, fullBy: 9, high: 0.9, glances: { by: [0.35, 0.7, 1.05, 1.4, 1.9, 2.5], clears: 0.6 }, crashes: { from: 12, boardKeeps: 0.3 } },
   travels: 1.5,
   swaps: 1.5,
 } as const;
@@ -363,19 +363,20 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
   const floor = land.heightAt(normalize(at));
   const sunk = floor + clears - length(at);
   const isShut = sunk > walls.rises || land.isTrunk?.(add(at, scale(over, HOVER.trunks.high))) === true;
-  let struck = 0;
+  let [struck, crashes] = [0, false];
   if (isShut) {
     const glance = land.isTrunk && sunk <= walls.rises ? roundTheTrunk(before.at, heading(velocity, over, way), over, dot(cross(over, way), state.nose) < 0 ? -1 : 1, land.isTrunk) : 0;
     const climb = glance === 0 ? upTheWall(before, velocity, sunk, land) : null;
     const bounced = climb ? climb.velocity : scale(rotateAround(velocity, over, glance), walls.keeps);
     state = climb ? { ...state, surging: Math.max(state.surging, Math.min(1, climb.into / walls.paysBack)) } : { ...state, nose: rotateAround(state.nose, over, glance) };
     struck = length(sub(velocity, bounced));
-    velocity = bounced;
+    crashes = climb === null && struck > HOVER.trunks.crashes.from;
+    velocity = crashes ? scale(bounced, HOVER.trunks.crashes.boardKeeps) : bounced;
     at = scale(over, Math.max(length(before.at), land.heightAt(over) + clears));
   } else if (sunk > 0) {
     at = scale(normalize(at), floor + clears);
     const falls = Math.min(0, dot(velocity, surface.normal));
     velocity = add(velocity, scale(surface.normal, -falls));
   }
-  return { state: carriedRound({ ...state, velocity }, at), struck, landed: hasLanded ? Math.max(0, -dot(before.velocity, surface.normal)) : 0, bails: false };
+  return { state: carriedRound({ ...state, velocity }, at), struck, landed: hasLanded ? Math.max(0, -dot(before.velocity, surface.normal)) : 0, bails: crashes };
 }

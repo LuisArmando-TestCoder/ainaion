@@ -26,6 +26,7 @@ export interface Blow {
   readonly way: Vec3;
   readonly speed: number;
   readonly gives: number;
+  readonly trips?: number;
 }
 
 export type HeavyThings = () => readonly Heavy[];

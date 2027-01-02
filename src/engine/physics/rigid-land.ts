@@ -4,7 +4,16 @@ import type { FloorAt } from './entering.ts';
 import { type Land, type Met, NO_LAND } from './rigid/index.ts';
 import { createFeel, type Solid } from './surface.ts';
 
-export const RIGID_LAND = { wallFrom: 0.4, probe: 0.12, steepest: 2.5, halvings: 6, insideWall: 0.05, looksRound: 0.12 } as const;
+export const RIGID_LAND = { wallFrom: 0.4, probe: 0.12, steepest: 2.5, halvings: 6, insideWall: 0.05, looksRound: 0.12, thinnest: 0.1 } as const;
+
+function firstShut(isShut: (at: Vec3) => boolean, from: Vec3, moves: Vec3): Vec3 {
+  const strides = Math.ceil(length(moves) / RIGID_LAND.thinnest);
+  for (let stride = 1; stride < strides; stride++) {
+    const at = add(from, scale(moves, stride / strides));
+    if (isShut(at)) return at;
+  }
+  return add(from, moves);
+}
 
 function slopeAlong(floorAt: FloorAt, at: Vec3, floor: number, way: Vec3): number {
   const slope = (floorAt(add(at, scale(way, RIGID_LAND.probe))) - floor) / RIGID_LAND.probe;
@@ -36,11 +45,11 @@ export function landOfFloor(floorAt: FloorAt): Land {
     isFar: (middle, moves, reach) => {
       const clear = RIGID_LAND.steepest * reach + length(moves);
       if (length(middle) - floorAt(middle) < clear) return false;
-      const ahead = add(middle, add(moves, scale(normalize(moves), reach)));
+      const ahead = firstShut((at) => floorAt(at) > length(at), middle, add(moves, scale(normalize(moves), reach)));
       return length(ahead) > floorAt(ahead);
     },
     meets: (middle, point, moves, within) => {
-      const target = add(point, moves);
+      const target = firstShut((at) => floorAt(at) > length(at), point, moves);
       const [up, height] = [normalize(target), length(point)];
       const from = scale(up, Math.max(height, length(target)));
       const floor = floorAt(from);
@@ -65,7 +74,7 @@ export function landOfSolid(isSolid: Solid): Land {
   return {
     isFar: () => false,
     meets: (middle, point, moves, within) => {
-      const target = add(point, moves);
+      const target = firstShut(isSolid, point, moves);
       const open = openSide(isSolid, target);
       if (!open) return null;
       const outside = length(open) > 0 && dot(open, sub(middle, target)) > 0 ? open : normalize(sub(middle, target));

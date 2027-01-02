@@ -306,7 +306,7 @@ export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, cl
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const BOARD_JOINS = { mounting: 0.45, catching: 0.7, landing: 0.35, steppingOff: 0.45 } as const;
-const BOARD_BAIL = { speed: 1.5, kilograms: 30 } as const;
+const BOARD_BAIL = { speed: 0.5, kilograms: 30, trips: 0.8 } as const;
 export interface OthersBoard extends Pick<Pose, 'at' | 'turn'> {
   readonly seat: number;
 }
