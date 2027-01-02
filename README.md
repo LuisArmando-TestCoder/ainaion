@@ -83,7 +83,7 @@ Every biome declares its rules before anything is placed (`BiomeRules` in `src/e
 
 - `npm run verify:same -- <commit> --gpu` proves that a change left the first planet alone: its ground, cover, movement and shaders against that commit.
 - `npm run verify:planet -- <folder>` stands on a planet eleven times as wide, compares the ground drawn with the ground walked on, and keeps pictures of it.
-- `tests/any-planet.test.ts` grows a planet unlike the first, and fails when one more engine file leans on the first planet's numbers. `tests/support/first-planet-only.ts` lists those that still do; it may only shrink.
+- `tests/any-planet.test.ts` grows a planet unlike the first. `lint/game-in-engine.js` lists the engine files that still lean on the first planet's numbers, or on anything else of this game; it may only shrink, and `npm run border` tells how far it is.
 
 ## Words on the screen
 

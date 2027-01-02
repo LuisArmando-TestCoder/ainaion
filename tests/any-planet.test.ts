@@ -1,7 +1,5 @@
-/** @central The engine must not know any planet by name. A planet unlike the first is grown, walked on and jumped from here, and FIRST_PLANET_ONLY names the engine files that still lean on the numbers of the first planet. That list may only shrink: a new file belongs in a recipe, or takes the planet as an argument. */
+/** @central The engine must not know any planet by name. A planet unlike the first is grown, walked on and jumped from here. Which engine files still lean on the numbers of the first planet stands in lint/game-in-engine.js. */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { distanceBetween, length, normalize, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeWgsl } from '../src/engine/gpu/shaders/biome.wgsl.ts';
@@ -13,15 +11,11 @@ import { createSimulation, planetGround } from '../src/engine/physics/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { buildPlanet, FACES, FIRST_PLANET, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius, twin } from '../src/engine/world/index.ts';
 import { groundsUnder } from '../src/engine/world/woodland/grounds.ts';
-import { FIRST_PLANET_ONLY } from './support/first-planet-only.ts';
 import { LARGE } from './support/large-planet.ts';
 import { BOWL_FLOOR, IN_THE_BOWL, STRANGE } from './support/strange-planet.ts';
 
 const SEED = 11;
 const STEP = 1 / 60;
-const NAMES_THE_FIRST = /\b(PLANET|TERRAIN|BIOME|SEA_RADIUS|WORLD_WGSL|FIRST_PLANET\w*|firstPlan)\b/;
-
-const sourceFiles = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sourceFiles(join(folder, entry.name)) : entry.name.endsWith('.ts') ? [join(folder, entry.name)] : []));
 
 function directions(count: number): Vec3[] {
   const dice = createRng(SEED);
@@ -82,12 +76,6 @@ test('one jump carries higher where the recipe pulls less', () => {
   const [first, strange] = [jumpHeight('first'), jumpHeight('strange')];
   const share = strange / first;
   assert.ok(first > 0.3 && share > 1.8 && share < 9.8 / STRANGE.mechanics.gravity + 0.6, `${first.toFixed(2)} m on the first, ${strange.toFixed(2)} m on the other`);
-});
-
-test('no further engine file leans on the first planet', () => {
-  const leaning = sourceFiles('src/engine').filter((file) => NAMES_THE_FIRST.test(readFileSync(file, 'utf8'))).map((file) => file.replace('src/engine/', '')).sort();
-  assert.deepEqual(leaning.filter((file) => !FIRST_PLANET_ONLY.includes(file)), [], 'take the planet as an argument, or put this into its recipe');
-  assert.deepEqual(FIRST_PLANET_ONLY.filter((file) => !leaning.includes(file)), [], 'these are free of the first planet now: take them off the list');
 });
 
 test('the first planet names the places that its seed gives it, and each lies on dry land beside what it is called after', () => {

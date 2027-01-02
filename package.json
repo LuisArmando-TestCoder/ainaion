@@ -60,6 +60,8 @@
     "settings:listed": "node --test tests/settings.test.ts",
     "objects:kept": "node scripts/objects-kept.mjs",
     "objects:listed": "node scripts/list-objects.mjs",
+    "border": "node scripts/border.mjs",
+    "border:kept": "node scripts/border-kept.mjs",
     "hand:over": "node scripts/hand-over.mjs",
     "ready:live": "node scripts/ready-to-go-live.mjs",
     "build": "node scripts/build.mjs",

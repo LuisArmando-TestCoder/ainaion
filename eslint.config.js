@@ -1,5 +1,6 @@
 import tseslint from 'typescript-eslint';
 import { beingStaysBlack } from './lint/being-stays-black.js';
+import { engineKnowsNoGame } from './lint/engine-knows-no-game.js';
 import { bodiesAreRigged } from './lint/bodies-are-rigged.js';
 import { flowersWearLayers } from './lint/flowers-wear-layers.js';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
@@ -53,6 +54,11 @@ const THROUGH_LAYER_ENTRIES = {
   message: 'Outside the engine, import a layer only through its entry, engine/<layer>/index.ts.',
 };
 
+const OUTSIDE_THE_GAME = {
+  group: ['**/app/**', '**/config/**'],
+  message: 'The game says what there is and how it goes; the page shows it. src/game imports only the engine and itself: docs/engine-and-game.md.',
+};
+
 const SLOW_CHEMISTRY = {
   group: ['**/engine/matter/index.ts'],
   importNames: ['assemble', 'createAssembly', 'settleFreely', 'createShape', 'settledShape'],
@@ -104,7 +110,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'on-its-carrier': onItsCarrier, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'being-stays-black': beingStaysBlack, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'raised-beside': raisedBeside, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'squares-are-products': squaresAreProducts, 'roots-of-what-is-there': rootsOfWhatIsThere, 'asks-only-how-far': asksOnlyHowFar, 'no-palms': noPalms, 'flat-levels': flatLevels, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts, 'touch-heeds-no-camera': touchHeedsNoCamera } } },
+    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'engine-knows-no-game': engineKnowsNoGame, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'on-its-carrier': onItsCarrier, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'being-stays-black': beingStaysBlack, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'raised-beside': raisedBeside, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'squares-are-products': squaresAreProducts, 'roots-of-what-is-there': rootsOfWhatIsThere, 'asks-only-how-far': asksOnlyHowFar, 'no-palms': noPalms, 'flat-levels': flatLevels, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts, 'touch-heeds-no-camera': touchHeedsNoCamera } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -126,6 +132,10 @@ export default tseslint.config(
         { name: 'setInterval', message: 'No timers: time flows from the fixed-step loop.' },
       ],
     },
+  },
+  {
+    files: ['src/engine/**'],
+    rules: { 'ainaion/engine-knows-no-game': 'error' },
   },
   {
     files: ['src/app/**'],
@@ -180,6 +190,12 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
       ...neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO, READY_AS_A_WHOLE),
+    },
+  },
+  {
+    files: ['src/game/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, OUTSIDE_THE_GAME, RETIRED_TERRAIN] }],
     },
   },
   {
