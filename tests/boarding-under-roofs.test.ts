@@ -76,6 +76,23 @@ test('under a roof lower than the rider the ride goes on, and every number stays
   assert.ok([...state.at, ...state.velocity, ...state.up].every(Number.isFinite) && length(state.velocity) > 5);
 });
 
+test('at the walls of a corridor the ride stays in it, and never takes the land over it for its floor', () => {
+  const isInRoom = ([x]: Vec3): boolean => Math.abs(x) < 3;
+  const corridor: Ground = {
+    under: (at) => ({ radius: isInRoom(scale(normalize(at), AXIS)) ? AXIS : AXIS + 12 }),
+    isSolid: (point) => length(point) < AXIS || (length(point) < AXIS + 12 && (!isInRoom(point) || length(point) > AXIS + 5)),
+    isOpenAir: (point) => length(point) > AXIS + 12,
+  };
+  let state: RideState = setOff([0, AXIS + 0.4, 0], [0, 0, 1]);
+  for (let second = 0; second < 12; second += STEP) {
+    const steer = second % 3 < 1 ? 1 : second % 3 > 2 ? -1 : 0;
+    const next = stepRide(state, { ...NO_RIDER_ASK, throttle: 1, surges: true, steer }, rideLandOf(corridor, state.at), STEP).state;
+    assert.ok(!corridor.isSolid!(next.at), `in the stone after ${second.toFixed(2)} s`);
+    assert.ok(distanceBetween(next.at, state.at) < 1, `jumped after ${second.toFixed(2)} s`);
+    state = next;
+  }
+});
+
 test('a ride through a winding tunnel at full speed, steering from wall to wall, is never thrown and never enters the rock', () => {
   let state: RideState = setOff([0, AXIS - TUNNEL.wide + 0.5, 0], [0, 0, 1], [0, 0, HOVER.paces.top]);
   for (let second = 0; second < 15; second += STEP) {

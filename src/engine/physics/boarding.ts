@@ -37,7 +37,7 @@ import { holdUnder } from './board-grip.ts';
 import { HOVER, OPEN_SHAPE, isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
-import { floorAlong, roofOver } from './ride-room.ts';
+import { floorAlong, RIDE_ROOM, roofOver } from './ride-room.ts';
 import { floorUnder, solidIn } from './surface.ts';
 import { GRAVITY } from '../gravity/pull.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
@@ -217,13 +217,18 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   const isSea = isOutside && !flows;
   const isWater = level > floorUnder(ground, up);
   const isSolid = solidIn(ground);
+  const floorInside = (direction: Vec3, near: number | undefined): number => {
+    if (near !== undefined) return floorAlong(isSolid, direction, near);
+    const charted = floorUnder(ground, direction);
+    return charted < length(at) + RIDE_ROOM.eye ? charted : floorAlong(isSolid, direction, length(at) - RIDE_ROOM.eye);
+  };
   return {
     gravity: gravityOf(ground, at),
     holds: holdUnder(ground, up, isWater),
     isWater,
     isSolid,
     heightAt: (direction, near) => {
-      const floor = isOutside || near === undefined ? floorUnder(ground, direction) : floorAlong(isSolid, direction, near);
+      const floor = isOutside ? floorUnder(ground, direction) : floorInside(direction, near);
       return level > floor && (isSea || dot(direction, up) > nearby) ? level : floor;
     },
     ...(!isOutside && { roomOver: (floor: Vec3, most: number) => roofOver(isSolid, floor, most) }),

@@ -30,7 +30,7 @@ export const HOVER = {
   air: { spins: 6.2, flips: 5.2, rolls: 5.6, quickens: 7, settles: 3.2, from: 0.08, steers: 2.5, middle: 0.95, lifts: 7, levels: 4, looseAbove: 2, triesFor: 0.5 },
   lands: { clean: 0.45, rough: 1.25, bails: 1.05, keeps: 0.55, wobbles: 1.1 },
   walls: { rises: 0.9, bounces: 0.12, keeps: 0.9, feels: 0.45, lifts: 0.5, over: 3, mostUp: 18, paysBack: 24 },
-  stone: { nears: 1.6, quickest: 26, feels: [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] },
+  stone: { nears: 1.6, quickest: 26, backsOff: 4, givesBack: 0.2, feels: [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] },
   trunks: { looks: [0.08, 0.2, 0.4, 0.7], beside: 0.55, lanes: 5, pushes: 45, fullBy: 9, high: 0.9, glances: { by: [0.35, 0.7, 1.05, 1.4, 1.9, 2.5], clears: 0.6 }, crashes: { from: 12, boardKeeps: 0.3 } },
   travels: 1.5,
   swaps: 1.5,
@@ -319,9 +319,9 @@ function upTheWall(before: RideState, velocity: Vec3, sunk: number, near: number
 }
 
 function comingUpTo(velocity: Vec3, stone: Vec3, gap: number): Vec3 {
-  const { nears, quickest } = HOVER.stone;
+  const { nears, quickest, backsOff } = HOVER.stone;
   const closes = dot(velocity, stone);
-  const most = gap < 0 ? quickest * Math.max(-1, gap / nears) : quickest * (1 - Math.exp(-gap / nears));
+  const most = gap < 0 ? backsOff * Math.max(-1, gap / nears) : quickest * (1 - Math.exp(-gap / nears));
   return closes > most ? add(velocity, scale(stone, most - closes)) : velocity;
 }
 
@@ -404,11 +404,16 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
     struck = length(sub(velocity, bounced));
     crashes = climb === null && struck > HOVER.trunks.crashes.from;
     velocity = crashes ? scale(bounced, HOVER.trunks.crashes.boardKeeps) : bounced;
-    at = scale(over, Math.max(length(before.at), land.heightAt(over, surface.floor) + clears));
+    const stands = Math.max(length(before.at), land.heightAt(over, surface.floor) + clears);
+    at = land.roomOver && stands - length(before.at) > walls.rises ? before.at : scale(over, stands);
   } else if (sunk > 0) {
     at = scale(normalize(at), floor + clears);
     const falls = Math.min(0, dot(velocity, surface.normal));
     velocity = add(velocity, scale(surface.normal, -falls));
+  }
+  if (land.roomOver && land.isSolid?.(at) && !land.isSolid(before.at)) {
+    at = before.at;
+    velocity = scale(velocity, -HOVER.stone.givesBack);
   }
   return { state: carriedRound({ ...state, velocity }, at), struck, landed: hasLanded ? Math.max(0, -dot(before.velocity, surface.normal)) : 0, bails: crashes };
 }
