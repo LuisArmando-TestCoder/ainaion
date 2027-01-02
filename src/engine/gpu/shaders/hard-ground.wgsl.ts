@@ -21,10 +21,6 @@ fn lookOf(grown: Fractal, lying: Spot, smoothed: vec3f, sun: vec3f) -> EarthLook
   return EarthLook(grown.tone, n, reliefLit(n, smoothed, sun) * sunned, 0.0);
 }
 
-fn looksMixed(one: EarthLook, other: EarthLook, share: f32) -> EarthLook {
-  return EarthLook(mix(one.paint, other.paint, share), normalize(mix(one.n, other.n, share)), mix(one.lit, other.lit, share), 0.0);
-}
-
 fn rockGroundAt(lying: Spot, smoothed: vec3f, view: vec3f, sun: vec3f, weather: Weather, scree: f32) -> EarthLook {
   let broken = smoothstep(${HARD_GROUND.breaksUp.map(f).join(', ')}, scree);
   let out = outOf(lying);

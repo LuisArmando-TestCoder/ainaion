@@ -456,6 +456,7 @@ import {
   PLATE_CUTS,
   POTTERY_GRAMMAR,
   RAPTOR_EYE,
+  ROOTED_SOIL_GRAMMAR,
   ROPE_GRAMMAR,
   ROPE_SKIN,
   RUBBLE_GRAMMAR,
@@ -473,6 +474,8 @@ import {
   STRETCHED_GRAMMAR,
   STREWN,
   STRIP,
+  THATCH,
+  THATCH_LITTER,
   THRIFT,
   TIMBER_GRAMMAR,
   WATER_CELLS,
@@ -952,6 +955,7 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
+import { SOD } from '../engine/gpu/shaders/thatched.wgsl.ts';
 import {
   PACKED,
   RELIEF,
@@ -1710,7 +1714,6 @@ import {
 import {
   SILK,
   SILK_LAND,
-  THATCH,
   TURF_NIGHT,
 } from '../engine/world/silk.ts';
 import {
@@ -1919,7 +1922,6 @@ export const SETTINGS = {
     SUN_RAYS,
     SUN_TOUCH,
     TERRAIN,
-    THATCH,
     TORII,
     TORII_PAINT,
     TRAIL,
@@ -3124,6 +3126,7 @@ export const SETTINGS = {
     RAPTOR_EYE,
     RELIEF,
     RENDER_SCALE,
+    ROOTED_SOIL_GRAMMAR,
     ROPE_GRAMMAR,
     ROPE_SKIN,
     RUBBLE_GRAMMAR,
@@ -3148,6 +3151,7 @@ export const SETTINGS = {
     SKY_LIGHT,
     SNOWFALL_LOOK,
     SNOW_GRAMMAR,
+    SOD,
     SOIL_GRAMMAR,
     SOIL_LITTER,
     SOIL_PAINT,
@@ -3161,6 +3165,8 @@ export const SETTINGS = {
     STRIP,
     SUNSET_TOWERS,
     TEMPORAL,
+    THATCH,
+    THATCH_LITTER,
     THRIFT,
     TIMBER_GRAMMAR,
     TISSUE,
@@ -3357,6 +3363,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'GAIT_CLIP_BODIES',
   'GAIT_CLIP_SWINGS',
   'GIANT_BINDINGS',
+  'GROUNDS',
   'GROUND_LAYERS_AT',
   'GROW',
   'GROWN_BUSHES',

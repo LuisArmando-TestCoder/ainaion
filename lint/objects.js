@@ -10,11 +10,11 @@ const OBJECTS = {
   },
   'loose ground': {
     where: 'Under everything on both planets: paths, garden beds, dunes, dug pits and prints, with grass up to its edge.',
-    paintedBy: ['terrain', 'pit', 'sand'],
+    paintedBy: ['terrain', 'pit', 'sand', 'turf-ground', 'temple'],
     builtIn: ['mesh/pit-mesh.ts'],
     asks: ['skin'],
-    things: ['soil', 'sand'],
-    skin: { groundLayersWgsl: ['soil', 'sand'] },
+    things: ['soil', 'sand', 'ground under grass', 'lawns on rock and floors'],
+    skin: { groundLayersWgsl: ['soil', 'sand', 'ground under grass'], soddedWgsl: ['lawns on rock and floors'] },
   },
   'hard ground and snow': {
     where: 'Mountains, shores and the salt flat of Terra, the cliffs and peaks of Voluna; lies against soil, grass and water.',

@@ -106,8 +106,11 @@ fn wildTallness(wild: vec3f, turf: f32) -> f32 {
 }
 
 fn turfColor(p: vec3f, biome: Biome, wild: vec3f, turf: f32, stripes: vec4f, grown: Growth) -> vec3f {
-  let green = meadowGrown(p, biome, grown);
   let share = clamp(wildShare(wild) / max(turf, 1e-3), 0.0, 1.0);
+  var green = vec3f(0.0);
+  if (share < 1.0) {
+    green = meadowGrown(p, biome, grown);
+  }
   if (share <= 0.0) {
     return green;
   }

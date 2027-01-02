@@ -552,7 +552,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grittyAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
   var turf = vec3f(0.0);
   if (turfed > 0.0) {
-    turf = turfGround(in.world, away, metresPerPixel);
+    turf = turfGround(in.world, rootsTurned(smoothed), away, metresPerPixel);
   }
   let plants = mix(turfAt(in.local, 0.0, speckle), turf, turfed);
   let damp = dampOf(in.local, relief);

@@ -11,6 +11,7 @@ import { SOLIDS } from '../../world/solid-set.ts';
 import { linearOf } from '../../world/colour.ts';
 import { TEMPLE_FIELD, TEMPLE_FLOWERS, TEMPLE_FLOWERS_NEAR } from '../../world/temple-flowers.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
+import { soddedWgsl } from './thatched.wgsl.ts';
 import { TURF_SHADE } from './turf-ground.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -58,6 +59,7 @@ ${biomeWgsl(plan)}
 @group(1) @binding(1) var stained: texture_2d_array<f32>;
 @group(1) @binding(2) var clean: sampler;
 ${TEMPLE_LIGHT_WGSL}
+${soddedWgsl(plan.recipe.pathEarth)}
 struct TempleOut {
   @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -93,7 +95,7 @@ const BLOSSOMS = array<vec3f, ${TEMPLE_FLOWERS.length}>(${TEMPLE_FLOWERS.map(({ 
 
 fn sownFloor(world: vec3f, away: f32, pixel: f32) -> vec3f {
   let turf = meadowColor(world, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0));
-  let soil = turf * mix(${f(TURF_SHADE.near)}, ${f(TURF_SHADE.far)}, smoothstep(${FAR_MEADOW.lightens.map(f).join(', ')}, away));
+  let soil = mix(sodded(world, normalize(world), turf, pixel), turf, smoothstep(${FAR_MEADOW.lightens.map(f).join(', ')}, away)) * mix(${f(TURF_SHADE.near)}, ${f(TURF_SHADE.far)}, smoothstep(${FAR_MEADOW.lightens.map(f).join(', ')}, away));
   let cell = world * ${f(1 / FAR_MEADOW.apart)};
   let h = hash3(vec3i(floor(cell)), 471u);
   let company = gradientNoise3(world * ${f(1 / TEMPLE_FIELD.companyMetres)}, 472u) * 0.8 + 0.5;

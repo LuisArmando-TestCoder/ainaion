@@ -52,6 +52,7 @@ export * from './materials/soil.ts';
 export * from './materials/stem.ts';
 export * from './materials/timber.ts';
 export * from './materials/stone.ts';
+export * from './materials/thatch.ts';
 export * from './materials/water.ts';
 export * from './materials/whale.ts';
 export * from './materials/wicker.ts';

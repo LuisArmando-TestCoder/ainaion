@@ -1,6 +1,6 @@
 import { type GroundTone, type MeadowShades, type Paint } from '../../world/meadow-paint.ts';
 import { landGrowthWgsl } from '../../techniques/index.ts';
-import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
+import { declaredWgsl, hasSand, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
 const f = (value: number): string => value.toFixed(6);
@@ -48,8 +48,8 @@ ${barren.length > 0 ? `${barren.map(laidWgsl).join('')}  return lush;\n` : ''}}
 }
 
 export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
-  const { terrain, biome: B, cover, driesToStraw } = recipe;
-  const sandy = driesToStraw ? 0 : 1;
+  const { terrain, biome: B, cover } = recipe;
+  const sandy = hasSand(recipe) ? 1 : 0;
   return `
 ${declaredWgsl(biomeReadings(recipe), seed)}
 const SNOW_LATITUDE = ${f(terrain.snowLatitude)};

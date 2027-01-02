@@ -1,4 +1,4 @@
-/** @central Single things that lie loose on a surface: pebbles, straw, twigs, fallen crumbs, coarse grains. Each thing is one flat or domed oval with a size, a turn, a bend and a colour of its own, so no two are the same and none is a bump of the ground. Space is cut into cubes of `metres`; a cube holds one thing at most, lying on the surface that passes its middle and never reaching out of the cube, so one look finds it. `rough` chips its rim, pits its face and lets earth cling to its foot, so a stone is no polished bead; the chips are cut from the block of lumps and cost one look where such a thing lies and none beside it. `long` and `wide` are half its size as shares of the cube, `stands` its height, `share` how many cubes hold one, and `heeds` lets that share listen to the place as any layer does (heeds.ts). `paints` are two colours it lies between, as shares of the colour of the ground, so stones belong to their planet. Things are laid in the order of the list, later ones on top. A list must repeat within the metres a place is counted in (`strewnRepeatsIn`). It needs hash3, the block of `lumps` and the Spot of material-grammar.wgsl.ts. */
+/** @central Single things that lie loose on a surface: pebbles, straw, twigs, fallen crumbs, coarse grains. Each thing is one flat or domed oval with a size, a turn, a bend and a colour of its own, so no two are the same and none is a bump of the ground. Space is cut into cubes of `metres`; a cube holds one thing at most, lying on the surface that passes its middle and never reaching out of the cube, so one look finds it. `rough` chips its rim, pits its face and lets earth cling to its foot, so a stone is no polished bead; the chips are cut from the block of lumps and cost one look where such a thing lies and none beside it; a shader without that block asks for a kit that is not `chipped`. `long` and `wide` are half its size as shares of the cube, `stands` its height, `share` how many cubes hold one, and `heeds` lets that share listen to the place as any layer does (heeds.ts). `paints` are two colours it lies between, as shares of the colour of the ground, so stones belong to their planet. Things are laid in the order of the list, later ones on top. A list must repeat within the metres a place is counted in (`strewnRepeatsIn`). It needs hash3, the block of `lumps` and the Spot of material-grammar.wgsl.ts. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { f, vec3 } from '../../math/wgsl-values.ts';
 import { type Heed, heededWgsl } from './heeds.ts';
@@ -30,7 +30,7 @@ const S = STREWN;
 
 export const strewnRepeatsIn = ({ things }: StrewnThings, metres: number): boolean => things.every((thing) => Math.abs(metres / thing.metres - Math.round(metres / thing.metres)) < 1e-6 * (metres / thing.metres) && Math.max(thing.long, thing.wide) <= S.longest);
 
-export const STREWN_WGSL = `
+export const strewnKitWgsl = ({ chipped = true }: { readonly chipped?: boolean } = {}): string => `
 struct Strewn {
   leans: vec3f,
   covers: f32,
@@ -82,10 +82,10 @@ fn strewnIn(spot: Spot, out: vec3f, metres: f32, half: vec2f, stands: f32, bends
   if (round > ${f(S.shadeTo)}) {
     return NOTHING_STREWN;
   }
-  var chips = vec4f(0.0, 0.0, 0.0, 0.5);
+  var chips = vec4f(0.0, 0.0, 0.0, 0.5);${chipped ? `
   if (rough > 0.0) {
     chips = lumpsAt(off, pixel / metres, half.x * ${f(S.chips.metres)}, vec3f(own, each, 0.0) * 7.0);
-  }
+  }` : ''}
   let pitted = rough * (0.5 - chips.w);
   let reach = round + ${f(S.chips.rim)} * pitted;
   let blur = clamp(pixel / (metres * size.y), 0.05, 0.9);

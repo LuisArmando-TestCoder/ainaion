@@ -25,6 +25,7 @@ const TECHNIQUES = {
   waterside: { marks: [/fn dampAt\(/], homes: ['engine/world/waterside.ts'] },
   strewnThings: { marks: [/fn strewnIn\(/], homes: ['engine/mappings/textures/strewn.wgsl.ts'] },
   groundLayers: { marks: [/fn (groundSpot|reliefLit|earthAt)\(/, /(caveGroundWgsl|groundLayersWgsl|layeredWgsl)\('soilGrown'|fractalWgsl\('soil/], homes: ['engine/gpu/shaders/ground-layers.wgsl.ts', 'engine/techniques/cave-ground.wgsl.ts'] },
+  thatch: { marks: [/fn (thatched|sodded)\(/, /strewnWgsl\('thatch/], homes: ['engine/gpu/shaders/thatched.wgsl.ts'] },
   layeredTextures: { marks: [/fn (peltPlace|ringOfStrand)\(/, /const heededWgsl =/], homes: ['engine/mappings/textures/pelt.wgsl.ts', 'engine/mappings/textures/strand-light.wgsl.ts', 'engine/mappings/textures/heeds.ts'] },
   tissue: { marks: [/fn (fanned|branched|ribbed|walled|domed|floreted|mottled|sheetOf)\(/], homes: ['engine/mappings/textures/tissue.wgsl.ts'] },
   livingTree: { marks: [/fn (livingWood|livingLeaf|barkRim|limbSpot|leafPlaceOf|plated|bark(At|Height|Paint|Rough)|leafVeins)\(/], homes: ['engine/mappings/textures/living-wood.wgsl.ts', 'engine/mappings/textures/living-leaf.wgsl.ts', 'engine/mappings/textures/plates.wgsl.ts'] },

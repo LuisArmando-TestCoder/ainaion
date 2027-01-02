@@ -733,6 +733,14 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **His foot leapt half a metre onto the chair he was about to sit on.** The gait took the seat for the next step of a stair. I widened the way round it three times, and at the widest the chairs looked clean only because he no longer reached them. On his way to a seat nothing higher than a stair counts as floor (`staysOnFloor`). A measurement says how many arrived beside how many leapt. Check: the same test holds every chair to arriving, and to no joint moving more than 0.16 m in a frame.
 - **A seat, a bed or a table nobody can use is refused.** It must say what it accepts. Check: `ainaion/tells-what-it-accepts`.
 
+## Ground
+
+- **O saw leopard skin on a dry slope, and the soil had been called done.** Layers had been given to the soil one spends most time on, and the ground painted under grass was forgotten: it kept one noise for old grass, meant to be hidden by blades, and lay bare wherever blades stood thin. What is meant to be hidden must still look right when it is not. Every ground now stands in one list with its layers, `GROUNDS` in `src/engine/gpu/shaders/grounds.ts`, whose type is put together from the kinds of ground, the wild grasses and the ways earth is opened, so a new one does not compile without them. Checks: `tests/grounds.test.ts` and `ainaion/grounds-wear-layers`.
+- **Spots came back in the new ground, drawn by a single soft noise.** One noise with a soft threshold always gives blots of one size. Where something gathers, it follows a stack of sizes with creases in them (`driftOn`), never one noise.
+- **Scales appeared on sand seen with a lens.** Lumps of one size, packed close, read as a net. The larger grains lie scattered over finer ones now (`SAND_GRAMMAR`).
+- **Fallen grass lay in rows on a level floor.** Strewn things live in cubes, and a flat floor cuts a whole row of cubes at the same height. On floors the height strays with a broad noise (`SOD.strays`).
+- **The first version of the earth under grass cost a third more.** It wore every layer of a bare path, with cast shadows, under blades that hide them. It has a grammar of its own now (`ROOTED_SOIL_GRAMMAR`), and the turf beneath no longer works out tufts, silk and gusts where the eye is too near to see them.
+
 ## Rocks of the desert
 
 - **The flutes of a pillar could not be seen.** A ring has straight sides, so a corner that is drawn in by less than the sides already cut off leaves one flat face over two sides. Hollow it deeper than `1 - cos(one side)`. Check: `the flutes of a pillar are hollow and not flat` in `tests/sand-landmarks.test.ts`.

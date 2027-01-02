@@ -1,7 +1,7 @@
 /** @central Holds what layered textures promise: a layer hears only layers above it, one without parents stands alone, the soil of a planet repeats without a seam, and a giant's down stays off its beak and its eyes without taking the hold of a climber. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARK_GRAMMAR, BEAK_GRAMMAR, BEDROCK_GRAMMAR, SALT_GRAMMAR, SCREE_GRAMMAR, SCREE_LITTER, SNOW_GRAMMAR, DOWN_PELT, type FractalGrammar, fractalKitWgsl, fractalWgsl, sparedPixel, stillSeen, HEART_TISSUE, heededWgsl, layeredWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, LIVING_WOOD, LUMP_BLOCK, MEAN_OF_YEAR, meanOfCheck, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, STEM_TISSUE, strewnRepeatsIn, STRIP, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
+import { BARK_GRAMMAR, BEAK_GRAMMAR, BEDROCK_GRAMMAR, SALT_GRAMMAR, SCREE_GRAMMAR, SCREE_LITTER, SNOW_GRAMMAR, DOWN_PELT, type FractalGrammar, fractalKitWgsl, fractalWgsl, sparedPixel, stillSeen, HEART_TISSUE, heededWgsl, layeredWgsl, LEAF_AGE, LEAF_AGE_WGSL, LEAF_TISSUE, LIVING_WOOD, LUMP_BLOCK, MEAN_OF_YEAR, meanOfCheck, meanOver, MOSS_GRAMMAR, NEEDLE_TISSUE, peltWgsl, PETAL_TISSUE, repeatsIn, ROOTED_SOIL_GRAMMAR, SAND_GRAMMAR, SAND_LITTER, SOIL_GRAMMAR, SOIL_LITTER, SOIL_WRAPS, THATCH_LITTER, STEM_TISSUE, strewnRepeatsIn, STRIP, TIMBER_GRAMMAR, tissueWgsl } from '../src/engine/mappings/textures/index.ts';
 import { GIANT_BEAK, GIANT_COAT, GIANT_EYES, giantBeakAt, giantCoatAt, giantHoldAt } from '../src/engine/world/giant-coat.ts';
 import type { StrewnThings } from '../src/engine/mappings/textures/strewn.wgsl.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -53,10 +53,10 @@ test('hard ground reads fewer sizes the farther it lies, and none that a pixel h
 });
 
 test('every ground of a planet begins anew where the place of the lens does, so nothing shifts as one walks', () => {
-  for (const grammar of [SOIL_GRAMMAR, SAND_GRAMMAR, BEDROCK_GRAMMAR, SCREE_GRAMMAR, SNOW_GRAMMAR, SALT_GRAMMAR]) assert.ok(repeatsIn(grammar, SOIL_WRAPS));
+  for (const grammar of [SOIL_GRAMMAR, ROOTED_SOIL_GRAMMAR, SAND_GRAMMAR, BEDROCK_GRAMMAR, SCREE_GRAMMAR, SNOW_GRAMMAR, SALT_GRAMMAR]) assert.ok(repeatsIn(grammar, SOIL_WRAPS));
   assert.ok(!repeatsIn({ bands: [{ ...SOIL_GRAMMAR.bands[4], metres: 0.3 }] }, SOIL_WRAPS));
   assert.ok(!repeatsIn(BEAK_GRAMMAR, SOIL_WRAPS));
-  for (const litter of [SOIL_LITTER, SAND_LITTER, SCREE_LITTER]) assert.ok(strewnRepeatsIn(litter, SOIL_WRAPS));
+  for (const litter of [SOIL_LITTER, SAND_LITTER, SCREE_LITTER, THATCH_LITTER]) assert.ok(strewnRepeatsIn(litter, SOIL_WRAPS));
   assert.ok(!strewnRepeatsIn({ ...SOIL_LITTER, things: [{ ...SOIL_LITTER.things[0], long: 0.4 }] }, SOIL_WRAPS));
 });
 

@@ -84,7 +84,7 @@ export const FURROWS = { flowsOver: 16, deep: 0.75, shallowest: 0.3, deepest: 1.
 
 const NARROWS = 'min(1.0, 2.0 / crisp)';
 
-const SPOTS_WGSL = `
+export const SPOTS_WGSL = `
 ${PIXEL_OF_WGSL}
 struct Spot {
   at: vec3f,

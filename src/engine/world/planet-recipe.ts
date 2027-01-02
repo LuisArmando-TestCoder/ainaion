@@ -138,6 +138,8 @@ export interface PlanetRecipe {
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 
+export const hasSand = ({ driesToStraw }: Pick<PlanetRecipe, 'driesToStraw'>): boolean => !driesToStraw;
+
 export interface PlanetPlan {
   readonly recipe: PlanetRecipe;
   readonly seed: number;

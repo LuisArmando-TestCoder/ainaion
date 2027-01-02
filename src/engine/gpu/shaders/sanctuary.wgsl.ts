@@ -471,7 +471,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
   }
   let n = normalize(in.normal);
   if (in.stuff == TURF) {
-    let turf = turfGround(in.world, distance(in.world, frame.camera.xyz), metresPerPixel);
+    let turf = turfGround(in.world, n, distance(in.world, frame.camera.xyz), metresPerPixel);
     let thrownBack = skyFacing(n, normalize(in.world), frame.sun.xyz) * ${f(COURT_BOUNCE - 1)};
     return vec4f(litSurface(in.world, n, turf, 1.0) + turf * thrownBack, 1.0);
   }

@@ -87,7 +87,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let color = mix(wall.color + wall.stone * spill * (0.4 + 0.6 * open) * ${f(L.spill)}, clean, white);
   var turf = vec3f(0.0);
   if (grass > 0.0) {
-    turf = turfGround(in.world, metres, metresPerPixel);
+    turf = turfGround(in.world, caveTurned(smoothed), metres, metresPerPixel);
   }
   return vec4f(withMeadow(color, at, wall, depth, day, open, grass, turf), 1.0);
 }

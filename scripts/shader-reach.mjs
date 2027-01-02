@@ -45,15 +45,27 @@ function cornersOf(code, entry) {
   return [given, ...structs].flatMap(cornersIn);
 }
 
+function reachedFrom(functions, entry) {
+  const through = new Map([[entry, null]]);
+  for (const name of through.keys()) {
+    for (const met of functions.get(name).names) if (functions.has(met) && !through.has(met)) through.set(met, name);
+  }
+  return through;
+}
+
+export function functionsReached(text, stage) {
+  const functions = functionsIn(bare(text));
+  return new Set([...functions].filter(([, each]) => each.stage === stage).flatMap(([entry]) => [...reachedFrom(functions, entry).keys()]));
+}
+
 export function entriesOf(text) {
   const code = bare(text);
   const [functions, bindings] = [functionsIn(code), bindingsIn(code)];
   return [...functions].filter(([, { stage }]) => stage).map(([entry, { stage }]) => {
-    const through = new Map([[entry, null]]);
+    const through = reachedFrom(functions, entry);
     const reaches = new Map();
     for (const name of through.keys()) {
       for (const met of functions.get(name).names) {
-        if (functions.has(met) && !through.has(met)) through.set(met, name);
         if (bindings.has(met) && !reaches.has(met)) reaches.set(met, { ...bindings.get(met), name: met, by: name });
       }
     }

@@ -6,7 +6,7 @@ import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
-import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
+import { hasSand, isStillOpenWgsl, mostOfWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -46,6 +46,14 @@ fn grainAt(p: vec3f) -> f32 {
 }
 `;
 
+const DUNE_LAID_WGSL = `  let sandy = sand + in.wild.x * opened;
+  if (sandy > 0.01) {
+    let dune = duneAt(lying, n, sun);
+    sandTone = dune.paint * dune.lit;
+    n = normalize(mix(n, dune.n, sandy));
+  }
+`;
+
 const BY_SALT_WGSL = '  let shoreOfSalt = saltShoreAt(up);\n  let bySalt = vec3f(shoreOfSalt, saltFromInland(shoreOfSalt.x));\n';
 const STONE_OFF_SALT = `rock * ${offDryWgsl('bySalt.x')}`;
 
@@ -54,6 +62,8 @@ const fringeShownWgsl = `  let spot = saltPlace(up);
   n = normalize(n - (SALT_AHEAD * fringe.slope.x + SALT_ASIDE * fringe.slope.y) * fringe.share);
   shadow *= mix(1.0, fringe.shade, fringe.share);
 `;
+
+const POCKETS_OF_ROCK = 0.5;
 
 const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
@@ -432,8 +442,18 @@ ${reliefTiltsWgsl(plan.recipe)}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe,
   let tended = gardenTint(gardenCode);
   let wildness = wildShare(in.wild);
   let bedded = select(0.0, tended.a, gardenCode == GARDEN_BED);
-  let bareEarth = max(meadow - wildness, 0.0) * (1.0 - grassyFloor(grown)) * (1.0 - tended.a);
+  let sward = swardShown(viewDistance) * step(0.01, meadow);
+  let grassy = grassyFloor(grown);
+  let opened = (1.0 - sward * grassy) * (1.0 - tended.a);
+  let bareEarth = max(meadow - in.wild.x - in.wild.y, 0.0) * opened;
   let earthen = max(max(bareEarth, bedded), churned);
+  let salty = max(salt, rock - stony);
+  let snowy = (snow + in.wild.y * opened) * (1.0 - salt);
+  let weathers = stillSeen(${f(HARD_GROUND.weathers)}, metresPerPixel) * step(0.01, max(max(stony, snowy), salty));
+  var land = PLACELESS;
+  if (max(earthen - 0.01, weathers) > 0.0) {
+    land = landPlace(p, geometric, biome);
+  }
   var earthTone = vec3f(1.0);
   var earthLit = 1.0;
   var earthShines = 0.0;
@@ -442,25 +462,26 @@ ${reliefTiltsWgsl(plan.recipe)}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe,
     var own = PLACELESS;
     own.damp = TORN_IS_DAMP * churned;
     own.shaded = 1.0 - crownsLeave;
-    let earth = earthAt(lying, n, view, sun, handedDown(landPlace(p, geometric, biome), own), packed);
+    let place = handedDown(land, own);
+    let trodBare = max(max(1.0 - grassy, bedded), churned);
+    var earth = EarthLook(vec3f(1.0), n, 1.0, 0.0);
+    if (trodBare < 1.0) {
+      earth = rootedAt(lying, n, view, sun, place);
+    }
+    if (trodBare > 0.0) {
+      earth = looksMixed(earth, earthAt(lying, n, view, sun, place, packed), trodBare);
+    }
     earthLit = mix(1.0, earth.lit, earthen);
     earthShines = earth.shines * earthen;
-    earthTone = mix(vec3f(1.0), earth.paint, earthen);
+    earthTone = earth.paint;
     n = normalize(mix(n, earth.n, earthen));
   }
-  let salty = max(salt, rock - stony);
-  let snowy = snow * (1.0 - salt);
   var stoneTone = vec3f(1.0);
   var snowTone = vec3f(1.0);
   var saltTone = vec3f(1.0);
   var layered = vec3f(0.0);
   if (max(max(stony, snowy), salty) > 0.01 && stillSeen(${f(HARD_GROUND.widest)}, metresPerPixel) > 0.0) {
-    var weather = Weather(0.0, 0.0, 0.0);
-    let weathers = stillSeen(${f(HARD_GROUND.weathers)}, metresPerPixel);
-    if (weathers > 0.0) {
-      let hard = landPlace(p, geometric, biome);
-      weather = Weather(weathers * hard.damp, weathers * hard.aged, weathers * hard.cold);
-    }
+    let weather = Weather(weathers * land.damp, weathers * land.aged, weathers * land.cold);
     if (stony > 0.01) {
       let stone = rockGroundAt(lying, n, view, sun, weather, biome.scree);
       stoneTone = stone.paint;
@@ -482,12 +503,7 @@ ${reliefTiltsWgsl(plan.recipe)}  let crownsLeave = 1.0${skyLeftWgsl(plan.recipe,
   }
   let smoothNormal = n;
   var sandTone = vec3f(1.0);
-  if (sand > 0.01) {
-    let dune = duneAt(lying, n, sun);
-    sandTone = dune.paint * dune.lit;
-    n = normalize(mix(n, dune.n, sand));
-  }
-
+${hasSand(plan.recipe) ? DUNE_LAID_WGSL : ''}
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
   if (grainStrength > 0.0) {
     let grainNormal = grainNormalAt(p, metresPerPixel);
@@ -516,7 +532,6 @@ ${plan.recipe.cliffs ? `  if (stony > 0.01) {
   rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripes.rgb, 0.25 + 0.75 * grown), stripes.a);
   rockColor *= stoneTone;
   var grassColor = MEADOW;
-  let sward = swardShown(viewDistance) * step(0.01, meadow);
   var gusts = 0.0;
   if (meadow > 0.01) {
     let clumps = growthOn(p, growthShown(metresPerPixel), ${smoothedWgsl(plan.recipe.meadow, 'p')});
@@ -526,16 +541,25 @@ ${plan.recipe.cliffs ? `  if (stony > 0.01) {
     grassColor *= worn.tint;
     gusts = worn.gusts;
   }
-  let trodEarth = mix(EARTH * (0.8 + 0.4 * tone), (SAND * in.wild.x + SNOW * in.wild.y + rockColor * in.wild.z) / max(wildness, 1e-3), wildness / max(meadow, 1e-3));
-  grassColor = mix(trodEarth * earthTone, grassColor, grassyFloor(grown)) * turfShade(sward);
   let sandColor = sandTone * mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   var snowColor = SNOW;
-  if (detailed && snow > 0.01) {
+  if (detailed && snow + in.wild.y > 0.01) {
     let streak = gradientNoise3(vec3f(dot(p, tf.wind) * 0.22, dot(p, tf.side) * 1.5, height * 0.4), SEED + 31u);
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
   snowColor *= snowTone;
+  if (meadow > 0.01) {
+    let earthly = mix(EARTH * (0.8 + 0.4 * tone), rockColor, ${f(POCKETS_OF_ROCK)} * in.wild.z / meadow) * earthTone;
+    let ground = (earthly * max(meadow - in.wild.x - in.wild.y, 0.0) + sandColor * in.wild.x + snowColor * in.wild.y) / meadow;
+    var floor = ground;
+    if (sward < 1.0 && grassy > 0.0) {
+      let sandyShare = in.wild.x / meadow;
+      let low = ${hasSand(plan.recipe) ? 'mix(1.0 - 2.0 * earthTone.g, driftOn(lying), sandyShare)' : '1.0 - 2.0 * earthTone.g'};
+      floor = thatched(lying, ground, low, grassColor, sandyShare);
+    }
+    grassColor = mix(ground, mix(floor, grassColor, sward), grassy) * mix(turfShade(sward), turfShade(1.0), (in.wild.x + in.wild.y) / meadow);
+  }
   let crust = ${hasFringe(plan.recipe) ? 'fringe.paint' : 'saltCrust(up, salt, metresPerPixel, tone)'} * saltTone;
   let onCrust = ${hasFringe(plan.recipe) ? 'fringe.share' : 'salt'};
   let blended = mix(mix((sandColor * sand + rockColor * rock + snowColor * snow) * mix(vec3f(1.0), earthTone, churned) + grassColor * meadow, tended.rgb * mix(vec3f(1.0), earthTone, bedded), tended.a), crust, onCrust);
@@ -545,8 +569,8 @@ ${plan.recipe.cliffs ? `  if (stony > 0.01) {
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, onCrust);
 ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}
   if (sward > 0.0) {
-    let grassy = sward * meadow * bare * grassyFloor(grown);
-    color += grassy * (albedo * swardGleam(smoothNormal, view, sun, gusts) * sunLight * shadow + ambient * swardMoonlight(up, view, turfNight, gusts));
+    let swarded = sward * meadow * bare * grassy;
+    color += swarded * (albedo * swardGleam(smoothNormal, view, sun, gusts) * sunLight * shadow + ambient * swardMoonlight(up, view, turfNight, gusts));
   }
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
   color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * powder;
