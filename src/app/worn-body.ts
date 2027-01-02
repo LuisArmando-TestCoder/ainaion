@@ -1,9 +1,9 @@
-/** @central Which body the being wears, and everything the screen shows of it. The simulation moves one skeleton and knows nothing of this; what it gives is laid onto the worn body here, before anything is drawn. While the being hangs from an edge or flies, its hands carry it and its feet are free, and `step` eases from one to the other. Whatever rides on the body, the staff on the back, the book and the board at the hips, moves with it. */
-import { BODIES, type BodyName, type BodyPose, createWardrobe, FIRST_BODY, hangsNow, type HandsPose, laidOn, STATURE } from '../engine/body/index.ts';
-import type { FigureShape } from '../engine/gpu/index.ts';
+/** @central Which body the being wears, and everything the screen shows of it. The simulation moves one skeleton and knows nothing of this; what it gives is laid onto the worn body here, before anything is drawn. While the being hangs from an edge or flies, its hands carry it and its feet are free, and `step` eases from one to the other. Whatever rides on the body, the staff on the back, the book and the board at the hips, moves with it. What the being wears over the body (engine/body/garments.ts) is kept here too: `put` puts a garment on or takes it off, and `outfit` is what it wears now. */
+import { BODIES, type BodyName, type BodyPose, createWardrobe, FIRST_BODY, type Garment, hangsNow, type HandsPose, laidOn, type Outfit, outfitWith, STATURE, UNDRESSED } from '../engine/body/index.ts';
+import type { FigureShape, FrameView } from '../engine/gpu/index.ts';
 import { add, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import type { Simulation } from '../engine/physics/index.ts';
-import { BOARD_ROW, GLIDER_ROW, HELD_BOOK_ROW } from '../engine/world/index.ts';
+import { BOARD_ROW, GLIDER_ROW, HELD_BOOK_ROW, OPEN_SPACE } from '../engine/world/index.ts';
 import { POINT_OF_VIEW } from './point-of-view.ts';
 
 export type Wearer = Pick<Simulation, 'body' | 'hands' | 'headTurn' | 'chestSwell'>;
@@ -11,6 +11,8 @@ export type Climber = Pick<Simulation, 'walker' | 'gliding' | 'falling'>;
 
 export interface WornBody {
   readonly name: () => BodyName;
+  readonly outfit: () => Outfit;
+  readonly put: (garment: Garment, isOn: boolean) => void;
   readonly wear: (name: BodyName) => void;
   readonly dress: (shape: Pick<FigureShape, 'wear'>) => void;
   readonly step: (being: Climber, seconds: number) => void;
@@ -21,6 +23,10 @@ export interface WornBody {
   readonly atItsHip: (book: Float32Array, being: Simulation) => Float32Array;
   readonly onItsBelt: (board: Float32Array, being: Simulation) => Float32Array;
 }
+
+export const OWN = -1;
+
+export const dressedBeing = ({ name, outfit }: Pick<WornBody, 'name' | 'outfit'>, pose: BodyPose, bones: Float32Array): FrameView['dressed'] => (outfit().size > 0 ? [{ bones, pose, body: name(), outfit: outfit(), clip: OPEN_SPACE, who: OWN, isOwn: true }] : []);
 
 const eyesLower = (name: BodyName): number => POINT_OF_VIEW.eyeHeight * (1 - BODIES[name].stature / STATURE);
 
@@ -36,10 +42,15 @@ export function createWornBody(): WornBody {
   let worn = FIRST_BODY;
   let dressed: Pick<FigureShape, 'wear'> | undefined;
   let hangs = 0;
+  let outfit = UNDRESSED;
   const fitted: WornBody['fitted'] = (being) => laidOn(wardrobe[worn], being.body(), being.hands(), hangs);
   const shiftOf = (being: Wearer, joint: 'neck' | 'pelvis', share: number): Vec3 => scale(sub(fitted(being)[joint], being.body()[joint]), share);
   return {
     name: () => worn,
+    outfit: () => outfit,
+    put: (garment, isOn) => {
+      outfit = outfitWith(outfit, garment, isOn);
+    },
     wear: (name) => {
       worn = name;
       dressed?.wear(name);

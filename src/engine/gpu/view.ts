@@ -1,7 +1,9 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
 import type { Place } from '../mappings/places/index.ts';
 import type { PeopleMotion } from '../anim/people-motion.ts';
+import type { BodyPose } from '../body/anatomy.ts';
 import type { BodyName } from '../body/bodies.ts';
+import type { Outfit } from '../body/garments.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
@@ -70,6 +72,7 @@ export interface FrameView {
   readonly wendigo: readonly WendigoCopy[];
   readonly humans: readonly HumanCopy[];
   readonly visitors: readonly HumanCopy[];
+  readonly dressed: readonly DressedCopy[];
   readonly crowd: CrowdShown | undefined;
   readonly flock: () => ShipsShown;
   readonly pieces: Float32Array;
@@ -159,6 +162,13 @@ export interface HumanCopy extends WendigoCopy {
   readonly colour: number;
 }
 
+export interface DressedCopy extends Pick<HumanCopy, 'bones' | 'clip' | 'body'> {
+  readonly outfit: Outfit;
+  readonly pose: BodyPose;
+  readonly who: number;
+  readonly isOwn: boolean;
+}
+
 export interface FarPerson extends Omit<HumanCopy, 'bones'> {
   readonly turn: number;
   readonly mood: number;
@@ -226,12 +236,12 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'fireflies', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'fires'] as const;
+export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'fireflies', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'garments', 'fires'] as const;
 export type PassName = (typeof PASSES)[number];
 export type PartName = PassName | 'giant weather' | 'root air' | 'mirrored in water' | 'through a portal' | 'fog and choosing' | 'land, plants and beasts';
 
-export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'nightwings', 'fireflies', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'fires']);
-export const ARRIVE_LAST: ReadonlySet<PassName> = new Set(['human']);
-export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'human', 'figure', 'brea', 'portal', 'finish']);
+export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'nightwings', 'fireflies', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'garments', 'fires']);
+export const ARRIVE_LAST: ReadonlySet<PassName> = new Set(['human', 'garments']);
+export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'human', 'figure', 'garments', 'brea', 'portal', 'finish']);
 export const OUT_OF_DOORS: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'rocks', 'terrain', 'sanctuaries', 'pits', 'boats', 'mountain works', 'cave mouth', 'timber', 'chalet', 'airship', 'great ship', 'butterflies', 'fireflies', 'storm debris', 'whales', 'ships', 'plumes']);
 export const FOUNDATION: readonly PassName[] = PASSES.filter((name) => !ARRIVE_LATER.has(name));

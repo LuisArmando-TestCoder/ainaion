@@ -23,8 +23,8 @@ export interface LifeParts {
   readonly dug: Pick<DugVolume, 'record' | 'resume'>;
   readonly adventure: Pick<ShipAdventure, 'record' | 'resume'>;
   readonly input: Pick<Input, 'looks' | 'lookTo' | 'setZoom'>;
-  readonly menu: Pick<MenuPanel, 'press' | 'pressed' | 'wear'>;
-  readonly wornBody: Pick<WornBody, 'name'>;
+  readonly menu: Pick<MenuPanel, 'press' | 'pressed' | 'wear' | 'put'>;
+  readonly wornBody: Pick<WornBody, 'name' | 'outfit'>;
   readonly ways: Pick<Ways, 'record' | 'resume'>;
   readonly telescope: Pick<TelescopePlay, 'record' | 'resume' | 'looksOfBeing'> | undefined;
   readonly heading: () => Vec3;
@@ -65,6 +65,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
         ...(ship && { ship }),
         ...(lens && { lens }),
         body: wornBody.name(),
+        garments: [...wornBody.outfit()],
         wendigo: monster.becomes ?? monster.form,
         switches: menu.pressed(),
         visits: ways.record(),
@@ -80,6 +81,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       if (life.belongings?.hasGlider) simulation.gliding.give();
       resumeBook(life);
       if (life.body) menu.wear(life.body);
+      life.garments?.forEach((garment) => menu.put(garment, true));
       if (life.wendigo) simulation.resumeMonster(life.wendigo);
       if (life.switches) Object.entries(life.switches).forEach(([name, isOn]) => menu.press(name as Switch, isOn));
       parts.stand(at, forward, heading);

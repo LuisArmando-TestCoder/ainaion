@@ -1,5 +1,5 @@
 /** @central The other people who have this world open, as the game knows them: when to be among them, which of them to draw and where to stand to meet one. Whoever looks away from the page, walks alone by choice or is elsewhere than in the open world gives up the seat. Whoever is so far away that the difference is less than a point of the picture walks with baked steps (engine/anim/people-motion.ts) instead of a skeleton; those steps are worked out once somebody else is there. Everyone keeps an arm's length in the picture: whoever stands on the very spot of the being, as two windows of one browser do, is shown beside it. Whoever stands in a doorway is drawn as two halves, one at each end, and distances are counted from every place one looks from, so somebody beyond an open portal is as near as they look. On foot people are solid to each other, and `push` tells how far the being has to give way. */
-import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index.ts';
+import { type BodyPose, createWardrobe, DRAWN_BONES, UNDRESSED } from '../engine/body/index.ts';
 import { type Likeness, type PeopleMotion } from '../engine/anim/index.ts';
 import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
@@ -20,7 +20,7 @@ export const relayAddress = ({ hostname, host }: Pick<Location, 'hostname' | 'ho
   return live ? `${live}${RELAY.path}` : undefined;
 };
 
-export interface CompanyShown extends Pick<FrameView, 'visitors' | 'crowd' | 'casting'> {
+export interface CompanyShown extends Pick<FrameView, 'visitors' | 'crowd' | 'casting' | 'dressed'> {
   readonly boards: readonly Float32Array[];
   readonly onFire: readonly OtherOnFire[];
 }
@@ -48,7 +48,7 @@ export interface Company {
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
 
-export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [], boards: [], onFire: [] };
+export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [], dressed: [], boards: [], onFire: [] };
 const lowestOf = (pose: BodyPose, from: Vec3): number => Math.min(...Object.values(pose).map((joint) => distanceBetween(joint, from)));
 const CENTRE: Vec3 = [0, 0, 0];
 const NO_WAYS: ReadonlyMap<number, SharedWay> = new Map();
@@ -128,9 +128,11 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
         if (likeness && (isFull || isUnseen(likeness, metres))) people.push({ ...likeness, body, clip, coated: OTHERS.coated, colour });
         else if (!isFull) posed.push(half);
       });
+      const visitors = posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour }));
       return {
         crowd: steps && { steps, people },
-        visitors: posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour })),
+        visitors,
+        dressed: posed.flatMap(({ person: { outfit = UNDRESSED, seat = 0, pose } }, index) => (outfit.size > 0 ? [{ ...visitors[index]!, outfit, pose, who: seat, isOwn: false }] : [])),
         casting: halves.slice(0, OTHERS.mostCasting).map(({ person: { pose, board } }) => [...shadowCasters(pose), ...(board ? boardCasting(board) : [])]),
         boards: halves.flatMap((half) => boardOnThisSide(half) ?? []).map(boardRowOf),
         onFire: halves.flatMap(({ person: { pose, burning } }) => (burning ? [{ pose, burning }] : [])),

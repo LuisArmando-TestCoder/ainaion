@@ -1598,6 +1598,7 @@ import { SHIP_LOOK } from '../engine/gpu/shaders/ship.wgsl.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { PERSON_LOOK } from '../engine/gpu/shaders/person-light.wgsl.ts';
+import { GARMENTS_DRAWN } from '../engine/gpu/garments-pass.ts';
 import { HUMAN_LOOK } from '../engine/gpu/shaders/human.wgsl.ts';
 import { COAT_LOOK } from '../engine/gpu/shaders/coat.wgsl.ts';
 import {
@@ -3365,6 +3366,7 @@ export const SETTINGS = {
     FOG,
     FROTH,
     FURROWS,
+    GARMENTS_DRAWN,
     GIANT_AGE,
     GIANT_DOWN,
     GIANT_EYE,

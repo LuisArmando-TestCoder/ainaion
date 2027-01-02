@@ -1314,6 +1314,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       },
       visitNearest,
       wear: wornBody.wear,
+      put: wornBody.put,
       turn: {
         sprint: input.lockSprint,
         wind: simulation.wind.blowHard,
@@ -1942,7 +1943,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     isAfoot: simulation.isOnFoot() && !adventure.isSeated(),
     pushed: simulation.pressing.pressed(),
     isPilot: adventure.isSeated(),
-    belongings: { way: sharedBy(making.pair()), board: ownBoard(), burning: fires.told() },
+    belongings: { way: sharedBy(making.pair()), board: ownBoard(), burning: fires.told(), outfit: wornBody.outfit() },
     looksAt: pair ? farEndOf(pair, onlooker()) : undefined,
   });
   const draw = (stepBlend: number, frameSeconds: number): void => {

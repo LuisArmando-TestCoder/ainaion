@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boardOnThisSide, boardRowOf, boardToShare } from '../src/app/shared-boards.ts';
 import { halvesOf } from '../src/app/half-through.ts';
-import { BODIES, EASY_HANDS } from '../src/engine/body/index.ts';
+import { BODIES, EASY_HANDS, outfitWith, UNDRESSED } from '../src/engine/body/index.ts';
 import { add, distanceBetween, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { type Belongings, belongingsIn, belongingsRow, carriedPerson, createGathering, createRelay, type Dial, NO_BELONGINGS, NO_PUSH, type Own, type Person, RELAY, type SharedBoard } from '../src/engine/net/index.ts';
 import { mouthOn, passageThrough, type PortalPair } from '../src/engine/world/index.ts';
@@ -17,14 +17,15 @@ const ownOf = (person: Person, belongings: Belongings): Own => ({ person: () => 
 test('what somebody has with them comes out of the wire as it went in, and nonsense is nothing', () => {
   const person = riderAt(3);
   const { pelvis } = person.pose;
-  const row = belongingsRow({ way: undefined, board: boardUnder(person), burning: 268_435_455 }, pelvis);
+  const row = belongingsRow({ way: undefined, board: boardUnder(person), burning: 268_435_455, outfit: outfitWith(UNDRESSED, 'poncho', true) }, pelvis);
   const told = belongingsIn(row, pelvis);
   assert.ok(distanceBetween(told.board!.at, boardUnder(person).at) < 0.002);
   told.board!.turn.forEach((part, index) => assert.ok(Math.abs(part - boardUnder(person).turn[index]!) < 1e-3));
   assert.equal(told.burning, 268_435_455);
-  assert.deepEqual(belongingsIn(NO_BELONGINGS, pelvis), { way: undefined, board: undefined, burning: 0 });
+  assert.deepEqual([...told.outfit], ['poncho']);
+  assert.deepEqual(belongingsIn(NO_BELONGINGS, pelvis), { way: undefined, board: undefined, burning: 0, outfit: UNDRESSED });
   const nonsense = belongingsIn(new Int32Array(row.length).fill(-2_000_000_000).with(18, 1), pelvis);
-  assert.deepEqual(nonsense, { way: undefined, board: undefined, burning: 0 });
+  assert.deepEqual(nonsense, { way: undefined, board: undefined, burning: 0, outfit: UNDRESSED });
 });
 
 test('a ridden board stays under the feet of the rider for whoever watches, and is gone when it is put away', async () => {
@@ -43,8 +44,8 @@ test('a ridden board stays under the feet of the rider for whoever watches, and 
     for (let step = 0; step < seconds / FRAME; step++) {
       clock += FRAME;
       rider = riderAt((x += 15 * FRAME));
-      rides.step(ownOf(rider, { way: undefined, board: isOut ? boardUnder(rider) : undefined, burning: 5 }), FRAME);
-      watches.step(ownOf(riderAt(5), { way: undefined, board: undefined, burning: 0 }), FRAME);
+      rides.step(ownOf(rider, { way: undefined, board: isOut ? boardUnder(rider) : undefined, burning: 5, outfit: UNDRESSED }), FRAME);
+      watches.step(ownOf(riderAt(5), { way: undefined, board: undefined, burning: 0, outfit: UNDRESSED }), FRAME);
       if (step % (60 / RELAY.ticksPerSecond) === 0) relay.tick();
       await Promise.resolve();
       watches.others().forEach(seen);

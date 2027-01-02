@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { build } from 'esbuild';
 import { besideOf, OTHERS, relayAddress } from '../src/app/company.ts';
 import { lifeFrom } from '../src/app/life-keep/life.ts';
-import { BODIES, EASY_HANDS, JOINTS } from '../src/engine/body/index.ts';
+import { BODIES, EASY_HANDS, JOINTS, UNDRESSED } from '../src/engine/body/index.ts';
 import { distanceBetween, length, type Vec3 } from '../src/engine/math/index.ts';
 import { browserNote, createBitReader, createBitWriter, createDeltaLine, createGathering, createReconciling, createRelay, type Dial, lengthOf, NO_PUSH, NOTE_SLOT, OPEN_WORLD, OWN_SLOT, type Gathering, type Person, PERSON_WIRE, personIn, pushApart, readRelayNote, RELAY, rowOf, STANDING_APART } from '../src/engine/net/index.ts';
 
@@ -26,7 +26,7 @@ const personAt = (x: number, isShown = true): Person => ({
 const CLEAR = { isClear: () => true, say: () => undefined, close: () => undefined } as const;
 const ownOf = (person: () => Person) => {
   const { frame, forward, pose } = person();
-  return { person, frame, at: pose.pelvis, forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0 }, looksAt: undefined };
+  return { person, frame, at: pose.pelvis, forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0, outfit: UNDRESSED }, looksAt: undefined };
 };
 function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => undefined) {
   const line = createDeltaLine(lengthOf);

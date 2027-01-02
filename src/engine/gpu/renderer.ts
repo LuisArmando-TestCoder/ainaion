@@ -107,6 +107,7 @@ import { createFinishPass, meadowFinish, noonUnder, NO_MEADOW } from './finish-p
 import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
+import { createGarmentsPass } from './garments-pass.ts';
 import { createHumanPass } from './human-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
@@ -323,6 +324,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure, temples.air));
   yield;
+  const garments = part('garments', () => createGarmentsPass({}));
+  yield;
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air, noise.grit));
   const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
@@ -451,7 +454,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, thrownWater, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, hyperdrive, whiteSide },
+    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, thrownWater, flyingLens, heldBook, wendigo, human, garments, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -493,6 +496,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
     human.upload(view.humans, view.visitors, view.crowd);
+    if (hasArrived('garments')) garments.upload(view);
     giants.upload(view.giants);
     brea.upload(view.blots, view.blotCount);
     [greatShip, beyondGreatShip].forEach((pass) => pass.upload(view.pieces));

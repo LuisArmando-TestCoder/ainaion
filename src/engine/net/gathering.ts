@@ -94,8 +94,8 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
     const { pelvis } = told.person.pose;
     if (withThem) hearOfBelongings(seat, withThem, pelvis);
     const { row: has } = belonging.get(seat) ?? NOTHING_WITH_THEM;
-    const { board, burning } = belongingsIn(has, pelvis);
-    other.playback.hear({ ...told, person: { ...told.person, board, burning, colour: colourIn(has) } });
+    const { board, burning, outfit } = belongingsIn(has, pelvis);
+    other.playback.hear({ ...told, person: { ...told.person, board, burning, outfit, seat, colour: colourIn(has) } });
   };
   const hearOfBelongings = (holder: number, row: Int32Array, pelvis: Vec3): void => {
     const before = belonging.get(holder) ?? NOTHING_WITH_THEM;

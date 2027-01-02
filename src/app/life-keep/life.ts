@@ -1,5 +1,5 @@
 /** @central What is kept of a life in the world between visits, and how each part of it is checked when it is read back. The being is the one part that must be there. Any other part that is missing, damaged or written by another version is left out, and the world begins that part afresh. */
-import { BODY_NAMES, type BodyName } from '../../engine/body/index.ts';
+import { BODY_NAMES, type BodyName, type Garment, GARMENTS } from '../../engine/body/index.ts';
 import { type Company, type Form, FORMS, type Story } from '../../engine/life/index.ts';
 import type { Pose, Vec3 } from '../../engine/math/index.ts';
 import type { BoatsRecord, Craft, FallenBoard, Knot, LensRecord, Waking } from '../../engine/physics/index.ts';
@@ -44,6 +44,7 @@ export interface Life {
   readonly dug?: readonly DugBrick[];
   readonly ship?: AdventureRecord;
   readonly body?: BodyName;
+  readonly garments?: readonly Garment[];
   readonly wendigo?: Form;
   readonly switches?: Readonly<Partial<Record<Switch, boolean>>>;
   readonly visits?: readonly Visit[];
@@ -81,6 +82,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   dug: listOf(shapeOf<DugBrick>({ at: isVec3, cells: isText })),
   ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany, planet: orAbsent(oneOf(...PLANET_NAMES)) }),
   body: oneOf(...BODY_NAMES),
+  garments: listOf(oneOf(...GARMENTS)),
   wendigo: oneOf(...FORMS),
   switches: shapeOf<Readonly<Partial<Record<Switch, boolean>>>>({ sprint: isSwitched, wind: isSwitched, rays: isSwitched, eyes: isSwitched, sound: isSwitched, speed: isSwitched, streaks: isSwitched, company: isSwitched }),
   lens: shapeOf<LensRecord>({ at: isDirection, heading: isDirection, tilt: isNumber, thread: listOf(shapeOf<Knot>({ at: isDirection, heading: isDirection, isBehindDoor: isBoolean })) }),

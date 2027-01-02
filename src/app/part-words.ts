@@ -12,6 +12,7 @@ const WORDS = {
   'creatures': 'creaturas',
   'wendigo': 'wendigo',
   'human': 'persona',
+  'garments': 'vestimentos',
   'giants': 'gigantes',
   'brea': 'pice',
   'embers': 'brasas',

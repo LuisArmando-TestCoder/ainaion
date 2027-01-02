@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gatesAt, halvesOf } from '../src/app/half-through.ts';
 import { createSharedWays, sharedBy } from '../src/app/shared-ways.ts';
-import { BODIES, EASY_HANDS } from '../src/engine/body/index.ts';
+import { BODIES, EASY_HANDS, UNDRESSED } from '../src/engine/body/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { belongingsRow, browserNote, carriedPerson, createDeltaLine, createGathering, createPlayback, createRelay, type Dial, type Gathering, lengthOf, NO_PUSH, NO_WAY, NOTE_SLOT, type Own, OWN_SLOT, OWN_BELONGINGS_SLOT, type Person, relayKnowsBelongings, RELAY, rowOf, SEATS_MOST, type SharedWay, WAY_FIELDS, belongingsHolderIn, wayIn, wayRow, belongingsSlotOf } from '../src/engine/net/index.ts';
 import { mouthOn, passageThrough, type PortalPair, turnedToward } from '../src/engine/world/index.ts';
@@ -21,7 +21,7 @@ const standing = (pelvis: Vec3, forward: Vec3): Person => {
 const before = (metres: number): Person => standing(add(PAIR.near.origin, scale(PAIR.near.normal, PAIR.near.mouth! + metres)), scale(PAIR.near.normal, -1));
 const walked = (metres: number): Person => (metres >= 0 ? before(metres) : carriedPerson(before(metres), passageThrough(PAIR.near, PAIR.far)));
 
-const ownOf = (person: Person, way?: SharedWay): Own => ({ person: () => person, frame: person.frame, at: person.pose.pelvis, forward: person.forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way, board: undefined, burning: 0 }, looksAt: undefined });
+const ownOf = (person: Person, way?: SharedWay): Own => ({ person: () => person, frame: person.frame, at: person.pose.pelvis, forward: person.forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way, board: undefined, burning: 0, outfit: UNDRESSED }, looksAt: undefined });
 
 function room() {
   let clock = 0;
@@ -97,7 +97,7 @@ test('a page from before portals were shared is told of none, and a relay from b
     const slots = new Set<number>();
     const seat = relay.enter({ isClear: () => true, close: () => assert.fail('the line was closed'), say: (bytes) => line.open(bytes)!.rows.forEach((_, slot) => slots.add(slot)) })!;
     const note = browserNote({ behind: 0, looksAt: undefined }).with(1, knowsBelongings ? 4 : 0);
-    return { slots, say: (seconds: number, way?: SharedWay) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person: before(3) })], ...(way ? [[OWN_BELONGINGS_SLOT, belongingsRow({ way, board: undefined, burning: 0 }, before(3).pose.pelvis)] as const] : []), [NOTE_SLOT, note]]))) };
+    return { slots, say: (seconds: number, way?: SharedWay) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person: before(3) })], ...(way ? [[OWN_BELONGINGS_SLOT, belongingsRow({ way, board: undefined, burning: 0, outfit: UNDRESSED }, before(3).pose.pelvis)] as const] : []), [NOTE_SLOT, note]]))) };
   };
   const [maker, old, fresh] = [enter(true), enter(false), enter(true)];
   for (let turn = 1; turn < 6; turn++) {

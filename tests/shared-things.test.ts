@@ -1,12 +1,12 @@
 /** @central Small things that one person moves lie there for everybody: for those who watch, for whoever comes later, and for a room where two reach for the same cup. Lines and clocks are made up here, so nothing waits. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BODIES, EASY_HANDS } from '../src/engine/body/index.ts';
+import { BODIES, EASY_HANDS, UNDRESSED } from '../src/engine/body/index.ts';
 import { createGathering, createRelay, type Dial, type Gathering, NO_PUSH, type Own, RELAY, type SharedThing, thingsIn, thingsRow, type ThingsHere } from '../src/engine/net/index.ts';
 
 const FRAME = 1 / 60;
 const THINGS = 60;
-const own: Own = { person: () => ({ isShown: true, isAfoot: true, body: 'female', pose: BODIES.female.rest, hands: EASY_HANDS, forward: [0, 0, 1], headTurn: 0, chestSwell: 0, frame: 0 }), frame: 0, at: BODIES.female.rest.pelvis, forward: [0, 0, 1], isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0 }, looksAt: undefined };
+const own: Own = { person: () => ({ isShown: true, isAfoot: true, body: 'female', pose: BODIES.female.rest, hands: EASY_HANDS, forward: [0, 0, 1], headTurn: 0, chestSwell: 0, frame: 0 }), frame: 0, at: BODIES.female.rest.pelvis, forward: [0, 0, 1], isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0, outfit: UNDRESSED }, looksAt: undefined };
 
 function table() {
   const lies: SharedThing[] = Array.from({ length: THINGS }, (_, thing) => ({ thing, at: [thing * 100, 700, 0], turn: 0 }));

@@ -1,6 +1,7 @@
 /** @central One person as a row of whole numbers: the finished pose, the hands and the body worn, so whoever receives it has only to draw. Places are whole millimetres, joints are kept as offsets from the pelvis, and shares are thousandths, so a small move is a small number and packs into few bits. What comes in was sent by a stranger, so `personIn` answers nothing at all for a row that no body could be. */
 import { type BodyPose, type Joint, JOINTS } from '../body/anatomy.ts';
 import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
+import type { Outfit } from '../body/garments.ts';
 import { FINGERS, PHALANGES } from '../body/hand-rig.ts';
 import type { FingerFold, HandPose, HandShape, HandsPose } from '../body/hands.ts';
 import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
@@ -21,6 +22,8 @@ export interface Person {
   readonly board?: SharedBoard | undefined;
   readonly burning?: number;
   readonly colour?: number;
+  readonly outfit?: Outfit;
+  readonly seat?: number;
 }
 
 export interface Told {

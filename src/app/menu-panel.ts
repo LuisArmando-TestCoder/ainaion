@@ -1,5 +1,5 @@
 /** @central The menu on the page. It lays every option out on slides, opens on the places of the planet the being stands on, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
-import { type BodyName, isBodyName } from '../engine/body/index.ts';
+import { type BodyName, type Garment, isBodyName, isGarment } from '../engine/body/index.ts';
 import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
 import { bindPictures, type LivePictures, type PictureGroups } from './pictures/live-pictures.ts';
 import { bindGrids } from './pictures/picture-grid.ts';
@@ -24,6 +24,7 @@ export interface MenuActions {
   readonly openClassroom: () => boolean;
   readonly visitNearest: () => Reached;
   readonly wear: (body: BodyName) => void;
+  readonly put: (garment: Garment, isOn: boolean) => void;
   readonly turn: Readonly<Record<Switch, (isOn: boolean) => void>>;
 }
 
@@ -33,6 +34,7 @@ export interface MenuPanel {
   readonly close: () => void;
   readonly press: (name: Switch, isOn: boolean) => void;
   readonly wear: (body: BodyName) => void;
+  readonly put: (garment: Garment, isOn: boolean) => void;
   readonly pressed: () => Readonly<Record<Switch, boolean>>;
   readonly paint: LivePictures['paint'];
 }
@@ -80,6 +82,10 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     for (const button of menu.querySelectorAll<HTMLElement>('[data-body]')) button.setAttribute('aria-pressed', String(button.dataset.body === body));
     actions.wear(body);
   };
+  const put = (garment: Garment, isOn: boolean): void => {
+    menu.querySelector(`[data-garment=${garment}]`)?.setAttribute('aria-pressed', String(isOn));
+    actions.put(garment, isOn);
+  };
   const isPressed = (name: Switch): boolean => part(`[data-cheat=${name}]`).getAttribute('aria-pressed') === 'true';
   const pressed = (): Readonly<Record<Switch, boolean>> => ({ sprint: isPressed('sprint'), wind: isPressed('wind'), rays: isPressed('rays'), eyes: isPressed('eyes'), sound: isPressed('sound'), speed: isPressed('speed'), streaks: isPressed('streaks'), company: isPressed('company') });
   const flip = (name: Switch): void => press(name, !isPressed(name));
@@ -103,9 +109,10 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     (event) => {
       const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { place, hour, cheat, act, closes, world, body } = button.dataset;
+      const { place, hour, cheat, act, closes, world, body, garment } = button.dataset;
       if (isPlanetName(world)) turnToPlanet(world);
       if (isBodyName(body)) wear(body);
+      if (isGarment(garment)) put(garment, button.getAttribute('aria-pressed') !== 'true');
       if (isCheatPlace(place)) answer(actions.goTo(place));
       if (isCheatHour(hour)) actions.setHour(hour);
       if (isSwitch(cheat)) flip(cheat);
@@ -121,5 +128,5 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     { signal },
   );
   show(false);
-  return { isOpen, open: () => show(true), close: () => show(false), press, wear, pressed, paint: pictures.paint };
+  return { isOpen, open: () => show(true), close: () => show(false), press, wear, put, pressed, paint: pictures.paint };
 }
