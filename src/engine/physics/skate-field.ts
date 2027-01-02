@@ -127,7 +127,7 @@ export function feltSurface(spot: SkateSpot, { felt: before, phase, earned }: Sk
   const remembered = before.filter(isInLane);
   const seen = [...looksAhead, ...looksBack];
   const felt = [...seen.map(({ spot, height }) => ({ toward: toward(...spot), height })), ...remembered].slice(0, remembers);
-  const fits = room / 2;
+  const fits = Math.max(SKATE_FIELD.tightest, room / 2);
   const bowl = neverReaching(ramped(speed), fits);
   const tallest = SKATE_FIELD.tallest.least + SKATE_FIELD.tallest.radii * bowl;
   const line: GroundLine = [[0, floor], ...[...seen, ...remembered.map((each) => ({ along: alongOf(each), height: each.height }))].slice(0, remembers).map(({ along, height }) => {

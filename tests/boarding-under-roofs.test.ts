@@ -69,6 +69,13 @@ test('at any speed the ramp in a tunnel lies inside it, and grows with the speed
   heights.slice(1).forEach((height, index) => assert.ok(Math.abs(height - heights[index]!) < 0.4, `a leap of ${(height - heights[index]!).toFixed(2)} m at ${index / 2} m/s`));
 });
 
+test('under a roof lower than the rider the ride goes on, and every number stays a number', () => {
+  const low: Ground = { under: () => ({ radius: AXIS }), isSolid: (point) => length(point) < AXIS || length(point) > AXIS + 2, isOpenAir: () => false };
+  let state: RideState = setOff([0, AXIS + 0.4, 0], [0, 0, 1]);
+  for (let second = 0; second < 4; second += STEP) state = stepRide(state, { ...NO_RIDER_ASK, throttle: 1, surges: true, steer: Math.sin(second) }, rideLandOf(low, state.at), STEP).state;
+  assert.ok([...state.at, ...state.velocity, ...state.up].every(Number.isFinite) && length(state.velocity) > 5);
+});
+
 test('a ride through a winding tunnel at full speed, steering from wall to wall, is never thrown and never enters the rock', () => {
   let state: RideState = setOff([0, AXIS - TUNNEL.wide + 0.5, 0], [0, 0, 1], [0, 0, HOVER.paces.top]);
   for (let second = 0; second < 15; second += STEP) {
