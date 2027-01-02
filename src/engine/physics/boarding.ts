@@ -37,7 +37,7 @@ import { holdUnder } from './board-grip.ts';
 import { HOVER, OPEN_SHAPE, isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
-import { gapToward, solidIn } from './surface.ts';
+import { floorUnder, gapToward, solidIn } from './surface.ts';
 import { GRAVITY } from '../gravity/pull.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
@@ -214,8 +214,7 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   const level = waterLevelAt(ground, at);
   const nearby = Math.cos(ON_THE_BOARD.poolsWithin / length(at));
   const isSea = isOutside && !flows;
-  const bare = ground.beneathTrees ?? ground.under;
-  const isWater = level > bare(up).radius;
+  const isWater = level > floorUnder(ground, up);
   const isSolid = solidIn(ground);
   return {
     gravity: gravityOf(ground, at),
@@ -223,7 +222,7 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
     isWater,
     isSolid,
     heightAt: (direction) => {
-      const floor = bare(direction).radius;
+      const floor = floorUnder(ground, direction);
       return level > floor && (isSea || dot(direction, up) > nearby) ? level : floor;
     },
     ...(!isOutside && { roomOver: (floor: Vec3, most: number) => gapToward(isSolid, add(floor, scale(normalize(floor), 0.1)), normalize(floor), most) ?? most }),
@@ -231,7 +230,7 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   };
 }
 
-const depthAt = (ground: Ground, at: Vec3): number => Math.max(0, waterLevelAt(ground, at) - (ground.beneathTrees ?? ground.under)(normalize(at)).radius);
+const depthAt = (ground: Ground, at: Vec3): number => Math.max(0, waterLevelAt(ground, at) - floorUnder(ground, normalize(at)));
 
 function spotToStepFrom(walker: WalkerState, from: Pose, ground: Ground): Pose | null {
   if (!walker.grounded && !swimming(walker)) return null;
@@ -521,7 +520,7 @@ export function createBoarding(): Boarding {
       const leaves = before.isLeaving && !before.aboard && !isAloft && length(state.velocity) < ON_THE_BOARD.leavesBelow ? footingBeside(next, state, ground, land) : null;
       const starting = leaves ? gettingOff(inTheWorld(ridden, bodyFrame(state)), leaves, bodyFrame(state), length(state.velocity), land.isWater === true) : before.aboard;
       const stood = starting && add(state.at, starting.aside);
-      const met = starting && boarded(starting, { frame: bodyFrame(state), ride: ridden, stands: starting.way === 'alights' ? worldTarget(standingAt(next, stood!, ground), ground) : null, floorAt: (at) => (ground.beneathTrees ?? ground.under)(normalize(at)).radius }, sub(state.at, before.state.at), seconds);
+      const met = starting && boarded(starting, { frame: bodyFrame(state), ride: ridden, stands: starting.way === 'alights' ? worldTarget(standingAt(next, stood!, ground), ground) : null, floorAt: (at) => floorUnder(ground, normalize(at)) }, sub(state.at, before.state.at), seconds);
       const aboard = met && (hasArrived(met.aboard) && isCalm(met.aboard) ? null : met.aboard);
       const seat = met ? met.seat : bodyFrame(state);
       const hasAlighted = met?.aboard.way === 'alights' && hasArrived(met.aboard);

@@ -91,7 +91,8 @@ const WHOLE_PLANS = { selector: "TSAsExpression[typeAnnotation.typeName.name='Pl
 const READ_ONCE = { selector: "MemberExpression[property.name='createShaderModule']", message: 'The card reads the same shader text again for every pass that asks. Ask late-pipeline.ts for shaderOf, which reads each text once.' };
 const EQUAL_DEPTH = { selector: "Property[key.name='depthCompare'] Literal[value='equal']", message: 'No card promises the same depth twice to the last bit, so an equal test leaves holes. Lay the cover a hair behind with depthBias and compare with greater-equal, as createWorksPass does.' };
 const READ_FOR_ITS_DEEDS = { selector: 'ImportDeclaration[specifiers.length=0]', message: 'The build leaves out every module nobody takes something from (sideEffects in package.json). Export what the module does and call it.' };
-const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, EQUAL_DEPTH, READ_FOR_ITS_DEEDS, ...selectors] });
+const ONE_FLOOR = { selector: "LogicalExpression[operator='??'][left.property.name='beneathTrees']", message: 'What lies beneath the trees is the land outside, also while somebody stands in a cave, and whoever rests on it falls through the floor. Ask floorUnder in physics/surface.ts.' };
+const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, EQUAL_DEPTH, READ_FOR_ITS_DEEDS, ONE_FLOOR, ...selectors] });
 
 const READY_AS_A_WHOLE = { selector: 'CallExpression[callee.property.name=/^(areRootsOpen|areCavesOpen)$/], CallExpression[callee.object.name="highland"][callee.property.name="isOpen"]', message: 'Half of an answer shows a door nobody can enter. Ask farLands.isReady, farLands.door or farLands.goTo in src/app/far-lands.ts.' };
 

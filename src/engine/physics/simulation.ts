@@ -1,6 +1,6 @@
 /** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, or in a boat the oars, hull and rower in their place, or in the air the glider and its flyer or the being that falls free, or on a great being the climb, or knocked over the limp body and its way back up, then wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
 import { createFooting } from '../mappings/collision/index.ts';
-import { withRoomUnderfoot } from './surface.ts';
+import { floorUnder, withRoomUnderfoot } from './surface.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { airDensityAt } from '../world/air.ts';
 import { planetMass } from '../world/masses.ts';
@@ -407,7 +407,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const herd: Population = shared ? NOBODY : createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const shelter = land.shelter ?? OPEN_AIR;
-  const wind = shared?.wind ?? createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter, land.radius);
+  const wind = shared?.wind ?? createWindField((direction) => Math.max(floorUnder(ground, direction), ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter, land.radius);
   let isFriend = false;
   let guest: (() => Guest | undefined) | undefined;
   let legs: Legs | undefined;

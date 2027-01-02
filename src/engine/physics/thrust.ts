@@ -12,6 +12,7 @@ import type { Paint } from '../world/meadow-paint.ts';
 import type { FootDrag } from './footprints.ts';
 import { SAND } from '../world/sand-params.ts';
 import { UNKNOWN_GROUND } from './noises.ts';
+import { floorUnder } from './surface.ts';
 import { type Ground, gravityOf } from './walker.ts';
 
 export const THRUST = {
@@ -106,7 +107,7 @@ interface SurfaceBelow extends MatterHere {
 
 function surfaceBelow(ground: Ground, over: Vec3, reads: ReadsMatter | undefined): SurfaceBelow {
   const up = normalize(over);
-  const floor = (ground.beneathTrees ?? ground.under)(up).radius;
+  const floor = floorUnder(ground, up);
   const water = waterOver(ground, over, floor);
   if (water) return { ...asMatter({ water: 1 }), radius: water.radius, flow: water.runs };
   return { ...(reads?.(scale(up, floor)) ?? asMatter(ground.mixAt?.(up) ?? PURE[UNKNOWN_GROUND])), radius: floor, flow: STILL };
@@ -119,7 +120,7 @@ function normalAt(ground: Ground, over: Vec3, along: Vec3, level: number): Vec3 
   const side = cross(up, along);
   const standing = (toward: Vec3): Vec3 => {
     const beside = normalize(add(over, scale(toward, THRUST.feels)));
-    return scale(beside, Math.max((ground.beneathTrees ?? ground.under)(beside).radius, ground.sea ?? -Infinity));
+    return scale(beside, Math.max(floorUnder(ground, beside), ground.sea ?? -Infinity));
   };
   const middle = scale(up, level);
   const felt = cross(sub(standing(along), middle), sub(standing(side), middle));
