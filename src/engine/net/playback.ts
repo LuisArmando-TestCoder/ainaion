@@ -3,6 +3,7 @@ import { JOINTS, type BodyPose } from '../body/anatomy.ts';
 import { blendedHands } from '../body/hands.ts';
 import { poseBetween } from '../math/pose.ts';
 import { distanceBetween, length, mix, normalize, type Vec3 } from '../math/vec3.ts';
+import type { SharedBoard, Turn } from './belongings-wire.ts';
 import { carriedPerson, type GatesAt, NO_GATES } from './gates.ts';
 import type { Person, Told } from './person-wire.ts';
 import type { Vessel } from './vessel-wire.ts';
@@ -40,6 +41,12 @@ function vesselBetween(from: Vessel | undefined, to: Vessel | undefined, share: 
   return { ...to, at, turn, velocity: mix(from.velocity, to.velocity, share), spool: between(from.spool, to.spool), throttle: between(from.throttle, to.throttle), boost: between(from.boost, to.boost), leap: between(from.leap, to.leap), legs: between(from.legs, to.legs) };
 }
 
+function boardBetween(from: SharedBoard | undefined, to: SharedBoard | undefined, share: number): SharedBoard | undefined {
+  if (!from || !to) return to;
+  const sign = Math.sign(from.turn.reduce((sum, part, index) => sum + part * to.turn[index]!, 0)) || 1;
+  return { at: mix(from.at, to.at, share), turn: to.turn.map((part, index) => from.turn[index]! * sign * (1 - share) + part * share) as unknown as Turn };
+}
+
 function bodyBetween(from: Person, to: Person, share: number): Person {
   const between = (a: number, b: number): number => a + (b - a) * share;
   return {
@@ -49,6 +56,7 @@ function bodyBetween(from: Person, to: Person, share: number): Person {
     forward: normalize(mix(from.forward, to.forward, share)),
     headTurn: between(from.headTurn, to.headTurn),
     chestSwell: between(from.chestSwell, to.chestSwell),
+    board: boardBetween(from.board, to.board, share),
   };
 }
 

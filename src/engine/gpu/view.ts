@@ -56,7 +56,7 @@ export interface FrameView {
   readonly thrusts: readonly HullThrust[];
   readonly timber: TimberShown;
   readonly glider: Float32Array | undefined;
-  readonly hoverboard: Float32Array | undefined;
+  readonly hoverboards: Float32Array;
   readonly heldBook: Float32Array | undefined;
   readonly loosePages: readonly ShownBook[];
   readonly laidThings: Float32Array;

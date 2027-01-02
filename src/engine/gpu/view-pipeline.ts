@@ -116,7 +116,7 @@ export interface ScenePasses {
   readonly mouth: CaveMouthPass;
   readonly timber: TimberPass;
   readonly glider: GliderPass;
-  readonly hoverboard: { readonly draw: RowboatPass['drawBoard'] };
+  readonly hoverboard: { readonly draw: RowboatPass['drawBoards'] };
   readonly flyingLens: FlyingLensPass;
   readonly heldBook: HeldBookPass;
   readonly wendigo: WendigoPass;

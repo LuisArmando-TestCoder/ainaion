@@ -404,6 +404,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **The list of rings would have been cut from the wrong end.** `archesNear` took away the number of other portals from what it draws, and with many people that number passes the limit and turns negative. A list that strangers can lengthen is cut first, nearest first.
 - **All 32 slots of the line were taken when moved things needed one.** A new version of the line would have shut out every open page. Look first for a slot that can never be filled: nobody is told of themselves, so to each listener their own seat is free, and a row may carry many small things. Check: `whoever comes later finds every thing where it was put` in `tests/shared-things.test.ts`.
 - **Two who reach for one cup must end with it in one place.** The relay keeps the last word and says it to everybody, also to whoever moved it, and a page leaves older news aside only while its own word is on its way. Check: `two who move one thing at once` in the same file.
+- **Each new thing to share asked for a new server.** Portals had a row of their own that the relay read and judged, so the hoverboard would have meant another one, and burning a third. What a person has with them is one row with room at its end, which the relay passes on unread and each page judges for itself. Check: `what somebody has with them comes out of the wire as it went in, and nonsense is nothing` in `tests/shared-belongings.test.ts`.
 
 ## The palace that flies
 

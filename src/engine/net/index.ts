@@ -1,4 +1,5 @@
 /** @central The public entry of engine/net: several people in one world. Code outside the engine imports this layer only through here. */
+export * from './belongings-wire.ts';
 export * from './bits.ts';
 export * from './delta.ts';
 export * from './delta-line.ts';

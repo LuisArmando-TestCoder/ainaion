@@ -919,6 +919,7 @@ import {
 } from '../engine/gpu/index.ts';
 import { METEORITE_DETAIL } from '../engine/gpu/meteorite-lists.ts';
 import {
+  BELONGINGS_WIRE,
   DELTA_LINE,
   OPEN_WORLD,
   PAST_PLACES,
@@ -3273,6 +3274,7 @@ export const SETTINGS = {
     WIND_VOICE,
   },
   company: {
+    BELONGINGS_WIRE,
     DELTA_LINE,
     FAR_PERSON,
     OPEN_WORLD,

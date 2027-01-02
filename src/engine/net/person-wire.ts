@@ -4,6 +4,7 @@ import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
 import { FINGERS, PHALANGES } from '../body/hand-rig.ts';
 import type { FingerFold, HandPose, HandShape, HandsPose } from '../body/hands.ts';
 import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
+import type { SharedBoard } from './belongings-wire.ts';
 import { isFlownIn, isFrame, isVessel, type Vessel, VESSEL_FIELDS, vesselIn, vesselPlaceIn, vesselRow } from './vessel-wire.ts';
 
 export interface Person {
@@ -17,6 +18,9 @@ export interface Person {
   readonly chestSwell: number;
   readonly frame: number;
   readonly vessel?: Vessel | undefined;
+  readonly board?: SharedBoard | undefined;
+  readonly burning?: number;
+  readonly colour?: number;
 }
 
 export interface Told {

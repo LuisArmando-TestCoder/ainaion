@@ -1,4 +1,4 @@
-/** @central A portal that somebody holds open, as a row of whole numbers: where its two ends stand, which way they look and which way is up there. A row of zeros says that they hold none open. It says nothing of how far it has opened, because every browser opens and closes it at its own pace, so a portal costs the line a few bytes once and nothing while it stands. What comes in was sent by a stranger, so `isWayRow` refuses a row that no portal could be. */
+/** @central A portal that somebody holds open, as a row of whole numbers: where its two ends stand, which way they look and which way is up there. A row of zeros says that they hold none open. It says nothing of how far it has opened, because every browser opens and closes it at its own pace, so a portal costs the line a few bytes once and nothing while it stands. What comes in was sent by a stranger, so `wayIn` finds nothing in a row that no portal could be. */
 import { dot, length, scale, type Vec3 } from '../math/vec3.ts';
 import { PERSON_WIRE } from './person-wire.ts';
 
@@ -36,6 +36,7 @@ const isEnd = ({ origin, normal, up }: WayEnd): boolean => origin.every((value) 
 
 const saysNone = (row: Int32Array): boolean => row.every((value) => value === 0);
 
-export const isWayRow = (row: Int32Array): boolean => row.length === WAY_FIELDS && (saysNone(row) || (isEnd(endIn(row, 0)) && isEnd(endIn(row, END_FIELDS))));
-
-export const wayIn = (row: Int32Array): SharedWay | undefined => (saysNone(row) || !isWayRow(row) ? undefined : { near: endIn(row, 0), far: endIn(row, END_FIELDS) });
+export function wayIn(row: Int32Array): SharedWay | undefined {
+  const way = { near: endIn(row, 0), far: endIn(row, END_FIELDS) };
+  return !saysNone(row) && isEnd(way.near) && isEnd(way.far) ? way : undefined;
+}

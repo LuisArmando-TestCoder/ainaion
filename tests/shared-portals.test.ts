@@ -5,7 +5,7 @@ import { gatesAt, halvesOf } from '../src/app/half-through.ts';
 import { createSharedWays, sharedBy } from '../src/app/shared-ways.ts';
 import { BODIES, EASY_HANDS } from '../src/engine/body/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { browserNote, carriedPerson, createDeltaLine, createGathering, createPlayback, createRelay, type Dial, type Gathering, isWayRow, lengthOf, NO_PUSH, NO_WAY, NOTE_SLOT, type Own, OWN_SLOT, OWN_WAY_SLOT, type Person, relayKnowsWays, RELAY, rowOf, SEATS_MOST, type SharedWay, WAY_FIELDS, wayHolderIn, wayIn, wayRow, waySlotOf } from '../src/engine/net/index.ts';
+import { belongingsRow, browserNote, carriedPerson, createDeltaLine, createGathering, createPlayback, createRelay, type Dial, type Gathering, lengthOf, NO_PUSH, NO_WAY, NOTE_SLOT, type Own, OWN_SLOT, OWN_BELONGINGS_SLOT, type Person, relayKnowsBelongings, RELAY, rowOf, SEATS_MOST, type SharedWay, WAY_FIELDS, belongingsHolderIn, wayIn, wayRow, belongingsSlotOf } from '../src/engine/net/index.ts';
 import { mouthOn, passageThrough, type PortalPair, turnedToward } from '../src/engine/world/index.ts';
 
 const FRAME = 1 / 60;
@@ -21,7 +21,7 @@ const standing = (pelvis: Vec3, forward: Vec3): Person => {
 const before = (metres: number): Person => standing(add(PAIR.near.origin, scale(PAIR.near.normal, PAIR.near.mouth! + metres)), scale(PAIR.near.normal, -1));
 const walked = (metres: number): Person => (metres >= 0 ? before(metres) : carriedPerson(before(metres), passageThrough(PAIR.near, PAIR.far)));
 
-const ownOf = (person: Person, way?: SharedWay): Own => ({ person: () => person, frame: person.frame, at: person.pose.pelvis, forward: person.forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, way, looksAt: undefined });
+const ownOf = (person: Person, way?: SharedWay): Own => ({ person: () => person, frame: person.frame, at: person.pose.pelvis, forward: person.forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way, board: undefined, burning: 0 }, looksAt: undefined });
 
 function room() {
   let clock = 0;
@@ -53,18 +53,18 @@ test('both ends of a portal come out of the wire as they went in, and what is no
     assert.ok(distanceBetween(told[end].normal, PAIR[end].normal) < 1e-5);
   }
   assert.equal(wayIn(NO_WAY), undefined);
-  assert.equal(isWayRow(wayRow(PAIR).with(3, 5_000_000)), false);
-  assert.equal(isWayRow(new Int32Array(WAY_FIELDS).fill(1)), false);
+  assert.equal(wayIn(wayRow(PAIR).with(3, 5_000_000)), undefined);
+  assert.equal(wayIn(new Int32Array(WAY_FIELDS).fill(1)), undefined);
 });
 
 test('every listener has a slot of its own for the portal of everybody else', () => {
   const seats = Array.from({ length: SEATS_MOST }, (_, seat) => seat);
   for (const listener of seats) {
     const holders = seats.filter((seat) => seat !== listener);
-    const slots = holders.map((holder) => waySlotOf(holder, listener));
+    const slots = holders.map((holder) => belongingsSlotOf(holder, listener));
     assert.equal(new Set(slots).size, holders.length);
     assert.ok(slots.every((slot) => slot >= SEATS_MOST && slot < NOTE_SLOT));
-    assert.deepEqual(slots.map((slot) => wayHolderIn(slot, listener)), holders);
+    assert.deepEqual(slots.map((slot) => belongingsHolderIn(slot, listener)), holders);
   }
 });
 
@@ -92,12 +92,12 @@ test('a portal that one opens stands for the others, and is gone when it is clos
 
 test('a page from before portals were shared is told of none, and a relay from before them is sent none', () => {
   const { relay, tick } = room();
-  const enter = (knowsWays: boolean) => {
+  const enter = (knowsBelongings: boolean) => {
     const line = createDeltaLine(lengthOf);
     const slots = new Set<number>();
     const seat = relay.enter({ isClear: () => true, close: () => assert.fail('the line was closed'), say: (bytes) => line.open(bytes)!.rows.forEach((_, slot) => slots.add(slot)) })!;
-    const note = browserNote({ behind: 0, looksAt: undefined }).with(1, Number(knowsWays));
-    return { slots, say: (seconds: number, way?: SharedWay) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person: before(3) })], ...(way ? [[OWN_WAY_SLOT, wayRow(way)] as const] : []), [NOTE_SLOT, note]]))) };
+    const note = browserNote({ behind: 0, looksAt: undefined }).with(1, knowsBelongings ? 4 : 0);
+    return { slots, say: (seconds: number, way?: SharedWay) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person: before(3) })], ...(way ? [[OWN_BELONGINGS_SLOT, belongingsRow({ way, board: undefined, burning: 0 }, before(3).pose.pelvis)] as const] : []), [NOTE_SLOT, note]]))) };
   };
   const [maker, old, fresh] = [enter(true), enter(false), enter(true)];
   for (let turn = 1; turn < 6; turn++) {
@@ -107,8 +107,8 @@ test('a page from before portals were shared is told of none, and a relay from b
     tick(0.05);
   }
   assert.ok([...old.slots].every((slot) => slot < SEATS_MOST || slot === NOTE_SLOT));
-  assert.ok(fresh.slots.has(waySlotOf(0, 2)));
-  assert.equal(relayKnowsWays(new Int32Array(6)), false);
+  assert.ok(fresh.slots.has(belongingsSlotOf(0, 2)));
+  assert.equal(relayKnowsBelongings(new Int32Array(6)), false);
 });
 
 test('whoever looks through a portal hears at every tick of those at its other end', () => {

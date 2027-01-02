@@ -109,7 +109,8 @@ import { workedOutBeside } from './beside.ts';
 import { ALONE, companyOf } from './company.ts';
 import { createSharedWays, SHARED_WAYS, sharedBy } from './shared-ways.ts';
 import { stepsBeside } from './people-steps.ts';
-import type { Own, Person } from '../engine/net/index.ts';
+import { boardToShare } from './shared-boards.ts';
+import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
 import { collision } from '../engine/mappings/index.ts';
 import { createForestFlesh, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
@@ -1862,7 +1863,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), hoverboard: boardShown(), riding: streaksAt(adventure.isSeated() ? null : simulation.boarding.now(), showsStreaks), sweep: adventure.isSeated() ? 0 : (simulation.climbing.now()?.swings ?? 0), whiteness: Math.max(ending.light(), revealing.whiteness(), adventure.flash()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() && adventure.planet() === 'terra' ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), laidThings: laidThingsShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend), ...guests.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), thrusts: boating.thrusts(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown(), scene === worldScene ? company.shown(eyesThrough(shown.camera.eye, pair), { at: shown.body.pelvis, facing: simulation.walker().forward }) : ALONE);
+    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown(), onlooker: telescope?.isInLens() ? shown.camera.eye : undefined }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), telescope: telescope?.shown(), flyingLens: lensShown(), treeRage: stormLight(stormHere().share), ownBoard: boardShown(), riding: streaksAt(adventure.isSeated() ? null : simulation.boarding.now(), showsStreaks), sweep: adventure.isSeated() ? 0 : (simulation.climbing.now()?.swings ?? 0), whiteness: Math.max(ending.light(), revealing.whiteness(), adventure.flash()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() && adventure.planet() === 'terra' ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), laidThings: laidThingsShown(), loosePages: isInRoom || arrival ? [] : pages.shown(shown.camera.eye, blend), caveMedusas: caveMedusasShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend), ...guests.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height, [...airAround(shown.body), ...landingDust(simulation.touchdowns(), simulation.seconds() - STEP_SECONDS * (1 - blend), planet.recipe.pathEarth)]), forest.plots(), { rows: boatsShown(), thrusts: boating.thrusts(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown(), scene === worldScene ? company.shown(eyesThrough(shown.camera.eye, pair), { at: shown.body.pelvis, facing: simulation.walker().forward }) : ALONE);
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1913,6 +1914,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     vessel: adventure.vessel(),
   });
   const farEndOf = ({ near, far }: PortalPair, here: Vec3): Vec3 => (distanceBetween(near.origin, here) > distanceBetween(far.origin, here) ? near : far).origin;
+  const ownBoard = (): SharedBoard | undefined => (simulation.boarding.isShown() ? boardToShare(wornBody.onItsBelt(simulation.boarding.pack(boardRow), simulation)) : undefined);
   const ownPlace = (): Own => ({
     person: ownPerson,
     frame: frameNumber(planetHere()),
@@ -1921,7 +1923,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     isAfoot: simulation.isOnFoot() && !adventure.isSeated(),
     pushed: simulation.pressing.pressed(),
     isPilot: adventure.isSeated(),
-    way: sharedBy(making.pair()),
+    belongings: { way: sharedBy(making.pair()), board: ownBoard(), burning: 0 },
     looksAt: pair ? farEndOf(pair, onlooker()) : undefined,
   });
   const draw = (stepBlend: number, frameSeconds: number): void => {

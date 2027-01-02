@@ -6,7 +6,7 @@ import { createGathering, createRelay, type Dial, type Gathering, NO_PUSH, type 
 
 const FRAME = 1 / 60;
 const THINGS = 60;
-const own: Own = { person: () => ({ isShown: true, isAfoot: true, body: 'female', pose: BODIES.female.rest, hands: EASY_HANDS, forward: [0, 0, 1], headTurn: 0, chestSwell: 0, frame: 0 }), frame: 0, at: BODIES.female.rest.pelvis, forward: [0, 0, 1], isAfoot: true, pushed: NO_PUSH, isPilot: false, way: undefined, looksAt: undefined };
+const own: Own = { person: () => ({ isShown: true, isAfoot: true, body: 'female', pose: BODIES.female.rest, hands: EASY_HANDS, forward: [0, 0, 1], headTurn: 0, chestSwell: 0, frame: 0 }), frame: 0, at: BODIES.female.rest.pelvis, forward: [0, 0, 1], isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0 }, looksAt: undefined };
 
 function table() {
   const lies: SharedThing[] = Array.from({ length: THINGS }, (_, thing) => ({ thing, at: [thing * 100, 700, 0], turn: 0 }));

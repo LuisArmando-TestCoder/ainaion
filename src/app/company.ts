@@ -6,6 +6,7 @@ import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize,
 import { createGathering, type Dial, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
 import { metresFromNearest, type PortalPair } from '../engine/world/index.ts';
 import { gatesAt, type Half, halvesOf } from './half-through.ts';
+import { boardCasting, boardOnThisSide, boardRowOf } from './shared-boards.ts';
 import { shadowCasters } from './shadow-casters.ts';
 
 export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: STANDING_APART.metres, coated: 1, meetsAt: 1.4, bakedBeyond: 35, unseenRadians: 0.0015 } as const;
@@ -18,7 +19,9 @@ export const relayAddress = ({ hostname, host }: Pick<Location, 'hostname' | 'ho
   return live ? `${live}${RELAY.path}` : undefined;
 };
 
-export type CompanyShown = Pick<FrameView, 'visitors' | 'crowd' | 'casting'>;
+export interface CompanyShown extends Pick<FrameView, 'visitors' | 'crowd' | 'casting'> {
+  readonly boards: readonly Float32Array[];
+}
 
 export interface Standpoint {
   readonly at: Vec3;
@@ -42,7 +45,7 @@ export interface Company {
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
 
-export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [] };
+export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [], boards: [] };
 const lowestOf = (pose: BodyPose, from: Vec3): number => Math.min(...Object.values(pose).map((joint) => distanceBetween(joint, from)));
 const CENTRE: Vec3 = [0, 0, 0];
 const NO_WAYS: ReadonlyMap<number, SharedWay> = new Map();
@@ -124,7 +127,8 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       return {
         crowd: steps && { steps, people },
         visitors: posed.map(({ person: { body, pose, hands, headTurn, chestSwell }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body })),
-        casting: halves.slice(0, OTHERS.mostCasting).map(({ person }) => shadowCasters(person.pose)),
+        casting: halves.slice(0, OTHERS.mostCasting).map(({ person: { pose, board } }) => [...shadowCasters(pose), ...(board ? boardCasting(board) : [])]),
+        boards: halves.flatMap((half) => boardOnThisSide(half) ?? []).map(boardRowOf),
       };
     },
     meetingPlace: (from) => {

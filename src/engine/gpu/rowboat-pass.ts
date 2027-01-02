@@ -1,4 +1,4 @@
-/** @central Draws the rowing boats, all from one shelf, in every scene that has water: the first planet, the land of the second one, and the halls under it. A scene brings its light and says which boats it holds. The hoverboard lies on the same shelf, in a place of its own after the boats, and `drawBoard` draws it wherever its rider is, indoors too. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and `hullAt` and `oarAt` say which level of the shape a boat is drawn from, by where its detail is lost in a pixel. */
+/** @central Draws the rowing boats, all from one shelf, in every scene that has water: the first planet, the land of the second one, and the halls under it. A scene brings its light and says which boats it holds. The hoverboards lie on the same shelf, in places of their own after the boats, one for each rider, and `drawBoards` draws them wherever their riders are, indoors too. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and `hullAt` and `oarAt` say which level of the shape a boat is drawn from, by where its detail is lost in a pixel. */
 import { WORN_STICK, wornUntil } from '../mappings/geometry/index.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { gritSampler } from './grit-bake.ts';
@@ -8,7 +8,7 @@ import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, type BoatDetail, hoverboardMesh, OAR_D
 import { farthestFrom } from '../mesh/measured.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { GORGE } from '../world/roots/gorge.ts';
-import { BOARD_ROW, HOVERBOARD } from '../world/hoverboard.ts';
+import { BOARD_ROW, BOARD_ROW_FLOATS, HOVERBOARD } from '../world/hoverboard.ts';
 import { ROWBOAT } from '../world/rowboat.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { type SeesBall, seenBy } from '../world/in-view.ts';
@@ -20,12 +20,14 @@ import { BOAT_SILHOUETTE_WGSL } from './shaders/silhouettes.wgsl.ts';
 import type { SilhouetteKind } from './sun-rays-pass.ts';
 import type { FrameView } from './view.ts';
 
-export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, closeWithin: wornUntil(WORN_STICK) + ROWBOAT.bow, plainFrom: 26, farFrom: 80, oarsPlainFrom: 9, oarsWithin: 90, within: 260, underRim: 22 } as const;
+export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, closeWithin: wornUntil(WORN_STICK) + ROWBOAT.bow, plainFrom: 26, farFrom: 80, oarsPlainFrom: 9, oarsWithin: 90, within: 260, underRim: 22, mostBoards: 16 } as const;
 
-const BOARD_AT = ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach + 1;
+const BOARD_AT = ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach;
 
 export type HullLevel = keyof typeof BOAT_DETAIL;
 export type OarLevel = keyof typeof OAR_DETAIL;
+
+const vec3At = (rows: Float32Array, at: number): Vec3 => [rows[at]!, rows[at + 1]!, rows[at + 2]!];
 
 export function hullAt(metres: number): HullLevel {
   const { closeWithin, plainFrom, farFrom } = ROWBOATS_SEEN;
@@ -40,7 +42,7 @@ export const isUnderStone = ({ localOf }: Pick<RootSpace, 'localOf'>, middle: Ve
 
 export interface RowboatPass {
   readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>) => number;
-  readonly drawBoard: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>) => number;
+  readonly drawBoards: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>) => number;
 }
 
 export interface BoatScene {
@@ -55,7 +57,7 @@ export interface BoatScene {
 export interface RowboatShelf {
   readonly silhouettes: SilhouetteKind;
   readonly upload: (rows: Float32Array) => void;
-  readonly uploadBoard: (row: Float32Array | undefined) => void;
+  readonly uploadBoards: (rows: Float32Array) => void;
   readonly drawnIn: (scene: BoatScene) => RowboatPass;
 }
 
@@ -84,10 +86,10 @@ export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<Clou
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } },
     { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
   ] });
-  const placed = device.createBuffer({ label: 'placed rowboats', size: (ROWBOATS_SEEN.most + 1) * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const placed = device.createBuffer({ label: 'placed rowboats', size: (BOARD_AT + ROWBOATS_SEEN.mostBoards) * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowsLayout, entries: [{ buffer: placed }, grit.createView(), lumps.createView(), gritSampler(device)].map((resource, binding) => ({ binding, resource })) });
   const castsWithin = 2 * reach * SUN_RAYS.mostLengths * 2;
-  let board: Vec3 | null = null;
+  let riddenBoards: readonly Vec3[] = [];
   let middles: readonly Vec3[] = [];
   let turns: readonly (readonly [number, number, number, number])[] = [];
   const points: GPUVertexBufferLayout = { arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x4' }] };
@@ -120,9 +122,10 @@ export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<Clou
       turns = middles.map((_, boat) => [rows[boat * stride]!, rows[boat * stride + 1]!, rows[boat * stride + 2]!, rows[boat * stride + 3]!]);
       if (count > 0) device.queue.writeBuffer(placed, 0, rows as Float32Array<ArrayBuffer>, 0, count * stride);
     },
-    uploadBoard: (row) => {
-      board = row ? [row[BOARD_ROW.at]!, row[BOARD_ROW.at + 1]!, row[BOARD_ROW.at + 2]!] : null;
-      if (row) device.queue.writeBuffer(placed, BOARD_AT * ROWBOATS_SEEN.rowFloats * 4, row as Float32Array<ArrayBuffer>);
+    uploadBoards: (rows) => {
+      const count = Math.min(ROWBOATS_SEEN.mostBoards, rows.length / BOARD_ROW_FLOATS);
+      riddenBoards = Array.from({ length: count }, (_, which) => vec3At(rows, which * BOARD_ROW_FLOATS + BOARD_ROW.at));
+      if (count > 0) device.queue.writeBuffer(placed, BOARD_AT * ROWBOATS_SEEN.rowFloats * 4, rows as Float32Array<ArrayBuffer>, 0, count * BOARD_ROW_FLOATS);
     },
     drawnIn: ({ label, light, layout, group: sceneGroup, holds = () => true, sees: seesFrom = seenBy }) => {
       const module = shaderOf(device, { label, code: rowboatWgsl(light) });
@@ -144,10 +147,14 @@ export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<Clou
         pass.setBindGroup(1, group);
       };
       return {
-        drawBoard: (pass, view) => {
-          if (!board || !seesFrom(view)(board, HOVERBOARD.long)) return 0;
+        drawBoards: (pass, view) => {
+          const sees = seesFrom(view);
+          const shown = riddenBoards
+            .map((at, which) => ({ at, which, metres: distanceBetween(at, view.camera) }))
+            .filter(({ at, metres }) => metres < ROWBOATS_SEEN.within && sees(at, HOVERBOARD.long));
+          if (shown.length === 0) return 0;
           begin(pass);
-          return lay(pass, boards[oarAt(distanceBetween(board, view.camera))], 1, BOARD_AT) / 3;
+          return shown.reduce((corners, { which, metres }) => corners + lay(pass, boards[oarAt(metres)], 1, BOARD_AT + which), 0) / 3;
         },
         draw: (pass, view) => {
           const sees = seesFrom(view);

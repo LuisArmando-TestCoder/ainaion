@@ -26,7 +26,7 @@ const personAt = (x: number, isShown = true): Person => ({
 const CLEAR = { isClear: () => true, say: () => undefined, close: () => undefined } as const;
 const ownOf = (person: () => Person) => {
   const { frame, forward, pose } = person();
-  return { person, frame, at: pose.pelvis, forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, way: undefined, looksAt: undefined };
+  return { person, frame, at: pose.pelvis, forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, belongings: { way: undefined, board: undefined, burning: 0 }, looksAt: undefined };
 };
 function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => undefined) {
   const line = createDeltaLine(lengthOf);

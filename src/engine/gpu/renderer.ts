@@ -322,7 +322,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const boats = part('boats', () => boatShelf.drawnIn({ label: 'rowboats', light: underSky(planet), layout: world.layout, group: world.group }));
   const glider = part('glider', () => createGliderPass(device, world, planet));
-  const hoverboard = part('hoverboard', () => ({ draw: boats.drawBoard }));
+  const hoverboard = part('hoverboard', () => ({ draw: boats.drawBoards }));
   const flyingLens = part('flying lens', () => createFlyingLensPass(device, world, planet));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
   const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber));
@@ -460,7 +460,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     packSail(view.glider, casters);
     glider.upload(view.glider);
     flyingLens.upload(view.flyingLens);
-    boatShelf.uploadBoard(view.hoverboard);
+    boatShelf.uploadBoards(view.hoverboards);
     heldBook.upload(view.heldBook, view.loosePages);
     beyondChalet?.layThings(view.laidThings);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
