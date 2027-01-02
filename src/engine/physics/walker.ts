@@ -8,7 +8,7 @@ import type { LandingKind } from '../anim/landings.ts';
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { armsBesideWall, asksSecond, centreOf, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, leapMotion, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
 import { caught, HANG, isWithinReach, rimAhead, stepHold, type Profile, type Hold, type Rim, type Wish } from './hanging.ts';
-import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, type Ledge } from './parkour.ts';
+import { fallsAway, featProgress, isPastItsRim, leapFor, type Ledge, ledgeMoveFor, ledgePoint, PARKOUR } from './parkour.ts';
 import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type Approach, type LandingState, reachedFor, slowedBy, stepLanding, touchedDown } from './landing.ts';
 import { landingGround, OPEN_GROUND } from './landing-ground.ts';
 import { carriedOn, NO_DRIFT } from './drifting.ts';
@@ -351,12 +351,17 @@ function landsIn(state: Pick<WalkerState, 'position' | 'fallSpeed' | 'speed' | '
 
 const isEdgeInTheAir = (ahead: number, feet: number, below: number): boolean => ahead > feet + EDGE_IN_THE_AIR.overFeet && ahead > below + EDGE_IN_THE_AIR.overGround;
 
+const LEDGE_PROBES: readonly number[] = [...new Set([...PARKOUR.ledge.probes, WALL_ROOM.ahead, ...WALL_ROOM.feelsAgainAt])].sort((one, other) => one - other);
+
 function ledgeAhead(state: WalkerState, forward: Vec3, ground: Ground): { readonly ledge: Ledge; readonly height: number } {
   const radius = length(state.position);
   const radiusAt = (distance: number): number => ground.under(normalize(add(state.position, scale(forward, distance)))).radius;
   const landing = normalize(add(state.position, scale(forward, PARKOUR.ledge.reach)));
-  const over = Math.max(...PARKOUR.ledge.probes.map(radiusAt));
-  return { ledge: { from: state.position, to: scale(landing, ground.under(landing).radius), over }, height: over - radius };
+  const probed = LEDGE_PROBES.map(radiusAt);
+  const over = Math.max(...probed);
+  const rim = (LEDGE_PROBES[probed.findLastIndex((height) => !fallsAway(over, height))] ?? 0) / PARKOUR.ledge.reach;
+  const floor = ground.under(landing).radius;
+  return { ledge: { from: state.position, to: scale(landing, fallsAway(radius, floor) ? over : floor), over, rim }, height: over - radius };
 }
 
 const besideHim = (state: WalkerState, forward: Vec3, ground: Ground): Profile => {
@@ -398,18 +403,19 @@ function heldOn(state: WalkerState, held: Hold, intent: WalkerIntent, seconds: n
   const { hold, weight, isUp } = stepHold(held, wish, seconds, gravityOf(ground, state.position));
   const up = normalize(add(held.edge, scale(state.forward, weight.ahead)));
   const floor = ground.under(up).radius;
-  const position = scale(up, isUp ? floor : length(held.edge) + weight.up - HANG.tall);
+  const isStanding = isUp && !fallsAway(length(held.edge), floor);
+  const position = scale(up, isStanding ? floor : length(held.edge) + weight.up - HANG.tall);
   return {
     ...state,
     position,
     forward: normalize(tangentPart(state.forward, up)),
     speed: 0,
     fallSpeed: hold !== null || isUp ? 0 : -weight.upSpeed,
-    grounded: isUp,
+    grounded: isStanding,
     blocked: false,
     air: 0,
     hold,
-    leap: hold === null && !isUp ? fallingFrom(NO_LEAP) : NO_LEAP,
+    leap: hold === null && !isStanding ? fallingFrom(NO_LEAP) : NO_LEAP,
     jumpHeld: intent.jump === true && (state.jumpHeld || letsLeap(state.landing)),
     sinceSlide: state.sinceSlide + seconds,
   };
@@ -434,12 +440,20 @@ function ontoLedge(state: WalkerState, intent: WalkerIntent, forward: Vec3, grou
   return { ...state, forward, speed: state.speed * move.keeps, fallSpeed: 0, blocked: false, grounded: false, slide: 0, feat: move.feat, featProgress: 0, ledge, leap: attuned({ ...state, grounded: false }), jumpHeld: intent.jump === true, landing: null };
 }
 
+function letFall(state: WalkerState, position: Vec3, seconds: number): WalkerState {
+  const up = normalize(position);
+  const crossing = length(tangentPart(sub(position, state.position), up)) / seconds;
+  return { ...state, position, forward: normalize(tangentPart(state.forward, up)), speed: Math.min(crossing, Math.max(state.speed, PARKOUR.ledge.clearsAt)), fallSpeed: 0, grounded: false, ledge: null, leap: fallingFrom(NO_LEAP) };
+}
+
 function overLedge(state: WalkerState, ledge: Ledge, intent: WalkerIntent, seconds: number, ground: Ground): WalkerState {
   const progress = featProgress(state.feat, state.featProgress, seconds);
   const done = progress >= 1;
   const along = done ? ledge.to : ledgePoint(ledge, progress);
   const up = normalize(along);
-  const position = scale(up, Math.max(length(along), ground.under(up).radius));
+  const floor = ground.under(up).radius;
+  const position = scale(up, Math.max(length(along), floor));
+  if (isPastItsRim(ledge, progress) && fallsAway(length(ledge.from), floor)) return letFall(state, position, seconds);
   return {
     ...state,
     position,

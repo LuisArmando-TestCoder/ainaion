@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { JOINTS } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { snapped } from '../src/engine/mappings/levels/index.ts';
-import { add, distanceBetween, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createHandling, createSeating, createSimulation, type Ground, type Simulation, wayRound } from '../src/engine/physics/index.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
 import { builtChalet, framedChalet, laidIn } from '../src/engine/world/chalet/index.ts';
@@ -59,6 +59,25 @@ test('every small thing lies on its table where it may lie, clear of the others'
     const isHeaped = place.things.some((under) => under !== thing && Math.abs(under.at[1] + under.tall - thing.at[1]) < 0.01 && distanceBetween(under.at, thing.at) < 0.1);
     assert.ok(isHeaped || homes.some((at) => at !== null && distanceBetween(at, thing.at) < 0.03), `${thing.name} ${own} at ${thing.at.map((value) => value.toFixed(2)).join()}`);
   });
+});
+
+test('a jump upstairs lands upstairs, and a jump over the rail is a fall as long as the storey is high', () => {
+  const { loft } = house.house.plan;
+  const heightOf = (simulation: Simulation): number => dot(sub(simulation.walker().position, house.foot), house.up);
+  const jumped = (forward: number): number[] => {
+    const simulation = visitor([loft.front - 0.5, loft.floor, -0.5], [loft.front + 3, loft.floor, -0.5]);
+    return Array.from({ length: 150 }, (_, step) => {
+      simulation.step({ forward: step < 30 ? forward : 0, turn: 0, jump: step >= 10 && step < 18 }, STEP);
+      return heightOf(simulation);
+    });
+  };
+  const inPlace = jumped(0);
+  assert.ok(Math.max(...inPlace) > loft.floor + 0.5 && Math.min(...inPlace) > loft.floor - 0.1, `he sank to ${Math.min(...inPlace)}`);
+  const over = jumped(1);
+  const deepest = Math.max(...over.slice(1).map((height, index) => over[index]! - height));
+  assert.ok(over.at(-1)! < 1, `he ended at ${over.at(-1)}`);
+  assert.ok(deepest < 0.2, `he sank ${deepest} m in one step`);
+  assert.ok(over.filter((height) => height > 1 && height < loft.floor).length * STEP > 0.15, 'he was downstairs at once');
 });
 
 test('a book and a vase are taken up and put down without a leap', () => {

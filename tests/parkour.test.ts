@@ -123,6 +123,24 @@ LEDGES.forEach(([rise, feat]) => {
   });
 });
 
+const UPSTAIRS = 3;
+const RAILS: readonly number[] = [0.7, 1, 1.3, 1.9];
+
+RAILS.forEach((rail) => {
+  test(`over a ${rail} m rail with the floor ${UPSTAIRS} m lower behind it, he falls and is never carried down`, () => {
+    const heightAt = (across: number): number => (across > 0.06 ? 0 : across > 0 ? UPSTAIRS + rail : UPSTAIRS);
+    const ground: Ground = { under: (direction) => ({ radius: RADIUS + heightAt(direction[0] * RADIUS) }) };
+    const states = run(ground, () => ({ forward: 1, turn: 0, jump: true }), 500);
+    assert.ok(states.some((state) => state.position[0] > 0 && state.grounded && Math.abs(radiusOf(state) - RADIUS) < 1e-6), 'he never came down behind the rail');
+    states.slice(1).forEach((state, index) => {
+      const before = states[index]!;
+      const fallen = radiusOf(before) - radiusOf(state);
+      const falls = Math.max(state.fallSpeed, before.fallSpeed) / 60;
+      assert.ok(before.grounded || state.hold !== null || before.hold !== null || fallen <= falls + 0.01, `sank ${fallen} m in a step in which he fell ${falls} m`);
+    });
+  });
+});
+
 test('sprinting into a 1.9 m ledge, he takes its edge in his hands and ends standing on top', () => {
   const states = run(terrace(1.9), () => SPRINT, 360);
   assert.ok(states.some((state) => state.hold !== null), 'he never took hold');
@@ -141,7 +159,7 @@ test('a ledge is climbed from a walk only when jump is held, and a wall too high
 });
 
 test('a ledge path starts at the foot, ends on top and rises before it crosses', () => {
-  const ledge = { from: [0, 0, RADIUS] as Vec3, to: [0.6, 0, RADIUS + 1.5] as Vec3, over: Math.hypot(0.6, RADIUS + 1.5) };
+  const ledge = { from: [0, 0, RADIUS] as Vec3, to: [0.6, 0, RADIUS + 1.5] as Vec3, over: Math.hypot(0.6, RADIUS + 1.5), rim: 1 };
   assert.ok(lengthOf(sub(ledgePoint(ledge, 0), ledge.from)) < 1e-9);
   assert.ok(lengthOf(sub(ledgePoint(ledge, 1), ledge.to)) < 1e-9);
   const early = ledgePoint(ledge, 0.3);
@@ -228,7 +246,7 @@ test('a whole parkour run on a real simulation keeps the body finite and above t
 });
 
 test('a being carried through a portal in the middle of a ledge move takes the ledge along', () => {
-  const walker: WalkerState = { ...createWalker(START, EAST, FLAT), feat: 'mantle', ledge: { from: [0, 0, 100], to: [0.6, 0, 101.5], over: 101.5 } };
+  const walker: WalkerState = { ...createWalker(START, EAST, FLAT), feat: 'mantle', ledge: { from: [0, 0, 100], to: [0.6, 0, 101.5], over: 101.5, rim: 0.5 } };
   const shift = (point: Vec3): Vec3 => [point[0] + 5, point[1], point[2]];
   const carried = carriedWalker(walker, { point: shift, direction: (direction) => direction });
   assert.deepEqual(carried.ledge, { from: [5, 0, 100], to: [5.6, 0, 101.5], over: 101.5 });

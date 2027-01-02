@@ -34,7 +34,7 @@ export function carriedTurning(turn: Quaternion, passage: Passage): Quaternion {
 }
 
 export function carriedWalker(walker: WalkerState, passage: Passage): WalkerState {
-  const ledge = walker.ledge && { from: passage.point(walker.ledge.from), to: passage.point(walker.ledge.to), over: walker.ledge.over };
+  const ledge = walker.ledge && { ...walker.ledge, from: passage.point(walker.ledge.from), to: passage.point(walker.ledge.to), over: walker.ledge.over };
   const hold = walker.hold && { ...walker.hold, edge: passage.point(walker.hold.edge), grips: { L: passage.point(walker.hold.grips.L), R: passage.point(walker.hold.grips.R) } };
   return { ...walker, position: passage.point(walker.position), forward: normalize(passage.direction(walker.forward)), ledge, hold };
 }

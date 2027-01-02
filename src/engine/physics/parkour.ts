@@ -9,7 +9,7 @@ export const PARKOUR = {
   air: { control: 0.8 },
   slide: { boost: 2, cooldownSeconds: 1 },
   cutShort: { rightsItselfIn: 0.3 },
-  ledge: { runningSpeed: 2.4, reach: 1, probes: [0.15, 0.3, 0.45, 0.6, 0.8, 1], riseDoneBy: 0.5, crossingFrom: 0.5 },
+  ledge: { runningSpeed: 2.4, reach: 1, probes: [0.15, 0.3, 0.45, 0.6, 0.8, 1], riseDoneBy: 0.5, crossingFrom: 0.5, carriesDown: 0.55, clearsAt: 2 },
   ledgeMoves: [
     { feat: 'step', highest: 0.8, keeps: 1 },
     { feat: 'vault', highest: 1.3, keeps: 0.85 },
@@ -23,6 +23,7 @@ export interface Ledge {
   readonly from: Vec3;
   readonly to: Vec3;
   readonly over: number;
+  readonly rim: number;
 }
 
 export interface Leap {
@@ -68,10 +69,15 @@ const smooth = (value: number): number => {
   return share * share * (3 - 2 * share);
 };
 
+const shareAcross = (progress: number): number => smooth((progress - PARKOUR.ledge.crossingFrom) / (1 - PARKOUR.ledge.crossingFrom));
+
+export const fallsAway = (from: number, floor: number): boolean => floor < from - PARKOUR.ledge.carriesDown;
+
+export const isPastItsRim = (ledge: Ledge, progress: number): boolean => shareAcross(progress) > ledge.rim;
+
 export function ledgePoint(ledge: Ledge, progress: number): Vec3 {
-  const { riseDoneBy, crossingFrom } = PARKOUR.ledge;
-  const risen = smooth(progress / riseDoneBy);
-  const across = smooth((progress - crossingFrom) / (1 - crossingFrom));
+  const risen = smooth(progress / PARKOUR.ledge.riseDoneBy);
+  const across = shareAcross(progress);
   const radius = length(ledge.from) + (ledge.over - length(ledge.from)) * risen + (length(ledge.to) - ledge.over) * across;
   return scale(normalize(mix(ledge.from, ledge.to, across)), radius);
 }
