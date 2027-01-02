@@ -10,6 +10,7 @@ export interface Columns {
   readonly tall: number;
   readonly outAt: (ring: number, side: number) => number;
   readonly riseAt: (ring: number, side: number) => number;
+  readonly isSettled?: (side: number) => boolean;
 }
 
 interface Wedge {
@@ -70,11 +71,14 @@ function nearestFace({ corners, lowest, highest }: Wedge, at: Vec3, within: numb
 
 export function columnBody(columns: Columns): LayeredBody {
   const { around, widest, tall } = columns;
-  const known = new Map<number, Wedge>();
+  const known = new Map<number, { readonly wedge: Wedge; readonly isSettled: boolean }>();
+  const isSettled = (side: number): boolean => columns.isSettled === undefined || (columns.isSettled(side) && columns.isSettled((side + 1) % around));
   const wedgeAt = (side: number): Wedge => {
     const turned = (side + around) % around;
-    const wedge = known.get(turned) ?? wedgeOf(columns, turned);
-    known.set(turned, wedge);
+    const before = known.get(turned);
+    if (before && (before.isSettled || !isSettled(turned))) return before.wedge;
+    const wedge = wedgeOf(columns, turned);
+    known.set(turned, { wedge, isSettled: isSettled(turned) });
     return wedge;
   };
   const wide = FULL_TURN / around;

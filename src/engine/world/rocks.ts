@@ -1,4 +1,4 @@
-/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. `topAt` is the plain body, by which ways, stairs and trees are planned; `feltAt` is the stone with all its layers (rock-skin.ts), as it is drawn and as feet, hands and wings meet it. */
+/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. `topAt` is the plain body, by which ways, stairs and trees are planned; `feltAt` is the stone with all its layers (rock-skin.ts), as it is drawn and as feet, hands and wings meet it, or the plain body for as long as that stone has not been laid. No question lays any: `layAhead` and `readyAround` do, and `takeStone` takes what a thread has made. */
 import { createGathering, isWithin, type LayeredBody, placed } from '../mappings/collision/index.ts';
 import { hurried, type Patient } from '../math/patience.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
@@ -100,6 +100,8 @@ export interface Rocks {
   readonly hullAt: (at: Vec3) => LayeredBody;
   readonly bears: (point: Vec3) => boolean;
   readonly layAhead: (at: Vec3) => void;
+  readonly readyAround: (at: Vec3) => Patient<void>;
+  readonly takeStone: (model: number, columns: Float32Array) => void;
   readonly near: Clearance;
   readonly crowdsTrees: Clearance;
   readonly clearOf: (direction: Vec3, metres?: number) => Vec3;
@@ -314,13 +316,16 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     return [...new Set(met)].filter(({ up, reach }) => reach >= ROCK_LAND.solidFrom && metresBetween(up, direction) < reach + ROCK_LAND.laidWithin);
   };
   let lookedLast: { readonly from: Vec3; readonly unlaid: Set<Rock> } | undefined;
+  const layFacing = (rock: Rock, at: Vec3): boolean => {
+    const away = sub(at, rock.foot);
+    const isLaying = skins[rock.model]!.layToward(dot(away, rock.ahead) / rock.size, dot(away, rock.aside) / rock.size, ROCK_LAND.laidWithin / rock.size);
+    if (isLaying) standing.clear();
+    return isLaying;
+  };
   const layAhead = (at: Vec3): void => {
     if (!lookedLast || distanceBetween(lookedLast.from, at) > ROCK_LAND.looksAgainAfter) lookedLast = { from: at, unlaid: new Set(around(at)) };
     const [rock] = lookedLast.unlaid;
-    if (!rock) return;
-    const away = sub(at, rock.foot);
-    const isLaying = skins[rock.model]!.layToward(dot(away, rock.ahead) / rock.size, dot(away, rock.aside) / rock.size, ROCK_LAND.laidWithin / rock.size);
-    if (!isLaying) lookedLast.unlaid.delete(rock);
+    if (rock && !layFacing(rock, at)) lookedLast.unlaid.delete(rock);
   };
   const isInAny = (bodiesAt: (at: Vec3) => LayeredBody) => (point: Vec3): boolean => length(point) < HIGHEST && isWithin(bodiesAt(point), point);
   return {
@@ -334,6 +339,13 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     mayHold: (point) => length(point) < HIGHEST && plainTop(normalize(point)) > length(point),
     bears: isInAny(hullAt),
     layAhead,
+    readyAround: function* (at) {
+      for (const rock of around(at)) while (layFacing(rock, at)) yield;
+    },
+    takeStone: (model, columns) => {
+      skins[model]!.take(columns);
+      standing.clear();
+    },
     near: (direction, metres) => rockNear(direction, metres) !== undefined,
     crowdsTrees: (direction, metres) => rockNear(direction, metres) !== undefined,
     viewOf: (scenery, from) => {

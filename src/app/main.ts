@@ -28,6 +28,7 @@ import { createFirstHints, type FirstHints, type Hint } from './first-hints.ts';
 import { type Arrival, createArrival, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from './first-meeting.ts';
 import { createWallLayer } from './laid-walls/wall-layer.ts';
 import { createRaising } from './raising/raising.ts';
+import { layStonesBeside } from './stones/stones.ts';
 import { createCloseTrees } from './close-trees/close-trees.ts';
 import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
@@ -404,6 +405,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     { technique: 'height', holds: rocks.holds },
     { technique: 'volume', holds: beneath.holdsRock },
   ]));
+  const stonesLaid = layStonesBeside(rocks, seed, startsAt, lay, signal).then(volume.forget);
+  await (isFrozen ? stonesLaid : built('stone at the start', rocks.readyAround(startsAt)));
   const cavesLoading = cavesWorkedOut.then((load) => {
     signal.throwIfAborted();
     renderer.openCaves(load);
