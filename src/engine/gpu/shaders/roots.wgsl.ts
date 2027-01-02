@@ -1,4 +1,5 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
+import { marchStepsWgsl } from '../../math/march-steps.ts';
 import { STREWN_YIELDS } from '../../mesh/roots/root-load.ts';
 import { ROOTS_WIND } from '../../world/roots/roots-wind.ts';
 import { metresAtPass } from '../../world/roots/pass-metres.ts';
@@ -132,7 +133,7 @@ export const ROOTS_LOOK = {
   salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, rings: 2.4 },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
   sun: { wallsGive: 36, castBy: [95, 140], soft: 0.3, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
-  rays: { steps: 16, reach: 150, settlesOver: 172, tall: 15, goneByTalls: 4.6, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
+  rays: { march: { whole: 90, least: 3, most: 16 }, reach: 150, settlesOver: 172, tall: 15, goneByTalls: 4.6, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   crowns: { leafLifts: 0.7, sky: VOLUNA_CROWNS.sky, rays: 0.034, looks: 3, reach: 90, haze: { metres: 105, light: [0.062, 0.066, 0.05], dims: 0.8, clears: 0.55, takesSun: { evenly: 0.45, toward: [-0.2, 0.8] } } },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, pixel: 0.0012, landFrom: 200, landTo: 320 },
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch },
@@ -893,13 +894,14 @@ fn riftMist(direction: vec3f, begins: f32, metres: f32) -> vec4f {
   let over = select((1.0 - exp(-clamp(rise * gone, -8.0, 40.0))) / rise, gone, abs(rise) < 1e-5);
   let thick = exp(clamp(-(eye.y + 62.0) / ${f(mist.thickens)}, -3.0, 0.5));
   var wisps = 0.0;
-  for (var step = 0; step < 4; step++) {
+  let wispy = smoothstep(6.0, 50.0, gone);
+  for (var step = 0; step < 4 && wispy > 0.0; step++) {
     let share = (f32(step) + 0.6) / 4.0;
     let there = min(gone, 110.0) * share;
     let drift = vec3f(frame.camera.w * 0.5, frame.camera.w * -0.12, frame.camera.w * 0.32);
     wisps += grainAt((eye + way * there + drift) / ${f(mist.wispMetres * 2.6)} * vec3f(1.0, 2.1, 1.0)) - 0.5;
   }
-  let veil = max(1.0 + wisps * ${f(mist.wisps)} * smoothstep(6.0, 50.0, gone), 0.2);
+  let veil = max(1.0 + wisps * ${f(mist.wisps)} * wispy, 0.2);
   let past = max(over, 0.0);
   let share = 1.0 - exp(-past * past / (past + ${f(mist.clearNear)}) * thick * veil / ${f(mist.metres)});
   let light = mix(mistToward(way) * (1.0 + wisps * 0.12), ${vec3([...mist.dark])} * roots.across.w, sunkenShare(way, metres) * smoothstep(${f(mist.darkFrom[0])}, ${f(mist.darkFrom[1])}, gone));
@@ -966,7 +968,7 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
   let near = min(metres, ${f(ROOTS_LOOK.crowns.reach)});
   let onLand = smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, roots.eye.y);
   var over = 0.0;
-  for (var look = 0; look < ${ROOTS_LOOK.crowns.looks}; look++) {
+  for (var look = 0; look < ${ROOTS_LOOK.crowns.looks} && onLand > 0.0; look++) {
     over += crownsOver(frame.camera.xyz + direction * near * (f32(look) + jitter) / ${f(ROOTS_LOOK.crowns.looks)}) * onLand / ${f(ROOTS_LOOK.crowns.looks)};
   }
   let isOverBank = over <= 0.0 && min(roots.eye.y, there.y) > ${f(ROOTS_LOOK.rays.settlesOver + ROOTS_LOOK.rays.tall * ROOTS_LOOK.rays.goneByTalls)};
@@ -974,13 +976,13 @@ fn underCrowns(direction: vec3f, metres: f32, jitter: f32) -> UnderCrowns {
     return UnderCrowns(0.0, 1.0, vec3f(0.0));
   }
   var lit = 0.0;
-  for (var step = 0; step < ${ROOTS_LOOK.rays.steps}; step++) {
-    let start = f32(step) / ${f(ROOTS_LOOK.rays.steps)};
-    let share = start + jitter / ${f(ROOTS_LOOK.rays.steps)};
+  let steps = ${marchStepsWgsl('far', ROOTS_LOOK.rays.march)};
+  for (var step = 0; step < steps; step++) {
+    let share = (f32(step) + jitter) / f32(steps);
     let p = mix(roots.eye.xyz, there, share * share);
     let bank = exp(-max(p.y - ${f(ROOTS_LOOK.rays.settlesOver)}, 0.0) / ${f(ROOTS_LOOK.rays.tall)}) * (1.0 - 0.85 * saltAt(p.xz));
     let thick = mix(${f(ROOTS_LOOK.rays.below)}, ${f(ROOTS_LOOK.rays.thick)}, smoothstep(${f(GORGE.rim - 30)}, ${f(GORGE.rim)}, p.y)) * bank + ${f(ROOTS_LOOK.crowns.rays)} * over;
-    lit += sunInGorge(p) * sunPierces(frame.camera.xyz + direction * far * share * share) * thick * exp(-hazeBefore(p)) * 2.0 * share * far / ${f(ROOTS_LOOK.rays.steps)};
+    lit += sunInGorge(p) * sunPierces(frame.camera.xyz + direction * far * share * share) * thick * exp(-hazeBefore(p)) * 2.0 * share * far / f32(steps);
   }
   let facing = max(dot(direction, frame.sun.xyz), 0.0);
   return UnderCrowns(over, 1.0 - ${f(ROOTS_LOOK.crowns.haze.clears)} * over, roots.sunlight.rgb * lit * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)})));

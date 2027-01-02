@@ -1,8 +1,9 @@
 /** @central How the picture sees the fog of the land of the roots. `fogOnLand` walks from the eye to whatever stands there, but only through the heights where fog can lie, so its few steps are spent in it. The body drifts in clouds, and where the fog ends billows of two sizes eat pores into it, so neither rock nor eye ever meets a cut. The light is that of the day over the land and dims toward the foot of a pit. Its measures and where it lies are LAND_FOG's in world/roots/land-fog.ts. It needs grainAt, saltAt and the uniforms of the roots around it. */
+import { marchStepsWgsl } from '../../math/march-steps.ts';
 import { type FogOpening, LAND_FOG } from '../../world/roots/land-fog.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-const { body, seam, openings, light, steps } = LAND_FOG;
+const { body, seam, openings, light, march } = LAND_FOG;
 const LOWEST = Math.min(seam.land, ...openings.map(({ foot }) => foot - seam.soft));
 const range = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 
@@ -96,11 +97,12 @@ fn fogOnLand(eye: vec3f, there: vec3f, metres: f32, jitter: f32) -> vec4f {
   if (leaves <= enters) {
     return vec4f(0.0);
   }
-  let stride = (leaves - enters) * metres / ${f(steps)};
+  let steps = ${marchStepsWgsl('(leaves - enters) * metres', march)};
+  let stride = (leaves - enters) * metres / f32(steps);
   var passes = 1.0;
   var lit = 0.0;
-  for (var step = 0; step < ${steps}; step++) {
-    let p = mix(eye, there, mix(enters, leaves, (f32(step) + jitter) / ${f(steps)}));
+  for (var step = 0; step < steps; step++) {
+    let p = mix(eye, there, mix(enters, leaves, (f32(step) + jitter) / f32(steps)));
     let taken = passes * (1.0 - exp(-landFogThick(p) * stride / ${f(LAND_FOG.metres)}));
     lit += taken * mix(${f(light.below)}, 1.0, smoothstep(${range(light.fades)}, p.y));
     passes -= taken;

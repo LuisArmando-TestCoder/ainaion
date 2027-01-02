@@ -61,6 +61,8 @@ const WORDS = {
   'traces': 'tracias',
   'giant weather': 'tempesta del gigante',
   'root air': 'aere del radices',
+  'mirrored in water': 'speculo del aqua',
+  'through a portal': 'vista per le portal',
   'fog and choosing': 'nebula e selection',
   'land, plants and beasts': 'terra, plantas e bestias',
 } as const satisfies Record<PartName, string>;

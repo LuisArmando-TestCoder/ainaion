@@ -1,4 +1,4 @@
-/** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. A card works on several passes at once, and one that waits for another is on the clock too, so each pass counts only for the time it kept the card busy after all passes before it had ended: the parts add up to the frame. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
+/** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. A card works on several passes at once, and one that waits for another is on the clock too, so each pass counts only for the time it kept the card busy after all passes before it had ended: the parts add up to the frame. A view within the picture, as in the water or through a portal, counts as one part of its own (`within`), whatever is drawn in it. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
 
 import type { PartName } from './view.ts';
 
@@ -9,6 +9,7 @@ export type PartCosts = Readonly<Record<string, number>>;
 export interface Stopwatch<Name extends string = PartName> {
   readonly wind: (isWatched: boolean) => void;
   readonly part: (name: Name) => void;
+  readonly within: (whole: Name, draw: () => void) => void;
   readonly time: (encoder: GPUCommandEncoder) => GPUCommandEncoder;
   readonly gather: (encoder: GPUCommandEncoder) => void;
   readonly read: () => void;
@@ -34,7 +35,7 @@ export function settledCosts(shown: PartCosts, latest: PartCosts, share: number)
   return Object.fromEntries(Object.entries(latest).map(([name, spent]) => [name, name in shown ? shown[name]! + (spent - shown[name]!) * share : spent]));
 }
 
-const UNTIMED: Stopwatch<string> = { wind: () => {}, part: () => {}, time: (encoder) => encoder, gather: () => {}, read: () => {}, costs: () => ({}) };
+const UNTIMED: Stopwatch<string> = { wind: () => {}, part: () => {}, within: (_, draw) => draw(), time: (encoder) => encoder, gather: () => {}, read: () => {}, costs: () => ({}) };
 
 export function createStopwatch<Name extends string = PartName>(device: GPUDevice): Stopwatch<Name> {
   if (!device.features.has('timestamp-query')) return UNTIMED;
@@ -45,11 +46,12 @@ export function createStopwatch<Name extends string = PartName>(device: GPUDevic
   let reader: GPUBuffer | undefined;
   let names: string[] = [];
   let current: Name | '' = '';
+  let whole: Name | undefined;
   let shown: PartCosts = {};
 
   const stamped = (): { timestampWrites?: GPURenderPassTimestampWrites & GPUComputePassTimestampWrites } => {
     if (!reader || names.length >= STOPWATCH.passes) return {};
-    names.push(current);
+    names.push(whole ?? current);
     return { timestampWrites: { querySet, beginningOfPassWriteIndex: names.length * 2 - 2, endOfPassWriteIndex: names.length * 2 - 1 } };
   };
 
@@ -61,6 +63,12 @@ export function createStopwatch<Name extends string = PartName>(device: GPUDevic
     },
     part: (name) => {
       current = name;
+    },
+    within: (name, draw) => {
+      const [before, outer] = [current, whole];
+      whole = outer ?? name;
+      draw();
+      [current, whole] = [before, outer];
     },
     time: (encoder) => {
       if (!reader) return encoder;

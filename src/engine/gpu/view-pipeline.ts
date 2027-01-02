@@ -454,9 +454,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const mirrored = mirroredView(view);
     describe(mirrored, held.picture);
     const shot: Shot = { view: mirrored, level: { ...level, blades: [], templeMeadow: [], solids: [] }, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs: (name) => MIRRORED.has(name) && runs(name), encoder };
-    fillFog(shot);
-    solids(whereWaterIs(shot));
-    [atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
+    stopwatch.within('mirrored in water', () => {
+      fillFog(shot);
+      solids(whereWaterIs(shot));
+      [atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
+    });
     describe(view, output);
     trailsInMirror(held, view, encoder());
     fillFog({ runs, encoder });
@@ -664,8 +666,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     roots.mirrorIn(undefined);
     const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
-    rootsAhead(seen, mirroringAt(view.mirror.radius ?? VOLUNA_FILM))(whereWaterIs(shot));
-    mistOver(seen)(shot);
+    const mirroring = mirroringAt(view.mirror.radius ?? VOLUNA_FILM);
+    stopwatch.within('mirrored in water', () => {
+      rootsAhead(seen, mirroring)(whereWaterIs(shot));
+      mistOver(seen)(shot);
+    });
     describe(view, output);
     trailsInMirror(held, view, encoder());
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
@@ -702,7 +707,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (!turn) return;
     const { side, view, target, done } = turn;
     const level = side === 'near' ? { ...levelAt(0), targets: levelAt(depth).targets } : levelAt(depth);
-    drawAt(view, target, undefined, runs, depth, level);
+    stopwatch.within('through a portal', () => drawAt(view, target, undefined, runs, depth, level));
     done(encoder());
   };
 
@@ -713,7 +718,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const window = depth < deepest() && runs('portal') ? view.window : undefined;
     const open = window?.mouth;
     if (window && open) drawMouthsTurn(window, open, output, runsAnywhere, depth + 1);
-    else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
+    else if (window) stopwatch.within('through a portal', () => drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1));
     const isMirrorSeen = runsOutside('sky') && !isRushing(view.rush);
     const overSalt = runs('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
     const film = overSalt ? overVoluna(overSalt, view) : saltFilm(view);

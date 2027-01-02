@@ -1,4 +1,5 @@
 /** @central The light of the great cave. Nothing is lit but by its two holes and by the moss. How a hole shines on stone and in mist is said once for all caves in skylight.wgsl.ts; here lies how much day there is, where the great cave begins, and the mist of the deep, so every farther arch is paler. It needs the uniforms, the grain and the mist of the roots around it. */
+import { marchStepsWgsl } from '../../math/march-steps.ts';
 import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import { GREAT_SKYLIGHTS } from '../../world/roots/skylights.ts';
 import { SKYLIGHT_AIR_WGSL, SKYLIGHT_WGSL } from './skylight.wgsl.ts';
@@ -7,7 +8,7 @@ import { f, vec3 } from './wgsl-values.ts';
 export const GREAT_CAVE_LOOK = {
   shows: [-157, -178],
   sky: [0.38, 0.78, 1.14],
-  mist: { steps: 14, reach: 250, thick: 0.0068, wisps: 1.6, wispMetres: 38, dark: [0.0008, 0.0018, 0.0026], clouds: { at: -200, tall: 11, thick: 0.9 }, clearNear: 30, mouth: { light: 1.5, share: 0.8, covers: 0.6, soft: 22 } },
+  mist: { march: { whole: 250, least: 2, most: 14 }, thick: 0.0068, wisps: 1.6, wispMetres: 38, dark: [0.0008, 0.0018, 0.0026], clouds: { at: -200, tall: 11, thick: 0.9 }, clearNear: 30, mouth: { light: 1.5, share: 0.8, covers: 0.6, soft: 22 } },
 } as const;
 
 const L = GREAT_CAVE_LOOK;
@@ -32,16 +33,17 @@ fn greatLit(local: vec3f, n: vec3f, open: f32, skySeen: f32) -> vec3f {
 export const GREAT_MIST_WGSL = `
 ${SKYLIGHT_AIR_WGSL}
 fn greatMist(eye: vec3f, way: vec3f, near: f32, far: f32, jitter: f32) -> vec4f {
-  let reach = min(far - near, ${f(L.mist.reach)});
+  let reach = min(far - near, ${f(L.mist.march.whole)});
   if (reach <= 0.0) {
     return vec4f(0.0);
   }
-  let stride = reach / ${f(L.mist.steps)};
+  let steps = ${marchStepsWgsl('reach', L.mist.march)};
+  let stride = reach / f32(steps);
   let day = greatDay();
   let drift = vec3f(frame.camera.w * 0.35, frame.camera.w * 0.1, frame.camera.w * 0.22);
   var passes = 1.0;
   var light = vec3f(0.0);
-  for (var step = 0; step < ${L.mist.steps}; step++) {
+  for (var step = 0; step < steps; step++) {
     let there = near + (f32(step) + jitter) * stride;
     let p = eye + way * there;
     let inFar = farShare(p);

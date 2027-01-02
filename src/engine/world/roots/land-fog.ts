@@ -23,7 +23,7 @@ export const LAND_FOG = {
   openings: [{ at: DOLINE.at, foot: DOLINE.foot, within: DOLINE.radius + 14, thinsTo: 0.5 }],
   sky: [GORGE.rim - 48, GORGE.rim],
   light: { below: 0.3, fades: [-90, 120] },
-  steps: 7,
+  march: { whole: 90, least: 2, most: 7 },
 } as const satisfies { readonly openings: readonly FogOpening[] } & Record<string, unknown>;
 
 const { seam, body, openings } = LAND_FOG;
