@@ -1,8 +1,7 @@
-/** @central The trunks of the jungle as something solid. Each is kept in every square it reaches into, so asking what stands at a spot looks into one square. A trunk stops only steps toward its heart, so no one is ever held inside one. */
-import { JUNGLE_LAND } from './jungle.ts';
+/** @central The upright posts of what is built in the stone roots, the pillars of the far temple and the lanterns of the ways, as something solid. Each is kept in every square it reaches into, so asking what stands at a spot looks into one square. A post stops only steps toward its heart, so no one is ever held inside one. What grows is never a post: a tree is felt by the bark that is drawn (mesh/roots/giant-flesh.ts). */
 import type { Spot } from './root-plan.ts';
 
-export const TRUNKS = { square: 8, rowsApart: 65536, sinks: 2, closer: 1e-4 } as const;
+export const TRUNKS = { square: 8, rowsApart: 65536, sinks: 2, closer: 1e-4, tall: 8 } as const;
 
 export interface Trunks {
   readonly holds: (at: Spot) => boolean;
@@ -10,7 +9,7 @@ export interface Trunks {
 }
 
 export function layTrunks(rows: Float32Array): Trunks {
-  const { square, rowsApart, sinks, closer } = TRUNKS;
+  const { square, rowsApart, sinks, closer, tall } = TRUNKS;
   let lowest = Infinity;
   const squares = new Map<number, (readonly [x: number, y: number, z: number, girth: number])[]>();
   const squareOf = (metres: number): number => Math.floor(metres / square);
@@ -28,7 +27,7 @@ export function layTrunks(rows: Float32Array): Trunks {
   const around = ([x, y, z]: Spot, isWanted: (heartX: number, heartZ: number) => boolean): boolean => {
     if (y < lowest - sinks) return false;
     for (const [heartX, foot, heartZ, girth] of squares.get(squareOf(x) * rowsApart + squareOf(z)) ?? []) {
-      if (Math.hypot(heartX - x, heartZ - z) < girth && y > foot - sinks && y < foot + girth * JUNGLE_LAND.trunkTall && isWanted(heartX, heartZ)) return true;
+      if (Math.hypot(heartX - x, heartZ - z) < girth && y > foot - sinks && y < foot + girth * tall && isWanted(heartX, heartZ)) return true;
     }
     return false;
   };

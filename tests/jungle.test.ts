@@ -38,15 +38,15 @@ test('the jungle is thick, keeps to the land, and leaves the way up and the salt
     assert.ok(Math.abs(y - plainAt(x, z)) < 0.6);
     assert.ok(saltShare(x, z) < 0.45);
   }
-  for (let at = 0; at < jungle.trunks.length; at += 4) {
-    const [x, , z, girth] = jungle.trunks.subarray(at, at + 4) as unknown as [number, number, number, number, number];
-    assert.ok(path.every(([px, py, pz]) => py < JUNGLE_LAND.above || Math.hypot(px - x, pz - z) > girth + 1));
+  const isOnPath = ([x, , z]: Spot): boolean => path.some(([px, py, pz]) => py >= JUNGLE_LAND.above && Math.hypot(px - x, pz - z) < JUNGLE_LAND.keepsFromPath);
+  for (const { kind, first, count } of jungle.runs) for (let at = first; at < first + count; at++) {
+    assert.ok(!isGiant(kind) || !isOnPath(jungle.rows.slice(at * JUNGLE_ROW_FLOATS, at * JUNGLE_ROW_FLOATS + 3) as unknown as Spot));
   }
 });
 
-test('a trunk stops a step toward its heart and lets one out again', () => {
-  const trunks = layTrunks(jungle.trunks.slice(0, 4));
-  const [x, y, z, girth] = jungle.trunks as unknown as [number, number, number, number];
+test('a post stops a step toward its heart and lets one out again', () => {
+  const [x, y, z, girth] = [203, 168, 92, 1.5];
+  const trunks = layTrunks(Float32Array.of(x, y, z, girth));
   const [outside, edge]: [Spot, Spot] = [[x + girth + 0.1, y + 0.5, z], [x + girth - 0.1, y + 0.5, z]];
   assert.ok(trunks.holds(edge) && trunks.stops(outside, edge));
   assert.ok(!trunks.holds(outside) && !trunks.stops(edge, outside));

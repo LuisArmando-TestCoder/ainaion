@@ -86,10 +86,11 @@ const OBJECTS = {
   'jungle giants': {
     where: 'The plateau over the rift on Voluna and the lake of light below it; buttress roots, moss, lianas and ferns.',
     paintedBy: ['jungle', 'light-tree'],
-    builtIn: ['mesh/roots/giant-sways.ts', 'mesh/roots/jungle-trees.ts', 'mesh/roots/tree-dress.ts', 'mesh/roots/tree-limbs.ts', 'mesh/roots/tree-trunk.ts', 'mesh/roots/wood-grown.ts', 'mesh/roots/wood-parts.ts', 'mesh/roots/plant-body.ts', 'mesh/roots/light-tree-body.ts'],
+    builtIn: ['mesh/roots/giant-flesh.ts', 'mesh/roots/giant-sways.ts', 'mesh/roots/jungle-trees.ts', 'mesh/roots/tree-dress.ts', 'mesh/roots/tree-limbs.ts', 'mesh/roots/tree-trunk.ts', 'mesh/roots/wood-grown.ts', 'mesh/roots/wood-parts.ts', 'mesh/roots/plant-body.ts', 'mesh/roots/light-tree-body.ts'],
     things: ['umbrella giant', 'spire giant', 'gnarled giant', 'tree of light'],
     skin: { livingTreeWgsl: ['umbrella giant', 'spire giant', 'gnarled giant', 'tree of light'] },
     shape: { WOOD_FORMS: ['umbrella giant', 'spire giant', 'gnarled giant', 'tree of light'] },
+    body: { skinOf: ['umbrella giant', 'spire giant', 'gnarled giant', 'tree of light'] },
   },
   'snow trees': {
     where: 'The snow thicket of Terra, with camp fires and lanterns between them.',

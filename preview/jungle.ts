@@ -50,7 +50,7 @@ const lineUp = ({ kind, forms, at: [x0, z0] = [200, 90] }: NonNullable<Shot['alo
     const [x, z] = [x0 + form * 70, z0];
     return [x, landAt(x, z), z, 0.4, 1, 0.35, 0.2, JUNGLE[kind].seen, JUNGLE[kind].yields ? 1 : 0, form, 20, 0, 0];
   });
-  return { rows: Float32Array.from(rows.flat()), trunks: new Float32Array(0), lays: joinedLays(rows.map(([x, y, z]) => layRound([x!, y!, z!], 1, (east, _, north) => landAt(east, north)))), runs: rows.map((row, form) => ({ kind, form, centre: [row[0]!, row[1]!, row[2]!], radius: 130, first: form, count: 1 })) };
+  return { rows: Float32Array.from(rows.flat()), lays: joinedLays(rows.map(([x, y, z]) => layRound([x!, y!, z!], 1, (east, _, north) => landAt(east, north)))), runs: rows.map((row, form) => ({ kind, form, centre: [row[0]!, row[1]!, row[2]!], radius: 130, first: form, count: 1 })) };
 };
 
 export interface Shot {

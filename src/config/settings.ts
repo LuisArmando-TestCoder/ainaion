@@ -649,6 +649,8 @@ import {
   JUNGLE_TREES,
   PLAIN_SKIN,
 } from '../engine/world/roots/jungle-trees.ts';
+import { GIANT_FLESH } from '../engine/mesh/roots/giant-flesh.ts';
+import { ROOTS_WIND } from '../engine/world/roots/roots-wind.ts';
 import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
 import { LIGHT_TREE_LOOK } from '../engine/gpu/shaders/light-tree.wgsl.ts';
 import { TREE_GROUND } from '../engine/world/tree-ground.ts';
@@ -668,6 +670,7 @@ import {
   GIVES_WAY,
   LIMB_BODY,
   REMEMBERS,
+  SKIN_BODY,
   TOUCHED_BODY,
   TRIANGLES,
 } from '../engine/mappings/collision/index.ts';
@@ -2844,6 +2847,7 @@ export const SETTINGS = {
     FOREST_KINDS,
     FRONTIER,
     FUNGI,
+    GIANT_FLESH,
     GIANT_SWAYS,
     GIVES_WAY,
     GIVING_WOOD,
@@ -2915,6 +2919,7 @@ export const SETTINGS = {
     RIFT_STREAM,
     ROOM_BEHIND,
     ROOM_KEY,
+    SKIN_BODY,
     SPORES,
     SPRIG,
     STANDING_BODY,
@@ -3137,6 +3142,7 @@ export const SETTINGS = {
     ROOTS_LOOK,
     ROOTS_SEEN,
     ROOTS_SHELTER,
+    ROOTS_WIND,
     ROOT_GROUND,
     ROOT_INK,
     ROOT_LAWN,

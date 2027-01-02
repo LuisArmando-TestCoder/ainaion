@@ -135,7 +135,7 @@ test('rocks and ferns lie on the floor of the hall, never on its trails and neve
     assert.ok(toFarTrail(x, z) > 1, `a rock lies on the trail at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     assert.ok(Math.abs(y - farFloor(x, z)) < CAVE_BOULDERS.sizes[1] * 3);
   }
-  const { rows, runs } = withCavePlants({ rows: new Float32Array(0), runs: [], trunks: new Float32Array(0), lays: new Float32Array(0) }, strewn);
+  const { rows, runs } = withCavePlants({ rows: new Float32Array(0), runs: [], lays: new Float32Array(0) }, strewn);
   assert.ok(runs.length > 0 && rows.length > 0);
   assert.equal(runs.reduce((sum, { count }) => sum + count, 0), strewn.filter(({ kind }) => kind !== 'fallen rock').length);
 });

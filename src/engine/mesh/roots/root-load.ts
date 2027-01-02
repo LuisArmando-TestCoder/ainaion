@@ -67,6 +67,7 @@ export interface RootLoad extends RootLand {
   readonly strands: Strands;
   readonly built: BuiltStones;
   readonly jungle: Jungle;
+  readonly posts: Float32Array<ArrayBuffer>;
   readonly grown: GrownJungle;
   readonly windows: Float32Array<ArrayBuffer>;
   readonly garden: FarGarden;
@@ -210,6 +211,6 @@ export function* builtPatiently(shape: RootShape, buildings: readonly Building[]
 export const landBuffersOf = ({ skin, vertices, afar, cells, waters }: RootLand): ArrayBuffer[] => [skin.corners.buffer, skin.triangles.buffer, vertices, afar.vertices, afar.triangles.buffer, cells.starts.buffer, cells.listed.buffer, ...caveWaterBuffers(waters)];
 
 export const rootBuffersOf = (load: RootLoad): ArrayBuffer[] => {
-  const { signs, writing, strands, built, jungle, grown, windows, garden, crystals, lightTree, sparks, lightFlowers } = load;
-  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, jungle.trunks.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
+  const { signs, writing, strands, built, jungle, posts, grown, windows, garden, crystals, lightTree, sparks, lightFlowers } = load;
+  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, posts.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
 };

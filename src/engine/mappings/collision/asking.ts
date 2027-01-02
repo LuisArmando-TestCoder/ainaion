@@ -1,6 +1,6 @@
 /** @central What is asked of a body besides how far its skin is. `metTowards` goes from a point in a direction and says after how many metres it meets the skin: the top of a seat is that question asked downward. It steps as far as the body says is free, and where that is less than `every` it goes on to the next of its marks, so a thing thinner than that may be missed. Marks that stay where they are in the world make whoever asks from a little higher or lower get the same answer. `hasRoom` says whether an upright box is free of a body, by halving the box until every part is settled. */
 import { add, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { Outside } from './body.ts';
+import { type Outside, TOUCHED_BODY } from './body.ts';
 
 export const ASKING = { settles: 0.002, stride: 1, onMark: 1e-6, leastRoom: 0.02 } as const;
 
@@ -20,7 +20,7 @@ export function metTowards({ outside }: Touchable, from: Vec3, way: Vec3, reach:
   const settledIn = (free: number, met: number): number => {
     if (met - free <= ASKING.settles) return free;
     const middle = (free + met) / 2;
-    return freeAt(middle, ASKING.settles) <= 0 ? settledIn(free, middle) : settledIn(middle, met);
+    return freeAt(middle, TOUCHED_BODY.asksNoFurther) <= 0 ? settledIn(free, middle) : settledIn(middle, met);
   };
   let last = 0;
   for (let metres = 0; metres <= reach; ) {

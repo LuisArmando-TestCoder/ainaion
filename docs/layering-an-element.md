@@ -374,6 +374,12 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 5. Put the marks of a search at fixed heights in the world. Counted from the feet, a thin edge is found from one height and missed from the next, and the person trembles in the air.
 6. Grow bodies while the world loads (`growPatiently`). One tree takes up to 40 milliseconds the first time.
 
+### A body from the mesh itself
+
+Where a thing is a closed mesh of many limbs, such as a giant of the jungle, `skinOf(mesh, span)` in `src/engine/mappings/collision/skin-body.ts` makes a body of the very triangles. `skinsIn` finds the closed skins in a mesh. A ray says which side a place is on, and balls round small patches of triangles say how far the skin is. It is laid when somebody first comes near, once for each form, and every tree of that form asks it in its own stance (`src/engine/mesh/roots/giant-flesh.ts`). Take it for shapes that no short function describes, and keep `familyBody` for single limbs.
+
+A post is a body only for what somebody set up straight. Walk, climb and ride at the thing in a check, for each finds other holes.
+
 ### A rock with ledges
 
 The first rocks were felt by asking for the highest stone over a spot. That fills in everything under a ledge, so hands stopped up to a metre short of a butte.

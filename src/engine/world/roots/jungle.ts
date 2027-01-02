@@ -34,7 +34,7 @@ export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
 
 export const JUNGLE_KINDS = Object.keys(JUNGLE) as readonly JungleKind[];
 
-export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 8, rootsReach: 22, dropsUnder: 3, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, flora: { trees: 150, plants: 14 }, youngest: 0.42 } } as const;
+export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, rootsReach: 22, dropsUnder: 3, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, flora: { trees: 150, plants: 14 }, youngest: 0.42 } } as const;
 
 export function offSalt(x: number, z: number, [from, to]: readonly [number, number]): number {
   const inland = saltInland(x, z);

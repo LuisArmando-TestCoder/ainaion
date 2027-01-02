@@ -14,6 +14,7 @@ import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, create
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
 import { hotelGround, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
+import { NO_CAVES } from './caveless.ts';
 
 const TICK = 1 / 60;
 const TICKS = 300;
@@ -21,11 +22,6 @@ const SETTLED = 120;
 const STANDS_OFF = 0.4;
 const MOST = { strays: 0.002, misses: 0.06, beyondRange: 1 } as const;
 const FEELS = { height: 0.9, step: 0.02, farthest: 30 } as const;
-
-const NO_CAVES: Caverns = {
-  open: () => undefined, isOpen: () => false, rests: () => [], attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
-  withCaves: (land) => land, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
-};
 
 interface Setting {
   readonly land: Ground;

@@ -4,7 +4,7 @@ import type { Patient } from '../../math/patience.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { templePosts } from '../../world/roots/far-temple.ts';
 import { lanternPosts, lanternsOn } from '../../world/roots/lit-ways.ts';
-import { crystalClusters, lightTreePosts } from '../../world/roots/light-tree.ts';
+import { crystalClusters } from '../../world/roots/light-tree.ts';
 import { groundCellsOf } from '../../world/roots/root-ground.ts';
 import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
 import { layWriting } from '../cave/writing-mesh.ts';
@@ -83,7 +83,7 @@ function* growRoots(shape: RootShape, announce: Announce, watch?: RootWatch): Gr
   const tiles = settledUnderLawns(vertices, { ...green, triangles: sorted }, cut);
   const afar = { vertices: yield* sewing.finish(farClothes), ...far };
   const sown = yield* answerTo(jungle);
-  const trunks = Float32Array.from([...sown.trunks, ...lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth]), ...templePosts().flat(), ...lanternPosts(lanterns).flat()]);
+  const posts = Float32Array.from([...templePosts().flat(), ...lanternPosts(lanterns).flat()]);
   return {
     skin,
     vertices,
@@ -93,7 +93,8 @@ function* growRoots(shape: RootShape, announce: Announce, watch?: RootWatch): Gr
     strands: yield* answerTo(strands),
     afar,
     built: yield* answerTo(built),
-    jungle: { ...withCavePlants(sown, strewn), trunks },
+    jungle: withCavePlants(sown, strewn),
+    posts,
     grown: yield* answerTo(grown),
     cells,
     windows,

@@ -32,6 +32,10 @@ export interface OpenWood {
   readonly freeAt?: FreeAt;
 }
 
+export interface StandingGiants extends Required<OpenWood> {
+  readonly hides: (point: Vec3) => boolean;
+}
+
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
   readonly isOpen: () => boolean;
@@ -82,7 +86,7 @@ function riftTopAt(x: number, z: number): number {
 }
 
 
-export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER], openWood?: OpenWood): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER], openWood?: OpenWood, giants?: StandingGiants): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const lowest = Math.min(min[1], FAR_CAVE.box.min[1]);
@@ -126,8 +130,8 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   };
   const underfootOf = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
     const bare = under(direction, standing);
-    if (!openWood || !isOnPlain(length(standing) - radius)) return bare;
-    return { radius: Math.max(bare.radius, openWood.topOver(scale(normalize(direction), bare.radius), standing)) };
+    const floor = scale(normalize(direction), bare.radius);
+    return { radius: woodsAt(standing).reduce((top, wood) => Math.max(top, wood.topOver(floor, standing)), bare.radius) };
   };
   const reachFor = (direction: Vec3, standing: Vec3): number => (dot(normalize(direction), normalize(standing)) > nearby ? underfoot : ROOT_GROUND.headroom);
   const inChord = (direction: Vec3, standing: Vec3): number | undefined => {
@@ -164,7 +168,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
 
   const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
     const [x, y, z] = space.localOf(point);
-    if (isOnPlain(y) && openWood?.holds(point)) return true;
+    if (isWood(point)) return true;
     if (trunks.holds([x, y, z]) || bridges.touches(point)) return true;
     if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
@@ -172,6 +176,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   };
 
   const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;
+  const woodsAt = (point: Vec3): readonly OpenWood[] => [...(openWood && isOnPlain(length(point) - radius) ? [openWood] : []), ...(giants ? [giants] : [])];
+  const isWood = (point: Vec3): boolean => woodsAt(point).some(({ holds }) => holds(point));
+  const woodCarries: Carries = (point) => woodsAt(point).reduce<ReturnType<Carries>>((place, wood) => place ?? wood.carries?.(point), undefined);
+  const woodFreeAt: FreeAt = (point, within) => woodsAt(point).reduce((least, wood) => Math.min(least, wood.freeAt?.(point, least) ?? Infinity), within);
   const filmOver = (standing: Vec3): number => {
     const [x, y, z] = space.localOf(standing);
     return isOnPlain(y) && filmDeepAt(x, z) > 0 ? radius + FAR_PLAIN : -Infinity;
@@ -245,10 +253,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         isOpenAir: (position) => (isHere() ? isOnPlain(length(position) - radius) : land.isOpenAir?.(position) !== false),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         ...(land.beneathTrees && { beneathTrees: (direction) => (isHere() ? under(direction, standing?.() ?? here) : land.beneathTrees!(direction)) }),
-        ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? (openWood?.holds(point) ?? false) : land.wood!.holds(point)), carries: (point) => (isHere() ? openWood?.carries?.(point) : land.wood!.carries?.(point)) } }),
+        ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined || giants !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? isWood(point) : land.wood!.holds(point)), carries: (point) => (isHere() ? woodCarries(point) : land.wood!.carries?.(point)) } }),
         ...(land.stones && { stones: stonesWhile(land.stones, () => !isHere()) }),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
-        freeAt: (point, within) => (isHere() ? Math.min(bridges.freeAt(point, within), openWood?.freeAt?.(point, within) ?? Infinity) : (land.freeAt?.(point, within) ?? Infinity)),
+        freeAt: (point, within) => (isHere() ? woodFreeAt(point, bridges.freeAt(point, within)) : (land.freeAt?.(point, within) ?? Infinity)),
         mixAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? PURE.rock : PURE.grass;
           const bare = land.under(direction).radius;
@@ -295,6 +303,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
             if (y < FAR_PLAIN) return clear;
             continue;
           }
+          if (giants?.hides(spot)) return clear;
           if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return clear;
           if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return clear;
         }

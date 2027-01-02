@@ -23,7 +23,7 @@ const P = CAVE_PLANTS;
 
 const isCavePlant = (kind: string): kind is CavePlant => kind in P.sown;
 
-export function withCavePlants({ rows, runs, trunks, lays }: Jungle, placed: readonly Placed[]): Jungle {
+export function withCavePlants({ rows, runs, lays }: Jungle, placed: readonly Placed[]): Jungle {
   const dice = diceOf(P.stands.noise, 9);
   const groups = new Map<string, number[][]>();
   for (const { kind, spot, size } of placed) {
@@ -45,5 +45,5 @@ export function withCavePlants({ rows, runs, trunks, lays }: Jungle, placed: rea
   const all = new Float32Array(Math.max(1, first) * JUNGLE_ROW_FLOATS);
   all.set(rows);
   [...groups.values()].flat().forEach((row, index) => all.set(row, ((added[0]?.first ?? 0) + index) * JUNGLE_ROW_FLOATS));
-  return { rows: all, runs: [...runs, ...added], trunks, lays };
+  return { rows: all, runs: [...runs, ...added], lays };
 }

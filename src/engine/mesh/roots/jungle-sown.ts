@@ -7,7 +7,7 @@ import { diceOf } from '../../world/sanctuary-plan.ts';
 import { groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, offSalt, windDwarfs } from '../../world/roots/jungle.ts';
 import { junglePlaceAt } from '../../world/roots/jungle-place.ts';
 import { joinedLays, layRound } from '../../world/roots/ground-lay.ts';
-import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
+import { isGiant, JUNGLE_TREES } from '../../world/roots/jungle-trees.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { SALT_FRINGE } from '../../world/salt-fringe.ts';
 import { groundBelowPatiently } from './ground-below.ts';
@@ -15,7 +15,6 @@ import type { RootSolid } from './root-mesh.ts';
 
 export const JUNGLE_SOWN = { square: 48, fits: 0.7, keepsFromStones: { plants: 1.3, trunks: 1.5 } } as const;
 export const JUNGLE_ROW_FLOATS = 13;
-export const TRUNK_FLOATS = 4;
 
 export interface JungleRun {
   readonly kind: JungleKind;
@@ -28,7 +27,6 @@ export interface JungleRun {
 export interface Jungle {
   readonly rows: Float32Array<ArrayBuffer>;
   readonly runs: readonly JungleRun[];
-  readonly trunks: Float32Array<ArrayBuffer>;
   readonly lays: Float32Array<ArrayBuffer>;
 }
 
@@ -67,19 +65,11 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   }
   const placed = yield* sowBiomePatiently(VOLUNA_BIOMES.jungle!, candidatesOf);
   const sown = new Map<string, number[][]>();
-  const trunks: number[] = [];
   const lays: Float32Array<ArrayBuffer>[] = [];
   const liesOn = (spot: Spot, size: number, tall: number): readonly number[] => {
     const lay = layRound(spot, size, groundAt);
     const uneven = lay.reduce((most, metres, at) => (at % 2 ? Math.max(most, Math.abs(metres)) : most), 0);
     return [lays.push(lay) - 1, uneven * size, tall * size, junglePlaceAt(spot).damp];
-  };
-  const posts = new Map<string, readonly Post[]>();
-  const postsFor = (kind: GiantKind, form: number): readonly Post[] => {
-    const key = `${kind},${form}`;
-    const known = posts.get(key) ?? postsOf(planTree(kind, form));
-    posts.set(key, known);
-    return known;
   };
   for (const { kind: name, spot: [x, y, z], size } of placed) {
     const kind = name as JungleKind;
@@ -93,8 +83,6 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);
-    if (!isGiant(kind)) continue;
-    for (const [out, over, girth] of postsFor(kind, form)) trunks.push(x + (out * Math.cos(turn) - over * Math.sin(turn)) * size, y, z + (out * Math.sin(turn) + over * Math.cos(turn)) * size, girth * size);
   }
   let first = 0;
   const runs = [...sown].map(([key, group]): JungleRun => {
@@ -111,5 +99,5 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     rows.set(row, at);
     at += JUNGLE_ROW_FLOATS;
   }
-  return { rows, runs, trunks: Float32Array.from(trunks), lays: joinedLays(lays) };
+  return { rows, runs, lays: joinedLays(lays) };
 }

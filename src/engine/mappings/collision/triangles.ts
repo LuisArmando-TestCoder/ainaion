@@ -25,25 +25,43 @@ export function rayMeets(corners: Float64Array, from: Vec3, way: Vec3, one: numb
   return turned < 0 ? metres : -metres;
 }
 
-const clamped = (value: number): number => Math.max(0, Math.min(1, value));
+const clamped = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : value);
 
-export function metresToTriangle(corners: Float64Array, [x, y, z]: Vec3, one: number, other: number, third: number): number {
-  const [fromX, fromY, fromZ] = [corners[one]!, corners[one + 1]!, corners[one + 2]!];
-  const [sideX, sideY, sideZ] = [corners[other]! - fromX, corners[other + 1]! - fromY, corners[other + 2]! - fromZ];
-  const [edgeX, edgeY, edgeZ] = [corners[third]! - fromX, corners[third + 1]! - fromY, corners[third + 2]! - fromZ];
-  const [awayX, awayY, awayZ] = [x - fromX, y - fromY, z - fromZ];
-  const metresFrom = (aside: number, along: number): number => Math.hypot(awayX - sideX * aside - edgeX * along, awayY - sideY * aside - edgeY * along, awayZ - sideZ * aside - edgeZ * along);
+export function metresToTriangle(corners: Float64Array, at: Vec3, one: number, other: number, third: number): number {
+  const fromX = corners[one]!;
+  const fromY = corners[one + 1]!;
+  const fromZ = corners[one + 2]!;
+  const sideX = corners[other]! - fromX;
+  const sideY = corners[other + 1]! - fromY;
+  const sideZ = corners[other + 2]! - fromZ;
+  const edgeX = corners[third]! - fromX;
+  const edgeY = corners[third + 1]! - fromY;
+  const edgeZ = corners[third + 2]! - fromZ;
+  const awayX = at[0] - fromX;
+  const awayY = at[1] - fromY;
+  const awayZ = at[2] - fromZ;
   const sides = sideX * sideX + sideY * sideY + sideZ * sideZ;
   const edges = edgeX * edgeX + edgeY * edgeY + edgeZ * edgeZ;
   const both = sideX * edgeX + sideY * edgeY + sideZ * edgeZ;
   const onSide = awayX * sideX + awayY * sideY + awayZ * sideZ;
   const onEdge = awayX * edgeX + awayY * edgeY + awayZ * edgeZ;
+  const away = awayX * awayX + awayY * awayY + awayZ * awayZ;
+  const squareFrom = (aside: number, along: number): number => away + aside * (aside * sides - 2 * onSide) + along * (along * edges - 2 * onEdge) + 2 * aside * along * both;
   const whole = sides * edges - both * both;
   if (whole > 0) {
-    const [aside, along] = [(edges * onSide - both * onEdge) / whole, (sides * onEdge - both * onSide) / whole];
-    if (aside >= 0 && along >= 0 && aside + along <= 1) return metresFrom(aside, along);
+    const aside = (edges * onSide - both * onEdge) / whole;
+    const along = (sides * onEdge - both * onSide) / whole;
+    if (aside >= 0 && along >= 0 && aside + along <= 1) {
+      const acrossX = sideY * edgeZ - sideZ * edgeY;
+      const acrossY = sideZ * edgeX - sideX * edgeZ;
+      const acrossZ = sideX * edgeY - sideY * edgeX;
+      return Math.abs(awayX * acrossX + awayY * acrossY + awayZ * acrossZ) / Math.sqrt(whole);
+    }
   }
   const across = sides + edges - 2 * both;
   const acrossShare = across > 0 ? clamped((edges - both + onSide - onEdge) / across) : 0;
-  return Math.min(metresFrom(sides > 0 ? clamped(onSide / sides) : 0, 0), metresFrom(0, edges > 0 ? clamped(onEdge / edges) : 0), metresFrom(acrossShare, 1 - acrossShare));
+  const onOne = squareFrom(sides > 0 ? clamped(onSide / sides) : 0, 0);
+  const onOther = squareFrom(0, edges > 0 ? clamped(onEdge / edges) : 0);
+  const onThird = squareFrom(acrossShare, 1 - acrossShare);
+  return Math.sqrt(Math.max(0, Math.min(onOne, onOther, onThird)));
 }

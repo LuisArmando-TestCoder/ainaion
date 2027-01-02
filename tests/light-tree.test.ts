@@ -9,14 +9,18 @@ import { perchesOn } from '../src/engine/mesh/roots/perches.ts';
 import { type Body, createBody, JUNGLE_MATTER, JUNGLE_VERTEX_FLOATS, MATTER_STEP, type PlantBody } from '../src/engine/mesh/roots/plant-body.ts';
 import { isBuried } from '../src/engine/mesh/roots/wood-grown.ts';
 import { buttressAt, crestAt, type WoodSkin } from '../src/engine/world/roots/jungle-trees.ts';
-import { LIGHT_TREE, lightTreePlan, lightTreePosts } from '../src/engine/world/roots/light-tree.ts';
-import { layTrunks } from '../src/engine/world/roots/trunks.ts';
+import { LIGHT_TREE, lightTreePlan } from '../src/engine/world/roots/light-tree.ts';
+import { createGiantFlesh } from '../src/engine/mesh/roots/giant-flesh.ts';
+import { hurried } from '../src/engine/math/patience.ts';
+import { CALM_AIR, PLANET, rootSpace } from '../src/engine/world/index.ts';
 
 const DEEPEST_OF_THE_TRUNK = -4;
 const GAP = 0.12;
 const MOST = { near: 235000, afar: 85000 } as const;
 const HEAD = 2;
 const STEP = 0.8;
+const STRIDE = 0.1;
+const ACROSS = Array.from({ length: 31 }, (_, stride) => (stride - 15) * STRIDE);
 
 const tree = growLightTree();
 const trunk = trunkOf(lightTreePlan);
@@ -55,13 +59,18 @@ test('the crest of a buttress and its reach tell the same curve', () => {
 });
 
 test('nobody walks through a buttress of the tree of light', () => {
-  const trunks = layTrunks(Float32Array.from(lightTreePosts().flatMap(({ x, y, z, girth }) => [x, y, z, girth])));
+  const space = rootSpace({ foot: [0, PLANET.radius, 0], inward: [0.2, 0.1, 1] });
+  const flesh = createGiantFlesh(space, CALM_AIR);
+  hurried(flesh.takePatiently({ jungle: { rows: new Float32Array(0), runs: [], lays: new Float32Array(0) }, grown: new Map(), lightTree: tree }));
   lightTreePlan.buttresses.forEach((_, index) => {
     for (let y = 3; y > DEEPEST_OF_THE_TRUNK; y -= 0.25) {
       const [x, , z] = crestOf(index, y);
       const ground = lakeBedAt(x, z);
       if (y - ground < STEP) return;
-      assert.ok(trunks.holds([x + LIGHT_TREE.at[0], ground + LIGHT_TREE.foot + 0.1, z + LIGHT_TREE.at[1]]), `buttress ${index} is open where its crest is ${(y - ground).toFixed(1)} m high`);
+const long = Math.hypot(x, z);
+      const stands = (aside: number): boolean => flesh.holds(space.worldOf([x - (z / long) * aside + LIGHT_TREE.at[0], ground + LIGHT_TREE.foot + 0.1, z + (x / long) * aside + LIGHT_TREE.at[1]]));
+      const stopped = ACROSS.filter(stands).length * STRIDE;
+      assert.ok(stopped > 0.3, `buttress ${index} stops a walk across it for only ${stopped.toFixed(2)} m where its crest is ${(y - ground).toFixed(1)} m high`);
     }
   });
 });

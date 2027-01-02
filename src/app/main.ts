@@ -116,7 +116,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { createForestFlesh, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
+import { createForestFlesh, createGiantFlesh, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -350,7 +350,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let airFelt = CALM_AIR;
   const airInTrees: FeltAir = { over: (position) => airFelt.over(position), seconds: () => airFelt.seconds() };
   const volunaFlesh = createWoodFlesh(volunaWoods, airInTrees);
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh);
+  const giantFlesh = createGiantFlesh(rootsRoom, airInTrees);
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh, giantFlesh);
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -433,8 +434,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       renderer.layRoots(land);
     },
     takeWhole: (load) => {
-      layRoots(load, layTrunks(load.jungle.trunks));
+      layRoots(load, layTrunks(load.posts));
       renderer.openRoots(load, highland.restOn);
+      lay(giantFlesh.takePatiently(load)).catch(failed);
       if (!isFrozen) growWoodsAhead().catch(failed);
     },
   }, failed);

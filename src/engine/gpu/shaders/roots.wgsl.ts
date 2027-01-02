@@ -1,5 +1,6 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
 import { STREWN_YIELDS } from '../../mesh/roots/root-load.ts';
+import { ROOTS_WIND } from '../../world/roots/roots-wind.ts';
 import { metresAtPass } from '../../world/roots/pass-metres.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { FRAME } from '../frame-layout.ts';
@@ -124,7 +125,6 @@ export const ROOTS_LOOK = {
   wood: { ...JUNGLE_WOOD.wood, greys: 0.045, middle: 1.1, swings: 1.1, thriftiest: 2.5, alongZ: [0.3, 0.7] },
   moss: CAVE_LAWN.moss,
   lawn: PLATEAU_LAWN.ground,
-  wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
@@ -218,7 +218,7 @@ fn rootsWind(local: vec3f) -> vec3f {
   let centre = frame.windCentre.xyz;
   let over = normalize(roots.up.xyz * roots.up.w + roots.across.xyz * local.x + roots.inward.xyz * local.z);
   let flow = windOver(normalize(centre + (over - centre) * ${f(ROOT_SPACE.radius / PLANET.radius)}));
-  return vec3f(dot(flow, roots.across.xyz), 0.0, dot(flow, roots.inward.xyz)) * ${f(ROOTS_LOOK.wind.gain)} * mix(${f(ROOTS_LOOK.wind.inRift)}, 1.0, smoothstep(${f(GORGE.rim - ROOTS_LOOK.wind.sinks)}, ${f(GORGE.rim)}, local.y));
+  return vec3f(dot(flow, roots.across.xyz), 0.0, dot(flow, roots.inward.xyz)) * ${f(ROOTS_WIND.gain)} * mix(${f(ROOTS_WIND.inRift)}, 1.0, smoothstep(${f(GORGE.rim - ROOTS_WIND.sinks)}, ${f(GORGE.rim)}, local.y));
 }
 
 ${ROOTS_WORLD_WGSL}

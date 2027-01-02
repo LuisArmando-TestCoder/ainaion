@@ -1,7 +1,7 @@
 /** @central What any thing says of itself so that it can be touched. `outside` gives the metres from a point to the skin, negative within, in the frame of the thing. Two rules hold for every body and for everything made of bodies: the sign is right, and the number is never larger than the truth, so least, most and minus of such numbers obey them too. `within` is the farthest distance that still matters: a body that finds nothing nearer may answer that very number and look no further. `layeredOf` asks layer after layer, rough first: each says by how much the exact skin may `stray` from its own, and the first one farther from its skin than that has settled it. */
 import { distanceBetween, type Vec3 } from '../../math/vec3.ts';
 
-export const TOUCHED_BODY = { ballClears: 0.2, asksNoFurther: 1e-6 } as const;
+export const TOUCHED_BODY = { ballClears: 0.2, asksNoFurther: 1e-6, asksOnlySide: 1e-4 } as const;
 
 export type Outside = (at: Vec3, within: number) => number;
 
