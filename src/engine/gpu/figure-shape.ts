@@ -1,7 +1,8 @@
-/** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. Whoever poses other people brings their own bones and draws either body with `drawCopies`. */
+/** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. Whoever poses other people brings their own bones and draws either body with `drawCopies`. A body that wears a mask is drawn `masked`: the same mesh with its face and hair pressed in behind it, made the first time somebody wears one. */
 import { ballOf, type MeshBall } from '../mesh/measured.ts';
 import type { BodyName } from '../body/bodies.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
+import { underMask } from '../mesh/skull-mask-fit.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 
 export interface FigureShape {
@@ -12,12 +13,14 @@ export interface FigureShape {
   readonly boneGroup: GPUBindGroup;
   readonly wear: (body: BodyName) => void;
   readonly pose: (bones: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
-  readonly drawCopies: (pass: GPURenderPassEncoder, body: BodyName, copies: number, first?: number) => void;
+  readonly draw: (pass: GPURenderPassEncoder, isMasked?: boolean) => void;
+  readonly drawCopies: (pass: GPURenderPassEncoder, body: BodyName, copies: number, first?: number, isMasked?: boolean) => void;
 }
 
 interface Uploaded {
-  readonly vertices: readonly GPUBuffer[];
+  readonly positions: GPUBuffer;
+  readonly masked: () => GPUBuffer;
+  readonly skin: readonly GPUBuffer[];
   readonly indices: GPUBuffer;
   readonly format: GPUIndexFormat;
   readonly count: number;
@@ -45,16 +48,19 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
   };
   const uploaded = (name: BodyName): Uploaded => {
     const mesh = meshes[name];
+    let masked: GPUBuffer | undefined;
     return {
-      vertices: [filled(`${name} positions`, mesh.positions, GPUBufferUsage.VERTEX), filled(`${name} normals`, restNormals(mesh), GPUBufferUsage.VERTEX), filled(`${name} skin`, mesh.attributes, GPUBufferUsage.VERTEX)],
+      positions: filled(`${name} positions`, mesh.positions, GPUBufferUsage.VERTEX),
+      masked: () => (masked ??= filled(`${name} masked`, underMask(name, mesh.positions), GPUBufferUsage.VERTEX)),
+      skin: [filled(`${name} normals`, restNormals(mesh), GPUBufferUsage.VERTEX), filled(`${name} skin`, mesh.attributes, GPUBufferUsage.VERTEX)],
       indices: filled(`${name} indices`, mesh.indices, GPUBufferUsage.INDEX),
       format: mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32',
       count: mesh.indexCount,
     };
   };
   const bodies: Readonly<Record<BodyName, Uploaded>> = { female: uploaded('female'), male: uploaded('male') };
-  const drawn = (pass: GPURenderPassEncoder, { vertices, indices, format, count }: Uploaded, copies: number, first = 0): void => {
-    vertices.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
+  const drawn = (pass: GPURenderPassEncoder, { positions, masked, skin, indices, format, count }: Uploaded, copies: number, first = 0, isMasked = false): void => {
+    [isMasked ? masked() : positions, ...skin].forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
     pass.setIndexBuffer(indices, format);
     pass.drawIndexed(count, copies, 0, 0, first);
   };
@@ -72,7 +78,7 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
       worn = body;
     },
     pose: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
-    draw: (pass) => drawn(pass, bodies[worn], 1),
-    drawCopies: (pass, body, copies, first) => drawn(pass, bodies[body], copies, first),
+    draw: (pass, isMasked) => drawn(pass, bodies[worn], 1, 0, isMasked),
+    drawCopies: (pass, body, copies, first, isMasked) => drawn(pass, bodies[body], copies, first, isMasked),
   };
 }

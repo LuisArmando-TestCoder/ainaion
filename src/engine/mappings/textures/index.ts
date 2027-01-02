@@ -29,6 +29,7 @@ export * from './materials/bark.ts';
 export * from './materials/bark-habits.ts';
 export * from './materials/beak.ts';
 export * from './materials/blade.ts';
+export * from './materials/bone.ts';
 export * from './materials/cloth.ts';
 export * from './materials/crystal.ts';
 export * from './materials/down.ts';

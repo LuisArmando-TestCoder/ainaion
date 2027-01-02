@@ -160,6 +160,7 @@ export interface WendigoCopy {
 export interface HumanCopy extends WendigoCopy {
   readonly body: BodyName;
   readonly colour: number;
+  readonly outfit?: Outfit;
 }
 
 export interface DressedCopy extends Pick<HumanCopy, 'bones' | 'clip' | 'body'> {

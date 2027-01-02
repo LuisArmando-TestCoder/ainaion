@@ -109,6 +109,7 @@ import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { createGarmentsPass } from './garments-pass.ts';
 import { createHumanPass } from './human-pass.ts';
+import { type CarveMask, createSkullMaskDrawer } from './skull-mask-drawer.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createNightwingPass } from './nightwing-pass.ts';
@@ -193,6 +194,7 @@ export interface Ways {
   readonly woods: PlanetWoods;
   readonly layCloser?: LayCloser;
   readonly indexWall?: IndexWall;
+  readonly carveMask?: CarveMask;
   readonly raise: Raise;
   readonly timber: Timberwork;
   readonly roots: RootsView;
@@ -324,7 +326,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure, temples.air));
   yield;
-  const garments = part('garments', () => createGarmentsPass({}));
+  const garments = part('garments', () => createGarmentsPass(ways.carveMask ? { mask: createSkullMaskDrawer(device, world, planet, noise, temples.air, ways.carveMask) } : {}));
   yield;
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air, noise.grit));
@@ -483,7 +485,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     device.queue.writeBuffer(world.giantPrints, 0, view.giantPrints);
-    figure.upload(view.figureBones);
+    figure.upload(view.figureBones, view.dressed.some(({ isOwn, outfit }) => isOwn && outfit.has('mask')));
     packBodyCasters(view.casting, casters);
     packSail(view.glider, casters);
     glider.upload(view.glider);

@@ -10,7 +10,7 @@ import { figureWgsl, hiddenFigureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface FigurePass {
-  readonly upload: (bones: Float32Array) => void;
+  readonly upload: (bones: Float32Array, isMasked: boolean) => void;
   readonly draw: (pass: GPURenderPassEncoder, view: Picture) => void;
   readonly drawHidden: (pass: GPURenderPassEncoder, scene: SceneTargets, view: Picture) => void;
 }
@@ -37,6 +37,7 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, plan:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
   });
+  let isMasked = false;
   let body: MeshBall | undefined;
   const drawWith = (pass: GPURenderPassEncoder, drawn: typeof pipeline, view: Picture, seenOn?: () => GPUBindGroup): void => {
     if (!body || !inPicture(view)(body.middle, body.reach)) return;
@@ -44,11 +45,12 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, plan:
     pass.setBindGroup(1, shape.boneGroup);
     if (seenOn) pass.setBindGroup(2, seenOn());
     pass.setPipeline(drawn.now);
-    shape.draw(pass);
+    shape.draw(pass, isMasked);
   };
   return {
-    upload: (bones) => {
+    upload: (bones, wearsMask) => {
       shape.pose(bones);
+      isMasked = wearsMask;
       body = posedBall(bones, shape.rest[shape.worn()]);
     },
     draw: (pass, view) => drawWith(pass, pipeline, view),

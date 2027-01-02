@@ -1,5 +1,6 @@
 /** @central The public entry of engine/gpu: everything that talks to the GPU: passes, the view pipeline and the renderer. Code outside the engine imports this layer only through here. */
 export type { IndexWall, LaidCell } from '../mesh/laid-cells.ts';
+export type { CarveMask } from './skull-mask-drawer.ts';
 export type { LayCloser, TreeMesh, TreeModel } from './forest-shelf.ts';
 export * from './atmosphere-luts.ts';
 export * from './casters.ts';

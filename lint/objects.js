@@ -8,6 +8,15 @@ const OBJECTS = {
     builtIn: [],
     things: ['black being', 'people', 'clothes', 'cape'],
   },
+  'worn things': {
+    where: 'On the head or the shoulders of whoever put them on, the being or anybody else, over skin, hair and cloth and in every light a person walks through.',
+    paintedBy: ['skull-mask'],
+    builtIn: ['mesh/skull-mask.ts', 'mesh/skull-mask-mesh.ts', 'mesh/skull-mask-fit.ts'],
+    things: ['skull mask'],
+    skin: { BONE_GRAMMAR: ['skull mask'] },
+    shape: { SKULL_MASK_CARVING: ['skull mask'] },
+    body: { skinOf: ['skull mask'] },
+  },
   'loose ground': {
     where: 'Under everything on both planets: paths, garden beds, dunes, dug pits and prints, with grass up to its edge.',
     paintedBy: ['terrain', 'pit', 'sand', 'turf-ground', 'temple'],

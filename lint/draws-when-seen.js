@@ -1,4 +1,4 @@
-/** @central Everything the engine draws first asks whether any camera can see it, so that one more element, or one more layer of one, costs nothing where nobody looks. A file that draws and never asks is refused, and so is a layer that sends many pieces at once without being told which picture it is drawn for. FILLS_THE_PICTURE, CASTS and CALLER_ASKS hold the files that do not ask themselves, each with its reason; ASKED_BEFORE holds the layers whose pieces were chosen earlier for that picture. tests/lint-draws-when-seen.test.ts lets these lists only shrink. */
+/** @central Everything the engine draws first asks whether any camera can see it, so that one more element, or one more layer of one, costs nothing where nobody looks. A GarmentDrawer is handed only the wearers whom garments-pass.ts found in the picture. A file that draws and never asks is refused, and so is a layer that sends many pieces at once without being told which picture it is drawn for. FILLS_THE_PICTURE, CASTS and CALLER_ASKS hold the files that do not ask themselves, each with its reason; ASKED_BEFORE holds the layers whose pieces were chosen earlier for that picture. tests/lint-draws-when-seen.test.ts lets these lists only shrink. */
 const FILLS_THE_PICTURE = ['air-layer', 'composite-pass', 'finish-pass', 'fullscreen', 'gallery-works', 'molecule-pass', 'mouth-pass', 'passing-shade', 'renderer', 'sand-pass', 'sun-rays-pass', 'temple-meadow-pass', 'view-pipeline', 'white-room-pass', 'white-side-pass'];
 const CASTS = ['rock-shade', 'stone-shade', 'tree-shade-pass'];
 const CALLER_ASKS = ['book-drawer', 'figure-shape', 'floating-book-drawer', 'forest-pass', 'forest-shelf', 'masonry-pass', 'meteorite-pass', 'rock-pass', 'rock-shelf', 'root-flowers', 'script-drawer', 'ship-ink', 'wood-pass'];
@@ -6,7 +6,7 @@ const ASKED_ELSEWHERE = [...FILLS_THE_PICTURE, ...CASTS, ...CALLER_ASKS];
 const ASKED_BEFORE = ['far-woods-painter draw', 'floating-drawer drawHalos', 'great-ship-pass draw', 'lamp-light-pass draw'];
 
 const DRAWS = /\.(draw|drawIndexed|drawIndirect|drawIndexedIndirect)\(/;
-const ASKS = /\b(inPicture|isInView|inView|seenBy|seenByAny|seenRuns|seenBalls|sphereTouches|createSodGrass|createScatteredPass|showsIn|seenIn[A-Z]\w*)\b|\bshownIn\(view\)|\bsees\(/;
+const ASKS = /\b(inPicture|isInView|inView|seenBy|seenByAny|seenRuns|seenBalls|sphereTouches|createSodGrass|createScatteredPass|GarmentDrawer|showsIn|seenIn[A-Z]\w*)\b|\bshownIn\(view\)|\bsees\(/;
 const ORDERS = /^(draw|drawIndexed|drawIndirect|drawIndexedIndirect)$/;
 const ENCODERS = /pass|bundle/i;
 

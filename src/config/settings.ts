@@ -498,6 +498,7 @@ import {
   BARK_HABITS,
   BEAK_GRAMMAR,
   BLADE_GRAMMAR,
+  BONE_GRAMMAR,
   CASTING,
   CREASES,
   CUT_STONE_GRAMMAR,
@@ -724,6 +725,12 @@ import { LAID_FELT } from '../engine/mesh/laid-felt.ts';
 import { TEMPLE_FLESH } from '../engine/mesh/temple-flesh.ts';
 import { CARVINGS } from '../engine/mesh/carvings.ts';
 import { GUARDIAN } from '../engine/mesh/temple-guardian.ts';
+import {
+  SKULL_MASK,
+  SKULL_MASK_CARVING,
+} from '../engine/mesh/skull-mask.ts';
+import { MASK_FIT } from '../engine/mesh/skull-mask-fit.ts';
+import { MASK_MESH } from '../engine/mesh/skull-mask-mesh.ts';
 import {
   BOULDER,
   CORNER_SETTLES,
@@ -1616,6 +1623,7 @@ import { SHIP_LOOK } from '../engine/gpu/shaders/ship.wgsl.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { PERSON_LOOK } from '../engine/gpu/shaders/person-light.wgsl.ts';
+import { SKULL_SKIN } from '../engine/gpu/shaders/skull-mask.wgsl.ts';
 import { GARMENTS_DRAWN } from '../engine/gpu/garments-pass.ts';
 import { HUMAN_LOOK } from '../engine/gpu/shaders/human.wgsl.ts';
 import { COAT_LOOK } from '../engine/gpu/shaders/coat.wgsl.ts';
@@ -2172,6 +2180,7 @@ export const SETTINGS = {
   paths: {
     BLADE_CLOSE,
     BLADE_GRAMMAR,
+    BONE_GRAMMAR,
     BUTTERFLIES,
     BUTTERFLY_LOOK,
     BUTTERFLY_RUNS,
@@ -3069,6 +3078,8 @@ export const SETTINGS = {
     LAID_WALLS,
     LINE_INDEX,
     LINE_ROWS,
+    MASK_FIT,
+    MASK_MESH,
     MASONRY,
     MASONRY_LOOK,
     MASONRY_MESH,
@@ -3091,6 +3102,9 @@ export const SETTINGS = {
     RIVER_SOUND,
     RIVER_WATER,
     ROAD,
+    SKULL_MASK,
+    SKULL_MASK_CARVING,
+    SKULL_SKIN,
     SPAN_HAZE,
     STONE_COURSES,
     STONE_PICTURE,

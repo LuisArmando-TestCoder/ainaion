@@ -29,6 +29,7 @@ import { type Arrival, createArrival, type Destination, gateBefore, MEETING, mee
 import { createWallLayer } from './laid-walls/wall-layer.ts';
 import { createRaising } from './raising/raising.ts';
 import { layStonesBeside } from './stones/stones.ts';
+import { createMaskCarver } from './skull-mask/mask-carver.ts';
 import { createCloseTrees } from './close-trees/close-trees.ts';
 import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
@@ -395,7 +396,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const startsAt: Vec3 = life?.being.at ?? scaled(start, PLANET.radius);
   const passPlaces = passesByPlace({ temple: temple?.foot, caveMouth: caveSite.foot, rift: rootsRoom.riftFoot, isInCaves: caverns.holds, isAmongRoots: rootsRoom.reaches });
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: feltWalls.hearing(createWallLayer(signal)), raise: paintedFlesh.hearing(createRaising(signal, lay)), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: feltWalls.hearing(createWallLayer(signal)), carveMask: createMaskCarver(signal), raise: paintedFlesh.hearing(createRaising(signal, lay)), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;

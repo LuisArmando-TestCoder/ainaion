@@ -831,6 +831,7 @@ mar
 marca
 marcas
 marte
+mascara
 mascule
 massa
 materia
@@ -1543,6 +1544,7 @@ verticalmente
 vertite
 vespere
 vestibulo
+vestimentos
 vetere
 vetule
 via

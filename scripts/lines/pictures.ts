@@ -1,7 +1,7 @@
 /** @central One picture for every entry of the menu, arranged from the world's own low-poly forms. A picture names its form, how long one round of its movement takes, whether it turns all the way or only sways, and what moves it when that is not time. To give a new entry its picture, add it here under the entry's group and name. */
 import type { Vec3 } from '../../src/engine/math/index.ts';
 import { fallingAs, figurePart, flownBy, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
-import type { BodyName } from '../../src/engine/body/index.ts';
+import type { BodyName, Garment } from '../../src/engine/body/index.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
@@ -10,6 +10,7 @@ import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, 
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
 import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, houseInRock, lampsInWater, paintedDome, readingRoom, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
+import { skullMask } from './worn-things.ts';
 import { PALACE_ROOMS } from './palace-rooms.ts';
 import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, palaceAloft, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
@@ -494,6 +495,7 @@ export const PICTURES = {
   },
   act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), visit: () => picture(reaching(), { ...alive, seconds: 2 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
   body: { female: () => picture(standing(standingStill(620, 'female'), 1.6), { ...alive, seconds: 7.3 }), male: () => picture(standing(standingStill(620, 'male'), 1.7), { ...alive, seconds: 7.3 }) },
+  garment: { mask: () => picture(skullMask(), { pitch: 0.1, sways: true, seconds: 7 }) },
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
@@ -515,4 +517,4 @@ export const PICTURES = {
     speedometer: () => picture(joined(dial(), needle((share) => share)), { beat: 'pace', sways: true, pitch: 0.08 }),
     world: () => picture(world(), { pitch: 0.3 }),
   },
-} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly body: Pictured<BodyName>; readonly key: Pictured; readonly picture: Pictured };
+} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly body: Pictured<BodyName>; readonly garment: Partial<Pictured<Garment>>; readonly key: Pictured; readonly picture: Pictured };

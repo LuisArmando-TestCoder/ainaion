@@ -128,7 +128,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
         if (likeness && (isFull || isUnseen(likeness, metres))) people.push({ ...likeness, body, clip, coated: OTHERS.coated, colour });
         else if (!isFull) posed.push(half);
       });
-      const visitors = posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour }));
+      const visitors = posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR, outfit = UNDRESSED }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour, outfit }));
       return {
         crowd: steps && { steps, people },
         visitors,
