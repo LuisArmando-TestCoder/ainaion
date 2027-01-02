@@ -1,12 +1,11 @@
 /** @central Compiles the whole text of every listed shader on every planet, without a graphics card. Dawn, the compiler inside Chrome, runs here with nothing behind it, so a value of the frame that is gone, a function nobody wrote or a wrong type is refused as the game itself would refuse it. Types and lint cannot see any of this, because to them a shader is only text. A shader is known here as soon as it is in verify/shader-sources.ts, and `tests/shader-registry.test.ts` sees to it that all of them are. `npm run shaders:compile`, and part of `npm run hand:over`. */
 import { fileURLToPath } from 'node:url';
+import { cardlessDevice } from '../shader-compiler/cardless.mjs';
 import { COMPARED } from '../verify/compared-planets.ts';
 import { shadersOf } from '../verify/shader-sources.ts';
 
 const SEED = 7;
-const WITHOUT_A_CARD = ['backend=null'];
 const LONGEST_LINE = 160;
-const heldWhileItRuns = new Set();
 
 export function textsOf(planets) {
   const texts = new Map();
@@ -16,16 +15,6 @@ export function textsOf(planets) {
     }
   }
   return texts;
-}
-
-async function cardlessDevice() {
-  const { create } = await import('webgpu').catch(() => {
-    throw new Error('The shader compiler is not installed here yet. Run `npm install` once.');
-  });
-  const compiler = create(WITHOUT_A_CARD);
-  heldWhileItRuns.add(compiler);
-  const adapter = await compiler.requestAdapter();
-  return adapter.requestDevice({ requiredFeatures: [...adapter.features] });
 }
 
 export async function refusalsOf(texts) {
