@@ -29,8 +29,8 @@ test('a wake is one path as long as it is joined, and a leap through the air beg
   assert.ok(wakesOf(ridden(80), 79 * BEAT).length <= THRUST_WAKE.capacity);
 });
 
-const STRIDE = 28;
-const MATTER = 4 + 24;
+const STRIDE = 24;
+const MATTER = 4 + 20;
 
 test('the way that reaches the card is the way the vessel goes, so the right wing stands on the right', () => {
   const thrown = packThrownWater(ridden(4), 3 * BEAT, new Float32Array(THROWN_FLOATS));
@@ -69,7 +69,7 @@ test('the boards of several people never join into one path, and the own one com
 
 test('the higher wing of a turn reaches the card on its own side', () => {
   const thrown = packThrownWater(ridden(4, { wings: { left: 2, right: 0.5 } }), 3 * BEAT, new Float32Array(THROWN_FLOATS));
-  assert.deepEqual([...thrown.slice(20, 22)], [2, 0.5]);
+  assert.deepEqual([...thrown.slice(16, 18)], [2, 0.5]);
 });
 
 test('water throws water and never what lies under it, be it a river, a sea or a film of three centimetres, and no dust rises from it', () => {
@@ -108,4 +108,9 @@ test('whoever rides from the shore out over water throws a jet there, the strong
   assert.ok(early.length > 0 && late.at(-1)!.force >= early[0]!.force && late.at(-1)!.force > 0.1);
   assert.ok(wakesOf(late, simulation.seconds()).every(({ position }) => position[2] > shore - 2));
   assert.equal(jetsOnWater(late, simulation.seconds()).length, 1);
+});
+
+test('nothing that is drawn joins a vessel to the water or the ground under it: the card is never told where the jet leaves it', () => {
+  const over = (from: Vec3): Float32Array => packThrownWater(ridden(6, { from }), 5 * BEAT, new Float32Array(THROWN_FLOATS));
+  assert.deepEqual(over([0, 1000.3, 0]), over([5, 1009, 7]));
 });

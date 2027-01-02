@@ -1,4 +1,4 @@
-/** @central The two wings that a thrust has in the air at this moment, of water or of whatever ground it runs over, for every vessel: the last few places it struck, newest first, each with what the card needs to work out where its sheets, drops and mist have flown to (shaders/thrown-water.wgsl.ts). The first of each vessel lies under it this very moment and carries the jet itself. How strong, how wide and how high on either side is the strike's own word. */
+/** @central The two wings that a thrust has in the air at this moment, of water or of whatever ground it runs over, for every vessel: the last few places it struck, newest first, each with what the card needs to work out where its sheets, drops and mist have flown to (shaders/thrown-water.wgsl.ts). The first of each vessel lies under it this very moment, so the sheets begin there; where the jet leaves the vessel is told to nobody who draws. How strong, how wide and how high on either side is the strike's own word. */
 import { bySource, isThrusting, underVessel } from './thrust-wake.ts';
 import { sheetOf } from './thrown.ts';
 import { THROWN_WATER } from '../world/thrown-water.ts';
@@ -19,12 +19,12 @@ export function packThrownWater(strikes: readonly Strike[], now: number, target:
   const thrown = strikes.length > 0 ? inTheAir(strikes, now).slice(0, T.most) : [];
   target.set([thrown.length, THRUST.beat]);
   thrown.forEach((strike, index) => {
-    const isJet = strike.since === now;
+    const isUnder = strike.since === now;
     const next = thrown[index - 1];
     const reachesNext = next !== undefined && next.source === strike.source && next.joined && next.number === strike.number + 1;
-    const { at, velocity, along, from, spread, pull, number, wings, share } = strike;
+    const { at, velocity, along, spread, pull, number, wings, share } = strike;
     const { force, thick, grain, colour } = sheetOf(strike);
-    target.set([...at, now - strike.since, ...velocity, force, ...scale(along, -1), spread, ...from, isJet ? 1 : reachesNext ? 2 : 0, wings.left, wings.right, number % 1024, pull, share, thick, 0, 0, ...colour, grain], T.header + index * T.floatsEach);
+    target.set([...at, now - strike.since, ...velocity, force, ...scale(along, -1), spread, wings.left, wings.right, number % 1024, pull, share, thick, isUnder ? 1 : reachesNext ? 2 : 0, 0, ...colour, grain], T.header + index * T.floatsEach);
   });
   return target;
 }
