@@ -9,6 +9,7 @@ import { framedChalet } from '../src/engine/world/chalet/index.ts';
 import { HOTELS, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { assertHandRests, assertNoArmTrembles, assertRestingHandsLie, assertStrokes, isWallWithinReach, SETTLED_TICKS, type Walked, walked } from './support/wall-walks.ts';
+import { hotelFlesh } from '../src/engine/mesh/index.ts';
 
 const WALK_TICKS = 330;
 const STROKE_TICKS = 160;
@@ -69,11 +70,11 @@ test('into and along the walls of the great temple: a hand lies at the stone and
 
 test('into the walls of the hotel: a hand lies at the stone', () => {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
-  const stone = hotelGround(space);
+  const stone = hotelGround(space, hotelFlesh);
   const [hotel] = HOTELS;
   const frame = hotel!.frameIn(space);
   const floor = length(frame.foot);
-  const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, stone.topUnder(direction, floor, 3)) }), isSolid: stone.holds };
+  const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, stone.topUnder(direction, floor, 3)) }), isSolid: stone.touches, freeAt: stone.freeAt };
   const { low, high } = hotel!.cellNamed('hall');
   const walks = [0.15, 0.3, 0.7, 0.85].flatMap((share) => {
     const aside = low[2] + (high[2] - low[2]) * share;

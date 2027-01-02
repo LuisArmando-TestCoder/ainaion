@@ -14,7 +14,7 @@ export const BOULDER = { blows: 11, depth: [0.6, 0.97], bulge: 2.6 } as const;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const HIDDEN = 0.3;
 
-function blowsOf(own: number): readonly { readonly way: Vec3; readonly until: number }[] {
+export function blowsOf(own: number): readonly { readonly way: Vec3; readonly until: number }[] {
   const { blows, depth } = BOULDER;
   return Array.from({ length: blows }, (_, nth) => {
     const up = 1 - (2 * (nth + 0.5)) / blows + 0.3 * (chanceOf(own, nth) - 0.5);

@@ -119,7 +119,7 @@ const archPoints = (half: number, rise: number, spring: number): readonly Flat[]
 
 const liningOf = ({ closes, from }: Doorway): HotelPaint => (closes === 'glass' ? 'carved' : from === OUTSIDE ? 'stone' : 'wood');
 
-function archOver(hotel: Hotel, doorway: Doorway, name: string, emit: Emit): void {
+export function archOver(hotel: Hotel, doorway: Doorway, name: string, emit: Emit): void {
   const { spotOf, facing, half, spring, top, floor, rise } = archFace(doorway);
   const { low, high, through, from } = doorway;
   const isBefore = name === from;
@@ -146,12 +146,13 @@ function archOver(hotel: Hotel, doorway: Doorway, name: string, emit: Emit): voi
   facesToward(hotel.cellNamed(name), sill, emit, () => frame);
 }
 
-function barsOf({ low, high }: Doorway, emit: Emit): void {
+export function barsIn({ low, high, closes }: Doorway): readonly Stone[] {
+  if (closes !== 'glass') return [];
   const { bar, glassAt } = HOTEL_MESH;
   const middle = (low[2] + high[2]) / 2;
   const cross = low[1] + (high[1] - low[1]) * 0.52;
   const ahead = [low[0] + glassAt - 0.02, low[0] + glassAt + 0.02] as const;
-  for (const each of [block(ahead, [low[1], high[1]], [middle - bar, middle + bar]), block(ahead, [cross - bar, cross + bar], [low[2], high[2]])]) facesToward({ low, high }, each, emit, () => 'darkwood');
+  return [block(ahead, [low[1], high[1]], [middle - bar, middle + bar]), block(ahead, [cross - bar, cross + bar], [low[2], high[2]])];
 }
 
 const STONES: Readonly<Record<StonePaint, (air: Block, stone: Stone | Solid, emit: Emit) => void>> = {
@@ -161,24 +162,26 @@ const STONES: Readonly<Record<StonePaint, (air: Block, stone: Stone | Solid, emi
 };
 const isStonePaint = (paint: Stone['paint'] | HotelFinish): paint is StonePaint => paint !== undefined && paint in STONES;
 
-const doorwaysOf = ({ doorways }: Hotel, name: string): readonly Doorway[] => doorways.filter(({ from, to, closes }) => (from === name && !(name === OUTSIDE && closes === 'glass')) || to === name);
+export const doorwaysOf = ({ doorways }: Hotel, name: string): readonly Doorway[] => doorways.filter(({ from, to, closes }) => (from === name && !(name === OUTSIDE && closes === 'glass')) || to === name);
 
-const airOf = ({ cellNamed }: Hotel, name: string): Block => (name === OUTSIDE ? OPEN_AIR : cellNamed(name));
+export const airOf = ({ cellNamed }: Hotel, name: string): Block => (name === OUTSIDE ? OPEN_AIR : cellNamed(name));
 
-const dressingOf = (hotel: Hotel, name: string, fineness: Fineness): Dressing => {
+export const dressingOf = (hotel: Hotel, name: string, fineness: Fineness): Dressing => {
   const air = airOf(hotel, name);
   const isCell = name !== OUTSIDE;
   return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness, room: air, finishOn: (normal) => finishOf(hotel, name, normal), openings: doorwaysOf(hotel, name) };
 };
 
+export function blockFaces(air: Block, solid: Solid, dressing: Dressing, emit: Emit): void {
+  if (isCarpet(solid)) carpetFaces(solid, emit);
+  else solidFaces(air, solid, dressing, emit);
+}
+
 function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = [], plates = [], sheets = [], sprouts = [] }: Furnishing, air: Block, dressing: Dressing, emit: Emit): void {
   const { fineness } = dressing;
   raised.forEach((each) => raisedPart(each, fineness, emit));
   rocks.forEach((each) => rockPart(each, fineness, emit));
-  for (const solid of blocks) {
-    if (isCarpet(solid)) carpetFaces(solid, emit);
-    else solidFaces(air, solid, dressing, emit);
-  }
+  blocks.forEach((solid) => blockFaces(air, solid, dressing, emit));
   turned.forEach((each) => turnedFaces(each, fineness, emit));
   rods.forEach((each) => rodPart(each, fineness, emit));
   plates.forEach((each) => platePart(each, emit));
@@ -186,14 +189,16 @@ function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = 
   sprouts.forEach((each) => sproutFaces(each, fineness, emit));
 }
 
-function shellFaces(hotel: Hotel, name: string, dressing: Dressing, emit: Emit): void {
+export function stoneFaces(hotel: Hotel, name: string, dressing: Dressing, stone: Stone | Solid, emit: Emit): void {
   const air = airOf(hotel, name);
+  if (isStonePaint(stone.paint)) STONES[stone.paint](air, stone, emit);
+  else if (stone.paint !== undefined) solidFaces(air, stone as Solid, dressing, emit);
+  else for (const face of facesSeen(air, stone)) dressFace(face, finishOf(hotel, name, face.normal), dressing, grainOf(stone), emit);
+}
+
+function shellFaces(hotel: Hotel, name: string, dressing: Dressing, emit: Emit): void {
   const stones: readonly (Stone | Solid)[] = name === OUTSIDE ? hotel.front.built : hotel.stone.ofCell.get(name)!;
-  for (const stone of stones) {
-    if (isStonePaint(stone.paint)) STONES[stone.paint](air, stone, emit);
-    else if (stone.paint !== undefined) solidFaces(air, stone as Solid, dressing, emit);
-    else for (const face of facesSeen(air, stone)) dressFace(face, finishOf(hotel, name, face.normal), dressing, grainOf(stone), emit);
-  }
+  for (const stone of stones) stoneFaces(hotel, name, dressing, stone, emit);
   hotel.stone.handrails.get(name)?.forEach((each) => handrailFaces(each, emit));
   for (const doorway of doorwaysOf(hotel, name)) {
     const lining = liningOf(doorway);
@@ -202,7 +207,7 @@ function shellFaces(hotel: Hotel, name: string, dressing: Dressing, emit: Emit):
       else facesToward(doorway, stone, emit, () => lining);
     }
     archOver(hotel, doorway, name, emit);
-    if (doorway.closes === 'glass') barsOf(doorway, emit);
+    for (const bar of barsIn(doorway)) facesToward(doorway, bar, emit, () => 'darkwood');
   }
 }
 
@@ -212,7 +217,7 @@ const laidWith = (lay: (emit: Emit) => void): Float32Array<ArrayBuffer> => {
   return floats();
 };
 
-const thingsIn = ({ front, furniture }: Hotel, name: string): Furnished => (name === OUTSIDE ? front.furnished : furniture.get(name)!);
+export const thingsIn = ({ front, furniture }: Hotel, name: string): Furnished => (name === OUTSIDE ? front.furnished : furniture.get(name)!);
 
 export const meshOfCell = (hotel: Hotel, name: string, fineness: Fineness = 'near'): Float32Array<ArrayBuffer> => laidWith((emit) => {
   const dressing = dressingOf(hotel, name, fineness);

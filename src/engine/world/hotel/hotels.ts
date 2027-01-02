@@ -1,5 +1,6 @@
 /** @central The hotels, whole: each with its stone, its front, its furniture and the ball round it, where it stands in the world, and how the feet, the head and the camera meet it: by its frame on the ball of the roots, its walls, floors and stairs as the same kind of ground the great bridges are, and the air of its cells, in which the rock round it does not count. */
 import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import type { LayeredBody } from '../../mappings/collision/index.ts';
 import { type Flame, kindledAt } from '../../mappings/fire/index.ts';
 import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle, worldOfFrame } from '../bridges/index.ts';
 import { type Ball, ballRound, type Block, type BurrowStone, type Cell, grown, holderOf, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
@@ -82,9 +83,10 @@ const reachOf = ({ ball }: Hotel): number => Math.hypot(...ball.centre) + ball.r
 
 export const hotelsLaid = (space: RootSpace): readonly LaidPlace[] => HOTELS.map((hotel) => ({ frame: hotel.frameIn(space), reach: reachOf(hotel), ...laidInRooms(hotel.furniture) }));
 
-export const hotelGround = (space: RootSpace): FramedGround => framedGround(HOTELS.map((hotel) => ({
+export const hotelGround = (space: RootSpace, bodyOf: (hotel: Hotel) => LayeredBody): FramedGround => framedGround(HOTELS.map((hotel) => ({
   ...hotel.frameIn(space),
   parts: hotel.solids.map(partOf),
   reach: reachOf(hotel),
+  body: bodyOf(hotel),
   isHollow: hotel.holds,
 })));

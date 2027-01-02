@@ -3,7 +3,7 @@ import { type Cushion, cushionFaces, easedFaces, type SettlingCorner, thinnestOf
 import { dot, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Block } from '../../world/burrow/index.ts';
 import type { HotelFinish, HotelPaint, Solid } from '../../world/hotel/index.ts';
-import { diceAt, type Emit, facesSeen, grained, grainOf } from './hotel-corners.ts';
+import { diceAt, type Emit, type Face, facesSeen, grained, grainOf } from './hotel-corners.ts';
 import { dressFace, type Dressing, framedFaces } from './hotel-joinery.ts';
 
 export const HOTEL_SOLIDS = {
@@ -23,7 +23,11 @@ const cushionOf = (thin: number): Cushion => {
   return { round: Math.min(round, thin * share), swells: Math.min(most, thin * swells) };
 };
 
-export function solidFaces(air: Block, solid: Solid, dressing: Omit<Dressing, 'isCell' | 'hasCoffers' | 'floor' | 'ceiling'>, emit: Emit): void {
+type SolidDressing = Omit<Dressing, 'isCell' | 'hasCoffers' | 'floor' | 'ceiling'>;
+
+export const flatFace = (face: Face, solid: Solid, dressing: SolidDressing, emit: Emit): void => dressFace(face, solid.paint, { ...dressing, floor: solid.low[1], ceiling: solid.high[1], isCell: false, hasCoffers: false }, grainOf(solid), emit);
+
+export function solidFaces(air: Block, solid: Solid, dressing: SolidDressing, emit: Emit): void {
   const { paint, framed } = solid;
   const thin = thinnestOf(solid);
   const dice = grained(diceAt(solid.low), grainOf(solid));
@@ -36,5 +40,5 @@ export function solidFaces(air: Block, solid: Solid, dressing: Omit<Dressing, 'i
     framedFaces(front, framed, paint === 'picture' ? 'canvas' : (paint as HotelPaint), emit);
   } else if (STUFFED.has(paint) && thin >= HOTEL_SOLIDS.cushion.least) cushionFaces(solid, cushionOf(thin), lay, isSeen, dressing.fineness);
   else if (dressing.fineness === 'near' && EASED.has(paint) && thin >= HOTEL_SOLIDS.eased.least) easedFaces(solid, Math.min(HOTEL_SOLIDS.eased.round, thin * HOTEL_SOLIDS.eased.share), lay, isSeen);
-  else for (const face of facesSeen(air, solid)) dressFace(face, paint, { ...dressing, floor: solid.low[1], ceiling: solid.high[1], isCell: false, hasCoffers: false }, grainOf(solid), emit);
+  else for (const face of facesSeen(air, solid)) flatFace(face, solid, dressing, emit);
 }

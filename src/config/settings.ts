@@ -349,6 +349,7 @@ import { PAINT_SKINS } from '../engine/gpu/shaders/hotel-skins.wgsl.ts';
 import { LANTERN_LIGHT } from '../engine/gpu/shaders/lantern-light.wgsl.ts';
 import { KNOTTED_CARPET } from '../engine/gpu/shaders/carpet.wgsl.ts';
 import { HOTEL_CARPET } from '../engine/mesh/hotel/hotel-carpet.ts';
+import { HOTEL_FLESH } from '../engine/mesh/hotel/hotel-flesh.ts';
 import { HOTEL_JOINERY } from '../engine/mesh/hotel/hotel-joinery.ts';
 import {
   HOTEL_MESH,
@@ -675,6 +676,7 @@ import {
   BOX_TREE,
   CARVED_BODY,
   COLUMN_BODY,
+  FACED_BODY,
   FOOTING,
   GIVES_WAY,
   LAID_BODY,
@@ -2896,6 +2898,7 @@ export const SETTINGS = {
     HOTEL_DOORS,
     HOTEL_DRAWN,
     HOTEL_DRESSING,
+    HOTEL_FLESH,
     HOTEL_FRONT,
     HOTEL_GUESTS,
     HOTEL_GUEST_SWIM,
@@ -3017,6 +3020,7 @@ export const SETTINGS = {
     CARVINGS,
     COVERED,
     DOPPLER,
+    FACED_BODY,
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,

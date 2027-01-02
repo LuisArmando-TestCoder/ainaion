@@ -652,7 +652,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (handling.isCarrying() && (swimming(walker) || walker.hold !== null || walker.ledge !== null)) handling.letGo();
     const carried = handling.hold(boarding.hold(book.hold(arrived, walker, seconds), walker, seconds), walker, seconds);
     untouched = carried;
-    const touched = touching.hold(carried, walker, touch, seconds);
+    const touched = touching.hold(carried, walker, { ...touch, isAtEase: touch.isAble || isReachingOut() }, seconds);
     balancing.armsAtWork([[turned.pose, shielded], [arrived.pose, carried.pose], [carried.pose, touched.pose]], seconds);
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
     return { ...touched, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carried.pose, footing, elapsed) };

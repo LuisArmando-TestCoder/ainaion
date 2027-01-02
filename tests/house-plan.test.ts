@@ -6,6 +6,7 @@ import { block, doMeet, OUTSIDE } from '../src/engine/world/burrow/index.ts';
 import { scale, normalize } from '../src/engine/math/vec3.ts';
 import { HOTEL_SITES, hotelGround, type Hotel, HOTEL_STYLES, worldOfHotel, HOTELS, plannedHouse, recipeOf } from '../src/engine/world/hotel/index.ts';
 import { PLANET, rootSpace } from '../src/engine/world/index.ts';
+import { hotelFlesh } from '../src/engine/mesh/index.ts';
 
 const DRAWN = (HOTELS as readonly Hotel[]).filter(({ site }) => site.picture !== undefined);
 const LEAST_SEEDS = 12;
@@ -58,6 +59,6 @@ test('a market square is read by the same rule, and an opening to nowhere is ref
 
 test('where the reach of two buildings overlaps, each room keeps the floor of its own', () => {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
-  const ground = hotelGround(space);
+  const ground = hotelGround(space, hotelFlesh);
   for (const hotel of HOTELS) for (const { low, high } of hotel.cells) assert.ok(ground.isHollow!(worldOfHotel(hotel.frameIn(space), [(low[0] + high[0]) / 2, low[1] + 1, (low[2] + high[2]) / 2])));
 });

@@ -348,9 +348,10 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 1. Take the function that draws the thing, and bring a point back into its frame by undoing each step of the shader in reverse (`carried`, `drawnInBack`). Never type the outline a second time. A step that folds space over itself cannot be undone, so the drawing takes one that can: the crown of an old tree is drawn in by one straight rule per direction (`crownDraws`).
    - The exact layer is the mesh that is drawn, not the formula behind it. Joints, flat faces between corners and folds all move the skin. `limbBody` therefore takes the same `LimbAsked` as the closest mesh, and lays it only when somebody is near.
 2. Keep two promises: the sign is right, and the number is never larger than the truth. Then bodies can be joined, cut and sized without thinking again.
-3. Order the layers from cheap to dear: a ball round all of it, balls round its parts, the plain shape with the most its relief can stand out, and only then the relief. Stop at the first layer that settles the question.
+3. Order the layers from cheap to dear: a ball round all of it, balls or, for whatever is long and flat, boxes round its parts, the plain shape with the most its relief can stand out, and only then the relief. Stop at the first layer that settles the question.
 4. Say how far the answer still matters (`within`). Whoever asks only for the side they are on lets nearly all parts be skipped.
-5. Keep answers in small cubes (`remembered`). Whoever leans on a trunk asks the same few thousand places in every step.
+5. Where a craftsman dresses the sides of a block with panels, mouldings, stones or books, wear what the drawing function lays there (`facedOf`), and lay it only when somebody is near.
+6. Keep answers in small cubes (`remembered`). Whoever leans on a trunk asks the same few thousand places in every step.
 
 ### Prove that it matches
 

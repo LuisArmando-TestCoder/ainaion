@@ -43,3 +43,4 @@ export { createSanctuaryFlesh, heardRaising } from './sanctuary/sanctuary-flesh.
 export { besideStone } from './laid-flesh.ts';
 export { type IndexedWall, indexedWallPatiently, laidMesh, type LaidLevel, type LaidMesh, type WallFaces } from './laid-cells.ts';
 export * from './raised.ts';
+export { hotelFlesh } from './hotel/hotel-flesh.ts';

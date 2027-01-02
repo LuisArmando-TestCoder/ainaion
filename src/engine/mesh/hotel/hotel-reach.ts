@@ -31,7 +31,7 @@ export interface Reached {
 }
 
 const HELD: ReadonlySet<string> = new Set(['books', 'bottles']);
-const isHeld = ({ paint }: Furnished['blocks'][number]): boolean => HELD.has(paint);
+export const isHeld = ({ paint }: Furnished['blocks'][number]): boolean => HELD.has(paint);
 const AXES = [0, 1, 2] as const;
 const meanOf = (spots: readonly Vec3[]): Vec3 => AXES.map((axis) => spots.reduce((sum, at) => sum + at[axis] / spots.length, 0)) as unknown as Vec3;
 const sizeOf = ({ low, high }: Block): number => AXES.reduce<number>((size, axis) => size * (high[axis] - low[axis]), 1);

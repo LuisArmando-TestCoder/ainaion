@@ -118,7 +118,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { besideStone, createBridgeFlesh, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, heardRaising, createWoodFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
+import { besideStone, createBridgeFlesh, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, heardRaising, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -350,7 +350,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
   const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? []));
   const roadFlesh = createRoadFlesh(seed);
-  const bridgeGround = [roadFlesh.ground, voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, ofBridges);
+  const bridgeGround = [roadFlesh.ground, voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom, hotelFlesh)].reduce(besideOther, ofBridges);
   let wrecks: Pick<ReturnType<typeof createShipAdventure>, 'topAt'> = { topAt: () => -Infinity };
   let airFelt = CALM_AIR;
   const airInTrees: FeltAir = { over: (position) => airFelt.over(position), seconds: () => airFelt.seconds() };

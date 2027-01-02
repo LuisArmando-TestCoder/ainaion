@@ -156,7 +156,7 @@ interface TouchingHand {
 }
 
 export interface Touching {
-  readonly hold: (body: Reached, walker: WalkerState, around: { readonly ground: Ground; readonly isAble: boolean }, seconds: number) => Reached;
+  readonly hold: (body: Reached, walker: WalkerState, around: { readonly ground: Ground; readonly isAble: boolean; readonly isAtEase?: boolean }, seconds: number) => Reached;
   readonly held: (limb: LimbEnd) => HeldTouch | null;
   readonly letGo: () => void;
   readonly carry: (passage: Passage) => void;
@@ -363,7 +363,7 @@ export function createTouching(sources: readonly TouchSource[], own: Partial<Tou
   };
 
   return {
-    hold: (body, walker, { ground, isAble }, seconds) => {
+    hold: (body, walker, { ground, isAble, isAtEase = isAble }, seconds) => {
       const isSolid = solidIn(ground);
       const feel = createFeel(isSolid);
       const isFree = (limb: LimbEnd): boolean => body.hands[sideOf(limb)].held < measures.freeBelow;
@@ -373,7 +373,7 @@ export function createTouching(sources: readonly TouchSource[], own: Partial<Tou
         const hand = before && { ...before, free: turnedToward(before.free, turnsOf(body, side), seconds, measures.freeArmTurns) };
         const wish = isFree(limbOf(side)) ? bestWish(wishes, limbOf(side)) : undefined;
         if (wish) return [side, laid(body, side, hand ?? taken(body, side, wish), wish, isSolid, feel, walker, seconds)] as const;
-        return [side, hand && lettingGo(hand, isAble ? measures.letsGo : measures.breaksOff, seconds)] as const;
+        return [side, hand && lettingGo(hand, isAtEase ? measures.letsGo : measures.breaksOff, seconds)] as const;
       });
       hands = Object.fromEntries(next) as unknown as Hands;
       if (hands.L === null && hands.R === null) return body;

@@ -13,6 +13,7 @@ import { type Hotel, hotelGround, hotelRests, HOTELS, hotelsLaid, type HotelSpot
 import { PLANET, rootSpace } from '../src/engine/world/index.ts';
 import type { LaidPlace } from '../src/engine/world/laid-things.ts';
 import { restsIn } from '../src/engine/world/resting-places.ts';
+import { hotelFlesh } from '../src/engine/mesh/index.ts';
 
 const STEP = 1 / 60;
 const STILL = { forward: 0, turn: 0 };
@@ -32,7 +33,7 @@ const NO_CAVES: Caverns = {
 };
 const bare: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
 const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
-const beneath = withHighland(NO_CAVES, createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space))));
+const beneath = withHighland(NO_CAVES, createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space, hotelFlesh))));
 
 interface Place {
   readonly hotel: Hotel;

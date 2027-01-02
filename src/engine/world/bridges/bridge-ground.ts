@@ -140,9 +140,9 @@ export function groundOfFrames(built: readonly Framed[]): FramedGround {
   };
 }
 
-export const framedGround = (works: readonly (BuiltFrame & { readonly parts: readonly Part[]; readonly reach: number; readonly isHollow?: Framed['isHollow'] })[]): FramedGround => groundOfFrames(works.map((work): Framed => {
+export const framedGround = (works: readonly (BuiltFrame & { readonly parts: readonly Part[]; readonly reach: number; readonly isHollow?: Framed['isHollow']; readonly body?: LayeredBody })[]): FramedGround => groundOfFrames(works.map((work): Framed => {
   const columns = once(() => columnsOf(work.parts));
-  return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z), isHollow: work.isHollow };
+  return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z), isHollow: work.isHollow, ...(work.body && { body: work.body }) };
 }));
 
 export const besideOther = ({ gates, topUnder, roofOver, holds, touches, freeAt, isHollow, clearOf, floorMoves }: BridgeGround, other: FramedGround): BridgeGround => ({

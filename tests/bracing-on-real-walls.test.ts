@@ -17,6 +17,7 @@ import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
 import { hotelGround, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
 import { NO_CAVES } from './caveless.ts';
+import { hotelFlesh } from '../src/engine/mesh/index.ts';
 
 const TICK = 1 / 60;
 const TICKS = 300;
@@ -54,7 +55,7 @@ function inTheCaves(place: number): Setting {
 
 function inTheHotel(name: string): Setting {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
-  const highland = createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space)));
+  const highland = createHighland(space, undefined, besideOther(NO_BRIDGES, hotelGround(space, hotelFlesh)));
   const [hotel] = HOTELS;
   const frame = hotel!.frameIn(space);
   const { low, high } = hotel!.cellNamed(name);
