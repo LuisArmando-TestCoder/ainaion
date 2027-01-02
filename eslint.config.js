@@ -202,6 +202,10 @@ export default tseslint.config(
     rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/heeds\.ts$|\.\./places/index\.ts$)`),
   },
   {
+    files: ['src/engine/mappings/collision/*.ts'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./geometry/index\.ts$)`),
+  },
+  {
     files: ['src/engine/mappings/rigging/*.ts'],
     rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./geometry/stands-out\.ts$)`),
   },

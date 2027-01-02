@@ -1,5 +1,5 @@
-/** @central Every object of every world and which of O's skills it has been through: its `skin` in layers (engine/mappings/textures) and its `shape` in layers (engine/mappings/geometry). Add `body`, for layered collision, to SKILLS once engine/mappings has it. A group is what stands together: `where` tells what surrounds it and what it is made of, `paintedBy` names its shaders, `builtIn` the files that build it (a folder ends in a slash), `kinds` the tables that list its things, and `things` all of them. Under each skill stands the piece of the engine that brings it and the things that wear it; whatever is not named there still owes it. `asks` is for what has no outline to layer, such as mist or water. The lint rule ainaion/one-element refuses what is not listed here, and scripts/objects-kept.mjs, a part of the handover, refuses a new thing that owes a skill. SHAPE_TOOLS only help others to build, load or stand. */
-const SKILLS = ['skin', 'shape'];
+/** @central Every object of every world and which of O's skills it has been through: its `skin` in layers (engine/mappings/textures), its `shape` in layers (engine/mappings/geometry) and its `body` in layers (engine/mappings/collision), which counts only when hands and feet both meet it. A group is what stands together: `where` tells what surrounds it and what it is made of, `paintedBy` names its shaders, `builtIn` the files that build it (a folder ends in a slash), `kinds` the tables that list its things, and `things` all of them. Under each skill stands the piece of the engine that brings it and the things that wear it; whatever is not named there still owes it. `asks` is for what has no outline to layer, such as mist or water. The lint rule ainaion/one-element refuses what is not listed here, and scripts/objects-kept.mjs, a part of the handover, refuses a new thing that owes a skill. SHAPE_TOOLS only help others to build, load or stand. */
+const SKILLS = ['skin', 'shape', 'body'];
 
 const OBJECTS = {
   'the person': {
@@ -69,10 +69,11 @@ const OBJECTS = {
   'woodland trees': {
     where: 'The woods of Voluna, along trails, rivers and the hotels; far groves are flat pictures of the same trees.',
     paintedBy: ['wood-plants', 'far-woods'],
-    builtIn: ['mesh/woodland/trees.ts', 'mesh/woodland/autumn-oaks.ts', 'mesh/woodland/valley-plants.ts', 'mesh/woodland/fungi.ts', 'mesh/woodland/models.ts', 'mesh/woodland/parts.ts'],
+    builtIn: ['mesh/woodland/trees.ts', 'mesh/woodland/autumn-oaks.ts', 'mesh/woodland/valley-plants.ts', 'mesh/woodland/fungi.ts', 'mesh/woodland/models.ts', 'mesh/woodland/parts.ts', 'mesh/woodland/wood-flesh.ts'],
     things: ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak', 'mushrooms on trunks', 'woodland stones'],
     skin: { livingTreeWgsl: ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'] },
     shape: { 'parts.limb': ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'] },
+    body: { createGathering: ['oldTree', 'golden', 'conifer', 'autumn', 'crimsonOak', 'amberOak'] },
   },
   'jungle giants': {
     where: 'The plateau over the rift on Voluna and the lake of light below it; buttress roots, moss, lianas and ferns.',

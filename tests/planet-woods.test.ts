@@ -109,8 +109,14 @@ test('nothing that stands in the woods stands on a trail', () => {
 
 test('trunks are solid and the ground beside them is not', () => {
   const tree = standingAround(deepest, 40).find(({ kind }) => kind === 'oldTree')!;
-  assert.ok(woods.topAt(tree.up) > Math.hypot(...tree.foot) + 2);
-  assert.equal(woods.topAt(normalize(scale(deepest, -1))), Number.NEGATIVE_INFINITY);
+  assert.ok(woods.trunkAt(tree.up));
+  assert.equal(woods.trunkAt(normalize(scale(deepest, -1))), undefined);
+});
+
+test('the trunk found in its small square is the one a look at every plot finds', () => {
+  const spots = standingAround(deepest, 30).slice(0, 40).flatMap(({ up }) => [0, 0.4, 1, 2.1].map((metres) => normalize(add(scale(up, radius), scale(anyPerpendicular(up), metres)))));
+  assert.ok(spots.some((spot) => woods.trunkAt(spot)));
+  spots.forEach((spot) => assert.equal(woods.trunkAt(spot) === undefined, woods.trunkWithin(spot, 0) === undefined));
 });
 
 const { models } = hurried(woodModelsPatiently());

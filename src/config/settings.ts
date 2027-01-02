@@ -378,6 +378,7 @@ import {
   CARPET,
   CLEAR_LIGHT,
   COAST_RULES,
+  CROWN_DRAWS_IN,
   CROWN_KINDS,
   CROWN_RULES,
   ECOLOGY,
@@ -585,16 +586,22 @@ import {
 import { JUNGLE_SOWN } from '../engine/mesh/roots/jungle-sown.ts';
 import { GIANT_SEEN } from '../engine/mesh/roots/tree-trunk.ts';
 import { LIMB_LAID } from '../engine/mesh/sanctuary/brush.ts';
+import { LIMB_JOINS } from '../engine/mappings/geometry/index.ts';
 import {
-  FLESH,
-  LIMB_JOINS,
-} from '../engine/mappings/geometry/index.ts';
+  ASKING,
+  ATTENTION,
+  BODY_SHAPES,
+  LIMB_BODY,
+  REMEMBERS,
+  TOUCHED_BODY,
+} from '../engine/mappings/collision/index.ts';
 import {
   ROUND_SINKS,
   WOOD_LAID,
 } from '../engine/mesh/woodland/parts.ts';
 import { TRUNK_HEARS } from '../engine/mesh/woodland/trees.ts';
 import { TREE_FLESH } from '../engine/mesh/forest/tree-flesh.ts';
+import { WOOD_FOOTING } from '../engine/mesh/woodland/wood-flesh.ts';
 import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
@@ -2080,6 +2087,7 @@ export const SETTINGS = {
     VAPOUR_LOOK,
     WATER_SKIN,
     WING_VAPOUR,
+    WOOD_FOOTING,
     WOOD_FORMS,
     WOOD_LAID,
     WORN_STICK,
@@ -2540,10 +2548,13 @@ export const SETTINGS = {
   },
   woodland: {
     ARRIVES,
+    ASKING,
+    ATTENTION,
     AUTUMN_CROWN,
     BARE_WALL,
     BENDING_VARIES,
     BLAZES,
+    BODY_SHAPES,
     BROAD_OAK,
     BURROW_SIGHT,
     CARPET,
@@ -2552,6 +2563,7 @@ export const SETTINGS = {
     COARSE,
     COAST_RULES,
     COAST_SEEN,
+    CROWN_DRAWS_IN,
     CROWN_KINDS,
     CROWN_RULES,
     DAWN_STYLE,
@@ -2561,7 +2573,6 @@ export const SETTINGS = {
     FALLING,
     FAR_WOODS,
     FAR_WOODS_LOOK,
-    FLESH,
     FLORA,
     FOREST_DENSITY,
     FOREST_DRESS,
@@ -2598,6 +2609,7 @@ export const SETTINGS = {
     LEAF_POINTS,
     LEDGES,
     LED_BODIES,
+    LIMB_BODY,
     LIMB_JOINS,
     LITTER,
     MEADOW_RULES,
@@ -2618,6 +2630,7 @@ export const SETTINGS = {
     PLANT_AGE,
     PLANT_BENDING,
     RAINBOW,
+    REMEMBERS,
     RIFT_POOL,
     RIFT_SPORES,
     RIFT_SPRINGS,
@@ -2635,6 +2648,7 @@ export const SETTINGS = {
     SURF,
     TALL_GROVES,
     TINTS,
+    TOUCHED_BODY,
     TREES_KEPT,
     TREE_HABIT,
     UNDERGROWTH,

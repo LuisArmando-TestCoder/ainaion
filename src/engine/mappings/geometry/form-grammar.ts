@@ -159,6 +159,14 @@ export function checkedForm<Form extends readonly StandingLayer[]>(form: Form): 
   return form;
 }
 
+export function mostRelief(form: LayeredForm, { along, girth, stout }: Pick<LimbPlace, 'along' | 'girth' | 'stout'>): number {
+  return form.reduce((sum, layer) => {
+    const strongest = (layer.heeds ?? []).reduce((share, { by }) => share + Math.abs(by), 1);
+    const sinks = layer.made === 'flare' ? Math.exp(-Math.max(0, along) / (layer.falls * stout)) : 1;
+    return sum + heightOn(layer, girth) * strongest * sinks;
+  }, 0);
+}
+
 const MOST_OFTEN = 0.9;
 
 function layerIn(layer: FormLayer, place: Place): FormLayer {
@@ -174,9 +182,10 @@ export interface Shaped<Layer, Spot> {
   readonly heightAt: (layer: Layer, spot: Spot) => number;
 }
 
-export function stackedRelief<Layer extends StandingLayer, Spot>(form: readonly Layer[], { first, last }: SeenBetween, { shapeAt, heightAt }: Shaped<Layer, Spot>): (spot: Spot, into: Relief) => Relief {
+export function stackedRelief<Layer extends StandingLayer, Spot>(form: readonly Layer[], seen: SeenBetween, { shapeAt, heightAt }: Shaped<Layer, Spot>): (spot: Spot, into: Relief) => Relief {
   const [wholeAbove, lastingAbove]: [number[], number[]] = [[], []];
   return (spot, into) => {
+    const { first, last } = seen;
     wholeAbove.length = lastingAbove.length = 0;
     into.whole = into.lasting = 0;
     for (const layer of form) {

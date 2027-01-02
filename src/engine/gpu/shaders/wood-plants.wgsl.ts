@@ -8,7 +8,7 @@ import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
-import { CROWN_ROOM, OLD_TREE } from '../../world/woodland/index.ts';
+import { CROWN_DRAWS_IN, CROWN_ROOM, OLD_TREE } from '../../world/woodland/index.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -76,7 +76,7 @@ fn withinCrown(plant: WoodPlant, local: vec3f) -> vec3f {
   if (crown < 0) {
     return local;
   }
-  let out = smoothstep(${f(OLD_TREE.tall * OLD_TREE.trunkUntil)}, ${f(OLD_TREE.tall * (OLD_TREE.trunkUntil + 0.12))}, local.y) * smoothstep(0.5, 1.2, length(local.xz));
+  let out = smoothstep(${f(CROWN_DRAWS_IN.high[0])}, ${f(CROWN_DRAWS_IN.high[1])}, local.y) * smoothstep(${f(CROWN_DRAWS_IN.out[0])}, ${f(CROWN_DRAWS_IN.out[1])}, length(local.xz));
   let squeezed = mix(1.0, crownReach(crown, atan2(local.z, local.x)), out);
   return vec3f(local.x * squeezed, local.y, local.z * squeezed);
 }

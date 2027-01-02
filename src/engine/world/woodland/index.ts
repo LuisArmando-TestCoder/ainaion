@@ -7,6 +7,7 @@ export * from './frontier.ts';
 export * from './joining.ts';
 export * from './mist.ts';
 export * from './sowing.ts';
+export * from './stance.ts';
 export * from './storybook.ts';
 export * from './stream.ts';
 export * from './trail.ts';

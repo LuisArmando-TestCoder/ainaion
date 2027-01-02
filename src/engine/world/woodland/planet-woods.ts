@@ -8,7 +8,7 @@ import { gradientNoiseDerivative3 } from '../noise.ts';
 import { apartIn, type BiomeRules, type ElementRule, type Grown, sowingOrder } from '../placement-rules.ts';
 import { handedDown, type Place } from '../../mappings/places/index.ts';
 import { landPlaceAt } from '../land-place.ts';
-import { ageAt, GROWN_UP, statureAt } from '../plant-age.ts';
+import { ageAt, GROWN_UP, statureAt, TREE_HABIT } from '../plant-age.ts';
 import { livedOwn } from '../tree-lives.ts';
 import { apartBy, type PlantRoom, roomBetween, roomGrown, roomReach } from '../plant-spacing.ts';
 import { type Planet, seaRadiusOf, surfaceRadius } from '../planet.ts';
@@ -37,7 +37,7 @@ export interface Arrival {
 
 export const ARRIVES = { low: { fullAt: 0.22, smallest: 0.6, surveyed: 20 }, standing: { fullAt: 1, smallest: 0.4, surveyed: 8 } } as const satisfies Readonly<Record<string, Arrival>>;
 
-export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, crowded: 0.6, ages: 0.8, remembers: 2600, jumps: 60, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
+export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, luck: 0.15, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 230, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stemSquare: 2, standsKept: 48, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, crowded: 0.6, ages: 0.8, remembers: 2600, jumps: 60, readyWithin: { standing: 60, low: 28 }, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
 
 const SURVEY = { toTrail: 0, toTrunk: 1, wet: 2, slope: 3, first: 4 } as const;
 
@@ -80,6 +80,7 @@ export interface PlanetWoods {
   readonly far: FarWoods;
   readonly trunkAt: (up: Vec3) => WoodPlant | undefined;
   readonly trunksNear: (position: Vec3, metres: number) => readonly { readonly foot: Vec3; readonly radius: number }[];
+  readonly treesNear: (position: Vec3) => readonly WoodPlant[];
   readonly trunkWithin: (up: Vec3, metres: number) => WoodPlant | undefined;
   readonly topAt: (up: Vec3) => number;
   readonly fallenNear: (position: Vec3, metres: number) => readonly WoodPlant[];
@@ -120,6 +121,34 @@ interface Part {
 }
 
 const FALLEN = 'fallenOak';
+const NO_TREES: readonly WoodPlant[] = [];
+
+interface Stem {
+  readonly plant: WoodPlant;
+  readonly spot: Vec3;
+  readonly stem: number;
+}
+
+interface Stand {
+  readonly grown: number;
+  readonly trees: readonly WoodPlant[];
+  readonly stemsAt: (spot: Vec3) => WoodPlant | undefined;
+}
+
+function stemSquares(stems: readonly Stem[]): Stand['stemsAt'] {
+  const squares = new Map<number, Stem[]>();
+  const squareOf = (metres: number): number => Math.floor(metres / WOODS.stemSquare);
+  const keyOf = (i: number, j: number, k: number): number => (i * 92821 + j) * 92821 + k;
+  for (const one of stems) {
+    const [least, most] = [-one.stem, one.stem].map((by) => one.spot.map((metres) => squareOf(metres + by))) as [number[], number[]];
+    for (let i = least[0]!; i <= most[0]!; i++) for (let j = least[1]!; j <= most[1]!; j++) for (let k = least[2]!; k <= most[2]!; k++) {
+      const square = squares.get(keyOf(i, j, k));
+      if (square) square.push(one);
+      else squares.set(keyOf(i, j, k), [one]);
+    }
+  }
+  return (spot) => squares.get(keyOf(squareOf(spot[0]), squareOf(spot[1]), squareOf(spot[2])))?.find((one) => apartBy(one.spot, spot) < one.stem)?.plant;
+}
 const STONES: ReadonlySet<string> = new Set(['stone', 'wetStone', 'boulder']);
 const isWoodName = (name: string): name is WoodName => name in HABITAT;
 export const hasWoods = (biomes: Readonly<Record<string, BiomeRules>>): boolean => Object.keys(biomes).some(isWoodName);
@@ -497,7 +526,22 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     }
     return undefined;
   };
-  const trunkAt = (up: Vec3): WoodPlant | undefined => trunkWithin(up, 0);
+  const isTree = ({ wood, kind }: WoodPlant): boolean => biomes[wood]!.elements[kind]!.habit === TREE_HABIT;
+  const stands = new Map<number, Stand>();
+  const standRound = (up: Vec3): Stand => {
+    const plot = indexOf(grid.cellOf(up));
+    const neighbours = around(plot);
+    const grown = neighbours.reduce((count, next) => (known.standing.plots.has(next) ? count + 1 : count), 0);
+    const remembered = stands.get(plot);
+    if (remembered?.grown === grown) return remembered;
+    const plants = neighbours.flatMap((next) => known.standing.plots.get(next)?.plants ?? []);
+    const stand = { grown, trees: plants.filter(isTree), stemsAt: stemSquares(plants.filter(({ kind }) => kind !== FALLEN).map((plant) => ({ plant, spot: scale(plant.up, radius), stem: stemOf(plant) }))) };
+    if (stands.size >= WOODS.standsKept) stands.delete(stands.keys().next().value!);
+    stands.set(plot, stand);
+    return stand;
+  };
+  const treesNear = (position: Vec3): readonly WoodPlant[] => (isAround(position) ? standRound(normalize(position)).trees : NO_TREES);
+  const trunkAt = (up: Vec3): WoodPlant | undefined => (wooded.length === 0 ? undefined : standRound(up).stemsAt(scale(up, radius)));
 
   const plotsNear = (up: Vec3, metres: number): readonly number[] => {
     const nearest = indexOf(grid.cellOf(up));
@@ -564,9 +608,10 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     trunkAt,
     trunksNear,
     trunkWithin,
+    treesNear,
     topAt: (up) => {
-      const trunk = trunkAt(up);
-      return trunk ? Math.hypot(...trunk.foot) + ((STONES.has(trunk.kind) ? WOODS.stoneTop : WOODS.trunkTop) * trunk.size) : Number.NEGATIVE_INFINITY;
+      const post = trunkAt(up);
+      return post && !isTree(post) ? Math.hypot(...post.foot) + ((STONES.has(post.kind) ? WOODS.stoneTop : WOODS.trunkTop) * post.size) : Number.NEGATIVE_INFINITY;
     },
     plotAt: (plot, storey) => hurried(growPatiently(plot, storey)),
     grownAt: (plot, storey) => known[storey].plots.get(plot),

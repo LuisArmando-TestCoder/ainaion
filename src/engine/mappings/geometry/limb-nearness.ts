@@ -1,9 +1,7 @@
-/** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies with every layer of its form counted, and `fleshOf` answers only whether a point is inside, quickly for whoever is nowhere near, so a hand, a foot or a falling stone can feel the very skin that is seen. */
-import { distanceBetween, dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
+/** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies with every layer of its form counted. Whoever wants to touch a limb asks the layered collision (`limbBody`), which comes here only when it has to. */
+import { dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
 import { type LayeredForm, type Relief, reliefOf, type SeenBetween } from './form-grammar.ts';
 import type { RingedLine } from './limb-line.ts';
-
-export const FLESH = { feels: 0.002, swellsBy: 2.2, stretch: 6 } as const;
 
 export interface Nearest {
   readonly metres: number;
@@ -17,10 +15,7 @@ export interface Beside {
   readonly toward: Vec3;
 }
 
-export type Flesh = (at: Vec3) => boolean;
-
 const FULL_TURN = 2 * Math.PI;
-const FELT: SeenBetween = { first: FLESH.feels, last: FLESH.feels };
 
 export function nearestOn({ rings }: RingedLine, [x, y, z]: Vec3, from = 0, to = rings.length - 1): Nearest {
   let [least, piece, along] = [Infinity, from, 0];
@@ -48,35 +43,5 @@ export function besideLimb(line: RingedLine, form: LayeredForm, seen: SeenBetwee
     const away = sub(at, heart);
     const angle = (Math.atan2(dot(away, over), dot(away, across)) + FULL_TURN) % FULL_TURN;
     return { outside: metres - girth - relief({ angle, along, girth, stout: line.stout, own: line.own }, felt).whole, girth, toward: metres < 1e-6 ? across : normalize(away) };
-  };
-}
-
-interface Stretch {
-  readonly from: number;
-  readonly to: number;
-  readonly middle: Vec3;
-  readonly reach: number;
-}
-
-function stretchesOf({ rings }: RingedLine): readonly Stretch[] {
-  return Array.from({ length: Math.ceil((rings.length - 1) / FLESH.stretch) }, (_, index): Stretch => {
-    const from = index * FLESH.stretch;
-    const to = Math.min(rings.length - 1, from + FLESH.stretch);
-    const middle = rings[Math.floor((from + to) / 2)]!.at;
-    return { from, to, middle, reach: rings.slice(from, to + 1).reduce((most, { at, girth }) => Math.max(most, distanceBetween(at, middle) + girth * FLESH.swellsBy), 0) };
-  });
-}
-
-export function fleshOf(line: RingedLine, form: LayeredForm): Flesh {
-  const stretches = stretchesOf(line);
-  const besideSkin = besideLimb(line, form, FELT);
-  return (at) => {
-    let nearest: Nearest | undefined;
-    for (const { from, to, middle, reach } of stretches) {
-      if (distanceBetween(at, middle) > reach) continue;
-      const found = nearestOn(line, at, from, to);
-      if (found.metres < (nearest?.metres ?? Infinity)) nearest = found;
-    }
-    return nearest !== undefined && besideSkin(at, nearest.piece, nearest.piece + 1).outside < 0;
   };
 }

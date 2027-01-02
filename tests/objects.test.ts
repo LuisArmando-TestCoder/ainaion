@@ -32,7 +32,7 @@ test('a new thing may not owe a skill, and an old one may go on owing it', () =>
   const before = listOf(SHED);
   assert.deepEqual(newlyOwed(before, before), []);
   assert.equal(newlyOwed(before, listOf({ ...SHED, things: ['rake', 'spade'] })).length, SKILLS.length);
-  assert.deepEqual(newlyOwed(before, listOf({ ...SHED, things: ['rake', 'spade'], skin: { layeredWgsl: ['spade'] }, shape: { layLimb: ['spade'] } })), []);
+  assert.deepEqual(newlyOwed(before, listOf({ ...SHED, things: ['rake', 'spade'], skin: { layeredWgsl: ['spade'] }, shape: { layLimb: ['spade'] }, body: { limbBody: ['spade'] } })), []);
 });
 
 test('what has been through a skill cannot fall back', () => {

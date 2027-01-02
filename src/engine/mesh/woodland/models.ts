@@ -4,6 +4,7 @@ import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
 import { TREE_LIVES } from '../../world/tree-lives.ts';
 import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
+import type { FleshyLimb } from '../forest/tree-flesh.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
 import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
@@ -81,6 +82,21 @@ export interface WoodModels {
 
 export const modelOf = (kind: WoodKind, own: number): number => WOOD_KINDS.indexOf(kind) * WOOD_MODELS.variants + Math.min(WOOD_MODELS.variants - 1, Math.floor(own * WOOD_MODELS.variants));
 
+function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts): Parts {
+  const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;
+  const variant = model % WOOD_MODELS.variants;
+  const parts = listening(createParts({ bark: BARKS[kind], place: TREE_LIVES[variant]!.place }));
+  BUILDS[kind](parts, dice, variant);
+  return parts;
+}
+
+export function limbsOfModel(model: number): readonly FleshyLimb[] {
+  const limbs: FleshyLimb[] = [];
+  const nothing = (): void => undefined;
+  growModel(model, diceOf(WOOD_MODELS.seed, model), (parts) => ({ ...parts, leaf: nothing, tube: nothing, stone: nothing, limb: (line, form) => limbs.push({ line, form: parts.formOf(form) }) }));
+  return limbs;
+}
+
 export function shuffled(leaves: Float32Array, dice: Dice): Float32Array<ArrayBuffer> {
   const order = Array.from({ length: leaves.length / LEAF_FLOATS }, (_, index) => index);
   for (let last = order.length - 1; last > 0; last--) {
@@ -123,9 +139,7 @@ export function meanPaintOf({ models, leaves }: Pick<WoodModels, 'models' | 'lea
 export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
     const dice = diceOf(WOOD_MODELS.seed, model);
-    const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;
-    const parts = createParts({ bark: BARKS[kind], place: TREE_LIVES[model % WOOD_MODELS.variants]!.place });
-    BUILDS[kind](parts, dice, model % WOOD_MODELS.variants);
+    const parts = growModel(model, dice, (parts) => parts);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);
   const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse, bare }) => {

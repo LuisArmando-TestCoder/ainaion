@@ -17,12 +17,17 @@ import type { OpenWater, WaterCourse } from '../world/rivers/index.ts';
 import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
 import type { FloatingWater } from './floating.ts';
 import type { Caverns, Underground } from './caverns.ts';
-import { solidIn, woodWhile } from './surface.ts';
+import { solidIn } from './surface.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
 export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5, mist: { over: 60, thinsIn: 25 } }, lookStep: 0.45, roofedStep: 0.12, coarsens: 0.004, coarsest: 1, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
+
+export interface OpenWood {
+  readonly holds: (point: Vec3) => boolean;
+  readonly topOver: (floor: Vec3, standing: Vec3) => number;
+}
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -74,7 +79,7 @@ function riftTopAt(x: number, z: number): number {
 }
 
 
-export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER]): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES, openWater?: (up: Vec3) => OpenWater | undefined, courses: readonly WaterCourse[] = [CAVE_RIVER, RIFT_RIVER], openWood?: OpenWood): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const lowest = Math.min(min[1], FAR_CAVE.box.min[1]);
@@ -116,6 +121,11 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const built = bridges.topUnder(direction, length(standing), reachFor(direction, standing));
     return built > land.radius ? { radius: built } : land;
   };
+  const underfootOf = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
+    const bare = under(direction, standing);
+    if (!openWood || !isOnPlain(length(standing) - radius)) return bare;
+    return { radius: Math.max(bare.radius, openWood.topOver(scale(normalize(direction), bare.radius), standing)) };
+  };
   const reachFor = (direction: Vec3, standing: Vec3): number => (dot(normalize(direction), normalize(standing)) > nearby ? underfoot : ROOT_GROUND.headroom);
   const inChord = (direction: Vec3, standing: Vec3): number | undefined => {
     const level = length(standing);
@@ -151,6 +161,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
 
   const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
     const [x, y, z] = space.localOf(point);
+    if (isOnPlain(y) && openWood?.holds(point)) return true;
     if (trunks.holds([x, y, z]) || bridges.holds(point)) return true;
     if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
@@ -220,7 +231,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         get sea() {
           return isHere() ? waterOver(standing?.() ?? here) : (land.sea ?? -Infinity);
         },
-        under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
+        under: (direction) => (isHere() ? underfootOf(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
         pullAt: (position) => (isHere() ? weightAt(VOLUNA_MASS, length(position)) : gravityOf(land, position)),
         slickAt: (position) => {
           const { along } = space.chord.spotOf(position);
@@ -230,7 +241,8 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         airAt: (position) => (isHere() ? airDensityAt(VOLUNA_MASS, radius, length(position)) : (land.airAt?.(position) ?? AIR.atTheSea)),
         isOpenAir: (position) => (isHere() ? isOnPlain(length(position) - radius) : land.isOpenAir?.(position) !== false),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
-        ...(land.wood && { wood: woodWhile(land.wood, () => !isHere()) }),
+        ...(land.beneathTrees && { beneathTrees: (direction) => (isHere() ? under(direction, standing?.() ?? here) : land.beneathTrees!(direction)) }),
+        ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? (openWood?.holds(point) ?? false) : land.wood!.holds(point)) } }),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         mixAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? PURE.rock : PURE.grass;

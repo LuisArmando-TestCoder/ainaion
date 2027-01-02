@@ -7,7 +7,7 @@ const stateOf = (group, thing, skill) => {
 };
 const sectionOf = ([name, group]) => {
   const byState = Map.groupBy(group.things, (thing) => SKILLS.map((skill) => stateOf(group, thing, skill)).join(' | '));
-  const rows = [...byState].map(([states, things]) => `| ${things.join(', ')} | ${states} | waits |`);
+  const rows = [...byState].map(([states, things]) => `| ${things.join(', ')} | ${states} |`);
   return [`### ${name[0].toUpperCase()}${name.slice(1)}`, '', group.where, '', '| Things | Giants skill | Geometry skill | Bounding box skill |', '|---|---|---|---|', ...rows].join('\n');
 };
 

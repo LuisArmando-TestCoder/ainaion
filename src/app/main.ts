@@ -109,7 +109,8 @@ import { createSharedWays, SHARED_WAYS, sharedBy } from './shared-ways.ts';
 import { stepsBeside } from './people-steps.ts';
 import type { Own, Person } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { createForestFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
+import { collision } from '../engine/mappings/index.ts';
+import { createForestFlesh, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -335,7 +336,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
   const bridgeGround = [voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed) ?? NO_BRIDGES, hotelGround(rootsRoom)].reduce(besideOther, voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES);
   let wrecks: Pick<ReturnType<typeof createShipAdventure>, 'topAt'> = { topAt: () => -Infinity };
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna));
+  const attention = collision.createAttention();
+  const volunaFlesh = createWoodFlesh(volunaWoods, attention);
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh);
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -399,6 +402,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     volume.forget();
   });
   const growWoodsAhead = async (): Promise<void> => {
+    await lay(volunaFlesh.growPatiently());
     const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
     for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growAhead(place.up));
   };
@@ -445,7 +449,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const hollows = [caveShelter(caveRoom, caveShape), rootsShelter(rootsRoom), greatCaveShelter(rootsRoom)];
   const shelter = createShelter(() => [...halls, ...hollows, ...sanctuaries.standing().map(sanctuaryPlace)], skyline);
   const isClearOfPlants: typeof openGround = (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres);
-  const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.feltAt(direction, spot), fences.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, woods.topAt(direction), trunkTop(direction)) }, createForestFlesh(forest, planet.seed))), shelter };
+  const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.feltAt(direction, spot), fences.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, woods.topAt(direction), trunkTop(direction)) }, createForestFlesh(forest, planet.seed, attention))), shelter };
   const berths = [...moorings.map((mooring) => strandedOn(planet, mooring)), ...riverBerths, lakeBoat(rootsRoom), ...boatsByPlaces(rootsRoom)];
   const timbers = createTimbers(withGalleries(timberwork, temple));
   const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(timbers.withDecksUnder(land, () => position), () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
@@ -1685,6 +1689,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       growRootsRound(onlooker());
+      attention.attend([simulation.walker().position, seen.eye]);
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, climbs, flyer, faller: fallAskOf(controls.move), climber: climbAskOf(controls, cameraForward) }), seconds), seconds);
       const borneBy = simulation.borneBy();
       if (borneBy) camera.carry({ point: (at) => add(at, borneBy), direction: (way) => way });

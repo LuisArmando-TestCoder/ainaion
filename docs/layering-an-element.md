@@ -21,7 +21,7 @@ The five steps hold for every element. Two sections after them come from the soi
 1. List a new thing in the group it stands in, and name under `skin` and `shape` the piece of `src/engine/mappings` it wears. A thing without a list is refused by the lint, and a new one that still owes a skill is refused by `npm run hand:over`.
 2. When an old thing has been through a skill, name it there too. It cannot fall back afterwards.
 3. The check reads names and not pictures. It sees that a shader of the group takes the piece, not that this very thing wears it, and it does not find a thing that is only a new function in a file already listed. List those by hand.
-4. When layered collision is ready, add `body` to `SKILLS`. What is old may owe it, what is new may not.
+4. Name its collision under `body` once hands and feet both meet it (What the collision taught, below). What is old may owe it, what is new may not.
 
 ## 1. Skin
 
@@ -241,7 +241,7 @@ These show how the steps carry over. None of them has been built.
 
 **Objective.** A body whose real outline has layers, from the lean of a trunk to a rope of bark, that costs little from afar, changes detail unseen, and feels under the hand as it looks.
 
-**Context.** Everything lives in `src/engine/mappings/geometry/`. `forms/wood.ts` and `forms/leaves.ts` are the lists, `form-grammar.ts` reads them, `limb-skin.ts` lays the mesh (`layLimb`), `joins.ts` lets limbs grow out of each other and `limb-nearness.ts` answers touch (`fleshOf`). The lives of a tree are in `src/engine/world/tree-lives.ts`.
+**Context.** Everything lives in `src/engine/mappings/geometry/`. `forms/wood.ts` and `forms/leaves.ts` are the lists, `form-grammar.ts` reads them, `limb-skin.ts` lays the mesh (`layLimb`), `joins.ts` lets limbs grow out of each other and `limb-nearness.ts` says how far a point is from a limb. The lives of a tree are in `src/engine/world/tree-lives.ts`.
 
 ### Write a form
 
@@ -271,9 +271,8 @@ These show how the steps carry over. None of them has been built.
 ### Let it be touched
 
 1. Ask the same limbs for touch that are drawn, so a hand never closes on air.
-2. Keep a plain post for feet on the ground. It costs nothing, and nobody feels the difference while walking.
-3. Put balls round stretches of a limb and ask only those near by. That took a climbing step from 3.4 to about 1.5 milliseconds.
-4. Give a climber a way round whatever blocks it, or every fork is a trap.
+2. Make that touch a layered body (What the collision taught, below), for hands and for feet.
+3. Give a climber a way round whatever blocks it, or every fork is a trap.
 
 ### Give it a life
 
@@ -301,8 +300,71 @@ The heaviest close tree went from 303,734 triangles in the first version to 178,
 ### What the trees still lack
 
 - Where several stems part at one foot, a crease still shows.
-- Climbers in the jungle and on Voluna still hold on to plain posts.
-- Around a leaning tree, 12 of 32 places to start a climb gave no hold.
+- Climbers in the jungle still hold on to plain posts.
+- Around a leaning tree of the meadow, 12 of 32 places to start a climb gave no hold.
+
+## What the collision taught: a body made of the functions that draw it
+
+**State.** First version, 2 January 2027, for one case: the trees of Voluna's woods. O has not tried it in the game yet. Nothing else moves over before O has.
+
+**Objective.** Whatever is drawn is also felt, by the same function and not by a second set of boxes. It is rough where nobody is and exact beside a person or the camera, and the more of the world uses it, the less the simulation costs.
+
+**Context.** `src/engine/mappings/collision/` imports only math and the geometry beside it. `body.ts` holds the contract, `shapes.ts` and `limb-body.ts` make bodies, `joining.ts` puts them together, `gathering.ts` and `remembering.ts` keep what was asked, `asking.ts` finds a top or a free place, and `attention.ts` says how near anybody is. The first wearer is `src/engine/mesh/woodland/wood-flesh.ts`. The rigid core in `src/engine/physics/rigid/` stays the only one.
+
+### Make a body
+
+1. Take the function that draws the thing, and bring a point back into its frame by undoing each step of the shader in reverse (`carried`, `drawnInBack`). Never type the outline a second time.
+2. Keep two promises: the sign is right, and the number is never larger than the truth. Then bodies can be joined, cut and sized without thinking again.
+3. Order the layers from cheap to dear: a ball round all of it, balls round its parts, the plain shape with the most its relief can stand out, and only then the relief. Stop at the first layer that settles the question.
+4. Say how far the answer still matters (`within`). Whoever asks only for the side they are on lets nearly all parts be skipped.
+5. Keep answers in small cubes (`remembered`). Whoever leans on a trunk asks the same few thousand places in every step.
+
+### Let somebody touch it
+
+1. Ask with `fine` 0 within three metres of a person or the camera. Beyond that, take the size of a pixel, so that what is felt loses detail together with what is seen. It changes smoothly and not in steps.
+2. Give hands and feet the same body. Feet on a post and hands on bark do not meet: where the post is wider than the trunk, nobody gets near enough to take hold.
+3. Measure a floor from the height of whoever stands there, so a bough bears them and the way under it stays free.
+4. Make a wall only of what lies deeper in the wood than where they already stand. Whoever is caught inside can then always walk out, and is never lifted to the top.
+5. Put the marks of a search at fixed heights in the world. Counted from the feet, a thin edge is found from one height and missed from the next, and the person trembles in the air.
+6. Grow bodies while the world loads (`growPatiently`). One tree takes up to 40 milliseconds the first time.
+
+### The same way for three other things
+
+These show how the steps carry over. None of them has been built.
+
+- **A seat.** Its boards as `boxOf` with the same rounding as the mesh. The height to sit at is `metTowards` asked downward, and `hasRoom` says whether the knees fit under the table.
+- **A hotel wall with a door.** The outline of the wall drawn along its line, and the doorway taken out with `hollowed`.
+- **A boulder.** A ball with its ledges as `raised`, by the function that its mesh is laid from.
+
+### Constraints
+
+- One contract. No second list of boxes for a thing that is drawn by a function.
+- A change of layer never moves the skin under a hand, lifts, drops or holds anybody. `tests/layered-collision.test.ts` checks that for every kind of tree.
+- A thing wears `body` in `lint/objects.js` only when hands and feet both meet it.
+
+### What went wrong
+
+- **The plain post was the dearest thing in the woods.** To find out whether a point was in a trunk, every plant of nine plots was looked at, several hundred times a step. A post now lies in squares of two metres. Measure what is there before adding to it.
+- **The golden giants could not be held any more.** Their post was 2.2 metres wide, and a young trunk of theirs is 1.1. Hands had moved to the bark and feet had not. Try every kind, not only the first.
+- **A climber who stood up in a fork was thrown nine metres up.** The place they stood in counted as a wall. See steps 3 and 4 above.
+- **The first exact feet cost more than the posts**, up to 30 milliseconds a step while leaning on a golden giant. Nearest part first, `within`, and the cubes brought that down to 7. Cubes of 3 centimetres were far better than 6, because fewer places are left near the skin.
+
+### What it cost
+
+Milliseconds of the whole simulation step, old and new, for one person on a test computer and not on O's Mac:
+
+| Tree | Walking up to it and leaning on it | Climbing it |
+|---|---|---|
+| old oak | 14.0, now 7.9 | 2.3, now 2.3 |
+| golden giant | 13.3, now 6.9 | 1.9, now 2.1 |
+| crimson oak | 10.3, now 5.9 | 1.8, now 3.6 with standing in its fork |
+| conifer | 17.8, now 5.9 | 2.6, now 1.7 |
+
+### What the collision still lacks
+
+- The trees of the meadow are felt by hands through it, but feet still meet a post there. The jungle giants and the fallen oaks are posts for both.
+- Hands do not follow a trunk that sways in the wind.
+- Nothing built by people uses it yet, so the hotels cost what they did.
 
 ## Bodies that move: rigging and anatomy
 

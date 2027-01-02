@@ -1,7 +1,8 @@
 /** @central Holds the promises of layered geometry: a shape has less and less relief as the pixel grows, a near level ends exactly where the next one begins, nothing is laid twice in two ways, and every tree that stands today is made of it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fleshOf, formIn, grownFrom, layLimb, limbLine, pixelFrom, SINKS, skinOn, surfaceOn, WOOD_FORMS, trianglesOfLimb, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
+import { isWithin, limbBody } from '../src/engine/mappings/collision/index.ts';
+import { formIn, grownFrom, layLimb, limbLine, pixelFrom, SINKS, skinOn, surfaceOn, WOOD_FORMS, trianglesOfLimb, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
 import { coarseLoft } from '../src/engine/mesh/coarse-loft.ts';
 import { handedDown, PLACELESS } from '../src/engine/mappings/places/index.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -62,11 +63,11 @@ test('a limb that became a loft still has the skin of the limb, and a plainer on
 
 test('the flesh of a limb ends where its skin is seen', () => {
   for (const form of FORMS) {
-    const [holds, skin] = [fleshOf(LINE, WOOD_FORMS[form]), skinOn(LINE, WOOD_FORMS[form])];
+    const [body, skin] = [limbBody(LINE, WOOD_FORMS[form]), skinOn(LINE, WOOD_FORMS[form])];
     for (const share of [0.2, 0.45, 0.7]) for (const angle of [0.3, 1.9, 3.3, 5.1]) {
       const { at } = skin(share, angle);
       const out = scale(add(at, scale(LINE.ringAt(share).at, -1)), 1 / distanceBetween(at, LINE.ringAt(share).at));
-      assert.ok(holds(add(at, scale(out, -0.03))) && !holds(add(at, scale(out, 0.03))), `${form} at ${share}, ${angle}`);
+      assert.ok(isWithin(body, add(at, scale(out, -0.03))) && !isWithin(body, add(at, scale(out, 0.03))), `${form} at ${share}, ${angle}`);
     }
   }
 });

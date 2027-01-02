@@ -1,11 +1,10 @@
 /** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. Every plant is judged by the ball its own model was measured to fill, with room for its largest leaves and the wind; `CROWNS` only says how large a crown is when its leaves are thinned. The bushes in `FINE` are all small leaves, and thick: they show them as plain ones almost from the start, for a narrow leaf looks the same plain. Trees and stones stand firm when the being passes, and every other plant bends. */
-import { modelOf, WOOD_MODELS, type WoodKind, type WoodModel } from '../mesh/woodland/models.ts';
+import { modelOf, type WoodKind, type WoodModel } from '../mesh/woodland/models.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
-import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { bendingOf } from '../world/plant-bending.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
-import type { Lying, WoodPlant, WoodPlot } from '../world/woodland/index.ts';
-import { FULL_TURN } from '../world/turns.ts';
+import { aheadOf, type Lying, type WoodPlant, type WoodPlot } from '../world/woodland/index.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { CROWN_FLOATS, CROWNLESS, WOOD_INSTANCE_FLOATS, WOOD_PAINT, WOOD_STEPS } from './shaders/wood-plants.wgsl.ts';
 
@@ -71,11 +70,7 @@ function leafShapeOf(kind: string, step: number, isPlain: boolean): LeafShape {
   return step === 0 ? 'close' : 'near';
 }
 
-const upright = ({ foot, up, own, crown }: WoodPlant): Pick<Lying, 'middle' | 'along'> => {
-  const east = anyPerpendicular(up);
-  const turn = crown ? 0 : own * WOOD_MODELS.variants * FULL_TURN;
-  return { middle: foot, along: normalize(add(scale(east, Math.cos(turn)), scale(cross(up, east), Math.sin(turn)))) };
-};
+const upright = (plant: WoodPlant): Pick<Lying, 'middle' | 'along'> => ({ middle: plant.foot, along: aheadOf(plant) });
 
 interface LaidPlant {
   readonly plant: WoodPlant;

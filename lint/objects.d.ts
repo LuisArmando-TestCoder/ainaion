@@ -1,4 +1,4 @@
-export type Skill = 'skin' | 'shape';
+export type Skill = 'skin' | 'shape' | 'body';
 
 export interface ObjectGroup extends Partial<Readonly<Record<Skill, Readonly<Record<string, readonly string[]>>>>> {
   readonly where: string;
