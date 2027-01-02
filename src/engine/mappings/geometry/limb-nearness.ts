@@ -1,4 +1,5 @@
 /** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies `exactly`, with every layer of its form counted, or `roughly`, never more than it is. Whoever wants to touch a limb asks the layered collision (`limbBody`), which comes here only when it has to. */
+import { madeOnce } from '../../math/made-once.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { distanceBetween, dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
 import { type LayeredForm, mostRelief, type Relief, reliefOf, type SeenBetween } from './form-grammar.ts';
@@ -20,26 +21,47 @@ export interface Beside {
 const FULL_TURN = 2 * Math.PI;
 const ROUND_ITS_HEART = 0.6;
 
-export function nearestOn({ rings }: { readonly rings: readonly { readonly at: Vec3 }[] }, [x, y, z]: Vec3, from = 0, to = rings.length - 1): Nearest {
-  let [least, piece, along] = [Infinity, from, 0];
-  for (let index = Math.max(0, from); index < Math.min(rings.length - 1, to); index++) {
-    const [foot, tip] = [rings[index]!.at, rings[index + 1]!.at];
-    const wayX = tip[0] - foot[0];
-    const wayY = tip[1] - foot[1];
-    const wayZ = tip[2] - foot[2];
-    const awayX = x - foot[0];
-    const awayY = y - foot[1];
-    const awayZ = z - foot[2];
-    const share = Math.max(0, Math.min(1, (awayX * wayX + awayY * wayY + awayZ * wayZ) / Math.max(1e-9, wayX * wayX + wayY * wayY + wayZ * wayZ)));
-    const squared = (awayX - wayX * share) ** 2 + (awayY - wayY * share) ** 2 + (awayZ - wayZ * share) ** 2;
-    if (squared < least) [least, piece, along] = [squared, index, share];
-  }
-  return { metres: Math.sqrt(least), piece, share: along };
-}
-
 const STRETCH = 4;
 
-export function nearestAlong({ rings }: { readonly rings: readonly { readonly at: Vec3 }[] }): (at: Vec3) => Nearest {
+interface Least {
+  squared: number;
+  piece: number;
+  share: number;
+}
+
+function searchPieces(places: Float64Array, [x, y, z]: Vec3, from: number, to: number, least: Least): void {
+  for (let index = from; index < to; index++) {
+    const foot = index * 3;
+    const wayX = places[foot + 3]! - places[foot]!;
+    const wayY = places[foot + 4]! - places[foot + 1]!;
+    const wayZ = places[foot + 5]! - places[foot + 2]!;
+    const awayX = x - places[foot]!;
+    const awayY = y - places[foot + 1]!;
+    const awayZ = z - places[foot + 2]!;
+    const share = Math.max(0, Math.min(1, (awayX * wayX + awayY * wayY + awayZ * wayZ) / Math.max(1e-9, wayX * wayX + wayY * wayY + wayZ * wayZ)));
+    const squared = (awayX - wayX * share) ** 2 + (awayY - wayY * share) ** 2 + (awayZ - wayZ * share) ** 2;
+    if (squared < least.squared) {
+      least.squared = squared;
+      least.piece = index;
+      least.share = share;
+    }
+  }
+}
+
+interface Ringed {
+  readonly rings: readonly { readonly at: Vec3 }[];
+}
+
+export const nearestOn = madeOnce(({ rings }: Ringed) => {
+  const places = Float64Array.from(rings.flatMap(({ at }) => at));
+  return (at: Vec3, from = 0, to = rings.length - 1): Nearest => {
+    const least: Least = { squared: Infinity, piece: from, share: 0 };
+    searchPieces(places, at, from, to, least);
+    return { metres: Math.sqrt(least.squared), piece: least.piece, share: least.share };
+  };
+});
+
+export function nearestAlong({ rings }: Ringed): (at: Vec3) => Nearest {
   const pieces = rings.length - 1;
   const places = Float64Array.from(rings.flatMap(({ at }) => at));
   const stretches = Array.from({ length: Math.ceil(pieces / STRETCH) }, (_, nth) => {
@@ -56,29 +78,12 @@ export function nearestAlong({ rings }: { readonly rings: readonly { readonly at
       beyond[nth] = Math.hypot(x - middle[0], y - middle[1], z - middle[2]) - reach;
       if (beyond[nth]! < beyond[first]!) first = nth;
     }
-    let [least, piece, along] = [Infinity, 0, 0];
+    const least: Least = { squared: Infinity, piece: 0, share: 0 };
     for (let turn = 0; turn < stretches.length; turn++) {
       const nth = turn === 0 ? first : turn <= first ? turn - 1 : turn;
-      if (beyond[nth]! > 0 && beyond[nth]! ** 2 > least) continue;
-      const { from, to } = stretches[nth]!;
-      for (let index = from; index < to; index++) {
-        const foot = index * 3;
-        const wayX = places[foot + 3]! - places[foot]!;
-        const wayY = places[foot + 4]! - places[foot + 1]!;
-        const wayZ = places[foot + 5]! - places[foot + 2]!;
-        const awayX = x - places[foot]!;
-        const awayY = y - places[foot + 1]!;
-        const awayZ = z - places[foot + 2]!;
-        const share = Math.max(0, Math.min(1, (awayX * wayX + awayY * wayY + awayZ * wayZ) / Math.max(1e-9, wayX * wayX + wayY * wayY + wayZ * wayZ)));
-        const squared = (awayX - wayX * share) ** 2 + (awayY - wayY * share) ** 2 + (awayZ - wayZ * share) ** 2;
-        if (squared < least) {
-          least = squared;
-          piece = index;
-          along = share;
-        }
-      }
+      if (beyond[nth]! <= 0 || beyond[nth]! ** 2 <= least.squared) searchPieces(places, at, stretches[nth]!.from, stretches[nth]!.to, least);
     }
-    return { metres: Math.sqrt(least), piece, share: along };
+    return { metres: Math.sqrt(least.squared), piece: least.piece, share: least.share };
   };
 }
 
@@ -93,7 +98,7 @@ export function besideLimb(line: RingedLine, form: LayeredForm, seenAt: (at: Vec
   const felt: Relief = { whole: 0, lasting: 0 };
   const most = line.rings.map(({ girth, along }) => girth + mostRelief(form, { girth, along, stout: line.stout }));
   return {
-    nearest: (at, from, to) => nearestOn(line, at, from, to),
+    nearest: nearestOn(line),
     roughly: ({ metres, piece }) => metres - Math.max(most[piece]!, most[piece + 1]!),
     exactly: (at, { metres, piece, share }) => {
       const relief = (reliefs[piece] ??= reliefOf(form, seenAt(line.rings[piece]!.at)));

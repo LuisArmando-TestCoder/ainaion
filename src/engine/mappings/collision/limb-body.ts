@@ -101,18 +101,18 @@ export interface AskedLimb {
 
 export function familyBody(limbs: readonly AskedLimb[], children: readonly AskedLimb[] = []): LayeredBody {
   const alone = together(limbs.map(({ line, asked }) => limbBody(line, asked)));
-  let joints: ((at: Vec3) => number) | undefined;
-  const jointsAt = (at: Vec3): number => {
+  let joints: ((at: Vec3, enough: number) => number) | undefined;
+  const jointsAt = (at: Vec3, enough: number): number => {
     if (!joints) {
       const family = createLimbFamily();
       [...limbs, ...children].forEach(({ line, asked: { form, seen, most } }) => family.add({ line, form, seen, most }));
       joints = family.outside(() => CLOSEST, limbs[0]!.asked.most, limbs.length);
     }
-    return joints(at) * BODY_SHAPES.slantsBy;
+    return joints(at, enough / BODY_SHAPES.slantsBy) * BODY_SHAPES.slantsBy;
   };
   return bounded(alone.middle, alone.reach, (at, within) => {
     const far = alone.outside(at, within);
-    return far <= 0 || far > LIMB_BODY.joinsWithin ? far : Math.min(far, jointsAt(at));
+    return far <= 0 || far > LIMB_BODY.joinsWithin ? far : Math.min(far, jointsAt(at, Math.min(far, within)));
   });
 }
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { besideLimb, type JointPatch, pixelFrom } from '../src/engine/mappings/geometry/index.ts';
-import { cross, distanceBetween, dot, length, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { woodBody } from '../src/engine/mesh/forest/tree-flesh.ts';
 import { closestAsked, growWood, type GrownWood } from '../src/engine/mesh/forest/tree-model.ts';
@@ -103,4 +103,22 @@ test('the roots of a sanctuary tree fork inside each other and are under the flo
     const tips = roots.map((root) => root.at(-1)!).map(({ at, wide }) => at[1] + wide);
     assert.ok(Math.max(...tips) < 0, `a tip stands ${Math.max(...tips)} over the floor`);
   }
+});
+
+test('whoever asks no farther than some metres hears the joined skin itself within them, and past them never more than the truth', () => {
+  const steps = [0.02, 0.1, 0.3, 0.6];
+  joined.forEach(([kind, { wood, patches }]) => {
+    const outside = wood.family.outside(() => CLOSE, MOST);
+    let spared = 0;
+    patches.flatMap(({ corners }) => corners.filter((_, index) => index % 23 === 0)).forEach(({ at, normal }) => steps.forEach((out) => {
+      const from = add(at, scale(normal, out));
+      const truth = outside(from);
+      steps.forEach((enough) => {
+        const heard = outside(from, enough);
+        spared += Number(heard !== truth);
+        assert.ok(heard === truth || (heard > enough && heard <= truth), `${kind}: ${heard} for ${truth}, asked within ${enough}`);
+      });
+    }));
+    assert.ok(spared > 0, `${kind} is never spared the exact skin`);
+  });
 });

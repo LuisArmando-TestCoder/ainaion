@@ -43,7 +43,7 @@ export type SeenAt = (at: Vec3) => SeenBetween;
 export interface LimbFamily {
   readonly add: (limb: FamilyLimb) => void;
   readonly joints: (seenAt: SeenAt, most: LaidMost) => Patient<readonly JointPatch[]>;
-  readonly outside: (seenAt: SeenAt, most: LaidMost, elders?: number) => (at: Vec3) => number;
+  readonly outside: (seenAt: SeenAt, most: LaidMost, elders?: number) => (at: Vec3, enough?: number) => number;
   readonly outAt: (ring: LimbRing, plain: Vec3, out: Vec3) => number;
 }
 
@@ -67,7 +67,7 @@ interface Found extends Beside {
   readonly limb: number;
 }
 
-type SkinAt = (at: Vec3) => Shared;
+type SkinAt = (at: Vec3, enough?: number) => Shared;
 
 const CLOSEST: SeenBetween = { first: 1e-4, last: 1e-4 };
 const ALONE: Shared = { outside: Infinity, sinks: 0, slips: 0, joined: 0, limb: 0, younger: 0, elder: 0 };
@@ -87,6 +87,8 @@ function swelling(one: Beside, other: Beside): number {
   const parts = Math.min(1, LIMB_JOINS.parallel + 1 - dot(one.toward, other.toward));
   return (wide / 4) * parts * (1 - apart / wide) ** 2;
 }
+
+const mostJoined = (stoutest: number, next: number): number => (wideBetween(stoutest, next) / 4) * (1 + LIMB_JOINS.parallel) + LIMB_JOINS.slipsUnder * stoutest;
 
 type NearAt = (at: Vec3) => readonly Near[];
 
@@ -114,12 +116,19 @@ const seenOf = ({ seen }: FamilyLimb, seenAt: SeenAt): SeenAt => (typeof seen ==
 
 function sharedSkin(limbs: readonly FamilyLimb[], nearAt: NearAt, seenAt: SeenAt): SkinAt {
   const skins = limbs.map((limb) => besideLimb(limb.line, limb.form, seenOf(limb, seenAt)));
-  return (at) => {
+  const stoutAt = (limb: number, piece: number): number => Math.max(limbs[limb]!.line.rings[piece]!.girth, limbs[limb]!.line.rings[piece + 1]!.girth);
+  return (at, enough = Infinity) => {
     const near = nearAt(at);
     if (near.length === 0) return ALONE;
     const places = near.map(({ limb, from, to }) => skins[limb]!.nearest(at, from, to));
     const least = near.map(({ limb }, index) => skins[limb]!.roughly(places[index]!));
-    const likely = least.indexOf(Math.min(...least));
+    const closest = Math.min(...least);
+    if (closest > enough) {
+      const [stoutest = 0, next = 0] = near.map(({ limb }, index) => stoutAt(limb, places[index]!.piece)).sort((one, other) => other - one);
+      const neverNearer = closest - mostJoined(stoutest, next);
+      if (neverNearer > enough) return { ...ALONE, outside: neverNearer };
+    }
+    const likely = least.indexOf(closest);
     const first = { ...skins[near[likely]!.limb]!.exactly(at, places[likely]!), limb: near[likely]!.limb };
     let nearest: Found = first;
     const found: Found[] = [];
@@ -244,7 +253,7 @@ const FULL_TURN = 2 * Math.PI;
 const JOINED_TURN = FULL_TURN / 2;
 
 function cornerOn({ line }: FamilyLimb, { from, to }: Near, { at, normal, sinks }: Knot): JointCorner {
-  const { piece, share } = nearestOn(line, at, from, to);
+  const { piece, share } = nearestOn(line)(at, from, to);
   const ring = line.ringAt((piece + share) / (line.rings.length - 1));
   return { at, normal, sinks, heart: ring.at, angle: (turnToward(ring, sub(at, ring.at)) + FULL_TURN) % FULL_TURN, girth: ring.girth, along: ring.along };
 }
@@ -278,7 +287,7 @@ function comesNear(limbs: readonly FamilyLimb[], own: number, { at, girth }: Lim
   return nearAt(at).some(({ limb, from, to }) => {
     if (limb === own) return false;
     const { line, form } = limbs[limb]!;
-    const { metres, piece } = nearestOn(line, at, from, to);
+    const { metres, piece } = nearestOn(line)(at, from, to);
     const beside = line.rings[piece]!;
     return metres < beside.girth + mostRelief(form, { ...beside, stout: line.stout }) + girth + wideBetween(girth, beside.girth);
   });
@@ -302,7 +311,7 @@ function seedsOn(limbs: readonly FamilyLimb[], own: number, nearAt: NearAt, skin
 
 const isSeatedOn = ({ line }: FamilyLimb, seat: FamilyLimb): boolean => {
   if (line.stout < LIMB_JOINS.sharesMeshes * seat.line.stout) return false;
-  const { metres, piece } = nearestOn(seat.line, line.rings[0]!.at);
+  const { metres, piece } = nearestOn(seat.line)(line.rings[0]!.at);
   return metres < seat.line.rings[piece]!.girth;
 };
 
@@ -358,8 +367,8 @@ export function createLimbFamily(): LimbFamily {
     outside: (seenAt, most, elders = Infinity) => {
       const drawn = drawnIn(limbs, seenAt, most);
       const skin = sharedSkin(drawn, nearBy(drawn, OUT_BLOCK), seenAt);
-      return (at) => {
-        const shared = skin(at);
+      return (at, enough) => {
+        const shared = skin(at, enough);
         return (shared.joined > 0 ? shared.elder : shared.limb) < elders ? heightOf(shared) : Infinity;
       };
     },
