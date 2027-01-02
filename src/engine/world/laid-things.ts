@@ -1,5 +1,6 @@
-/** @central What lies about in a built place and what it may lie on, for whoever takes things up and puts them down. A place hands over its frame, every patch that accepts something, its small things in their own order, and what stands fast among them. A thing is known by its number in that order, which comes from the seed alone, so two people who meet in the same house mean the same cup. */
+/** @central What lies about in a built place and what it may lie on, for whoever takes things up and puts them down. A place hands over its frame, every patch that accepts something, its small things in their own order, and what stands fast among them. A thing is known by its number in that order, which comes from the seed alone, so two people who meet in the same house mean the same cup. What burns on a small thing is told for the place it has at home, and goes along with it (fires.ts). */
 import type { Accepting, Footing, Hold, Spot, Taken } from '../mappings/levels/index.ts';
+import type { Kindled } from '../mappings/fire/index.ts';
 import type { BuiltFrame } from './bridges/bridge-ground.ts';
 
 export const THING_ROW_FLOATS = 8;
@@ -12,6 +13,7 @@ export interface LaidThing {
   readonly footing: Footing;
   readonly tall: number;
   readonly hold: Hold;
+  readonly flames?: readonly Kindled[];
 }
 
 export interface LaidPlace {

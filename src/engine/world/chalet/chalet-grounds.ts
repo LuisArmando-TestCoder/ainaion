@@ -1,7 +1,8 @@
 /** @central The chalet of a country, found once for each seed and asked from then on: where it stands, what the feet find on it, how far a place lies from it, and the ground around it. The ground is told as trodden lines (`TroddenGround` of trails/trail-land.ts), so nothing grows up through a floor and a walk leads from the nearest path to the steps of the deck, round the house and never through it. It knows no planet: whoever has land and water can ask for a chalet. */
 import { atOnce, hurried, type Patient } from '../../math/patience.ts';
 import { add, dot, length, normalize, scale, tangentPart, type Vec3 } from '../../math/vec3.ts';
-import { type FramedGround, groundOfFrames } from '../bridges/index.ts';
+import { type Flame, kindledAt } from '../../mappings/fire/index.ts';
+import { type FramedGround, groundOfFrames, worldOfFrame } from '../bridges/index.ts';
 import type { LaidPlace } from '../laid-things.ts';
 import type { TroddenGround, TroddenLine } from '../trails/trail-land.ts';
 import type { RiverBerth } from '../river-moorings.ts';
@@ -34,6 +35,7 @@ export interface ChaletOf {
   readonly shelteredWgsl: (seed: number) => string;
   readonly berthOf: (seed: number) => RiverBerth | undefined;
   readonly laidOf: (seed: number) => LaidPlace | undefined;
+  readonly firesOf: (seed: number) => readonly Flame[];
 }
 
 const G = CHALET_GROUNDS;
@@ -121,6 +123,10 @@ export function chaletIn({ radius, heightAt, toWater, isFree, watersOf, wish }: 
     laidOf: (seed) => {
       const chalet = chaletOf(seed);
       return chalet && laidIn(chalet);
+    },
+    firesOf: (seed) => {
+      const chalet = chaletOf(seed);
+      return chalet ? chalet.pieces.flatMap(({ flames }) => flames.map((flame) => kindledAt(flame, (spot) => worldOfFrame(chalet, spot)))) : [];
     },
     berthOf: (seed) => {
       const chalet = chaletOf(seed);

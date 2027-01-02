@@ -1,3 +1,4 @@
+import type { fire } from '../engine/mappings/index.ts';
 import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
@@ -54,6 +55,7 @@ export interface DebugHandle {
   readonly settleGas: () => void;
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly lookTo: (around: number, up: number) => void;
+  readonly firesNear: (at: readonly [number, number, number], within: number) => readonly fire.Flame[];
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
   readonly fallAgain: () => void;
   readonly liftBy: (metres: number) => void;
@@ -144,6 +146,7 @@ export interface DebugHooks {
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly lookTo: (around: number, up: number) => void;
+  readonly firesNear: DebugHandle['firesNear'];
   readonly perchAt: DebugHandle['perchAt'];
   readonly fallAgain: DebugHandle['fallAgain'];
   readonly liftBy: DebugHandle['liftBy'];
@@ -182,6 +185,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     setView: hooks.setView,
     standAt: hooks.standAt,
     lookTo: hooks.lookTo,
+    firesNear: hooks.firesNear,
     perchAt: hooks.perchAt,
     fallAgain: hooks.fallAgain,
     liftBy: hooks.liftBy,

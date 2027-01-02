@@ -60,6 +60,8 @@ export interface BuiltFrame {
   readonly aside: Vec3;
 }
 
+export const worldOfFrame = ({ foot, ahead, up, aside }: BuiltFrame, [x, y, z]: Vec3): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
+
 export interface Framed {
   readonly frame: BuiltFrame;
   readonly reach: number;

@@ -8,6 +8,7 @@ import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
+import { THROWN_LIGHT_WGSL } from './thrown-light.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -36,7 +37,6 @@ struct Light {
 }
 
 const LIGHTS = array<Light, ${kinds.length}>(${lights.join(', ')});
-const FAR = 1e4;
 
 @group(1) @binding(0) var<storage, read> solids: array<Solid, ${SOLIDS_EACH}>;
 @group(2) @binding(0) var sceneDepth: texture_depth_2d;
@@ -49,19 +49,7 @@ struct LightOut {
   @location(2) @interpolate(flat) colour: vec3f,
 }
 
-fn coveringCorner(at: vec3f, reach: f32, corner: vec2f) -> vec4f {
-  let toward = at - frame.camera.xyz;
-  let metres = length(toward);
-  if (metres < reach * 1.15) {
-    return vec4f(corner, 0.5, 1.0);
-  }
-  let ahead = toward / metres;
-  let basis = tangentBasis(ahead);
-  let half = reach * metres / sqrt(metres * metres - reach * reach);
-  let clip = frame.viewProjection * vec4f(at + (basis[0] * corner.x + basis[1] * corner.y) * half * 1.02, 1.0);
-  return vec4f(clip.xy, clip.w * 0.5, clip.w);
-}
-
+${THROWN_LIGHT_WGSL}
 @vertex
 fn lampLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> LightOut {
   let solid = solids[instance];
@@ -93,69 +81,14 @@ fn lampLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   return out;
 }
 
-fn metresTo(pixel: vec2i, ndc: vec2f) -> f32 {
-  let depth = textureLoad(sceneDepth, pixel, 0);
-  return select(FAR, distance(unproject(ndc, max(depth, 1e-9)), frame.camera.xyz), depth > 0.0);
-}
-
-fn unshaded(p: vec3f, toLight: vec3f, metres: f32, jitter: f32) -> f32 {
-  let reach = min(metres * 0.8, ${f(R.shadeMetres)});
-  for (var i = 0; i < ${R.shadeSteps}; i++) {
-    let probe = p + toLight * reach * (f32(i) + 0.4 + 0.6 * jitter) / ${f(R.shadeSteps)};
-    let clip = frame.viewProjection * vec4f(probe, 1.0);
-    let ndc = clip.xy / max(clip.w, 1e-6);
-    if (clip.w <= 0.0 || any(abs(ndc) >= vec2f(1.0))) {
-      return 1.0;
-    }
-    let pixel = vec2i((ndc * vec2f(0.5, -0.5) + 0.5) * frame.screen.xy);
-    let behind = distance(probe, frame.camera.xyz) - metresTo(pixel, ndc);
-    if (behind > 0.03 && behind < ${f(R.shadeThickness)}) {
-      return mix(${f(R.shadeDarkest)}, 1.0, f32(i) / ${f(R.shadeSteps)});
-    }
-  }
-  return 1.0;
-}
-
-fn fading(metres: f32, reach: f32) -> f32 {
-  let share = clamp(metres / reach, 0.0, 1.0);
-  let edge = 1.0 - share * share * share * share;
-  return edge * edge;
-}
-
-fn litAir(direction: vec3f, limit: f32, at: vec3f, reach: f32) -> f32 {
-  let along = dot(at - frame.camera.xyz, direction);
-  let across = distance(at, frame.camera.xyz + direction * along);
-  let softened = sqrt(across * across + 0.09);
-  return (atan((limit - along) / softened) + atan(along / softened)) / softened * fading(across, reach);
-}
-
-struct Seen {
-  direction: vec3f,
-  limit: f32,
-}
-
-fn seenThrough(clip: vec4f) -> Seen {
-  let ndc = vec2f(clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - clip.y / frame.screen.y * 2.0);
-  return Seen(normalize(unproject(ndc, 0.0001) - frame.camera.xyz), metresTo(vec2i(clip.xy), ndc));
-}
-
 @fragment
 fn surfaceFragment(in: LightOut) -> @location(0) vec4f {
   let seen = seenThrough(in.clip);
   let p = frame.camera.xyz + seen.direction * seen.limit;
   let facet = cross(dpdx(p), dpdy(p));
-  let away = in.at - p;
-  let metres = length(away);
-  if (metres >= in.reach) {
-    return vec4f(0.0);
-  }
-  let toLight = away / max(metres, 1e-3);
-  let n = normalize(facet - seen.direction * 1e-9);
-  let facing = max(dot(n * sign(dot(n, -seen.direction)), toLight), 0.0);
-  let near = metres / ${f(R.softenedMetres)};
-  let reached = fading(metres, in.reach) / (1.0 + near * near) * mix(1.0, facing, ${f(R.faces)}) * smoothstep(${f(R.glassWithin * 0.6)}, ${f(R.glassWithin)}, metres);
   let around = max(dot(skyAmbient(normalize(p), frame.sun.xyz), vec3f(0.2126, 0.7152, 0.0722)) * ${f(R.surfaceShare)}, ${f(R.leastAmbient)});
-  return vec4f(min(in.colour * reached / around, vec3f(${f(R.brightest)})) * unshaded(p, toLight, metres, interleaved(in.clip.xy, frame.screen.z)), 0.0);
+  let glass = smoothstep(${f(R.glassWithin * 0.6)}, ${f(R.glassWithin)}, distance(in.at, p));
+  return vec4f(min(in.colour * glass * surfaceLit(seen, p, facet, in.at, in.reach, 0.0, around, interleaved(in.clip.xy, frame.screen.z)), vec3f(${f(R.brightest)})), 0.0);
 }
 
 @fragment

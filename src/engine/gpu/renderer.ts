@@ -71,6 +71,7 @@ import { createShipSkin } from './ship-skin.ts';
 import { createGreatShipPass } from './great-ship-pass.ts';
 import { createShipInteriorPass } from './ship-interior-pass.ts';
 import { createHullDust } from './hull-dust-pass.ts';
+import { createFirePass } from './fire-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createTracePass } from './trace-pass.ts';
 import type { LiftShown } from '../world/airship/index.ts';
@@ -333,6 +334,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, planet));
   const beyondGreatShip = part('ships', () => createGreatShipPass(device, onVoluna, shipSkin, ways.beyondRoots));
   const interior = part('ship interior', () => createShipInteriorPass(device, world, planet));
+  const fires = part('fires', () => createFirePass(device, world, noise, planet));
+  const beyondFires = part('fires', () => createFirePass(device, onVoluna, noise, ways.beyondRoots));
   const plumes = part('plumes', () => createPlumePass(device, world, planet));
   const beyondPlumes = part('plumes', () => createPlumePass(device, onVoluna, ways.beyondRoots));
   const hullDust = part('plumes', () => createHullDust(device, world));
@@ -433,7 +436,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise.grit) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -473,6 +476,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     ships.upload(view);
     [greatShip, beyondGreatShip].forEach((pass) => pass.upload(view.pieces));
     if (hasArrived('ship interior')) interior.upload(view.interior);
+    [fires, beyondFires].forEach((pass) => pass.upload(view.fires));
     [plumes, beyondPlumes].forEach((pass) => pass.upload(view.puffs, view.puffCount));
     traces.upload(view.traces);
     nightwings.upload(view.nightwings);

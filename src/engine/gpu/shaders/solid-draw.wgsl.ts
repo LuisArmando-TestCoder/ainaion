@@ -1,9 +1,9 @@
-/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), stone a mason dressed and the wind has worn since (materials/stone.ts), and pools of light laid over the ground. */
+/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends leaves; the fragment stage paints each matter: solid, lamp glass, charred wood that glows, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), stone a mason dressed and the wind has worn since (materials/stone.ts), and pools of light laid over the ground. */
 import { SKY_FRAME } from '../../world/sky.ts';
 import { CUT_STONE_GRAMMAR, layeredWgsl, livingTreeWgsl, lumpedWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
-import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
+import { CHARRED_WGSL } from '../../mappings/fire/index.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
 import { ASIDE_SPAN } from '../../mesh/solid-mesh.ts';
 import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
@@ -86,7 +86,7 @@ const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMe
 const TALLS = array<f32, ${kinds.length}>(${kinds.map(({ parts }) => f(tallestOf(parts))).join(', ')});
 ${isStretched ? `const STRETCHES = array<vec3f, ${kinds.length}>(${kinds.map(({ stretches }) => vec3(stretches?.along ?? [0, 0, 0])).join(', ')});` : ''}
 const LAMP = ${matter('lamp')};
-const FLAME = ${matter('flame')};
+const CHARRED = ${matter('charred')};
 const LEAF = ${matter('leaf')};
 const COBBLE = ${matter('cobble')};
 const TWIG = ${matter('twig')};
@@ -129,14 +129,6 @@ fn painted(paint: Paint, biome: u32, states: vec4f) -> vec3f {
   return mix(ruling, paint.own.rgb, paint.own.a);
 }
 
-fn flameBend(rise: f32, own: f32, tongue: f32) -> vec2f {
-  let climb = frame.camera.w * ${f(FIRE.risesPerSecond * FIRE.wavesPerMetre)};
-  let wave = rise * ${f(FIRE.wavesPerMetre)};
-  let phase = own * 40.0 + tongue * 1.9;
-  let loose = ${f(FIRE.bendMetres)} * rise * sqrt(rise);
-  return loose * vec2f(sin(wave - climb + phase) + 0.45 * sin(wave * 2.1 - climb * 1.7 + phase * 2.3), cos(wave * 0.9 - climb * 1.1 + phase * 1.4) + 0.45 * sin(wave * 1.9 - climb * 2.1 - phase));
-}
-
 @vertex
 fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut {
   let solid = solids[instance];
@@ -169,12 +161,6 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   } else if (MOTION[kind] == ${motion('sway')}) {
     sways = in.gives * size;
   }
-  if (kindOfMatter == FLAME) {
-    let bend = flameBend(in.normal.w, own, f32(part % ${FIRE.tongues}u));
-    at.x += bend.x;
-    at.z += bend.y;
-    at.y += 0.06 * in.normal.w * sin(frame.camera.w * 9.0 + own * 30.0 + f32(part));
-  }
   let facing = basis[0] * cos(turn) + basis[1] * sin(turn);
   let north = normalize(cross(upright, facing));
   let east = cross(north, upright);
@@ -188,7 +174,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   var out: SolidOut;
   out.clip = clipOf(world);
-  if (grown < 0.02 || (CASTS && kindOfMatter == FLAME)) {
+  if (grown < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
@@ -224,17 +210,14 @@ fn grainFacing(cell: vec3i) -> vec3f {
   return normalize(vec3f(unitOf(first), unitOf(first >> 16u), unitOf(hash3(cell, 53u))) - 0.5);
 }
 
-fn flameLight(in: SolidOut) -> vec3f {
-  let climbing = vec3f(in.local.x, in.local.y - frame.camera.w * ${f(FIRE.risesPerSecond)}, in.local.z) * ${f(FIRE.tearsPerMetre)} + vec3f(in.own * 50.0);
-  let torn = 0.5 + 0.5 * gradientNoise3(climbing, 41u);
-  let burnt = smoothstep(${f(FIRE.tornFrom)}, 1.0, in.rise);
-  if (torn < burnt * 0.8) {
-    discard;
-    return vec3f(0.0);
-  }
-  let heat = in.rise + 0.35 * (0.5 - torn);
-  let color = mix(mix(${vec3(FIRE_COLOURS.core)}, ${vec3(FIRE_COLOURS.body)}, smoothstep(0.05, 0.5, heat)), ${vec3(FIRE_COLOURS.tip)}, smoothstep(0.5, 1.0, heat));
-  return color * ${f(FIRE.brightness)} * mix(1.0, 0.45, smoothstep(0.4, 1.0, heat));
+fn flameNoise(at: vec3f) -> f32 {
+  return textureSampleLevel(grit, gritSampler, at * 0.25, 0.0).w * 1.7;
+}
+${CHARRED_WGSL}
+fn charredLog(in: SolidOut, n: vec3f, up: vec3f, wide: f32) -> Charred {
+  let out = length(in.local.xz);
+  let grain = normalize(vec3f(in.local.x, -0.5 * out, in.local.z) + vec3f(1e-4, 0.0, 0.0));
+  return charredWood(in.local + in.own * 7.0, grain, dot(n, up), mix(1.1, 0.35, smoothstep(0.16, 0.46, out)), wide, frame.camera.w);
 }
 
 fn snowOn(world: vec3f, facesUp: f32) -> f32 {
@@ -270,9 +253,6 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  if (in.matter == FLAME) {
-    return vec4f(flameLight(in), 1.0);
-  }
   let sun = frame.sun.xyz;
   let up = normalize(in.world);
   let toCamera = frame.camera.xyz - in.world;
@@ -286,6 +266,7 @@ ${isStony ? `  if (in.matter == STONE) {
 ` : ''}  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * open;
   let halfway = normalize(sun + view);
   var color = in.color;
+  var glows = in.glow;
   var sparkle = 0.0;
   var skyOpen = 1.0;
   let isBark = in.matter == BARK || in.matter == TWIG;
@@ -296,6 +277,11 @@ ${isStony ? `  if (in.matter == STONE) {
     color = mix(skin.paint, in.otherPaint, snowOn(in.world, dot(skin.normal, up) + ${f(SNOW_BARK.snowTakes)}));
     n = skin.normal;
     skyOpen = skin.open;
+  }
+  if (in.matter == CHARRED) {
+    let log = charredLog(in, n, up, length(pixel.right) + length(pixel.down));
+    color = log.colour;
+    glows = log.glow;
   }
   if (isLeaf) {
     let skin = snowLeaf(in, leaf);
@@ -325,7 +311,7 @@ ${isStony ? `  if (in.matter == STONE) {
   }
   let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun) * skyOpen + groundLight(n, up, sun, sunLight);
   let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * select(${f(SOLIDS.shine)}, 0.0, isWood || isBark);
-  return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
+  return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + glows, 1.0);
 }
 `;
 }

@@ -31,6 +31,7 @@ const WORDS = {
   'great ship': 'grande nave',
   'ship interior': 'interior del nave',
   'plumes': 'plumas',
+  'fires': 'focos',
   'tree shade': 'umbra del arbores',
   'trees': 'arbores',
   'woods': 'bosco',

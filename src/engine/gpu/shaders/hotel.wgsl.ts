@@ -1,4 +1,5 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, dyed in the colours its room wears, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
+import { CHARRED_WGSL } from '../../mappings/fire/index.ts';
 import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
 import { LEAST_CHANCE } from '../../mesh/hotel/hotel-corners.ts';
 import { HOTEL_JOINERY } from '../../mesh/hotel/hotel-joinery.ts';
@@ -53,6 +54,7 @@ export const HOTEL_LOOK = {
   chequer: 0.62,
   stars: { every: 0.42, night: [0.012, 0.02, 0.06], glows: 3.2 },
   gem: { glows: 1.5 },
+  logs: { coals: 1.1, top: 0.78 },
   bottles: { glass: [[0.5, 0.2, 0.03], [0.08, 0.26, 0.07], [0.42, 0.03, 0.05], [0.05, 0.16, 0.4], [0.3, 0.07, 0.36], [0.32, 0.4, 0.3]] },
 } as const;
 
@@ -430,6 +432,16 @@ fn planeOf(p: vec3f, n: vec3f) -> vec2f {
   return select(p.xy, p.zy, size.x > size.z);
 }
 
+fn flameNoise(at: vec3f) -> f32 {
+  return textureSampleLevel(grit, grainSampler, at * 0.25, 0.0).w * 1.7;
+}
+
+${CHARRED_WGSL}
+fn logAt(cell: u32, p: vec3f, n: vec3f, wide: f32) -> Charred {
+  let high = p.y - lights[cell].low.y;
+  return charredWood(p, vec3f(1.0, 0.0, 0.0), n.y, mix(${f(HOTEL_LOOK.logs.coals)}, ${f(HOTEL_LOOK.logs.top)}, smoothstep(0.04, 0.3, high)), wide, frame.camera.w);
+}
+
 fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, within: vec2f, wide: f32) -> Paint {
   let q = planeOf(p, n);
   let high = p.y - lights[cell].low.y;
@@ -438,6 +450,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
   let stone = lights[cell].stone.rgb;
   let cloth = lights[cell].cloth.rgb;
   switch (paint) {
+    ${caseOf('charred')} { let log = logAt(cell, p, n, wide); return Paint(log.colour, log.high, log.gloss, plain(vec3f(0.0), 0.0, 0.0).piece); }
     ${caseOf('boards')} { var laid = boardsAt(q, wide); laid.colour *= wood; return laid; }
     ${caseOf('parquet')} { var laid = parquetAt(q, wide); laid.colour *= wood; return laid; }
     ${caseOf('paving')} { return pavingAt(q, wide); }
@@ -491,6 +504,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
 
 fn glowsAt(paint: i32, cell: u32, p: vec3f, n: vec3f, wide: f32) -> vec3f {
   switch (paint) {
+    ${caseOf('charred')} { return logAt(cell, p, n, wide).glow; }
     ${caseOf('stars')} { return vec3f(1.0, 0.82, 0.5) * starAt(p.xz, wide) * ${f(L.stars.glows)}; }
     ${caseOf('shoji')} { return lights[cell].lamp.rgb * shojiAt(planeOf(p, n), p.y - lights[cell].low.y, wide).colour * ${f(L.shoji.glows)}; }
     ${caseOf('gem')} { return lights[cell].lamp.rgb * (0.25 + pow(max(grainAt(p * 2.2), 0.0), 2.0) * 1.6) * ${f(L.gem.glows)} * flickers(p); }
@@ -598,19 +612,6 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   if ${isPaint('glass')} {
     let middle = vec3f(in.spot.x - in.normal.x * ${f(GLASS_WIDE)}, in.spot.y - in.within.x, in.spot.z - in.normal.z * ${f(GLASS_WIDE)});
     return vec4f(lights[cell].lamp.rgb * behindGlass(in.spot - middle, toEye, outward, wide) * flickers(middle), 1.0);
-  }
-  if ${isPaint('fire')} {
-    let off = in.spot - lights[cell].lamps[0].xyz;
-    let beside = select(off.x, off.z, abs(flat.x) > 0.5);
-    let high = in.spot.y - lights[cell].low.y;
-    let q = vec2f(beside * 2.6, high * 1.1 - frame.camera.w * 0.75);
-    let tongues = grainAt(vec3f(q, frame.camera.w * 0.12)) * 0.65 + grainAt(vec3f(q * 2.3, frame.camera.w * 0.2)) * 0.35;
-    let hot = tongues - 1.5 * max(high - ${f(HOTEL_PIECES.hearth.embers)}, 0.0) - 1.1 * abs(beside);
-    if (hot < 0.16) {
-      discard;
-      return vec4f(0.0);
-    }
-    return vec4f(mix(vec3f(5.0, 0.9, 0.1), vec3f(24.0, 11.0, 3.0), smoothstep(0.16, 0.5, hot)), 1.0);
   }
   let isOutside = cell == 0u;
   let one = cross(down, flat);

@@ -28,6 +28,14 @@ function snowLattice(seed: number): { readonly traitsOf: (x: number, y: number, 
   };
 }
 
+export function snowFireAt(seed: number): (x: number, y: number, face: number) => 'camp fire' | 'fire basket' | undefined {
+  const { holdsFire } = snowLattice(seed);
+  return (x, y, face) => {
+    if (!holdsFire(x, y, face)) return undefined;
+    return unitOf(hash3(x, y, face, seed + 171) >>> 16) < 0.5 ? 'fire basket' : 'camp fire';
+  };
+}
+
 export function snowPlantsOf(seed: number): (x: number, y: number, face: number) => SnowPlant | undefined {
   const { traitsOf, holdsFire, thicketAt } = snowLattice(seed);
   const isBesideFire = (x: number, y: number, face: number): boolean => [-1, 0, 1].some((across) => [-1, 0, 1].some((down) => holdsFire(x + across, y + down, face)));

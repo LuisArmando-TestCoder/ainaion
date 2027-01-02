@@ -1,8 +1,9 @@
 /** @central What stands in a chalet, each thing a component of its own: made round its own middle, facing along x, with its sizes in FURNITURE, a body for the feet, and its own lamps and flames. A small thing that lies on a larger one belongs to it (`laden`), so a table is moved with its books. Nothing here knows the house: chalet-rooms.ts says where each thing goes. */
+import type { Kindled } from '../../mappings/fire/index.ts';
 import { type Hold, LEVEL_0, movedAccepting, SMALL_THING, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
 import { boxOf, type Range, type Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
-import { around, block, type Cloth, cushion, type Flame, type Lamp, leaf, movedThing, type PieceMade, rod, sizeOf, type Solid, thingSolids, turned, turnedBy } from './chalet-solids.ts';
+import { around, block, type Cloth, cushion, type Lamp, leaf, movedThing, type PieceMade, rod, sizeOf, type Solid, thingSolids, turned, turnedBy } from './chalet-solids.ts';
 
 export const FURNITURE = {
   sofa: { seat: 0.44, deep: 0.92, arm: 0.17, back: 0.86, armTall: 0.62 },
@@ -23,6 +24,13 @@ const lifted = <Held extends { readonly at: Spot }>(held: readonly Held[] | unde
   const at = turnedBy(one.at, turn);
   return { ...one, at: [at[0] + x, at[1] + y, at[2] + z] };
 });
+const carriedFlames = (flames: readonly Kindled[] = [], [x, y, z]: Spot, turn: number): readonly Kindled[] => {
+  const carried = (spot: Spot): Spot => {
+    const at = turnedBy(spot, turn);
+    return [at[0] + x, at[1] + y, at[2] + z];
+  };
+  return flames.map((flame) => ({ ...flame, from: carried(flame.from), to: carried(flame.to) }));
+};
 
 type Laid = readonly [thing: PieceMade, at: Spot, turn?: number];
 
@@ -38,7 +46,7 @@ function laidOn(whole: PieceMade, [thing, at, turn = 0]: Laid, mayBeTaken: boole
     ...whole,
     solids: [...whole.solids, ...thing.solids.map((solid) => moved(solid, at, turn))],
     lamps: [...(whole.lamps ?? []), ...lifted<Lamp>(thing.lamps, at, turn)],
-    flames: [...(whole.flames ?? []), ...lifted<Flame>(thing.flames, at, turn)],
+    flames: [...(whole.flames ?? []), ...carriedFlames(thing.flames, at, turn)],
     accepts: [...accepts, ...(thing.accepts ?? []).map((each) => movedAccepting(each, at, turn))],
     things: [...things, ...(thing.things ?? []).map((one) => movedThing(one, at, turn))],
     fast: isHeap(thing) ? fast : [...fast, { at, turn, footing: sizeOf(thing.solids).footing }],
@@ -134,7 +142,7 @@ export const candlestick = (tall: number, isLit = true): PieceMade => ({
     rod([[0, tall + 0.13, 0], [0.001, tall + 0.145, 0]], 0.0012, 'iron', 4),
   ],
   ...(!isLit && { hold: byTheStem(tall * 0.5, 0.018, 0.6) }),
-  flames: isLit ? [{ at: [0, tall + 0.134, 0], wide: 0.02, tall: 0.05 }] : [],
+  flames: isLit ? [{ burns: 'candle', from: [0, tall + 0.14, 0], to: [0.001, tall + 0.145, 0], share: 1 }] : [],
 });
 
 const shadeOf = (at: Spot, wide: number, top: number, tall: number): Solid => turned(at, 'shade', [[wide, 0], [top, tall], [top - 0.004, tall], [wide - 0.004, 0]]);

@@ -19,6 +19,7 @@ import type { GlobeSide } from '../world/wormhole.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { HullThrust } from '../world/hull-thrust.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
+import type { FiresShown } from './fire-pass.ts';
 import type { NightwingsShown } from './nightwing-pass.ts';
 import type { CastingBody } from './casters.ts';
 import type { PitVertices } from './pit-pass.ts';
@@ -70,6 +71,7 @@ export interface FrameView {
   readonly pieces: Float32Array;
   readonly puffs: Float32Array;
   readonly puffCount: number;
+  readonly fires: FiresShown;
   readonly traces: TracesShown | undefined;
   readonly struck: StruckRocks;
   readonly medusas: readonly MedusaPose[];
@@ -219,11 +221,11 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'fireflies', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human'] as const;
+export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'fireflies', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'fires'] as const;
 export type PassName = (typeof PASSES)[number];
 export type PartName = PassName | 'giant weather' | 'root air' | 'fog and choosing' | 'land, plants and beasts';
 
-export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'nightwings', 'fireflies', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human']);
+export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'chalet', 'airship', 'glider', 'flying lens', 'held book', 'hoverboard', 'nightwings', 'fireflies', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'temple meadow', 'human', 'fires']);
 export const ARRIVE_LAST: ReadonlySet<PassName> = new Set(['human']);
 export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'human', 'figure', 'brea', 'portal', 'finish']);
 export const OUT_OF_DOORS: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'woods', 'rocks', 'terrain', 'sanctuaries', 'pits', 'boats', 'mountain works', 'cave mouth', 'timber', 'chalet', 'airship', 'great ship', 'butterflies', 'fireflies', 'storm debris', 'whales', 'ships', 'plumes']);

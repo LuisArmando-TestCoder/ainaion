@@ -1,5 +1,5 @@
 /** @central The light that lamps, lanterns and fires throw on what stands near them, and into the air. A solid kind with a SolidLight is a real light in every view: how high it burns, how far it reaches, its colour and how it wavers. LAMP_LIGHTS lists them. */
-import { FIRE_COLOURS } from './fire.ts';
+import { FIRE_COLOURS } from '../mappings/fire/index.ts';
 import { LAMP_YELLOW } from './lamp-light.ts';
 
 export interface SolidLight {

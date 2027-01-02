@@ -1,5 +1,6 @@
 /** @central The public entry of engine/body: anatomy data and joint math of the being. Code outside the engine imports this layer only through here. */
 export * from './anatomy.ts';
+export * from './burning-body.ts';
 export * from './arm-joints.ts';
 export * from './arranged.ts';
 export * from './bodies.ts';

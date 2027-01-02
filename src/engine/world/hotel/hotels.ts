@@ -1,6 +1,7 @@
 /** @central The hotels, whole: each with its stone, its front, its furniture and the ball round it, where it stands in the world, and how the feet, the head and the camera meet it: by its frame on the ball of the roots, its walls, floors and stairs as the same kind of ground the great bridges are, and the air of its cells, in which the rock round it does not count. */
-import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
-import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle } from '../bridges/index.ts';
+import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { type Flame, kindledAt } from '../../mappings/fire/index.ts';
+import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle, worldOfFrame } from '../bridges/index.ts';
 import { type Ball, ballRound, type Block, type BurrowStone, type Cell, grown, holderOf, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
 import type { LaidPlace } from '../laid-things.ts';
 import { type RestingPlace, restsIn } from '../resting-places.ts';
@@ -68,7 +69,12 @@ export const spotInHotel = ({ foot, ahead, up, aside }: BuiltFrame, world: Vec3)
   return [dot(away, ahead), dot(away, up), dot(away, aside)];
 };
 
-export const worldOfHotel = ({ foot, ahead, up, aside }: BuiltFrame, spot: HotelSpot): Vec3 => add(foot, add(scale(ahead, spot[0]), add(scale(up, spot[1]), scale(aside, spot[2]))));
+export const worldOfHotel = worldOfFrame;
+
+export const hotelFires = (space: RootSpace): readonly Flame[] => HOTELS.flatMap(({ front, furniture, frameIn }) => {
+  const frame = frameIn(space);
+  return [front.furnished, ...furniture.values()].flatMap(({ flames }) => flames.map((flame) => kindledAt(flame, (spot) => worldOfFrame(frame, spot))));
+});
 
 export const hotelRests = (space: RootSpace): readonly RestingPlace[] => HOTELS.flatMap(({ furniture, frameIn }) => restsIn(frameIn(space), [...furniture.values()].flatMap(({ accepts }) => accepts)));
 

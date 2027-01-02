@@ -1,4 +1,5 @@
 /** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears the layers of its matter (chalet-matter.wgsl.ts) and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
+import { CHARRED_WGSL } from '../../mappings/fire/index.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { CHALET_FINISHES, CHALET_MATTERS, type Finish, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
 import { CHALET_MESH } from '../../mesh/chalet/chalet-mesh.ts';
@@ -13,8 +14,7 @@ import { f, vec3 } from './wgsl-values.ts';
 export const CHALET_LOOK = {
   lamp: { colour: [1, 0.61, 0.3], gain: 2.7, byDay: 0.3 },
   fire: { colour: [1, 0.42, 0.12], gain: 1.5, burnsBy: 0.16 },
-  shine: { gain: 2.6, embers: 3.4 },
-  flame: { inner: [1, 0.72, 0.34], outer: [1, 0.24, 0.04], gain: 5 },
+  shine: { gain: 2.6 },
   lifts: 0.62,
   polish: 2.6,
   blurs: [0.06, 0.38],
@@ -298,6 +298,11 @@ fn paintingAt(at: vec2f, dice: f32) -> vec3f {
   return mix(vec3f(0.55, 0.5, 0.4), colour, step(0.075, frame_));
 }
 
+fn flameNoise(at: vec3f) -> f32 {
+  return textureSampleLevel(grit, gritSampler, at * 0.25, 0.0).w * 1.7;
+}
+
+${CHARRED_WGSL}
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
@@ -344,11 +349,14 @@ fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
   }
   if (${isLook('shine')}) {
     let isEmber = finish.own > 0.5;
-    let glow = select(daylight.lamps, 1.0, isEmber);
-    let heat = select(0.55 + 0.45 * pow(max(dot(flat_, view), 0.0), 0.7), 0.25 + 1.6 * smoothstep(-0.1, 0.5, gradientNoise3(vec3f(in.local.xz * 15.0, secondsNow() * 0.35), 821u)), isEmber);
-    let gain = select(${f(L.shine.gain)}, ${f(L.shine.embers)}, isEmber);
+    if (isEmber) {
+      let log = charredWood(in.local, vec3f(0.0, 0.0, 1.0), facing_.y, mix(1.1, 0.8, smoothstep(0.05, 0.3, in.local.y - room.inner.w - 0.1)), length(acrossHere) + length(downHere), secondsNow());
+      return vec4f(log.colour * colourOf(held, toLocal(n)) + log.glow, 1.0 + ${f(BEING_MARK.above)});
+    }
+    let glow = daylight.lamps;
+    let heat = 0.55 + 0.45 * pow(max(dot(flat_, view), 0.0), 0.7);
     let cloth = seen.paint * vec3f(0.62, 0.68, 0.74) * colourOf(held, toLocal(n));
-    return vec4f(cloth * (1.0 - 0.6 * glow) + seen.paint * gain * glow * heat, 1.0 + ${f(BEING_MARK.above)} * glow);
+    return vec4f(cloth * (1.0 - 0.6 * glow) + seen.paint * ${f(L.shine.gain)} * glow * heat, 1.0 + ${f(BEING_MARK.above)} * glow);
   }
   let sun = sunWay(in.world);
   let paint = seen.paint;
@@ -399,32 +407,13 @@ struct GlassOut {
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
   @location(2) local: vec3f,
-  @location(3) on: vec2f,
-  @location(4) @interpolate(flat) dice: f32,
-  @location(5) @interpolate(flat) flame: f32,
 }
 
 @vertex
-fn glassVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec4f, @builtin(instance_index) index: u32) -> GlassOut {
+fn glassVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @builtin(instance_index) index: u32) -> GlassOut {
   let work = works[index];
-  var world = work.foot.xyz + rockTurned(work, at);
-  if (made.w > 0.5) {
-    let toEye = normalize(eyeAt() - world);
-    let right = normalize(cross(room.up.xyz, toEye));
-    world += right * normal.x + room.up.xyz * normal.y;
-  }
-  return GlassOut(clipOf(world), world, normal, at, made.xy, made.z, made.w);
-}
-
-fn flameSeen(on: vec2f, dice: f32) -> vec3f {
-  let seconds = secondsNow() + dice * 31.0;
-  let up = on.y;
-  let licks = gradientNoise3(vec3f(on.x * 1.6, up * 2.3 - seconds * 2.1, dice * 9.0), 822u) + 0.5 * gradientNoise3(vec3f(on.x * 4.0, up * 5.0 - seconds * 4.3, dice * 5.0), 823u);
-  let bent = on.x + licks * 0.75 * up;
-  let wide = 0.78 * sqrt(clamp(up * 5.0, 0.0, 1.0)) * pow(max(1.0 - up * (1.0 - 0.45 * licks), 0.0), 0.85);
-  let body = smoothstep(0.0, 0.32, wide - abs(bent)) * smoothstep(0.0, 0.06, up);
-  let core = smoothstep(0.1, 0.6, wide - abs(bent) - 0.25 * up);
-  return mix(${vec3(L.flame.outer)}, ${vec3(L.flame.inner)}, core) * body * (0.35 + 0.65 * core) * ${f(L.flame.gain)};
+  let world = work.foot.xyz + rockTurned(work, at);
+  return GlassOut(clipOf(world), world, normal, at);
 }
 
 @fragment
@@ -432,9 +421,6 @@ fn glassFragment(in: GlassOut) -> @location(0) vec4f {
   if (isCut(in.world)) {
     discard;
     return vec4f(0.0);
-  }
-  if (in.flame > 0.5) {
-    return vec4f(flameSeen(in.on, in.dice), 0.0);
   }
   let view = normalize(eyeAt() - in.world);
   let side = toWorld(normalize(in.normal));

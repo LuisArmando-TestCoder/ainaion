@@ -343,12 +343,13 @@ export function range({ place, spot, half, tall }: Room, ahead: Reach): Furnishe
     blocks: [
       place(ahead, [0, 0.88], [wall, wall + deep], 'mosaic', 'shades'),
       place([ahead[0] - 0.05, ahead[1] + 0.05], [0.88, 0.94], [wall, wall + deep + 0.05], 'slate', 'soft'),
-      ...[-0.75, 0.75].flatMap((away) => [place(around(middle + away, 0.62), [0.22, 0.66], [wall + deep - 0.02, wall + deep + 0.012], 'slate', 'soft'), place(around(middle + away, 0.5), [0.28, 0.58], [wall + deep, wall + deep + 0.02], 'fire', 'soft')]),
+      ...[-0.75, 0.75].flatMap((away) => [place(around(middle + away, 0.62), [0.22, 0.66], [wall + deep - 0.02, wall + deep + 0.012], 'slate', 'soft'), place(around(middle + away, 0.5), [0.28, 0.58], [wall + deep, wall + deep + 0.02], 'charred', 'soft')]),
       place([ahead[0], ahead[1]], [2.1, 2.5], [wall, wall + deep], 'mosaic', 'soft'),
       place([ahead[0] + 0.3, ahead[1] - 0.3], [2.5, tall], [wall, wall + deep * 0.6], 'mosaic', 'soft'),
     ],
     turned: pots.map(([away, size, paint]): Turned => ({ at: spot(middle + away, 0.94, wall + 0.42), paint, sides: 24, outline: [[size * 0.84, 0], [size * 0.96, size * 0.06], [size, size * 0.3], [size, size * 0.96], [size * 1.05, size], [size * 0.96, size * 1.03], [size * 0.8, size * 1.12], [size * 0.4, size * 1.22], [0.03, size * 1.26], [0.05, size * 1.4], [0.04, size * 1.48], [0.005, size * 1.5]] })),
     rods: pots.flatMap(([away, size, paint]) => [-1, 1].map((side): Rod => ({ paint, sides: 8, points: [[0.98, 0.62], [1.22, 0.66], [1.22, 0.82], [0.98, 0.84]].map(([out, up]) => spot(middle + away + side * size * out!, 0.94 + size * up!, wall + 0.42)), girths: [0.014, 0.014, 0.014, 0.014] }))),
+    flames: [-0.75, 0.75].map((away) => ({ burns: 'hearth', share: 0.5, from: spot(middle + away - 0.17, 0.3, wall + deep + 0.04), to: spot(middle + away + 0.17, 0.3, wall + deep + 0.04) })),
     lamps: [{ at: spot(middle, 0.6, wall + deep + 0.25), power: 5 }],
   });
 }

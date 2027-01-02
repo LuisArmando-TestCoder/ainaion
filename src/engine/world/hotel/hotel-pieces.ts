@@ -1,6 +1,7 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
 import type { Accepting, Hold } from '../../mappings/levels/index.ts';
 import { type Boulder, curvedProfile, type PlainLimb, type Plate, postOutline, type Raised, type SheetAt } from '../../mappings/geometry/index.ts';
+import { type Kindled } from '../../mappings/fire/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { LaidThing } from '../laid-things.ts';
 import type { HotelSpot } from './hotel-measures.ts';
@@ -15,7 +16,18 @@ export const HOTEL_PIECES = {
   bed: { long: 2.1, post: 0.07, tall: 2.25 },
   couch: { deep: 0.85, sits: 0.44, back: 1.02, foot: 0.09, base: 0.26, seat: 0.62, arm: { wide: 0.17, over: 0.13, roll: 0.088 }, camel: { girth: 0.06, falls: 0.08, steps: 12 } },
   basin: { rim: 0.28, filled: 0.82 },
-  hearth: { half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49, embers: 0.24 },
+  hearth: {
+    half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49,
+    logs: [
+      { ends: [[-0.37, 0.155, 0.28], [0.35, 0.16, 0.31]], girth: 0.068, burns: 0.95 },
+      { ends: [[-0.32, 0.15, 0.5], [0.38, 0.145, 0.47]], girth: 0.074, burns: 0.8 },
+      { ends: [[-0.28, 0.275, 0.42], [0.31, 0.285, 0.33]], girth: 0.057, burns: 1.1 },
+      { ends: [[-0.16, 0.12, 0.62], [0.13, 0.35, 0.3]], girth: 0.044, burns: 0.7 },
+    ],
+    flamesInside: 0.84,
+    coals: [[-0.2, 0.36], [0.03, 0.42], [0.24, 0.35]],
+    irons: { aside: 0.27, up: 0.075, thick: 0.011, knob: 0.24 },
+  },
   pillar: { body: 0.26, flutes: 16 },
   plant: { body: 0.18, leavesPerMetre: 11, leaf: { long: [0.32, 0.2], wide: 0.46 }, from: 0.14, stem: 0.009, canes: [{ off: [0.03, 0.02], tall: 1 }, { off: [-0.045, 0.03], tall: 0.78 }, { off: [0.01, -0.05], tall: 0.56 }] },
   vase: { mostNeck: 0.062 },
@@ -105,6 +117,7 @@ export interface Furnished {
   readonly sheets: readonly SheetPart[];
   readonly sprouts: readonly Sprout[];
   readonly lamps: readonly Lamp[];
+  readonly flames: readonly Kindled[];
   readonly bodies: readonly Block[];
   readonly stands: readonly Stand[];
   readonly accepts: readonly Accepting[];
@@ -124,6 +137,7 @@ export const together = (parts: readonly Furnishing[]): Furnished => ({
   sheets: parts.flatMap(({ sheets = [] }) => sheets),
   sprouts: parts.flatMap(({ sprouts = [] }) => sprouts),
   lamps: parts.flatMap(({ lamps = [] }) => lamps),
+  flames: parts.flatMap(({ flames = [] }) => flames),
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
   stands: parts.flatMap(({ stands = [] }) => stands),
   accepts: parts.flatMap(({ accepts = [] }) => accepts),
@@ -148,7 +162,7 @@ export const standsAt = ({ low, high }: Block): Pick<LaidThing, 'at' | 'turn' | 
 export function carriable(piece: Furnished, hold: Hold, name = piece.stands[0]?.name): Furnished {
   const [stand] = piece.stands;
   if (!stand || name === undefined || piece.stands.length > 1) throw new Error(`Only a piece that stands alone can be taken up, and this has ${piece.stands.length} stands`);
-  return { ...together([]), stands: piece.stands, laid: [{ ...standsAt(stand), name, tall: stand.high[1] - stand.low[1], hold, piece }] };
+  return { ...together([]), stands: piece.stands, laid: [{ ...standsAt(stand), name, tall: stand.high[1] - stand.low[1], hold, flames: piece.flames, piece }] };
 }
 
 export interface Room {
@@ -207,10 +221,12 @@ export const lantern = (at: HotelSpot, cord: number, power: number, metal: Hotel
 const candleParts = (at: HotelSpot): readonly Turned[] => [
   { at, paint: 'brass', sides: 10, outline: [[0.07, 0], [0.07, 0.015], [0.02, 0.03], [0.02, 0.08], [0.04, 0.09]] },
   { at, paint: 'linen', sides: 8, outline: [[0.022, 0.09], [0.02, 0.24], [0.004, 0.25]] },
-  { at, paint: 'glow', sides: 6, outline: [[0.004, 0.255], [0.014, 0.275], [0.002, 0.32]] },
+  { at, paint: 'charred', sides: 4, outline: [[0.0016, 0.248], [0.0012, 0.262]] },
 ];
 
-export const candle = (at: HotelSpot): Furnished => carriable(standing('candle', { turned: candleParts(at) }), { by: 'stem', up: 0.16, radius: 0.021, kilograms: 0.6 });
+const candleFlame = ([ahead, up, aside]: HotelSpot): Kindled => ({ burns: 'candle', from: [ahead, up + 0.258, aside], to: [ahead, up + 0.264, aside], share: 1 });
+
+export const candle = (at: HotelSpot): Furnished => carriable(standing('candle', { turned: candleParts(at), flames: [candleFlame(at)] }), { by: 'stem', up: 0.16, radius: 0.021, kilograms: 0.6 });
 
 const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 
@@ -383,11 +399,19 @@ export function basin(place: Placed, ahead: Reach, aside: Reach, tall: number, r
 const offWall = (wall: number) => (least: number, most: number): Reach => sorted(wall - Math.sign(wall) * least, wall - Math.sign(wall) * most);
 
 export function hearth({ place, spot, tall }: Room, middle: number, wall: number, power: number, stone: HotelPaint = 'carved'): Furnished {
-  const { half, mantel, deep, open, embers } = HOTEL_PIECES.hearth;
+  const { half, mantel, deep, open, logs, flamesInside, coals, irons } = HOTEL_PIECES.hearth;
   const off = offWall(wall);
-  const [near, far] = off(0.1, deep - 0.12);
+  const inside = (along: number, up: number, out: number): HotelSpot => spot(middle + along, up, wall - Math.sign(wall) * out);
   return standing('hearth', {
-    rods: [[-0.25, 0.16], [0, 0.15], [0.22, 0.17], [-0.1, 0.27]].map(([side, up], nth): Rod => ({ paint: 'darkwood', sides: 10, points: [spot(middle + side! - 0.05 * nth, up!, near), spot(middle + side! + 0.02, up! + 0.01, (near + far) / 2), spot(middle + side! + 0.04 * nth, up!, far)], girths: [0.062, 0.068, 0.058] })),
+    rods: [
+      ...logs.map(({ ends: [one, other], girth }): Rod => ({ paint: 'charred', sides: 12, staysAfar: true, points: [inside(one[0], one[1], one[2]), inside((one[0] + other[0]) / 2, (one[1] + other[1]) / 2 + 0.008, (one[2] + other[2]) / 2), inside(other[0], other[1], other[2])], girths: [girth * 0.94, girth * 1.06, girth * 0.9] })),
+      ...[-1, 1].map((side): Rod => ({ paint: 'iron', sides: 6, points: [inside(side * irons.aside, irons.up, 0.12), inside(side * irons.aside, irons.up, 0.66)], girths: [irons.thick, irons.thick] })),
+    ],
+    turned: [
+      ...coals.map(([along, out]): Turned => ({ at: inside(along!, 0, out!), paint: 'charred', sides: 14, outline: [[0.2, 0], [0.17, 0.035], [0.11, 0.06], [0, 0.07]] })),
+      ...[-1, 1].map((side): Turned => ({ at: inside(side * irons.aside, 0, 0.66), paint: 'brass', sides: 12, outline: curvedProfile([[0.04, 0], [0.016, 0.03], [0.014, irons.knob - 0.05], [0.026, irons.knob - 0.02], [0.03, irons.knob], [0.004, irons.knob + 0.035]], 2) })),
+    ],
+    flames: logs.map(({ ends: [one, other], girth, burns }) => ({ burns: 'hearth', share: burns, from: inside(one[0] * flamesInside, one[1] + girth * 0.6, one[2]), to: inside(other[0] * flamesInside, other[1] + girth * 0.6, other[2]) })),
     lamps: [{ at: spot(middle, 0.5, wall - Math.sign(wall) * (deep - 0.15)), power }],
     blocks: [
       ...[-1, 1].map((side) => place(around(middle + side * (half + open) / 2, half - open), [0, mantel], off(0, deep), stone, 'shades')),
@@ -395,7 +419,6 @@ export function hearth({ place, spot, tall }: Room, middle: number, wall: number
       place(around(middle, 2 * half - 0.24), [mantel + 0.18, tall], off(0, deep - 0.25), 'masonry', 'soft'),
       place(around(middle, 2 * open), [0, mantel], off(0, 0.05), 'slate', 'soft'),
       place(around(middle, 2 * half + 0.4), [0, 0.06], off(deep, deep + 0.5), 'slate', 'soft'),
-      place(around(middle, 0.72), [embers, 0.62], off(deep / 2 - 0.04, deep / 2 + 0.04), 'fire', 'soft'),
     ],
   });
 }
@@ -418,16 +441,18 @@ export function vase(at: HotelSpot, tall: number, paint: HotelPaint): Furnished 
 export function chandelier([ahead, up, aside]: HotelSpot, wide: number, cord: number, power: number): Furnished {
   const { candles, bar } = HOTEL_PIECES.chandelier;
   const ring = Array.from({ length: candles }, (_, nth) => (nth / candles) * 2 * Math.PI);
+  const candlesAt = ring.map((turn): HotelSpot => [ahead + wide * Math.cos(turn), up + 0.02, aside + wide * Math.sin(turn)]);
   return standing('chandelier', {
     turned: [
       { at: [ahead, up, aside], paint: 'brass', sides: 48, outline: [[wide + 0.03, -0.02], [wide + 0.05, 0.02], [wide - 0.03, 0.04], [wide - 0.05, 0], [wide + 0.03, -0.02]] },
       { at: [ahead, up, aside], paint: 'brass', outline: [...curvedProfile([[0.004, -0.24], [0.03, -0.215], [0.018, -0.18], [0.1, -0.1], [0.04, 0.02], [0.055, 0.1], [0.025, 0.16], [0.045, 0.3], [0.012, 0.4]], 2), [0.008, cord]] },
-      ...ring.flatMap((turn) => candleParts([ahead + wide * Math.cos(turn), up + 0.02, aside + wide * Math.sin(turn)])),
+      ...candlesAt.flatMap(candleParts),
     ],
     rods: ring.map((turn): Rod => {
       const along = (share: number, over: number): HotelSpot => [ahead + share * wide * Math.cos(turn), up + over, aside + share * wide * Math.sin(turn)];
       return { paint: 'brass', sides: 6, points: [along(0.05, 0.02), along(0.25, -0.07), along(0.5, -0.05), along(0.75, 0.05), along(0.9, 0.05), along(1, 0.02)], girths: [1.3, 1, 1, 0.8, 0.8, 0.9].map((thick) => thick * bar) };
     }),
+    flames: candlesAt.map(candleFlame),
     lamps: [{ at: [ahead, up + 0.25, aside], power }],
   });
 }

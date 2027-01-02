@@ -5,6 +5,7 @@ import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { createGathering, type Dial, NO_COLOUR, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
 import { metresFromNearest, type PortalPair } from '../engine/world/index.ts';
+import type { OtherOnFire } from './fires.ts';
 import { gatesAt, type Half, halvesOf } from './half-through.ts';
 import { boardCasting, boardOnThisSide, boardRowOf } from './shared-boards.ts';
 import { shadowCasters } from './shadow-casters.ts';
@@ -21,6 +22,7 @@ export const relayAddress = ({ hostname, host }: Pick<Location, 'hostname' | 'ho
 
 export interface CompanyShown extends Pick<FrameView, 'visitors' | 'crowd' | 'casting'> {
   readonly boards: readonly Float32Array[];
+  readonly onFire: readonly OtherOnFire[];
 }
 
 export interface Standpoint {
@@ -46,7 +48,7 @@ export interface Company {
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
 }
 
-export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [], boards: [] };
+export const ALONE: CompanyShown = { visitors: [], crowd: undefined, casting: [], boards: [], onFire: [] };
 const lowestOf = (pose: BodyPose, from: Vec3): number => Math.min(...Object.values(pose).map((joint) => distanceBetween(joint, from)));
 const CENTRE: Vec3 = [0, 0, 0];
 const NO_WAYS: ReadonlyMap<number, SharedWay> = new Map();
@@ -131,6 +133,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
         visitors: posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour })),
         casting: halves.slice(0, OTHERS.mostCasting).map(({ person: { pose, board } }) => [...shadowCasters(pose), ...(board ? boardCasting(board) : [])]),
         boards: halves.flatMap((half) => boardOnThisSide(half) ?? []).map(boardRowOf),
+        onFire: halves.flatMap(({ person: { pose, burning } }) => (burning ? [{ pose, burning }] : [])),
       };
     },
     meetingPlace: (from) => {

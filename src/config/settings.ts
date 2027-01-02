@@ -1,4 +1,20 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import {
+  BURNING,
+  CHARRED,
+  FIRE_COLOURS,
+  FIRE_KINDS,
+  FIRE_LAYERS,
+  FLAME,
+  SPARKS,
+  TAKES_FIRE,
+} from '../engine/mappings/fire/index.ts';
+import { FIRE_LOOK } from '../engine/gpu/shaders/fire.wgsl.ts';
+import { FIRES_DRAWN } from '../engine/gpu/fire-pass.ts';
+import { STANDING_FIRES } from '../engine/world/fires.ts';
+import { TEMPLE_CANDLES } from '../engine/world/temple-candles.ts';
+import { FIRE_PLAY } from '../app/fires.ts';
+import { BURNING_LIMBS } from '../engine/body/burning-body.ts';
 import { BALL_SHELF } from '../engine/math/ball-shelf.ts';
 import { WATER_IN_PICTURE } from '../engine/world/water-in-picture.ts';
 import { ROOM_SEEN } from '../engine/gpu/lantern-room-pass.ts';
@@ -1386,7 +1402,6 @@ import {
   FIRE,
   FIREFLIES,
   FIREFLY_LAYERS,
-  FIRE_COLOURS,
   FLOATING_LANTERNS,
   FLOWERS,
   FLOWER_DENSITY,
@@ -1854,6 +1869,9 @@ export const SETTINGS = {
     BLADES,
     BOUQUETS,
     BROKEN_COLOUR,
+    BURNING,
+    BURNING_LIMBS,
+    CHARRED,
     CLUMPS,
     CROSSING,
     DAY_PHASES,
@@ -1872,7 +1890,13 @@ export const SETTINGS = {
     FIRE,
     FIREFLIES,
     FIREFLY_LAYERS,
+    FIRES_DRAWN,
     FIRE_COLOURS,
+    FIRE_KINDS,
+    FIRE_LAYERS,
+    FIRE_LOOK,
+    FIRE_PLAY,
+    FLAME,
     FLOATING_LANTERNS,
     FLOWERS,
     FLOWERS_NEAR,
@@ -1978,7 +2002,9 @@ export const SETTINGS = {
     SOLIDS,
     SOUNDNESS,
     SPACE_WHALE,
+    SPARKS,
     SPRAY,
+    STANDING_FIRES,
     STONE_PAINT,
     STORM_DEBRIS,
     STRANDS,
@@ -1988,6 +2014,8 @@ export const SETTINGS = {
     SUN_DISC,
     SUN_RAYS,
     SUN_TOUCH,
+    TAKES_FIRE,
+    TEMPLE_CANDLES,
     TERRAIN,
     TORII,
     TORII_PAINT,

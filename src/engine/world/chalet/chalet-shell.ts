@@ -1,4 +1,5 @@
 /** @central The house itself: the plinth, the floors, the roof with its ribs and its skylight, the walls under it, the glazed gable before the lake, the loft, the stairs, the hearth and its stack, the deck and the jetty. Every wall is written once, as a piece with a body, and the glass is a pane in a frame. The roof has no body of its own: it is a slope, and chalet-ground.ts answers for it. */
+import type { Kindled } from '../../mappings/fire/index.ts';
 import { boxOf, type House, type Range, type Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
 import { around, block, type Pane, type Panel, type Piece, placed, rod, type Slope, turned } from './chalet-solids.ts';
@@ -260,6 +261,12 @@ function hearthPiece(house: House): Piece {
   const { plan: { hearth }, topAt } = house;
   const { back, front, sides: [z0, z1], opens: [o0, o1], open: [low, top], breast, stack: [s0, s1, t0, t1], top: tall } = hearth;
   const middle = (z0 + z1) / 2;
+  const logs: readonly { readonly ends: readonly [Spot, Spot]; readonly thick: number; readonly share: number }[] = [
+    { ends: [[front - 0.52, low + 0.13, middle - 0.36], [front - 0.55, low + 0.13, middle + 0.33]], thick: 0.07, share: 1.05 },
+    { ends: [[front - 0.27, low + 0.125, middle - 0.31], [front - 0.25, low + 0.12, middle + 0.37]], thick: 0.064, share: 0.85 },
+    { ends: [[front - 0.42, low + 0.255, middle - 0.3], [front - 0.34, low + 0.25, middle + 0.28]], thick: 0.058, share: 1.2 },
+    { ends: [[front - 0.14, low + 0.1, middle - 0.1], [front - 0.5, low + 0.33, middle + 0.14]], thick: 0.045, share: 0.75 },
+  ];
   return placed({
     name: 'hearth',
     seen: 'whole',
@@ -279,8 +286,7 @@ function hearthPiece(house: House): Piece {
       block([s0 - 0.08, s1 + 0.08], [tall, tall + 0.14], [t0 - 0.08, t1 + 0.08], 'flags', { round: 0.03 }),
       turned([(s0 + s1) / 2, tall + 0.14, (t0 + t1) / 2], 'iron', [[0.2, 0], [0.2, 0.45], [0.3, 0.5], [0.3, 0.55], [0.02, 0.72]]),
       block([s0 - 0.05, s1 + 0.05], [topAt(middle) - 0.9, topAt(middle) + 1.15], [t0 - 0.05, t1 + 0.05], 'roofMetal', { round: 0.01 }),
-      ...[-0.3, -0.02, 0.27].map((z, index) => rod([[front - 0.62 - index * 0.03, low + 0.17, middle + z - 0.07], [front - 0.2, low + 0.16 + index * 0.02, middle + z * 0.6]], 0.062, 'bark')),
-      rod([[front - 0.36, low + 0.3, middle - 0.36], [front - 0.42, low + 0.3, middle + 0.34]], 0.066, 'bark'),
+      ...logs.map(({ ends, thick }) => rod(ends, thick, 'embers', 12)),
       block([front - 0.68, front - 0.14], [low, low + 0.06], [middle - 0.38, middle + 0.38], 'embers', { round: 0.02 }),
       ...[-0.34, 0.34].flatMap((z) => [
         rod([[front - 0.6, low + 0.11, middle + z], [front - 0.06, low + 0.11, middle + z]], 0.016, 'iron'),
@@ -293,7 +299,7 @@ function hearthPiece(house: House): Piece {
       boxOf([s0, s1], [breast, tall], [t0, t1]),
     ],
     lamps: [{ at: [front + 0.1, 0.72, middle], power: 5.5, burns: 'always' }],
-    flames: [-0.22, 0.02, 0.24].map((z, index) => ({ at: [front - 0.38 - 0.05 * index, low + 0.16, middle + z] as Spot, wide: 0.36, tall: [0.5, 0.66, 0.44][index]! })),
+    flames: logs.map(({ ends: [one, other], thick, share }): Kindled => ({ burns: 'hearth', from: [one[0], one[1] + thick * 0.6, one[2]], to: [other[0], other[1] + thick * 0.6, other[2]], share })),
   });
 }
 

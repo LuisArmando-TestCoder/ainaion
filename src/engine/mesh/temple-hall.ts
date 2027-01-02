@@ -2,6 +2,7 @@
 import { add, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { HALL_FLOOR_THINGS } from '../world/hall-floor-things.ts';
 import { isGlazed, SHRINE } from '../world/shrine.ts';
+import { TEMPLE_CANDLES, templeCandles } from '../world/temple-candles.ts';
 import type { Drape } from '../world/hangings.ts';
 import { altarGiant, type GiantSkin } from './giant-statue.ts';
 import { hangChimes, hangCloths } from './temple-hangings.ts';
@@ -18,7 +19,6 @@ export const HALL_THINGS = {
   ledge: { beam: 0.1, gold: HALL_FLOOR_THINGS.edge },
   posts: HALL_FLOOR_THINGS.posts,
   props: HALL_FLOOR_THINGS.props,
-  candles: [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4],
   domeRings: 9,
 } as const;
 
@@ -241,12 +241,11 @@ function altarAndSpheres(works: Works): void {
 
 function offerings(works: Works): void {
   const table = altar.tall;
-  const front = altar.front + altar.deep - 0.18;
-  for (const side of T.candles) {
-    const tall = 0.24 + 0.1 * Math.abs(Math.sin(side * 7));
+  const front = altar.front + altar.deep - TEMPLE_CANDLES.inset;
+  for (const { side, tall } of templeCandles) {
     smoothTurned(works, inHall, [front, side], [[table, 0.085], [table + 0.02, 0.085], [table + 0.05, 0.03], [table + 0.16, 0.025], [table + 0.18, 0.06], [table + 0.2, 0.06]], 12, WORK_PAINT.gold, 'gold');
     smoothTurned(works, inHall, [front, side], [[table + 0.2, 0.032], [table + 0.2 + tall, 0.03], [table + 0.205 + tall, 0.001]], 10, [0.8, 0.62, 0.4], 'plaster');
-    smoothTurned(works, inHall, [front, side], [[table + 0.21 + tall, 0.004], [table + 0.245 + tall, 0.017], [table + 0.275 + tall, 0.011], [table + 0.32 + tall, 0]], 8, WORK_PAINT.flame, 'flame');
+    stick(works, [front, table + 0.205 + tall, side], [front, table + 0.222 + tall, side], 0.0022, WORK_PAINT.maroon, 'wood', 5);
   }
   for (const side of [-0.8, 0.8]) {
     smoothTurned(works, inHall, [front, side], [[table, 0.075], [table + 0.1, 0.11], [table + 0.2, 0.09], [table + 0.29, 0.04], [table + 0.33, 0.065]], 16, WORK_PAINT.blue, 'lacquer');
@@ -279,7 +278,7 @@ function offerings(works: Works): void {
     const at: Vec3 = [f + Math.cos(index * 2.4) * 0.05 * Math.sqrt(index), 1, s + Math.sin(index * 2.4) * 0.05 * Math.sqrt(index)];
     const top = add(at, [Math.cos(index) * 0.03, 0.42 + 0.05 * Math.sin(index * 3), Math.sin(index) * 0.03]);
     stick(works, at, top, 0.0055, WORK_PAINT.maroon, 'wood', 4);
-    stick(works, top, add(top, [0, 0.014, 0]), 0.0075, WORK_PAINT.flame, 'flame', 4);
+    stick(works, top, add(top, [0, 0.014, 0]), 0.0075, WORK_PAINT.ember, 'ember', 4);
   }
 }
 

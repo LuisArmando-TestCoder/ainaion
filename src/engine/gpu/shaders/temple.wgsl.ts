@@ -23,7 +23,7 @@ import { f, vec3 } from './wgsl-values.ts';
 import { WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
 
 export const TEMPLE_LOOK = {
-  flameGlow: 9,
+  emberGlow: 9,
   lanternGlow: 1.7,
   paperGlow: 2.4,
   underLamps: 2.2,
@@ -83,8 +83,6 @@ fn templeVertex(@location(0) placeAndCode: vec4f, @location(1) folded: vec2f, @l
   var p = at;
   if (made == ${matter('silk')} && at.y > 1.5) {
     p.x += 0.012 * sin(frame.camera.w * 0.7 + at.y * 2.3 + at.z * 3.0);
-  } else if (made == ${matter('flame')}) {
-    p.x += 0.006 * sin(frame.camera.w * 9.0 + at.z * 40.0) * fract(at.y * 7.0);
   }
   let ground = work.foot.xyz;
   let world = ground + rockTurned(work, p);
@@ -534,8 +532,8 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   } else if (made == ${matter('stone')}) {
     albedo = stoneAt(p, n, albedo, foot_);
     n = stoneNormal(p, n, foot_);
-  } else if (made == ${matter('flame')}) {
-    return vec4f(in.paint * ${f(TEMPLE_LOOK.flameGlow)} * (0.85 + 0.15 * sin(frame.camera.w * 11.0 + p.z * 9.0)), 1.0);
+  } else if (made == ${matter('ember')}) {
+    return vec4f(in.paint * ${f(TEMPLE_LOOK.emberGlow)} * (0.85 + 0.15 * sin(frame.camera.w * 11.0 + p.z * 9.0)), 1.0);
   } else if (made == ${matter('lantern')}) {
     let ribs = 0.72 + 0.28 * smoothstep(0.0, 0.12, abs(fract(p.y * 9.0) - 0.5));
     glow = mix(in.paint, vec3f(1.0, 0.5, 0.16), pow(max(dot(n, look), 0.0), 1.5)) * ${f(TEMPLE_LOOK.lanternGlow)} * ribs * paperLamp(p, dot(n, look), foot_);

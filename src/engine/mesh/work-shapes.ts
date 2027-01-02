@@ -2,7 +2,7 @@
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const WORK_VERTEX_FLOATS = 10;
-export const WORK_MATTERS = ['stone', 'plaster', 'wood', 'gold', 'cloth', 'brick', 'lacquer', 'painted', 'coffer', 'silk', 'flame', 'glass', 'bronze', 'mural', 'lantern', 'tile', 'paving', 'weave', 'chime', 'bark', 'planks', 'rafters', 'gravel', 'moss', 'meadow'] as const;
+export const WORK_MATTERS = ['stone', 'plaster', 'wood', 'gold', 'cloth', 'brick', 'lacquer', 'painted', 'coffer', 'silk', 'ember', 'glass', 'bronze', 'mural', 'lantern', 'tile', 'paving', 'weave', 'chime', 'bark', 'planks', 'rafters', 'gravel', 'moss', 'meadow'] as const;
 export type WorkMatter = (typeof WORK_MATTERS)[number];
 
 export const WORK_ALONG = { matters: 32, steps: 510 } as const;
@@ -26,7 +26,7 @@ export const WORK_PAINT = {
   ochre: [0.72, 0.36, 0.05],
   mural: [0.72, 0.6, 0.42],
   marble: [0.62, 0.6, 0.55],
-  flame: [1, 0.55, 0.18],
+  ember: [1, 0.55, 0.18],
   lantern: [1, 0.16, 0.05],
   roofTile: [0.62, 0.36, 0.07],
   paving: [0.5, 0.47, 0.42],

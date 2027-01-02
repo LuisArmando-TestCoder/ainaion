@@ -1,4 +1,4 @@
-/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, flame, leaf (which carries snow and sways) or old wood, bare or painted, whose grain runs up a post and lengthwise in a beam, the living bark of a trunk, or stone, which has a paint for its lit and one for its dark side. Wood that can sway says its `stance`, how it carries its weight. Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
+/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, charred wood, leaf (which carries snow and sways) or old wood, bare or painted, whose grain runs up a post and lengthwise in a beam, the living bark of a trunk, or stone, which has a paint for its lit and one for its dark side. Wood that can sway says its `stance`, how it carries its weight. Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
 import type { BarkHabitName } from '../mappings/textures/index.ts';
 import type { Stance } from '../mappings/swaying/index.ts';
 import type { Vec3 } from '../math/index.ts';
@@ -16,7 +16,7 @@ export interface PartPaint {
   readonly dark?: Vec3;
 }
 
-export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'post', 'beam', 'painted post', 'painted beam', 'stone', 'bark', 'broadleaf', 'twig', 'cobble'] as const;
+export const MATTERS = ['solid', 'lamp', 'charred', 'leaf', 'post', 'beam', 'painted post', 'painted beam', 'stone', 'bark', 'broadleaf', 'twig', 'cobble'] as const;
 export type Matter = (typeof MATTERS)[number];
 
 export interface GardenPart {

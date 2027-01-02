@@ -209,11 +209,20 @@ const OBJECTS = {
     things: ['red butterflies', 'night butterflies', 'sun butterflies', 'blue cave butterflies'],
   },
   'things of the garden': {
-    where: 'Along the paths and ponds of the garden of Terra and in the snow thicket; old wood, bamboo, iron, paper and flame.',
+    where: 'Along the paths and ponds of the garden of Terra and in the snow thicket; old wood, bamboo, iron, paper and glowing wood.',
     paintedBy: ['solid-draw'],
     builtIn: ['world/garden-objects.ts', 'world/garden-part.ts', 'world/torii.ts', 'world/fire.ts', 'world/street-lamp.ts'],
     kinds: { 'world/garden-objects.ts': 'GARDEN_OBJECT_KINDS' },
     things: ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern', 'camp fire', 'fire basket'],
+    skin: { CHARRED_WGSL: ['camp fire', 'fire basket'] },
+  },
+  fire: {
+    where: 'On logs, wicks and wire baskets in houses, hotels and snow, and on whoever steps into it, by day and night; flame, sparks and the light they throw.',
+    paintedBy: ['fire'],
+    builtIn: ['world/fires.ts'],
+    things: ['flames', 'sparks', 'burning bodies'],
+    asks: ['skin'],
+    skin: { FLAME_WGSL: ['flames', 'sparks', 'burning bodies'] },
   },
   'wooden ways': {
     where: 'Stairs, rope bridges and plank bridges up the pillars, over rivers and the rift; worn boards, posts and rope in wind and wet.',

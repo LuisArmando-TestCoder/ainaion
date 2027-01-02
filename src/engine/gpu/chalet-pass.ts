@@ -1,5 +1,5 @@
-/** @central Draws a chalet and everything in it, then its glass and its flames once whatever stands behind them is there. The large parts are seen from across the valley, the furniture from the shore, its legs and dishes from the deck, the smallest things from the room; farther off the same house is laid for a wider pixel, and what throws shade is laid for the texel of its picture. Both lays of one thing are measured from one ball, so at every distance exactly one of them is drawn. CHALET_SEEN holds how far off each is drawn. */
-import { castingMesh, CHALET_LEVELS, CHALET_MESH, chaletMesh, type ChaletLevel, flameMesh, paneMesh } from '../mesh/chalet/chalet-mesh.ts';
+/** @central Draws a chalet and everything in it, then its glass once whatever stands behind them is there. The large parts are seen from across the valley, the furniture from the shore, its legs and dishes from the deck, the smallest things from the room; farther off the same house is laid for a wider pixel, and what throws shade is laid for the texel of its picture. Both lays of one thing are measured from one ball, so at every distance exactly one of them is drawn. CHALET_SEEN holds how far off each is drawn. */
+import { castingMesh, CHALET_LEVELS, CHALET_MESH, chaletMesh, type ChaletLevel, paneMesh } from '../mesh/chalet/chalet-mesh.ts';
 import { type Chalet, chaletOutlook, laidIn, openingsOf } from '../world/chalet/index.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { standingOn } from './bridge-works.ts';
@@ -12,7 +12,7 @@ import { THING_LEASH, THING_ROW_FLOATS } from '../world/laid-things.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const CHALET_SEEN = { whole: 1800, detail: 180, small: 48, things: 26, fine: 26, glass: 900, flames: 160 } as const;
+export const CHALET_SEEN = { whole: 1800, detail: 180, small: 48, things: 26, fine: 26, glass: 900 } as const;
 
 const THING_ROW_BYTES = THING_ROW_FLOATS * Float32Array.BYTES_PER_ELEMENT;
 const OVER_THE_SCENE: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
@@ -42,7 +42,7 @@ export function createChaletShelf(device: GPUDevice, chalet: Chalet): ChaletShel
   return {
     chalet,
     solid: shelveStillWorks(device, 'chalet', laidWorks(chalet)),
-    clear: shelveWorks(device, 'chalet glass', [standing(paneMesh(chalet), CHALET_SEEN.glass), standing(flameMesh(chalet), CHALET_SEEN.flames)]),
+    clear: shelveWorks(device, 'chalet glass', [standing(paneMesh(chalet), CHALET_SEEN.glass)]),
     casting: shelveCasts(device, 'chalet shade', [standing(castingMesh(chalet.pieces, chalet.house), 0)]),
   };
 }

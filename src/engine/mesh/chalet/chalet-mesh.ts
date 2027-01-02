@@ -120,8 +120,3 @@ export function paneMesh({ pieces }: Pick<Chalet, 'pieces'>): Float32Array<Array
     return Array.from({ length: corners.length - 2 }, (_, nth) => [corners[0]!, corners[nth + 1]!, corners[nth + 2]!].flatMap((at) => [...at, ...normal, 0, 0, diceOf(corners[0]!, own), 0])).flat();
   })));
 }
-
-export function flameMesh({ pieces }: Pick<Chalet, 'pieces'>): Float32Array<ArrayBuffer> {
-  return new Float32Array(pieces.flatMap(({ flames }) => flames.flatMap(({ at, wide, tall }, own) =>
-    ([[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const).flatMap(([side, up]) => [...at, side * wide, up * tall, 0, side, up, diceOf(at, own), 1]))));
-}
