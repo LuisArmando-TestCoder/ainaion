@@ -1,6 +1,7 @@
 import type { Restore } from '../math/restore.ts';
 import type { Vec3 } from '../math/vec3.ts';
 
+import { ringSeconds } from '../techniques/ring-waves.wgsl.ts';
 import { FALL_WAVES, HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../world/ripple-params.ts';
 
 export { HULL_WAVES, RIPPLE };
@@ -30,7 +31,8 @@ export interface RippleField {
 
 const lifeOf = ({ kind, size }: Ripple): number => {
   if (kind === 'fall') return Infinity;
-  return kind === 'ring' ? RIPPLE.lifeSeconds * Math.sqrt(size) : HULL_WAVES[kind].lifeSeconds;
+  const { middle, metresPerSecond } = kind === 'ring' ? RIPPLE : HULL_WAVES[kind];
+  return ringSeconds(middle, metresPerSecond) * Math.sqrt(size);
 };
 const isLarge = ({ size }: Ripple): boolean => size >= RIPPLE.largeFrom;
 

@@ -1,11 +1,11 @@
 /** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it, or the whole cave where the water is a film over the floor, and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, all of it glowing in the colour of its chamber, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
-import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
+import { ringsWgsl } from './sea-surface.wgsl.ts';
 import { ROOTS_LOOK } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -30,7 +30,7 @@ const ROOT_MIST_COLOUR = ROOTS_LOOK.mist.deep.map((deep, axis) => ROOTS_LOOK.mis
 export const MOST_DROPS = 32;
 export const WATER_FILM = { bends: 0.55, behind: 20, beingTall: 2.1 } as const;
 export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
-export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
+export const POOL_RINGS = { steep: 5, glint: 0.38 } as const;
 
 export const METRES_TO_WGSL = `
 fn metresTo(pixel: vec2i, direction: vec3f, ndc: vec2f) -> f32 {
@@ -48,11 +48,7 @@ ${CAVE_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 @group(1) @binding(2) var sceneSampler: sampler;
 @group(1) @binding(3) var mirror: texture_2d<f32>;
-struct PoolRing {
-  place: vec4f,
-  force: vec4f,
-}
-@group(0) @binding(5) var<uniform> ripples: array<PoolRing, ${RIPPLE_SLOTS}>;
+${ringsWgsl(5)}
 @group(0) @binding(6) var<uniform> falling: array<vec4f, ${MOST_DROPS}>;
 ${SCREEN_WGSL}
 
@@ -74,27 +70,6 @@ fn metresToWater(direction: vec3f) -> f32 {
   return far / (falls + sqrt(left));
 }
 
-fn ringsAt(p: vec2f) -> vec2f {
-  var slope = vec2f(0.0);
-  for (var index = 0u; index < min(u32(frame.screen.w), ${RIPPLE_SLOTS}u); index++) {
-    let ring = ripples[index];
-    if (ring.force.z > 0.5) {
-      continue;
-    }
-    let at = caveLocal(ring.place.xyz);
-    let away = p - at.xz;
-    let reach = length(away);
-    let front = ring.place.w * ${f(RIPPLE.metresPerSecond)};
-    let off = reach - front;
-    if (abs(at.y - cave.pool.y) > 1.5 || abs(off) > ${f(POOL_RINGS.wide)}) {
-      continue;
-    }
-    let fades = exp(-ring.place.w * ${f(POOL_RINGS.fades)}) * smoothstep(0.0, 0.08, ring.place.w) / (1.0 + front * ${f(POOL_RINGS.thins)});
-    let band = 1.0 - off * off * ${f(1 / POOL_RINGS.wide ** 2)};
-    slope += away / max(reach, 0.05) * cos(off * ${f(POOL_RINGS.tight)}) * band * band * ring.force.x * fades * ${f(POOL_RINGS.steep)};
-  }
-  return slope;
-}
 ${STILL_WATER_WGSL}
 ${wornWaterWgsl('cavePool', { lies: 'level' })}
 const CAVE_POOL = ${stillWater(STILL_WATERS.cavePool)};
@@ -180,7 +155,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let local = vec3f(dot(direction, right), dot(direction, up), dot(direction, ahead));
     let spread = distance(spot.xz, cave.pool.xz);
     if (toWater < metres && spread < cave.pool.w * ${f(POOL_SHORE)}) {
-      let rings = ringsAt(spot.xz) * exp(-toWater * 0.03);
+      let ringed = rippleWave(wet, up, vec3f(0.0)).slope;
+      let rings = vec2f(dot(ringed, right), dot(ringed, ahead)) * ${f(POOL_RINGS.steep)} * exp(-toWater * 0.03);
       let foot = footOn(local, vec3f(0.0, 1.0, 0.0), toWater * 2.0 / frame.screen.y);
       let skin = cavePoolSkin(spot.xz, LevelFoot(foot.ahead.xz, foot.aside.xz), Stir(${f(CAVE_AIR.airStirs)}, 0.0), frame.camera.w);
       let slope = rings + skin.slope;

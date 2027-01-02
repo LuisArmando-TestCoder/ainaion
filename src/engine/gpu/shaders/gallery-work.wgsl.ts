@@ -1,4 +1,5 @@
 /** @central The works this world paints for its own gallery. Each style is one small painter that turns a place on the canvas and a seed into colour: things seen on the walk here, drawn with very little. A picture file can hang in place of any of them. */
+import { RING_WAVES_WGSL } from '../../techniques/index.ts';
 import { PAINTED_NOISE_WGSL } from './painted-noise.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 
@@ -19,6 +20,7 @@ struct Paint {
 @group(0) @binding(0) var<uniform> paint: Paint;
 ${COVER_WGSL}
 ${PAINTED_NOISE_WGSL}
+${RING_WAVES_WGSL}
 fn layered(p: vec2f) -> f32 {
   return 0.52 * smoothNoise(p) + 0.26 * smoothNoise(p * 2.03 + 7.0) + 0.13 * smoothNoise(p * 4.1 + 3.0) + 0.07 * smoothNoise(p * 8.3);
 }
@@ -156,7 +158,8 @@ fn drops(p: vec2f) -> vec3f {
   for (var i = 0.0; i < 4.0; i += 1.0) {
     let at = vec2f(own(i) - 0.5, own(i + 5.0) - 0.5) * vec2f(0.8 * paint.look.z, 0.8);
     let away = length(p - at);
-    slope += sin(away * (120.0 + 40.0 * own(i + 9.0))) * exp(-away * 3.6);
+    let middle = 0.06 + 0.03 * own(i + 9.0);
+    slope += sin(ringsPassed(away, middle) * 15.0) * ringHeight(away, middle);
   }
   let shine = smoothstep(0.1, 0.85, abs(slope));
   return mix(mix(paint.ground.rgb, paint.ink.rgb, 0.5 + 0.5 * clamp(slope, -1.0, 1.0)), paint.light.rgb, shine * shine * 0.7);

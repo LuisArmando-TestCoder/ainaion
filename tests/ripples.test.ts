@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { TECHNIQUES } from '../lint/one-technique.js';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { wavesOfFalls } from '../src/engine/physics/fall-waves.ts';
 import { FALL_WAVES } from '../src/engine/world/ripple-params.ts';
+import { ringHeight, ringSeconds, RING_LAW, ringSoftly } from '../src/engine/techniques/ring-waves.wgsl.ts';
 import { createRippleField, HULL_WAVES, RIPPLE, RIPPLE_FLOATS, ringRadius } from '../src/engine/physics/ripples.ts';
 
 const HERE: Vec3 = [1, 2, 3];
@@ -21,7 +23,7 @@ test('ripples die out after their life and stop being drawn', () => {
   const packed = new Float32Array(RIPPLE_FLOATS);
   assert.equal(field.pack(1, packed), 1);
   assert.deepEqual([...packed.slice(0, 5)], [1, 2, 3, 1, 1]);
-  assert.equal(field.pack(RIPPLE.lifeSeconds + 0.1, packed), 0);
+  assert.equal(field.pack(ringSeconds(RIPPLE.middle, RIPPLE.metresPerSecond) + 0.1, packed), 0);
   assert.ok(packed.every((value) => value === 0));
 });
 
@@ -76,4 +78,19 @@ test('only the falls near the eye send waves, the greatest first, and they push 
   field.add(HERE, 1, 1);
   field.pour(waves);
   assert.equal(field.pack(1, new Float32Array(RIPPLE_FLOATS)), 1 + FALL_WAVES.capacity);
+});
+
+test('a round wave thickens with its distance, sinks as one over it, has no spike in its middle and ends before it is cut off', () => {
+  const middle = 0.35;
+  const [near, far] = [4 * middle * RING_LAW.sinksFrom, 8 * middle * RING_LAW.sinksFrom];
+  assert.ok(Math.abs(ringSoftly(far, middle) / ringSoftly(near, middle) - 2) < 0.2);
+  assert.ok(Math.abs((ringHeight(near, middle) * near) / (ringHeight(far, middle) * far) - 1) < 0.15);
+  assert.equal(ringHeight(0, middle), 1);
+  assert.equal(ringHeight(middle * RING_LAW.reaches, middle), 0);
+  assert.ok(ringHeight(0.95 * middle * RING_LAW.reaches, middle) < 0.005);
+});
+
+test('a shader that draws round waves of its own is rejected', () => {
+  const { marks } = TECHNIQUES.ringWaves;
+  for (const copy of ['fn ringWave(p: vec2f) {}', 'var<uniform> own: array<Ring, ${RIPPLE_SLOTS}>;', 'slope += sin(away * 120.0) * exp(-away * 3.6);']) assert.ok(marks.some((mark) => mark.test(copy)), copy);
 });
