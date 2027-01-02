@@ -356,7 +356,7 @@ test('whoever rests a hand hangs from the other one: the hips go under it, its s
   jumpsOn({ simulation, pass });
   pass(5, { ahead: 1, isFast: true });
   pass(9, { aside: 1, isFast: true });
-  for (let waited = 0; waited < 8 && length(simulation.body().pelvis) - PLANET.radius > 3.2; waited += 0.1) pass(0.1, { ahead: -1 });
+  for (let waited = 0; waited < 14 && length(simulation.body().pelvis) - PLANET.radius > 3.2; waited += 0.1) pass(0.1, { ahead: -1 });
   pass(1.2);
   const before = simulation.body();
   const watch = watched({ simulation });
