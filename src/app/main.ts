@@ -9,7 +9,7 @@ import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigureMesh } from '../engine/body/index.ts';
-import { startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
+import { createOncePicture, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
@@ -268,9 +268,11 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const cavesWorkedOut = workedOutBeside(caveThread, loadCavePatiently, lay, signal);
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   const ledger = createFrameLedger();
+  const oncePicture = createOncePicture();
   if (!isFrozen) {
     startFixedStepLoop({
-      step: (seconds) => {
+      step: (seconds, isLastBeforePicture) => {
+        oncePicture.turn(isLastBeforePicture);
         if (storyteller.hasEnded()) ledger.spend('simulation', () => scene.step(seconds));
       },
       draw: (blend, frameSeconds) => {
@@ -1449,6 +1451,15 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const doorsNow = (): readonly Vec3[] => (pair ? [pair.near.origin, pair.far.origin] : []);
   const stepGiants = (seconds: number): void => giants.step(seconds, simulation.seconds() + seconds, simulation.wind.at, [cameraPose().eye, ...doorsNow()]);
+  const growWoods = oncePicture.paced(() => {
+    forest.plantFrom(normalize(surface()), FOREST.atOnceMetres, doorsNow().map(normalize));
+    tendWoods();
+  });
+  const stepSky = oncePicture.paced((seconds) => {
+    shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
+    skyFlock.step(surface(), simulation.seconds(), seconds, adventure.strays());
+    trodden.step(giants.each, surface(), landingDents(simulation.touchdowns(), simulation.seconds()));
+  });
   const stepLife = (seconds: number): void => {
     wendigo.step(simulation.monster(), seconds);
     herd.step(surface(), simulation.seconds());
@@ -1459,15 +1470,13 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     noteLittleFriend();
     caveMedusas?.step(caverns.holds(seenBeside) ? caveRoom.localOf(seenBeside) : undefined, simulation.seconds(), medusasStirredAt === undefined ? 0 : simulation.seconds() - medusasStirredAt, seconds);
     if (caverns.holds(seenBeside)) book.step(caveRoom.localOf(seenBeside), seconds);
-    shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
     visit.step(surface(), simulation.seconds());
     guests.step(simulation.walker().position, cameraPose().eye, simulation.seconds());
-    skyFlock.step(surface(), simulation.seconds(), seconds, adventure.strays());
+    stepSky(seconds);
     tendPages(seconds);
     bridgeGround?.gates.step([beside, seenBeside], seconds);
     renderer.liftGates(bridgeGround?.gates.lifts() ?? []);
     nightwings.step({ walker: surface(), doors: doorsNow(), sun: simulation.sun(), now: simulation.seconds(), scares: [surface(), ...obstacles.scares()], obstacles: obstacles.near }, seconds);
-    trodden.step(giants.each, surface(), landingDents(simulation.touchdowns(), simulation.seconds()));
     shownGiants.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, seconds);
   };
   const waters = [...(voluna.recipe.rivers ? [voluna.recipe.rivers.running(seed)] : []), ...[CAVE_RIVER, RIFT_RIVER].map((course) => runningIn(course, rootsRoom.worldOf))];
@@ -1650,8 +1659,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     drawnSpan = STEP_SECONDS;
     previous = snapshot();
     liftRide.step(simulation.walker().position, seconds);
-    forest.plantFrom(normalize(surface()), FOREST.atOnceMetres, doorsNow().map(normalize));
-    tendWoods();
+    growWoods(seconds);
     const asked = input.read(seconds, making.isChoosing() || simulation.book.stage() === 'reading');
     const telescopeScene = { being: simulation.walker().position, mayLook: mayLeaveTheBody(), mustReturn: isLedAway() };
     const own = telescope?.step(asked, telescopeScene, seconds) ?? asked;

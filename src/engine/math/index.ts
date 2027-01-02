@@ -18,3 +18,4 @@ export * from './tilt.ts';
 export * from './smoothstep.ts';
 export * from './skinned-mesh.ts';
 export * from './throe.ts';
+export * from './made-once.ts';

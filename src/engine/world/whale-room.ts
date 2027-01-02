@@ -20,14 +20,11 @@ export function roomOf(whale: Whale): number {
 }
 
 export function whaleRooms(seconds: number, whales: readonly Whale[] = WHALES): readonly Capsule[] {
-  const legs = Array.from({ length: WHALE_ROOM.pathSeconds / WHALE_ROOM.pathEverySeconds }, (_, leg) => leg * WHALE_ROOM.pathEverySeconds);
-  return whales.flatMap((whale) =>
-    legs.map((ahead) => ({
-      from: whaleAt(whale, seconds + ahead).at,
-      to: whaleAt(whale, seconds + ahead + WHALE_ROOM.pathEverySeconds).at,
-      radius: roomOf(whale),
-    })),
-  );
+  const moments = Array.from({ length: WHALE_ROOM.pathSeconds / WHALE_ROOM.pathEverySeconds + 1 }, (_, leg) => seconds + leg * WHALE_ROOM.pathEverySeconds);
+  return whales.flatMap((whale) => {
+    const path = moments.map((moment) => whaleAt(whale, moment).at);
+    return path.slice(1).map((to, leg) => ({ from: path[leg]!, to, radius: roomOf(whale) }));
+  });
 }
 
 export function crossesSun(whale: Whale, viewer: Vec3, seconds: number, sunAt: SunAt = sunDirection): boolean {

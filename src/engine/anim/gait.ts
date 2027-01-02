@@ -382,12 +382,14 @@ function withHeelsRaised(stance: Stance, carried: Readonly<Record<Side, number>>
   const heelRaise = { ...carried };
   let built = assemble(stance, heelRaise);
   for (let pass = 0; pass < HEEL_RAISE_PASSES; pass++) {
+    const before = { ...heelRaise };
     SIDES.forEach((side) => {
       const bend = hingeBend(built.pose, ANKLES[side]);
       const overBent = bend !== null && bend > ANKLES[side].max ? (bend - ANKLES[side].max) * DEGREE : 0;
       const tooShort = heelCanLift(stance.legPhase[side], stance.ahead) ? built.shortfall[side] / REST_FOOT_LENGTH : 0;
       heelRaise[side] = Math.min(heelRaise[side] + overBent + tooShort, GAIT.maxHeelOff);
     });
+    if (SIDES.every((side) => heelRaise[side] === before[side])) break;
     built = assemble(stance, heelRaise);
   }
   return { built, heelRaise };

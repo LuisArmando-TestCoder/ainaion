@@ -2,7 +2,7 @@ export const STEP_SECONDS = 1 / 60;
 export const MAX_STEPS_PER_FRAME = 4;
 
 export interface LoopHandlers {
-  readonly step: (seconds: number) => void;
+  readonly step: (seconds: number, isLastBeforePicture: boolean) => void;
   readonly draw: (blend: number, frameSeconds: number) => void;
   readonly timeScale?: () => number;
   readonly stopped: (error: unknown) => void;
@@ -31,7 +31,7 @@ export function startFixedStepLoop(handlers: LoopHandlers, signal?: AbortSignal)
     previous = now;
     pending = advance.pending;
     try {
-      for (let i = 0; i < advance.steps; i++) handlers.step(STEP_SECONDS);
+      for (let i = 0; i < advance.steps; i++) handlers.step(STEP_SECONDS, i === advance.steps - 1);
       handlers.draw(advance.blend, frameSeconds);
     } catch (error) {
       handlers.stopped(error);

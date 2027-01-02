@@ -1,6 +1,6 @@
 /** @central The flock of ships in the player's sky: steps it beside the simulation, tells it where the player, the whales and the standing landmarks are, and hands its shape to the picture, gliding between steps like everything else that moves. */
 import { askedForFormation, askedForStunt, createShipFlock, createShipTrails, FLOCK, type FlockSurroundings, packShips, SHIP_FLOATS, STUNT, type ShipFlock, type ShownShip, stepShipFlock, summoned, TRAIL_FLOATS, TRAIL_LIGHT, without } from '../engine/life/index.ts';
-import type { Capsule, Restore, Vec3 } from '../engine/math/index.ts';
+import { type Capsule, once, type Restore, type Vec3 } from '../engine/math/index.ts';
 import { type SunAt, sunLine, type Whale, whaleRooms } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 
@@ -22,7 +22,18 @@ export interface SkyFlock {
 }
 
 export function createSkyFlock(viewer: Vec3, now: number, landmarks: readonly Capsule[], whales: readonly Whale[], sunAt: SunAt): SkyFlock {
-  const around = (from: Vec3, seconds: number): FlockSurroundings => ({ seconds, viewer: from, closed: [...landmarks, ...whaleRooms(seconds, whales)], shunned: sunLine(from, seconds, whales, sunAt), closingSoon: whaleRooms(seconds + STUNT.longestSeconds, whales) });
+  const around = (from: Vec3, seconds: number): FlockSurroundings => {
+    const closingSoon = once(() => whaleRooms(seconds + STUNT.longestSeconds, whales));
+    return {
+      seconds,
+      viewer: from,
+      closed: [...landmarks, ...whaleRooms(seconds, whales)],
+      shunned: sunLine(from, seconds, whales, sunAt),
+      get closingSoon() {
+        return closingSoon();
+      },
+    };
+  };
   let flock = createShipFlock(around(viewer, now));
   let strays: readonly ShownShip[] = [];
   const trails = createShipTrails();

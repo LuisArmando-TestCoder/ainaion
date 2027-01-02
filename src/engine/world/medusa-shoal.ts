@@ -56,7 +56,7 @@ export const MEDUSA_DANCE = {
   walker: { tall: 1.8, wide: 0.5 },
 } as const;
 
-export const MEDUSA_SHOAL = { leapSeconds: 0.5, settledSeconds: 30, settlingStep: 0.1, thinksEvery: 3, feelsPerStep: 4, leftBehind: 150, outOfSight: 112 } as const;
+export const MEDUSA_SHOAL = { stepSeconds: 1 / 60, leapSeconds: 0.5, settledSeconds: 30, settlingStep: 0.1, thinksEvery: 3, feelsPerStep: 4, leftBehind: 150, outOfSight: 112 } as const;
 
 export interface Night {
   readonly skyline: (direction: Vec3) => number;
@@ -159,6 +159,7 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
   let before: readonly Swimmer[] = [];
   let last = now;
   let tick = 0;
+  let stepsApart = 1;
 
   const middleOf = (flock: number): Vec3 => {
     const members = swimmers.filter((swimmer) => swimmer.flock === flock);
@@ -322,22 +323,25 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
       if (passed < 0 || passed > MEDUSA_SHOAL.leapSeconds) return lay(watcher, seconds);
       if (passed === 0) return;
       before = swimmers;
+      stepsApart = Math.max(1, Math.round(passed / MEDUSA_SHOAL.stepSeconds));
       swimmers = swum(watcher, seconds, passed);
       last = seconds;
       fetched(watcher, eyes, seconds);
     },
-    poses: (blend) =>
-      swimmers.map((now, index) => {
+    poses: (blend) => {
+      const share = 1 - (1 - blend) / stepsApart;
+      return swimmers.map((now, index) => {
         const was = before[index]!;
-        const axis = normalize(mix(was.axis, now.axis, blend));
-        const beat = was.beat + (now.beat - was.beat) * blend;
+        const axis = normalize(mix(was.axis, now.axis, share));
+        const beat = was.beat + (now.beat - was.beat) * share;
         return {
-          at: add(mix(was.at, now.at, blend), scale(axis, now.medusa.radius * liftAt(beat))),
+          at: add(mix(was.at, now.at, share), scale(axis, now.medusa.radius * liftAt(beat))),
           axis,
-          side: normalize(tangentPart(mix(was.side, now.side, blend), axis)),
-          bend: mix(was.bend, now.bend, blend),
+          side: normalize(tangentPart(mix(was.side, now.side, share), axis)),
+          bend: mix(was.bend, now.bend, share),
           beat,
         };
-      }),
+      });
+    },
   };
 }

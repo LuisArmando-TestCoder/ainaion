@@ -1,6 +1,7 @@
 /** @central An airship as the feet, the head and the camera meet it. The pieces of its plan are sorted into cells once and asked one cell at a time, as every built thing is; the shell of the hull, the fins and the promenades along the flanks follow curves, so they are reckoned where one stands. Heights are asked and answered along the lines the planet pulls on, so a floor is level all the way. Whoever is not beside the ship pays for one comparison. */
 import { length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { clearanceOf, columnsOf, type FramedGround, joined, metresToBox, once, type Span } from '../bridges/index.ts';
+import { once } from '../../math/made-once.ts';
+import { clearanceOf, columnsOf, type FramedGround, joined, metresToBox, type Span } from '../bridges/index.ts';
 import { aboard, type Airship, ashore, axisAt, hullAt, hullShareAt, hullSideAt, isInHull } from './airship-frame.ts';
 import type { AirshipWish } from './airship-measures.ts';
 import { solidOf } from './airship-pieces.ts';

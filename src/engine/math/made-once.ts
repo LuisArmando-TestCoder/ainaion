@@ -9,3 +9,8 @@ export function madeOnce<Source extends object, Made>(make: (source: Source) => 
     return made;
   };
 }
+
+export function once<Made>(make: () => Made): () => Made {
+  let made: Made | undefined;
+  return () => (made ??= make());
+}

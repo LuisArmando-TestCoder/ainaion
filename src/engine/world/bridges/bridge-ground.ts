@@ -1,4 +1,5 @@
 /** @central The bridges as the feet, the head and the camera meet them. It works as Minecraft does: the parts of a bridge are sorted once into square cells, and whoever moves asks only the one cell it is over, so a fortress with thousands of stones costs no more than a garden wall. Every answer depends on how high the one who asks stands: stone below the knees is floor, stone before the body is a wall, and stone over the head is a roof one walks under. The iron of a gate joins the stones at the height it hangs at. `clearOf` tells how many metres around a spot are free of all of it. Nothing is ever switched off, for a falling body meets the same stones as a walking one. */
+import { once } from '../../math/made-once.ts';
 import { keptByPlace } from '../../math/kept-by-place.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Gates, gateSpan, hangGates } from './bridge-gates.ts';
@@ -67,11 +68,6 @@ export interface Framed {
 }
 
 export type FramedGround = Omit<BridgeGround, 'gates'>;
-
-export function once<Made>(make: () => Made): () => Made {
-  let made: Made | undefined;
-  return () => (made ??= make());
-}
 
 const localIn = ({ foot, ahead, up, aside }: BuiltFrame, point: Vec3): Vec3 => {
   const away = sub(point, foot);
