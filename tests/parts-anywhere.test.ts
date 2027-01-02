@@ -7,6 +7,7 @@ import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
 import { type BrokenRockLook, brokenRocks, brokenRockSpots } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { meshSpots, type Surface, type Surroundings } from '../src/engine/mesh/strewn/mesh-spots.ts';
 import { standSpots } from '../src/engine/mesh/strewn/plant-stands.ts';
+import { STONE_FORMS } from '../src/engine/mappings/geometry/index.ts';
 import { CAVE_GROUND, caveGroundWgsl, fineSkinWgsl, wetShareBy } from '../src/engine/techniques/index.ts';
 import { type BiomeRules, collisionsIn, sowBiomePatiently } from '../src/engine/world/placement-rules.ts';
 
@@ -39,7 +40,8 @@ const PEBBLES: BrokenRockLook = {
   swells: { often: 1, by: 0.1 },
   cuts: { count: 0, at: [1, 1] },
   sunk: 0.1,
-  finerFrom: 0.5,
+  finerFrom: [0.5, 1.0],
+  form: STONE_FORMS.boulder,
   offPath: 1,
 };
 const LILY = { perSquare: 0.2, level: 0.9, seed: 9, sizes: [0.2, 0.4], stands: 0 } as const;

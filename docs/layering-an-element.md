@@ -579,3 +579,18 @@ A stone in the woods of Voluna is one function, `woodStone(kind, variant)` in `w
 - Each look at the grit goes with its own size (`gritStill` in `living-stone.wgsl.ts`). A mesa 250 metres off asks for one or two.
 
 Stone that a mason turned and an age has worn is a loft with the same layers as `relief` on its rings: see the pillars of the sand in `world/sand-landmarks.ts`.
+
+## When the element is stone under the earth
+
+The caves are one limestone, whoever draws them: the walls of the rift and of the first caves, the mouths, the straight tunnel and the rocks that fell. It has three sizes of work, and each belongs to one piece.
+
+- **Shape:** `mappings/geometry/bedded-rock.wgsl.ts` lays the mass, the beds, the thin courses, the upright blocks and the lumps as one formula on the card. A mesh is pushed by it and a pixel takes its slope from it, so a painted ledge is always a real one. `CAVE_GROUND` holds the numbers. A fallen rock takes its beds and split faces from `STONE_FORMS.limestone`.
+- **Skin:** `LIMESTONE_GRAMMAR` goes on below the width of a hand, and shares its seams, chips, grit and dust with every other stone. A root that turned to stone wears `ROOT_STONE_GRAMMAR`, a crystal `CRYSTAL_GRAMMAR`.
+- **What lies on it:** soil, moss and water are asked first. What they hide wholly is not worked out.
+
+To give another cave this stone, hand `caveGroundWgsl` the name of a baked block of grit and its sampler, and push the mesh by `broadRelief`. Before you push a mesh, list what rests on its very triangles and let the stone keep still there (`givesWay`; `mesh/cave/cave-yields.ts` does it for words, leaves, newts, furnished rooms and the door).
+
+- A step between two courses softens to the width of a pixel (`stepped`). A step that stays crisp is a white contour line from afar.
+- Count looks at the grit for each pixel, not milliseconds of a software renderer: that one works out every branch and throws it away, so it cannot show what a branch saves.
+- Ask a skin for less where the pixel is wide (`thriftiest`), and divide the slope by the same share.
+- Bend beds little. Limestone that winds within its own height looks like a cut agate.

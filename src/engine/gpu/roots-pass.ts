@@ -9,7 +9,7 @@ import { createRootFlowers } from './root-flowers.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLand, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import { stoneDrawnFrom } from '../mesh/roots/whole-or-afar.ts';
-import type { BuildingTile } from '../mesh/roots/buildings.ts';
+import { type BuildingTile, isShown } from '../mesh/roots/buildings.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
 import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -81,7 +81,7 @@ import { createSodGrass, createSodLayout, type SodLawn, sodReach } from './sod-g
 import type { SodBall } from './sower.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { shipShades: 30, stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, fittings: 60, writing: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { shipShades: 30, stone: 1500, plain: { under: 22, paintedFrom: 330, lip: 24 }, strands: 80, writing: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -405,7 +405,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         }
       };
       drawPieces(shown.afar, (tile) => isAfar(tile.centre) && isInSight(tile) && !isPainted(tile));
-      if (dwellers) drawPieces(dwellers.built, (tile) => isWhole(tile.centre) && isInSight(tile) && (!tile.isFitting || distanceBetween(tile.centre, eye) - tile.radius < ROOTS_SEEN.fittings));
+      if (dwellers) drawPieces(dwellers.built, (tile) => isWhole(tile.centre) && isInSight(tile) && isShown(tile.seen, distanceBetween(tile.centre, eye) - tile.radius));
       if (dwellers) drawPieces(dwellers.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += dwellers?.jungle.draw(pass, eye, planes, hides) ?? 0;
       triangles += floating.draw(pass, eye, planes);

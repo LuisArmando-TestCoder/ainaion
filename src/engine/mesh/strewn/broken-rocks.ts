@@ -1,5 +1,6 @@
-/** @central Rocks that broke off and fell. Each is a round of triangles, squashed, swollen by noise and cut by a few planes as broken stone is, sunk a little into the ground and lying in heaps. The `BrokenRockLook` says how large, how squashed and how cut they are. It knows no place: it takes the spots it is offered and gives back meshes. */
-import { cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+/** @central Rocks that broke off and fell. Each is a round of triangles, squashed, swollen by noise and cut by a few planes as broken stone is, then laid with the layers of its `form` (mappings/geometry), as many of them as its triangles can carry, and sunk a little into the ground and lying in heaps. The `BrokenRockLook` says how large, how squashed and how cut they are. It knows no place: it takes the spots it is offered and gives back meshes. */
+import { courseAt, keptByCourses, type Relief, type StoneForm, stoneRelief } from '../../mappings/geometry/index.ts';
+import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/dice.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Candidate, Placed } from '../../world/placement-rules.ts';
@@ -17,7 +18,8 @@ export interface BrokenRockLook {
   readonly swells: { readonly often: number; readonly by: number };
   readonly cuts: { readonly count: number; readonly at: Range };
   readonly sunk: number;
-  readonly finerFrom: number;
+  readonly finerFrom: readonly [finer: number, finest: number];
+  readonly form: StoneForm;
   readonly offPath: number;
 }
 
@@ -55,7 +57,16 @@ function sharedRound(splits: number): Round {
   return { corners, triangles };
 }
 
-const [PLAIN, FINER] = [sharedRound(1), sharedRound(2)];
+const ROUNDS = [1, 2, 3].map(sharedRound);
+const ALWAYS = { first: 0, last: 0 } as const;
+
+const apartOn = ({ corners, triangles }: Round): number => distanceBetween(corners[triangles[0]!]!, corners[triangles[1]!]!);
+
+const layersOn = (form: StoneForm, own: number, round: Round): ((spot: Vec3) => number) => {
+  const relief = stoneRelief(keptByCourses(form, apartOn(round)), ALWAYS);
+  const felt: Relief = { whole: 0, lasting: 0 };
+  return (at) => relief({ at, course: courseAt(form.courses, at, own), own }, felt).whole - form.sunk;
+};
 
 function normalsOf(corners: readonly Vec3[], triangles: readonly number[]): readonly Vec3[] {
   const sums = corners.map((): [number, number, number] => [0, 0, 0]);
@@ -68,15 +79,18 @@ function normalsOf(corners: readonly Vec3[], triangles: readonly number[]): read
 }
 
 export function brokenRock(look: BrokenRockLook, at: Vec3, size: number, dice: Dice): RockShape {
-  const { corners, triangles } = size > look.finerFrom ? FINER : PLAIN;
+  const round = ROUNDS[look.finerFrom.filter((from) => size > from).length]!;
+  const { corners, triangles } = round;
   const squash = look.squash.map((range) => between(range, dice()));
   const [turn, own] = [dice() * 2 * Math.PI, dice() * 97];
   const cuts = Array.from({ length: look.cuts.count }, () => ({ way: normalize([dice() - 0.5, dice() - 0.35, dice() - 0.5]), at: between(look.cuts.at, dice()) }));
+  const layersAt = layersOn(look.form, own / 97, round);
   const shaped = corners.map((way): Vec3 => {
     const { often, by } = look.swells;
     const swollen = scale(way, 1 + by * gradientNoise3(way[0] * often + own, way[1] * often, way[2] * often, look.strewn.seed));
     const cut = cuts.reduce((spot, plane) => sub(spot, scale(plane.way, Math.max(0, dot(spot, plane.way) - plane.at))), swollen);
-    const [x, y, z] = cut.map((share, axis) => share * squash[axis]! * size) as unknown as Vec3;
+    const layered = scale(cut, 1 + layersAt(cut));
+    const [x, y, z] = layered.map((share, axis) => share * squash[axis]! * size) as unknown as Vec3;
     return [at[0] + x * Math.cos(turn) - z * Math.sin(turn), at[1] + y + size * squash[1]! * (1 - 2 * look.sunk), at[2] + x * Math.sin(turn) + z * Math.cos(turn)];
   });
   return { corners: shaped, normals: normalsOf(shaped, triangles), triangles };

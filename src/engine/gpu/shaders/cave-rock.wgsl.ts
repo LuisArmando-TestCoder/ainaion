@@ -3,7 +3,7 @@ import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CAVE_ROCK_LOOK, CAVE_WALL_WGSL, MOSS_ROUND_WGSL } from './cave-wall.wgsl.ts';
 import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
-import { MATERIALS_WGSL, MOSS_WGSL } from '../../techniques/index.ts';
+import { MATERIALS_WGSL } from '../../techniques/index.ts';
 import { CAVE_SPACE } from '../../world/cave/cave-space.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { turfUnderground } from '../../world/turf-plan.ts';
@@ -19,7 +19,7 @@ ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(0) @binding(7) var grit: texture_3d<f32>;
 @group(0) @binding(8) var lumps: texture_3d<f32>;
-${GRADIENT_NOISE_WGSL}${MOSS_WGSL}${MATERIALS_WGSL}${LANTERN_ROOM_LIGHT_WGSL}
+${GRADIENT_NOISE_WGSL}${MATERIALS_WGSL}${LANTERN_ROOM_LIGHT_WGSL}
 
 struct RockIn {
   @location(0) at: vec3f,
@@ -39,14 +39,14 @@ struct RockOut {
   @location(5) world: vec3f,
 }
 
+${MOSS_ROUND_WGSL}
+${CAVE_WALL_WGSL}
 @vertex
 fn rockVertex(in: RockIn) -> RockOut {
-  let world = caveWorld(in.at);
+  let world = caveWorld(in.at + in.normal.xyz * wallStands(in.at, normalize(in.normal.xyz), distance(in.at, cave.eye.xyz), in.dress.w));
   return RockOut(frame.viewProjection * vec4f(world, 1.0), in.at, in.normal.xyz, in.light, vec4f(in.dress.xyz, in.normal.w * 0.5 + 0.5), in.toLight.xyz, world);
 }
 
-${MOSS_ROUND_WGSL}
-${CAVE_WALL_WGSL}
 ${turfGroundWgsl(turfUnderground(plan, CAVE_SPACE.radius))}
 fn overPool(local: vec3f) -> f32 {
   let toPool = local - cave.pool.xyz;

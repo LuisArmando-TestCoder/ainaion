@@ -133,7 +133,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 1, visibility: both, buffer: { type: 'uniform' } },
       { binding: 2, visibility: both, buffer: { type: 'uniform' } },
       { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
-      { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 4, visibility: both, sampler: { type: 'filtering' } },
       { binding: 5, visibility: FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 6, visibility: VERTEX, buffer: { type: 'uniform' } },
       { binding: 7, visibility: both, texture: { sampleType: 'float', viewDimension: '3d' } },

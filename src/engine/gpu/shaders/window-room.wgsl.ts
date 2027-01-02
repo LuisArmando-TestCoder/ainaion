@@ -1,5 +1,6 @@
 /** @central What one sees through a window in the wall of the rift, and the light that comes out of it. Behind every window lies a room of its own, found by following the look through the thickness of the wall, past the frame and the glass, to walls, boards, table, bed and books, all lit by the one lantern that hangs there and shaded from it by what stands between. The same lantern, room and frame decide what shines outside, so a bar that hides the lantern from a spot also shades that spot. All places are seen from the window: x along the wall, y up from the sill, z into the wall. */
 import { ROOM_BEHIND, WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
+import { CUT_STONE_GRAMMAR, layeredWgsl, PLASTER_GRAMMAR, TIMBER_GRAMMAR } from '../../mappings/textures/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const WINDOW_ROOM = {
@@ -16,6 +17,7 @@ export const WINDOW_ROOM = {
   wood: [0.36, 0.2, 0.1],
   linen: [0.68, 0.62, 0.52],
   reveal: [0.2, 0.18, 0.15],
+  layers: { finest: 0.0015, deepens: 1.4 },
   blurs: [0.05, 0.4],
   mean: [6.6, 3, 1],
 } as const;
@@ -26,6 +28,7 @@ const R = ROOM_BEHIND;
 const three = (colours: readonly (readonly number[])[]): string => `array<vec3f, 3>(${colours.map(vec3).join(', ')})`;
 
 export const WINDOW_ROOM_WGSL = `
+${layeredWgsl('roomTimberGrown', TIMBER_GRAMMAR)}${layeredWgsl('roomPlasterGrown', PLASTER_GRAMMAR)}${layeredWgsl('roomCutGrown', CUT_STONE_GRAMMAR)}
 const WINDOW_THINGS = 6;
 
 struct WindowRoom {
@@ -138,6 +141,22 @@ fn booksAt(p: vec2f, dice: f32, wide: f32) -> vec3f {
   return mix(row, vec3f(0.16, 0.1, 0.06), smoothstep(0.02, 0.07, wide));
 }
 
+fn roomSpot(p: vec3f, n: vec3f, wide: f32) -> Spot {
+  let pixel = max(wide, ${f(W.layers.finest)});
+  let along = normalize(cross(n, vec3f(0.31, 0.17, 0.94)));
+  return Spot(p, along * pixel, cross(n, along) * pixel);
+}
+
+fn roomTimber(p: vec3f, n: vec3f, wide: f32, dice: f32) -> vec3f {
+  let grown = roomTimberGrown(roomSpot(p.yzx + vec3f(0.3, 0.2, 0.0) * (1.0 + dice), n.yzx, wide), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), 0.0, 0.4, 0.5);
+  return pow(grown.tone, vec3f(${f(W.layers.deepens)}));
+}
+
+fn roomPlaster(p: vec3f, n: vec3f, wide: f32, dice: f32) -> vec3f {
+  let grown = roomPlasterGrown(roomSpot(p + dice * 9.0, n, wide), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), 0.1, 0.2, 0.6);
+  return pow(grown.tone, vec3f(${f(W.layers.deepens)}));
+}
+
 fn thingPaint(which: i32, p: vec3f, n: vec3f, box: Box, dice: f32, wide: f32) -> vec3f {
   if (which == 3 && n.z < -0.5 && p.x > box.low.x + 0.04 && p.x < box.high.x - 0.04) {
     return booksAt(p.xy - box.low.xy, dice, wide);
@@ -149,26 +168,27 @@ fn thingPaint(which: i32, p: vec3f, n: vec3f, box: Box, dice: f32, wide: f32) ->
   if (which == 5) {
     return ${vec3(W.linen)} * 0.9;
   }
-  return ${vec3(W.wood)} * (0.75 + 0.5 * grainAt(p * vec3f(0.6, 4.0, 4.0) + dice));
+  return ${vec3(W.wood)} * roomTimber(p, n, wide, dice);
 }
 
 fn wallPaint(room: WindowRoom, p: vec3f, n: vec3f, wide: f32) -> vec3f {
-  let grained = 0.72 + 0.56 * grainAt(p * 1.7 + room.dice * 9.0);
   if (n.y > 0.5) {
-    let boards = ${vec3(W.boards.colour)} * grained * (1.0 - 0.7 * seamAt(p.x, ${f(W.boards.every)}, wide));
+    let boards = ${vec3(W.boards.colour)} * roomTimber(p.zyx, n.zyx, wide, room.dice) * (1.0 - 0.7 * seamAt(p.x, ${f(W.boards.every)}, wide));
     let off = abs(p.xz - room.lamp.xz) / vec2f(${W.rug.reach.map(f).join(', ')});
     let edge = max(off.x, off.y);
     let rug = ${three(W.rug.colours)}[i32(room.dice * 2.99)] * select(1.0, 1.9, edge > 0.84 && edge < 0.91);
-    return select(boards, rug * grained, edge < 1.0);
+    return select(boards, rug * (0.72 + 0.56 * grainAt(p * 1.7 + room.dice * 9.0)), edge < 1.0);
   }
   if (n.y < -0.5) {
     let beam = abs(fract((p.z - room.low.z) / ${f(W.beams.every)}) - 0.5) * ${f(W.beams.every)};
-    return mix(${vec3(W.beams.colour)}, ${vec3(W.plaster)} * 0.8, smoothstep(${f(W.beams.wide / 2)}, ${f(W.beams.wide / 2)} + 0.01 + wide, beam)) * grained;
+    return mix(${vec3(W.beams.colour)} * roomTimber(p, n, wide, room.dice), ${vec3(W.plaster)} * 0.8 * roomPlaster(p, n, wide, room.dice), smoothstep(${f(W.beams.wide / 2)}, ${f(W.beams.wide / 2)} + 0.01 + wide, beam));
   }
   let along = select(p.x, p.z, abs(n.x) > 0.5);
   let high = p.y - room.low.y;
-  let panels = ${vec3(W.panels.colour)} * grained * (1.0 - 0.6 * seamAt(along, ${f(W.panels.every)}, wide)) * select(1.0, 1.5, high > ${f(W.panels.upTo - 0.06)});
-  return select(${vec3(W.plaster)} * grained, panels, high < ${f(W.panels.upTo)});
+  if (high >= ${f(W.panels.upTo)}) {
+    return ${vec3(W.plaster)} * roomPlaster(p, n, wide, room.dice);
+  }
+  return ${vec3(W.panels.colour)} * roomTimber(p.yxz, n.yxz, wide, room.dice) * (1.0 - 0.6 * seamAt(along, ${f(W.panels.every)}, wide)) * select(1.0, 1.5, high > ${f(W.panels.upTo - 0.06)});
 }
 
 fn metInRoom(room: WindowRoom, eye: vec3f, way: vec3f, wide: f32) -> RoomSpot {
@@ -275,14 +295,15 @@ fn throughWindow(room: WindowRoom, eye: vec3f, way: vec3f, wide: f32, day: vec3f
     facing = vec3f(-(q + way.xy * round) / room.half, 0.0);
   }
   let toGlass = (${f(S.glassAt)} - eye.z) / way.z;
-  let stone = ${vec3(W.reveal)} * (0.6 + 0.8 * grainAt((eye + way * min(leaves, 4.0)) * 1.9 + room.dice));
   if (leaves < toGlass) {
+    let hewn = roomCutGrown(roomSpot(eye + way * leaves + room.dice * 7.0, facing, wide), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), 0.2, 0.1, 0.5);
+    let stone = ${vec3(W.reveal)} * pow(hewn.tone, vec3f(${f(W.layers.deepens)}));
     let deep = (eye.z + way.z * leaves) / ${f(S.glassAt)};
     return stone * (day * (1.0 - 0.6 * deep) + ${vec3(W.lamp.colour)} * ${f(W.lamp.power)} * 0.32 * deep * deep);
   }
   let glass = eye + way * toGlass;
   let soft = 0.003 + wide;
-  let wood = ${vec3(W.frame.wood)} * (0.6 + 0.8 * grainAt(vec3f(glass.xy * 3.0, room.dice * 7.0)));
+  let wood = ${vec3(W.frame.wood)} * roomTimber(glass, vec3f(0.0, 0.0, -1.0), wide, room.dice);
   let front = frameAt(room, glass.xy, soft);
   let inner = eye + way * (toGlass + ${f(W.frame.thick)} / way.z);
   let within = max(frameAt(room, inner.xy, soft), 0.0);

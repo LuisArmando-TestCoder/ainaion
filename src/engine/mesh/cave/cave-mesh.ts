@@ -1,4 +1,4 @@
-/** @central The skin of the caves in square tiles, each with the light already on it. Every corner knows how deep in the caves it is, how much moss grows on it, how much of the sky it sees through the mouth, how closed in it is, and the coloured light it gets from the moss around, which walls hold back. Baked once in its own thread, so a cave full of torches costs no lamps at all when it is drawn. */
+/** @central The skin of the caves in square tiles, each with the light already on it. Every corner knows how deep in the caves it is, how much moss grows on it, how much of the sky it sees through the mouth, how closed in it is, the coloured light it gets from the moss around, which walls hold back, and how far it may give way to the layered shape the card pushes it by. Baked once in its own thread, so a cave full of torches costs no lamps at all when it is drawn. */
 import type { Patient } from '../../math/patience.ts';
 import { isCaveAir, shareInAir, type CaveFloor } from '../../world/cave/cave-floor.ts';
 import type { MossTorch } from '../../world/cave/cave-life.ts';
@@ -147,6 +147,7 @@ export interface Dress {
   readonly day: number;
   readonly depth: number;
   readonly square: number;
+  readonly yields: number;
 }
 
 export function skinned({ origin, net }: NetTile, voxel: number, keeps: (at: Spot) => boolean, dress: (at: Spot, normal: Spot) => Dress): CaveTile | undefined {
@@ -164,10 +165,10 @@ export function skinned({ origin, net }: NetTile, voxel: number, keeps: (at: Spo
     metres.set(at, (index * CAVE_VERTEX_BYTES) / 4);
     kept[index] = keeps(at) ? 1 : 0;
     if (!kept[index]) continue;
-    const { open, light, day, depth, square } = dress(at, normal);
+    const { open, light, day, depth, square, yields } = dress(at, normal);
     const { colour, moss, from } = light;
     signedBytes.set([signed(normal[0]), signed(normal[1]), signed(normal[2]), signed(open * 2 - 1)], index * CAVE_VERTEX_BYTES + 12);
-    bytes.set([...colour.map(lightByte), byte(Math.sqrt(day)), byte(depth), byte(moss), byte(square), 0], index * CAVE_VERTEX_BYTES + 16);
+    bytes.set([...colour.map(lightByte), byte(Math.sqrt(day)), byte(depth), byte(moss), byte(square), byte(yields)], index * CAVE_VERTEX_BYTES + 16);
     signedBytes.set([signed(from[0]), signed(from[1]), signed(from[2]), 0], index * CAVE_VERTEX_BYTES + 24);
     for (const axis of [0, 1, 2]) {
       min[axis] = Math.min(min[axis]!, at[axis]!);
@@ -188,7 +189,7 @@ export function skinned({ origin, net }: NetTile, voxel: number, keeps: (at: Spo
   };
 }
 
-export function* caveTilesPatiently(shape: CaveShape, floor: CaveFloor, moss: readonly MossTorch[], deepest: number): Patient<readonly CaveTile[]> {
+export function* caveTilesPatiently(shape: CaveShape, floor: CaveFloor, moss: readonly MossTorch[], deepest: number, yieldsAt: (at: Spot) => number): Patient<readonly CaveTile[]> {
   const torchesNear = gathered(moss);
   const rockOver = columnRock(shape);
   const { min, max } = shape.bounds;
@@ -206,7 +207,7 @@ export function* caveTilesPatiently(shape: CaveShape, floor: CaveFloor, moss: re
         const column = shape.column(at[0], at[2]);
         const light = lightOn(at, normal, torchesNear(at[0], at[2]), floor);
         const open = 0.45 * closedIn(at, normal, CAVE_MESH.closedNear) + 0.55 * closedIn(at, normal, CAVE_MESH.closedFar);
-        return { open, light, day: dayOn(at, normal, floor), depth: (column?.depth ?? 0) / deepest, square: column?.square ?? 0 };
+        return { open, light, day: dayOn(at, normal, floor), depth: (column?.depth ?? 0) / deepest, square: column?.square ?? 0, yields: yieldsAt(at) * (1 - (column?.square ?? 0)) };
       });
       if (tile) tiles.push(tile);
       yield;

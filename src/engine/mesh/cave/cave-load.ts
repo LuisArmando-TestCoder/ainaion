@@ -11,6 +11,7 @@ import { shapeCave } from '../../world/cave/cave-shape.ts';
 import type { LaidSods } from '../strewn/sods.ts';
 import { sowMeadow } from './cave-meadow.ts';
 import { crystalsOnWalls } from './cave-crystals.ts';
+import { caveYields } from './cave-yields.ts';
 import { type CrystalField, crystalField } from '../crystal/crystal-field.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
@@ -183,8 +184,9 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
     return { kind: CREATURE_KINDS.indexOf(kind), at: swirls ? [middle[0], home[1], middle[2]] : home, reach: roams * 1.4 + size + straysBy(creature) + (swirls?.orbit ?? 0), ...(swirls && { layer: { index: Math.floor(home[1] / MEDUSA_LAYER_METRES), tall: 1 + size * 1.25 + straysBy(creature) } }), row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), counted[kind]++, swirls?.pace ?? 0, 0] };
   });
   const rift = joined([riftMesh()]);
+  const yieldsAt = caveYields({ words: [...written, ...story, ...refrain.flat()], plants, dens: creatures.filter(({ kind }) => kind === 'newt').map(({ home: at }) => ({ at })), rooms: rests.map(({ heart: at }) => ({ at })) });
   yield;
-  const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
+  const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest, yieldsAt));
   yield;
   const meadow = sowMeadow(shape, rock);
   const isRock = ([x, y, z]: Spot): boolean => {

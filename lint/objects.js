@@ -52,8 +52,10 @@ const OBJECTS = {
   'cave stone': {
     where: 'The rift, the deep caves, their mouths and the straight tunnel; limestone in bent beds, with soil, moss and water on it.',
     paintedBy: ['roots', 'cave-rock', 'cave-mouth', 'chord'],
-    builtIn: ['mesh/cave/cave-mesh.ts', 'mesh/roots/root-mesh.ts', 'mesh/roots/root-strands.ts', 'mesh/roots/rift-mesh.ts', 'mesh/roots/cave-boulders.ts'],
+    builtIn: ['mesh/cave/cave-mesh.ts', 'mesh/cave/cave-yields.ts', 'mesh/roots/root-mesh.ts', 'mesh/roots/root-strands.ts', 'mesh/roots/rift-mesh.ts', 'mesh/roots/cave-boulders.ts', 'techniques/cave-ground.wgsl.ts'],
     things: ['cave walls', 'cave mouth', 'stone roots', 'fallen cave rocks', 'straight tunnel'],
+    skin: { LIMESTONE_GRAMMAR: ['cave walls', 'cave mouth', 'fallen cave rocks', 'straight tunnel'], ROOT_STONE_GRAMMAR: ['stone roots'] },
+    shape: { beddedRockWgsl: ['cave walls', 'cave mouth', 'stone roots'], STONE_FORMS: ['fallen cave rocks'] },
   },
   crystals: {
     where: 'On cave walls, round the tree of light and in the hoops of the straight tunnel; clear stone that bends what is behind it.',
@@ -61,6 +63,7 @@ const OBJECTS = {
     builtIn: ['mesh/crystal/crystal-field.ts', 'mesh/cave/cave-crystals.ts'],
     kinds: { 'world/crystal/crystal-matter.ts': 'CRYSTAL_MATTERS' },
     things: ['quartz', 'auraQuartz', 'amethyst', 'flint'],
+    skin: { CRYSTAL_GRAMMAR: ['quartz', 'auraQuartz', 'amethyst', 'flint'] },
   },
   'meadow trees': {
     where: 'The meadows and sandstone pillars of Terra, among grass, flowers and boulders; bark, moss, leaves.',
@@ -272,15 +275,18 @@ const OBJECTS = {
   },
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',
-    paintedBy: ['roots'],
+    paintedBy: ['roots', 'far-temple'],
     builtIn: ['mesh/roots/far-temple-stones.ts', 'mesh/roots/buildings.ts', 'mesh/roots/carved-stone.ts', 'mesh/roots/way-lantern.ts'],
     things: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'],
+    skin: { CUT_STONE_GRAMMAR: ['cave temple columns', 'lotus table'], POTTERY_GRAMMAR: ['cave temple roof', 'cave temple drum'], METAL_GRAMMAR: ['way lantern'] },
+    shape: { STONE_FORMS: ['cave temple columns', 'lotus table', 'way lantern'] },
   },
   'windows in the rift': {
     where: 'Cut into the walls of the rift, a lit room behind each; carved frames in cave stone.',
-    paintedBy: ['wall-windows'],
+    paintedBy: ['wall-windows', 'window-room'],
     builtIn: ['mesh/roots/wall-windows.ts', 'mesh/roots/window-frame.ts'],
     things: ['window frames', 'rooms behind windows'],
+    skin: { CUT_STONE_GRAMMAR: ['window frames'], TIMBER_GRAMMAR: ['rooms behind windows'] },
   },
   'both hotels': {
     where: 'Grown into the walls of the rift on Voluna; boards, plaster, velvet and brass in warm lamplight, each room its own.',

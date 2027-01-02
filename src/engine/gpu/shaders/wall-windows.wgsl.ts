@@ -3,6 +3,8 @@ import { LIT_WINDOWS, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { WINDOW_PART } from '../../mesh/roots/window-frame.ts';
 import { WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
 import { RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
+import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { CUT_STONE_GRAMMAR, GROWN_WGSL, heapedKitWgsl, layeredWgsl, RINGS_WGSL, THRIFT_WGSL } from '../../mappings/textures/index.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { WINDOW_ROOM, WINDOW_ROOM_WGSL } from './window-room.wgsl.ts';
@@ -13,7 +15,7 @@ export const WALL_WINDOWS = {
   dimmest: 0.45,
   seen: 210,
   ofHotels: { near: 0.6, afar: 2.4, from: [5, 32] },
-  stone: { colour: [0.125, 0.115, 0.1], blocks: 7, courses: 3, joint: 0.012, open: 0.8 },
+  stone: { colour: [0.125, 0.115, 0.1], blocks: 7, courses: 3, joint: 0.012, open: 0.8, damp: 0.35, aged: 0.6, thriftiest: 2, deepens: 1.5 },
   comesForward: { from: 60, to: 125, metres: 2.5 },
   shines: { reach: 5.5, rock: [0.2, 0.17, 0.14], pane: 5.5, beam: 3.4, lampWide: 0.09, evenly: 0.22, nearest: 0.12 },
   throughHaze: { share: 0.6, before: 3 },
@@ -26,6 +28,8 @@ const { shines, haze, stone } = WALL_WINDOWS;
 const SHARED_WGSL = `
 ${ROOTS_COMMON_WGSL}
 ${LIT_WINDOWS_WGSL}
+${GRADIENT_NOISE_WGSL}
+${heapedKitWgsl({ grit: 'grit', sampler: 'grainSampler' })}${RINGS_WGSL}${GROWN_WGSL}
 ${WINDOW_ROOM_WGSL}
 
 fn lanternBurns(dice: f32) -> vec3f {
@@ -48,6 +52,7 @@ const ROW_WGSL = `
 
 export const WALL_WINDOW_WGSL = `
 ${SHARED_WGSL}
+${THRIFT_WGSL}${layeredWgsl('frameStone', CUT_STONE_GRAMMAR)}
 struct FrameOut {
   @builtin(position) clip: vec4f,
   @location(0) spot: vec3f,
@@ -87,15 +92,19 @@ fn blockSeam(spot: vec2f, size: f32, wide: f32) -> f32 {
   return (1.0 - smoothstep(${f(stone.joint * 0.5)}, ${f(stone.joint)} + wide, apart)) * min(1.0, ${f(stone.joint)} / max(wide, 1e-4));
 }
 
-fn cutStone(local: vec3f, n: vec3f, spot: vec3f, size: f32, wide: f32) -> vec3f {
-  let speckle = grainAt(local * 1.3) * 0.6 + grainAt(local.zxy * 4.1) * 0.4;
-  let paint = ${vec3(stone.colour)} * (0.55 + 0.9 * speckle) * (1.0 - 0.75 * blockSeam(spot.xy, size, wide));
+fn cutStone(lying: Spot, flat: vec3f, spot: vec3f, size: f32, wide: f32) -> vec3f {
+  let local = lying.at;
+  let thrift = min(thriftOf(wide), ${f(stone.thriftiest)});
+  let grown = frameStone(thriftily(lying, thrift), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), ${f(stone.damp)}, 0.0, ${f(stone.aged)});
+  let n = tippedBy(grown.climbs / thrift, flat, lying.across, lying.down);
+  let paint = ${vec3(stone.colour)} * pow(grown.tone, vec3f(${f(stone.deepens)})) * (1.0 - 0.75 * blockSeam(spot.xy, size, wide));
   return paint * (litByMist(n, ${f(stone.open)}) + litFromAbove(n, local, ${f(stone.open)}, sunAt(local)));
 }
 
 @fragment
 fn frameFragment(in: FrameOut) -> @location(0) vec4f {
   let wide = length(fwidth(in.spot)) * 0.5;
+  let lying = Spot(in.local, dpdx(in.local), dpdy(in.local));
   let isOpening = in.part >= ${f(WINDOW_PART.opening - 0.5)};
   if (cutAway(rootsWorld(in.local)) || (isOpening && in.showsRoom > 0.5)) {
     discard;
@@ -104,7 +113,7 @@ fn frameFragment(in: FrameOut) -> @location(0) vec4f {
   let out = in.face.xy;
   let n = vec3f(-out.y, 0.0, out.x) * in.facing.x + vec3f(0.0, in.facing.y, 0.0) - vec3f(out.x, 0.0, out.y) * in.facing.z;
   if (!isOpening) {
-    return vec4f(cutStone(in.local, n, in.spot, in.face.z, wide), 1.0);
+    return vec4f(cutStone(lying, normalize(n), in.spot, in.face.z, wide), 1.0);
   }
   let world = rootsWorld(in.local);
   let way = normalize(world - frame.camera.xyz) * windowAxes(world, out);

@@ -256,7 +256,10 @@ import {
   LOTUSES,
 } from '../engine/world/roots/light-tree.ts';
 import { FAR_GARDEN } from '../engine/mesh/roots/far-garden.ts';
-import { BUILDING } from '../engine/mesh/roots/buildings.ts';
+import {
+  BUILDING,
+  BUILDING_SEEN,
+} from '../engine/mesh/roots/buildings.ts';
 import { TEMPLE_CARVING } from '../engine/mesh/roots/far-temple-stones.ts';
 import { FAR_GARDEN_SEEN } from '../engine/gpu/far-garden-drawer.ts';
 import { FAR_CAVE_LOOK } from '../engine/gpu/shaders/far-cave.wgsl.ts';
@@ -816,6 +819,7 @@ import { CAVE_DENS } from '../engine/mesh/cave/cave-dens.ts';
 import { NEWT_JOINTS } from '../engine/mesh/cave/cave-growth.ts';
 import { CAVE_MEADOW } from '../engine/world/cave/cave-turf.ts';
 import { CAVE_MESH } from '../engine/mesh/cave/cave-mesh.ts';
+import { CAVE_YIELDS } from '../engine/mesh/cave/cave-yields.ts';
 import { WORK_FRAME } from '../engine/mesh/cave/gallery-mesh.ts';
 import { CAVE_DRIPS } from '../engine/physics/cave-drips.ts';
 import { CAVERN } from '../engine/physics/caverns.ts';
@@ -1215,11 +1219,14 @@ import { STONE_FORMS } from '../engine/mappings/geometry/forms/stone.ts';
 import {
   BEDROCK_GRAMMAR,
   BOULDER_GRAMMAR,
+  LIMESTONE_GRAMMAR,
   METEOR_GRAMMAR,
+  ROOT_STONE_GRAMMAR,
   SANDSTONE_GRAMMAR,
   SCREE_GRAMMAR,
   SCREE_LITTER,
 } from '../engine/mappings/textures/materials/stone.ts';
+import { CRYSTAL_GRAMMAR } from '../engine/mappings/textures/materials/crystal.ts';
 import { LIVING_MOSS } from '../engine/mappings/textures/living-moss.wgsl.ts';
 import { LIVING_STONE } from '../engine/mappings/textures/living-stone.wgsl.ts';
 import { ROCK_SURFACE } from '../engine/mesh/rock-surface.ts';
@@ -2708,6 +2715,7 @@ export const SETTINGS = {
     CAVE_SPACE,
     CAVE_VOICE,
     CAVE_WILD,
+    CAVE_YIELDS,
     CLIMBERS,
     CREATURES,
     CRYSTAL_LOOK,
@@ -2985,6 +2993,7 @@ export const SETTINGS = {
     BROOKS,
     BROOK_BANKS,
     BUILDING,
+    BUILDING_SEEN,
     CALM_REACH,
     CAVE_BED,
     CAVE_BERTHS,
@@ -3255,6 +3264,7 @@ export const SETTINGS = {
     COAT_LOOK,
     CREASES,
     CREATURE_GROUND_SHADE,
+    CRYSTAL_GRAMMAR,
     CUT_STONE_GRAMMAR,
     DAMP_GROUND,
     DOWN_PELT,
@@ -3280,6 +3290,7 @@ export const SETTINGS = {
     LAND_PLACE,
     LEAF_AGE,
     LEATHER_GRAMMAR,
+    LIMESTONE_GRAMMAR,
     LIVING_LEAF,
     LIVING_MOSS,
     LIVING_STONE,
@@ -3312,6 +3323,7 @@ export const SETTINGS = {
     RELIEF,
     RENDER_SCALE,
     ROOTED_SOIL_GRAMMAR,
+    ROOT_STONE_GRAMMAR,
     ROPE_GRAMMAR,
     ROPE_SKIN,
     RUBBLE_GRAMMAR,

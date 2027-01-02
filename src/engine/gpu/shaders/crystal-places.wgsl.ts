@@ -92,6 +92,8 @@ export const CRYSTALS_IN_CAVES: CrystalPlace = {
 ${CAVE_COMMON_WGSL}
 @group(0) @binding(3) var grain: texture_3d<f32>;
 @group(0) @binding(4) var grainSampler: sampler;
+@group(0) @binding(7) var grit: texture_3d<f32>;
+@group(0) @binding(8) var lumps: texture_3d<f32>;
 ${GRAIN_AT_WGSL}
 
 fn crystalWorld(local: vec3f) -> vec3f {

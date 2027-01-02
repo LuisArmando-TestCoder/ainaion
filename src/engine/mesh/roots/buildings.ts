@@ -1,4 +1,4 @@
-/** @central Anything built that stands in the land of roots, whatever it is and wherever it stands. A Building brings three solids: `masonry`, carved as finely as one likes and drawn on its own; `fittings`, the small parts that are left out from afar; and `footings`, a few plain closed stones that join the skin of the roots, which is split near the eye and searched at every step. The footings are felt and never drawn: one stands on them and grass takes root in them, so they lie a finger under the masonry. `joinedBuildings` lays all of them in one mesh with a tile for each part. `buildingProblems` says what is wrong with a building in its surroundings: footings that are open or too many, or stones that touch the rock around. Every building belongs under a test with it. BUILDING holds the limits. */
+/** @central Anything built that stands in the land of roots, whatever it is and wherever it stands. A Building brings three solids: `masonry`, carved as finely as one likes and drawn on its own; `afar`, the same walls with no more than is seen from a distance, if they have any; `fittings`, the small parts that are left out from afar; and `footings`, a few plain closed stones that join the skin of the roots, which is split near the eye and searched at every step. The footings are felt and never drawn: one stands on them and grass takes root in them, so they lie a finger under the masonry. `joinedBuildings` lays all of them in one mesh with a tile for each part. `buildingProblems` says what is wrong with a building in its surroundings: footings that are open or too many, or stones that touch the rock around. Every building belongs under a test with it. BUILDING holds the limits. */
 import { distanceBetween } from '../../math/vec3.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { groundCellsOf } from '../../world/roots/root-ground.ts';
@@ -12,12 +12,26 @@ export interface Building {
   readonly name: string;
   readonly at: Spot;
   readonly masonry: RootSolid;
+  readonly afar?: RootSolid;
   readonly fittings: RootSolid;
   readonly footings: RootSolid;
 }
 
+export type BuildingSeen = 'always' | 'closeBy' | 'near' | 'afar';
+
+export const BUILDING_SEEN = { closeBy: 16, near: 60 } as const;
+
+export function isShown(seen: BuildingSeen, metres: number): boolean {
+  switch (seen) {
+    case 'always': return true;
+    case 'closeBy': return metres < BUILDING_SEEN.closeBy;
+    case 'afar': return metres >= BUILDING_SEEN.closeBy;
+    case 'near': return metres < BUILDING_SEEN.near;
+  }
+}
+
 export interface BuildingTile extends StrandTile {
-  readonly isFitting: boolean;
+  readonly seen: BuildingSeen;
 }
 
 export interface JoinedBuildings {
@@ -32,10 +46,14 @@ const cornersOf = (solid: RootSolid): readonly Spot[] => Array.from({ length: so
 
 export function joinedBuildings(buildings: readonly Building[]): JoinedBuildings {
   let first = 0;
-  const parts = buildings.flatMap(({ at, masonry, fittings }) => [masonry, fittings].map((solid) => ({ at, solid, isFitting: solid === fittings }))).filter(({ solid }) => solid.triangles.length > 0);
-  const tiles = parts.map(({ at, solid, isFitting }): BuildingTile => {
+  const parts = buildings.flatMap(({ at, masonry, afar, fittings }) => [
+    { at, solid: masonry, seen: afar ? 'closeBy' as const : 'always' as const },
+    { at, solid: afar ?? EMPTY, seen: 'afar' as const },
+    { at, solid: fittings, seen: 'near' as const },
+  ]).filter(({ solid }) => solid.triangles.length > 0);
+  const tiles = parts.map(({ at, solid, seen }): BuildingTile => {
     const radius = cornersOf(solid).reduce((most, corner) => Math.max(most, distanceBetween(corner, at)), 0);
-    const tile = { centre: at, radius, first, count: solid.triangles.length, isFitting };
+    const tile = { centre: at, radius, first, count: solid.triangles.length, seen };
     first += tile.count;
     return tile;
   });

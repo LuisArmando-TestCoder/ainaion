@@ -1,5 +1,8 @@
 /** @central The small temple of the far caves is built, not grown: grass keeps to its floor and never climbs on the table, the steps, the feet of the columns or the roofs. Its stones face outwards, close without gaps where the ceiling meets itself, and cost no more triangles than they may. */
 import assert from 'node:assert/strict';
+import type { Vec3 } from '../src/engine/math/vec3.ts';
+import { STONE_FORMS } from '../src/engine/mappings/geometry/index.ts';
+import { closer, lathe, worn } from '../src/engine/mesh/roots/carved-stone.ts';
 import { test } from 'node:test';
 import { buildingProblems } from '../src/engine/mesh/roots/buildings.ts';
 import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
@@ -11,7 +14,7 @@ import { layRootGround } from '../src/engine/world/roots/root-ground.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { layTrunks } from '../src/engine/world/roots/trunks.ts';
 
-const MOST_TRIANGLES = 70_000;
+const MOST_TRIANGLES = { closeBy: 82_000, afar: 55_000 } as const;
 const temple = farTemple();
 const { corners, normals, triangles } = withStones(temple.masonry, [temple.fittings]);
 const { footings } = temple;
@@ -72,7 +75,9 @@ test('looking up from the floor one sees the ceiling and never the back of a sto
 });
 
 test('the temple stays within its share of triangles', () => {
-  assert.ok(triangles.length / 3 < MOST_TRIANGLES, `${triangles.length / 3} triangles`);
+  const drawn = { closeBy: triangles.length / 3, afar: (temple.afar!.triangles.length + temple.fittings.triangles.length) / 3 };
+  assert.ok(drawn.closeBy < MOST_TRIANGLES.closeBy, `${drawn.closeBy} triangles close by`);
+  assert.ok(drawn.afar < MOST_TRIANGLES.afar, `${drawn.afar} triangles from afar`);
 });
 
 test('no one walks through the table or a column, and one can walk all round the table', () => {
@@ -104,4 +109,15 @@ test('a building that would slow the picture, let one sink or stand in rock is r
   const { masonry } = temple;
   const problems = buildingProblems({ ...temple, footings: masonry }, () => 1);
   for (const fault of ['split near the eye', 'makes a step ask', 'open edges', 'stands in the rock']) assert.ok(problems.some((problem) => problem.includes(fault)), `nobody notices: ${fault}`);
+});
+
+test('time only takes stone away from the temple, never deeper than its form says', () => {
+  const plain = lathe(closer([[0.23, 0], [0.23, 2]], 0.1), 24);
+  const weathered = worn(plain, STONE_FORMS.column, { apart: 0.1, own: 3 });
+  const girthOf = ([x, , z]: Vec3): number => Math.hypot(x, z);
+  const gone = weathered.flat().map((at, corner) => girthOf(plain.flat()[corner]!) - girthOf(at));
+  const deepest = STONE_FORMS.column.sunk + STONE_FORMS.column.layers.reduce((sum, { stands }) => sum + stands, 0);
+  assert.ok(Math.min(...gone) > -1e-6);
+  assert.ok(Math.max(...gone) < deepest);
+  assert.ok(Math.max(...gone) > 0.01);
 });

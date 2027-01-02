@@ -17,6 +17,8 @@ import { brokenRock } from '../src/engine/mesh/strewn/broken-rocks.ts';
 import { looseEdges, type RootSolid } from '../src/engine/mesh/roots/root-mesh.ts';
 import { lawnSods } from '../src/engine/mesh/roots/root-lawn.ts';
 import { SKIN_YIELDS, skinYields } from '../src/engine/mesh/roots/skin-yields.ts';
+import { dressedPatiently, ROOT_VERTEX_BYTES, STREWN_YIELDS } from '../src/engine/mesh/roots/root-load.ts';
+import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { HOTEL_SITES } from '../src/engine/world/hotel/index.ts';
 import { farFloor, toFarTrail } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_TEMPLE } from '../src/engine/world/roots/far-temple.ts';
@@ -35,12 +37,17 @@ test('no wall or floor under the earth is painted with the cells of the clouds, 
   assert.doesNotMatch(caveRockWgsl({ recipe: LARGE, seed: 7 }), readsCells);
   assert.doesNotMatch(FINE_SKIN_WGSL, readsCells);
   const stone = rootsStoneWgsl({ recipe: LARGE, seed: 7 });
-  const painting = ['turfAt', 'grainedAlong', 'reliefAt', 'greenInWest', 'carvedShare', 'carvedWall', 'dampOf', 'stoneFragment'];
+  const painting = ['turfAt', 'stoneRootGrown', 'rootGrown', 'greenInWest', 'carvedShare', 'carvedWall', 'dampOf', 'stoneFragment'];
   for (const name of painting) {
     const from = stone.indexOf(`fn ${name}(`);
     assert.ok(from >= 0, `${name} is gone`);
     assert.doesNotMatch(stone.slice(from, stone.indexOf('\n}\n', from)), readsCells, name);
   }
+});
+
+test('a step is never narrower than what it is drawn with', () => {
+  const step = CAVE_WALL_WGSL.slice(CAVE_WALL_WGSL.indexOf('fn stepped('));
+  assert.match(step.slice(0, step.indexOf('\n}\n')), /let soft = [^;]*pixel \* pixel/);
 });
 
 test('the mist under the earth is scattered by a hash, for a smooth formula of the direction draws rings', () => {
@@ -159,4 +166,15 @@ test('a rock before a light throws a shadow that softens with distance', () => {
   assert.ok(seenFrom(12, 30) > 0.95);
   const softness = (height: number): number => Array.from({ length: 80 }, (_, step) => seenFrom(height, step * 0.25)).filter((seen) => seen > 0.05 && seen < 0.95).length;
   assert.ok(softness(24) > softness(8), `${softness(24)} soft steps far, ${softness(8)} near`);
+});
+
+test('the card can tell a strewn rock from the ground, so it paints no grass on one', () => {
+  const corners = new Float32Array([0, -60, 90, 1, -60, 90, 0, -60, 91]);
+  const normals = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  const dress = (yields: number, groundUntil: number): readonly number[] => {
+    const shares = new Uint8Array(hurried(dressedPatiently(shapeRoots(plan), { corners, normals }, { sightOf: () => ({ tree: 0, sky: 0 }), yieldsAt: () => yields, wrought: [groundUntil, groundUntil] })));
+    return [0, 1, 2].map((corner) => shares[corner * ROOT_VERTEX_BYTES + 18]!);
+  };
+  assert.deepEqual(dress(1, 0), [STREWN_YIELDS, STREWN_YIELDS, STREWN_YIELDS]);
+  for (let byte = 0; byte <= 255; byte++) assert.ok(!dress(byte / 255, 3).includes(STREWN_YIELDS));
 });

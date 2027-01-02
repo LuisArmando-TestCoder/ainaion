@@ -1,5 +1,4 @@
 /** @central The lip of rock around the way into the caves, under the open sky. It is painted by the same beds as the mountain it stands in and takes the world's own light, and deeper in its throat that light dies away and the glow of the first moss takes over, in the same stone and by the same rules as the caves behind it. */
-import { MOSS_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { CAVE_LIGHT } from './cave-light.wgsl.ts';
@@ -29,7 +28,7 @@ ${CANYON_STONE_WGSL}
 @group(1) @binding(2) var grainSampler: sampler;
 @group(1) @binding(3) var lumps: texture_3d<f32>;
 
-${FIRST_CAVE_WGSL}${MOSS_WGSL}${CAVE_STONE_WGSL}
+${FIRST_CAVE_WGSL}${CAVE_STONE_WGSL}
 struct MouthOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -43,7 +42,9 @@ struct MouthOut {
 @vertex
 fn mouthVertex(@location(0) at: vec3f, @location(1) normal: vec4f, @location(2) light: vec4f, @location(3) dress: vec4f, @location(4) toLight: vec4f) -> MouthOut {
   let mouth = mouths[0];
-  let world = mouth.foot.xyz + rockTurned(mouth, at);
+  let plain = mouth.foot.xyz + rockTurned(mouth, at);
+  let facing = normalize(normal.xyz);
+  let world = plain + rockTurned(mouth, facing * wallStands(at, facing, distance(frame.camera.xyz, plain), dress.w));
   return MouthOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(mouth, normal.xyz), at, light, vec4f(dress.xyz, normal.w * 0.5 + 0.5), rockTurned(mouth, toLight.xyz));
 }
 

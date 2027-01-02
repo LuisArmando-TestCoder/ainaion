@@ -159,3 +159,10 @@ const CARRIES = 2;
 const wideOf = (layer: StoneLayer, { metres }: Bedding): number => (layer.made === 'beds' ? metres / layer.perCourse : layer.metres);
 
 export const keptByCourses = ({ layers, ...form }: StoneForm, apart: number): StoneForm => ({ ...form, layers: layers.map((layer) => (wideOf(layer, form.courses) < CARRIES * apart ? { ...layer, stands: 0 } : layer)) });
+
+export const scaledForm = ({ courses, layers, ...form }: StoneForm, by: number): StoneForm => ({
+  ...form,
+  courses: { ...courses, metres: courses.metres * by, bends: courses.bends * by, bendMetres: courses.bendMetres * by },
+  sunk: form.sunk * by,
+  layers: layers.map((layer): StoneLayer => ({ ...layer, stands: layer.stands * by, ...('metres' in layer && { metres: layer.metres * by }) }) as StoneLayer),
+});

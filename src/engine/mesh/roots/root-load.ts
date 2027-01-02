@@ -1,4 +1,4 @@
-/** @central Everything about the stone roots that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the skin in tiles, with how much open air every corner sees, the grass that stands on the lawns, every plant of the jungle, and the bare skin the feet are read from, already sorted by place. */
+/** @central Everything about the stone roots that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the skin in tiles, with how much open air every corner sees, the grass that stands on the lawns, every plant of the jungle, and the bare skin the feet are read from, already sorted by place. A corner of a strewn rock yields `STREWN_YIELDS`, which no corner of the ground ever does, so the card knows that no grass grows on it. */
 import { cross, distanceBetween, dot, normalize, sub } from '../../math/vec3.ts';
 import type { Patient } from '../../math/patience.ts';
 import { wetShareAt } from '../../world/roots/over-water.ts';
@@ -20,7 +20,6 @@ import type { FarSparks } from '../../world/roots/far-sparks.ts';
 import { bodiesOf, type GrownJungle } from './jungle-grown.ts';
 import type { Jungle } from './jungle-sown.ts';
 import type { RootSolid } from './root-mesh.ts';
-import { CAVE_BOULDERS } from './cave-boulders.ts';
 import type { Sight } from './cave-sight.ts';
 import { type LawnGround, lawnUnder } from './root-lawn.ts';
 import type { Strands, StrandTile } from './root-strands.ts';
@@ -28,6 +27,13 @@ import type { Strands, StrandTile } from './root-strands.ts';
 export const ROOT_LOAD = { tile: 24, run: 8, level: { up: 0.85, bends: 0.95 }, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
 export const ROOT_VERTEX_BYTES = 20;
 const YIELDS_AT = 18;
+export const STREWN_YIELDS = 1;
+
+const yieldsByte = (share: number): number => {
+  const byte = Math.round(share * 255);
+  return byte === STREWN_YIELDS ? 0 : byte;
+};
+const keepsMeasure = (byte: number): boolean => byte <= STREWN_YIELDS;
 
 export interface StoneRun extends StrandTile {
   readonly isLevel: boolean;
@@ -97,7 +103,9 @@ export function* dressedPatiently(shape: RootShape, { corners, normals }: Pick<R
     const isWrought = index >= wrought[0] && index < wrought[1];
     const { tree, sky } = sightOf([x, y, z], [nx, ny, nz]);
     metres.set([x, y, z], index * (ROOT_VERTEX_BYTES / 4));
-    shares.set([tree, sky, isWrought ? 0 : yieldsAt([x, y, z]) * (index >= wrought[1] ? CAVE_BOULDERS.yields : 1), wetShareAt([x, y, z])].map((share) => Math.round(share * 255)), index * ROOT_VERTEX_BYTES + 16);
+    const isStrewn = index >= wrought[1];
+    const yields = isStrewn ? STREWN_YIELDS : yieldsByte(isWrought ? 0 : yieldsAt([x, y, z]));
+    shares.set([Math.round(tree * 255), Math.round(sky * 255), yields, Math.round(wetShareAt([x, y, z]) * 255)], index * ROOT_VERTEX_BYTES + 16);
     signed.set([nx, ny, nz, open * 2 - 1].map((share) => Math.round(Math.max(-1, Math.min(1, share)) * 127)), index * ROOT_VERTEX_BYTES + 12);
     if (index % ROOT_LOAD.pause === 0) yield;
   }
@@ -133,13 +141,15 @@ export function settledUnderLawns(vertices: ArrayBuffer, lawn: LawnGround, tiles
   const shares = new Uint8Array(vertices);
   const yieldPlace = (corner: number): number => corner * ROOT_VERTEX_BYTES + YIELDS_AT;
   const settle = (first: number, count: number): void => {
-    for (const corner of triangles.subarray(first, first + count)) shares[yieldPlace(corner)] = 0;
+    for (const corner of triangles.subarray(first, first + count)) {
+      if (!keepsMeasure(shares[yieldPlace(corner)]!)) shares[yieldPlace(corner)] = 0;
+    }
   };
   for (const { runs } of tiles) for (const { first, count, isLevel } of runs) {
     if (isLevel) settle(first, count);
     else for (let at = first; at < first + count; at += 3) if (lawnUnder(lawn, at) > 0) settle(at, 3);
   }
-  const isStill = ({ first, count }: StoneRun): boolean => triangles.subarray(first, first + count).every((corner) => shares[yieldPlace(corner)] === 0);
+  const isStill = ({ first, count }: StoneRun): boolean => triangles.subarray(first, first + count).every((corner) => keepsMeasure(shares[yieldPlace(corner)]!));
   return tiles.map((tile) => ({ ...tile, runs: tile.runs.map((run) => ({ ...run, isLevel: isStill(run) })) }));
 }
 

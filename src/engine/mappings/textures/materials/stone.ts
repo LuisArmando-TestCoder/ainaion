@@ -1,4 +1,4 @@
-/** @central What stone is made of, one list for each way it is met, in a building or in the open. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. `BOULDER_GRAMMAR` and `SANDSTONE_GRAMMAR` are stone no hand has touched, silver granite and a bedded cliff: they break, chip and glitter as rubble does, since it is the same stone, so those layers are taken from it and only what time in one place has done to a rock is their own. `METEOR_GRAMMAR` is iron that fell from the sky: a crust that ran while it glowed, rusted since. `BEDROCK_GRAMMAR` is the same stone where it is the ground itself, and `SCREE_GRAMMAR` what frost has broken out of it and a slope has sorted, with the single stones of `SCREE_LITTER` lying on it; both are fractals in the frame of the ground, and every size in them divides SOIL_WRAPS. The frame of worked stone has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Rock in the open has its own frame, y upright, in metres; a bedded one gives its course for y, `SANDSTONE_FLAT` times as high as it is, so its beds run where its ledges do and its pieces lie flat. Ledges, joints and broken faces wider than a hand are shape and not skin (mappings/geometry/forms/stone.ts). Whoever lays the stones says where a block ends; these lists know no joint. */
+/** @central What stone is made of, one list for each way it is met, in a building or in the open. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. `BOULDER_GRAMMAR` and `SANDSTONE_GRAMMAR` are stone no hand has touched, silver granite and a bedded cliff: they break, chip and glitter as rubble does, since it is the same stone, so those layers are taken from it and only what time in one place has done to a rock is their own. `LIMESTONE_GRAMMAR` is the same again under the earth, in thin beds that water has licked, and `ROOT_STONE_GRAMMAR` a root as thick as a house that has turned to stone, with z along it, counted `ROOT_STONE_LONG` times as short as it is, so its cords run on and its splinters are long. `METEOR_GRAMMAR` is iron that fell from the sky: a crust that ran while it glowed, rusted since. `BEDROCK_GRAMMAR` is the same stone where it is the ground itself, and `SCREE_GRAMMAR` what frost has broken out of it and a slope has sorted, with the single stones of `SCREE_LITTER` lying on it; both are fractals in the frame of the ground, and every size in them divides SOIL_WRAPS. The frame of worked stone has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Rock in the open has its own frame, y upright, in metres; a bedded one gives its course for y, `SANDSTONE_FLAT` times as high as it is, so its beds run where its ledges do and its pieces lie flat. Ledges, joints and broken faces wider than a hand are shape and not skin (mappings/geometry/forms/stone.ts). Whoever lays the stones says where a block ends; these lists know no joint. */
 import type { FractalGrammar } from '../fractal.wgsl.ts';
 import type { StrewnThings } from '../strewn.wgsl.ts';
 import type { LayeredGrammar } from '../material-grammar.wgsl.ts';
@@ -48,6 +48,16 @@ export const RUBBLE_GRAMMAR = {
 } as const satisfies LayeredGrammar;
 
 const [, BREAK, SEAM, CHIP, GRIT, DUST] = RUBBLE_GRAMMAR.bands;
+
+export const LIMESTONE_GRAMMAR = {
+  wanders: STILL,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'lamina', like: 'thin beds of lime mud, some standing out and some washed back', made: 'furrows', metres: 0.24, stands: 0.022, shades: 0.3, crisp: 2, ways: [[0.03, 1, 0.05], [0.2, 1, -0.14]], crosses: 0.5, leans: 0.8, bends: 1.1, tints: [0.05, 0, -0.06], heeds: [{ of: 'worn', by: -0.6 }] },
+    { name: 'scallop', like: 'the shallow cups that running water licks out of a cave wall', made: 'lumps', metres: 0.3, stands: -0.05, shades: -0.3, rare: 0, worn: 1, tints: [0, 0, 0.02], alone: 0.35, heeds: [{ of: 1, by: -0.5 }, { of: 'damp', by: 0.9 }] },
+    SEAM, CHIP, GRIT, DUST,
+  ],
+} as const satisfies LayeredGrammar;
 
 export const BOULDER_GRAMMAR = {
   wanders: STILL,
@@ -130,6 +140,19 @@ export const SCREE_LITTER = {
     { name: 'slab', like: 'slabs that slid down and lie on the others', metres: 1.2, long: 0.25, wide: 0.17, stands: 0.1, share: 0.9, bends: 0, rough: 1, paints: SLABS },
   ],
 } as const satisfies StrewnThings;
+
+export const ROOT_STONE_LONG = 3;
+
+export const ROOT_STONE_GRAMMAR = {
+  wanders: STILL,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'weather', like: 'stretches where the cords are washed away and others where they are bared', made: 'creases', metres: 2.6, stands: 0.06, shades: 0.42, tints: [0.04, 0, -0.05] },
+    { name: 'cord', like: 'the long cords of a root that has turned to stone', made: 'furrows', metres: 1.15, stands: 0.2, shades: 0.5, crisp: 1.6, ways: [[0.82, 0.57, 0.01], [0.6, -0.8, 0.02]], crosses: 0.35, leans: 0.6, bends: 0.9, tints: [0.04, 0, -0.03], alone: 0.6, heeds: [{ of: 1, by: 1.1 }] },
+    { name: 'strand', like: 'the strands a cord is laid of, still to be followed by hand', made: 'furrows', metres: 0.31, stands: 0.04, shades: 0.5, crisp: 2, ways: [[0.7, 0.71, 0.02], [0.84, -0.54, -0.02]], crosses: 0.5, leans: 0.7, bends: 1, tints: [0.05, 0, -0.04], alone: 0.8, heeds: [{ of: 1, by: 0.8 }, { of: 2, by: 0.8 }] },
+    SEAM, CHIP, GRIT, DUST,
+  ],
+} as const satisfies LayeredGrammar;
 
 export const MORTAR_GRAMMAR = {
   wanders: STILL,

@@ -1,8 +1,9 @@
-/** @central Draws every crystal of every world. The laws of light are in techniques/crystal-optics.wgsl.ts; here a crystal is stood on its foot, cut to its habit, and given something to bend. A ray that leaves it looks first into the picture already drawn behind it, and trusts it only where the point found there really lies on the ray; else it asks the place. A place is told in four functions: `crystalWorld` and `crystalTurned` lead from its own metres to the world, `crystalSurroundings` says what light comes from a direction, and `crystalLit` how much falls on a face. Edges are a little rounded, sides are ribbed across as quartz is, and thin cracks inside throw rainbows. `white` is how much white there is in the light that thin skins part, for blue light alone has no rainbow in it. `fire` widens the true spread of colours so that it can be seen on crystals this thin. The levels of world/crystal/crystal-levels.ts are one program with fewer rays. */
+/** @central Draws every crystal of every world. The laws of light are in techniques/crystal-optics.wgsl.ts; here a crystal is stood on its foot, cut to its habit, and given something to bend. A ray that leaves it looks first into the picture already drawn behind it, and trusts it only where the point found there really lies on the ray; else it asks the place. A place is told in four functions: `crystalWorld` and `crystalTurned` lead from its own metres to the world, `crystalSurroundings` says what light comes from a direction, and `crystalLit` how much falls on a face. Edges are a little rounded, its skin is CRYSTAL_GRAMMAR, steps across the long sides and pits that water has eaten, and thin cracks inside throw rainbows. `white` is how much white there is in the light that thin skins part, for blue light alone has no rainbow in it. `fire` widens the true spread of colours so that it can be seen on crystals this thin. The levels of world/crystal/crystal-levels.ts are one program with fewer rays. */
 import { CRYSTAL_OPTICS, CRYSTAL_OPTICS_WGSL } from '../../techniques/index.ts';
 import { FACES_PER_HABIT } from '../../world/crystal/crystal-habit.ts';
 import { CRYSTAL_LEVELS } from '../../world/crystal/crystal-levels.ts';
 import { INTERLEAVED_WGSL, UNPROJECT_WGSL } from './screen.wgsl.ts';
+import { CRYSTAL_GRAMMAR, GROWN_WGSL, heapedKitWgsl, layeredWgsl } from '../../mappings/textures/index.ts';
 import { f } from './wgsl-values.ts';
 
 export const CRYSTAL_LOOK = {
@@ -10,7 +11,7 @@ export const CRYSTAL_LOOK = {
   milk: { rises: 0.3, cloud: 2.6, veil: 0.12, gain: 0.55 },
   film: { bands: 0.55, grain: 0.35 },
   cracks: { each: 2, tilt: 1.5, heights: [0.2, 0.85], thick: [120, 820], patch: [0.42, 0.62], fine: [0.23, 0.13], gain: 5, closes: 0.25 },
-  skin: { edge: 0.05, ribs: 0.07, ribsFine: 0.5 },
+  skin: { edge: 0.05, upright: 0.1, dulls: 0.6 },
   fire: 3,
   white: 0.75,
   plainPath: 1.3,
@@ -28,6 +29,7 @@ export const crystalWgsl = ({ common, eye }: CrystalPlace): string => `
 ${common}
 ${INTERLEAVED_WGSL}
 ${UNPROJECT_WGSL}
+${heapedKitWgsl({ grit: 'grit', sampler: 'grainSampler' })}${GROWN_WGSL}${layeredWgsl('crystalGrown', CRYSTAL_GRAMMAR)}
 override CRYSTAL_RAYS: i32 = ${CRYSTAL_LEVELS.spectral.rays};
 override CRYSTAL_HITS: i32 = ${CRYSTAL_LEVELS.spectral.hits};
 override CRYSTAL_FROM: f32 = ${f(CRYSTAL_LEVELS.spectral.from)};
@@ -106,7 +108,7 @@ struct Placed {
   forth: vec3f,
 }
 
-fn outOf(placed: Placed, v: vec3f) -> vec3f {
+fn fromCrystal(placed: Placed, v: vec3f) -> vec3f {
   return placed.right * v.x + placed.axis * v.y + placed.forth * v.z;
 }
 
@@ -137,10 +139,16 @@ fn whitened(light: vec3f) -> vec3f {
   return mix(light, vec3f(max(light.r, max(light.g, light.b))), ${f(L.white)});
 }
 
-fn skinOf(in: CrystalOut, body: ClearBody) -> vec3f {
-  let ribs = grainAt(vec3f(in.normal.x * 0.3 + in.body.y, in.within.y * ${f(L.skin.ribsFine)}, in.normal.z * 0.3)) - 0.5;
-  let ribbed = vec3f(0.0, ribs * ${f(L.skin.ribs)} * step(abs(in.normal.y), 0.1), 0.0);
-  return normalize(edgeSoftened(body, in.within, in.normal, ${f(L.skin.edge)}) + ribbed);
+struct CrystalSkin {
+  n: vec3f,
+  dull: f32,
+}
+
+fn skinOf(in: CrystalOut, body: ClearBody, lying: Spot, milky: f32) -> CrystalSkin {
+  let side = step(abs(in.normal.y), ${f(L.skin.upright)});
+  let grown = crystalGrown(lying, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), side, milky);
+  let soft = edgeSoftened(body, in.within, in.normal, ${f(L.skin.edge)});
+  return CrystalSkin(normalize(soft - leanedBy(grown.climbs, in.normal, lying.across, lying.down)), clamp(1.0 - ${f(L.skin.dulls)} * (1.0 - grown.tone.g), 0.0, 1.0));
 }
 
 fn withCracks(in: CrystalOut, placed: Placed, body: ClearBody, way: vec3f, unbroken: vec3f) -> vec3f {
@@ -157,7 +165,7 @@ fn withCracks(in: CrystalOut, placed: Placed, body: ClearBody, way: vec3f, unbro
       let flaw = smoothstep(${L.cracks.patch.map(f).join(', ')}, grainAt(met * ${f(L.cracks.fine[0])} + own));
       let thick = mix(${L.cracks.thick.map(f).join(', ')}, grainAt(met * ${f(L.cracks.fine[1])} + own * 3.0));
       let back = reflect(way, normal);
-      let shine = whitened(crystalSurroundings(in.local, outOf(placed, back), in.room)) * ${f(L.cracks.gain)};
+      let shine = whitened(crystalSurroundings(in.local, fromCrystal(placed, back), in.room)) * ${f(L.cracks.gain)};
       let open = smoothstep(0.0, ${f(L.cracks.closes)}, 1.0 - body.index * body.index * (1.0 - closing * closing));
       let share = skinShare(abs(closing), body.index, 1.0, thick, body.index) * flaw * open;
       light = light * (1.0 - share) + shine * share;
@@ -166,7 +174,7 @@ fn withCracks(in: CrystalOut, placed: Placed, body: ClearBody, way: vec3f, unbro
   return light;
 }
 
-fn crystalFragmentLight(in: CrystalOut) -> vec3f {
+fn crystalFragmentLight(in: CrystalOut, lying: Spot) -> vec3f {
   let placed = Placed(in.right, in.axis.xyz, cross(in.right, in.axis.xyz));
   let matter = crystalMatters[u32(in.body.z)];
   let girth = in.body.x;
@@ -176,19 +184,22 @@ fn crystalFragmentLight(in: CrystalOut) -> vec3f {
   let body = ClearBody(u32(in.body.y) * CRYSTAL_FACES, in.axis.w, middleIndex);
   let isTraced = CRYSTAL_RAYS > 0 && in.body.w > 0.0;
   var n = in.normal;
+  var dull = 1.0;
   if (isTraced) {
-    n = normalize(mix(n, skinOf(in, body), in.body.w));
+    let skin = skinOf(in, body, lying, clamp(matter.bends.w, 0.0, 1.0));
+    n = normalize(mix(n, skin.n, in.body.w));
+    dull = mix(1.0, skin.dull, in.body.w);
   }
   let facing = clamp(-dot(n, sight), 0.001, 1.0);
   let grown = grainAt(in.within * vec3f(0.21, 0.05, 0.21) + in.body.y * 0.37);
   let bands = in.within.y / in.axis.w * ${f(L.film.bands)} + (grown - 0.5) * ${f(L.film.grain * 2)} + 0.5 - ${f(L.film.bands / 2)};
   let mirrored = select(vec3f(thrownBack(facing, 1.0, middleIndex)), skinShare(facing, 1.0, matter.bends.z, mix(matter.film.x, matter.film.y, clamp(bands, 0.0, 1.0)), middleIndex), matter.bends.z > 1.0);
-  let around = crystalSurroundings(in.local, outOf(placed, reflect(sight, n)), in.room);
+  let around = crystalSurroundings(in.local, fromCrystal(placed, reflect(sight, n)), in.room);
   let mirror = select(around, whitened(around), matter.bends.z > 1.0);
   let root = crystalLit(in.local, placed.axis, in.room) * ${f(L.root)};
 
   let straight = refract(sight, n, 1.0 / middleIndex);
-  var inside = crystalSurroundings(in.local, outOf(placed, straight), in.room) * exp(-matter.takes.rgb * girth * ${f(L.plainPath)});
+  var inside = crystalSurroundings(in.local, fromCrystal(placed, straight), in.room) * exp(-matter.takes.rgb * girth * ${f(L.plainPath)});
   if (isTraced) {
     let strays = (interleaved(in.clip.xy, frame.screen.z % 64.0) - 0.5) * ${f(CRYSTAL_OPTICS.bandWide)};
     var traced = vec3f(0.0);
@@ -199,8 +210,8 @@ fn crystalFragmentLight(in: CrystalOut) -> vec3f {
       let wave = select(WAVES[ray], WAVES.y, CRYSTAL_RAYS == 1) + strays;
       let index = indexFor(matter.bends.x, matter.bends.y, wave, ${f(L.fire)});
       let passed = throughCrystal(ClearBody(body.first, body.long, index), in.within, refract(sight, n, 1.0 / index), CRYSTAL_HITS);
-      let leaves = in.local + outOf(placed, passed.at - in.within) * girth;
-      let way = outOf(placed, passed.way);
+      let leaves = in.local + fromCrystal(placed, passed.at - in.within) * girth;
+      let way = fromCrystal(placed, passed.way);
       var seen = root * (0.4 + 1.2 * grainAt(passed.at * 0.4 + in.body.y));
       if (!passed.isRooted) {
         seen = behindSeen(in.world + crystalTurned(leaves - in.local), crystalTurned(way), crystalSurroundings(leaves, way, in.room));
@@ -218,16 +229,17 @@ fn crystalFragmentLight(in: CrystalOut) -> vec3f {
   let depth = in.within.y / in.axis.w;
   let cloud = grainAt((in.within + straight * 0.6) * vec3f(0.16, 0.07, 0.16) + in.body.y * 0.61);
   let milk = clamp(matter.bends.w * (exp(-depth / ${f(L.milk.rises)}) + ${f(L.milk.veil)}) * smoothstep(0.35, 0.8, cloud) * ${f(L.milk.cloud)}, 0.0, 0.9);
-  let clouded = crystalLit(in.local, outOf(placed, n), in.room) * exp(-matter.takes.rgb * girth) * ${f(L.milk.gain)};
-  return mirror * mirrored + mix(inside, clouded, milk) * (1.0 - mirrored);
+  let clouded = crystalLit(in.local, fromCrystal(placed, n), in.room) * exp(-matter.takes.rgb * girth) * ${f(L.milk.gain)};
+  return mirror * mirrored * dull + mix(inside, clouded, milk) * (1.0 - mirrored);
 }
 
 @fragment
 fn crystalFragment(in: CrystalOut) -> @location(0) vec4f {
+  let lying = Spot(in.within * in.body.x, dpdx(in.within) * in.body.x, dpdy(in.within) * in.body.x);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0);
   }
-  return vec4f(crystalFragmentLight(in), 1.0);
+  return vec4f(crystalFragmentLight(in, lying), 1.0);
 }
 `;

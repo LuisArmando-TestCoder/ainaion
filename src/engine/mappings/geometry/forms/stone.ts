@@ -1,4 +1,4 @@
-/** @central What stone is shaped like, from the mass that broke loose down to the last chip a finger can feel. What is lower than that belongs to the skin of layered textures. `sunk` is how far the layers together are drawn into the plain body, so a stone never grows past the room it was given; `treads` is how much of them is left where the stone lies level, little wherever stairs, trees and feet must rest on it. `boulder` is measured in shares of its own reach, as one shape serves pebbles and blocks; `meteor` is measured so too, iron that air has melted thumbprints into; `sandstone` is a cliff in metres, `canyon` the same stone in the great coloured beds of the desert, and `column` what wind and sand leave of a dressed one. */
+/** @central What stone is shaped like, from the mass that broke loose down to the last chip a finger can feel. What is lower than that belongs to the skin of layered textures. `sunk` is how far the layers together are drawn into the plain body, so a stone never grows past the room it was given; `treads` is how much of them is left where the stone lies level, little wherever stairs, trees and feet must rest on it. `boulder` is measured in shares of its own reach, as one shape serves pebbles and blocks; `limestone`, a piece that fell from a cave roof, and `meteor` are measured so too, the last of iron that air has melted thumbprints into; `sandstone` is a cliff in metres, `canyon` the same stone in the great coloured beds of the desert, and `column` what wind and sand leave of a dressed one. */
 import { checkedForm } from '../form-grammar.ts';
 import type { StoneForm } from '../stone-grammar.ts';
 
@@ -58,6 +58,17 @@ export const STONE_FORMS = {
       { name: 'spall', like: 'faces where the sun has split a shell off', made: 'breaks', metres: 0.55, longer: 1.2, stands: 0.02 },
       { name: 'bite', like: 'hollows the blown sand has ground out', made: 'pits', metres: 0.34, longer: 1.3, often: 0.4, stands: 0.028, heeds: [{ of: 1, by: -0.5 }] },
       { name: 'chip', like: 'arrises that were knocked off', made: 'breaks', metres: 0.16, longer: 1, stands: 0.012, heeds: [{ of: 1, by: 0.6 }] },
+    ]),
+  },
+  limestone: {
+    courses: { metres: 0.46, dips: [0.12, -0.2], bends: 0.12, bendMetres: 1.6 },
+    sunk: 0.08,
+    treads: 1,
+    layers: checkedForm([
+      { name: 'block', like: 'the square pieces a cave roof comes down in', made: 'blocks', metres: 1.05, longer: 0.8, cut: 0.35, stands: 0.07 },
+      { name: 'bed', like: 'a hard bed left standing over a washed one', made: 'beds', perCourse: 1, soft: 0.25, seam: 0.5, stands: 0.05, heeds: [{ of: 1, by: -0.4 }] },
+      { name: 'slab', like: 'faces where a piece split off in the fall', made: 'breaks', metres: 0.5, longer: 0.7, stands: 0.035, heeds: [{ of: 2, by: 0.5 }] },
+      { name: 'chip', like: 'corners knocked off on the floor', made: 'breaks', metres: 0.2, longer: 0.7, stands: 0.016, heeds: [{ of: 1, by: 0.6 }] },
     ]),
   },
 } as const satisfies Readonly<Record<string, StoneForm>>;

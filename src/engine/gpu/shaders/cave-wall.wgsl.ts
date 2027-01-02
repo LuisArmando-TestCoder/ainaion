@@ -10,6 +10,8 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const CAVE_ROCK_LOOK = {
   hollowed: 0.6,
+  turnsMost: 1.9,
+  stands: { apart: 0.5, until: [22, 36] },
   mossy: [0.12, 0.42],
   stone: [0.34, 0.33, 0.33],
   byDay: 1.3,
@@ -89,6 +91,15 @@ fn sownShare(z: f32) -> f32 {
 
 export const CAVE_STONE_WGSL = `
 ${CAVE_GROUND_WGSL}
+fn wallStands(at: vec3f, smoothed: vec3f, away: f32, yields: f32) -> f32 {
+  let shown = yields * (1.0 - smoothstep(${L.stands.until.map(f).join(', ')}, away));
+  if (shown <= 0.0) {
+    return 0.0;
+  }
+  let relief = broadRelief(at, smoothed, ${f(L.stands.apart)});
+  return relief.high * relief.wall * shown;
+}
+
 fn dayFacing(n: vec3f) -> f32 {
   return 0.5 + 0.5 * max(dot(n, vec3f(0.0, 0.25, -0.97)), 0.0);
 }
@@ -110,7 +121,7 @@ struct Wall {
 fn wallLit(ground: CaveGround, p: vec3f, smoothed: vec3f, view: vec3f, depth: f32, own: vec4f, light: WallLight, day: vec3f, open: f32) -> Wall {
   let baked = intoDark(light.baked * ${f(CAVE_LIGHT.gain)}, own.w);
   let toLight = normalize(light.toLight + vec3f(1e-4));
-  let turned = (0.22 + max(dot(ground.n, toLight), 0.0)) / (0.22 + max(dot(smoothed, toLight), 0.0));
+  let turned = min((0.22 + max(dot(ground.n, toLight), 0.0)) / (0.22 + max(dot(smoothed, toLight), 0.0)), ${f(L.turnsMost)});
   let reached = open * (1.0 - ${f(L.hollowed)} * ground.hollow);
   let stone = mix(ground.paint, vec3f(dot(ground.paint, vec3f(0.33)) * 0.5 + 0.12), 0.72 * own.w) * own.rgb * ${f(1 / L.stone[0])};
   let ambient = mix(paintOf(depth, 1u), vec3f(0.5), 0.3) * ${f(CAVE_LIGHT.ambient)} * (0.3 + 0.7 * reached);
