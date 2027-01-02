@@ -2,9 +2,11 @@
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
-import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, SOWN_BELOW_SUN, sunStepOf } from '../src/engine/world/fireflies.ts';
-import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
+import { clearOfLens, climbOf, glimmerOf, isNightNear, keptWithin, lightAfar, wokenShare } from '../src/engine/mappings/lights/index.ts';
+import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_ROOM, SOWN_BELOW_SUN, sunStepOf } from '../src/engine/world/fireflies.ts';
+import { fireflyDrawWgsl, fireflyScatterWgsl, fireflyShowsWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
+import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
+import { NEAR } from '../src/app/portal-views.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { volunaAt } from '../src/engine/world/planets/voluna.ts';
@@ -67,12 +69,31 @@ test('the scatter writes exactly the floats the draw reads for each firefly', ()
   }
 });
 
-test('a firefly dims steadily the farther it is, can still be seen past a hundred metres and is all but gone at the end', () => {
+test('the light of a firefly fades exponentially with its distance from the camera, and nothing gathers it up again', () => {
   const [brightest] = FIREFLIES.glow;
-  const seenAt = (metres: number): number => brightest * lightAfar(afar, metres, metres * PIXEL);
-  for (let metres = 1; metres <= 240; metres++) assert.ok(seenAt(metres) <= seenAt(metres - 1), `brighter at ${metres} m than nearer`);
-  assert.ok(seenAt(120) > 0.2);
-  assert.ok(seenAt(240) < brightest / 100);
+  const seenAt = (metres: number, pixel = PIXEL): number => brightest * lightAfar(afar, metres, metres * pixel);
+  for (let metres = 10; metres <= 240; metres++) assert.ok(seenAt(metres) <= seenAt(metres - 10) * Math.exp(-10 / afar.airMetres) + 1e-9, `fades too little before ${metres} m`);
+  assert.ok(seenAt(30) > 1, 'those close by stay bright');
+  assert.ok(seenAt(60) < 1 && seenAt(120) < 0.1, 'the far ones melt into the dark');
+  assert.ok(seenAt(120) > FIREFLIES.faintest, 'and are not cut off on the way');
+});
+
+test('a firefly has dissolved before the near side of the picture could cut its glow, and does so without a jump', () => {
+  const { byLens } = FIREFLIES;
+  assert.equal(clearOfLens(byLens, 2 * NEAR + afar.size), 0);
+  assert.equal(clearOfLens(byLens, byLens.clear), 1);
+  for (let step = 1; step <= 100; step++) assert.ok(clearOfLens(byLens, step / 100) - clearOfLens(byLens, (step - 1) / 100) < 0.03, `jumps at ${step} cm`);
+  assert.ok(fireflyDrawWgsl(plan, layoutOf(FIREFLY_LAYERS[0]!, PLANET.radius)).includes('in.kept <= interleaved('));
+});
+
+test('a firefly is left out only when it shines nowhere in the picture, with all the room it flies in', () => {
+  for (const layout of FIREFLY_LAYERS.map((layer) => layoutOf(layer, PLANET.radius))) {
+    const choosing = sightWgsl({ radii: [FIREFLY_ROOM], reaches: [layout.reachMetres * 2], each: 64, vectors: 2, argsEach: 4, casts: false, showsWgsl: fireflyShowsWgsl(layout) });
+    assert.ok(choosing.includes('inPicture(root, radius) && shows(instance)'));
+  }
+  const strays = FIREFLIES.wanderMetres * Math.SQRT2;
+  const onSteepGround = Math.hypot(strays, FIREFLIES.highestMetres + FIREFLIES.bobMetres + strays);
+  assert.ok(FIREFLY_ROOM > onSteepGround + afar.leastPixels * (1 + afar.softens) * PIXEL * 120);
 });
 
 test('no ring shows where a layer ends: they thin out over half its reach, each at an edge of its own', () => {

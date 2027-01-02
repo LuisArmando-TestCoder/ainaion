@@ -1,5 +1,5 @@
-/** @central Fireflies, on every planet: pinpoint warm lights that wake one by one as the sun goes down over their own spot. Each glimmers in the grass where it lies, climbs from there into a slow wandering flight that follows the ground under it, and begins to blink; at dawn it sinks back. How they wake and how they melt into the distance are the formulas of engine/mappings/lights, and FIREFLIES.nightfall and FIREFLIES.afar hold their measures. They are scattered round the being in two layers: many close by, thick inside gardens, and a thin layer over the far land that is always there, so nothing is swapped as one walks. Only spots whose own sun is below SOWN_BELOW_SUN are sown, and they are sown anew with every step of the sun (`sunStepOf`), so none is drawn in daylight and none comes late when the hour is dragged. */
-import { isNightNear, type LightAfar, type Nightfall } from '../mappings/lights/index.ts';
+/** @central Fireflies, on every planet: pinpoint warm lights that wake one by one as the sun goes down over their own spot. Each glimmers in the grass where it lies, climbs from there into a slow wandering flight that follows the ground under it, and begins to blink; at dawn it sinks back. How they wake and how they melt into the distance are the formulas of engine/mappings/lights, and FIREFLIES.nightfall and FIREFLIES.afar hold their measures. They are scattered round the being in two layers: many close by, thick inside gardens, and a thin layer over the far land that is always there, so nothing is swapped as one walks. Their light fades exponentially with the distance from the camera (`afar.airMetres`) until it is fainter than `faintest`, and one that comes very close to it dissolves before it could be cut (`byLens`). Before each view the card leaves out every one that is asleep, dark between two blinks, too faint, or wholly outside the picture with all the room it flies in (`FIREFLY_ROOM`), so only what shines in the picture is drawn. Only spots whose own sun is below SOWN_BELOW_SUN are sown, and they are sown anew with every step of the sun (`sunStepOf`), so none is drawn in daylight and none comes late when the hour is dragged. */
+import { isNightNear, type LightAfar, type LightNear, type Nightfall } from '../mappings/lights/index.ts';
 import { dot, length, normalize, type Vec3 } from '../math/vec3.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { lampLight } from './lamp-light.ts';
@@ -26,12 +26,13 @@ const NIGHTFALL: Nightfall = { wakesBelowSun: 0.16, lastBelowSun: -0.06, takes: 
 const AFAR: LightAfar = {
   size: 0.035,
   leastPixels: 1.6,
-  airMetres: 170,
+  airMetres: 60,
   airTakes: [1, 1.15, 1.6],
   softens: 0.6,
-  gathers: { from: 30, to: 120, times: 6 },
   edge: { nearest: 0.45, fades: 0.35 },
 };
+
+const BY_LENS: LightNear = { gone: 0.3, clear: 1 };
 
 export const FIREFLIES = {
   share: 0.3,
@@ -50,10 +51,16 @@ export const FIREFLIES = {
   glow: lampLight(26),
   aboveSea: 0.2,
   seaHides: [-0.15, 0.05],
-  faintest: 0.0005,
+  faintest: 0.001,
+  glowMetres: 0.5,
+  steepestGround: 1.7,
   nightfall: NIGHTFALL,
   afar: AFAR,
+  byLens: BY_LENS,
 } as const;
+
+const strays = FIREFLIES.wanderMetres * Math.SQRT2;
+export const FIREFLY_ROOM = Math.hypot(strays, FIREFLIES.highestMetres + FIREFLIES.bobMetres + strays * FIREFLIES.steepestGround) + FIREFLIES.glowMetres;
 
 const SUN_STEP = 0.02;
 export const SOWN_BELOW_SUN = NIGHTFALL.wakesBelowSun + SUN_STEP * Math.sqrt(3);

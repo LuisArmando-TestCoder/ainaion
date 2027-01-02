@@ -117,7 +117,7 @@ import { WHALE_FLUID, whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-flu
 import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts';
 import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
-import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
+import { fireflyDrawWgsl, fireflyScatterWgsl, fireflyShowsWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/sunwing.wgsl.ts';
 import { sandPillarScatterWgsl } from '../src/engine/gpu/shaders/sand-pillar.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
@@ -395,6 +395,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'sand solids': solidDrawWgsl(plan, SOLID_LAYERS.sand.set),
   ...Object.fromEntries(FIREFLY_LAYERS.flatMap((layer) => [
     [`${layer.name} scatter`, fireflyScatterWgsl(plan, laid(plan, layer))],
+    [`sight of the ${layer.name}`, sightWgsl({ radii: [1], reaches: [100], each: 64, vectors: 2, argsEach: 4, casts: false, showsWgsl: fireflyShowsWgsl(laid(plan, layer)) })],
     [layer.name, fireflyDrawWgsl(plan, laid(plan, layer))],
     [`${layer.name} in fog`, fireflyDrawWgsl(plan, laid(plan, layer), true)],
   ])),

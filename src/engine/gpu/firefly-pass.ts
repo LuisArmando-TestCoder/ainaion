@@ -1,12 +1,12 @@
 /** @central The pass of the fireflies, on the shared scattered pass, one for each layer of FIREFLY_LAYERS. By day it sows and draws nothing. At night it adds them to a composited view, so that they shine against the sky too and keep their warm colour under the midnight inks; the scene's depth hides what stands behind things. */
 import type { Vec3 } from '../math/vec3.ts';
-import { areFirefliesOut, FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_VERTICES, sunStepOf } from '../world/fireflies.ts';
+import { areFirefliesOut, FIREFLY_FLOATS, FIREFLY_LAYERS, FIREFLY_ROOM, FIREFLY_VERTICES, sunStepOf } from '../world/fireflies.ts';
 import { type GrassLayer, layoutOf } from '../world/grass-field.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createScatteredPass, type GrassPass, growAhead } from './scattered-pass.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
-import { fireflyDrawWgsl, fireflyScatterWgsl } from './shaders/firefly.wgsl.ts';
+import { fireflyDrawWgsl, fireflyScatterWgsl, fireflyShowsWgsl } from './shaders/firefly.wgsl.ts';
 import { patchSower, type Sower } from './sower.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -45,7 +45,8 @@ function createSwarm(device: GPUDevice, world: WorldResources, plan: PlanetPlan,
     addsLight: true,
     sower: sowerUnder(sunStep, patchSower(layout)),
     ...(fog && { fog }),
-    boundMetres: FIREFLIES.highestMetres + FIREFLIES.wanderMetres * 2,
+    boundMetres: FIREFLY_ROOM,
+    showsWgsl: fireflyShowsWgsl(layout),
   });
   return { pass, isOut: (centre, sun) => areFirefliesOut(layer, centre, sun) };
 }

@@ -1,4 +1,4 @@
-/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh, and never writes past its end; the near ones may be shorter, for things that are few close by. */
+/** @central Chooses which scattered things are worth drawing for the view at hand. Every instance is held against the sides of the picture: what may show goes into the near list, or into the far list when it looks small, and what may throw a shadow that the picture shows goes into the casting list. Each list keeps one stretch for every mesh, and never writes past its end; `showsWgsl` lets a thing say for itself when it has nothing to show, as a `fn shows(instance: Instance) -> bool` that reads only the frame; the near ones may be shorter, for things that are few close by. */
 import { FRAME } from '../frame-layout.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
@@ -19,11 +19,12 @@ export interface SightShape {
   readonly goneFrom?: number;
   readonly casts: boolean;
   readonly followsLens?: boolean;
+  readonly showsWgsl?: string;
 }
 
 export const rolesOf = ({ farFrom, casts }: Pick<SightShape, 'casts'> & { readonly farFrom?: readonly number[] | undefined }): readonly SightRole[] => SIGHT_ROLES.filter((role) => role === 'near' || (role === 'far' ? farFrom !== undefined : casts));
 
-export function sightWgsl({ radii, reaches, each, nearEach = each, vectors, argsEach, farFrom, goneFrom, casts, followsLens }: SightShape): string {
+export function sightWgsl({ radii, reaches, each, nearEach = each, vectors, argsEach, farFrom, goneFrom, casts, followsLens, showsWgsl }: SightShape): string {
   const meshes = radii.length;
   const list = (values: readonly number[]): string => `array<f32, ${meshes}>(${values.map(f).join(', ')})`;
   const instance = Array.from({ length: vectors }, (_, index) => `  part${index}: vec4f,`).join('\n');
@@ -46,6 +47,7 @@ const EACH = ${each}u;
 const NEAR_EACH = ${nearEach}u;
 
 ${IN_PICTURE_WGSL}
+${showsWgsl ?? ''}
 fn choose(role: u32, mesh: u32, instance: Instance) {
   let stretch = role * ${meshes}u + mesh;
   let count = stretch * ${argsEach}u + 1u;
@@ -77,7 +79,7 @@ fn sight(@builtin(global_invocation_id) thread: vec3u) {
 ${goneFrom === undefined ? '' : `  if (distance(root, frame.camera.xyz) > ${f(goneFrom)} + radius) {
     return;
   }
-`}  if (inPicture(root, radius)) {
+`}  if (inPicture(root, radius)${showsWgsl === undefined ? '' : ' && shows(instance)'}) {
     let isFar = ${farFrom ? 'distance(root, frame.camera.xyz) > FAR_FROM[mesh]' : 'false'};
     choose(select(0u, 1u, isFar), mesh, instance);
   }

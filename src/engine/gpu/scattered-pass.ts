@@ -29,6 +29,7 @@ export interface ScatteredShape {
   readonly casts?: Casts;
   readonly boundMetres: number;
   readonly goneFrom?: number;
+  readonly showsWgsl?: string;
   readonly fog?: GPUTextureView;
   readonly grit?: GPUTexture;
   readonly lumps?: GPUTexture;
@@ -110,7 +111,7 @@ function filled(device: GPUDevice, label: string, data: Float32Array | Uint32Arr
   return buffer;
 }
 
-const goneFrom = ({ goneFrom }: ScatteredShape): Pick<SightPlan['sight'], 'goneFrom'> => (goneFrom === undefined ? {} : { goneFrom });
+const leavesOut = ({ goneFrom, showsWgsl }: ScatteredShape): Pick<SightPlan['sight'], 'goneFrom' | 'showsWgsl'> => ({ ...(goneFrom !== undefined && { goneFrom }), ...(showsWgsl !== undefined && { showsWgsl }) });
 
 function bareDrawing(shape: ScatteredShape): Drawing {
   const { curved } = shape;
@@ -120,7 +121,7 @@ function bareDrawing(shape: ScatteredShape): Drawing {
     table: undefined,
     vertexLayouts: [],
     plan: {
-      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, followsLens: shape.followsLens === true, ...(curved && { farFrom: [curved.within], nearEach: wholeGroups(curved.most) }), ...goneFrom(shape) },
+      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, followsLens: shape.followsLens === true, ...(curved && { farFrom: [curved.within], nearEach: wholeGroups(curved.most) }), ...leavesOut(shape) },
       startArgs: { near: args(curved?.vertices ?? shape.vertices), far: args(curved ? shape.vertices : 0), cast: args(shape.casts?.vertices ?? shape.vertices) },
     },
     prepare: () => {},
@@ -159,7 +160,7 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
         argsEach: SOLID_ARGS,
         ...(solids.farFrom && { farFrom: solids.farFrom }),
         casts: shape.casts !== undefined,
-        ...goneFrom(shape),
+        ...leavesOut(shape),
       },
       startArgs: { near: argsOf(0), far: argsOf(1), cast: argsOf(2) },
     },
