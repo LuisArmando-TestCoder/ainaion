@@ -1,9 +1,9 @@
-/** @central What keeps a garment on whoever wears it, through falls and somersaults. In the shape in which it came to rest some points lie on top of a limb and carry the rest; every point knows the nearest of these and how long the cloth is between them, `holdOn`. Wherever the body goes, no point may be further from where its carrier rides than the cloth is long, and a little `slack`. So it swings, flies up and folds over, and does not come off over the head. Cloth that has been pulled to the wrong side of a limb is known by threads that are drawn far too long. `strays` marks it and what lies round it; marked cloth meets no limb and is led back to where it rides, softly, and the mark fades. As long as threads stay too long the mark grows wider, until it holds the whole cloth, so no tangle stays. */
+/** @central What keeps a garment on whoever wears it, through falls and somersaults. In the shape in which it came to rest some points lie on top of a limb and carry the rest; every point knows the nearest of these and how long the cloth is between them, `holdOn`. Wherever the body goes, no point may be further from where its carrier rides than the cloth is long, and a little `slack`. So it swings, flies up and folds over, and does not come off over the head. Cloth that has been pulled to the wrong side of a limb is known by threads that are drawn far too long. `strays` marks it and what lies round it; marked cloth is led back to where it rides, and the limbs, which are nothing to it at first, grow back to their full width as the mark fades. As long as threads stay too long the mark grows wider, until it holds the whole cloth, so no tangle stays. */
 import { dot, mix, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Limb } from './cloth.ts';
 import type { Threads } from './pulling.ts';
 
-export const CLOTH_HOLDS = { rests: 0.03, upright: 0.6, slack: 0.08, gives: 1.04, strays: 2.6, spreads: 0.85, fades: 9, grows: 8, widest: 40, met: 0.12 } as const;
+export const CLOTH_HOLDS = { rests: 0.03, upright: 0.6, slack: 0.08, gives: 1.04, strays: 2.6, spreads: 0.93, fades: 9, grows: 8, widest: 40, met: 0.04, free: 0.9 } as const;
 
 export interface Hold {
   readonly carrier: Int32Array;

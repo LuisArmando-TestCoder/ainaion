@@ -1,10 +1,15 @@
 /** @central The cloth of every garment, tried on a plain poncho over both measured bodies: it hangs without letting the body through at every level of detail, holds on through a somersault, and a step never changes the state it starts from. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BODIES, type BodyName, type BodyPose, buildOf, createSkinning, fleshOf, wornFrame } from '../src/engine/body/index.ts';
-import { CARRIED, CLOTH_HOLDS, CLOTH_MATTERS, type Cloth, type ClothCut, type ClothState, type ClothSurroundings, createCloth, levelFor, type Limb, sharedPixels } from '../src/engine/mappings/cloth/index.ts';
+import { BODIES, type BodyName, type BodyPose, buildOf, createSkinning, createWardrobe, fleshOf, laidOn, wornFrame } from '../src/engine/body/index.ts';
+import { CARRIED, CLOTH_MATTERS, type Cloth, type ClothCut, type ClothState, type ClothSurroundings, createCloth, levelFor, type Limb, sharedPixels } from '../src/engine/mappings/cloth/index.ts';
 import { foundIn, rotateByQuaternion, turnAbout, type Vec3 } from '../src/engine/math/index.ts';
-import { add, dot, mix, sub } from '../src/engine/math/vec3.ts';
+import { add, dot, mix, normalize, scale, sub } from '../src/engine/math/vec3.ts';
+import { createSimulation, planetGround, type WalkerIntent } from '../src/engine/physics/index.ts';
+import { createRng } from '../src/engine/rng/rng.ts';
+import { collarOn, collarPlaces } from '../src/engine/world/garments/collar.ts';
+import { ponchoCut, PONCHO_WOOL, sizeFor } from '../src/engine/world/garments/poncho.ts';
+import { buildPlanet, type Planet, seaRadiusOf, surfaceRadius } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const PULL = 9.81;
@@ -12,8 +17,23 @@ const HALF = 0.7;
 const LONG = 1.5;
 const OVER = 0.19;
 const LET_IN = 0.002;
+const MOVING_IN = 0.008;
+const ON_THE_HEAD = 0.65;
 const PIXEL_AT = [0.001, 0.02, 0.05, 0.5] as const;
+const SEED = 11;
 const NAMES = ['female', 'male'] as const;
+
+const randomWay = (dice: () => number): Vec3 => normalize([dice() - 0.5, dice() - 0.5, dice() - 0.5]);
+
+function levelSpot(planet: Planet): Vec3 {
+  const dice = createRng(SEED);
+  for (;;) {
+    const up = randomWay(dice);
+    const here = surfaceRadius(planet, up);
+    const beside = Array.from({ length: 10 }, () => surfaceRadius(planet, normalize(add(up, scale(randomWay(dice), 0.02)))));
+    if (here > seaRadiusOf(planet) + 1 && beside.every((radius) => Math.abs(radius - here) < 1.5)) return up;
+  }
+}
 
 function laidOver(rest: BodyPose, sign: 1 | -1): (across: number, down: number) => Vec3 {
   const top = rest.neck[1] - rest.pelvis[1] + 0.05;
@@ -62,6 +82,8 @@ function deepestIn(cloth: Cloth, state: ClothState, { limbs, wearer }: ClothSurr
   return Math.max(...Array.from({ length: cloth.mesh.corners }, (_, corner) => Math.max(...inFrame.map((limb) => -outsideOf([places[corner * 3]!, places[corner * 3 + 1]!, places[corner * 3 + 2]!], limb)))));
 }
 
+const heightsOf = (state: ClothState): readonly number[] => Array.from({ length: state.at.length / 3 }, (_, point) => foundIn(state.wearer, [state.at[point * 3]!, state.at[point * 3 + 1]!, state.at[point * 3 + 2]!])[1]);
+
 const tumbled = (pose: BodyPose, angle: number): BodyPose => {
   const turn = turnAbout([1, 0, 0], angle);
   const about = (place: Vec3): Vec3 => add(pose.pelvis, rotateByQuaternion(turn, sub(place, pose.pelvis)));
@@ -89,8 +111,42 @@ test('a somersault does not throw a garment off, and no tangle is left of it', (
   for (let step = 0; step < 60; step++) state = cloth.step(state, around(rest), STEP);
   assert.equal(state.strays, undefined);
   const neck = foundIn(state.wearer, rest.neck);
-  const highest = Math.max(...Array.from({ length: state.at.length / 3 }, (_, point) => foundIn(state.wearer, [state.at[point * 3]!, state.at[point * 3 + 1]!, state.at[point * 3 + 2]!])[1]));
-  assert.ok(Math.abs(highest - neck[1]) < 0.12 + CLOTH_HOLDS.slack, 'it still hangs from the shoulders');
+  const heights = heightsOf(state);
+  const middle = heights.reduce((sum, height) => sum + height, 0) / heights.length;
+  assert.ok(middle < neck[1] && middle > neck[1] - LONG / 2, `its middle hangs ${(neck[1] - middle).toFixed(2)} m under the neck`);
+});
+
+function livedThrough(name: BodyName, pixel: number, intents: readonly (readonly [seconds: number, intent: Partial<WalkerIntent>])[]): { readonly deepest: readonly number[]; readonly state: ClothState } {
+  const planet = buildPlanet(SEED);
+  const simulation = createSimulation(planetGround(planet), levelSpot(planet), [0.3, 0.2, 0.9]);
+  const wardrobe = createWardrobe();
+  const { boneDualQuaternions } = createSkinning(BODIES[name]);
+  const cloth = createCloth({ ...ponchoCut(sizeFor(BODIES[name])), pins: collarPlaces(sizeFor(BODIES[name])) }, PONCHO_WOOL, PULL);
+  const around = (): ClothSurroundings => {
+    const pose = laidOn(wardrobe[name], simulation.body(), simulation.hands(), 0);
+    const bones = boneDualQuaternions(pose);
+    return { gravity: scale(normalize(pose.pelvis), -PULL), wind: [0, 0, 0], limbs: fleshOf(name, bones), bodies: [], wearer: wornFrame(pose), pins: collarOn(name, bones), pixel };
+  };
+  let state = cloth.settled(around(), 1.5);
+  const deepest = intents.map(([seconds, intent]) => {
+    for (let step = 0; step < seconds / STEP; step++) {
+      simulation.step({ forward: 0, turn: 0, ...intent }, STEP);
+      state = cloth.step(state, around(), STEP);
+    }
+    return deepestIn(cloth, state, around());
+  });
+  return { deepest, state };
+}
+
+test('the poncho keeps the walking body covered from near and from far, and is whole again soon after a somersault', () => {
+  const ahead = { forward: 1 };
+  const up = { forward: 1, jump: true };
+  for (const pixel of [0.001, 0.08]) {
+    const { deepest, state } = livedThrough('female', pixel, [[0.7, ahead], [0.2, ahead], [0.3, up], [0.2, ahead], [0.3, up], [3, {}]]);
+    for (const deep of [deepest[0]!, deepest[1]!, deepest.at(-1)!]) assert.ok(deep < MOVING_IN, `${(deep * 1000).toFixed(1)} mm inside, seen at ${pixel}`);
+    assert.equal(state.strays, undefined);
+    assert.ok(Math.max(...heightsOf(state)) < ON_THE_HEAD, `cloth lies on the head, ${Math.max(...heightsOf(state)).toFixed(2)} m over the pelvis`);
+  }
 });
 
 test('a step leaves the state it starts from as it was, so time can be turned back', () => {

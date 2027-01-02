@@ -1,8 +1,8 @@
-/** @central One cloth, from its cut and its matter to the places that are drawn. Every step starts from a state that is never changed, so time can be turned back. The step is taken in many small ones: gravity and air move the points, folds, slants and threads draw them together, then the cloth is kept apart from itself, off the limbs and off the world, and what it has moved is its pace. The air holds back the broad side of the cloth, the less the heavier it is. What of the wearer's travel is faster than `outruns` carries the cloth along instead of blowing through it, and a leap, as through a portal, carries all of it, still in the wearer's frame. A change of level starts from the very shape that was drawn, and what the coarser net cannot hold sinks away softly. The shape in which the cloth came to rest, `hung`, is kept in the wearer's frame. What a coarser net leaves out of it, folds and the hole for a neck, is laid over that net again when it is drawn. The coarsest net is too wide to know a neck from a hole, so it meets no limb: it swings round that shape, which rides on the limbs. Whoever puts on the same cloth again starts from it. So a cloth is made for one body. */
+/** @central One cloth, from its cut and its matter to the places that are drawn. Every step starts from a state that is never changed, so time can be turned back. The step is taken in many small ones: gravity and air move the points, folds, slants and threads draw them together, then the cloth is kept apart from itself, off the limbs and off the world, and what it has moved is its pace. The air holds back the broad side of the cloth, the less the heavier it is. What of the wearer's travel is faster than `outruns` carries the cloth along instead of blowing through it, and a leap, as through a portal, carries all of it, still in the wearer's frame. A change of level starts from the very shape that was drawn, and what the coarser net cannot hold sinks away softly. The shape in which the cloth came to rest, `hung`, is kept in the wearer's frame. What a coarser net leaves out of it, folds and the hole for a neck, is laid over that net again when it is drawn. While arms and legs whip through the cloth, or some of it is caught, it is worked out on the coarser net, which slips free more easily. If it is still caught after `redressedAfter` seconds it is `redressed`: it starts again from that shape on the body at rest, the limbs are led to where they are now, and what is drawn eases over to it. Whoever puts on the same cloth again starts from it. So a cloth is made for one body. */
 import { rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import { foundIn, placedBy, type Pose } from '../../math/pose.ts';
 import { joined, undone } from '../../math/quaternion.ts';
-import { add, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { add, length, mix, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Cloth, ClothCut, ClothMatter, ClothState, ClothSurroundings, Limb } from './cloth.ts';
 import { CLOTH_HOLDS, heldOn, type Hold, holdOn, straying } from './holding.ts';
 import { ridden, ridesOn } from './riding.ts';
@@ -13,7 +13,7 @@ import { flattenFolds, pullThreads } from './pulling.ts';
 import { pickedFrom, type Spread, spreadOf, spreadOut } from './spreading.ts';
 import { broughtOut, CLOTH_TOUCH, type Feelers, keepOffLimbs, keepOffPlanes, limbsMet, limbsMoving, looksNeeded, type MetLimb, outerSide, planesMet } from './touching.ts';
 
-export const CLOTH_MOVES = { most: 1 / 30, outruns: 9, leaps: 1.5, airDrag: 0.4, fastest: 0.4, easedOut: 0.0005, chord: 0.16, block: 3, clears: 4, settleStep: 1 / 60, settleKeeps: 0.8, startsThin: 0.2, fullAfter: 0.65, ledBack: 6, comesBack: 40 } as const;
+export const CLOTH_MOVES = { most: 1 / 30, outruns: 9, leaps: 1.5, airDrag: 0.4, fastest: 0.4, easedOut: 0.0005, chord: 0.16, block: 3, clears: 4, settleStep: 1 / 60, settleKeeps: 0.8, startsThin: 0.2, fullAfter: 0.65, ledBack: 6, comesBack: 40, smooths: 8, redressedAfter: 0.12, redressedAnyway: 0.4, redressedIn: 24, calmsIn: 0.8, unrestOn: 1, whips: 2 } as const;
 
 type Hung = Pick<ClothState, 'hung' | 'outer' | 'rides'>;
 
@@ -69,7 +69,7 @@ function turnedValues(values: Float64Array, turned: (value: Vec3) => Vec3): Floa
 }
 
 export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): Cloth {
-  const nets = Array.from({ length: CLOTH_NET.levels }, (_, level) => layNet(cut, matter, pull, level));
+  const nets = Array.from({ length: CLOTH_NET.levels }, (_, level) => layNet(cut, matter, pull, Math.min(level, CLOTH_NET.halves)));
   const finest = nets[0]!;
   const levels = nets.map((net, index): Level => {
     const pinned = pinnedPoints(cut, net);
@@ -90,12 +90,11 @@ export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): C
   }
   function holdOf({ hung, rides }: ClothState, level: number): Hold | undefined {
     if (!rides) return undefined;
-    const known = holds.get(hung) ?? levels.slice(0, coarsest).map(({ net }) => holdOn(pickedFrom(net, finest, hung), net.threads, rides.limbs));
+    const known = holds.get(hung) ?? levels.map(({ net }) => holdOn(pickedFrom(net, finest, hung), net.threads, rides.limbs));
     holds.set(hung, known);
     return known[level];
   }
   function foldsOver(state: ClothState, level: number): Float64Array {
-    if (level === coarsest) return leftOutBy(level, hungNow(state));
     const known = leftOut.get(state.hung) ?? leftOutBy(level, state.hung);
     leftOut.set(state.hung, known);
     return known;
@@ -201,18 +200,17 @@ export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): C
     const steps = Math.max(1, Math.round(whole / CLOTH_LEVELS.seconds[movedLevel(state.level)]!));
     const seconds = whole / steps;
     const perSquare = 1 / (seconds * seconds);
-    const led = 1 - Math.exp(-CLOTH_MOVES.ledBack * seconds);
     const ledBack = 1 - Math.exp(-CLOTH_MOVES.comesBack * seconds);
     const damped = { before, lag: matter.damping / seconds };
     const travels = scale(travel, 1 / whole);
     const rubbing = { gap, friction: matter.friction };
     const hold = holdOf(state, movedLevel(state.level));
-    const isLed = movedLevel(state.level) === coarsest && state.rides !== undefined;
     const ridesAt = (when: Pick<ClothState, 'limbs' | 'wearer'>): Float64Array => pickedFrom(net, finest, inWorld(hungNow({ ...state, ...when }), when.wearer));
     const hung = state.rides ? ridesAt(around) : undefined;
+    if (hung && state.strays) for (let time = 0; time < CLOTH_MOVES.smooths; time++) pullThreads(hung, light, net.threads, 0);
     const hungBefore = hold && state.limbs.length === around.limbs.length ? ridesAt(state) : hung;
     const { strays } = state;
-    const limbs = isLed ? [] : limbsMoving(state.limbs, around.limbs, travel);
+    const limbs = limbsMoving(state.limbs, around.limbs, travel);
     const looks = Math.min(steps, looksNeeded(limbs, travel));
     const lookAt = (look: number): readonly MetLimb[] => limbsMet(at.map((value, k) => value + (pace[k]! * whole) / looks / 2), feelers, limbs, [look / looks, (look + 1) / looks], gap, strays);
     let met: readonly MetLimb[] = [];
@@ -231,24 +229,49 @@ export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): C
         const [was, now] = [state.pins[pin] ?? around.pins[pin]!, around.pins[pin]!];
         for (let axis = 0; axis < 3; axis++) at[point * 3 + axis] = was[axis]! + ((now[axis]! - was[axis]!) * (step + 1)) / steps;
       }
-      if (hung && isLed) for (let k = 0; k < at.length; k++) at[k]! += (hung[k]! - at[k]!) * led;
       if (hung && strays) for (let k = 0; k < at.length; k++) at[k]! += (hung[k]! - at[k]!) * ledBack * Math.min(1, strays[Math.floor(k / 3)]!);
       if (hold && hung && hungBefore) heldOn(at, light, hold, hungBefore, hung, (step + 1) / steps);
       flattenFolds(at, light, net.folds, perSquare, damped);
       pullThreads(at, light, net.slants, perSquare, damped);
       pullThreads(at, light, net.threads, perSquare);
-      apart?.keep(at, before, light, matter.friction);
-      keepOffLimbs(at, before, light, feelers, met, step / steps, (step + 1) / steps, rubbing);
+      if (!strays) apart?.keep(at, before, light, matter.friction);
+      keepOffLimbs(at, before, light, feelers, met, step / steps, (step + 1) / steps, rubbing, strays);
       keepOffPlanes(at, before, light, planes, rubbing);
       for (let k = 0; k < at.length; k++) pace[k] = (at[k]! - before[k]!) / seconds;
     }
-    return { ...state, at, pace, limbs: around.limbs, pins: around.pins, wearer: around.wearer, strays: isLed ? undefined : straying(hold && strays, at, net.threads, whole, hold ? CLOTH_HOLDS.spreads : 0), eases: easedFurther(state.eases, whole) };
+    return { ...state, at, pace, limbs: around.limbs, pins: around.pins, wearer: around.wearer, strays: straying(hold && strays, at, net.threads, whole, hold ? CLOTH_HOLDS.spreads : 0), eases: easedFurther(state.eases, whole) };
+  }
+
+  function isWild(state: ClothState, { limbs, wearer }: ClothSurroundings, looks: number): boolean {
+    const travel = sub(wearer.at, state.wearer.at);
+    return length(travel) <= CLOTH_MOVES.leaps && looksNeeded(limbsMoving(state.limbs, limbs, travel), travel) > looks;
+  }
+
+  function redressed(state: ClothState, around: ClothSurroundings, pace: Vec3): ClothState {
+    const { hung, rides, wearer } = state;
+    if (!rides || rides.limbs.length !== around.limbs.length) return { ...state, tangled: 0 };
+    const level = Math.max(movedLevel(state.level), CLOTH_MOVES.unrestOn);
+    const { net, pinned } = levels[level]!;
+    const world = inWorld(hung, wearer);
+    const at = pickedFrom(net, finest, world);
+    const limbsAtRest = rides.limbs.map((limb) => ({ ...limb, from: placedBy(wearer, limb.from), to: placedBy(wearer, limb.to) }));
+    const pinsAtRest = around.pins.map((pin, index): Vec3 => {
+      const held = pinned.find(([, each]) => each === index);
+      return held ? [at[held[0] * 3]!, at[held[0] * 3 + 1]!, at[held[0] * 3 + 2]!] : pin;
+    });
+    const posed = (share: number): Pick<ClothSurroundings, 'limbs' | 'pins'> => ({ limbs: around.limbs.map((limb, index) => ({ ...limb, from: mix(limbsAtRest[index]!.from, limb.from, share), to: mix(limbsAtRest[index]!.to, limb.to, share) })), pins: around.pins.map((pin, index) => mix(pinsAtRest[index]!, pin, share)) });
+    let dressed: ClothState = { ...state, level, at, pace: new Float64Array(at.length), strays: undefined, eases: undefined, tangled: 0, ...posed(0) };
+    for (let round = 1; round <= CLOTH_MOVES.redressedIn; round++) dressed = simulated(dressed, { ...around, ...posed(round / CLOTH_MOVES.redressedIn) }, [0, 0, 0], CLOTH_MOVES.settleStep);
+    const fresh = { ...atLevel({ ...dressed, pace: dressed.pace.map((_, k) => pace[k % 3]!) }, state.level), eases: undefined };
+    const [shown, now] = [spreadFrom(state), spreadFrom(fresh)];
+    return { ...fresh, eases: shown.map((value, k) => value - now[k]! + (state.eases?.[k] ?? 0)) };
   }
 
   function step(state: ClothState, around: ClothSurroundings, whole: number): ClothState {
-    const level = levelFor(finest.cell, around.pixel, state.level);
     const seconds = Math.min(whole, CLOTH_MOVES.most);
     if (seconds <= 0) return state;
+    const unrest = state.strays || isWild(state, around, CLOTH_MOVES.whips) ? CLOTH_MOVES.calmsIn : Math.max(0, state.unrest - seconds);
+    const level = Math.max(levelFor(finest.cell, around.pixel, state.level), unrest > 0 ? CLOTH_MOVES.unrestOn : 0);
     const here = atLevel(state, level);
     if (level === CARRIED) {
       const leaping = leapt(here, around.wearer);
@@ -256,12 +279,15 @@ export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): C
       return { ...leaping, at, limbs: around.limbs, pace: new Float64Array(at.length), eases: easedFurther(here.eases, seconds), pins: around.pins };
     }
     const along = carriedAlong(here, around, seconds);
-    return simulated(along.state, around, along.travel, seconds);
+    const moved = simulated(along.state, around, along.travel, seconds);
+    const tangled = Math.max(0, state.tangled + (moved.strays ? seconds : -seconds));
+    const isDue = tangled > (isWild(state, around, 1) ? CLOTH_MOVES.redressedAnyway : CLOTH_MOVES.redressedAfter);
+    return isDue ? { ...redressed(moved, around, scale(along.travel, 1 / seconds)), unrest } : { ...moved, tangled, unrest };
   }
 
   function asHung({ hung, outer, rides }: Hung, { wearer, limbs, pins, pixel }: ClothSurroundings): ClothState {
     const at = inWorld(hung, wearer);
-    return atLevel({ level: 0, at, pace: new Float64Array(at.length), limbs, pins, wearer, outer, hung, rides, strays: undefined, eases: undefined }, levelFor(finest.cell, pixel));
+    return atLevel({ level: 0, at, pace: new Float64Array(at.length), limbs, pins, wearer, outer, hung, rides, strays: undefined, tangled: 0, unrest: 0, eases: undefined }, levelFor(finest.cell, pixel));
   }
 
   function settled(around: ClothSurroundings, seconds: number): ClothState {
@@ -275,7 +301,7 @@ export function createCloth(cut: ClothCut, matter: ClothMatter, pull: number): C
       const { panel, across, down } = finest.places[corner]!;
       at.set(placedBy(around.wearer, cut.panels[panel]!.laid(across, down)), point * 3);
     });
-    let state: ClothState = { level: 0, at, pace: new Float64Array(at.length), limbs: around.limbs, pins: around.pins, wearer: around.wearer, outer: outerSide(at, broadSides(levels[0]!, at), around.limbs), hung: new Float64Array(0), rides: undefined, strays: undefined, eases: undefined };
+    let state: ClothState = { level: 0, at, pace: new Float64Array(at.length), limbs: around.limbs, pins: around.pins, wearer: around.wearer, outer: outerSide(at, broadSides(levels[0]!, at), around.limbs), hung: new Float64Array(0), rides: undefined, strays: undefined, tangled: 0, unrest: 0, eases: undefined };
     const rounds = Math.ceil(seconds / CLOTH_MOVES.settleStep);
     const { startsThin, fullAfter } = CLOTH_MOVES;
     for (let round = 0; round < rounds; round++) {

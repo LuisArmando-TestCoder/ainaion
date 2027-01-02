@@ -2,7 +2,7 @@
 import type { ClothCut, ClothMatter, Edge, PatternPlace } from './cloth.ts';
 import { type FoldLine, type Folds, foldsFrom, type ThreadLine, type Threads, threadsFrom } from './pulling.ts';
 
-export const CLOTH_NET = { levels: 3, apart: 3 } as const;
+export const CLOTH_NET = { levels: 3, halves: 1, apart: 3 } as const;
 
 export interface PanelNet {
   readonly first: number;

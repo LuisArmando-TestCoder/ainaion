@@ -627,10 +627,10 @@ To give another cave this stone, hand `caveGroundWgsl` the name of a baked block
 
 1. `createCloth(cut, matter, pull)` once for each body, `settled` once, then `step` and `drawn`. A step never changes the state it starts from, and a state is plain data, so a thread beside the page can take it.
 2. Give it `fleshOf(name, bones)` as limbs, in the pose that is drawn, and `wornFrame(pose)` as its frame. Still things of the world go in as `bodies`.
-3. Give `pixel`, the width of a pixel at the cloth in metres. It alone picks the level: three nets, each half as fine, then the cloth is only carried. What is drawn is always the finest net, laid over the coarser one with its folds, and is brought out of the body at every level. `sharedPixels` keeps many cloths within one budget.
+3. Give `pixel`, the width of a pixel at the cloth in metres. It alone picks the level: the full net, one half as fine, the same again in longer steps and without layers, then the cloth is only carried. What is drawn is always the finest net, laid over the coarser one with its folds, and is brought out of the body at every level. `sharedPixels` keeps many cloths within one budget.
 
 ### Constraints
 
 - The body pushes the cloth, and the cloth does not push back. What must carry weight is a shape of its own.
 - A limb may move 40 centimetres between two steps before it counts as a leap, in which the cloth is carried along.
-- In somersaults, where arms and legs fold through the cloth within a few pictures, skin can still show for moments, and the cloth then untangles itself.
+- In somersaults, where arms and legs fold through the cloth within a few pictures, skin can still show for a picture or two. What stays caught is laid on afresh within a fraction of a second, which costs about 24 steps at once, so step cloth in a thread of its own.

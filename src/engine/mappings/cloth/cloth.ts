@@ -77,6 +77,8 @@ export interface ClothState {
   readonly hung: Float64Array;
   readonly rides: Rides | undefined;
   readonly strays: Float64Array | undefined;
+  readonly tangled: number;
+  readonly unrest: number;
   readonly eases: Float64Array | undefined;
 }
 

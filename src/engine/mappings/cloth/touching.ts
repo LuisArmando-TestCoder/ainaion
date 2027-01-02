@@ -106,12 +106,12 @@ export function limbsMet(at: Float64Array, feelers: Feelers, moving: readonly Mo
     const middle = (start + end) / 2;
     const [from, to] = [mix(was.from, now.from, middle), mix(was.to, now.to, middle)];
     const swept = (Math.max(distanceBetween(was.from, now.from), distanceBetween(was.to, now.to)) * (end - start)) / 2;
-    const near = nearLine(felt, feelers, from, sub(to, from), Math.max(now.radiusFrom, now.radiusTo) + swept + gap + CLOTH_TOUCH.looksAhead).filter((feeler) => !strays || Math.max(strays[feelers.a[feeler]! / 3]!, strays[feelers.b[feeler]! / 3]!) < CLOTH_HOLDS.met);
+    const near = nearLine(felt, feelers, from, sub(to, from), Math.max(now.radiusFrom, now.radiusTo) + swept + gap + CLOTH_TOUCH.looksAhead).filter((feeler) => !strays || Math.max(strays[feelers.a[feeler]! / 3]!, strays[feelers.b[feeler]! / 3]!) < CLOTH_HOLDS.free);
     return near.length === 0 ? [] : [{ was, now, near }];
   });
 }
 
-export function keepOffLimbs(at: Float64Array, before: Float64Array, light: Float64Array, { a, b }: Feelers, met: readonly MetLimb[], from: number, to: number, { gap, friction }: Rubbing): void {
+export function keepOffLimbs(at: Float64Array, before: Float64Array, light: Float64Array, { a, b }: Feelers, met: readonly MetLimb[], from: number, to: number, { gap, friction }: Rubbing, strays: Float64Array | undefined): void {
   for (const { was, now, near } of met) {
     const placeAt = (share: number, end: 'from' | 'to', axis: 0 | 1 | 2): number => was[end][axis] + (now[end][axis] - was[end][axis]) * share;
     const [fx, fy, fz] = [placeAt(to, 'from', 0), placeAt(to, 'from', 1), placeAt(to, 'from', 2)];
@@ -131,7 +131,8 @@ export function keepOffLimbs(at: Float64Array, before: Float64Array, light: Floa
       const ax = x - rx * share;
       const ay = y - ry * share;
       const az = z - rz * share;
-      const radius = now.radiusFrom + (now.radiusTo - now.radiusFrom) * share + gap;
+      const grown = strays ? 1 - Math.min(1, Math.max(strays[p / 3]!, strays[q / 3]!)) : 1;
+      const radius = (now.radiusFrom + (now.radiusTo - now.radiusFrom) * share + gap) * grown;
       const square = ax * ax + ay * ay + az * az;
       if (square >= radius * radius || square === 0) continue;
       const far = Math.sqrt(square);
