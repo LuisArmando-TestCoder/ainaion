@@ -78,3 +78,14 @@ test('nobody walks through a pillar, a lamp post or a gate, and a step beside th
     assert.ok(Math.max(...asked) < MOST_ASKED, `one step beside the ${kind} looks at ${Math.max(...asked)} triangles`);
   }
 });
+
+test('where nothing is built the bare floor is never asked for, and one place is worked out once', () => {
+  const asked = { floors: 0, tops: 0 };
+  const standing = allStanding([{ near: ([x]) => (x > 0 ? [{} as StandingSolid] : []), topAt: () => { asked.tops += 1; return 2; } }]);
+  const land = withFeltBuildings({ under: () => ({ radius: 1 }), sea: 0 }, { isFelt: () => true, topAt: standing.topAt, floorAt: () => { asked.floors += 1; return 1; } });
+  const [away, beside]: readonly Vec3[] = [[-1, 0, 0], [1, 0, 0]];
+  for (const direction of [away!, away!]) assert.ok(!land.wood!.isPost(direction) && land.beneathTrees!(direction).radius === 1);
+  assert.deepEqual(asked, { floors: 0, tops: 0 });
+  assert.ok(land.wood!.isPost(beside!) && land.beneathTrees!(beside!).radius === 1);
+  assert.equal(asked.tops, 1);
+});

@@ -1,5 +1,5 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
-import { madeOnce } from '../math/made-once.ts';
+import { lastAsked, madeOnce } from '../math/made-once.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { STONE_SHAPES } from '../mappings/geometry/index.ts';
 import type { RevealingTree } from './revealing-tree.ts';
@@ -374,19 +374,15 @@ function topAt(temple: Temple, direction: Vec3, isBare: boolean): number {
   return Math.max(outside, hall === NONE ? hall : (base + hall) / dot(direction, shrine.up));
 }
 
-type HeightOver = (temple: Temple, direction: Vec3) => number;
 
-function lastAsked(heightOver: HeightOver): HeightOver {
-  let last: { readonly temple: Temple; readonly direction: Vec3; readonly height: number } | undefined;
-  return (temple, direction) => {
-    if (last?.direction !== direction || last.temple !== temple) last = { temple, direction, height: heightOver(temple, direction) };
-    return last.height;
-  };
-}
+const heightOver = madeOnce((temple: Temple) => ({
+  top: lastAsked((direction: Vec3) => topAt(temple, direction, false)),
+  floor: lastAsked((direction: Vec3) => topAt(temple, direction, true)),
+}));
 
-export const templeTopAt = lastAsked((temple, direction) => topAt(temple, direction, false));
+export const templeTopAt = (temple: Temple, direction: Vec3): number => heightOver(temple).top(direction);
 
-export const templeFloorAt = lastAsked((temple, direction) => topAt(temple, direction, true));
+export const templeFloorAt = (temple: Temple, direction: Vec3): number => heightOver(temple).floor(direction);
 
 export function templeLidAt(temple: Temple, direction: Vec3): number {
   const { summit, stair } = T.lid;

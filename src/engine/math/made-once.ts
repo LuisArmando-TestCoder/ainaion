@@ -14,3 +14,11 @@ export function once<Made>(make: () => Made): () => Made {
   let made: Made | undefined;
   return () => (made ??= make());
 }
+
+export function lastAsked<Asked, Answer>(answerTo: (asked: Asked) => Answer): (asked: Asked) => Answer {
+  let last: { readonly asked: Asked; readonly answer: Answer } | undefined;
+  return (asked) => {
+    if (last?.asked !== asked) last = { asked, answer: answerTo(asked) };
+    return last.answer;
+  };
+}

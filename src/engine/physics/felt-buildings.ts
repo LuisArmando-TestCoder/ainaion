@@ -12,8 +12,10 @@ export function withFeltBuildings(land: Ground, { isFelt, topAt, floorAt }: Felt
   const { under, beneathTrees = under, wood } = land;
   const floorBelow = (direction: Vec3): number | undefined => {
     if (!isFelt()) return undefined;
+    const top = topAt(direction);
+    if (top === -Infinity) return undefined;
     const floor = floorAt(direction);
-    return topAt(direction) > floor ? floor : undefined;
+    return top > floor ? floor : undefined;
   };
   return {
     ...land,

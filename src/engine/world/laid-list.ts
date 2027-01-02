@@ -1,5 +1,6 @@
 /** @central One list of what stands where, for the card that draws it and for whoever walks into it. A thing is laid in a cell of its layer, once, on the processor. Both read that list, so nothing is ever drawn that cannot be touched, or met where nothing is drawn. A row is three numbers: cell, face and kind packed in one, where in its cell the thing stands, and one measure of it, such as its turn or its height. `nearOf` finds who stands round a place in one look, and `topOf` how high the widest outline of a thing stands over a place, for feet. */
-import { dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { lastAsked } from '../math/made-once.ts';
+import { scale, type Vec3 } from '../math/vec3.ts';
 import type { BuiltFrame } from './bridges/bridge-ground.ts';
 import { PLANET } from './terrain-params.ts';
 
@@ -68,6 +69,10 @@ const LEVEL = PLANET.radius;
 const onLevel = (place: Vec3): Vec3 => scale(place, LEVEL / Math.hypot(...place));
 const binOf = (metres: number): number => Math.floor(metres / binMetres) + BIN_SPAN / 2;
 const binKey = (x: number, y: number, z: number): number => (x * BIN_SPAN + y) * BIN_SPAN + z;
+const binAt = ([x, y, z]: Vec3): number => {
+  const onto = LEVEL / Math.sqrt(x * x + y * y + z * z);
+  return binKey(binOf(x * onto), binOf(y * onto), binOf(z * onto));
+};
 
 export function nearOf<Solid extends BuiltFrame>(solids: readonly Solid[], reachOf: (solid: Solid) => number): (position: Vec3) => readonly Solid[] {
   const bins = new Map<number, Solid[]>();
@@ -81,10 +86,7 @@ export function nearOf<Solid extends BuiltFrame>(solids: readonly Solid[], reach
       else bins.set(key, [solid]);
     }
   }
-  return (position) => {
-    const [x, y, z] = onLevel(position);
-    return bins.get(binKey(binOf(x), binOf(y), binOf(z))) ?? NOBODY;
-  };
+  return (position) => bins.get(binAt(position)) ?? NOBODY;
 }
 
 const isOver = ({ at, half, isRound }: Outline, ahead: number, aside: number): boolean => {
@@ -92,11 +94,15 @@ const isOver = ({ at, half, isRound }: Outline, ahead: number, aside: number): b
   return isRound ? x * x + z * z < 1 : Math.abs(x) < 1 && Math.abs(z) < 1;
 };
 
-export function topOver({ foot, ahead, aside }: BuiltFrame, outlines: readonly Outline[], direction: Vec3): number {
-  const radius = Math.hypot(...foot);
-  const away = sub(scale(normalize(direction), radius), foot);
-  const [x, z] = [dot(away, ahead), dot(away, aside)];
-  return outlines.reduce((top, outline) => (isOver(outline, x, z) ? Math.max(top, radius + outline.tall) : top), -Infinity);
+export function topOver({ foot, ahead, aside }: BuiltFrame, outlines: readonly Outline[], [x, y, z]: Vec3): number {
+  const radius = Math.sqrt(foot[0] * foot[0] + foot[1] * foot[1] + foot[2] * foot[2]);
+  const onto = radius / Math.sqrt(x * x + y * y + z * z);
+  const [awayX, awayY, awayZ] = [x * onto - foot[0], y * onto - foot[1], z * onto - foot[2]];
+  const toAhead = awayX * ahead[0] + awayY * ahead[1] + awayZ * ahead[2];
+  const toAside = awayX * aside[0] + awayY * aside[1] + awayZ * aside[2];
+  let top = -Infinity;
+  for (const outline of outlines) if (isOver(outline, toAhead, toAside)) top = Math.max(top, radius + outline.tall);
+  return top;
 }
 
 export const topAmong = <Solid extends BuiltFrame>(near: (position: Vec3) => readonly Solid[], outlinesOf: (solid: Solid) => readonly Outline[]) => (direction: Vec3): number => {
@@ -105,7 +111,19 @@ export const topAmong = <Solid extends BuiltFrame>(near: (position: Vec3) => rea
   return top;
 };
 
-export const allStanding = (groups: readonly StandingSolids[]): StandingSolids => ({
-  near: (position) => groups.flatMap(({ near }) => near(position)),
-  topAt: (direction) => groups.reduce((top, { topAt }) => Math.max(top, topAt(direction)), -Infinity),
-});
+export function allStanding(groups: readonly StandingSolids[]): StandingSolids {
+  const standing = new Map<number, readonly StandingSolids[]>();
+  let last: { readonly bin: number; readonly found: readonly StandingSolids[] } | undefined;
+  const standingBy = (position: Vec3): readonly StandingSolids[] => {
+    const bin = binAt(position);
+    if (last?.bin === bin) return last.found;
+    const found = standing.get(bin) ?? groups.filter(({ near }) => near(position).length > 0);
+    standing.set(bin, found);
+    last = { bin, found };
+    return found;
+  };
+  return {
+    near: (position) => standingBy(position).flatMap(({ near }) => near(position)),
+    topAt: lastAsked((direction: Vec3) => standingBy(direction).reduce((top, { topAt }) => Math.max(top, topAt(direction)), -Infinity)),
+  };
+}
