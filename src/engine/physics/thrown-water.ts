@@ -23,8 +23,8 @@ export function packThrownWater(strikes: readonly Strike[], now: number, target:
     const next = thrown[index - 1];
     const reachesNext = next !== undefined && next.source === strike.source && next.joined && next.number === strike.number + 1;
     const { at, velocity, along, spread, pull, number, wings, share } = strike;
-    const { force, thick, grain, colour } = sheetOf(strike);
-    target.set([...at, now - strike.since, ...velocity, force, ...scale(along, -1), spread, wings.left, wings.right, number % 1024, pull, share, thick, isUnder ? 1 : reachesNext ? 2 : 0, 0, ...colour, grain], T.header + index * T.floatsEach);
+    const { force, thick, grain, colour, sward } = sheetOf(strike);
+    target.set([...at, now - strike.since, ...velocity, force, ...scale(along, -1), spread, wings.left, wings.right, number % 1024, pull, share, thick, isUnder ? 1 : reachesNext ? 2 : 0, sward, ...colour, grain], T.header + index * T.floatsEach);
   });
   return target;
 }

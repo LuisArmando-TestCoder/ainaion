@@ -92,3 +92,10 @@ test('whatever is heavy comes down on the ground it came from, and everything is
   assert.ok(pieces.length > 0 && pieces.every(({ at }) => length(at) > RADIUS - 0.35));
   assert.deepEqual(shown(strikes, END + 6), []);
 });
+
+test('wherever a ground sheds blades its wings are made of them, lower than those of sand, and bare ground throws no grass', () => {
+  for (const name of NAMES) assert.equal(sheetOver(name).sward > 0.3, (GROUND_THROWN[name].sheds as readonly string[]).includes('blade'), name);
+  const [meadow, sand] = [sheetOver('grass'), sheetOver('sand')];
+  assert.ok(meadow.sward > 0.95 && meadow.force < 0.85 * sand.force);
+  assert.ok(meadow.colour[1] > meadow.colour[0] && meadow.colour[1] > 2 * meadow.colour[2]);
+});

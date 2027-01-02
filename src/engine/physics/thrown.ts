@@ -11,7 +11,7 @@ export const THROWN = {
   air: { jet: 42, weighs: 1.2, sticky: 1.5e-5, turns: 0.9, couples: 0.25, still: 1 },
   lifts: { by: 1.3, bound: 1, from: 0.6, full: 1.6 },
   pieces: { most: 15, carries: [0.14, 0.3], climbs: [0.45, 1.05], fans: [0.35, 1.25], lasts: 2.4, lies: 0.6, tumbles: 9 },
-  sheet: { lowest: 0.3, thinnest: 0.02 },
+  sheet: { lowest: 0.3, thinnest: 0.02, sward: { high: 0.72, thick: 0.85, tornBy: [4, 18], tone: 0.45 } },
   dust: { most: 4, carries: [0.05, 0.3], climbs: [0.25, 0.8], fans: [0.1, 1.2], lasts: [1.4, 4.2], widens: [0.25, 1.9], covers: 2.5, metres: 0.00003, fades: 1.4 },
   sheds: { most: 2, carries: [0.08, 0.2], climbs: [0.6, 1.3], fans: [0.2, 1.4], lasts: 2.8, tumbles: 5, of: { blade: { long: 0.035, wide: 0.0035, falls: 1.3 }, leaf: { long: 0.022, wide: 0.011, falls: 1 }, petal: { long: 0.011, wide: 0.009, falls: 0.7 } } },
   rings: { runs: 5.5, lasts: 0.75, arcs: 6, high: 0.05, wide: [0.03, 0.1], covers: 0.4, looseFrom: 0.5, boundUntil: 0.35 },
@@ -202,19 +202,28 @@ export interface Sheet {
   readonly thick: number;
   readonly grain: number;
   readonly colour: Vec3;
+  readonly sward: number;
 }
+
+const NO_SHEET: Sheet = { force: 0, thick: 0, grain: 0, colour: [0, 0, 0], sward: 0 };
 
 export function sheetOf(strike: Strike): Sheet {
   const { force, matter: { water = 0 } } = strike;
-  if (water > 0) return { force: force * water, thick: 1, grain: 0, colour: [0, 0, 0] };
-  const { lowest, thinnest } = THROWN.sheet;
-  const shares = throwingsOf(strike).map((throwing) => ({ throwing, thick: throwing.amount * sprayed(throwing) }));
+  if (water > 0) return { ...NO_SHEET, force: force * water, thick: 1 };
+  const { lowest, thinnest, sward: { high, thick: matted, tornBy, tone } } = THROWN.sheet;
+  const torn = smoothstep(...tornBy, airOver(strike)) * matted;
+  const shares = throwingsOf(strike).map((throwing) => {
+    const blades = throwing.of.sward * torn;
+    return { throwing, blades: throwing.amount * blades, thick: throwing.amount * Math.max(blades, sprayed(throwing)) };
+  });
   const thick = shares.reduce((sum, each) => sum + each.thick, 0);
-  if (thick < thinnest) return { force: 0, thick: 0, grain: 0, colour: [0, 0, 0] };
+  if (thick < thinnest) return NO_SHEET;
   const mean = (valueOf: (throwing: Throwing) => Vec3): Vec3 => shares.reduce((sum: Vec3, each) => add(sum, scale(valueOf(each.throwing), each.thick / thick)), [0, 0, 0]);
-  const colour = mean(({ of, gives }) => darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.grains * gives.dry), gives.dark));
+  const sward = shares.reduce((sum, each) => sum + each.blades, 0) / thick;
+  const soil = mean(({ of, gives }) => darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.grains * gives.dry), gives.dark));
+  const green = mean(({ of }) => shedColour('blade', of.blades, tone));
   const [grain] = mean(({ of }) => [of.grains, 0, 0]);
-  return { force: force * (lowest + (1 - lowest) * thick), thick, grain, colour };
+  return { force: force * (lowest + (1 - lowest) * thick) * (1 - sward * (1 - high)), thick, grain, colour: mix(soil, green, sward), sward };
 }
 
 function thrownFrom(strike: Strike): readonly Flying[] {
