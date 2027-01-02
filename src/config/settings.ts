@@ -779,6 +779,7 @@ import { WOOD_STONES } from '../engine/world/woodland/wood-stones.ts';
 import { WOOD_STANCE } from '../engine/world/wood-stance.ts';
 import { GIANT_SWAYS } from '../engine/mesh/roots/giant-sways.ts';
 import {
+  BEARING,
   COUNTERWEIGHT,
   GIANT_BIRD,
   PERSON,
@@ -1868,6 +1869,7 @@ import {
   STIRRED_WATER,
 } from '../engine/physics/stirred-water.ts';
 import { GETTING_ABOARD } from '../engine/physics/getting-aboard.ts';
+import { BORNE_CLIMB } from '../engine/physics/borne-climb.ts';
 import { STEPPING_ACROSS } from '../engine/anim/stepping-across.ts';
 import { CLIMBING_ABOARD } from '../engine/anim/climbing-aboard.ts';
 import { BOARD_PARKING } from '../engine/physics/board-parking.ts';
@@ -3438,6 +3440,7 @@ export const SETTINGS = {
   },
   hoverboard: {
     ACCEPTS,
+    BEARING,
     BOARD_CARRIED,
     BOARD_GRIP,
     BOARD_HOMING,
@@ -3446,6 +3449,7 @@ export const SETTINGS = {
     BOARD_PLAY,
     BOARD_ROW,
     BOARD_TRICKS,
+    BORNE_CLIMB,
     BOWS,
     CLIMBING_ABOARD,
     COUNTERWEIGHT,

@@ -134,12 +134,13 @@ function withinAnkle(limbs: Limbs, side: Side): Limbs {
   return limbs;
 }
 
-export function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number], pole: Vec3, limits: readonly JointLimit[], withLimb: (bent: TwoBone) => Limbs): TwoBone {
+export function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number], pole: Vec3, limits: readonly JointLimit[], withLimb: (bent: TwoBone) => Limbs, strikes: (bent: TwoBone) => number = () => 0): TwoBone {
   const along = normalize(sub(end, root));
   const bentBy = (swivel: number): TwoBone => solveTwoBone(root, end, bones[0], bones[1], rotateAround(pole, along, swivel));
   const strainOf = (swivel: number): number => {
-    const pose = withLimb(bentBy(swivel));
-    return limits.reduce((sum, limit) => sum + limitExcess(pose, limit) ** 2, 0) + REACHING.swivelCost * swivel ** 2;
+    const bent = bentBy(swivel);
+    const pose = withLimb(bent);
+    return strikes(bent) + limits.reduce((sum, limit) => sum + limitExcess(pose, limit) ** 2, 0) + REACHING.swivelCost * swivel ** 2;
   };
   const { swivels, swivelSteps, swivelBlends } = REACHING;
   const tried = Array.from({ length: 2 * swivelSteps + 1 }, (_, step) => {

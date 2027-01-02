@@ -520,7 +520,8 @@ export function createBoarding(): Boarding {
       const leaves = before.isLeaving && !before.aboard && !isAloft && length(state.velocity) < ON_THE_BOARD.leavesBelow ? footingBeside(next, state, ground, land) : null;
       const starting = leaves ? gettingOff(inTheWorld(ridden, bodyFrame(state)), leaves, bodyFrame(state), length(state.velocity), land.isWater === true) : before.aboard;
       const stood = starting && add(state.at, starting.aside);
-      const met = starting && boarded(starting, { frame: bodyFrame(state), ride: ridden, stands: starting.way === 'alights' ? worldTarget(standingAt(next, stood!, ground), ground) : null, floorAt: (at) => floorUnder(ground, normalize(at)) }, sub(state.at, before.state.at), seconds);
+      const level = waterLevelAt(ground, state.at);
+      const met = starting && boarded(starting, { frame: bodyFrame(state), ride: ridden, stands: starting.way === 'alights' ? worldTarget(standingAt(next, stood!, ground), ground) : null, floorAt: (at) => floorUnder(ground, normalize(at)), level }, sub(state.at, before.state.at), seconds);
       const aboard = met && (hasArrived(met.aboard) && isCalm(met.aboard) ? null : met.aboard);
       const seat = met ? met.seat : bodyFrame(state);
       const hasAlighted = met?.aboard.way === 'alights' && hasArrived(met.aboard);
@@ -534,7 +535,6 @@ export function createBoarding(): Boarding {
       const leftAt = hasAlighted ? standingAt(next, stood!, ground) : null;
       const isLaunching = isAloft && state.airFor > ON_THE_BOARD.launches.after && state.clearance > ON_THE_BOARD.launches.above;
       const body = met ? met.body : inTheWorld(ridden, bodyFrame(state));
-      const level = waterLevelAt(ground, state.at);
       const stirs = land.isWater !== true ? [] : [...(met && before.last ? crossings(before.last, body.pose, level, seconds) : []), ...(before.soakedFor !== null ? runningOff(body.pose, level, before.soakedFor, seconds) : [])];
       const wetness: Pick<Riding, 'last' | 'soakedFor'> = { last: met && body.pose, soakedFor: before.soakedFor === null || before.soakedFor > STIRRED_WATER.runsOff.lasts ? null : before.soakedFor + seconds };
       if (bails) change({ isHidden: false, placed, riding: null, away: thrownOff(rigid, frame, state.velocity, before.state.spin) });

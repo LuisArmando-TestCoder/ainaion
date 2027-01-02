@@ -1,4 +1,5 @@
-/** @central How the being's weight is spread over its body: each segment's share of the whole, where along the bone it sits and how far it reaches round that point, after Winter's tables for a person. `massCentre` says where the body balances and `turningInertia` how hard it is to turn, so a jump can move the one along a parabola and a somersault can speed up by making the other small. */
+/** @central How the being's weight is spread over its body: each segment's share of the whole, where along the bone it sits and how far it reaches round that point, after Winter's tables for a person. `massCentre` says where the body balances and `turningInertia` how hard it is to turn, so a jump can move the one along a parabola and a somersault can speed up by making the other small. `weightAbove` is the weight that water does not carry: a body floats, so only what rises out of it weighs. */
+import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, length, mix, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
 
@@ -33,6 +34,17 @@ const middleOf = (pose: BodyPose, { from, to, along }: Segment): Vec3 => mix(pos
 
 export function massCentre(pose: BodyPose): Vec3 {
   return SEGMENTS.reduce<Vec3>((sum, segment) => add(sum, scale(middleOf(pose, segment), segment.share)), [0, 0, 0]);
+}
+
+const SURFACES_OVER = 0.12;
+
+export function weightAbove(pose: BodyPose, overWater: (at: Vec3) => number): { readonly centre: Vec3; readonly share: number } {
+  const dry = SEGMENTS.map((segment) => {
+    const at = middleOf(pose, segment);
+    return { at, share: segment.share * smoothstep(-SURFACES_OVER, SURFACES_OVER, overWater(at)) };
+  });
+  const share = dry.reduce((sum, each) => sum + each.share, 0);
+  return { centre: share > 1e-6 ? scale(dry.reduce<Vec3>((sum, each) => add(sum, scale(each.at, each.share)), [0, 0, 0]), 1 / share) : massCentre(pose), share };
 }
 
 export function turningInertia(pose: BodyPose, axis: Vec3): number {

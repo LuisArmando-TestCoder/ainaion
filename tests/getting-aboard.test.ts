@@ -1,12 +1,12 @@
 /** @central Getting onto the hoverboard and off it, from standing, running, shallow and deep water: one foot after the other, over the weight of the body, and never a jump of the body, the board or the eye. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { climbingAboard } from '../src/engine/anim/climbing-aboard.ts';
 import { type BodyPose, JOINTS, type Side } from '../src/engine/body/anatomy.ts';
 import { JOINT_LIMITS, limitExcess } from '../src/engine/body/joint-limits.ts';
-import { weightCentre } from '../src/engine/mappings/rigging/index.ts';
+import { borneBy, weightCentre } from '../src/engine/mappings/rigging/index.ts';
 import { foundIn } from '../src/engine/math/pose.ts';
-import { distanceBetween, length, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, length, mix, type Vec3 } from '../src/engine/math/vec3.ts';
+import { hoverboardBody } from '../src/engine/physics/board-body.ts';
 import { NO_RIDER_ASK } from '../src/engine/physics/hover-ride.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
@@ -59,7 +59,7 @@ test('nothing jumps on the way on or off, whatever somebody stands in, and no jo
   for (const [where, land] of Object.entries(LANDS)) {
     const simulation = beside(land);
     assert.ok(simulation.turnRide(), where);
-    const on = momentsOf(simulation, 4);
+    const on = momentsOf(simulation, isDeep(land) ? 5.2 : 4);
     assert.ok(simulation.turnRide(), where);
     const off = isDeep(land) ? [] : momentsOf(simulation, 2.2);
     for (const moments of [on, off]) moments.slice(1).forEach((now, nth) => {
@@ -98,9 +98,68 @@ test('the board kneels for the foot, gives under the weight and comes up again',
   assert.ok(lowest < rest - 0.08 && lowest > 0.1, `it goes down to ${lowest.toFixed(2)} m from ${rest.toFixed(2)}`);
 });
 
+const DEPTHS = [0.6, 0.72, 0.84, 1, 1.4, 6];
+const TOUCHES = { edge: [0.1035, -0.0105], wristFromEdge: 0.124, knee: 0.055, ankle: 0.13, within: 0.015 } as const;
+
+interface Touching {
+  readonly hands: number;
+  readonly knees: number;
+  readonly feet: number;
+}
+
+function touching({ body, board }: Moment): Touching {
+  const count = (joint: 'wrist' | 'knee' | 'ankle', touches: (at: Vec3) => boolean): number => (['L', 'R'] as const).filter((side) => touches(foundIn(board, body[`${joint}${side}`]))).length;
+  const { edge, wristFromEdge, knee, ankle, within } = TOUCHES;
+  return {
+    hands: count('wrist', ([aside, over]) => [edge[0], -edge[0]].some((far) => Math.abs(Math.hypot(aside - far, over - edge[1]) - wristFromEdge) < within)),
+    knees: count('knee', ([aside, over]) => Math.abs(aside) < 0.12 && Math.abs(over - knee) < within),
+    feet: count('ankle', ([aside, over]) => Math.abs(aside) < 0.12 && Math.abs(over - ankle) < within * 2),
+  };
+}
+
+const climbs = new Map<number, readonly Moment[]>();
+const climbsAt = (depth: number): readonly Moment[] => {
+  const known = climbs.get(depth);
+  if (known) return known;
+  const simulation = beside({ ground: under(depth), forward: 0, most: 0 });
+  assert.ok(simulation.turnRide());
+  const moments = momentsOf(simulation, 5);
+  climbs.set(depth, moments);
+  return moments;
+};
+
 test('a swimmer holds the edge with both hands until a foot is on the deck', () => {
-  for (let share = 0; share < 0.56; share += 0.02) {
-    const { wristL, wristR } = climbingAboard(share, 'L', 0);
-    for (const [, over, along] of [wristL, wristR]) assert.ok(over > 0.04 && over < 0.2 && along > -0.16 && along < 0.14, `at ${share.toFixed(2)} a hand is ${over.toFixed(2)} over the deck and ${along.toFixed(2)} across it`);
+  for (const depth of DEPTHS) {
+    const touches = climbsAt(depth).map(touching);
+    const grabs = touches.findIndex(({ hands }) => hands === 2);
+    const kneels = touches.findIndex(({ knees }, nth) => nth > grabs && knees === 2);
+    assert.ok(grabs > 0 && kneels > grabs, `at ${depth} m the hands take hold after ${grabs} steps and both knees bear after ${kneels}`);
+    assert.ok(touches.slice(grabs, kneels).every(({ hands }) => hands === 2), `at ${depth} m a hand slips off the edge before the knees bear`);
+    assert.ok(touches.slice(grabs).every(({ hands, knees, feet }) => hands + knees + feet > 0), `at ${depth} m nothing bears the body`);
+    assert.equal(touches.at(-1)!.feet, 2, `at ${depth} m a foot misses the deck`);
   }
+});
+
+test('no limb goes through the board on the way up, at any depth', () => {
+  const limbs = [['knee', 'ankle', 0.045], ['elbow', 'wrist', 0.033]] as const;
+  for (const depth of DEPTHS) climbsAt(depth).slice(40).forEach(({ body, board }, nth) => {
+    for (const side of ['L', 'R'] as const) for (const [from, to, round] of limbs) for (const along of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const over = hoverboardBody.outside(mix(foundIn(board, body[`${from}${side}`]), foundIn(board, body[`${to}${side}`]), along), 1) - round;
+      assert.ok(over > -0.022, `at ${depth} m the ${from}${side} is ${(-over * 100).toFixed(1)} cm inside after ${((nth + 40) * STEP).toFixed(2)} s`);
+    }
+  });
+});
+
+test('the board gives softly under whoever climbs on, and lifts them once they stand', () => {
+  const heights = climbsAt(6).map(({ board }) => length(board.at) - R);
+  const [takenHold, borne] = [heights[70]!, Math.min(...heights.slice(70, 240))];
+  assert.ok(takenHold - borne > 0.03, `it gives ${((takenHold - borne) * 100).toFixed(1)} cm`);
+  assert.ok(heights.at(-1)! > takenHold + 0.1, 'it does not rise again');
+});
+
+test('whoever bears most stands nearest to the weight, and nobody pulls', () => {
+  const holds = [-0.2, 0.1, 0.6].map((x) => ({ at: [x, 0, 0] as Vec3, able: 1 }));
+  const loads = borneBy(holds, { centre: [0, 1, 0], share: 1 });
+  assert.ok(loads.every((load) => load >= 0) && loads[1]! > loads[0]! && loads[0]! > loads[2]!, loads.join(' '));
+  assert.ok(borneBy([{ at: [0, 0, 0], able: 0 }], { centre: [0, 0, 0], share: 1 })[0]! < 1e-3);
 });

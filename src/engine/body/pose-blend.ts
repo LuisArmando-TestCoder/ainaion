@@ -6,7 +6,7 @@ import { solveTwoBone } from './two-bone.ts';
 
 const PARALLEL = 1e-9;
 
-function turnedBone(from: Vec3, to: Vec3, share: number): Vec3 {
+export function turnedBone(from: Vec3, to: Vec3, share: number): Vec3 {
   const hinge = cross(from, to);
   const sine = length(hinge);
   if (sine < PARALLEL) return mix(from, to, share);
