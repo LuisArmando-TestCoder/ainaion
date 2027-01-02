@@ -23,7 +23,7 @@ import { GRADIENT_NOISE_WGSL } from '../world/world.wgsl.ts';
 import { createCoastPicture } from './coast-bake.ts';
 import { offMouth } from '../world/roots/rift-mouth.ts';
 import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
-import { inRift, isHiddenByHaze } from '../world/roots/rift-haze.ts';
+import { hiddenByHazeFrom, inRift } from '../world/roots/rift-haze.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { farShareAt } from '../world/roots/far-zone.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
@@ -364,7 +364,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
       const { isWhole, isAfar } = stoneDrawnFrom(eye);
       const hides = hiddenFrom({ eye, inChord }, film);
-      const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isHiddenByHaze(eye, centre, radius) && !hides(centre, radius);
+      const isInHaze = hiddenByHazeFrom(eye);
+      const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isInHaze(centre, radius) && !hides(centre, radius);
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       pass.setBindGroup(0, own);
       let triangles = isInRift ? hotel.draw(pass) : 0;

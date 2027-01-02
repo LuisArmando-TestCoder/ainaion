@@ -60,11 +60,20 @@ export const hazeBetween = (eye: Spot, there: Spot): number => {
   return share <= 0 ? 0 : thickOver(level * Math.max(meanFullness(eye[1], there[1]), fullnessAhead(eye[1], there[1] - eye[1], level)) * share, sunkenIn(eye));
 };
 
-export function isHiddenByHaze(eye: Spot, [x, y, z]: Spot, radius: number): boolean {
-  const level = Math.max(Math.hypot(x - eye[0], z - eye[2]) - radius, 0);
-  const thinnest = Math.min(meanFullness(eye[1], y - radius), meanFullness(eye[1], y + radius));
-  return thickOver(level * Math.max(thinnest, fullnessAhead(eye[1], y + radius - eye[1], level)) * inRift(eye), sunkenIn(eye)) * (1 - uneven) > RIFT_HAZE.hidesFrom;
+export type HidesBall = (middle: Spot, radius: number) => boolean;
+
+export function hiddenByHazeFrom(eye: Spot): HidesBall {
+  const share = inRift(eye);
+  if (share <= 0) return () => false;
+  const sunken = share * fullness(eye[1]);
+  return ([x, y, z], radius) => {
+    const level = Math.max(Math.hypot(x - eye[0], z - eye[2]) - radius, 0);
+    const thinnest = Math.min(meanFullness(eye[1], y - radius), meanFullness(eye[1], y + radius));
+    return thickOver(level * Math.max(thinnest, fullnessAhead(eye[1], y + radius - eye[1], level)) * share, sunken) * (1 - uneven) > RIFT_HAZE.hidesFrom;
+  };
 }
+
+export const isHiddenByHaze = (eye: Spot, middle: Spot, radius: number): boolean => hiddenByHazeFrom(eye)(middle, radius);
 
 export interface Clearing {
   readonly within: readonly [number, number];

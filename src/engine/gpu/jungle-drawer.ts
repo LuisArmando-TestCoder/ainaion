@@ -2,7 +2,7 @@
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import type { HidesBall } from '../world/roots/out-of-sight.ts';
-import { isHiddenByHaze } from '../world/roots/rift-haze.ts';
+import { hiddenByHazeFrom } from '../world/roots/rift-haze.ts';
 import type { UprightBall } from '../mesh/measured.ts';
 import { bodiesOf, type GrownForm, type GrownJungle, type InEveryDetail } from '../mesh/roots/jungle-grown.ts';
 import { JUNGLE_VERTEX_FLOATS, type PlantBody } from '../mesh/roots/plant-body.ts';
@@ -103,9 +103,10 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
     draw: (pass, eye, planes, hides = () => false) => {
       const { whole, sunk, fromBelow } = JUNGLE_SEEN;
       const farthest = eye[1] < GORGE.rim - sunk ? fromBelow : Infinity;
+      const isInHaze = hiddenByHazeFrom(eye);
       const wanted = reaching
         .map(({ run, reach }) => ({ run, reach, metres: distanceBetween(run.centre, eye) - reach }))
-        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && !isHiddenByHaze(eye, centre, reach) && !hides(centre, reach) && sphereTouches(planes, space.worldOf(centre), reach))
+        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && !isInHaze(centre, reach) && !hides(centre, reach) && sphereTouches(planes, space.worldOf(centre), reach))
         .sort((a, b) => a.metres - b.metres);
       if (!wanted.length) return 0;
       let triangles = 0;
