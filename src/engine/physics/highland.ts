@@ -1,4 +1,5 @@
 /** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Every river there is water to it: `flowAt` says how high it stands and how it runs, for its feet and for whatever floats. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
+import type { Carries } from '../mappings/collision/index.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { AIR, airDensityAt } from '../world/air.ts';
 import { PURE } from '../world/ground-kind.ts';
@@ -27,6 +28,7 @@ export const HIGHLAND = { near: 0.3, wadesWithin: 3, underfoot: 0.3, tall: 1.8, 
 export interface OpenWood {
   readonly holds: (point: Vec3) => boolean;
   readonly topOver: (floor: Vec3, standing: Vec3) => number;
+  readonly carries?: Carries;
 }
 
 export interface Highland {
@@ -242,7 +244,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         isOpenAir: (position) => (isHere() ? isOnPlain(length(position) - radius) : land.isOpenAir?.(position) !== false),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         ...(land.beneathTrees && { beneathTrees: (direction) => (isHere() ? under(direction, standing?.() ?? here) : land.beneathTrees!(direction)) }),
-        ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? (openWood?.holds(point) ?? false) : land.wood!.holds(point)) } }),
+        ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? (openWood?.holds(point) ?? false) : land.wood!.holds(point)), carries: (point) => (isHere() ? openWood?.carries?.(point) : land.wood!.carries?.(point)) } }),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
         mixAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? PURE.rock : PURE.grass;

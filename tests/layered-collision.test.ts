@@ -7,6 +7,7 @@ import { add, anyPerpendicular, cross, distanceBetween, length, normalize, scale
 import { createWoodFlesh, WOOD_FLESH } from '../src/engine/mesh/index.ts';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import type { WoodPlant } from '../src/engine/world/woodland/index.ts';
+import { CALM_AIR } from '../src/engine/world/breeze.ts';
 
 const dice = diceOf(11, 0);
 const within = (metres: number): number => (dice() * 2 - 1) * metres;
@@ -81,7 +82,7 @@ const TREES = WOOD_FLESH.grows.map((kind): WoodPlant => {
 test('feet stop at the bark from every side, and nobody is lifted, dropped or held', () => {
   for (const tree of TREES) {
     const trees = [tree];
-    const { topOver } = createWoodFlesh({ treesNear: () => trees });
+    const { topOver } = createWoodFlesh({ treesNear: () => trees }, CALM_AIR);
     const east = anyPerpendicular(tree.up);
     for (let side = 0; side < 8; side++) {
       const turn = (side / 8) * 2 * Math.PI;

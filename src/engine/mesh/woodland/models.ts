@@ -1,5 +1,6 @@
 /** @central The body of every kind of plant and stone in the woods, grown once at its full size and then drawn many times. Its leaves are shuffled, so the first few of them already show the whole plant: from afar a shader draws fewer and larger ones, and nothing jumps. The bodies of a kind are the lives a tree can have had (world/tree-lives.ts). The crown of an old tree is grown on a full circle; each tree bends it to the room it has. */
 import { createGivingWood } from '../../mappings/swaying/index.ts';
+import type { RingedLine } from '../../mappings/geometry/index.ts';
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
@@ -73,6 +74,7 @@ export interface WoodModel {
   readonly bareIndices: number;
   readonly firstCorner: number;
   readonly ball: UprightBall;
+  readonly tall: number;
   readonly longestLeaf: number;
 }
 
@@ -92,6 +94,8 @@ function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts
   BUILDS[kind](parts, dice, variant);
   return parts;
 }
+
+export const tallOfWood = (lines: readonly Pick<RingedLine, 'rings'>[]): number => lines.reduce((tall, { rings }) => rings.reduce((most, { at }) => Math.max(most, at[1]), tall), 0);
 
 export function limbsOfModel(model: number): readonly FleshyLimb[] {
   const limbs: FleshyLimb[] = [];
@@ -140,16 +144,26 @@ export function meanPaintOf({ models, leaves }: Pick<WoodModels, 'models' | 'lea
   return [sums[0] / count, sums[1] / count, sums[2] / count];
 }
 
+const hearing = (lines: RingedLine[]) => (parts: Parts): Parts => ({
+  ...parts,
+  limb: (line, ...rest) => {
+    lines.push(line);
+    return parts.limb(line, ...rest);
+  },
+});
+
 export function* woodModelsPatiently(): Patient<WoodModels> {
   const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
     const dice = diceOf(WOOD_MODELS.seed, model);
-    const parts = growModel(model, dice, (parts) => parts);
-    return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
+    const lines: RingedLine[] = [];
+    const parts = growModel(model, dice, hearing(lines));
+    return { leaves: shuffled(parts.leaves(), dice), ...parts.solids(), tall: tallOfWood(lines) };
   }, 1);
-  const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse, bare }) => {
+  const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse, bare, tall }) => {
     const last = laid.at(-1);
     const cornersBefore = laid.length ? last!.firstCorner + grown[laid.length - 1]!.corners.length / SOLID_FLOATS : 0;
-    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices + last.coarseIndices : 0, indices: triangles.length, coarseIndices: coarse.length, bareIndices: bare, firstCorner: cornersBefore, ball: uprightBall([{ data: leaves, floats: LEAF_FLOATS, longAt: LONG_AT }, { data: corners, floats: SOLID_FLOATS }]), longestLeaf: longestOf(leaves) }];
+    const ball = uprightBall([{ data: leaves, floats: LEAF_FLOATS, longAt: LONG_AT }, { data: corners, floats: SOLID_FLOATS }]);
+    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices + last.coarseIndices : 0, indices: triangles.length, coarseIndices: coarse.length, bareIndices: bare, firstCorner: cornersBefore, ball, longestLeaf: longestOf(leaves), tall: tall || 2 * ball.height }];
   }, []);
   return {
     leaves: joined(grown.map(({ leaves }) => leaves), new Float32Array(lengthOf(grown.map(({ leaves }) => leaves)))),

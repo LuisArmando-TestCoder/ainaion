@@ -13,13 +13,14 @@ type Way = readonly [ahead: number, up: number, aside: number];
 const WAYS: readonly Way[] = [[1, 0, 0], [0.7, 0.7, 0], [0, 1, 0], [0.8, -0.6, 0]];
 const WIDER_WAYS: readonly Way[] = [[0.75, 0, 0.66], [0.75, 0, -0.66], [0.5, -0.87, 0], [0.45, -0.75, 0.48], [0.45, -0.75, -0.48]];
 
-function resting({ at, normal }: Pick<SurfacePoint, 'at' | 'normal'>): Touched {
-  const touched: Touched = { contact: { rest: { at, normal }, bone: 0, nowOn: () => touched }, at, normal, turn: NO_TURN };
-  return touched;
-}
 
 export function createStoneHide(ground: Solids): Hide {
-  const { stones } = ground;
+  const { stones, wood } = ground;
+  const resting = ({ at, normal }: Pick<SurfacePoint, 'at' | 'normal'>): Touched => {
+    const place = wood?.carries?.(at);
+    const touched: Touched = { contact: { rest: { at, normal }, bone: 0, nowOn: () => (place ? { ...touched, at: place() } : touched) }, at, normal, turn: NO_TURN };
+    return touched;
+  };
   const holds = solidIn(ground);
   const isInside: typeof holds = stones ? (point) => holds(point) || stones.bears(point) : holds;
   const feel = createFeel(isInside);

@@ -8,3 +8,4 @@ export * from './limb-body.ts';
 export * from './remembering.ts';
 export * from './shapes.ts';
 export * from './triangles.ts';
+export * from './yielding.ts';

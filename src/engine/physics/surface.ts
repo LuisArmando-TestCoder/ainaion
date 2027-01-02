@@ -14,7 +14,7 @@ export interface SurfacePoint {
 export type Solid = (point: Vec3) => boolean;
 export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | null;
 
-export const woodWhile = ({ isPost, holds }: StandingWood, isThere: () => boolean): StandingWood => ({ isPost: (direction) => isThere() && isPost(direction), holds: (point) => isThere() && holds(point) });
+export const woodWhile = ({ isPost, holds, carries }: StandingWood, isThere: () => boolean): StandingWood => ({ isPost: (direction) => isThere() && isPost(direction), holds: (point) => isThere() && holds(point), ...(carries && { carries: (point) => (isThere() ? carries(point) : undefined) }) });
 
 export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' | 'stones'>;
 

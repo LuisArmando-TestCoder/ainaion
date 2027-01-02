@@ -78,7 +78,7 @@ import { createStumbling, type Stumbling } from './stumbling.ts';
 import type { Blow } from './heavy-things.ts';
 import { createSprawling, type Sprawling } from './sprawling.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
-import { aloft, createWalker, footingAround, gravityOf, headingToward, isEdgeInReach, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, footingAround, gravityOf, headingToward, isEdgeInReach, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type StandingWood, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundMixAt, PURE } from '../world/ground-kind.ts';
 import { staysOnFloor } from './way-round.ts';
 import type { Rocks } from '../world/rocks.ts';
@@ -234,7 +234,7 @@ const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => 
 const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, holdsWood?: (point: Vec3) => boolean, stones?: Pick<Rocks, 'feltAt' | 'hullAt' | 'holds' | 'bears'>): Ground {
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, flesh?: Pick<StandingWood, 'holds' | 'carries'>, stones?: Pick<Rocks, 'feltAt' | 'hullAt' | 'holds' | 'bears'>): Ground {
   const mass = planetMass(planet.recipe);
   const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
     let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
@@ -249,7 +249,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
       const spot = faceSpotOf(direction);
       return { radius: radiusOnTrunk(forest, direction, beneathTreesAt(direction, spot), spot) };
     },
-    ...(holdsWood && { wood: { isPost: (direction: Vec3) => isOnTrunk(forest, direction), holds: holdsWood } }),
+    ...(flesh && { wood: { isPost: (direction: Vec3) => isOnTrunk(forest, direction), ...flesh } }),
     beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
     ...(stones && { stones: { topAt: stones.feltAt, besideAt: (direction: Vec3) => besideStones(direction, faceSpotOf(direction)), holds: stones.holds, bears: stones.bears, ...createFooting(stones.hullAt) } }),
     looseAt: trodden.pressAt,

@@ -378,6 +378,15 @@ The first rocks were felt by asking for the highest stone over a spot. That fill
 3. Over ten rocks and forty starts, the nearer hand lay 5 cm from the drawn stone before and 1 to 2 cm after, at most 41 cm before and 18 cm after. Walking beside a rock cost about the same, 5 to 7 ms a step before and 4 to 6 ms after.
 4. One start of the forty no longer gives a hold, on a bluff.
 
+### Wood that gives way in the wind
+
+Boughs thick enough to hold swing 2 to 25 cm in a breeze and up to 40 cm in a gale.
+
+1. What moves is given to `createGathering` apart from what stands still, because answers about still things are remembered.
+2. `yielding` takes a point back to where it would be at rest and asks the resting body there. The shift is the one the picture is moved by (`swayedBy`, with `breezeFelt`), so both always agree to within 1 cm.
+3. `carries` keeps hold of one place of it. A hand that holds a bough goes where the bough goes, through `StandingWood.carries`.
+4. The beat of the wind depends on how tall the tree is. Both sides take that from the wood itself (`tallOfWood`). With two numbers the picture and the touch would drift apart within seconds.
+
 ### The same way for three other things
 
 These show how the steps carry over. None of them has been built.

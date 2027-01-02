@@ -18,13 +18,14 @@ import type { ClimbAsk } from './climbing/climbing.ts';
 import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
-import type { Footing } from '../mappings/collision/index.ts';
+import type { Carries, Footing } from '../mappings/collision/index.ts';
 import type { GroundMix } from '../world/ground-kind.ts';
 import type { Shelter } from '../world/shelter.ts';
 
 export interface StandingWood {
   readonly isPost: (direction: Vec3) => boolean;
   readonly holds: (point: Vec3) => boolean;
+  readonly carries?: Carries;
 }
 
 export interface StandingStones extends Footing {

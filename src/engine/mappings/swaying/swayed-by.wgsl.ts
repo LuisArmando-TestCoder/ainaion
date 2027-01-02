@@ -44,6 +44,8 @@ export const swayBeat = (seconds: number, tall: number, own: number): number => 
 
 export const swaySeen = (strength: number, metresAway: number): Vec3 => SWAY_LAYERS.map(({ seenAs }) => stillMoves(seenAs * strength, metresAway)) as unknown as Vec3;
 
+export const mostSwayed = (gives: number, strength: number): number => SWAY_LAYERS.reduce((most, { from, to, travels, leans, rocks, strays, lifts }) => most + travels * Math.min(1, Math.max(0, (gives - from) / (to - from))) * strength * Math.hypot(leans + rocks, strays, lifts), 0);
+
 export function swayedBy(spot: Vec3, gives: number, { toward, up, strength, beat, seen }: Breeze): Vec3 {
   if (gives <= 0) return [0, 0, 0];
   const aside = cross(up, toward);

@@ -711,6 +711,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Collision lost its detail with the distance to the camera.** O wants it precise round the player, whoever looks and from where. The pixel and the eye were taken out of it, and what is felt is always the closest picture of the thing. Check: `ainaion/touch-heeds-no-camera`.
 - **Hands stopped short of a butte.** Rocks were felt by the highest stone over a spot, so the air under every ledge was solid. Hold a point against the faces level with it (`columnBody`). Check: `the stone of a ... is felt where it is seen, under its ledges too` in `tests/drawn-and-touched.test.ts`.
 - **The new body was inside out, and the gap to its skin was still perfect.** The measure only looked for a change of side. Always check as well which side is inside. Same check.
+- **Boughs swung in the wind and their collision hung still,** up to 40 cm away. Whatever moves a mesh also moves its body, by the same function at the same second (`yielding`, `breezeFelt`). Checks: `a bough is felt where the wind has carried it` and `a hand that holds a bough goes where the wind carries the bough` in `tests/drawn-and-touched.test.ts`.
 - **Two names of settings were already taken**, as has happened before. Look in `src/config/settings.ts` before naming a table. Check: `tests/settings.test.ts` refuses it.
 ## The materials of the lake house
 

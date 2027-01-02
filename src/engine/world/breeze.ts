@@ -6,6 +6,15 @@ import { windBend, WIND_WAVES, windWave } from './wind-params.ts';
 
 export const BREEZE = { stillest: 0.12 } as const;
 
+export const BREEZE_STRONGEST = WIND_WAVES.stills + WIND_WAVES.carries;
+
+export interface FeltAir {
+  readonly over: (position: Vec3) => Vec3;
+  readonly seconds: () => number;
+}
+
+export const CALM_AIR: FeltAir = { over: () => [0, 0, 0], seconds: () => 0 };
+
 export interface Blowing {
   readonly foot: Vec3;
   readonly up: Vec3;
@@ -19,6 +28,15 @@ export function breezeOver({ foot, up, calmly, tall, own }: Blowing, flow: Vec3,
   const speed = length(across);
   const strength = Math.max(windBend(speed), BREEZE.stillest) * (WIND_WAVES.stills + WIND_WAVES.carries * windWave(foot, seconds));
   return { toward: normalize(add(add(across, scale(calmly, Math.exp(-speed))), scale(up, 1e-4))), up, strength, beat: swayBeat(seconds, tall, own), seen: swaySeen(strength, away) };
+}
+
+export function breezeFelt(blowing: Blowing, { over, seconds }: FeltAir): () => Breeze {
+  let felt: { readonly seconds: number; readonly breeze: Breeze } | undefined;
+  return () => {
+    const now = seconds();
+    if (felt?.seconds !== now) felt = { seconds: now, breeze: breezeOver(blowing, over(blowing.foot), now, 0) };
+    return felt.breeze;
+  };
 }
 
 export const BREEZE_WGSL = `

@@ -121,7 +121,7 @@ function laidPlant(plant: WoodPlant, models: readonly WoodModel[], lying: Lying 
     castWhole: whole * keepsOf(kind, true),
     crownMiddle: add(middle, scale(up, model.ball.height * size)),
     bare: reachShown(model, widest(plant), 1),
-    row: Float32Array.of(...middle, size, ...along, own, 0, crown ? 0 : CROWNLESS[yieldsToBeing(kind) ? 'yields' : 'firm'], model.firstLeaf, Math.max(1, model.leaves), wide / size, softerBy(full, own), 2 * model.ball.height * size, stemOf(kind)?.limber ?? 1),
+    row: Float32Array.of(...middle, size, ...along, own, 0, crown ? 0 : CROWNLESS[yieldsToBeing(kind) ? 'yields' : 'firm'], model.firstLeaf, Math.max(1, model.leaves), wide / size, softerBy(full, own), model.tall * size, stemOf(kind)?.limber ?? 1),
   };
 }
 

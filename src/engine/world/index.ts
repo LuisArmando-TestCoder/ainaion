@@ -155,6 +155,7 @@ export * from './void-figure.ts';
 export * from './voxel-sight.ts';
 export * from './voxel-volume.ts';
 export * from './voxel-walk.ts';
+export * from './breeze.ts';
 export * from './wind-params.ts';
 export * from './wind.wgsl.ts';
 export * from './world.wgsl.ts';

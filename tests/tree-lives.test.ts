@@ -6,6 +6,7 @@ import { add, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createForestFlesh, growWood } from '../src/engine/mesh/index.ts';
 import type { PlantedTree } from '../src/engine/world/forest.ts';
 import { lifeAt, livedOwn, TREE_LIVES } from '../src/engine/world/tree-lives.ts';
+import { CALM_AIR } from '../src/engine/world/breeze.ts';
 
 const SEED = 7;
 const stoutest = (variant: number): number => Math.max(...growWood('crown', variant, SEED).trunks.map(({ stout }) => stout));
@@ -32,7 +33,7 @@ test('an old trunk is stouter than a young one', () => {
 
 test('a hand feels the wood that is seen, however the tree stands', () => {
   const tree: PlantedTree = { kind: 'umbrella', variant: 3, foot: [0, 420, 0], up: [0, 1, 0], ahead: [0.6, 0, 0.8], size: 1.1, wide: 1.1, own: 0.5, lies: [0.1, -0.05] };
-  const holds = createForestFlesh({ near: () => [tree] }, SEED);
+  const { holds } = createForestFlesh({ near: () => [tree] }, SEED, CALM_AIR);
   const heart = (high: number): Vec3 => add(tree.foot, [0, high, 0]);
   assert.ok(holds(heart(0.6)) && !holds(add(heart(0.6), scale([1, 0, 0], 2.5))) && !holds(heart(20)));
 });

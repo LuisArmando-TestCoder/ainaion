@@ -5,9 +5,12 @@ import { isWithin, type LayeredBody } from '../src/engine/mappings/collision/ind
 import { layLimb } from '../src/engine/mappings/geometry/index.ts';
 import { add, cross, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
-import { TREE_FLESH, woodBody } from '../src/engine/mesh/forest/tree-flesh.ts';
+import { swayedBy } from '../src/engine/mappings/swaying/index.ts';
+import { blownWood, TREE_FLESH, woodBodies, woodBody } from '../src/engine/mesh/forest/tree-flesh.ts';
 import { limbsOfModel, modelOf, WOOD_KINDS, WOOD_MODELS, type WoodKind } from '../src/engine/mesh/woodland/models.ts';
-import { standingTree, WOOD_FLESH } from '../src/engine/mesh/woodland/wood-flesh.ts';
+import { standingOf, standingTree, WOOD_FLESH } from '../src/engine/mesh/woodland/wood-flesh.ts';
+import { breezeFelt, CALM_AIR, type FeltAir } from '../src/engine/world/breeze.ts';
+import { createStoneHide } from '../src/engine/physics/climbing/stone.ts';
 import { aheadOf, drawnIn, type WoodPlant } from '../src/engine/world/woodland/index.ts';
 import { ROCK_SURFACE, rockSurfacePatiently } from '../src/engine/mesh/rock-surface.ts';
 import { rockModels } from '../src/engine/world/rock-shapes.ts';
@@ -41,18 +44,24 @@ interface Gap {
   readonly farthest: number;
 }
 
-function gapOf(plant: WoodPlant): Gap {
+const WINDS: readonly FeltAir[] = [CALM_AIR, ...[3, 11, 40].map((speed, index): FeltAir => ({ over: () => scale(normalize([1, -0.3, 0.4]), speed), seconds: () => 40 + index * 1.7 }))];
+
+function gapOf(plant: WoodPlant, air?: FeltAir): Gap {
   const limbs = limbsOfModel(modelOf(plant.kind as WoodKind, plant.own)).filter(({ line }) => line.stout > TREE_FLESH.holdsFrom);
   let [seen, farthest] = [0, 0];
   for (const limb of limbs) {
-    const { line, asked } = limb;
-    const body = standingTree(plant, woodBody([limb]));
+    const { line, asked, gives } = limb;
+    if (air && gives(1) <= 0) continue;
+    const standing = standingOf(plant, 18);
+    const breeze = air && breezeFelt({ ...standing, calmly: standing.ahead }, air)();
+    const body = air ? blownWood(woodBodies([limb]), standing, air) : standingTree(plant, woodBody([limb]));
     const { rings, around, offsets } = layLimb(line, asked);
     for (let corner = around; corner < (rings.length - 1) * around; corner += MATCHES.each) {
       const heart = rings[Math.floor(corner / around)]!.at;
       const skin = add(heart, [offsets[corner * 3]!, offsets[corner * 3 + 1]!, offsets[corner * 3 + 2]!]);
       if (skin[1] < 0) continue;
-      const metres = gapAt(body, drawnAt(plant, skin));
+      const rest = drawnAt(plant, skin);
+      const metres = gapAt(body, breeze ? add(rest, swayedBy(sub(rest, plant.foot), gives(rings[Math.floor(corner / around)]!.along / line.metres) * standing.givesBy, breeze)) : rest);
       seen++;
       farthest = Math.max(farthest, metres);
     }
@@ -67,6 +76,36 @@ for (const kind of WOOD_FLESH.grows) test(`the bark of ${kind} is felt where it 
     assert.ok(seen >= 30, `${kind} ${life}: ${seen} points`);
     assert.ok(farthest <= MATCHES.within, `${kind} ${life} at size ${sizes.join()}${crown ? ' with its crown drawn in' : ''}: ${farthest} m`);
   }
+});
+
+test('a bough is felt where the wind has carried it, in still air and in a storm', () => {
+  for (const kind of WOOD_FLESH.grows.filter((each) => each !== 'conifer')) for (const air of WINDS) for (const sizes of [SIZES[0]!, SIZES[2]!]) {
+    const { seen, farthest } = gapOf(plantOf(kind, 2, sizes), air);
+    assert.ok(seen >= 30, `${kind}: ${seen} points`);
+    assert.ok(farthest <= MATCHES.within, `${kind} at size ${sizes.join()} in a wind of ${length(air.over(UP))}: ${farthest} m`);
+  }
+});
+
+test('a hand that holds a bough goes where the wind carries the bough', () => {
+  const plant = plantOf('oldTree', 2, SIZES[1]!);
+  const limb = limbsOfModel(modelOf('oldTree', plant.own)).reduce((loosest, one) => (one.line.stout > TREE_FLESH.holdsFrom && one.gives(1) > loosest.gives(1) ? one : loosest));
+  let seconds = 40;
+  const bough = blownWood(woodBodies([limb]), standingOf(plant, 18), { over: () => [9, 0, 2], seconds: () => seconds });
+  const ground = { under: () => ({ radius: 0 }), isSolid: (at: Vec3) => isWithin(bough, at), wood: { isPost: () => false, holds: (at: Vec3) => isWithin(bough, at), carries: bough.carries } };
+  const { rings } = limb.line;
+  const heart = drawnAt(plant, rings[Math.floor(rings.length * 0.7)]!.at);
+  const held = createStoneHide(ground).nearest(add(heart, scale(normalize([heart[1], -heart[0], 0]), 0.6)), 1.5, [], normalize([-heart[1], heart[0], 0]));
+  assert.ok(held);
+  const palmOff = Math.max(MATCHES.within, gapAt(bough, held.at));
+  assert.ok(palmOff <= 0.02, `${palmOff} m`);
+  let travelled = 0;
+  for (let step = 0; step < 40; step++) {
+    seconds += 0.1;
+    const at: Vec3 = held.contact.nowOn([]).at;
+    travelled = Math.max(travelled, length(sub(at, held.at)));
+    assert.ok(gapAt(bough, at) <= palmOff, `${gapAt(bough, at)} m off the bark after ${step + 1} steps`);
+  }
+  assert.ok(travelled > 0.05, `the bough moved ${travelled} m`);
 });
 
 for (const model of rockModels(SEED).filter(({ variant }) => variant === 1)) test(`the stone of a ${model.kind} is felt where it is seen, under its ledges too`, () => {
