@@ -1,9 +1,9 @@
-/** @central What a body has just felt and need not feel again. Whoever stands still asks the same gaps of the same walls at every step, and the answer is the same. `over` lends a ground this memory, and `gapToward` looks there first. An answer is kept for a moment only, each for its own length, so they are never all asked anew in one step. As soon as one answer comes back changed, something round the body has moved and everything else is forgotten too. A ground that is made into another, such as one without its walls, no longer has the memory. */
+/** @central What a body has just felt and need not feel again. Whoever stands still asks the same gaps of the same walls at every step, and the answer is the same. `over` lends a ground this memory, and `gapToward` looks there first. An answer is kept for a moment only, each for its own length, so they are never all asked anew in one step. Then it is only looked at whether the surface is still there, which takes two questions, and so it is for a line that moved by less than a few millimetres, as the fingers of a breathing body do. And every half second the whole line is asked again. As soon as one answer comes back changed, something round the body has moved and everything else is forgotten too. A ground that is made into another, such as one without its walls, no longer has the memory. */
 import type { Restore } from '../math/restore.ts';
-import type { Vec3 } from '../math/vec3.ts';
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { FeltAgain, Ground } from './walker.ts';
 
-export const FELT_AGAIN = { finest: 1e-4, changes: 0.001, lasts: { least: 0.05, step: 0.0166, lengths: 6 } } as const;
+export const FELT_AGAIN = { finest: 1e-4, changes: 0.001, beside: { metres: 0.004, cell: 0.02, turns: 0.05 }, lasts: { least: 0.05, step: 0.0166, lengths: 6 }, wholeAgainAfter: 0.5 } as const;
 
 export interface FeltMemory {
   readonly pass: (seconds: number) => void;
@@ -12,11 +12,19 @@ export interface FeltMemory {
 }
 
 interface Answer {
+  readonly from: Vec3;
+  readonly toward: Vec3;
   readonly gap: number | null;
   readonly until: number;
+  readonly askedAt: number;
 }
 
-const keyOf = (from: Vec3, toward: Vec3, reach: number): string => [...from, ...toward, reach].map((value) => Math.round(value / FELT_AGAIN.finest)).join();
+const cellOf = (part: number, size: number): number => Math.round(part / size);
+const keyOf = (from: Vec3, toward: Vec3, reach: number): string => {
+  const { cell, turns } = FELT_AGAIN.beside;
+  return `${from.map((part) => cellOf(part, cell)).join()} ${toward.map((part) => cellOf(part, turns)).join()} ${cellOf(reach, cell)}`;
+};
+const movedFrom = (known: Answer, from: Vec3, toward: Vec3, reach: number): number => distanceBetween(known.from, from) + reach * distanceBetween(known.toward, toward);
 const hasChanged = (before: number | null, after: number | null): boolean => (before === null || after === null ? before !== after : Math.abs(before - after) > FELT_AGAIN.changes);
 
 export function createFeltMemory(): FeltMemory {
@@ -28,10 +36,17 @@ export function createFeltMemory(): FeltMemory {
   const gap: FeltAgain['gap'] = (from, toward, reach, ask) => {
     const key = keyOf(from, toward, reach);
     const known = answers.get(key);
-    if (known && now < known.until) return known.gap;
-    const answer = ask();
-    if (known && hasChanged(known.gap, answer)) answers.clear();
-    answers.set(key, { gap: answer, until: now + least + step * (asked++ % lengths) });
+    const moved = known ? movedFrom(known, from, toward, reach) : Infinity;
+    const isSameLine = moved < FELT_AGAIN.finest;
+    if (known && isSameLine && now < known.until) return known.gap;
+    const until = now + least + step * (asked++ % lengths);
+    if (known && moved < FELT_AGAIN.beside.metres && now - known.askedAt < FELT_AGAIN.wholeAgainAfter && ask.isStill(known.gap)) {
+      answers.set(key, { ...known, from, toward, until });
+      return known.gap;
+    }
+    const answer = ask.afresh();
+    if (known && isSameLine && hasChanged(known.gap, answer)) answers.clear();
+    answers.set(key, { from, toward, gap: answer, until, askedAt: now });
     return answer;
   };
   return {

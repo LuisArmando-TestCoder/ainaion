@@ -25,7 +25,7 @@ test('whoever stands still asks a quarter of the questions, and gets the same an
     memory.pass(STEP);
     for (const toward of [EAST, NORTH]) assert.equal(gapToward(solidIn(memory.over(ground)), CHEST, toward, REACH), gapToward(solidIn(afresh.ground), CHEST, toward, REACH));
   }
-  assert.ok(asked() * 4 < afresh.asked(), `${asked()} against ${afresh.asked()}`);
+  assert.ok(asked() * 10 < afresh.asked(), `${asked()} against ${afresh.asked()}`);
 });
 
 test('a wall that moves is felt where it is now within a moment, and then everything is asked anew', () => {
@@ -71,4 +71,16 @@ test('going back in time takes the memory back too', () => {
   felt();
   restore();
   assert.equal(felt(), first);
+});
+
+test('a breathing body asks little too, and feels the wall to the millimetre', () => {
+  const [{ ground, asked }, afresh] = [besideAWall(), besideAWall()];
+  const memory = createFeltMemory();
+  for (let step = 0; step < 120; step++) {
+    memory.pass(STEP);
+    const chest = pointAt(0.0004 * Math.sin(step / 9), 0, 1 + 0.002 * Math.sin(step / 20));
+    const [known, real] = [memory.over(ground), afresh.ground].map((land) => gapToward(solidIn(land), chest, EAST, REACH)!) as [number, number];
+    assert.ok(Math.abs(known - real) < 0.003, `${known} instead of ${real}`);
+  }
+  assert.ok(asked() * 3 < afresh.asked(), `${asked()} against ${afresh.asked()}`);
 });

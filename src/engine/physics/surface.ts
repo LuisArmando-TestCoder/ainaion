@@ -3,7 +3,7 @@ import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tange
 import { FOOTING } from '../mappings/collision/index.ts';
 import type { FeltAgain, FreeAt, Ground, StandingStones, StandingWood } from './walker.ts';
 
-export const FEELING = { step: 0.1, thinnest: 0.004, ends: 1e-9, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3 } as const;
+export const FEELING = { step: 0.1, thinnest: 0.004, ends: 1e-9, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3, stillWithin: 0.001 } as const;
 
 export interface SurfacePoint {
   readonly at: Vec3;
@@ -79,9 +79,15 @@ export function withRoomUnderfoot(land: Ground, standing: () => Vec3): Ground {
 }
 
 export const gapToward = (isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null => {
-  const ask = (): number | null => gapAskedToward(isSolid, from, toward, reach);
-  return isSolid.feltAgain ? isSolid.feltAgain.gap(from, toward, reach, ask) : ask();
+  const afresh = (): number | null => gapAskedToward(isSolid, from, toward, reach);
+  return isSolid.feltAgain ? isSolid.feltAgain.gap(from, toward, reach, { afresh, isStill: (gap) => isGapStill(isSolid, from, toward, reach, gap) }) : afresh();
 };
+
+function isGapStill(isSolid: Solid, from: Vec3, toward: Vec3, reach: number, gap: number | null): boolean {
+  const isIn = (metres: number): boolean => isSolid(add(from, scale(toward, metres)));
+  if (gap === null) return [0, 0.5, 1].every((share) => !isIn(reach * share));
+  return isIn(gap + FEELING.stillWithin) && !isIn(Math.max(0, gap - FEELING.stillWithin));
+}
 
 function gapAskedToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
   const stride = reach / Math.max(1, Math.ceil(reach / FEELING.step));
