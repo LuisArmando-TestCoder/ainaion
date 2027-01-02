@@ -2,11 +2,12 @@
 import { type Pose } from '../math/pose.ts';
 import { quaternionFromMatrix } from '../math/dual-quaternion.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { hurried, type Patient } from '../math/patience.ts';
 import { HOVERBOARD } from '../world/hoverboard.ts';
 import { HOVER, type RideLand } from './hover-ride.ts';
-import { type Flat, wayRound, type WayBuild } from './way-round.ts';
+import { type Flat, waysFrom, type WayBuild } from './way-round.ts';
 
-const WAYS: WayBuild = { cell: 0.7, clear: 0.4, sides: 6, stride: 0.35, loosens: 0.75, farthest: 15 };
+const WAYS: WayBuild = { cell: 0.7, clear: 0.5, sides: 6, stride: 0.35, loosens: 0.75, farthest: 15 };
 
 export const BOARD_PARKING = {
   rings: { upright: [0.62, 0.9, 1.25, 1.7, 2.3], lying: [2.2, 2.8] },
@@ -52,7 +53,9 @@ function standsAt(at: Vec3, forward: Vec3, land: RideLand): { readonly pose: Pos
   return { pose: { at: add(middle, scale(up, hangs)), turn: quaternionFromMatrix([...cross(over, nose), ...over, ...nose]), size: 1 }, tilt };
 }
 
-export function parkingSpot(from: Vec3, { at, forward, isDown }: Rider, land: RideLand, { rings = BOARD_PARKING.rings[isDown ? 'lying' : 'upright'], reach = BOARD_PARKING.costs.reach }: ParkingAsk = {}): Pose | null {
+export const parkingSpot = (from: Vec3, rider: Rider, land: RideLand, ask?: ParkingAsk): Pose | null => hurried(parkingSpotPatiently(from, rider, land, ask));
+
+export function* parkingSpotPatiently(from: Vec3, { at, forward, isDown }: Rider, land: RideLand, { rings = BOARD_PARKING.rings[isDown ? 'lying' : 'upright'], reach = BOARD_PARKING.costs.reach }: ParkingAsk = {}): Patient<Pose | null> {
   const { sides, costs, sameHeight } = BOARD_PARKING;
   const up = normalize(at);
   const ahead = normalize(tangentPart(forward, up));
@@ -66,6 +69,7 @@ export function parkingSpot(from: Vec3, { at, forward, isDown }: Rider, land: Ri
   let best: { readonly pose: Pose; readonly costs: number } | null = null;
   for (const { place, costs: cheapest } of places) {
     if (best && cheapest >= best.costs) break;
+    yield;
     const stands = Math.abs(land.heightAt(normalize(place)) - level) < sameHeight ? standsAt(place, ahead, land) : null;
     const whole = cheapest + (stands?.tilt ?? 0) * costs.tilt;
     if (stands && (!best || whole < best.costs)) best = { pose: stands.pose, costs: whole };
@@ -73,7 +77,7 @@ export function parkingSpot(from: Vec3, { at, forward, isDown }: Rider, land: Ri
   return best?.pose ?? null;
 }
 
-export function wayToPark(from: Vec3, spot: Vec3, rider: Rider, land: RideLand): readonly Vec3[] | null {
+export function* wayToParkPatiently(from: Vec3, spot: Vec3, rider: Rider, land: RideLand): Patient<readonly Vec3[] | null> {
   const { ways, sees, cliff, keepsOff } = BOARD_PARKING;
   const metres = distanceBetween(from, spot);
   const goal = metres > sees ? mix(from, spot, sees / metres) : spot;
@@ -90,8 +94,9 @@ export function wayToPark(from: Vec3, spot: Vec3, rider: Rider, land: RideLand):
     return rises < cliff.rises && hasRoom(land, floor);
   };
   const found = [goal, ...Array.from({ length: 6 }, (_, nth) => add(goal, scale(aside, (nth % 2 ? 1 : -1) * 1.5 * (1 + (nth >> 1)))))].slice(0, goal === spot ? 1 : undefined);
+  const wayTo = waysFrom(start, isFree, ways);
   for (const end of found) {
-    const way = wayRound(start, flatOf(end), isFree, ways);
+    const way = yield* wayTo(flatOf(end));
     if (way) return way.map((at) => add(surfaceAt(land, over(at)), scale(up, HOVER.hangs.still)));
   }
   return null;

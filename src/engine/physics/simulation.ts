@@ -1198,6 +1198,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         comingAlongside = null;
         return false;
       }
+      seating.settle(walker.position, underfoot());
       const offer = joining ? null : atHand();
       if (!offer) return false;
       const isThing = offer.does === 'take' || offer.does === 'put';

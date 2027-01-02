@@ -1766,6 +1766,7 @@ import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
 import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import { STEPS_BUDGET } from '../engine/clock/index.ts';
+import { SEEKING } from '../engine/physics/seeking.ts';
 import { PROCESSOR_PACE } from '../app/frame-ledger.ts';
 import {
   LATCH,
@@ -3636,6 +3637,7 @@ export const SETTINGS = {
     SCREE_GRAMMAR,
     SCREE_LITTER,
     SEA_OF_CLOUDS,
+    SEEKING,
     SHED_LOOK,
     SHELF_GRAMMAR,
     SHIP_LOOK,
@@ -3909,6 +3911,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_LOAD',
   'NO_MEADOW',
   'NO_RIDER_ASK',
+  'NO_SEARCH',
   'NO_SHIP',
   'NO_SKID',
   'NO_SWELLS',

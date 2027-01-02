@@ -2,6 +2,7 @@
 import { isSinking, LYING, type Lane, ledBack, lyingStance } from '../anim/lying.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
 import { isReclined, ledDown, type SeatSize, sittingStance, standsBy } from '../anim/sitting.ts';
+import { hurried, type Patient } from '../math/patience.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { isLowSeat, type RestingPlace } from '../world/resting-places.ts';
@@ -9,7 +10,8 @@ import { type Berth, inTheWorld } from './boating.ts';
 import type { Placed } from './rowboat.ts';
 import { laidAt, settledAt, stepLaid, stepSettled, type Laid, type Seated } from './settling.ts';
 import { gravityOf, type Ground, type WalkerState } from './walker.ts';
-import { roomToStand, wayOnFoot } from './way-round.ts';
+import { furthered, SEEKING } from './seeking.ts';
+import { roomToStand, waysOnFoot } from './way-round.ts';
 
 export const SEATING = {
   reach: 1.5,
@@ -26,6 +28,7 @@ export const SEATING = {
   tries: { apart: 0.3, most: 8 },
   passesWithin: 0.24,
   asksAgainAfter: 0.6,
+  samePlace: 1e-3,
   behind: 0.7,
   lies: { seconds: 3.1, rises: 2.5, edge: { deep: 0.28, half: 0.32 }, twoLanes: 0.5, watches: 0.55, sitsShare: 0.4 },
 } as const;
@@ -49,6 +52,7 @@ export interface Seating {
   readonly share: () => number;
   readonly faces: () => Vec3 | null;
   readonly inReach: (walker: Pick<WalkerState, 'position' | 'forward'>, ground: Ground) => Offered | null;
+  readonly settle: (position: Vec3, ground: Ground) => void;
   readonly choose: (position: Vec3, ground: Ground) => boolean;
   readonly berth: (walker: WalkerState) => Berth | null;
   readonly sit: (walker: WalkerState) => void;
@@ -68,6 +72,13 @@ interface Chosen {
   readonly way: readonly Vec3[];
   readonly before: number;
   readonly bedded?: Bedded | undefined;
+}
+
+interface Asked {
+  readonly place: RestingPlace;
+  readonly from: Vec3;
+  readonly work: Patient<Chosen | null> | null;
+  readonly found: Chosen | null;
 }
 
 type Spot = Omit<Chosen, 'way' | 'before'>;
@@ -107,6 +118,8 @@ function metresFrom(place: RestingPlace, position: Vec3): number {
   return Math.hypot(Math.max(0, Math.abs(x) - place.half), Math.max(0, Math.abs(z) - place.deep));
 }
 
+const isSamePlace = (one: RestingPlace, other: RestingPlace): boolean => one === other || (length(sub(one.at, other.at)) < SEATING.samePlace && dot(one.faces, other.faces) > 1 - SEATING.samePlace);
+
 const isOnPlace = (place: RestingPlace) => (at: Vec3): boolean => {
   const [x, y, z] = besideSeat(place, at);
   return Math.abs(y) < 1 && Math.abs(x) < place.half && Math.abs(z) < place.deep;
@@ -140,7 +153,7 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
   let slip: Vec3 = [0, 0, 0];
   let settled: Seated | null = null;
   let laid: Laid | null = null;
-  let asked: { readonly place: RestingPlace; readonly from: Vec3; readonly found: Chosen | null } | null = null;
+  let asked: Asked | null = null;
 
   const nearestTo = (position: Vec3): RestingPlace | null => {
     let [best, metres]: [RestingPlace | null, number] = [null, SEATING.reach];
@@ -152,31 +165,38 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
     return best;
   };
 
-  const wayTo = (spot: Spot, position: Vec3, ground: Ground): Chosen | null => {
+  function* wayTo(spot: Spot, position: Vec3, ground: Ground): Patient<Chosen | null> {
     const seat = seatSize(spot.place);
     const out = (ahead: number): Vec3 => inPlace(spot.place, [spot.along, 0, wayOut(seat) * (wayOut(seat) * standsBy(seat) + ahead)]);
     const isOpen = roomToStand(ground, length(spot.place.at));
+    const ways = waysOnFoot(position, length(spot.place.at), ground, isOnPlace(spot.bedded?.bed ?? spot.place));
     for (const share of seat.isLow ? [0] : SEATING.turns.shares) {
       const before = share * SEATING.turns.before;
       if (share > 0 && !isOpen(out(before + SEATING.turns.clear))) continue;
-      const way = wayOnFoot(position, out(before), ground, isOnPlace(spot.bedded?.bed ?? spot.place));
+      const way = yield* ways(out(before));
       if (way) return { ...spot, way, before };
     }
     return null;
-  };
+  }
 
-  const find = (place: RestingPlace, position: Vec3, ground: Ground): Chosen | null => {
+  function* find(place: RestingPlace, position: Vec3, ground: Ground): Patient<Chosen | null> {
     for (const spot of spotsOn(place, position)) {
-      const found = wayTo(spot, position, ground);
+      const found = yield* wayTo(spot, position, ground);
       if (found) return found;
     }
     return null;
-  };
+  }
+
+  const isAskedFrom = (place: RestingPlace, position: Vec3): boolean => asked !== null && isSamePlace(asked.place, place) && length(sub(asked.from, position)) <= SEATING.asksAgainAfter;
 
   const offered = (position: Vec3, ground: Ground): Chosen | null => {
     const place = nearestTo(position);
     if (!place) return null;
-    if (asked?.place !== place || length(sub(asked.from, position)) > SEATING.asksAgainAfter) asked = { place, from: position, found: find(place, position, ground) };
+    const isNew = !asked || !isSamePlace(asked.place, place);
+    const last = asked && !isNew ? asked : { place, from: position, work: find(place, position, ground), found: null };
+    const now = last.work || isAskedFrom(place, position) ? last : { ...last, from: position, work: find(place, position, ground) };
+    const step = now.work && furthered(now.work, isNew ? SEEKING.firstTurns : SEEKING.turns);
+    asked = step?.done ? { ...now, work: null, found: step.value } : now;
     return asked.found;
   };
 
@@ -201,9 +221,15 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
       const facing = dot(away, forward) / Math.max(1e-6, length(away));
       return { does: found.bedded ? 'lie' : 'sit', name: found.bedded ? 'bed' : 'seat', metres: metresFrom(place, position) + SEATING.behind * (1 - facing) };
     },
+    settle: (position, ground) => {
+      if (isSitting) return;
+      offered(position, ground);
+      if (asked?.work) asked = { ...asked, work: null, found: hurried(asked.work) };
+    },
     choose: (position, ground) => {
       const place = isSitting ? null : nearestTo(position);
-      const found = place && find(place, position, ground);
+      const isFound = place !== null && asked !== null && asked.work === null && isAskedFrom(place, position);
+      const found = isFound ? asked!.found : place && hurried(find(place, position, ground));
       if (!found) return false;
       chosen = found;
       return true;

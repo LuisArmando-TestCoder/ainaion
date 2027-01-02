@@ -1,11 +1,12 @@
 /** @central Holds the seats, the bed and the tables of a furnished house to what they say: each thing fits where it lies, an offered way is walked to its end, nothing leaps in a hand and no joint is forced. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { hurried } from '../src/engine/math/patience.ts';
 import { JOINTS } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { snapped } from '../src/engine/mappings/levels/index.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { createHandling, createSeating, createSimulation, type Ground, type Simulation, wayRound } from '../src/engine/physics/index.ts';
+import { createHandling, createSeating, createSimulation, type Ground, type Simulation, waysFrom } from '../src/engine/physics/index.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
 import { builtChalet, framedChalet, laidIn } from '../src/engine/world/chalet/index.ts';
 import { restsIn } from '../src/engine/world/resting-places.ts';
@@ -126,7 +127,7 @@ test('every chair at a table is sat on from the floor beside it, and nobody step
 
 test('the way round goes through a gap and never through what stands there', () => {
   const isWall = ([x, z]: readonly [number, number]): boolean => Math.abs(x) < 0.3 && z < 1;
-  const way = wayRound([-1, 0], [1, 0], (at) => !isWall(at));
+  const way = hurried(waysFrom([-1, 0], (at) => !isWall(at))([1, 0]));
   assert.ok(way && way.length > 1 && way.some(([, z]) => z > 1));
-  assert.equal(wayRound([-1, 0], [1, 0], ([x]) => Math.abs(x) > 0.3), null);
+  assert.equal(hurried(waysFrom([-1, 0], ([x]) => Math.abs(x) > 0.3)([1, 0])), null);
 });

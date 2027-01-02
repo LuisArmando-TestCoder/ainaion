@@ -493,7 +493,7 @@ export function createBoarding(): Boarding {
       const land = rideLandOf(ground, own.placed.at);
       lastSeen = { rider, land };
       const away = driven(own.away, rigid, rider, land, seconds);
-      change({ away, placed: placeOf(away, rigid, rider, land) });
+      change({ away, placed: placeOf(away, rigid, rider) });
       if (away.stage === 'waiting' && away.spent > BOARD_HOMING.waitsFor) fetched();
     },
     isBeside: () => own.away !== null && isNear(),

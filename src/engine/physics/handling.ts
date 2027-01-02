@@ -1,4 +1,5 @@
 /** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `lying`, `moved` and `place` tell and take the same as whole numbers, for the people who share the world. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
+import { hurried } from '../math/patience.ts';
 import type { Restore } from '../math/restore.ts';
 import { type BowTo, bowingStance, bowTo } from '../anim/bowing.ts';
 import { type ArmHold, armOf, turnedToward, turnsHolding, withArmsHolding } from '../anim/holding.ts';
@@ -15,7 +16,7 @@ import { type Accepting, grippedFrom, overPatch, onPatch, refusalOf, SMALL_THING
 import { THING_LEASH, type LaidPlace, type LaidThing, THING_ROW_FLOATS } from '../world/laid-things.ts';
 import { type Berth, inTheWorld } from './boating.ts';
 import type { Ground, WalkerState } from './walker.ts';
-import { roomToStand, wayOnFoot } from './way-round.ts';
+import { roomToStand, waysOnFoot } from './way-round.ts';
 
 const whole = (value: number): number => Math.round(value * HANDLING.wrap);
 const inNumbers = (thing: number, { at, turn }: Lies): MovedThing => ({ thing, at: [whole(at[0]), whole(at[1]), whole(at[2])], turn: whole(turn) });
@@ -269,6 +270,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     const from = angleOf(place, sub(walker.position, inWorld(place, lie.at)));
     const metres = length(walker.position);
     const hasFloor = roomToStand(ground, metres);
+    const wayTo = waysOnFoot(walker.position, metres, ground);
     const fits = (stands: Vec3): boolean => Array.from({ length: HANDLING.clear.sides }, (_, side) => scale(wayOf(place, (2 * Math.PI * side) / HANDLING.clear.sides), HANDLING.clear.metres)).every((out) => hasFloor(add(stands, out)));
     for (let nth = 0; nth < HANDLING.ways; nth++) {
       const angle = from + (nth % 2 === 0 ? 1 : -1) * Math.ceil(nth / 2) * ((2 * Math.PI) / HANDLING.ways);
@@ -279,7 +281,7 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       for (const out of HANDLING.standsFrom) {
         const stands = scale(normalize(add(at, add(scale(facing, -out), scale(cross(normalize(at), facing), -HANDLING.beside)))), metres);
         const bow = reachFor(place, thing, lies, stands, facing);
-        const way = bow && fits(stands) ? wayOnFoot(walker.position, stands, ground) : null;
+        const way = bow && fits(stands) ? hurried(wayTo(stands)) : null;
         if (bow && way) return { way, bow: bow.share, lies, facing };
       }
     }

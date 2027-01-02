@@ -31,10 +31,10 @@ test('it comes back no faster than somebody runs, through nothing, and parks clo
     const rigid = createRigidBodies();
     const start = at(1.5, 11);
     let homing: Homing = { stage: 'waiting', spent: 0, at: { at: [start[0], start[1], land.heightAt(normalize(start)) + 0.34], turn: frameTurn(normalize(start), [0, 1, 0]), size: 1 } };
-    let [last, fastest, nearest, seconds, turned] = [placeOf(homing, rigid, rider, land), 0, Infinity, 0, 1];
+    let [last, fastest, nearest, seconds, turned] = [placeOf(homing, rigid, rider), 0, Infinity, 0, 1];
     for (; seconds < 20 && (seconds === 0 || homing.stage !== 'waiting'); seconds += STEP) {
       homing = driven(homing, rigid, rider, land, STEP);
-      const placed = placeOf(homing, rigid, rider, land);
+      const placed = placeOf(homing, rigid, rider);
       fastest = Math.max(fastest, distanceBetween(placed.at, last.at) / STEP);
       nearest = Math.min(nearest, distanceBetween(placed.at, add(rider.at, [0, 0, 0.34])));
       if (seconds > 0) turned = Math.min(turned, dot(rotateByQuaternion(placed.turn, [0, 0, 1]), rotateByQuaternion(last.turn, [0, 0, 1])));

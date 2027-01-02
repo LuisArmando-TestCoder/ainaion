@@ -84,11 +84,20 @@ export const gapToward = (isSolid: Solid, from: Vec3, toward: Vec3, reach: numbe
 };
 
 function gapAskedToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
-  if (isSolid(from)) return null;
   const stride = reach / Math.max(1, Math.ceil(reach / FEELING.step));
-  const stepFrom = (metres: number): number => Math.min(stride, Math.max(FEELING.thinnest, isSolid.freeAt?.(add(from, scale(toward, metres)), stride) ?? stride));
-  for (let [metres, next] = [0, stepFrom(0)]; metres < reach - FEELING.ends; [metres, next] = [next, next + stepFrom(next)]) {
-    if (!isSolid(add(from, scale(toward, next)))) continue;
+  const stepFrom = (metres: number): number | null => {
+    const at = add(from, scale(toward, metres));
+    const free = isSolid.freeAt?.(at, stride) ?? stride;
+    return isSolid(at) ? null : Math.min(stride, Math.max(FEELING.thinnest, free));
+  };
+  const first = stepFrom(0);
+  if (first === null) return null;
+  for (let [metres, next] = [0, first]; metres < reach - FEELING.ends; ) {
+    const step = stepFrom(next);
+    if (step !== null) {
+      [metres, next] = [next, next + step];
+      continue;
+    }
     let [open, shut] = [metres, next];
     for (let halving = 0; halving < FEELING.halvings; halving++) {
       const middle = (open + shut) / 2;
