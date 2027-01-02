@@ -1,6 +1,6 @@
-/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), and pools of light laid over the ground. */
+/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), stone a mason dressed and the wind has worn since (materials/stone.ts), and pools of light laid over the ground. */
 import { SKY_FRAME } from '../../world/sky.ts';
-import { livingTreeWgsl } from '../../mappings/textures/index.ts';
+import { CUT_STONE_GRAMMAR, layeredWgsl, livingTreeWgsl, lumpedWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
@@ -21,13 +21,33 @@ const f = (value: number): string => value.toFixed(4);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 const SNOW_BARK = { moss: [0.045, 0.058, 0.03], mossy: -0.1, barely: -1.5, frozen: 0.2, wornLeaves: 0.1, snowTakes: 0.55 } as const;
 export const SNOW_LEAF = { worn: 0.16, dries: 0.34, wilts: 0.45, freezes: 0.5, rime: { from: 0.55, most: 0.55, inShade: 0.5 }, deepens: 0.72 } as const;
+const WORN_STONE = { worn: 0.55, aged: 0.5, shifts: 17, dustMetres: 0.35, dust: [1.16, 1.1, 1] } as const;
 const TAU = 2 * Math.PI;
 const matter = (name: Matter): string => `${MATTERS.indexOf(name)}.0`;
 const motion = (name: Motion): string => `${MOTIONS.indexOf(name)}u`;
 
+const WORN_STONE_WGSL = `
+fn stoneLit(in: SolidOut, n: vec3f, up: vec3f, open: f32, tone: vec3f) -> vec3f {
+  let sun = frame.sun.xyz;
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w);
+  let facing = clamp((dot(n, sun) + ${f(SOLIDS.stoneWrap)}) / ${f(1 + SOLIDS.stoneWrap)}, 0.0, 1.0) * open;
+  let grounded = mix(${f(SOLIDS.stoneDarkAtFoot)}, 1.0, clamp(in.aboveFoot / ${f(SOLIDS.stoneFootMetres)}, 0.0, 1.0));
+  return tone * mix(in.otherPaint, in.color, facing) * (sunLight * facing + (skyAmbient(n, sun) + groundLight(n, up, sun, sunLight)) * grounded);
+}
+
+fn wornStone(in: SolidOut, n: vec3f, up: vec3f, open: f32, spot: Spot, across: vec3f, down: vec3f) -> vec3f {
+  let stone = cutStoneGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), 0.0, ${f(WORN_STONE.worn)}, ${f(WORN_STONE.aged)});
+  let dust = clamp(1.0 - in.aboveFoot / ${f(WORN_STONE.dustMetres)}, 0.0, 1.0) * 0.5 + 0.5 * smoothstep(0.6, 0.95, dot(n, up));
+  return stoneLit(in, tippedBy(stone.climbs * (1.0 - 0.6 * dust), n, across, down), up, open, mix(stone.tone, ${vec3(WORN_STONE.dust)}, 0.6 * dust));
+}
+`;
+
+export const hasStone = (set: SolidSet): boolean => Object.values(set).some(({ parts }) => parts.some((part) => part.matter === 'stone'));
+
 export function solidDrawWgsl(plan: PlanetPlan, set: SolidSet): string {
   const kinds = Object.values(set);
   const isStretched = kinds.some(({ stretches }) => stretches);
+  const isStony = hasStone(set);
   const paints = kinds.reduce((sum, kind) => sum + kind.parts.length, 0);
   return `
 ${commonWgsl(plan)}
@@ -51,6 +71,8 @@ struct Paint {
 @group(1) @binding(3) var grit: texture_3d<f32>;
 @group(1) @binding(4) var gritSampler: sampler;
 ${livingTreeWgsl()}
+${isStony ? `@group(1) @binding(5) var lumps: texture_3d<f32>;
+${lumpedWgsl('gritSampler')}${layeredWgsl('cutStoneGrown', CUT_STONE_GRAMMAR)}${WORN_STONE_WGSL}` : ''}
 
 const MOTION = array<u32, ${kinds.length}>(${kinds.map((kind) => motion(kind.motion)).join(', ')});
 const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMetres)).join(', ')});
@@ -178,7 +200,9 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
     let tone = mix(${f(SOLIDS.stoneTones[0])}, ${f(SOLIDS.stoneTones[1])}, fract(own * 7.3));
     out.color = linearOfOklab(paint.own.rgb + step) * tone;
     out.otherPaint = linearOfOklab(paint.dark.rgb + step) * tone;
-  }
+${isStony && isStretched ? `    let bedded = in.at.xyz * mix(vec3f(1.0), vec3f(solid.stands.x), STRETCHES[kind]);
+    out.local = select(bedded.yxz, bedded, STRETCHES[kind].x > 0.0) + own * ${f(WORN_STONE.shifts)};
+` : ''}  }
   out.sunned = solid.stands.y;
   out.aboveFoot = solid.stands.z + dot(world - solid.root.xyz, up);
   out.own = select(own, fract(own + f32(part) * 0.618034), isLeaf);
@@ -210,14 +234,6 @@ fn flameLight(in: SolidOut) -> vec3f {
 fn snowOn(world: vec3f, facesUp: f32) -> f32 {
   let crusted = 0.5 + 0.5 * gradientNoise3(world * ${f(LEAF_SNOW.clumpsPerMetre)}, 43u);
   return smoothstep(${f(LEAF_SNOW.bareBelow)}, ${f(LEAF_SNOW.whiteAbove)}, facesUp + ${f(LEAF_SNOW.raggedness)} * (crusted - 0.5));
-}
-
-fn stoneLit(in: SolidOut, n: vec3f, up: vec3f, open: f32) -> vec3f {
-  let sun = frame.sun.xyz;
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w);
-  let facing = clamp((dot(n, sun) + ${f(SOLIDS.stoneWrap)}) / ${f(1 + SOLIDS.stoneWrap)}, 0.0, 1.0) * open;
-  let grounded = mix(${f(SOLIDS.stoneDarkAtFoot)}, 1.0, clamp(in.aboveFoot / ${f(SOLIDS.stoneFootMetres)}, 0.0, 1.0));
-  return mix(in.otherPaint, in.color, facing) * (sunLight * facing + (skyAmbient(n, sun) + groundLight(n, up, sun, sunLight)) * grounded);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -258,10 +274,10 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let faced = facet * sign(dot(facet, view) + 1e-5);
   var n = normalize(mix(in.normal + faced * 1e-3, faced, in.faceted));
   let open = in.sunned * passingShade(in.world + n * 0.02, sun);
-  if (in.matter == STONE) {
-    return vec4f(stoneLit(in, n, up, open), 1.0);
+${isStony ? `  if (in.matter == STONE) {
+    return vec4f(wornStone(in, n, up, open, Spot(in.local, pixel.right, pixel.down), leaf.across, leaf.down), 1.0);
   }
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * open;
+` : ''}  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * open;
   let halfway = normalize(sun + view);
   var color = in.color;
   var sparkle = 0.0;

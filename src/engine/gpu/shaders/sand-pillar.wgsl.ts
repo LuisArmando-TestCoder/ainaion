@@ -76,10 +76,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let height = whole * select(1.0, mix(${f(PILLARS.brokenKeeps * 0.5)}, ${f(PILLARS.brokenKeeps * 1.5)}, tall), broken);
   let own = unitOf(looks);
   let turn = own * 2.0 * PI;
-  emitStanding(${kind('pillar shaft')}, root, direction, own, SAND_RULES, 0.0, 1.0, Stands(height, sunned, 0.0));
-  emitStanding(${kind('pillar base')}, root, direction, own, SAND_RULES, 0.0, 1.0, Stands(1.0, sunned, 0.0));
+  emitStanding(${kind('pillar shaft')}, root, direction, own, SAND_RULES, turn, 1.0, Stands(height, sunned, 0.0));
+  emitStanding(${kind('pillar base')}, root, direction, own, SAND_RULES, turn, 1.0, Stands(1.0, sunned, 0.0));
   if (!broken) {
-    emitStanding(${kind('pillar capital')}, root + direction * height, direction, own, SAND_RULES, 0.0, 1.0, Stands(1.0, sunned, height));
+    emitStanding(${kind('pillar capital')}, root + direction * height, direction, own, SAND_RULES, turn, 1.0, Stands(1.0, sunned, height));
     return;
   }
   for (var fallen = 3u; fallen < 5u; fallen++) {

@@ -1,15 +1,17 @@
-/** @central What stands in the open sand: stone pillars, sown as solids by the pass that sows every solid thing. A pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
+/** @central What stands in the open sand: stone pillars, sown as solids by the pass that sows every solid thing. A pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Each is a fluted stone that was turned by a mason and then worn for an age: its flutes shallow out towards the foot, where the sand blows, and the layers of a worn column (mappings/geometry/forms/stone.ts) have bitten into it. PILLAR_STONE holds how finely it is laid. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
+import { STONE_FORMS, stoneRelief } from '../mappings/geometry/index.ts';
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { gardenPart, type GardenPart, stonePaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
-import { along, lathe } from './loft.ts';
-import { gradientNoise3 } from './noise.ts';
+import { lathe, type Loft, type Ring } from './loft.ts';
+import { gradientNoise3, smoothstep } from './noise.ts';
 import { surfaceHeight } from './ground.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import { isClearOfCanyon } from './sand-land.ts';
 import type { SolidSet } from './solid-set.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
+import { FULL_TURN } from './turns.ts';
 
 export const LANDMARKS: GrassLayer = {
   name: 'landmarks',
@@ -58,21 +60,84 @@ export const PILLARS = {
 } as const;
 
 const { radius: THICK, entasis, baseHeight, baseWide, capitalHeight, capitalWide } = PILLARS;
-const SIDES = 8;
-const STEPS = [0, 0.25, 0.5, 0.75, 1] as const;
-const eased = (share: number): number => share * share * (3 - 2 * share);
-const turnedStone = (heightAt: (share: number) => number, radiusAt: (share: number) => number): GardenPart =>
-  gardenPart(lathe(STEPS.map((share) => [heightAt(share), THICK * radiusAt(share)]), SIDES), stonePaint('sand', PILLARS.paint), { faceted: true, matter: 'stone' });
-const drum = gardenPart(along([-0.5, 0.5].map((x) => ({ at: [x, 0, 0], wide: THICK * 0.95 })), SIDES), stonePaint('sand', PILLARS.paint), { faceted: true, matter: 'stone' });
-const standingStone = { motion: 'still', reachMetres: LANDMARKS.fadeEnd, plainFromMetres: 60 } as const;
+
+export const PILLAR_STONE = {
+  sides: { fluted: 32, turned: 24 },
+  flute: 0.085,
+  worn: 0.4,
+  joints: [1 / 3, 2 / 3],
+  joint: { half: 0.006, deep: 0.07 },
+  shaftSteps: 12,
+  drumSteps: 5,
+  commonMetres: 5,
+  drumMetres: 1.4,
+  seen: { first: 0.002, last: 0.012 },
+  nearMetres: 26,
+} as const;
+
+interface Turning {
+  readonly profile: readonly (readonly [height: number, radius: number])[];
+  readonly sides: number;
+  readonly flutedAt?: (height: number) => number;
+  readonly metresTall?: number;
+  readonly own: number;
+}
+
+const evenly = (steps: number): readonly number[] => Array.from({ length: steps + 1 }, (_, step) => step / steps);
+const wears = stoneRelief(STONE_FORMS.column, PILLAR_STONE.seen);
+
+function wornStone({ profile, sides, flutedAt = () => 0, metresTall = 1, own }: Turning): Loft {
+  const rings = lathe(profile, sides).rings.map((ring): Ring => {
+    const [height, radius] = [ring.at[1], ring.wide[0]];
+    if (radius === 0) return ring;
+    const reliefAt = (side: number): number => {
+      const angle = (side / sides) * FULL_TURN;
+      const spot = { at: [Math.cos(angle) * radius, height * metresTall, Math.sin(angle) * radius] as const, course: 0, own };
+      return (1 + (wears(spot, { whole: 0, lasting: 0 }).whole - STONE_FORMS.column.sunk) / radius) * (side % 2 === 1 ? 1 - flutedAt(height) : 1);
+    };
+    return { ...ring, relief: Array.from({ length: sides }, (_, side) => reliefAt(side)) };
+  });
+  return { rings, sides };
+}
+
+const stoneOf = (shape: Loft): GardenPart => gardenPart(shape, stonePaint('sand', PILLARS.paint), { faceted: true, matter: 'stone' });
+const lyingDown = ({ rings, sides }: Loft): Loft => ({ sides, rings: rings.map(({ at, wide, tall, ...ring }) => ({ ...ring, at: [at[1], 0, 0], wide: [0, wide[0], 0], tall: [0, 0, tall[2]] })) });
+
+function jointed(steps: readonly number[]): readonly (readonly [share: number, kept: number])[] {
+  const { joints, joint: { half, deep } } = PILLAR_STONE;
+  const clear = steps.filter((share) => joints.every((joint) => Math.abs(share - joint) > 3 * half)).map((share) => [share, 1] as const);
+  const cuts = joints.flatMap((joint) => [[joint - half * 2, 1], [joint, 1 - deep], [joint + half * 2, 1]] as const);
+  return [...clear, ...cuts].sort(([a], [b]) => a - b);
+}
+
+const shaft = stoneOf(wornStone({
+  sides: PILLAR_STONE.sides.fluted,
+  profile: jointed(evenly(PILLAR_STONE.shaftSteps)).map(([share, kept]) => [share * 1.05 - 0.05, THICK * kept * (1 + entasis * Math.sin(share * Math.PI) - 0.12 * share)]),
+  flutedAt: (height) => PILLAR_STONE.flute * (1 - PILLAR_STONE.worn * smoothstep(0.35, 0, height)),
+  metresTall: PILLAR_STONE.commonMetres,
+  own: 0.13,
+}));
+
+const BASE_PROFILE = [[0, 1], [0.34, 1], [0.38, 0.93], [0.5, 0.96], [0.6, 0.93], [0.68, 0.82], [0.78, 0.8], [0.88, 0.84], [1, 0.78]] as const;
+const CAPITAL_PROFILE = [[0, 0.6], [0.14, 0.64], [0.18, 0.6], [0.3, 0.63], [0.55, 0.78], [0.66, 0.9], [0.7, 0.97], [1, 1]] as const;
+const base = stoneOf(wornStone({ sides: PILLAR_STONE.sides.turned, profile: BASE_PROFILE.map(([share, wide]) => [baseHeight * share - 0.1, THICK * baseWide * wide]), own: 0.37 }));
+const capital = stoneOf(wornStone({ sides: PILLAR_STONE.sides.turned, profile: CAPITAL_PROFILE.map(([share, wide]) => [capitalHeight * share - 0.05, THICK * capitalWide * wide]), own: 0.61 }));
+const drum = stoneOf(lyingDown(wornStone({
+  sides: PILLAR_STONE.sides.fluted,
+  profile: evenly(PILLAR_STONE.drumSteps).map((share) => [share - 0.5, THICK * 0.95]),
+  flutedAt: () => PILLAR_STONE.flute * PILLAR_STONE.worn,
+  metresTall: PILLAR_STONE.drumMetres,
+  own: 0.83,
+})));
+const standingStone = { motion: 'still', reachMetres: LANDMARKS.fadeEnd, plainFromMetres: PILLAR_STONE.nearMetres } as const;
 
 export const SAND_SOLID_KINDS = ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] as const;
 export type SandSolidKind = (typeof SAND_SOLID_KINDS)[number];
 
 export const SAND_SOLIDS: SolidSet<SandSolidKind> = {
-  'pillar shaft': { ...standingStone, stretches: { along: [0, 1, 0], longest: PILLARS.heightMax }, parts: [turnedStone((share) => share * 1.05 - 0.05, (share) => 1 + entasis * Math.sin(share * Math.PI) - 0.12 * share)] },
-  'pillar base': { ...standingStone, parts: [turnedStone((share) => baseHeight * share - 0.1, () => baseWide)] },
-  'pillar capital': { ...standingStone, parts: [turnedStone((share) => capitalHeight * share - 0.05, (share) => 0.9 + (capitalWide - 0.9) * eased(Math.min(1, share / 0.7)))] },
+  'pillar shaft': { ...standingStone, stretches: { along: [0, 1, 0], longest: PILLARS.heightMax }, parts: [shaft] },
+  'pillar base': { ...standingStone, parts: [base] },
+  'pillar capital': { ...standingStone, parts: [capital] },
   'fallen drum': { ...standingStone, stretches: { along: [1, 0, 0], longest: PILLARS.drumLengthMax }, parts: [drum] },
 };
 

@@ -30,6 +30,7 @@ export interface ScatteredShape {
   readonly goneFrom?: number;
   readonly fog?: GPUTextureView;
   readonly grit?: GPUTexture;
+  readonly lumps?: GPUTexture;
   readonly place?: PlantedPlace;
   readonly motions?: Shown;
   readonly sower?: Sower;
@@ -211,9 +212,10 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       ...(drawing.table ? [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' as const } }] : []),
       ...(shape.fog ? [{ binding: 2, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'float' as const, viewDimension: '3d' as const } }] : []),
       ...(shape.grit ? [{ binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' as const } }, { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] : []),
+      ...(shape.lumps ? [{ binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' as const } }] : []),
     ],
   });
-  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : []), ...(shape.grit ? [{ binding: 3, resource: shape.grit.createView() }, { binding: 4, resource: gritSampler(device) }] : [])] }));
+  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : []), ...(shape.grit ? [{ binding: 3, resource: shape.grit.createView() }, { binding: 4, resource: gritSampler(device) }] : []), ...(shape.lumps ? [{ binding: 5, resource: shape.lumps.createView() }] : [])] }));
   const drawModule = shaderOf(device, { label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
   const drawnBy = (label: string, constants: Record<string, number>): Late<GPURenderPipeline> => renderPipeline(device, {

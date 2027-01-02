@@ -1,13 +1,13 @@
-/** @central The stone of a rock as it is seen and felt: its plain body (rock-shapes.ts) with the layers of its stone on it (mappings/geometry/forms/stone.ts), at every level of fineness. Nothing is stored before somebody looks: a column of the skin is worked out when the mesh or a foot first asks for it, and kept. Feet and hands ask the columns of the finest level, which are the very ones the near mesh is drawn from, so what is seen is what is solid. `seatAt` says where a ring of the plan (or a place between two) has come to lie, for whatever was planned on it, such as a tree on a shelf. Layers stand out of steep stone; what lies level stays nearly as the plan has it (`treads`), since stairs, trees and feet rest on it. Which way a layer stands out is judged over a stretch as long as the layers are high (`leansOver`), and no ring sinks farther below the one under it than the plan does, so the skin never folds into itself. Each corner also carries how `deep` it lies among the layers and its `course`, for whoever paints it. ROCK_STONES says which stone a kind is made of; a kind without one keeps its plain body. */
-import { type BodyLevel, courseAt, type Bedding, keptByCourses, levelsFor, type Relief, STANDS_OUT, STONE_FORMS, type StoneForm, stoneRelief } from '../mappings/geometry/index.ts';
+/** @central The stone of a rock as it is seen and felt: its plain body (rock-shapes.ts) with the layers of its stone on it (mappings/geometry/forms/stone.ts), at every level of fineness. Nothing is stored before somebody looks: a column of the skin is worked out when the mesh or a foot first asks for it, and kept. Feet and hands ask the columns of the finest level, which are the very ones the near mesh is drawn from, so what is seen is what is solid. `seatAt` says where a ring of the plan (or a place between two) has come to lie, for whatever was planned on it, such as a tree on a shelf. Layers stand out of steep stone; what lies level stays nearly as the plan has it (`treads`), since stairs, trees and feet rest on it. Which way a layer stands out is judged over a stretch as long as the layers are high (`leansOver`), and no ring sinks farther below the one under it than the plan does, so the skin never folds into itself. Each corner also carries how `deep` it lies among the layers and its `course`, for whoever paints it. ROCK_STONES says which stone a kind is made of. The finest level has `finest` sides, more on a wide rock, so its corners stand no more than `apart` metres from each other. */
+import { type BodyLevel, courseAt, keptByCourses, levelsFor, type Relief, STANDS_OUT, STONE_FORMS, type StoneForm, stoneRelief } from '../mappings/geometry/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { smoothstep } from './noise.ts';
 import { NO_ROCK, ROCK_KINDS, type RockKind, type RockModel, type RockOutline, rockOutline, topOfColumns } from './rock-shapes.ts';
 import { FULL_TURN } from './turns.ts';
 
-export const ROCK_STONES: Readonly<Partial<Record<RockKind, StoneForm>>> = { boulder: STONE_FORMS.boulder, pillar: STONE_FORMS.sandstone, bluff: STONE_FORMS.sandstone };
+export const ROCK_STONES: Readonly<Record<RockKind, StoneForm>> = { mesa: STONE_FORMS.canyon, butte: STONE_FORMS.canyon, spire: STONE_FORMS.canyon, pillar: STONE_FORMS.sandstone, meteor: STONE_FORMS.meteor, boulder: STONE_FORMS.boulder, bluff: STONE_FORMS.sandstone };
 
-export const ROCK_SKIN = { finest: 160, closest: 0.6, leansOver: 0.45, treads: 0.12, steep: [0.3, 0.75], heart: [0.02, 0.2], deepens: 1.1, unstoned: { metres: 1, dips: [0, 0], bends: 0, bendMetres: 1 } } as const satisfies { readonly unstoned: Bedding } & Readonly<Record<string, unknown>>;
+export const ROCK_SKIN = { finest: [160, 320], apart: 0.4, closest: 0.6, leansOver: 0.45, steep: [0.3, 0.75], heart: [0.02, 0.2], deepens: 1.1 } as const;
 
 const COLUMN = { out: 0, rise: 1, deep: 2, course: 3, floats: 4 } as const;
 
@@ -40,7 +40,7 @@ function ringsFor({ kept, metres }: RockOutline, apart: number): readonly number
 
 interface Stone {
   readonly outline: RockOutline;
-  readonly form: StoneForm | undefined;
+  readonly form: StoneForm;
   readonly own: number;
   readonly reach: number;
   readonly widest: number;
@@ -49,23 +49,22 @@ interface Stone {
 type CornerOn = (share: number, angle: number) => readonly number[];
 
 function cornerOn({ outline, form, own, widest }: Stone, { first, last }: BodyLevel, apart: number): CornerOn {
-  const courses = form?.courses ?? ROCK_SKIN.unstoned;
-  const relief = form && stoneRelief(keptByCourses(form, apart), { first, last });
-  const most = form?.layers.reduce((sum, { stands }) => sum + stands, 0) ?? 1;
+  const { courses } = form;
+  const relief = stoneRelief(keptByCourses(form, apart), { first, last });
+  const most = form.layers.reduce((sum, { stands }) => sum + stands, 0);
   const felt: Relief = { whole: 0, lasting: 0 };
   const probe = (ROCK_SKIN.leansOver * most) / outline.metres;
   return (share, angle) => {
     const [out, rise] = outline.pointAt(share, angle);
     const at: Vec3 = [Math.cos(angle) * out, rise, Math.sin(angle) * out];
     const course = courseAt(courses, at, own);
-    if (!form || !relief) return [out, rise, 1, course];
     if (share >= 1) return [out, rise, 0.5, course];
     const [lowOut, lowRise] = outline.pointAt(Math.max(0, share - probe), angle);
     const [highOut, highRise] = outline.pointAt(Math.min(1, share + probe), angle);
     const way = Math.hypot(highOut - lowOut, highRise - lowRise) || 1;
     const [outward, upward] = [(highRise - lowRise) / way, (lowOut - highOut) / way];
     const stands = relief({ at, course, own }, felt).whole;
-    const wears = (ROCK_SKIN.treads + (1 - ROCK_SKIN.treads) * smoothstep(ROCK_SKIN.steep[0], ROCK_SKIN.steep[1], outward)) * smoothstep(ROCK_SKIN.heart[0], ROCK_SKIN.heart[1], out / outline.pointAt(0, angle)[0]);
+    const wears = (form.treads + (1 - form.treads) * smoothstep(ROCK_SKIN.steep[0], ROCK_SKIN.steep[1], outward)) * smoothstep(ROCK_SKIN.heart[0], ROCK_SKIN.heart[1], out / outline.pointAt(0, angle)[0]);
     const raised = (stands - form.sunk) * wears;
     const deep = Math.min(1, Math.max(0, 0.5 + (ROCK_SKIN.deepens * stands * wears) / most));
     return [Math.min(widest, Math.max(0, out + outward * raised)), rise + upward * raised, deep, course];
@@ -93,12 +92,14 @@ function laidAt(stone: Stone, level: BodyLevel): SkinLevel {
   return { ...level, rings, cornerAt, columnAt: (segment) => (columns[segment] ??= columnOf(stone.outline, cornerAt, rings, (segment / level.around) * FULL_TURN)) };
 }
 
+const sidesOn = (reach: number): number => Math.round(Math.min(ROCK_SKIN.finest[1], Math.max(ROCK_SKIN.finest[0], (FULL_TURN * reach) / ROCK_SKIN.apart)));
+
 export function rockSkin({ kind, variant, widest }: Pick<RockModel, 'kind' | 'variant' | 'widest'>, seed: number): RockSkin {
   const form = ROCK_STONES[kind];
   const outline = rockOutline(kind, variant, seed);
-  const { reach, segments } = ROCK_KINDS[kind];
+  const { reach } = ROCK_KINDS[kind];
   const stone = { outline, form, own: variant / 7, reach, widest };
-  const levels = levelsFor(reach, form ? ROCK_SKIN.finest : segments, ROCK_SKIN.closest * STANDS_OUT.pixel).map((level) => laidAt(stone, level));
+  const levels = levelsFor(reach, sidesOn(reach), ROCK_SKIN.closest * STANDS_OUT.pixel).map((level) => laidAt(stone, level));
   const [{ rings, around, cornerAt, columnAt }] = levels as [SkinLevel];
   const columns = { rings: rings.length, segments: around, outAt: (ring: number, segment: number) => outIn(columnAt(segment), ring), riseAt: (ring: number, segment: number) => riseIn(columnAt(segment), ring) };
   const seatAt = (ring: number, angle: number): readonly [number, number] => {

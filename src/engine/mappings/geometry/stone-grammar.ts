@@ -1,4 +1,4 @@
-/** @central How stone breaks, as layers on any body of stone. A limb is counted along and round itself; stone has no such frame, so its layers ask for the place in the body (`at`) and for its `course`, which bed of the stone the place lies in. `swells` are what wind and water round off. `breaks` are the faces a blow or frost leaves: each falls its own way, and two of them meet in a crest. `blocks` are what the joints part, each standing out by its own, with a narrow cut between. `beds` are the layers the stone was laid down in, hard ones standing over soft ones with a seam between, so a ledge runs round the whole body. A layer stands out on both sides of nought and heeds those above it as a layer on a limb does. `longer` stretches it upright. `courseAt` bends and tilts the beds; paint that asks for the same course lies on the very ledges the shape has. `keptByCourses` leaves flat what corners that far apart could not carry. */
+/** @central How stone breaks, as layers on any body of stone. A limb is counted along and round itself; stone has no such frame, so its layers ask for the place in the body (`at`) and for its `course`, which bed of the stone the place lies in. `swells` are what wind and water round off. `breaks` are the faces a blow or frost leaves: each falls its own way, and two of them meet in a crest. `blocks` are what the joints part, each standing out by its own, with a narrow cut between. `beds` are the layers the stone was laid down in, hard ones standing over soft ones with a seam between, so a ledge runs round the whole body. `pits` are bowls that heat or water has eaten, each of its own width, `often` as likely as not. A layer stands out on both sides of nought and heeds those above it as a layer on a limb does. `longer` stretches it upright. `courseAt` bends and tilts the beds; paint that asks for the same course lies on the very ledges the shape has. `keptByCourses` leaves flat what corners that far apart could not carry. */
 import { gradientNoise3, hash3 } from '../../math/noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Vec3 } from '../../math/vec3.ts';
@@ -30,7 +30,14 @@ export interface StoneBeds extends StandingLayer {
   readonly seam: number;
 }
 
-export type StoneLayer = StoneSwells | StoneBreaks | StoneBlocks | StoneBeds;
+export interface StonePits extends StandingLayer {
+  readonly made: 'pits';
+  readonly metres: number;
+  readonly longer: number;
+  readonly often: number;
+}
+
+export type StoneLayer = StoneSwells | StoneBreaks | StoneBlocks | StoneBeds | StonePits;
 
 export interface Bedding {
   readonly metres: number;
@@ -42,6 +49,7 @@ export interface Bedding {
 export interface StoneForm {
   readonly courses: Bedding;
   readonly sunk: number;
+  readonly treads: number;
   readonly layers: readonly StoneLayer[];
 }
 
@@ -51,10 +59,11 @@ export interface StoneSpot {
   readonly own: number;
 }
 
-const SALT = { swells: 1601, breaks: 1611, blocks: 1621, beds: 1631, bends: 1641 } as const;
+const SALT = { swells: 1601, breaks: 1611, blocks: 1621, beds: 1631, bends: 1641, pits: 1651 } as const;
 const NOISE_REACHES = 0.62;
 const FACE = { strays: 0.5, tilts: 0.9, bows: 0.35, steps: 0.35, mean: 0.02, reaches: 0.42 } as const;
 const JOINT = { strays: 0.6, wide: 0.16, square: 0.72 } as const;
+const PIT = { strays: 0.7, wide: [0.32, 0.62], rim: 0.18 } as const;
 const TENTH = 1 / 1023;
 const TO_SHARE = 1 / 0x100000000;
 
@@ -105,6 +114,23 @@ function blocksAt({ metres, longer, cut }: StoneBlocks, { at, own }: StoneSpot):
   return held((stands * (1 + whole) + beside * (1 - whole)) / 2 - cut * (1 - whole));
 }
 
+function pitsAt({ metres, longer, often }: StonePits, { at, own }: StoneSpot): number {
+  const [x, y, z] = [at[0] / metres + own * 29.7, at[1] / (metres * longer), at[2] / metres + own * 47.1];
+  const [cx, cy, cz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  let deepest = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const place = hash3(cx + i, cy + j, cz + k, SALT.pits);
+    const own = mixed(place);
+    if ((own & 1023) * TENTH > often) continue;
+    const dx = x - cx - i - 0.5 - ((place & 1023) * TENTH - 0.5) * PIT.strays;
+    const dy = y - cy - j - 0.5 - (((place >>> 10) & 1023) * TENTH - 0.5) * PIT.strays;
+    const dz = z - cz - k - 0.5 - (((place >>> 20) & 1023) * TENTH - 0.5) * PIT.strays;
+    const wide = PIT.wide[0] + (PIT.wide[1] - PIT.wide[0]) * ((own >>> 10) & 1023) * TENTH;
+    deepest = Math.max(deepest, (1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / wide) * (wide / PIT.wide[1]));
+  }
+  return PIT.rim - (1 + PIT.rim) * smoothstep(0, 0.75, deepest);
+}
+
 function bedsAt({ perCourse, soft, seam }: StoneBeds, { course, own }: StoneSpot): number {
   const place = course * perCourse;
   const bed = Math.floor(place);
@@ -121,6 +147,7 @@ function shapeAt(layer: StoneLayer, spot: StoneSpot): number {
     case 'breaks': return breaksAt(layer, spot);
     case 'blocks': return blocksAt(layer, spot);
     case 'beds': return bedsAt(layer, spot);
+    case 'pits': return pitsAt(layer, spot);
   }
 }
 
@@ -131,4 +158,4 @@ export const stoneRelief = ({ layers }: Pick<StoneForm, 'layers'>, seen: SeenBet
 const CARRIES = 2;
 const wideOf = (layer: StoneLayer, { metres }: Bedding): number => (layer.made === 'beds' ? metres / layer.perCourse : layer.metres);
 
-export const keptByCourses = ({ courses, sunk, layers }: StoneForm, apart: number): StoneForm => ({ courses, sunk, layers: layers.map((layer) => (wideOf(layer, courses) < CARRIES * apart ? { ...layer, stands: 0 } : layer)) });
+export const keptByCourses = ({ layers, ...form }: StoneForm, apart: number): StoneForm => ({ ...form, layers: layers.map((layer) => (wideOf(layer, form.courses) < CARRIES * apart ? { ...layer, stands: 0 } : layer)) });

@@ -8,12 +8,13 @@ import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-fiel
 import { LANDMARKS, SAND_SOLIDS } from '../world/sand-landmarks.ts';
 import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
 import { SOLID_FLOATS, SOLIDS_EACH, type Motion, type SolidSet } from '../world/solid-set.ts';
+import type { CloudNoise } from './cloud-noise.ts';
 import { createLampLightPass, type LampLightPass } from './lamp-light-pass.ts';
 import { createScatteredPass, type GrassPass, type ScatteredSolids } from './scattered-pass.ts';
 import { gardenObjectScatterWgsl } from './shaders/garden-object.wgsl.ts';
 import { sandPillarScatterWgsl } from './shaders/sand-pillar.wgsl.ts';
 import { snowWildScatterWgsl } from './shaders/snow-wild.wgsl.ts';
-import { solidDrawWgsl } from './shaders/solid-draw.wgsl.ts';
+import { hasStone, solidDrawWgsl } from './shaders/solid-draw.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface SolidLayer {
@@ -78,7 +79,7 @@ export interface SolidPass extends GrassPass {
   readonly lights: readonly LampLightPass[];
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer, grit: GPUTexture): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): SolidPass {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
   const scattered = createScatteredPass(device, world, {
     layout,
@@ -91,6 +92,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, plan: 
     fragmentEntry: 'solidFragment',
     solids,
     grit,
+    ...(hasStone(set) && { lumps }),
     casts: {},
     boundMetres: layout.reachMetres,
   });

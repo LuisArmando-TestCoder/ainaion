@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { biomeAt } from '../src/engine/world/biome.ts';
-import { inPillarField, LANDMARKS, nearestPillarField, PILLARS, SAND_SOLID_KINDS, SAND_SOLIDS } from '../src/engine/world/sand-landmarks.ts';
+import { inPillarField, LANDMARKS, nearestPillarField, PILLAR_STONE, PILLARS, SAND_SOLID_KINDS, SAND_SOLIDS } from '../src/engine/world/sand-landmarks.ts';
 import { loftBounds } from '../src/engine/world/loft.ts';
 import { SOLIDS_EACH } from '../src/engine/world/solid-set.ts';
 import { paintOf } from '../src/engine/world/palettes.ts';
@@ -43,4 +43,9 @@ test('the furthest pillar and drum still fit in the room each kind of solid has'
   const most = Math.PI * (across / 2) ** 2 * PILLARS.standingShare;
   assert.ok(most < SOLIDS_EACH);
   assert.ok(most * PILLARS.brokenShare * 2 < SOLIDS_EACH);
+});
+
+test('the flutes of a pillar are hollow and not flat', () => {
+  const { flute, worn, sides } = PILLAR_STONE;
+  assert.ok(1 - flute * Math.min(worn, 1 - worn) < Math.cos((2 * Math.PI) / sides.fluted));
 });

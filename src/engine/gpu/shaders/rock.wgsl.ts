@@ -1,9 +1,8 @@
-/** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
+/** @central How rocks are painted. Every rock wears living stone (living-stone.wgsl.ts). Canyon rock lies in coloured beds whose edges are the very ledges of its shape; they are counted from the sea, so the same colours run from one mesa to the next. A dark varnish runs down its cliffs, and sand lies on its shelves and is blown against its foot. Meteors are rusted iron, half in sand. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
 import { defineStruct } from '../struct-layout.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GROUND_COLOURS } from '../../world/ground-colours.ts';
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
-import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { livingStoneWgsl, SANDSTONE_FLAT } from '../../mappings/textures/index.ts';
@@ -16,7 +15,7 @@ export const ROCK_PAINT = {
   beds: [[0.82, 0.6, 0.41], [0.58, 0.25, 0.13], [0.72, 0.43, 0.24], [0.4, 0.13, 0.075], [0.78, 0.53, 0.35], [0.5, 0.19, 0.1], [0.66, 0.35, 0.18]],
   sand: GROUND_COLOURS.sand,
   stain: [0.2, 0.08, 0.055],
-  meteor: [[0.36, 0.2, 0.12], [0.24, 0.05, 0.035]],
+  meteor: [[0.23, 0.135, 0.09], [0.085, 0.045, 0.037]],
   silver: [[0.52, 0.57, 0.65], [0.23, 0.28, 0.37]],
   silverStain: [0.1, 0.115, 0.14],
   moss: [0.13, 0.2, 0.045],
@@ -32,20 +31,29 @@ export const ROCK_LOOK = {
   laminaMetres: 0.42,
   laminaDeep: 0.22,
   laminaUntil: 45,
-  detailUntil: 60,
   relief: 0.07,
-  sandUntil: 1.1,
+  sandUntil: 0.8,
   shelfSand: 0.75,
-  mossy: { boulder: -0.05, sandstone: 0.06 },
+  skirt: 0.2,
+  meteorSand: { until: 0.28, lies: 0.1 },
+  mossy: { boulder: -0.05, sandstone: 0.06, desert: -9 },
+  desertLichen: 0.12,
+  thinBeds: 4,
+  straying: [0.45, 0.5],
+  driftsPerMetre: 0.35,
+  canyonDeep: 0.62,
+  canyonLit: 1.15,
   bedSoft: 0.06,
   bedsVary: [0.55, 0.5],
   bedDeep: 0.6,
   fresh: 0.22,
   wet: 0.12,
+  desertWet: 0.035,
   landFelt: { above: 2.5, slope: 0.8 },
 } as const;
 
 const COURSE = STONE_FORMS.sandstone.courses.metres * SANDSTONE_FLAT;
+const CANYON_COURSE = STONE_FORMS.canyon.courses.metres;
 
 const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
@@ -66,17 +74,21 @@ fn rockTurned(rock: RockInstance, local: vec3f) -> vec3f {
 }
 `;
 
-export const CANYON_STONE_WGSL = `
+const BEDS_WGSL = `
 const BEDS = array<vec3f, ${ROCK_PAINT.beds.length}>(${ROCK_PAINT.beds.map(rgb).join(', ')});
-
-struct Stone {
-  paint: vec3f,
-  relief: f32,
-}
 
 fn bedPaint(index: f32) -> vec3f {
   let pick = hash3(vec3i(i32(index), 7, 3), SEED);
   return BEDS[u32(index + 64.0) % ${ROCK_PAINT.beds.length}u] * (0.88 + 0.24 * unitOf(pick >> 6u));
+}
+
+`;
+
+export const CANYON_STONE_WGSL = `
+${BEDS_WGSL}
+struct Stone {
+  paint: vec3f,
+  relief: f32,
 }
 
 fn canyonStone(world: vec3f, local: vec3f, rise: f32, up: vec3f, n: vec3f, near: f32) -> Stone {
@@ -111,15 +123,18 @@ ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${livingStoneWgsl()}
-${BULGED_WGSL}
 ${ROCK_PLACEMENT_WGSL}
-${CANYON_STONE_WGSL}
+${BEDS_WGSL}
 @group(${LAYERS.group}) @binding(${LAYERS.grit}) var grit: texture_3d<f32>;
 @group(${LAYERS.group}) @binding(${LAYERS.lumps}) var lumps: texture_3d<f32>;
 @group(${LAYERS.group}) @binding(${LAYERS.sampler}) var gritSampler: sampler;
 @group(2) @binding(0) var<storage, read> rocks: array<RockInstance>;
 
 const PILLAR_BEDS = array<vec3f, ${ROCK_PAINT.pillar.length}>(${ROCK_PAINT.pillar.map(rgb).join(', ')});
+
+fn isCanyon(kind: u32) -> bool {
+  return kind == ${kind('mesa')}u || kind == ${kind('butte')}u || kind == ${kind('spire')}u;
+}
 
 struct RockOut {
   @builtin(position) clip: vec4f,
@@ -153,19 +168,9 @@ fn rockVertex(@location(0) near: vec3f, @location(1) facing: vec4f, @location(2)
   out.kind = u32(rock.look.x);
   out.fromLens = (rock.foot.xyz - frame.camera.xyz) + turned;
   out.deep = faces.w;
-  out.course = course;
+  out.course = course + select(0.0, round((length(rock.foot.xyz) - SEA_RADIUS) / (${f(CANYON_COURSE)} * rock.foot.w)), isCanyon(out.kind));
   out.place = rock.place;
   return out;
-}
-
-fn meteorStone(in: RockOut) -> Stone {
-  let swell = gradientNoise3(in.local * 1.3, 247u);
-  let pits = smoothstep(0.1, 0.55, gradientNoise3(in.local * 4.5, 248u));
-  let grit = gradientNoise3(in.local * 13.0, 249u);
-  let red = clamp(0.35 + 0.9 * swell + 0.6 * pits, 0.0, 1.0);
-  let paint = mix(${rgb(ROCK_PAINT.meteor[0])}, ${rgb(ROCK_PAINT.meteor[1])}, red) * (1.0 + 0.3 * grit);
-  let blown = 1.0 - smoothstep(0.0, 0.3, in.rise + 0.15 * swell);
-  return Stone(mix(paint, ${rgb(ROCK_PAINT.sand)}, blown * 0.8), 0.8 * swell - pits + 0.25 * grit);
 }
 
 fn pillarBed(index: f32) -> vec3f {
@@ -177,15 +182,50 @@ fn courseSpot(spot: Spot, course: f32, goes: vec2f) -> Spot {
   return Spot(vec3f(spot.at.x, course, spot.at.z), vec3f(spot.across.x, goes.x, spot.across.z), vec3f(spot.down.x, goes.y, spot.down.z));
 }
 
+fn bedSoft(goes: vec2f) -> f32 {
+  return clamp(length(goes) * 1.5, ${f(ROCK_LOOK.bedSoft)}, 0.5);
+}
+
+fn canyonBed(course: f32, goes: vec2f) -> vec3f {
+  let soft = bedSoft(goes);
+  let bed = mix(bedPaint(floor(course)), bedPaint(floor(course) + 1.0), smoothstep(1.0 - soft, 1.0, fract(course)));
+  let thin = course * ${f(ROCK_LOOK.thinBeds)};
+  let thinSoft = bedSoft(goes * ${f(ROCK_LOOK.thinBeds)});
+  let strays = mix(strayBed(floor(thin)), strayBed(floor(thin) + 1.0), smoothstep(1.0 - thinSoft, 1.0, fract(thin)));
+  return mix(bed, strays.rgb, strays.a);
+}
+
+fn strayBed(index: f32) -> vec4f {
+  let pick = hash3(vec3i(i32(index), 13, 9), SEED);
+  return vec4f(bedPaint(f32(pick % 61u)), ${f(ROCK_LOOK.straying[1])} * step(unitOf(pick >> 6u), ${f(ROCK_LOOK.straying[0])}));
+}
+
+fn sanded(stone: LivingStone, spot: Spot, facesUp: f32, rise: f32, n: vec3f, lies: f32, until: f32) -> LivingStone {
+  let drift = gritOn(spot, ${f(ROCK_LOOK.driftsPerMetre)}).w;
+  let shelf = lies * smoothstep(0.62, 0.93, facesUp + 0.35 * drift);
+  let holds = mix(${f(ROCK_LOOK.skirt)}, 1.0, smoothstep(0.3, 0.7, facesUp + 0.35 * drift));
+  let blown = 1.0 - smoothstep(0.0, until * holds, rise + until * drift * holds);
+  let sand = max(shelf, blown);
+  return LivingStone(mix(stone.paint, ${rgb(ROCK_PAINT.sand)} * (1.0 + 0.3 * drift), sand), normalize(mix(stone.normal, n, 0.8 * sand)), stone.open, stone.moss);
+}
+
 fn standingStone(in: RockOut, spot: Spot, across: vec3f, down: vec3f, goes: vec2f, n: vec3f, up: vec3f) -> LivingStone {
   let facesUp = dot(n, up);
   let stance = StoneStance(n, across, down, facesUp, in.rise, in.deep, in.place.x, shadedSide(n, up, vec3f(0.0, 1.0, 0.0), 0.0), in.place.w);
   if (in.kind == ${kind('boulder')}u) {
-    return livingStone(spot, false, spot, StonePaint(${rgb(ROCK_PAINT.silver[1])}, ${rgb(ROCK_PAINT.silver[0])}, ${rgb(ROCK_PAINT.silverStain)}, ${rgb(ROCK_PAINT.moss)}, ${f(ROCK_LOOK.mossy.boulder)}), stance);
+    return livingStone(spot, STONE_WHOLE, spot, StonePaint(${rgb(ROCK_PAINT.silver[1])}, ${rgb(ROCK_PAINT.silver[0])}, ${rgb(ROCK_PAINT.silverStain)}, ${rgb(ROCK_PAINT.moss)}, ${f(ROCK_LOOK.mossy.boulder)}, 1.0), stance);
   }
-  let soft = clamp(length(goes) * 1.5, ${f(ROCK_LOOK.bedSoft)}, 0.5);
+  if (in.kind == ${kind('meteor')}u) {
+    return sanded(livingStone(spot, STONE_FALLEN, spot, StonePaint(${rgb(ROCK_PAINT.meteor[1])}, ${rgb(ROCK_PAINT.meteor[0])}, ${rgb(ROCK_PAINT.stain)}, ${rgb(ROCK_PAINT.moss)}, ${f(ROCK_LOOK.mossy.desert)}, ${f(ROCK_LOOK.desertLichen)}), stance), spot, facesUp, in.rise, n, ${f(ROCK_LOOK.meteorSand.lies)}, ${f(ROCK_LOOK.meteorSand.until)});
+  }
+  if (isCanyon(in.kind)) {
+    let bed = canyonBed(in.course, goes);
+    let course = courseSpot(spot, in.course * ${f(CANYON_COURSE * SANDSTONE_FLAT)}, goes * ${f(CANYON_COURSE * SANDSTONE_FLAT)});
+    return sanded(livingStone(spot, STONE_BEDDED, course, StonePaint(bed * ${f(ROCK_LOOK.canyonDeep)}, bed * ${f(ROCK_LOOK.canyonLit)}, ${rgb(ROCK_PAINT.stain)}, ${rgb(ROCK_PAINT.moss)}, ${f(ROCK_LOOK.mossy.desert)}, ${f(ROCK_LOOK.desertLichen)}), stance), spot, facesUp, in.rise, n, ${f(ROCK_LOOK.shelfSand)}, ${f(ROCK_LOOK.sandUntil)});
+  }
+  let soft = bedSoft(goes);
   let bed = mix(pillarBed(floor(in.course)), pillarBed(floor(in.course) + 1.0), smoothstep(1.0 - soft, 1.0, fract(in.course)));
-  return livingStone(spot, true, courseSpot(spot, in.course * ${f(COURSE)}, goes * ${f(COURSE)}), StonePaint(bed * ${f(ROCK_LOOK.bedDeep)}, mix(bed, ${rgb(ROCK_PAINT.pillarFresh)}, ${f(ROCK_LOOK.fresh)}), ${rgb(ROCK_PAINT.pillarStain)}, ${rgb(ROCK_PAINT.pillarGreen)}, ${f(ROCK_LOOK.mossy.sandstone)}), stance);
+  return livingStone(spot, STONE_BEDDED, courseSpot(spot, in.course * ${f(COURSE)}, goes * ${f(COURSE)}), StonePaint(bed * ${f(ROCK_LOOK.bedDeep)}, mix(bed, ${rgb(ROCK_PAINT.pillarFresh)}, ${f(ROCK_LOOK.fresh)}), ${rgb(ROCK_PAINT.pillarStain)}, ${rgb(ROCK_PAINT.pillarGreen)}, ${f(ROCK_LOOK.mossy.sandstone)}, 1.0), stance);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -194,25 +234,13 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let up = normalize(in.world);
   let sun = frame.sun.xyz;
   let away = distance(in.world, frame.camera.xyz);
-  let near = 1.0 - smoothstep(${f(ROCK_LOOK.detailUntil * 0.3)}, ${f(ROCK_LOOK.detailUntil)}, away);
   let smoothed = normalize(in.normal);
   let across = dpdxFine(in.fromLens);
   let down = dpdyFine(in.fromLens);
   let spot = Spot(in.local, dpdxFine(in.local), dpdyFine(in.local));
   let goes = vec2f(dpdx(in.course), dpdy(in.course));
-  var stone: Stone;
-  var living: LivingStone;
-  let isLiving = in.kind == ${kind('boulder')}u || in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u;
-  if (in.kind == ${kind('meteor')}u) {
-    stone = meteorStone(in);
-  } else if (isLiving) {
-    living = standingStone(in, spot, across, down, goes, smoothed, up);
-    stone.paint = living.paint;
-  } else {
-    stone = canyonStone(in.world, in.local, in.rise, up, smoothed, near);
-  }
-  let crevice = select(0.72 + 0.28 * smoothstep(-0.6, 0.4, stone.relief), living.open, isLiving);
-  let n = select(bulged(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near), living.normal, isLiving);
+  let living = standingStone(in, spot, across, down, goes, smoothed, up);
+  let n = living.normal;
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -224,10 +252,10 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   }
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * frame.lightTint.rgb;
   let view = normalize(frame.camera.xyz - in.world);
-  let sheen = pow(clamp(dot(n, normalize(sun + view)), 0.0, 1.0), 24.0) * ${f(ROCK_LOOK.wet)};
-  let ambient = skyFacing(n, up, sun) * frame.shadeTint.rgb * mix(0.55, 1.0, smoothstep(0.0, 1.5, in.rise)) * crevice;
+  let sheen = pow(clamp(dot(n, normalize(sun + view)), 0.0, 1.0), 24.0) * select(${f(ROCK_LOOK.wet)}, ${f(ROCK_LOOK.desertWet)}, isCanyon(in.kind) || in.kind == ${kind('meteor')}u);
+  let ambient = skyFacing(n, up, sun) * frame.shadeTint.rgb * mix(0.55, 1.0, smoothstep(0.0, 1.5, in.rise)) * living.open;
   let bounced = groundLight(n, up, sun, sunLight);
-  return vec4f(stone.paint * (sunLight * facing * shadow + ambient + bounced) + sheen * sunLight * shadow, 1.0);
+  return vec4f(living.paint * (sunLight * facing * shadow + ambient + bounced) + sheen * sunLight * shadow, 1.0);
 }
 `;
 }

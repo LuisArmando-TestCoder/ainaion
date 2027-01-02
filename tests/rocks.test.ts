@@ -6,7 +6,9 @@ import { asSeen, createRockLists, ROCK_INSTANCE_FLOATS } from '../src/engine/gpu
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { ROCK_SURFACE, rockSurfacePatiently } from '../src/engine/mesh/rock-surface.ts';
-import { levelSeen } from '../src/engine/mappings/geometry/index.ts';
+import { keptByCourses, levelSeen } from '../src/engine/mappings/geometry/index.ts';
+import { ROCK_KINDS } from '../src/engine/world/rock-shapes.ts';
+import { ROCK_STONES } from '../src/engine/world/rock-skin.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
 import { PURE } from '../src/engine/world/ground-kind.ts';
 import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isBareSand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, outIn, riseIn, rockOutline, rockModels, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -155,5 +157,13 @@ test('cliffs are at their finest under the hands of a being and plain from far o
     assert.ok(atHand.length > 0 && atHand.every((level) => level === 0), 'a plain cliff at hand');
     const fromSpace = levelsFrom(scale(up, PLANET.radius + FARTHEST_ZOOM * DISTANCE_UNIT));
     assert.ok(fromSpace.length > 0 && fromSpace.every((level) => level > 0), 'a cliff in full detail from space');
+  }
+});
+
+test('every kind of rock has layers that near corners can carry', () => {
+  for (const { kind, levels: [finest] } of rocks.skins) {
+    const apart = (2 * Math.PI * ROCK_KINDS[kind].reach) / finest!.around;
+    const kept = keptByCourses(ROCK_STONES[kind], apart).layers.filter(({ stands }) => stands > 0);
+    assert.ok(kept.length >= 3, `${kind} keeps ${kept.length} layers`);
   }
 });

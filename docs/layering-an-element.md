@@ -506,7 +506,7 @@ Milliseconds on a software renderer at 1280 x 720 with plain light in place of t
 
 ## What stone taught: a body without limbs
 
-The boulder and the sandstone cliffs of Terra are the first. `world/rock-skin.ts` lays the stone on the plan of a rock, `mappings/geometry/forms/stone.ts` says what stone breaks like, and `mappings/textures/living-stone.wgsl.ts` is what it wears.
+Every rock of Terra that stands in the open is made this way: boulders, pillars, bluffs, mesas, buttes, spires and meteors. `world/rock-skin.ts` lays the stone on the plan of a rock, `mappings/geometry/forms/stone.ts` says what stone breaks like, and `mappings/textures/living-stone.wgsl.ts` is what it wears.
 
 - Keep the plan. Where a rock stands, where stairs and trees go and what was surveyed come from the plain table in `rock-shapes.ts`, and that stays as it is. The layers lie on the plan. What was planned on it asks `seatAt` where its place has come to lie.
 - Shape stops at a hand, skin begins there. Look for a size between the two that neither has, for stone without it looks like dough.
@@ -517,4 +517,10 @@ The boulder and the sandstone cliffs of Terra are the first. `world/rock-skin.ts
 
 Stone that is the ground itself has no shape of its own, for the land is its shape. `gpu/shaders/hard-ground.wgsl.ts` lays the skins of bare rock, scree, snow and salt on it, each as a share of the colour the ground already has, so a planet keeps its paint. Scree is a floor of rubble with single stones strewn on it (`SCREE_LITTER`); lumps alone never look like stones. To name a new ground, write a `FractalGrammar` whose sizes divide SOIL_WRAPS and add it to the test that says so.
 
-To give another kind of rock its layers, write its form in `forms/stone.ts`, name it in `ROCK_STONES`, and give its colours to `livingStone`.
+To give another kind of rock its layers, write its form in `forms/stone.ts`, name it in `ROCK_STONES`, and give its colours to `livingStone`. A kind without a form does not pass the type check.
+
+- Lay a coloured bed on the ledge that the shape has. The beds of the canyon are counted from the sea by whole beds (`rockVertex` in `rock.wgsl.ts`), so their colours run from one mesa to the next and still change exactly at a ledge.
+- Say how much relief is left on level stone (`treads`). Cliffs keep little, for feet and trees rest there; a meteor keeps nearly all.
+- Each look at the grit goes with its own size (`gritStill` in `living-stone.wgsl.ts`). A mesa 250 metres off asks for one or two.
+
+Stone that a mason turned and an age has worn is a loft with the same layers as `relief` on its rings: see the pillars of the sand in `world/sand-landmarks.ts`.

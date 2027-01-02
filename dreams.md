@@ -732,3 +732,10 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **When he got up he stepped onto the chair.** The table eased him back so far that his heel found the seat. Nobody is eased so near a low thing that a foot comes down on it (`heel` in `BODY_ROOM`). The same test holds it.
 - **His foot leapt half a metre onto the chair he was about to sit on.** The gait took the seat for the next step of a stair. I widened the way round it three times, and at the widest the chairs looked clean only because he no longer reached them. On his way to a seat nothing higher than a stair counts as floor (`staysOnFloor`). A measurement says how many arrived beside how many leapt. Check: the same test holds every chair to arriving, and to no joint moving more than 0.16 m in a frame.
 - **A seat, a bed or a table nobody can use is refused.** It must say what it accepts. Check: `ainaion/tells-what-it-accepts`.
+
+## Rocks of the desert
+
+- **The flutes of a pillar could not be seen.** A ring has straight sides, so a corner that is drawn in by less than the sides already cut off leaves one flat face over two sides. Hollow it deeper than `1 - cos(one side)`. Check: `the flutes of a pillar are hollow and not flat` in `tests/sand-landmarks.test.ts`.
+- **A meteor looked like raw meat, then like a potato.** Red and wide soft hollows with a shine read as flesh. Iron is dark, nearly dull, and its prints are small and lie side by side, on its top as well (`treads`). No check: compare with a photograph of the thing itself.
+- **Sand lay on a wall as high as a man.** Sand holds only where stone is not steep, and a steep foot keeps a narrow skirt of it (`ROCK_LOOK.skirt`). No check yet.
+- **A patch of weather was read from far off where a pixel covered all of it.** The coarsest level of the grit still holds four patches, so a look from farther away is wasted and may shimmer. Ask with `gritStill`.

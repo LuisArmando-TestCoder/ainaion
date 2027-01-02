@@ -30,8 +30,8 @@ const OBJECTS = {
     builtIn: ['mesh/rock-mesh.ts', 'mesh/rock-surface.ts', 'mesh/strewn/broken-rocks.ts'],
     kinds: { 'world/rock-shapes.ts': 'ROCK_KINDS' },
     things: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'],
-    skin: { livingStoneWgsl: ['boulder', 'pillar', 'bluff'] },
-    shape: { SkinLevel: ['boulder', 'pillar', 'bluff'] },
+    skin: { livingStoneWgsl: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'] },
+    shape: { SkinLevel: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'] },
   },
   meteorites: {
     where: 'Round the planets in empty space, seen from ships; bare rock with ice in its hollows.',
@@ -45,6 +45,8 @@ const OBJECTS = {
     builtIn: ['world/sand-landmarks.ts'],
     kinds: { 'world/sand-landmarks.ts': 'SAND_SOLID_KINDS' },
     things: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'],
+    skin: { cutStoneGrown: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] },
+    shape: { stoneRelief: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] },
   },
   'cave stone': {
     where: 'The rift, the deep caves, their mouths and the straight tunnel; limestone in bent beds, with soil, moss and water on it.',
