@@ -8,7 +8,7 @@ import { isLowSeat, type RestingPlace } from '../world/resting-places.ts';
 import { type Berth, inTheWorld } from './boating.ts';
 import { type Placed } from './rowboat.ts';
 import type { Ground, WalkerState } from './walker.ts';
-import { wayOnFoot } from './way-round.ts';
+import { roomToStand, wayOnFoot } from './way-round.ts';
 
 export const SEATING = {
   reach: 1.5,
@@ -19,7 +19,7 @@ export const SEATING = {
   lowTakes: 1.3,
   joinsIn: 0.45,
   partsIn: 0.4,
-  turns: { before: 0.3, within: 0.15, beside: 0.06, until: 0.98 },
+  turns: { before: 0.3, shares: [1, 0.5, 0], clear: 0.2, within: 0.15, beside: 0.06, until: 0.98 },
   walksBack: 0.4,
   evensOut: 0.3,
   tries: { apart: 0.3, most: 8 },
@@ -64,10 +64,11 @@ interface Chosen {
   readonly place: RestingPlace;
   readonly along: number;
   readonly way: readonly Vec3[];
+  readonly before: number;
   readonly bedded?: Bedded | undefined;
 }
 
-type Spot = Omit<Chosen, 'way'>;
+type Spot = Omit<Chosen, 'way' | 'before'>;
 
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const eased = (share: number): number => share * share * (3 - 2 * share);
@@ -149,10 +150,15 @@ export function createSeating(places: readonly RestingPlace[]): Seating {
 
   const wayTo = (spot: Spot, position: Vec3, ground: Ground): Chosen | null => {
     const seat = seatSize(spot.place);
-    const before = seat.isLow ? 0 : SEATING.turns.before;
-    const stands = inPlace(spot.place, [spot.along, 0, wayOut(seat) * (wayOut(seat) * standsBy(seat) + before)]);
-    const way = wayOnFoot(position, stands, ground, isOnPlace(spot.bedded?.bed ?? spot.place));
-    return way && { ...spot, way };
+    const out = (ahead: number): Vec3 => inPlace(spot.place, [spot.along, 0, wayOut(seat) * (wayOut(seat) * standsBy(seat) + ahead)]);
+    const isOpen = roomToStand(ground, length(spot.place.at));
+    for (const share of seat.isLow ? [0] : SEATING.turns.shares) {
+      const before = share * SEATING.turns.before;
+      if (share > 0 && !isOpen(out(before + SEATING.turns.clear))) continue;
+      const way = wayOnFoot(position, out(before), ground, isOnPlace(spot.bedded?.bed ?? spot.place));
+      if (way) return { ...spot, way, before };
+    }
+    return null;
   };
 
   const find = (place: RestingPlace, position: Vec3, ground: Ground): Chosen | null => {
@@ -200,7 +206,7 @@ export function createSeating(places: readonly RestingPlace[]): Seating {
     },
     berth: (walker) => {
       if (!chosen || isSitting) return null;
-      const { place, along, way } = chosen;
+      const { place, along, way, before } = chosen;
       const seat = seatSize(place);
       const [next, after] = way;
       if (next && after) {
@@ -211,7 +217,7 @@ export function createSeating(places: readonly RestingPlace[]): Seating {
       const spot = (across: number, ahead: number): Berth => ({ spot: normalize(inPlace(place, [across, 0, ahead])), facing: place.faces });
       const stands = standsBy(seat);
       if (seat.isLow) return spot(along, stands);
-      const { before, within, until } = SEATING.turns;
+      const { within, until } = SEATING.turns;
       const most = reachAlong(place) + within;
       const isTurned = dot(walker.forward, place.faces) > until && z < stands + before + within && Math.abs(x) < most;
       const isBefore = z > stands + before - within && z < stands + before + within && Math.abs(x - along) < SEATING.turns.beside;

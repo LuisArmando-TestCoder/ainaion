@@ -8,7 +8,7 @@ export const FURNITURE = {
   sofa: { seat: 0.44, deep: 0.92, arm: 0.17, back: 0.86, armTall: 0.62 },
   armchair: { wide: 0.86, deep: 0.88 },
   table: { half: [0.62, 0.42], tall: 0.43 },
-  dining: { radius: 0.58, tall: 0.75, seat: 0.46 },
+  dining: { radius: 0.58, tall: 0.75, seat: 0.46, stepsIn: 0.58 },
   bed: { long: 2.12, wide: 1.72, tall: 0.62 },
   lampPower: { floor: 3.4, table: 2.6, bedside: 1.5, chandelier: 9, pendant: 3 },
 } as const;
@@ -27,6 +27,7 @@ const lifted = <Held extends { readonly at: Spot }>(held: readonly Held[] | unde
 type Laid = readonly [thing: PieceMade, at: Spot, turn?: number];
 
 const fastened = (piece: PieceMade): PieceMade => ({ ...piece, things: [], solids: [...piece.solids, ...(piece.things ?? []).flatMap(thingSolids)] });
+const ornament = ({ name, solids }: PieceMade): PieceMade => ({ name, solids });
 const isTable = ({ accepts = [] }: PieceMade): boolean => accepts.some(({ takes }) => takes === SMALL_THING);
 const isHeap = ({ solids }: PieceMade): boolean => solids.length === 0;
 
@@ -210,6 +211,8 @@ export function chair(): PieceMade {
       ...[0.2, 0.3, 0.42].map((up, nth) => block([-half - 0.028 - up * 0.13, -half - 0.008 - up * 0.13], [seat + up, seat + up + (nth === 2 ? 0.075 : 0.045)], [-0.17, 0.17], 'furniture', { round: 0.008, runs: 2 })),
       ...[-0.17, 0.17].map((z) => rod([[-half + 0.01, 0.17, z], [half - 0.02, 0.17, z]], 0.01, 'furniture')),
     ],
+    bodies: [boxOf([-half, half], [0, seat + 0.03], [-0.2, 0.2]), boxOf([-half - 0.1, -half + 0.02], [0, seat + 0.5], [-0.2, 0.2])],
+    accepts: [takesSitter({ front: half, back: -half, tall: seat + 0.045, half: 0.2 })],
   };
 }
 
@@ -224,20 +227,22 @@ const bowlOf = (finish: FinishName, fruit?: FinishName): PieceMade => ({
   ],
 });
 
-export function diningTable(seats: number): PieceMade {
+export const chairsAbout = ([x, y, z]: Spot, seats: readonly number[]): readonly Laid[] => {
+  const out = F.dining.radius + F.dining.stepsIn + 0.2;
+  return seats.map((turn) => [chair(), [x + Math.cos(turn) * out, y, z + Math.sin(turn) * out], turn + Math.PI]);
+};
+
+export function diningTable(seats: readonly number[]): PieceMade {
   const { radius, tall } = F.dining;
-  const places = Array.from({ length: seats }, (_, nth) => ((nth + 0.5) / seats) * 2 * Math.PI);
-  const out = radius + 0.2;
   return laden({
     name: 'dining table',
     solids: [
       turned([0, 0, 0], 'furniture', [[0.3, 0], [0.31, 0.03], [0.1, 0.09], [0.065, 0.2], [0.09, 0.36], [0.06, 0.5], [0.11, 0.66], [0.3, tall - 0.05], [radius - 0.02, tall - 0.04], [radius, tall - 0.025], [radius, tall - 0.006], [radius - 0.01, tall], [0.001, tall]]),
     ],
-    bodies: [boxOf([-out * 0.75, out * 0.75], [0, tall], [-out * 0.75, out * 0.75])],
+    bodies: [boxOf([-radius, radius], [0, tall], [-radius, radius])],
     accepts: [takesThings({ tall, half: radius, deep: radius, isRound: true })],
   },
-  ...places.flatMap((turn): readonly Laid[] => [
-    [chair(), [Math.cos(turn) * out, 0, Math.sin(turn) * out], turn + Math.PI],
+  ...seats.flatMap((turn): readonly Laid[] => [
     [plate(), [Math.cos(turn) * radius * 0.68, tall, Math.sin(turn) * radius * 0.68]],
     [goblet(), [Math.cos(turn + 0.55) * radius * 0.62, tall, Math.sin(turn + 0.55) * radius * 0.62]],
   ]),
@@ -347,6 +352,8 @@ export function kitchen(long: number): PieceMade {
   const stove = 0.95;
   const [z0, z1] = [-long / 2, long / 2];
   const from = -stove / 2;
+  const basin = (z1 - from) / 2;
+  const counters = ([[z0, from], [-from, basin - 0.27], [basin + 0.27, z1]] as const).filter(([low, high]) => high - low > 0.3);
   const doors = ([[z0, from], [-from, z1]] as const).flatMap(([low, high]) => {
     const count = Math.max(1, Math.round((high - low) / 0.5));
     return Array.from({ length: count }, (_, nth): Range => [low + ((high - low) * nth) / count, low + ((high - low) * (nth + 1)) / count]);
@@ -371,13 +378,14 @@ export function kitchen(long: number): PieceMade {
       rod([[-deep / 2 + 0.07, tall, (-from + z1) / 2], [-deep / 2 + 0.07, tall + 0.28, (-from + z1) / 2], [-deep / 2 + 0.12, tall + 0.33, (-from + z1) / 2], [-deep / 2 + 0.2, tall + 0.32, (-from + z1) / 2], [-deep / 2 + 0.22, tall + 0.27, (-from + z1) / 2]], 0.011, 'brass'),
     ],
     bodies: [boxOf([-deep / 2, deep / 2], [0, tall], [z0, z1])],
+    accepts: counters.map(([low, high]) => takesThings({ tall, half: (high - low) / 2, deep: deep / 2, at: [0, 0, (low + high) / 2] })),
     lamps: [{ at: [0.15, 1.6, 0], power: F.lampPower.pendant, burns: 'at dusk' }],
   },
   [pan(0.12), [-0.08, tall + 0.015, -0.2], 0.6],
   [{ name: 'kettle', solids: [turned([0, 0, 0], 'copper', [[0.1, 0], [0.12, 0.03], [0.115, 0.1], [0.06, 0.16], [0.015, 0.17], [0.018, 0.195], [0.002, 0.205]]), rod([[0.1, 0.07, 0], [0.17, 0.12, 0], [0.19, 0.16, 0]], 0.014, 'copper'), rod([[-0.08, 0.14, 0], [-0.07, 0.24, 0], [0.05, 0.25, 0], [0.07, 0.14, 0]], 0.008, 'iron')] }, [0.02, tall + 0.015, 0.22], 0.9],
   ...[0.18, 0.46, 0.74].flatMap((share, nth): readonly Laid[] => {
     const z = -from + 0.1 + (z1 + from - 0.1) * share;
-    return [[bowlOf(nth === 1 ? 'copper' : 'pottery'), [-deep / 2 + 0.13, 1.53, z]], [nth === 1 ? bouquet(5, 0.12, ['leaf', 'petal']) : goblet(), [-deep / 2 + 0.13, 1.89, z]]];
+    return [[ornament(bowlOf(nth === 1 ? 'copper' : 'pottery')), [-deep / 2 + 0.13, 1.53, z]], [ornament(nth === 1 ? bouquet(5, 0.12, ['leaf', 'petal']) : goblet()), [-deep / 2 + 0.13, 1.89, z]]];
   }),
   [bowlOf('pottery', 'redPetal'), [0.02, tall, z0 + 0.35]],
   [{ name: 'board', solids: [block([-0.13, 0.13], [0, 0.022], [-0.2, 0.2], 'paleWood', { round: 0.008 }), cushion([0, 0.065, 0.02], [0.06, 0.045, 0.13], 'bookTan', { round: 0.04, puffs: 0.3 })] }, [0.05, tall, from - 0.35]]);
@@ -432,6 +440,7 @@ export const chest = (): PieceMade => ({
     block([0.24, 0.27], [0.28, 0.42], around(0, 0.1), 'brass', { round: 0.01 }),
   ],
   bodies: [boxOf([-0.26, 0.26], [0, 0.5], [-0.57, 0.57])],
+  accepts: [takesSitter({ front: 0.26, back: -0.26, tall: 0.5, half: 0.55 })],
 });
 
 export const washstand = (): PieceMade => laden({
@@ -453,6 +462,7 @@ export const deckChair = (): PieceMade => ({
     cushion([-0.29, 0.85, 0], [0.045, 0.1, 0.2], 'linen', { round: 0.04, puffs: 0.4, leans: 0.62 }),
   ],
   bodies: [boxOf([-0.45, 0.45], [0, 0.42], [-0.3, 0.3]), boxOf([-0.42, -0.2], [0, 0.98], [-0.3, 0.3])],
+  accepts: [takesSitter({ front: 0.49, back: -0.35, tall: 0.33, half: 0.25, reclined: { fromFront: 0.41, leans: 30 } })],
 });
 
 export const lantern = (tall = 0.62): PieceMade => ({

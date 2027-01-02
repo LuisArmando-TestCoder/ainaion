@@ -16,13 +16,14 @@ interface Seat {
   readonly tall: number;
   readonly half: number;
   readonly turn?: number;
+  readonly reclined?: { readonly fromFront: number; readonly leans: number };
 }
 
-export function takesSitter({ front, back, tall, half, turn = 0 }: Seat): Accepting {
+export function takesSitter({ front, back, tall, half, turn = 0, reclined }: Seat): Accepting {
   const { fromFront, backOf, leansAt, mostLean, apart, ...limits } = LEVEL_0.sits;
-  const inside = Math.min(fromFront, (front - back) / 2);
+  const inside = Math.min(reclined?.fromFront ?? fromFront, (front - back) / 2);
   const behind = front - inside - back - backOf;
-  const leans = mostLean * Math.max(0, Math.min(1, behind / leansAt));
+  const leans = reclined?.leans ?? mostLean * Math.max(0, Math.min(1, behind / leansAt));
   return { takes: PERSON, how: { does: 'sits', leans }, where: { at: [(front - inside) * Math.cos(turn), 0, (front - inside) * Math.sin(turn)], tall, turn, half, deep: inside }, limits: { ...limits, apart, most: Math.max(1, Math.floor((2 * half) / apart)) } };
 }
 

@@ -90,3 +90,7 @@ export function wayOnFoot(from: Vec3, to: Vec3, ground: Ground, isKept: (at: Vec
   const hasRoom = roomToStand(ground, length(to));
   return wayRound(flat, [0, 0], (at) => !isKept(over(at)) && hasRoom(over(at)))?.map(over) ?? null;
 }
+
+export function staysOnFloor(ground: Ground, floor: number): Ground {
+  return { ...ground, under: (direction) => ({ radius: ground.under(direction).radius > floor + WAY_ROUND.levels ? floor : ground.under(direction).radius }) };
+}

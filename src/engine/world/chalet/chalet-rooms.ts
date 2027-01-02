@@ -1,6 +1,6 @@
 /** @central Where the things of a chalet go. Every place is told by the walls, the hearth and the glass of the plan it stands in, never as a number in the open, so the rooms fill themselves for a house of any size. Whoever comes first has the room: a thing that would stand in another, in a wall, under too low a roof or on a way that must stay free (`waysIn`) is left out, which is why no two things ever meet. */
 import { boxOf, type Box, type House, type Spot } from './chalet-measures.ts';
-import { armchair, bed, bench, bookcase, chandelier, chest, coffeeTable, curtain, deckChair, diningTable, flowerPot, floorLamp, footstool, framedPicture, FURNITURE, kitchen, laden, lantern, logBasket, mantelThings, nightstand, ovalMirror, rug, sideTable, sofa, tableLamp, throwOver, washstand, woodPile } from './chalet-furniture.ts';
+import { armchair, bed, bench, bookcase, chairsAbout, chandelier, chest, coffeeTable, curtain, deckChair, diningTable, flowerPot, floorLamp, footstool, framedPicture, FURNITURE, kitchen, laden, lantern, logBasket, mantelThings, nightstand, ovalMirror, rug, sideTable, sofa, tableLamp, throwOver, washstand, woodPile } from './chalet-furniture.ts';
 import { type Body, type Piece, type PieceMade, placed } from './chalet-solids.ts';
 
 const QUARTER = Math.PI / 2;
@@ -40,6 +40,8 @@ export function arranged(house: House, standing: readonly Box[], wished: readonl
   });
 }
 
+const setTable = (at: Spot, seats: readonly number[]): readonly Placing[] => [[diningTable(seats), at], ...chairsAbout(at, seats)];
+
 function living({ plan: { room, hearth, stairs, loft, glazing, roof } }: House): readonly Placing[] {
   const middle = (hearth.sides[0] + hearth.sides[1]) / 2;
   const seated = hearth.front + 2.85;
@@ -63,7 +65,7 @@ function living({ plan: { room, hearth, stairs, loft, glazing, roof } }: House):
     [mantelThings(hearth.sides[1] - hearth.sides[0]), mantel],
     [ovalMirror(), [hearth.front + 0.015, 2.24, middle]],
     [chandelier(roof.ridge - roof.thick - 0.5 - 4.6), [seated + 0.2, 4.6, 0]],
-    [diningTable(4), [room.front - 1.75, 0, room.half - 1.42]],
+    ...setTable([room.front - 1.75, 0, room.half - 1.67], [0, 1, 2, 3].map((nth) => nth * QUARTER)),
     ...[-1, 1].map((side): Placing => [curtain(0.62, 2.12), [room.front - 0.24, 0, side * (glazing.bars[2] - 0.38)]]),
     [framedPicture(0.95, 0.5), [seated + 0.05, 1.42, -room.half + 0.012], QUARTER],
     [framedPicture(0.7, 0.46), [room.front - 1.75, 1.36, room.half - 0.012], -QUARTER],
@@ -79,7 +81,7 @@ function underTheLoft({ plan: { room, hearth, loft, backDoor } }: House): readon
   return [
     [kitchen(long), [room.back + 0.31, 0, backDoor.sides[0] - 0.22 - long / 2]],
     [bookcase(1.5, 1.55, true), [(room.back + 0.75 + hearth.back) / 2 + 0.25, 0, -room.half + 0.28], QUARTER],
-    [diningTable(3), [room.back + deep * 0.4, 0, hearth.sides[0] + 0.75]],
+    ...setTable([room.back + deep * 0.4, 0, hearth.sides[0] + 0.75], [0, 1, 3].map((nth) => nth * QUARTER)),
     [bench(1.45), [room.back + 0.24, 0, backDoor.sides[1] + 0.35 + 0.73]],
     [bookcase(2.1, 1.55), [room.back + deep * 0.52, 0, room.half - 0.26], -QUARTER],
     [armchair('leather', 'wool'), [room.back + deep * 0.36, 0, room.half - 1.35], -0.7],
@@ -108,7 +110,7 @@ function outdoors({ groundAt, plan: { room, deck, jetty } }: House): readonly Pl
   const across = (jetty.sides[0] + jetty.sides[1]) / 2;
   const walk = Array.from({ length: 3 }, (_, nth) => deck.front + 1.6 + nth * 2.1);
   return [
-    ...[-0.46, 0.46].map((side): Placing => [deckChair(), [end - 0.85, deck.top, across + side], side * 0.25]),
+    ...[1.5, 3.5].map((back): Placing => [deckChair(), [end - back, deck.top, across - 0.58], 0.12]),
     ...[-1, 1].map((side): Placing => [flowerPot('redPetal'), [room.front + 0.65, deck.top, side * (deck.half - 0.45)]]),
     [woodPile(1.3, 1), [room.front + 0.42, deck.top, -room.half + 0.65]],
     ...[-1, 1].map((side): Placing => [lantern(0.5), [deck.front - 0.18, deck.top, side * (deck.steps[1] + 0.25)]]),

@@ -75,6 +75,7 @@ import { createSprawling, type Sprawling } from './sprawling.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, gravityOf, headingToward, isEdgeInReach, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundMixAt, PURE } from '../world/ground-kind.ts';
+import { staysOnFloor } from './way-round.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
 import { HANG } from './hanging.ts';
@@ -281,7 +282,7 @@ function bladesAsLimbs(blades: readonly Blade[], before: readonly Blade[], feet:
   return [...feet.map((foot) => ({ ...foot, under: 0, waterDepth: 0, crossing: null })), ...oars];
 }
 
-export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, closeEnough: 0.09, heldUp: 0.2, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.64, partsIn: 1.1 } as const;
+export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, closeEnough: 0.09, heldUp: 0.2, waits: 0.25, gains: 0.005, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.64, partsIn: 1.1 } as const;
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const UPRIGHT_ENOUGH = 0.35;
@@ -398,6 +399,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let goesFor: 'boat' | 'glider' | 'seat' | 'thing' = 'boat';
   let hasStoodStill = false;
   let isHeldUp = false;
+  let approach = { nearest: Infinity, since: 0, backs: false };
   let opensOnceUpright = false;
   let blades: readonly Blade[] = [];
   let sinceWake = 0;
@@ -432,7 +434,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (goesFor === 'boat') walker = { ...walker, drift: boating!.hold(walker, seconds) };
     const away = scale(sub(berth.spot, normalize(walker.position)), Number.isFinite(waters.waterRadius) ? waters.waterRadius : length(walker.position));
     const metres = length(away);
-    isHeldUp ||= goesFor === 'thing' && walker.blocked && metres < COMING_ALONGSIDE.heldUp;
+    const backs = berth.backs === true;
+    approach = berth.passes || backs !== approach.backs || metres < approach.nearest - COMING_ALONGSIDE.gains ? { nearest: metres, since: 0, backs } : { ...approach, since: approach.since + seconds };
+    const isNear = metres < COMING_ALONGSIDE.heldUp;
+    isHeldUp = goesFor === 'thing' ? isHeldUp || (walker.blocked && isNear) : goesFor === 'seat' && isNear && approach.since > COMING_ALONGSIDE.waits;
     const isClose = !berth.passes && (isHeldUp || metres < COMING_ALONGSIDE.closeEnough);
     const wanted = isClose || berth.backs ? berth.facing : normalize(away);
     const error = headingToward(walker, wanted);
@@ -559,7 +564,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
-    const floor = underfoot();
+    const floor = comingAlongside === null || goesFor !== 'seat' ? underfoot() : staysOnFloor(underfoot(), length(walker.position));
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
     const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.landing === null && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';

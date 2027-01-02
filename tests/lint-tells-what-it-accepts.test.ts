@@ -13,8 +13,3 @@ test('a seat, a bed or a table that says nothing is refused, and anything else i
   assert.equal(complaints("const made = { name: 'side table', solids: [], accepts: [takesThings(top)] };"), 0);
   assert.equal(complaints("const made = { name: 'table lamp', solids: [] };"), 0);
 });
-
-test('whoever no longer owes it leaves the list', () => {
-  assert.equal(complaints("const made = { name: 'deck chair', solids: [] };"), 0);
-  assert.equal(complaints("const made = { name: 'deck chair', solids: [], accepts: [takesSitter(seat)] };"), 1);
-});

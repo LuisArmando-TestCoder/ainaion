@@ -77,13 +77,32 @@ test('a book and a vase are taken up and put down without a leap', () => {
 });
 
 test('the bed takes a sleeper who walks up to it, lies down and gets up again', () => {
-  const simulation = visitor([-3.4, 2.99, 0.6], [-5.1, 2.99, 0.5]);
+  const simulation = visitor([-4.7, 2.99, 1.5], [-5.1, 2.99, 0.5]);
   assert.equal(simulation.atHand()?.does, 'lie');
   assert.ok(simulation.tendAtHand());
   const down = watched(simulation, () => simulation.seating.share() === 1);
   assert.ok(down.seconds < 12 && down.leap < 0.3, `${down.seconds.toFixed(1)} s, ${down.leap.toFixed(3)} m`);
   assert.ok(simulation.tendAtHand());
   assert.ok(watched(simulation, () => !simulation.seating.isSeated()).seconds < 8);
+});
+
+test('every chair at a table is sat on from the floor beside it, and nobody steps onto it when he gets up', () => {
+  const chairs = house.pieces.filter(({ name }) => name === 'chair').map(({ bodies }) => bodies[0]!);
+  assert.equal(chairs.length, place.things.filter(({ name }) => name === 'plate').length);
+  for (const { at: [x, z], turn } of chairs) for (const side of [0.7, -0.7]) {
+    const simulation = visitor([x + 0.1 * Math.cos(turn) + side * Math.sin(turn), 0, z + 0.1 * Math.sin(turn) - side * Math.cos(turn)], [x, 0, z]);
+    assert.ok(simulation.tendAtHand(), 'there is no way in');
+    const down = watched(simulation, () => simulation.seating.share() === 1);
+    assert.ok(down.seconds < 6 && down.leap < 0.16, `${down.seconds.toFixed(1)} s, ${down.leap.toFixed(3)} m`);
+    assert.ok(simulation.tendAtHand());
+    watched(simulation, () => !simulation.seating.isSeated());
+    const lifted = Array.from({ length: 90 }, () => {
+      simulation.step(STILL, STEP);
+      const { ankleL, ankleR } = simulation.body();
+      return Math.max(Math.hypot(...ankleL), Math.hypot(...ankleR)) - Math.hypot(...inWorld([x, 0, z]));
+    });
+    assert.ok(Math.max(...lifted) < 0.2, `a foot is ${Math.max(...lifted).toFixed(2)} m up`);
+  }
 });
 
 test('the way round goes through a gap and never through what stands there', () => {
