@@ -1,7 +1,7 @@
 /** @central The body in a slide. It stands side on over bent legs, one foot ahead of the other, and leans along the push of the ground: square to the slope when it runs free, into the turn when it carves, and back against the way when it brakes, with the feet swung across. Nothing here chooses a lean; `felt` brings it from physics/sliding.ts. A `SlideStyle` changes what the trunk and the arms add to it, which is how anim/riding-poses.ts makes every posture on a hoverboard out of this one stance. In a hard turn the inner hand comes down to the ground. */
 import { arranged, footPlaceOf, type ArmBones, type FootPlace } from '../body/arranged.ts';
 import { type Joint, JOINTS, LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
-import { enforceLimits, JOINT_LIMITS, type JointLimit, limitExcess, type MutablePose } from '../body/joint-limits.ts';
+import { elbowAim, enforceLimits, enforceWithTurningHips, JOINT_LIMITS, type JointLimit, limitExcess, type MutablePose } from '../body/joint-limits.ts';
 import { massCentre } from '../body/mass-centre.ts';
 import { bentToward, solveTwoBone } from '../body/two-bone.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
@@ -45,6 +45,7 @@ export interface SlideStyle {
   readonly twists: number;
   readonly tilts: number;
   readonly kneesIn: number;
+  readonly doHipsTurn?: boolean;
   readonly arms: Readonly<Record<'lead' | 'rear', ArmSwing>>;
 }
 
@@ -80,10 +81,11 @@ function handDown(pose: BodyPose, motion: SlideMotion, ground: FootGround): Body
   if (share === 0) return pose;
   const inward = -Math.sign(motion.aside);
   const side: Side = sideSign('R') === inward ? 'R' : 'L';
-  const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+  const [shoulder, wrist] = [pose[`shoulder${side}`], pose[`wrist${side}`]];
   const x = shoulder[0] + inward * aside;
   const goal: Vec3 = [x, ground(x / LIMB.hipHalfWidth, shoulder[2]) + LIMB.hand + clears, shoulder[2]];
-  const arm = solveTwoBone(shoulder, mix(wrist, goal, share), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+  const reached = mix(wrist, goal, share);
+  const arm = solveTwoBone(shoulder, reached, LIMB.upperArm, LIMB.forearm, elbowAim(pose, side, sub(reached, shoulder)));
   const hand = scale(normalize(mix(sub(pose[`hand${side}`], wrist), [inward * LIMB.hand * 0.5, -LIMB.hand, 0], share)), LIMB.hand);
   return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, hand) };
 }
@@ -138,9 +140,9 @@ export function slidden(motion: SlideMotion, ground: FootGround, style: SlideSty
   const facesIn = Math.min(1, Math.max(0, sideSign(motion.lead) * 2 * motion.aside));
   const depth = SLIDING.deep + SLIDING.deeperInATurn * Math.min(1, Math.abs(motion.edge)) - SLIDING.higherFacingIn * facesIn + motion.sunk;
   const { free, facingTheTurn } = SLIDING.trunkLeans;
-  const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn + style.leans, twist: style.twists, tilt: style.tilts, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0] });
+  const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn + style.leans, twist: style.twists, tilt: style.tilts, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0], doHipsTurn: style.doHipsTurn === true });
   const inPlace = Object.fromEntries(JOINTS.map((joint) => [joint, add(pivot, turnedOut(body[joint]))])) as BodyPose;
   const shaped = { ...handDown(kneesTogether(inPlace, style.kneesIn), motion, ground) } as MutablePose;
-  enforceLimits(shaped);
+  (style.doHipsTurn ? enforceWithTurningHips : enforceLimits)(shaped);
   return shaped;
 }

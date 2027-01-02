@@ -1,7 +1,7 @@
 /** @central A body without a will, as fifteen rigid bodies of the one world hung together at its joints. It is made from any pose, with the speed every joint had, whenever a body goes limp, and is taken away when it gets up; nothing stays behind. The joints bend as far as JOINT_LIMITS lets a living body bend, and rub a little, since even slack muscles do. The bones meet boats, boards and stones and never each other. LIMP_BODY says what each part weighs, how hard its joint rubs, and how many degrees a slack limb swings ahead at most, which is less than one that is lifted. Whoever needs the pose reads it from the turns of the bones, so no bone ever stretches. `tighten` gives it back a share of its muscles: every joint is drawn toward a wanted pose, as stiffly and as strongly as that share says, from 0, a wreck, to 1, a body that does what it wants; `pulls` is the most each joint can do, in newton metres. A `Manner` says whom the bones meet, what slows them and which of them feel no land. */
 import { CONTACT_RADIUS, JOINTS, SIDES, type BodyPose, type Joint } from '../body/anatomy.ts';
 import { frameOf } from '../body/frames.ts';
-import { hingeOf, JOINT_LIMITS, swingRange, type HingeLimit, type SwingLimit } from '../body/joint-limits.ts';
+import { hingeOf, BEND_LIMITS, swingRange, type HingeLimit, type SwingLimit } from '../body/joint-limits.ts';
 import { type Quaternion, rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { joined, NO_TURN, turnBetween, turnToBasis, undone } from '../math/quaternion.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -96,7 +96,7 @@ function bentJoint({ rubs }: Bone, limit: HingeLimit, pose: BodyPose): JointShap
 }
 
 function jointAt(each: Bone, pose: BodyPose, bendsAhead: number): JointShape {
-  const limit = JOINT_LIMITS.find(({ pivot }) => pivot === each.pivot)!;
+  const limit = BEND_LIMITS.find(({ pivot }) => pivot === each.pivot)!;
   if (limit.kind === 'swing') return swingJoint(each, limit, pose, bendsAhead);
   if (limit.kind === 'hinge') return bentJoint(each, limit, pose);
   const [upper, along] = [normalize(sub(pose[limit.pivot], pose[limit.parent])), normalize(sub(pose[limit.child], pose[limit.pivot]))];

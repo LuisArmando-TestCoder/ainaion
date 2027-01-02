@@ -1,5 +1,6 @@
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { descendants, REST_POSE, SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
+import { descendants, REST_POSE, SIDES, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
+import { aimOf, bentWithin, turnSeen, UPPER_ARM_TURNS, type Bones, type TurnRooms } from './bone-turn.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type FrameName } from './frames.ts';
 
 export type MutablePose = Record<Joint, Vec3>;
@@ -37,10 +38,22 @@ export interface ConeLimit {
   readonly halfAngle: number;
 }
 
-export type JointLimit = SwingLimit | HingeLimit | ConeLimit;
+export interface TurnLimit {
+  readonly kind: 'turn';
+  readonly pivot: Joint;
+  readonly parent: Joint;
+  readonly child: Joint;
+  readonly frame: FrameName;
+  readonly side: Side;
+  readonly rooms: TurnRooms;
+}
+
+export type JointLimit = SwingLimit | HingeLimit | ConeLimit | TurnLimit;
 
 type HingeAroundRest = Omit<HingeLimit, 'min' | 'max'> & { readonly belowRest: number; readonly aboveRest: number };
-type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit;
+type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit | TurnLimit;
+
+const elbowTurn = (side: Side): TurnLimit => ({ kind: 'turn', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', side, rooms: UPPER_ARM_TURNS });
 
 const HIP_ROTATES = 40;
 const KNEES_IN_LINE = 10;
@@ -51,6 +64,7 @@ const sided = (side: Side): LimitSpec[] => [
   { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, belowRest: 55, aboveRest: 25, lateral: 38, parentShare: 0.7 },
   { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
   { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, belowRest: 16, aboveRest: 140, lateral: 40, parentShare: 0 },
+  elbowTurn(side),
   { kind: 'cone', pivot: `wrist${side}`, parent: `elbow${side}`, child: `hand${side}`, halfAngle: 65 },
 ];
 
@@ -167,6 +181,31 @@ function coneAngle(pose: BodyPose, limit: ConeLimit): number {
   return Math.acos(Math.max(-1, Math.min(1, dot(upper, lower)))) / DEGREE;
 }
 
+const bonesOf = (pose: BodyPose, { parent, pivot, child }: TurnLimit): Bones => ({ upper: direction(pose, parent, pivot), lower: direction(pose, pivot, child) });
+
+function turnExcess(pose: BodyPose, limit: TurnLimit): number {
+  const bones = bonesOf(pose, limit);
+  const beyond = Math.abs(turnSeen(frameOf(pose, limit.frame), bones, limit.side, limit.rooms).beyond);
+  return beyond === 0 ? 0 : Math.min(beyond, Math.acos(Math.max(-1, Math.min(1, dot(bones.upper, bones.lower)))) / DEGREE);
+}
+
+export function elbowAim(pose: BodyPose, side: Side, toward: Vec3, keeps = 1): Vec3 {
+  const limit = elbowTurn(side);
+  return aimOf(frameOf(pose, limit.frame), bonesOf(pose, limit), side, limit.rooms, toward, keeps);
+}
+
+function elbowTurnedOver(pose: BodyPose, side: Side): BodyPose {
+  const limit = elbowTurn(side);
+  const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+  const { beyond } = turnSeen(frameOf(pose, limit.frame), bonesOf(pose, limit), side, limit.rooms);
+  const reach = sub(wrist, shoulder);
+  if (beyond === 0 || length(reach) < DEGENERATE * length(sub(elbow, shoulder))) return pose;
+  return { ...pose, [`elbow${side}`]: add(shoulder, rotateAround(sub(elbow, shoulder), normalize(reach), -sideSign(side) * beyond * DEGREE)) };
+}
+
+const TURNS_OVER_IN = 3;
+export const withHandsKept = (pose: BodyPose): BodyPose => SIDES.reduce((kept, side) => Array.from({ length: TURNS_OVER_IN }).reduce<BodyPose>((turned) => elbowTurnedOver(turned, side), kept), pose);
+
 export interface BendingRoom {
   readonly ahead: number;
   readonly back: number;
@@ -190,6 +229,7 @@ export function limitExcess(pose: BodyPose, limit: JointLimit): number {
     const swing = swingOf(pose, limit);
     return swing ? Math.max(0, swing.angle - swing.allowed) / DEGREE : 0;
   }
+  if (limit.kind === 'turn') return turnExcess(pose, limit);
   if (limit.kind === 'cone') return Math.max(0, coneAngle(pose, limit) - limit.halfAngle);
   const hinge = hingeOf(pose, limit);
   if (!hinge) return 0;
@@ -227,6 +267,11 @@ function enforceHinge(pose: MutablePose, limit: HingeLimit, yielding: boolean): 
   rotatePoint(pose, limit.pivot, limit.child, hinge.axis, correction * parentShare);
 }
 
+function enforceTurn(pose: MutablePose, limit: TurnLimit): void {
+  if (turnExcess(pose, limit) === 0) return;
+  turnSubtree(pose, limit.child, limit.pivot, bentWithin(frameOf(pose, limit.frame), bonesOf(pose, limit), limit.side, limit.rooms));
+}
+
 function enforceCone(pose: MutablePose, limit: ConeLimit): void {
   const angle = coneAngle(pose, limit);
   if (angle <= limit.halfAngle) return;
@@ -241,12 +286,13 @@ function enforced(pose: MutablePose, limits: readonly JointLimit[], yielding: bo
   limits.forEach((limit) => {
     if (limit.kind === 'swing') enforceSwing(pose, limit);
     else if (limit.kind === 'hinge') enforceHinge(pose, limit, yielding);
+    else if (limit.kind === 'turn') enforceTurn(pose, limit);
     else enforceCone(pose, limit);
   });
 }
 
-export const enforceLimits = (pose: MutablePose, yielding = false): void => enforced(pose, JOINT_LIMITS, yielding);
-export const enforceKneesInLine = (pose: MutablePose): void => enforced(pose, LIMITS_IN_LINE, false);
+export const enforceLimits = (pose: MutablePose, yielding = false): void => enforced(pose, LIMITS_IN_LINE, yielding);
+export const enforceWithTurningHips = (pose: MutablePose): void => enforced(pose, JOINT_LIMITS, false);
 
 export function bentWithinRange(pose: BodyPose): BodyPose {
   const jointed = { ...pose };
@@ -274,3 +320,6 @@ const LIMITS_IN_LINE: readonly JointLimit[] = JOINT_LIMITS.map((limit) => (limit
 export const ANKLES = Object.fromEntries(
   SIDES.map((side) => [side, JOINT_LIMITS.find((limit): limit is HingeLimit => limit.kind === 'hinge' && limit.pivot === `ankle${side}`)!]),
 ) as Readonly<Record<Side, HingeLimit>>;
+
+export type BendLimit = Exclude<JointLimit, TurnLimit>;
+export const BEND_LIMITS: readonly BendLimit[] = JOINT_LIMITS.filter((limit): limit is BendLimit => limit.kind !== 'turn');

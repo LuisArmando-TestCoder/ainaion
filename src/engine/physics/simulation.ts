@@ -7,7 +7,7 @@ import { planetMass } from '../world/masses.ts';
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
-import { bentWithinRange, enforceLimits } from '../body/joint-limits.ts';
+import { bentWithinRange, enforceLimits, enforceWithTurningHips, withHandsKept } from '../body/joint-limits.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
 import { withArmsOf } from '../body/arm-joints.ts';
 import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
@@ -465,8 +465,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     joining = share < 1 ? { ...joining, spent } : null;
     const eased = share * share * (3 - 2 * share);
     const arc = Math.sin(Math.PI * eased);
-    if (!clearsHands) return { pose: blendedBodily(from, pose, eased), hands: blendedHands(before, held, eased) };
-    return { pose: withWristsMoved(blendedBodily(from, pose, eased), scale(normalize(pose.pelvis), arc * COMING_ALONGSIDE.handsClear)), hands: openedHands(blendedHands(before, held, eased), arc) };
+    const between = { ...blendedBodily(from, pose, eased) };
+    enforceWithTurningHips(between);
+    if (!clearsHands) return { pose: between, hands: blendedHands(before, held, eased) };
+    return { pose: withWristsMoved(between, scale(normalize(pose.pelvis), arc * COMING_ALONGSIDE.handsClear)), hands: openedHands(blendedHands(before, held, eased), arc) };
   };
   const alongside = (seconds: number): Pick<WalkerIntent, 'forward' | 'turn' | 'comesClose'> => {
     const berth: Berth | null = goesFor === 'seat' ? seating.berth(walker) : goesFor === 'thing' ? handling.berth(walker) : goesFor === 'glider' ? gliding.berth() : (boating?.berth(walker) ?? null);
@@ -743,7 +745,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     impacts = [];
     const coming = joined(ridden.pose, ridden.hands, seconds);
     const jointed = { ...coming.pose };
-    if (joining) enforceLimits(jointed);
+    if (joining) enforceWithTurningHips(jointed);
     const onTheDeck: WalkerState = { ...walker, speed: 0, grounded: true };
     const winged = gliding.hold({ pose: jointed, hands: coming.hands }, { ...walker, slide: 0 }, seconds);
     const arrived = book.hold(winged, onTheDeck, seconds);
@@ -1009,7 +1011,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const isTending = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && handling.isTending();
       if (isRowing || isSprawling || isClimbing || isRiding || isGliding || isFalling) handling.letGo();
       isOnFoot = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && !isTending;
-      const moved = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
+      const posed = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
+      const moved = { ...posed, pose: withHandsKept(posed.pose) };
       wasJumping = intent.jump === true;
       if (!isOnFoot) standsNowhere();
       if (!isClimbing && !isSprawling && !isRiding) reachForHold(intent, moved.pose, seconds);

@@ -3,7 +3,7 @@ import { arranged, armBonesOf, footPlaceOf, mixedArm, mixedFoot, type ArmBones, 
 import { JOINTS, LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { blendedHand, HAND_SHAPES, type HandsPose, type HandShape } from '../body/hands.ts';
 import { clearanceOver, fitted, mixedGive, NO_GIVE, type Give } from '../body/fitted-to-ground.ts';
-import { enforceKneesInLine, type MutablePose } from '../body/joint-limits.ts';
+import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { massCentre } from '../body/mass-centre.ts';
 import { blendedPose, withWristMoved } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
@@ -296,7 +296,7 @@ function withArmsClear(pose: BodyPose, ground: FootGround): BodyPose {
     return lowest >= ALIGHTING.armsClearBy ? straight : withHandStraight(withWristMoved(straight, side, [0, ALIGHTING.armsClearBy - lowest, 0]), side);
   }, pose);
   const jointed: MutablePose = { ...cleared };
-  enforceKneesInLine(jointed);
+  enforceLimits(jointed);
   return jointed;
 }
 
@@ -331,7 +331,6 @@ function shapedOn(base: BodyPose, { motion, kept, armsKept, springs }: Bearing, 
   const weight = add(mix(sub(massCentre(base), [0, isDown ? 0 : centre, 0]), WEIGHT_STANDING, kept), [0, centre, kept * trunk.ahead]);
   return (give) =>
     arranged(standing, {
-      areKneesInLine: true,
       feet,
       lean: kept * trunk.lean + give.bent + trunkGives,
       twist: kept * trunk.twist,

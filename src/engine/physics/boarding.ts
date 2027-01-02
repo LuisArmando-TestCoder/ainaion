@@ -15,7 +15,7 @@ import { carryingShape } from '../body/book-grip.ts';
 import { blendedShape, EASY_HANDS, HAND_SHAPES, type HandsPose, heldLoose } from '../body/hands.ts';
 import { frameOf } from '../body/frames.ts';
 import { blendedBodily } from '../body/pose-blend.ts';
-import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { enforceWithTurningHips, type MutablePose } from '../body/joint-limits.ts';
 import { placedBy, type Pose, poseBetween, riding as carriedOn } from '../math/pose.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../math/quaternion.ts';
 import { type SpinShape, type Sprung, sprungTo, sprungToward, type Support, type Weight, windings } from '../mappings/rigging/index.ts';
@@ -403,7 +403,7 @@ export function createBoarding(): Boarding {
   };
 
   const posed = (ride: Riding, feel: RideFeel, isSwitch: boolean, seconds: number): Pick<Riding, 'poise' | 'sways'> & { readonly shown: BodyPose } => {
-    const ridden = compressed(ridingPose(feel), ride.springs, { share: 1, onFeet: 1 - feel.aloft, freeArms: 1 - feel.tricking });
+    const ridden = compressed(ridingPose(feel), ride.springs, { share: 1, onFeet: 1 - feel.aloft, freeArms: 1 - feel.tricking, doHipsTurn: true });
     const free = freeArmOf(feel);
     const wanted = free && armPoise(ridden, free, [PLANKS], OVER_THE_BOARD);
     const before = free && (ride.poise?.side === free ? ride.poise : { side: free, toward: armDirection(ridden, free), speed: 0 });
@@ -414,7 +414,7 @@ export function createBoarding(): Boarding {
     const goal = poise ? withArmToward(ridden, poise, feel.tricking * feel.aloft) : ridden;
     const faced = isSwitch ? turnedRound(goal) : goal;
     const shown = { ...(ride.shown ? blendedBodily(ride.shown, faced, 1 - Math.exp(-ON_THE_BOARD.follows * seconds)) : faced) } as MutablePose;
-    enforceLimits(shown);
+    enforceWithTurningHips(shown);
     return { shown, poise, sways };
   };
 

@@ -1,6 +1,6 @@
 /** @central Every posture on the hoverboard, in the board's own frame with y up from the deck and z to the nose. All of them are the stance of the heel slide in anim/sliding.ts, so the feet, the lean along the push and the hand that comes down in a hard turn are the same; RIDING_STYLES only says how deep the legs fold, what the trunk adds and where the arms go. `styleOf` mixes the styles by what the ride feels: gathering speed, racing, carving, sliding, gathering a leap, hanging in the air or falling to a landing. A grab is a style with a hand on a named place of the plank, reached by the arm itself, so it holds the real edge. */
 import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
-import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { elbowAim, enforceWithTurningHips, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
@@ -163,11 +163,12 @@ const layingOn = (at: Vec3): Vec3 => normalize([at[0] === 0 ? 0 : -Math.sign(at[
 const wristOnTheEdge = (at: Vec3): Vec3 => sub(at, scale(layingOn(at), LIMB.hand));
 
 function onTheEdge(pose: BodyPose, side: Side, at: Vec3, share: number): BodyPose {
-  const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+  const [shoulder, wrist] = [pose[`shoulder${side}`], pose[`wrist${side}`]];
   const isFar = smoothstep(0, LIMB.hand / 2, distanceBetween(shoulder, wristOnTheEdge(at)) - LIMB.upperArm - LIMB.forearm);
   const lays = normalize(mix(layingOn(at), normalize(sub(at, shoulder)), isFar));
   const goal = sub(at, scale(lays, LIMB.hand));
-  const arm = solveTwoBone(shoulder, mix(wrist, goal, share), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+  const reached = mix(wrist, goal, share);
+  const arm = solveTwoBone(shoulder, reached, LIMB.upperArm, LIMB.forearm, elbowAim(pose, side, sub(reached, shoulder)));
   const hand = scale(normalize(mix(scale(sub(pose[`hand${side}`], wrist), 1 / LIMB.hand), lays, share)), LIMB.hand);
   return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, hand) };
 }
@@ -198,7 +199,7 @@ export function ridingPose(feel: RideFeel): BodyPose {
   const tilts = left * Math.cos(faces) - ahead * Math.sin(faces);
   const eases = easedWithin(Math.hypot(leans, tilts), most.torso);
   const kneesIn = pulled.kneesIn * pull + pressed.kneesIn * Math.max(0, feel.pressed);
-  const shape: SlideStyle = { kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead), tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
+  const shape: SlideStyle = { doHipsTurn: true, kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead), tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
   const motion = { aside, ahead: pulled.body * feel.pull.ahead, edge, dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks + pulled.sinks * pull + pressed.sinks * feel.pressed };
   const stood = slidden(motion, ground, shape);
   const held = smoothstep(0.05, 1, feel.tricking) * feel.aloft;
@@ -209,7 +210,7 @@ export function ridingPose(feel: RideFeel): BodyPose {
   const pose = feel.windings || feel.gesture ? woundUp(stood, asked) : stood;
   if (grabs.length === 0) return pose;
   const reached = { ...grabs.reduce((holding, { side, at }) => onTheEdge(holding, side, at, held), pose) } as MutablePose;
-  enforceLimits(reached);
+  enforceWithTurningHips(reached);
   return reached;
 }
 

@@ -1,4 +1,4 @@
-import { cross, dot, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { cross, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { BodyPose } from './anatomy.ts';
 
 export interface Frame {
@@ -34,4 +34,10 @@ export function toWorld(frame: Frame, v: Vec3): Vec3 {
     frame.right[1] * v[0] + frame.up[1] * v[1] + frame.forward[1] * v[2],
     frame.right[2] * v[0] + frame.up[2] * v[1] + frame.forward[2] * v[2],
   ];
+}
+
+export function carriedAlong(from: Vec3, to: Vec3, v: Vec3): Vec3 {
+  const hinge = cross(from, to);
+  const sine = length(hinge);
+  return sine < 1e-9 ? v : rotateAround(v, scale(hinge, 1 / sine), Math.atan2(sine, dot(from, to)));
 }

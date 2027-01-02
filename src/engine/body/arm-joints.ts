@@ -1,7 +1,7 @@
 /** @central An arm told by its joints instead of by its points. Where the elbow and the wrist are says nothing of how the arm is twisted about its own length, so a hand can be wrung right round without any point looking wrong. Seven turns say it all, in radians: the upper arm swings `ahead` and `out` from hanging, it turns inward in the shoulder (`inward`), the elbow bends (`bend`), the forearm turns the palm down (`palmDown`, 0 with the thumb up), and the wrist bends toward the palm and toward the thumb. ARM_RANGE is how far each may go in a person. `reachedArm` looks for the turns that lay a hand on a bar and only ever looks inside that range, so a pose no arm could take is never even considered; what lies out of reach it comes as near as it can. Because each range is a plain span, any mixture of two arms that are within it is within it too, and that is how an arm travels from one hold to the next. `pressedArm` lays a palm on a wall and prefers an arm at ease to one at the ends of its range, `laidArm` keeps an arm that lies over a `Brink` out of the edge under it, and `clearedArm` keeps an arm that moves toward a wall on this side of it. */
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { LIMB, type Limbs, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from './anatomy.ts';
-import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
+import { carriedAlong, frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
 import { gripAround, type BarToHold } from './grip.ts';
 import { WRIST_AT_REST } from './hands.ts';
 
@@ -46,12 +46,6 @@ const OUT = normalize(orthogonalTo(orthogonalTo([1, 0, 0], REST_ARM), AHEAD));
 const mirroredFor = (side: Side, [x, y, z]: Vec3): Vec3 => [x * sideSign(side), y, z];
 const turnAbout = (axis: Vec3, from: Vec3, to: Vec3): number => Math.atan2(dot(axis, cross(from, to)), dot(from, to));
 const wrapped = (angle: number): number => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
-
-function carriedAlong(from: Vec3, to: Vec3, v: Vec3): Vec3 {
-  const hinge = cross(from, to);
-  const sine = length(hinge);
-  return sine < 1e-9 ? v : rotateAround(v, scale(hinge, 1 / sine), Math.atan2(sine, dot(from, to)));
-}
 
 export type ArmLengths = Pick<Limbs, 'upperArm' | 'forearm' | 'hand'>;
 

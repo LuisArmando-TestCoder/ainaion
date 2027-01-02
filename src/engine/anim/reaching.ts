@@ -1,5 +1,6 @@
 /** @central A body posed by what it touches. A stance says where the hips are, which way the body faces, how far it leans, where the feet stand and what each hand holds or reaches for; the limbs are solved from that, so feet and hands are exactly where they are put as long as the limbs are long enough. A hand that goes from above its shoulder to below it swings `around` it, never through it. Any frame will do, with y up: a boat's own, for one. */
-import { bendHingeBy, hingeBend, JOINT_LIMITS, limitExcess, type JointLimit } from '../body/joint-limits.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { bendHingeBy, elbowAim, hingeBend, JOINT_LIMITS, limitExcess, type JointLimit } from '../body/joint-limits.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { gripAround, handOnBar, type BarToHold } from '../body/grip.ts';
 import { blendedShape, HAND_SHAPES, type HandPose, type HandShape, type HandsPose } from '../body/hands.ts';
@@ -165,6 +166,16 @@ function trunkOf({ hips, facing, lean, turn, roll = LEVEL, hipShare }: Trunk) {
 
 export const shoulderOf = (trunk: Trunk, side: Side): Vec3 => trunkOf(trunk).upper(`shoulder${side}`);
 
+function elbowLettingGo(plan: HandPlan, side: Side, trunk: BodyPose, pole: Vec3, faced: Faced): Vec3 {
+  if (!plan.around) return pole;
+  const shoulder = trunk[`shoulder${side}`];
+  const held = handFor(plan.from, side, shoulder, pole, faced);
+  const arm = solveTwoBone(shoulder, held.wrist, LIMB.upperArm, LIMB.forearm, pole);
+  const holding = { ...trunk, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end };
+  const goes = handAlong(plan, side, shoulder, pole, faced).wrist;
+  return elbowAim(holding, side, sub(goes, shoulder), 1 - smoothstep(0, 1, plan.share));
+}
+
 export function reachedPose(stance: Stance): Reached {
   const { feet } = stance;
   const { faced, swung, hipped, belly, upper } = trunkOf(stance);
@@ -174,7 +185,7 @@ export function reachedPose(stance: Stance): Reached {
   const limbs = SIDES.flatMap((side): readonly (readonly [Joint, Vec3])[] => {
     const shoulder = upper(`shoulder${side}`);
     const [across, down, back] = stance.elbows ?? REACHING.elbowPole;
-    const pole = faced([sideSign(side) * across, down, back]);
+    const pole = elbowLettingGo(stance.hands[side], side, trunk as unknown as BodyPose, faced([sideSign(side) * across, down, back]), faced);
     const placed = handAlong(stance.hands[side], side, shoulder, pole, faced);
     const handFrom = (wrist: Vec3): Vec3 => add(wrist, scale(placed.hand, LIMB.hand));
     const arm = inComfort(shoulder, placed.wrist, [LIMB.upperArm, LIMB.forearm], pole, ARM_LIMITS[side], ({ middle, end }) => ({ ...trunk, [`elbow${side}`]: middle, [`wrist${side}`]: end, [`hand${side}`]: handFrom(end) }));

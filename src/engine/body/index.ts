@@ -4,6 +4,7 @@ export * from './burning-body.ts';
 export * from './arm-joints.ts';
 export * from './arranged.ts';
 export * from './bodies.ts';
+export * from './bone-turn.ts';
 export * from './breath.ts';
 export * from './effort.ts';
 export * from './female-rig.ts';

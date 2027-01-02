@@ -1,7 +1,7 @@
 /** @central A body that steps from one standing place to another, one foot after the other: onto the hoverboard and down from it. Both ends may move. The trunk passes over from the one pose to the other as the weight does, the foot next to the goal goes first, the other stays where it stood until the weight is off it, and the hips sink as far as the legs need to reach both. `STEPPING_ACROSS` holds when each foot leaves and arrives, as shares of the whole step. */
 import { LIMB, SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { footPlaceOf } from '../body/arranged.ts';
-import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { enforceWithTurningHips, type MutablePose } from '../body/joint-limits.ts';
 import { blendedBodily } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
@@ -67,7 +67,7 @@ export function standingOn(pose: BodyPose, goals: Readonly<Record<Side, FootGoal
     body[`ankle${side}`] = leg.end;
     body[`toe${side}`] = add(leg.end, goals[side].foot);
   });
-  enforceLimits(body);
+  enforceWithTurningHips(body);
   return body;
 }
 

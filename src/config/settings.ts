@@ -971,6 +971,7 @@ import {
   LIMBS_APART,
   REACHING_ARM,
   SHOULDER_GIRDLE,
+  UPPER_ARM_TURNS,
   WARDROBE,
 } from '../engine/body/index.ts';
 import {
@@ -2550,6 +2551,7 @@ export const SETTINGS = {
     LIMBS_APART,
     REACHING_ARM,
     SHOULDER_GIRDLE,
+    UPPER_ARM_TURNS,
   },
   cloth: {
     CLOTH_HOLDS,

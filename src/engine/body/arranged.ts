@@ -1,7 +1,7 @@
 /** @central Builds a whole body around its weight. The caller says where the feet go, how far the trunk leans, what the arms do and where the centre of mass must be; `arranged` moves the hips until the weight is exactly there and lets the knees follow. The jump, the landing and the somersault are all made this way, so none of them needs a drawn pose. */
 import { add, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { LIMB, SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
-import { enforceKneesInLine, enforceLimits, type MutablePose } from './joint-limits.ts';
+import { enforceLimits, enforceWithTurningHips, type MutablePose } from './joint-limits.ts';
 import { massCentre } from './mass-centre.ts';
 import { solveTwoBone } from './two-bone.ts';
 
@@ -20,7 +20,7 @@ export interface Arrangement {
   readonly tilt?: number;
   readonly arms: (pose: BodyPose, side: Side) => ArmBones;
   readonly centre: Vec3;
-  readonly areKneesInLine?: boolean;
+  readonly doHipsTurn?: boolean;
   readonly knees?: (side: Side) => Vec3;
 }
 
@@ -98,7 +98,7 @@ function withLegs(pose: MutablePose, feet: Arrangement['feet'], knees: (side: Si
 
 const UPPER: readonly Joint[] = ['pelvis', 'belly', 'chest', 'neck', 'head', 'hipL', 'hipR', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
 
-export function arranged(base: BodyPose, { feet, lean, nod = 0, twist = 0, tilt = 0, arms, centre, knees = () => KNEES_AHEAD, areKneesInLine = false }: Arrangement): BodyPose {
+export function arranged(base: BodyPose, { feet, lean, nod = 0, twist = 0, tilt = 0, arms, centre, knees = () => KNEES_AHEAD, doHipsTurn = false }: Arrangement): BodyPose {
   const pose = leant(base, { lean, nod, twist, tilt });
   withLegs(pose, feet, knees);
   for (let pass = 0; pass < ARRANGING.passes; pass++) {
@@ -107,6 +107,6 @@ export function arranged(base: BodyPose, { feet, lean, nod = 0, twist = 0, tilt 
     UPPER.forEach((joint) => (pose[joint] = add(pose[joint], missing)));
     withLegs(pose, feet, knees);
   }
-  (areKneesInLine ? enforceKneesInLine : enforceLimits)(pose);
+  (doHipsTurn ? enforceWithTurningHips : enforceLimits)(pose);
   return pose;
 }

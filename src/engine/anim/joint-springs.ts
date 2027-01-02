@@ -28,6 +28,7 @@ export interface Bearing {
   readonly share: number;
   readonly onFeet: number;
   readonly freeArms: number;
+  readonly doHipsTurn?: boolean;
 }
 
 const STILL = settleAt([0, 0, 0]);
@@ -84,5 +85,6 @@ export function compressed(base: BodyPose, springs: JointSprings, bearing: Beari
     arms: (_, side) => arms[side],
     centre: sub(massCentre(base), [0, sinkOf(base, springs, bearing), 0]),
     knees: (side) => kneeAim(base, side),
+    doHipsTurn: bearing.doHipsTurn === true,
   });
 }

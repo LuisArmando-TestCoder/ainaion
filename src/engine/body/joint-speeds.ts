@@ -2,7 +2,7 @@
 import { cross, dot, length, normalize, scale, sub, add, type Vec3 } from '../math/vec3.ts';
 import type { BodyPose, Joint } from './anatomy.ts';
 import { frameOf, toLocal, toWorld } from './frames.ts';
-import { bendHingeBy, bentNoFurther, hingeBend, limitExcess, JOINT_LIMITS, rotateSubtree, turnSubtree, type JointLimit, type MutablePose, type SwingLimit } from './joint-limits.ts';
+import { bendHingeBy, bentNoFurther, hingeBend, limitExcess, BEND_LIMITS, rotateSubtree, turnSubtree, type BendLimit, type MutablePose, type SwingLimit } from './joint-limits.ts';
 
 export const JOINT_TOP_SPEED = {
   belly: 360,
@@ -50,7 +50,7 @@ function swingOf(pose: BodyPose, limit: SwingLimit): Vec3 {
   return toLocal(frameOf(pose, limit.frame), along(pose, limit.pivot, limit.child));
 }
 
-type Bending = Exclude<JointLimit, SwingLimit>;
+type Bending = Exclude<BendLimit, SwingLimit>;
 
 function bendsOf(poses: readonly BodyPose[], limit: Bending): readonly number[] {
   const signed = limit.kind === 'hinge' ? poses.map((pose) => hingeBend(pose, limit)) : [null];
@@ -63,13 +63,13 @@ function bentBy(before: BodyPose, after: BodyPose, limit: Bending): number {
   return to - from;
 }
 
-function turned(before: BodyPose, after: BodyPose, limit: JointLimit): number {
+function turned(before: BodyPose, after: BodyPose, limit: BendLimit): number {
   if (limit.kind === 'swing') return angleBetween(swingOf(before, limit), swingOf(after, limit));
   return Math.abs(bentBy(before, after, limit));
 }
 
 export function jointSpeeds(before: BodyPose, after: BodyPose, seconds: number): readonly JointSpeed[] {
-  return JOINT_LIMITS.map((limit) => ({ pivot: limit.pivot, degreesPerSecond: turned(before, after, limit) / DEGREE / seconds, top: topSpeedOf(limit.pivot) }));
+  return BEND_LIMITS.map((limit) => ({ pivot: limit.pivot, degreesPerSecond: turned(before, after, limit) / DEGREE / seconds, top: topSpeedOf(limit.pivot) }));
 }
 
 export function fastestJoint(before: BodyPose, after: BodyPose, seconds: number): JointSpeed {
@@ -87,7 +87,7 @@ interface Allowance {
   readonly quickest: number;
 }
 
-function allowanceOf(limit: JointLimit, seconds: number): Allowance {
+function allowanceOf(limit: BendLimit, seconds: number): Allowance {
   return { farthest: topSpeedOf(limit.pivot) * DEGREE * seconds, quickest: quickeningOf(limit.pivot) * DEGREE * seconds * seconds };
 }
 
@@ -137,14 +137,14 @@ function holdBend(earlier: BodyPose, previous: BodyPose, pose: MutablePose, limi
   bendBy(pose, limit, signed, direct - steady);
 }
 
-function turnOf(before: BodyPose, after: BodyPose, limit: JointLimit): Vec3 {
+function turnOf(before: BodyPose, after: BodyPose, limit: BendLimit): Vec3 {
   if (limit.kind === 'swing') return sub(swingOf(after, limit), swingOf(before, limit));
   return [bentBy(before, after, limit), 0, 0];
 }
 
 export function flickeringJoints(first: BodyPose, second: BodyPose, third: BodyPose, seconds: number): readonly Joint[] {
   const least = JOINT_FLICKER.leastSpeed * DEGREE * seconds;
-  return JOINT_LIMITS.filter((limit) => {
+  return BEND_LIMITS.filter((limit) => {
     const [there, back] = [turnOf(first, second, limit), turnOf(second, third, limit)];
     return length(there) > least && length(back) > least && dot(there, back) < -JOINT_FLICKER.reversal * length(there) * length(back);
   }).map((limit) => limit.pivot);
@@ -152,7 +152,7 @@ export function flickeringJoints(first: BodyPose, second: BodyPose, third: BodyP
 
 export function heldSteady(earlier: BodyPose, previous: BodyPose, next: BodyPose, seconds: number): BodyPose {
   const pose = { ...next } as MutablePose;
-  JOINT_LIMITS.forEach((limit) => {
+  BEND_LIMITS.forEach((limit) => {
     const allowance = allowanceOf(limit, seconds);
     if (limit.kind === 'swing') holdSwing(earlier, previous, pose, limit, allowance);
     else holdBend(earlier, previous, pose, limit, allowance);
