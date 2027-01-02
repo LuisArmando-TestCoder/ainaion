@@ -48,3 +48,16 @@ test('the boards of a crowd strike too, the nearest few, and share what one ride
   assert.ok(Math.abs(others.reduce((sum, { share }) => sum + share, 0) - THRUST.crowd.shares) < 1e-9);
   assert.equal(simulation.strikes().findLast(({ source }) => !source.startsWith('board '))!.share, 1);
 });
+
+test('two riders equally far away do not take the turn from each other', () => {
+  const { boarding, simulation, ride } = riding();
+  const wavers = [3, -3, 6, -6];
+  let step = 0;
+  ride(3, 0, () => {
+    const { at, turn } = boarding.placed();
+    const right = cross(simulation.walker().forward, normalize(at));
+    step += 1;
+    simulation.besideOthers(wavers.map((metres, seat) => ({ seat, turn, at: add(at, scale(right, metres + 0.2 * Math.sin(step / 5 + seat))) })));
+  });
+  assert.equal(new Set(simulation.strikes().map(({ source }) => source)).size, 1 + THRUST.crowd.nearest);
+});

@@ -737,12 +737,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
   let othersBoards: readonly OthersBoard[] = [];
   let othersWait = 0;
+  let striking: ReadonlySet<number> = new Set();
   const thrustOthers = (seconds: number): void => {
     othersWait += seconds;
     if (othersWait < THRUST.beat / 2 - seconds / 2) return;
-    const { nearest, within, shares } = THRUST.crowd;
-    const metres = ({ at }: OthersBoard): number => distanceBetween(at, walker.position);
+    const { nearest, within, shares, keeps } = THRUST.crowd;
+    const metres = ({ at, seat }: OthersBoard): number => distanceBetween(at, walker.position) * (striking.has(seat) ? keeps : 1);
     const near = othersBoards.filter((board) => metres(board) < within).toSorted((a, b) => metres(a) - metres(b)).slice(0, nearest);
+    striking = new Set(near.map(({ seat }) => seat));
     near.forEach(({ seat, ...pose }) => thrust.step({ source: `board ${seat}`, pose, nozzle: BOARD_NOZZLE, thrust: BOARD_PUSH.driven, steer: 0, fastest: HOVER.paces.top, share: shares / near.length }, ground, elapsed, othersWait));
     othersWait = 0;
   };
