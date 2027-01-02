@@ -1,5 +1,5 @@
 /** @central The sunlit wood: one stream winds the trail around the giants, the crowns share the sky, the giants and stones are laid along the banks, and the undergrowth is sown by its likings. The recipe is all there is to change to make another wood. */
-import { scale } from '../../src/engine/math/vec3.ts';
+import { scale, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { sowBiome } from '../../src/engine/world/placement-rules.ts';
@@ -8,7 +8,9 @@ import { crownsThatKeepApart, type Flat, meandering, parted, proposedBy, rulesOf
 import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint } from '../../src/engine/mesh/woodland/parts.ts';
 import { GROW, PAINTS, type PlantName } from '../../src/engine/mesh/woodland/plants.ts';
-import { girthOf, growCrown, layLog, layStone, mossUp, raiseTrunk, spineOf, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
+import { FUNGI, growShelf } from '../../src/engine/mesh/woodland/fungi.ts';
+import { woodStone } from '../../src/engine/world/woodland/index.ts';
+import { girthOf, growCrown, layLog, mossUp, raiseTrunk, spineOf, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
 import type { Grounds } from './walking.ts';
 
 const SEED = 11;
@@ -102,7 +104,8 @@ export function growWood(): { readonly wood: Wood; readonly views: Readonly<Reco
   Array.from({ length: 9 }, (_, index) => index).forEach((index) => {
     const [height, angle] = [1.5 + 0.14 * index + 0.1 * dice(), 2.5 + 0.35 * (dice() - 0.5) + (index % 3) * 0.2];
     const girth = girthOf(shelf)(height / shelf.tall);
-    parts.stone([shelf.foot[0] + Math.cos(angle) * girth, shelf.foot[1] + height, shelf.foot[2] + Math.sin(angle) * girth], [0.15, 0.025, 0.11], angle, [0.3, 0.2, 0.12], () => 1);
+    const out: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
+    growShelf(parts, { at: [shelf.foot[0] + out[0] * girth, shelf.foot[1] + height, shelf.foot[2] + out[2] * girth], out }, FUNGI.kinds[1], 0.15, 1, dice);
   });
   const stones = trail.points.flatMap((point, index): { readonly at: Flat; readonly size: number }[] => {
     if (index % 4 || dice() < 0.3) return [];
@@ -112,7 +115,7 @@ export function growWood(): { readonly wood: Wood; readonly views: Readonly<Reco
     const at: Flat = [point[0] + side * (next[1] - point[1]) * 2 * away, point[1] - side * (next[0] - point[0]) * 2 * away];
     return [{ at, size }];
   }).reduce<{ readonly at: Flat; readonly size: number }[]>((kept, stone) => (trail.metresTo(...stone.at) > stone.size + 0.9 && siteAt(...stone.at).toTrunk > stone.size + 0.5 && kept.every((other) => Math.hypot(stone.at[0] - other.at[0], stone.at[1] - other.at[1]) > stone.size + other.size) ? [...kept, stone] : kept), []);
-  stones.forEach(({ at: [x, z], size }) => layStone(parts, [x, heightAt(x, z) + size * 0.2, z], size, dice() * 6, dice()));
+  stones.forEach(({ at: [x, z], size }) => parts.stone(woodStone('stone', Math.floor(dice() * 4)), [0.15, 0.155, 0.165], { at: [x, heightAt(x, z), z], size, turn: dice() * 6 }));
   const bridge = trail.points.findIndex(([, z]) => z > 17);
   const [bx, bz] = trail.points[bridge]!;
   layLog(parts, [bx - 5.2, heightAt(bx - 5.2, bz + 1.5) + 0.5, bz + 1.5], [bx + 4.6, heightAt(bx + 4.6, bz - 0.8) + 2.3, bz - 0.8], 0.34, dice);

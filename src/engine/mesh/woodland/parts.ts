@@ -6,6 +6,7 @@ import { PLACELESS, type Place } from '../../mappings/places/index.ts';
 import { createLimbFamily, formIn, layLimb, type LayeredForm, type LimbAsked, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import { createGivingWood, type GivesAlong } from '../../mappings/swaying/index.ts';
 import { hurried } from '../../math/patience.ts';
+import type { WoodStone } from '../../world/woodland/index.ts';
 import { degrees, neededPoints } from '../curve.ts';
 import { WOOD_STANCE } from '../../world/wood-stance.ts';
 
@@ -53,13 +54,21 @@ export interface LimbSeen {
   readonly isOnlyNear?: boolean;
 }
 
+export interface StoneSeat {
+  readonly at: Vec3;
+  readonly size: number;
+  readonly turn: number;
+}
+
+const UNMOVED: StoneSeat = { at: [0, 0, 0], size: 1, turn: 0 };
+
 export interface Parts {
   readonly place: Place;
   readonly formOf: (form: WoodForm) => LayeredForm;
   readonly leaf: (leaf: Leaf) => void;
   readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
   readonly limb: (line: RingedLine, form: WoodForm, paint: Paint, seen?: LimbSeen) => void;
-  readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
+  readonly stone: (shape: WoodStone, paint: Paint, seat?: StoneSeat) => void;
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
   readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
   readonly lathe: (ways: readonly Vec3[], rings: readonly LatheRing[], root: Vec3, up: Vec3) => void;
@@ -75,7 +84,7 @@ const askedFor = (line: RingedLine, form: LayeredForm, seen: SeenBetween, most: 
 
 export const askedNear = (line: RingedLine, form: LayeredForm, { closest = WOOD_LAID.closest }: LimbSeen = {}): LimbAsked => askedFor(line, form, nearFrom(closest), WOOD_LAID.most.near, WOOD_LAID.turns.near);
 
-export const COARSE = { pieces: 4, sides: 5, fewestSides: 3 } as const;
+export const COARSE = { pieces: 4, sides: 5, fewestSides: 3, ofStone: 2 } as const;
 
 const spacedOver = (last: number, steps: number): readonly number[] => Array.from({ length: steps + 1 }, (_, step) => Math.round((step / steps) * last));
 
@@ -174,27 +183,32 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
       lay(coarse, askedFor(line, formOf(form), { first: pixelFrom(WOOD_LAID.near), last: pixelFrom(WOOD_LAID.afar) }, WOOD_LAID.most.afar, WOOD_LAID.turns.afar));
       bare ||= coarse.length;
     },
-    stone: (at, reach, turn, paint, lumps) => {
-      const [rows, columns] = [14, 22];
-      const place = (row: number, column: number): Vec3 => {
+    stone: ({ reach, lies, laid: [rows, columns], reachToward }, paint, seat = UNMOVED) => {
+      const [cos, sin] = [Math.cos(seat.turn), Math.sin(seat.turn)];
+      const seated = ([x, y, z]: Vec3): Vec3 => add(seat.at, scale([x * cos - z * sin, y, x * sin + z * cos], seat.size));
+      const wayAt = (row: number, column: number): Vec3 => {
         const [tilt, round] = [(row / rows) * Math.PI, (column / columns) * 2 * Math.PI];
-        const way: Vec3 = [Math.sin(tilt) * Math.cos(round), Math.cos(tilt), Math.sin(tilt) * Math.sin(round)];
-        const grown = lumps(way);
-        const [x, y, z] = [way[0] * reach[0] * grown, way[1] * reach[1] * grown, way[2] * reach[2] * grown];
-        return add(at, [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)]);
+        return [Math.sin(tilt) * Math.cos(round), Math.cos(tilt), Math.sin(tilt) * Math.sin(round)];
       };
-      const laid = new Map<number, number>();
-      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-        const points = [place(row, column), place(row, column + 1), place(row + 1, column + 1), place(row + 1, column)];
-        const normal = cross(sub(points[2]!, points[0]!), sub(points[3]!, points[1]!));
-        if (length(normal) > 1e-9) laid.set(row * columns + column, face(points, scale(normalize(normal), dot(normal, sub(points[0]!, at)) < 0 ? -1 : 1), paint, MATTER.stone, 0, [triangles]));
-      }
-      for (let row = 0; row < rows; row += 2) for (let column = 0; column < columns; column += 2) {
-        const faces = [[row, column], [row, column + 1], [row + 1, column + 1], [row + 1, column]].map(([down, along]) => laid.get(down! * columns + along!));
-        if (faces.includes(undefined)) continue;
-        const [first, second, third, fourth] = faces.map((face, turn) => face! + turn) as [number, number, number, number];
-        coarse.push(first, second, third, first, third, fourth);
-      }
+      const spots = Array.from({ length: (rows + 1) * columns }, (_, index) => {
+        const way = wayAt(Math.floor(index / columns), index % columns);
+        const { far, deep } = reachToward(way);
+        return { at: seated([way[0] * reach[0] * far, lies + way[1] * reach[1] * far, way[2] * reach[2] * far]), deep };
+      });
+      const spotAt = (row: number, column: number): Vec3 => spots[row * columns + ((column + columns) % columns)]!.at;
+      const first = corners.length / SOLID_FLOATS;
+      spots.forEach(({ at, deep }, index) => {
+        const [row, column] = [Math.floor(index / columns), index % columns];
+        const facing = cross(sub(spotAt(row, column + 1), spotAt(row, column - 1)), sub(spotAt(Math.min(rows, row + 1), column), spotAt(Math.max(0, row - 1), column)));
+        corner(at, row % rows === 0 ? [0, row ? -1 : 1, 0] : normalize(facing), paint, MATTER.stone, deep, 0);
+      });
+      ([[triangles, 1], [coarse, COARSE.ofStone]] as const).forEach(([mesh, step]) => {
+        for (let row = 0; row < rows; row += step) for (let column = 0; column < columns; column += step) {
+          const [here, beside, under, across] = [[row, column], [row, column + step], [row + step, column], [row + step, column + step]].map(([down, along]) => first + down! * columns + (along! % columns)) as [number, number, number, number];
+          if (row > 0) mesh.push(here, beside, across);
+          if (row + step < rows) mesh.push(here, across, under);
+        }
+      });
     },
     board: (at, along, up, [long, tall, wide], paint, glow = 0) => {
       const side = normalize(cross(along, up));

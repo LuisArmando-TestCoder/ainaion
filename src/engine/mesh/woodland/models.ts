@@ -5,16 +5,16 @@ import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
 import { stemOf } from '../../world/plant-bending.ts';
-import { TREE_LIVES } from '../../world/tree-lives.ts';
+import { livedVariant, TREE_LIVES } from '../../world/tree-lives.ts';
 import { WOOD_STANCE } from '../../world/wood-stance.ts';
-import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
+import { FALLEN_OAK, OLD_TREE, woodStone, type WoodStoneKind } from '../../world/woodland/index.ts';
 import type { FleshyLimb } from '../forest/tree-flesh.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
 import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
 import { askedNear, createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS, type WoodBark } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
-import { fungiUp, growCrown, layLog, layStone, livedThrough, mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import { fungiUp, growCrown, layLog, livedThrough, mossUp, raiseTrunk, type Trunk } from './trees.ts';
 import { GROWN, picked, toned } from './valley-plants.ts';
 
 export const WOOD_MODELS = { variants: TREE_LIVES.length, crownLeaves: 8200, mossLeaves: 2600, goldenLeaves: 16000, seed: 71 } as const;
@@ -36,7 +36,8 @@ const tree = (trunk: Pick<Trunk, 'tall' | 'girth'>, reach: number, leaves: numbe
   growCrown(parts, grown, fullCrown(reach), leaves, paint, dice);
 };
 
-const stone = (wide: number, tall: number): Build => (parts, dice) => (tall > wide ? parts.stone([0, -1, 0], [wide, tall, wide], dice() * 6, [0.1, 0.085, 0.065], (way) => 0.8 + 0.2 * Math.sin(way[0] * 4 + way[2] * 3) * Math.sin(way[1] * 5)) : layStone(parts, [0, wide * 0.2, 0], wide, dice() * 6, dice()));
+const STONE_PAINTS = { stone: [0.15, 0.155, 0.165], wetStone: [0.13, 0.138, 0.15], boulder: [0.15, 0.155, 0.165], stack: [0.1, 0.085, 0.065] } as const satisfies Readonly<Record<WoodStoneKind, Vec3>>;
+const stone = (kind: WoodStoneKind): Build => (parts, _, variant) => parts.stone(woodStone(kind, variant), STONE_PAINTS[kind]);
 
 const bloom: Build = (parts, dice) => {
   const paint = toned(picked(BLOOMS, dice()), 0.8 + 0.4 * dice());
@@ -55,7 +56,7 @@ export const BUILDS = {
   golden: tree({ tall: 17, girth: 1.15 }, 8.4, WOOD_MODELS.goldenLeaves, GOLD),
   ...Object.fromEntries((['conifer', 'autumn', 'red', 'green', 'pink', 'ivy'] as const).map((kind) => [kind, valley(kind)])) as Record<'conifer' | 'autumn' | 'red' | 'green' | 'pink' | 'ivy', Build>,
   ...Object.fromEntries((['amber', 'bush', 'fern', 'shadeFern', 'lupin', 'rosy', 'redbell', 'trillium', 'susan', 'broadleaf'] as const).map((kind) => [kind, small(kind)])) as Record<'amber' | 'bush' | 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf', Build>,
-  stone: stone(1, 0.7), wetStone: stone(1, 0.7), boulder: stone(1, 0.7), stack: stone(9, 24), bloom, fallenOak: fallen,
+  stone: stone('stone'), wetStone: stone('wetStone'), boulder: stone('boulder'), stack: stone('stack'), bloom, fallenOak: fallen,
   ...GROWN_BUSHES,
   crimsonOak: growBroadOak(BLAZES.crimson), amberOak: growBroadOak(BLAZES.amber), litter: strewLitter,
   reed: small('reed'),
@@ -85,7 +86,7 @@ export interface WoodModels {
   readonly models: readonly WoodModel[];
 }
 
-export const modelOf = (kind: WoodKind, own: number): number => WOOD_KINDS.indexOf(kind) * WOOD_MODELS.variants + Math.min(WOOD_MODELS.variants - 1, Math.floor(own * WOOD_MODELS.variants));
+export const modelOf = (kind: WoodKind, own: number): number => WOOD_KINDS.indexOf(kind) * WOOD_MODELS.variants + livedVariant(own);
 
 function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts): Parts {
   const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;

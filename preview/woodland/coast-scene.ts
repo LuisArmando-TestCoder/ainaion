@@ -1,7 +1,7 @@
 /** @central The picture of the misty coast at night, in a warm low sun, and from above the mist, and the same land on a clear evening. The light and the bank come from the engine's mist.ts; this file only lays the land and sets the pines on it. */
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { add, mix, normalize, type Vec3 } from '../../src/engine/math/vec3.ts';
-import { fbm3, gradientNoise3 } from '../../src/engine/world/noise.ts';
+import { gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { MEADOW_GRASS_LOOK } from '../../src/engine/gpu/shaders/grass.wgsl.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { airLight, type AtFrontier, bankOf, clumpsOf, type Flat, FOREST_DRESS, frontierAt, MIST_BANK } from '../../src/engine/world/woodland/index.ts';
@@ -10,7 +10,7 @@ import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint, type Parts } from '../../src/engine/mesh/woodland/parts.ts';
 import { farCrown, farPine, GROWN, picked, TINTS, toned } from '../../src/engine/mesh/woodland/valley-plants.ts';
 import { PAINTS } from '../../src/engine/mesh/woodland/plants.ts';
-import { layStone } from '../../src/engine/mesh/woodland/trees.ts';
+import { woodStone } from '../../src/engine/world/woodland/index.ts';
 import type { Grounds } from './walking.ts';
 
 const LAVA: Paint = [3.4, 0.5, 0.045];
@@ -144,9 +144,9 @@ export function growCoast(): { readonly wood: Wood; readonly views: Readonly<Rec
   placed.forEach(({ kind, spot: [x, , z], size }) => {
     const at: Vec3 = [x, coastHeight(x, z) - 0.15, z];
     const away = Math.min(...[ridge, beach, meadow, headland].map((from) => Math.hypot(x - from[0], z - from[2])));
-    if (kind === 'stack') parts.stone([x, -1, z], [9 * size, 24 * size * (0.7 + 0.5 * dice()), 9 * size], dice() * 6, [0.1, 0.085, 0.065], (way) => 0.8 + 0.32 * fbm3(way[0] * 2.6 + x, way[1] * 1.6, way[2] * 2.6, 60, 3));
+    if (kind === 'stack') parts.stone(woodStone('stack', Math.floor(dice() * 4)), [0.1, 0.085, 0.065], { at: [x, 0, z], size, turn: dice() * 6 });
     else if (kind === 'bloom') growBloom(parts, add(at, [0, 0.15, 0]), size, away, dice);
-    else if (kind === 'stone' || kind === 'boulder') layStone(parts, at, size, dice() * 6, dice());
+    else if (kind === 'stone' || kind === 'boulder') parts.stone(woodStone('stone', Math.floor(dice() * 4)), [0.15, 0.155, 0.165], { at, size, turn: dice() * 6 });
     else if (kind === 'autumn' && away > WEIGHTS.near) farCrown(parts, at, size, dice);
     else if (away > WEIGHTS.near) farPine(parts, at, size, dice);
     else GROWN[kind]!(parts, at, size, away < WEIGHTS[kind === 'autumn' ? 'crown' : 'close'], dice);

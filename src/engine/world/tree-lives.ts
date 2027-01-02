@@ -29,3 +29,5 @@ export function livedOwn(place: Place, own: number): number {
   const life = lifeAt(place, (index) => fraction(own * lives * MIXES[index % MIXES.length]!));
   return (life + fraction(own * lives)) / lives;
 }
+
+export const livedVariant = (own: number): number => Math.min(TREE_LIVES.length - 1, Math.floor(own * TREE_LIVES.length));

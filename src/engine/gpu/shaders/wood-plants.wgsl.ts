@@ -2,7 +2,7 @@
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
-import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
+import { barkHabit, layeredWgsl, livingTreeWgsl, SHELF_GRAMMAR, stoneAmongTreesWgsl } from '../../mappings/textures/index.ts';
 import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
 import { GIRTH_SPAN, MATTER, ROUND_SINKS, SHAPE, SWAYS_GIVES, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
@@ -28,9 +28,9 @@ const COARSE_SHARE = 2 ** -((WOOD_STEPS.coarseFrom - 1) / WOOD_STEPS.perHalving)
 
 export const WOOD_PAINT = {
   flutters: 0.16, droops: 0.22, folds: 0.35, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
-  mossy: { bark: 0.14, stone: 0.42, stalk: { lacks: 1.4, until: [0.05, 0.12] } }, moss: [0.104, 0.12, 0.018], bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stoneRelief: 0.075, detailUntil: 26,
+  mossy: { bark: 0.14, stone: 0.2, stalk: { lacks: 1.4, until: [0.05, 0.12] } }, bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stone: { deep: 0.55, lit: 1.65, stain: 0.4 },
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
- parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12, driesLeaves: 0.5, ages: [0.03, 0.3], cap: { gritPerMetre: 9, zones: 46, root: [0.05, 0.034, 0.022] },
+ parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12, driesLeaves: 0.5, ages: [0.03, 0.3], cap: { gritPerMetre: 9, zones: 62, wavers: 1.1, banded: 0.9, furrowed: 0.0042, root: [0.05, 0.034, 0.022] },
 } as const;
 
 export const WOOD_INSTANCE_FLOATS = 16;
@@ -187,6 +187,7 @@ ${SWAYING_WGSL}
 @group(1) @binding(3) var<storage, read> leaves: array<Leaf>;
 @group(1) @binding(4) var grit: texture_3d<f32>;
 @group(1) @binding(5) var gritSampler: sampler;
+@group(1) @binding(6) var lumps: texture_3d<f32>;
 ${PLACED_WGSL}
 ${BENDING_WGSL}
 
@@ -265,8 +266,11 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
     normalTurned = turnedAt(normalTurned, state.bend.xyz, up, plant.build.w, metresUp);
   }
   let turn = normal.w * 2.0 * PI;
-  let grown = vec3f(vec2f(cos(turn), sin(turn)) * fract(at.w) * ${f(GIRTH_SPAN)}, paint.w) + plant.ahead.w * ${f(P.bark.apart)};
-  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, normalTurned, paint.rgb, grown, lightOn(state, metresUp), matter, select(vec3f(metresUp, fract(at.w) * ${f(GIRTH_SPAN)}, yearsOf(plant, state.place)), vec3f(metresUp, normal.w, paint.w), matter == ${MATTER.cap}u), state.place.xy);
+  let onLimb = vec3f(vec2f(cos(turn), sin(turn)) * fract(at.w) * ${f(GIRTH_SPAN)}, paint.w);
+  let isStone = matter == ${MATTER.stone}u;
+  let isCap = matter == ${MATTER.cap}u;
+  let grown = select(onLimb, at.xyz * vec3f(plant.build.x, 1.0, plant.build.x) * plant.foot.w, isStone || isCap) + plant.ahead.w * ${f(P.bark.apart)};
+  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, normalTurned, paint.rgb, grown, lightOn(state, metresUp), matter, select(vec3f(metresUp, fract(at.w) * ${f(GIRTH_SPAN)}, yearsOf(plant, state.place)), vec3f(metresUp, normal.w, select(paint.w, yearsOf(plant, state.place), isStone)), isStone || isCap), state.place.xy);
 }
 
 fn openSky(n: vec3f, up: vec3f) -> vec3f {
@@ -274,6 +278,8 @@ fn openSky(n: vec3f, up: vec3f) -> vec3f {
 }
 ${SPRIG_WGSL}
 ${livingTreeWgsl()}
+${stoneAmongTreesWgsl()}
+${layeredWgsl('shelfGrown', SHELF_GRAMMAR)}
 fn wornBy(shape: u32, place: LeafPlace, age: f32) -> LivingLeaf {
   if (shape == ${SHAPE.leaf}u) {
     return livingLeaf(place, age);
@@ -321,14 +327,6 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
 const STONE = ${MATTER.stone}u;
 const CAP = ${MATTER.cap}u;
 const SPINS = ${vec3(SKY_FRAME.axis)};
-fn roughOf(world: vec3f, near: f32) -> f32 {
-  let broad = 0.5 + 0.55 * gradientNoise3(world * 3.1, 93u);
-  if (near <= 0.0) {
-    return broad;
-  }
-  return broad + (0.3 * gradientNoise3(world * 11.0, 94u) + 0.15 * gradientNoise3(world * 34.0, 95u)) * near;
-}
-
 fn habitOf(matter: u32) -> u32 {
   switch matter {
     ${WOOD_BARKS.map((bark) => `case ${MATTER[bark]}u: {
@@ -353,19 +351,20 @@ fn woodAge(girth: f32, years: f32) -> f32 {
 }
 
 @diagnostic(off, derivative_uniformity)
-fn capSkin(in: SolidOut, stance: Stance) -> LivingWood {
+fn capSkin(in: SolidOut, spot: Spot, stance: Stance) -> LivingWood {
   let out = in.stands.z;
-  let grit = gritOn(Spot(in.world, stance.across, stance.down), ${f(P.cap.gritPerMetre)}).w;
-  let pixel = pixelOf(stance.across, stance.down);
-  let zones = 0.5 + 0.5 * sin(out * ${f(P.cap.zones)} + 2.5 * grit);
+  let grit = gritOn(spot, ${f(P.cap.gritPerMetre)}).w;
+  let pixel = pixelOf(spot.across, spot.down);
+  let zones = 0.5 + 0.5 * sin(out * ${f(P.cap.zones)} + ${f(P.cap.wavers)} * grit);
   let isTop = 1.0 - smoothstep(0.52, 0.6, out);
   let holds = 1.0 - smoothstep(0.1, 0.32, min(out, 1.0 - out) * 2.0 + 0.3 * grit);
+  let grown = shelfGrown(spot, Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)), 1.0 - isTop, isTop * (1.0 - smoothstep(0.1, 0.5, out)));
   let wood = ${vec3(P.cap.root)} * (0.8 + 0.8 * grit);
   let green = isTop * smoothstep(0.05, 0.5, grit + 0.5 * stance.shaded + 0.4 * holds - 0.25);
-  let banded = in.paint * (1.0 + isTop * 0.5 * (zones - 0.5)) * (1.0 + 0.6 * grit);
+  let banded = in.paint * (1.0 + isTop * ${f(P.cap.banded)} * (zones - 0.5)) * (1.0 + 0.3 * grit) * grown.tone;
   let paint = mix(mix(banded, ${vec3(P.bark.moss)} * (0.8 + grit), 0.6 * green), wood, holds);
-  let relief = (0.0018 * zones * isTop + 0.0025 * grit) * stillSeen(0.01, pixel);
-  return LivingWood(paint, tippedBy(vec2f(dpdxFine(relief), dpdyFine(relief)), stance.n, stance.across, stance.down), 1.0, 1.0 - 0.55 * holds, green);
+  let relief = ${f(P.cap.furrowed)} * zones * isTop * stillSeen(0.01, pixel);
+  return LivingWood(paint, tippedBy(vec2f(dpdxFine(relief), dpdyFine(relief)) + grown.climbs, stance.n, stance.across, stance.down), 1.0, 1.0 - 0.55 * holds, green);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -374,14 +373,10 @@ fn skinOf(in: SolidOut, spot: Spot, stance: Stance) -> LivingWood {
     return livingWood(spot, WoodPaint(in.paint * ${vec3(P.bark.deep)}, in.paint * ${vec3(P.bark.lit)}, vec3f(dot(in.paint, vec3f(0.3, 0.6, 0.1))) * ${vec3(P.bark.grey)}, ${vec3(P.bark.moss)}, mossyOf(in.stands.y), habitOf(in.matter)), stance);
   }
   if (in.matter == CAP) {
-    return capSkin(in, stance);
+    return capSkin(in, spot, stance);
   }
-  let near = 1.0 - smoothstep(${f(P.detailUntil * 0.3)}, ${f(P.detailUntil)}, distance(in.world, frame.camera.xyz));
-  let rough = roughOf(in.world, near);
-  let moss = mossOver(in.world, stance.facesUp, in.stands.x, ${f(P.mossy.stone)}, near, ${vec3(P.moss)});
-  let share = moss.share;
-  let relief = (rough * (1.0 - share) + share * moss.relief) * near * ${f(P.stoneRelief)};
-  return LivingWood(mix(in.paint * (0.55 + 1.1 * rough), moss.paint, share), tippedBy(vec2f(dpdxFine(relief), dpdyFine(relief)), stance.n, stance.across, stance.down), rough, 1.0, share);
+  let stone = livingStone(spot, STONE_WHOLE, spot, StonePaint(in.paint * ${f(P.stone.deep)}, in.paint * ${f(P.stone.lit)}, in.paint * ${f(P.stone.stain)}, ${vec3(P.bark.moss)}, ${f(P.mossy.stone)}, 1.0), StoneStance(stance.n, stance.across, stance.down, stance.facesUp, in.stands.x, in.stands.y, stance.damp, stance.shaded, in.stands.z));
+  return LivingWood(stone.paint, stone.normal, 1.0, stone.open, stone.moss);
 }
 
 @diagnostic(off, derivative_uniformity)

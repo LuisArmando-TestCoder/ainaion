@@ -20,4 +20,5 @@ export * from './grounds.ts';
 export * from './tall-groves.ts';
 export * from './fallen-oak.ts';
 export * from './wayside.ts';
+export * from './wood-stones.ts';
 export * from './far-woods.ts';

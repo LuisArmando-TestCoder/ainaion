@@ -7,7 +7,6 @@ const STILL_BY_METRES = [
   'mountain-works.wgsl.ts',
   'salt-ground.wgsl.ts',
   'temple.wgsl.ts',
-  'wood-plants.wgsl.ts',
 ];
 
 const isListed = (filename) => STILL_BY_METRES.some((file) => filename.replaceAll('\\', '/').endsWith(`/shaders/${file}`));

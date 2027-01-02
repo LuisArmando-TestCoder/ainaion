@@ -48,6 +48,7 @@ export * from './materials/raptor-eye.ts';
 export * from './materials/rope.ts';
 export * from './materials/salt.ts';
 export * from './materials/sand.ts';
+export * from './materials/shelf.ts';
 export * from './materials/snow.ts';
 export * from './materials/soil.ts';
 export * from './materials/stem.ts';

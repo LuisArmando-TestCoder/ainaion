@@ -76,8 +76,8 @@ const OBJECTS = {
     paintedBy: ['wood-plants', 'far-woods'],
     builtIn: ['mesh/woodland/trees.ts', 'mesh/woodland/autumn-oaks.ts', 'mesh/woodland/valley-plants.ts', 'mesh/woodland/fungi.ts', 'mesh/woodland/models.ts', 'mesh/woodland/parts.ts', 'mesh/woodland/wood-flesh.ts'],
     things: ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak', 'mushrooms on trunks', 'woodland stones'],
-    skin: { livingTreeWgsl: ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'] },
-    shape: { 'parts.limb': ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'] },
+    skin: { livingTreeWgsl: ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'], stoneAmongTreesWgsl: ['woodland stones'], SHELF_GRAMMAR: ['mushrooms on trunks'] },
+    shape: { 'parts.limb': ['oldTree', 'golden', 'conifer', 'autumn', 'fallenOak', 'crimsonOak', 'amberOak'], woodStone: ['woodland stones'] },
     body: { createGathering: ['oldTree', 'golden', 'conifer', 'autumn', 'crimsonOak', 'amberOak'] },
   },
   'jungle giants': {

@@ -123,11 +123,3 @@ export function layLog(parts: Parts, from: Vec3, to: Vec3, girth: number, dice: 
   }, dice);
   for (let index = 0; index < 9; index++) GROW.fern(parts, add(spotAt(index / 9, [0, 1, 0]), [0, -girth * 0.05, 0]), 0.3 + 0.2 * dice(), dice() * 6, dice);
 }
-
-export function layStone(parts: Parts, at: Vec3, size: number, turn: number, own: number): void {
-  const cuts = Array.from({ length: 9 }, (_, index): Vec3 => normalize([Math.sin(index * 2.4 + own * 9), Math.cos(index * 1.7 + own * 5) * 0.9, Math.cos(index * 3.1 + own * 7)]));
-  parts.stone(at, [size, size * 0.72, size * 0.8], turn, [0.15, 0.155, 0.165], (way) => cuts.reduce((least, cut) => {
-    const toward = way[0] * cut[0] + way[1] * cut[1] + way[2] * cut[2];
-    return toward > 0.05 ? Math.min(least, 0.78 / toward) : least;
-  }, 1.05));
-}

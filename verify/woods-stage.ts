@@ -2,7 +2,7 @@
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
-import { bakeGrit } from '../src/engine/gpu/grit-bake.ts';
+import { bakeGrit, bakeLumps } from '../src/engine/gpu/grit-bake.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
@@ -68,7 +68,7 @@ async function setTheStage() {
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
   const painted = (from: PlanetWoods) => ({
-    pass: createWoodPass(device, world, planet, shelf, from, bakeGrit(device)),
+    pass: createWoodPass(device, world, planet, shelf, from, { grit: bakeGrit(device), lumps: bakeLumps(device) }),
     shade: createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, from)),
   });
   const painters = { woods: painted(woods), nursery: painted(inNursery) };

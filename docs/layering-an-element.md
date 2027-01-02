@@ -570,6 +570,8 @@ Stone that is the ground itself has no shape of its own, for the land is its sha
 
 To give another kind of rock its layers, write its form in `forms/stone.ts`, name it in `ROCK_STONES`, and give its colours to `livingStone`. A kind without a form does not pass the type check.
 
+A stone in the woods of Voluna is one function, `woodStone(kind, variant)` in `world/woodland/wood-stones.ts`. The mesh is laid from `reachToward`, and feet ask `topOver`, so nobody writes its shape a second time. A new kind is one line in `WOOD_STONES`. Its skin is `livingStone`, which `stoneAmongTreesWgsl` brings into a shader that already has the living wood. The shelves on old trunks wear `SHELF_GRAMMAR`.
+
 - Lay a coloured bed on the ledge that the shape has. The beds of the canyon are counted from the sea by whole beds (`rockVertex` in `rock.wgsl.ts`), so their colours run from one mesa to the next and still change exactly at a ledge.
 - Say how much relief is left on level stone (`treads`). Cliffs keep little, for feet and trees rest there; a meteor keeps nearly all.
 - Each look at the grit goes with its own size (`gritStill` in `living-stone.wgsl.ts`). A mesa 250 metres off asks for one or two.

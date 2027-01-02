@@ -9,9 +9,9 @@ export const FUNGI = {
   clusters: 6, lowest: 0.35, highest: 5.5, strays: 0.75, sunk: 0.18, tilts: 0.16,
   profile: [[0.06, 0.62], [0.2, 0.34], [0.42, 0.22], [0.7, 0.14], [0.92, 0.06], [1, 0], [0.9, -0.05], [0.5, -0.1], [0.22, -0.2], [0.06, -0.46]],
   kinds: [
-    { like: 'a tinder polypore: a thick grey hoof that stands alone for years', shelves: [1, 2], apart: [0.3, 0.6], wide: [0.14, 0.32], thick: 1.9, facets: 13, frills: 0.03, top: [0.075, 0.066, 0.056], middle: [0.17, 0.15, 0.125], lip: [0.3, 0.2, 0.11], under: [0.16, 0.11, 0.065] },
-    { like: 'a red-belted bracket: ochre with a pale wet lip', shelves: [3, 7], apart: [0.12, 0.26], wide: [0.08, 0.28], thick: 1, facets: 11, frills: 0.07, top: [0.07, 0.036, 0.016], middle: [0.22, 0.105, 0.035], lip: [0.46, 0.33, 0.17], under: [0.24, 0.17, 0.095] },
-    { like: 'turkey tail: many thin frilled fans, one over the other', shelves: [9, 16], apart: [0.03, 0.075], wide: [0.045, 0.12], thick: 0.6, facets: 9, frills: 0.2, top: [0.06, 0.05, 0.046], middle: [0.15, 0.1, 0.066], lip: [0.5, 0.45, 0.35], under: [0.4, 0.36, 0.28] },
+    { like: 'a tinder polypore: a thick grey hoof that stands alone for years', shelves: [1, 2], apart: [0.3, 0.6], wide: [0.14, 0.32], thick: 1.9, facets: 21, frills: 0.03, top: [0.075, 0.066, 0.056], middle: [0.17, 0.15, 0.125], lip: [0.3, 0.2, 0.11], under: [0.16, 0.11, 0.065] },
+    { like: 'a red-belted bracket: ochre with a pale wet lip', shelves: [3, 7], apart: [0.12, 0.26], wide: [0.08, 0.28], thick: 1, facets: 21, frills: 0.07, top: [0.07, 0.036, 0.016], middle: [0.22, 0.105, 0.035], lip: [0.46, 0.33, 0.17], under: [0.24, 0.17, 0.095] },
+    { like: 'turkey tail: many thin frilled fans, one over the other', shelves: [9, 16], apart: [0.03, 0.075], wide: [0.045, 0.12], thick: 0.6, facets: 13, frills: 0.2, top: [0.06, 0.05, 0.046], middle: [0.15, 0.1, 0.066], lip: [0.5, 0.45, 0.35], under: [0.4, 0.36, 0.28] },
   ],
 } as const;
 

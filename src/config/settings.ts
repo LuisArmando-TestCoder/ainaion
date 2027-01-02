@@ -703,6 +703,7 @@ import {
   YIELDS,
 } from '../engine/mappings/swaying/index.ts';
 import { BREEZE } from '../engine/world/breeze.ts';
+import { WOOD_STONES } from '../engine/world/woodland/wood-stones.ts';
 import { WOOD_STANCE } from '../engine/world/wood-stance.ts';
 import { GIANT_SWAYS } from '../engine/mesh/roots/giant-sways.ts';
 import {
@@ -1185,6 +1186,7 @@ import { COAST } from '../engine/gpu/coast-bake.ts';
 import { SALT_FRINGE } from '../engine/world/salt-fringe.ts';
 import { SALT_GROUND } from '../engine/gpu/shaders/salt-ground.wgsl.ts';
 import { SALT_GRAMMAR } from '../engine/mappings/textures/materials/salt.ts';
+import { SHELF_GRAMMAR } from '../engine/mappings/textures/materials/shelf.ts';
 import { SNOW_GRAMMAR } from '../engine/mappings/textures/materials/snow.ts';
 import { HARD_GROUND } from '../engine/gpu/shaders/hard-ground.wgsl.ts';
 import { SALT_CRUST } from '../engine/gpu/shaders/salt-crust.wgsl.ts';
@@ -2905,6 +2907,7 @@ export const SETTINGS = {
     WOOD_SEEN,
     WOOD_STANCE,
     WOOD_STEPS,
+    WOOD_STONES,
     YIELDS,
   },
   waysAndWaters: {
@@ -3316,6 +3319,7 @@ export const SETTINGS = {
     SCREE_LITTER,
     SEA_OF_CLOUDS,
     SHED_LOOK,
+    SHELF_GRAMMAR,
     SHIP_LOOK,
     SIGHT,
     SKY,

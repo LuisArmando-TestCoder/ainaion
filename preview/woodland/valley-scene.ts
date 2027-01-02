@@ -9,9 +9,10 @@ import { clumpsOf, crownsThatKeepApart, type Flat, FOREST_DENSITY, FOREST_DRESS,
 import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint, type Parts } from '../../src/engine/mesh/woodland/parts.ts';
 import { GROW, PAINTS } from '../../src/engine/mesh/woodland/plants.ts';
-import { growCrown, layLog, layStone, raiseTrunk, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
+import { growCrown, layLog, raiseTrunk, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
 import { cellAt, FALLS, HALF, POOL, riverPoints, toPool, toRiver, VALLEY, valleyHeight, watersideOf, toWater } from './valley-land.ts';
 import { GLADE, GOLDEN, LEDGE, LOG, OVERLOOK, planValley, SHORE, type ValleyPlan } from './valley-plan.ts';
+import { woodStone } from '../../src/engine/world/woodland/index.ts';
 import { GROWN, picked, TINTS, toned } from '../../src/engine/mesh/woodland/valley-plants.ts';
 import type { Grounds } from './walking.ts';
 
@@ -120,7 +121,7 @@ function standTrees(parts: Parts, { placed }: ValleyPlan, dice: Dice): void {
   growCrown(parts, golden, crownsThatKeepApart([{ at: GOLDEN, tall: 17, core: 2, reach: (angle) => 8.4 + 0.9 * Math.sin(angle * 5) }])[0]!, 26000, [0.6, 0.31, 0.03], dice);
   placed.forEach(({ kind, spot: [x, , z], size }) => {
     if (kind === 'fern') GROW.fern(parts, [x, valleyHeight(x, z) - 0.05, z], size, dice() * 6.283, dice);
-    else if (kind === 'stone' || kind === 'wetStone') layStone(parts, [x, valleyHeight(x, z) + 0.1, z], size, dice() * 6, dice());
+    else if (kind === 'stone' || kind === 'wetStone') parts.stone(woodStone(kind, Math.floor(dice() * 4)), [0.15, 0.155, 0.165], { at: [x, valleyHeight(x, z), z], size, turn: dice() * 6 });
     else GROWN[kind]?.(parts, [x, valleyHeight(x, z) - 0.1, z], size, nearness(x, z) < 19, dice);
   });
 }
