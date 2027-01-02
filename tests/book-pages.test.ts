@@ -6,7 +6,7 @@ import { floatingBook } from '../src/engine/gpu/floating-book-drawer.ts';
 import { TEXT_LIES } from '../src/engine/gpu/shaders/book-shape.wgsl.ts';
 import { createFloatingBook } from '../src/engine/life/index.ts';
 import { BOOK_VERTEX_FLOATS, bookBody, PAGE_VERTEX_FLOATS, pageText } from '../src/engine/mesh/cave/book-mesh.ts';
-import { BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, CHAPTER_SIGNS, heldPages, heldSheets, KNITTED, packedChapters, PAPER_FLOATS, PAPER_NUMBERS, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, topCurve } from '../src/engine/world/index.ts';
+import { bentPaper, BOOK, BOOK_CHAPTERS, BOOK_NUMBERS, bookNumbers, CHAPTER_SIGNS, heldPages, heldSheets, KNITTED, packedChapters, PAPER_FLOATS, PAPER_NUMBERS, sheetOf, signOf, SIGNS, unpackedChapters, type Curve, CURVE_FLOATS, type EdgeWay, leavesBent, PAGE_BEND, PAGE_KNOTS, pagePoint, pagesOf, plainSpread, spreadPaper, topCurve } from '../src/engine/world/index.ts';
 
 type Point = readonly [number, number];
 const EDGES: readonly EdgeWay[] = ['trails', 'leads'];
@@ -78,10 +78,14 @@ test('leaves are painted from the lowest to the highest on either side', () => {
 
 test('the picture is told of every bend, and a place on a page lies on it', () => {
   const book = { turn: [0, 0, 0, 1], at: [0, 0, 0], scale: 1, open: 1, sheet: 0, leaves: [{ flown: 0.4, edge: 'leads' }], shown: 1, shaded: 0, chapters: ['i'], isBound: true, translated: 1 } as const;
-  const paper = new Float32Array(PAPER_FLOATS);
-  assert.equal(bookNumbers({ ...book, paper }).length, BOOK_NUMBERS);
-  assert.equal(bookNumbers(book).length, BOOK_NUMBERS - PAPER_NUMBERS, 'a book whose pages lie hands over no paper');
   const curve = leavesBent(book.leaves, 1)[0]!;
+  const [paper, spread] = [new Float32Array(PAPER_FLOATS).fill(0.01), plainSpread(0.2).map((metres) => metres + 0.01)];
+  const plain = bookNumbers(book).length;
+  for (const [name, told, bends] of [['a leaf that a hand holds', bookNumbers({ ...book, paper }), [bentPaper(curve, paper)]], ['a loose double page', bookNumbers({ ...book, spread }), spreadPaper(spread)]] as const) {
+    assert.equal(told.length, plain + bends.length * PAPER_NUMBERS, `${name} tells of more or less paper than it has`);
+    assert.ok(told.length <= BOOK_NUMBERS, `${name} does not fit where the picture keeps its book`);
+    bends.forEach((bend, which) => assert.deepEqual(told.subarray(plain + which * PAPER_NUMBERS, plain + (which + 1) * PAPER_NUMBERS), bend, `a bend of ${name} is lost`));
+  }
   for (const share of [0.03, 0.4, 0.97]) {
     const { out, high } = pagePoint(curve, share);
     assert.ok(nearest([[out, high]], pointsOf(curve)) < 1e-6);
