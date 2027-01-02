@@ -2,7 +2,7 @@ import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, w
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
-import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
+import { nightWgsl } from '../../world/night-sight.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { CLOUD_LAYER, THIN_CLOUDS_WGSL } from './clouds.wgsl.ts';
@@ -372,7 +372,7 @@ fn isVoid(pixel: vec2i) -> bool {
 }
 
 ${UNDERWATER_WGSL}
-${MIDNIGHT_WGSL}
+${nightWgsl(plan.recipe.night)}
 ${EMBER_DUSK_WGSL}
 fn underClouds() -> f32 {
   return 1.0 - smoothstep(PLANET_RADIUS + ${layerOf(plan).bottom}.0, PLANET_RADIUS + ${layerOf(plan).top}.0, length(frame.camera.xyz));

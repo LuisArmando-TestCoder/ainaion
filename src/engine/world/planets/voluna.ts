@@ -10,6 +10,7 @@ import type { Film } from '../../techniques/film.ts';
 import type { Cloudscape } from '../cloudscape.ts';
 import type { GroundTone, MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
+import type { NightAir } from '../night-sight.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type Mechanics, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
@@ -434,6 +435,17 @@ export const VOLUNA_SKY = {
   umber: [0.42, 0.22, 0.13],
 } as const satisfies PlanetSky;
 
+export const VOLUNA_NIGHT = {
+  silver: [0.55, 0.9, 1.5],
+  gain: { land: 2.3, sky: 1.35 },
+  zenith: [0.007, 0.02, 0.06],
+  horizon: [0.045, 0.09, 0.17],
+  horizonFalls: 0.25,
+  underGiant: 0.8,
+  far: { metres: 700, most: 0.75 },
+  leavesAloft: [900, 2400],
+} as const satisfies NightAir;
+
 export const VOLUNA_SUN = { light: [1.06, 0.86, 0.6] } as const;
 
 export const MIST = { settlesUnder: 260, partsClouds: [420, 1500] } as const;
@@ -574,6 +586,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     leafFall: { shelteredWgsl: chalet.shelteredWgsl, where: shareOfBoth('leavesFall', shareOfBoth('crownStands', underCrown(VOLUNA_SHAPE.radius), woodsOpen), grasslands.offSwells), paints: FALLING_LEAVES },
     clouds: { ...VOLUNA_CLOUDS, partsOver: (up, seed) => Math.max(overMist(up), airship.partsClouds(up, seed)) },
     sky: skyIn(rift, VOLUNA_SKY),
+    night: VOLUNA_NIGHT,
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed), ...airship.roomsOf(seed) }),
     landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, metresFromLake: salt.inlandMetres, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, chalet, airship }),

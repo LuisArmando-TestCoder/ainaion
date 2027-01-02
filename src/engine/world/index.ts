@@ -103,6 +103,7 @@ export * from './evening-sky.ts';
 export * from './sun-disc.ts';
 export * from './evening-view.ts';
 export * from './midnight-look.ts';
+export * from './night-sight.ts';
 export * from './moorings.ts';
 export * from './river-moorings.ts';
 export * from './noise.ts';

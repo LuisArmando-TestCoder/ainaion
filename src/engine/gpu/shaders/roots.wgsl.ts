@@ -44,7 +44,7 @@ import { JUNGLE_WOOD } from './jungle-wood.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { airShare } from '../../world/atmosphere.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
-import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
+import { nightWgsl } from '../../world/night-sight.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { bridgeAirWgsl } from './bridge-light.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
@@ -679,7 +679,7 @@ ${LAND_REACHES_IN_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${AIR_MARCH_WGSL}
 ${EVENING_SKY_WGSL}
-${MIDNIGHT_WGSL}
+${nightWgsl(beyond.recipe.night)}
 ${INTERLEAVED_WGSL}
 ${STARS_WGSL}
 ${BLACK_HOLE_WGSL}

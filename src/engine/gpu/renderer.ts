@@ -84,7 +84,8 @@ import { auroraOver } from '../world/aurora.ts';
 import { createEmberDusk } from '../world/ember-dusk.ts';
 import { SEA_RADIUS } from '../world/sanctuary-site.ts';
 import { shareInHall } from '../world/shrine.ts';
-import { MIDNIGHT_LOOK, type MidnightLight, midnightIn, midnightOver, midnightReign } from '../world/midnight-look.ts';
+import { type MidnightLight, midnightIn, midnightOver } from '../world/midnight-look.ts';
+import { nightStrength } from '../world/night-sight.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { meadowUnder } from '../world/biome.ts';
 import { impressionOver } from '../world/impressionism.ts';
@@ -293,7 +294,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const towardJove = normalize(add(scale(across, jovesX), add(scale(overRoots, jovesY), scale(inward, jovesZ))));
   const cloudsBeyond = yield* createCloudShellPatiently(device, ways.beyondRoots);
   if (!cloudsBeyond) throw new Error('the planet beyond the roots has no clouds');
-  const { sky: skyBeyond } = ways.beyondRoots.recipe;
+  const { sky: skyBeyond, night: nightBeyond, shape: { radius: radiusBeyond } } = ways.beyondRoots.recipe;
   if (!skyBeyond) throw new Error('the planet beyond the roots circles no giant');
   const giantBeyond = part('stone roots', () => createGiantWeather(device, skyBeyond));
   let picturesAmongRoots = 0;
@@ -361,7 +362,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     frameData.set(values, FRAME.offsets[name]);
   };
 
-  const rootsMidnight = ({ lands, outdoors, open }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, MIDNIGHT_LOOK.strength * midnightReign(normalize(camera), sun) * outdoors * open, towardJove);
+  const rootsMidnight = ({ lands, outdoors, open }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, nightStrength(nightBeyond, normalize(camera), sun, { metresUp: metres(camera) - radiusBeyond, radius: radiusBeyond }) * outdoors * open, towardJove);
 
   const describe = (view: FrameView, output: GPUTexture): void => {
     const lens = offsetLens(view, offset);
