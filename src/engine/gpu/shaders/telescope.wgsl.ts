@@ -2,7 +2,7 @@
 import { ringShareWgsl } from '../../techniques/index.ts';
 import { RING } from '../../world/wormhole.ts';
 import { defineStruct } from '../struct-layout.ts';
-import { COVER_WGSL } from './screen.wgsl.ts';
+import { COVER_WGSL, SPECKLE_WGSL } from './screen.wgsl.ts';
 
 export const TELESCOPE_GLASS = defineStruct('TelescopeGlass', [
   { name: 'shown', type: 'vec4f' },
@@ -51,14 +51,9 @@ ${COVER_WGSL}
 ${ringShareWgsl(T.ringWidth)}
 const TURN = 6.2831853;
 
-fn chanceOf(cell: vec2f) -> f32 {
-  let mixed = fract(vec3f(cell.xyx) * 0.1031);
-  let folded = mixed + dot(mixed, mixed.yzx + 33.33);
-  return fract((folded.x + folded.y) * folded.z);
-}
-
+${SPECKLE_WGSL}
 fn isWired(cell: vec2f, side: f32) -> bool {
-  return chanceOf(cell * 2.0 + vec2f(1.0 - side, side) + 17.0) < ${f(T.wired)};
+  return speckle(cell * 2.0 + vec2f(1.0 - side, side) + 17.0) < ${f(T.wired)};
 }
 
 fn foldedInto(far: f32, most: f32) -> f32 {
@@ -88,10 +83,10 @@ fn circuitAt(board: vec2f, blur: f32) -> vec3f {
   let middle = length(at);
   let pad = select(1.0, abs(middle - ${f(T.pad.radius)}) - ${f(T.pad.line)}, joined == 1u);
   let via = select(1.0, middle - ${f(T.via)}, joined > 2u);
-  let isChip = joined == 0u && chanceOf(cell + 91.0) < ${f(T.chip.share)};
+  let isChip = joined == 0u && speckle(cell + 91.0) < ${f(T.chip.share)};
   let chip = select(1.0, abs(max(abs(at.x), abs(at.y)) - ${f(T.chip.half)}) - ${f(T.track)}, isChip);
   let isInPad = joined == 1u && middle < ${f(T.pad.radius)};
-  let lane = chanceOf(vec2f(cell.x, 5.0));
+  let lane = speckle(vec2f(cell.x, 5.0));
   let run = fract(board.y * ${f(T.runs.apart)} + lane - glass.picture.y * ${f(T.runs.perSecond)} * (0.6 + lane));
   let runner = pow(run, ${f(T.runs.sharp)});
   let hoop = abs(abs(fract(board.y / ${f(T.hoops.every)}) - 0.5) - 0.5) * ${f(T.hoops.every)} - ${f(T.hoops.line)};

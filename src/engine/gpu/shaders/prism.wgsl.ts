@@ -1,7 +1,7 @@
 /** @central How the world looks through the open menu. Nothing here has a shape of its own: every colour comes out of the light in the scene. First the lights are found, meaning whatever outshines the rest of the picture. Then a grating spreads each of them, red farther than blue, into streaks and mirrored ghosts, through glass whose grain wanders with time. Last, the picture is bent by the slope of that light and split into its colours, and the flares fall on it. A dark or even view gives little, the sun or the tree of light gives much, and it all moves when the view moves. */
 import { defineStruct } from '../struct-layout.ts';
 import { FINISH } from './finish.wgsl.ts';
-import { COVER_WGSL } from './screen.wgsl.ts';
+import { COVER_WGSL, SPECKLE_WGSL } from './screen.wgsl.ts';
 
 export const PRISM = {
   lightsDownscale: 8,
@@ -57,12 +57,7 @@ fn spectrum(share: f32) -> vec3f {
   return exp(-away * away);
 }
 
-fn speckle(pixel: vec2f) -> f32 {
-  let mixed = fract(vec3f(pixel.xyx) * 0.1031);
-  let folded = mixed + dot(mixed, mixed.yzx + 33.33);
-  return fract((folded.x + folded.y) * folded.z);
-}
-`;
+${SPECKLE_WGSL}`;
 
 export const PRISM_LIGHTS_WGSL = `
 ${PRISM_BASE_WGSL}

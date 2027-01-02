@@ -1,5 +1,5 @@
 /** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears the layers of its matter (chalet-matter.wgsl.ts) and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
-import { CHARRED_WGSL } from '../../mappings/fire/index.ts';
+import { CHARRED_WGSL, GRIT_FLAME_NOISE_WGSL } from '../../mappings/fire/index.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL } from '../../techniques/index.ts';
 import { CHALET_FINISHES, CHALET_MATTERS, type Finish, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
 import { CHALET_MESH } from '../../mesh/chalet/chalet-mesh.ts';
@@ -296,10 +296,7 @@ fn paintingAt(at: vec2f, dice: f32) -> vec3f {
   return mix(vec3f(0.55, 0.5, 0.4), colour, step(0.075, frame_));
 }
 
-fn flameNoise(at: vec3f) -> f32 {
-  return textureSampleLevel(grit, gritSampler, at * 0.25, 0.0).w * 1.7;
-}
-
+${GRIT_FLAME_NOISE_WGSL}
 ${CHARRED_WGSL}
 @diagnostic(off, derivative_uniformity)
 @fragment

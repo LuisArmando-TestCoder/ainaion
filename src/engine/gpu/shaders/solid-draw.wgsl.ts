@@ -3,7 +3,7 @@ import { SKY_FRAME } from '../../world/sky.ts';
 import { CUT_STONE_GRAMMAR, layeredWgsl, livingTreeWgsl, lumpedWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
-import { CHARRED_WGSL } from '../../mappings/fire/index.ts';
+import { CHARRED_WGSL, GRIT_FLAME_NOISE_WGSL } from '../../mappings/fire/index.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
 import { ASIDE_SPAN } from '../../mesh/solid-mesh.ts';
 import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
@@ -210,10 +210,7 @@ fn grainFacing(cell: vec3i) -> vec3f {
   return normalize(vec3f(unitOf(first), unitOf(first >> 16u), unitOf(hash3(cell, 53u))) - 0.5);
 }
 
-fn flameNoise(at: vec3f) -> f32 {
-  return textureSampleLevel(grit, gritSampler, at * 0.25, 0.0).w * 1.7;
-}
-${CHARRED_WGSL}
+${GRIT_FLAME_NOISE_WGSL}${CHARRED_WGSL}
 fn charredLog(in: SolidOut, n: vec3f, up: vec3f, wide: f32) -> Charred {
   let out = length(in.local.xz);
   let grain = normalize(vec3f(in.local.x, -0.5 * out, in.local.z) + vec3f(1e-4, 0.0, 0.0));

@@ -1,4 +1,4 @@
-/** @central What fire makes of wood, in layers: char that has split into blocks across the grain, each with its own grey and a dull shine, glowing seams between the blocks that breathe as air passes, pale ash where it lies undisturbed on top, and bark that is only scorched where the fire has not come. `burnt` says how far the fire has got, so one skin serves a fresh log, a log in the fire and a bed of coals. Every layer fades under the pixel it can no longer fill, and its glow goes into the evenly warm wood it came from. Whoever takes it brings `flameNoise(at)`. */
+/** @central What fire makes of wood, in layers: char that has split into blocks across the grain, each with its own grey and a dull shine, glowing seams between the blocks that breathe as air passes, pale ash where it lies undisturbed on top, and bark that is only scorched where the fire has not come. `burnt` says how far the fire has got, so one skin serves a fresh log, a log in the fire and a bed of coals. Every layer fades under the pixel it can no longer fill, and its glow goes into the evenly warm wood it came from. Whoever takes it brings `flameNoise(at)`; one that has the grit of the world at hand takes `GRIT_FLAME_NOISE_WGSL`. */
 import { FIRE_COLOURS } from './fire-grammar.ts';
 
 const f = (value: number): string => value.toFixed(5);
@@ -18,6 +18,12 @@ export const CHARRED = {
 } as const;
 
 const C = CHARRED;
+
+export const GRIT_FLAME_NOISE_WGSL = `
+fn flameNoise(at: vec3f) -> f32 {
+  return textureSampleLevel(grit, gritSampler, at * 0.25, 0.0).w * 1.7;
+}
+`;
 
 export const CHARRED_WGSL = `
 struct Charred {
