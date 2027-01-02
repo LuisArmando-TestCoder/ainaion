@@ -10,7 +10,7 @@ export const HOTEL_MOUTH = { half: 3, tall: 4.6, widens: [0.12, 0.2], until: 7.5
 
 const M = HOTEL_MOUTH;
 
-function mouthAir([ahead, up, aside]: HotelSpot): number {
+export function mouthAir([ahead, up, aside]: HotelSpot): number {
   const out = Math.max(0, -ahead);
   const { metres, by, seed } = M.uneven;
   const rough = by * gradientNoise3(ahead / metres, up / metres, aside / metres, seed) * Math.min(1, out);
@@ -20,6 +20,17 @@ function mouthAir([ahead, up, aside]: HotelSpot): number {
   const [sunk, level, ends] = M.sunk;
   const fromFloor = up + sunk * (1 - smoothstep(level, ends, out));
   return smoothMin(Math.min(fromFloor, M.into - ahead), Math.min(round, ahead + M.until), M.blends);
+}
+
+export function mouthEdge(ahead: number, turn: number): readonly [up: number, aside: number] {
+  const [up, aside] = [Math.sin(turn), Math.cos(turn)];
+  let [inside, outside] = [0, M.half + M.tall];
+  while (outside - inside > 0.01) {
+    const far = (inside + outside) / 2;
+    if (mouthAir([ahead, M.springs + up * far, aside * far]) > 0) inside = far;
+    else outside = far;
+  }
+  return [M.springs + up * inside, aside * inside];
 }
 
 const [half, tall] = [M.half + M.widens[0] * M.until + M.beyond, M.tall + M.widens[1] * M.until + M.beyond];

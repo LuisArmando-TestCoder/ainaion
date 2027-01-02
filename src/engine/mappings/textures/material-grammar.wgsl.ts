@@ -160,10 +160,11 @@ export interface MaterialKit {
   readonly grit?: string;
   readonly sampler?: string;
   readonly measures?: boolean;
+  readonly threads?: boolean;
 }
 
-export const materialKitWgsl = ({ grit = 'grit', sampler = 'gritSampler', measures = true }: MaterialKit = {}): string => `
-${measures ? THREADS_WGSL : SPOTS_WGSL}
+export const materialKitWgsl = ({ grit = 'grit', sampler = 'gritSampler', measures = true, threads = true }: MaterialKit = {}): string => `
+${threads ? (measures ? THREADS_WGSL : SPOTS_WGSL) : ''}
 fn threadsRound(spot: Spot, middle: vec2f, radius: f32) -> Threads {
   let off = spot.at.xy - middle;
   let turns = vec2f(-off.y, off.x) * radius / max(dot(off, off), 1e-6);

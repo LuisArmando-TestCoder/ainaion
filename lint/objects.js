@@ -246,10 +246,11 @@ const OBJECTS = {
   },
   'both hotels': {
     where: 'Grown into the walls of the rift on Voluna; boards, plaster, velvet and brass in warm lamplight, each room its own.',
-    paintedBy: ['hotel'],
+    paintedBy: ['hotel', 'hotel-skins', 'lantern-light'],
     builtIn: ['mesh/hotel/', 'world/hotel/'],
-    things: ['hotel walls', 'hotel floors', 'hotel stairs', 'hotel doors and windows', 'reception', 'picture', 'key wall', 'guest book', 'vase', 'tent', 'tea table', 'table', 'still', 'stage', 'spine', 'shelf', 'rib', 'range', 'plate', 'plant', 'planets', 'pillar', 'piano', 'organ', 'mushroom', 'lotus pond', 'loom', 'lantern', 'honeycomb', 'hearth', 'harp', "ship's wheel", 'fountain', 'easel', 'crystals', 'couch', 'clockwork', 'chest', 'chandelier', 'chair', 'carousel', 'candle', 'bench', 'bell', 'bed', 'beacon', 'bath', 'basin', 'barrel', 'balloon'],
-    skin: { livingLeaf: ['plant'] },
+    things: ['hotel front wall', 'gate arch', 'boulder collar', 'flag path', 'lantern bracket', 'hotel walls', 'hotel floors', 'hotel stairs', 'hotel doors and windows', 'reception', 'picture', 'key wall', 'guest book', 'vase', 'tent', 'tea table', 'table', 'still', 'stage', 'spine', 'shelf', 'rib', 'range', 'plate', 'plant', 'planets', 'pillar', 'piano', 'organ', 'mushroom', 'lotus pond', 'loom', 'lantern', 'honeycomb', 'hearth', 'harp', "ship's wheel", 'fountain', 'easel', 'crystals', 'couch', 'clockwork', 'chest', 'chandelier', 'chair', 'carousel', 'candle', 'bench', 'bell', 'bed', 'beacon', 'bath', 'basin', 'barrel', 'balloon'],
+    skin: { livingLeaf: ['plant'], CUT_STONE_GRAMMAR: ['hotel front wall', 'gate arch', 'flag path'], RUBBLE_GRAMMAR: ['boulder collar'], METAL_GRAMMAR: ['lantern', 'lantern bracket'] },
+    shape: { coursesIn: ['hotel front wall', 'flag path'], archStones: ['gate arch'], boulderFaces: ['boulder collar'], sweptFaces: ['lantern', 'lantern bracket'] },
   },
   'house by the lake': {
     where: 'On a lake shore of Voluna under autumn woods; timber, rubble stone, wool, leather, copper, firelight.',

@@ -1,9 +1,14 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, dyed in the colours its room wears, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
 import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
-import { LEAF_CODE } from '../../mesh/hotel/hotel-mesh.ts';
+import { LEAF_CODE, WITHIN_SPAN } from '../../mesh/hotel/hotel-mesh.ts';
 import { HOTEL_PAINTS, type HotelPaint, SILKS } from '../../world/hotel/hotel-paints.ts';
 import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';
+import { CORNER_SETTLES_WGSL } from '../../mappings/geometry/index.ts';
+import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { CARPET_WGSL } from './carpet.wgsl.ts';
+import { HOTEL_SKINS_WGSL, MOSS_PAINT } from './hotel-skins.wgsl.ts';
+import { GLASS_WIDE, LANTERN_LIGHT_WGSL } from './lantern-light.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -26,6 +31,12 @@ export const HOTEL_LOOK = {
   linen: [0.72, 0.66, 0.56],
   brass: [0.62, 0.4, 0.14],
   carved: [0.24, 0.215, 0.18],
+  stone: [0.4, 0.35, 0.28],
+  flag: [0.44, 0.4, 0.34],
+  mortar: [0.15, 0.135, 0.11],
+  rubble: [0.2, 0.18, 0.155],
+  iron: { colour: [0.11, 0.1, 0.092], rust: [0.24, 0.095, 0.04] },
+  plank: [0.27, 0.15, 0.075],
   slate: [0.06, 0.066, 0.072],
   pottery: [0.36, 0.15, 0.075],
   leaf: { paint: [0.055, 0.15, 0.045], worn: 0.02, shines: 0.55, differs: 0.5 },
@@ -46,7 +57,8 @@ export const HOTEL_LOOK = {
 } as const;
 
 const DYES = 5;
-export const HOTEL_LIGHT_OFFSETS = { dyes: 8, lamps: 8 + DYES * 4, shades: 8 + DYES * 4 + MOST_LAMPS * 4 } as const;
+const CAGES = 8 + DYES * 4;
+export const HOTEL_LIGHT_OFFSETS = { dyes: 8, cages: CAGES, lamps: CAGES + MOST_LAMPS, shades: CAGES + MOST_LAMPS * 5 } as const;
 export const HOTEL_LIGHT_FLOATS = HOTEL_LIGHT_OFFSETS.shades + MOST_SHADES * 8;
 export const HOTEL_SITE_FLOATS = 16;
 
@@ -57,10 +69,15 @@ const chosen = (colours: readonly (readonly number[])[]): string => `array<vec3f
 
 export const HOTEL_WGSL = `
 ${ROOTS_COMMON_WGSL}
+${GRADIENT_NOISE_WGSL}
 ${LONE_LEAF_WGSL}
+${CORNER_SETTLES_WGSL}
+${HOTEL_SKINS_WGSL}
+${LANTERN_LIGHT_WGSL}
+${CARPET_WGSL}
 struct HotelSite { foot: vec4f, ahead: vec4f, up: vec4f, aside: vec4f }
 struct HotelShade { low: vec4f, high: vec4f }
-struct HotelLight { low: vec4f, high: vec4f, silk: vec4f, cloth: vec4f, wood: vec4f, stone: vec4f, lamp: vec4f, lamps: array<vec4f, ${MOST_LAMPS}>, shades: array<HotelShade, ${MOST_SHADES}> }
+struct HotelLight { low: vec4f, high: vec4f, silk: vec4f, cloth: vec4f, wood: vec4f, stone: vec4f, lamp: vec4f, cages: vec4f, lamps: array<vec4f, ${MOST_LAMPS}>, shades: array<HotelShade, ${MOST_SHADES}> }
 @group(1) @binding(0) var<uniform> site: HotelSite;
 @group(1) @binding(1) var<storage, read> lights: array<HotelLight>;
 
@@ -73,20 +90,23 @@ struct HotelOut {
   @location(4) @interpolate(flat) cell: u32,
   @location(5) world: vec3f,
   @location(6) onLeaf: vec2f,
+  @location(7) within: vec2f,
 }
 
 @vertex
-fn hotelVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec2f, @location(3) turned: vec4f) -> HotelOut {
+fn hotelVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec2f, @location(3) turned: vec4f, @location(4) sinks: vec4f, @location(5) rests: vec4f, @location(6) within: vec2f) -> HotelOut {
+  let eye = frame.camera.xyz - site.foot.xyz;
+  let corner = settledCorner(at, normal, sinks, rests.xyz, distance(at, vec3f(dot(eye, site.ahead.xyz), dot(eye, site.up.xyz), dot(eye, site.aside.xyz))));
   let turn = vec2f(cos(turned.z), sin(turned.z));
-  let arm = at.xz - turned.xy;
+  let arm = corner.at.xz - turned.xy;
   let flat = turned.xy + vec2f(arm.x * turn.x - arm.y * turn.y, arm.x * turn.y + arm.y * turn.x);
-  let spot = vec3f(flat.x, at.y, flat.y);
-  let facing = vec3f(normal.x * turn.x - normal.z * turn.y, normal.y, normal.x * turn.y + normal.z * turn.x);
+  let spot = vec3f(flat.x, corner.at.y, flat.y);
+  let facing = vec3f(corner.normal.x * turn.x - corner.normal.z * turn.y, corner.normal.y, corner.normal.x * turn.y + corner.normal.z * turn.x);
   let world = site.foot.xyz + site.ahead.xyz * spot.x + site.up.xyz * spot.y + site.aside.xyz * spot.z;
   let code = floor(max(made.y - 1.0, 0.0));
   let row = floor(code / ${f(LEAF_CODE.steps)});
   let onLeaf = vec2f(code - row * ${f(LEAF_CODE.steps)}, row) / ${f(LEAF_CODE.steps - 1)};
-  return HotelOut(frame.viewProjection * vec4f(world, 1.0), spot, facing, at, made, u32(turned.w), world, vec2f(onLeaf.x * 2.0 - 1.0, onLeaf.y));
+  return HotelOut(frame.viewProjection * vec4f(world, 1.0), spot, facing, at, made, u32(turned.w), world, vec2f(onLeaf.x * 2.0 - 1.0, onLeaf.y), within * ${f(WITHIN_SPAN)});
 }
 
 struct Paint {
@@ -194,12 +214,8 @@ fn clothAt(p: vec2f, dice: f32, dye: vec3f, wide: f32) -> Paint {
   return Paint(mix(dye, other, 0.75 * min(star, 1.0) * stillSeen(0.17, wide)) * (0.7 + 0.6 * weave), 0.0012 * weave, 0.02);
 }
 
-fn rugAt(p: vec2f, dice: f32, dye: vec3f, wide: f32) -> Paint {
-  var rug = clothAt(p, dice, dye, wide);
-  let tuft = grainAt(vec3f(p * 24.0, dice));
-  rug.colour *= 0.7 + 0.6 * mix(0.5, tuft, stillSeen(0.01, wide));
-  rug.height = 0.003 * tuft;
-  return rug;
+fn rugAt(p: vec2f, edges: vec2f, dice: f32, dye: vec3f, wide: f32) -> Paint {
+  return Paint(carpetAt(p, edges, dice, dye, wide), 0.0, 0.02);
 }
 
 fn drawnOnSilk(p: vec2f, pattern: i32, wide: f32) -> f32 {
@@ -440,7 +456,7 @@ fn alongHallway(cell: u32, p: vec3f) -> vec2f {
   return select(off.xz, off.zx, size.z > size.x);
 }
 
-fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, wide: f32) -> Paint {
+fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, within: vec2f, wide: f32) -> Paint {
   let q = planeOf(p, n);
   let high = p.y - lights[cell].low.y;
   let own = fract(dice + lights[cell].low.w);
@@ -455,15 +471,12 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, wide: f32) -> P
       let r = alongHallway(cell, p);
       let away = abs(r.y);
       if (away > ${f(L.runner.half)}) { return marbleAt(p, q, stone, wide); }
-      var rug = rugAt(r, 0.4, cloth, wide);
-      rug.colour = mix(rug.colour, ${vec3(L.gilt)} * 0.7, smoothstep(0.012 + wide, 0.0, abs(away - ${f(L.runner.half - L.runner.rim)}) - 0.012));
-      rug.height += 0.01 * smoothstep(${f(L.runner.half)}, ${f(L.runner.half - 0.02)}, away);
-      return rug;
+      return rugAt(r, vec2f(${f(WITHIN_SPAN)}, ${f(L.runner.half)} - away), 0.4, cloth, wide);
     }
     ${caseOf('treads')} {
       let beside = p.z - 0.5 * (lights[cell].low.z + lights[cell].high.z);
       let isRunner = abs(abs(beside) - 0.8) < 0.45 && (n.y > 0.5 || n.x * beside < 0.0) && n.y > -0.5;
-      if (isRunner) { return rugAt(q, 0.4, cloth, wide); }
+      if (isRunner) { return rugAt(q.yx, vec2f(${f(WITHIN_SPAN)}, 0.45 - abs(abs(beside) - 0.8)), 0.4, cloth, wide); }
       return marbleAt(p, q, stone, wide);
     }
     ${caseOf('plaster')} { return Paint(${vec3(L.plaster)} * (0.72 + 0.4 * grainAt(p * 1.1) + 0.16 * mix(0.5, grainAt(p * 9.0), stillSeen(0.05, wide))), 0.004 * grainAt(p * 2.3), 0.03); }
@@ -478,11 +491,20 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, wide: f32) -> P
     ${caseOf('darkwood')} { return woodAt(q.yx, dice, ${vec3(L.darkwood)} * wood, wide); }
     ${caseOf('linen')} { return Paint(${vec3(L.linen)} * (0.8 + 0.3 * grainAt(p * 2.0)), 0.01 * grainAt(p * vec3f(1.2, 1.2, 2.2)), 0.03); }
     ${caseOf('quilt')} { return clothAt(q, own, cloth, wide); }
-    ${caseOf('rug')} { return rugAt(q, own, cloth, wide); }
+    ${caseOf('rug')} {
+      let edges = select(within, vec2f(${f(WITHIN_SPAN)}), within.x == 0.0 && within.y == 0.0);
+      return rugAt(select(q.yx, q, grain == 0), edges, own, cloth, wide);
+    }
     ${caseOf('books')} { return booksAt(q, high, dice, wide); }
     ${caseOf('keys')} { return keysAt(q, high, wide); }
     ${caseOf('picture')} { return pictureAt(q, high, dice); }
-    ${caseOf('brass')} { return Paint(${vec3(L.brass)} * (0.7 + 0.6 * grainAt(p * 3.0)), 0.0, 1.0); }
+    ${caseOf('brass')} { return Paint(${vec3(L.brass)}, 0.0, 0.9); }
+    ${caseOf('iron')} { return Paint(mix(${vec3(L.iron.colour)}, ${vec3(L.iron.rust)}, 0.45 * clamp(site.foot.w + 0.3, 0.0, 1.0) * smoothstep(0.45, 0.7, grainAt(p * 2.7))), 0.0, 0.55); }
+    ${caseOf('stone')} { return Paint(stoneInPlace(${vec3(L.stone)}, site.foot.w, site.ahead.w) * (0.72 + 0.56 * dice) * mix(vec3f(1.03, 1.0, 0.94), vec3f(0.96, 1.0, 1.07), fract(dice * 7.7)), 0.0, 0.05 + 0.25 * max(site.foot.w, 0.0)); }
+    ${caseOf('flag')} { return Paint(stoneInPlace(${vec3(L.flag)}, site.foot.w, site.ahead.w) * (0.78 + 0.44 * dice), 0.0, 0.14 + 0.35 * max(site.foot.w, 0.0)); }
+    ${caseOf('mortar')} { return Paint(stoneInPlace(${vec3(L.mortar)}, site.foot.w, site.ahead.w), 0.0, 0.0); }
+    ${caseOf('rubble')} { return Paint(stoneInPlace(${vec3(L.rubble)}, site.foot.w, site.ahead.w) * (0.7 + 0.6 * dice), 0.0, 0.06 + 0.3 * max(site.foot.w, 0.0)); }
+    ${caseOf('plank')} { return Paint(${vec3(L.plank)} * select(wood, vec3f(1.0), cell == 0u) * (0.78 + 0.44 * dice), 0.0, 0.22); }
     ${caseOf('ashlar')} { return ashlarAt(q, wide); }
     ${caseOf('carved')} { return Paint(${vec3(L.carved)} * (0.6 + 0.8 * grainAt(p * 1.7)) * (0.8 + 0.4 * dice), 0.006 * grainAt(p * 4.0), 0.1); }
     ${caseOf('slate')} { return Paint(${vec3(L.slate)} * (0.6 + 0.9 * grainAt(p * 2.1)), 0.004 * grainAt(p * 3.0), 0.3); }
@@ -573,7 +595,7 @@ fn litInHotel(cell: u32, p: vec3f, n: vec3f, toEye: vec3f, paint: Paint) -> vec3
     round += lamp.w / (square + ${f(L.lamp.falls)});
     let faces = max(dot(n, way), 0.0);
     if (faces <= 0.0) { continue; }
-    let passes = passesTo(cell, p + n * 0.006, toLamp);
+    let passes = passesTo(cell, p + n * 0.006, toLamp) * select(1.0, pastCage(-toLamp), lights[cell].cages[nth] > 0.5);
     light += power * faces * passes;
     let halfway = normalize(way + toEye);
     let tight = mix(12.0, 180.0, paint.gloss);
@@ -596,12 +618,15 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   let paint = i32(in.made.x + 0.5);
   let cell = in.cell;
   let isLeaf = ${isPaint('leaf')};
-  let chance = select(in.made.y, fract(in.made.y) / ${f(LEAF_CODE.chance)}, isLeaf);
+  let chance = select(fract(in.made.y), fract(in.made.y) / ${f(LEAF_CODE.chance)}, isLeaf);
+  let grain = select(i32(in.made.y), 0, isLeaf);
   let eye = vec3f(dot(frame.camera.xyz - site.foot.xyz, site.ahead.xyz), dot(frame.camera.xyz - site.foot.xyz, site.up.xyz), dot(frame.camera.xyz - site.foot.xyz, site.aside.xyz));
   let toEye = normalize(eye - in.spot);
   let outward = normalize(in.normal);
   let flat = select(outward, outward * sign(dot(outward, toEye) + 1e-5), isLeaf);
-  var laid = paintAt(paint, cell, in.painted, flat, chance, wide);
+  var laid = paintAt(paint, cell, in.painted, flat, chance, grain, in.within, wide);
+  let movesAcross = dpdx(in.spot);
+  let movesDown = dpdy(in.spot);
   let slopeAcross = clamp(dpdx(laid.height), -0.01, 0.01);
   let slopeDown = clamp(dpdy(laid.height), -0.01, 0.01);
   if (cutAway(in.world)) {
@@ -610,6 +635,10 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   }
   if ${isPaint('glow')} {
     return vec4f(lights[cell].lamp.rgb * ${f(L.lamp.shines)} * flickers(in.spot), 1.0);
+  }
+  if ${isPaint('glass')} {
+    let middle = vec3f(in.spot.x - in.normal.x * ${f(GLASS_WIDE)}, in.spot.y - in.within.x, in.spot.z - in.normal.z * ${f(GLASS_WIDE)});
+    return vec4f(lights[cell].lamp.rgb * behindGlass(in.spot - middle, toEye, outward, wide) * flickers(middle), 1.0);
   }
   if ${isPaint('fire')} {
     let off = in.spot - lights[cell].lamps[0].xyz;
@@ -631,6 +660,23 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   let rises = sign(whole) * (one * slopeAcross + other * slopeDown);
   let bent = normalize(max(abs(whole), 1e-9) * flat - rises * stillSeen(0.02, wide));
   var n = select(flat, bent, abs(whole) > 1e-9);
+  if (!isLeaf) {
+    let damp = select(0.0, site.foot.w, isOutside);
+    let thrift = thriftOf(wide);
+    let spot = thriftily(pieceSpot(in.painted, across, down, turningsOf(flat, grain), chance), thrift);
+    let mossy = select(0.0, mossOnStones(takesMoss(paint), site.up.w, in.painted, flat, wide), isOutside);
+    if (mossy < 1.0) {
+      let grown = skinnedAs(paint, spot, chance, damp, 0.0, max(site.ahead.w, 0.0));
+      laid.colour *= grown.tone;
+      n = tippedBy(grown.climbs * (1.0 - mossy) / thrift, n, movesAcross, movesDown);
+    }
+    if (mossy > 0.0) {
+      let green = mossSkin(spot, threadsAlong(spot));
+      laid.colour = mix(laid.colour, ${MOSS_PAINT} * green.tone, mossy);
+      laid.gloss *= 1.0 - mossy;
+      n = tippedBy(green.climbs * mossy / thrift, n, movesAcross, movesDown);
+    }
+  }
   if (isLeaf) {
     let skin = pottedLeaf(in, flat, chance);
     if (skin.aged.isEaten) {

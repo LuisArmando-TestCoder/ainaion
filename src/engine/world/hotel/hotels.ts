@@ -43,7 +43,7 @@ function hotelOf(plan: HotelPlan): Hotel {
     stone,
     walls,
     solids: [...walls, ...front.built, ...bodies],
-    ball: ballRound([...cells.map((cell) => grown(cell, recipe.wall)), ...front.built]),
+    ball: ballRound([...cells.map((cell) => grown(cell, recipe.wall)), ...walls, ...front.built, ...front.furnished.bodies]),
     front,
     furniture,
     wearOf: (cell) => wearOf(plan, cell),

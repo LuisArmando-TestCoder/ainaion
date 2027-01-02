@@ -1,4 +1,4 @@
-/** @central Where moss grows and what it looks like, for any surface of the world. It settles on what faces up, near the ground and where the air is damp, in broad patches that break into cushions at their rim. Whoever draws bark, rock or stone asks mossOver for its share and its paint. */
+/** @central Where moss grows and what it looks like, for any surface of the world. It settles on what faces up, near the ground and where the air is damp, in broad patches that break into cushions at their rim. Whoever draws bark, rock or stone asks mossOver for its share and its paint. Stones laid by hand ask `mossOnStones`, which costs one look into the grain and none where nothing can grow: `takes` is how much the kind of stone holds, `rich` how the place feeds it; the moss itself is then MOSS_GRAMMAR. */
 export const MOSS = {
   patchMetres: 0.9,
   cushionMetres: 0.13,
@@ -9,6 +9,9 @@ export const MOSS = {
   comes: 0.5,
   full: 0.66,
 } as const;
+
+export const MOSS_ON_STONES = { metres: 0.9, from: [0.52, 0.8], belowTakes: 0.24, until: 2.6, upTakes: 0.1, richTakes: 0.2, frays: 0.5, highest: 0.85, byPaint: 0.5 } as const;
+const M = MOSS_ON_STONES;
 
 const f = (value: number): string => value.toFixed(4);
 
@@ -63,5 +66,21 @@ fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> ve
   let mossy = mix(cushion, ${paint} * vec3f(1.2, 1.12, 0.7), rim * 0.6);
   let shade = 1.0 - 0.3 * smoothstep(0.58, 0.66, held) * (1.0 - cover);
   return mix(stone * shade, mossy, cover * ${f(share)});
+}
+`;
+
+export const MOSS_ON_STONES_WGSL = `
+fn mossOnStones(takes: f32, rich: f32, p: vec3f, n: vec3f, wide: f32) -> f32 {
+  let leans = ${f(M.belowTakes)} * (1.0 - clamp(p.y / ${f(M.until)}, 0.0, 1.0)) + ${f(M.upTakes)} * n.y + ${f(M.richTakes)} * rich;
+  let share = ${f(1 - M.byPaint)} + ${f(M.byPaint)} * takes;
+  if (takes <= 0.0 || share * (${f(M.highest)} + leans) <= ${f(M.from[0])}) {
+    return 0.0;
+  }
+  let frays = stillSeen(${f(M.metres / 9)}, wide);
+  var patchy = grainAt(p / ${f(M.metres)});
+  if (frays > 0.0) {
+    patchy += ${f(M.frays)} * frays * (grainAt(p * ${f(4.3 / M.metres)}) - 0.5);
+  }
+  return smoothstep(${M.from.map(f).join(', ')}, share * (patchy + leans));
 }
 `;

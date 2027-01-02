@@ -289,6 +289,9 @@ import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
 import { STONE_SHADE } from '../engine/gpu/stone-shade.ts';
 import { HOTEL_DRAWN } from '../engine/gpu/hotel-drawer.ts';
 import { HOTEL_LOOK } from '../engine/gpu/shaders/hotel.wgsl.ts';
+import { PAINT_SKINS } from '../engine/gpu/shaders/hotel-skins.wgsl.ts';
+import { LANTERN_LIGHT } from '../engine/gpu/shaders/lantern-light.wgsl.ts';
+import { KNOTTED_CARPET } from '../engine/gpu/shaders/carpet.wgsl.ts';
 import {
   HOTEL_MESH,
   LEAF_CODE,
@@ -297,11 +300,13 @@ import {
   HOTEL,
   HOTEL_DOORS,
   HOTEL_DRESSING,
+  HOTEL_FRONT,
   HOTEL_GUESTS,
   HOTEL_GUEST_SWIM,
   HOTEL_LIGHTS,
   HOTEL_MOUTH,
   HOTEL_PIECES,
+  HOTEL_PLACE,
   HOTEL_RECIPE,
   HOTEL_SITES,
   HOTEL_STAIRS,
@@ -453,6 +458,7 @@ import {
   STRAND_LIGHT,
   STREWN,
   STRIP,
+  THRIFT,
   TIMBER_GRAMMAR,
   WATER_CELLS,
   WEATHERED,
@@ -592,6 +598,8 @@ import { TREE_FLESH } from '../engine/mesh/forest/tree-flesh.ts';
 import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
+  BOULDER,
+  CORNER_SETTLES,
   GRAIN_WAYS,
   LAID_ROPE,
   LIMB_SKIN,
@@ -914,6 +922,7 @@ import {
   LIT_WINDOWS,
   MATERIALS,
   MOSS,
+  MOSS_ON_STONES,
   MURK,
   PLAIN_FILM,
   SPEED_BLUR,
@@ -1963,6 +1972,7 @@ export const SETTINGS = {
     AIRSHIP_SHADE,
     BAKED_FACE,
     BANDS,
+    BOULDER,
     BOW,
     CHALET,
     CHALET_FACES,
@@ -1976,6 +1986,7 @@ export const SETTINGS = {
     CHALET_SITE,
     CLEARANCE,
     CLOSE_LAID,
+    CORNER_SETTLES,
     CROWN_SHADE,
     FEWEST,
     FILM_CHANGE,
@@ -2007,6 +2018,7 @@ export const SETTINGS = {
     LONG_SHADOWS,
     MATERIALS,
     MOSS,
+    MOSS_ON_STONES,
     MOULDINGS,
     MURK,
     PART_COAT,
@@ -2545,6 +2557,7 @@ export const SETTINGS = {
     HOTEL_DOORS,
     HOTEL_DRAWN,
     HOTEL_DRESSING,
+    HOTEL_FRONT,
     HOTEL_GUESTS,
     HOTEL_GUEST_SWIM,
     HOTEL_LIGHTS,
@@ -2552,10 +2565,13 @@ export const SETTINGS = {
     HOTEL_MESH,
     HOTEL_MOUTH,
     HOTEL_PIECES,
+    HOTEL_PLACE,
     HOTEL_RECIPE,
     HOTEL_SITES,
     HOTEL_STAIRS,
     JOINS,
+    KNOTTED_CARPET,
+    LANTERN_LIGHT,
     LEAF_CODE,
     LEAF_FALL,
     LEAF_OUTLINE,
@@ -2577,6 +2593,7 @@ export const SETTINGS = {
     OAK_CROWN,
     OLD_TREE,
     PAINTS,
+    PAINT_SKINS,
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
@@ -3009,6 +3026,7 @@ export const SETTINGS = {
     STRIP,
     SUNSET_TOWERS,
     TEMPORAL,
+    THRIFT,
     TIMBER_GRAMMAR,
     TISSUE,
     TREE_FLARE,

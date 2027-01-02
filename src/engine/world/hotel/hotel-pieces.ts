@@ -1,4 +1,5 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
+import type { Boulder, PlainLimb, Raised } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
@@ -15,6 +16,7 @@ export const HOTEL_PIECES = {
   pillar: { body: 0.26 },
   plant: { body: 0.18, leavesPerMetre: 11, leaf: { long: [0.32, 0.2], wide: 0.46 }, from: 0.14, stem: 0.009, canes: [{ off: [0.03, 0.02], tall: 1 }, { off: [-0.045, 0.03], tall: 0.78 }, { off: [0.01, -0.05], tall: 0.56 }] },
   chandelier: { candles: 8, bar: 0.04 },
+  lantern: { glass: { wide: 0.09, half: 0.09 }, sides: 12, bars: 6, bar: 0.006, rims: [{ wide: 0.102, up: -0.095 }, { wide: 0.108, up: 0.09 }], bulge: 0.112 },
 } as const;
 
 export interface Solid extends Block {
@@ -27,6 +29,25 @@ export interface Turned {
   readonly at: HotelSpot;
   readonly paint: HotelPaint;
   readonly outline: readonly (readonly [radius: number, up: number])[];
+  readonly sides?: number;
+}
+
+export type Grain = 'ahead' | 'up' | 'aside';
+
+export interface RaisedPart extends Raised {
+  readonly paint: HotelPaint;
+  readonly own: number;
+  readonly grain: Grain;
+}
+
+export interface RockPart extends Boulder {
+  readonly paint: HotelPaint;
+  readonly away: HotelSpot;
+}
+
+export interface Rod extends PlainLimb {
+  readonly paint: HotelPaint;
+  readonly sides: number;
 }
 
 export interface Sprout {
@@ -42,6 +63,7 @@ export interface Sprout {
 export interface Lamp {
   readonly at: HotelSpot;
   readonly power: number;
+  readonly isCaged?: boolean;
 }
 
 export interface Stand extends Block {
@@ -51,6 +73,9 @@ export interface Stand extends Block {
 export interface Furnished {
   readonly blocks: readonly Solid[];
   readonly turned: readonly Turned[];
+  readonly raised: readonly RaisedPart[];
+  readonly rocks: readonly RockPart[];
+  readonly rods: readonly Rod[];
   readonly sprouts: readonly Sprout[];
   readonly lamps: readonly Lamp[];
   readonly bodies: readonly Block[];
@@ -63,6 +88,9 @@ export type Placed = (ahead: Reach, up: Reach, aside: Reach, paint: HotelPaint, 
 export const together = (parts: readonly Furnishing[]): Furnished => ({
   blocks: parts.flatMap(({ blocks = [] }) => blocks),
   turned: parts.flatMap(({ turned = [] }) => turned),
+  raised: parts.flatMap(({ raised = [] }) => raised),
+  rocks: parts.flatMap(({ rocks = [] }) => rocks),
+  rods: parts.flatMap(({ rods = [] }) => rods),
   sprouts: parts.flatMap(({ sprouts = [] }) => sprouts),
   lamps: parts.flatMap(({ lamps = [] }) => lamps),
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
@@ -110,14 +138,28 @@ export function roomIn(cell: Cell): Room {
 
 const bodyAround = ([ahead, up, aside]: HotelSpot, half: number, tall: number): Block => block([ahead - half, ahead + half], [up, up + tall], [aside - half, aside + half]);
 
-export const lantern = (at: HotelSpot, cord: number, power: number): Furnished => standing('lantern', {
-  turned: [
-    { at, paint: 'glow', outline: [[0.02, -0.11], [0.085, -0.07], [0.1, 0], [0.085, 0.07], [0.03, 0.11]] },
-    { at, paint: 'brass', outline: [[0.105, 0.075], [0.11, 0.1], [0.05, 0.15], [0.008, 0.17], [0.006, cord]] },
-    { at, paint: 'brass', outline: [[0.02, -0.15], [0.09, -0.12], [0.1, -0.09], [0.088, -0.07]] },
-  ],
-  lamps: [{ at, power }],
-});
+const cageBars = ([ahead, up, aside]: HotelSpot, paint: HotelPaint): readonly Rod[] => {
+  const { bars, bar, rims, bulge } = HOTEL_PIECES.lantern;
+  const [low, high] = rims;
+  return Array.from({ length: bars }, (_, nth): Rod => {
+    const turn = (nth / bars) * 2 * Math.PI;
+    const at = (wide: number, over: number): HotelSpot => [ahead + wide * Math.cos(turn), up + over, aside + wide * Math.sin(turn)];
+    return { paint, sides: 4, points: [at(low.wide, low.up), at(bulge, (low.up + high.up) / 2), at(high.wide, high.up)], girths: [bar, bar, bar] };
+  });
+};
+
+export const lantern = (at: HotelSpot, cord: number, power: number, metal: HotelPaint = 'brass'): Furnished => {
+  const { glass, sides } = HOTEL_PIECES.lantern;
+  return standing('lantern', {
+    turned: [
+      { at, paint: 'glass', sides, outline: [[glass.wide, -glass.half], [glass.wide, glass.half]] },
+      { at, paint: metal, sides, outline: [[0.114, 0.082], [0.118, 0.096], [0.09, 0.122], [0.052, 0.146], [0.034, 0.158], [0.046, 0.172], [0.012, 0.192], [0.006, cord]] },
+      { at, paint: metal, sides, outline: [[0.012, -0.158], [0.05, -0.15], [0.096, -0.128], [0.11, -0.1], [0.098, -0.088], [0.02, -0.088]] },
+    ],
+    rods: cageBars(at, metal),
+    lamps: [{ at, power, isCaged: true }],
+  });
+};
 
 const candleParts = (at: HotelSpot): readonly Turned[] => [
   { at, paint: 'brass', outline: [[0.07, 0], [0.07, 0.015], [0.02, 0.03], [0.02, 0.08], [0.04, 0.09]] },

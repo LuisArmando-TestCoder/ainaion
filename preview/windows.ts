@@ -1,6 +1,7 @@
 /** @central A small stage for the windows in the walls of the rift and the hotel among them: one stretch of wall in its real stone, drawn by the very programs of the world under its haze, without the rest of the planet. It exists so that a window or a room can be judged in seconds. */
 import { createCaptureTexture, readTexture } from '../src/engine/gpu/capture.ts';
 import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
+import { gritSampler } from '../src/engine/gpu/grit-bake.ts';
 import { createGpuContext } from '../src/engine/gpu/context.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled, renderPipeline } from '../src/engine/gpu/late-pipeline.ts';
@@ -123,6 +124,8 @@ async function openStage() {
     { binding: 1, visibility, buffer: {} },
     { binding: 2, visibility, texture: { viewDimension: '3d' } },
     { binding: 3, visibility, sampler: {} },
+    { binding: 4, visibility, texture: { viewDimension: '3d' } },
+    { binding: 7, visibility, texture: { viewDimension: '3d' } },
     { binding: 11, visibility, buffer: {} },
     { binding: 12, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
     { binding: 13, visibility, sampler: { type: 'comparison' } },
@@ -130,9 +133,9 @@ async function openStage() {
   const screenLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: {} }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
   const uniform = (floats: number): GPUBuffer => device.createBuffer({ size: floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const [frame, roots, lens] = [uniform(FRAME.floats), uniform(ROOTS_FRAME.floats), uniform(TREE_SHADE_LENSES.floats)];
-  const repeating = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const noise = createCloudNoise(device, 7);
   const unshaded = device.createTexture({ size: [1, 1, 2], format: DEPTH_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
-  const own = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: roots } }, { binding: 2, resource: createCloudNoise(device, 7).shape.createView() }, { binding: 3, resource: repeating }, { binding: 11, resource: { buffer: lens } }, { binding: 12, resource: unshaded.createView({ dimension: '2d-array' }) }, { binding: 13, resource: device.createSampler({ compare: 'greater' }) }] });
+  const own = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: roots } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: gritSampler(device) }, { binding: 4, resource: noise.lumps.createView() }, { binding: 7, resource: noise.grit.createView() }, { binding: 11, resource: { buffer: lens } }, { binding: 12, resource: unshaded.createView({ dimension: '2d-array' }) }, { binding: 13, resource: device.createSampler({ compare: 'greater' }) }] });
   const wallModule = device.createShaderModule({ label: 'wall', code: WALL_WGSL });
   const wall = renderPipeline(device, {
     label: 'wall',
