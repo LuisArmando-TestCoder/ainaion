@@ -752,3 +752,11 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A patch of weather was read from far off where a pixel covered all of it.** The coarsest level of the grit still holds four patches, so a look from farther away is wasted and may shimmer. Ask with `gritStill`.
 - **The walking pose was built nine times over, two and three times a step.** The loop that raises the heels went on for all its rounds though nothing had changed since the last one. A loop that seeks a settled answer ends when the answer no longer moves. The pose is the very same and takes two fifths of the time. No check: the result never told.
 - **A slow picture made itself slower.** It catches up with up to four steps, and ships, medusas, footprints and the planting of woods were stepped in each, though nobody sees what lies between two pictures. What is far off goes through `paced` of `src/engine/clock/once-a-picture.ts` and takes them as one. Check: `tests/once-a-picture.test.ts`.
+
+
+## Wind in the trees
+
+- **The trunks of the golden giants swayed.** Every tree was bent as one soft stem, farther the higher up, by a number typed for its kind, on both planets and in three shaders. O: a trunk is steady, its branches sway, and their children even more. How far wood gives now follows from the length and thickness of each limb (`src/engine/mappings/swaying`), and one `swayedBy` moves all of them. Check: `the trunk of every grown tree stands still, on both planets` and `no shader bends a whole tree by its height` in `tests/swaying.test.ts`.
+- **Nobody who grows a tree should say how its parts move.** The first plan was to pass a number along to every leaf, fern and tuft of moss in every kind of tree. Each now asks the nearest wood, so new trees get it for nothing. Check: lint keeps `mappings/swaying` free of any planet or plant.
+- **Moss on the roots of a jungle giant would have trembled like a twig,** because the nearest wood known there was the middle of the trunk, metres away. What sits lower than the lowest limb stands still (`GIANT_SWAYS`), and no twig is taken to be longer than `GIVING_WOOD.longestTwig`.
+- **A limb may only be touched where it is drawn.** Motion written only for the card cannot be asked by hands and feet. Whatever moves a mesh has its twin on the processor in the same file, from the same table.

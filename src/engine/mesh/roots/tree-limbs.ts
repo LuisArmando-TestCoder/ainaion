@@ -2,6 +2,7 @@
 import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { TreePlan } from '../../world/roots/jungle-trees.ts';
+import type { GivesAlong } from '../../mappings/swaying/index.ts';
 import { degrees, roundedLine } from '../curve.ts';
 import { between, type Body, roundAt } from './plant-body.ts';
 import { GIANT_SEEN, laidFor, type TreeDetail, type Trunk } from './tree-trunk.ts';
@@ -70,13 +71,15 @@ const USUAL = 0.3;
 
 const MOST_TURN: Readonly<Record<TreeDetail, readonly number[]>> = { whole: [8, 13, 20].map(degrees), spare: [14, 30, 0].map(degrees), far: [30, 180, 0].map(degrees), distant: [180, 0, 0].map(degrees), speck: [180, 0, 0].map(degrees) };
 
-export function coverLimbs(body: Body, limbs: readonly Limb[], detail: TreeDetail): void {
+export function coverLimbs(body: Body, limbs: readonly Limb[], detail: TreeDetail, alongOf: (limb: Limb) => GivesAlong = () => () => 0): void {
   const shown = detail === 'speck' ? limbs.filter(({ order }) => order === 0).slice(0, SPECK_LIMBS) : limbs;
-  for (const { points, girths, order } of shown) {
+  for (const limb of shown) {
+    const { points, girths, order } = limb;
+    const gives = alongOf(limb);
     const plainly = SIDES[detail][order]!;
     if (plainly === 0) continue;
     const { sides, longest } = laidFor('arm', girths[Math.floor(girths.length * USUAL)]!, detail, plainly, GIANT_SEEN.boughs);
-    body.tube(points, girths, sides, (share) => ({ matter: 'bark', shade: order === 0 ? 0.92 - 0.2 * Math.sin(Math.min(1, share * 2.2) * Math.PI) : 0.78 }), MOST_TURN[detail][order], longest);
+    body.tube(points, girths, sides, (share) => ({ matter: 'bark', gives: gives(share), shade: order === 0 ? 0.92 - 0.2 * Math.sin(Math.min(1, share * 2.2) * Math.PI) : 0.78 }), MOST_TURN[detail][order], longest);
   }
 }
 

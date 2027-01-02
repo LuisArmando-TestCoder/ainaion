@@ -190,7 +190,10 @@ function liana(body: Body, dice: Dice, from: Perch, to: Perch | undefined): void
   if (metres < 1 || sag < 0) return;
   const placeAt = (share: number): Vec3 => add(add(add(start, scale(sub(end, start), share)), [0, -4 * sag * share * (1 - share), 0]), wander(share));
   const swaysAt = (share: number): number => 0.3 * (to ? Math.sin(Math.PI * share) : share);
-  body.tube(Array.from({ length: steps + 1 }, (_, step) => placeAt(step / steps)), Array.from({ length: steps + 1 }, (_, step) => own * (to ? 1 : 1 - 0.6 * (step / steps))), 6, (share) => ({ matter: 'bark', shade: 0.8, sways: swaysAt(share) }), ROUND * 1.5);
+  const held = body.givesAt?.(from.at) ?? 0;
+  const heldBeyond = to ? body.givesAt?.(to.at) ?? 0 : held;
+  const moves = (share: number): Pick<Paint, 'sways' | 'gives'> => ({ sways: swaysAt(share), gives: held + (heldBeyond - held) * share });
+  body.tube(Array.from({ length: steps + 1 }, (_, step) => placeAt(step / steps)), Array.from({ length: steps + 1 }, (_, step) => own * (to ? 1 : 1 - 0.6 * (step / steps))), 6, (share) => ({ matter: 'bark', shade: 0.8, ...moves(share) }), ROUND * 1.5);
   const leaves = Math.floor((metres + sag) / leafEvery);
   for (let index = 1; index < leaves; index++) {
     const share = (index + 0.5 * dice()) / leaves;
@@ -198,13 +201,13 @@ function liana(body: Body, dice: Dice, from: Perch, to: Perch | undefined): void
     if (index % budEvery === 0) {
       for (let petal = 0; petal < 5; petal++) {
         const toward = normalize(roundAt((petal / 5) * 2 * Math.PI + phase, 1, -0.9));
-        body.leaf({ at: add(at, scale(toward, 0.06)), along: toward, normal: normalize(add(toward, [0, 1.4, 0])), long: 0.13, wide: 0.07, paint: { matter: 'petal', shade: 0.8, glow: 0.5, sways: swaysAt(share) }, tipGlow: 0.9 });
+        body.leaf({ at: add(at, scale(toward, 0.06)), along: toward, normal: normalize(add(toward, [0, 1.4, 0])), long: 0.13, wide: 0.07, paint: { matter: 'petal', shade: 0.8, glow: 0.5, ...moves(share) }, tipGlow: 0.9 });
       }
       continue;
     }
     const long = between(leaf, dice());
     const toward = normalize(roundAt(index * 2.39996 + dice(), 1, -0.7 - 0.6 * dice()));
-    body.leaf({ at: add(at, scale(toward, long * 0.55)), along: toward, normal: normalize(add(toward, [0, 1.6, 0])), long, wide: long * 0.6, paint: { matter: 'fern', shade: 0.6 + 0.4 * dice(), sways: swaysAt(share), glow: 0.05 }, isPointed: true });
+    body.leaf({ at: add(at, scale(toward, long * 0.55)), along: toward, normal: normalize(add(toward, [0, 1.6, 0])), long, wide: long * 0.6, paint: { matter: 'fern', shade: 0.6 + 0.4 * dice(), ...moves(share), glow: 0.05 }, isPointed: true });
   }
 }
 

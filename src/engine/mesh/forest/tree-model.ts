@@ -2,6 +2,7 @@
 import type { Vec3 } from '../../math/vec3.ts';
 import { FOREST_PAINT, GREENERY_PAINT } from '../../world/forest-paint.ts';
 import { type LimbAsked, pixelFrom, type SeenBetween } from '../../mappings/geometry/index.ts';
+import { createGivingWood, type GivingWood } from '../../mappings/swaying/index.ts';
 import { hurried, type Patient } from '../../math/patience.ts';
 import { BANDS, FOREST, TREE_KINDS, type Band, type TreeKind } from '../../world/forest.ts';
 import { TREE_LIVES } from '../../world/tree-lives.ts';
@@ -100,6 +101,7 @@ export interface GrownTree {
   readonly rosettes: readonly Perch[];
   readonly creepers: readonly Perch[];
   readonly openAt: Openness;
+  readonly givesAt: GivingWood['near'];
 }
 
 export const CLOSE_LAID = { from: 2.5, eye: 1.7, pieces: 90 } as const;
@@ -170,6 +172,7 @@ export interface GrownWood {
   readonly boughs: readonly Tube[];
   readonly roots: readonly Tube[];
   readonly clumps: readonly Clump[];
+  readonly givesAt: GivingWood['near'];
 }
 
 const saltOf = (kind: TreeKind, variant: number): number => 200 + TREE_KINDS.indexOf(kind) * FOREST.variants + variant;
@@ -179,16 +182,17 @@ export function growWood(kind: TreeKind, variant: number, seed: number): GrownWo
   const salt = saltOf(kind, variant);
   const { trunks, boughs, roots, clumps } = skeletonOf(kind, diceOf(seed, salt), place);
   const dice = diceOf(seed + 977, salt);
-  const grownOn = (older: readonly Tube[], limbs: typeof trunks, areForked: boolean): readonly Tube[] => limbs.reduce<readonly Tube[]>((grown, { nodes, form }) => [...grown, tubeOf(nodes, form, dice(), areForked ? [...older, ...grown] : older, place)], []);
+  const wood = createGivingWood();
+  const grownOn = (older: readonly Tube[], limbs: typeof trunks, areForked: boolean): readonly Tube[] => limbs.reduce<readonly Tube[]>((grown, { nodes, form }) => [...grown, tubeOf(wood, nodes, form, dice(), areForked ? [...older, ...grown] : older, place)], []);
   const trunkTubes = grownOn([], trunks, true);
-  return { trunks: trunkTubes, boughs: grownOn(trunkTubes, boughs, true), roots: grownOn(trunkTubes, roots, false), clumps };
+  return { trunks: trunkTubes, boughs: grownOn(trunkTubes, boughs, true), roots: grownOn(trunkTubes, roots, false), clumps, givesAt: wood.near };
 }
 
 export function growTree(kind: TreeKind, variant: number, seed: number): GrownTree {
   const salt = saltOf(kind, variant);
   const stream = (part: number): Dice => diceOf(seed + part * 977, salt);
   const [leafDice, hangDice, plantDice] = [stream(2), stream(3), stream(4)];
-  const { trunks: trunkTubes, boughs: boughTubes, roots: rootTubes, clumps } = growWood(kind, variant, seed);
+  const { trunks: trunkTubes, boughs: boughTubes, roots: rootTubes, clumps, givesAt } = growWood(kind, variant, seed);
   const fresh = rolled(GREENERY[kind], leafDice, GREENERY_HEARS, TREE_LIVES[variant]!.place);
   const greenery = { ...fresh, mossy: Math.min(1, fresh.mossy) };
   const leaves = FOREST_PAINT[kind].leaves.map(paintOfColour);
@@ -212,6 +216,7 @@ export function growTree(kind: TreeKind, variant: number, seed: number): GrownTr
     ferns: perches(sturdy, greenery.ferns * 3, isHeld, plantDice).slice(0, Math.floor(greenery.ferns)),
     rosettes: perches(sturdy, greenery.rosettes * 3, isHeld, plantDice).slice(0, Math.floor(greenery.rosettes)),
     creepers: creepersOn(trunkTubes, greenery.creepers, plantDice),
+    givesAt,
     openAt: crownShade([...sprigs.map(({ at: spot }) => ({ at: spot, weight: leafWeight })), ...streamers.flatMap(({ from, long }) => listOf(long * 3, (step) => ({ at: plus(from, UP, -step / 3), weight: 0.03 })))]),
   };
 }
@@ -275,7 +280,7 @@ export function* treeMeshPatiently(tree: GrownTree, band: Band): Patient<TreeMes
   const { thickerThan } = detail.wood;
   const laidFor = laidIn(band);
   const layLeaf = detail.leavesBend ? bentLeaves((spot) => laidFor.seen(spot).first) : leaf;
-  const brush = createTreeBrush();
+  const brush = createTreeBrush(tree.givesAt);
   const dice = diceOf(tree.seed, 250);
   for (const [index, tube] of tree.tubes.entries()) {
     if (tube.rings[0]!.girth <= thickerThan) continue;
@@ -285,7 +290,7 @@ export function* treeMeshPatiently(tree: GrownTree, band: Band): Patient<TreeMes
   if (detail.twigs > 0) {
     const twigs = yield* twigsTo(tree.sprigs.map(({ at: spot }) => spot), tree.holders);
     for (const [index, twig] of twigs.entries()) {
-      layTwig(brush, twig, (index * 0.618) % 1, tree.openAt(twig.to), laidFor.seen(twig.to).first);
+      layTwig(brush, twig, (index * 0.618) % 1, tree.openAt(twig.to), laidFor.seen(twig.to).first, tree.givesAt);
       if (index % CLOSE_LAID.pieces === 0) yield;
     }
   }

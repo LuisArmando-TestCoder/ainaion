@@ -1,4 +1,4 @@
-/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
+/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. Its trunk stands still, its boughs, branches and twigs each give what their own shape lets them (engine/mappings/swaying), neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
 import { landPlaceWgsl } from '../../world/land-place.ts';
@@ -10,6 +10,8 @@ import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, SHOWN_WGSL, TREE_KINDS } from '../../world/forest.ts';
 import { SLOPE_WGSL } from '../../world/rooted.ts';
 import { TREE_GROUND_WGSL } from '../../world/tree-ground.ts';
+import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
+import { BREEZE_WGSL } from '../../world/breeze.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
@@ -24,18 +26,11 @@ import { SIGHT_KEEPS_WGSL } from './sight-veil.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const FOREST_WIND = {
-  leans: 0.75,
-  rocks: 0.12,
-  rockSeconds: 4.6,
-  sways: 0.1,
-  swaySeconds: 2.3,
   flutters: 0.5,
   flutterSeconds: 1.3,
   fluttersUntil: [16, 55],
-  turnsSlowlyBelow: 0.8,
   hangs: 0.9,
   trails: 0.22,
-  stillest: 0.12,
 } as const;
 
 export const FOREST_LOOK = {
@@ -66,7 +61,7 @@ const listed = <T>(type: string, items: readonly T[], write: (item: T) => string
 const FIRST_SECONDS = 2 * Math.PI;
 
 export const INSTANCE_FLOATS = 12;
-export const STATE_FLOATS = 12;
+export const STATE_FLOATS = 16;
 export const STATE_GROUP = 64;
 
 export const TREE_PLACEMENT_WGSL = `
@@ -86,6 +81,7 @@ struct TreeIn {
   @location(2) normal: vec4f,
   @location(3) paint: vec4f,
   @location(4) traits: vec4u,
+  @location(5) gives: f32,
 }
 
 const WOOD = ${TREE_MATTERS.indexOf('wood')}u;
@@ -124,6 +120,7 @@ fn bandSize(matter: u32, own: f32, share: f32) -> f32 {
 const STATE_WGSL = `
 struct TreeState {
   wind: vec4f,
+  sway: vec4f,
   light: vec4f,
   place: vec4f,
 }
@@ -139,6 +136,8 @@ ${broadNormalWgsl(plan.recipe)}
 ${landPlaceWgsl(plan, { alone: true })}
 ${STANDING_SHADOW_WGSL}
 ${WIND_WGSL}
+${SWAYING_WGSL}
+${BREEZE_WGSL}
 ${TREE_PLACEMENT_WGSL}
 ${STATE_WGSL}
 @group(1) @binding(0) var<storage, read> trees: array<TreeInstance>;
@@ -154,12 +153,12 @@ fn stateOfTrees(@builtin(global_invocation_id) id: vec3u) {
   }
   let tree = trees[id.x];
   let up = normalize(tree.foot.xyz);
-  let blown = blownAt(tree.foot.xyz, up, tree.ahead.xyz * ${f(FOREST_WIND.turnsSlowlyBelow)}, ${f(FOREST_WIND.stillest)});
   let top = TALL[u32(tree.look.z)] * tree.foot.w;
+  let breeze = breezeAt(tree.foot.xyz, up, tree.ahead.xyz, top, tree.ahead.w);
   let low = groundVisibility(tree.foot.xyz + up * 1.0, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(tree.foot.xyz + up * top, frame.sun.xyz, SHADOW_STEPS_FAR);
   let land = landPlaceAt(up);
-  states[id.x] = TreeState(vec4f(blown.toward, blown.bend), vec4f(low, high, 1.0 / top, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
+  states[id.x] = TreeState(vec4f(breeze.toward, breeze.strength), vec4f(breeze.seen, breeze.beat), vec4f(low, high, 1.0 / top, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
 }
 `;
 }
@@ -176,6 +175,7 @@ ${INTERLEAVED_WGSL}
 ${SIGHT_KEEPS_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${livingTreeWgsl()}
+${SWAYING_WGSL}
 ${TREE_PLACEMENT_WGSL}
 ${STATE_WGSL}
 @group(1) @binding(0) var<storage, read> trees: array<TreeInstance>;
@@ -204,17 +204,8 @@ struct TreeOut {
   @location(8) @interpolate(flat) land: vec3f,
 }
 
-fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState) -> vec3f {
-  let up = normalize(tree.foot.xyz);
-  let share = clamp(root.y * tree.foot.w * state.light.z, 0.0, 1.3);
-  let time = frame.camera.w;
-  let phase = tree.ahead.w * 40.0 + dot(tree.foot.xyz, vec3f(0.11, 0.07, 0.13));
-  let rock = sin(time * ${f(FIRST_SECONDS / FOREST_WIND.rockSeconds)} + phase) + 0.4 * sin(time * ${f((FIRST_SECONDS / FOREST_WIND.rockSeconds) * 2.3)} + phase * 1.7);
-  let lean = state.wind.xyz * (state.wind.w * ${f(FOREST_WIND.leans)} * (1.0 + 0.35 * rock));
-  let beat = time * ${f(FIRST_SECONDS / FOREST_WIND.swaySeconds)} + dot(root, vec3f(0.9, 0.5, 0.7)) + phase;
-  let aside = cross(up, state.wind.xyz);
-  let sway = (aside * sin(beat) + up * 0.45 * sin(beat * 1.37 + 1.0) + state.wind.xyz * cos(beat * 0.81)) * ${f(FOREST_WIND.sways)} * (0.3 + state.wind.w);
-  return (lean + aside * rock * ${f(FOREST_WIND.rocks)} * state.wind.w) * share * share + sway * share * smoothstep(0.25, 1.0, share + 0.2 * length(root.xz) * 0.3);
+fn swayOf(rest: vec3f, gives: f32, tree: TreeInstance, state: TreeState) -> vec3f {
+  return swayedBy(rest - tree.foot.xyz, gives * tree.foot.w, Breeze(state.wind.xyz, state.wind.w, normalize(tree.foot.xyz), state.sway.w, state.sway.xyz));
 }
 
 fn flutterOf(offset: vec3f, own: f32, matter: u32, away: f32, state: TreeState) -> vec3f {
@@ -251,7 +242,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let own = in.paint.a;
   let up = normalize(tree.foot.xyz);
   let rest = treeStands(tree, in.root);
-  let root = rest + swayOf(in.root, tree, state);
+  let root = rest + swayOf(rest, in.gives, tree, state);
   let offset = treeScaled(tree, flutterOf(treeOffset(tree, in), fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
   let size = bandSize(matter, own, shareIn(tree.look.y)) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let world = root + offset * size;

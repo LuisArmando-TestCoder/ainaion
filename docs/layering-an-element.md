@@ -303,6 +303,33 @@ The heaviest close tree went from 303,734 triangles in the first version to 178,
 - Climbers in the jungle still hold on to plain posts.
 - Around a leaning tree of the meadow, 12 of 32 places to start a climb gave no hold.
 
+## What the wind taught: motion has layers too
+
+A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying/` every limb moves by what its own wood allows, on top of what its parent does.
+
+### Let wood move
+
+1. Lay the limbs once into `createGivingWood()`, parents first, each with its stance (`src/engine/world/wood-stance.ts`): `stands`, `reaches` or `lies`. Length divided by thickness decides the rest, so a grown trunk gives exactly 0.
+2. Ask `near(at)` for whatever sits on the tree. Never write by hand how far a leaf moves.
+3. Keep the one number, `gives` in metres, on every corner. All corners round one ring share it, or the limb is squeezed.
+4. In the shader, work out one `Breeze` for the whole plant (`src/engine/world/breeze.ts`) and shift each place by `swayedBy`.
+5. To touch what moves, ask the same `swayedBy` on the processor and take the shift off the place you ask about.
+
+### Let it go far away
+
+`SWAY_LAYERS` has a bough, a branch and a twig layer. Each dies down where it would move its wood less than a pixel, the smallest first, and is then not reckoned. Never fade a motion by metres.
+
+### Constraints
+
+- A beat is the clock times a constant. If the wind changes the speed of a beat, every leaf leaps.
+- A beat begins with where a place rests, never with which limb it belongs to, or a fork tears.
+- A plant without wood is a soft `stem` in `src/engine/world/plant-bending.ts`.
+
+### What it still lacks
+
+- The large shade pictures are not drawn for every frame, so the shadow of a tree lies as the tree rests.
+- Young trees are smaller copies of grown ones, so their trunks stand as firmly.
+
 ## What the collision taught: a body made of the functions that draw it
 
 **State.** Second version, 2 January 2027, for one case: the trees of Voluna's woods. O tried the first and found that the bodies did not match the trees, small or big. Nothing else moves over before O likes the trees.

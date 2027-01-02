@@ -275,7 +275,10 @@ import {
   JUNGLE,
   JUNGLE_LAND,
 } from '../engine/world/roots/jungle.ts';
-import { COARSE } from '../engine/mesh/woodland/parts.ts';
+import {
+  COARSE,
+  SWAYS_GIVES,
+} from '../engine/mesh/woodland/parts.ts';
 import { PAINTS } from '../engine/mesh/woodland/plants.ts';
 import {
   PINE_TWIGS,
@@ -356,7 +359,6 @@ import { FALLEN_OAK } from '../engine/world/woodland/fallen-oak.ts';
 import {
   BENDING_VARIES,
   PLANT_BENDING,
-  STIFF,
 } from '../engine/world/plant-bending.ts';
 import { SPRIG } from '../engine/gpu/shaders/sprig.wgsl.ts';
 import { MOTES } from '../engine/gpu/shaders/motes.wgsl.ts';
@@ -582,7 +584,10 @@ import {
 import { OVER_WATER } from '../engine/world/roots/over-water.ts';
 import { SURFACE_VIEWS } from '../engine/world/roots/surface-views.ts';
 import { TRUNKS } from '../engine/world/roots/trunks.ts';
-import { JUNGLE_MATTER } from '../engine/mesh/roots/plant-body.ts';
+import {
+  JUNGLE_MATTER,
+  TREE_SWAYS,
+} from '../engine/mesh/roots/plant-body.ts';
 import {
   CROWN_LEAVES,
   LIANAS,
@@ -638,6 +643,15 @@ import {
   WOOD_FORMS,
   WORN_STICK,
 } from '../engine/mappings/geometry/index.ts';
+import {
+  GIVING_WOOD,
+  SWAY_BEATS,
+  SWAY_LAYERS,
+  YIELDS,
+} from '../engine/mappings/swaying/index.ts';
+import { BREEZE } from '../engine/world/breeze.ts';
+import { WOOD_STANCE } from '../engine/world/wood-stance.ts';
+import { GIANT_SWAYS } from '../engine/mesh/roots/giant-sways.ts';
 import {
   GIANT_BIRD,
   STILL_MOVES,
@@ -2629,6 +2643,7 @@ export const SETTINGS = {
     BENDING_VARIES,
     BLAZES,
     BODY_SHAPES,
+    BREEZE,
     BROAD_OAK,
     BURROW_SIGHT,
     CARPET,
@@ -2653,6 +2668,8 @@ export const SETTINGS = {
     FOREST_KINDS,
     FRONTIER,
     FUNGI,
+    GIANT_SWAYS,
+    GIVING_WOOD,
     GREEN_NEAR,
     GROWN_BODIES,
     GROWN_UP,
@@ -2718,18 +2735,21 @@ export const SETTINGS = {
     SPORES,
     SPRIG,
     STANDING_BODY,
-    STIFF,
     STONE_SHADE,
     STORYBOOK_BIOMES,
     STORYBOOK_LAYERS,
     STREAM,
     STREAM_SEEN,
     SURF,
+    SWAYS_GIVES,
+    SWAY_BEATS,
+    SWAY_LAYERS,
     TALL_GROVES,
     TINTS,
     TOUCHED_BODY,
     TREES_KEPT,
     TREE_HABIT,
+    TREE_SWAYS,
     UNDERGROWTH,
     VALLEY_RULES,
     WALL_VILLAGES,
@@ -2752,7 +2772,9 @@ export const SETTINGS = {
     WOOD_MODELS,
     WOOD_PAINT,
     WOOD_SEEN,
+    WOOD_STANCE,
     WOOD_STEPS,
+    YIELDS,
   },
   waysAndWaters: {
     ANTS,

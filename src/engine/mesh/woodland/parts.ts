@@ -1,13 +1,15 @@
-/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. With the share of the way round it also keeps how far its relief sinks before `coarse` takes over. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there, and bent by what its `place` says. */
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. Beside its matter every corner of a tube keeps how far it stands from the heart of the limb, so the shader knows the limb's own frame: that distance, the share of the way round and the metres along. With the share of the way round it also keeps how far its relief sinks before `coarse` takes over. A limb wears a layered form: it is laid once for eyes near by and once, much plainer, for `coarse`, each as finely as the pixel asks there, and bent by what its `place` says. Every corner and every leaf also keeps how many metres it `gives` in the wind: on a tree what its wood says there (engine/mappings/swaying), on a plant with a soft `stem` more the higher it sits. */
 import type { BarkHabitName } from '../../mappings/textures/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 import { PLACELESS, type Place } from '../../mappings/places/index.ts';
 import { formIn, type GrownFrom, layLimb, type LayeredForm, type LimbAsked, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { createGivingWood } from '../../mappings/swaying/index.ts';
 import { degrees, neededPoints } from '../curve.ts';
+import { WOOD_STANCE } from '../../world/wood-stance.ts';
 
 export const LEAF_FLOATS = 16;
-export const SOLID_FLOATS = 12;
+export const SOLID_FLOATS = 13;
 export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8, scaly: 9, stringy: 10, smooth: 11, ringed: 12 } as const;
 
 export const WOOD_BARKS = ['scaly', 'stringy', 'smooth', 'ringed'] as const satisfies readonly BarkHabitName[];
@@ -20,6 +22,9 @@ const girthIn = (metres: number): number => Math.min(GIRTH_MOST, metres / GIRTH_
 
 export const ROUND_SINKS = { room: 2, perMetre: 1000 } as const;
 const roundWith = (round: number, sinks: number): number => Math.round(sinks * ROUND_SINKS.perMetre) * ROUND_SINKS.room + round;
+
+export const SWAYS_GIVES = { perMetre: 1000, mostSways: 0.99 } as const;
+const swaysWith = (sways: number, gives: number): number => Math.round(gives * SWAYS_GIVES.perMetre) + Math.min(SWAYS_GIVES.mostSways, sways);
 
 export type Paint = readonly [number, number, number];
 
@@ -74,24 +79,36 @@ const spacedOver = (last: number, steps: number): readonly number[] => Array.fro
 
 const across = (way: Vec3): Vec3 => normalize(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
 
+const SWAYS_AT = 11;
+
+export interface StemYields {
+  readonly gives: number;
+  readonly limber: number;
+}
+
+const stemGives = ({ gives, limber }: StemYields, metresUp: number): number => (metresUp <= 0 ? 0 : (gives * metresUp * metresUp) / (metresUp + limber));
+
 export interface WoodSort {
   readonly bark?: WoodBark | undefined;
   readonly place?: Place;
+  readonly stem?: StemYields | undefined;
 }
 
-export function createParts({ bark = 'bark', place = PLACELESS }: WoodSort = {}): Parts {
+export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort = {}): Parts {
   const forms = new Map<WoodForm, LayeredForm>();
   const formOf = (form: WoodForm): LayeredForm => {
     const known = forms.get(form) ?? formIn(WOOD_FORMS[form], place);
     forms.set(form, known);
     return known;
   };
+  const wood = createGivingWood();
+  const givesAt = (at: Vec3): number => (stem ? stemGives(stem, at[1]) : wood.near(at));
   const leaves: number[] = [];
   const corners: number[] = [];
   const triangles: number[] = [];
   const coarse: number[] = [];
   let bare = 0;
-  const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number): number => corners.push(...at, matter, ...normal, round, ...paint, along) / SOLID_FLOATS - 1;
+  const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number, gives = givesAt(at)): number => corners.push(...at, matter, ...normal, round, ...paint, along, gives) / SOLID_FLOATS - 1;
   const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number, meshes: readonly number[][] = [triangles, coarse]): number => {
     const [first, second, third, fourth] = points.map((at) => corner(at, normal, paint, matter, glow, 0)) as [number, number, number, number];
     meshes.forEach((mesh) => mesh.push(first, second, third, first, third, fourth));
@@ -128,13 +145,14 @@ export function createParts({ bark = 'bark', place = PLACELESS }: WoodSort = {})
       bare ||= coarse.length;
     },
     limb: (line, form, paint, seen = {}) => {
+      const gives = wood.limb(line, WOOD_STANCE[form]);
       const lay = (mesh: number[], asked: LimbAsked): void => {
         const { rings, around, offsets, normals, sinks } = layLimb(line, asked);
         const first = corners.length / SOLID_FLOATS;
         rings.forEach(({ at, along, girth }, row) => {
           for (let side = 0; side <= around; side++) {
             const from = (row * around + (side % around)) * 3;
-            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER[bark] + girthIn(girth), roundWith(side / around, mesh === triangles ? sinks[from / 3]! : 0), along);
+            corner(add(at, [offsets[from]!, offsets[from + 1]!, offsets[from + 2]!]), [normals[from]!, normals[from + 1]!, normals[from + 2]!], paint, MATTER[bark] + girthIn(girth), roundWith(side / around, mesh === triangles ? sinks[from / 3]! : 0), along, stem ? undefined : gives(along / line.metres));
           }
         });
         for (const at of trianglesOfLimb({ rings, around })) mesh.push(first + at + Math.floor(at / around));
@@ -197,7 +215,11 @@ export function createParts({ bark = 'bark', place = PLACELESS }: WoodSort = {})
         });
       });
     },
-    leaves: () => Float32Array.from(leaves),
+    leaves: () => {
+      const swaying = Float32Array.from(leaves);
+      for (let at = 0; at < leaves.length; at += LEAF_FLOATS) swaying[at + SWAYS_AT] = swaysWith(leaves[at + SWAYS_AT]!, givesAt([leaves[at]!, leaves[at + 1]!, leaves[at + 2]!]));
+      return swaying;
+    },
     solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse), bare: bare || coarse.length }),
   };
 }

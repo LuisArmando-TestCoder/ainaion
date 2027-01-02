@@ -1,8 +1,11 @@
 /** @central The body of every kind of plant and stone in the woods, grown once at its full size and then drawn many times. Its leaves are shuffled, so the first few of them already show the whole plant: from afar a shader draws fewer and larger ones, and nothing jumps. The bodies of a kind are the lives a tree can have had (world/tree-lives.ts). The crown of an old tree is grown on a full circle; each tree bends it to the room it has. */
+import { createGivingWood } from '../../mappings/swaying/index.ts';
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
+import { stemOf } from '../../world/plant-bending.ts';
 import { TREE_LIVES } from '../../world/tree-lives.ts';
+import { WOOD_STANCE } from '../../world/wood-stance.ts';
 import { FALLEN_OAK, OLD_TREE } from '../../world/woodland/index.ts';
 import type { FleshyLimb } from '../forest/tree-flesh.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
@@ -85,7 +88,7 @@ export const modelOf = (kind: WoodKind, own: number): number => WOOD_KINDS.index
 function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts): Parts {
   const kind = WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!;
   const variant = model % WOOD_MODELS.variants;
-  const parts = listening(createParts({ bark: BARKS[kind], place: TREE_LIVES[variant]!.place }));
+  const parts = listening(createParts({ bark: BARKS[kind], place: TREE_LIVES[variant]!.place, stem: stemOf(kind) }));
   BUILDS[kind](parts, dice, variant);
   return parts;
 }
@@ -93,7 +96,8 @@ function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts
 export function limbsOfModel(model: number): readonly FleshyLimb[] {
   const limbs: FleshyLimb[] = [];
   const nothing = (): void => undefined;
-  growModel(model, diceOf(WOOD_MODELS.seed, model), (parts) => ({ ...parts, leaf: nothing, tube: nothing, stone: nothing, limb: (line, form, _, seen) => limbs.push({ line, asked: askedNear(line, parts.formOf(form), seen) }) }));
+  const wood = createGivingWood();
+  growModel(model, diceOf(WOOD_MODELS.seed, model), (parts) => ({ ...parts, leaf: nothing, tube: nothing, stone: nothing, limb: (line, form, _, seen) => limbs.push({ line, asked: askedNear(line, parts.formOf(form), seen), gives: wood.limb(line, WOOD_STANCE[form]) }) }));
   return limbs;
 }
 

@@ -63,7 +63,7 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
       instancesEach: SOLIDS_EACH,
       vertexLayout: {
         arrayStride: SOLID_VERTEX_FLOATS * 4,
-        attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })),
+        attributes: [...[0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })), { shaderLocation: 2, offset: 32, format: 'float32' }],
       },
     },
   };

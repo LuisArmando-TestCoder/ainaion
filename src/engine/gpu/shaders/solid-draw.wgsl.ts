@@ -6,7 +6,10 @@ import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
 import { ASIDE_SPAN } from '../../mesh/solid-mesh.ts';
-import { MATTERS, type Matter } from '../../world/garden-part.ts';
+import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
+import { BREEZE_WGSL } from '../../world/breeze.ts';
+import { WIND_WGSL } from '../../world/wind.wgsl.ts';
+import { type GardenPart, MATTERS, type Matter } from '../../world/garden-part.ts';
 import { LEAF_SNOW } from '../../world/leaf-snow.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
@@ -44,6 +47,8 @@ fn wornStone(in: SolidOut, n: vec3f, up: vec3f, open: f32, spot: Spot, across: v
 
 export const hasStone = (set: SolidSet): boolean => Object.values(set).some(({ parts }) => parts.some((part) => part.matter === 'stone'));
 
+const tallestOf = (parts: readonly GardenPart[]): number => parts.reduce((most, { shape: { rings } }) => rings.reduce((high, { at }) => Math.max(high, at[1]), most), 0);
+
 export function solidDrawWgsl(plan: PlanetPlan, set: SolidSet): string {
   const kinds = Object.values(set);
   const isStretched = kinds.some(({ stretches }) => stretches);
@@ -73,9 +78,12 @@ struct Paint {
 ${livingTreeWgsl()}
 ${isStony ? `@group(1) @binding(5) var lumps: texture_3d<f32>;
 ${lumpedWgsl('gritSampler')}${layeredWgsl('cutStoneGrown', CUT_STONE_GRAMMAR)}${WORN_STONE_WGSL}` : ''}
-
+${WIND_WGSL}
+${SWAYING_WGSL}
+${BREEZE_WGSL}
 const MOTION = array<u32, ${kinds.length}>(${kinds.map((kind) => motion(kind.motion)).join(', ')});
 const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMetres)).join(', ')});
+const TALLS = array<f32, ${kinds.length}>(${kinds.map(({ parts }) => f(tallestOf(parts))).join(', ')});
 ${isStretched ? `const STRETCHES = array<vec3f, ${kinds.length}>(${kinds.map(({ stretches }) => vec3(stretches?.along ?? [0, 0, 0])).join(', ')});` : ''}
 const LAMP = ${matter('lamp')};
 const FLAME = ${matter('flame')};
@@ -93,6 +101,7 @@ const GLOW = ${vec3(SOLIDS.glow)};
 struct SolidIn {
   @location(0) at: vec4f,
   @location(1) normal: vec4f,
+  @location(2) gives: f32,
 }
 
 struct SolidOut {
@@ -128,12 +137,6 @@ fn flameBend(rise: f32, own: f32, tongue: f32) -> vec2f {
   return loose * vec2f(sin(wave - climb + phase) + 0.45 * sin(wave * 2.1 - climb * 1.7 + phase * 2.3), cos(wave * 0.9 - climb * 1.1 + phase * 1.4) + 0.45 * sin(wave * 1.9 - climb * 2.1 - phase));
 }
 
-fn swaying(height: f32, root: vec3f, own: f32) -> vec2f {
-  let beat = frame.camera.w * ${f(TAU / SOLIDS.swaySeconds)};
-  let reach = ${f(SOLIDS.swayPerMetre)} * height * height;
-  return reach * vec2f(sin(beat + dot(root, vec3f(0.21, 0.13, 0.17))), 0.6 * sin(beat * 1.31 + own * ${f(TAU)}));
-}
-
 @vertex
 fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut {
   let solid = solids[instance];
@@ -153,6 +156,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   var turn = solid.look.y;
   var root = solid.root.xyz + up * giantPress(solid.root.xyz);
   var upright = up;
+  var sways = 0.0;
   var lit = 1.0 - smoothstep(${f(SOLIDS.fullGlowBelowSun)}, ${f(SOLIDS.glowsBelowSun)}, sunHeight);
   if (MOTION[kind] == ${motion('bob')}) {
     at.y += ${f(SOLIDS.bobMetres)} * sin(frame.camera.w * ${f(TAU / SOLIDS.bobSeconds)} + own * ${f(TAU)});
@@ -163,9 +167,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
     root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
     turn += pose.turn;
   } else if (MOTION[kind] == ${motion('sway')}) {
-    let bend = swaying(at.y, root, own);
-    at.x += bend.x;
-    at.z += bend.y;
+    sways = in.gives * size;
   }
   if (kindOfMatter == FLAME) {
     let bend = flameBend(in.normal.w, own, f32(part % ${FIRE.tongues}u));
@@ -178,7 +180,11 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let east = cross(north, upright);
   let reach = REACHES[kind];
   let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz));
-  var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
+  var local = east * at.x + north * at.z + upright * at.y;
+  if (sways > 0.0) {
+    local += swayedBy(local, sways, breezeAt(root, up, east, TALLS[kind] * size, own));
+  }
+  let world = root + local * grown;
   let glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   var out: SolidOut;
   out.clip = clipOf(world);

@@ -1,5 +1,6 @@
 /** @central The tree of light and everything that lives on it. The leaves are the lamp of the hall: they shine from within, palest at the rim of the crown, and a slow wave of light runs outward through them. The bark is the bark of the jungle in the colours of the deep, overgrown with its moss, and sap of light climbs from the ground through its veins. Ferns let the light of the crown through, moss carries sparks on its tips, beards of lichen glow at their ends, and flowers are the only warm lights on it. */
-import { ASIDE_STEPS, JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
+import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
+import { ASIDE_STEPS, JUNGLE_MATTER, MATTER_STEP, TREE_SWAYS } from '../../mesh/roots/plant-body.ts';
 import { LIGHT_TREE, LIGHT_TREE_SEEN } from '../../world/roots/light-tree.ts';
 import { SETTLES_WGSL } from '../../mappings/geometry/index.ts';
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
@@ -25,7 +26,7 @@ export const LIGHT_TREE_LOOK = {
   moss: { tip: [0.35, 1, 0.6], gain: 0.5 },
   beard: { paint: [0.12, 0.17, 0.13], tip: [0.12, 0.75, 0.85], gain: 0.32 },
   petal: { hues: [[1, 0.3, 0.62], [0.62, 0.32, 1], [1, 0.55, 0.22]], gain: 1.5 },
-  sways: 0.16,
+  breeze: { toward: [0.8, 0, 0.6], strength: 0.3, tall: 40 },
 } as const;
 
 const L = LIGHT_TREE_LOOK;
@@ -38,6 +39,7 @@ ${GRADIENT_NOISE_WGSL}
 ${livingTreeWgsl({ sampler: 'grainSampler' })}
 ${giantBarkWgsl(L.bark)}
 ${SETTLES_WGSL}
+${SWAYING_WGSL}
 struct TreeOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -54,9 +56,9 @@ fn treeVertex(@location(0) at: vec3f, @location(1) out: vec3f, @location(2) norm
   let packed = u32(paint.x * 255.0 + 0.5);
   let matter = packed / ${MATTER_STEP}u;
   let isBark = matter == ${bark}u;
-  let seconds = frame.camera.w;
-  let blown = vec3f(sin(seconds * 0.8 + at.x * 0.4 + at.z * 0.3), 0.35 * sin(seconds * 1.1 + at.z * 0.5), cos(seconds * 0.7 + at.z * 0.4)) * ${f(L.sways)} * normal.w * 4.0;
   let metres = distance(roots.eye.xz, ${vec3([...FOOT])}.xz);
+  let breeze = Breeze(${vec3([...L.breeze.toward])}, ${f(L.breeze.strength)}, vec3f(0.0, 1.0, 0.0), swayBeat(frame.camera.w, ${f(L.breeze.tall)}, 0.0), swaySeen(${f(L.breeze.strength)}, distance(roots.eye.xyz, ${vec3([...FOOT])} + at)));
+  let blown = swayedBy(at, normal.w * ${f(TREE_SWAYS.span)}, breeze);
   let relief = select(1.0, standsBefore(${f(LIGHT_TREE_SEEN.nearWithin)}, metres), metres < ${f(LIGHT_TREE_SEEN.nearWithin)});
   let local = ${vec3([...FOOT])} + at + select(out, -normal.xyz * sinksIn(paint.y) * (1.0 - relief), isBark) + blown;
   let world = rootsWorld(local);

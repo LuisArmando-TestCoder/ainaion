@@ -2,6 +2,7 @@
 import { add, cross, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Attention, carried, createGathering, isWithin, type LayeredBody, limbBody, together } from '../../mappings/collision/index.ts';
 import type { LimbAsked, RingedLine } from '../../mappings/geometry/index.ts';
+import type { GivesAlong } from '../../mappings/swaying/index.ts';
 import { type Forest, type PlantedTree, TREE_KINDS } from '../../world/forest.ts';
 import { liftOn } from '../../world/tree-ground.ts';
 import { closestAsked, growWood } from './tree-model.ts';
@@ -13,6 +14,7 @@ export type Flesh = (at: Vec3) => boolean;
 export interface FleshyLimb {
   readonly line: RingedLine;
   readonly asked: LimbAsked;
+  readonly gives: GivesAlong;
 }
 
 export const woodBody = (limbs: readonly FleshyLimb[]): LayeredBody => together(limbs.filter(({ line }) => line.stout > TREE_FLESH.holdsFrom).map(({ line, asked }) => limbBody(line, asked)));
@@ -44,7 +46,7 @@ export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number, at
     const known = models.get(name);
     if (known) return known;
     const { trunks, boughs, roots } = growWood(kind, variant, seed);
-    const grown = woodBody([...trunks, ...roots, ...boughs].map((tube) => ({ line: tube, asked: closestAsked(tube) })));
+    const grown = woodBody([...trunks, ...roots, ...boughs].map((tube) => ({ line: tube, asked: closestAsked(tube), gives: tube.gives })));
     models.set(name, grown);
     return grown;
   };

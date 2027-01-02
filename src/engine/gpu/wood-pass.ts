@@ -46,7 +46,7 @@ export interface WoodPass {
 
 export const NO_WOODS: WoodPass = { sort: () => undefined, hasToStir: () => false, stir: () => undefined, draw: () => 0 };
 
-const CORNER_BUFFER: GPUVertexBufferLayout = { arrayStride: SOLID_FLOATS * FLOAT, attributes: [0, 1, 2].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) };
+const CORNER_BUFFER: GPUVertexBufferLayout = { arrayStride: SOLID_FLOATS * FLOAT, attributes: [...[0, 1, 2].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })), { shaderLocation: 3, offset: 48, format: 'float32' }] };
 
 export function createWoodShelf(device: GPUDevice): WoodShelf {
   let held: ReturnType<WoodShelf['held']>;

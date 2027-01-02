@@ -3,7 +3,7 @@ import { modelOf, type WoodKind, type WoodModel } from '../mesh/woodland/models.
 import { type BallShelf, shelveBalls } from '../math/ball-shelf.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
-import { bendingOf } from '../world/plant-bending.ts';
+import { softerBy, stemOf, yieldsToBeing } from '../world/plant-bending.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import { aheadOf, type Lying, type WoodPlant, type WoodPlot } from '../world/woodland/index.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
@@ -108,7 +108,6 @@ function laidPlant(plant: WoodPlant, models: readonly WoodModel[], lying: Lying 
   const which = modelOf(kind as WoodKind, own);
   const model = models[which]!;
   const { middle, along } = lying ?? upright(plant);
-  const { gives, beats, limber, yields } = bendingOf(kind, full, own);
   const crownWide = CROWNS[kind];
   const whole = crownWide ? (Math.sqrt(crownWide) / 1.6) * Math.min(1, size) : WOOD_SEEN.smallWhole;
   return {
@@ -119,7 +118,7 @@ function laidPlant(plant: WoodPlant, models: readonly WoodModel[], lying: Lying 
     castWhole: whole * keepsOf(kind, true),
     crownMiddle: add(middle, scale(up, model.ball.height * size)),
     bare: reachShown(model, widest(plant), 1),
-    row: Float32Array.of(...middle, size, ...along, own, 0, crown ? 0 : CROWNLESS[yields ? 'yields' : 'firm'], model.firstLeaf, Math.max(1, model.leaves), wide / size, gives, beats, limber),
+    row: Float32Array.of(...middle, size, ...along, own, 0, crown ? 0 : CROWNLESS[yieldsToBeing(kind) ? 'yields' : 'firm'], model.firstLeaf, Math.max(1, model.leaves), wide / size, softerBy(full, own), 2 * model.ball.height * size, stemOf(kind)?.limber ?? 1),
   };
 }
 

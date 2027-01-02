@@ -42,6 +42,14 @@ export const WIND_FLOATS = WIND.cells * WIND.cells * WIND_CELL_FLOATS;
 export const WIND_MIDDLE = (WIND.cells - 1) / 2;
 export const PREVAILING: Vec3 = normalize([TERRAIN.windX, TERRAIN.windY, TERRAIN.windZ]);
 
+const TURN = 2 * Math.PI;
+
+export function windWave(world: Vec3, seconds: number): number {
+  const bow = Math.sin((dot(world, cross(PREVAILING, [0, 1, 0])) * TURN) / WIND_WAVES.asideMetres + seconds * 0.23);
+  const rolled = dot(world, PREVAILING) - seconds * WIND_WAVES.metresPerSecond;
+  return 0.5 + 0.5 * Math.sin((rolled * TURN) / WIND_WAVES.metres + WIND_WAVES.bows * bow);
+}
+
 export interface WindAnchor {
   readonly centre: Vec3;
   readonly east: Vec3;

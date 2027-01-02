@@ -1,7 +1,9 @@
-/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. The giants stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from the living wood of engine/mappings/textures in the colours of jungle-wood.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
+/** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. The trunks of the giants stand firm, and their limbs, twigs and leaves give what their own wood lets them (engine/mappings/swaying); a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from the living wood of engine/mappings/textures in the colours of jungle-wood.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
 import { livingTreeWgsl } from '../../mappings/textures/index.ts';
 import { BOW_WGSL, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
-import { JUNGLE_MATTER } from '../../mesh/roots/plant-body.ts';
+import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
+import { BREEZE_WGSL } from '../../world/breeze.ts';
+import { JUNGLE_MATTER, TREE_SWAYS } from '../../mesh/roots/plant-body.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { giantBarkWgsl, JUNGLE_WOOD } from './jungle-wood.ts';
 import { FOLIAGE, FOLIAGE_WGSL } from './jungle-light.wgsl.ts';
@@ -22,7 +24,6 @@ export const JUNGLE_LOOK = {
   shines: { day: 0.32, night: 1.15, touched: 1.5, reach: 2.6 },
   sways: 3.2,
   supple: 0.6,
-  treesSway: 0.25,
   stirs: 0.1,
   lives: { shaded: 0.4, ages: [0.45, 1.05], worn: 0.15, dries: 0.45 },
 } as const;
@@ -52,7 +53,25 @@ struct PlantOut {
 
 ${plantMotionWgsl(PLANT_GAITS.frond)}
 ${BOW_WGSL}
+${SWAYING_WGSL}
+${BREEZE_WGSL}
 const UPWARD = vec3f(0.0, 1.0, 0.0);
+
+fn gustOn(in: PlantIn, upright: vec3f, size: f32) -> vec3f {
+  let loose = in.normal.w;
+  if (loose <= 0.0) {
+    return vec3f(0.0);
+  }
+  let wind = rootsWind(in.place.xyz);
+  if (isTree) {
+    let breeze = breezeOf(wind, in.place.xyz, UPWARD, vec3f(cos(in.place.w), 0.0, sin(in.place.w)), in.lies.z, in.own.y, metresToGiant(in, roots.eye.xyz) * in.own.x);
+    return swayedBy(upright, loose * ${f(TREE_SWAYS.span)} * size, breeze);
+  }
+  let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
+  let stir = vec3f(sin(beat + upright.y * 0.3), 0.35 * sin(beat * 1.7 + upright.x), cos(beat * 0.8 + upright.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
+  let blown = leanInWind(wind, frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
+  return (stir + blown) * loose * min(size, 1.0);
+}
 
 @vertex
 fn plantVertex(in: PlantIn) -> PlantOut {
@@ -62,13 +81,9 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
   let stands = standsAt(in, size, reliefLeft(metresToGiant(in, roots.eye.xyz)));
   let upright = stands.upright;
-  let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
-  let stir = vec3f(sin(beat + upright.y * 0.3), 0.35 * sin(beat * 1.7 + upright.x), cos(beat * 0.8 + upright.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
-  let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
-  let loose = in.normal.w * select(1.0, ${f(JUNGLE_LOOK.treesSway)}, isTree);
   let bend = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, UPWARD) * in.yields;
   let supple = ${f(JUNGLE_LOOK.supple)} * max(size, 0.05);
-  let gust = (stir + blown) * loose * min(size, 1.0);
+  let gust = gustOn(in, upright, size);
   let local = in.place.xyz + bowAt(upright + gust, bend, UPWARD, supple);
   let world = rootsWorld(local);
   let normal = turnedAt(stands.normal, bend, UPWARD, supple, max(upright.y, 0.0));

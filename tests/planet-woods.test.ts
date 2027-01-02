@@ -10,7 +10,7 @@ import { WOOD_INSTANCE_FLOATS } from '../src/engine/gpu/shaders/wood-plants.wgsl
 import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
-import { bendingOf } from '../src/engine/world/plant-bending.ts';
+import { PLANT_BENDING, softerBy, stemOf } from '../src/engine/world/plant-bending.ts';
 import { apartBy, roomGrown } from '../src/engine/world/plant-spacing.ts';
 import { buildPlanet, createWoods, FIRST_PLANET, RIFT_FRAME, STORYBOOK_BIOMES, twin, volunaAt, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { FOREST_KINDS, TREES_KEPT } from '../src/engine/world/woodland/biomes.ts';
@@ -259,13 +259,13 @@ test('age makes a tree tall, broad and dense, and the young ask for less room', 
   assert.ok(mean(young, asks) < mean(old, asks), 'the young ask for as much room as the old');
 });
 
-test('every plant that grows has its own way of bending, and stones have none', () => {
+test('every plant that grows is soft or has wood that says how it moves, and stones have neither', () => {
   const sown = Object.values(HABITAT).flatMap((habitat) => Object.keys(habitat.sown));
-  const rigid = new Set(sown.filter((kind) => bendingOf(kind, 1, 0.5).gives === 0));
+  const rigid = new Set(sown.filter((kind) => !(kind in PLANT_BENDING)));
   assert.deepEqual([...rigid].sort(), ['boulder', 'fallenOak', 'stone', 'wetStone']);
-  assert.ok(bendingOf('oldTree', 0.4, 0.5).gives > bendingOf('oldTree', 1, 0.5).gives, 'the young are as stiff as the old');
-  assert.ok(bendingOf('lupin', 1, 0.5).gives > 4 * bendingOf('oldTree', 1, 0.5).gives);
-  assert.notEqual(bendingOf('lupin', 1, 0.2).beats, bendingOf('lupin', 1, 0.8).beats);
+  assert.ok(softerBy(0.4, 0.5) > softerBy(1, 0.5), 'the young are as stiff as the old');
+  assert.ok(stemOf('lupin')!.gives > 0);
+  assert.equal(stemOf('oldTree'), undefined);
 });
 
 test('the woods begin beside another land gently: low plants first, then few and small trees, then more and larger', () => {

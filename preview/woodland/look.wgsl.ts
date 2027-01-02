@@ -135,15 +135,15 @@ fn leafAt(in: LeafIn) -> LeafAt {
     let turn = f32(order[in.corner]) / 6.0 * 6.2832;
     let beat = scene.eye.w * 0.35 + in.at.x * 3.1 + in.at.z * 1.7;
     let flow = eddies(in.at.xyz * 0.6, scene.eye.w * 0.4 + in.at.y);
-    let place = in.at.xyz + vec3f(flow.x, sin(beat) * 0.7, flow.y) * in.normal.w;
+    let place = in.at.xyz + vec3f(flow.x, sin(beat) * 0.7, flow.y) * fract(in.normal.w);
     let view = normalize(place - scene.eye.xyz);
     let right = normalize(cross(view, vec3f(0.0, 1.0, 0.0)));
     let size = max(in.at.w, distance(place, scene.eye.xyz) * 0.0011);
     return LeafAt(place + (right * cos(turn) + cross(right, view) * sin(turn)) * size, -view, vec2f(0.0));
   }
   let side = normalize(cross(in.normal.xyz, in.along.xyz));
-  let flow = eddies(in.at.xyz, scene.eye.w) * in.normal.w * scene.wind.x;
-  let flutter = sin(scene.eye.w * 5.0 + dot(in.at.xyz, vec3f(7.0, 9.0, 5.0))) * 0.05 * in.normal.w * scene.wind.x;
+  let flow = eddies(in.at.xyz, scene.eye.w) * fract(in.normal.w) * scene.wind.x;
+  let flutter = sin(scene.eye.w * 5.0 + dot(in.at.xyz, vec3f(7.0, 9.0, 5.0))) * 0.05 * fract(in.normal.w) * scene.wind.x;
   let blown = vec3f(flow.x, flutter - 0.2 * dot(flow, flow), flow.y) * (0.35 + 0.65 * part.x) * 0.16;
   let droop = -0.22 * part.x * part.x * in.at.w * select(1.0, 0.6, kind == 1u);
   let world = in.at.xyz + in.along.xyz * part.x * in.at.w + side * part.y * in.along.w + in.normal.xyz * (abs(part.y) * in.along.w * 0.35) + vec3f(0.0, droop, 0.0) + blown;

@@ -13,6 +13,7 @@ export const TREE_VERTEX_BUFFER: GPUVertexBufferLayout = {
     { shaderLocation: 2, offset: TREE_VERTEX.normal, format: 'snorm8x4' },
     { shaderLocation: 3, offset: TREE_VERTEX.paint, format: 'unorm8x4' },
     { shaderLocation: 4, offset: TREE_VERTEX.traits, format: 'uint8x4' },
+    { shaderLocation: 5, offset: TREE_VERTEX.gives, format: 'float32' },
   ],
 };
 

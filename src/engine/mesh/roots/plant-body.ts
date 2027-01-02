@@ -1,4 +1,4 @@
-/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it; and where other matter holds its glow, bark holds how far its relief sinks before the next body takes over. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
+/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it; and where other matter holds its glow, bark holds how far its relief sinks before the next body takes over. Beside its matter a vertex says how far aside from the midrib of its leaf it lies. The body of a tree is told how far its wood gives (`givesAt`), and each of its vertices then holds how many metres it gives in the wind, as a share of `span`; any other plant holds how freely it `sways`. A body remembers its wood piece by piece, so `mould` can let the pieces grow together, and whoever sets a plant on it can ask for its real skin. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Place } from '../../mappings/places/index.ts';
 import type { WoodSkin } from '../../world/roots/jungle-trees.ts';
@@ -12,6 +12,7 @@ export const JUNGLE_VERTEX_FLOATS = 8;
 export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, moss: 5 } as const;
 export const MATTER_STEP = 32;
 export const ASIDE_STEPS = 15;
+export const TREE_SWAYS = { span: 1.6, dangles: 0.5 } as const;
 
 export interface PlantBody {
   readonly vertices: ArrayBuffer;
@@ -25,6 +26,7 @@ export interface Paint {
   readonly glow?: number;
   readonly shade?: number;
   readonly sways?: number;
+  readonly gives?: number;
 }
 
 export interface LeafShape {
@@ -47,7 +49,8 @@ const FOLD = 0.45;
 const RIBBED = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5] as const;
 export const ribbedAt = (corner: number): number => RIBBED[corner % RIBBED.length]!;
 
-export function createBody() {
+export function createBody(givesAt?: (at: Vec3) => number) {
+  const swaysOf = (at: Vec3, { gives, sways = 0 }: Paint): number => (givesAt ? ((gives ?? givesAt(at)) + sways * TREE_SWAYS.dangles) / TREE_SWAYS.span : sways);
   const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number; readonly aside: number; readonly sinks?: number }[] = [];
   const triangles: number[] = [];
   const parts: WoodPart[] = [];
@@ -188,14 +191,15 @@ export function createBody() {
   const packed = (): PlantBody => {
     const vertices = new ArrayBuffer(rows.length * JUNGLE_VERTEX_FLOATS * 4);
     const [metres, small, bytes] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];
-    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along, aside, sinks = 0 }, index) => {
+    rows.forEach(({ at, out, normal, paint, along, aside, sinks = 0 }, index) => {
+      const { matter, glow = 0, shade = 1 } = paint;
       metres.set([...at, ...out], index * JUNGLE_VERTEX_FLOATS);
-      small.set([...normal.map(signed), signed(sways)], index * JUNGLE_VERTEX_FLOATS * 4 + 24);
+      small.set([...normal.map(signed), signed(swaysOf(at, paint))], index * JUNGLE_VERTEX_FLOATS * 4 + 24);
       bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP + ASIDE_STEPS + Math.round(ASIDE_STEPS * aside), unsigned(matter === 'bark' ? packedSink(sinks) / 2 + 0.5 : glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };
-  return { tube, skin, facets, leaf, ribbon, fan, sheet, mould, packed, wood, bends };
+  return { givesAt, tube, skin, facets, leaf, ribbon, fan, sheet, mould, packed, wood, bends };
 }
 
 export type Body = ReturnType<typeof createBody>;

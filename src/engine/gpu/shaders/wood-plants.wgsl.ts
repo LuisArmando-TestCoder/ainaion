@@ -3,10 +3,11 @@ import { landPlaceWgsl } from '../../world/land-place.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
 import { barkHabit, livingTreeWgsl } from '../../mappings/textures/index.ts';
-import { GIRTH_SPAN, MATTER, ROUND_SINKS, SHAPE, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
+import { SWAYING_WGSL } from '../../mappings/swaying/index.ts';
+import { GIRTH_SPAN, MATTER, ROUND_SINKS, SHAPE, SWAYS_GIVES, WOOD_BARKS } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { WIND_WAVES } from '../../world/wind-params.ts';
+import { BREEZE_WGSL } from '../../world/breeze.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { CROWN_DRAWS_IN, CROWN_ROOM, OLD_TREE } from '../../world/woodland/index.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
@@ -26,7 +27,7 @@ export const WOOD_STEPS = { perHalving: 2, coarseFrom: 4, sinksFrom: 1.8 } as co
 const COARSE_SHARE = 2 ** -((WOOD_STEPS.coarseFrom - 1) / WOOD_STEPS.perHalving);
 
 export const WOOD_PAINT = {
-  rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
+  flutters: 0.16, droops: 0.22, folds: 0.35, comesOver: 0.2, casts: 0.7, castsSlim: 0.75, fewerGrow: 0.52, tallest: 12,
   mossy: { bark: 0.14, stone: 0.42, stalk: { lacks: 1.4, until: [0.05, 0.12] } }, moss: [0.104, 0.12, 0.018], bark: { deep: [0.3, 0.27, 0.25], lit: [2.05, 1.85, 1.6], grey: [1.75, 1.7, 1.54], moss: [0.08, 0.1, 0.018], apart: 57 }, stoneRelief: 0.075, detailUntil: 26,
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
  parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12, driesLeaves: 0.5, ages: [0.03, 0.3], cap: { gritPerMetre: 9, zones: 46, root: [0.05, 0.034, 0.022] },
@@ -121,7 +122,7 @@ fn leafSize(plant: WoodPlant, leaf: u32) -> f32 {
 const BENDING_WGSL = `
 struct PlantState {
   wind: vec4f,
-  bent: vec4f,
+  sway: vec4f,
   light: vec4f,
   sunLight: vec4f,
   bend: vec4f,
@@ -139,6 +140,8 @@ ${broadNormalWgsl(plan.recipe)}
 ${landPlaceWgsl(plan, { alone: true })}
 ${STANDING_SHADOW_WGSL}
 ${WIND_WGSL}
+${SWAYING_WGSL}
+${BREEZE_WGSL}
 ${INSTANCE_WGSL}
 ${BENDING_WGSL}
 ${partingWgsl(PLANT_GAITS.bush)}
@@ -154,22 +157,15 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   let foot = plants[id.x].foot.xyz;
   let up = normalize(foot);
   let land = landPlaceAt(up);
-  let blown = blownAt(foot, up, plants[id.x].ahead.xyz, ${f(P.stillest)});
-  let toward = blown.toward;
   let build = plants[id.x].build;
-  let seconds = frame.camera.w;
-  let wave = windWave(foot, seconds);
-  let strength = blown.bend * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
-  let phase = plants[id.x].ahead.w * 40.0 + wave * 2.0;
-  let swing = sin(seconds * build.z * 2.0 * PI + phase) + 0.4 * sin(seconds * build.z * 4.6 * PI + phase * 1.7);
-  let bent = (toward * (1.0 + ${f(P.rocks)} * swing) + cross(up, toward) * 0.3 * swing) * strength * build.y;
+  let breeze = breezeAt(foot, up, plants[id.x].ahead.xyz, build.z, plants[id.x].ahead.w);
   var bend = vec3f(0.0);
   if (plants[id.x].look.y == ${f(CROWNLESS.yields)}) {
     bend = partOver(frame.walker.xyz, foot, up, clamp(${f(P.parts.least)} + ${f(P.parts.byLimber)} * build.w, 0.0, ${f(P.parts.widest)}));
   }
   let low = groundVisibility(foot + up * 0.4, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(foot + up * ${f(P.tallest)}, frame.sun.xyz, SHADOW_STEPS_FAR);
-  states[id.x] = PlantState(vec4f(toward, strength), vec4f(bent, build.w), vec4f(low, high, 0.0, 0.0), vec4f(sunLightAt(foot + up * ${f(P.tallest / 2)}, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, 0.0), vec4f(bend, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
+  states[id.x] = PlantState(vec4f(breeze.toward, breeze.strength), vec4f(breeze.seen, breeze.beat), vec4f(low, high, 0.0, 0.0), vec4f(sunLightAt(foot + up * ${f(P.tallest / 2)}, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, 0.0), vec4f(bend, 0.0), vec4f(land.damp, land.shaded, land.aged, 0.0));
 }
 `;
 }
@@ -184,6 +180,7 @@ ${PALETTE_BLEND_WGSL}
 ${WOODLAND_WGSL}
 ${SIGHT_VEIL_WGSL}
 ${BOW_WGSL}
+${SWAYING_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<WoodPlant>;
 @group(1) @binding(1) var<storage, read> states: array<PlantState>;
 @group(1) @binding(2) var<storage, read> crowns: array<f32>;
@@ -215,10 +212,8 @@ struct SolidOut {
   @location(7) @interpolate(flat) land: vec2f,
 }
 
-fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
-  let up = normalize(plant.foot.xyz);
-  let over = state.bent.xyz * metresUp * metresUp / (metresUp + state.bent.w);
-  return over - up * dot(over, over) / (2.0 * max(metresUp, 0.05));
+fn swayedOn(state: PlantState, plant: WoodPlant, spot: vec3f, gives: f32) -> vec3f {
+  return spot + swayedBy(spot, gives * plant.foot.w * plant.build.y, Breeze(state.wind.xyz, state.wind.w, normalize(plant.foot.xyz), state.sway.w, state.sway.xyz));
 }
 
 fn yearsOf(plant: WoodPlant, land: vec4f) -> f32 {
@@ -239,23 +234,23 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let part = leafCorner(index % LEAF_POINTS, shape);
   let up = normalize(plant.foot.xyz);
   let metresUp = leaf.at.y * plant.foot.w;
-  let along = turnedAt(woodTurned(plant, leaf.along.xyz), state.bend.xyz, up, state.bent.w, metresUp);
-  let normal = turnedAt(woodTurned(plant, leaf.normal.xyz), state.bend.xyz, up, state.bent.w, metresUp);
+  let along = turnedAt(woodTurned(plant, leaf.along.xyz), state.bend.xyz, up, plant.build.w, metresUp);
+  let normal = turnedAt(woodTurned(plant, leaf.normal.xyz), state.bend.xyz, up, plant.build.w, metresUp);
   let side = normalize(cross(normal, along));
-  let root = plant.foot.xyz + bowAt(restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp) - plant.foot.xyz, state.bend.xyz, up, state.bent.w);
+  let root = plant.foot.xyz + bowAt(swayedOn(state, plant, restOf(plant, leaf.at.xyz) - plant.foot.xyz, floor(leaf.normal.w) / ${f(SWAYS_GIVES.perMetre)}), state.bend.xyz, up, plant.build.w);
   let grown = leafSize(plant, index / LEAF_POINTS);
   let size = plant.foot.w * grown * select(1.0, 0.0, cutAway(root));
   let slims = select(1.0, pow(max(grown, 1.0), ${f(-SPRIG.slims)}), shape == ${SHAPE.sprig}u);
   let reach = vec2f(leaf.at.w, leaf.along.w * slims) * size;
   let beat = frame.camera.w * 4.6 + dot(leaf.at.xyz, vec3f(7.0, 9.0, 5.0)) + plant.ahead.w * 60.0;
-  let blown = (state.wind.xyz * (0.6 + 0.4 * sin(beat * 0.5)) + normal * sin(beat)) * ${f(P.flutters)} * leaf.normal.w * state.wind.w * part.x * reach.x;
+  let blown = (state.wind.xyz * (0.6 + 0.4 * sin(beat * 0.5)) + normal * sin(beat)) * ${f(P.flutters)} * fract(leaf.normal.w) * state.wind.w * part.x * reach.x;
   let world = root + along * part.x * reach.x + side * part.y * reach.y + normal * abs(part.y) * reach.y * ${f(P.folds)} + normal * leafRipple(part, plant.ahead.w * 60.0 + leaf.at.x * 40.0, shape) * reach.y - up * ${f(P.droops)} * part.x * part.x * reach.x + blown;
   let paint = brokenInstance(leaf.paint.rgb, fract(plant.ahead.w * 7.31 + leaf.at.x * 3.7 + leaf.at.z * 5.3), 0.0);
   return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(state, metresUp), vec4f(paint, leaf.paint.a), vec2f(fract(plant.ahead.w * 5.17 + dot(leaf.at.xyz, vec3f(13.7, 9.1, 17.3))), clamp(yearsOf(plant, state.place) + ${f(P.driesLeaves)} * max(-state.place.x, 0.0), 0.0, 1.0)));
 }
 
 @vertex
-fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) paint: vec4f, @builtin(instance_index) instance: u32) -> SolidOut {
+fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) paint: vec4f, @location(3) gives: f32, @builtin(instance_index) instance: u32) -> SolidOut {
   let plant = plants[instance];
   let state = states[instance];
   let metresUp = max(at.y, 0.0) * plant.foot.w;
@@ -266,8 +261,8 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   var normalTurned = woodTurned(plant, normal.xyz);
   if (matter != ${MATTER.stone}u) {
     let up = normalize(plant.foot.xyz);
-    world = plant.foot.xyz + bowAt(world + bentBy(state, plant, metresUp) - plant.foot.xyz, state.bend.xyz, up, state.bent.w);
-    normalTurned = turnedAt(normalTurned, state.bend.xyz, up, state.bent.w, metresUp);
+    world = plant.foot.xyz + bowAt(swayedOn(state, plant, world - plant.foot.xyz, gives), state.bend.xyz, up, plant.build.w);
+    normalTurned = turnedAt(normalTurned, state.bend.xyz, up, plant.build.w, metresUp);
   }
   let turn = normal.w * 2.0 * PI;
   let grown = vec3f(vec2f(cos(turn), sin(turn)) * fract(at.w) * ${f(GIRTH_SPAN)}, paint.w) + plant.ahead.w * ${f(P.bark.apart)};

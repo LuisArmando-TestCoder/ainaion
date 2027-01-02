@@ -1,12 +1,13 @@
-/** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes and, as the rest of that number, how far aside from the middle of its loft it lies, its normal and how far along its loft it sits, which flames and leaves are coloured by. */
+/** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes and, as the rest of that number, how far aside from the middle of its loft it lies, its normal, how many metres it gives in the wind, and how far along its loft it sits, which flames and leaves are coloured by. */
 import { BARK_HABIT_NAMES } from '../mappings/textures/index.ts';
+import { beamShape, createGivingWood, laidThrough, tipGives } from '../mappings/swaying/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
-import { MATTERS } from '../world/garden-part.ts';
+import { type GardenPart, MATTERS } from '../world/garden-part.ts';
 import { ringPoint, type Loft } from '../world/loft.ts';
 import { ROLE_NAMES } from '../world/palette-harmony.ts';
-import type { SolidKind, SolidSet } from '../world/solid-set.ts';
+import { type SolidKind, SOLIDS, type SolidSet } from '../world/solid-set.ts';
 
-export const SOLID_VERTEX_FLOATS = 8;
+export const SOLID_VERTEX_FLOATS = 9;
 export const PAINT_FLOATS = 12;
 export const ASIDE_SPAN = 0.25;
 
@@ -68,14 +69,35 @@ export function stitchedRings({ rings, sides }: Loft, first: number): readonly n
   );
 }
 
+const sizeOf = (v: Vec3): number => Math.hypot(...v);
+const inMiddle = ({ rings }: Loft): Loft['rings'] => rings.slice(1, -1);
+
+function givesOf({ parts, motion }: SolidKind): (part: GardenPart) => readonly number[] {
+  if (motion !== 'sway') return ({ shape: { rings } }) => rings.map(() => 0);
+  const wood = createGivingWood();
+  const limbs = parts.filter(({ stance }) => stance);
+  limbs.forEach(({ shape, stance }) => wood.limb(laidThrough(inMiddle(shape).map(({ at }) => at), inMiddle(shape).map(({ wide }) => sizeOf(wide))), stance!));
+  const { stem, blade } = SOLIDS;
+  const held = (at: Vec3): number => (limbs.length > 0 ? wood.near(at) : (stem.gives * Math.max(0, at[1]) ** 2) / (Math.max(0, at[1]) + stem.limber));
+  return ({ shape: { rings }, stance }) => {
+    const foot = held(rings[0]!.at);
+    const away = rings.map(({ at }) => sizeOf(minus(at, rings[0]!.at)));
+    const metres = Math.max(...away);
+    const tip = tipGives({ metres, girth: blade, stance: 'reaches' });
+    return rings.map(({ at }, ring) => (stance ? held(at) : foot + tip * beamShape(away[ring]! / Math.max(metres, 1e-4))));
+  };
+}
+
 export function solidMesh(kind: SolidKind, firstPaint: number): SolidMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
+  const givesIn = givesOf(kind);
   kind.parts.forEach((part, index) => {
+    const gives = givesIn(part);
     const { rings, sides } = part.shape;
     indices.push(...stitchedRings(part.shape, vertices.length / SOLID_VERTEX_FLOATS));
     const { points, normals } = loftSurface(part.shape);
-    points.forEach((point, vertex) => vertices.push(...point, firstPaint + index + 0.5 + ASIDE_SPAN * Math.cos(((vertex % sides) / sides) * 2 * Math.PI), ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1)));
+    points.forEach((point, vertex) => vertices.push(...point, firstPaint + index + 0.5 + ASIDE_SPAN * Math.cos(((vertex % sides) / sides) * 2 * Math.PI), ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1), gives[Math.floor(vertex / sides)]!));
   });
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

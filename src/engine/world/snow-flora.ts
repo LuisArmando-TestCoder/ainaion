@@ -12,6 +12,7 @@ import type { BiomeRules, ElementRule } from './placement-rules.ts';
 import { TREE_LIVES } from './tree-lives.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
+import { WOOD_STANCE } from './wood-stance.ts';
 
 export const SNOW_WILD_LAYER: GrassLayer = {
   name: 'snow wild',
@@ -110,7 +111,7 @@ function blade({ root, turn, rise, droop, length, wide }: Blade): Loft {
 const leaves = (count: number, paints: readonly PaintName[], at: (index: number, share: number) => Blade): readonly GardenPart[] =>
   Array.from({ length: count }, (_, index) => gardenPart(blade(at(index, index / (count - 1))), painted(paints[Math.floor(scatterOf(index, 3) * paints.length)]!), { faceted: true, matter: 'leaf' }));
 
-const woodOf = (bark: BarkHabitName) => (limb: LoftedLimb): GardenPart => gardenPart(limbLoft(limb), painted('bark', 'dark'), { matter: 'bark', bark });
+const woodOf = (bark: BarkHabitName) => (limb: LoftedLimb): GardenPart => gardenPart(limbLoft(limb), painted('bark', 'dark'), { matter: 'bark', bark, stance: WOOD_STANCE[limb.form] });
 const scaly = woodOf('scaly');
 const ringed = woodOf('ringed');
 

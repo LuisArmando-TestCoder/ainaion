@@ -29,8 +29,8 @@ export const SOLIDS_EACH = 1024;
 export const SOLIDS = {
   bobMetres: 0.03,
   bobSeconds: 3.4,
-  swayPerMetre: 0.011,
-  swaySeconds: 4.2,
+  stem: { gives: 0.03, limber: 1 },
+  blade: 0.02,
   glow: lampLight(9),
   glowFollowsPalette: 0.35,
   glowsBelowSun: 0.16,

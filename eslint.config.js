@@ -219,6 +219,10 @@ export default tseslint.config(
     rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./geometry/stands-out\.ts$)`),
   },
   {
+    files: ['src/engine/mappings/swaying/*.ts'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./geometry/stands-out\.ts$|\.\./rigging/still-moves\.ts$)`),
+  },
+  {
     files: ['src/engine/mappings/rigging/anatomies/**'],
     rules: standsAlone(String.raw`^(?!\.\./[a-z-]+\.ts$|\.\./\.\./\.\./math/)`),
   },
