@@ -1,8 +1,9 @@
 /** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Close by, the down of its coat is drawn over the finest level in shells. Until the pictures arrive a giant is plain white. */
 import type { MeshBall } from '../mesh/measured.ts';
-import { inPicture, type Picture } from '../world/in-view.ts';
+import { inPicture, type Picture, type SeesBall } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { GIANT } from '../life/giant/plan.ts';
+import { createSkinParts } from '../life/giant/skin-parts.ts';
 import { GIANT_THREADS, type GiantAsset } from '../life/giant/rig.ts';
 import { DUAL_QUATERNION_FLOATS, type DualQuaternion, rotateByQuaternion, transformByDualQuaternion } from '../math/dual-quaternion.ts';
 import type { Flyer } from '../world/sun-rays.ts';
@@ -107,7 +108,8 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
   void Promise.all([decodedTexture(device, 'rgba8unorm-srgb', asset.colour, SHEET_SIZES), decodedTexture(device, 'rgba8unorm', asset.relief, SHEET_SIZES)]).then(([colour, relief]) => {
     group = groupWith(colour, relief);
   });
-  let shown: readonly { readonly level: number; readonly isInHalls: boolean; readonly isGreat: boolean; readonly ball: MeshBall }[] = [];
+  let shown: readonly { readonly level: number; readonly isInHalls: boolean; readonly isGreat: boolean; readonly ball: MeshBall; readonly isMetBy: (sees: SeesBall) => boolean }[] = [];
+  const skinMeets = createSkinParts(asset);
   let aloft: readonly Flyer[] = [];
   const plainest = asset.levels.reduce((least, level) => (level.count < least.count ? level : least));
   return {
@@ -130,7 +132,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
       const wanted = giants.flatMap(({ levels, ...own }, giant) => levels.map((shown) => ({ ...shown, ...own, giant }))).slice(0, GIANT_DRAWS);
       shown = wanted.map(({ level, hall, height, bones: turns }, draw) => {
         const { at, metres } = giantAloft({ bones: turns, height }, draw);
-        return { level, isInHalls: hall !== null, isGreat: height === GIANT.height, ball: { middle: at, reach: metres } };
+        return { level, isInHalls: hall !== null, isGreat: height === GIANT.height, ball: { middle: at, reach: metres }, isMetBy: (sees) => skinMeets(turns, height, sees) };
       });
       aloft = wanted.flatMap(({ giant, hall, bones: turns, height }, draw) => (hall === null && wanted.findIndex((other) => other.giant === giant) === draw ? [giantAloft({ bones: turns, height }, draw)] : []));
       if (wanted.length === 0) return;
@@ -142,7 +144,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, plan: 
     },
     draw: (pass, where, view) => {
       const sees = inPicture(view);
-      const here = shown.flatMap(({ level, isInHalls, isGreat, ball: { middle, reach } }, draw) => (isInHalls === (where === 'halls') && sees(middle, reach) ? [{ ...asset.levels[level]!, draw, hasDown: isGreat && level === 0 && !isInHalls }] : []));
+      const here = shown.flatMap(({ level, isInHalls, isGreat, ball: { middle, reach }, isMetBy }, draw) => (isInHalls === (where === 'halls') && sees(middle, reach) && isMetBy(sees) ? [{ ...asset.levels[level]!, draw, hasDown: isGreat && level === 0 && !isInHalls }] : []));
       if (here.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);

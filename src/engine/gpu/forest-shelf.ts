@@ -1,6 +1,7 @@
 /** @central Holds the mesh of every tree model in every band. No tree is drawn until every mesh is laid, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. Only the closest band is laid as it is observed: its leaves are as large as those of the near one, so a model stands in its near mesh until `layCloser` has answered, which is asked once a tree of that model comes within the near band. */
 import { mappedPatiently, type Patient } from '../math/patience.ts';
 import { growTree, treeMeshPatiently, type GrownTree } from '../mesh/forest/tree-model.ts';
+import { type TreeParts, treePartsOf } from '../mesh/forest/tree-parts.ts';
 import { TREE_VERTEX, type TreeMesh } from '../mesh/forest/tree-brush.ts';
 import { BAND_NAMES, FOREST, TREE_KINDS, type Band, type TreeKind } from '../world/forest.ts';
 import { MODEL_COUNT, type TreeRun } from './forest-lists.ts';
@@ -42,6 +43,7 @@ const modelAt = (model: number): Pick<TreeModel, 'kind' | 'variant'> => ({ kind:
 export interface ForestShelf {
   readonly fill: () => Patient<void>;
   readonly isFull: () => boolean;
+  readonly partsOf: (model: number) => TreeParts;
   readonly draw: (pass: GPURenderPassEncoder, runs: readonly TreeRun[]) => number;
 }
 
@@ -53,6 +55,7 @@ export function createForestShelf(device: GPUDevice, seed: number, layCloser?: L
   };
   const shelved = ({ vertices, indices }: TreeMesh): Laid => ({ vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length });
   const laid = new Map<Band, readonly Laid[]>();
+  const parted: TreeParts[] = [];
   const closest = new Map<number, Laid | undefined>();
   const askCloser = (model: number): void => {
     if (!layCloser || closest.has(model)) return;
@@ -66,12 +69,19 @@ export function createForestShelf(device: GPUDevice, seed: number, layCloser?: L
   return {
     fill: function* () {
       const grown = yield* mappedPatiently(Array.from({ length: MODEL_COUNT }), (_, model): GrownTree => growTree(modelAt(model).kind, modelAt(model).variant, seed), 1);
-      for (const band of LAID_AT_ONCE) {
-        const meshes: Laid[] = [];
-        for (const tree of grown) meshes.push(shelved(yield* treeMeshPatiently(tree, band)));
-        laid.set(band, meshes);
+      const shelves = new Map(LAID_AT_ONCE.map((band) => [band, [] as Laid[]]));
+      for (const tree of grown) {
+        const meshes = {} as Record<Band, TreeMesh>;
+        for (const band of LAID_AT_ONCE) {
+          meshes[band] = yield* treeMeshPatiently(tree, band);
+          shelves.get(band)!.push(shelved(meshes[band]));
+        }
+        parted.push(treePartsOf(meshes));
+        yield;
       }
+      shelves.forEach((meshes, band) => laid.set(band, meshes));
     },
+    partsOf: (model) => parted[model]!,
     isFull: () => laid.size === LAID_AT_ONCE.length,
     draw: (pass, runs) => runs.reduce((triangles, { band, model, first, count }) => {
       const mesh = meshFor(band, model);

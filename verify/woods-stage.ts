@@ -27,6 +27,9 @@ import { BUSHES, createWoods, type PlanetWoods, risesAt, STORYBOOK_BIOMES, STORY
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 import { bareSight } from './planet-sight.ts';
 
+const NOWHERE = { whole: { middle: [0, 0, 0], reach: 0 }, parts: [] } as const;
+const NO_PARTS = { branchByBranch: NOWHERE, atOnce: NOWHERE };
+
 const SEED = 7;
 const EXPOSURE = 0.2;
 const REACH_OF_GROUND = 4;
@@ -69,7 +72,7 @@ async function setTheStage() {
   hurried(shelf.fill());
   const painted = (from: PlanetWoods) => ({
     pass: createWoodPass(device, world, planet, shelf, from, { grit: bakeGrit(device), lumps: bakeLumps(device) }),
-    shade: createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, from)),
+    shade: createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, partsOf: () => NO_PARTS, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, from)),
   });
   const painters = { woods: painted(woods), nursery: painted(inNursery) };
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));

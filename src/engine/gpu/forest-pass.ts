@@ -61,7 +61,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, pl
 
   return {
     passFor: (shelf) => {
-      const lists = createTreeLists();
+      const lists = createTreeLists(shelf.partsOf);
       const instances = createGrowingBuffer(device, 'forest trees', GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
       const states = createGrowingBuffer(device, 'forest states', GPUBufferUsage.STORAGE);
       const counted = device.createBuffer({ label: 'forest count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

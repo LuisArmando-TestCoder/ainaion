@@ -1,4 +1,6 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { SKIN_PARTS } from '../engine/life/giant/skin-parts.ts';
+import { TREE_PARTS } from '../engine/mesh/forest/tree-parts.ts';
 import { FIRST_TOUCH } from '../engine/math/first-touch.ts';
 import { STEP_DIARY } from '../engine/math/step-diary.ts';
 import {
@@ -3671,6 +3673,7 @@ export const SETTINGS = {
     SHELF_GRAMMAR,
     SHIP_LOOK,
     SIGHT,
+    SKIN_PARTS,
     SKY,
     SKY_LIGHT,
     SNOWFALL_LOOK,
@@ -3699,6 +3702,7 @@ export const SETTINGS = {
     TISSUE,
     TRAIL_LOOKS,
     TREE_FLARE,
+    TREE_PARTS,
     UNDERWATER,
     VIEW_PIPELINE,
     WATER_CELLS,

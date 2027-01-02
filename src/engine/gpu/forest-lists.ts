@@ -1,8 +1,11 @@
 /** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. That is judged on the ground plan, so a lens up in a crown counts as standing in that tree. How far a tree is, is how far its standing stem is, so whoever climbs it has its finest shape in hand up to the top. */
 import { sphereTouches, type Plane } from '../math/frustum.ts';
+import { standsIn } from '../math/parts-seen.ts';
+import type { TreeParts } from '../mesh/forest/tree-parts.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, packedShown, standsOfBand, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
 import { packedSlope } from '../world/rooted.ts';
+import { liftedOn } from '../world/tree-ground.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 
@@ -50,10 +53,14 @@ export function metresToStem({ foot, up, kind, size }: PlantedTree, eye: Vec3): 
 
 export const shownIn = (metres: number, band: Band): BandShown => ({ share: bandShare(band, metres), stands: standsOfBand(band, metres) });
 
-function isSeen({ foot, up, kind, size }: PlantedTree, planes: readonly Plane[]): boolean {
-  const middle = (KINDS[kind].tall * size) / 2;
-  return sphereTouches(planes, add(foot, scale(up, middle)), (KINDS[kind].reach + KINDS[kind].tall / 2) * size);
-}
+export type PartsOfModel = (model: number) => TreeParts;
+
+const CLAIMED = TREE_KINDS.map((kind): TreeParts => {
+  const whole = { part: 0, middle: [0, KINDS[kind].tall / 2, 0] as const, reach: KINDS[kind].reach + KINDS[kind].tall / 2 };
+  const atOnce = { whole, parts: [whole] };
+  return { branchByBranch: atOnce, atOnce };
+});
+const asClaimed: PartsOfModel = (model) => CLAIMED[Math.floor(model / FOREST.variants)]!;
 
 function standsBetween({ foot, up, kind, size }: PlantedTree, eye: Vec3, being: Vec3 | undefined): boolean {
   if (!being) return false;
@@ -68,7 +75,7 @@ export interface TreeLists {
   readonly count: () => number;
 }
 
-export function createTreeLists(): TreeLists {
+export function createTreeLists(partsOf: PartsOfModel = asClaimed): TreeLists {
   let data = new Float32Array(1024 * INSTANCE_FLOATS);
   let count = 0;
   const lists = BAND_NAMES.map((band) => ({ band, models: Array.from({ length: MODEL_COUNT }, () => ({ trees: [] as PlantedTree[], shown: [] as BandShown[] })) }));
@@ -91,7 +98,10 @@ export function createTreeLists(): TreeLists {
         const { looksFarther = 1 } = plot;
         for (const tree of plot.trees) {
           const metres = metresToStem(tree, eye);
-          if (metres > FARTHEST || !isSeen(tree, planes)) continue;
+          if (metres > FARTHEST) continue;
+          const { branchByBranch, atOnce } = partsOf(modelOf(tree));
+          const isSpeck = bandOf(metres * looksFarther, 'speck').share > 0;
+          if (!standsIn(planes, isSpeck ? atOnce : branchByBranch, tree, liftedOn(tree.lies, tree.size))) continue;
           for (const { band, models } of lists) {
             const shown = bandOf(metres * looksFarther, band);
             if (shown.share <= 0) continue;
