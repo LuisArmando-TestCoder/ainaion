@@ -1,7 +1,7 @@
 /** @central Holds the promises of layered collision: the sign of a body is right and its number never larger than the truth, however bodies are joined, a rough answer is the shape as it is drawn from there, a tree is met where it is drawn, and no wood ever lifts, drops or holds the one who stands beside it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boxOf, drawnOf, FOOTING, hasRoom, hollowed, isWithin, type LayeredBody, limbBody, metTowards, placed, postOf, raised, remembered, together, turnedOf } from '../src/engine/mappings/collision/index.ts';
+import { boxOf, createFooting, drawnOf, FOOTING, hasRoom, hollowed, isWithin, type LayeredBody, limbBody, metTowards, placed, postOf, raised, remembered, together, turnedOf } from '../src/engine/mappings/collision/index.ts';
 import { layLimb, limbLine, pixelFrom, WOOD_FORMS } from '../src/engine/mappings/geometry/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createWoodFlesh, WOOD_FLESH } from '../src/engine/mesh/index.ts';
@@ -89,7 +89,7 @@ test('feet stop at the bark from every side, and nobody is lifted, dropped or he
       const way = add(scale(east, Math.cos(turn)), scale(cross(tree.up, east), Math.sin(turn)));
       const spotAt = (metres: number): Vec3 => scale(normalize(add(tree.foot, scale(way, metres))), GROUND);
       let [metres, stood] = [4, spotAt(4)];
-      while (metres > 0 && topOver(spotAt(metres - 0.3), stood) < GROUND + FOOTING.wall) {
+      while (metres > 0 && topOver(spotAt(metres - 0.3), stood) <= length(stood) + FOOTING.stepsOnto) {
         metres -= 0.02;
         const top = topOver(spotAt(metres), stood);
         assert.ok(top <= length(stood) + FOOTING.stepsOnto + 1e-6, `${tree.kind} lifts by ${top - length(stood)}`);
@@ -102,4 +102,15 @@ test('feet stop at the bark from every side, and nobody is lifted, dropped or he
       }
     }
   }
+});
+
+test('a low thing in the way is as high as it is drawn, and only what nobody gets onto is a wall', () => {
+  const [stands, beside]: [Vec3, Vec3] = [[0, GROUND, 0], [0.5, GROUND, 0]];
+  const besideThing = (top: number, over?: LayeredBody): number => {
+    const low = boxOf([1, GROUND + top / 2 - 0.5, 0], [0.7, top / 2 + 0.5, 2], 0.02);
+    return createFooting(() => (over ? together([low, over]) : low)).topOver(beside, stands) - GROUND;
+  };
+  for (const top of [0.5, 0.9, 1.6, 2.4]) assert.ok(Math.abs(besideThing(top) - top) < 0.02, `${top} m is felt as ${besideThing(top)} m`);
+  assert.ok(besideThing(5) >= FOOTING.wall);
+  assert.ok(besideThing(0.8, boxOf([1, GROUND + 2.2, 0], [0.7, 0.9, 2], 0.02)) >= FOOTING.wall);
 });
