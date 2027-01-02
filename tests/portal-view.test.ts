@@ -12,7 +12,7 @@ import { PLANET } from '../src/engine/world/terrain-params.ts';
 import type { Sight } from '../src/engine/world/voxel-sight.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 
-const COVERS_A_PICTURE = ['far clouds alone', 'ground light alone', 'wood mist', 'golden mist', 'fall mist', 'cloudscape sky', 'cloudscape shade', 'cloudscape composite', 'root mist', 'closing root mist', 'glass', 'glass light', 'portal', 'mouth', 'composite', 'salt film', 'hyperdrive', 'hyperdrive sky', 'sky', 'screen cover', 'ship interior laid', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'telescope', 'prism lights', 'prism flares', 'prism', 'void mask', 'halo', 'whale nebula', 'rays over land', 'whale silhouette', 'ship silhouette', 'great ship silhouette', 'giant silhouette', 'boat silhouette', 'glider silhouette', 'airship silhouette', 'sand bed', 'ship drag', 'cloud shade', 'white room', 'white side', 'white side, shown', 'white room being', 'molecule', 'moleculeMirror', 'stained glass', 'gallery works', 'gallery works made smaller', 'gallery views'];
+const COVERS_A_PICTURE = ['far clouds alone', 'ground light alone', 'wood mist', 'golden mist', 'fall mist', 'cloudscape sky', 'cloudscape shade', 'cloudscape composite', 'root mist', 'closing root mist', 'glass', 'glass light', 'portal', 'mouth', 'composite', 'salt film', 'hyperdrive', 'hyperdrive sky', 'sky', 'screen cover', 'ship interior laid', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'telescope', 'prism lights', 'prism flares', 'prism', 'void mask', 'black being', 'light trails shining', 'light trails fine', 'light trails long', 'halo', 'whale nebula', 'rays over land', 'whale silhouette', 'ship silhouette', 'great ship silhouette', 'giant silhouette', 'boat silhouette', 'glider silhouette', 'airship silhouette', 'sand bed', 'ship drag', 'cloud shade', 'white room', 'white side', 'white side, shown', 'white room being', 'molecule', 'moleculeMirror', 'stained glass', 'gallery works', 'gallery works made smaller', 'gallery views'];
 const RAYS_FROM_THE_EXIT = ['wood mist', 'golden mist', 'fall mist', 'cloudscape sky', 'cloudscape composite', 'root mist', 'closing root mist', 'composite', 'salt film', 'sky', 'whale nebula', 'rays over land'];
 
 const near = portalOn([0, PLANET.radius, 0], [0, PLANET.radius, 10]);
@@ -55,11 +55,8 @@ test('a being halfway through is shown in the window from either face', () => {
 const isDrawing = (code: string): boolean => code.includes('@fragment');
 
 test('every shader that draws the world is cut at the exit plane', () => {
-  for (const [name, code] of Object.entries(SHADERS)) {
-    if (!isDrawing(code) || COVERS_A_PICTURE.includes(name)) continue;
-    const uses = code.split('cutAway(').length - 1;
-    assert.ok(uses >= 2, `${name} draws in front of the exit: call cutAway(world)`);
-  }
+  const uncut = Object.entries(SHADERS).filter(([name, code]) => isDrawing(code) && !COVERS_A_PICTURE.includes(name) && code.split('cutAway(').length <= 2);
+  assert.deepEqual(uncut.map(([name]) => name), [], 'these draw in front of the exit: call cutAway(world)');
 });
 
 test('every ray into the sea, the air and the nebulae starts at the exit plane', () => {

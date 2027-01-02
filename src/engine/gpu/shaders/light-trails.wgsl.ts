@@ -1,6 +1,7 @@
 /** @central Long trails of light on water after dark. A lamp of the game is far less bright beside its surroundings than a real one, and its light alone, drawn out so far, would be lost. So each place keeps how much of the trail's length shines apart from how bright that is: a small part already `fills` much of the trail, and many windows side by side hardly more, so a whole ship draws no block of light. Ripples tilt the water to and fro along the way one looks, so a lamp or a window is thrown back by many small faces, one below the other, and together they draw a streak toward the eye. All of it happens in the picture that the waters mirror (salt-mirror.ts), once, so every water that reads that picture shows the trail of every light that stands in it, and neither needs to know of the other. The open sea has no mirror picture and looks things up on the screen, so there the trails are drawn from the finished picture itself, where the sea lies open before whatever stands behind it. Stars draw none: the sky is left out. What shines is gathered into fewer rows, then drawn out along the way that points to the eye in two strides, a fine one and a coarse one, so a long trail costs as few looks as a short one. Where it is laid back, each place of the picture is found again on the water, and the ripples there break the trail into dashes, which lie flat and crowd together far away because the water does. A ripple finer than a few pixels is never asked for, so nothing flickers. */
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
+import { CUT_WGSL } from './cut.wgsl.ts';
 import { SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -92,6 +93,7 @@ export const LONG_TRAIL_WGSL = drawnOutWgsl(T.strides.coarse, -T.reach.away, T.r
 export const LAID_TRAIL_WGSL = `
 ${FRAME.wgsl}
 @group(0) @binding(0) var<uniform> frame: Frame;
+${CUT_WGSL}
 ${PICTURE_WGSL}
 ${GRADIENT_NOISE_WGSL}
 ${SCREEN_WGSL}
@@ -140,7 +142,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let ndc = eyeWayAt(place);
   let water = waterSeen(ndc);
   let thrown = throwsBack(water, ndc, vec2i(clip.xy));
-  if (water.metres <= 0.0 || thrown <= 0.0) {
+  if (water.metres <= 0.0 || thrown <= 0.0 || cutAway(water.at)) {
     discard;
     return vec4f(0.0);
   }

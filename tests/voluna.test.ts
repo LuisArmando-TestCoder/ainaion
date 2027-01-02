@@ -68,9 +68,11 @@ test('no dry ground lies so low that the planet itself takes sunlight from it', 
 });
 
 test('the ground of the roots takes the light of the meadow only where it is green or the earth of the shore, never on salt or bare stone', () => {
-  const lit = rootsStoneWgsl(plan).split('\n').filter((line) => line.includes('let asMeadow'));
-  assert.equal(lit.length, 1);
-  assert.match(lit[0]!, /\* max\(green, bared \* \(1\.0 - salt\)\) \*/);
+  const told = (name: string): readonly string[] => rootsStoneWgsl(plan).split('\n').filter((line) => line.includes(`let ${name} =`));
+  const [asMeadow, onRim] = [told('asMeadow'), told('onRim')];
+  assert.deepEqual([asMeadow.length, onRim.length], [1, 1]);
+  assert.match(asMeadow[0]!, /\* onRim;$/);
+  assert.match(onRim[0]!, /\* max\(look\.green, look\.bared \* \(1\.0 - look\.salt\)\);$/);
   assert.doesNotMatch(rootsAirWgsl(plan, { isClosing: true }), /meadowTone|nearsEdge/);
 });
 
@@ -202,7 +204,9 @@ const bodyOf = (shader: string, called: string): string => {
 
 test('no surface among the roots wears the shade of crowns that do not stand over it', () => {
   const plan = buildPlanet(SEED, recipe);
-  assert.match(bodyOf(rootsStoneWgsl(plan), 'sunAt'), /return sunInGorge\(local\) \* treeShadeWithin\(/);
+  const sunAt = bodyOf(rootsStoneWgsl(plan), 'sunAt');
+  assert.match(sunAt, /let reaches = sunInGorge\(local\);/);
+  assert.match(sunAt, /return reaches \* treeShadeWithin\(/);
   assert.doesNotMatch(bodyOf(rootsStoneWgsl(plan), 'sunInGorge'), /canopy|crowns/);
 });
 

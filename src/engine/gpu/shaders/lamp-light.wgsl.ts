@@ -80,7 +80,7 @@ fn lampLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let lit = lampsKindled(dot(frame.sun.xyz, normalize(light.at.xyz)));
   var out: LightOut;
   out.clip = coveringCorner(light.at.xyz, light.at.w, vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0);
-  if (lit < 0.004) {
+  if (lit < 0.004 || cutAway(light.at.xyz)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.at = light.at.xyz;
