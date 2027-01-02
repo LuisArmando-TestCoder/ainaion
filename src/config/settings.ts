@@ -992,6 +992,7 @@ import {
 } from '../engine/camera/index.ts';
 import {
   GLOBES,
+  MOUTH_RESTS,
   VIEW_PIPELINE,
 } from '../engine/gpu/index.ts';
 import { METEORITE_DETAIL } from '../engine/gpu/meteorite-lists.ts';
@@ -2658,6 +2659,7 @@ export const SETTINGS = {
     LOOSE_PETAL,
     MADE_PORTAL,
     MOUTH_OPENS,
+    MOUTH_RESTS,
     MOUTH_VIEW,
     OWN_EYES,
     PORTAL_MAKING,

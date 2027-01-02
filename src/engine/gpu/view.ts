@@ -213,6 +213,7 @@ export interface MouthShown {
   readonly bending: Float32Array<ArrayBuffer>;
   readonly front: Mat4;
   readonly fineness: number;
+  readonly spans: number;
   readonly turns: number;
   readonly straight: { readonly share: number; readonly ring: number; readonly opening: number; readonly through: Mat4 };
   readonly isUrgent: boolean;

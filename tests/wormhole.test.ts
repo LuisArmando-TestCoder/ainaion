@@ -1,7 +1,7 @@
 /** @central The round mouths of wormholes: light keeps its way where nothing bends it, turns ever more toward the rim, and at the surface goes exactly where a walker goes, so nothing jumps in a crossing. A ball is entered from every side and always left facing outward. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GLOBES, isFrontsTurn, sizeShare } from '../src/engine/gpu/mouth-pass.ts';
+import { GLOBES, isFrontsTurn, MOUTH_RESTS, restsAfterTurn, sizeShare } from '../src/engine/gpu/mouth-pass.ts';
 import { MOUTH_WGSL } from '../src/engine/gpu/shaders/mouth.wgsl.ts';
 import { add, distanceBetween, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { crossingOf, opened } from '../src/engine/world/portal-crossing.ts';
@@ -101,6 +101,12 @@ test('a globe once drawn is not renewed while somebody crosses, and a small mout
   assert.ok([0, 1, 5, 100].every((since) => isFrontsTurn(since, 0, true)) && !isFrontsTurn(0, 2 * GLOBES.faces, true));
   assert.ok(!isFrontsTurn(GLOBES.firstEvery, 1, false) && isFrontsTurn(GLOBES.firstEvery, 0, false) && !isFrontsTurn(GLOBES.renewsEvery, 0, false));
   assert.deepEqual([1, 0.4, 0.1].map(sizeShare), [1, 0.5, 0.25]);
+});
+
+test('a mouth is drawn as often as it is large, and in every picture once somebody crosses it', () => {
+  const turnsIn = (pictures: number, spans: number): number => Math.ceil(pictures / (1 + restsAfterTurn({ spans, isUrgent: false })));
+  assert.deepEqual([2, MOUTH_RESTS.noneFrom, 0.16, 0.08, 0.001].map((spans) => turnsIn(60, spans)), [60, 60, 30, 15, 10]);
+  assert.equal(restsAfterTurn({ spans: 0.001, isUrgent: true }), 0);
 });
 
 test('the picture bends light by the same measures as the world', () => {

@@ -101,6 +101,7 @@ export function windowIntoMouth({ view, there, seen, passing, door, camera, aspe
     bending: table,
     front: front.viewProjection,
     fineness: halfHeight / screenHalf / look.turns,
+    spans: radius / (screenHalf * distanceBetween(entry.origin, eye)),
     turns: look.turns,
     straight: { share, opening, ring: ringShown(share, distanceBetween(entry.origin, eye) / radius), through: matrixOf(onward) },
     isUrgent: passing !== null || isBeingBeyond || share > 0.5,

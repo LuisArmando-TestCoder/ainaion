@@ -1,4 +1,4 @@
-/** @central Draws the one wormhole mouth a view looks into, and decides which view beyond is drawn for it in each frame. That is the wide view through the middle, `front`, or one face of the two globes around the mouths, never both, so a mouth costs one view like any portal. A globe is drawn face by face while its mouth is first seen and afterwards renewed one face at a time, except while somebody is passing through; until the near one is whole, nothing outside is bent, and then the bending grows over GLOBES.nearSeenAfter seconds. The far one comes first, a face in every frame; what it does not show yet is mist in the colours of the wide view. Globes belong to a mouth, not to a direction, so whoever steps through finds both already drawn. */
+/** @central Draws the one wormhole mouth a view looks into, and decides which view beyond is drawn for it in each frame. That is the wide view through the middle, `front`, or one face of the two globes around the mouths, never both, so a mouth costs one view like any portal. A small mouth rests for some pictures between two views and shows the last one (MOUTH_RESTS). A globe is drawn face by face while its mouth is first seen and afterwards renewed one face at a time, except while somebody is passing through; until the near one is whole, nothing outside is bent, and then the bending grows over GLOBES.nearSeenAfter seconds. The far one comes first, a face in every frame; what it does not show yet is mist in the colours of the wide view. Globes belong to a mouth, not to a direction, so whoever steps through finds both already drawn. */
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { GlobeSide } from '../world/wormhole.ts';
@@ -10,6 +10,8 @@ import type { FrameView, MouthShown, PortalWindow } from './view.ts';
 
 export const GLOBES = { size: 512, faces: 6, kept: 4, renewsEvery: 6, firstEvery: 1, farSeenAfter: 0.25, nearSeenAfter: 1, longestStep: 0.1 } as const;
 
+export const MOUTH_RESTS = { noneFrom: 0.3, most: 5, staleAfter: 0.5 } as const;
+
 export interface MouthTurn {
   readonly side: GlobeSide | 'front';
   readonly view: FrameView;
@@ -18,7 +20,7 @@ export interface MouthTurn {
 }
 
 export interface MouthPass {
-  readonly turn: (window: PortalWindow, shown: MouthShown, output: GPUTexture) => MouthTurn;
+  readonly turn: (window: PortalWindow, shown: MouthShown, output: GPUTexture) => MouthTurn | undefined;
   readonly place: (shown: MouthShown, seconds: number) => void;
   readonly cutHole: (pass: GPURenderPassEncoder) => void;
   readonly deepenHole: (encoder: GPUCommandEncoder, scene: SceneTargets) => void;
@@ -42,6 +44,10 @@ export function isFrontsTurn(sinceFace: number, missing: number, isUrgent: boole
   if (missing > GLOBES.faces) return false;
   if (missing > 0) return sinceFace < GLOBES.firstEvery;
   return isUrgent || sinceFace < GLOBES.renewsEvery;
+}
+
+export function restsAfterTurn({ spans, isUrgent }: Pick<MouthShown, 'spans' | 'isUrgent'>): number {
+  return isUrgent ? 0 : Math.min(MOUTH_RESTS.most, Math.max(0, Math.ceil(MOUTH_RESTS.noneFrom / spans) - 1));
 }
 
 export const sizeShare = (fineness: number): number => (fineness > 0.5 ? 1 : fineness > 0.25 ? 0.5 : 0.25);
@@ -81,6 +87,7 @@ export function createMouthPass(device: GPUDevice, frame: GPUBuffer): MouthPass 
   let around: GPUTexture | undefined;
   let written: Float32Array | undefined;
   let sinceFace = 0;
+  let rested = 0;
   let placedAt = 0;
   let nextRenewed = 0;
   let placed: MouthShown | undefined;
@@ -142,7 +149,13 @@ export function createMouthPass(device: GPUDevice, frame: GPUBuffer): MouthPass 
       const sides = [['far', globeAt(shown.exit.origin)], ['near', globeAt(shown.entry.origin)]] as const;
       const missing = sides.flatMap(([side, globe]) => Array.from({ length: GLOBES.faces }, (_, index) => ({ side, globe, index })).filter(({ index }) => !(globe.drawn & (1 << index))));
       const known = frontFor(shown, output);
-      if (known.lens.length === 0 || isFrontsTurn(sinceFace, missing.length, shown.isUrgent)) {
+      const isStale = known.lens.length === 0 || beyond.seconds - placedAt > MOUTH_RESTS.staleAfter;
+      if (!isStale && rested < restsAfterTurn(shown)) {
+        rested += 1;
+        return undefined;
+      }
+      rested = 0;
+      if (isStale || isFrontsTurn(sinceFace, missing.length, shown.isUrgent)) {
         sinceFace += 1;
         known.lens = shown.front;
         return { side: 'front', view: beyond, target: known.texture, done: () => undefined };

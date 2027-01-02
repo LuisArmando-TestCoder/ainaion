@@ -698,7 +698,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const saltFilm = (view: FrameView): MirrorLevel => heldInWater({ share: mirrorShare(view, seed), radius: SEA_RADIUS }, view);
 
   const drawMouthsTurn = (window: PortalWindow, shown: MouthShown, output: GPUTexture, runs: Runs, depth: number): void => {
-    const { side, view, target, done } = wormhole.turn(window, shown, output);
+    const turn = wormhole.turn(window, shown, output);
+    if (!turn) return;
+    const { side, view, target, done } = turn;
     const level = side === 'near' ? { ...levelAt(0), targets: levelAt(depth).targets } : levelAt(depth);
     drawAt(view, target, undefined, runs, depth, level);
     done(encoder());
