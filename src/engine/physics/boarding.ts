@@ -1,4 +1,5 @@
 /** @central The being and its hoverboard together. One number, `carried`, says where the board is when nobody rides it: 0 small on the belt at the left hip, 1 whole in the left hand, and everything between is the way from one to the other. `mount` lays it under the feet with whatever speed the being has, from standing, from a fall or from a flight, and physics/hover-ride.ts moves it from there; `stepOff` lets it slow down first, or leaves at once high in the air. Whoever `bails` loses it, and physics/board-homing.ts brings it back. Tricks turn the rider about their own middle, so the board swings out beneath them, and a flip turns the board alone. What the ride feels is told to anim/riding-poses.ts, the joint springs take the jolts, and both hands stay free for whatever else is carried. The body keeps its own facing when the board turns half round in the air, so a landing the other way is the same stance with the other foot ahead. */
+import { waterLevelAt } from './water-over.ts';
 import type { OnItsCarrier } from './on-its-carrier.ts';
 import { carriedTurning } from './gateway.ts';
 import { armOf, type ArmHolds, turnedToward, withArmsHolding } from '../anim/holding.ts';
@@ -168,7 +169,7 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   const up = normalize(at);
   const isOutside = ground.isOpenAir?.(at) !== false;
   const flows = ground.flowAt?.(at);
-  const level = flows ? Math.max(flows.radius, ground.sea ?? -Infinity) : (ground.sea ?? -Infinity);
+  const level = waterLevelAt(ground, at);
   const nearby = Math.cos(ON_THE_BOARD.poolsWithin / length(at));
   const isSea = isOutside && !flows;
   const bare = ground.beneathTrees ?? ground.under;

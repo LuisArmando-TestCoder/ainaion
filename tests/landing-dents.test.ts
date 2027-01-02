@@ -14,7 +14,7 @@ const NORTH = cross(UP, EAST);
 const SLOPE = 0.4;
 const AROUND = Array.from({ length: 16 }, (_, index) => (index * Math.PI) / 8);
 const leaning = (direction: Vec3): number => RADIUS + SLOPE * RADIUS * (direction[0] * EAST[0] + direction[1] * EAST[1] + direction[2] * EAST[2]);
-const strike = (ground: GroundKind, shock = 1): Touchdown => ({ at: scale(UP, RADIUS), since: 0, shock, ground: PURE[ground] });
+const strike = (ground: GroundKind, shock = 1): Touchdown => ({ at: scale(UP, RADIUS), since: 0, shock, ground: PURE[ground], isWet: false });
 const beside = (metres: number, angle: number): Vec3 => normalize(add(scale(UP, RADIUS), add(scale(EAST, metres * Math.cos(angle)), scale(NORTH, metres * Math.sin(angle)))));
 
 function shapedBy(touchdown: Touchdown, seconds = 1): (direction: Vec3) => number {

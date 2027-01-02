@@ -498,6 +498,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const mixUnder = (position: Vec3): GroundMix => (temple && isOnMeadow(temple, position) ? PURE.grass : timbers.holds(position) ? PURE.wood : ground.mixAt?.(normalize(position)) ?? groundMixAt(planet, position));
   const matterUnder = (at: Vec3): MatterHere => {
     const mix = mixUnder(at);
+    if (highland.holds(at) && ground.isOpenAir?.(at) !== false) return groundsAt(voluna, normalize(at), mix, Infinity);
     if (!caverns.isBeneath() && !(temple && isOnMeadow(temple, at))) return groundsAt(planet, normalize(at), mix, groundMap.pathMetres(normalize(at)));
     return asMatter(mix.grass ? { 'sod on stone': 1 } : mix.wood ? PURE.wood : { 'cave floor': 1 });
   };
@@ -624,7 +625,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const pointOfView = createPointOfView();
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
-  const thrown = createThrown(planet.recipe.pathEarth);
+  const thrown = createThrown();
   const ripples = new Float32Array(RIPPLE_FLOATS);
   let stats: RenderStats = { detail: 1, chunksDrawn: 0, triangles: 0 };
 

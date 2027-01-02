@@ -1,10 +1,9 @@
-/** @central How whatever a thrust tears from the ground flies, from nothing but its size and its weight. Each `Strike` (thrust.ts) throws pieces, sprays of grains, dust, and blades, leaves or petals into the two wings at the sides of its way, by the answer its ground gives in world/ground-thrown.ts. A thing flies only once the air over the ground is faster than the wind that lifts it. It falls with a speed of its own, `settlingOf`, and from that follows all the rest: heavy things keep their throw and come down in an arc, dust is carried by the air and hangs. Both are written as sums of the age, so nothing is stepped, slow motion glides and a rewind is free. Loose grains also run out from each strike as a low ring of steady speed, so the rings crowd together ahead of whoever rides slower than they run and trail as a wedge behind whoever rides faster. Everything is a puff like all smoke and dust (life/plumes.ts) and is drawn with them. What a strike throws is worked out once, and THROWN holds every number. */
+/** @central How whatever a thrust tears from the ground flies, from nothing but its size and its weight. Each `Strike` (thrust.ts) throws pieces, dust, and blades, leaves or petals into the two wings at the sides of its way, and its grains as one joined sheet on either side, `sheetOf`, which is drawn by the same shader as a sheet of water (thrown-water.ts) and so has the same shape; all by the answer its ground gives in world/ground-thrown.ts. A thing flies only once the air over the ground is faster than the wind that lifts it. It falls with a speed of its own, `settlingOf`, and from that follows all the rest: heavy things keep their throw and come down in an arc, dust is carried by the air and hangs. Both are written as sums of the age, so nothing is stepped, slow motion glides and a rewind is free. Loose grains also run out from each strike as a low ring of steady speed, so the rings crowd together ahead of whoever rides slower than they run and trail as a wedge behind whoever rides faster. Everything is a puff like all smoke and dust (life/plumes.ts) and is drawn with them. What a strike throws is worked out once, and THROWN holds every number. */
 import type { Puff } from '../life/plumes.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, mix, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { darkened, GROUND_THROWN, matterColour, shedColour, MATTER_TINTS, type Thrown, type Yield, yieldOf } from '../world/ground-thrown.ts';
-import { type GroundName, mattersIn } from '../world/grounds.ts';
-import type { Paint } from '../world/meadow-paint.ts';
+import { mattersIn } from '../world/grounds.ts';
 import { hash3 } from '../world/noise.ts';
 import { THRUST, type Strike } from './thrust.ts';
 
@@ -12,8 +11,8 @@ export const THROWN = {
   air: { jet: 42, weighs: 1.2, sticky: 1.5e-5, turns: 0.9, couples: 0.25, still: 1 },
   lifts: { by: 1.3, bound: 1, from: 0.6, full: 1.6 },
   pieces: { most: 15, carries: [0.14, 0.3], climbs: [0.45, 1.05], fans: [0.35, 1.25], lasts: 2.4, lies: 0.6, tumbles: 9 },
-  grains: { most: 18, carries: [0.2, 0.46], climbs: [0.6, 0.95], fans: [0.6, 1.15], lasts: 1.3, widens: [0.09, 0.6], covers: 16, smears: 0.035, covered: 0.0004, fades: 2 },
-  dust: { most: 5, carries: [0.05, 0.3], climbs: [0.25, 0.8], fans: [0.1, 1.2], lasts: [1.4, 4.2], widens: [0.25, 1.9], covers: 5, metres: 0.00003, covered: 0.00003, fades: 1.4 },
+  sheet: { lowest: 0.3, thinnest: 0.02 },
+  dust: { most: 4, carries: [0.05, 0.3], climbs: [0.25, 0.8], fans: [0.1, 1.2], lasts: [1.4, 4.2], widens: [0.25, 1.9], covers: 2.5, metres: 0.00003, fades: 1.4 },
   sheds: { most: 2, carries: [0.08, 0.2], climbs: [0.6, 1.3], fans: [0.2, 1.4], lasts: 2.8, tumbles: 5, of: { blade: { long: 0.035, wide: 0.0035, falls: 1.3 }, leaf: { long: 0.022, wide: 0.011, falls: 1 }, petal: { long: 0.011, wide: 0.009, falls: 0.7 } } },
   rings: { runs: 5.5, lasts: 0.75, arcs: 6, high: 0.05, wide: [0.03, 0.1], covers: 0.4, looseFrom: 0.5, boundUntil: 0.35 },
   stands: [0.2, 0.8],
@@ -82,7 +81,6 @@ interface Throwing {
   readonly gives: Yield;
   readonly amount: number;
   readonly wind: number;
-  readonly earth: Paint | undefined;
 }
 
 interface Kind {
@@ -111,9 +109,9 @@ function thrownBy({ strike, wind }: Throwing, { carries, climbs, fans }: Kind, f
 }
 
 function pieces(throwing: Throwing): readonly Flying[] {
-  const { strike, of, gives, amount, wind, earth } = throwing;
+  const { strike, of, gives, amount, wind } = throwing;
   const { most, lasts, lies, tumbles } = THROWN.pieces;
-  const colour = darkened(matterColour(of.of, earth, MATTER_TINTS.powders.pieces * gives.dry), gives.dark);
+  const colour = darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.pieces * gives.dry), gives.dark);
   return Array.from({ length: counted(most * amount * gives.pieces, strike, 11) }, (_, index) => index).flatMap((index): readonly Flying[] => {
     const which = 100 + index;
     const metres = gives.clods * between(of.pieces, chance(strike.number, which, 7) ** 2);
@@ -125,34 +123,19 @@ function pieces(throwing: Throwing): readonly Flying[] {
   });
 }
 
-function smearedBy(moved: Vec3, wide: number): Vec3 {
-  const far = Math.max(Math.hypot(...moved), 1e-4);
-  return scale(moved, (wide + far) / far);
-}
-
-function cloud({ strike, of, gives, earth }: Throwing, kind: 'grains' | 'dust', { flight, born }: ReturnType<typeof thrownBy>, lasts: number, strength: number, which: number): Flying {
-  const { widens, covers, covered, fades } = THROWN[kind];
-  const hiding = covers * strength * Math.sqrt(covered / (kind === 'dust' ? THROWN.dust.metres : of.grains));
-  const colour = darkened(matterColour(of.of, earth, MATTER_TINTS.powders[kind] * gives.dry), gives.dark);
+function cloud({ strike, of, gives }: Throwing, { flight, born }: ReturnType<typeof thrownBy>, lasts: number, strength: number, which: number): Flying {
+  const { widens, covers, fades } = THROWN.dust;
+  const colour = darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.dust * gives.dry), gives.dark);
   const own = chance(strike.number, which, 9);
-  const { smears } = THROWN.grains;
   const shown = (age: number): Puff => {
     const gone = age / lasts;
-    const at = flownAt(flight, age);
-    const wide = between(widens, Math.sqrt(gone)) + strike.spread * 0.2;
-    return { kind, at, ...(kind === 'grains' ? { along: smearedBy(add(flownAt(flight, age + smears), scale(at, -1)), wide) } : {}), wide, strength: hides(hiding * smoothstep(0, 0.06, gone) * (1 - gone) ** fades), heat: 0, own, colour, grain: of.grains };
+    return { kind: 'dust', at: flownAt(flight, age), wide: between(widens, Math.sqrt(gone)) + strike.spread * 0.2, strength: hides(covers * strength * smoothstep(0, 0.06, gone) * (1 - gone) ** fades), heat: 0, own, colour, grain: of.grains };
   };
   return { born, lasts, shown };
 }
 
-function grains(throwing: Throwing): readonly Flying[] {
-  const { strike, of, gives, amount, wind } = throwing;
-  const strength = gives.grains * liftedShare(of.grains, of.weighs, gives.holds, wind, strike.pull);
-  return Array.from({ length: counted(THROWN.grains.most * amount * Math.min(1, strength * 2), strike, 12) }, (_, index): Flying => {
-    const thrown = thrownBy(throwing, THROWN.grains, settlingOf(of.grains, of.weighs, strike.pull), 200 + index);
-    return cloud(throwing, 'grains', thrown, Math.max(0.2, landsAfter(thrown.flight, strike.normal, THROWN.grains.lasts)), strength, 200 + index);
-  });
-}
+const sprayed = ({ of, gives, wind, strike }: Throwing): number => gives.grains * liftedShare(of.grains, of.weighs, gives.holds, wind, strike.pull);
+
 
 function dust(throwing: Throwing): readonly Flying[] {
   const { strike, of, gives, amount, wind } = throwing;
@@ -160,7 +143,7 @@ function dust(throwing: Throwing): readonly Flying[] {
   const strength = gives.dust * smoothstep(0, THROWN.air.jet, wind);
   return Array.from({ length: counted(most * amount * Math.min(1, strength * 3), strike, 13) }, (_, index): Flying => {
     const thrown = thrownBy(throwing, THROWN.dust, settlingOf(metres, of.weighs, strike.pull), 300 + index);
-    return cloud(throwing, 'dust', thrown, between(lasts, strength * chance(strike.number, 300 + index, 10)), strength, 300 + index);
+    return cloud(throwing, thrown, between(lasts, strength * chance(strike.number, 300 + index, 10)), strength, 300 + index);
   });
 }
 
@@ -187,11 +170,11 @@ function sheds(throwing: Throwing): readonly Flying[] {
   });
 }
 
-function rings({ strike, of, gives, amount, wind, earth }: Throwing): readonly Flying[] {
+function rings({ strike, of, gives, amount, wind }: Throwing): readonly Flying[] {
   const { runs, lasts, arcs, high, wide, covers, looseFrom, boundUntil } = THROWN.rings;
   const strength = covers * amount * smoothstep(looseFrom * 0.6, 1, gives.grains) * (1 - smoothstep(0, boundUntil, gives.holds)) * liftedShare(of.grains, of.weighs, gives.holds, wind, strike.pull);
   if (strength < 0.02) return [];
-  const colour = darkened(matterColour(of.of, earth, MATTER_TINTS.powders.grains * gives.dry), gives.dark);
+  const colour = darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.grains * gives.dry), gives.dark);
   const ahead = normalize(tangentPart(strike.along, strike.normal));
   return Array.from({ length: arcs }, (_, index): Flying => {
     const out = rotateAround(ahead, strike.normal, (2 * Math.PI * (index + 0.5)) / arcs);
@@ -205,22 +188,46 @@ function rings({ strike, of, gives, amount, wind, earth }: Throwing): readonly F
   });
 }
 
-function thrownFrom(strike: Strike, earth: Paint | undefined): readonly Flying[] {
+function throwingsOf(strike: Strike): readonly Throwing[] {
   const wind = airOver(strike);
-  if (wind < THROWN.air.still) return [];
-  return mattersIn(strike.matter).filter(([name]) => name !== 'water').flatMap(([name, amount]) => {
-    const of: Thrown = GROUND_THROWN[name as GroundName];
-    const throwing: Throwing = { strike, of, gives: yieldOf(of, strike.place), amount, wind, earth };
-    return [pieces, grains, dust, sheds, rings].flatMap((layer) => layer(throwing));
+  return mattersIn(strike.matter).flatMap(([name, amount]) => {
+    if (name === 'water') return [];
+    const of: Thrown = GROUND_THROWN[name];
+    return [{ strike, of, gives: yieldOf(of, strike.place), amount, wind }];
   });
 }
 
-export function createThrown(earth?: Paint): (strikes: readonly Strike[], now: number) => readonly Puff[] {
+export interface Sheet {
+  readonly force: number;
+  readonly thick: number;
+  readonly grain: number;
+  readonly colour: Vec3;
+}
+
+export function sheetOf(strike: Strike): Sheet {
+  const { force, matter: { water = 0 } } = strike;
+  if (water > 0) return { force: force * water, thick: 1, grain: 0, colour: [0, 0, 0] };
+  const { lowest, thinnest } = THROWN.sheet;
+  const shares = throwingsOf(strike).map((throwing) => ({ throwing, thick: throwing.amount * sprayed(throwing) }));
+  const thick = shares.reduce((sum, each) => sum + each.thick, 0);
+  if (thick < thinnest) return { force: 0, thick: 0, grain: 0, colour: [0, 0, 0] };
+  const mean = (valueOf: (throwing: Throwing) => Vec3): Vec3 => shares.reduce((sum: Vec3, each) => add(sum, scale(valueOf(each.throwing), each.thick / thick)), [0, 0, 0]);
+  const colour = mean(({ of, gives }) => darkened(matterColour(of.of, strike.earth, MATTER_TINTS.powders.grains * gives.dry), gives.dark));
+  const [grain] = mean(({ of }) => [of.grains, 0, 0]);
+  return { force: force * (lowest + (1 - lowest) * thick), thick, grain, colour };
+}
+
+function thrownFrom(strike: Strike): readonly Flying[] {
+  if (airOver(strike) < THROWN.air.still) return [];
+  return throwingsOf(strike).flatMap((throwing) => [pieces, dust, sheds, rings].flatMap((layer) => layer(throwing)));
+}
+
+export function createThrown(): (strikes: readonly Strike[], now: number) => readonly Puff[] {
   const known = new WeakMap<Strike, readonly Flying[]>();
   const flyingOf = (strike: Strike): readonly Flying[] => {
     const kept = known.get(strike);
     if (kept) return kept;
-    const made = thrownFrom(strike, earth);
+    const made = thrownFrom(strike);
     known.set(strike, made);
     return made;
   };

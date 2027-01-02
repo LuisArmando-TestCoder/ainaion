@@ -14,7 +14,7 @@ const COLOUR_AT = 12;
 
 function drawnDust(ground: GroundMix, earth?: Vec3): Vec3 {
   const floats = plumeFloats();
-  assert.ok(packPuffs(landingDust([{ at: AT, since: 0, shock: 1, ground }], 0.3, earth), [0, 905, 0], floats) > 0);
+  assert.ok(packPuffs(landingDust([{ at: AT, since: 0, shock: 1, ground, isWet: false }], 0.3, earth), [0, 905, 0], floats) > 0);
   return [floats[COLOUR_AT]!, floats[COLOUR_AT + 1]!, floats[COLOUR_AT + 2]!];
 }
 

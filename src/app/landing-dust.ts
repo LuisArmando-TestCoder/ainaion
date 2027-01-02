@@ -1,4 +1,4 @@
-/** @central The dust that a hard landing throws up. It is the same ring that a falling wreck raises, as large as the shock the ground took, in the colour of the ground it came from and as thick as that ground is loose. */
+/** @central The dust that a hard landing throws up. It is the same ring that a falling wreck raises, as large as the shock the ground took, in the colour of the ground it came from and as thick as that ground is loose. Ground under water raises none. */
 import { landingPuffs, type Puff } from '../engine/life/index.ts';
 import type { Vec3 } from '../engine/math/index.ts';
 import type { Touchdown } from '../engine/physics/index.ts';
@@ -10,7 +10,7 @@ export const LANDING_DUST = {
 
 export function landingDust(touchdowns: readonly Touchdown[], now: number, earth?: Vec3): readonly Puff[] {
   const { size } = LANDING_DUST;
-  return touchdowns.flatMap(({ at, since, shock, ground }) => {
+  return touchdowns.filter(({ isWet }) => !isWet).flatMap(({ at, since, shock, ground }) => {
     const { colour, thick } = dustOf(ground, earth);
     return landingPuffs(at, since, () => colour, now, size.least + (size.most - size.least) * shock).map((puff) => ({ ...puff, strength: puff.strength * thick }));
   });

@@ -1,4 +1,4 @@
-/** @central The water a thrust throws, in the layers a water jet really has: a clear dense core at the nozzle that frays into ropes, a torn sheet on each side of the way, drops that fly as thrown things do, and mist that the air soon stops. Every place, drop and puff is worked out from one strike and its age, so nothing is stored, slow motion stays smooth, and the spray hangs where it was thrown while the vessel runs on. A drop narrower than a pixel is drawn as one and the fewer of them for it, so the spray thins with its size on screen and never by metres. */
+/** @central The two wings a thrust throws, of water or of whatever ground it runs over, in one shape for all: a joined sheet on each side of the way that rises and curls outward. Ground brings its own colour and grain in `matter` and frays into grains; its stones, dust and leaves are puffs (physics/thrown.ts). Water comes in the layers a water jet really has: a clear dense core at the nozzle that frays into ropes, a torn sheet on each side of the way, drops that fly as thrown things do, and mist that the air soon stops. Every place, drop and puff is worked out from one strike and its age, so nothing is stored, slow motion stays smooth, and the spray hangs where it was thrown while the vessel runs on. A drop narrower than a pixel is drawn as one and the fewer of them for it, so the spray thins with its size on screen and never by metres. */
 import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { THROWN_WATER } from '../../world/thrown-water.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -9,7 +9,7 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const THROWN_LOOK = {
-  sheet: { along: 3, up: 8, high: 1.15, out: 2.6, curls: 1.5, holds: 0.62, threads: 5.5, torn: 9, strands: 2.4, fine: 4.3, frays: 0.3 },
+  sheet: { along: 3, up: 8, high: 1.7, out: 3.2, curls: 1.25, holds: 0.86, foot: 0.25, threads: 5.5, torn: 9, strands: 2.4, fine: 4.3, frays: 0.3 },
   drops: { each: 300, high: 1.5, plume: 0.34, plumeOut: 0.7, strays: 0.3, least: 0.002, most: 0.014, streaks: 0.005 },
   mist: { each: 12, most: 0.28, from: 0.12, grows: 0.95, stops: 2.6, lasts: 1.6 },
   core: { rows: 8, narrowest: 0.05, runs: 26, frays: 0.55 },
@@ -22,6 +22,7 @@ export const THROWN_LOOK = {
   ridges: { metres: [0.09, 0.03], leans: [0.55, 0.4] },
   drop: { rim: 0.9, heart: 0.35, glint: 2.2 },
   through: 0.5,
+  ground: { apart: 4, clings: 2, shade: 0.85, hollows: 0.74, loosens: 1.1, thins: 0.9, speckles: 0.45 },
 } as const;
 
 const L = THROWN_LOOK;
@@ -53,6 +54,7 @@ struct Strike {
   number: f32,
   pull: f32,
   share: vec4f,
+  matter: vec4f,
 }
 
 struct Thrown {
@@ -68,6 +70,8 @@ struct ThrownOut {
   @location(3) left: f32,
   @location(4) @interpolate(flat) own: f32,
   @location(5) @interpolate(flat) layer: u32,
+  @location(6) @interpolate(flat) matter: vec4f,
+  @location(7) @interpolate(flat) thick: f32,
 }
 
 @group(1) @binding(0) var<uniform> thrown: Thrown;
@@ -77,14 +81,14 @@ const DROP = 1u;
 const MIST = 2u;
 const CORE = 3u;
 const CORNERS = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
-const UNSEEN = ThrownOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec2f(0.0), 0.0, 0.0, 0.0, 0u);
+const UNSEEN = ThrownOut(vec4f(0.0, 0.0, -1.0, 1.0), vec3f(0.0), vec2f(0.0), 0.0, 0.0, 0.0, 0u, vec4f(0.0), 0.0);
 
 fn rollOf(own: f32, salt: f32) -> f32 {
   return fract(sin(own * 12.9898 + salt * 78.233) * 43758.5453);
 }
 
 fn shownAt(world: vec3f, spot: vec2f, over: f32, left: f32, own: f32, layer: u32) -> ThrownOut {
-  return ThrownOut(frame.viewProjection * vec4f(world, 1.0), world, spot, over, left, own, layer);
+  return ThrownOut(frame.viewProjection * vec4f(world, 1.0), world, spot, over, left, own, layer, vec4f(0.0), 1.0);
 }
 
 fn pixelAt(world: vec3f) -> f32 {
@@ -102,7 +106,7 @@ fn sheetVertex(strike: Strike, newer: Strike, vertex: u32) -> ThrownOut {
   let cell = quad % ${L.sheet.along * L.sheet.up}u;
   let share = (f32(cell % ${L.sheet.along}u) + corner.x) / ${f(L.sheet.along)};
   let rises = (f32(cell / ${L.sheet.along}u) + corner.y) / ${f(L.sheet.up)};
-  let up = normalize(strike.at);
+  let up = normalize(mix(strike.at, newer.at, share));
   let along = normalize(mix(strike.along, newer.along, share));
   let aside = cross(along, up) * select(-1.0, 1.0, isRight);
   let age = mix(strike.age, newer.age, share);
@@ -147,13 +151,14 @@ fn towardCamera(middle: vec3f, lies: vec3f, corner: vec2f, long: f32, wide: f32)
 fn dropVertex(strike: Strike, vertex: u32) -> ThrownOut {
   let own = strike.number * 7.31 + f32(vertex / ${QUAD}u) * 0.6180339;
   let flown = flownFrom(strike, own, 0.0);
-  let before = flownFrom(Strike(strike.at, strike.age - 0.01, strike.velocity, strike.force, strike.along, strike.spread, strike.nozzle, strike.joins, strike.wings, strike.number, strike.pull, strike.share), own, 0.0);
+  let before = flownFrom(Strike(strike.at, strike.age - 0.01, strike.velocity, strike.force, strike.along, strike.spread, strike.nozzle, strike.joins, strike.wings, strike.number, strike.pull, strike.share, strike.matter), own, 0.0);
   let pixel = pixelAt(flown[0]);
   let roll = rollOf(own, 9.0);
-  let size = mix(${f(L.drops.least)}, ${f(L.drops.most)}, roll * roll * roll);
+  let wet = mix(${f(L.drops.least)}, ${f(L.drops.most)}, roll * roll * roll);
+  let size = select(wet, min(wet, strike.matter.w * ${f(L.ground.clings)}), isGround(strike.matter));
   let drawn = max(size, 0.4 * pixel);
   let kept = size / drawn;
-  if (flown[1].x <= 0.0 || flown[1].y < 0.0 || rollOf(own, 10.0) > kept * kept * 1.6 || rollOf(own, 11.0) > sqrt(strike.force) * 1.3 * strike.share.x) {
+  if (flown[1].x <= 0.0 || flown[1].y < 0.0 || rollOf(own, 10.0) > kept * kept * 1.6 || rollOf(own, 11.0) > sqrt(strike.force) * 1.3 * strike.share.x * strike.share.y) {
     return UNSEEN;
   }
   let pace = (flown[0] - before[0]) * 100.0;
@@ -184,11 +189,13 @@ fn coreVertex(strike: Strike, vertex: u32) -> ThrownOut {
   return shownAt(middle + side * (corner.x - 0.5) * 2.0 * wide, vec2f(corner.x * 2.0 - 1.0, share), 1.0, sqrt(strike.force), 0.13, CORE);
 }
 
-@vertex
-fn thrownVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> ThrownOut {
-  let strike = thrown.strikes[index];
+fn isGround(matter: vec4f) -> bool {
+  return matter.w > 0.0;
+}
+
+fn layerVertex(strike: Strike, index: u32, vertex: u32) -> ThrownOut {
   if (vertex >= ${CORE_FROM}u) {
-    if (strike.joins != 1.0) {
+    if (strike.joins != 1.0 || isGround(strike.matter)) {
       return UNSEEN;
     }
     return coreVertex(strike, vertex - ${CORE_FROM}u);
@@ -197,6 +204,9 @@ fn thrownVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ind
     return UNSEEN;
   }
   if (vertex >= ${MIST_FROM}u) {
+    if (isGround(strike.matter)) {
+      return UNSEEN;
+    }
     return mistVertex(strike, vertex - ${MIST_FROM}u);
   }
   if (vertex >= ${DROPS_FROM}u) {
@@ -208,6 +218,15 @@ fn thrownVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ind
   return sheetVertex(strike, thrown.strikes[index - 1u], vertex);
 }
 
+@vertex
+fn thrownVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> ThrownOut {
+  let strike = thrown.strikes[index];
+  var out = layerVertex(strike, index, vertex);
+  out.matter = strike.matter;
+  out.thick = strike.share.y;
+  return out;
+}
+
 fn strandsOf(in: ThrownOut) -> f32 {
   return 0.5 + 0.5 * gradientNoise3(vec3f(in.spot.x * ${f(L.sheet.strands)}, in.spot.y * 1.4, in.own * 9.0), 151u);
 }
@@ -217,7 +236,12 @@ fn sheetHolds(in: ThrownOut) -> f32 {
   let torn = 0.5 + 0.5 * gradientNoise3(vec3f(in.spot.x * ${f(L.sheet.torn)}, in.spot.y * ${f(L.sheet.torn)}, in.own * 5.0 + frame.camera.w * 0.7), 152u);
   let fine = 0.5 + 0.5 * gradientNoise3(vec3f(in.spot.x * ${f(L.sheet.torn * L.sheet.fine)}, in.spot.y * ${f(L.sheet.torn * L.sheet.fine * 0.5)}, in.own * 7.0 + frame.camera.w), 155u);
   let edge = 1.0 - pow(in.spot.y, 5.0);
-  return ${f(L.sheet.holds)} * in.left * edge * (1.15 - 0.5 * in.spot.y) + 0.28 - 0.55 * strands * 0.6 - (torn * 0.42 + fine * ${f(L.sheet.frays)}) * (0.5 + in.spot.y) + 0.1;
+  return ${f(L.sheet.holds)} * in.left * edge * (1.15 - 0.5 * in.spot.y) * mix(${f(L.sheet.foot)}, 1.0, smoothstep(0.0, 0.12, in.spot.y)) + 0.28 - 0.55 * strands * 0.6 - (torn * 0.42 + fine * ${f(L.sheet.frays)}) * (0.5 + in.spot.y) + 0.1;
+}
+
+fn grainsOf(in: ThrownOut) -> f32 {
+  let wide = max(in.matter.w * ${f(L.ground.apart)}, pixelAt(in.world) * 1.5);
+  return f32(hash3(vec3i(floor(in.world / wide)), SEED + 158u) & 1023u) / 1023.0 - 0.5;
 }
 
 fn coreHolds(in: ThrownOut) -> f32 {
@@ -240,6 +264,9 @@ fn thrownFragment(in: ThrownOut) -> @location(0) vec4f {
   var deep = 1.0;
   if (in.layer == SHEET) {
     deep = sheetHolds(in) * 4.0;
+    if (isGround(in.matter)) {
+      deep += grainsOf(in) * ${f(L.ground.loosens)} * (0.4 + in.spot.y) - (1.0 - in.thick) * ${f(L.ground.thins)};
+    }
   } else if (in.layer == CORE) {
     deep = coreHolds(in) * 1.6;
   } else if (in.layer == DROP) {
@@ -265,9 +292,12 @@ fn thrownFragment(in: ThrownOut) -> @location(0) vec4f {
   let domed = select(bent, normalize(facet + cross(facet, up) * ridged.x + up * ridged.y), isClear > 0.5);
   let faces = clamp((dot(domed, sun) + ${f(L.facing.wraps)}) / ${f(1 + L.facing.wraps)}, 0.0, 1.0);
   let strand = select(0.35 + 0.65 * in.own, strandsOf(in), in.layer == SHEET);
-  let hollow = mix(${f(L.hollows)}, 1.0, smoothstep(0.2, 0.8, strand + 0.35 * ridged.z));
+  let hollow = mix(select(${f(L.hollows)}, ${f(L.ground.hollows)}, isGround(in.matter)), 1.0, smoothstep(0.2, 0.8, strand + 0.35 * ridged.z));
   let daylight = sunLight * mix(max(dot(up, sun), 0.0), 1.0, ${f(L.facing.scatters)}) + skyAmbient(up, sun);
-  let lit = daylight * mix(${f(L.facing.shade)}, 1.0, faces) * hollow;
+  let lit = daylight * mix(select(${f(L.facing.shade)}, ${f(L.ground.shade)}, isGround(in.matter)), 1.0, faces) * hollow;
+  if (isGround(in.matter)) {
+    return vec4f(in.matter.rgb * lit * (1.0 + grainsOf(in) * ${f(L.ground.speckles)}), 1.0);
+  }
   let rim = 1.0 - smoothstep(0.0, 0.5, deep);
   let churned = select(1.0, clamp(0.1 + 0.7 * in.spot.y + 0.4 * rim + 0.5 * ridged.z, 0.0, 1.0), isClear > 0.5);
   let body = mix(${vec3([...L.paint])} * ${f(L.clear)}, vec3f(${f(L.white)}), churned);

@@ -4,6 +4,7 @@ import { scale, type Vec3 } from '../math/vec3.ts';
 import { biomeOnGround, groundFacing, type GroundKind, type GroundMix, sharesIn } from './ground-kind.ts';
 import { landPlaceOf } from './land-place.ts';
 import { smoothstep } from './noise.ts';
+import type { Paint } from './meadow-paint.ts';
 import { type Planet, surfaceRadius } from './planet.ts';
 import { mostOf } from './planet-recipe.ts';
 import { wildTurfAt, type WildGround } from './wild-turf.ts';
@@ -19,6 +20,7 @@ export type MatterShares = Readonly<Partial<Record<MatterName, number>>>;
 export interface MatterHere {
   readonly matter: MatterShares;
   readonly place: Place;
+  readonly earth?: Paint | undefined;
 }
 
 export const CLIFF_FROM = [0.2, 0.4] as const;
@@ -55,5 +57,5 @@ export function groundsAt(planet: Planet, up: Vec3, mix: GroundMix, pathMetres: 
     gravel: (share) => stony('gravel', share),
     wood: (share) => ({ wood: share }),
   };
-  return { matter: present(Object.assign({}, ...sharesIn(mix).map(([kind, share]) => named[kind](share))) as MatterShares), place: landPlaceOf(planet, at, facing, biome) };
+  return { matter: present(Object.assign({}, ...sharesIn(mix).map(([kind, share]) => named[kind](share))) as MatterShares), place: landPlaceOf(planet, at, facing, biome), earth: recipe.pathEarth };
 }

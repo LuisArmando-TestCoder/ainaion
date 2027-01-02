@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dopplerShift } from '../src/app/audio/placing.ts';
-import type { Vec3 } from '../src/engine/math/index.ts';
-import { createSimulation, type Ground, jetsOnWater, NO_RIDER_ASK, packThrownWater, type Strike, wakesOf } from '../src/engine/physics/index.ts';
-import { PLANET, THROWN_FLOATS, THRUST_WAKE } from '../src/engine/world/index.ts';
+import { scale, type Vec3 } from '../src/engine/math/index.ts';
+import { turnToBasis } from '../src/engine/math/quaternion.ts';
+import { BOARD_NOZZLE, createSimulation, createThrown, createThrust, type Ground, jetsOnWater, NO_RIDER_ASK, packThrownWater, type Strike, wakesOf } from '../src/engine/physics/index.ts';
+import { asMatter, PLANET, THROWN_FLOATS, THRUST_WAKE } from '../src/engine/world/index.ts';
 
 const PACE = 20;
 const BEAT = 0.1;
 const struck = (number: number, over: Partial<Strike> = {}): Strike => ({
-  source: 'board', since: number * BEAT, from: [0.5, 1000.3, number * PACE * BEAT], at: [0, 1000, number * PACE * BEAT], normal: [0, 1, 0], pull: 9.8, along: [0, 0, 1], velocity: [0, 0, PACE],
+  source: 'board', since: number * BEAT, from: [0.5, 1000.3, number * PACE * BEAT], at: [0, 1000, number * PACE * BEAT], normal: [0, 1, 0], pull: 9.8, along: [0, 0, -1], velocity: [0, 0, PACE],
   force: 1, steer: 0, gap: 0.3, spread: 0.2, matter: { water: 1 }, wings: { left: 1, right: 1 }, share: 1, flow: [0, 0, 0], joined: number > 0, number, ...over,
 } as Strike);
 const ridden = (count: number, over: Partial<Strike> = {}): Strike[] => Array.from({ length: count }, (_, number) => struck(number, over));
@@ -28,10 +29,25 @@ test('a wake is one path as long as it is joined, and a leap through the air beg
   assert.ok(wakesOf(ridden(80), 79 * BEAT).length <= THRUST_WAKE.capacity);
 });
 
-test('over dry ground a thrust leaves no wake, no spray and no sound of water', () => {
+const STRIDE = 28;
+const MATTER = 4 + 24;
+
+test('the way that reaches the card is the way the vessel goes, so the right wing stands on the right', () => {
+  const thrown = packThrownWater(ridden(4), 3 * BEAT, new Float32Array(THROWN_FLOATS));
+  assert.deepEqual([...thrown.slice(12, 15)].map((part) => part + 0), [0, 0, 1]);
+});
+
+test('ground wears the same sheets as water, in its own colour and grain, and wears no water', () => {
+  const sand = packThrownWater(ridden(10, asMatter({ sand: 1 })), BEAT * 9, new Float32Array(THROWN_FLOATS));
+  const water = packThrownWater(ridden(10), BEAT * 9, new Float32Array(THROWN_FLOATS));
+  assert.equal(sand[0], water[0]);
+  assert.ok(sand.slice(MATTER, MATTER + 4).every((part) => part > 0) && water.slice(MATTER, MATTER + 4).every((part) => part === 0));
+  assert.ok(sand[4 + STRIDE + 7]! > 0.5 * water[4 + STRIDE + 7]!);
+});
+
+test('over dry ground a thrust leaves no wake and no sound of water', () => {
   const dry = ridden(10, { matter: { sand: 1 } } as Partial<Strike>);
   assert.equal(wakesOf(dry, BEAT * 9).length, 0);
-  assert.equal(packThrownWater(dry, BEAT * 9, new Float32Array(THROWN_FLOATS))[0], 0);
   assert.equal(jetsOnWater(dry, BEAT * 9).length, 0);
 });
 
@@ -54,6 +70,25 @@ test('the boards of several people never join into one path, and the own one com
 test('the higher wing of a turn reaches the card on its own side', () => {
   const thrown = packThrownWater(ridden(4, { wings: { left: 2, right: 0.5 } }), 3 * BEAT, new Float32Array(THROWN_FLOATS));
   assert.deepEqual([...thrown.slice(20, 22)], [2, 0.5]);
+});
+
+test('water throws water and never what lies under it, be it a river, a sea or a film of three centimetres, and no dust rises from it', () => {
+  const floor = PLANET.radius;
+  const deep = [0.005, 0.03, 0.1, 2];
+  const waters: readonly ((metres: number) => Partial<Ground>)[] = [(metres) => ({ sea: floor + metres }), (metres) => ({ flowAt: () => ({ radius: floor + metres, runs: [1, 0, 0] }) }), (metres) => ({ sea: floor + metres, isOpenAir: () => false })];
+  for (const wet of waters) {
+    for (const metres of deep) {
+      const ground: Ground = { under: () => ({ radius: floor }), mixAt: () => ({ rock: 1 }), ...wet(metres) };
+      const thrust = createThrust(() => ({ ...asMatter({ rock: 1 }) }));
+      for (let now = 0; now < 1; now += 1 / 60) {
+        const up = [Math.sin((now * PACE) / floor), Math.cos((now * PACE) / floor), 0] as const;
+        thrust.step({ source: 'board', pose: { at: scale(up, floor + metres + 0.4), turn: turnToBasis([0, 0, -1], up, [up[1], -up[0], 0]) }, nozzle: BOARD_NOZZLE, thrust: 1, steer: 0, fastest: PACE }, ground, now, 1 / 60);
+      }
+      const strikes = thrust.strikes(1);
+      assert.ok(strikes.length > 5 && strikes.every(({ matter }) => matter.water === 1 && Object.keys(matter).length === 1), `${metres} m of water let the ground through`);
+      assert.deepEqual(createThrown()(strikes, 1), []);
+    }
+  }
 });
 
 test('whoever rides from the shore out over water throws a jet there, the stronger the faster, and begins its wake where the water begins', () => {

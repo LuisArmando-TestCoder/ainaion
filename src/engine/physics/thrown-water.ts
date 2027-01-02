@@ -1,13 +1,15 @@
-/** @central The water that a thrust has in the air at this moment, for every vessel: the last few places it struck, newest first, each with what the card needs to work out where its sheets, drops and mist have flown to (shaders/thrown-water.wgsl.ts). The first of each vessel lies under it this very moment and carries the jet itself. How strong, how wide and how high on either side is the strike's own word. */
-import { bySource, isThrusting, underVessel, wetForce } from './thrust-wake.ts';
+/** @central The two wings that a thrust has in the air at this moment, of water or of whatever ground it runs over, for every vessel: the last few places it struck, newest first, each with what the card needs to work out where its sheets, drops and mist have flown to (shaders/thrown-water.wgsl.ts). The first of each vessel lies under it this very moment and carries the jet itself. How strong, how wide and how high on either side is the strike's own word. */
+import { bySource, isThrusting, underVessel } from './thrust-wake.ts';
+import { sheetOf } from './thrown.ts';
 import { THROWN_WATER } from '../world/thrown-water.ts';
+import { scale } from '../math/vec3.ts';
 import { THRUST, type Strike } from './thrust.ts';
 
 const T = THROWN_WATER;
 
 function inTheAir(strikes: readonly Strike[], now: number): readonly Strike[] {
   return bySource(strikes).flatMap((struck) => {
-    const flying = struck.filter((strike) => now - strike.since < T.seconds && wetForce(strike) > T.faintest).toReversed();
+    const flying = struck.filter((strike) => now - strike.since < T.seconds && sheetOf(strike).force > T.faintest).toReversed();
     const [newest] = flying;
     return newest && isThrusting(newest, now) ? [{ ...underVessel(newest, now), number: newest.number + 1 }, ...flying] : flying;
   });
@@ -21,7 +23,8 @@ export function packThrownWater(strikes: readonly Strike[], now: number, target:
     const next = thrown[index - 1];
     const reachesNext = next !== undefined && next.source === strike.source && next.joined && next.number === strike.number + 1;
     const { at, velocity, along, from, spread, pull, number, wings, share } = strike;
-    target.set([...at, now - strike.since, ...velocity, wetForce(strike), ...along, spread, ...from, isJet ? 1 : reachesNext ? 2 : 0, wings.left, wings.right, number % 1024, pull, share, 0, 0, 0], T.header + index * T.floatsEach);
+    const { force, thick, grain, colour } = sheetOf(strike);
+    target.set([...at, now - strike.since, ...velocity, force, ...scale(along, -1), spread, ...from, isJet ? 1 : reachesNext ? 2 : 0, wings.left, wings.right, number % 1024, pull, share, thick, 0, 0, ...colour, grain], T.header + index * T.floatsEach);
   });
   return target;
 }

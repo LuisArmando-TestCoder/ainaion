@@ -6,6 +6,7 @@ import { PURE, type GroundMix } from '../world/ground-kind.ts';
 import { pressedBy, type FootPlant, plantOf } from './footprints.ts';
 import { hasSettled, hasStruck } from './landing.ts';
 import { UNKNOWN_GROUND } from './noises.ts';
+import { waterOver } from './water-over.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
 export const TOUCHDOWN_MARKS = {
@@ -21,6 +22,7 @@ export interface Touchdown {
   readonly since: number;
   readonly shock: number;
   readonly ground: GroundMix;
+  readonly isWet: boolean;
 }
 
 export interface Struck {
@@ -53,7 +55,7 @@ export function createTouchdowns(): Touchdowns {
       const { shock } = after.landing;
       if (hasSettled(before.landing, after.landing)) return { touchdown: null, thud: 0, plants: printsOf(body, after.forward, between(TOUCHDOWN_MARKS.pressed, shock), ground) };
       if (!hasStruck(before.landing, after.landing)) return null;
-      const touchdown: Touchdown = { at: after.position, since: seconds, shock, ground: ground.mixAt?.(normalize(after.position)) ?? PURE[UNKNOWN_GROUND] };
+      const touchdown: Touchdown = { at: after.position, since: seconds, shock, ground: ground.mixAt?.(normalize(after.position)) ?? PURE[UNKNOWN_GROUND], isWet: waterOver(ground, after.position) !== undefined };
       kept = [...kept, touchdown].slice(-TOUCHDOWN_MARKS.most);
       return { touchdown, thud: between(TOUCHDOWN_MARKS.thud, shock), plants: [] };
     },

@@ -1,4 +1,5 @@
 /** @central One loose page on its way from the sky to the ground. The air carries it as a thin plate (thin-plate.ts), so it rocks and glides down like a leaf; the shared rigid bodies meet it with whatever it lands on, so it slides down a slope as far as the ground there lets it: far on snow, hardly on grass. In a meadow it lies on the blades and not under them, so it is never hidden. On water it stays on top and drifts along. `fallThatLandsOn` tries the fall out beforehand in the same air and moves its beginning aside, so the page comes down where it should without being steered. Near the ground the wind dies away, so a page that lies is not blown off. PAGE_FALL holds the measures. */
+import { waterOver } from './water-over.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -49,12 +50,6 @@ export interface AroundPage extends PageAir {
 }
 
 export const pagePlan = (motion: RigidMotion, land: Land): BodyPlan<RigidLayer> => ({ ...motion, motion: 'dynamic', layer: 'debris', matter: MATTERS.paper, parts: BEADS, kilograms: PAGE.kilograms, land });
-
-const waterOver = (ground: Ground, at: Vec3, floor: number): FloatingWater | undefined => {
-  const flowing = ground.flowAt?.(at);
-  if (flowing && flowing.radius > floor) return flowing;
-  return ground.sea !== undefined && ground.sea > floor ? { radius: ground.sea, runs: [0, 0, 0] } : undefined;
-};
 
 const grownOver = (mix: GroundMix): number => (mix.grass ?? 0) * PAGE_FALL.bladesHold;
 

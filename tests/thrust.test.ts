@@ -62,10 +62,10 @@ test('the force and the width of the jet follow one smoothstep of the speed, up 
   assert.ok(Math.abs(beyond.force - most.force) < 0.01 && Math.abs(beyond.spread - most.spread) < 0.01);
 });
 
-test('water, shore and ground are told apart by their shares', () => {
+test('the thinnest water over the ground is water and nothing else', () => {
   const shareOfWater = (depth: number): number => ridden(1, { ...LAND, sea: RADIUS + depth }).strikes(0)[0]!.matter.water ?? 0;
   assert.equal(shareOfWater(-1), 0);
-  assert.ok(shareOfWater(0.06) > 0.2 && shareOfWater(0.06) < 0.8);
+  assert.equal(shareOfWater(0.01), 1);
   assert.equal(shareOfWater(1), 1);
 });
 
