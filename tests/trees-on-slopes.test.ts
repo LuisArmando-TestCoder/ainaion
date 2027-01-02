@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { growTree, type GrownTree } from '../src/engine/mesh/forest/tree-model.ts';
 import { add, cross, length, normalize, scale } from '../src/engine/math/vec3.ts';
+import { hurried } from '../src/engine/math/patience.ts';
 import { buildPlanet, createForest, FIRST_HOME, type PlantedTree, surfaceRadius } from '../src/engine/world/index.ts';
 import { liftOn, TREE_GROUND } from '../src/engine/world/tree-ground.ts';
 
 const planet = buildPlanet(7);
 const forest = createForest(planet);
-while (forest.plantFrom(normalize(FIRST_HOME)));
+hurried(forest.plantAll(normalize(FIRST_HOME)));
 const trees = forest.plots().flatMap((plot) => plot.trees).filter((_, index) => index % 12 === 0);
 const ROOT_TOP = 1.2;
 const BOUGHS_FROM = 1.6;

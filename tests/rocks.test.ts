@@ -51,7 +51,7 @@ test('meadow rock stands in the meadow and canyon rock in the sand', () => {
 
 test('no tree grows into a rock', () => {
   const forest = createForest(planet, (direction, metres) => isClear(direction, metres) && !rocks.near(direction, metres));
-  for (const { up } of towers.filter(({ kind }) => kind === 'bluff').slice(0, 4)) forest.plantFrom(up, 60);
+  for (const { up } of towers.filter(({ kind }) => kind === 'bluff').slice(0, 4)) hurried(forest.plantAround(up, 60));
   const trees = forest.plots().flatMap((plot) => plot.trees);
   assert.ok(trees.length > 50);
   for (const tree of trees) assert.ok(!rocks.near(tree.up, 0), 'a tree inside a rock');

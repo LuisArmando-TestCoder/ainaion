@@ -31,6 +31,7 @@ export interface FarLands {
   readonly isReady: (land: FarLand) => boolean;
   readonly door: (pair: PortalPair, lands: readonly FarLand[]) => PortalPair | null;
   readonly goTo: (lands: readonly FarLand[], go: () => boolean, groundOf?: () => PlaceGround | undefined) => Reached;
+  readonly isAwaiting: () => boolean;
   readonly step: () => void;
 }
 
@@ -74,6 +75,7 @@ export function createFarLands(making: Readonly<Record<FarLand, LandMaking>>, ar
       lands.filter((land) => !isReady(land)).forEach((land) => making[land].begin());
       return 'awaited';
     },
+    isAwaiting: () => wish !== undefined,
     step: () => {
       if (!wish || !isReached(wish)) return;
       const { go } = wish;

@@ -299,7 +299,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
         if (showing === 'world') ledger.spend('drawing', () => drawWorld?.(blend, frameSeconds));
         if (showing === 'room') roomScene.draw(present(), blend);
         if (showing === 'story') storyteller.giveWayToRoom({ isReady: isEverythingReady(), isComingBack: life !== undefined });
-        const isBare = showing === 'world' && (volunaWoods.isBehind() || woods.isBehind());
+        const isBare = showing === 'world' && (volunaWoods.isBehind() || woods.isBehind() || farLands.isAwaiting());
         ledger.spend('building', () => bench.workFor(WORK_MILLISECONDS[isBare ? 'whereTreesAreMissing' : showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']));
         ledger.close();
       },
@@ -769,6 +769,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     return beneath.holds(at) || rootsRoom.reaches(at) ? ['voluna'] : [];
   };
   const isOnFarPlanet = (at: Vec3): boolean => landsAround(at).includes('voluna');
+  const MEADOW_TREES: PlaceGround = { isReady: forest.isWhole, begin: () => undefined };
   const treesRound = (at: Vec3): PlaceGround => {
     const up = normalize(at);
     return { isReady: () => volunaWoods.isReady(up), begin: () => void lay(volunaWoods.growBefore(up), 'now').catch(failed) };
@@ -885,7 +886,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   }, input);
   const standAt = (direction: Vec3, facing?: Vec3): void => {
     telescope?.leave();
-    forest.plantFrom(direction, FOREST.onArrivalMetres);
     simulation.teleport(shrineUnder(shrines, direction) ? direction : clearOfTrunk(forest, rocks.clearOf(direction)), facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
@@ -1092,9 +1092,9 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     timesShown.set(name, (timesShown.get(name) ?? 0) + 1);
     return coming;
   };
-  const groundBefore = (place: CheatPlace): PlaceGround | undefined => {
+  const groundBefore = (place: CheatPlace): PlaceGround => {
     const up = isLandmark(place) ? comingOf(place, volunaLand.landmarks[place])?.up : beyondRift[place]?.up;
-    return up && treesRound(up);
+    return up ? treesRound(up) : MEADOW_TREES;
   };
   const standpointBefore = (name: Landmark): Standpoint | undefined => {
     const landmark = nextOf(name, volunaLand.landmarks[name]);
@@ -1225,7 +1225,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       adventure.abandonSeat();
       perchAt(meeting.at, meeting.facing);
       return true;
-    }, () => (isOnFarPlanet(found.at) ? treesRound(found.at) : undefined));
+    }, () => (isOnFarPlanet(found.at) ? treesRound(found.at) : MEADOW_TREES));
   };
   const menu = bindMenu(
     document.body,
@@ -1442,7 +1442,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       rootGrowth.begin(kept.being.at);
       await rootGrowth.standable();
       await lay(volunaWoods.growReady(normalize(kept.being.at)), 'now');
-    }
+    } else await lay(forest.plantAround(normalize(kept.being.at), FOREST.onArrivalMetres), 'now');
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
     leaveRoom();
@@ -1463,7 +1463,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const { direction, toward, whalesAt } = destination;
     const doorBy = whalesAt === null ? null : whalesAt - MEETING.whalesAfterDoor;
     if (doorBy !== null) simulation.skip(doorBy - MEETING.doorTakes - simulation.seconds());
-    forest.plantFrom(direction, FOREST.onArrivalMetres);
     simulation.teleport(direction, toward);
     herd.lay(simulation.walker().position, simulation.seconds());
     const gate = gateBefore(destination, simulation.ground);
@@ -1539,10 +1538,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   };
   const doorsNow = (): readonly Vec3[] => (pair ? [pair.near.origin, pair.far.origin] : []);
   const stepGiants = (seconds: number): void => giants.step(seconds, simulation.seconds() + seconds, simulation.wind.at, [cameraPose().eye, ...doorsNow()]);
-  const growWoods = oncePicture.paced(() => {
-    forest.plantFrom(normalize(surface()), FOREST.atOnceMetres, doorsNow().map(normalize));
-    tendWoods();
-  });
+  const growWoods = oncePicture.paced(() => tendWoods());
   const stepSky = oncePicture.paced((seconds) => {
     shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
     skyFlock.step(surface(), simulation.seconds(), seconds, adventure.strays());
@@ -2155,6 +2151,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   });
   const crossing = opensBySun && !opensAtStairs && !life ? crossingAhead() : null;
   if (opensBySun) await built('trees around the being', forest.plantAround(crossing?.direction ?? start, FOREST.onArrivalMetres));
+  lay(forest.plantAll(crossing?.direction ?? start), 'now').catch(failed);
   await built('bosco', woods.growthWanted(crossing?.direction ?? start) ?? atOnce(() => undefined));
   if (isFrozen) {
     await meshing;

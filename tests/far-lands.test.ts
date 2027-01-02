@@ -57,8 +57,10 @@ test('a place whose trees do not stand yet is begun once and gone to when they d
   lands.step();
   lands.step();
   assert.deepEqual([gone, trees.begun, told.begun], [0, 1, 0]);
+  assert.ok(lands.isAwaiting());
   trees.stand = true;
   lands.step();
+  assert.ok(!lands.isAwaiting());
   assert.deepEqual([gone, told.arrivals], [1, 1]);
   assert.equal(lands.goTo(['voluna'], () => true, () => ground), 'there');
 });

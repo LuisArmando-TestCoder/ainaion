@@ -42,7 +42,7 @@ test('the trees and the stones of the first planet stand by their rules', () => 
   const planet = buildPlanet(20261219);
   const isClear = clearOfGrounds(planet);
   const wood = createForest(planet, isClear);
-  wood.plantFrom(FIRST_HOME, 300);
+  hurried(wood.plantAround(FIRST_HOME, 300));
   for (const { trees } of wood.plots()) {
     assert.deepEqual(collisionsIn(MEADOW_WOOD, trees.map(({ kind, foot, size }): Placed => ({ kind, spot: foot, ground: DRY, size }))), []);
   }

@@ -54,7 +54,7 @@ function leavesInTheWay(tree: PlantedTree, places: typeof walkways.places): numb
 function plantedWith(entersWay?: typeof walkways.isEnteredBy): readonly PlantedTree[] {
   const isClear = (direction: Vec3, metres: number): boolean => isFree(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99);
   const forest = createForest(planet, isClear, hangingWoods(rocks, entersWay), entersWay);
-  while (forest.plantFrom(sites.home));
+  hurried(forest.plantAll(sites.home));
   return forest.plots().flatMap(({ trees }) => trees);
 }
 

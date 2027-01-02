@@ -1,7 +1,7 @@
 /** @central Hands on the solids that stand in the world: rocks, trees, the great temple and the hotel. He walks into them from a few sides, and wherever stone or wood stands within an arm's length once he has stopped, a hand lies at it and no arm trembles. The judge asks the ground itself, so it knows nothing of the kind of solid. Give every new kind of solid a test here. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { add, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { type Ground, planetGround } from '../src/engine/physics/index.ts';
 import { buildPlanet, clearOfGrounds, createForest, createRocks, FIRST_HOME, fromShrine, hotelGround, PLANET, ringAround, rootSpace, SHRINE, templeOn, templeTopAt, TREE_KINDS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
@@ -45,7 +45,7 @@ for (const [kind, least] of Object.entries(UPRIGHT_WALKS)) {
 
 test('into real trees of every kind: a hand lies at the trunk', () => {
   const forest = createForest(planet, isClear);
-  while (forest.plantFrom(normalize(FIRST_HOME)));
+  hurried(forest.plantAll(normalize(FIRST_HOME)));
   const ground = planetGround(planet, undefined, undefined, forest);
   const trees = forest.plots().flatMap((plot) => plot.trees);
   const walks = TREE_KINDS.flatMap((kind) => trees.filter((tree) => tree.kind === kind).slice(0, 1).flatMap(({ up }) => approachesTo(up, 0).slice(0, 2))).map(({ from, toward }) => walked(ground, from, toward, WALK_TICKS));

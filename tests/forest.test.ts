@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { distanceBetween, dot, hurried, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { createWorkbench } from '../src/engine/clock/index.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
 import { GARDENS, gardenSites, gateOf, BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, clearOfTrunk, createForest, FIRST_HOME, FOREST, KINDS, kindFor, nearestMossyWood, PLANET, radiusOnTrunk, ringAround, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
 
@@ -10,14 +11,15 @@ const isClear = clearOfGrounds(planet, [glade]);
 
 function grown(from: Vec3): { readonly forest: Forest; readonly trees: readonly PlantedTree[] } {
   const forest = createForest(planet, isClear);
-  while (forest.plantFrom(from));
+  hurried(forest.plantAll(from));
   return { forest, trees: forest.plots().flatMap((plot) => plot.trees) };
 }
 
 const { forest, trees } = grown(glade.up);
 const SEEN_THROUGH_METRES = 90;
 const SECONDS_BEFORE_LOOKING = 14;
-const STEPS_PER_SECOND = 60;
+const PICTURES_PER_SECOND = 60;
+const TURNS_A_PICTURE = 30;
 const namesOf = (list: readonly PlantedTree[]): readonly string[] => list.map((tree) => JSON.stringify(tree)).sort();
 
 test('the same seed plants the same forest, wherever the being walks first', () => {
@@ -29,10 +31,31 @@ test('the land beyond a portal gets its trees in the first seconds, while the be
   const here = scale(beyond, -1);
   const nearDoor = (list: readonly PlantedTree[]): readonly string[] => namesOf(list.filter(({ up }) => Math.acos(Math.min(1, dot(up, beyond))) * PLANET.radius < SEEN_THROUGH_METRES));
   const young = createForest(planet, isClear);
-  for (let step = 0; step < SECONDS_BEFORE_LOOKING * STEPS_PER_SECOND; step++) young.plantFrom(here, FOREST.atOnceMetres, [beyond]);
+  const bench = createWorkbench();
+  void bench.lay(young.plantAll(here));
+  for (let picture = 0; picture < SECONDS_BEFORE_LOOKING * PICTURES_PER_SECOND; picture++) bench.workTurns(TURNS_A_PICTURE);
+  assert.ok(young.isWhole());
   const wanted = nearDoor(trees);
   assert.ok(wanted.length > 0);
   assert.deepEqual(nearDoor(young.plots().flatMap((plot) => plot.trees)), wanted);
+});
+
+test('a planet is planted a row of trees at a time, nearest first, and is whole only when every plot stands', () => {
+  const young = createForest(planet, isClear);
+  const from = nearestMossyWood(forest, glade.up)!;
+  const work = young.plantAll(from);
+  let most = 0;
+  for (let turn = 0; turn < 300; turn++) {
+    const before = young.plots().length;
+    assert.ok(!work.next().done);
+    most = Math.max(most, young.plots().length - before);
+  }
+  assert.equal(most, 1);
+  assert.ok(!young.isWhole());
+  assert.ok(young.plots().every(({ middle }) => Math.acos(Math.min(1, dot(middle, from))) * PLANET.radius < FOREST.onArrivalMetres + SEEN_THROUGH_METRES));
+  hurried(work);
+  assert.ok(young.isWhole());
+  assert.deepEqual(namesOf(young.plots().flatMap((plot) => plot.trees)), namesOf(trees));
 });
 
 test('the meadows hold thousands of trees of every kind and every variant', () => {

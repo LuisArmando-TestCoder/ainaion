@@ -23,7 +23,6 @@ import type { EntersWay } from './walkways.ts';
 export const FOREST = {
   plotsPerSide: 26,
   cellsPerPlot: 6,
-  atOnceMetres: 40,
   onArrivalMetres: 120,
   glanceMetres: 6,
   greenAtGlance: 0.3,
@@ -110,7 +109,8 @@ export type Clearance = (direction: Vec3, metres: number) => boolean;
 export interface Forest {
   readonly plots: () => readonly Plot[];
   readonly plotsFrom: (direction: Vec3) => Iterable<Plot>;
-  readonly plantFrom: (direction: Vec3, atOnceMetres?: number, alsoAround?: readonly Vec3[]) => boolean;
+  readonly plantAll: (from: Vec3) => Patient<void>;
+  readonly isWhole: () => boolean;
   readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
   readonly near: (at: Vec3) => readonly PlantedTree[];
@@ -261,37 +261,24 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
     return finish(bed);
   };
   const plant = (plot: number): Plot => hurried(plantPatiently(plot));
-  let growing: Bed | undefined;
+  const nearestFirst = (from: Vec3): readonly number[] => {
+    const facing = middles.map((middle) => dot(middle, from));
+    return [...middles.keys()].sort((one, other) => facing[other]! - facing[one]!);
+  };
   let nearby: { readonly middle: Vec3; readonly among: readonly Plot[]; readonly trees: readonly PlantedTree[] } | undefined;
   return {
     plots: () => standing,
     plotsFrom: function* (direction) {
-      const facing = middles.map((middle) => dot(middle, direction));
-      for (const plot of [...middles.keys()].sort((one, other) => facing[other]! - facing[one]!)) yield plant(plot);
+      for (const plot of nearestFirst(direction)) yield plant(plot);
     },
     plantAround: function* (direction, metres) {
       const closest = Math.cos((metres + halfPlot) / PLANET.radius);
       for (const plot of [...unplanted]) if (dot(middles[plot]!, direction) > closest) yield* plantPatiently(plot);
     },
-    plantFrom: (direction, atOnceMetres = FOREST.atOnceMetres, alsoAround = []) => {
-      const soon = Math.cos((atOnceMetres + halfPlot) / PLANET.radius);
-      let [nearest, closest] = [NOTHING, -1];
-      for (const plot of unplanted) {
-        const middle = middles[plot]!;
-        if (dot(middle, direction) > soon) {
-          plant(plot);
-          continue;
-        }
-        const facing = [direction, ...alsoAround].reduce((most, place) => Math.max(most, dot(middle, place)), -1);
-        if (facing > closest) [nearest, closest] = [plot, facing];
-      }
-      if (nearest !== NOTHING) growing ??= bedOf(nearest);
-      if (growing && !plantRow(growing)) {
-        finish(growing);
-        growing = undefined;
-      }
-      return unplanted.size > 0;
+    plantAll: function* (from) {
+      for (const plot of nearestFirst(from)) yield* plantPatiently(plot);
     },
+    isWhole: () => unplanted.size === 0,
     near: (at) => {
       if (nearby?.among !== standing || distanceBetween(nearby.middle, at) > FOREST.remembersWithin) {
         const within = (metres: number, from: Vec3): boolean => distanceBetween(from, at) < metres + FOREST.remembersWithin;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
+import { hurried } from '../src/engine/math/patience.ts';
 import { add, cross, distanceBetween, dot, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { TREE_MATTERS, TREE_VERTEX } from '../src/engine/mesh/forest/tree-brush.ts';
 import { growTree, treeMesh } from '../src/engine/mesh/forest/tree-model.ts';
@@ -14,7 +15,7 @@ import { BAND_NAMES, buildPlanet, clearOfGrounds, createForest, FIRST_HOME, KIND
 
 const planet = buildPlanet(7);
 const forest = createForest(planet, clearOfGrounds(planet));
-while (forest.plantFrom(FIRST_HOME));
+hurried(forest.plantAll(FIRST_HOME));
 const plots = forest.plots();
 const trees = plots.flatMap((plot) => plot.trees);
 const standing = trees.reduce((best, tree) => (distanceBetween(tree.up, FIRST_HOME) < distanceBetween(best.up, FIRST_HOME) ? tree : best));

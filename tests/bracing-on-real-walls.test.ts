@@ -85,7 +85,7 @@ function atARock(kind: string): Setting {
 
 function atATree(): Setting {
   const forest = createForest(planet, () => true);
-  while (forest.plantFrom(FIRST_HOME));
+  hurried(forest.plantAll(FIRST_HOME));
   const land = planetGround(planet, undefined, undefined, forest);
   const tree = forest.plots().flatMap(({ trees }) => trees)[0]!;
   const from = onLand(land, add(scale(tree.up, PLANET.radius), scale(anyPerpendicular(tree.up), 2)));
