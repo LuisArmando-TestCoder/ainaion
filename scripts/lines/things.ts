@@ -3,7 +3,7 @@ import { rotateByQuaternion } from '../../src/engine/math/dual-quaternion.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { skeletonOf } from '../../src/engine/mesh/forest/tree-skeleton.ts';
 import { trianglesOf } from '../../src/engine/mesh/rock-surface.ts';
-import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, hoverboardMesh, OAR_DETAIL, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
+import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, OAR_DETAIL, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
 import { loftSurface, stitchedRings } from '../../src/engine/mesh/solid-mesh.ts';
 import { WING_BEATS } from '../../src/engine/mesh/motions/animals.ts';
 import { MEDUSA_SHAPE as BELL } from '../../src/engine/gpu/shaders/medusa-body.wgsl.ts';
@@ -119,11 +119,6 @@ export { tailward };
 
 export function boat(target = 190): Form {
   const mesh = rowboatMesh(BOAT_DETAIL.far);
-  return lowPoly(strided(mesh.vertices, BOAT_VERTEX_FLOATS), mesh.indices, target, 14);
-}
-
-export function hoverboard(target = 130): Form {
-  const mesh = hoverboardMesh(OAR_DETAIL.far);
   return lowPoly(strided(mesh.vertices, BOAT_VERTEX_FLOATS), mesh.indices, target, 14);
 }
 

@@ -8,7 +8,7 @@ import { FLYING_LENS_BODY } from '../../src/engine/world/flying-lens-row.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, placing, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
-import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, hoverboard, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
 import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, lampsInWater, paintedDome, readingRoom, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
 import { PALACE_ROOMS } from './palace-rooms.ts';
@@ -309,11 +309,6 @@ const streaming = (): Form => joined(...listed(34, (_, index) => {
   const [turn, far] = [2.4 * index, 0.25 + 0.75 * scattered(index, 5)];
   return streak((along) => [Math.cos(turn) * far * along ** 1.6, Math.sin(turn) * far * along ** 1.6, 0.9 * along], index * 5, 0.34, 4);
 }));
-const hovering = (): Form => {
-  const rides = (share: number): number => 0.045 * wave(share);
-  const [rider, deck] = [sliding(), hoverboard()];
-  return joined(moving(joined(rider, deck), (share) => ([x, y, z]) => [x, y + rides(share), z], 12), ...[0, 3, 6, 9].map((phase, index) => streak((along) => [(index - 1.5) * 0.3, 0.05 + 0.16 * index, 1.3 * (0.3 - along)], phase, 0.34, 3)));
-};
 const dig = (): Form => {
   const ground = shapedGround((x, z) => {
     const out = Math.sqrt(x * x + z * z);
@@ -521,7 +516,6 @@ export const PICTURES = {
     hyperdrive: () => picture(faster(), { pitch: 0.55, seconds: 1.4, sways: true }),
     boat: () => picture(rowing(), { pitch: 0.7, seconds: 5 }),
     portal: () => picture(portal(), { pitch: 0.16, seconds: 4 }),
-    board: () => picture(hovering(), { pitch: 0.16, seconds: 3 }),
     glider: () => picture(unfolding(), { pitch: 1.1, seconds: 5, sways: true }),
     lens: () => picture(lensAloft(), { ...sky, seconds: 5 }),
     look: () => picture(look(), { ...sky, seconds: 5 }),
