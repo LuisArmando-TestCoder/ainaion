@@ -1,5 +1,6 @@
 /** @central The radar of the great ship, and the map it opens into. Both are one dial drawn from the same contacts: the radar turns with the ship, the map is larger, stands still by Saturn's rings and names everything. A contact stands on a stalk that says how far above or below the plane it is. Under the dial the contact ahead is told with its distance, how fast it comes nearer and when the ship would be there. */
-import { type Contact, type ContactKind, dialAxes, type DialAxes, dialReach, RING_AHEAD, SKY_FRAME, spotOnDial } from '../engine/world/index.ts';
+import { dialAxes, type DialAxes, dialReach, RING_AHEAD, SKY_FRAME, spotOnDial } from '../engine/world/index.ts';
+import type { Contact, ContactKind } from '../game/space.ts';
 import { farOff, paceOf, SPACE_NAMES, timeTo } from './space-words.ts';
 
 export const RADAR_DIAL = { reach: 92, tilt: 0.46, stands: 0.8, rings: [1000, 100000, 1e7, 1e9], dots: { planet: 4.2, body: 3.2, small: 1.7 }, tellsFasterThan: 1, names: { aside: 7, apart: 6 } } as const;

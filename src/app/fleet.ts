@@ -4,7 +4,8 @@ import type { Puff } from '../engine/life/index.ts';
 import { add, distanceBetween, type Pose, sub, type Vec3 } from '../engine/math/index.ts';
 import type { OwnedVessel, Vessel } from '../engine/net/index.ts';
 import type { LedThing } from '../engine/physics/index.ts';
-import { type Contact, contactAt, frameNumber, GREAT_SHIP, PLANET_NAMES, type PlanetName, spacePlace, type StarMap } from '../engine/world/index.ts';
+import { contactAt, GREAT_SHIP, spacePlace } from '../engine/world/index.ts';
+import { type Contact, frameNumber, PLANET_NAMES, type PlanetName, type StarMap } from '../game/space.ts';
 import { engineLight, enginePower, wholeShade, wholeShip, wholeSolids } from './whole-ship.ts';
 
 export const FLEET = { mostDrawn: 5, drawnWithin: 8000, burnsWithin: 1500, shadesWithin: 150, solidWithin: 40, parksApart: 2 } as const;

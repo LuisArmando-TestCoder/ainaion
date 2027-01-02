@@ -4,10 +4,11 @@ import { createFleet, FLEET } from '../src/app/fleet.ts';
 import { BODIES, EASY_HANDS, UNDRESSED } from '../src/engine/body/index.ts';
 import { add, distanceBetween, type Vec3 } from '../src/engine/math/index.ts';
 import { createGathering, createRelay, type Dial, NO_PUSH, type Own, PERSON_FIELDS, personIn, RELAY, rowOf, type Person, type Vessel } from '../src/engine/net/index.ts';
-import { createStarMap, FIRST_PLANET, frameNumber, rootSpace, spacePlace, volunaAt } from '../src/engine/world/index.ts';
+import { FIRST_PLANET, rootSpace, spacePlace, volunaAt } from '../src/engine/world/index.ts';
+import { starMapOf, frameNumber } from '../src/game/space.ts';
 
 const FRAME = 1 / 60;
-const map = createStarMap(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
+const map = starMapOf(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
 const vesselAt = (at: Vec3, isFlown = true, planet: 'terra' | 'voluna' = 'terra'): Vessel => ({ frame: frameNumber(planet), at, turn: [0, 0.6, 0, 0.8], velocity: [130, 0, -40], spool: 1, throttle: 0.5, boost: 0, leap: 0, legs: 0, isFlown });
 const personWith = (vessel?: Vessel): Person => ({ isShown: vessel === undefined, isAfoot: vessel === undefined, body: 'female', pose: BODIES.female.rest, hands: EASY_HANDS, forward: [0, 0, 1], headTurn: 0, chestSwell: 0, frame: 0, vessel });
 

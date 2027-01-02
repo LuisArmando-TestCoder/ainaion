@@ -1,7 +1,8 @@
 /** @central The marks a pilot sees over the picture: where the nose points, which rock the cannons follow and how far off it is, and the way home when the planet is small or behind. They are placed from the same camera as the picture. */
 import type { CameraPose } from '../engine/camera/index.ts';
 import { add, length, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
-import { type PlanetName, type Rush, seenFrom } from '../engine/world/index.ts';
+import { type Rush, seenFrom } from '../engine/world/index.ts';
+import type { PlanetName } from '../game/space.ts';
 import { lensOf } from './portal-views.ts';
 import { farOff, SPACE_NAMES, timeTo } from './space-words.ts';
 

@@ -1,5 +1,5 @@
 /** @central How everything in space is called on the screen, and how distances, speeds and times out there are written. */
-import type { ContactKind } from '../engine/world/index.ts';
+import type { ContactKind } from '../game/space.ts';
 
 export const SPACE_NAMES: Readonly<Record<ContactKind, string>> = { terra: 'Casa', voluna: 'Voluna', moon: 'Luna', saturn: 'Saturno', jupiter: 'Jove', 'black hole': 'Foramen nigre', rock: 'Asteroide', ship: 'Nave' };
 

@@ -20,12 +20,12 @@ import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { ORBIT_METRES } from '../src/engine/world/saturn.ts';
 import { DAY_SECONDS, MOON, moonPosition } from '../src/engine/world/sky.ts';
 import { spacePlace } from '../src/engine/world/space/frames.ts';
-import { createStarMap } from '../src/engine/world/space/star-map.ts';
+import { starMapOf } from '../src/game/space.ts';
 
 const STEP = 1 / 60;
 const UP: Vec3 = [0, 1, 0];
 const TERRA = planetMass(FIRST_PLANET);
-const MAP = createStarMap(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
+const MAP = starMapOf(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
 const pullInSpace = (at: Vec3, seconds: number): Vec3 => MAP.pullAt(spacePlace('terra', at), seconds);
 const near = (value: number, wanted: number, share: number, what: string): void => assert.ok(Math.abs(value - wanted) <= Math.abs(wanted) * share, `${what}: ${value} instead of ${wanted}`);
 

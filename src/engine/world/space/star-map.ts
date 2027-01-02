@@ -1,59 +1,49 @@
-/** @central The one map of space: every body there is, where it stands and how heavy it is. Its metres are counted from the middle of Terra, and they are 64-bit numbers, exact to less than a micrometre as far as Jupiter. Nothing is placed by hand. Saturn and the black hole stand where Terra's sky shows them. Voluna stands as far from the hole as its own sky says, and Jupiter as near to it as its width in that sky asks. The black hole has no weight here, for a true one of its size would swallow both planets. Whoever wants to know what is where, how far, or what pulls, asks this map. The lint rule `ainaion/one-space` refuses a second reckoning of who pulls on whom. */
-import { asDenseAs, circledIn, type Mass, pullInFreeFall } from '../../gravity/pull.ts';
-import { add, distanceBetween, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { BLACK_HOLE, TO_BLACK_HOLE } from '../black-hole.ts';
-import { planetMass, SATURN_MASS } from '../masses.ts';
-import type { PlanetRecipe } from '../planet-recipe.ts';
-import { SATURN } from '../saturn.ts';
-import { DAY_SECONDS, MOON, moonPosition } from '../sky.ts';
-import { type SpacePlace, spacePlace, type PlanetName } from './frames.ts';
-
-export const JUPITER = { equatorKilometres: 71492 } as const;
+/** @central The one map of a space: every body there is, where it stands and how heavy it is. It is drawn from a chart that a game hands over: `planets` names those one can walk on, `still` tells where every body that keeps its place stands, and `moving` where the others are at a time. The metres are counted from one middle that the chart chooses, and they are 64-bit numbers. A body without a `mass` is seen and goes unfelt. Whoever wants to know what is where, how far, or what pulls, asks this map. The lint rule `ainaion/one-space` refuses a second reckoning of who pulls on whom. */
+import { type Mass, pullInFreeFall } from '../../gravity/pull.ts';
+import { add, distanceBetween, sub, type Vec3 } from '../../math/vec3.ts';
+import { type SpacePlace, spacePlace } from './frames.ts';
 
 const NOWHERE: Vec3 = [0, 0, 0];
-const metresOf = (kilometres: number): number => kilometres * SATURN.metresPerKilometre;
 
-export type BodyName = PlanetName | 'moon' | 'saturn' | 'jupiter' | 'black hole';
-
-export interface Body {
-  readonly name: BodyName;
+export interface Body<Name extends string = string> {
+  readonly name: Name;
   readonly at: Vec3;
   readonly radius: number;
   readonly mass?: Mass;
 }
 
-export interface StarMap {
-  readonly bodiesAt: (seconds: number) => readonly Body[];
-  readonly seenIn: <Frame extends PlanetName>(place: SpacePlace, frame: Frame) => SpacePlace<Frame>;
-  readonly metresBetween: (one: SpacePlace, other: SpacePlace) => number;
-  readonly pullAt: (place: SpacePlace, seconds: number) => Vec3;
+export interface SpaceChart<Planet extends string, Other extends string> {
+  readonly planets: readonly Planet[];
+  readonly still: readonly Body<Planet | Other>[];
+  readonly moving: (seconds: number) => readonly Body<Other>[];
 }
 
-type Weighed = Pick<PlanetRecipe, 'shape' | 'terrain' | 'mechanics'>;
+export interface StarMap<Planet extends string, Other extends string = never> {
+  readonly bodiesAt: (seconds: number) => readonly Body<Planet | Other>[];
+  readonly seenIn: <Frame extends Planet>(place: SpacePlace<Planet>, frame: Frame) => SpacePlace<Frame>;
+  readonly metresBetween: (one: SpacePlace<Planet>, other: SpacePlace<Planet>) => number;
+  readonly pullAt: (place: SpacePlace<Planet>, seconds: number) => Vec3;
+}
 
-const heavy = (name: BodyName, mass: Mass): Body => ({ name, at: mass.at, radius: mass.radius, mass });
-const movedTo = (mass: Mass, at: Vec3): Mass => ({ ...mass, at });
+export const heavyBody = <Name extends string>(name: Name, mass: Mass): Body<Name> => ({ name, at: mass.at, radius: mass.radius, mass });
+export const movedTo = (mass: Mass, at: Vec3): Mass => ({ ...mass, at });
 
-export function createStarMap(terra: Weighed, voluna: Weighed & Pick<PlanetRecipe, 'sky'>): StarMap {
-  const { sky } = voluna;
-  if (!sky) throw new Error('Voluna needs a sky that says how far it is from the black hole.');
-  const horizon = metresOf(sky.hole.horizonKilometres);
-  const hole: Body = { name: 'black hole', at: scale(TO_BLACK_HOLE, BLACK_HOLE.distance * horizon), radius: horizon };
-  const middles: Readonly<Record<PlanetName, Vec3>> = { terra: NOWHERE, voluna: sub(hole.at, scale(normalize(sky.hole.toward), metresOf(sky.hole.awayKilometres))) };
-  const homes: Readonly<Record<PlanetName, Mass>> = { terra: planetMass(terra), voluna: movedTo(planetMass(voluna), middles.voluna) };
-  const jupiterWide = metresOf(JUPITER.equatorKilometres);
-  const jupiterAway = jupiterWide / sky.globe.reach;
-  const jupiter = circledIn(add(middles.voluna, scale(normalize(sky.globe.toward), jupiterAway)), jupiterWide, jupiterAway, DAY_SECONDS);
-  const still: readonly Body[] = [heavy('terra', homes.terra), heavy('saturn', SATURN_MASS), hole, heavy('voluna', homes.voluna), heavy('jupiter', jupiter)];
-
-  const bodiesAt = (seconds: number): readonly Body[] => [...still, heavy('moon', asDenseAs(homes.terra, moonPosition(seconds), MOON.radius))];
-  const seenIn = <Frame extends PlanetName>({ frame: from, at }: SpacePlace, frame: Frame): SpacePlace<Frame> => spacePlace(frame, from === frame ? at : add(at, sub(middles[from], middles[frame])));
+export function createStarMap<Planet extends string, Other extends string>({ planets, still, moving }: SpaceChart<Planet, Other>): StarMap<Planet, Other> {
+  const homeOf = (planet: Planet): Mass => {
+    const mass = still.find(({ name }) => name === planet)?.mass;
+    if (!mass) throw new Error(`The chart does not say where ${planet} stands and what it weighs.`);
+    return mass;
+  };
+  const homes = Object.fromEntries(planets.map((planet) => [planet, homeOf(planet)])) as Readonly<Record<Planet, Mass>>;
+  const bodiesAt = (seconds: number): readonly Body<Planet | Other>[] => [...still, ...moving(seconds)];
+  const seenIn = <Frame extends Planet>({ frame: from, at }: SpacePlace<Planet>, frame: Frame): SpacePlace<Frame> => spacePlace(frame, from === frame ? at : add(at, sub(homes[from].at, homes[frame].at)));
   return {
     bodiesAt,
     seenIn,
     metresBetween: (one, other) => distanceBetween(one.at, seenIn(other, one.frame).at),
     pullAt: ({ frame, at }, seconds) => {
-      const others = bodiesAt(seconds).flatMap(({ name, mass }) => (mass && name !== frame ? [movedTo(mass, sub(mass.at, middles[frame]))] : []));
+      const middle = homes[frame].at;
+      const others = bodiesAt(seconds).flatMap(({ name, mass }) => (mass && name !== frame ? [movedTo(mass, sub(mass.at, middle))] : []));
       return pullInFreeFall(movedTo(homes[frame], NOWHERE), others, at);
     },
   };

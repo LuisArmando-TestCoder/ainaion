@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import { createShipCrossing } from '../src/app/ship-crossing.ts';
 import { distanceBetween, facingTurn, length, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { type Craft, standingCraft } from '../src/engine/physics/index.ts';
-import { createStarMap, DEEP_CROSSING, FIRST_PLANET, type PlanetName, rootSpace, spacePlace, volunaAt, wayToPlanet } from '../src/engine/world/index.ts';
+import { DEEP_CROSSING, FIRST_PLANET, rootSpace, spacePlace, volunaAt, wayToPlanet } from '../src/engine/world/index.ts';
+import { type PlanetName, SPACE_GATES, starMapOf } from '../src/game/space.ts';
 
 const STEP = 1 / 60;
 const LIGHT = 299792.458 * 5000;
-const map = createStarMap(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
+const map = starMapOf(FIRST_PLANET, volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] })));
 
 function leapingToward(planet: PlanetName, to: PlanetName, away: number): Craft {
   const way = wayToPlanet(map, spacePlace(planet, [0, 0, 0]), to);
@@ -18,7 +19,7 @@ function leapingToward(planet: PlanetName, to: PlanetName, away: number): Craft 
 test('a ship that leaps toward the other planet is there after the time a crossing takes, and grazes nothing', () => {
   for (const [from, to] of [['terra', 'voluna'], ['voluna', 'terra']] as const) {
     const crossing = createShipCrossing({ map, seconds: () => 0, awaits: () => false });
-    let flown: { craft: Craft; planet: PlanetName } = { craft: leapingToward(from, to, DEEP_CROSSING.gates[from].leavesAt + 1), planet: from };
+    let flown: { craft: Craft; planet: PlanetName } = { craft: leapingToward(from, to, SPACE_GATES[from].leavesAt + 1), planet: from };
     let seconds = 0;
     do {
       flown = crossing.step(flown, STEP)!;
@@ -32,7 +33,7 @@ test('a ship that leaps toward the other planet is there after the time a crossi
     } while (seconds < 60);
     assert.ok(Math.abs(seconds - DEEP_CROSSING.seconds) < 0.1);
     assert.equal(flown.planet, to);
-    assert.ok(Math.abs(length(flown.craft.at) - DEEP_CROSSING.gates[to].arrivesAt) < 1);
+    assert.ok(Math.abs(length(flown.craft.at) - SPACE_GATES[to].arrivesAt) < 1);
   }
 });
 

@@ -1573,7 +1573,6 @@ import {
   HULL_WAVES,
   IMPRESSION,
   IMPRESSION_REACH,
-  JUPITER,
   LAID_LIST,
   LAMP_LIGHTS,
   LAMP_LIGHT_REACH,
@@ -1676,6 +1675,10 @@ import {
   WIND_WEATHER,
   WORMHOLE,
 } from '../engine/world/index.ts';
+import {
+  JUPITER,
+  SPACE_GATES,
+} from '../game/space.ts';
 import { SPATIAL } from '../app/audio/falloff.ts';
 import { FINAL_MIX } from '../app/audio/final-mix.ts';
 import { TREE_FLARE } from '../engine/gpu/shaders/tree-flare.wgsl.ts';
@@ -2231,6 +2234,7 @@ export const SETTINGS = {
     SNOW_WILD_SOLIDS,
     SOLIDS,
     SOUNDNESS,
+    SPACE_GATES,
     SPACE_WHALE,
     SPARKS,
     SPRAY,
@@ -3937,6 +3941,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NOTHING_CLEARED',
   'NOTHING_FELT',
   'NOTHING_PLANNED',
+  'NOTHING_TOLD',
   'NOT_SLICK',
   'NO_BRIDGES',
   'NO_CLIMB_ASK',
@@ -3977,7 +3982,6 @@ export const NOT_SETTINGS: readonly string[] = [
   'PONCHO_COVERED',
   'PONCHO_STRIDE',
   'PURE',
-  'NOTHING_TOLD',
   'QUIET',
   'RECORDINGS',
   'RELAXED',

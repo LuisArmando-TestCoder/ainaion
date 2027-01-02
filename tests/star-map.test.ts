@@ -8,10 +8,10 @@ import { VOLUNA_SKY, volunaAt } from '../src/engine/world/planets/voluna.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { TO_SATURN } from '../src/engine/world/saturn.ts';
 import { spacePlace } from '../src/engine/world/space/frames.ts';
-import { type BodyName, createStarMap } from '../src/engine/world/space/star-map.ts';
+import { type BodyName, starMapOf } from '../src/game/space.ts';
 
 const voluna = volunaAt(rootSpace({ foot: [0, 430, 0], inward: [0, 0, 1] }));
-const map = createStarMap(FIRST_PLANET, voluna);
+const map = starMapOf(FIRST_PLANET, voluna);
 const bodyNamed = (name: BodyName) => map.bodiesAt(0).find((body) => body.name === name)!;
 const isToward = (from: Vec3, to: Vec3, way: Vec3): boolean => dot(normalize(sub(to, from)), normalize(way)) > 1 - 1e-9;
 

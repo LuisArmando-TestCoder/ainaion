@@ -1,7 +1,8 @@
 /** @central The hyperdrive between the planets. Whoever leaps far enough out with the nose toward another planet is taken across: the ship changes to the first planet's space for the way, because the deep is drawn from there, and to the space of the planet it reaches at the end. While the land it flies to is still being made it waits in the middle of the way. The route and its speeds are engine/world/space/crossing.ts. */
 import { add, dot, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Craft, isLeaping, noseOf, SPACEFLIGHT, turnedToward } from '../engine/physics/index.ts';
-import { type Adrift, adriftAt, DEEP_CROSSING, spaceGate, PLANET_NAMES, type PlanetName, progressAt, rateFor, type Route, routeBetween, spacePlace, type StarMap, wayToPlanet } from '../engine/world/index.ts';
+import { type Adrift, adriftAt, DEEP_CROSSING, spaceGate, progressAt, rateFor, type Route, routeBetween, spacePlace, wayToPlanet } from '../engine/world/index.ts';
+import { PLANET_NAMES, type PlanetName, SPACE_GATES, type StarMap } from '../game/space.ts';
 
 export const SHIP_CROSSING = { flash: { rises: 0.28, falls: 0.9, white: 0.92 }, turnsPerSecond: 1.8 } as const;
 
@@ -49,12 +50,12 @@ export function createShipCrossing({ map, seconds: now, awaits }: CrossingParts)
   let light = 0;
 
   const aimedAt = ({ craft, planet }: Flown): PlanetName | undefined => {
-    if (craft.mode !== 'flying' || !isLeaping(craft) || Math.hypot(...craft.at) < DEEP_CROSSING.gates[planet].leavesAt) return undefined;
+    if (craft.mode !== 'flying' || !isLeaping(craft) || Math.hypot(...craft.at) < SPACE_GATES[planet].leavesAt) return undefined;
     return otherPlanets(planet).find((name) => dot(noseOf(craft), wayToPlanet(map, spacePlace(planet, craft.at), name)) > Math.cos(DEEP_CROSSING.alignedWithin));
   };
   const setOut = ({ craft, planet }: Flown, to: PlanetName): Underway => {
     const from = spacePlace(planet, craft.at);
-    const gate = spaceGate(map, to, from);
+    const gate = spaceGate(map, to, SPACE_GATES[to].arrivesAt, from);
     const [start, end] = [from, gate].map((place) => map.seenIn(place, DEEP).at) as [Vec3, Vec3];
     const route = routeBetween(start, end, map.bodiesAt(now()).filter(({ name }) => name !== planet && name !== to));
     return { to, route, rate: rateFor(route.metres), drawnAt: planet === DEEP ? start : end, since: 0 };

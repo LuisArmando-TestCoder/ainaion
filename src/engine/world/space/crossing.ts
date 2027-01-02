@@ -1,7 +1,7 @@
 /** @central The way of a ship through the deep space between two planets. A route runs straight from where the ship leaves to where it arrives, and gives way in time to every body it would graze. The ship leaves as fast as its leap carries it, doubles its speed again and again up to the middle of the way and gives it back in the same measure, so whatever stands near either end is passed slowly enough to be seen. A crossing always lasts `seconds`, and between the planets there are now its speed stays under that of light. */
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Body, StarMap } from './star-map.ts';
-import { type PlanetName, type SpacePlace, spacePlace } from './frames.ts';
+import { type SpacePlace, spacePlace } from './frames.ts';
 
 export const DEEP_CROSSING = {
   seconds: 26,
@@ -9,8 +9,7 @@ export const DEEP_CROSSING = {
   clears: 1.55,
   alignedWithin: 0.2,
   looksAheadMetres: 400,
-  gates: { terra: { leavesAt: 110000, arrivesAt: 120000 }, voluna: { leavesAt: 19000, arrivesAt: 15000 } },
-} as const satisfies { readonly gates: Readonly<Record<PlanetName, { readonly leavesAt: number; readonly arrivesAt: number }>> } & Readonly<Record<string, unknown>>;
+} as const;
 
 const HALVINGS = 60;
 
@@ -72,9 +71,8 @@ export function progressAt(metres: number, rate: number, since: number): Progres
   return { metres: isLeaving ? gone : metres - gone, metresPerSecond: DEEP_CROSSING.metresPerSecond * Math.exp(rate * near) };
 }
 
-export const wayToPlanet = (map: Pick<StarMap, 'seenIn'>, from: SpacePlace, planet: PlanetName): Vec3 => normalize(sub(map.seenIn(spacePlace(planet, [0, 0, 0]), from.frame).at, from.at));
+type Sight<Planet extends string> = Pick<StarMap<Planet>, 'seenIn'>;
 
-export function spaceGate(map: Pick<StarMap, 'seenIn'>, planet: PlanetName, seenFrom: SpacePlace): SpacePlace {
-  const coming = normalize(map.seenIn(seenFrom, planet).at);
-  return spacePlace(planet, scale(coming, DEEP_CROSSING.gates[planet].arrivesAt));
-}
+export const wayToPlanet = <Planet extends string>(map: Sight<Planet>, from: SpacePlace<Planet>, planet: Planet): Vec3 => normalize(sub(map.seenIn(spacePlace(planet, [0, 0, 0]), from.frame).at, from.at));
+
+export const spaceGate = <Planet extends string>(map: Sight<Planet>, planet: Planet, arrivesAt: number, seenFrom: SpacePlace<Planet>): SpacePlace<Planet> => spacePlace(planet, scale(normalize(map.seenIn(seenFrom, planet).at), arrivesAt));

@@ -368,6 +368,7 @@ src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is
 src/engine/net      other people: wire, delta line, relay room, gathering, playback
 src/engine/rng      seeded RNG (the only randomness)
 src/engine/math     vectors and matrices
+src/game            what is only this game's: its songs, its story, its space (docs/engine-and-game.md)
 src/app             input, follow camera, page shell
 tests               node:test property tests
 server              the live relay, a small server of its own
