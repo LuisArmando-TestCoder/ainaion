@@ -9,10 +9,10 @@ import { skinVertex } from '../src/engine/body/skinning.ts';
 import { createWardrobe, laidOn } from '../src/engine/body/wardrobe.ts';
 import { foundIn } from '../src/engine/math/pose.ts';
 import { add, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { BOOK_CARRYING, createGliding, createSeating, createSimulation, IN_HANDS, OPEN_BOOK, SHUT_BOOK } from '../src/engine/physics/index.ts';
+import { BOOK_CARRYING, createGliding, createSeating, createSimulation, OPEN_BOOK, SHUT_BOOK } from '../src/engine/physics/index.ts';
 import { roomBetween } from '../src/engine/physics/room-for-held.ts';
 import { wornFlesh } from '../src/engine/physics/worn-flesh.ts';
-import { CHAPTER_SIGNS } from '../src/engine/world/index.ts';
+import { BOOK, CHAPTER_SIGNS } from '../src/engine/world/index.ts';
 import { mesa, type Outing, outing, STEP } from './support/glider-outing.ts';
 
 const SKINS = { male: 'figure', female: 'figure-female' } as const satisfies Record<BodyName, string>;
@@ -70,7 +70,7 @@ function withBook(): Outing {
 const staysClear = (out: Outing, seconds: number, pace = 0): void => {
   let step = 0;
   live(out, seconds, pace, () => {
-    assert.equal(out.simulation.book.placed().size, IN_HANDS.size, 'the book changes its size');
+    assert.equal(out.simulation.book.placed().size, BOOK.size, 'the book changes its size');
     if (step++ % EVERY > 0) return;
     const { metres, where } = deepestIn(out);
     assert.ok(metres < MOST_SUNK, `${(metres * 1000).toFixed(1)} mm of the ${where} are in the book at ${out.simulation.book.carried().toFixed(2)}`);

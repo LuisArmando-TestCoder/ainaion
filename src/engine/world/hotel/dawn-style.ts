@@ -19,7 +19,7 @@ const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
     ...[1.6, 6.6].flatMap((ahead) => [-1, 1].map((side) => pillar(spot(ahead, 0, side * (half - 0.5)), tall, 'marble'))),
     ...[-1, 1].map((side) => lantern(spot(deep - 0.7, 2.4, side * 2.6), 0.2, 5)),
     standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'mosaic', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')], accepts: [laysOn(place, { ahead: [4.92, 7.48], aside: [half - 1.83, half - 1.09], tall: 1.12 })] }),
-    openBook(room, [6.1, 1.12, half - 1.45], [0.4, 0.3], 'guest book'),
+    openBook(room, [6.1, 1.12, half - 1.45], 'guest book'),
     vase(spot(5.4, 1.12, half - 1.4), 0.5, 'gem'),
     keyRack(room, [5.05, 1.35, half], [6, 6]),
     couch(place, 2.2, -half + 2.6, 1.4, -1, 'silk'),

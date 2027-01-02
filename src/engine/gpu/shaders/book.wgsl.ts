@@ -61,10 +61,10 @@ fn risingVertex(@location(0) place: vec4f, @location(1) own: vec2f, @builtin(ver
   let turn = own.y * 61.0 + floor(passed) * 2.4;
   let drift = 0.05 + 0.24 * life;
   let start = spun(vec3f(sin(turn) * 0.3, cos(turn * 1.7) * 0.2, 0.1));
-  let centre = book.at.xyz + start + vec3f(sin(turn + life * 3.0) * drift, life * ${f(FLOATING_LOOK.rises)}, cos(turn + life * 2.3) * drift);
+  let centre = book.at.xyz + book.at.w * (start + vec3f(sin(turn + life * 3.0) * drift, life * ${f(FLOATING_LOOK.rises)}, cos(turn + life * 2.3) * drift));
   let toEye = normalize(cave.eye.xyz - centre);
   let right = normalize(cross(vec3f(0.0, 1.0, 0.0), toEye));
-  let size = ${f(FLOATING_LOOK.risingSize)} * mix(0.55, 1.0, life);
+  let size = ${f(FLOATING_LOOK.risingSize)} * mix(0.55, 1.0, life) * book.at.w;
   let world = caveWorld(centre + (right * (square.x - 0.5) * own.x + cross(toEye, right) * (square.y - 0.5)) * size);
   let shown = smoothstep(0.0, 0.18, life) * smoothstep(1.0, 0.55, life) * smoothstep(0.5, 0.95, book.state.x);
   return TextOut(frame.viewProjection * vec4f(world, 1.0), vec2f(mix(place.x, place.z, square.x), mix(place.w, place.y, square.y)), shown, world, 1.0, 0.0);

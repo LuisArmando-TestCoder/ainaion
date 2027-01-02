@@ -1,6 +1,6 @@
 /** @central Where every point of the book lies, for any book that is drawn. The curves of the paper come ready bent in the book's own row, so the shader only reads along them and never bends anything itself. A stage says how its places reach the world: it brings `stageWorld`, which sets a place of the book into the world, and `stageEye`, the eye among those places. */
 import { BOOK_FACES, BOOK_PARTS, type BookFace, type BookPart } from '../../mesh/cave/book-mesh.ts';
-import { BOOK } from '../../world/cave/cave-book.ts';
+import { BOOK } from '../../world/cave/book-measures.ts';
 import { PAGE_BEND } from '../../world/cave/page-bend.ts';
 import { NET_FLOATS, PAPER_NET, SPREAD_HALVES } from '../../world/cave/page-net.ts';
 import { MOST_LEAVES, PAPERED } from '../../world/cave/shown-book.ts';

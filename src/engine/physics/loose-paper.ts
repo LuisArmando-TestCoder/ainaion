@@ -5,9 +5,8 @@ import type { Pose } from '../math/pose.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
 import { plainSpread, SPREAD_FLOATS, SPREAD_NET } from '../world/cave/page-net.ts';
-import { IN_HANDS } from './book-in-hands.ts';
 import type { PageBed } from './page-fall.ts';
 import { PAGE_PAPER } from './page-paper.ts';
 import type { RigidMotion } from './rigid/index.ts';
@@ -36,7 +35,7 @@ export const LOOSE_PAPER = {
 const { columns, rows } = SPREAD_NET;
 const POINTS = SPREAD_FLOATS / 3;
 const FOLD = columns / 2;
-const PAGE_REACH = Math.hypot(BOOK.page.wide, BOOK.page.tall / 2) * IN_HANDS.size;
+const PAGE_REACH = Math.hypot(BOOK.page.wide, BOOK.page.tall / 2) * BOOK.size;
 
 interface Patch {
   readonly origin: Vec3;
@@ -67,18 +66,18 @@ export interface AroundPaper {
 
 const flat = (): Float64Array => Float64Array.from({ length: SPREAD_FLOATS }, (_, k) => {
   const point = Math.floor(k / 3);
-  return [((point % (columns + 1)) / FOLD - 1) * BOOK.page.wide, (Math.floor(point / (columns + 1)) / rows - 0.5) * BOOK.page.tall, 0][k % 3]! * IN_HANDS.size;
+  return [((point % (columns + 1)) / FOLD - 1) * BOOK.page.wide, (Math.floor(point / (columns + 1)) / rows - 0.5) * BOOK.page.tall, 0][k % 3]! * BOOK.size;
 });
 
 let cut: Sheet | undefined;
-const paper = (): Sheet => (cut ??= createSheet({ columns, rows, wide: 2 * BOOK.page.wide * IN_HANDS.size, tall: BOOK.page.tall * IN_HANDS.size, droops: PAGE_PAPER.droops, creased: LOOSE_PAPER.creased, seam: FOLD, isSewn: false, shears: PAGE_PAPER.shears, air: PAGE_PAPER.air, calms: LOOSE_PAPER.calms }, flat(), GRAVITY));
+const paper = (): Sheet => (cut ??= createSheet({ columns, rows, wide: 2 * BOOK.page.wide * BOOK.size, tall: BOOK.page.tall * BOOK.size, droops: PAGE_PAPER.droops, creased: LOOSE_PAPER.creased, seam: FOLD, isSewn: false, shears: PAGE_PAPER.shears, air: PAGE_PAPER.air, calms: LOOSE_PAPER.calms }, flat(), GRAVITY));
 
 const LEFT_AS_IT_IS = { to: flat(), rate: 0 } as const;
 
 let bows: readonly number[] | undefined;
 const bowAt = (): readonly number[] => (bows ??= ((): readonly number[] => {
   const bow = plainSpread(LOOSE_PAPER.keepsBow.open);
-  return Array.from({ length: columns + 1 }, (_, column) => (column === 0 || column === columns ? 0 : (bow[(column - 1) * 3 + 2]! - 2 * bow[column * 3 + 2]! + bow[(column + 1) * 3 + 2]!) * IN_HANDS.size));
+  return Array.from({ length: columns + 1 }, (_, column) => (column === 0 || column === columns ? 0 : (bow[(column - 1) * 3 + 2]! - 2 * bow[column * 3 + 2]! + bow[(column + 1) * 3 + 2]!) * BOOK.size));
 })());
 
 function bowed(at: Float64Array): void {
@@ -152,9 +151,9 @@ function shownAs(patch: Patch, at: Float64Array): Pick<LoosePaper, 'pose' | 'spr
   const spread = new Float32Array(SPREAD_FLOATS);
   everyPoint.forEach((point) => {
     const off = sub(pointOf(at, point), middle);
-    spread.set([dot(off, x) / IN_HANDS.size, dot(off, y) / IN_HANDS.size, dot(off, z) / IN_HANDS.size], point * 3);
+    spread.set([dot(off, x) / BOOK.size, dot(off, y) / BOOK.size, dot(off, z) / BOOK.size], point * 3);
   });
-  return { pose: { at: outOf(patch, middle), turn: turnToBasis(turnedOut(patch, x), turnedOut(patch, y), turnedOut(patch, z)), size: IN_HANDS.size }, spread };
+  return { pose: { at: outOf(patch, middle), turn: turnToBasis(turnedOut(patch, x), turnedOut(patch, y), turnedOut(patch, z)), size: BOOK.size }, spread };
 }
 
 function laidAs(spread: Float32Array, { at, turn, size }: Pose, patch: Patch): Float64Array {

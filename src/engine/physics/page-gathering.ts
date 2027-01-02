@@ -5,11 +5,10 @@ import { type Pose, poseBetween } from '../math/pose.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
 import { plainSpread } from '../world/cave/page-net.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import { type PageSpot, pageSpot, type PageView, raisedOutOfView } from '../world/clues/page-spot.ts';
-import { IN_HANDS } from './book-in-hands.ts';
 import { isStirred, landedPaper, type LoosePaper, steppedLoose, wokenPaper } from './loose-paper.ts';
 import { type PageBed, bedUnder, fallThatLandsOn, isAfloat, landForPage, pagePlan, pushedByAir, type WindAt } from './page-fall.ts';
 import type { BodyId, RigidMotion } from './rigid/index.ts';
@@ -104,7 +103,7 @@ interface GatheringState {
   readonly sinceLooked: number;
 }
 
-export const PAGE_SIZE = Math.hypot(BOOK.page.wide, BOOK.page.tall / 2) * IN_HANDS.size;
+export const PAGE_SIZE = Math.hypot(BOOK.page.wide, BOOK.page.tall / 2) * BOOK.size;
 
 const bentSpread = (from: Float32Array, to: Float32Array, share: number): Float32Array => (from === to || share <= 0 ? from : share >= 1 ? to : from.map((each, k) => each + (to[k]! - each) * share));
 
@@ -114,7 +113,7 @@ function lookOf({ at, turn, velocity }: RigidMotion): Look {
   const { open: { flat, curls, atSpeed }, ownLight } = PAGE_GATHERING;
   const front = rotateByQuaternion(turn, [0, 0, 1]);
   const pressed = Math.max(0, Math.min(1, -dot(velocity, front) / atSpeed));
-  return openAt({ at, turn, size: IN_HANDS.size }, flat - curls * pressed, ownLight);
+  return openAt({ at, turn, size: BOOK.size }, flat - curls * pressed, ownLight);
 }
 
 function easedLook(before: Look, motion: RigidMotion, seconds: number): Look {

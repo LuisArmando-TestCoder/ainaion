@@ -7,15 +7,15 @@ import { movedBy } from '../src/engine/body/hands.ts';
 import { createSkinning } from '../src/engine/body/skinning.ts';
 import { foundIn } from '../src/engine/math/pose.ts';
 import { cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { BOOK_CARRYING, IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
+import { BOOK_CARRYING, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
 import { createSheet, type Hold, type SheetMake } from '../src/engine/physics/thin-sheet.ts';
-import { bentPaper, CHAPTER_SIGNS, CURVE_FLOATS, heldBook, leavesBent, NET_FLOATS, PAGE_KNOTS, PAPER_FLOATS, PAPER_NET, pagePoint, plainSpread, spreadPaper, topCurve } from '../src/engine/world/index.ts';
+import { bentPaper, BOOK, CHAPTER_SIGNS, CURVE_FLOATS, heldBook, leavesBent, NET_FLOATS, PAGE_KNOTS, PAPER_FLOATS, PAPER_NET, pagePoint, plainSpread, spreadPaper, topCurve } from '../src/engine/world/index.ts';
 import { armEdgesInBook, type DrawnEdge } from './support/drawn-arm.ts';
 import { mesa, type Outing, outing, STEP } from './support/glider-outing.ts';
 
 const WAYS = [[1, 'L'], [-1, 'R']] as const;
 const WIDE = PAGE_KNOTS.length;
-const MILLIMETRE = 0.001 / IN_HANDS.size;
+const MILLIMETRE = 0.001 / BOOK.size;
 
 const live = ({ simulation }: Outing, seconds: number, each: () => void = () => undefined): void => {
   for (let spent = 0; spent < seconds; spent += STEP) {
@@ -59,7 +59,7 @@ function offPaper(net: Float32Array, point: Vec3): Off {
     const gap = sub(away, [0, 1, 2].map((axis) => u[axis]! * x + v[axis]! * y) as unknown as Vec3);
     if (length(gap) < nearest.far) nearest = { far: length(gap), isInFront: dot(gap, cross(u, v)) > 0 };
   }
-  return { metres: nearest.far * IN_HANDS.size, isInFront: nearest.isInFront };
+  return { metres: nearest.far * BOOK.size, isInFront: nearest.isInFront };
 }
 
 for (const name of BODY_NAMES) for (const [way, side] of WAYS) {

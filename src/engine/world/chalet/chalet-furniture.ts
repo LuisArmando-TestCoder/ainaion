@@ -1,6 +1,7 @@
 /** @central What stands in a chalet, each thing a component of its own: made round its own middle, facing along x, with its sizes in FURNITURE, a body for the feet, and its own lamps and flames. A small thing that lies on a larger one belongs to it (`laden`), so a table is moved with its books. Nothing here knows the house: chalet-rooms.ts says where each thing goes. */
 import type { Kindled } from '../../mappings/fire/index.ts';
 import { type Hold, LEVEL_0, movedAccepting, SMALL_THING, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
+import { SHUT_SIZE } from '../cave/book-measures.ts';
 import { boxOf, type Range, type Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
 import { around, block, type Cloth, cushion, type Lamp, leaf, movedThing, type PieceMade, rod, sizeOf, type Solid, thingSolids, turned, turnedBy } from './chalet-solids.ts';
@@ -98,13 +99,18 @@ export const footstool = (finish: FinishName): PieceMade => ({
 const byTheStem = (up: number, radius: number, kilograms: number): Hold => ({ by: 'stem', up, radius, kilograms });
 const byTheRim = (out: readonly [number, number], up: number, radius: number, kilograms: number, isRound = false): Hold => ({ by: 'rim', out, up, radius, kilograms, isRound });
 
-export const book = (finish: FinishName, long = 0.25, wide = 0.18, thick = 0.035): PieceMade => ({
-  name: 'book',
-  hold: byTheRim([long / 2, wide / 2], thick / 2, thick / 2, 0.5),
-  solids: [block([-long / 2, long / 2], [0, 0.004], [-wide / 2, wide / 2], finish), block([-long / 2, long / 2], [thick - 0.004, thick], [-wide / 2, wide / 2], finish), block([-long / 2, long / 2], [0, thick], [-wide / 2, -wide / 2 + 0.006], finish), block([-long / 2 + 0.006, long / 2 - 0.006], [0.004, thick - 0.004], [-wide / 2 + 0.006, wide / 2 - 0.006], 'paper', { runs: 0 })],
-});
+const { tall: BOOK_LONG, deep: BOOK_WIDE, thick: BOOK_THICK } = SHUT_SIZE;
 
-const pileOfBooks = (finishes: readonly FinishName[]): PieceMade => laden({ name: 'books', solids: [] }, ...finishes.map((finish, nth): Laid => [book(finish, 0.29 - nth * 0.025, 0.21 - nth * 0.015, 0.032 + 0.008 * (nth % 2)), [0, nth * 0.037, 0], 0.22 * Math.sin(nth * 2.4 + 0.5)]));
+function book(finish: FinishName): PieceMade {
+  const [long, wide, thick] = [BOOK_LONG, BOOK_WIDE, BOOK_THICK];
+  return {
+    name: 'book',
+    hold: byTheRim([long / 2, wide / 2], thick / 2, thick / 2, 0.5),
+    solids: [block([-long / 2, long / 2], [0, 0.004], [-wide / 2, wide / 2], finish), block([-long / 2, long / 2], [thick - 0.004, thick], [-wide / 2, wide / 2], finish), block([-long / 2, long / 2], [0, thick], [-wide / 2, -wide / 2 + 0.006], finish), block([-long / 2 + 0.006, long / 2 - 0.006], [0.004, thick - 0.004], [-wide / 2 + 0.006, wide / 2 - 0.006], 'paper', { runs: 0 })],
+  };
+}
+
+const pileOfBooks = (finishes: readonly FinishName[]): PieceMade => laden({ name: 'books', solids: [] }, ...finishes.map((finish, nth): Laid => [book(finish), [0, nth * BOOK_THICK, 0], 0.22 * Math.sin(nth * 2.4 + 0.5)]));
 
 function flowerHead([x, y, z]: Spot, size: number, finish: FinishName, petals: number): readonly Solid[] {
   return [
@@ -315,26 +321,26 @@ export const logBasket = (): PieceMade => ({
 
 const SPINES: readonly FinishName[] = ['bookRed', 'bookTan', 'bookBlue', 'bookGreen', 'leather', 'bookTan', 'bookRed', 'paper', 'bookBlue'];
 
-const LEANS_INTO_GAP = 0.03;
+const SHELVED = { leansIntoGap: 0.03, apart: 0.002, gap: 2.4, front: 0.095, setsBack: 0.02, above: 0.05 } as const;
 
-const rowOfBooks = (long: number, tall: number, own: number): readonly Solid[] => {
+const rowOfBooks = (long: number, own: number): readonly Solid[] => {
   const row: Solid[] = [];
+  const wide = BOOK_THICK + SHELVED.apart;
   let z = -long / 2;
   for (let nth = 0; nth < 200; nth++) {
     const dice = Math.abs(Math.sin((nth + 1) * 12.99 + own * 7.7) * 43758.5) % 1;
-    const wide = 0.022 + 0.03 * dice;
     if (z + wide > long / 2) break;
     const [isGap, isBesideGap] = [(nth + own) % 11 === 10, (nth + own) % 11 === 9];
-    const high = tall * (0.68 + 0.28 * ((dice * 7) % 1));
-    if (!isGap) row.push(block([-0.1, 0.075 - 0.03 * dice], [0, high], [z, z + wide - 0.002], SPINES[(nth * 5 + own) % SPINES.length]!, { runs: 1, bound: { leans: isBesideGap ? LEANS_INTO_GAP / high : 0 } }));
-    z += wide * (isGap ? 2.4 : 1);
+    const front = SHELVED.front - SHELVED.setsBack * dice;
+    if (!isGap) row.push(block([front - BOOK_WIDE, front], [0, BOOK_LONG], [z, z + BOOK_THICK], SPINES[(nth * 5 + own) % SPINES.length]!, { runs: 1, bound: { leans: isBesideGap ? SHELVED.leansIntoGap / BOOK_LONG : 0 } }));
+    z += wide * (isGap ? SHELVED.gap : 1);
   }
   return row;
 };
 
 export function bookcase(wide: number, tall: number, isDresser = false): PieceMade {
   const deep = isDresser ? 0.36 : 0.3;
-  const shelves = Math.max(2, Math.round((tall - 0.12) / 0.38));
+  const shelves = Math.max(2, Math.min(Math.round((tall - 0.12) / 0.38), Math.floor((tall - 0.1) / (BOOK_LONG + SHELVED.above))));
   const apart = (tall - 0.1) / shelves;
   const shelfAt = (nth: number): number => 0.07 + nth * apart;
   const board = { round: 0.006, runs: 2 } as const;
@@ -344,7 +350,7 @@ export function bookcase(wide: number, tall: number, isDresser = false): PieceMa
         const kinds: readonly PieceMade[] = [bowlOf('pottery'), { name: 'plates', solids: [0, 1, 2, 3].flatMap((up) => plate().solids.map((solid) => ({ ...solid, at: [0, up * 0.011, 0] as Spot }))) }, bowlOf('copper'), goblet()];
         return [kinds[(place + nth * 3) % kinds.length]!, [0.02, shelfAt(nth) + 0.012, z]];
       })
-    : [[{ name: 'row of books', solids: rowOfBooks(wide - 0.09, apart - 0.05, nth) }, [0.01, shelfAt(nth) + 0.012, 0]]]);
+    : [[{ name: 'row of books', solids: rowOfBooks(wide - 0.09, nth) }, [0.01, shelfAt(nth) + 0.012, 0]]]);
   return laden({
     name: isDresser ? 'dresser' : 'bookcase',
     solids: [
@@ -438,10 +444,10 @@ export function bed(): PieceMade {
 
 export const nightstand = (): PieceMade => laden({
   name: 'nightstand',
-  solids: [...legs(0.15, 0.15, 0.3, 'furniture', 0.022), block([-0.19, 0.19], [0.28, 0.52], [-0.19, 0.19], 'furniture', { round: 0.01, runs: 2 }), block([-0.21, 0.21], [0.52, 0.545], [-0.21, 0.21], 'furniture', { round: 0.01 }), block([0.185, 0.2], [0.32, 0.48], [-0.15, 0.15], 'furniture', { round: 0.006, runs: 2 }), rod([[0.2, 0.4, 0], [0.225, 0.4, 0]], 0.012, 'brass')],
-  bodies: [boxOf([-0.2, 0.2], [0, 0.545], [-0.2, 0.2])],
-  accepts: [takesThings({ tall: 0.545, half: 0.21, deep: 0.21 })],
-}, [tableLamp(F.lampPower.bedside, 0.72), [-0.1, 0.545, 0]], [book('bookGreen', 0.18, 0.13, 0.025), [0.1, 0.545, 0.08], 1.87]);
+  solids: [...legs(0.15, 0.2, 0.3, 'furniture', 0.022), block([-0.19, 0.19], [0.28, 0.52], [-0.24, 0.24], 'furniture', { round: 0.01, runs: 2 }), block([-0.21, 0.21], [0.52, 0.545], [-0.26, 0.26], 'furniture', { round: 0.01 }), block([0.185, 0.2], [0.32, 0.48], [-0.2, 0.2], 'furniture', { round: 0.006, runs: 2 }), rod([[0.2, 0.4, 0], [0.225, 0.4, 0]], 0.012, 'brass')],
+  bodies: [boxOf([-0.2, 0.2], [0, 0.545], [-0.25, 0.25])],
+  accepts: [takesThings({ tall: 0.545, half: 0.26, deep: 0.21 })],
+}, [tableLamp(F.lampPower.bedside, 0.72), [-0.05, 0.545, -0.15]], [book('bookGreen'), [0.02, 0.545, 0.12], 0.06]);
 
 export const chest = (): PieceMade => ({
   name: 'chest',

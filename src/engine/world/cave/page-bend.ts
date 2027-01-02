@@ -1,5 +1,5 @@
 /** @central How the paper of the magic book bends, seen from its foot: the spine stands at the middle and a page runs out from it. Every sheet is one chain of straight pieces between the same knots, and paper, ink and fingers all follow that chain, so ink never sinks into its page and a finger never leaves it. `leavesBent` keeps the leaves in flight a hair apart in the order they lie, so none cuts through another or through the pages at rest. PAGE_BEND holds the measures; a share runs from 0 on the right to 1 on the left. */
-import { BOOK } from './cave-book.ts';
+import { BOOK } from './book-measures.ts';
 
 export const PAGE_BEND = {
   knots: 28,

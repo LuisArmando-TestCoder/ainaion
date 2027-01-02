@@ -1,7 +1,7 @@
 /** @central Draws everything in the caves that is written: the painted walls of the pink hall and the floating book at the end of the white rooms. Both read the one picture of signs, and neither costs anything where it cannot be seen. SCRIPT_SEEN says from how far each is drawn. */
 import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
 import { PAINTED } from './book-drawer.ts';
 import type { BookShelf } from './book-shelf.ts';
 import { createFloatingBookDrawer } from './floating-book-drawer.ts';

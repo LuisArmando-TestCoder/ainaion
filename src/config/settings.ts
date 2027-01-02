@@ -872,7 +872,7 @@ import { BOOK_WAYS } from '../engine/life/floating-book.ts';
 import { BOOK_MESH } from '../engine/mesh/cave/book-mesh.ts';
 import { WRITING_MESH } from '../engine/mesh/cave/writing-mesh.ts';
 import { SIGN_ATLAS } from '../engine/mesh/script/sign-atlas.ts';
-import { BOOK } from '../engine/world/cave/cave-book.ts';
+import { BOOK } from '../engine/world/cave/book-measures.ts';
 import {
   TOWER_WRITING,
   WALL_WRITING,
@@ -3938,6 +3938,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'OPEN_LAND',
   'OPEN_ROUND',
   'OPEN_SIGHT',
+  'OPEN_SIZE',
   'PAGE_TITLES',
   'PAINTED',
   'PAPERED',
@@ -3965,6 +3966,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'SETTINGS',
   'SHED_FLOATS',
   'SHIP_BREAKS',
+  'SHUT_SIZE',
   'SIERRA_AND_MOUNT',
   'SKY_FRAME',
   'SOLID_LAYERS',

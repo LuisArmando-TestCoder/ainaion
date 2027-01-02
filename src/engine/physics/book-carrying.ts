@@ -11,7 +11,8 @@ import { blendedShape, EASY_HANDS, HAND_SHAPES, type HandShape } from '../body/h
 import { placedBy, type Pose, poseBetween, swungAbout } from '../math/pose.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { BOOK, heldSheets, sheetOf } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
+import { heldSheets, sheetOf } from '../world/cave/cave-book.ts';
 import { leavesBent } from '../world/cave/page-bend.ts';
 import { HELD_BOOK_ROW, packedChapters } from '../world/cave/shown-book.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, hookLie, IN_HANDS, pinchLie, readingPose, SHUT_BOOK, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
@@ -235,8 +236,8 @@ export function createBookCarrying(): BookCarrying {
   };
   const hookedUnder = (body: BodyPose, book: Pose): ArmTurns => Array.from({ length: BOOK_CARRYING.hookSettles }).reduce<ArmTurns>((turns) => armLaid(body, CARRYING_SIDE, hookLie(book, armOf(body, CARRYING_SIDE, turns)), BOOK_ARMS.atTheHip), BOOK_ARMS.atTheHip);
   const oneArm = (hold: ArmHold): ArmHolds => ({ ...NO_HOLDS, [CARRYING_SIDE]: hold });
-  const inTheHand = (body: BodyPose, turns: ArmTurns): Pose => bookInHand(armOf(body, CARRYING_SIDE, turns), IN_HANDS.size);
-  const hooked = (): HandShape => carryingShape(thicknessOf(IN_HANDS.size));
+  const inTheHand = (body: BodyPose, turns: ArmTurns): Pose => bookInHand(armOf(body, CARRYING_SIDE, turns), BOOK.size);
+  const hooked = (): HandShape => carryingShape(thicknessOf(BOOK.size));
 
   const reachingUnder = (): HandShape => blendedShape({ ...HAND_SHAPES.open, thumb: hooked().thumb }, hooked(), BOOK_CARRYING.halfClosed);
 
@@ -436,7 +437,7 @@ export function createBookCarrying(): BookCarrying {
     rods: () => {
       const { placed, isOwned, isHidden } = state;
       const reach = BOOK.page.tall / 2;
-      return isOwned && !isHidden ? [{ from: placedBy(placed, [0, -reach, BOOK.page.wide / 4]), to: placedBy(placed, [0, reach, BOOK.page.wide / 4]), radius: BOOK_CARRYING.shades * (placed.size / IN_HANDS.size) }] : [];
+      return isOwned && !isHidden ? [{ from: placedBy(placed, [0, -reach, BOOK.page.wide / 4]), to: placedBy(placed, [0, reach, BOOK.page.wide / 4]), radius: BOOK_CARRYING.shades * (placed.size / BOOK.size) }] : [];
     },
   };
 }

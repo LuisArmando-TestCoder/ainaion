@@ -22,7 +22,8 @@ import { clearOfWriting, mossBesideWriting, type WallSign, writeInHallway, write
 import { writeOnDome } from '../../world/cave/dome-writing.ts';
 import { writeStory } from '../../world/cave/story-writing.ts';
 import { isClearOfLittleOne } from '../../world/cave/medusa-tower.ts';
-import { BOOK, bookHome } from '../../world/cave/cave-book.ts';
+import { BOOK } from '../../world/cave/book-measures.ts';
+import { bookHome } from '../../world/cave/cave-book.ts';
 import { layOnSmoothWall, SMOOTH_WALL } from './smooth-wall.ts';
 import { shadowOnFlat, layWriting, type WritingMesh } from './writing-mesh.ts';
 import { joinedWriting, layFlat } from '../script/flat-ink.ts';
@@ -214,7 +215,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const inGallery = [writeInGallery(gallery, NOWHERE), ...refrainInGallery(gallery, writeInGallery(gallery, NOWHERE)).map(({ signs }) => signs)];
   const hung = inGallery.map((signs) => layFlat(signs.map((sign) => ({ ...sign, at: add(shape.plan.gallery, sign.at) }))));
   const writing = joinedWriting([layWriting([...written, ...story.filter(isOnRoughWall)], rock), ...refrain.map((signs) => layWriting(signs, rock)), layOnSmoothWall(story.filter((sign) => !isOnRoughWall(sign)), shape), ...hung]);
-  const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow);
+  const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow * BOOK.size);
   const signs = yield* bakeSignsPatiently();
   return { floor, firmOver, firm: plants.filter(isFirm), rock, rift, meadow, dens, signs, writing, bookShadow, rooms, accepts: stoolsAmong(plants), plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), crystals, creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };
 }

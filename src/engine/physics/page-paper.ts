@@ -11,7 +11,7 @@ import { foundIn, type Pose } from '../math/pose.ts';
 import { undone } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
 import { CURVE_FLOATS, type Curve, type Leaf, leavesBent, PAGE_KNOTS, pagePoint } from '../world/cave/page-bend.ts';
 import { PAPER_NET } from '../world/cave/page-net.ts';
 import { IN_HANDS } from './book-in-hands.ts';
@@ -35,10 +35,10 @@ export const PAGE_PAPER = {
 } as const;
 
 const { columns, rows } = PAPER_NET;
-const inBook = (metres: number): number => metres / IN_HANDS.size;
+const inBook = (metres: number): number => metres / BOOK.size;
 
 let sewn: Sheet | undefined;
-const paper = (): Sheet => (sewn ??= createSheet({ columns, rows, wide: BOOK.page.wide, tall: BOOK.page.tall, droops: inBook(PAGE_PAPER.droops), creased: PAGE_PAPER.creased, shears: PAGE_PAPER.shears, air: PAGE_PAPER.air * IN_HANDS.size, calms: PAGE_PAPER.calms }, lyingAlong({ flown: 0, edge: 'leads' }), inBook(GRAVITY)));
+const paper = (): Sheet => (sewn ??= createSheet({ columns, rows, wide: BOOK.page.wide, tall: BOOK.page.tall, droops: inBook(PAGE_PAPER.droops), creased: PAGE_PAPER.creased, shears: PAGE_PAPER.shears, air: PAGE_PAPER.air * BOOK.size, calms: PAGE_PAPER.calms }, lyingAlong({ flown: 0, edge: 'leads' }), inBook(GRAVITY)));
 
 function lyingAlong(leaf: Leaf): Float64Array {
   const curve = leavesBent([leaf], 1)[0]!;

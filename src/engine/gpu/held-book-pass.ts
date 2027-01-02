@@ -1,7 +1,7 @@
 /** @central Draws the book that is carried and the loose pages of it that lie about the world, on the land and in the caves alike, from the same shelf as the floating one. It reaches as far as its open pages do. HELD_SEEN says from how far they are drawn and how many at once. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween } from '../math/vec3.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOOK } from '../world/cave/book-measures.ts';
 import { HELD_BOOK_ROW, heldBook, type ShownBook } from '../world/cave/shown-book.ts';
 import { inPicture } from '../world/in-view.ts';
 import { createBookDrawer } from './book-drawer.ts';

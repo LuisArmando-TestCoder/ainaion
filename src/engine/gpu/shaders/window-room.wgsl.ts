@@ -1,4 +1,5 @@
 /** @central What one sees through a window in the wall of the rift, and the light that comes out of it. Behind every window lies a room of its own, found by following the look through the thickness of the wall, past the frame and the glass, to walls, boards, table, bed and books, all lit by the one lantern that hangs there and shaded from it by what stands between. The same lantern, room and frame decide what shines outside, so a bar that hides the lantern from a spot also shades that spot. All places are seen from the window: x along the wall, y up from the sill, z into the wall. */
+import { SHUT_SIZE } from '../../world/cave/book-measures.ts';
 import { ROOM_BEHIND, WINDOW_SHAPE } from '../../world/roots/window-shape.ts';
 import { CUT_STONE_GRAMMAR, layeredWgsl, PLASTER_GRAMMAR, TIMBER_GRAMMAR } from '../../mappings/textures/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -14,6 +15,7 @@ export const WINDOW_ROOM = {
   beams: { every: 0.8, wide: 0.17, colour: [0.2, 0.115, 0.06] },
   rug: { reach: [0.95, 0.75], colours: [[0.42, 0.09, 0.06], [0.1, 0.2, 0.27], [0.16, 0.24, 0.1]] },
   curtains: { share: 0.62, behind: 0.09, passes: 0.34, colours: [[0.62, 0.2, 0.12], [0.66, 0.56, 0.4], [0.22, 0.33, 0.28]] },
+  books: { every: SHUT_SIZE.thick + 0.002 },
   wood: [0.36, 0.2, 0.1],
   linen: [0.68, 0.62, 0.52],
   reveal: [0.2, 0.18, 0.15],
@@ -100,7 +102,7 @@ fn thingIn(room: WindowRoom, which: i32) -> Box {
     case 2: { return Box(vec3f(middle.x + 0.36, ground, middle.y - 0.27), vec3f(middle.x + 0.42, ground + 0.72, middle.y + 0.27)); }
     case 3: { return Box(vec3f(shelf - 0.45, ground, room.high.z - 0.28), vec3f(shelf + 0.45, ground + 1.95, room.high.z)); }
     case 4: { return Box(vec3f(min(wall, wall + 0.75 * room.side), ground, room.high.z - 1.9), vec3f(max(wall, wall + 0.75 * room.side), ground + 0.46, room.high.z)); }
-    default: { return Box(vec3f(middle.x - 0.13, ground + 0.77, middle.y - 0.08), vec3f(middle.x + 0.05, ground + 0.83, middle.y + 0.08)); }
+    default: { return Box(vec3f(middle.x - ${f(0.04 + SHUT_SIZE.tall / 2)}, ground + 0.77, middle.y - ${f(SHUT_SIZE.deep / 2)}), vec3f(middle.x + ${f(SHUT_SIZE.tall / 2 - 0.04)}, ground + ${f(0.77 + SHUT_SIZE.thick)}, middle.y + ${f(SHUT_SIZE.deep / 2)})); }
   }
 }
 
@@ -133,9 +135,9 @@ fn seamAt(along: f32, every: f32, wide: f32) -> f32 {
 fn booksAt(p: vec2f, dice: f32, wide: f32) -> vec3f {
   let shelf = floor(p.y / 0.36);
   let high = fract(p.y / 0.36) * 0.36;
-  let nth = floor(p.x / 0.045);
+  let nth = floor(p.x / ${f(W.books.every)});
   let own = diceOfRoom(dice, nth + shelf * 31.0);
-  let isBook = high > 0.03 && high < 0.2 + 0.11 * own && own > 0.14;
+  let isBook = high > 0.03 && high < 0.03 + ${f(SHUT_SIZE.tall)} && own > 0.14;
   let cloth = mix(mix(vec3f(0.4, 0.1, 0.06), vec3f(0.12, 0.2, 0.24), step(0.4, fract(own * 7.0))), vec3f(0.5, 0.38, 0.18), step(0.72, fract(own * 13.0)));
   let row = select(select(vec3f(0.035, 0.02, 0.012), cloth * (0.6 + 0.6 * own), isBook), ${vec3(W.wood)} * 0.8, high < 0.03);
   return mix(row, vec3f(0.16, 0.1, 0.06), smoothstep(0.02, 0.07, wide));

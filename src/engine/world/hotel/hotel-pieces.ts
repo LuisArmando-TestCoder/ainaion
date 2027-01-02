@@ -4,6 +4,7 @@ import { type Boulder, curvedProfile, type PlainLimb, type Plate, postOutline, t
 import { type Kindled } from '../../mappings/fire/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { LaidThing } from '../laid-things.ts';
+import { SHUT_SIZE } from '../cave/book-measures.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
 import { facing, laysOn, liesOn, type Looks, sitsOn, type Way } from './hotel-uses.ts';
@@ -12,7 +13,7 @@ export const HOTEL_PIECES = {
   chair: { leg: 0.045, spread: 0.17, seat: [0.44, 0.42], sits: [0.44, 0.49], back: 1.05, rails: [0.62, 0.78, 0.94] },
   table: { leg: 0.08, inset: 0.09, frame: [0.64, 0.72], top: 0.77 },
   bench: { leg: 0.07, frame: 0.42, top: 0.47 },
-  shelf: { pitch: 0.36, crown: 0.07, lip: 0.05, board: 0.025, recess: 0.03 },
+  shelf: { pitch: 0.36, crown: 0.07, lip: 0.05, board: 0.025, recess: 0.03, setsBack: 0.045 },
   bed: { long: 2.1, post: 0.07, tall: 2.25 },
   couch: { deep: 0.85, sits: 0.44, back: 1.02, foot: 0.09, base: 0.26, seat: 0.62, arm: { wide: 0.17, over: 0.13, roll: 0.088 }, camel: { girth: 0.06, falls: 0.08, steps: 12 } },
   basin: { rim: 0.28, filled: 0.82 },
@@ -309,16 +310,16 @@ export function bench(room: Placed, ahead: Reach, aside: number, looks: Way): Fu
 }
 
 export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, isFacingOn: boolean, holds: 'books' | 'bottles' = 'books'): Furnished {
-  const { pitch, crown, lip, board, recess } = HOTEL_PIECES.shelf;
+  const { pitch, crown, lip, board, recess, setsBack } = HOTEL_PIECES.shelf;
   const boards = Math.floor(tall / pitch);
   const runsAside = aside[1] - aside[0] > ahead[1] - ahead[0];
   const [deep, long] = runsAside ? [ahead, aside] : [aside, ahead];
   const from = (front: number, until: number): Reach => (isFacingOn ? [deep[1] - until, deep[1] - front] : [deep[0] + front, deep[0] + until]);
   const lay = (depth: Reach, up: Reach, along: Reach, paint: HotelFinish, manner: 'soft' | 'shades' = 'soft'): Solid => (runsAside ? place(depth, up, along, paint, manner) : place(along, up, depth, paint, manner));
-  const whole = deep[1] - deep[0];
+  const whole = Math.max(deep[1] - deep[0], recess + board + (holds === 'books' ? SHUT_SIZE.deep + setsBack : 0));
   const inner: Reach = [long[0] + board, long[1] - board];
   return standing(holds === 'books' ? 'shelf' : 'shelf of bottles', {
-    bodies: [lay(deep, [0, tall], long, 'darkwood')],
+    bodies: [lay(from(0, whole), [0, tall], long, 'darkwood')],
     blocks: [
       lay(from(whole - board, whole), [0, tall], long, 'darkwood', 'shades'),
       ...([[long[0], inner[0]], [inner[1], long[1]]] as const).map((end) => lay(from(0, whole), [0, tall], end, 'darkwood')),

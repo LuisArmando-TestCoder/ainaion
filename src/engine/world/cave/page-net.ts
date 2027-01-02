@@ -1,5 +1,5 @@
 /** @central A page that is bent both ways, as hands bend it. Its paper is known at the few points of PAPER_NET, each told by how far it is from the plain curve of its leaf; `bentPaper` carries that smoothly to the finer net the picture is drawn with, so a page whose points are all on the curve is exactly the curve. Every point comes with its place and the way its front looks. A loose double page is one sheet, known at the points of SPREAD_NET from its left edge over the fold to its right; `plainSpread` lays that sheet along the plain curve, and `spreadPaper` carries any shape of it to the same finer net, one half after the other, each from the fold outward. */
-import { BOOK } from './cave-book.ts';
+import { BOOK } from './book-measures.ts';
 import { CURVE_FLOATS, type Curve, PAGE_KNOTS, pagePoint, topCurve } from './page-bend.ts';
 
 export const PAPER_NET = { columns: 16, rows: 18 } as const;

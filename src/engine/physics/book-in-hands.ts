@@ -8,13 +8,12 @@ import { boxOf, type LayeredBody } from '../mappings/collision/index.ts';
 import { placedBy, type Pose } from '../math/pose.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { BOOK } from '../world/cave/cave-book.ts';
+import { BOARD_WIDE, BOOK } from '../world/cave/book-measures.ts';
 import { type Curve, PAGE_BEND, pagePoint, restingAngle } from '../world/cave/page-bend.ts';
 
 const DEGREE = Math.PI / 180;
 
 export const IN_HANDS = {
-  size: 0.38,
   reading: { high: -0.06, ahead: 0.37, tilt: 52 * DEGREE },
   hip: { at: [-0.14, -0.12, 0.02], leans: -4 * DEGREE, tilts: -20 * DEGREE, givesWay: 0.16 },
   supports: { up: 0.3 },
@@ -23,7 +22,7 @@ export const IN_HANDS = {
 
 export const CARRYING_SIDE: Side = 'L';
 export const sideOfHalf = (half: number): Side => (half > 0 ? 'L' : 'R');
-const HALF_BOARD = BOOK.page.wide / 2 + BOOK.overhang / 2 + BOOK.cover / 2;
+const HALF_BOARD = BOARD_WIDE / 2;
 export const SHUT_BOOK: LayeredBody = boxOf([0, 0, HALF_BOARD - BOOK.cover], [BOOK.thick + BOOK.cover, BOOK.page.tall / 2 + BOOK.overhang, HALF_BOARD]);
 const HIGH_OPEN = BOOK.cover + PAGE_BEND.openAngle * BOOK.page.wide;
 export const OPEN_BOOK: LayeredBody = boxOf([0, 0, HIGH_OPEN / 2 - BOOK.cover], [BOOK.thick + BOOK.page.wide + BOOK.overhang, BOOK.page.tall / 2 + BOOK.overhang, HIGH_OPEN / 2]);
@@ -39,7 +38,7 @@ export function readingPose({ at, up, forward }: Stance): Pose {
   const { high, ahead, tilt } = IN_HANDS.reading;
   const across = cross(forward, up);
   const rises = add(scale(up, Math.cos(tilt)), scale(forward, Math.sin(tilt)));
-  return { at: add(at, add(scale(up, high), scale(forward, ahead))), turn: turnToBasis(across, rises, cross(across, rises)), size: IN_HANDS.size };
+  return { at: add(at, add(scale(up, high), scale(forward, ahead))), turn: turnToBasis(across, rises, cross(across, rises)), size: BOOK.size };
 }
 
 export function hipPose({ at, up, forward }: Stance, pushedOut = 0): Pose {
@@ -47,7 +46,7 @@ export function hipPose({ at, up, forward }: Stance, pushedOut = 0): Pose {
   const right = cross(up, forward);
   const rises = rotateAround(forward, right, leans);
   const outward = rotateAround(normalize(cross(rises, right)), rises, tilts);
-  return { at: add(at, add(add(scale(right, x - pushedOut), scale(up, y)), scale(forward, z))), turn: turnToBasis(cross(rises, outward), rises, outward), size: IN_HANDS.size };
+  return { at: add(at, add(add(scale(right, x - pushedOut), scale(up, y)), scale(forward, z))), turn: turnToBasis(cross(rises, outward), rises, outward), size: BOOK.size };
 }
 
 export function bookInHand(hand: HandLie, size: number, side: Side = CARRYING_SIDE): Pose {

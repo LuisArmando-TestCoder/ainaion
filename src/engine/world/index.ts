@@ -229,6 +229,7 @@ export * from './script/strands.ts';
 export * from './script/messages.ts';
 export * from './script/dome-text.ts';
 export * from './script/typeset.ts';
+export * from './cave/book-measures.ts';
 export * from './cave/cave-book.ts';
 export * from './cave/page-bend.ts';
 export * from './cave/page-net.ts';

@@ -6,6 +6,7 @@ import { HOTEL_JOINERY } from '../../mesh/hotel/hotel-joinery.ts';
 import { LEAF_CODE, WITHIN_SPAN } from '../../mesh/hotel/hotel-mesh.ts';
 import { HOTEL_PAINTS, type HotelPaint, SILKS } from '../../world/hotel/hotel-paints.ts';
 import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
+import { SHUT_SIZE } from '../../world/cave/book-measures.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';
 import { CORNER_SETTLES_WGSL, ROWED, ROWED_WGSL } from '../../mappings/geometry/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
@@ -342,7 +343,7 @@ struct Bottled {
 fn bottledAt(within: vec2f, own: f32, wide: f32) -> Bottled {
   let row = floor(within.y / ${f(HOTEL_PIECES.shelf.pitch)});
   let high = within.y - row * ${f(HOTEL_PIECES.shelf.pitch)};
-  let bottle = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.bottles.wide)});
+  let bottle = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.bottles.wide)}, ${f(ROWED.sways)});
   let up = high / mix(${f(HOTEL_JOINERY.bottles.tall[0])}, ${f(HOTEL_JOINERY.bottles.tall[1])}, bottle.chances.x);
   let belly = min(mix(${f(HOTEL_JOINERY.bottles.belly[0])}, ${f(HOTEL_JOINERY.bottles.belly[1])}, bottle.chances.y), (bottle.ends - bottle.starts) * 0.46);
   let half = select(mix(belly, ${f(HOTEL_JOINERY.bottles.neck)}, smoothstep(0.52, 0.8, up)), ${f(HOTEL_JOINERY.bottles.neck * 1.35)}, up > 0.945);
@@ -394,11 +395,10 @@ fn bookAt(within: vec2f, own: f32, wide: f32) -> Paint {
 fn bookrowAt(within: vec2f, own: f32, wide: f32) -> Paint {
   let row = floor(within.y / ${f(HOTEL_PIECES.shelf.pitch)});
   let up = within.y - row * ${f(HOTEL_PIECES.shelf.pitch)};
-  let book = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.books.wide)});
-  let stands = mix(${f(HOTEL_JOINERY.books.tall[0])}, ${f(HOTEL_JOINERY.books.tall[1])}, book.chances.x);
-  let across = clamp((within.x - book.starts) / (book.ends - book.starts) * 2.0 - 1.0, -1.0, 1.0);
+  let book = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.books.wide)}, ${f(HOTEL_JOINERY.books.sways)});
+  let across = clamp((within.x - 0.5 * (book.starts + book.ends)) / ${f(SHUT_SIZE.thick / 2)}, -1.0, 1.0);
   var laid = bookAt(vec2f(across, up), book.chances.z * ${f(LEAST_CHANCE)}, wide);
-  let isThere = step(${f(HOTEL_JOINERY.books.gone)}, book.chances.w) * smoothstep(wide, -wide, up - stands);
+  let isThere = step(${f(HOTEL_JOINERY.books.gone)}, book.chances.w) * smoothstep(wide, -wide, up - ${f(SHUT_SIZE.tall)});
   laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour, isThere);
   laid.gloss *= isThere;
   return laid;

@@ -3,9 +3,10 @@ import { type Accepted, type ColourKey, type ColourMap, type Field, fieldsOf, fi
 import { around, type Reach } from '../burrow/index.ts';
 import { diceOf } from '../dice.ts';
 import { range } from './dawn-wonders.ts';
-import { bed, candle, carriable, chair, couch, type Furnished, type Furnishing, hearth, HOTEL_PIECES, plant, type Room, shelf, spotBy, table, vase } from './hotel-pieces.ts';
-import { carpet, crown, cushion, thing } from './hotel-theme.ts';
-import { openBook } from './hotel-trinkets.ts';
+import { bed, candle, chair, couch, type Furnished, type Furnishing, hearth, HOTEL_PIECES, plant, type Room, shelf, spotBy, table, vase } from './hotel-pieces.ts';
+import { carpet, crown, cushion } from './hotel-theme.ts';
+import { OPEN_SIZE, SHUT_SIZE } from '../cave/book-measures.ts';
+import { openBook, pileOfBooks } from './hotel-trinkets.ts';
 import { facing, type Looks } from './hotel-uses.ts';
 import { ROOM_PICTURES } from './room-pictures.ts';
 
@@ -58,8 +59,8 @@ const FLOOR_OFFERS: readonly Offer[] = [
 
 const TABLE_OFFERS: readonly Offer[] = [
   small('candle', [0.07, 0.07], ({ spot }, at) => candle(spot(...at))),
-  small('books', [0.16, 0.12], ({ place }, [ahead, up, aside]) => carriable(thing('books', place(around(ahead, 0.32), [up, up + 0.06], around(aside, 0.24), 'quilt', 'soft')), { by: 'rim', out: [0.16, 0.12], up: 0.03, radius: 0.03, kilograms: 1.5 })),
-  small('open book', [0.2, 0.15], (room, at) => openBook(room, [...at], [0.4, 0.3])),
+  small('books', [SHUT_SIZE.tall / 2, SHUT_SIZE.deep / 2], ({ place }, at) => pileOfBooks(place, at, ['quilt', 'velvet'])),
+  small('open book', [OPEN_SIZE.long / 2, OPEN_SIZE.tall / 2], (room, at) => openBook(room, [...at])),
   small('vase', [0.16, 0.16], ({ spot }, at) => vase(spot(...at), 0.28, 'pottery')),
 ];
 

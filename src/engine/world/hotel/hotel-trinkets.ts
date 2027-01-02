@@ -1,14 +1,16 @@
 /** @central The small things that lie and stand about in the rooms of both hotels: clocks for a shelf, a folding screen, an open book, rolls of cloth and stacks of logs, a stool, sacks, loaves and a boat to sleep in. Each is told where it stands and builds itself out of the shared parts, inside the box it takes up. */
 import { curvedProfile, ringOf } from '../../mappings/geometry/index.ts';
 import { around, type Reach } from '../burrow/index.ts';
+import { OPEN_SIZE, SHUT_SIZE } from '../cave/book-measures.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
-import { carriable, type Furnished, type PlatePart, type Rod, type Room, sorted, standing, standingIn, together, type Turned } from './hotel-pieces.ts';
+import { carriable, type Furnished, type Placed, type PlatePart, type Rod, type Room, sorted, standing, standingIn, together, type Turned } from './hotel-pieces.ts';
 import { liesOn, sitsOn } from './hotel-uses.ts';
 import { wayIn } from './hotel-wonders.ts';
 
 const SCREEN = { leaves: 4, leaf: 0.45, folds: 0.13, tall: 1.7, post: 0.014, rails: [0.05, 0.42, 1.66] } as const;
-const BOOK = { rises: 0.034, thick: 0.014, steps: 8 } as const;
+const OPEN_PAGES = { rises: 0.034, thick: 0.014, steps: 8 } as const;
+const CLOTHBOUND = { board: 0.005, edge: 0.005 } as const;
 const BOAT = { beam: 0.69, keel: 0.46, gunwale: 0.74, prow: 0.17, bows: 0.1, strakes: 4, lap: 0.009 } as const;
 
 const KEYS = { pitch: [0.17, 0.2], bar: 0.014, deep: 0.05, ring: 0.017, shank: 0.07, bit: 0.016 } as const;
@@ -75,8 +77,21 @@ export function foldingScreen({ place, spot }: Room, ahead: number, aside: numbe
   });
 }
 
-export function openBook({ place, spot }: Room, [ahead, up, aside]: HotelSpot, [long, wide]: readonly [number, number], name = 'open book'): Furnished {
-  const { rises, thick, steps } = BOOK;
+export function pileOfBooks(place: Placed, [ahead, up, aside]: HotelSpot, cloths: readonly HotelPaint[]): Furnished {
+  const { tall, deep, thick } = SHUT_SIZE;
+  const high = cloths.length * thick;
+  const { board, edge } = CLOTHBOUND;
+  const blocks = cloths.flatMap((cloth, nth) => {
+    const foot = up + nth * thick;
+    const boards = [foot, foot + thick - board].map((from) => place(around(ahead, tall), [from, from + board], around(aside, deep), cloth, 'soft'));
+    return [...boards, place(around(ahead, tall - 2 * edge), [foot + board, foot + thick - board], around(aside, deep - 2 * edge), 'linen', 'soft')];
+  });
+  return carriable(standing('books', { blocks }), { by: 'rim', out: [tall / 2, deep / 2], up: high / 2, radius: thick / 2, kilograms: 0.75 * cloths.length });
+}
+
+export function openBook({ place, spot }: Room, [ahead, up, aside]: HotelSpot, name = 'open book'): Furnished {
+  const { long, tall: wide } = OPEN_SIZE;
+  const { rises, thick, steps } = OPEN_PAGES;
   const leaf = (side: number, paint: HotelPaint, lift: number) => ({ paint, behind: spot(ahead, up - 1, aside), steps: [steps, 1] as const, at: (across: number, down: number): HotelSpot => spot(ahead + side * across * (long / 2 - 0.012), up + 0.004 + lift * Math.sin(Math.PI * Math.min(1, across * 0.9 + 0.1)) ** 0.6 + 0.012 * (1 - across), aside + (down - 0.5) * (wide - 0.024)) });
   return carriable(standingIn(name, place(around(ahead, long), [up, up + rises + thick], around(aside, wide), 'linen'), {
     blocks: [place(around(ahead, long), [up, up + 0.006], around(aside, wide), 'velvet', 'soft')],

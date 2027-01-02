@@ -5,10 +5,10 @@ import type { Capsule } from '../src/engine/body/shapes.ts';
 import { placedBy } from '../src/engine/math/pose.ts';
 import { turnToBasis } from '../src/engine/math/quaternion.ts';
 import { add, distanceBetween, dot, length, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { IN_HANDS, type Ground } from '../src/engine/physics/index.ts';
+import type { Ground } from '../src/engine/physics/index.ts';
 import { landedPaper, LOOSE_PAPER, type LoosePaper, steppedLoose } from '../src/engine/physics/loose-paper.ts';
 import { bedUnder } from '../src/engine/physics/page-fall.ts';
-import { BOOK } from '../src/engine/world/cave/cave-book.ts';
+import { BOOK } from '../src/engine/world/cave/book-measures.ts';
 import { plainSpread, SPREAD_NET } from '../src/engine/world/cave/page-net.ts';
 import { PURE } from '../src/engine/world/index.ts';
 
@@ -22,7 +22,7 @@ const WIDE = SPREAD_NET.columns + 1;
 const stepped = (paper: LoosePaper, ground: Ground, limbs: readonly Capsule[] = []): LoosePaper => steppedLoose(paper, { ground, bed: bedUnder(ground, paper.pose.at), gravity: 9.81, limbs }, STEP);
 
 function laidOn(ground: Ground): LoosePaper {
-  const pose = { at: [0, bedUnder(ground, [0, RADIUS, 0]).level + 0.2, 0] as Vec3, turn: turnToBasis([1, 0, 0], [0, 0, -1], [0, 1, 0]), size: IN_HANDS.size };
+  const pose = { at: [0, bedUnder(ground, [0, RADIUS, 0]).level + 0.2, 0] as Vec3, turn: turnToBasis([1, 0, 0], [0, 0, -1], [0, 1, 0]), size: BOOK.size };
   let paper = landedPaper(ground, pose, plainSpread(0.97), { at: pose.at, turn: pose.turn, velocity: [0, -0.8, 0], spin: [0, 0, 0] });
   for (let spent = 0; spent < 2; spent += STEP) paper = stepped(paper, ground);
   return paper;
@@ -33,7 +33,7 @@ const overGround = (paper: LoosePaper, ground: Ground): readonly number[] => poi
 
 function mostStretched(paper: LoosePaper): number {
   const points = pointsOf(paper);
-  const cell = (BOOK.page.wide * 2 * IN_HANDS.size) / SPREAD_NET.columns;
+  const cell = (BOOK.page.wide * 2 * BOOK.size) / SPREAD_NET.columns;
   return Math.max(...points.flatMap((at, point) => ((point + 1) % WIDE === 0 ? [] : [distanceBetween(at, points[point + 1]!) / cell - 1])));
 }
 
@@ -51,7 +51,7 @@ const legAt = (x: number, high: number): readonly Capsule[] => [
 test('a page comes to rest on the ground, as large as in the hand, and keeps a little of its bow', () => {
   const paper = laidOn(LEVEL);
   const heights = overGround(paper, LEVEL);
-  assert.equal(paper.pose.size, IN_HANDS.size);
+  assert.equal(paper.pose.size, BOOK.size);
   assert.ok(paper.quickness < 0.01, `it still moves at ${paper.quickness} m a second`);
   assert.ok(Math.min(...heights) > 0 && Math.max(...heights) < 0.04, `it lies between ${Math.min(...heights)} and ${Math.max(...heights)} m`);
   assert.ok(Math.max(...heights) > LOOSE_PAPER.lies * 2, 'it is as flat as a board');
