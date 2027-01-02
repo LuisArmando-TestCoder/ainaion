@@ -715,6 +715,7 @@ import { WOOD_STANCE } from '../engine/world/wood-stance.ts';
 import { GIANT_SWAYS } from '../engine/mesh/roots/giant-sways.ts';
 import {
   GIANT_BIRD,
+  PERSON,
   STILL_MOVES,
 } from '../engine/mappings/rigging/index.ts';
 import {
@@ -2503,6 +2504,7 @@ export const SETTINGS = {
     NIGHTWING_VIEW,
     NIGHTWING_WHIM,
     PATH_GRID,
+    PERSON,
     RIM,
     RINGS,
     ROUTE,

@@ -1,10 +1,10 @@
-/** @central A body posed by what it touches. A stance says where the hips are, which way the body faces, how far it leans, where the feet stand and what each hand holds or reaches for; the limbs are solved from that, so feet and hands are exactly where they are put as long as the limbs are long enough. Any frame will do, with y up: a boat's own, for one. */
+/** @central A body posed by what it touches. A stance says where the hips are, which way the body faces, how far it leans, where the feet stand and what each hand holds or reaches for; the limbs are solved from that, so feet and hands are exactly where they are put as long as the limbs are long enough. A hand that goes from above its shoulder to below it swings `around` it, never through it. Any frame will do, with y up: a boat's own, for one. */
 import { bendHingeBy, hingeBend, JOINT_LIMITS, limitExcess, type JointLimit } from '../body/joint-limits.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { gripAround, handOnBar, type BarToHold } from '../body/grip.ts';
 import { blendedShape, HAND_SHAPES, type HandPose, type HandShape, type HandsPose } from '../body/hands.ts';
 import { solveTwoBone, type TwoBone } from '../body/two-bone.ts';
-import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export interface HeldBar extends BarToHold {
   readonly lay?: Vec3;
@@ -13,6 +13,7 @@ export interface HeldBar extends BarToHold {
 export interface FreeHand {
   readonly fromShoulder: Vec3;
   readonly shape: HandShape;
+  readonly hand?: Vec3;
 }
 
 export type HandGoal = { readonly holds: HeldBar } | { readonly free: FreeHand };
@@ -22,6 +23,7 @@ export interface HandPlan {
   readonly to: HandGoal;
   readonly share: number;
   readonly lift?: Vec3;
+  readonly around?: Vec3;
 }
 
 export interface FootGoal {
@@ -30,11 +32,17 @@ export interface FootGoal {
   readonly knee: Vec3;
 }
 
+export interface Roll {
+  readonly trunk: number;
+  readonly head: number;
+}
+
 export interface Stance {
   readonly hips: Vec3;
   readonly facing: Vec3;
   readonly lean: number;
   readonly turn: number;
+  readonly roll?: Roll;
   readonly hipShare: number;
   readonly headShare: number;
   readonly elbows?: Vec3;
@@ -47,11 +55,13 @@ export interface Reached {
   readonly hands: HandsPose;
 }
 
-export const REACHING = { elbowPole: [0.75, -1, -0.45], opensHand: 1, opensFirst: 0.12, liftsOff: 0.085, laysHand: 1.2, freeHand: [0, -0.35, 1], swivels: 1.5, swivelSteps: 10, swivelCost: 40, swivelBlends: 25 } as const;
+export const REACHING = { elbowPole: [0.75, -1, -0.45], opensHand: 1, opensFirst: 0.12, liftsOff: 0.085, foldsRound: 0.3, laysHand: 1.2, freeHand: [0, -0.35, 1], swivels: 1.5, swivelSteps: 10, swivelCost: 40, swivelBlends: 25 } as const;
 
 const DEGREE = Math.PI / 180;
 const RIGHT: Vec3 = [1, 0, 0];
 const UP: Vec3 = [0, 1, 0];
+const FORWARD: Vec3 = [0, 0, 1];
+const LEVEL: Roll = { trunk: 0, head: 0 };
 const REST_MID_HIP: Vec3 = [0, REST_POSE.hipR[1], REST_POSE.hipR[2]];
 
 interface PlacedHand {
@@ -73,9 +83,9 @@ function handFor(goal: HandGoal, side: Side, shoulder: Vec3, pole: Vec3, faced: 
   const sign = sideSign(side);
   const forearmTo = (wrist: Vec3): Vec3 => normalize(sub(wrist, solveTwoBone(shoulder, wrist, LIMB.upperArm, LIMB.forearm, pole).middle));
   if ('free' in goal) {
-    const { fromShoulder, shape } = goal.free;
+    const { fromShoulder, shape, hand } = goal.free;
     const wrist = add(shoulder, faced([fromShoulder[0] * sign, fromShoulder[1], fromShoulder[2]]));
-    return { wrist, hand: normalize(add(scale(forearmTo(wrist), 1.6), faced(REACHING.freeHand))), palm: faced([-sign * 0.5, -1, 0]), shape, held: 0.6 };
+    return { wrist, hand: hand ? faced(hand) : normalize(add(scale(forearmTo(wrist), 1.6), faced(REACHING.freeHand))), palm: faced([-sign * 0.5, -1, 0]), shape, held: 0.6 };
   }
   const { holds } = goal;
   const { lay } = holds;
@@ -83,8 +93,14 @@ function handFor(goal: HandGoal, side: Side, shoulder: Vec3, pole: Vec3, faced: 
   return { ...handOnBar(holds, side, wristward, lay ?? normalize(sub(holds.at, shoulder))), shape: gripAround(holds.radius).shape, held: 1 };
 }
 
+function sweptRound(shoulder: Vec3, from: Vec3, to: Vec3, way: Vec3, share: number): Vec3 {
+  const [a, b] = [sub(from, shoulder), sub(to, shoulder)];
+  const direction = mix(mix(normalize(a), way, share), mix(way, normalize(b), share), share);
+  return add(shoulder, scale(normalize(direction), (length(a) + (length(b) - length(a)) * share) * (1 - REACHING.foldsRound * Math.sin(Math.PI * share))));
+}
+
 function handAlong(plan: HandPlan, side: Side, shoulder: Vec3, pole: Vec3, faced: Faced): PlacedHand {
-  const { from, to, share, lift = UP } = plan;
+  const { from, to, share, lift = UP, around } = plan;
   if (share <= 0) return handFor(from, side, shoulder, pole, faced);
   if (share >= 1) return handFor(to, side, shoulder, pole, faced);
   const [a, b] = [handFor(from, side, shoulder, pole, faced), handFor(to, side, shoulder, pole, faced)];
@@ -92,7 +108,7 @@ function handAlong(plan: HandPlan, side: Side, shoulder: Vec3, pole: Vec3, faced
   const gone = Math.max(0, Math.min(1, (share - REACHING.opensFirst) / (1 - 2 * REACHING.opensFirst)));
   const travelled = gone * gone * (3 - 2 * gone);
   return {
-    wrist: add(mix(a.wrist, b.wrist, travelled), scale(lift, Math.sqrt(away) * REACHING.liftsOff)),
+    wrist: around ? sweptRound(shoulder, a.wrist, b.wrist, around, travelled) : add(mix(a.wrist, b.wrist, travelled), scale(lift, Math.sqrt(away) * REACHING.liftsOff)),
     hand: normalize(mix(a.hand, b.hand, share)),
     palm: normalize(mix(a.palm, b.palm, share)),
     shape: blendedShape(blendedShape(a.shape, b.shape, share), HAND_SHAPES.open, Math.min(1, away * 3) * REACHING.opensHand),
@@ -135,11 +151,11 @@ export function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number
   return bentBy(weighed.reduce((sum, { swivel, weight }) => sum + swivel * weight, 0) / total);
 }
 
-type Trunk = Pick<Stance, 'hips' | 'facing' | 'lean' | 'turn' | 'hipShare'>;
+type Trunk = Pick<Stance, 'hips' | 'facing' | 'lean' | 'turn' | 'roll' | 'hipShare'>;
 
-function trunkOf({ hips, facing, lean, turn, hipShare }: Trunk) {
+function trunkOf({ hips, facing, lean, turn, roll = LEVEL, hipShare }: Trunk) {
   const faced = facedBy(facing);
-  const swung = (joint: Joint, share: number, from: Vec3, at: Vec3): Vec3 => add(at, faced(rotateAround(rotateAround(sub(REST_POSE[joint], from), UP, turn * DEGREE * share), RIGHT, lean * DEGREE * share)));
+  const swung = (joint: Joint, share: number, from: Vec3, at: Vec3, rolled = roll.trunk * share): Vec3 => add(at, faced(rotateAround(rotateAround(rotateAround(sub(REST_POSE[joint], from), UP, turn * DEGREE * share), RIGHT, lean * DEGREE * share), FORWARD, rolled * DEGREE)));
   const hipped = (joint: Joint): Vec3 => swung(joint, hipShare, REST_MID_HIP, hips);
   const belly = hipped('belly');
   return { faced, swung, hipped, belly, upper: (joint: Joint): Vec3 => swung(joint, 1, REST_POSE.belly, belly) };
@@ -152,7 +168,7 @@ export function reachedPose(stance: Stance): Reached {
   const { faced, swung, hipped, belly, upper } = trunkOf(stance);
   const neck = upper('neck');
   const held = {} as Record<Side, HandPose>;
-  const trunk = { pelvis: hipped('pelvis'), belly, chest: upper('chest'), neck, head: swung('head', stance.headShare, REST_POSE.neck, neck), hipL: hipped('hipL'), hipR: hipped('hipR'), shoulderL: upper('shoulderL'), shoulderR: upper('shoulderR') } as Limbs;
+  const trunk = { pelvis: hipped('pelvis'), belly, chest: upper('chest'), neck, head: swung('head', stance.headShare, REST_POSE.neck, neck, stance.roll?.head), hipL: hipped('hipL'), hipR: hipped('hipR'), shoulderL: upper('shoulderL'), shoulderR: upper('shoulderR') } as Limbs;
   const limbs = SIDES.flatMap((side): readonly (readonly [Joint, Vec3])[] => {
     const shoulder = upper(`shoulder${side}`);
     const [across, down, back] = stance.elbows ?? REACHING.elbowPole;

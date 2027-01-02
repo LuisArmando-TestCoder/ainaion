@@ -1,7 +1,7 @@
 /** @central The rigging engine by itself, without any being of the world: a turn is shared by the joints that can help and no joint goes past its lock, a spring stays calm in a long step, a shoved trunk comes back over its feet, the foot on the side of the fall is the one that steps, and what moves less than a pixel is dropped. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catchingFoot, type Hinge, outsideOf, restingCarriage, restingChain, sharedTurn, shiftOf, sprungTo, steppedCarriage, steppedChain, stillMoves, turnsOf, wholeTurn, GIANT_BIRD } from '../src/engine/mappings/rigging/index.ts';
+import { catchingFoot, type Hinge, hungLimb, outsideOf, restingCarriage, restingChain, sharedTurn, shiftOf, sprungTo, steppedCarriage, steppedChain, stillMoves, turnsOf, weightAside, wholeTurn, GIANT_BIRD, PERSON } from '../src/engine/mappings/rigging/index.ts';
 import type { Vec3 } from '../src/engine/math/index.ts';
 
 const STEP = 1 / 60;
@@ -67,4 +67,20 @@ test('a motion smaller than a pixel is dropped, and a larger one farther off', (
   assert.equal(stillMoves(0.05, 1), 1);
   assert.equal(stillMoves(0.05, 200), 0);
   assert.ok(stillMoves(0.5, 200) > 0);
+});
+
+test('the weight goes under what still holds, and a free limb swings as slowly as its length asks for and comes to rest', () => {
+  const hands = (left: number, right: number): number => weightAside([{ aside: -0.2, bears: left }, { aside: 0.2, bears: right }]);
+  assert.deepEqual([hands(1, 1), hands(0, 1), hands(1, 0), hands(0, 0)].map((metres) => Number(metres.toFixed(6))), [0, 0.2, -0.2, 0]);
+  const pull: Vec3 = [0, -9.8, 0];
+  let arm = { value: [0.3, -0.954, 0] as Vec3, speed: [0, 0, 0] as Vec3 };
+  const through: number[] = [];
+  for (let second = 0; second < 12; second += STEP) {
+    const next = hungLimb(arm, pull, PERSON.hangs.arm, STEP);
+    if (Math.sign(next.value[0]) !== Math.sign(arm.value[0])) through.push(second);
+    arm = next;
+  }
+  const halfBeat = through[1]! - through[0]!;
+  assert.ok(halfBeat > 0.5 && halfBeat < 1, `it swings across in ${halfBeat.toFixed(2)} s`);
+  assert.ok(Math.abs(arm.value[0]) < 0.01);
 });

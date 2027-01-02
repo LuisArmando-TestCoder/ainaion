@@ -17,7 +17,7 @@ export const CLIMBING = {
   hanging: { from: -0.35, aligned: 0.8, hooks: [0.35, 0.8], leads: [-0.1, 0.25] },
   statics: { off: 0.33, tall: 1.22, high: 0.53, friction: 0.7, mostPush: 12 },
   grip: { strength: 1.55, critical: 0.2, spends: 0.04, moving: 1.5, fast: 2.2, recovers: 8, shaken: 0.045, braced: 0.45, tires: 0.25, feels: 9, catches: 0.05, coat: { bare: 1.7, thick: 0.55 }, jolt: { from: 6, full: 26 } },
-  shakesOut: { after: 1.6, every: 3, below: 0.97, restores: 1.6, swings: 0.05, perSecond: 3.2 },
+  shakesOut: { after: 1.6, every: 5, below: 0.97, restores: 1.6 },
   swing: {
     throwsOff: [0.35, 1.15], flies: 0.8, braced: 0.5, letsGo: 5, takesUp: 1.6, mostPush: 15, bounces: 0.25,
     trunkMetres: 1.15, legMetres: 0.75, farthest: { trunk: 0.8, legs: 1.15 },

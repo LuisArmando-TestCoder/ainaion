@@ -444,6 +444,7 @@ Milliseconds of the whole simulation step, old and new, for one person on a test
 | `springs.ts` | How one joint answers, calm in a step of any length |
 | `carriage.ts` | How a trunk with weight lags, is shoved and is pulled back |
 | `balance.ts` | Whether the weight is over the feet, and which foot catches it |
+| `hanging.ts` | Where the weight goes when a hold lets go, what follows it, and how a free limb swings |
 | `still-moves.ts` | Whether a motion is still wider than a pixel |
 | `anatomies/` | One list for each kind of body |
 
@@ -502,7 +503,7 @@ One step of the little giant, with its path and its feet, on the test machine: a
 ### What the rig still lacks
 
 - Only the little giant is on it. The great giants, the Wendigo and the small creatures wait in `AWAITED` of `lint/bodies-are-rigged.js`. The person has his own balance, springs and ragdoll in `engine/anim` and `engine/physics`, and shares only the rules of `balance.ts` so far.
-- No fall, no climb and no water in the engine part yet.
+- Whoever climbs hangs by the rig since 2 January 2027: `hanging.ts`, the numbers in `anatomies/person.ts`, and `physics/climbing/body-hang.ts` that brings them to the climb. Hanging from a ledge, falling and swimming still have their own ways.
 - Age, place and personality do not bend an anatomy yet.
 
 ## When the element is every other plant

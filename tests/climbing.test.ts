@@ -357,3 +357,33 @@ test('down is held with less strength than bare hide, and it covers the legs in 
     assert.ok(around.filter((coat) => coat < 0.1).length < around.length / 20, name);
   }
 });
+
+test('whoever rests a hand hangs from the other one: the hips go under it, its shoulder comes up, and the free arm swings slowly', () => {
+  const { simulation, pass } = inRoom();
+  jumpsOn({ simulation, pass });
+  pass(5, { ahead: 1, isFast: true });
+  pass(9, { aside: 1, isFast: true });
+  for (let waited = 0; waited < 8 && length(simulation.body().pelvis) - PLANET.radius > 3.2; waited += 0.1) pass(0.1, { ahead: -1 });
+  pass(1.2);
+  const before = simulation.body();
+  const watch = watched({ simulation });
+  let was = before;
+  let fastest = 0;
+  const turnsBack = { way: 0, times: 0 };
+  pass(3, {}, () => {
+    watch();
+    const body = simulation.body();
+    fastest = Math.max(fastest, distanceBetween(body.wristR, was.wristR) / STEP);
+    const moved = body.wristR[0] - was.wristR[0];
+    if (Math.abs(moved) > 0.001 && Math.sign(moved) !== turnsBack.way) [turnsBack.way, turnsBack.times] = [Math.sign(moved), turnsBack.times + 1];
+    was = body;
+  });
+  const after = simulation.body();
+  const highOf = (point: Vec3): number => length(point);
+  const towardHold = Math.sign(after.wristL[2] - after.wristR[2]);
+  assert.ok(highOf(after.wristR) < highOf(after.pelvis) + 0.05, 'no hand let go to rest');
+  assert.ok((after.pelvis[2] - before.pelvis[2]) * towardHold > 0.07, `the hips went ${((after.pelvis[2] - before.pelvis[2]) * towardHold).toFixed(2)} m under the hand that holds`);
+  assert.ok(highOf(after.shoulderL) - highOf(after.shoulderR) > 0.04, 'the shoulder of the hand that holds stays down');
+  assert.ok(fastest < 6.5, `the free hand flies at ${fastest.toFixed(1)} m/s`);
+  assert.ok(turnsBack.times < 9, `the free hand turns back ${turnsBack.times} times in three seconds`);
+});

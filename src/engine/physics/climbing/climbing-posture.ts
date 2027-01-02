@@ -8,6 +8,7 @@ import { smoothstep } from '../../math/smoothstep.ts';
 import { add, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { inTheWorld } from '../boating.ts';
 import { type Placed, placedInside } from '../rowboat.ts';
+import { type BodyHang, rolledBy } from './body-hang.ts';
 import type { HeldSpot, Holder } from './limbs.ts';
 import { CLIMBING } from './plan.ts';
 
@@ -22,17 +23,19 @@ export interface ClimbingBody {
   readonly hangs: number;
   readonly settled: number;
   readonly gathers: number;
-  readonly shaken: number;
+  readonly rests: BodyHang;
   readonly speed: number;
   readonly spots: Readonly<Record<Holder, HeldSpot>>;
   readonly hips: Vec3;
   readonly dangles: { readonly share: number; readonly along: Vec3 };
 }
 
-const { body: BODY, hands: HANDS, hanging: HANGING, shakesOut: SHAKES_OUT, swing: SWING, leaps: LEAPS } = CLIMBING;
+const { body: BODY, hands: HANDS, hanging: HANGING, swing: SWING, leaps: LEAPS } = CLIMBING;
 const AHEAD: Vec3 = [0, 0, 1];
 const FLAT_TOES = normalize(sub(REST_POSE.toeR, REST_POSE.ankleR));
 const LEG = LIMB.thigh + LIMB.shin;
+const ARM_HANGS = (LIMB.upperArm + LIMB.forearm) * 0.96;
+const SWEEPS = { out: 0.9, aside: 0.5 } as const;
 const LOWEST = 0.3;
 const SPLAYED: Vec3 = [1, 0.35, -0.2];
 const STRIDING: Vec3 = [0.12, 0.05, 1];
@@ -83,8 +86,11 @@ function handOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, a
   const free = body.frees[side];
   if (free === 0) return { from: holding(spot.from), to: holding(spot.to), share: spot.share, lift };
   const [x, y, z] = sub(REST_POSE[`wrist${side}`], REST_POSE[`shoulder${side}`]);
-  const swings = HANDS.swings * Math.min(1, body.speed) * (swingOf(body.spots.footL) - swingOf(body.spots.footR)) * -out + SHAKES_OUT.swings * Math.sin(2 * Math.PI * SHAKES_OUT.perSecond * body.shaken);
-  return { from: holding(spot.at), to: { free: { fromShoulder: [x * out, y, z + swings], shape: HAND_SHAPES.easy } }, share: free, lift };
+  const swings = HANDS.swings * Math.min(1, body.speed) * (swingOf(body.spots.footL) - swingOf(body.spots.footR)) * -out;
+  const [hangsAcross, ...hangs] = along(body.rests.arms[side].value);
+  const hangsAt: Vec3 = [hangsAcross * out, ...hangs];
+  const fromShoulder = mix(scale(hangsAt, ARM_HANGS), [x * out, y, z + swings], body.upright);
+  return { from: holding(spot.at), to: { free: { fromShoulder, shape: HAND_SHAPES.easy, ...(body.upright < 0.5 && { hand: [hangsAcross, ...hangs] as Vec3 }) } }, share: free, lift, ...(body.upright < 0.5 && { around: add(scale(lift, SWEEPS.out), along(scale(body.aside, out * SWEEPS.aside))) }) };
 }
 
 export function climbingPose(body: ClimbingBody): Reached {
@@ -92,7 +98,8 @@ export function climbingPose(body: ClimbingBody): Reached {
   const within = (world: Vec3): Vec3 => placedInside(frame, world);
   const along = (world: Vec3): Vec3 => rotateByQuaternion(undone(frame.turn), world);
   const lean = BODY.lean.wall * (1 - upright) + BODY.lean.running * upright * Math.min(1, speed / CLIMBING.speed.backFast);
-  const turn = BODY.turns * (1 - upright) * (swingOf(body.spots.handL) - swingOf(body.spots.handR));
+  const { roll, opens } = rolledBy(body.rests, upright);
+  const turn = BODY.turns * (1 - upright) * (swingOf(body.spots.handL) - swingOf(body.spots.handR)) - opens;
   const [feet, hands] = [footOn, handOn].map((limb) => Object.fromEntries(SIDES.map((side) => [side, limb(side, body, within, along)]))) as unknown as [Record<Side, FootGoal>, Record<Side, HandPlan>];
-  return inTheWorld(reachedPose({ hips: within(body.hips), facing: AHEAD, lean, turn, hipShare: 0.4, headShare: 0.2, feet, hands }), frame);
+  return inTheWorld(reachedPose({ hips: within(body.hips), facing: AHEAD, lean, turn, roll, hipShare: 0.4, headShare: 0.2, feet, hands }), frame);
 }

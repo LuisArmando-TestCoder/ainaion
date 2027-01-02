@@ -901,3 +901,5 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 ## Thrust
 
 - **Every vessel was about to get its own spray, and every ground its own effect.** The board already had a wake of its own for water alone. One emitter, `createThrust` in `src/engine/physics/thrust.ts`, now answers for every vessel over every ground, with water as one more of them, and whoever draws or sounds it reads the same strikes. Check: `tests/thrust.test.ts`.
+- **A climber who rested a hand seemed to scratch.** The free hand was moved by a sine of 3.2 beats a second, and no other part was told that a hand had let go. A limb that is free hangs as a pendulum as long as it is, and the weight goes to what still holds before the hand may leave. Never write a gesture as a sine. Check: `whoever rests a hand hangs from the other one` in `tests/climbing.test.ts`.
+- **A hand on its way from above the shoulder to below it leapt 17 cm in one frame.** It went in a straight line through its own shoulder, where the arm has no direction. Let it swing `around` the shoulder. The same test holds its speed.
