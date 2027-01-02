@@ -1,10 +1,14 @@
-/** @central Draws the rowing boats, all from one shelf, in every scene that has water: the first planet, the land of the second one, and the halls under it. A scene brings its light and says which boats it holds. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
+/** @central Draws the rowing boats, all from one shelf, in every scene that has water: the first planet, the land of the second one, and the halls under it. A scene brings its light and says which boats it holds. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and `hullAt` and `oarAt` say which level of the shape a boat is drawn from, by where its detail is lost in a pixel. */
+import { WORN_STICK, wornUntil } from '../mappings/geometry/index.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
+import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, type BoatDetail, OAR_DETAIL, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
 import { farthestFrom } from '../mesh/measured.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { GORGE } from '../world/roots/gorge.ts';
+import { ROWBOAT } from '../world/rowboat.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
 import { type SeesBall, seenBy } from '../world/in-view.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
@@ -15,7 +19,19 @@ import { BOAT_SILHOUETTE_WGSL } from './shaders/silhouettes.wgsl.ts';
 import type { SilhouetteKind } from './sun-rays-pass.ts';
 import type { FrameView } from './view.ts';
 
-export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, plainFrom: 26, oarsWithin: 90, within: 260, underRim: 22 } as const;
+export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, closeWithin: wornUntil(WORN_STICK) + ROWBOAT.bow, plainFrom: 26, farFrom: 80, oarsPlainFrom: 9, oarsWithin: 90, within: 260, underRim: 22 } as const;
+
+export type HullLevel = keyof typeof BOAT_DETAIL;
+export type OarLevel = keyof typeof OAR_DETAIL;
+
+export function hullAt(metres: number): HullLevel {
+  const { closeWithin, plainFrom, farFrom } = ROWBOATS_SEEN;
+  if (metres < closeWithin) return 'close';
+  if (metres < plainFrom) return 'near';
+  return metres < farFrom ? 'far' : 'afar';
+}
+
+export const oarAt = (metres: number): OarLevel => (metres < ROWBOATS_SEEN.oarsPlainFrom ? 'near' : 'far');
 
 export const isUnderStone = ({ localOf }: Pick<RootSpace, 'localOf'>, middle: Vec3): boolean => localOf(middle)[1] < GORGE.rim - ROWBOATS_SEEN.underRim;
 
@@ -44,7 +60,7 @@ interface Shelved {
   readonly count: number;
 }
 
-export function createRowboatShelf(device: GPUDevice): RowboatShelf {
+export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): RowboatShelf {
   const shelve = (label: string, mesh: SolidMesh): Shelved => {
     const vertices = device.createBuffer({ label, size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     const indices = device.createBuffer({ label, size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -52,19 +68,22 @@ export function createRowboatShelf(device: GPUDevice): RowboatShelf {
     device.queue.writeBuffer(indices, 0, mesh.indices as Uint32Array<ArrayBuffer>);
     return { vertices, indices, count: mesh.indices.length };
   };
-  const whole = rowboatMesh(BOAT_DETAIL.near);
-  const oars = oarMesh();
-  const reach = farthestFrom([0, 0, 0], whole.vertices, BOAT_VERTEX_FLOATS) + farthestFrom([0, 0, 0], oars.vertices, BOAT_VERTEX_FLOATS);
-  const hull = shelve('rowboat', whole);
-  const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
-  const oar = shelve('oar', oars);
-  const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const hullOf = (name: string, detail: BoatDetail): Shelved => shelve(`rowboat ${name}`, rowboatMesh(detail));
+  const hulls: Readonly<Record<HullLevel, Shelved>> = { close: hullOf('close', BOAT_DETAIL.close), near: hullOf('near', BOAT_DETAIL.near), far: hullOf('far', BOAT_DETAIL.far), afar: hullOf('afar', BOAT_DETAIL.afar) };
+  const oars: Readonly<Record<OarLevel, Shelved>> = { near: shelve('oar', oarMesh(OAR_DETAIL.near)), far: shelve('plain oar', oarMesh(OAR_DETAIL.far)) };
+  const reach = farthestFrom([0, 0, 0], rowboatMesh(BOAT_DETAIL.afar).vertices, BOAT_VERTEX_FLOATS) + farthestFrom([0, 0, 0], oarMesh(OAR_DETAIL.near).vertices, BOAT_VERTEX_FLOATS);
+  const rowsLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+    { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } },
+    { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+  ] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });
+  const group = device.createBindGroup({ layout: rowsLayout, entries: [{ buffer: placed }, grit.createView(), lumps.createView(), gritSampler(device)].map((resource, binding) => ({ binding, resource })) });
   const castsWithin = 2 * reach * SUN_RAYS.mostLengths * 2;
   let middles: readonly Vec3[] = [];
   let turns: readonly (readonly [number, number, number, number])[] = [];
-  const points: GPUVertexBufferLayout = { arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x2' }] };
+  const points: GPUVertexBufferLayout = { arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x4' }] };
   const lay = (pass: GPURenderPassEncoder, { vertices, indices, count }: Shelved, copies: number, first: number): number => {
     pass.setVertexBuffer(0, vertices);
     pass.setIndexBuffer(indices, 'uint32');
@@ -81,8 +100,8 @@ export function createRowboatShelf(device: GPUDevice): RowboatShelf {
       forms: [{
         group: () => group,
         draw: (pass, boat) => {
-          lay(pass, plainHull, 1, boat * ROWBOATS_SEEN.rowsEach);
-          lay(pass, oar, 2, boat * ROWBOATS_SEEN.rowsEach + 1);
+          lay(pass, hulls.far, 1, boat * ROWBOATS_SEEN.rowsEach);
+          lay(pass, oars.far, 2, boat * ROWBOATS_SEEN.rowsEach + 1);
         },
       }],
       flyers: (eye) => middles.flatMap((at, which) => (distanceBetween(at, eye) < castsWithin ? [{ at, heading: rotateByQuaternion(turns[which]!, [0, 0, 1]), back: rotateByQuaternion(turns[which]!, [0, 1, 0]), metres: 2 * reach, grain: which * 0.41, haze: 1, lands: true, share: 1, which }] : [])),
@@ -121,8 +140,8 @@ export function createRowboatShelf(device: GPUDevice): RowboatShelf {
           pass.setBindGroup(1, group);
           shown.forEach(({ boat, metres }) => {
             const first = boat * ROWBOATS_SEEN.rowsEach;
-            corners += lay(pass, metres < ROWBOATS_SEEN.plainFrom ? hull : plainHull, 1, first);
-            if (metres < ROWBOATS_SEEN.oarsWithin) corners += lay(pass, oar, 2, first + 1);
+            corners += lay(pass, hulls[hullAt(metres)], 1, first);
+            if (metres < ROWBOATS_SEEN.oarsWithin) corners += lay(pass, oars[oarAt(metres)], 2, first + 1);
           });
           return corners / 3;
         },

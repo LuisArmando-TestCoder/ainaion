@@ -32,7 +32,7 @@ const ELEMENTS = {
   sanctuaries: { body: 'planned', home: ['sanctuary'], apart: [] },
   mountainWorks: { body: 'planned', home: ['mountain-works', 'temple'], shares: ['WORK_MATERIALS_WGSL'], apart: [] },
   windows: { body: 'planned', home: ['masonry', 'wall-windows', 'chalet', 'airship'], shares: ['LIT_WINDOWS_WGSL'], apart: [] },
-  timber: { body: 'planned', home: ['timber', 'rowboat'], shares: ['WOOD_FIBRE_WGSL'], apart: [] },
+  timber: { body: 'planned', home: ['timber', 'rowboat'], shares: ['weatheredWoodWgsl'], apart: [] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },
   rooms: { body: 'planned', home: ['hotel'], apart: [] },
   houses: { body: 'planned', home: ['chalet', 'chalet-light', 'baked-faces'], apart: [] },

@@ -1,4 +1,4 @@
-/** @central The lights a boat can lie in: under the sky of a planet, or in the rift and the halls under the plateau. Each one answers the same three questions, how a surface is lit, what a shiny one mirrors and how much sun reaches it, so rowboat.wgsl.ts paints a boat once for all of them. */
+/** @central The lights a boat can lie in: under the sky of a planet, or in the rift and the halls under the plateau. Each one answers the same three questions, how a surface is lit, what a shiny one mirrors and how much sun reaches it, so rowboat.wgsl.ts paints a boat once for all of them. Each also names the two baked blocks that materials are cut from, `grit` and `lumps`: the halls hold them already, and under the sky they lie on the shelf of the boats. */
 import { TURNED_BY_WGSL } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
@@ -12,6 +12,8 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
+@group(1) @binding(1) var grit: texture_3d<f32>;
+@group(1) @binding(2) var lumps: texture_3d<f32>;
 
 fn boatLight(world: vec3f, n: vec3f, albedo: vec3f, open: f32, metal: f32) -> vec3f {
   return surfaceLight(world, n, albedo, open, metal);

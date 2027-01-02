@@ -10,3 +10,5 @@ export * from './stands-out.ts';
 export * from './forms/leaves.ts';
 export * from './forms/wood.ts';
 export * from './limb-line.ts';
+export * from './sawn-form.ts';
+export * from './forms/sticks.ts';

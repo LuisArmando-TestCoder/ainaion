@@ -24,7 +24,6 @@ export * from './still-water.wgsl.ts';
 export * from './through-light.wgsl.ts';
 export * from './turned-by.wgsl.ts';
 export * from './written-lines.wgsl.ts';
-export * from './wood-fibre.wgsl.ts';
 export * from './fine-skin.wgsl.ts';
 export * from './over-water.wgsl.ts';
 export * from './worn-water.wgsl.ts';

@@ -266,14 +266,14 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const seesLake = createLakeSeen(ways.beyondRoots);
   const forest = part('trees', () => createForestPainter(device, world, planet, noise.grit));
   yield;
-  const timberShelf = createTimberShelf(device, ways.timber);
+  const timberShelf = createTimberShelf(device, ways.timber, noise.grit);
   const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, foot: ways.roots.space.riftFoot });
   const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
   const trailShelf = createTrailShelf(device, trails);
   const templeCasts = masses && createTempleCasts(device, masses);
   yield;
   const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? [], seed);
-  const boatShelf = createRowboatShelf(device);
+  const boatShelf = createRowboatShelf(device, noise);
   const beyondBoats = part('boats', () => boatShelf.drawnIn({ label: 'rowboats beyond the roots', light: underSky(ways.beyondRoots), layout: onVoluna.layout, group: onVoluna.group, holds: (middle) => !isUnderStone(ways.roots.space, middle) }));
   const beyondRivers = part('rivers', () => createRiverPass(device, onVoluna, ways.beyondRoots));
   const masonryShelf = yield* createMasonryShelfPatiently(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], seed);
@@ -323,7 +323,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const glider = part('glider', () => createGliderPass(device, world, planet));
   const flyingLens = part('flying lens', () => createFlyingLensPass(device, world, planet));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
-  const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber.sites));
+  const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber));
   yield;
   const shipSkin = part('ships', () => createShipSkin(device));
   const ships = part('ships', () => createShipPass(device, world, shipSkin, planet));

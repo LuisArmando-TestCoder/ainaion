@@ -1,19 +1,27 @@
-/** @central The rowing boat as triangles. The planks lap over each other, each one its own strip with its own lower edge, outside and in; everything else comes from the lofts in world/rowboat.ts. A vertex holds its place, its paint, its normal, how open to the sky it is, and where it lies along and across the grain of its wood. */
-import { cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { BOAT_PAINTS, floorboardAt, insideAt, keelAt, OAR_PARTS, ROWBOAT, ROWBOAT_FITTINGS, sectionPoint, sheerAt, TRANSOM, type BoatPaint, type BoatPart } from '../world/rowboat.ts';
+/** @central The rowing boat as triangles. The planks lap over each other, each one its own strip with its own lower edge, outside and in; everything else comes from the lofts in world/rowboat.ts, and what people sit and step on is worn like any other stick (engine/mappings/geometry/sawn-form.ts). Each level of BOAT_DETAIL leaves out only what is lost in a pixel where it takes over: `allowed` is how far a surface may move, `courses` how many planks are drawn as one. A vertex holds its place, its paint and the number of its part (the same in every level, since its years are read from it), its normal, how open to the sky it is, where it lies in the grain of its wood (across, through and along it, in metres) and how worn that part is. */
+import { type LaidStick, WORN_STICK, wornStick } from '../mappings/geometry/index.ts';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { BOAT_PAINTS, floorboardAt, insideAt, keelAt, OAR_PARTS, ROWBOAT, ROWBOAT_FITTINGS, sectionPoint, sheerAt, TRANSOM, type BoatPaint, type BoatPart, type SeatBoard } from '../world/rowboat.ts';
+import type { Ring } from '../world/loft.ts';
+import { coarseLoft } from './coarse-loft.ts';
 import type { SolidMesh } from './solid-mesh.ts';
 import { loftSurface, stitchedRings } from './solid-mesh.ts';
 
-export const BOAT_VERTEX_FLOATS = 10;
+export const BOAT_VERTEX_FLOATS = 12;
+export const PARTS_APART = 16;
 
 const PAINT_NAMES = Object.keys(BOAT_PAINTS) as BoatPaint[];
 
 export const BOAT_DETAIL = {
-  near: { stations: 26, acrossPlank: 2, hasLaps: true, leaves: [] },
-  far: { stations: 9, acrossPlank: 1, hasLaps: false, leaves: ['bronze', 'cedar'] },
-} as const satisfies Record<string, { readonly stations: number; readonly acrossPlank: number; readonly hasLaps: boolean; readonly leaves: readonly BoatPaint[] }>;
+  close: { stations: 26, courses: 1, acrossPlank: 2, hasLaps: true, isWorn: true, allowed: 0, leaves: [] },
+  near: { stations: 16, courses: 1, acrossPlank: 1, hasLaps: true, isWorn: false, allowed: 0.0022, leaves: [] },
+  far: { stations: 9, courses: 1, acrossPlank: 1, hasLaps: false, isWorn: false, allowed: 0.009, leaves: ['bronze', 'cedar'] },
+  afar: { stations: 5, courses: 3, acrossPlank: 1, hasLaps: false, isWorn: false, allowed: 0.03, leaves: ['bronze', 'cedar', 'floor'] },
+} as const satisfies Record<string, { readonly stations: number; readonly courses: number; readonly acrossPlank: number; readonly hasLaps: boolean; readonly isWorn: boolean; readonly allowed: number; readonly leaves: readonly BoatPaint[] }>;
 
 export type BoatDetail = (typeof BOAT_DETAIL)[keyof typeof BOAT_DETAIL];
+export const OAR_DETAIL = { near: 0, far: 0.006 } as const;
+const PARTS = { inside: 2 * ROWBOAT.strakes, transom: 4 * ROWBOAT.strakes, fittings: 4 * ROWBOAT.strakes + 1 } as const;
 const DARKEST_INSIDE = 0.42;
 const BESIDE_PLANK = 0.6;
 
@@ -22,7 +30,8 @@ interface Corner {
   readonly paint: BoatPaint;
   readonly normal: Vec3;
   readonly open: number;
-  readonly grain: readonly [along: number, across: number];
+  readonly grain: Vec3;
+  readonly worn?: number;
 }
 
 interface Builder {
@@ -32,8 +41,8 @@ interface Builder {
 
 const count = ({ vertices }: Builder): number => vertices.length / BOAT_VERTEX_FLOATS;
 
-function push({ vertices }: Builder, { at, paint, normal, open, grain }: Corner): void {
-  vertices.push(...at, PAINT_NAMES.indexOf(paint), ...normal, open, ...grain);
+function push({ vertices }: Builder, { at, paint, normal, open, grain, worn = 0 }: Corner, part: number): void {
+  vertices.push(...at, PAINT_NAMES.indexOf(paint) + PARTS_APART * part, ...normal, open, ...grain, worn);
 }
 
 function openInside(at: Vec3): number {
@@ -45,18 +54,41 @@ function openInside(at: Vec3): number {
   return DARKEST_INSIDE + (1 - DARKEST_INSIDE) * share ** 0.8;
 }
 
-function loftInto(builder: Builder, { paint, shape }: BoatPart, open: (at: Vec3) => number): void {
-  const { points, normals } = loftSurface(shape);
-  const first = count(builder);
-  const { sides, rings } = shape;
+const unitOr = (v: Vec3, other: Vec3): Vec3 => (length(v) < 1e-9 ? other : normalize(v));
+
+function grainAlong(rings: readonly Ring[]): (ring: number, at: Vec3) => Vec3 {
   let run = 0;
   const runs = rings.map((ring, index) => (run += index === 0 ? 0 : length(sub(ring.at, rings[index - 1]!.at))));
-  points.forEach((at, index) => {
-    const ring = Math.floor(index / sides);
-    const away = sub(at, rings[ring]!.at);
-    push(builder, { at, paint, normal: normals[index]!, open: open(at), grain: [runs[ring]!, away[0] * 0.8 + away[1] * 0.45 + away[2] * 0.6 + rings[ring]!.at[0]] });
+  const sized = rings.find(({ wide }) => length(wide) > 0) ?? rings[0]!;
+  return (ring, at) => {
+    const { at: middle, wide, tall } = rings[ring]!;
+    const away = sub(at, middle);
+    return [dot(away, unitOr(wide, normalize(sized.wide))), dot(away, unitOr(tall, normalize(sized.tall))), runs[ring]! - run / 2];
+  };
+}
+
+function loftInto(builder: Builder, part: number, { paint, shape, worn = 0 }: BoatPart, open: (at: Vec3) => number, allowed: number): void {
+  const plain = allowed > 0 ? coarseLoft(shape, allowed) : shape;
+  const { points, normals } = loftSurface(plain);
+  const grainOf = grainAlong(plain.rings);
+  const first = count(builder);
+  points.forEach((at, index) => push(builder, { at, paint, worn, normal: normals[index]!, open: open(at), grain: grainOf(Math.floor(index / plain.sides), at) }, part));
+  builder.indices.push(...stitchedRings(plain, first));
+}
+
+const SAT_WIDE = 0.19;
+const satOn = (_across: number, along: number): number => Math.exp(-((along / SAT_WIDE) ** 2) / 2);
+
+function boardInto(builder: Builder, part: number, { paint, worn = 0 }: BoatPart, { middle, half, up }: SeatBoard, open: (at: Vec3) => number): void {
+  const ways = [cross(up, [1, 0, 0]), up, [1, 0, 0]] as const;
+  const laid = ([x, y, z]: Vec3): Vec3 => add(add(scale(ways[0], x), scale(ways[1], y)), scale(ways[2], z));
+  const { corners, triangles }: LaidStick = wornStick(WORN_STICK, { half, own: (part * 0.377) % 1 }, { pixel: 0, trodden: satOn });
+  const first = count(builder);
+  corners.forEach(({ at, normal }) => {
+    const place = add(middle, laid(at));
+    push(builder, { at: place, paint, worn, normal: laid(normal), open: open(place), grain: at }, part);
   });
-  builder.indices.push(...stitchedRings(shape, first));
+  builder.indices.push(...triangles.map((corner) => corner + first));
 }
 
 type Skin = (z: number, up: number) => Vec3;
@@ -68,13 +100,14 @@ interface Strip {
   readonly side: number;
   readonly facing: number;
   readonly look: (at: Vec3) => Pick<Corner, 'paint' | 'open'>;
-  readonly grainAt: number;
   readonly stations: number;
   readonly across: number;
+  readonly part: number;
 }
 
-function stripInto(builder: Builder, { skin, from, to, side, facing, look, grainAt, stations, across }: Strip): void {
+function stripInto(builder: Builder, { skin, from, to, side, facing, look, stations, across, part }: Strip): void {
   const first = count(builder);
+  const wideAt = (z: number, up: number): number => length(sub(skin(z, up), skin(z, from)));
   const zAt = (station: number): number => ROWBOAT.stern + (ROWBOAT.bow - ROWBOAT.stern) * (1 - (1 - station / stations) ** 1.25);
   const upAt = (step: number): number => from + ((to - from) * step) / across;
   const [dz, du] = [0.004, 0.004];
@@ -86,7 +119,7 @@ function stripInto(builder: Builder, { skin, from, to, side, facing, look, grain
       const upward = sub(skin(z, Math.min(to, up + du)), skin(z, Math.max(from, up - du)));
       const outward = normalize(cross(upward, lengthwise));
       const signed = scale(outward, facing * (dot(outward, [1, -0.3, 0]) < 0 ? -1 : 1));
-      push(builder, { at: [place[0] * side, place[1], place[2]], normal: [signed[0] * side, signed[1], signed[2]], ...look(place), grain: [z, grainAt + step * 0.03] });
+      push(builder, { at: [place[0] * side, place[1], place[2]], normal: [signed[0] * side, signed[1], signed[2]], ...look(place), grain: [wideAt(z, up), 0, z] }, part);
     }
   }
   const row = across + 1;
@@ -107,18 +140,20 @@ const offsetSkin = (metres: (up: number) => number): Skin => (z, up) => {
   return [Math.max(0, x + ((y1 - y0) / size) * push), y - ((x1 - x0) / size) * push, z];
 };
 
-function hullInto(builder: Builder, { stations, acrossPlank, hasLaps }: BoatDetail): void {
+function hullInto(builder: Builder, { stations, courses, acrossPlank, hasLaps }: BoatDetail): void {
   const { strakes, plank } = ROWBOAT;
+  const sheer = strakes - 1;
+  const firsts = [...Array.from({ length: sheer / courses }, (_, course) => course * courses), sheer];
   for (const side of [1, -1]) {
-    for (let strake = 0; strake < strakes; strake++) {
-      const [from, to] = [strake / strakes, (strake + 1) / strakes];
-      const lapped = (up: number): number => plank * (1 - (up - from) * strakes * 0.95);
-      const paint = strake === strakes - 1 ? 'sheer' : 'hull';
-      const strip = { from, to, side, stations, across: acrossPlank, grainAt: strake * 0.37 + side * 0.11 };
+    firsts.forEach((strake, course) => {
+      const [from, to] = [strake / strakes, (firsts[course + 1] ?? strakes) / strakes];
+      const lapped = (up: number): number => plank * (1 - ((up - from) / (to - from)) * 0.95);
+      const paint = strake === sheer ? 'sheer' : 'hull';
+      const strip = { from, to, side, stations, across: acrossPlank, part: strake + (side > 0 ? 0 : strakes) };
       stripInto(builder, { ...strip, skin: offsetSkin(lapped), facing: 1, look: () => ({ paint, open: 1 }) });
-      stripInto(builder, { ...strip, skin: offsetSkin((up) => lapped(up) - plank), facing: -1, look: (at) => ({ paint: 'cedar', open: openInside(at) }) });
+      stripInto(builder, { ...strip, part: strip.part + PARTS.inside, skin: offsetSkin((up) => lapped(up) - plank), facing: -1, look: (at) => ({ paint: 'cedar', open: openInside(at) }) });
       if (hasLaps) stripInto(builder, { ...strip, across: 1, skin: (z, up) => offsetSkin(() => plank * (up - from) * strakes)(z, from), facing: 1, look: () => ({ paint, open: BESIDE_PLANK }) });
-    }
+    });
   }
 }
 
@@ -134,7 +169,7 @@ function transomInto(builder: Builder): void {
     const first = count(builder);
     outline.forEach(([x, y]) => {
       const top = crown - 0.09 * (x / ROWBOAT.transomHalfBeam) ** 2 * 0.4;
-      [y, Math.max(y, top)].forEach((height) => push(builder, { at: [x, height, at[2]], paint: 'oak', normal: [0, 0, face === 0 ? -1 : 1], open: face === 0 ? 1 : openInside([x * 0.9, height, at[2] + 0.04]), grain: [x, height] }));
+      [y, Math.max(y, top)].forEach((height) => push(builder, { at: [x, height, at[2]], paint: 'oak', normal: [0, 0, face === 0 ? -1 : 1], open: face === 0 ? 1 : openInside([x * 0.9, height, at[2] + 0.04]), grain: [height, at[2], x] }, PARTS.transom));
     });
     for (let step = 0; step < sides; step++) {
       const at0 = first + step * 2;
@@ -150,12 +185,16 @@ export function rowboatMesh(detail: BoatDetail): SolidMesh {
   const leaves: readonly BoatPaint[] = detail.leaves;
   hullInto(builder, detail);
   transomInto(builder);
-  ROWBOAT_FITTINGS.filter(({ paint }) => !leaves.includes(paint)).forEach((part) => loftInto(builder, part, openInside));
+  ROWBOAT_FITTINGS.forEach((fitting, index) => {
+    if (leaves.includes(fitting.paint)) return;
+    if (detail.isWorn && fitting.board) boardInto(builder, PARTS.fittings + index, fitting, fitting.board, openInside);
+    else loftInto(builder, PARTS.fittings + index, fitting, openInside, detail.allowed);
+  });
   return meshOf(builder);
 }
 
-export function oarMesh(): SolidMesh {
+export function oarMesh(allowed: number): SolidMesh {
   const builder: Builder = { vertices: [], indices: [] };
-  OAR_PARTS.forEach((part) => loftInto(builder, part, () => 1));
+  OAR_PARTS.forEach((part, index) => loftInto(builder, index, part, () => 1, allowed));
   return meshOf(builder);
 }

@@ -392,6 +392,35 @@ One step of the little giant, with its path and its feet, on the test machine: a
 6. Pay for grass once for each blade, in the pass that sows it, and never for each pixel. Thirst turns the tips to straw, takes the dew and lets some blades die. Rich ground makes them tall.
 7. A new mesh with leaves names its shader in `tests/every-plant-is-alive.test.ts`. The test fails until it does, and until that shader wears the skin and lets it age.
 
+## When the element is wood outdoors
+
+**State.** Made on 2 January 2027 for the rope bridges, the wooden stairs, which share their shader, and the rowing boat. Drawn outside the game on a software renderer, not yet seen in the world by O.
+
+1. Take the wood that is there. `weatheredWood` in `src/engine/mappings/textures/weathered-wood.wgsl.ts` lays the sawn timber and then the years over it: grey, splits, lichen, moss. `paintedWood` lays old paint on top, and `driven` a nail or a rivet with its stain. `ropeSkin` is rope of any girth.
+2. Tell it a `Weather`: damp, worn, aged and open, each from 0 to 1, and how much the spot faces up. Ask the place for the damp and the years (`landPlaceAt`) and let the shader say where feet and hands go. Never paint moss or grey by hand.
+3. Give it two spots, one counted from the heart of the tree (`cutFrom`) and one on the thing itself, both in metres with the grain along z.
+4. Shape a plank, a beam or a seat with `wornStick` on the processor, or with `sawnFormWgsl` where pieces have no mesh. Wear only takes away, so the plain box stays good for shadows and for feet.
+5. Draw only the faces that look at the eye once a box is plain: three of six are enough.
+6. Number the parts of a thing by what they are and not by the order they are laid in. Its years are read from that number, and a level that leaves parts out would otherwise show another board.
+7. Let the grain go whole where a pixel is wider than 14 mm. A band that is half gone costs as much as a whole one.
+
+### What it cost
+
+Milliseconds on a software renderer at 1280 x 720 with plain light in place of the lamps and haze of the world, before and after. They compare, they do not promise a frame rate.
+
+| | near | middle | far |
+| --- | --- | --- | --- |
+| Rope bridge | 13.5 to 42 (1.6 m) | 4.5 to 4.2 (14 m) | 3.0 to 2.7 (105 m) |
+| Its triangles | 4,356 to 15,098 | 4,356 to 2,424 | 4,356 to 2,424 |
+| Rowing boat | 31 to 71 (4 m) | 2.2 to 2.3 (32 m) | 1.3 to 1.1 (100 m) |
+| Its triangles | 10,696 to 10,968 | 4,488 to 2,536 | 3,128 to 1,112 |
+
+### What it still lacks
+
+- Shadows are cast from the plain box, so the worn edge of a plank can lie a few millimetres beside its shadow.
+- The oars have the skin and no worn shape.
+- Nothing here has a layered body for touch yet.
+
 ## Still open
 
 - A little yellow of the heart shows between the front petals of a daisy.

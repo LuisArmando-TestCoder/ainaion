@@ -3,7 +3,7 @@ import { rotateByQuaternion } from '../../src/engine/math/dual-quaternion.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { skeletonOf } from '../../src/engine/mesh/forest/tree-skeleton.ts';
 import { rockSurface } from '../../src/engine/mesh/rock-surface.ts';
-import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
+import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, OAR_DETAIL, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
 import { loftSurface, stitchedRings } from '../../src/engine/mesh/solid-mesh.ts';
 import { WING_BEATS } from '../../src/engine/mesh/motions/animals.ts';
 import { MEDUSA_SHAPE as BELL } from '../../src/engine/gpu/shaders/medusa-body.wgsl.ts';
@@ -131,7 +131,7 @@ export function gliderForm(spreadAt: (share: number) => number): Form {
 }
 
 export function oars(target = 60): Form {
-  const mesh = oarMesh();
+  const mesh = oarMesh(OAR_DETAIL.near);
   const one = lowPoly(strided(mesh.vertices, BOAT_VERTEX_FLOATS), mesh.indices, target, 14);
   const { low, high } = { low: Math.min(...one.frames[0]!.map(([, , z]) => z)), high: Math.max(...one.frames[0]!.map(([, , z]) => z)) };
   const isAlongZ = high - low > 1;

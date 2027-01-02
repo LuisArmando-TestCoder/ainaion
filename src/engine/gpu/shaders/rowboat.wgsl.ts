@@ -1,27 +1,34 @@
-/** @central Paints the rowing boats: old wood gone silver in uneven patches with grain running along each plank, faded paint that lets the wood show, and a dark wet band by the waterline. The varnish is long gone, so only a trace of shine is left on what is bronze. The light comes from boat-light.wgsl.ts, so the paint is one in every place. */
-import { WOOD_FIBRE_WGSL } from '../../techniques/index.ts';
-import { BOAT_PAINTS } from '../../world/rowboat.ts';
-import { OLD_WOOD, OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
+/** @central Paints the rowing boats. Wood, old paint and metal are asked of engine/mappings/textures in the grain of each part, and this file only tells them how the boat was used: gone silver where it lies open, rubbed where people sit, step and hold, wet and green by the waterline, with copper rivets along the laps of its planks. The light comes from boat-light.wgsl.ts, so the paint is one in every place. */
+import { METAL_GRAMMAR, METAL_PAINT, heapedKitWgsl, layeredWgsl, RINGS_WGSL, SAWN_WGSL, weatheredWoodWgsl } from '../../mappings/textures/index.ts';
+import { PARTS_APART } from '../../mesh/rowboat-mesh.ts';
+import { BOAT_PAINTS, ROWBOAT, type BoatPaint } from '../../world/rowboat.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const DRY_MARK = 2;
 
 export const ROWBOAT_LOOK = {
-  grainAlong: 1.1,
-  grainAcross: 26,
-  grainDark: 0.55,
-  wearsBelow: 0.4,
-  wetReaches: 0.07,
-  wetDark: 0.5,
+  bare: [0.27, 0.16, 0.085],
+  heart: 0.13,
+  aged: { calm: 0.62, own: 0.2, part: 0.34 },
+  damp: { bilge: 0.38, dries: 0.24, blade: 0.3 },
+  wet: { from: 0.02, to: 0.085, laps: 0.07 },
+  weed: { color: [0.022, 0.036, 0.012], reaches: 0.075, laps: 0.16, share: 0.85 },
+  rivet: { copper: [0.1, 0.07, 0.042], every: 0.15, fromEdge: 0.017, radius: 0.0039, greens: 0.25 },
   shine: 40,
   shineGain: 0.05,
   skyGain: 0.03,
-  silvers: 0.68,
-  ownTint: 0.12,
+  ownTint: 0.1,
+  sawn: 0.62,
+  tarnish: { dims: 0.4, share: 0.75 },
+  behind: -0.15,
   rim: { wide: 0.07, light: [1.5, 1.9, 2.4] },
 } as const;
 
+const PAINTED: readonly BoatPaint[] = ['hull', 'sheer', 'blade'];
+const L = ROWBOAT_LOOK;
 const paints = Object.values(BOAT_PAINTS);
+const paintNames = Object.keys(BOAT_PAINTS) as BoatPaint[];
+const numberOf = (paint: BoatPaint): string => `${paintNames.indexOf(paint)}u`;
 
 export const ROWBOAT_PLACE_WGSL = `
 struct Placed {
@@ -35,76 +42,126 @@ struct Placed {
 export function rowboatWgsl(light: string): string {
   return `
 ${light}
-${OLD_WOOD_WGSL}
-${WOOD_FIBRE_WGSL}
-
 ${ROWBOAT_PLACE_WGSL}
+@group(1) @binding(3) var gritSampler: sampler;
+${heapedKitWgsl()}${RINGS_WGSL}
+${SAWN_WGSL}
+${weatheredWoodWgsl()}
+${layeredWgsl('boatMetal', METAL_GRAMMAR)}
 const PAINTS = array<vec4f, ${paints.length}>(${paints.map(({ color, gloss }) => `vec4f(${[...color, gloss].map(f).join(', ')})`).join(', ')});
-const GRAINS = array<f32, ${paints.length}>(${paints.map(({ grain }) => f(grain)).join(', ')});
-const BARE = vec3f(${BOAT_PAINTS.cedar.color.map((value) => f(value * 1.05)).join(', ')});
+const IS_PAINTED = array<bool, ${paints.length}>(${paintNames.map((paint) => PAINTED.includes(paint)).join(', ')});
 
 struct VertexIn {
   @location(0) at: vec4f,
   @location(1) normal: vec4f,
-  @location(2) grain: vec2f,
+  @location(2) grain: vec4f,
 }
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
-  @location(2) grain: vec2f,
+  @location(2) grain: vec4f,
   @location(3) open: f32,
   @location(4) @interpolate(flat) paint: u32,
   @location(5) @interpolate(flat) own: f32,
-  @location(6) over: f32,
+  @location(6) rises: vec2f,
   @location(7) @interpolate(flat) faded: f32,
+  @location(8) @interpolate(flat) part: u32,
 }
 
 @vertex
 fn vertexMain(in: VertexIn, @builtin(instance_index) index: u32) -> VertexOut {
   let place = placed[index];
   let world = place.at.xyz + turnedBy(place.turn, in.at.xyz);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, u32(in.at.w), floor(place.at.w), in.at.y, fract(place.at.w));
+  let number = u32(in.at.w);
+  let over = select(1.0, in.at.y, index % 3u == 0u);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, number % ${PARTS_APART}u, floor(place.at.w), vec2f(in.normal.y, over), fract(place.at.w), number / ${PARTS_APART}u + 97u * (index % 3u));
+}
+
+struct Skinned {
+  paint: vec3f,
+  climbs: vec2f,
+  shines: f32,
+}
+
+fn bronzeSkin(lies: Spot, paint: vec3f, weather: Weather) -> Skinned {
+  let metal = boatMetal(lies, UNTHREADED, weather.damp, weather.worn, weather.aged);
+  let green = weather.aged * smoothstep(0.95, 0.45, metal.tone.g);
+  let dulled = mix(paint, ${vec3(METAL_PAINT.tarnish)} * ${f(L.tarnish.dims)}, ${f(L.tarnish.share)} * weather.aged);
+  return Skinned(mix(dulled * metal.tone, ${vec3(METAL_PAINT.verdigris)} * 0.5, 0.6 * green), metal.climbs, 1.0 - ${f(1 - METAL_PAINT.keeps)} * green);
+}
+
+fn riveted(wood: Weathered, grain: vec3f, pixel: f32) -> Weathered {
+  let along = grain.z - ${f(L.rivet.every)} * round(grain.z / ${f(L.rivet.every)});
+  return driven(wood, grain.x - ${f(L.rivet.fromEdge)}, along, ${f(L.rivet.radius)}, ${vec3(L.rivet.copper)}, ${f(L.rivet.greens)}, pixel);
+}
+
+fn planked(in: VertexOut, isBack: bool, spot: Spot, lies: Spot, chance: vec4f, weather: Weather, overWater: f32) -> Skinned {
+  let isPainted = IS_PAINTED[in.paint] && !isBack;
+  let paint = select(PAINTS[in.paint].rgb, PAINTS[${numberOf('cedar')}].rgb, isBack);
+  let tree = cutFrom(spot, chance, ${f(L.heart)});
+  var wood: Weathered;
+  if (isPainted) {
+    wood = paintedWood(tree, lies, ${vec3(L.bare)}, paint, weather);
+  } else {
+    wood = weatheredWood(tree, lies, paint * ${f(L.sawn)}, weather);
+  }
+  let isHull = in.paint == ${numberOf('hull')} || in.paint == ${numberOf('sheer')};
+  if (isHull) {
+    wood = riveted(wood, spot.at, pixelOf(spot.across, spot.down));
+  }
+  let weed = ${f(L.weed.share)} * (1.0 - smoothstep(0.0, ${f(L.weed.reaches)}, overWater + ${f(L.weed.laps)} * (wood.broad + 0.6 * wood.clump))) * step(0.99, in.open);
+  return Skinned(mix(wood.paint, ${vec3(L.weed.color)} * (0.7 + 0.6 * wood.crest), weed), wood.climbs, 1.0);
+}
+
+fn weatherOn(in: VertexOut, chance: vec4f, laps: f32) -> Weather {
+  let aged = clamp(${f(L.aged.calm)} + ${f(L.aged.own)} * sin(in.own * 12.9) + ${f(L.aged.part)} * (chance.z - 0.5), 0.0, 1.0);
+  let outside = 1.0 - smoothstep(${f(L.wet.from)}, ${f(L.wet.to)}, in.rises.y + ${f(L.wet.laps)} * laps);
+  let bilge = ${f(L.damp.bilge)} * (1.0 - smoothstep(${f(ROWBOAT.floorAbove)}, ${f(ROWBOAT.floorAbove + L.damp.dries)}, in.rises.y));
+  let damp = select(bilge, outside, in.open > 0.99) + select(0.0, ${f(L.damp.blade)}, in.paint == ${numberOf('blade')});
+  let used = in.grain.w * smoothstep(0.3, 0.9, in.rises.x);
+  return Weather(damp, used, aged, smoothstep(0.35, 1.0, in.open) * smoothstep(-0.8, 0.3, in.rises.x), in.rises.x);
 }
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
+  let spot = spotOf(in.grain.xyz, 1.0);
+  let across = dpdx(in.world);
+  let down = dpdy(in.world);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let crumbles = 0.5 + 0.5 * gradientNoise3(vec3f(in.grain * vec2f(7.0, 31.0), in.own + f32(in.paint)), 317u);
+  let crumbles = 0.5 + 0.5 * gradientNoise3(vec3f(in.grain.zx * vec2f(7.0, 31.0), in.own + f32(in.part)), 317u);
   let left = crumbles - in.faded * 1.1;
   if (in.faded > 0.0 && left < 0.0) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let rim = step(1e-4, in.faded) * (1.0 - smoothstep(0.0, ${f(ROWBOAT_LOOK.rim.wide)}, left));
+  let rim = step(1e-4, in.faded) * (1.0 - smoothstep(0.0, ${f(L.rim.wide)}, left));
   let paint = PAINTS[in.paint];
-  let grain = GRAINS[in.paint];
-  let place = vec3f(in.grain.x * ${f(ROWBOAT_LOOK.grainAlong)}, in.grain.y * ${f(ROWBOAT_LOOK.grainAcross)}, in.own * 7.3 + f32(in.paint));
-  let close = 1.0 - smoothstep(6.0, 28.0, distance(frame.camera.xyz, in.world));
-  let fibre = woodFibre(place, vec3f(2.3, 3.1, 1.0), 0.5 * close, 311u);
-  let streaks = woodStreaks(fibre, 0.9);
-  var albedo = paint.rgb * mix(1.0, mix(${f(1 - ROWBOAT_LOOK.grainDark)}, 1.25, streaks), grain);
-  let wear = gradientNoise3(vec3f(in.grain * vec2f(2.6, 9.0), in.own * 3.1), 313u) + 0.35 * fibre;
-  albedo = mix(albedo, BARE * (0.6 + 0.6 * streaks), smoothstep(${f(ROWBOAT_LOOK.wearsBelow)}, ${f(ROWBOAT_LOOK.wearsBelow + 0.12)}, wear) * (1.0 - grain) * 0.75);
-  albedo *= 1.0 + ${f(ROWBOAT_LOOK.ownTint)} * sin(in.own * 12.9 + f32(in.paint) * 1.7);
-  let isWood = step(paint.a, 0.95);
-  let patch_ = agePatches(place * vec3f(1.0, 0.16, 2.0));
-  albedo = mix(albedo, ${vec3(OLD_WOOD.silver)} * (0.7 + 0.6 * streaks), isWood * clamp(${f(ROWBOAT_LOOK.silvers)} * (0.75 + patch_) * (0.35 + 0.65 * grain), 0.0, 0.75));
-  let wet = 1.0 - smoothstep(0.02, ${f(ROWBOAT_LOOK.wetReaches)}, in.over + 0.02 * fibre);
-  albedo *= 1.0 - ${f(ROWBOAT_LOOK.wetDark)} * wet * step(0.99, in.open);
+  let chance = woodChance(i32(in.part), i32(in.own), 0.37);
+  let lies = Spot(spot.at + chance.xyz * 9.0, spot.across, spot.down);
+  let weather = weatherOn(in, chance, gritOn(lies, 0.9).w);
+  let isWood = select(1.0, 0.0, in.paint == ${numberOf('bronze')});
   let view = normalize(frame.camera.xyz - in.world);
   let normal = normalize(in.normal);
-  let n = select(normal, -normal, dot(normal, view) < 0.0 && in.open > 0.99);
-  let sun = frame.sun.xyz;
+  let isBack = in.paint == ${numberOf('hull')} && dot(normal, view) < ${f(L.behind)};
+  var skin: Skinned;
+  if (isWood == 0.0) {
+    skin = bronzeSkin(lies, paint.rgb, weather);
+  } else {
+    skin = planked(in, isBack, spot, lies, chance, weather, in.rises.y);
+  }
+  let albedo = skin.paint * (1.0 + ${f(L.ownTint)} * sin(in.own * 12.9 + f32(in.part) * 1.7));
+  let n = tippedBy(skin.climbs, select(normal, -normal, dot(normal, view) < 0.0 && in.open > 0.99), across, down);
+  let gloss = paint.a * skin.shines;
   let lit = boatLight(in.world, n, albedo * mix(in.open, 1.0, 0.25), in.open, 1.0 - isWood);
-  let shine = sunOnBoat(in.world) * pow(max(dot(n, normalize(sun + view)), 0.0), ${f(ROWBOAT_LOOK.shine)}) * paint.a * mix(0.55, ${f(ROWBOAT_LOOK.shineGain)}, isWood);
+  let shine = sunOnBoat(in.world) * pow(max(dot(n, normalize(frame.sun.xyz + view)), 0.0), ${f(L.shine)}) * gloss * mix(0.55, ${f(L.shineGain)}, isWood);
   let seen = clamp(dot(lit, vec3f(0.333)) / max(dot(albedo, vec3f(0.333)), 0.01), 0.0, 6.0);
-  let skyShine = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * paint.a * mix(0.22, ${f(ROWBOAT_LOOK.skyGain)}, isWood) * in.open;
-  return vec4f(lit + shine * seen * vec3f(1.0, 0.92, 0.8) + skyShine * boatMirrors(in.world, reflect(-view, n)) + ${vec3(ROWBOAT_LOOK.rim.light)} * rim, select(1.0, ${f(DRY_MARK)}, in.open < 0.99));
+  let skyShine = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * gloss * mix(0.22, ${f(L.skyGain)}, isWood) * in.open;
+  return vec4f(lit + shine * seen * vec3f(1.0, 0.92, 0.8) + skyShine * boatMirrors(in.world, reflect(-view, n)) + ${vec3(L.rim.light)} * rim, select(1.0, ${f(DRY_MARK)}, in.open < 0.99));
 }
 `;
 }

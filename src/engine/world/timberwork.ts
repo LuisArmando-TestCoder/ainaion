@@ -1,7 +1,9 @@
-/** @central Turns the planned stairs and bridges into timber: every plank, beam, post and rope as one box, and the decks one can walk on. The wood is old, so no two pieces lie quite straight, some rails hang and some boards are already gone. Boards that will give way are kept apart in `loose`, because they move. TIMBER holds how thick everything is and how worn. */
+/** @central Turns the planned stairs and bridges into timber: every plank, beam, post and rope as one box, and the decks one can walk on. The wood is old, so no two pieces lie quite straight, some rails hang and some boards are already gone. Boards that will give way are kept apart in `loose`, because they move. Each piece also carries how damp and how old its place is, asked a few times along the way and eased between, so nothing changes at a border. TIMBER holds how thick everything is and how worn. */
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { joined, turnAbout, turnToBasis } from '../math/quaternion.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { LAID_ROPE, turnedShare } from '../mappings/geometry/index.ts';
+import { easedToward, type Place, PLACELESS } from '../mappings/places/index.ts';
 import type { RockModel } from './rock-shapes.ts';
 import type { Rock } from './rocks.ts';
 import { alongOf, bridgeEnds, type BridgePlan, chanceOf, levelAcross, onSpan, outwardOf, type RadiusAt, rockShapes, sagOver, stairAt, type StairPlan, TIMBER_PLAN, type TimberPlan } from './stair-plan.ts';
@@ -12,7 +14,7 @@ export const TIMBER = {
   post: { wide: 0.1, above: 1.02, below: 0.42, every: 4, leans: 0.035, reachesGround: 6.5 },
   rail: { wide: 0.055, tall: 0.09, height: 0.94, midHeight: 0.5, midThere: 0.62, broken: 0.13 },
   joist: { wide: 0.11, tall: 0.13, into: 0.45, strutDrop: 1.35, strut: 0.085 },
-  bridge: { pitch: 0.31, deep: 0.265, thick: 0.045, gone: 0.06, handHeight: 1.02, handSag: 0.35, handOut: 0.1, handRope: 0.03, footRope: 0.026, tie: 0.011, tieEvery: 4, ropeEvery: 2, postTall: 1.32, post: 0.15, peg: { back: 0.7, out: 0.4, drop: 0.7 } },
+  bridge: { pitch: 0.31, deep: 0.265, thick: 0.045, gone: 0.06, handHeight: 1.02, handSag: 0.35, handOut: 0.1, handRope: 0.03, footRope: 0.026, tie: 0.011, tieEvery: 4, knot: { wide: 0.07, long: 0.064 }, ropeEvery: 2, postTall: 1.32, post: 0.15, peg: { back: 0.7, out: 0.4, drop: 0.7 } },
   way: { half: 0.62, before: 2.6, after: 1.2 },
   ramp: { from: 0.06, slope: 0.3, longest: 3, step: 0.1, edge: 0.35, keepsOff: 0.4, into: 0.03, pitch: 0.29 },
   loose: { stair: 0.13, bridge: 0.16, firstTread: 6 },
@@ -23,8 +25,11 @@ export const TIMBER = {
   farEvery: 8,
 } as const;
 
-export const MATTER_OF = { board: 0, beam: 1, rope: 2 } as const;
+export const MATTER_OF = { board: 0, beam: 1, rope: 2, lashing: 3, coil: 4 } as const;
 export type TimberMatter = keyof typeof MATTER_OF;
+
+export type PieceWeather = Pick<Place, 'damp' | 'aged'>;
+export type PlaceAt = (up: Vec3) => Place;
 
 export interface Piece {
   readonly at: Vec3;
@@ -36,6 +41,7 @@ export interface Piece {
   readonly share: number;
   readonly isFine: boolean;
   readonly isFar: boolean;
+  readonly place: PieceWeather;
 }
 
 export type DeckKind = 'stair' | 'landing' | 'bridge' | 'ramp';
@@ -103,7 +109,7 @@ function openYard(which: number): Yard {
     pieces,
     chance,
     put: (piece) => {
-      const whole = { tone: chance(), sways: AT_REST, share: 0, isFine: false, isFar: false, ...piece };
+      const whole = { tone: chance(), sways: AT_REST, share: 0, isFine: false, isFar: false, place: PLACELESS, ...piece };
       pieces.push(whole);
       return whole;
     },
@@ -176,7 +182,7 @@ function stairTimber(plan: StairPlan, which: number, radiusAt: RadiusAt): Built 
   at.forEach((on, index) => {
     const laid = boardAt(yard, add(on, scale(outward[index]!, jitter(yard, 0.05))), along[index]!, [half + board.longer * (0.2 + 0.5 * yard.chance()), board.thick / 2, board.deep / 2]);
     if (!loose.has(index)) yard.put({ ...laid, matter: 'board' });
-    else looseBoards.push({ deck: 0, station: index, piece: { ...laid, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false, isFar: false } });
+    else looseBoards.push({ deck: 0, station: index, piece: { ...laid, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false, isFar: false, place: PLACELESS } });
   });
   for (let index = 0; index < count - 1; index += stringer.treads) {
     const next = Math.min(count - 1, index + stringer.treads);
@@ -199,7 +205,7 @@ function stairTimber(plan: StairPlan, which: number, radiusAt: RadiusAt): Built 
     const foot = beside(index, outer, isGrounded ? -over - 0.35 : -post.below);
     posts.push({ index, top, foot });
     yard.put({ ...beamBetween(foot, top, post.wide, post.wide * (0.9 + 0.2 * yard.chance()), along[index]!), matter: 'beam' });
-    yard.put({ ...beamBetween(beside(index, outer, rail.height - 0.09), beside(index, outer, rail.height + 0.05), post.wide * 1.22, post.wide * 1.22, along[index]!), matter: 'rope', isFine: true });
+    yard.put({ ...beamBetween(beside(index, outer, rail.height - 0.09), beside(index, outer, rail.height + 0.05), post.wide * 1.22, post.wide * 1.22, along[index]!), matter: 'lashing', isFine: true });
     const { height, bearing, out } = treads[index]!;
     const stoneAt = shape.outFrom(Math.max(0, height - 0.3), bearing);
     const under = -stringer.under - stringer.tall / 2 - joist.tall / 2;
@@ -252,7 +258,7 @@ function landingTimber({ shape, hand, landing: { outer, ...rest }, treads }: Sta
   const tops = corners.map((corner) => add(corner, add(scale(up, post.above + 0.08), add(scale(along, jitter(yard, 0.04)), scale(outward, jitter(yard, 0.04))))));
   corners.forEach((corner, index) => {
     yard.put({ ...beamBetween(add(corner, scale(up, -0.45)), tops[index]!, post.wide * 1.1, post.wide * 1.1, along), matter: 'beam' });
-    yard.put({ ...beamBetween(add(corner, scale(up, rail.height - 0.08)), add(corner, scale(up, rail.height + 0.05)), post.wide * 1.35, post.wide * 1.35, along), matter: 'rope', isFine: true });
+    yard.put({ ...beamBetween(add(corner, scale(up, rail.height - 0.08)), add(corner, scale(up, rail.height + 0.05)), post.wide * 1.35, post.wide * 1.35, along), matter: 'lashing', isFine: true });
   });
   [0, 1].forEach((from) => [rail.height, rail.midHeight].forEach((height) => yard.put({ ...beamBetween(add(corners[from]!, scale(up, height)), add(corners[from + 1]!, scale(up, height + jitter(yard, 0.04))), rail.wide, rail.tall, up), matter: 'beam', isFine: height === rail.midHeight })));
   const across = levelAcross(along, up);
@@ -327,7 +333,7 @@ function bridgeTimber({ from, to }: BridgePlan, which: number, sways: number, ra
     const x = across[index]!;
     const turn = joined(joined(basis(scale(x, -1), cross(slope[index]!, scale(x, -1))), turnAbout([0, 1, 0], jitter(yard, 0.05))), turnAbout([0, 0, 1], jitter(yard, 0.02)));
     const laid = { at: add(on, add(scale(ups[index]!, -bridge.thick / 2), scale(x, jitter(yard, 0.05)))), turn, half: [wide, bridge.thick / 2, bridge.deep / 2] as Vec3, matter: 'board' as const, sways, share: index / count };
-    if (loose.has(index)) looseBoards.push({ deck: 0, station: index, piece: { ...laid, tone: yard.chance(), isFine: false, isFar: false } });
+    if (loose.has(index)) looseBoards.push({ deck: 0, station: index, piece: { ...laid, tone: yard.chance(), isFine: false, isFar: false, place: PLACELESS } });
     else yard.put(laid);
   });
   const hand = (side: number, index: number): Vec3 => {
@@ -337,7 +343,13 @@ function bridgeTimber({ from, to }: BridgePlan, which: number, sways: number, ra
   };
   const foot = (side: number, index: number): Vec3 => add(at[index]!, add(scale(across[index]!, side * (half - 0.1)), scale(ups[index]!, -bridge.thick - bridge.footRope * 0.4)));
   const rope = (a: Vec3, b: Vec3, thick: number, share: number, up: Vec3, isFine = false): void => {
-    yard.put({ ...beamBetween(a, b, thick * 2, thick * 2, up), matter: 'rope', sways, share, isFine });
+    const laid = beamBetween(a, b, thick * 2, thick * 2, up);
+    const runs = distanceBetween(a, b) * ((share * count) / bridge.ropeEvery);
+    yard.put({ ...laid, matter: 'rope', sways, share, isFine, ...(isFine ? {} : { tone: turnedShare(LAID_ROPE, thick, runs) }) });
+  };
+  const knot = (on: Vec3, along: Vec3, share: number, up: Vec3): void => {
+    const reach = scale(along, bridge.knot.long / 2);
+    yard.put({ ...beamBetween(sub(on, reach), add(on, reach), bridge.knot.wide, bridge.knot.wide, up), matter: 'coil', sways, share, isFine: true });
   };
   [-1, 1].forEach((side) => {
     for (let index = 0; index < count; index += bridge.ropeEvery) {
@@ -348,6 +360,7 @@ function bridgeTimber({ from, to }: BridgePlan, which: number, sways: number, ra
     }
     for (let index = bridge.tieEvery; index < count - 1; index += bridge.tieEvery) {
       rope(foot(side, index), hand(side, index), bridge.tie, index / count, along[index]!, true);
+      knot(hand(side, index), slope[index]!, index / count, ups[index]!);
       if (yard.chance() < 0.55) rope(foot(side, index), hand(side, Math.min(count, index + bridge.tieEvery)), bridge.tie, (index + bridge.tieEvery / 2) / count, along[index]!, true);
     }
     [0, count].forEach((index) => {
@@ -355,7 +368,7 @@ function bridgeTimber({ from, to }: BridgePlan, which: number, sways: number, ra
       const root = add(at[index]!, scale(across[index]!, side * (half + bridge.handOut)));
       const top = add(root, add(scale(ups[index]!, bridge.postTall), scale(back, 0.16)));
       yard.put({ ...beamBetween(add(root, scale(ups[index]!, -0.7)), top, bridge.post, bridge.post, back), matter: 'beam', share: index / count });
-      [bridge.handHeight + bridge.handSag * 0.35, 0.02].forEach((height) => yard.put({ ...beamBetween(add(root, scale(ups[index]!, height - 0.08)), add(root, add(scale(ups[index]!, height + 0.09), scale(back, 0.02))), bridge.post * 1.25, bridge.post * 1.25, back), matter: 'rope', share: index / count }));
+      [bridge.handHeight + bridge.handSag * 0.35, 0.02].forEach((height) => yard.put({ ...beamBetween(add(root, scale(ups[index]!, height - 0.08)), add(root, add(scale(ups[index]!, height + 0.09), scale(back, 0.02))), bridge.post * 1.25, bridge.post * 1.25, back), matter: 'lashing', share: index / count }));
       const peg = pegBeside(root, back, scale(across[index]!, side), radiusAt, ways);
       if (!peg) return;
       yard.put({ ...beamBetween(add(root, scale(ups[index]!, bridge.handHeight + 0.14)), peg, bridge.footRope * 2, bridge.footRope * 2, ups[index]!), matter: 'rope', share: index / count });
@@ -401,7 +414,7 @@ function fallenBoards(plan: StairPlan, which: number, radiusAt: RadiusAt): reado
     const y = normalize(cross(z, x));
     const up = dot(y, direction) < 0 ? scale(y, -1) : y;
     const half: Vec3 = [STAIR.wide / 2, TIMBER.board.thick / 2, TIMBER.board.deep / 2];
-    return { deck: AT_REST, station: 0, hasFallen: true, piece: { at: add(mix(onGround(0, 0.6), onGround(0, -0.6), 0.5), scale(up, half[1])), turn: levelled(z, up), half, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false, isFar: false } };
+    return { deck: AT_REST, station: 0, hasFallen: true, piece: { at: add(mix(onGround(0, 0.6), onGround(0, -0.6), 0.5), scale(up, half[1])), turn: levelled(z, up), half, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false, isFar: false, place: PLACELESS } };
   });
 }
 
@@ -411,7 +424,16 @@ function siteOf(pieces: readonly Piece[], first: number, boards: readonly [first
   return { middle, reach, first, firstFine: first + pieces.filter(({ isFine, isFar }) => !isFine && !isFar).length, end: first + pieces.filter(({ isFar }) => !isFar).length, endFar: first + pieces.length, firstBoard: boards[0], endBoard: boards[1] };
 }
 
-export function buildTimber(plan: TimberPlan, rocks: readonly Rock[], models: readonly RockModel[], radiusAt: RadiusAt): Timberwork {
+function placeAlong({ decks, parts }: Built, placeAt: PlaceAt): (share: number) => Place {
+  const { at } = decks[0]!;
+  const told = Array.from({ length: parts + 1 }, (_, stop) => placeAt(normalize(at[Math.round((stop / parts) * (at.length - 1))]!)));
+  return (share) => {
+    const stop = Math.min(parts - 1, Math.floor(share * parts));
+    return easedToward(told[stop]!, told[stop + 1]!, share * parts - stop);
+  };
+}
+
+export function buildTimber(plan: TimberPlan, rocks: readonly Rock[], models: readonly RockModel[], radiusAt: RadiusAt, placeAt: PlaceAt = () => PLACELESS): Timberwork {
   const shapeOf = rockShapes(models);
   const stairs = plan.stairs.map((seat) => stairAt(shapeOf(rocks[seat.rock]!), seat));
   const bridgeWays = plan.bridges.flatMap((bridge): readonly Way[] => {
@@ -427,12 +449,14 @@ export function buildTimber(plan: TimberPlan, rocks: readonly Rock[], models: re
   const loose: LooseBoard[] = [];
   built.forEach((work, index) => {
     const stair = stairs[index];
+    const placeOn = placeAlong(work, placeAt);
+    const settled = (piece: Piece): Piece => ({ ...piece, place: placeOn(piece.share) });
     const partOf = ({ share }: Piece): number => Math.min(work.parts - 1, Math.floor(share * work.parts));
     for (let part = 0; part < work.parts; part++) {
-      const here = work.yard.pieces.filter((piece) => partOf(piece) === part);
+      const here = work.yard.pieces.filter((piece) => partOf(piece) === part).map(settled);
       const firstBoard = loose.length;
-      loose.push(...work.loose.filter(({ piece }) => partOf(piece) === part).map((board) => ({ ...board, deck: board.deck + decks.length, hasFallen: false })));
-      if (stair) loose.push(...fallenBoards(stair, index, radiusAt));
+      loose.push(...work.loose.filter(({ piece }) => partOf(piece) === part).map((board) => ({ ...board, piece: settled(board.piece), deck: board.deck + decks.length, hasFallen: false })));
+      if (stair) loose.push(...fallenBoards(stair, index, radiusAt).map((board) => ({ ...board, piece: settled(board.piece) })));
       const sorted = [...here.filter(({ isFine, isFar }) => !isFine && !isFar), ...here.filter(({ isFine }) => isFine), ...here.filter(({ isFar }) => isFar)];
       sites.push(siteOf(sorted, pieces.length, [firstBoard, loose.length]));
       pieces.push(...sorted);
@@ -444,8 +468,8 @@ export function buildTimber(plan: TimberPlan, rocks: readonly Rock[], models: re
 
 export const PIECE_FLOATS = 16;
 
-export function packPiece({ at, turn, half, matter, tone, sways, share }: Piece, target: Float32Array, row: number): void {
-  target.set([...at, tone, ...turn, ...half, MATTER_OF[matter], sways, share, 0, 0], row * PIECE_FLOATS);
+export function packPiece({ at, turn, half, matter, tone, sways, share, place }: Piece, target: Float32Array, row: number): void {
+  target.set([...at, tone, ...turn, ...half, MATTER_OF[matter], sways, share, place.damp, place.aged], row * PIECE_FLOATS);
 }
 
 export function packPieces(pieces: readonly Piece[]): Float32Array<ArrayBuffer> {

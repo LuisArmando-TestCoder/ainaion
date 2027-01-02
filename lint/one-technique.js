@@ -37,7 +37,6 @@ const TECHNIQUES = {
   smallLights: { marks: [/fn (wokenShare|glimmerOf|climbOf|lightAfar|keptWithin)\(/], homes: ['engine/mappings/lights/nightfall.wgsl.ts', 'engine/mappings/lights/light-afar.wgsl.ts'] },
   turning: { marks: [/fn turnedBy\(/, /q\.w \* t \+ cross\(q\.xyz, t\)/], homes: ['engine/techniques/turned-by.wgsl.ts'] },
   writtenLines: { marks: [/fn written(At|Line)\(/, /textureSample\(signs, signSampler/], homes: ['engine/techniques/written-lines.wgsl.ts'] },
-  woodFibre: { marks: [/fn wood(Fibre|Streaks)\(/], homes: ['engine/techniques/wood-fibre.wgsl.ts'] },
   flameLight: { marks: [/fn flame(Wavers|Reaches)\(/, /1\.0 \+ [^;=\n]* \* sin\((seconds|frame\.camera\.w)[^;\n]*\) \* sin\((seconds|frame\.camera\.w)/], homes: ['engine/techniques/flame-light.wgsl.ts'] },
   ringShare: { marks: [/fn ringShare\(/, /abs\(log\(/], homes: ['engine/techniques/ring-share.wgsl.ts'] },
   partCoats: { marks: [/fn (mendedOn|faceOn|finedBy|leant)\(/], homes: ['engine/gpu/shaders/part-coat.wgsl.ts'] },

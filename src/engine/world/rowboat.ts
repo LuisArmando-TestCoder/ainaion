@@ -44,9 +44,17 @@ export const BOAT_PAINTS = {
 
 export type BoatPaint = keyof typeof BOAT_PAINTS;
 
+export interface SeatBoard {
+  readonly middle: Vec3;
+  readonly half: Vec3;
+  readonly up: Vec3;
+}
+
 export interface BoatPart {
   readonly paint: BoatPaint;
   readonly shape: Loft;
+  readonly board?: SeatBoard;
+  readonly worn?: number;
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
@@ -98,9 +106,15 @@ const BOTH = [1, -1] as const;
 const rail = (side: number): Loft => along(span(ROWBOAT.stern, ROWBOAT.bow - 0.03, 22).map((z) => ({ at: [side * (halfBeamAt(z) + 0.004), sheerAt(z) + 0.004, z], wide: 0.026, tall: 0.017, square: 0.7 })), 8);
 const inwale = (side: number): Loft => along(span(-1.7, 1.75, 16).map((z) => ({ at: [side * Math.max(0.03, halfBeamAt(z) - 0.034), sheerAt(z) - 0.012, z], wide: 0.013, tall: 0.016, square: 0.8 })), 6);
 
-const thwart = (z: number, deep: number, height: number): Loft => {
+const boardAcross = (board: SeatBoard, square: number, worn: number): BoatPart => {
+  const [deep, thick, reach] = board.half;
+  const [, y, z] = board.middle;
+  return { paint: 'oak', worn, board, shape: along(span(-reach, reach, 2).map((x) => ({ at: [x, y, z], wide: deep, tall: thick, square })), 8, board.up) };
+};
+
+const thwart = (z: number, deep: number, height: number): BoatPart => {
   const reach = Math.min(insideAt(z - deep, height), insideAt(z + deep, height));
-  return along(span(-reach, reach, 2).map((x) => ({ at: [x, height - 0.014, z], wide: deep, tall: 0.014, square: 0.94 })), 12);
+  return boardAcross({ middle: [0, height - 0.014, z], half: [deep, 0.014, reach], up: [0, 1, 0] }, 0.94, 0.75);
 };
 
 const rib = (z: number): Loft => along(span(-0.94, 0.94, 12).map((up) => {
@@ -142,16 +156,19 @@ const sternSeat: Loft = along(span(-1.8, -1.38, 3).map((z) => ({ at: [0, 0.235, 
 
 const bowDeck: Loft = along(span(1.5, 2.08, 5).map((z) => ({ at: [0, sheerAt(z) - 0.022, z], wide: Math.max(0.01, halfBeamAt(z) - 0.01), tall: 0.011, square: 0.95 })), 12);
 
-const stretcher: Loft = along(span(-1, 1, 2).map((share) => ({ at: [share * insideAt(ROWBOAT.stretcherAt, 0.13), 0.15, ROWBOAT.stretcherAt - 0.1], wide: 0.055, tall: 0.012, square: 0.9 })), 8, [0, 0.62, 0.78]);
+const stretcher: BoatPart = boardAcross({ middle: [0, 0.15, ROWBOAT.stretcherAt - 0.1], half: [0.055, 0.012, insideAt(ROWBOAT.stretcherAt, 0.13)], up: [0, 0.62, 0.78] }, 0.9, 0.85);
 
-const parts = (paint: BoatPaint, shapes: readonly Loft[]): readonly BoatPart[] => shapes.map((shape) => ({ paint, shape }));
+const parts = (paint: BoatPaint, shapes: readonly Loft[], worn = 0): readonly BoatPart[] => shapes.map((shape) => ({ paint, shape, worn }));
 
 export const ROWBOAT_FITTINGS: readonly BoatPart[] = [
   ...parts('oak', [...BOTH.map(rail), ...BOTH.map(inwale), stem, keel, ...BOTH.map(lockPad), bowDeck]),
   ...parts('cedar', span(-1.55, 1.3, 11).map(rib)),
-  ...parts('oak', [thwart(ROWBOAT.rowerAt, 0.13, ROWBOAT.thwartTop), thwart(1.12, 0.11, ROWBOAT.thwartTop + 0.03), sternSeat, stretcher]),
+  thwart(ROWBOAT.rowerAt, 0.13, ROWBOAT.thwartTop),
+  thwart(1.12, 0.11, ROWBOAT.thwartTop + 0.03),
+  ...parts('oak', [sternSeat], 0.6),
+  stretcher,
   ...parts('floor', [underFloor]),
-  ...parts('cedar', span(-0.42, 0.42, 6).map((x) => board(x, 0.06))),
+  ...parts('cedar', span(-0.42, 0.42, 6).map((x) => board(x, 0.06)), 0.7),
   ...parts('bronze', BOTH.flatMap(lock)),
 ];
 

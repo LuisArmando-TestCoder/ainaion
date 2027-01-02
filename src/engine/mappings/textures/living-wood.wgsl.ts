@@ -26,6 +26,27 @@ export const LIVING_WOOD = {
 const { patches, clumps, furrow, weathers, open, moss, lichen, rim } = LIVING_WOOD;
 const [COMES, FULL] = moss.comes;
 
+export const mossCoverWgsl = (): string => `${layeredWgsl('mossGrown', MOSS_GRAMMAR)}
+struct MossCover {
+  paint: vec3f,
+  climbs: vec2f,
+  share: f32,
+  beside: f32,
+}
+
+fn mossCover(grown: Grown, green: vec3f, held: f32, broad: f32, clump: f32, facesUp: f32) -> MossCover {
+  let golden = smoothstep(${moss.kinds.parts.map(f).join(', ')}, broad - 0.5 * clump);
+  let edge = held + ${f(moss.ragged)} * (grown.tone.g - 1.0);
+  let share = smoothstep(${f(COMES)}, ${f(FULL)}, edge);
+  let years = edge - ${f(COMES)};
+  let dead = ${f(moss.dead.share)} * smoothstep(${moss.dead.from.map(f).join(', ')}, years) * smoothstep(1.15, 0.75, grown.tone.g);
+  let hue = green * mix(${vec3(moss.kinds.deep)}, ${vec3(moss.kinds.golden)}, golden) * mix(${vec3(moss.young.paint)}, vec3f(1.0), smoothstep(0.0, ${f(moss.young.until)}, years));
+  let lit = hue * mix(vec3f(1.0), ${vec3(moss.sunlit)}, clamp(facesUp, 0.0, 1.0));
+  let beside = smoothstep(${f(COMES - moss.nears)}, ${f(COMES)}, edge) * (1.0 - share);
+  return MossCover(mix(lit, ${vec3(moss.dead.paint)}, dead) * grown.tone, grown.climbs * mix(1.0, ${f(moss.kinds.flat)}, golden), share, beside);
+}
+`;
+
 const LIVING_WGSL = `${BARK_HABITS_WGSL}
 struct WoodPaint {
   deep: vec3f,
@@ -56,13 +77,6 @@ struct LivingWood {
   moss: f32,
 }
 
-struct MossCover {
-  paint: vec3f,
-  climbs: vec2f,
-  share: f32,
-  beside: f32,
-}
-
 @diagnostic(off, derivative_uniformity)
 fn limbSpot(grown: vec3f, size: f32) -> Spot {
   return Spot(grown / size, dpdx(grown) / size, dpdy(grown) / size);
@@ -82,18 +96,6 @@ fn mossHolds(colours: WoodPaint, stance: Stance, broad: f32, clump: f32) -> f32 
   return colours.mossy * ${f(moss.byMossy)} + ${f(moss.settles)} * stance.facesUp + ${f(moss.atFoot)} * risen + ${f(moss.byDamp)} * stance.damp + ${f(moss.byShade)} * stance.shaded - ${f(moss.lacks)} + ${f(patches.sway)} * broad + ${f(clumps.sway)} * clump;
 }
 
-fn mossCover(grown: Grown, colours: WoodPaint, held: f32, broad: f32, clump: f32, facesUp: f32) -> MossCover {
-  let golden = smoothstep(${moss.kinds.parts.map(f).join(', ')}, broad - 0.5 * clump);
-  let edge = held + ${f(moss.ragged)} * (grown.tone.g - 1.0);
-  let share = smoothstep(${f(COMES)}, ${f(FULL)}, edge);
-  let years = edge - ${f(COMES)};
-  let dead = ${f(moss.dead.share)} * smoothstep(${moss.dead.from.map(f).join(', ')}, years) * smoothstep(1.15, 0.75, grown.tone.g);
-  let green = colours.moss * mix(${vec3(moss.kinds.deep)}, ${vec3(moss.kinds.golden)}, golden) * mix(${vec3(moss.young.paint)}, vec3f(1.0), smoothstep(0.0, ${f(moss.young.until)}, years));
-  let lit = green * mix(vec3f(1.0), ${vec3(moss.sunlit)}, clamp(facesUp, 0.0, 1.0));
-  let beside = smoothstep(${f(COMES - moss.nears)}, ${f(COMES)}, edge) * (1.0 - share);
-  return MossCover(mix(lit, ${vec3(moss.dead.paint)}, dead) * grown.tone, grown.climbs * mix(1.0, ${f(moss.kinds.flat)}, golden), share, beside);
-}
-
 fn livingWood(spot: Spot, colours: WoodPaint, stance: Stance) -> LivingWood {
   let broad = gritOn(spot, ${f(patches.perMetre)}).w;
   let clump = gritOn(spot, ${f(clumps.perMetre)}).w;
@@ -104,7 +106,7 @@ fn livingWood(spot: Spot, colours: WoodPaint, stance: Stance) -> LivingWood {
     mossed = mossGrown(scaledSpot(spot, vec3f(stance.size)), Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0)));
   }
   if (isMossy && held + ${f(moss.ragged)} * (mossed.tone.g - 1.0) >= ${f(FULL)}) {
-    let whole = mossCover(mossed, colours, held, broad, clump, stance.facesUp);
+    let whole = mossCover(mossed, colours.moss, held, broad, clump, stance.facesUp);
     return LivingWood(whole.paint, tippedBy(whole.climbs, stance.n, stance.across, stance.down), 1.0, 1.0, 1.0);
   }
   let habit = BARK_HABITS[colours.habit];
@@ -118,7 +120,7 @@ fn livingWood(spot: Spot, colours: WoodPaint, stance: Stance) -> LivingWood {
   var climbs = bark.climbs * furrowed * stance.size;
   var share = 0.0;
   if (isMossy) {
-    let cover = mossCover(mossed, colours, held + ${f(moss.hollowsFirst)} * (1.0 - crest), broad, clump, stance.facesUp);
+    let cover = mossCover(mossed, colours.moss, held + ${f(moss.hollowsFirst)} * (1.0 - crest), broad, clump, stance.facesUp);
     share = cover.share;
     paint = mix(paint * (1.0 - ${f(moss.shades)} * cover.beside), cover.paint, share);
     climbs = mix(climbs, climbs * 0.35 + cover.climbs, share);
@@ -132,4 +134,4 @@ fn barkRim(wood: LivingWood, toEye: vec3f, sun: vec3f) -> vec3f {
 }
 `;
 
-export const livingWoodWgsl = (kit: MaterialKit = {}): string => `${materialKitWgsl(kit)}${GROWN_WGSL}${layeredWgsl('barkGrown', BARK_GRAMMAR)}${layeredWgsl('mossGrown', MOSS_GRAMMAR)}${LIVING_WGSL}`;
+export const livingWoodWgsl = (kit: MaterialKit = {}): string => `${materialKitWgsl(kit)}${GROWN_WGSL}${layeredWgsl('barkGrown', BARK_GRAMMAR)}${mossCoverWgsl()}${LIVING_WGSL}`;

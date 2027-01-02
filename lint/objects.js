@@ -200,14 +200,18 @@ const OBJECTS = {
   'wooden ways': {
     where: 'Stairs, rope bridges and plank bridges up the pillars, over rivers and the rift; worn boards, posts and rope in wind and wet.',
     paintedBy: ['timber', 'mountain-works', 'masonry'],
-    builtIn: ['world/timberwork.ts', 'mesh/mountain-works.ts', 'mesh/work-shapes.ts', 'mesh/bridges/timber-bridges.ts'],
+    builtIn: ['world/timberwork.ts', 'gpu/shaders/timber.wgsl.ts', 'mesh/mountain-works.ts', 'mesh/work-shapes.ts', 'mesh/bridges/timber-bridges.ts'],
     things: ['wooden stairs', 'landings', 'rope bridges', 'plank bridges', 'trail fence', 'log steps'],
+    skin: { weatheredWoodWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
+    shape: { sawnFormWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
   },
   'rowing boats': {
     where: 'On the shores, lakes and rivers of both planets, and in the air; silvered wood, old paint, bronze.',
     paintedBy: ['rowboat'],
     builtIn: ['mesh/rowboat-mesh.ts'],
     things: ['rowing boat', 'oars'],
+    skin: { weatheredWoodWgsl: ['rowing boat', 'oars'] },
+    shape: { wornStick: ['rowing boat'] },
   },
   'staff glider': {
     where: 'In the hand, or over the head in flight; madder silk, lacquered ribs, gilt.',

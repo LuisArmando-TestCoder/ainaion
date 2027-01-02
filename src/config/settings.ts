@@ -432,12 +432,15 @@ import {
   METAL_PAINT,
   MORTAR_GRAMMAR,
   MOSS_GRAMMAR,
+  OLD_PAINT_GRAMMAR,
   PELT_CELL,
   PILE_GRAMMAR,
   PLASTER_GRAMMAR,
   PLATE_CUTS,
   POTTERY_GRAMMAR,
   RAPTOR_EYE,
+  ROPE_GRAMMAR,
+  ROPE_SKIN,
   RUBBLE_GRAMMAR,
   SAND_GRAMMAR,
   SAND_LITTER,
@@ -452,6 +455,7 @@ import {
   STRIP,
   TIMBER_GRAMMAR,
   WATER_CELLS,
+  WEATHERED,
   WEAVE_GRAMMAR,
   WHALE_FIN_GRAMMAR,
   WHALE_PLEAT_GRAMMAR,
@@ -588,10 +592,14 @@ import { TREE_FLESH } from '../engine/mesh/forest/tree-flesh.ts';
 import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
+  GRAIN_WAYS,
+  LAID_ROPE,
   LIMB_SKIN,
   SINKS,
   STANDS_OUT,
+  STICK_STATIONS,
   WOOD_FORMS,
+  WORN_STICK,
 } from '../engine/mappings/geometry/index.ts';
 import {
   GIANT_BIRD,
@@ -1472,13 +1480,19 @@ import {
   ROWING_HELP,
 } from '../app/rowing.ts';
 import { RESTING_HELP } from '../app/resting.ts';
-import { BOAT_DETAIL } from '../engine/mesh/rowboat-mesh.ts';
+import {
+  BOAT_DETAIL,
+  OAR_DETAIL,
+} from '../engine/mesh/rowboat-mesh.ts';
 import { ROWBOATS_SEEN } from '../engine/gpu/rowboat-pass.ts';
 import { ROWBOAT_LOOK } from '../engine/gpu/shaders/rowboat.wgsl.ts';
 import { ENTRANCE } from '../app/entrance.ts';
 import { STAIRS_VIEW } from '../app/stairs-view.ts';
 import { TIMBER_SEEN } from '../engine/gpu/timber-pass.ts';
-import { TIMBER_LOOK } from '../engine/gpu/shaders/timber.wgsl.ts';
+import {
+  TIMBER_LOOK,
+  TIMBER_POINTS,
+} from '../engine/gpu/shaders/timber.wgsl.ts';
 import { AFLOAT } from '../engine/physics/afloat.ts';
 import { BUOYANCY } from '../engine/physics/buoyancy.ts';
 import {
@@ -1975,6 +1989,7 @@ export const SETTINGS = {
     GIANT_SEEN,
     GOLDEN_MIST,
     GOLDEN_MIST_LOOK,
+    GRAIN_WAYS,
     GREENERY,
     GREENERY_HEARS,
     GREENERY_PAINT,
@@ -1983,6 +1998,7 @@ export const SETTINGS = {
     HALL_LOOK,
     HULL_MESH,
     KINDS,
+    LAID_ROPE,
     LAKES,
     LIMB_LAID,
     LIMB_LOFT,
@@ -2011,6 +2027,7 @@ export const SETTINGS = {
     SINKS,
     SPEED_BLUR,
     STANDS_OUT,
+    STICK_STATIONS,
     STILL_WATERS,
     SUN_ON_WATER,
     TREE_DETAIL,
@@ -2033,6 +2050,7 @@ export const SETTINGS = {
     WING_VAPOUR,
     WOOD_FORMS,
     WOOD_LAID,
+    WORN_STICK,
   },
   hyperdrive: {
     DEEP_LOOK,
@@ -2285,6 +2303,7 @@ export const SETTINGS = {
     HULL_WAVES,
     MOORINGS,
     OAR,
+    OAR_DETAIL,
     RAIL_GRIP,
     REACHING,
     ROWBOAT,
@@ -2395,6 +2414,7 @@ export const SETTINGS = {
     TIMBER_LOOK,
     TIMBER_PLAN,
     TIMBER_PLAY,
+    TIMBER_POINTS,
     TIMBER_SEEN,
   },
   bats: {
@@ -2945,6 +2965,7 @@ export const SETTINGS = {
     MOTION_SHEET,
     NIGHTWING_LOOK,
     OCCLUSION,
+    OLD_PAINT_GRAMMAR,
     PACKED,
     PASSING_SHADE,
     PELT_CELL,
@@ -2959,6 +2980,8 @@ export const SETTINGS = {
     RAPTOR_EYE,
     RELIEF,
     RENDER_SCALE,
+    ROPE_GRAMMAR,
+    ROPE_SKIN,
     RUBBLE_GRAMMAR,
     SALT_CRUST,
     SALT_FRINGE,
@@ -2992,6 +3015,7 @@ export const SETTINGS = {
     UNDERWATER,
     VIEW_PIPELINE,
     WATER_CELLS,
+    WEATHERED,
     WEAVE,
     WEAVE_GRAMMAR,
     WENDIGO_LOOK,
