@@ -177,7 +177,7 @@ export function stepAloft(aloft: Aloft, radius: number, around: AirBeneath, ask:
   const climb = Math.max(aloft.climb + (wanted - aloft.climb) * (1 - Math.exp(-eases * seconds)), -falls);
   const moved = radius + climb * seconds;
   const next = Math.max(moved, Math.min(floor, moved + lifts.quickest * seconds));
-  if (mayTouch && next - water < touches) return { aloft: null, radius: water };
+  if (mayTouch && next <= water) return { aloft: null, radius: water };
   const inTheAir = water === null ? 1 : smoothstep(0, leavesWaterOver, next - water);
   const share = clamp(inTheAir, aloft.share - seconds, aloft.share + seconds);
   return { aloft: { goal, climb: next > moved ? Math.max(0, climb) : climb, share, above: next - floor, lean, isOverWater: water !== null, isGrounded: !ask.isManned && water === null && next - floor < touches * 2 }, radius: next };

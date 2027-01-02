@@ -1,9 +1,9 @@
-/** @central The climber as a body that hangs from the hands that still hold. A hand that reaches on or lets go to rest bears nothing, so the weight goes under the other one: that shoulder comes up, the hips swing beneath it, the head comes last, and only then may the hand let go. The free arm hangs along the pull, pushed by the hips and by the skin it climbs. The rules are those of the rigging engine, the numbers those of `PERSON`. */
+/** @central Whoever climbs, or waits below an edge, as a body that hangs from the hands that still hold. A hand that reaches on or lets go to rest bears nothing, so the weight goes under the other one: that shoulder comes up, the hips swing beneath it, the head comes last, and only then may the hand let go. The free arm hangs along the pull, pushed by the hips and by the skin it climbs. The rules are those of the rigging engine, the numbers those of `PERSON`. */
 import type { Roll } from '../../anim/reaching.ts';
 import { type Side, sideSign, SIDES } from '../../body/anatomy.ts';
 import { clearOf, hungLimb, PERSON, restingTrail, type Sprung, trailed, type Trail, weightAside } from '../../mappings/rigging/index.ts';
 import { add, dot, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { HeldSpot, Holder } from './limbs.ts';
+import type { HeldSpot } from './limbs.ts';
 import { CLIMBING } from './plan.ts';
 
 export interface BodyHang {
@@ -19,8 +19,9 @@ export interface HangFelt {
   readonly gravity: number;
   readonly quickening: Vec3;
   readonly upright: number;
-  readonly spots: Readonly<Record<Holder, HeldSpot>>;
+  readonly spots: Readonly<Record<'handL' | 'handR', Pick<HeldSpot, 'at' | 'share'>>>;
   readonly lets: Side | null;
+  readonly hurries?: boolean;
 }
 
 const { hangs: HANGS } = PERSON;
@@ -31,11 +32,11 @@ const STILL: Vec3 = [0, 0, 0];
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
 const atMost = (push: Vec3, most: number): Vec3 => scale(push, Math.min(1, most / Math.max(length(push), 1e-6)));
 const bySide = <Value>(each: (side: Side) => Value): Readonly<Record<Side, Value>> => Object.fromEntries(SIDES.map((side) => [side, each(side)])) as Record<Side, Value>;
-const borneBy = ({ share }: HeldSpot): number => (share >= 1 ? 1 : 1 - Math.sin(Math.PI * share));
+const borneBy = ({ share }: Pick<HeldSpot, 'share'>): number => (share >= 1 ? 1 : 1 - Math.sin(Math.PI * share));
 
 export const restingHang = (up: Vec3): BodyHang => ({ trail: restingTrail(FOLLOWS), arms: bySide(() => ({ value: scale(up, -1), speed: STILL })), frees: bySide(() => 0) });
 
-export function stepHang(before: BodyHang, { up, normal, aside, gravity, quickening, upright, spots, lets }: HangFelt, seconds: number): BodyHang {
+export function stepHang(before: BodyHang, { up, normal, aside, gravity, quickening, upright, spots, lets, hurries = false }: HangFelt, seconds: number): BodyHang {
   const walks = upright > UPRIGHT.freesHands;
   const middle = scale(add(spots.handL.at, spots.handR.at), 0.5);
   const goal = (1 - upright) * weightAside(SIDES.map((side) => ({ aside: dot(sub(spots[`hand${side}`].at, middle), aside), bears: side === lets ? 0 : (1 - before.frees[side]) * borneBy(spots[`hand${side}`]) })));
@@ -44,7 +45,7 @@ export function stepHang(before: BodyHang, { up, normal, aside, gravity, quicken
   const otherOf = (side: Side): Side => (side === 'L' ? 'R' : 'L');
   const frees = bySide((side) => {
     const isLeaving = walks || (side === lets && before.frees[otherOf(side)] === 0 && (isBorne || before.frees[side] > 0));
-    return toward(before.frees[side], isLeaving ? 1 : 0, (walks ? UPRIGHT.freesPerSecond : HANGS.letsGoPerSecond) * seconds);
+    return toward(before.frees[side], isLeaving ? 1 : 0, (walks || hurries ? UPRIGHT.freesPerSecond : HANGS.letsGoPerSecond) * seconds);
   });
   const hipsQuicken = ((trail[1]!.speed - before.trail[1]!.speed) / seconds) * HANGS.under;
   const felt = sub(sub(scale(up, -gravity), atMost(quickening, SWING.mostPush)), scale(aside, hipsQuicken));
@@ -63,6 +64,8 @@ export function hipsUnder({ trail }: BodyHang, { ahead, aside }: { readonly ahea
   const { value } = trail[1]!;
   return add(scale(aside, value * HANGS.under), scale(ahead, -Math.abs(value) * HANGS.sags));
 }
+
+export const legsUnder = ({ trail }: BodyHang): number => trail[2]!.value * HANGS.under;
 
 export function rolledBy({ trail }: BodyHang, upright: number): { readonly roll: Roll; readonly opens: number } {
   const clings = 1 - upright;

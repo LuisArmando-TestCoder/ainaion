@@ -1,5 +1,5 @@
 import { acrobatic, type Acrobatics } from '../anim/acrobatics.ts';
-import { clinging, type HoldMotion } from '../anim/hanging.ts';
+import { clinging, type HangingBody, type HoldMotion } from '../anim/hanging.ts';
 import { compressed, RELAXED, type JointSprings } from '../anim/joint-springs.ts';
 import { alighted } from '../anim/landings.ts';
 import { leapt } from '../anim/leaping.ts';
@@ -10,6 +10,7 @@ import { JOINTS, LIMB, type BodyPose } from '../body/anatomy.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { hipsUnder, legsUnder, rolledBy } from './climbing/body-hang.ts';
 import { HANG, lastsFor, type Hold } from './hanging.ts';
 import { alightMotion } from './landing.ts';
 import { armsFreeIn, centreOf, leapMotion } from './leaping.ts';
@@ -53,6 +54,10 @@ export function acrobaticsOf(walker: WalkerState): Acrobatics {
   return { air, rising, feat: walker.feat, progress: walker.featProgress };
 }
 
+function hangingBody({ body, legs }: Hold): HangingBody {
+  return { under: hipsUnder(body, { ahead: [0, 1, 0], aside: [1, 0, 0] }), legsUnder: legsUnder(body), roll: rolledBy(body, 0).roll.trunk, frees: body.frees, arms: { L: body.arms.L.value, R: body.arms.R.value }, legs: { L: legs.L.value, R: legs.R.value } };
+}
+
 function holdMotion(walker: WalkerState, hold: Hold): HoldMotion {
   const up = upOf(walker);
   const right = cross(up, walker.forward);
@@ -60,7 +65,7 @@ function holdMotion(walker: WalkerState, hold: Hold): HoldMotion {
     const apart = sub(point, walker.position);
     return [dot(apart, right), dot(apart, up), dot(apart, walker.forward)];
   };
-  return { stage: hold.stage, through: Math.min(1, hold.seconds / lastsFor(hold.stage)), held: hold.held, rim: local(hold.edge), grips: { L: local(hold.grips.L), R: local(hold.grips.R) }, lead: hold.lead, onTop: HANG.onTop };
+  return { stage: hold.stage, through: Math.min(1, hold.seconds / lastsFor(hold.stage)), held: hold.held, rim: local(hold.edge), grips: { L: local(hold.grips.L), R: local(hold.grips.R) }, lead: hold.lead, onTop: HANG.onTop, body: hangingBody(hold) };
 }
 
 export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0, springs: JointSprings = RELAXED): BodyPose {

@@ -1,14 +1,24 @@
-/** @central The body on an edge. The hands stay where they took hold, the weight is where physics/hanging.ts says, and the arms are whatever joins the two: straight while it hangs, folding as it pulls, straight again when it presses down on the top. The legs hang and give a little against the wall, walk up it while the arms pull, then one foot after the other comes over the edge with its knee out to the side. */
+/** @central The body on an edge. The hands stay where they took hold, the weight is where physics/hanging.ts says, and the arms are whatever joins the two: straight while it hangs, folding as it pulls, straight again when it presses down on the top. A hand that rests swings out and down and hangs loose, and the body comes under the other one. The legs hang, swing as the weight moves them and give a little against the wall, walk up it while the arms pull, then one foot after the other comes over the edge with its knee out to the side. */
 import { arranged, armBonesOf, footPlaceOf, mixedArm, mixedFoot, type ArmBones, type FootPlace } from '../body/arranged.ts';
 import { LIMB, REST_POSE, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { massCentre } from '../body/mass-centre.ts';
-import { solveTwoBone } from '../body/two-bone.ts';
+import { solveTwoBone, type TwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { FootGround } from './gait.ts';
+import { ARM_LIMITS, inComfort, sweptRound } from './reaching.ts';
 
 export type HoldStage = 'hanging' | 'pulling' | 'pressing' | 'stepping' | 'standing';
+
+export interface HangingBody {
+  readonly under: Vec3;
+  readonly legsUnder: number;
+  readonly roll: number;
+  readonly frees: Readonly<Record<Side, number>>;
+  readonly arms: Readonly<Record<Side, Vec3>>;
+  readonly legs: Readonly<Record<Side, Vec3>>;
+}
 
 export interface HoldMotion {
   readonly stage: HoldStage;
@@ -18,6 +28,7 @@ export interface HoldMotion {
   readonly grips: Readonly<Record<Side, Vec3>>;
   readonly lead: Side;
   readonly onTop: number;
+  readonly body: HangingBody;
 }
 
 type AheadUp = readonly [ahead: number, up: number];
@@ -38,7 +49,7 @@ export const CLINGING = {
   kneesUp: 0.27,
   setBy: 0.72,
   feet: {
-    dangles: { below: 0.86, dips: 1, wide: 0.09, sway: 0.03, swaysPerSecond: 2.1 },
+    dangles: { below: 0.86, dips: 1, wide: 0.09 },
     wallAt: -0.29,
     lead: { pulled: -0.95, pressed: -0.5 },
     rear: { pulled: -1.22, pressed: -0.5, stepped: -0.23 },
@@ -48,9 +59,11 @@ export const CLINGING = {
     dips: { pulled: 0.1, pressed: -0.03, stepped: 0.21 },
     rearFollows: [0.11, 0.9],
   },
+  letsGo: { sweeps: [0.5, 0, 0.5], hangs: 0.96, leavesBy: 0.35, elbow: [0.8, -0.3, -0.5] },
   standsFrom: 0.54,
 } as const;
 
+const DEGREE = Math.PI / 180;
 const RIGHT: Vec3 = [1, 0, 0];
 const ORDER: readonly HoldStage[] = ['hanging', 'pulling', 'pressing', 'stepping', 'standing'];
 const isFrom = (motion: HoldMotion, stage: HoldStage): boolean => ORDER.indexOf(motion.stage) >= ORDER.indexOf(stage);
@@ -100,6 +113,20 @@ function armOnTheEdge(motion: HoldMotion, base: BodyPose, pose: BodyPose, side: 
   return mixedArm(holding, armBonesOf(base, side), smoothstep(handsLeaveFrom, handsLeaveBy, risen));
 }
 
+function armLettingGo({ body }: HoldMotion, pose: BodyPose, side: Side, holding: ArmBones): ArmBones {
+  const share = eased(body.frees[side]);
+  if (share === 0) return holding;
+  const { sweeps, hangs, leavesBy, elbow } = CLINGING.letsGo;
+  const shoulder = pose[`shoulder${side}`];
+  const held = add(shoulder, add(holding.upperArm, holding.forearm));
+  const hung = add(shoulder, scale(body.arms[side], (LIMB.upperArm + LIMB.forearm) * hangs));
+  const wrist = sweptRound(shoulder, held, hung, outward(sideSign(side), sweeps), share);
+  const handFrom = (bent: TwoBone): Vec3 => add(bent.end, scale(normalize(sub(bent.end, bent.middle)), LIMB.hand));
+  const arm = inComfort(shoulder, wrist, [LIMB.upperArm, LIMB.forearm], outward(sideSign(side), elbow), ARM_LIMITS[side], (bent) => ({ ...pose, [`elbow${side}`]: bent.middle, [`wrist${side}`]: bent.end, [`hand${side}`]: handFrom(bent) }));
+  const free: ArmBones = { upperArm: sub(arm.middle, shoulder), forearm: sub(arm.end, arm.middle), hand: sub(handFrom(arm), arm.end) };
+  return mixedArm(holding, free, smoothstep(0, leavesBy, share));
+}
+
 function overTheRim(start: FootPlace, end: FootPlace, corner: Vec3, share: number): FootPlace {
   const ankle = mix(mix(start.ankle, corner, share), mix(corner, end.ankle, share), share);
   return { ankle, foot: mixedFoot(start, end, smoothstep(0, CLINGING.feet.levelBy, share)).foot };
@@ -107,7 +134,7 @@ function overTheRim(start: FootPlace, end: FootPlace, corner: Vec3, share: numbe
 
 function footOf(motion: HoldMotion, base: BodyPose, centre: Vec3, side: Side, ground: FootGround): FootPlace {
   const { dangles, wallAt, lead, rear, overTheRim: over, outward, rearFollows, dips } = CLINGING.feet;
-  const { rim, stage, through, held } = motion;
+  const { rim, stage, through } = motion;
   const isLead = side === motion.lead;
   const x = sideSign(side) * dangles.wide;
   const standing = footPlaceOf(base, side);
@@ -115,8 +142,8 @@ function footOf(motion: HoldMotion, base: BodyPose, centre: Vec3, side: Side, gr
   const onTop: FootPlace = { ankle: add(standing.ankle, [0, rim[1], rim[2] + motion.onTop]), foot: standing.foot };
   const onWall = (up: number, dip: number): FootPlace => ({ ankle: [x, rim[1] + up, rim[2] + wallAt], foot: rotateAround(footPlaceOf(REST_POSE, side).foot, RIGHT, dip) });
   const lifted = (ankle: Vec3): Vec3 => [ankle[0], Math.max(ankle[1], ground(sideSign(side), Math.min(ankle[2], rim[2] + wallAt)) + LIMB.ankleHeight), ankle[2]];
-  const swing = dangles.sway * Math.sin(dangles.swaysPerSecond * held + (isLead ? 0 : 1.3));
-  const loose: FootPlace = { ankle: [x, centre[1] - dangles.below + (isLead ? 0.04 : 0), Math.min(centre[2] + swing, rim[2] + wallAt)], foot: pointed };
+  const [swingsAside, hangsDown, swingsAhead] = scale(motion.body.legs[side], dangles.below);
+  const loose: FootPlace = { ankle: [x + motion.body.legsUnder + swingsAside, centre[1] + hangsDown + (isLead ? 0.04 : 0), Math.min(centre[2] + swingsAhead, rim[2] + wallAt)], foot: pointed };
   const own = isLead ? lead : rear;
   const pulled = onWall(own.pulled, dips.pulled);
   const pressedUp = onWall(own.pressed, dips.pressed);
@@ -133,12 +160,13 @@ function footOf(motion: HoldMotion, base: BodyPose, centre: Vec3, side: Side, gr
 }
 
 export function clinging(base: BodyPose, motion: HoldMotion, ground: FootGround): BodyPose {
-  const centre: Vec3 = massCentre(base);
+  const centre: Vec3 = add(massCentre(base), motion.body.under);
   const opens = kneesOpenIn(motion);
   const shaped = arranged(REST_POSE, {
     feet: { L: footOf(motion, base, centre, 'L', ground), R: footOf(motion, base, centre, 'R', ground) },
     lean: leanOf(motion),
-    arms: (pose, side) => armOnTheEdge(motion, base, pose, side),
+    tilt: -motion.body.roll * DEGREE,
+    arms: (pose, side) => armLettingGo(motion, pose, side, armOnTheEdge(motion, base, pose, side)),
     knees: (side) => normalize([sideSign(side) * opens, CLINGING.kneesUp, 1 - opens]),
     centre,
   });

@@ -327,6 +327,7 @@ interface Joining {
   readonly within: number;
   readonly movesWith?: Vec3;
   readonly keepsPlace?: boolean;
+  readonly clearsHands?: boolean;
 }
 
 interface Moved {
@@ -453,14 +454,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const joined = (pose: BodyPose, held: HandsPose, seconds: number): Pick<Moved, 'pose' | 'hands'> => {
     if (!joining) return { pose, hands: held };
     const spent = joining.spent + seconds;
-    const { hands: before, within, movesWith } = joining;
+    const { hands: before, within, movesWith, clearsHands } = joining;
     const carried = movesWith && sub(walker.position, movesWith);
     const from = carried ? (Object.fromEntries(Object.entries(joining.from).map(([joint, at]) => [joint, add(at, carried)])) as unknown as BodyPose) : joining.from;
     const share = Math.min(1, spent / within);
     joining = share < 1 ? { ...joining, spent } : null;
     const eased = share * share * (3 - 2 * share);
     const arc = Math.sin(Math.PI * eased);
-    if (movesWith) return { pose: blendedBodily(from, pose, eased), hands: blendedHands(before, held, eased) };
+    if (!clearsHands) return { pose: blendedBodily(from, pose, eased), hands: blendedHands(before, held, eased) };
     return { pose: withWristsMoved(blendedBodily(from, pose, eased), scale(normalize(pose.pelvis), arc * COMING_ALONGSIDE.handsClear)), hands: openedHands(blendedHands(before, held, eased), arc) };
   };
   const alongside = (seconds: number): Pick<WalkerIntent, 'forward' | 'turn' | 'comesClose'> => {
@@ -493,7 +494,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         return { forward: 0, turn: 0 };
       }
       boating!.board(walker, elapsed);
-      joining = { from: shown, hands, spent: 0, within: COMING_ALONGSIDE.joinsIn };
+      joining = { from: shown, hands, spent: 0, within: COMING_ALONGSIDE.joinsIn, clearsHands: true };
       return { forward: 0, turn: 0 };
     }
     if (isLate) comingAlongside = null;
@@ -683,7 +684,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const arrived = joined(ride.pose, ride.hands, seconds);
     if (ride.hasLeft) {
       stand(ride.walker);
-      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: COMING_ALONGSIDE.partsIn, movesWith: walker.position, keepsPlace: true };
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: COMING_ALONGSIDE.partsIn, movesWith: walker.position, keepsPlace: true, clearsHands: true };
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'oars', level: ride.effort }], splashes };
   };

@@ -220,7 +220,7 @@ export function createClimbing(stone: Climbable | null = null): Climbing {
     inReach: () => (climb === null && near?.hand && sinceLeft >= REACH.catchesAfter ? (near.being === stone ? 'stone' : 'beast') : null),
     attend: (walker, { jumps, isOnFoot }, seconds, step) => {
       sinceLeft += step;
-      isJumping = walker.grounded ? isPushingOff(walker.leap) || (jumps && walker.blocked) : jumps || (isOnFoot && isJumping);
+      isJumping = walker.grounded ? isPushingOff(walker.leap) || (jumps && walker.blocked) : walker.hold === null && (jumps || (isOnFoot && isJumping));
       grip = gripRested(grip, step);
       const beast = nearestTo(walker.position, seconds);
       const hidden = beast?.hide.grow();

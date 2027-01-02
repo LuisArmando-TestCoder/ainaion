@@ -288,7 +288,7 @@ export function stepBoat(boat: BoatState, forces: RowingForces, world: FloatWorl
   const { groundAt, waterAt } = world;
   const h = seconds / HULL.substeps;
   const middle = scale(boat.up, boat.radius);
-  const water = carriedAt(waterAt, middle, boat.bow, portOf(boat));
+  const water = carriedAt(waterAt, sailingHull(boat));
   const around = boat.aloft && airBeneath(sailingHull(boat), PROBES, world, forces.wind);
   const carried = boat.aloft ? carriedByAir(water, boat.aloft, boat.radius, boat.up, forces.wind) : water;
   let now: BoatState = { ...boat, velocity: add(boat.velocity, scale(portOf(boat), forces.shove)) };

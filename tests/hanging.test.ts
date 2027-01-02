@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { HoldStage } from '../src/engine/anim/hanging.ts';
-import { JOINTS, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
+import { JOINTS, type Side, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { distanceBetween, length, normalize } from '../src/engine/math/vec3.ts';
 import { caught, EFFORTS, HANG, stepHold, type Hold } from '../src/engine/physics/hanging.ts';
@@ -78,6 +78,34 @@ test('while he hangs and waits, his weight comes to rest below the edge and his 
   assert.ok(hold.weight.up < -HANG.arms.length * 0.9, `his weight was ${(-hold.weight.up).toFixed(2)} m below the edge`);
   assert.ok(Math.hypot(hold.weight.upSpeed, hold.weight.aheadSpeed) < 0.02);
   SIDES.forEach((side) => assert.ok(distanceBetween(simulation.body()[`wrist${side}`], hold.grips[side]) < 0.16, `wrist ${side} was off the edge`));
+});
+
+test('whoever waits long below an edge rests one hand after the other, hangs under the one that holds, and takes hold again before getting up', () => {
+  const height = 2.6;
+  const ground = cliff(height);
+  const simulation = towardACliff(height, waiting, ({ stage }) => stage === 'hanging');
+  const rested = new Set<Side>();
+  const gripped = (side: Side): boolean => distanceBetween(simulation.body()[`wrist${side}`], simulation.walker().hold!.grips[side]) < 0.16;
+  let was = simulation.body();
+  for (let tick = 0; tick < 16 / TICK; tick++) {
+    simulation.step({ forward: 0, turn: 0 }, TICK);
+    const body = simulation.body();
+    const { limit, degrees } = worstExcess(body);
+    assert.ok(degrees < 8, `at tick ${tick} ${limit.pivot} was ${degrees.toFixed(1)} degrees out of range`);
+    JOINTS.forEach((joint) => {
+      assert.ok(ground.under(normalize(body[joint])).radius - length(body[joint]) < 0.01, `at tick ${tick} ${joint} was in the rock`);
+      assert.ok(distanceBetween(body[joint], was[joint]) < (tick < 30 ? 0.26 : 0.12), `at tick ${tick} ${joint} leapt ${distanceBetween(body[joint], was[joint]).toFixed(2)} m`);
+    });
+    assert.ok(tick < 30 || SIDES.some(gripped), `at tick ${tick} no hand held on`);
+    SIDES.forEach((side) => {
+      if (tick < 60 || length(body[`wrist${side}`]) > length(body.pelvis) + 0.05) return;
+      if (length(body[`shoulder${side === 'L' ? 'R' : 'L'}`]) - length(body[`shoulder${side}`]) > 0.03) rested.add(side);
+    });
+    was = body;
+  }
+  assert.deepEqual([...rested].sort(), ['L', 'R'], 'not every hand came to rest under a raised shoulder');
+  for (let tick = 0; tick < 4 / TICK && !isOnTop(simulation, height); tick++) simulation.step({ forward: 1, turn: 0 }, TICK);
+  assert.ok(isOnTop(simulation, height));
 });
 
 test('he lets go when he wants to go back, and falls to the ground', () => {

@@ -93,7 +93,7 @@ function handFor(goal: HandGoal, side: Side, shoulder: Vec3, pole: Vec3, faced: 
   return { ...handOnBar(holds, side, wristward, lay ?? normalize(sub(holds.at, shoulder))), shape: gripAround(holds.radius).shape, held: 1 };
 }
 
-function sweptRound(shoulder: Vec3, from: Vec3, to: Vec3, way: Vec3, share: number): Vec3 {
+export function sweptRound(shoulder: Vec3, from: Vec3, to: Vec3, way: Vec3, share: number): Vec3 {
   const [a, b] = [sub(from, shoulder), sub(to, shoulder)];
   const direction = mix(mix(normalize(a), way, share), mix(way, normalize(b), share), share);
   return add(shoulder, scale(normalize(direction), (length(a) + (length(b) - length(a)) * share) * (1 - REACHING.foldsRound * Math.sin(Math.PI * share))));

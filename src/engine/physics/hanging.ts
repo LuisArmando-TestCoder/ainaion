@@ -1,7 +1,9 @@
-/** @central Hanging from an edge and getting up on it. The being catches an edge that is within reach of its hands and its weight swings there: gravity pulls it down, the arms hold like stiff springs that can only pull, and the legs meet the wall. When it wants up it goes through four efforts, `EFFORTS`: it pulls the chest to the edge, leans over and presses itself up on straight arms, sets a foot on top, and stands. `ahead` and `up` are where the weight is, measured from the edge; each effort takes over the speed the last one left, so the weight never jumps. The poses are in anim/hanging.ts. */
+/** @central Hanging from an edge and getting up on it. The being catches an edge that is within reach of its hands and its weight swings there: gravity pulls it down, the arms hold like stiff springs that can only pull, and the legs meet the wall. When it wants up it goes through four efforts, `EFFORTS`: it pulls the chest to the edge, leans over and presses itself up on straight arms, sets a foot on top, and stands. `ahead` and `up` are where the weight is, measured from the edge; each effort takes over the speed the last one left, so the weight never jumps. Whoever waits there rests one hand after the other, by the same rule as on a wall, and the legs are pendulums below the hips. The poses are in anim/hanging.ts. */
 import type { HoldStage } from '../anim/hanging.ts';
-import type { Side } from '../body/anatomy.ts';
+import { type Side, sideSign } from '../body/anatomy.ts';
+import { hungLimb, PERSON, type Sprung } from '../mappings/rigging/index.ts';
 import type { Vec3 } from '../math/vec3.ts';
+import { type BodyHang, restingHang, stepHang } from './climbing/body-hang.ts';
 
 export interface Weight {
   readonly ahead: number;
@@ -19,6 +21,8 @@ export interface Hold {
   readonly edge: Vec3;
   readonly grips: Readonly<Record<Side, Vec3>>;
   readonly lead: Side;
+  readonly body: BodyHang;
+  readonly legs: Readonly<Record<Side, Sprung<Vec3>>>;
 }
 
 export const HANG = {
@@ -41,6 +45,8 @@ export const HANG = {
   handsApart: 0.19,
   top: { just: 0.1, room: 0.4, evenWithin: 0.3 },
   substeps: 4,
+  restsHands: { after: 6, every: 5 },
+  legs: { L: { metres: 0.8, damping: 0.1 }, R: { metres: 0.7, damping: 0.12 } },
 } as const;
 
 interface Effort {
@@ -59,10 +65,17 @@ export const EFFORTS: readonly Effort[] = [
 const effortOf = (stage: HoldStage): Effort | undefined => EFFORTS.find((effort) => effort.stage === stage);
 export const lastsFor = (stage: HoldStage): number => effortOf(stage)?.seconds ?? Infinity;
 
+const UP: Vec3 = [0, 1, 0];
+const OFF_THE_WALL: Vec3 = [0, 0, -1];
+const ASIDE: Vec3 = [1, 0, 0];
+const LEG_AT_REST: Sprung<Vec3> = { value: [0, -1, 0], speed: [0, 0, 0] };
+const gripOf = (side: Side): { readonly at: Vec3; readonly share: number } => ({ at: [sideSign(side) * HANG.handsApart, 0, 0], share: 1 });
+const GRIPS = { handL: gripOf('L'), handR: gripOf('R') };
+
 export const isWithinReach = (height: number): boolean => height >= HANG.reach.lowest && height <= HANG.reach.highest;
 
 export function caught(at: Pick<Hold, 'edge' | 'grips' | 'lead' | 'weight'>): Hold {
-  return { ...at, stage: at.weight.up > HANG.slackAbove ? 'pulling' : 'hanging', seconds: 0, held: 0, from: at.weight };
+  return { ...at, stage: at.weight.up > HANG.slackAbove ? 'pulling' : 'hanging', seconds: 0, held: 0, from: at.weight, body: restingHang(UP), legs: { L: LEG_AT_REST, R: LEG_AT_REST } };
 }
 
 export type Profile = (ahead: number, aside: number) => number;
@@ -122,6 +135,21 @@ function heaved(hold: Hold, { to, seconds: lasts }: Effort, seconds: number): We
   return { ahead: ahead.at, aheadSpeed: ahead.speed, up: up.at, upSpeed: up.speed };
 }
 
+function handAtRest({ stage, seconds }: Hold, wish: Wish): Side | null {
+  const { after, every } = HANG.restsHands;
+  if (stage !== 'hanging' || wish !== 'stay' || seconds < after) return null;
+  return Math.floor((seconds - after) / every) % 2 === 0 ? 'R' : 'L';
+}
+
+function swung(hold: Hold, weight: Weight, wish: Wish, seconds: number, gravity: number): Pick<Hold, 'body' | 'legs'> {
+  const quickening: Vec3 = [0, (weight.upSpeed - hold.weight.upSpeed) / seconds, (weight.aheadSpeed - hold.weight.aheadSpeed) / seconds];
+  const body = stepHang(hold.body, { up: UP, normal: OFF_THE_WALL, aside: ASIDE, gravity, quickening, upright: 0, spots: GRIPS, lets: handAtRest(hold, wish), hurries: wish === 'up' }, seconds);
+  const hipsQuicken = ((body.trail[1]!.speed - hold.body.trail[1]!.speed) / seconds) * PERSON.hangs.under;
+  const pull: Vec3 = [-hipsQuicken, -Math.max(0, gravity + quickening[1]), -quickening[2]];
+  const legOn = (side: Side): Sprung<Vec3> => hungLimb(hold.legs[side], pull, HANG.legs[side], seconds);
+  return { body, legs: { L: legOn('L'), R: legOn('R') } };
+}
+
 export type Wish = 'up' | 'stay' | 'off';
 
 export interface HoldStep {
@@ -136,13 +164,16 @@ export function stepHold(hold: Hold, wish: Wish, seconds: number, gravity: numbe
   if (effort === undefined) {
     if (wish === 'off') return { hold: null, weight: hold.weight, isUp: false };
     const weight = hung(hold.weight, seconds, gravity);
+    const swings = swung(hold, weight, wish, seconds, gravity);
+    const holdsWithBoth = swings.body.frees.L === 0 && swings.body.frees.R === 0;
     const isRested = spent.seconds >= HANG.rests && weight.upSpeed > -0.15;
-    if (wish === 'up' && isRested) return { hold: { ...spent, stage: 'pulling', seconds: 0, weight, from: weight }, weight, isUp: false };
-    return { hold: { ...spent, weight }, weight, isUp: false };
+    if (wish === 'up' && isRested && holdsWithBoth) return { hold: { ...spent, ...swings, stage: 'pulling', seconds: 0, weight, from: weight }, weight, isUp: false };
+    return { hold: { ...spent, ...swings, weight }, weight, isUp: false };
   }
   const weight = heaved(hold, effort, spent.seconds);
-  if (spent.seconds < effort.seconds) return { hold: { ...spent, weight }, weight, isUp: false };
+  const swings = swung(hold, weight, wish, seconds, gravity);
+  if (spent.seconds < effort.seconds) return { hold: { ...spent, ...swings, weight }, weight, isUp: false };
   const next = EFFORTS[EFFORTS.indexOf(effort) + 1];
   if (next === undefined) return { hold: null, weight, isUp: true };
-  return { hold: { ...spent, stage: next.stage, seconds: 0, weight, from: weight }, weight, isUp: false };
+  return { hold: { ...spent, ...swings, stage: next.stage, seconds: 0, weight, from: weight }, weight, isUp: false };
 }

@@ -1,5 +1,5 @@
 /** @central What a thing floats on. Nothing here simulates water: whoever floats asks the one field of the water how high it stands where the thing is and how it runs there, and moves by that. Still water answers nothing, and the thing keeps its height; a river with the level, the speed and the way of its nearest reach. `carriedAt` reads the field at both ends of a hull, so a current that is faster on one side also turns it. `restingOn` lays a hull on dry ground as it would lie there. */
-import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { Ground } from './walker.ts';
 
 export const FLOATING = { probes: 1.5, turnsOver: 3, still: 0.03, sinks: 9.8, splash: 0.35 } as const;
@@ -26,12 +26,20 @@ export interface Carried {
   readonly turns: number;
 }
 
-export function carriedAt(waterAt: FloatWorld['waterAt'], middle: Vec3, bow: Vec3, port: Vec3): Carried {
+export interface Floating {
+  readonly radius: number;
+  readonly up: Vec3;
+  readonly bow: Vec3;
+  readonly port: Vec3;
+}
+
+export function carriedAt(waterAt: FloatWorld['waterAt'], { radius, up, bow, port }: Floating): Carried {
   const { probes, turnsOver } = FLOATING;
+  const middle = scale(up, radius);
   const runsAt = (along: number): Vec3 => waterAt(add(middle, scale(bow, along)))?.runs ?? NO_RUN;
   const [ahead, astern] = [runsAt(probes), runsAt(-probes)];
   return {
-    radius: waterAt(middle)?.radius ?? length(middle),
+    radius: waterAt(middle)?.radius ?? radius,
     runs: scale(add(ahead, astern), 0.5),
     turns: (dot(ahead, port) - dot(astern, port)) / turnsOver,
   };
