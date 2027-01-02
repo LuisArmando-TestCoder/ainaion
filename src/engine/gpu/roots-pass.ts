@@ -1,6 +1,6 @@
 /** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. The land can be laid again and again as more of it is grown (`lay`); what stands and grows on it comes once, with the whole (`fill`). */
 import { type BallShelf, shelveBalls } from '../math/ball-shelf.ts';
-import { aheadPlane, type Plane, sphereTouches } from '../math/frustum.ts';
+import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipelines, type JungleDrawer } from './jungle-drawer.ts';
@@ -66,9 +66,9 @@ import { isUnderStone, type RowboatShelf } from './rowboat-pass.ts';
 import { UNDER_STONE } from './shaders/boat-light.wgsl.ts';
 import { createStreamDrawer } from './stream-drawer.ts';
 import type { LevelWater } from '../world/water-in-picture.ts';
-import { type MirrorHeld, sidesSeen } from './salt-mirror.ts';
+import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
-import { inPicture } from '../world/in-view.ts';
+import { inPicture, planesSeen } from '../world/in-view.ts';
 import { createJungleShade } from './jungle-shade.ts';
 import { createStoneShade } from './stone-shade.ts';
 import { castingTogether } from './timber-pass.ts';
@@ -192,7 +192,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   });
   const flowers = createRootFlowers(device, riftFlowersWgsl(beyond.seed), [ownLayout, sodLayout]);
   const jungle = createJunglePipelines(device, ownLayout);
-  const boats = boatShelf.drawnIn({ label: 'rowboats under the stone', light: UNDER_STONE, layout: ownLayout, group: own, holds: (middle) => isUnderStone(space, middle), sees: ({ viewProjection }) => inPicture(viewProjection) });
+  const boats = boatShelf.drawnIn({ label: 'rowboats under the stone', light: UNDER_STONE, layout: ownLayout, group: own, holds: (middle) => isUnderStone(space, middle), sees: inPicture });
   const stream = createStreamDrawer(device, ownLayout, repeating, space);
   const farGarden = createFarGardenDrawer(device, ownLayout, screenLayout, space);
   const crystals = createCrystalDrawer(device, { label: 'root crystals', code: crystalWgsl(CRYSTALS_UNDER_ROOTS), layout: ownLayout, worldOf: space.worldOf });
@@ -263,7 +263,6 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const grass = createSodGrass(device, onBeyond, { plan: turfOf(beyond), weather: RIFT_WEATHER, air: { layout: ownLayout, group: own } }, sodLayout, lawnNow);
   let shown: LaidLand | undefined;
   let dwellers: Dwellers | undefined;
-  const planesOf = (view: FrameView): readonly Plane[] => [...sidesSeen(view), aheadPlane(view.viewProjection)];
   let planes: readonly Plane[] = [];
   let hasLawn = false;
   let grown: readonly GrassPass[] = [];
@@ -327,12 +326,12 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     },
     look: (view, seen) => {
       coast.bake();
-      planes = planesOf(view);
+      planes = planesSeen(view);
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
       hotel.look(view.camera, planes, view.walker);
       put('pierced', hotel.pierced());
-      chord.look(view.viewProjection);
+      chord.look(view);
       seenFrom = seen.eye;
       floatsSpores = seen.inChord === undefined && (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
       const { night } = ROOTS_LOOK.mist;
@@ -366,7 +365,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       grown = !hasLawn ? [] : isMirrored ? grass.sparing : grass.layers;
       return grown;
     },
-    watersIn: (view, seen) => stream.shownFrom(seen.eye, planesOf(view), hiddenFrom(seen, undefined)),
+    watersIn: (view, seen) => stream.shownFrom(seen.eye, planesSeen(view), hiddenFrom(seen, undefined)),
     drawSolids: (pass, view, { eye, inChord }, film) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;

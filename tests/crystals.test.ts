@@ -45,7 +45,7 @@ async function drawerOf(field: CrystalField, pixels = (): bigint => 1n): Promise
     let copies = 0;
     const pass = new Proxy({}, { get: (_, name) => (name === 'setPipeline' ? (level: string) => levels.push(level.split(' ')[1]!) : NOTHING()) }) as GPURenderPassEncoder;
     const encoder = new Proxy({}, { get: (_, name) => (name === 'copyTextureToTexture' ? () => (copies += 1) : name === 'beginRenderPass' ? () => pass : NOTHING()) }) as GPUCommandEncoder;
-    const small = drawer.drawSmall(pass, { eye: EYE, viewProjection, sees: inPicture(viewProjection) });
+    const small = drawer.drawSmall(pass, { eye: EYE, viewProjection, sees: inPicture({ viewProjection }) });
     const triangles = small + drawer.drawLarge(encoder, SCENE, undefined, {} as GPUBindGroup);
     return { levels, copies, triangles };
   };

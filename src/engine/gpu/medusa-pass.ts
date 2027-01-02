@@ -111,8 +111,9 @@ export interface MedusaInView {
   readonly away: number;
 }
 
-export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection, medusas, sun }: Watching, region?: ScreenRegion, isHere: Here = EVERYWHERE): readonly MedusaInView[] {
-  const sees = seenBy({ viewProjection, camera }, region);
+export function medusasInView(shoal: readonly Medusa[], watching: Watching, region?: ScreenRegion, isHere: Here = EVERYWHERE): readonly MedusaInView[] {
+  const { camera, medusas, sun } = watching;
+  const sees = seenBy(watching, region);
   return medusas
     .map((pose, slot) => {
       const { at, axis } = pose;

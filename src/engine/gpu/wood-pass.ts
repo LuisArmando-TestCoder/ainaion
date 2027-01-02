@@ -11,7 +11,7 @@ import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
-import { sidesSeen } from './salt-mirror.ts';
+import { sidesSeen } from '../world/in-view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';

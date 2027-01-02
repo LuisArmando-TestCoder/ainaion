@@ -22,6 +22,7 @@ import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { oneGravity } from './lint/one-gravity.js';
 import { oneSpace } from './lint/one-space.js';
 import { oneTechnique } from './lint/one-technique.js';
+import { wholeLens } from './lint/whole-lens.js';
 import { aSeatForEachEye } from './lint/a-seat-for-each-eye.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
 import { wholeNumbersStayWhole } from './lint/whole-numbers-stay-whole.js';
@@ -85,7 +86,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts } } },
+    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -119,6 +120,10 @@ export default tseslint.config(
   {
     files: ['src/engine/world/airship/**', 'src/engine/world/parts/**'],
     rules: { 'ainaion/parts-in-blocks': 'error' },
+  },
+  {
+    files: ['src/engine/gpu/**'],
+    rules: { 'ainaion/whole-lens': 'error' },
   },
   {
     files: ['src/config/settings.ts'],

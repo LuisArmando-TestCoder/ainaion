@@ -40,7 +40,7 @@ export function createFlyingLensPass(device: GPUDevice, world: WorldResources, p
     },
     draw: (pass, view) => {
       if (!middle || distanceBetween(middle, view.camera) > FLYING_LENS_SEEN.within) return 0;
-      if (!inPicture(view.viewProjection)(middle, FLYING_LENS_BODY.reach)) return 0;
+      if (!inPicture(view)(middle, FLYING_LENS_BODY.reach)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);

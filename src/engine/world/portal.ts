@@ -253,10 +253,10 @@ const MOUTH_BENDS_WITHIN = 1.6;
 
 export const portalReach = ({ width, height, mouth }: Pick<Portal, 'width' | 'height' | 'mouth'>): number => (mouth === undefined ? Math.hypot(width, height) / 2 + PORTAL.rim : mouth * MOUTH_BENDS_WITHIN);
 
-export function portalSeen(portal: Portal, { viewProjection, camera }: ViewingLens): boolean {
-  if (!facesViewer(portal, camera) || distanceBetween(portal.origin, camera) > PORTAL.farthestSeen) return false;
-  const isInView = seenBy({ viewProjection, camera })(portal.origin, portalReach(portal));
-  return isInView && (portal.mouth !== undefined || inFrustum(viewProjection, portalCorners(portal)));
+export function portalSeen(portal: Portal, lens: ViewingLens): boolean {
+  if (!facesViewer(portal, lens.camera) || distanceBetween(portal.origin, lens.camera) > PORTAL.farthestSeen) return false;
+  const isInView = seenBy(lens)(portal.origin, portalReach(portal));
+  return isInView && (portal.mouth !== undefined || inFrustum(lens.viewProjection, portalCorners(portal)));
 }
 
 const PROBES = [-0.9, 0, 0.9];

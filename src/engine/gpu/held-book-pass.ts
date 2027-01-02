@@ -27,7 +27,7 @@ export function createHeldBookPass(device: GPUDevice, world: WorldResources, she
       drawer.send(books);
     },
     draw: (pass, view) => {
-      const isSeen = inPicture(view.viewProjection);
+      const isSeen = inPicture(view);
       const shown = books.flatMap(({ at, scale }, which) => (distanceBetween(at, view.camera) <= HELD_SEEN.within && isSeen(at, HELD_REACH * scale) ? [which] : []));
       if (shown.length > 0) pass.setBindGroup(0, world.group);
       return shown.reduce((triangles, which) => triangles + drawer.draw(pass, which), 0);

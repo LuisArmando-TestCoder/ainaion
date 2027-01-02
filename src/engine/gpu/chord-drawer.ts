@@ -1,7 +1,7 @@
 /** @central Draws the straight tunnel through the planetoid. Where the hall is too far off to be drawn, the end toward it is shut. Before every picture its rings are laid anew round the eye: close together where the wall is near, and ever twice as far apart where the picture could not tell them from one another. A ring always stands on a whole step of its own spacing, so nothing swims as the eye moves. */
 import type { Vec3 } from '../math/vec3.ts';
 import { distanceBetween, length } from '../math/vec3.ts';
-import { inPicture, type SeesBall } from '../world/in-view.ts';
+import { inPicture, type Picture, type SeesBall } from '../world/in-view.ts';
 import { CHORD, type Chord } from '../world/roots/chord.ts';
 import { FAR_SIGHT } from '../world/roots/far-sight.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
@@ -14,7 +14,7 @@ export const CHORD_SEEN = { finest: 1.25, stepShare: 1 / 40, from: { hall: 330, 
 const SHUT_AT_THE_HALL: readonly number[] = [CHORD.begins, 0];
 
 export interface ChordDrawer {
-  readonly look: (viewProjection: ArrayLike<number>) => void;
+  readonly look: (view: Picture) => void;
   readonly draw: (pass: GPURenderPassEncoder, eye: Vec3) => number;
 }
 
@@ -55,8 +55,8 @@ export function createChordDrawer(device: GPUDevice, own: GPUBindGroupLayout, sp
   let sees: SeesBall = () => true;
   const isNear = (eye: Vec3): boolean => chord.holds(eye) || distanceBetween(eye, chord.start) < CHORD_SEEN.from.hall || (distanceBetween(eye, chord.end) < CHORD_SEEN.from.wood && length(eye) > length(chord.end) - CHORD.radius);
   return {
-    look: (viewProjection) => {
-      sees = inPicture(viewProjection);
+    look: (view) => {
+      sees = inPicture(view);
     },
     draw: (pass, eye) => {
       if (!isNear(eye)) return 0;

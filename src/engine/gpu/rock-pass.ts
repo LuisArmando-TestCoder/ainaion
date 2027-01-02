@@ -7,7 +7,7 @@ import type { Rock } from '../world/rocks.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { createRockLists, ROCK_INSTANCE_FLOATS, type RockRun } from './rock-lists.ts';
 import { ROCK_VERTEX_BUFFER, type RockShelf } from './rock-shelf.ts';
-import { sidesSeen } from './salt-mirror.ts';
+import { sidesSeen } from '../world/in-view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { rockWgsl } from './shaders/rock.wgsl.ts';
 import type { FrameView } from './view.ts';

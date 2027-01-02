@@ -42,8 +42,9 @@ export interface Outlook {
   readonly seconds: number;
 }
 
-export function meteoritesSeen(families: readonly RockFamily[], { camera, viewProjection, seconds }: Outlook): readonly Run[] {
-  const sees = seenBy({ viewProjection, camera });
+export function meteoritesSeen(families: readonly RockFamily[], outlook: Outlook): readonly Run[] {
+  const { camera, seconds } = outlook;
+  const sees = seenBy(outlook);
   const levelAt = (index: number): number => {
     const family = families[index]!;
     const seen = familyPlaces(family, seconds).filter((at) => sees(at, family.reach));

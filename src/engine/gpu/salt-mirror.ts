@@ -1,5 +1,4 @@
 /** @central The picture that the film on the salt flat mirrors: the world drawn a second time, at a share of the size, by an eye as far under the water as the real one is over it. The picture is turned left to right, so that every face still winds the way it was built, and sees a little wider than the real eye, because the film is round and mirrors past the edges. It is made only while the flat can be in sight, and lets go of its memory when it has not been for a while. What it holds is in MIRRORED; plants that grow on dry land far behind the shore are left out. On a planet with rivers the same picture is made at the height of the nearest reach while the lens is close to it. The look of the film is shaders/salt-mirror.wgsl.ts. */
-import { type Plane as Side, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { invert, type Mat4, mirrorOver, multiply } from '../math/mat4.ts';
 import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../world/noise.ts';
@@ -13,7 +12,7 @@ import { farShareAt } from '../world/roots/far-zone.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import type { ViewingLens } from '../world/in-view.ts';
+import { inPicture, type ViewingLens } from '../world/in-view.ts';
 import { type LevelWater, mirroredPart, waterInPicture } from '../world/water-in-picture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
@@ -32,8 +31,7 @@ export function mirrorShare(view: Pick<FrameView, 'camera' | 'viewProjection' | 
   if (!flat || view.white || above <= 0 || above >= MIRROR_SEEN.goneBy) return 0;
   const horizon = Math.acos(SEA_RADIUS / (SEA_RADIUS + above)) * SEA_RADIUS;
   if (metresFromSaltFlat(seed, normalize(view.camera)) > horizon + WIDTH) return 0;
-  const sides: readonly Side[] = sidePlanes(view.viewProjection);
-  if (!sphereTouches(sides, scale(flat.up, SEA_RADIUS), WIDTH)) return 0;
+  if (!inPicture(view)(scale(flat.up, SEA_RADIUS), WIDTH)) return 0;
   return 1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above);
 }
 
@@ -49,8 +47,6 @@ export function heldInWater(level: MirrorLevel, lens: ViewingLens, piecesIn?: ()
   const water = level.share > 0 ? waterInPicture(level.radius, lens, piecesIn?.()) : null;
   return water ? { ...level, water } : { ...level, share: 0 };
 }
-
-export const sidesSeen = ({ viewProjection, mirror }: Pick<FrameView, 'viewProjection' | 'mirror'>): Side[] => sidePlanes(viewProjection, mirror?.shows);
 
 export function volunaMirror([x, y, z]: Spot): MirrorLevel {
   const above = y - FAR_PLAIN;

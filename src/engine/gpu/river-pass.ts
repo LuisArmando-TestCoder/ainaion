@@ -3,7 +3,7 @@ import { distanceBetween } from '../math/vec3.ts';
 import { farthestFirst, riverBody, type RiverPiece } from '../mesh/river-mesh.ts';
 import { seenBy, type ViewingLens } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
+import type { ScreenRegion } from '../world/portal.ts';
 import { createHeldMirror } from './held-mirror.ts';
 import { shaderOf } from './late-pipeline.ts';
 import { riverWgsl } from './shaders/river.wgsl.ts';
@@ -35,9 +35,9 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
   const mirror = createHeldMirror(device, label);
   const pipelineOf = createWaterPipelines(device, { label, module, vertex: 'riverVertex', fragment: 'riverFragment', layouts: [world.layout, mirror.layout] });
   const levelOver = riverMirror(rivers, plan);
-  const shownIn = ({ viewProjection, camera }: ViewingLens, outlook: ScreenRegion = WHOLE_SCREEN): readonly RiverPiece[] => {
-    const sees = seenBy({ viewProjection, camera }, outlook);
-    return pieces.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sees(middle, reach));
+  const shownIn = (lens: ViewingLens, outlook?: ScreenRegion): readonly RiverPiece[] => {
+    const sees = seenBy(lens, outlook);
+    return pieces.filter(({ middle, reach }) => distanceBetween(middle, lens.camera) - reach < RIVERS_SEEN.within && sees(middle, reach));
   };
   return {
     mirrorsAt: (view, outlook) => {

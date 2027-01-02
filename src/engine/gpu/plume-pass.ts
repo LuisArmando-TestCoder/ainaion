@@ -34,12 +34,12 @@ export function packPuffs(puffs: readonly Puff[], eye: Vec3, out: Float32Array):
   return shown.length;
 }
 
-export function puffsInView(puffs: Float32Array, count: number, { camera, viewProjection }: Lens): boolean {
+export function puffsInView(puffs: Float32Array, count: number, lens: Lens): boolean {
   if (count === 0) return false;
-  const sees = seenBy({ viewProjection, camera });
+  const sees = seenBy(lens);
   for (let at = 0; at < count * PUFF_FLOATS; at += PUFF_FLOATS) {
     const middle: Vec3 = [puffs[at]!, puffs[at + 1]!, puffs[at + 2]!];
-    const reach = 1.5 * puffs[at + 3]! + Math.hypot(puffs[at + 4]!, puffs[at + 5]!, puffs[at + 6]!) + PIXEL_SLACK * distanceBetween(middle, camera);
+    const reach = 1.5 * puffs[at + 3]! + Math.hypot(puffs[at + 4]!, puffs[at + 5]!, puffs[at + 6]!) + PIXEL_SLACK * distanceBetween(middle, lens.camera);
     if (sees(middle, reach)) return true;
   }
   return false;

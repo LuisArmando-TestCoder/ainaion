@@ -1,7 +1,8 @@
 /** @central Draws the falling snow over a finished view. The scene's depth hides the flakes behind things. Every place that is snowed on has its own stretch of the buffer, because a view and the view through its portal are drawn in one frame. A view with no snow near opens no pass, and cells of flakes outside the picture are never sent. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { sidesSeen } from '../world/in-view.ts';
+import { sphereTouches } from '../math/frustum.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createSnowCurrents, flakeCellsSeen, flakesInCell, type GroundRadius, seesSnowfall, SNOWFALL } from '../world/snowfall.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
@@ -42,7 +43,7 @@ export function createSnowfallPass(device: GPUDevice, world: WorldResources, pla
       if (view.isUnderRoof || !seesSnowfall(view.camera, radiusAt, plan.seed)) return;
       const { slot, drifts } = currents.at(view.camera, view, view.seconds);
       const { buffer, group } = places[slot]!;
-      const sides = sidePlanes(view.viewProjection);
+      const sides = sidesSeen(view);
       device.queue.writeBuffer(buffer, 0, packed(drifts));
       const pass = encoder.beginRenderPass({
         label,

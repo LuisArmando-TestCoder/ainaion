@@ -1,7 +1,7 @@
 /** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createCaveMeadowPass } from './cave-meadow-pass.ts';
-import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
+import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { CAVE_MEDUSA_ROW } from '../world/cave/cave-medusas.ts';
 import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
@@ -24,6 +24,7 @@ import { dayInCaves } from './cave-day.ts';
 import { createBatPass } from './bat-pass.ts';
 import type { BookShelf } from './book-shelf.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
+import { planesSeen } from '../world/in-view.ts';
 import { CAVE_MIRROR, createCaveMirror } from './cave-mirror.ts';
 import { createCrystalDrawer } from './crystal-drawer.ts';
 import { crystalWgsl } from './shaders/crystal.wgsl.ts';
@@ -244,7 +245,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     const mirroredEye = [seen.eye[0], 2 * pool.at[1] - seen.eye[1], seen.eye[2]] as const;
     device.queue.writeBuffer(mirrorCave, 0, frameData);
     device.queue.writeBuffer(mirrorCave, CAVE_FRAME.offsets['eye']! * 4, new Float32Array(mirroredEye));
-    const inMirror = sidePlanes(shot.viewProjection);
+    const inMirror = planesSeen(shot);
     const isMirrored = (centre: Vec3, radius: number): boolean => distanceBetween(centre, pool.at) < pool.radius + radius && sphereTouches(inMirror, space.worldOf(centre), radius);
     const pass = mirror.begin(encoder, output.width, output.height);
     pass.setBindGroup(0, mirrorGroup);
@@ -324,7 +325,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     },
     look: (view, seen) => {
       const { across, inward } = space;
-      planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
+      planes = planesSeen(view);
       if (was && view.seconds > was.seconds) speed += (Math.min(6, distanceBetween(seen.being, was.at) / (view.seconds - was.seconds)) - speed) * 0.2;
       stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };

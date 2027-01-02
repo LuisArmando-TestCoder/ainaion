@@ -32,10 +32,10 @@ export interface NightwingPass {
 
 const GLOWING_COVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'dst-alpha', dstFactor: 'one' } };
 
-export function nightwingsInView(flocks: readonly NightwingsShown[], { camera, viewProjection }: Lens): readonly NightwingsShown[] {
-  const near = flocks.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < NIGHTWING_LOOK.fadeEnd);
+export function nightwingsInView(flocks: readonly NightwingsShown[], lens: Lens): readonly NightwingsShown[] {
+  const near = flocks.filter(({ middle, reach }) => distanceBetween(middle, lens.camera) - reach < NIGHTWING_LOOK.fadeEnd);
   if (near.length === 0) return near;
-  const sees = inPicture(viewProjection);
+  const sees = inPicture(lens);
   return near.filter(({ middle, reach }) => sees(middle, reach));
 }
 

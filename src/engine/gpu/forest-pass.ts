@@ -4,7 +4,7 @@ import { createTreeLists, easedReach, shownIn, type TreeRun } from './forest-lis
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
 import { gritSampler } from './grit-bake.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
-import { sidesSeen } from './salt-mirror.ts';
+import { sidesSeen } from '../world/in-view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
 import type { FrameView } from './view.ts';

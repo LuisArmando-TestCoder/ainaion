@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SALT_MIRROR } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
-import { heldInWater, mirroredView, mirrorLens, sidesSeen } from '../src/engine/gpu/salt-mirror.ts';
+import { heldInWater, mirroredView, mirrorLens } from '../src/engine/gpu/salt-mirror.ts';
+import { seenBy, sidesSeen } from '../src/engine/world/in-view.ts';
 import { type GrassPass, growAhead } from '../src/engine/gpu/scattered-pass.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
@@ -48,8 +49,11 @@ test('a small far pool takes a small part, and no mirror is made where no water 
   assert.ok(water && (water.right - water.left) * (water.bottom - water.top) < 0.03);
   assert.equal(heldInWater(level, ahead, () => [pool(0, -120, 8)]).share, 0);
   assert.equal(heldInWater(level, lensToward([0, 1, 0.1])).share, 0);
-  const sides = sidesSeen(mirroredView({ ...ahead, portals: [], mirror: { isMirrored: false, share: 1, radius: RADIUS, water } } as unknown as FrameView));
-  assert.notDeepEqual(sides, sidesSeen({ viewProjection: mirrorLens(ahead, RADIUS).viewProjection }));
+  const mirrored = mirroredView({ ...ahead, portals: [], mirror: { isMirrored: false, share: 1, radius: RADIUS, water } } as unknown as FrameView);
+  assert.notDeepEqual(sidesSeen(mirrored), sidesSeen({ viewProjection: mirrorLens(ahead, RADIUS).viewProjection }));
+  const beside = onWater(85, 120);
+  assert.equal(seenBy(mirrored)(beside, 1), false);
+  assert.equal(seenBy({ ...mirrored, mirror: undefined })(beside, 1), true);
 });
 
 test('grass is sown for the eye that the mirror belongs to, so it is sown once a picture', () => {
