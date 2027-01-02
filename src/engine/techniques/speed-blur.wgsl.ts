@@ -2,7 +2,7 @@
 import { f } from '../math/wgsl-values.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 
-export const SPEED_BLUR = { shutterSeconds: 0.016, comes: [11, 30], sweeps: [2, 9], travelsAlong: [6, 16], longest: 0.045, taps: 8, mostFrames: 2, rides: { comes: [7, 55], shutterSeconds: 0.03, longest: 0.11 } } as const;
+export const SPEED_BLUR = { shutterSeconds: 0.016, comes: [11, 30], sweeps: [2, 9], travelsAlong: [6, 16], longest: 0.045, taps: 8, mostFrames: 2, rides: { comes: [4, 14], shutterSeconds: 0.07, mostFrames: 5, longest: 0.11 } } as const;
 
 const B = SPEED_BLUR;
 
@@ -24,7 +24,7 @@ export interface Streaks {
 export function rideStreaks(metresPerSecond: number, secondsPerFrame: number, riding: number): Streaks {
   if (secondsPerFrame <= 0 || riding <= 0) return { share: 0, longest: B.longest };
   const share = riding * smoothstep(...B.rides.comes, metresPerSecond);
-  return { share: share * Math.min(B.rides.shutterSeconds / secondsPerFrame, B.mostFrames), longest: B.longest + (B.rides.longest - B.longest) * share };
+  return { share: share * Math.min(B.rides.shutterSeconds / secondsPerFrame, B.rides.mostFrames), longest: B.longest + (B.rides.longest - B.longest) * share };
 }
 
 export const SPEED_BLUR_WGSL = `

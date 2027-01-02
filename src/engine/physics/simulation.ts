@@ -299,9 +299,9 @@ export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, cl
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const BOARD_JOINS = { mounting: 0.45, catching: 0.7, landing: 0.35, steppingOff: 0.45 } as const;
-const BOARD_WAKE = { everySeconds: 0.09, strength: 0.9, fullAt: 30 } as const;
+const BOARD_WAKE = { everySeconds: 0.09, strength: 0.9, fullAt: 12 } as const;
 const KNOCKS_FROM = 2;
-const KNOCKS_FULLY = 20;
+const KNOCKS_FULLY = 10;
 const UPRIGHT_ENOUGH = 0.35;
 const FALL_JOINS = { lettingGo: 1.1, landing: 0.3, leapingOff: 0.7 } as const;
 const SPRAWL_JOINS = { afoot: 0.3, aloft: 1 } as const;

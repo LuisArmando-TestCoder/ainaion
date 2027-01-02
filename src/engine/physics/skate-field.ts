@@ -3,17 +3,17 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 
 export const SKATE_FIELD = {
-  firmest: 42,
+  firmest: 15,
   tightest: 0.5,
-  tallest: { radii: 1.7, least: 1 },
-  ahead: { least: 3, seconds: 1.1, most: 170, looks: 26, fadesFrom: 0.72 },
-  crests: { firmest: 30, loosest: 0.4 },
-  behind: { least: 1.2, seconds: 0.8, looks: 11 },
-  aside: { reach: [1.2, 5.5], radius: [0.6, 5], bank: [0.45, 2.6], looks: 4, widestBy: 22 },
-  lane: { half: 0.55, perSpeed: 0.006 },
-  slopeOver: { least: 0.35, perSpeed: 0.02 },
+  tallest: { radii: 0.75, least: 0.6 },
+  ahead: { least: 3, seconds: 2.1, most: 60, looks: 26, fadesFrom: 0.72 },
+  crests: { firmest: 11, loosest: 0.4 },
+  behind: { least: 1.2, seconds: 1.1, looks: 11 },
+  aside: { reach: [1.2, 5.5], radius: [0.6, 5], bank: [0.45, 2.6], looks: 4, widestBy: 13 },
+  lane: { half: 0.55, perSpeed: 0.02 },
+  slopeOver: { least: 0.35, perSpeed: 0.05 },
   remembers: 110,
-  earnsPerSecond: 30,
+  onARamp: 1.1,
   headroom: 2.35,
 } as const;
 
@@ -35,7 +35,6 @@ export interface SkateSpot {
   readonly way: Vec3;
   readonly speed: number;
   readonly gravity: number;
-  readonly seconds: number;
   readonly heightAt: RadiusToward;
   readonly roomOver?: (floor: Vec3, most: number) => number;
 }
@@ -81,7 +80,10 @@ export function rolledOver(profile: GroundLine, radius: number): (along: number)
 
 export const ramped = (speed: number): number => Math.max(SKATE_FIELD.tightest, (speed * speed) / SKATE_FIELD.firmest);
 
-const earnedBy = (speed: number, gravity: number, risen: number, before: number, seconds: number): number => Math.max(speed, Math.min(Math.sqrt(speed * speed + 2 * gravity * Math.max(0, risen)), before + SKATE_FIELD.earnsPerSecond * seconds));
+function earnedBy({ speed, gravity }: SkateSpot, risen: number, before: number): number {
+  const keptByHeight = Math.min(before, Math.sqrt(speed * speed + 2 * gravity * Math.max(0, risen)));
+  return risen > SKATE_FIELD.onARamp ? keptByHeight : Math.max(speed, keptByHeight);
+}
 
 export function crested(profile: GroundLine, radius: number): GroundLine {
   const peaks = upperHull(profile.map(([along, height]) => [along, height - (along * along) / (2 * radius)]));
@@ -95,13 +97,14 @@ export function crested(profile: GroundLine, radius: number): GroundLine {
 
 const between = ([from, to]: readonly [number, number], share: number): number => from + (to - from) * share;
 
-export function feltSurface({ at, way, speed: moving, gravity, seconds, heightAt, roomOver }: SkateSpot, { felt: before, phase, earned }: SkateMemory): SkateSurface {
+export function feltSurface(spot: SkateSpot, { felt: before, phase, earned }: SkateMemory): SkateSurface {
   const { ahead, behind, aside, lane, slopeOver, remembers, headroom } = SKATE_FIELD;
+  const { at, way, heightAt, roomOver } = spot;
   const here = length(at);
   const up = normalize(at);
   const side = cross(up, way);
   const floor = heightAt(up);
-  const speed = earnedBy(moving, gravity, here - floor, earned, seconds);
+  const speed = earnedBy(spot, here - floor, earned);
   const toward = (along: number, across: number): Vec3 => normalize(add(at, add(scale(way, along), scale(side, across))));
   const reach = Math.min(ahead.most, ahead.least + speed * ahead.seconds);
   const back = behind.least + speed * behind.seconds;
