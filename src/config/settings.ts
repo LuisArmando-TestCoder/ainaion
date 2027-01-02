@@ -351,6 +351,7 @@ import { PAINT_SKINS } from '../engine/gpu/shaders/hotel-skins.wgsl.ts';
 import { LANTERN_LIGHT } from '../engine/gpu/shaders/lantern-light.wgsl.ts';
 import { KNOTTED_CARPET } from '../engine/gpu/shaders/carpet.wgsl.ts';
 import { HOTEL_CARPET } from '../engine/mesh/hotel/hotel-carpet.ts';
+import { AIRSHIP_FLESH } from '../engine/mesh/airship/airship-flesh.ts';
 import { HOTEL_FLESH } from '../engine/mesh/hotel/hotel-flesh.ts';
 import { HOTEL_JOINERY } from '../engine/mesh/hotel/hotel-joinery.ts';
 import {
@@ -2852,6 +2853,7 @@ export const SETTINGS = {
     TURF_SHADE,
   },
   woodland: {
+    AIRSHIP_FLESH,
     ARRIVES,
     ASKING,
     AUTUMN_CROWN,

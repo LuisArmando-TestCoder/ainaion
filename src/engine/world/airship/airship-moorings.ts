@@ -4,7 +4,7 @@ import type { FramedGround } from '../bridges/index.ts';
 import type { NamedPlace } from '../planet-recipe.ts';
 import { smoothstep } from '../noise.ts';
 import { aboard, type Airship, airshipAt, ashore, hullSideAt } from './airship-frame.ts';
-import { airshipGround } from './airship-ground.ts';
+import { airshipGround, type FleshOfPieces } from './airship-ground.ts';
 import { AIRSHIP, type AirshipWish } from './airship-measures.ts';
 import { type AirshipLift, createLift } from './airship-lift.ts';
 import { flightsOf, type Stand, standsOf } from './airship-plan.ts';
@@ -30,7 +30,7 @@ export interface AirshipCountry {
 
 export interface AirshipOf {
   readonly airshipOf: (seed: number) => Airship;
-  readonly groundOf: (seed: number) => FramedGround;
+  readonly groundOf: (seed: number, fleshOf?: FleshOfPieces) => FramedGround;
   readonly liftOf: (seed: number) => AirshipLift;
   readonly restsOf: (seed: number) => readonly RestingPlace[];
   readonly roomsOf: (seed: number) => Readonly<Record<RoomPlace, NamedPlace>>;
@@ -113,7 +113,7 @@ export function airshipIn(country: AirshipCountry): AirshipOf {
     liftOf,
     roomsOf,
     restsOf: (seed) => standsOf(airshipOf(seed).wish).flatMap((stand) => restsOn(airshipOf(seed), stand)),
-    groundOf: (seed) => airshipGround(airshipOf(seed), liftOf(seed)),
+    groundOf: (seed, fleshOf) => airshipGround(airshipOf(seed), liftOf(seed), fleshOf),
     sunPast: (at, sun, seed) => sunPastAirship(airshipOf(seed), at, sun),
     shadeWgsl: (seed) => airshipShadeWgsl(airshipOf(seed)),
     partsClouds: (up, seed) => {

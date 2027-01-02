@@ -3,7 +3,7 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../..
 import { AIRSHIP_FINISHES, type AirshipFinish } from '../../world/airship/index.ts';
 import { isSharp, type Ring } from '../../world/parts/index.ts';
 
-export const SHAPE = { bendsEvery: 24, wraps: 0.6 } as const;
+export const SHAPE = { bendsEvery: 24, wraps: 0.6, cornerFloats: 10 } as const;
 
 export interface Brush {
   readonly data: number[];
@@ -19,6 +19,15 @@ export interface Corner {
 
 export function corner({ data, finish, dice }: Brush, { at, normal, on }: Corner): void {
   data.push(...at, ...normal, AIRSHIP_FINISHES.indexOf(finish), ...on, dice);
+}
+
+export function facesIn(mesh: Float32Array, take: (corners: readonly Vec3[], normals: readonly Vec3[]) => void, only?: AirshipFinish): void {
+  const threeAt = (from: number): Vec3 => [mesh[from]!, mesh[from + 1]!, mesh[from + 2]!];
+  for (let at = 0; at < mesh.length; at += 3 * SHAPE.cornerFloats) {
+    if (only !== undefined && mesh[at + 6] !== AIRSHIP_FINISHES.indexOf(only)) continue;
+    const corners = [at, at + SHAPE.cornerFloats, at + 2 * SHAPE.cornerFloats];
+    take(corners.map(threeAt), corners.map((from) => threeAt(from + 3)));
+  }
 }
 
 export function face(brush: Brush, [a, b, c, d]: readonly [Corner, Corner, Corner, Corner]): void {
@@ -119,9 +128,11 @@ export function runBody(brush: Brush, [x, y, z]: Vec3, { runs, half, outline }: 
   });
 }
 
+export const acrossRod = (along: Vec3): Vec3 => normalize(cross(Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], along));
+
 export function rod(brush: Brush, from: Vec3, to: Vec3, thick: number, sides = 5): void {
   const along = normalize(sub(to, from));
-  const across = normalize(cross(Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], along));
+  const across = acrossRod(along);
   const over = cross(along, across);
   const long = length(sub(to, from));
   const girth = wrapped(2 * Math.PI * thick);

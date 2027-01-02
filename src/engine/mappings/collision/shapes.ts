@@ -58,12 +58,25 @@ interface OutlineBox {
 const spanOf = (values: readonly number[]): readonly [number, number] => [Math.min(...values), Math.max(...values)];
 const boxRound = (outline: Outline): OutlineBox => ({ across: spanOf(outline.map(([across]) => across)), up: spanOf(outline.map(([, up]) => up)) });
 
-export function turnedOf(outline: Outline): LayeredBody {
-  const { across, up } = boxRound(outline);
-  const whole: Outline = [...outline, ...outline.toReversed().map(([out, high]): OutlinePoint => [-out, high])];
-  const wide = across[1];
-  return hulled({ low: [-wide, up[0], -wide], high: [wide, up[1], wide] }, ([x, y, z]) => metresFromOutline(whole, Math.sqrt(x * x + z * z), y));
+const ROUND = 2 * Math.PI;
+
+export function flattensAt(sides: number, turn: number): number {
+  if (!Number.isFinite(sides)) return 1;
+  const side = ROUND / sides;
+  return Math.cos(side / 2) / Math.cos((((turn % side) + side) % side) - side / 2);
 }
+
+const leastOf = (sides: number): number => (Number.isFinite(sides) ? Math.cos(Math.PI / sides) : 1);
+
+function spunOf(section: Outline, { up, across }: OutlineBox, sides: number): LayeredBody {
+  const wide = across[1];
+  const slants = leastOf(sides);
+  return hulled({ low: [-wide, up[0], -wide], high: [wide, up[1], wide] }, ([x, y, z]) => metresFromOutline(section, Math.sqrt(x * x + z * z) / flattensAt(sides, Math.atan2(z, x)), y) * slants);
+}
+
+export const turnedOf = (outline: Outline, sides = Infinity): LayeredBody => spunOf([...outline, ...outline.toReversed().map(([out, high]): OutlinePoint => [-out, high])], boxRound(outline), sides);
+
+export const ringOf = (section: Outline, sides = Infinity): LayeredBody => spunOf(section, boxRound(section), sides);
 
 export function drawnOf(outline: Outline, half: number): LayeredBody {
   const { across, up } = boxRound(outline);

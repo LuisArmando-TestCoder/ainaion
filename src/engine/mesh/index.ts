@@ -47,3 +47,4 @@ export { buffersOf as feltMeshBuffersOf, type FeltMesh } from '../mappings/colli
 export { type IndexedWall, indexedWallPatiently, laidMesh, type LaidLevel, type LaidMesh, type WallFaces } from './laid-cells.ts';
 export * from './raised.ts';
 export { hotelFlesh } from './hotel/hotel-flesh.ts';
+export { airshipPiecesFlesh } from './airship/airship-flesh.ts';

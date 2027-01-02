@@ -1,10 +1,11 @@
 /** @central An airship as the feet, the head and the camera meet it. The pieces of its plan are sorted into cells once and asked one cell at a time, as every built thing is; the shell of the hull, the fins and the promenades along the flanks follow curves, so they are reckoned where one stands. Heights are asked and answered along the lines the planet pulls on, so a floor is level all the way. Whoever is not beside the ship pays for one comparison. */
 import { length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { isWithin, type LayeredBody } from '../../mappings/collision/index.ts';
 import { once } from '../../math/made-once.ts';
 import { clearanceOf, columnsOf, type FramedGround, joined, metresToBox, type Span } from '../bridges/index.ts';
 import { aboard, type Airship, ashore, axisAt, hullAt, hullShareAt, hullSideAt, isInHull } from './airship-frame.ts';
 import type { AirshipWish } from './airship-measures.ts';
-import { solidOf } from './airship-pieces.ts';
+import { type Piece, solidOf } from './airship-pieces.ts';
 import { piecesOf, standsOf } from './airship-plan.ts';
 import { type AirshipLift, createLift, roomIn } from './airship-lift.ts';
 import { finSpan, POD_NAMES, podPlan, podSpan } from './airship-wings.ts';
@@ -63,14 +64,23 @@ function wingSpans(wish: AirshipWish, x: number, z: number): readonly Span[] {
   return grown.filter((span) => span !== undefined);
 }
 
-export function airshipSpans(wish: AirshipWish): (x: number, z: number) => readonly Span[] {
-  let columns: ReturnType<typeof columnsOf> | undefined;
+type SpansAt = (x: number, z: number) => readonly Span[];
+
+function shellSpans(wish: AirshipWish): SpansAt {
   const tailAxis = axisAt(wish, wish.hull.tail);
+  return (x, z) => [...hullSpans(wish, x, z), ...promenadeSpans(wish, x, z), ...loopSpans(wish, tailAxis, x, z), ...wingSpans(wish, x, z)];
+}
+
+const laidPieces = (wish: AirshipWish): (() => readonly Piece[]) => once(() => piecesOf(standsOf(wish)));
+
+export function airshipSpans(wish: AirshipWish, pieces = laidPieces(wish)): SpansAt {
+  let columns: ReturnType<typeof columnsOf> | undefined;
+  const shell = shellSpans(wish);
   let asked: { readonly x: number; readonly z: number; readonly found: readonly Span[] } = { x: NaN, z: NaN, found: [] };
   return (x, z) => {
     if (asked.x === x && asked.z === z) return asked.found;
-    columns ??= columnsOf(piecesOf(standsOf(wish)).flatMap(solidOf), AIRSHIP_GROUND.cell);
-    asked = { x, z, found: joined([...columns.spansAt(x, z), ...hullSpans(wish, x, z), ...promenadeSpans(wish, x, z), ...loopSpans(wish, tailAxis, x, z), ...wingSpans(wish, x, z)]) };
+    columns ??= columnsOf(pieces().flatMap(solidOf), AIRSHIP_GROUND.cell);
+    asked = { x, z, found: joined([...columns.spansAt(x, z), ...shell(x, z)]) };
     return asked.found;
   };
 }
@@ -119,9 +129,14 @@ function boundsOf(wish: AirshipWish): readonly [Vec3, Vec3] {
 
 export const metresToAirship = (wish: AirshipWish, spot: Vec3): number => metresToBox(boundsOf(wish), ...spot);
 
-export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship.wish)): FramedGround {
+export type FleshOfPieces = (pieces: readonly Piece[]) => LayeredBody;
+
+export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship.wish), fleshOf?: FleshOfPieces): FramedGround {
   const { wish, radius } = ship;
-  const still = airshipSpans(wish);
+  const pieces = laidPieces(wish);
+  const still = airshipSpans(wish, pieces);
+  const shell = shellSpans(wish);
+  const flesh = fleshOf && once(() => fleshOf(pieces()));
   const spansAt = (x: number, z: number): readonly Span[] => {
     const moving = lift.spansAt(x, z);
     return moving.length > 0 ? joined([...still(x, z), ...moving]) : still(x, z);
@@ -131,7 +146,7 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
   const highest = axisAt(wish, wish.hull.tail) + wish.tail.loop.over + wish.tail.loop.tall + spare;
   const reach = wish.tail.loop.tall - wish.tail.loop.at + spare;
   const [least, most]: readonly [Vec3, Vec3] = [[-reach, lowest, -wish.fins.tip[1] - spare], [reach, highest, wish.fins.tip[1] + spare]];
-  const parts = once(() => clearanceOf(piecesOf(standsOf(wish)).flatMap(solidOf)));
+  const parts = once(() => clearanceOf(pieces().flatMap(solidOf)));
   const beside = (point: Vec3): Vec3 | undefined => {
     const over = length(point) - radius;
     if (over < lowest || over > highest + spare) return undefined;
@@ -141,6 +156,12 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
   const holds = (point: Vec3): boolean => {
     const spot = beside(point);
     return spot !== undefined && spansAt(spot[0], spot[2]).some(({ low, top }) => spot[1] > low && spot[1] < top);
+  };
+  const metresToMade = (spot: Vec3): number => Math.min(lift.metresTo(spot), metresToShell(wish, spot), metresToWalks(wish, spot), metresToWings(wish, spot));
+  const touches = (point: Vec3): boolean => {
+    if (!flesh) return holds(point);
+    const spot = beside(point);
+    return spot !== undefined && (isWithin(flesh(), spot) || [...shell(spot[0], spot[2]), ...lift.spansAt(spot[0], spot[2])].some(({ low, top }) => spot[1] > low && spot[1] < top));
   };
   return {
     topUnder: (direction, standing, knee) => {
@@ -155,13 +176,18 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
       return roof ? length(ashore(ship, [spot[0], roof.low, spot[2]])) : Infinity;
     },
     holds,
-    touches: holds,
-    freeAt: () => Infinity,
+    touches,
+    freeAt: (point, within) => {
+      const spot = beside(point);
+      if (!flesh || !spot) return Infinity;
+      const narrows = Math.min(1, 1 + spot[1] / radius);
+      return Math.min(flesh().outside(spot, within / narrows), AIRSHIP_GROUND.trusts * metresToMade(spot)) * narrows;
+    },
     isHollow: () => false,
     clearOf: (point) => {
       const spot = aboard(ship, point);
       const away = metresToBox([least, most], ...spot);
-      return AIRSHIP_GROUND.trusts * (away > 0 ? away : Math.min(parts()(...spot), lift.metresTo(spot), metresToShell(wish, spot), metresToWalks(wish, spot), metresToWings(wish, spot)));
+      return AIRSHIP_GROUND.trusts * (away > 0 ? away : Math.min(parts()(...spot), metresToMade(spot)));
     },
     floorMoves: (standing) => {
       const spot = aboard(ship, standing);

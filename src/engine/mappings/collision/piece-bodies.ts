@@ -2,7 +2,8 @@
 import { type Boulder, blowsOf, BOULDER, type Box, highOn, type Plate, type PlainLimb, type Raised } from '../geometry/index.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { bounded, hulled, hullRound, type LayeredBody } from './body.ts';
-import { BODY_SHAPES, boxOf, metresFromOutline, type Outline } from './shapes.ts';
+import { placed } from './joining.ts';
+import { BODY_SHAPES, boxOf, drawnOf, metresFromOutline, type Outline } from './shapes.ts';
 
 interface Plane {
   readonly foot: Vec3;
@@ -83,6 +84,12 @@ export function rodOf(limb: PlainLimb): LayeredBody {
     joints ??= jointsOf(limb);
     return joints.reduce((least, joint) => Math.min(least, pastJoint(joint, at)), Infinity);
   });
+}
+
+export function poleOf(from: Vec3, to: Vec3, radius: number, { sides, across }: { readonly sides: number; readonly across: Vec3 }): LayeredBody {
+  const along = normalize(sub(to, from));
+  const outline = Array.from({ length: sides }, (_, nth) => (nth / sides) * 2 * Math.PI).map((turn) => [Math.cos(turn) * radius, Math.sin(turn) * radius] as const);
+  return placed(drawnOf(outline, distanceBetween(from, to) / 2), { at: scale(add(from, to), 0.5), ahead: across, up: cross(along, across), size: 1 });
 }
 
 export function boulderOf({ at: heart, half, axes, own }: Boulder): LayeredBody {

@@ -1,10 +1,10 @@
 /** @central Draws the pieces of an airship's plan: every form of `Piece` has its one way of becoming triangles here, from the same lengths the feet are stopped by. `meshOf` sorts what it draws by how far off it is worth seeing and by whether light goes through it. Flowers and folds follow the golden angle, so no two lie alike and every visit finds the same ones. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { type AirshipSeen, type AngelPiece, type ArchPiece, type BlossomPiece, type DomePiece, type FlightPiece, type GarlandPiece, type HoopPiece, isVeiled, movedBy, type Piece, type SheetPiece, type ShaftPiece, type TurnedPiece, type VaultPiece, type WedgePiece } from '../../world/airship/index.ts';
-import { type PartLevel, partLevels, roundness, simplified } from '../../world/parts/index.ts';
+import { type PartLevel, partLevels, type Ring, roundness, simplified } from '../../world/parts/index.ts';
 import { block, type Brush, flat, grid, rod, runBody, smoothGrid, turnedBody } from './airship-shapes.ts';
 
-export const PIECE_MESH = { arch: 20, vault: [16, 14], dome: [48, 12], hoop: 96, step: 0.25, petals: 5, golden: 2.39996 } as const;
+export const PIECE_MESH = { arch: 20, vault: [16, 14], dome: [48, 12], hoop: 96, step: 0.25, petals: 5, golden: 2.39996, rod: 8, skirt: { drops: 12, opens: 11, bends: 0.6 }, feathers: 11 } as const;
 
 const TURN = 2 * Math.PI;
 const M = PIECE_MESH;
@@ -90,8 +90,21 @@ function drawVault(brush: Brush, { at: [x, y, z], half: [ahead, aside], rise, is
   smoothGrid(brush, M.vault, (u, v) => [x + (2 * u - 1) * ahead, y + over(2 * u - 1, 2 * v - 1), z + (2 * v - 1) * aside], (u, v) => [2 * u - 1, 2 * v - 1], () => [0, isCushion ? 1 : -1, 0]);
 }
 
-function drawDome(brush: Brush, gilt: Brush, { at: [x, y, z], radius, rise, columns, thick }: DomePiece): void {
-  const scallops = (u: number): number => Math.abs(Math.sin(u * columns * Math.PI)) ** 0.6;
+export const skirtLow = (legs: number): number => M.skirt.opens * Math.abs(Math.sin(legs * Math.PI)) ** M.skirt.bends - M.skirt.drops;
+
+export interface TurnedTrim {
+  readonly at: Vec3;
+  readonly profile: readonly Ring[];
+  readonly sides: number;
+}
+
+export const domeTrims = ({ at, radius, rise, columns, thick }: DomePiece): Readonly<Record<'ring' | 'finial', TurnedTrim>> => ({
+  ring: { at, profile: [[radius - thick, 0], [radius - thick - 0.4, 0.5], [radius - thick, 1]], sides: columns * 6 },
+  finial: { at: add(at, [0, rise, 0]), profile: [[1.4, 0], [0.5, 1.4], [0.9, 2.4], [0.1, 5]], sides: 12 },
+});
+
+function drawDome(brush: Brush, gilt: Brush, piece: DomePiece): void {
+  const { at: [x, y, z], radius, rise, columns, thick } = piece;
   const skin = (inner: number): void => {
     smoothGrid(brush, [columns * 8, 14], (u, v) => {
       const angle = u * TURN;
@@ -100,14 +113,13 @@ function drawDome(brush: Brush, gilt: Brush, { at: [x, y, z], radius, rise, colu
     }, (u, v) => [u, v], (at) => scale([at[0] - x, at[1] - y, at[2] - z], inner > 0 ? 1 : -1));
     smoothGrid(brush, [columns * 12, 5], (u, v) => {
       const angle = u * TURN;
-      const low = -12 + 11 * scallops(u);
+      const low = skirtLow(u * columns);
       return [x + Math.cos(angle) * (radius + inner), y + low * (1 - v), z + Math.sin(angle) * (radius + inner)];
     }, (u, v) => [u, -1 - v], (at) => scale([at[0] - x, 0, at[2] - z], inner > 0 ? 1 : -1));
   };
   skin(-thick * 0.5);
   skin(thick * 0.5);
-  turnedBody(gilt, [x, y, z], [[radius - thick, 0], [radius - thick - 0.4, 0.5], [radius - thick, 1]], columns * 6);
-  turnedBody(gilt, [x, y + rise, z], [[1.4, 0], [0.5, 1.4], [0.9, 2.4], [0.1, 5]], 12);
+  for (const { at, profile, sides } of Object.values(domeTrims(piece))) turnedBody(gilt, at, profile, sides);
 }
 
 function bloom(brush: Brush, at: Vec3, out: Vec3, size: number, spin: number): void {
@@ -147,21 +159,41 @@ function drawGarland({ data, finish }: Brush, { at: [x, y, z], radius, tall, tur
   }
 }
 
-function drawAngel(brush: Brush, { at: [x, y, z], tall, faces }: AngelPiece): void {
-  const t = tall;
-  turnedBody(brush, [x, y, z], [[0.17 * t, 0], [0.15 * t, 0.1 * t], [0.1 * t, 0.34 * t], [0.075 * t, 0.5 * t], [0.095 * t, 0.62 * t], [0.1 * t, 0.7 * t], [0.045 * t, 0.77 * t], [0.035 * t, 0.8 * t]], 18);
-  turnedBody(brush, [x, y + 0.8 * t, z], [[0, 0], [0.045 * t, 0.02 * t], [0.058 * t, 0.065 * t], [0.045 * t, 0.11 * t], [0, 0.13 * t]], 12);
-  for (const side of SIDES) {
-    rod(brush, [x + side * 0.09 * t, y + 0.69 * t, z], [x + side * 0.12 * t, y + 0.5 * t, z + faces * 0.05 * t], 0.028 * t, 8);
-    rod(brush, [x + side * 0.12 * t, y + 0.5 * t, z + faces * 0.05 * t], [x + side * 0.02 * t, y + 0.58 * t, z + faces * 0.14 * t], 0.022 * t, 8);
-    for (let feather = 0; feather < 11; feather++) {
-      const part = feather / 10;
+export interface AngelShape {
+  readonly turned: readonly TurnedTrim[];
+  readonly arms: readonly { readonly from: Vec3; readonly to: Vec3; readonly thick: number }[];
+  readonly feathers: readonly { readonly side: number; readonly corners: readonly [Vec3, Vec3, Vec3, Vec3] }[];
+}
+
+export function angelShape({ at: [x, y, z], tall: t, faces }: AngelPiece): AngelShape {
+  const sized = (profile: readonly Ring[]): readonly Ring[] => profile.map(([radius, height]) => [radius * t, height * t]);
+  return {
+    turned: [
+      { at: [x, y, z], profile: sized([[0.17, 0], [0.15, 0.1], [0.1, 0.34], [0.075, 0.5], [0.095, 0.62], [0.1, 0.7], [0.045, 0.77], [0.035, 0.8]]), sides: 18 },
+      { at: [x, y + 0.8 * t, z], profile: sized([[0, 0], [0.045, 0.02], [0.058, 0.065], [0.045, 0.11], [0, 0.13]]), sides: 12 },
+    ],
+    arms: SIDES.flatMap((side) => {
+      const elbow: Vec3 = [x + side * 0.12 * t, y + 0.5 * t, z + faces * 0.05 * t];
+      return [
+        { from: [x + side * 0.09 * t, y + 0.69 * t, z], to: elbow, thick: 0.028 * t },
+        { from: elbow, to: [x + side * 0.02 * t, y + 0.58 * t, z + faces * 0.14 * t], thick: 0.022 * t },
+      ] as const;
+    }),
+    feathers: SIDES.flatMap((side) => Array.from({ length: M.feathers }, (_, feather) => {
+      const part = feather / (M.feathers - 1);
       const root: Vec3 = [x + side * (0.04 + 0.2 * part) * t, y + (0.66 + 0.3 * Math.sin(part * 2.4)) * t, z - faces * (0.1 + 0.06 * part) * t];
       const tip: Vec3 = add(root, [side * (0.03 + 0.16 * part) * t, -(0.5 - 0.22 * part) * t, -faces * 0.05 * t]);
       const wide = 0.035 * t;
-      flat(brush, [add(root, [-side * wide, 0, 0]), add(root, [side * wide, 0.01 * t, 0]), add(tip, [side * wide * 0.7, 0, 0]), add(tip, [-side * wide * 0.3, 0, 0])], [side * 0.3, 0.2, faces]);
-    }
-  }
+      return { side, corners: [add(root, [-side * wide, 0, 0]), add(root, [side * wide, 0.01 * t, 0]), add(tip, [side * wide * 0.7, 0, 0]), add(tip, [-side * wide * 0.3, 0, 0])] as const };
+    })),
+  };
+}
+
+function drawAngel(brush: Brush, piece: AngelPiece): void {
+  const { turned, arms, feathers } = angelShape(piece);
+  for (const { at, profile, sides } of turned) turnedBody(brush, at, profile, sides);
+  for (const { from, to, thick } of arms) rod(brush, from, to, thick, M.rod);
+  for (const { side, corners } of feathers) flat(brush, corners, [side * 0.3, 0.2, piece.faces]);
 }
 
 function drawSheet(brush: Brush, { at: [x, y, z], runs, wide, tall, leans, finish }: SheetPiece): void {
@@ -204,10 +236,16 @@ export interface PieceMeshes {
 }
 
 const FINEST = partLevels[0]!;
-const flattened = (pieces: readonly Piece[]): readonly Piece[] => pieces.flatMap((piece) => (piece.form === 'block' ? flattened(piece.pieces.map((each) => movedBy(each, piece.at))) : [piece]));
+export const flattened = (pieces: readonly Piece[]): readonly Piece[] => pieces.flatMap((piece) => (piece.form === 'block' ? flattened(piece.pieces.map((each) => movedBy(each, piece.at))) : [piece]));
 
-function drawTurned(brush: Brush, { at, profile }: TurnedPiece, { misses }: PartLevel): void {
-  turnedBody(brush, at, simplified(profile, misses), roundness(Math.max(...profile.map(([radius]) => radius)), misses));
+export const turnedAs = ({ profile }: TurnedPiece, { misses }: PartLevel = FINEST): { readonly outline: readonly Ring[]; readonly sides: number } => ({
+  outline: simplified(profile, misses),
+  sides: roundness(Math.max(...profile.map(([radius]) => radius)), misses),
+});
+
+function drawTurned(brush: Brush, piece: TurnedPiece, level: PartLevel): void {
+  const { outline, sides } = turnedAs(piece, level);
+  turnedBody(brush, piece.at, outline, sides);
 }
 
 const fewer = <Strewn extends BlossomPiece | GarlandPiece>({ keeps }: PartLevel, piece: Strewn): Strewn => ({ ...piece, many: Math.ceil(piece.many * keeps), size: piece.size / Math.sqrt(keeps) });
@@ -231,7 +269,7 @@ export function meshOf(pieces: readonly Piece[], level: PartLevel = FINEST): Pie
       case 'garland': return drawGarland(brush, fewer(level, piece));
       case 'angel': return drawAngel(brush, piece);
       case 'sheet': return drawSheet(brush, piece);
-      case 'strut': return rod(brush, piece.at, add(piece.at, piece.to), piece.thick, 8);
+      case 'strut': return rod(brush, piece.at, add(piece.at, piece.to), piece.thick, M.rod);
       case 'shaft': return drawShaft(brush, piece);
       case 'hoop': return drawHoop(brush, piece);
     }

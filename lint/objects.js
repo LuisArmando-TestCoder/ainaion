@@ -326,6 +326,7 @@ const OBJECTS = {
     builtIn: ['mesh/airship/', 'world/airship/'],
     things: ['hull', 'fins and propellers', 'girders', 'promenades', 'gondola glass', 'palace floors', 'arcades', 'domes', 'throne', 'urn', 'sill', 'post', 'lamp post', 'handrail', 'garland', 'flowers', 'finger post', 'column', 'chandelier', 'ceiling lamp', 'basin', 'baluster', 'angel', 'palace water'],
     skin: { FLOWER_SKIN_WGSL: ['garland', 'flowers'], wornWaterWgsl: ['palace water'] },
+    body: { blockOf: ['palace floors'], facedOf: ['arcades', 'domes'], turnedOf: ['urn', 'post', 'lamp post', 'finger post', 'column', 'chandelier', 'ceiling lamp', 'basin', 'baluster', 'angel'], drawnOf: ['sill', 'handrail'], slabOf: ['gondola glass'] },
   },
   ships: {
     where: 'Over both planets and between them, parked on grass or sand; painted plates, glass, hot engines.',
