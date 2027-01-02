@@ -8,9 +8,9 @@ import type { WallAsk } from './wall-thread.ts';
 export function createWallLayer(signal: AbortSignal): IndexWall {
   const ask = createAskedThread<WallAsk>(wallThread, signal);
   let walls = 0;
-  return async (meshes) => {
+  return async (faces) => {
     const wall = walls++;
-    const cells = await ask<readonly LaidCell[]>({ wall, meshes });
+    const cells = await ask<readonly LaidCell[]>({ wall, faces });
     return { cells, lay: (key, level) => ask<LaidMesh>({ wall, key, level }) };
   };
 }

@@ -17,9 +17,12 @@ const SLICES_AT_ONCE = 2;
 const alongBridge = (mesh: Float32Array<ArrayBuffer>): readonly Float32Array<ArrayBuffer>[] => slicedAlong(mesh, WORK_VERTEX_FLOATS, BRIDGES_SEEN.slice);
 const byTower = (mesh: Float32Array<ArrayBuffer>): readonly Float32Array<ArrayBuffer>[] => slicedBy(mesh, WORK_VERTEX_FLOATS, (at) => Math.floor(mesh[at + WORK_VERTEX_FLOATS - 1]! / STONE_ORDER.length));
 
-export function standingOn({ foot, up, ahead, aside }: BuiltFrame, mesh: Float32Array<ArrayBuffer>, within: number, own: number): StandingWork {
-  const { middle: [x, y, z], reach } = ballOf(mesh, WORK_VERTEX_FLOATS);
-  return { mesh, foot, ahead, own, middle: add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z)))), within, reach };
+const placeOn = ({ foot, up, ahead, aside }: BuiltFrame, [x, y, z]: Vec3): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
+
+export function standingOn(frame: BuiltFrame, mesh: Float32Array<ArrayBuffer>, within: number, own: number): StandingWork {
+  const { foot, ahead } = frame;
+  const { middle, reach } = ballOf(mesh, WORK_VERTEX_FLOATS);
+  return { mesh, foot, ahead, own, middle: placeOn(frame, middle), within, reach };
 }
 
 const timberWorks = (bridge: Bridge, seed: number, own: number): readonly StandingWork[] => alongBridge(timberMesh(bridge, seed)).map((mesh) => standingOn(bridge, mesh, BRIDGES_SEEN.within[bridge.level.name], own));
@@ -86,7 +89,7 @@ export function* createMasonryShelfPatiently(device: GPUDevice, bridges: readonl
   const walls: Walled[] = [];
   for (const [index, bridge] of ofStone.entries()) {
     const works = yield* stoneWorksPatiently(bridge, seed + index, index);
-    walls.push({ frame: bridge, meshes: works.map(({ mesh }) => mesh), row: standing.length });
+    walls.push({ worldOf: (local) => placeOn(bridge, local), faces: works.map(({ mesh }) => ({ mesh })), row: standing.length });
     standing.push(...works.map((work) => placed(bridge, work)));
   }
   yield;

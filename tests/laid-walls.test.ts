@@ -13,7 +13,6 @@ import { RIFT_FRAME } from '../src/engine/world/roots/salar.ts';
 const MOST = { faces: 160, triangles: 12000 } as const;
 const SAMPLED = { busiest: 12, every: 25 } as const;
 const PICTURES = 60;
-const FRAME = { foot: [0, 0, 0], ahead: [1, 0, 0], up: [0, 1, 0], aside: [0, 0, 1] } as const;
 const SEES_ALL = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1e6]);
 
 const cellAt = (along: number): LaidCell => ({ key: `ashlar ${along}`, kind: 'ashlar', place: [along, 0, 0] });
@@ -23,7 +22,7 @@ async function laidFor(eyes: readonly Vec3[], cells: readonly LaidCell[]): Promi
   const asked: string[] = [];
   const device = { createBuffer: () => ({ destroy: () => undefined }), queue: { writeBuffer: () => undefined } } as unknown as GPUDevice;
   const pass = { setVertexBuffer: () => undefined, draw: () => undefined } as unknown as GPURenderPassEncoder;
-  const walls = createLaidWalls(device, [{ frame: FRAME, meshes: [], row: 0 }], () => Promise.resolve({
+  const walls = createLaidWalls(device, [{ worldOf: (local) => local, faces: [], row: 0 }], () => Promise.resolve({
     cells,
     lay: (key) => {
       asked.push(key);
@@ -47,7 +46,7 @@ test('the nearest stones are laid first and far ones never', async () => {
 });
 
 test('no cell of the fortress is more than a moment of work', () => {
-  const wall = hurried(indexedWallPatiently(Object.values(masonryMesh(greatBridgeIn(RIFT_FRAME), WORLD_SEED))));
+  const wall = hurried(indexedWallPatiently(Object.values(masonryMesh(greatBridgeIn(RIFT_FRAME), WORLD_SEED)).map((mesh) => ({ mesh }))));
   const busiest = [...wall.cells.values()].toSorted((one, other) => other.plots.length - one.plots.length);
   assert.ok(busiest[0]!.plots.length <= MOST.faces, `${busiest[0]!.plots.length} faces in one cell`);
   const sampled = Object.keys(LAID_CELLS.size).flatMap((kind) => busiest.filter((cell) => cell.kind === kind).filter((_, at) => at < SAMPLED.busiest || at % SAMPLED.every === 0));

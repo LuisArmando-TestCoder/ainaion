@@ -1,8 +1,7 @@
-/** @central Shows the stones of a wall to whoever stands close to it (mesh/laid-cells.ts). The laying itself is never done here: `IndexWall` does it beside the running world, and until a cell has come the plain wall is seen, which carries the picture of the same stones. The walls are handed over the first time one of them is in sight. After that the nearest missing cell is asked for, one at a time, and a cell is kept as long as one of the eyes that look is near it. There may be more than one eye in a picture, for a doorway shows another place; what was found for an eye stays with it until it has moved (`looksAgain`), so eyes never undo each other's work. A mirror is no eye: who draws one leaves the stones out. A cell is laid before its stones would show and its stones sink into their bed before it goes, so nothing steps in or out. A buffer is let go some draws after its last use (`rests`), since the picture it was drawn in may not be sent yet. */
-import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+/** @central Shows the stones of a wall to whoever stands close to it (mesh/laid-cells.ts). The laying itself is never done here: `IndexWall` does it beside the running world, and until a cell has come the plain wall is seen, which carries the picture of the same stones. The walls are handed over the first time one of them is in sight. After that the nearest missing cell is asked for, one at a time, and a cell is kept as long as one of the eyes that look is near it. There may be more than one eye in a picture, for a doorway shows another place; what was found for an eye stays with it until it has moved (`looksAgain`), so eyes never undo each other's work. A mirror is no eye: who draws one leaves the stones out. A wall may move, as what rises from the sea does: `worldOf` says where it stands now. A cell is laid before its stones would show and its stones sink into their bed before it goes, so nothing steps in or out. A buffer is let go some draws after its last use (`rests`), since the picture it was drawn in may not be sent yet. */
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { STONE_LEVELS, type StoneLevel, stoneLevelAt, stonesSeen } from '../mappings/geometry/index.ts';
-import { type Cell, LAID_CELLS, LAID_WORDS, type LaidMesh, shapeOf, type WallMesh } from '../mesh/laid-cells.ts';
-import type { BuiltFrame } from '../world/bridges/index.ts';
+import { type Cell, LAID_CELLS, LAID_WORDS, type LaidMesh, shapeOf, type WallFaces } from '../mesh/laid-cells.ts';
 import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 
@@ -15,7 +14,7 @@ export interface WallBeside {
   readonly lay: (key: string, level: StoneLevel) => Promise<LaidMesh>;
 }
 
-export type IndexWall = (meshes: readonly WallMesh[]) => Promise<WallBeside>;
+export type IndexWall = (faces: readonly WallFaces[]) => Promise<WallBeside>;
 
 export const laidVertexBuffer: GPUVertexBufferLayout = {
   arrayStride: LAID_WORDS * 4,
@@ -23,8 +22,8 @@ export const laidVertexBuffer: GPUVertexBufferLayout = {
 };
 
 export interface Walled {
-  readonly frame: BuiltFrame;
-  readonly meshes: readonly WallMesh[];
+  readonly worldOf: (local: Vec3) => Vec3;
+  readonly faces: readonly WallFaces[];
   readonly row: number;
 }
 
@@ -32,7 +31,7 @@ interface Near {
   readonly cell: LaidCell;
   readonly row: number;
   readonly lay: WallBeside['lay'];
-  readonly middle: Vec3;
+  readonly middle: () => Vec3;
   readonly reach: number;
 }
 
@@ -54,17 +53,18 @@ export interface LaidWalls {
 }
 
 const OVERHANGS = 1.5;
+const FOOT: Vec3 = [0, 0, 0];
 
-function nearsOf({ frame: { foot, ahead, up, aside }, row }: Walled, { cells, lay }: WallBeside): readonly Near[] {
+function nearsOf({ worldOf, row }: Walled, { cells, lay }: WallBeside): readonly Near[] {
   return cells.map((cell) => {
     const size = LAID_CELLS.size[cell.kind];
-    const [x, y, z] = cell.place.map((each) => (each + 0.5) * size) as unknown as Vec3;
-    return { cell, row, lay, middle: add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z)))), reach: size * 0.87 + OVERHANGS };
+    const local = cell.place.map((each) => (each + 0.5) * size) as unknown as Vec3;
+    return { cell, row, lay, middle: () => worldOf(local), reach: size * 0.87 + OVERHANGS };
   });
 }
 
 const reachOf = ({ cell: { kind } }: Near): number => stonesSeen(shapeOf(kind));
-const awayFrom = (eye: Vec3, { middle, reach }: Near): number => Math.max(0, distanceBetween(middle, eye) - reach);
+const awayFrom = (eye: Vec3, { middle, reach }: Near): number => Math.max(0, distanceBetween(middle(), eye) - reach);
 const levelAt = ({ cell: { kind } }: Near, away: number): StoneLevel => stoneLevelAt(shapeOf(kind), away);
 const isFiner = (one: StoneLevel, other: StoneLevel): boolean => STONE_LEVELS.indexOf(one) > STONE_LEVELS.indexOf(other);
 
@@ -73,6 +73,7 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
   const retired: { readonly buffer: GPUBuffer; readonly since: number }[] = [];
   let all: readonly Near[] = [];
   let eyes: readonly Eye[] = [];
+  let stood: readonly Vec3[] = [];
   let draws = 0;
   let isHandedOver = false;
   let isLaying = false;
@@ -80,7 +81,7 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
   const handOver = (): void => {
     if (isHandedOver || !indexWall) return;
     isHandedOver = true;
-    walls.forEach((walled) => void indexWall(walled.meshes).then((beside) => {
+    walls.forEach((walled) => void indexWall(walled.faces).then((beside) => {
       all = [...all, ...nearsOf(walled, beside)];
       eyes = [];
     }, () => undefined));
@@ -97,6 +98,12 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
   };
   const sweep = (): void => {
     while (retired[0] && draws - retired[0].since > LAID_WALLS.rests) retired.shift()!.buffer.destroy();
+  };
+  const followWalls = (): void => {
+    const stands = walls.map(({ worldOf }) => worldOf(FOOT));
+    if (stood.length > 0 && stands.every((foot, nth) => distanceBetween(foot, stood[nth]!) < LAID_WALLS.looksAgain)) return;
+    stood = stands;
+    eyes = [];
   };
   const eyeAt = (at: Vec3): Eye => {
     const known = eyes.find((eye) => distanceBetween(eye.at, at) < LAID_WALLS.looksAgain);
@@ -140,12 +147,13 @@ export function createLaidWalls(device: GPUDevice, walls: readonly Walled[], ind
       handOver();
       sweep();
       if (all.length === 0) return 0;
+      followWalls();
       const eye = eyeAt(view.camera);
       layNext(eye);
       const sees = seenBy(view);
       let triangles = 0;
       for (const { near, vertices, corners } of laid.values()) {
-        if (!vertices || awayFrom(view.camera, near) > reachOf(near) || !sees(near.middle, near.reach)) continue;
+        if (!vertices || awayFrom(view.camera, near) > reachOf(near) || !sees(near.middle(), near.reach)) continue;
         pass.setVertexBuffer(0, vertices);
         pass.draw(corners, 1, 0, near.row);
         triangles += corners / 3;

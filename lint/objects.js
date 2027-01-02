@@ -109,10 +109,10 @@ const OBJECTS = {
   sanctuaries: {
     where: 'Ruined mazes on Terra round one pink tree, risen from the sea; stained stone, gold inlay, vines and flower beds.',
     paintedBy: ['sanctuary'],
-    builtIn: ['mesh/sanctuary/'],
+    builtIn: ['gpu/sanctuary-pass.ts', 'mesh/sanctuary/'],
     things: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds', 'paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats', 'pouring water'],
-    skin: { livingTreeWgsl: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds'] },
-    shape: { layLimb: ['pink tree', 'seedling'] },
+    skin: { livingTreeWgsl: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds'], laidStoneBesideTreeWgsl: ['paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats'] },
+    shape: { layLimb: ['pink tree', 'seedling'], createLaidWalls: ['paving', 'walls and arches', 'stairs and seats'] },
   },
   flowers: {
     where: 'Meadows, woods, lawns of the rift, the temple and snow, standing in grass.',

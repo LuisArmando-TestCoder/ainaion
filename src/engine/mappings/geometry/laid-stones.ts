@@ -1,4 +1,4 @@
-/** @central The stones of a wall as shapes, for an eye within reach of them. Whoever builds only lays plain faces; a face knows where it lies on its bond (`on`, in metres), and `layStones` covers it with the very stones its picture shows. The face is the bed of mortar and a stone is a stack of low forms on it: flanks that come out of the joint, a broken arris `deep` over the bed, a top that tips by its own chance, and for a `boss` the rough belly a mason left standing inside a drafted margin. From where the joint is lost in a pixel only the belly is left of such a stone (`STONE_LEVELS`). All of them are flat pieces with heights, first made for the whole stone and then cut off where the face ends. What the face does there its `sides` tell: where the wall `goesOn` the stone goes on over the next face without a seam, where it `breaks` round a corner of the building two faces share one edge as far out as their stones stand, sharp, since a bevel there would catch the sun and draw a bright line round a wall in the shade, and where it just ends the stone shows its flank. Every corner says how far it stands over the bed and how much of that is rough, and by what share it lies `past` the corner of the building, so that it sinks back by the rule of stands-out.ts, out of both walls of a corner at once. */
+/** @central The stones of a wall as shapes, for an eye within reach of them. Whoever builds only lays plain faces; a face knows where it lies on its bond (`on`, in metres), and `layStones` covers it with the very stones its picture shows. The face is the bed of mortar and a stone is a stack of low forms on it: flanks that come out of the joint, a broken arris `deep` over the bed, a top that tips by its own chance, and for a `boss` the rough belly a mason left standing inside a drafted margin. From where the joint is lost in a pixel only the belly is left of such a stone (`STONE_LEVELS`). All of them are flat pieces with heights, first made for the whole stone and then cut off where the face ends. A face that is part of one `stone`, a flag cut to its place, brings that stone with it instead of a bond. What the face does at its ends its `sides` tell: where the wall `goesOn` the stone goes on over the next face without a seam, where it `breaks` round a corner of the building two faces share one edge as far out as their stones stand, sharp, since a bevel there would catch the sun and draw a bright line round a wall in the shade, and where it just ends the stone shows its flank. Every corner says how far it stands over the bed and how much of that is rough, and by what share it lies `past` the corner of the building, so that it sinks back by the rule of stands-out.ts, out of both walls of a corner at once. */
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { gradientNoise3 } from '../../math/noise.ts';
 import { type Bond, type BondedStone, bondedStones, type Span, STONE_BONDS } from './bonds.ts';
@@ -40,6 +40,7 @@ export interface WallCorner {
 export type SideKind = 'goesOn' | 'breaks' | 'ends';
 
 export interface WallFace {
+  readonly stone?: BondedStone | undefined;
   readonly corners: readonly WallCorner[];
   readonly sides: readonly SideKind[];
 }
@@ -49,7 +50,19 @@ export interface LaidCorner extends WallCorner {
   readonly over: number;
   readonly rough: number;
   readonly past: Vec3;
+  readonly own: number;
 }
+
+export const CODE_BITS = 8;
+const SIZES = { steps: 1000, bits: 12 } as const;
+
+export const singleStone = (long: number, deep: number, own: number): BondedStone => ({ along: [0, long], up: [0, deep], own: [own, own, 1 - own, own] });
+export const sizeBits = ({ along, up }: BondedStone): number => Math.round(along[1] * SIZES.steps) + Math.round(up[1] * SIZES.steps) * 2 ** SIZES.bits;
+export const STONE_SIZE_WGSL = `
+fn stoneSize(bits: u32) -> vec2f {
+  return vec2f(vec2u(bits & ${2 ** SIZES.bits - 1}u, bits >> ${SIZES.bits}u)) / ${SIZES.steps}.0;
+}
+`;
 
 type LayPiece = (corners: readonly LaidCorner[]) => void;
 type Spot = readonly [along: number, up: number, over: number, rough: number];
@@ -204,7 +217,7 @@ export function layStones(face: WallFace, bond: Bond, shape: StoneShape, isMine:
   if (!frame) return;
   const { out, cornerAt, sides, field } = frame;
   const nearSide = shape.boss ? shape.boss.margin + shape.boss.slope : shape.arris;
-  for (const stone of bondedStones(bond, field)) {
+  for (const stone of face.stone ? [face.stone] : bondedStones(bond, field)) {
     if (!isMine(stone)) continue;
     const cut = sides.filter(({ line }) => Math.min(...stone.along.flatMap((x) => stone.up.map((y) => line([x, y, 0, 0])))) < nearSide);
     const level = cut.some(({ kind }) => kind === 'breaks') ? { ...shape, tips: 0 } : shape;
@@ -219,7 +232,7 @@ export function layStones(face: WallFace, bond: Bond, shape: StoneShape, isMine:
       const middle = scale(points.reduce(add), 1 / points.length);
       const turns = dot(area, add(scale(out, LAID_STONES.facesOut), sub(middle, heart))) < 0 ? -1 : 1;
       const facing = scale(area, turns / size);
-      const laid = corners.map((corner, nth): LaidCorner => ({ ...corner, at: points[nth]!, normal: normalize(add(facing, sub(corner.normal, out))), out: corner.normal, over: Math.max(0, piece[nth]![2] - LAID_STONES.level), rough: piece[nth]![3], past: pastOf(piece[nth]!, cut, shape.deep) }));
+      const laid = corners.map((corner, nth): LaidCorner => ({ ...corner, at: points[nth]!, normal: normalize(add(facing, sub(corner.normal, out))), out: corner.normal, over: Math.max(0, piece[nth]![2] - LAID_STONES.level), rough: piece[nth]![3], past: pastOf(piece[nth]!, cut, shape.deep), own: stone.own[0] }));
       lay(turns < 0 ? laid.toReversed() : laid);
     }
   }

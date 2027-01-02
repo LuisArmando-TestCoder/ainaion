@@ -34,5 +34,5 @@ export * from './cave/shared-corners.ts';
 export * from './script/sign-atlas.ts';
 export * from './script/flat-ink.ts';
 export * from './cave/book-mesh.ts';
-export { type IndexedWall, indexedWallPatiently, laidMesh, type LaidMesh, type WallMesh } from './laid-cells.ts';
+export { type IndexedWall, indexedWallPatiently, laidMesh, type LaidMesh, type WallFaces } from './laid-cells.ts';
 export type { StoneLevel } from '../mappings/geometry/index.ts';

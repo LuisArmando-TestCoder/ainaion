@@ -1,14 +1,14 @@
-/** @central The stone of a sanctuary, drawn from the same plan functions the being and the camera bump into: paved floor laid in rings, stairs into the sea, curved walls with arches and windows, columns, standing stones, lintels, cross walls, tiers of seats, the dome of ribs and hoops over the heart, and the pointed vaults and ribs over the halls. */
+/** @central The stone of a sanctuary, drawn from the same plan functions the being and the camera bump into: paved floor laid in rings, stairs into the sea, curved walls with arches and windows, columns, standing stones, lintels, cross walls, tiers of seats, the dome of ribs and hoops over the heart, and the pointed vaults and ribs over the halls. Every face says where it lies on the bond of its wall, in metres round the ring and up from the sea, so courses run level through the whole ruin and close on themselves; a paver is a stone of its own. */
 import type { Vec3 } from '../../math/vec3.ts';
-import type { Colour } from '../../world/colour.ts';
+import { BOND_TILE, singleStone } from '../../mappings/geometry/index.ts';
 import { along, lathe, type Turned } from '../../world/loft.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { turnOf, type PavedRing } from '../../world/sanctuary-paving.ts';
 import { diceOf, floorAt, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing, archPoint, HALLS, hallHalfWidth, hallRibs, rampartOf, slicesOf, spokeSpans, vaultCells, vaultHeight, vaultStands, type Span } from '../../world/sanctuary-plan.ts';
 import type { Hall } from '../../world/sanctuary-maze.ts';
 import { FULL_TURN } from '../../world/turns.ts';
-import { unitOf, type Brush, type Coat } from './brush.ts';
-import { at, backward, DOWN, inward, onward, outward, pick, plus, UP } from './polar.ts';
+import { unitOf, type Brush, type Coat, type Lies } from './brush.ts';
+import { at, backward, DOWN, inward, onward, outward, plus, UP } from './polar.ts';
 
 const STEPS_EACH_SLICE = 3;
 const INLAID_RINGS = [4.4, 9.2, 11.6, 14, 17.9] as const;
@@ -17,20 +17,41 @@ const SPOKE_STEP = 0.2;
 const ROUNDS = 288;
 const RIB = { steps: 7, slim: 0.17, deep: 0.2 } as const;
 const BEDDING_BELOW = 0.03;
+const PAVERS = { turf: 0.02, bed: 0.012, sunk: 0.012 } as const;
 
-const stoneCoat = (dice: Dice, paints: readonly Colour[] = STONE_PAINT.pale): Coat => ({ colour: pick(paints, dice()), stuff: 'stone', own: dice() });
+const BARE = [0, 0, 0] as const;
+const OWN_STEPS = 127;
+
+const stoneCoat = (dice: Dice): Coat => ({ colour: BARE, stuff: 'stone', own: Math.round(dice() * OWN_STEPS) / OWN_STEPS });
+
+type Flat = Lies['on'][number];
+type Lie = (radius: number, angle: number) => Flat;
+
+const aroundAt = (radius: number): ((angle: number) => number) => {
+  const metres = (Math.max(1, Math.round((FULL_TURN * radius) / BOND_TILE)) * BOND_TILE) / FULL_TURN;
+  return (angle) => angle * metres;
+};
+const upright = (radius: number, [from, to]: Flat, heights: readonly [number, number, number, number]): Lies => {
+  const around = aroundAt(radius);
+  return { on: [from, to, to, from].map((angle, nth): Flat => [around(angle), heights[nth]!]) };
+};
+const across = (angleFrom: number, angleTo: number, inner: number, outer: number, middle = (inner + outer) / 2): Lies => {
+  const around = aroundAt(middle);
+  return { on: [[around(angleFrom), 0], [around(angleFrom), outer - inner], [around(angleTo), outer - inner], [around(angleTo), 0]] };
+};
 
 const TURF: Coat = { colour: [0, 0, 0], stuff: 'turf' };
 
 const SAGITTA = 0.003;
 
-function arcBand(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat): void {
+function arcBand(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat, lie?: Lie, stone?: Lies['stone']): void {
   const parts = Math.ceil((to - from) / (2 * Math.acos(1 - SAGITTA / Math.max(outer, SAGITTA))));
-  for (let part = 0; part < parts; part++) band(brush, from + ((to - from) * part) / parts, from + ((to - from) * (part + 1)) / parts, inner, outer, height, coat);
+  for (let part = 0; part < parts; part++) band(brush, from + ((to - from) * part) / parts, from + ((to - from) * (part + 1)) / parts, inner, outer, height, coat, lie, stone);
 }
 
-function band(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat): void {
-  brush.face([at(inner, from, height), at(outer, from, height), at(outer, to, height), at(inner, to, height)], UP, coat);
+function band(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat, lie?: Lie, stone?: Lies['stone']): void {
+  const lies = lie ? { on: [lie(inner, from), lie(outer, from), lie(outer, to), lie(inner, to)], stone } : across(from, to, inner, outer);
+  brush.face([at(inner, from, height), at(outer, from, height), at(outer, to, height), at(inner, to, height)], UP, coat, coat.stuff === 'stone' ? lies : undefined);
 }
 
 function paveRing(brush: Brush, plan: SanctuaryPlan, ring: PavedRing, dice: Dice): void {
@@ -38,8 +59,14 @@ function paveRing(brush: Brush, plan: SanctuaryPlan, ring: PavedRing, dice: Dice
     const { inner, outer, count, isBed } = row;
     const height = floorAt(plan, (inner + outer) / 2);
     for (let index = 0; index < count; index++) {
-      const grows = isBed(index);
-      arcBand(brush, turnOf(row, index), turnOf(row, index + 1), inner, outer, height - (grows ? 0.02 : 0.018 * dice()), grows ? TURF : stoneCoat(dice, STONE_PAINT.paver));
+      const [from, to] = [turnOf(row, index), turnOf(row, index + 1)];
+      if (isBed(index)) {
+        arcBand(brush, from, to, inner, outer, height - PAVERS.turf, TURF);
+        continue;
+      }
+      const coat = stoneCoat(dice);
+      const long = ((to - from) * (inner + outer)) / 2;
+      arcBand(brush, from, to, inner, outer, height - PAVERS.bed - PAVERS.sunk * dice(), coat, (radius, angle) => [((angle - from) / (to - from)) * long, radius - inner], singleStone(long, outer - inner, coat.own!));
     }
   }
 }
@@ -83,7 +110,7 @@ function buildStairs(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
   const skirt = (radius: number, top: number, bottom: number): void => {
     for (let index = 0; index < ROUNDS; index++) {
       const [from, to] = [(index / ROUNDS) * FULL_TURN, ((index + 1) / ROUNDS) * FULL_TURN];
-      brush.face([at(radius, from, bottom), at(radius, to, bottom), at(radius, to, top), at(radius, from, top)], outward((from + to) / 2), stoneCoat(dice));
+      brush.face([at(radius, from, bottom), at(radius, to, bottom), at(radius, to, top), at(radius, from, top)], outward((from + to) / 2), stoneCoat(dice), upright(radius, [from, to], [bottom, bottom, top, top]));
     }
   };
   if (plan.isRaised) skirt(SANCTUARY.platformRadius, floorAt(plan, 0), SANCTUARY.floor);
@@ -108,9 +135,9 @@ function buildSeats(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
       if (height === 0) continue;
       const [top, coat] = [SANCTUARY.floor + height, stoneCoat(dice)];
       band(brush, from, to, inner, outer, top, coat);
-      brush.face([at(inner, from, top - SANCTUARY.seatTall), at(inner, to, top - SANCTUARY.seatTall), at(inner, to, top), at(inner, from, top)], inward(middle), coat);
+      brush.face([at(inner, from, top - SANCTUARY.seatTall), at(inner, to, top - SANCTUARY.seatTall), at(inner, to, top), at(inner, from, top)], inward(middle), coat, upright(inner, [from, to], [top - SANCTUARY.seatTall, top - SANCTUARY.seatTall, top, top]));
       for (const [edge, beside, normal] of [[from, from - (to - from), backward(from)], [to, to + (to - from), onward(to)]] as const) {
-        if (seatHeight(plan, inner + 0.1, (edge + beside) / 2) === 0) brush.face([at(inner, edge, SANCTUARY.floor), at(outer, edge, SANCTUARY.floor), at(outer, edge, top), at(inner, edge, top)], normal, coat);
+        if (seatHeight(plan, inner + 0.1, (edge + beside) / 2) === 0) brush.face([at(inner, edge, SANCTUARY.floor), at(outer, edge, SANCTUARY.floor), at(outer, edge, top), at(inner, edge, top)], normal, coat, { on: [[0, SANCTUARY.floor], [outer - inner, SANCTUARY.floor], [outer - inner, top], [0, top]] });
       }
     }
   }
@@ -132,18 +159,19 @@ function buildWall(brush: Brush, plan: SanctuaryPlan, wall: WallRing, dice: Dice
     const [from, to] = [(step / steps) * FULL_TURN, ((step + 1) / steps) * FULL_TURN];
     const middle = (from + to) / 2;
     const beside = [spansAt(step - 1), spansAt(step + 1)] as const;
+    const met = beside.map((spans) => spans.flatMap((span) => span.map((height) => base + height))) as unknown as readonly [readonly number[], readonly number[]];
     for (const [bottom, top] of spansAt(step)) {
       const [bottomFrom, bottomTo] = bottom === 0 ? [0, 0] : [heightNear(step - 1, bottom), heightNear(step + 1, bottom)];
       const y = (height: number): number => base + height;
-      brush.face([at(outer, from, y(bottomFrom)), at(outer, to, y(bottomTo)), at(outer, to, y(top)), at(outer, from, y(top))], outward(middle), coat);
-      brush.face([at(inner, from, y(bottomFrom)), at(inner, to, y(bottomTo)), at(inner, to, y(top)), at(inner, from, y(top))], inward(middle), coat);
+      brush.pane([at(outer, from, y(bottomFrom)), at(outer, to, y(bottomTo)), at(outer, to, y(top)), at(outer, from, y(top))], met, outward(middle), coat, upright(outer, [from, to], [y(bottomFrom), y(bottomTo), y(top), y(top)]));
+      brush.pane([at(inner, from, y(bottomFrom)), at(inner, to, y(bottomTo)), at(inner, to, y(top)), at(inner, from, y(top))], met, inward(middle), coat, upright(inner, [from, to], [y(bottomFrom), y(bottomTo), y(top), y(top)]));
       band(brush, from, to, inner, outer, y(top), coat);
-      if (bottom > 0) brush.face([at(inner, from, y(bottomFrom)), at(outer, from, y(bottomFrom)), at(outer, to, y(bottomTo)), at(inner, to, y(bottomTo))], DOWN, coat);
+      if (bottom > 0) brush.face([at(inner, from, y(bottomFrom)), at(outer, from, y(bottomFrom)), at(outer, to, y(bottomTo)), at(inner, to, y(bottomTo))], DOWN, coat, across(from, to, inner, outer));
       ([[beside[0], from, backward(from)], [beside[1], to, onward(to)]] as const).forEach(([spans, edge, normal]) => {
         const covered = spans.some(([low, high]) => low <= bottom + 0.35 && high >= top - 0.001);
         if (covered) return;
         const low = Math.max(bottom, ...spans.filter(([under, high]) => under <= bottom + 0.35 && high > bottom).map(([, high]) => Math.min(high, top)));
-        if (top - low > 0.02) brush.face([at(inner, edge, y(low)), at(outer, edge, y(low)), at(outer, edge, y(top)), at(inner, edge, y(top))], normal, coat);
+        if (top - low > 0.02) brush.face([at(inner, edge, y(low)), at(outer, edge, y(low)), at(outer, edge, y(top)), at(inner, edge, y(top))], normal, coat, { on: [[0, y(low)], [outer - inner, y(low)], [outer - inner, y(top)], [0, y(top)]] });
       });
     }
   }
@@ -216,13 +244,14 @@ function buildSpoke(brush: Brush, plan: SanctuaryPlan, spoke: Spoke, dice: Dice)
   for (let index = 0; index < steps; index++) {
     const [from, to] = [edgeOf(index), edgeOf(index + 1)];
     const coat = stoneCoat(dice);
+    const flat: Lies = { on: [[from, 0], [to, 0], [to, spoke.thick], [from, spoke.thick]] };
     for (const [bottom, top] of spansOf(index)) {
-      for (const face of [-1, 1]) brush.face([point(from, bottom, face), point(to, bottom, face), point(to, top, face), point(from, top, face)], scaledBy(side, face), coat);
-      brush.face([point(from, top, -1), point(to, top, -1), point(to, top, 1), point(from, top, 1)], UP, coat);
-      if (bottom > 0) brush.face([point(from, bottom, -1), point(to, bottom, -1), point(to, bottom, 1), point(from, bottom, 1)], DOWN, coat);
+      for (const face of [-1, 1]) brush.face([point(from, bottom, face), point(to, bottom, face), point(to, top, face), point(from, top, face)], scaledBy(side, face), coat, { on: [[from, base + bottom], [to, base + bottom], [to, base + top], [from, base + top]] });
+      brush.face([point(from, top, -1), point(to, top, -1), point(to, top, 1), point(from, top, 1)], UP, coat, flat);
+      if (bottom > 0) brush.face([point(from, bottom, -1), point(to, bottom, -1), point(to, bottom, 1), point(from, bottom, 1)], DOWN, coat, flat);
       for (const [beside, edge, way] of [[index - 1, from, -1], [index + 1, to, 1]] as const) {
         const isCovered = spansOf(beside).some(([low, high]) => low <= bottom && high >= top);
-        if (!isCovered) brush.face([point(edge, bottom, -1), point(edge, bottom, 1), point(edge, top, 1), point(edge, top, -1)], scaledBy(a, way), coat);
+        if (!isCovered) brush.face([point(edge, bottom, -1), point(edge, bottom, 1), point(edge, top, 1), point(edge, top, -1)], scaledBy(a, way), coat, { on: [[0, base + bottom], [spoke.thick, base + bottom], [spoke.thick, base + top], [0, base + top]] });
       }
     }
   }
@@ -234,6 +263,8 @@ function buildVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): 
   const radiusOf = (part: number): number => hall.middle - half + (part / HALLS.vaultParts) * 2 * half;
   const under = (part: number): number => SANCTUARY.floor + vaultHeight(hall, radiusOf(part));
   const over = (part: number): number => under(part) + HALLS.vaultThick;
+  const around = aroundAt(hall.middle);
+  const climbs = Array.from({ length: HALLS.vaultParts }, (_, part) => Math.hypot(radiusOf(part + 1) - radiusOf(part), under(part + 1) - under(part))).reduce<readonly number[]>((sums, each) => [...sums, sums.at(-1)! + each], [0]);
   for (let cell = 0; cell < cells; cell++) {
     const [from, to] = [(cell / cells) * FULL_TURN, ((cell + 1) / cells) * FULL_TURN];
     const middle = (from + to) / 2;
@@ -243,13 +274,14 @@ function buildVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): 
       const [inner, outer] = [radiusOf(part), radiusOf(part + 1)];
       const slope = (under(part + 1) - under(part)) / (outer - inner);
       const above = unitOf(plus(UP, outward(middle), -slope));
-      brush.face([at(inner, from, under(part)), at(outer, from, under(part + 1)), at(outer, to, under(part + 1)), at(inner, to, under(part))], scaledBy(above, -1), coat);
-      brush.face([at(inner, from, over(part)), at(outer, from, over(part + 1)), at(outer, to, over(part + 1)), at(inner, to, over(part))], above, coat);
+      const lies: Lies = { on: [[around(from), climbs[part]!], [around(from), climbs[part + 1]!], [around(to), climbs[part + 1]!], [around(to), climbs[part]!]] };
+      brush.face([at(inner, from, under(part)), at(outer, from, under(part + 1)), at(outer, to, under(part + 1)), at(inner, to, under(part))], scaledBy(above, -1), coat, lies);
+      brush.face([at(inner, from, over(part)), at(outer, from, over(part + 1)), at(outer, to, over(part + 1)), at(inner, to, over(part))], above, coat, lies);
       for (const [beside, edge, normal] of [[cell - 1, from, backward(from)], [cell + 1, to, onward(to)]] as const) {
-        if (!stands(beside, part)) brush.face([at(inner, edge, under(part)), at(outer, edge, under(part + 1)), at(outer, edge, over(part + 1)), at(inner, edge, over(part))], normal, coat);
+        if (!stands(beside, part)) brush.face([at(inner, edge, under(part)), at(outer, edge, under(part + 1)), at(outer, edge, over(part + 1)), at(inner, edge, over(part))], normal, coat, { on: [[climbs[part]!, 0], [climbs[part + 1]!, 0], [climbs[part + 1]!, HALLS.vaultThick], [climbs[part]!, HALLS.vaultThick]] });
       }
       for (const [beside, edge, normal] of [[part - 1, part, inward(middle)], [part + 1, part + 1, outward(middle)]] as const) {
-        if (beside >= 0 && beside < HALLS.vaultParts && !stands(cell, beside)) brush.face([at(radiusOf(edge), from, under(edge)), at(radiusOf(edge), to, under(edge)), at(radiusOf(edge), to, over(edge)), at(radiusOf(edge), from, over(edge))], normal, coat);
+        if (beside >= 0 && beside < HALLS.vaultParts && !stands(cell, beside)) brush.face([at(radiusOf(edge), from, under(edge)), at(radiusOf(edge), to, under(edge)), at(radiusOf(edge), to, over(edge)), at(radiusOf(edge), from, over(edge))], normal, coat, upright(radiusOf(edge), [from, to], [0, 0, HALLS.vaultThick, HALLS.vaultThick]));
       }
     }
   }

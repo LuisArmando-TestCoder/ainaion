@@ -352,7 +352,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const hullDust = part('plumes', () => createHullDust(device, world));
   const traces = part('traces', () => createTracePass(device, world, planet));
   yield;
-  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet, noise.grit));
+  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet, noise, ways.indexWall));
   yield;
   const pits = part('pits', () => createPitPass(device, world, layers, planet));
   const butterflies = part('butterflies', () => createButterflyPass(device, world, planet, ways.butterflies));

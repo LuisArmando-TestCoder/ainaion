@@ -1,7 +1,7 @@
-/** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
+/** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. A wall comes as `WallFaces`, its plain mesh and beside it the `stones` that are cut to one face instead of laid in a bond. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
 import { type Patient } from '../math/patience.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { type BondedStone, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, STONE_BONDS, STONE_SHAPES, type StoneLevel, type StoneShape, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
+import { type BondedStone, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, sizeBits, STONE_BONDS, STONE_SHAPES, type StoneLevel, type StoneShape, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
 import { STONE_ORDER } from './bridges/index.ts';
 import { WORK_VERTEX_FLOATS } from './work-shapes.ts';
 
@@ -10,16 +10,21 @@ export const LAID_CELLS = { size: { ashlar: 4, bossed: 4, paving: 3 }, facesAtOn
 export type LaidKind = keyof typeof STONE_BONDS;
 export type WallMesh = Float32Array<ArrayBuffer>;
 
+export interface WallFaces {
+  readonly mesh: WallMesh;
+  readonly stones?: ReadonlyMap<number, BondedStone>;
+}
+
 const KINDS = Object.keys(STONE_BONDS) as readonly LaidKind[];
 const KIND_OF = new Map(KINDS.map((kind) => [STONE_ORDER.indexOf(kind), kind]));
 export const shapeOf = (kind: LaidKind): StoneShape => STONE_SHAPES[kind];
-const QUAD = 6 * WORK_VERTEX_FLOATS;
+export const WALL_QUAD = 6 * WORK_VERTEX_FLOATS;
 const CORNERS = [0, 1, 2, 5] as const;
 const FLAT = 0.003;
 export const LAID_WORDS = 10;
 
 interface Plot {
-  readonly mesh: WallMesh;
+  readonly faces: WallFaces;
   readonly quad: number;
   readonly along: number;
   readonly up: number;
@@ -64,11 +69,12 @@ function spotNear(corners: readonly WallCorner[], along: number, up: number): Ve
 const keyOf = (code: number, [x, y, z]: Vec3): string => `${code} ${x} ${y} ${z}`;
 const cellPlace = (at: Vec3, size: number): Vec3 => at.map((each) => Math.floor(each / size)) as unknown as Vec3;
 
-export function* indexedWallPatiently(meshes: readonly WallMesh[]): Patient<IndexedWall> {
+export function* indexedWallPatiently(walls: readonly WallFaces[]): Patient<IndexedWall> {
   const cells = new Map<string, Cell>();
-  for (const mesh of meshes) {
-    for (let quad = 0; quad < mesh.length; quad += QUAD) {
-      if (quad % (LAID_CELLS.facesAtOnce * QUAD) === 0) yield;
+  for (const faces of walls) {
+    const { mesh } = faces;
+    for (let quad = 0; quad < mesh.length; quad += WALL_QUAD) {
+      if (quad % (LAID_CELLS.facesAtOnce * WALL_QUAD) === 0) yield;
       const code = mesh[quad + WORK_VERTEX_FLOATS - 1]!;
       const kind = KIND_OF.get(code % STONE_ORDER.length);
       if (!kind) continue;
@@ -79,7 +85,7 @@ export function* indexedWallPatiently(meshes: readonly WallMesh[]): Patient<Inde
         const place = cellPlace(spotNear(corners, (along + 0.5) * size, (up + 0.5) * size), size);
         const key = keyOf(code, place);
         const cell = cells.get(key) ?? { kind, code, place, plots: [] };
-        cell.plots.push({ mesh, quad, along, up });
+        cell.plots.push({ faces, quad, along, up });
         cells.set(key, cell);
       }
     }
@@ -108,7 +114,7 @@ const sidesNear = ({ cells }: IndexedWall, { code, place }: Cell): Sides => {
   const all: Side[] = [];
   const steps = [-1, 0, 1];
   const known = new Map<WallMesh, Set<number>>();
-  steps.forEach((x) => steps.forEach((y) => steps.forEach((z) => cells.get(keyOf(code, add(place, [x, y, z])))?.plots.forEach(({ mesh, quad }) => {
+  steps.forEach((x) => steps.forEach((y) => steps.forEach((z) => cells.get(keyOf(code, add(place, [x, y, z])))?.plots.forEach(({ faces: { mesh }, quad }) => {
     const seen = known.get(mesh) ?? new Set();
     if (seen.has(quad)) return;
     known.set(mesh, seen.add(quad));
@@ -137,7 +143,7 @@ function isBuried({ all }: Sides, corners: readonly WallCorner[]): boolean {
   return all.some((other) => dot(other.normal, normal) < -LAID_STONES.corner && inner.every((spot) => covers(other, spot)));
 }
 
-function sideOf({ all, byEdge }: Sides, { mesh, quad }: Plot, corners: readonly WallCorner[], nth: number, near: Vec3): SideKind {
+function sideOf({ all, byEdge }: Sides, { faces: { mesh }, quad }: Plot, corners: readonly WallCorner[], nth: number, near: Vec3): SideKind {
   const [from, to] = [corners[nth]!, corners[(nth + 1) % corners.length]!];
   const beside = (byEdge.get(edgeKey(from.at, to.at)) ?? []).filter((other) => other.mesh !== mesh || other.quad !== quad);
   if (beside.some(({ normal }) => dot(normal, from.normal) > LAID_STONES.corner)) return 'goesOn';
@@ -151,11 +157,11 @@ function sideOf({ all, byEdge }: Sides, { mesh, quad }: Plot, corners: readonly 
   return beside.some(({ middle }) => dot(from.normal, sub(middle, from.at)) < -LAID_STONES.least) ? 'breaks' : 'ends';
 }
 
-function facesOf(corners: readonly WallCorner[], sides: readonly SideKind[]): readonly WallFace[] {
+function facesOf(corners: readonly WallCorner[], sides: readonly SideKind[], stone?: BondedStone): readonly WallFace[] {
   const [a, b, c, d] = corners as readonly [WallCorner, WallCorner, WallCorner, WallCorner];
   const even = (pick: (corner: WallCorner) => readonly number[]): number => Math.hypot(...pick(a).map((value, axis) => value + pick(c)[axis]! - pick(b)[axis]! - pick(d)[axis]!));
-  if (even(({ at }) => at) < FLAT && even(({ on }) => on) < FLAT) return [{ corners, sides }];
-  return [{ corners: [a, b, c], sides: [sides[0]!, sides[1]!, 'goesOn'] }, { corners: [a, c, d], sides: ['goesOn', sides[2]!, sides[3]!] }];
+  if (even(({ at }) => at) < FLAT && even(({ on }) => on) < FLAT) return [{ corners, sides, stone }];
+  return [{ corners: [a, b, c], sides: [sides[0]!, sides[1]!, 'goesOn'], stone }, { corners: [a, c, d], sides: ['goesOn', sides[2]!, sides[3]!], stone }];
 }
 
 const byte = (share: number): number => Math.round(Math.max(-1, Math.min(1, share)) * 127) & 0xff;
@@ -169,7 +175,7 @@ export interface LaidMesh {
 
 const FIRST_CORNERS = 4096;
 
-function createCornerStore(code: number): { readonly keep: (corner: LaidCorner) => void; readonly finished: () => LaidMesh } {
+function createCornerStore(): { readonly keep: (corner: LaidCorner, made: number) => void; readonly finished: () => LaidMesh } {
   let floats = new Float32Array(FIRST_CORNERS * LAID_WORDS);
   let words = new Uint32Array(floats.buffer);
   let corners = 0;
@@ -181,15 +187,15 @@ function createCornerStore(code: number): { readonly keep: (corner: LaidCorner) 
     words = new Uint32Array(larger.buffer);
   };
   return {
-    keep: ({ at, normal, out, on, sky, over, rough, past }) => {
+    keep: ({ at, normal, out, on, sky, over, rough, past, own }, made) => {
       makeRoom();
       const first = corners * LAID_WORDS;
       floats.set(at, first);
       floats.set(on, first + 3);
       words[first + 5] = packed(normal, sky);
-      words[first + 6] = packed(out, 0);
+      words[first + 6] = packed(out, own);
       words[first + 7] = (half(over) | (half(rough) << 16)) >>> 0;
-      words[first + 8] = code;
+      words[first + 8] = made;
       words[first + 9] = packed(past, 0);
       corners += 1;
     },
@@ -201,15 +207,17 @@ export function laidMesh(wall: IndexedWall, cell: Cell, level: StoneLevel): Laid
   const { kind, code, plots } = cell;
   const size = LAID_CELLS.size[kind];
   const near = sidesNear(wall, cell);
-  const laid = createCornerStore(code);
+  const laid = createCornerStore();
   for (const plot of plots) {
-    const corners = quadAt(plot.mesh, plot.quad);
+    const corners = quadAt(plot.faces.mesh, plot.quad);
     if (isBuried(near, corners)) continue;
+    const stone = plot.faces.stones?.get(plot.quad);
+    const made = code + (stone ? sizeBits(stone) * 2 ** CODE_BITS : 0);
     const [across, over] = [spanned(corners, 0, size), spanned(corners, 1, size)];
     const isMine = ({ along, up }: BondedStone): boolean => held(Math.floor((along[0] + along[1]) / 2 / size), across) === plot.along && held(Math.floor((up[0] + up[1]) / 2 / size), over) === plot.up;
     const sides = corners.map((_, nth) => sideOf(near, plot, corners, nth, spotNear(corners, (plot.along + 0.5) * size, (plot.up + 0.5) * size)));
-    facesOf(corners, sides).forEach((face) => layStones(face, STONE_BONDS[kind], shapeOf(kind), isMine, level, (piece) => {
-      for (let nth = 2; nth < piece.length; nth++) [0, nth - 1, nth].forEach((corner) => laid.keep(piece[corner]!));
+    facesOf(corners, sides, stone).forEach((face) => layStones(face, STONE_BONDS[kind], shapeOf(kind), isMine, level, (piece) => {
+      for (let nth = 2; nth < piece.length; nth++) [0, nth - 1, nth].forEach((corner) => laid.keep(piece[corner]!, made));
     }));
   }
   return laid.finished();

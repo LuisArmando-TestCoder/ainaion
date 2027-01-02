@@ -53,22 +53,6 @@ fn mossOver(albedo: vec3f, p: vec3f, n: vec3f, hollow: f32, trodden: f32, pixel:
 }
 `;
 
-export const mossInStrokesWgsl = ({ dampMetres, share, paint }: { readonly dampMetres: number; readonly share: number; readonly paint: string }): string => `
-fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> vec3f {
-  let broad = grainAt(p * 0.55, 62u);
-  let clumps = grainAt(p * 5.2, 74u) * 0.6 + grainAt(p * 13.0, 75u) * 0.4;
-  let damp = 1.0 - smoothstep(0.2, ${f(dampMetres)}, p.y);
-  let settles = max(facingUp, 0.0);
-  let held = broad + 0.05 * settles + 0.42 * crack * smoothstep(0.35, 0.65, broad) + 0.24 * damp * (1.0 - 0.6 * settles) + 0.5 * (clumps - 0.5) - 0.02 * max(p.y - 1.0, 0.0);
-  let cover = smoothstep(0.66, 0.74, held) * step(-0.2, p.y);
-  let rim = 1.0 - smoothstep(0.7, 0.86, held);
-  let cushion = ${paint} * vec3f(0.82, 0.86, 0.9) * (0.4 + 0.8 * clumps + 0.25 * brushed);
-  let mossy = mix(cushion, ${paint} * vec3f(1.2, 1.12, 0.7), rim * 0.6);
-  let shade = 1.0 - 0.3 * smoothstep(0.58, 0.66, held) * (1.0 - cover);
-  return mix(stone * shade, mossy, cover * ${f(share)});
-}
-`;
-
 export const MOSS_ON_STONES_WGSL = `
 fn mossOnStones(takes: f32, rich: f32, p: vec3f, n: vec3f, wide: f32) -> f32 {
   let leans = ${f(M.belowTakes)} * (1.0 - clamp(p.y / ${f(M.until)}, 0.0, 1.0)) + ${f(M.upTakes)} * n.y + ${f(M.richTakes)} * rich;

@@ -1,4 +1,4 @@
-/** @central What every baked face is made with, stone and wood and cloth alike. A face is a square picture that repeats without a seam, worked out once from nothing but numbers: `FACE_NOISE_WGSL` is the noise that closes on itself at the edge of the picture and the laying of pieces in uneven rows, `PAVING_WGSL` the worn paving that bridges and houses share, `FACE_GRID_WGSL` finds which way a picture runs over a surface that wears it, `faceLeanWgsl` turns the heights of a face into the way it leans, and `faceCoatWgsl` keeps its own paint and how much of it is bare metal. Who bakes says with TILE how many metres a picture is wide while it is worked out. */
+/** @central What every baked face is made with, stone and wood and cloth alike. A face is a square picture that repeats without a seam, worked out once from nothing but numbers: `BONDED_PIECES_WGSL` is the laying of pieces in uneven rows, `FACE_NOISE_WGSL` adds the noise that closes on itself at the edge of the picture, `PAVING_WGSL` the worn paving that bridges and houses share, `FACE_GRID_WGSL` finds which way a picture runs over a surface that wears it, `faceLeanWgsl` turns the heights of a face into the way it leans, and `faceCoatWgsl` keeps its own paint and how much of it is bare metal. Who bakes says with TILE how many metres a picture is wide while it is worked out. */
 import { BOND_SLIDES, bondedPieceWgsl, STONE_BONDS } from '../../mappings/geometry/index.ts';
 import { f } from './wgsl-values.ts';
 
@@ -25,36 +25,13 @@ fn gridOf(n: vec3f, across: vec3f, down: vec3f, acrossOn: vec2f, downOn: vec2f) 
 }
 `;
 
-export const FACE_NOISE_WGSL = `
+export const BONDED_PIECES_WGSL = `
 fn chances(cell: vec2i, salt: u32) -> vec4f {
   let own = vec2u(cell);
   var h = vec4u(own.x * 1597334677u + own.y * 3812015801u + salt * 2798796415u + 977u) * vec4u(1u, 2654435769u, 3266489917u, 668265263u);
   h = (h ^ (h >> vec4u(15u))) * 2246822519u;
   h = (h ^ (h >> vec4u(13u))) * 3266489917u;
   return vec4f(h >> vec4u(8u)) / 16777216.0;
-}
-
-fn wrapped(cell: vec2i, cells: vec2i) -> vec2i {
-  return ((cell % cells) + cells) % cells;
-}
-
-fn slopeAt(corner: vec2i, cells: vec2i, salt: u32) -> vec2f {
-  let turn = chances(wrapped(corner, cells), salt).x * 6.2831853;
-  return vec2f(cos(turn), sin(turn));
-}
-
-fn noise(p: vec2f, cells: vec2i, salt: u32) -> f32 {
-  let at = p / TILE * vec2f(cells);
-  let corner = vec2i(floor(at));
-  let inside = fract(at);
-  let ease = inside * inside * inside * (inside * (inside * 6.0 - 15.0) + 10.0);
-  let low = mix(dot(slopeAt(corner, cells, salt), inside), dot(slopeAt(corner + vec2i(1, 0), cells, salt), inside - vec2f(1.0, 0.0)), ease.x);
-  let high = mix(dot(slopeAt(corner + vec2i(0, 1), cells, salt), inside - vec2f(0.0, 1.0)), dot(slopeAt(corner + vec2i(1, 1), cells, salt), inside - vec2f(1.0, 1.0)), ease.x);
-  return mix(low, high, ease.y) * 1.4;
-}
-
-fn layered(p: vec2f, cells: i32, salt: u32) -> f32 {
-  return noise(p, vec2i(cells), salt) + 0.5 * noise(p, vec2i(cells * 2), salt + 1u) + 0.25 * noise(p, vec2i(cells * 4), salt + 2u) + 0.125 * noise(p, vec2i(cells * 8), salt + 3u);
 }
 
 struct Piece {
@@ -94,6 +71,31 @@ fn rowLine(row: i32, rows: i32, uneven: f32, salt: u32) -> f32 {
 fn columnLine(column: i32, bed: i32, columns: i32, uneven: f32, salt: u32) -> f32 {
   let own = ((column % columns) + columns) % columns;
   return (f32(column) + uneven * (chances(vec2i(own, bed), salt).y - 0.5)) * TILE / f32(columns);
+}
+`;
+
+export const FACE_NOISE_WGSL = `${BONDED_PIECES_WGSL}
+fn wrapped(cell: vec2i, cells: vec2i) -> vec2i {
+  return ((cell % cells) + cells) % cells;
+}
+
+fn slopeAt(corner: vec2i, cells: vec2i, salt: u32) -> vec2f {
+  let turn = chances(wrapped(corner, cells), salt).x * 6.2831853;
+  return vec2f(cos(turn), sin(turn));
+}
+
+fn noise(p: vec2f, cells: vec2i, salt: u32) -> f32 {
+  let at = p / TILE * vec2f(cells);
+  let corner = vec2i(floor(at));
+  let inside = fract(at);
+  let ease = inside * inside * inside * (inside * (inside * 6.0 - 15.0) + 10.0);
+  let low = mix(dot(slopeAt(corner, cells, salt), inside), dot(slopeAt(corner + vec2i(1, 0), cells, salt), inside - vec2f(1.0, 0.0)), ease.x);
+  let high = mix(dot(slopeAt(corner + vec2i(0, 1), cells, salt), inside - vec2f(0.0, 1.0)), dot(slopeAt(corner + vec2i(1, 1), cells, salt), inside - vec2f(1.0, 1.0)), ease.x);
+  return mix(low, high, ease.y) * 1.4;
+}
+
+fn layered(p: vec2f, cells: i32, salt: u32) -> f32 {
+  return noise(p, vec2i(cells), salt) + 0.5 * noise(p, vec2i(cells * 2), salt + 1u) + 0.25 * noise(p, vec2i(cells * 4), salt + 2u) + 0.125 * noise(p, vec2i(cells * 8), salt + 3u);
 }
 
 fn faceOf(piece: Piece, p: vec2f, joint: f32, worn: f32) -> f32 {

@@ -1,8 +1,9 @@
-/** @central The skin of a stone that was laid in a wall or a pavement and has stood in the weather since: what it is made of (materials/stone.ts) and what the years did to it, by the same rules as rock in the open (living-stone.wgsl.ts) and with the same moss (living-moss.wgsl.ts). It asks for the spot twice, `lies` in the frame of worked stone, which runs along the courses, and `body` in metres in the building with y upright, so that rain and moss run over the joints while every stone keeps a grain of its own. `joint` is the share of a spot that is mortar, `open` how much weather reaches it, nought indoors. `broken` stone was only split, any other was dressed. Where a spot is mostly mortar only the mortar is worked out, and under full moss neither; from a few metres on finer layers are let go ever sooner (thrift.wgsl.ts), and where the coarsest is lost no layer is asked at all: from there on three looks at the grit are left. `wet` is how much water a spot holds, for whoever makes it gleam. */
+/** @central The skin of a stone that was laid in a wall or a pavement and has stood in the weather since: what it is made of (materials/stone.ts) and what the years did to it, by the same rules as rock in the open (living-stone.wgsl.ts) and with the same moss (living-moss.wgsl.ts). It asks for the spot twice, `lies` in the frame of worked stone, which runs along the courses, and `body` in metres in the building with y upright, so that rain and moss run over the joints while every stone keeps a grain of its own. `joint` is the share of a spot that is mortar, `open` how much weather reaches it, nought indoors. `broken` stone was only split, any other was dressed. Where a spot is mostly mortar only the mortar is worked out, and under full moss neither; from a few metres on finer layers are let go ever sooner (thrift.wgsl.ts), and where the coarsest is lost no layer is asked at all: from there on three looks at the grit are left. `wet` is how much water a spot holds, for whoever makes it gleam. A shader that draws a living tree as well has moss and the tools of a material already and takes `laidStoneBesideTreeWgsl`. */
 import { f, vec3 } from '../../math/wgsl-values.ts';
 import { LIVING_MOSS, LIVING_MOSS_WGSL } from './living-moss.wgsl.ts';
 import { LIVING_STONE } from './living-stone.wgsl.ts';
 import { GROWN_WGSL, heapedKitWgsl, type LayeredGrammar, layeredWgsl, type MaterialKit } from './material-grammar.wgsl.ts';
+import { lumpedWgsl } from './lumps.wgsl.ts';
 import { MOSS_GRAMMAR } from './materials/moss.ts';
 import { SEEN_FROM_AFAR } from './seen-from-afar.wgsl.ts';
 import { THRIFT, THRIFTILY_WGSL } from './thrift.wgsl.ts';
@@ -104,4 +105,8 @@ fn laidStone(lies: Spot, body: Spot, broken: bool, colours: LaidPaint, stance: L
 }
 `;
 
-export const laidStoneWgsl = (kit: MaterialKit = {}): string => `${heapedKitWgsl(kit)}${GROWN_WGSL}${THRIFTILY_WGSL}${layeredWgsl('cutGrown', CUT_STONE_GRAMMAR)}${layeredWgsl('brokenGrown', RUBBLE_GRAMMAR)}${layeredWgsl('mortarGrown', MORTAR_GRAMMAR)}${LIVING_MOSS_WGSL}${LAID_STONE_WGSL}`;
+const LAID_ALONE_WGSL = `${THRIFTILY_WGSL}${layeredWgsl('cutGrown', CUT_STONE_GRAMMAR)}${layeredWgsl('brokenGrown', RUBBLE_GRAMMAR)}${layeredWgsl('mortarGrown', MORTAR_GRAMMAR)}`;
+
+export const laidStoneWgsl = (kit: MaterialKit = {}): string => `${heapedKitWgsl(kit)}${GROWN_WGSL}${LAID_ALONE_WGSL}${LIVING_MOSS_WGSL}${LAID_STONE_WGSL}`;
+
+export const laidStoneBesideTreeWgsl = ({ sampler = 'gritSampler' }: Pick<MaterialKit, 'sampler'> = {}): string => `${lumpedWgsl(sampler)}${LAID_ALONE_WGSL}${LAID_STONE_WGSL}`;

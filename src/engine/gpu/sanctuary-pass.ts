@@ -1,4 +1,7 @@
-/** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. */
+/** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. East, up and north turn the other way round than the axes a wall is laid in, so here the back of a laid stone is what the card calls its front. */
+import type { CloudNoise } from './cloud-noise.ts';
+import { createLaidWalls, type IndexWall, laidVertexBuffer, type LaidWalls } from './laid-walls.ts';
+import { mirroredBy } from './salt-mirror.ts';
 import type { Planet } from '../world/planet.ts';
 import { landPlaceAt } from '../world/land-place.ts';
 import type { Place } from '../mappings/places/index.ts';
@@ -60,6 +63,17 @@ const LONE_TREE_BIOME = 'meadow';
 const ballOf = ({ up, east, north, lift }: CastingSanctuary): SodBall => ({ up, across: east, inward: north, radius: SEA_RADIUS + lift });
 const NO_GIFT = Array.from({ length: 6 }, () => 0);
 
+const strokeBuffer: GPUVertexBufferLayout = {
+  arrayStride: SANCTUARY_VERTEX.bytes,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+    { shaderLocation: 1, offset: SANCTUARY_VERTEX.middle, format: 'float32x3' },
+    { shaderLocation: 2, offset: SANCTUARY_VERTEX.normal, format: 'snorm8x4' },
+    { shaderLocation: 3, offset: SANCTUARY_VERTEX.paint, format: 'unorm8x4' },
+    { shaderLocation: 4, offset: SANCTUARY_VERTEX.stroke, format: 'uint8x4' },
+  ],
+};
+
 interface Plot {
   readonly key: object;
   readonly work: () => SanctuaryWork;
@@ -118,6 +132,7 @@ interface Standing {
   readonly group: GPUBindGroup;
   readonly writing: RuinWriting | undefined;
   readonly land: Place;
+  readonly walls: LaidWalls;
 }
 
 interface Building {
@@ -125,31 +140,19 @@ interface Building {
   next: number;
 }
 
-export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: Planet, grit: GPUTexture): SanctuaryPass {
+export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: Planet, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, indexWall?: IndexWall): SanctuaryPass {
   const module = shaderOf(device, { label: 'sanctuary', code: sanctuaryWgsl(plan) });
-  const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] });
-  const gritty = [grit.createView(), gritSampler(device)].map((resource, place) => ({ binding: 1 + place, resource }));
-  const pipeline = renderPipeline(device, {
+  const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} }, { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }] });
+  const gritty = [grit.createView(), gritSampler(device), lumps.createView()].map((resource, place) => ({ binding: 1 + place, resource }));
+  const painted = (entryPoint: string, buffer: GPUVertexBufferLayout, cullMode: GPUCullMode) => renderPipeline(device, {
     label: 'sanctuary',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: {
-      module,
-      entryPoint: 'strokeVertex',
-      buffers: [{
-        arrayStride: SANCTUARY_VERTEX.bytes,
-        attributes: [
-          { shaderLocation: 0, offset: 0, format: 'float32x3' },
-          { shaderLocation: 1, offset: SANCTUARY_VERTEX.middle, format: 'float32x3' },
-          { shaderLocation: 2, offset: SANCTUARY_VERTEX.normal, format: 'snorm8x4' },
-          { shaderLocation: 3, offset: SANCTUARY_VERTEX.paint, format: 'unorm8x4' },
-          { shaderLocation: 4, offset: SANCTUARY_VERTEX.stroke, format: 'uint8x4' },
-        ],
-      }],
-    },
+    vertex: { module, entryPoint, buffers: [buffer] },
     fragment: { module, entryPoint: 'strokeFragment', targets: [{ format: SCENE_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: { topology: 'triangle-list', cullMode },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const [strokes, stones] = [painted('strokeVertex', strokeBuffer, 'none'), painted('laidVertex', laidVertexBuffer, 'front')];
   const ruinInk = createRuinInk(device, world, plan, layout);
   const lawns = createSanctuaryLawns(device, world, plan);
   const buildings = new Map<object, Building>();
@@ -162,7 +165,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const raise = ({ mesh, shade, lawn }: SanctuaryModel, written: readonly Writing[], up: Vec3): Standing => {
+  const raise = ({ mesh, shade, lawn }: SanctuaryModel, { key, written, shade: { up } }: Plot): Standing => {
     const uniform = device.createBuffer({ label: 'sanctuary', size: UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return {
       vertices: filled('sanctuary vertices', mesh.vertices, GPUBufferUsage.VERTEX),
@@ -172,8 +175,9 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       lawn: lawns.plant(lawn),
       uniform,
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }, ...gritty] }),
-      writing: ruinInk.write(written),
+      writing: ruinInk.write(written()),
       land: landPlaceAt(plan, up),
+      walls: createLaidWalls(device, [{ worldOf: (local) => drawn.find((plot) => plot.key === key)!.worldOf(local), faces: [mesh.wall], row: 0 }], indexWall),
     };
   };
   const buildSome = (shown: readonly Plot[]): void => {
@@ -186,7 +190,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     const until = isStirring ? chores.length : building.next + 1;
     while (building.next < until) chores[building.next++]!();
     if (building.next < chores.length) return;
-    standing.set(key, raise(finished(), wanted.written(), wanted.shade.up));
+    standing.set(key, raise(finished(), wanted));
     buildings.delete(key);
     if (isStirring) buildSome(shown);
   };
@@ -219,8 +223,14 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     draw: (pass, view) => {
       const inView = drawn.filter(({ isHidden }) => !isHidden(view.camera));
       if (inView.length === 0) return 0;
-      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
+      pass.setPipeline(stones.now);
+      const laid = mirroredBy(view) !== undefined ? 0 : inView.reduce((sum, { key }) => {
+        const { walls, group } = standing.get(key)!;
+        pass.setBindGroup(1, group);
+        return sum + walls.draw(pass, view);
+      }, 0);
+      pass.setPipeline(strokes.now);
       const stone = inView.reduce((sum, { key }) => {
         const { vertices, indices, count, group } = standing.get(key)!;
         pass.setBindGroup(1, group);
@@ -234,7 +244,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
         return writing ? [{ group, writing, worldOf }] : [];
       }));
       lawns.draw(pass, view);
-      return stone + ink;
+      return laid + stone + ink;
     },
   };
 }

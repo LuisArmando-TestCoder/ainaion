@@ -1,5 +1,5 @@
-/** @central How the stone bridges are painted. A stone wears the skin of any laid stone (mappings/textures/laid-stone.wgsl.ts) over a tone of its own; where its joints run comes from a baked picture (stone-bake.wgsl.ts), at every distance. Within reach of the eye the stones themselves stand in front of that picture as shapes (laid-walls.ts), and `laidVertex` sinks them back into the bed of mortar before they go, which is the wall that is left from afar. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
-import { CORNER_SETTLES, LAID_SPAN, STANDS_OUT, STONE_SHAPES, type StoneShape, standsOf } from '../../mappings/geometry/index.ts';
+/** @central How the stone bridges are painted. A stone wears the skin of any laid stone (mappings/textures/laid-stone.wgsl.ts) over a tone of its own; where its joints run comes from a baked picture (stone-bake.wgsl.ts), at every distance. Within reach of the eye the stones themselves stand in front of that picture as shapes (laid-walls.ts), and `laidVertex` sinks them back (laid-vertex.wgsl.ts) into the bed of mortar before they go, which is the wall that is left from afar. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
+import { STONE_SHAPES, type StoneShape, standsOf } from '../../mappings/geometry/index.ts';
 import { laidStoneWgsl } from '../../mappings/textures/index.ts';
 import { MOON_GLIMMER, NIGHT_LIGHT } from '../../world/night-light.ts';
 import { MATERIALS_WGSL, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
@@ -11,6 +11,7 @@ import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { MOON_WAY_WGSL, RIFT_LIGHT, towerLightWgsl } from './bridge-light.wgsl.ts';
 import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { LAID_VERTEX_WGSL } from './laid-vertex.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { STONE_LAYERS } from './stone-bake.wgsl.ts';
@@ -115,20 +116,16 @@ fn masonryVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2
   return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), on.xyz, at, stone, made / ${STONE_ORDER.length}u, fromFoot, vec2f(0.0), work.place);
 }
 
+${LAID_VERTEX_WGSL}
 @vertex
-fn laidVertex(@location(0) at: vec3f, @location(1) on: vec2f, @location(2) facing: vec4f, @location(3) out: vec4f, @location(4) stands: vec2f, @location(5) made: u32, @location(6) past: vec4f, @builtin(instance_index) index: u32) -> MasonryOut {
+fn laidVertex(corner: LaidCorner, @builtin(instance_index) index: u32) -> MasonryOut {
   var work = works[index];
-  let stone = made % ${STONE_ORDER.length}u;
-  let away = distance(work.foot.xyz + rockTurned(work, at), frame.camera.xyz);
-  let pixels = RISES[stone] / max(away * ${f(STANDS_OUT.pixel)}, 1e-6);
-  let kept = smoothstep(vec2f(${f(STANDS_OUT.settles[0])}), vec2f(${f(STANDS_OUT.settles[1])}), pixels.xy);
-  let lit = ${f(L.arrisLit)} * smoothstep(${CORNER_SETTLES.lit.map(f).join(', ')}, pixels.z) * kept.x;
-  let high = stands * ${f(LAID_SPAN)};
-  let sunk = high.y * (1.0 - kept.y) + (high.x - high.y * (1.0 - kept.y)) * (1.0 - kept.x);
-  let local = at - (out.xyz + past.xyz) * sunk;
-  let fromFoot = rockTurned(work, local * work.foot.w);
+  let stone = corner.made % ${STONE_ORDER.length}u;
+  let away = distance(work.foot.xyz + rockTurned(work, corner.at), frame.camera.xyz);
+  let settled = settledStone(corner, RISES[stone], BEDS[stone], away, ${f(L.arrisLit)});
+  let fromFoot = rockTurned(work, settled.local * work.foot.w);
   let world = work.foot.xyz + fromFoot;
-  return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, mix(out.xyz, facing.xyz, lit)), vec3f(on, facing.w), local, stone, made / ${STONE_ORDER.length}u, fromFoot, vec2f(kept.x, saturate(2.0 * (high.x - sunk) / max(BEDS[stone], 1e-3) - 1.0)), work.place);
+  return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, settled.normal), vec3f(corner.on, corner.facing.w), settled.local, stone, corner.made / ${STONE_ORDER.length}u, fromFoot, vec2f(settled.kept, settled.stands), work.place);
 }
 
 ${FACE_GRID_WGSL}
