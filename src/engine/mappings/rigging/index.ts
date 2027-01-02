@@ -2,6 +2,7 @@
 export * from './balance.ts';
 export * from './carriage.ts';
 export * from './hanging.ts';
+export * from './spin.ts';
 export * from './springs.ts';
 export * from './still-moves.ts';
 export * from './turn-chain.ts';

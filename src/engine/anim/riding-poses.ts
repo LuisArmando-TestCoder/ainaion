@@ -5,7 +5,10 @@ import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { ArmSwing } from './leaping.ts';
-import { slidden, slidingYaw, type SlideStyle } from './sliding.ts';
+import type { AboutEach } from '../mappings/rigging/index.ts';
+import type { FootGesture, Gesture } from './trick-gestures.ts';
+import { woundUp } from './wound-body.ts';
+import { feetInTheSlide, slidden, slidingYaw, type SlideStyle } from './sliding.ts';
 
 interface RidingStyle {
   readonly sinks: number;
@@ -31,7 +34,7 @@ export const RIDING_STYLES = {
   braking: style(0.06, -0.1, -0.1, 0, 0.9, [0.4, 0.4, 0.95], [-0.2, 0.5, 1.05]),
   gathering: style(0.17, 0.34, 0.1, 0, 0.35, [-0.55, 0.35, 0.3], [-0.75, 0.3, 0.35]),
   floating: style(0.06, 0.08, 0.05, 0, 0.4, [0.3, 0.45, 1.3], [-0.2, 0.55, 1.4]),
-  spinning: style(0.1, 0.1, 0.45, 0, 0.4, [0.55, 1.1, 0.5], [0.25, 1.25, 0.45]),
+  spinning: style(0.04, 0.04, 0, 0, 0.4, [0.15, 2, -0.1], [0.15, 2, -0.1]),
   folded: style(0.24, 0.62, 0, 0, 0.4, [0.75, 0.9, 0.2], [0.7, 0.9, 0.2]),
   alighting: style(-0.04, 0.02, 0, 0, 0.35, [0.25, 0.35, 0.95], [-0.15, 0.4, 1.0]),
   prow: style(0.32, 0.49, 0.04, 0, 0.35, [0.6, 0.1, 0.35], [-0.5, 0.3, 1.5]),
@@ -101,11 +104,13 @@ export interface RideFeel {
   readonly trick: TrickName | null;
   readonly tricking: number;
   readonly folds: number;
-  readonly winds: number;
+  readonly windings?: AboutEach<readonly number[]>;
+  readonly gesture?: Gesture | null;
   readonly alsoGrabs: GrabName | null;
   readonly busy: Readonly<Record<Side, boolean>>;
 }
 
+const NO_WINDINGS: AboutEach<readonly number[]> = [[], [], []];
 const OTHER: Readonly<Record<Side, Side>> = { L: 'R', R: 'L' };
 const blended = (from: number, to: number, share: number): number => from + (to - from) * share;
 const swingBetween = (from: ArmSwing, to: ArmSwing, share: number): ArmSwing => ({ swing: blended(from.swing, to.swing, share), bend: blended(from.bend, to.bend, share), aside: blended(from.aside, to.aside, share) });
@@ -141,6 +146,17 @@ export function styleOf(feel: RideFeel): RidingStyle {
   return steps.reduce<RidingStyle>((mixedStyle, [name, share]) => toward(mixedStyle, name, share), RIDING_STYLES.easy);
 }
 
+function gestured(style: RidingStyle, gesture: Gesture | null | undefined): RidingStyle {
+  if (!gesture) return style;
+  const { arms, armsBy, sinks, leans } = gesture;
+  return { ...style, sinks: style.sinks + sinks, leans: style.leans + leans, lead: swingBetween(style.lead, arms.lead, armsBy), rear: swingBetween(style.rear, arms.rear, armsBy) };
+}
+
+function feetMoved({ feet }: Gesture, lead: Side): Readonly<Record<Side, FootGesture>> {
+  const sided = ({ by: [toes, up, nose], dips }: FootGesture): FootGesture => ({ by: [-sideSign(lead) * toes, up, nose], dips });
+  return { [lead]: sided(feet.lead), [OTHER[lead]]: sided(feet.rear) } as Record<Side, FootGesture>;
+}
+
 function onTheEdge(pose: BodyPose, side: Side, at: Vec3, share: number): BodyPose {
   const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
   const lays: Vec3 = normalize([at[0] === 0 ? 0 : -Math.sign(at[0]) * 0.5, -1, at[0] === 0 ? -Math.sign(at[2]) * 0.5 : 0]);
@@ -158,7 +174,7 @@ export function grabPlace(name: GrabName, lead: Side, { long, wide, onItsSkin }:
 const easedWithin = (size: number, most: number): number => (Math.abs(size) > 1e-6 ? (most * Math.tanh(size / most)) / size : 1);
 
 export function ridingPose(feel: RideFeel): BodyPose {
-  const mixedStyle = styleOf(feel);
+  const mixedStyle = gestured(styleOf(feel), feel.gesture);
   const { kneesApart, leansPerLean, mostAside, most, pressed, pulled, wobble, groundStarts } = RIDING_POSES;
   const shakes = feel.wobble * Math.sin(feel.seconds * wobble.perSecond);
   const aside = Math.max(-mostAside, Math.min(mostAside, -Math.tan(feel.lean * leansPerLean) * (1 - feel.aloft) * (1 - 0.35 * feel.sliding)));
@@ -176,8 +192,10 @@ export function ridingPose(feel: RideFeel): BodyPose {
   const tilts = left * Math.cos(faces) - ahead * Math.sin(faces);
   const eases = easedWithin(Math.hypot(leans, tilts), most.torso);
   const kneesIn = pulled.kneesIn * pull + pressed.kneesIn * Math.max(0, feel.pressed);
-  const shape: SlideStyle = { kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead) + feel.winds * feel.aloft, tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
-  const pose = slidden({ aside, ahead: pulled.body * feel.pull.ahead, edge, dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks + pulled.sinks * pull + pressed.sinks * feel.pressed }, ground, shape);
+  const shape: SlideStyle = { kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead), tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
+  const motion = { aside, ahead: pulled.body * feel.pull.ahead, edge, dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks + pulled.sinks * pull + pressed.sinks * feel.pressed };
+  const stood = slidden(motion, ground, shape);
+  const pose = feel.windings || feel.gesture ? woundUp(stood, feel.windings ?? NO_WINDINGS, feetInTheSlide(motion, ground), feel.gesture ? feetMoved(feel.gesture, feel.lead) : undefined) : stood;
   const held = smoothstep(0.35, 1, feel.tricking) * feel.aloft;
   const wanted = [feel.trick !== null && feel.trick in GRABS ? (feel.trick as GrabName) : null, feel.alsoGrabs].filter((name) => name !== null);
   const grabs = held > 0 ? wanted.map((name) => grabPlace(name, feel.lead, feel.plank)).filter(({ side }) => !feel.busy[side]) : [];

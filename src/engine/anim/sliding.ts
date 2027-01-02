@@ -69,6 +69,11 @@ function footOnGround(side: Side, motion: SlideMotion, yaw: number, ground: Foot
   return { ankle, foot: scale(normalize(sub(toe, ankle)), Math.hypot(...flat)) };
 }
 
+export function feetInTheSlide(motion: SlideMotion, ground: FootGround): Readonly<Record<Side, FootPlace>> {
+  const yaw = slidingYaw(motion);
+  return { L: footOnGround('L', motion, yaw, ground), R: footOnGround('R', motion, yaw, ground) };
+}
+
 function handDown(pose: BodyPose, motion: SlideMotion, ground: FootGround): BodyPose {
   const { from, full, aside, clears } = SLIDING.hand;
   const share = smoothstep(from, full, Math.abs(motion.aside));
@@ -116,7 +121,7 @@ function kneesTogether(pose: BodyPose, share: number): BodyPose {
 
 export function slidden(motion: SlideMotion, ground: FootGround, style: SlideStyle = PLAIN_SLIDE): BodyPose {
   const yaw = slidingYaw(motion);
-  const feet = { L: footOnGround('L', motion, yaw, ground), R: footOnGround('R', motion, yaw, ground) };
+  const feet = feetInTheSlide(motion, ground);
   const pivot = sub(mix(feet.L.ankle, feet.R.ankle, 0.5), [0, LIMB.ankleHeight, 0]);
   const pushed: Vec3 = normalize([-motion.aside, 1, motion.ahead]);
   const [tilt, back] = [turnBetween(UP, pushed), turnBetween(pushed, UP)];

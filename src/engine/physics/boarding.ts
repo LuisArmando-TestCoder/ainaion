@@ -6,6 +6,7 @@ import { armOf, type ArmHolds, turnedToward, withArmsHolding } from '../anim/hol
 import { compressed, type JointSprings, RELAXED, stepJointSprings } from '../anim/joint-springs.ts';
 import { BOARD_TRICK_NAMES, BOARD_TRICKS, type BoardTrickName, trickAt } from '../anim/board-tricks.ts';
 import type { Reached } from '../anim/reaching.ts';
+import { angularMomentum, massCentre, turningInertia } from '../body/mass-centre.ts';
 import { grabPlace, GRABS, type GrabName, type Pull, type RideFeel, ridingPose, type TrickName } from '../anim/riding-poses.ts';
 import { JOINTS, type BodyPose, type Side } from '../body/anatomy.ts';
 import { mixedTurns } from '../body/arm-joints.ts';
@@ -16,7 +17,7 @@ import { blendedBodily } from '../body/pose-blend.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { placedBy, type Pose, poseBetween, riding as carriedOn } from '../math/pose.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../math/quaternion.ts';
-import { type Sprung, sprungTo } from '../mappings/rigging/index.ts';
+import { type SpinShape, type Sprung, sprungTo, windings } from '../mappings/rigging/index.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BOARD_ROW, BOARD_ROW_FLOATS, HOVERBOARD } from '../world/hoverboard.ts';
@@ -32,7 +33,7 @@ import { BOOK_ARMS, carryingTurns } from './book-carrying.ts';
 import { ACCEPTS, handOf, NO_HANDS } from './carrying.ts';
 import type { GliderRod } from './gliding.ts';
 import { holdUnder } from './board-grip.ts';
-import { HOVER, isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
+import { HOVER, OPEN_SHAPE, isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
 import { gapToward, solidIn } from './surface.ts';
@@ -52,6 +53,8 @@ export const ON_THE_BOARD = {
   launches: { above: 1.5, after: 0.3 },
   follows: 13,
   tricksIn: 0.22,
+  tucks: { from: 0.2, in: 0.5, out: 0.3, opensBelow: 1.1 },
+  weight: { share: 0.06, reach: 0.27 },
   leansIn: 0.3,
   weighs: 0.8,
   poolsWithin: 12,
@@ -137,6 +140,7 @@ interface Riding {
   readonly isLeaving: boolean;
   readonly trick: TrickName | null;
   readonly tricking: number;
+  readonly tucking: number;
   readonly braking: number;
   readonly pulls: Pull;
   readonly pressed: Sprung<number>;
@@ -144,6 +148,7 @@ interface Riding {
   readonly stood: Vec3;
   readonly deck: Pose;
   readonly aboard: Aboard | null;
+  readonly shape: SpinShape;
   readonly last: BodyPose | null;
   readonly soakedFor: number | null;
 }
@@ -169,7 +174,7 @@ const HAND = ACCEPTS.board.alone;
 const LEADS: Side = 'L';
 const OTHER: Readonly<Record<Side, Side>> = { L: 'R', R: 'L' };
 const AT_ORIGIN: Pose = { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 };
-const SET_OFF: Omit<Riding, 'state' | 'from' | 'stood' | 'aboard' | 'last' | 'soakedFor'> = { springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, braking: 0, pulls: { left: 0, ahead: 0 }, pressed: { value: 0, speed: 0 }, deck: AT_ORIGIN };
+const SET_OFF: Omit<Riding, 'state' | 'from' | 'stood' | 'aboard' | 'last' | 'soakedFor'> = { springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, tucking: 0, braking: 0, pulls: { left: 0, ahead: 0 }, pressed: { value: 0, speed: 0 }, deck: AT_ORIGIN, shape: OPEN_SHAPE };
 const NO_BOARD: BoardState = { away: null, isOwned: false, isHidden: false, carried: 0, wish: 0, isHurried: false, waits: false, placed: AT_ORIGIN, arms: NO_HOLDS, riding: null, settling: null };
 
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
@@ -240,6 +245,24 @@ function footingBeside(walker: WalkerState, { at, nose }: RideState, ground: Gro
   const places = [scale(right, -1), right].map((way) => standingAt(walker, add(at, scale(way, out)), ground).position);
   const level = length(at) - HOVER.hangs.still;
   return places.find((place) => Math.abs(length(place) - level) < sameHeight && depthAt(ground, place) < deepest && !land.isSolid?.(add(place, scale(up, 0.5))) && !land.isSolid?.(add(place, scale(up, 1.2)))) ?? null;
+}
+
+const aroundOwnLength = ({ winding: { momentum: [nods, spins, tilts] } }: RideState): number => Math.abs(spins) / Math.max(1e-6, Math.abs(spins) + 0.35 * Math.hypot(nods, tilts));
+
+function tuckedBy(tucking: number, state: RideState, seconds: number): number {
+  const { from, in: closes, out, opensBelow } = ON_THE_BOARD.tucks;
+  const isFalling = dot(state.velocity, state.at) < 0 && state.clearance < opensBelow;
+  const isSpinning = isOffTheField(state) && !isFalling && state.trick === null && Math.hypot(...state.winding.momentum) > from * OPEN_SHAPE.inertia[1] * HOVER.air.spins;
+  return toward(tucking, isSpinning ? 1 : 0, seconds / (isSpinning ? closes : out));
+}
+
+function shapeOf(before: BodyPose, after: BodyPose, isSwitch: boolean, seconds: number): SpinShape {
+  const { share, reach } = ON_THE_BOARD.weight;
+  const under = length(massCentre(after)) ** 2 * share;
+  const plank = share * reach * reach;
+  const [nods, spins, tilts] = angularMomentum(before, after, seconds);
+  const ahead = isSwitch ? -1 : 1;
+  return { inertia: [turningInertia(after, [1, 0, 0]) + under + plank, turningInertia(after, [0, 1, 0]) + plank, turningInertia(after, [0, 0, 1]) + under], whirl: [nods * ahead, spins, tilts * ahead] };
 }
 
 function lookingAlong(body: BodyPose, { position, forward }: WalkerState): number {
@@ -318,6 +341,8 @@ export function createBoarding(): Boarding {
   const feelOf = (ride: Riding, state: RideState, land: RideLand, busy: RideFeel['busy']): RideFeel => {
     const speed = length(state.velocity);
     const isAloft = isOffTheField(state);
+    const drawnIn = smoothstep(0, 1, ride.tucking);
+    const aroundItself = aroundOwnLength(state);
     const moment = state.trick && trickAt(state.trick.name, state.trick.share, state.trick.lead);
     return {
       plank: UNDER_THE_FEET,
@@ -328,7 +353,7 @@ export function createBoarding(): Boarding {
       crouch: state.crouch,
       aloft: isAloft ? smoothstep(0, 0.25, state.airFor) : 0,
       falling: isAloft ? smoothstep(1, 5, -dot(state.velocity, normalize(state.at))) * (1 - smoothstep(1.5, 7, state.clearance)) : 0,
-      spinning: smoothstep(1, 4, Math.abs(state.spin[1])),
+      spinning: drawnIn * aroundItself,
       braking: smoothstep(0, 1, ride.braking),
       pull: pullShown(ride.pulls),
       pressed: ride.pressed.value,
@@ -337,8 +362,9 @@ export function createBoarding(): Boarding {
       seconds: ride.seconds,
       trick: ride.trick,
       tricking: smoothstep(0, 1, ride.tricking),
-      folds: moment?.folds ?? 0,
-      winds: moment?.winds ?? 0,
+      folds: Math.max(moment?.folds ?? 0, drawnIn * (1 - aroundItself)),
+      windings: windings(state.winding),
+      gesture: moment?.gesture ?? null,
       alsoGrabs: moment?.grabs[1] ?? null,
       busy,
     };
@@ -436,7 +462,7 @@ export function createBoarding(): Boarding {
       const land = rideLandOf(ground, before.state.at);
       const isBusyBoarding = before.aboard !== null && !hasArrived(before.aboard) && !listensFrom(before.aboard);
       const slowsDown = length(before.state.velocity) > ON_THE_BOARD.standsBelow ? -1 : 0;
-      const ask: RiderAsk = before.isLeaving ? { ...NO_RIDER_ASK, steer: before.aboard ? 0 : asked.steer, throttle: before.aboard ? slowsDown : -1 } : isBusyBoarding ? NO_RIDER_ASK : { ...asked, tricks: tricksFor(busy) };
+      const ask: RiderAsk = before.isLeaving ? { ...NO_RIDER_ASK, steer: before.aboard ? 0 : asked.steer, throttle: before.aboard ? slowsDown : -1 } : isBusyBoarding ? NO_RIDER_ASK : { ...asked, tricks: tricksFor(busy), shape: before.shape };
       const { state, struck, landed, bails } = stepRide(before.state, ask, land, seconds);
       const isAloft = isOffTheField(state);
       const wanted = isAloft ? (grabbedNow(state) ?? trickOf(ask)) : null;
@@ -444,7 +470,7 @@ export function createBoarding(): Boarding {
       const tricking = toward(before.tricking, wanted && isSame ? 1 : 0, seconds / ON_THE_BOARD.tricksIn);
       const trick = tricking > 0 ? before.trick : wanted;
       const springs = stepJointSprings(before.springs, Math.max(0, state.load - 1) * ON_THE_BOARD.weighs, seconds);
-      const ride: Riding = { ...before, state, springs, trick, tricking, deck: deckUnder(before.deck, state, seconds), ...pushedIn(before, state, ask, seconds), seconds: before.seconds + seconds };
+      const ride: Riding = { ...before, state, springs, trick, tricking, deck: deckUnder(before.deck, state, seconds), ...pushedIn(before, state, ask, seconds), seconds: before.seconds + seconds, tucking: tuckedBy(before.tucking, state, seconds) };
       const feel = feelOf(ride, state, land, busy);
       const shown = posed(ride, feel, state.isSwitch, seconds);
       const next = walkerOn(walker, state);
@@ -470,8 +496,8 @@ export function createBoarding(): Boarding {
       const stirs = land.isWater !== true ? [] : [...(met && before.last ? crossings(before.last, body.pose, level, seconds) : []), ...(before.soakedFor !== null ? runningOff(body.pose, level, before.soakedFor, seconds) : [])];
       const wetness: Pick<Riding, 'last' | 'soakedFor'> = { last: met && body.pose, soakedFor: before.soakedFor === null || before.soakedFor > STIRRED_WATER.runsOff.lasts ? null : before.soakedFor + seconds };
       if (bails) change({ isHidden: false, placed, riding: null, away: thrownOff(rigid, frame, state.velocity, before.state.spin) });
-      else change({ isHidden: false, placed, riding: hasLeft ? null : { ...ride, ...wetness, shown, aboard }, ...(hasLeft && { settling: { from: frame, stood: (leftAt ?? next).position, spent: 0 } }) });
-      return { ...body, aboard: met?.aboard.way ?? null, isOnWater: land.isWater === true, stirs, walker: leftAt ?? (hasLeft && !isHigh ? { ...next, grounded: false, fallSpeed: -ON_THE_BOARD.hopsOff } : stands), hasLeft, looks: lookingAlong(body.pose, next), isLaunching: isLaunching && !met, struck, landed, bailedFrom: bails ? state.at : null, effort: 0.1 + 0.25 * state.crouch + 0.2 * Math.min(1, Math.abs(state.lean)) + 0.15 * state.sliding };
+      else change({ isHidden: false, placed, riding: hasLeft ? null : { ...ride, ...wetness, shape: shapeOf(before.shown ?? shown, shown, state.isSwitch, seconds), shown, aboard }, ...(hasLeft && { settling: { from: frame, stood: (leftAt ?? next).position, spent: 0 } }) });
+      return { ...body, aboard: met?.aboard.way ?? null, isOnWater: land.isWater === true, stirs, walker: leftAt ?? (hasLeft && !isHigh ? { ...next, grounded: false, fallSpeed: -ON_THE_BOARD.hopsOff } : stands), hasLeft, looks: lookingAlong(body.pose, next) * (1 - feel.spinning * feel.aloft), isLaunching: isLaunching && !met, struck, landed, bailedFrom: bails ? state.at : null, effort: 0.1 + 0.25 * state.crouch + 0.2 * Math.min(1, Math.abs(state.lean)) + 0.15 * state.sliding };
     },
     hold: (body, walker, seconds) => {
       if (!own.isOwned) return body;

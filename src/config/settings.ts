@@ -1808,6 +1808,11 @@ import {
 import { BOARD_CARRIED } from '../engine/physics/board-in-hand.ts';
 import { ON_THE_BOARD } from '../engine/physics/boarding.ts';
 import {
+  GESTURE_OVERLAP,
+  TRICK_GESTURES,
+} from '../engine/anim/trick-gestures.ts';
+import { STAYING_FEET } from '../engine/anim/wound-body.ts';
+import {
   BOARD_NOZZLE,
   THRUST,
 } from '../engine/physics/thrust.ts';
@@ -1818,7 +1823,11 @@ import {
   PLACE_BENDS,
 } from '../engine/world/ground-thrown.ts';
 import { ACCEPTS } from '../engine/physics/carrying.ts';
-import { HOVER } from '../engine/physics/hover-ride.ts';
+import {
+  HOVER,
+  OPEN_SHAPE,
+  SPIN_BUILD,
+} from '../engine/physics/hover-ride.ts';
 import { WORN_THINGS } from '../app/worn-things.ts';
 import { LEFT_TO_ITSELF } from '../engine/physics/on-its-carrier.ts';
 import { BOARD_GRIP } from '../engine/physics/board-grip.ts';
@@ -3386,6 +3395,7 @@ export const SETTINGS = {
     BOARD_ROW,
     BOARD_TRICKS,
     CLIMBING_ABOARD,
+    GESTURE_OVERLAP,
     GETTING_ABOARD,
     GRABS,
     GROUND_THROWN,
@@ -3395,15 +3405,19 @@ export const SETTINGS = {
     LIMB_IN_WATER,
     MATTER_TINTS,
     ON_THE_BOARD,
+    OPEN_SHAPE,
     PLACE_BENDS,
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,
+    SPIN_BUILD,
+    STAYING_FEET,
     STEPPING_ACROSS,
     STIRRED_WATER,
     THROWN,
     THRUST,
     TRICK_FLIGHT,
+    TRICK_GESTURES,
     TRICK_MOTION,
     WORN_THINGS,
   },

@@ -89,7 +89,7 @@ function thrownRider(keepsOn: boolean, land = CLIFF): { readonly lowest: number;
   const stages = new Set<string>();
   let lowest = Infinity;
   let [farthest, hasFallen, upright, apart]: [number, boolean, number | null, number] = [0, false, null, 0];
-  for (let t = 0; t < 14; t += STEP) {
+  for (let t = 0; t < 18; t += STEP) {
     const height = length(simulation.walker().position) - PLANET.radius;
     const isOn = !hasFallen || keepsOn;
     simulation.step({ forward: isOn && hasFallen ? 1 : 0, turn: 0, rider: { ...NO_RIDER_ASK, throttle: isOn ? 1 : 0, crouches: !hasFallen && simulation.boarding.now()?.isAloft === true && height < 8 } }, STEP);

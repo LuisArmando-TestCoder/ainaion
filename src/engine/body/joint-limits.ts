@@ -42,9 +42,12 @@ export type JointLimit = SwingLimit | HingeLimit | ConeLimit;
 type HingeAroundRest = Omit<HingeLimit, 'min' | 'max'> & { readonly belowRest: number; readonly aboveRest: number };
 type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit;
 
+const HIP_ROTATES = 40;
+const KNEES_IN_LINE = 10;
+
 const sided = (side: Side): LimitSpec[] => [
   { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 35, outward: 45, inward: 25 },
-  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: 10, parentShare: 0.6 },
+  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: HIP_ROTATES, parentShare: 0.6 },
   { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, belowRest: 55, aboveRest: 25, lateral: 38, parentShare: 0.7 },
   { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
   { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, belowRest: 16, aboveRest: 140, lateral: 40, parentShare: 0 },
@@ -234,13 +237,16 @@ function enforceCone(pose: MutablePose, limit: ConeLimit): void {
   turnSubtree(pose, limit.child, limit.pivot, add(scale(upper, Math.cos(allowed)), scale(sideways, Math.sin(allowed))));
 }
 
-export function enforceLimits(pose: MutablePose, yielding = false): void {
-  JOINT_LIMITS.forEach((limit) => {
+function enforced(pose: MutablePose, limits: readonly JointLimit[], yielding: boolean): void {
+  limits.forEach((limit) => {
     if (limit.kind === 'swing') enforceSwing(pose, limit);
     else if (limit.kind === 'hinge') enforceHinge(pose, limit, yielding);
     else enforceCone(pose, limit);
   });
 }
+
+export const enforceLimits = (pose: MutablePose, yielding = false): void => enforced(pose, JOINT_LIMITS, yielding);
+export const enforceKneesInLine = (pose: MutablePose): void => enforced(pose, LIMITS_IN_LINE, false);
 
 export function bentWithinRange(pose: BodyPose): BodyPose {
   const jointed = { ...pose };
@@ -263,6 +269,7 @@ function centredOnRest(spec: LimitSpec): JointLimit {
 }
 
 export const JOINT_LIMITS: readonly JointLimit[] = LIMIT_SPECS.map(centredOnRest);
+const LIMITS_IN_LINE: readonly JointLimit[] = JOINT_LIMITS.map((limit) => (limit.kind === 'hinge' && limit.pivot.startsWith('knee') ? { ...limit, lateral: KNEES_IN_LINE } : limit));
 
 export const ANKLES = Object.fromEntries(
   SIDES.map((side) => [side, JOINT_LIMITS.find((limit): limit is HingeLimit => limit.kind === 'hinge' && limit.pivot === `ankle${side}`)!]),

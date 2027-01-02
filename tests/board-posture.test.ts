@@ -13,7 +13,7 @@ import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
 const EDGE = 30;
-const STEADY: RideFeel = { plank: UNDER_THE_FEET, lead: 'L', pace: 0.6, lean: 0, sliding: 0, crouch: 0, aloft: 0, falling: 0, spinning: 0, braking: 0, pull: { left: 0, ahead: 0 }, pressed: 0, clearance: 0.5, wobble: 0, seconds: 0, trick: null, tricking: 0, folds: 0, winds: 0, alsoGrabs: null, busy: { L: false, R: false } };
+const STEADY: RideFeel = { plank: UNDER_THE_FEET, lead: 'L', pace: 0.6, lean: 0, sliding: 0, crouch: 0, aloft: 0, falling: 0, spinning: 0, braking: 0, pull: { left: 0, ahead: 0 }, pressed: 0, clearance: 0.5, wobble: 0, seconds: 0, trick: null, tricking: 0, folds: 0, alsoGrabs: null, busy: { L: false, R: false } };
 const posed = (feel: Partial<RideFeel>): BodyPose => ridingPose({ ...STEADY, ...feel });
 const trunkOf = ({ neck, belly }: BodyPose): Vec3 => normalize(sub(neck, belly));
 const kneesApart = ({ kneeL, kneeR }: BodyPose): number => distanceBetween(kneeL, kneeR);

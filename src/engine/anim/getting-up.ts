@@ -4,6 +4,7 @@ import { LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Joint, type Side 
 import { bentWithinRange, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { frameOf } from '../body/frames.ts';
+import { type Track, trackThrough, valuesAt } from '../math/track.ts';
 import { add, cross, dot, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { targetPose } from './gait.ts';
 
@@ -112,35 +113,11 @@ function stanceOf(numbers: Numbers): Omit<RisingStance, 'by'> {
   return { hips: [next(), next()], pitch: next(), curl: next(), nod: next(), feet: { lead: footNext(), other: footNext() }, hands: { lead: handNext(), other: handNext() } };
 }
 
-const slopeBetween = (before: number, after: number, span: number): number => (after - before) / span;
-const gentler = (one: number, two: number): number => (one * two <= 0 ? 0 : (2 * one * two) / (one + two));
-
-export interface Track {
-  readonly times: Numbers;
-  readonly rows: readonly Numbers[];
-  readonly slopes: readonly Numbers[];
-}
-
-export function trackOf(stances: readonly RisingStance[]): Track {
-  const [times, rows] = [stances.map(({ by }) => by), stances.map(flattened)];
-  const slopeAt = (row: number, column: number): number => {
-    if (row === 0 || row === rows.length - 1) return 0;
-    const into = slopeBetween(rows[row - 1]![column]!, rows[row]![column]!, times[row]! - times[row - 1]!);
-    return gentler(into, slopeBetween(rows[row]![column]!, rows[row + 1]![column]!, times[row + 1]! - times[row]!));
-  };
-  return { times, rows, slopes: rows.map((row, index) => row.map((_, column) => slopeAt(index, column))) };
-}
+export const trackOf = (stances: readonly RisingStance[]): Track => trackThrough(stances.map(({ by }) => by), stances.map(flattened));
 
 const TRACKS: Readonly<Record<LiesOn, Track>> = { front: trackOf(GETTING_UP.front.stances), back: trackOf(GETTING_UP.back.stances) };
 
-export function stanceIn({ times, rows, slopes }: Track, share: number): Omit<RisingStance, 'by'> {
-  const next = Math.max(1, times.findIndex((time) => time >= share));
-  const span = times[next]! - times[next - 1]!;
-  const t = (share - times[next - 1]!) / span;
-  const [square, cube] = [t * t, t * t * t];
-  const [stays, leaves, comes, arrives] = [2 * cube - 3 * square + 1, (cube - 2 * square + t) * span, 3 * square - 2 * cube, (cube - square) * span];
-  return stanceOf(rows[next]!.map((to, column) => stays * rows[next - 1]![column]! + leaves * slopes[next - 1]![column]! + comes * to + arrives * slopes[next]![column]!));
-}
+export const stanceIn = (track: Track, share: number): Omit<RisingStance, 'by'> => stanceOf(valuesAt(track, share));
 
 export const stanceAt = (way: LiesOn, share: number): Omit<RisingStance, 'by'> => stanceIn(TRACKS[way], share);
 
