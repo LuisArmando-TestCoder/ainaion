@@ -1,6 +1,6 @@
 /** @central How the being's weight is spread over its body: each segment's share of the whole, where along the bone it sits and how far it reaches round that point, after Winter's tables for a person. `massCentre` says where the body balances and `turningInertia` how hard it is to turn, so a jump can move the one along a parabola and a somersault can speed up by making the other small. */
 import { add, cross, dot, length, mix, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { SIDES, type BodyPose, type Joint } from './anatomy.ts';
+import { SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
 
 interface Segment {
   readonly from: Joint;
@@ -52,4 +52,22 @@ export function angularMomentum(before: BodyPose, after: BodyPose, seconds: numb
     const moved = sub(sub(at, middleOf(before, segment)), travelled);
     return add(sum, scale(cross(sub(at, to), moved), segment.share / seconds));
   }, [0, 0, 0]);
+}
+
+export interface ArmWeight {
+  readonly arm: { readonly weighs: number; readonly reaches: number };
+  readonly rest: readonly [at: Vec3, share: number];
+}
+
+export function armWeight(pose: BodyPose, side: Side): ArmWeight {
+  const bones: readonly Joint[] = [`shoulder${side}`, `elbow${side}`, `wrist${side}`];
+  const ofArm = SEGMENTS.filter(({ from }) => bones.includes(from));
+  const weighs = ofArm.reduce((sum, { share }) => sum + share, 0);
+  const moment = ofArm.reduce<{ readonly out: number; readonly sum: number }>(({ out, sum }, { from, to, share, along }) => {
+    const long = length(sub(pose[to], pose[from]));
+    return { out: out + long, sum: sum + share * (out + along * long) };
+  }, { out: 0, sum: 0 }).sum;
+  const others = SEGMENTS.filter((segment) => !ofArm.includes(segment));
+  const at = scale(others.reduce<Vec3>((sum, segment) => add(sum, scale(middleOf(pose, segment), segment.share)), [0, 0, 0]), 1 / (1 - weighs));
+  return { arm: { weighs, reaches: moment / weighs }, rest: [at, 1 - weighs] };
 }

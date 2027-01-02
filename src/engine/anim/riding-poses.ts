@@ -3,11 +3,11 @@ import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { ArmSwing } from './leaping.ts';
 import type { AboutEach } from '../mappings/rigging/index.ts';
 import type { FootGesture, Gesture } from './trick-gestures.ts';
-import { woundUp } from './wound-body.ts';
+import { type Wound, woundUp } from './wound-body.ts';
 import { feetInTheSlide, slidden, slidingYaw, type SlideStyle } from './sliding.ts';
 
 interface RidingStyle {
@@ -106,10 +106,12 @@ export interface RideFeel {
   readonly folds: number;
   readonly windings?: AboutEach<readonly number[]>;
   readonly gesture?: Gesture | null;
+  readonly sways?: Vec3;
   readonly alsoGrabs: GrabName | null;
   readonly busy: Readonly<Record<Side, boolean>>;
 }
 
+const NOT_ASIDE: Vec3 = [0, 0, 0];
 const NO_WINDINGS: AboutEach<readonly number[]> = [[], [], []];
 const OTHER: Readonly<Record<Side, Side>> = { L: 'R', R: 'L' };
 const blended = (from: number, to: number, share: number): number => from + (to - from) * share;
@@ -157,9 +159,13 @@ function feetMoved({ feet }: Gesture, lead: Side): Readonly<Record<Side, FootGes
   return { [lead]: sided(feet.lead), [OTHER[lead]]: sided(feet.rear) } as Record<Side, FootGesture>;
 }
 
+const layingOn = (at: Vec3): Vec3 => normalize([at[0] === 0 ? 0 : -Math.sign(at[0]) * 0.5, -1, at[0] === 0 ? -Math.sign(at[2]) * 0.5 : 0]);
+const wristOnTheEdge = (at: Vec3): Vec3 => sub(at, scale(layingOn(at), LIMB.hand));
+
 function onTheEdge(pose: BodyPose, side: Side, at: Vec3, share: number): BodyPose {
   const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
-  const lays: Vec3 = normalize([at[0] === 0 ? 0 : -Math.sign(at[0]) * 0.5, -1, at[0] === 0 ? -Math.sign(at[2]) * 0.5 : 0]);
+  const isFar = smoothstep(0, LIMB.hand / 2, distanceBetween(shoulder, wristOnTheEdge(at)) - LIMB.upperArm - LIMB.forearm);
+  const lays = normalize(mix(layingOn(at), normalize(sub(at, shoulder)), isFar));
   const goal = sub(at, scale(lays, LIMB.hand));
   const arm = solveTwoBone(shoulder, mix(wrist, goal, share), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
   const hand = scale(normalize(mix(scale(sub(pose[`hand${side}`], wrist), 1 / LIMB.hand), lays, share)), LIMB.hand);
@@ -195,10 +201,12 @@ export function ridingPose(feel: RideFeel): BodyPose {
   const shape: SlideStyle = { kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead), tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
   const motion = { aside, ahead: pulled.body * feel.pull.ahead, edge, dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks + pulled.sinks * pull + pressed.sinks * feel.pressed };
   const stood = slidden(motion, ground, shape);
-  const pose = feel.windings || feel.gesture ? woundUp(stood, feel.windings ?? NO_WINDINGS, feetInTheSlide(motion, ground), feel.gesture ? feetMoved(feel.gesture, feel.lead) : undefined) : stood;
-  const held = smoothstep(0.35, 1, feel.tricking) * feel.aloft;
+  const held = smoothstep(0.05, 1, feel.tricking) * feel.aloft;
   const wanted = [feel.trick !== null && feel.trick in GRABS ? (feel.trick as GrabName) : null, feel.alsoGrabs].filter((name) => name !== null);
   const grabs = held > 0 ? wanted.map((name) => grabPlace(name, feel.lead, feel.plank)).filter(({ side }) => !feel.busy[side]) : [];
+  const feet = feetInTheSlide(motion, ground);
+  const asked: Wound = { windings: feel.windings ?? NO_WINDINGS, feet, sways: feel.sways ?? NOT_ASIDE, moved: feel.gesture ? feetMoved(feel.gesture, feel.lead) : undefined, reaches: grabs.map(({ side, at }) => ({ side, at: wristOnTheEdge(at), share: held })) };
+  const pose = feel.windings || feel.gesture ? woundUp(stood, asked) : stood;
   if (grabs.length === 0) return pose;
   const reached = { ...grabs.reduce((holding, { side, at }) => onTheEdge(holding, side, at, held), pose) } as MutablePose;
   enforceLimits(reached);

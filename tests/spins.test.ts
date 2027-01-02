@@ -5,15 +5,18 @@ import { BOARD_TRICK_NAMES, BOARD_TRICKS, type BoardTrickName } from '../src/eng
 import { TRICK_GESTURES, TRICK_STAGES } from '../src/engine/anim/trick-gestures.ts';
 import { type BodyPose, LIMB, SIDES } from '../src/engine/body/anatomy.ts';
 import { JOINT_LIMITS, limitExcess } from '../src/engine/body/joint-limits.ts';
-import { momentumOf, type SpinShape, windings } from '../src/engine/mappings/rigging/index.ts';
+import { massCentre } from '../src/engine/body/mass-centre.ts';
+import { counterweighed, momentumOf, type SpinShape, upUnder, windings } from '../src/engine/mappings/rigging/index.ts';
 import { foundIn, type Pose } from '../src/engine/math/pose.ts';
-import { distanceBetween, mix, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, length, mix, type Vec3 } from '../src/engine/math/vec3.ts';
 import { hoverboardBody } from '../src/engine/physics/board-body.ts';
 import { HOVER, NO_RIDER_ASK, OPEN_SHAPE, type RiderAsk, type RideState, setOff, SPIN_BUILD, stepRide } from '../src/engine/physics/hover-ride.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
+import type { Ground } from '../src/engine/physics/walker.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
+const EDGE: Ground = { under: (direction) => ({ radius: PLANET.radius + (direction[1] * PLANET.radius < 14 ? 24 : 0) }) };
 const RADIUS = 420;
 const FLAT = { gravity: 9.8, heightAt: () => RADIUS };
 const TUCKED: SpinShape = { ...OPEN_SHAPE, inertia: OPEN_SHAPE.inertia.map((each) => each * 0.55) as unknown as Vec3 };
@@ -68,7 +71,7 @@ interface Seen {
 function performed(name: BoardTrickName): readonly Seen[] {
   const names = BOARD_TRICK_NAMES as BoardTrickName[];
   const all = names.splice(0, names.length, name);
-  const simulation: Simulation = createSimulation({ under: (direction) => ({ radius: PLANET.radius + (direction[1] * PLANET.radius < 14 ? 24 : 0) }) }, [0, 0, 1], [0, 1, 0]);
+  const simulation: Simulation = createSimulation(EDGE, [0, 0, 1], [0, 1, 0]);
   simulation.boarding.give();
   simulation.turnRide();
   const seen: Seen[] = [];
@@ -80,6 +83,50 @@ function performed(name: BoardTrickName): readonly Seen[] {
   names.splice(0, names.length, ...all);
   return seen;
 }
+
+const SPUN: readonly Partial<RiderAsk>[] = [{ steer: 1 }, { steer: -1 }, { throttle: 1, crouches: true }, { throttle: -1, crouches: true }];
+const SETTLED = 60;
+
+function spun(ask: Partial<RiderAsk>): readonly Seen[] {
+  const simulation = createSimulation(EDGE, [0, 0, 1], [0, 1, 0]);
+  simulation.boarding.give();
+  simulation.turnRide();
+  const seen: Seen[] = [];
+  for (let t = 0; t < 12 && seen.length < 110; t += STEP) {
+    const isAloft = simulation.boarding.now()?.isAloft === true;
+    simulation.step({ forward: 0, turn: 0, rider: { ...NO_RIDER_ASK, ...(isAloft ? ask : { throttle: t > 1.5 ? 1 : 0 }) } }, STEP);
+    if (isAloft) seen.push({ body: simulation.body(), board: simulation.boarding.placed(), walker: simulation.walker().position });
+  }
+  return seen;
+}
+
+test('in a spin one hand has the middle of a side edge, and the other arm is up and keeps the weight over the board', () => {
+  for (const ask of SPUN) {
+    const settled = spun(ask).slice(SETTLED);
+    assert.ok(settled.length > 30);
+    settled.forEach(({ body, board }) => {
+      const [left, right] = [foundIn(board, body.handL), foundIn(board, body.handR)];
+      const [held, free, side] = hoverboardBody.outside(left, 2) < hoverboardBody.outside(right, 2) ? [left, right, 'R' as const] : [right, left, 'L' as const];
+      const said = JSON.stringify(ask);
+      assert.ok(hoverboardBody.outside(held, 2) < 0.04 && hoverboardBody.outside(held, 2) > -0.02, `${said}: the hand is ${hoverboardBody.outside(held, 2)} m off the edge`);
+      assert.ok(Math.abs(held[0]) > 0.08 && Math.abs(held[2]) < 0.14, `${said}: it holds ${held}`);
+      assert.ok(free[1] > foundIn(board, body[`shoulder${side}`])[1] + 0.25, `${said}: the free arm hangs`);
+      const [aside, , along] = foundIn(board, massCentre(body));
+      assert.ok(Math.hypot(aside, along) < 0.07, `${said}: the weight is ${Math.hypot(aside, along)} m off the middle`);
+    });
+  }
+});
+
+test('free limbs lean away from the weight by just as much as it takes, and say what is left for the trunk', () => {
+  const limbs = [{ pivot: [0.2, 1, 0], weighs: 0.05, reaches: 0.3 }, { pivot: [-0.2, 1, 0], weighs: 0.05, reaches: 0.3 }] as const;
+  const standing = { over: [0, 0, 0], up: [0, 1, 0] } as const;
+  const shifted = (x: number): ReturnType<typeof counterweighed> => counterweighed([[[x, 1, 0], 0.9]], limbs, standing);
+  assert.ok(distanceBetween(shifted(0).toward[0]!, [0, 1, 0]) < 1e-9 && length(shifted(0).left) < 1e-9);
+  const [some, much] = [shifted(0.01), shifted(0.5)];
+  assert.ok(some.toward[0]![0] < -0.2 && much.toward[0]![0] < some.toward[0]![0] && much.toward[0]![1] > 0.5);
+  for (const [x, { toward, left }] of [[0.01, some], [0.5, much]] as const) assert.ok(Math.abs(0.9 * x + 2 * 0.05 * 0.3 * toward[0]![0] - left[0]) < 1e-9);
+  assert.ok(upUnder([0, 1, 0], [3, 0, 0], 9.8)[0] > 0.25);
+});
 
 const soleDepth = ({ body, board }: Seen): number => Math.min(...SIDES.flatMap((side) => [0, 0.5, 1].map((share) => hoverboardBody.outside(foundIn(board, mix(body[`ankle${side}`], body[`toe${side}`], share)), 2))));
 const stride = ({ body }: Seen): number => distanceBetween(body.ankleL, body.ankleR);

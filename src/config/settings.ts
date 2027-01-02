@@ -771,6 +771,7 @@ import { WOOD_STONES } from '../engine/world/woodland/wood-stones.ts';
 import { WOOD_STANCE } from '../engine/world/wood-stance.ts';
 import { GIANT_SWAYS } from '../engine/mesh/roots/giant-sways.ts';
 import {
+  COUNTERWEIGHT,
   GIANT_BIRD,
   PERSON,
   STILL_MOVES,
@@ -1824,7 +1825,11 @@ import {
   GESTURE_OVERLAP,
   TRICK_GESTURES,
 } from '../engine/anim/trick-gestures.ts';
-import { STAYING_FEET } from '../engine/anim/wound-body.ts';
+import {
+  BOWS,
+  STAYING_FEET,
+} from '../engine/anim/wound-body.ts';
+import { FREE_ARM } from '../engine/anim/free-arm.ts';
 import {
   BOARD_NOZZLE,
   THRUST,
@@ -3418,7 +3423,10 @@ export const SETTINGS = {
     BOARD_PLAY,
     BOARD_ROW,
     BOARD_TRICKS,
+    BOWS,
     CLIMBING_ABOARD,
+    COUNTERWEIGHT,
+    FREE_ARM,
     GESTURE_OVERLAP,
     GETTING_ABOARD,
     GRABS,
