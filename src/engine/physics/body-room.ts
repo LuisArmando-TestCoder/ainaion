@@ -1,11 +1,11 @@
-/** @central The room a standing body takes up, whichever way it faces. The walker stops at what lies straight ahead of it, but a rail, a wall or a rock met at a slant, from behind or while turning is beside it, and a body is as wide as its shoulders. So whatever stands higher than the knees and comes closer than `radius` on any side eases the body off, just as fast as it walks in, and what is left of its pace carries it along the wall. Between two walls it finds the middle. It asks only whether a point is solid, never what it is or where. It never eases anybody over an edge, nor so near a seat or a low table that a foot would come down on it. BODY_ROOM holds the measures. */
+/** @central The room a standing body takes up, whichever way it faces. The walker stops at what lies straight ahead of it, but a rail, a wall or a rock met at a slant, from behind or while turning is beside it, and a body is as wide as its shoulders. So whatever stands higher than the knees and comes closer than `radius` on any side eases the body off, just as fast as it walks in, and what is left of its pace carries it along the wall. Where that takes back most of his way and the thing lies ahead of him, he counts as stopped, so nobody walks on the spot. Between two walls it finds the middle. It asks only whether a point is solid, never what it is or where. It never eases anybody over an edge, nor so near a seat or a low table that a foot would come down on it. BODY_ROOM holds the measures. */
 import { standingFrame } from '../anim/dodging.ts';
 import type { Loosened } from '../math/loosened.ts';
-import { add, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { gapToward, solidIn } from './surface.ts';
-import type { Ground, WalkerState } from './walker.ts';
+import { type Ground, WALL_ROOM, type WalkerState } from './walker.ts';
 
-export const BODY_ROOM = { radius: 0.34, heights: [0.7, 1.05], directions: 8, nearestCounts: 3, eases: { least: 1.2, perSpeed: 1.2 }, stepsMost: 0.25, heel: 0.2 } as const;
+export const BODY_ROOM = { radius: 0.34, heights: [0.7, 1.05], directions: 8, nearestCounts: 3, eases: { least: 1.2, perSpeed: 1.2 }, stepsMost: 0.25, heel: 0.2, stops: { within: WALL_ROOM.ahead + WALL_ROOM.feelsAgainAt[0], takes: 0.5 } } as const;
 
 export type BodyRoomMeasures = Loosened<typeof BODY_ROOM>;
 
@@ -35,6 +35,17 @@ export function easedAside(walker: WalkerState, push: Vec3, ground: Ground, seco
   return { ...walker, position: scale(beside, radius), forward: normalize(tangentPart(walker.forward, beside)) };
 }
 
-export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
-  return walker.grounded ? easedAside(walker, easedOff(walker, ground, measures), ground, seconds, measures) : walker;
+function isHeldUp(before: WalkerState, after: WalkerState, ground: Ground, seconds: number, presses: boolean, { heights, stops }: BodyRoomMeasures): boolean {
+  const { up, forward } = standingFrame(before.position, before.forward);
+  const taken = -dot(sub(after.position, before.position), forward);
+  const isTurnedBack = before.speed > 0 && taken >= stops.takes * before.speed * seconds;
+  if (!isTurnedBack && !presses) return false;
+  const isSolid = solidIn(ground);
+  return heights.some((height) => gapToward(isSolid, add(before.position, scale(up, height)), forward, stops.within) !== null);
+}
+
+export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, presses = false, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
+  if (!walker.grounded) return walker;
+  const eased = easedAside(walker, easedOff(walker, ground, measures), ground, seconds, measures);
+  return !walker.blocked && isHeldUp(walker, eased, ground, seconds, presses, measures) ? { ...eased, speed: 0, blocked: true } : eased;
 }

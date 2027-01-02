@@ -1,4 +1,4 @@
-/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near and comes back only slowly, so a rough wall that he walks along does not shake it, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. The feelers that foresee walls beside the boom take turns, a third of them in each step, and the others tell what they felt last; the boom itself is felt along in every step. */
+/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near and comes back only slowly, so a rough wall that he walks along does not shake it, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. The feelers that foresee walls beside the boom take turns, a third of them in each step, and the others tell what they felt last; the boom itself is felt along in every step. It gathers speed when it is pulled in, so a wall that is felt late never makes it leap, and only the room right behind the lens may hurry it. */
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { elevationOf, levelOf, topOver } from './pitch.ts';
@@ -37,6 +37,7 @@ const LENS_ROOM = 0.2;
 const LIFT = { none: 2.2, full: 0.7, radians: 0.85, rate: 5, leastPitch: 0.14, worthwhile: 0.5 } as const;
 const PULL_IN_RATE = 25;
 const PULL_IN_FASTEST = 15;
+const PULL_IN_GATHERS = 54;
 const RECOVER_RATE = 1.8;
 const FEELERS = { apart: 0.1, each: 6, metresPerRadian: 6, turns: 3 } as const;
 const FEELER_ANGLES = Array.from({ length: FEELERS.each }, (_, index) => (index + 1) * FEELERS.apart);
@@ -62,6 +63,7 @@ export function createCameraRig(): CameraRig {
   const shake = createShake();
   let focus: Vec3 | undefined;
   let distance: number | undefined;
+  let pullsIn = 0;
   let lift = 0;
   let beside = 1;
   let snapNext = true;
@@ -134,11 +136,13 @@ export function createCameraRig(): CameraRig {
       const freedom = soaring * smoothstep(0, CLEAR_OF_THE_HORIZON, elevationOf(pitch));
       const { limit, allowed } = freedom === FREE ? { limit: wanted, allowed: wanted } : roomBetweenWalls(freedom);
 
-      if (distance === undefined || snapNext) distance = allowed;
+      if (distance === undefined || snapNext) [distance, pullsIn] = [allowed, 0];
       else {
+        const before = distance;
         const rate = allowed < distance ? PULL_IN_RATE : RECOVER_RATE;
-        distance += Math.max(-PULL_IN_FASTEST * seconds, (allowed - distance) * (1 - Math.exp(-rate * seconds)));
-        distance = Math.min(distance, limit);
+        const fastest = Math.min(PULL_IN_FASTEST, pullsIn + PULL_IN_GATHERS * seconds);
+        distance = Math.min(limit, distance + Math.max(-fastest * seconds, (allowed - distance) * (1 - Math.exp(-rate * seconds))));
+        pullsIn = seconds > 0 ? Math.max(0, before - distance) / seconds : pullsIn;
       }
       snapNext = false;
 

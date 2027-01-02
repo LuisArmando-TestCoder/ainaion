@@ -601,7 +601,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = caverns?.kept?.(walker) ?? walker;
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
     felt.pass(seconds);
-    walker = isAble ? keptOffWalls(walker, felt.over(underfoot()), seconds) : walker;
+    walker = isAble ? keptOffWalls(walker, felt.over(underfoot()), seconds, cameFrom.blocked && steering.forward > 0) : walker;
     walker = yielding.keptClear(walker, { ground: felt.over(underfoot()), isAble }, seconds);
     walker = pressing.hold(walker, underfoot(), seconds);
     walker = stumbled(walker, seconds);
