@@ -1,5 +1,5 @@
-/** @central Where sounds and ears are. `placedAt` makes every panner of the world, and `easeListening` prepares the ears: both work a place out once for each short block and not for every single sample, which would cost the audio more than all the voices together when he turns his head. */
-import { type Vec3 } from '../../engine/math/index.ts';
+/** @central Where sounds and ears are. `dopplerShift` is how much higher or lower anything that moves sounds to ears that move. `placedAt` makes every panner of the world, and `easeListening` prepares the ears: both work a place out once for each short block and not for every single sample, which would cost the audio more than all the voices together when he turns his head. */
+import { dot, length, scale, sub, type Vec3 } from '../../engine/math/index.ts';
 
 export interface Ears {
   readonly position: Vec3;
@@ -8,6 +8,23 @@ export interface Ears {
 }
 
 export const GLIDE_SECONDS = 0.03;
+export const DOPPLER = { soundMetresPerSecond: 343, mostShare: 0.6, earsLeap: 60 } as const;
+
+export interface MovingEars {
+  readonly at: Vec3;
+  readonly before: Vec3 | null;
+  readonly seconds: number;
+}
+
+export function dopplerShift(source: { readonly at: Vec3; readonly velocity: Vec3 }, { at, before, seconds }: MovingEars): number {
+  const way = sub(source.at, at);
+  const metres = length(way);
+  if (metres < 1e-3) return 1;
+  const moved = before && seconds > 0 ? scale(sub(at, before), 1 / seconds) : null;
+  const held = (speed: number): number => Math.max(-DOPPLER.mostShare, Math.min(DOPPLER.mostShare, speed / metres / DOPPLER.soundMetresPerSecond));
+  const earsComing = moved && length(moved) < DOPPLER.earsLeap ? held(dot(moved, way)) : 0;
+  return (1 + earsComing) / (1 + held(dot(source.velocity, way)));
+}
 
 const PLACES = ['positionX', 'positionY', 'positionZ'] as const;
 const LISTENS = [...PLACES, 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'] as const;

@@ -149,7 +149,7 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let hides = lostBelow(seenDeep, 1.0, ${f(L.hidesBedOver)});
   let froth = smoothstep(${L.froth.map(f).join(', ')}, current.froth + 0.12 * min(speed, 1.2)) * ${f(L.frothShines)};
   let rapid = rapidFoam(drift.white, frothOn(current.froth, rings.crest));
-  let lies = frothCarried(drift.place, clamp(max(froth, rapid), 0.0, 1.0), foot, speed, frame.camera.w);
+  let lies = frothCarried(drift.place, clamp(max(max(froth, rapid), rings.foam), 0.0, 1.0), foot, speed, frame.camera.w);
   let foam = lies.covers;
   let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides) * filmDarkens(hides), ${vec3([...L.foam])} * frothLit(lies, aside, in.along, up, roots.sunWay.xyz), foam) * lit;
   let shown = mix(body, mirrored, glance * (1.0 - foam)) * troughShade(rings.crest) + lit * max(rings.crest, 0.0) * ${f(L.rings.light)};

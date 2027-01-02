@@ -16,6 +16,7 @@ import { createBatVoice, type HeardSqueak } from './bat-voice.ts';
 import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
 import { createFallVoices } from './fall-voices.ts';
+import { createJetVoice, type JetHeard } from './jet-voice.ts';
 import { createRiverVoice } from './river-voice.ts';
 import { type Pouring, POURING, pouringLevels } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, isStep, type Softness, splashesAround, WIND_OVER } from './voices.ts';
@@ -40,6 +41,7 @@ export interface Soundscape {
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
   readonly rivers: readonly RiverHeard[];
+  readonly jets: readonly JetHeard[];
   readonly falls: readonly RiverFalling[];
   readonly cave: CaveAir | null;
   readonly echo: EchoMix | null;
@@ -349,6 +351,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   const batVoice = createBatVoice(context, world);
   const fallVoices = createFallVoices(context, noise, world);
   const riverVoice = createRiverVoice(context, noise, random, world);
+  const jetVoice = createJetVoice(context, noise, random, world);
   let song: SongName = 'snow';
   let slowed = 0;
   return {
@@ -367,6 +370,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
       spill(scape.pouring, now);
       fallVoices.hear(scape.falls, scape.ears.position, now);
       riverVoice.hear(scape.rivers, scape.ears.position, now);
+      jetVoice.hear(scape.jets, scape.ears.position, seconds, now);
       hearCave(scape.cave, now);
       ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, scape.pouring !== null, seconds, now);

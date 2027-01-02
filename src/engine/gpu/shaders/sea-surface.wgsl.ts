@@ -1,6 +1,6 @@
 /** @central What the composite and the film of the salt flat share about the surface of the water: where a ray meets the sea, the air in front of it as the sky pass left it, and the rings that feet, hulls and falling things draw. */
 import { GRAVITY } from '../../gravity/pull.ts';
-import { FALL_WAVES, HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
+import { FALL_WAVES, HULL_WAVES, RIPPLE, RIPPLE_SLOTS, THRUST_WAKE } from '../../world/ripple-params.ts';
 import { RING_LAW, RING_WAVES_WGSL } from '../../techniques/index.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { DRY_MARK } from './rowboat.wgsl.ts';
@@ -84,7 +84,7 @@ const CREST_FOCUS = 0.45;
 const HULL_CREST = 4.0;
 const RING_REACHES = vec3f(${[RIPPLE, HULL_WAVES.push, HULL_WAVES.swell].map(({ middle }) => f(middle * RING_LAW.reaches)).join(', ')});
 
-struct RippleWave { slope: vec3f, crest: f32 }
+struct RippleWave { slope: vec3f, crest: f32, foam: f32 }
 
 fn ringWave(ripple: Ripple, distance: f32, age: f32, size: f32) -> vec2f {
   let middle = ${f(RIPPLE.middle)};
@@ -126,7 +126,7 @@ fn fallWave(ripple: Ripple, p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
   let level = off - up * high;
   let apart = max(length(level), 1e-3);
   if (apart > ripple.force.w + ${f(RING_LAW.reaches)} * (wave + 0.5 * ripple.force.w) || abs(high) > ${f(2 * FALL_WAVES.level)}) {
-    return RippleWave(vec3f(0.0), 0.0);
+    return RippleWave(vec3f(0.0), 0.0, 0.0);
   }
   let runs = sqrt(${f(GRAVITY)} * wave / 6.2831853);
   let flow = current * min(1.0, ${f(FALL_WAVES.carried)} * runs / max(length(current), 1e-3));
@@ -141,14 +141,63 @@ fn fallWave(ripple: Ripple, p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
   let long = fallTrain(1.0, spread, wave, wander);
   let short = fallTrain(sqrt(1.0 / ${f(FALL_WAVES.shorter)}), spread, wave * ${f(FALL_WAVES.shorter)}, 1.7 - 1.3 * wander) * ${f(FALL_WAVES.fainter)};
   let stands = ripple.force.x * ${f(FALL_WAVES.steep)} * ringHeight(beyond, middle) * exp(-high * high / ${f(FALL_WAVES.level ** 2)});
-  return RippleWave(normalize(away - flow * since + up * 1e-5) * stands * middle / ringSoftly(beyond, middle) * (long.x + short.x), stands * (long.y + short.y) * wave / 6.2831853 * HULL_CREST);
+  return RippleWave(normalize(away - flow * since + up * 1e-5) * stands * middle / ringSoftly(beyond, middle) * (long.x + short.x), stands * (long.y + short.y) * wave / 6.2831853 * HULL_CREST, 0.0);
+}
+
+struct Trail { nears: f32, age: f32, force: f32, spread: f32, off: vec3f }
+const NO_TRAIL = Trail(1.0, 0.0, 0.0, 0.0, vec3f(0.0));
+
+fn nearerTrail(nearest: Trail, i: i32, p: vec3f, up: vec3f, current: vec3f) -> Trail {
+  let newer = ripples[i];
+  let older = ripples[min(i + i32(newer.force.y), ${RIPPLE_SLOTS - 1})];
+  let start = newer.place.xyz + current * newer.place.w;
+  let back = older.place.xyz + current * older.place.w - start;
+  let away = p - start;
+  let share = clamp(dot(away, back) / max(dot(back, back), 1e-4), 0.0, 1.0);
+  let apart = away - back * share;
+  let off = apart - up * dot(apart, up);
+  let node = mix(vec3f(newer.place.w, newer.force.xw), vec3f(older.place.w, older.force.xw), share);
+  let nears = length(off) / (${f(THRUST_WAKE.dent.wider + 0.5)} + 2.0 * node.z + ${f(THRUST_WAKE.spreads * 1.6)} * node.x);
+  if (nears >= nearest.nears || abs(dot(apart, up)) > ${f(RIPPLE.level)}) {
+    return nearest;
+  }
+  return Trail(nears, node.x, node.y, node.z, off);
+}
+
+fn wakeWave(trail: Trail, up: vec3f) -> RippleWave {
+  let middle = ${f(THRUST_WAKE.middle)};
+  let far = length(trail.off);
+  let out = trail.off / max(far, 1e-3);
+  let aside = max(far - trail.spread, 0.0);
+  let soft = ringSoftly(aside, middle);
+  let behind = ringsPassed(${f(THRUST_WAKE.spreads)} * trail.age, middle) - ringsPassed(aside, middle);
+  let trails = behind / select(${f(THRUST_WAKE.wide * THRUST_WAKE.ahead)}, ${f(THRUST_WAKE.wide * THRUST_WAKE.crests)}, behind > 0.0);
+  let struck = frame.camera.w - trail.age;
+  let feathers = sin(6.2831853 * (${f(THRUST_WAKE.feathers.perSecond)} * struck + 0.9 * aside / soft));
+  let ends = 1.0 - smoothstep(0.7, 1.0, trail.nears);
+  let high = trail.force * ${f(THRUST_WAKE.height)} * ringHeight(aside, middle) * exp(-trails * trails) * (1.0 + ${f(THRUST_WAKE.feathers.by)} * feathers) * smoothstep(0.02, 0.25, trail.age) * ends;
+  let phase = behind * ${f((2 * Math.PI) / THRUST_WAKE.wide)} + 1.2;
+  let inside = trail.spread + ${f(THRUST_WAKE.dent.wider)};
+  let hollow = trail.force * ${f(THRUST_WAKE.dent.deep)} * exp(-far * far / (inside * inside) - trail.age / ${f(THRUST_WAKE.dent.seconds)});
+  let churned = trail.spread + 0.08 + ${f(THRUST_WAKE.foam.widens)} * sqrt(trail.age);
+  let lane = vec3f(dot(trail.off, vec3f(0.577)) * ${f(THRUST_WAKE.foam.streaks)}, struck * 4.5, far * 9.0);
+  let streaks = smoothstep(-0.25, 0.2, gradientNoise3(lane, 161u) + 0.6 * gradientNoise3(lane * vec3f(2.7, 4.1, 2.7), 162u));
+  let churn = (1.0 - smoothstep(0.3 * churned, churned, far)) * exp(-trail.age / ${f(THRUST_WAKE.foam.lasts)}) * mix(1.0, 0.12 + 0.88 * streaks, smoothstep(0.0, 0.35, trail.age));
+  let breaks = smoothstep(0.02, 0.07, high * sin(phase)) * exp(-trail.age / ${f(THRUST_WAKE.foam.edges)});
+  let slope = high * ${f((2 * Math.PI) / THRUST_WAKE.wide)} / soft * cos(phase) + 2.0 * far / (inside * inside) * hollow;
+  return RippleWave(out * slope * far / (far + 0.05), (high * sin(phase) - hollow) * HULL_CREST, clamp(${f(THRUST_WAKE.foam.most)} * sqrt(trail.force) * churn + breaks, 0.0, 1.0));
 }
 
 fn rippleWave(p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
-  var wave = RippleWave(vec3f(0.0), 0.0);
+  var wave = RippleWave(vec3f(0.0), 0.0, 0.0);
+  var trail = NO_TRAIL;
   let count = i32(frame.screen.w);
   for (var i = 0; i < min(count, ${RIPPLE_SLOTS}); i++) {
     let ripple = ripples[i];
+    if (ripple.force.z > 3.5) {
+      trail = nearerTrail(trail, i, p, up, current);
+      continue;
+    }
     if (ripple.force.z > 2.5) {
       let fall = fallWave(ripple, p, up, current);
       wave.slope += fall.slope;
@@ -174,6 +223,12 @@ fn rippleWave(p: vec3f, up: vec3f, current: vec3f) -> RippleWave {
     }
     wave.slope += across * ring.x / ringSoftly(distance, ${f(RIPPLE.middle)});
     wave.crest += ring.y;
+  }
+  if (trail.nears < 1.0) {
+    let wake = wakeWave(trail, up);
+    wave.slope += wake.slope;
+    wave.crest += wake.crest;
+    wave.foam = wake.foam;
   }
   return wave;
 }

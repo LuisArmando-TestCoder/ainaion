@@ -29,7 +29,7 @@ export async function recordDuet(seconds: number): Promise<{ readonly channels: 
     const listening: Listening = { ...QUIET, song: 'meadow', pace: 0.4, hours: { dawn: 1, noon: 0, dusk: 0, midnight: 0 }, duet };
     sound.score(listening);
     const isFootfall = tick % FOOTFALL_EVERY === 0;
-    sound.update({ ears: { position: EARS, forward: [0, 0, 1], up: [0, 1, 0] }, mouth: EARS, noises: isFootfall ? [{ kind: 'footstep', position: [0, PLANET.radius - 1.6, 0], strength: 0.6, wet: false, waterDepth: 0, own: true, ground: 'grass' }] : [], bats: [], limbsInWater: [], ship: NO_SHIP, giants: [], whales: WHALES.map(({ lengthMetres }) => ({ at: FAR_AWAY, lengthMetres })), walls: { openness: 1, opening: [0, 1, 0], behindWalls: WHALES.map(() => 0) }, pouring: null, rivers: [], falls: [], shrines: [], snowfall: 0, meeting, cave: null, echo: null, water: null, ground: 'grass', windAt, windOver: windAt }, STEP);
+    sound.update({ ears: { position: EARS, forward: [0, 0, 1], up: [0, 1, 0] }, mouth: EARS, noises: isFootfall ? [{ kind: 'footstep', position: [0, PLANET.radius - 1.6, 0], strength: 0.6, wet: false, waterDepth: 0, own: true, ground: 'grass' }] : [], bats: [], limbsInWater: [], ship: NO_SHIP, giants: [], whales: WHALES.map(({ lengthMetres }) => ({ at: FAR_AWAY, lengthMetres })), walls: { openness: 1, opening: [0, 1, 0], behindWalls: WHALES.map(() => 0) }, pouring: null, rivers: [], jets: [], falls: [], shrines: [], snowfall: 0, meeting, cave: null, echo: null, water: null, ground: 'grass', windAt, windOver: windAt }, STEP);
     sound.play();
   };
   for (let tick = 0; tick < Math.floor(seconds / STEP) - 1; tick++) {

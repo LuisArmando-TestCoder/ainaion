@@ -125,6 +125,7 @@ import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/sha
 import { humanWgsl } from '../src/engine/gpu/shaders/human.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { GIANT } from '../src/engine/life/giant/plan.ts';
+import { thrownWaterWgsl } from '../src/engine/gpu/shaders/thrown-water.wgsl.ts';
 import { shedWaterWgsl } from '../src/engine/gpu/shaders/shed-water.wgsl.ts';
 import { giantWgsl } from '../src/engine/gpu/shaders/giant.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
@@ -288,6 +289,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   nightwings: nightwingWgsl(plan),
   giants: giantWgsl(plan, GIANT.height),
   'giant water': shedWaterWgsl(plan),
+  'thrown water': thrownWaterWgsl(plan),
   brea: breaWgsl(plan, MOST_BLOTS),
   'space whales': spaceWhaleWgsl(plan),
   meteorites: meteoriteWgsl(plan),

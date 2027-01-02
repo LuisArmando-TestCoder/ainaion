@@ -153,7 +153,7 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let n = turnedToEye(lippedBy(rippledBy(up, rings.slope, aside, ahead, running), bank, shore.lip), toEye);
   let calm = rippledBy(up, rings.slope, aside, ahead, running * ${f(L.banks.calmer)});
   let edge = ${f(L.bankFoam)} * shore.laps * smoothstep(0.3, 1.2, in.water.x);
-  let froth = frothCarried(drift.place, clamp(rapidFoam(drift.white, frothOn(current.froth, rings.crest)) + edge, 0.0, 1.0), foot, speed, seconds);
+  let froth = frothCarried(drift.place, clamp(max(rapidFoam(drift.white, frothOn(current.froth, rings.crest)), rings.foam) + edge, 0.0, 1.0), foot, speed, seconds);
   let foam = froth.covers;
   let glance = min(0.03 + ${f(L.banks.shows)} * frame.mirror.z + 0.97 * glancingShare(max(dot(n, toEye), 0.0), 5.0, current.rough), ${f(L.mostMirror)});
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);

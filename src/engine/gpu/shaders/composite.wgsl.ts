@@ -345,6 +345,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let reflection = reflectedScene(p, lifted, sun) + glint + mirroredGlow(p, lifted);
 
   var foams = smoothstep(WHITECAPS.x, WHITECAPS.y, skin.froth) * smoothstep(WHITECAPS.z, WHITECAPS.w, stir.wind) * smoothstep(0.3, 1.2, depth);
+  foams = max(foams, rings.foam);
   if (rings.crest > 0.0) {
     let breakup = gradientNoise3(p * 0.9 + vec3f(frame.camera.w * 0.2), 91u) * 0.5 + 0.5;
     foams = max(foams, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);

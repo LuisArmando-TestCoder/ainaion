@@ -28,7 +28,7 @@ export async function recordBats(heard: Heard, seconds: number): Promise<{ reado
     if (heard === 'bats') bats.step({ feet: [0, 0, 0], ahead: [0, 0, 1], speed: 0 }, STEP);
     const squeaks = heard === 'bats' ? bats.squeaks() : heard === 'squeak' && tick === STRUCK ? [SQUEAK] : [];
     const noises = heard === 'footfall' && tick === STRUCK ? [FOOTFALL] : [];
-    sound.update({ ears: { position: [0, 1.6, 0], forward: [0, 0, 1], up: [0, 1, 0] }, mouth: [0, 1.6, 900], noises, bats: squeaks, limbsInWater: [], giants: [], ship: NO_SHIP, pouring: null, rivers: [], falls: [], shrines: [], meeting: null, snowfall: 0, cave: null, echo: caveEchoOf(seen, gallery), water: null, whales: WHALES.map(({ lengthMetres }) => ({ at: [0, -90 * PLANET.radius, 0] as const, lengthMetres })), walls: { openness: 0, opening: [0, 1, 0], behindWalls: WHALES.map(() => 1) }, ground: 'rock', windAt: () => [0, 0, 0], windOver: () => [0, 0, 0] }, STEP);
+    sound.update({ ears: { position: [0, 1.6, 0], forward: [0, 0, 1], up: [0, 1, 0] }, mouth: [0, 1.6, 900], noises, bats: squeaks, limbsInWater: [], giants: [], ship: NO_SHIP, pouring: null, rivers: [], jets: [], falls: [], shrines: [], meeting: null, snowfall: 0, cave: null, echo: caveEchoOf(seen, gallery), water: null, whales: WHALES.map(({ lengthMetres }) => ({ at: [0, -90 * PLANET.radius, 0] as const, lengthMetres })), walls: { openness: 0, opening: [0, 1, 0], behindWalls: WHALES.map(() => 1) }, ground: 'rock', windAt: () => [0, 0, 0], windOver: () => [0, 0, 0] }, STEP);
   };
   for (let tick = 0; tick < Math.floor(seconds / STEP) - 1; tick++) {
     void context.suspend((Math.round((tick * STEP * RATE) / QUANTUM) * QUANTUM) / RATE).then(() => {

@@ -272,6 +272,8 @@ import {
   LIGHT_FLOWER,
   LIGHT_FLOWERS,
 } from '../engine/world/roots/light-flowers.ts';
+import { THROWN_LOOK } from '../engine/gpu/shaders/thrown-water.wgsl.ts';
+import { THROWN_WATER } from '../engine/world/thrown-water.ts';
 import { LIGHT_TRAILS } from '../engine/gpu/shaders/light-trails.wgsl.ts';
 import { NEAR_LAMPS } from '../engine/world/near-lamps.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
@@ -549,6 +551,8 @@ import {
   RIVER_BANKS,
   RIVER_SHORE,
 } from '../engine/world/rivers/index.ts';
+import { JET_SOUND } from '../app/audio/jet-voice.ts';
+import { DOPPLER } from '../app/audio/placing.ts';
 import { RIVER_SOUND } from '../app/audio/river-voice.ts';
 import { BRIDGES_SEEN } from '../engine/gpu/bridge-works.ts';
 import { RIVERS_SEEN } from '../engine/gpu/river-pass.ts';
@@ -1548,6 +1552,7 @@ import {
   SUN_DISC,
   SUN_RAYS,
   TERRAIN,
+  THRUST_WAKE,
   TORII,
   TORII_PAINT,
   TRAIL,
@@ -2588,6 +2593,9 @@ export const SETTINGS = {
     ROWING_HELP,
     SAILING,
     STROKE,
+    THROWN_LOOK,
+    THROWN_WATER,
+    THRUST_WAKE,
     TILT,
     TUMBLING,
     WAKE,
@@ -2978,12 +2986,14 @@ export const SETTINGS = {
     BRIDGE_RULES,
     BUILT_GROUND,
     COVERED,
+    DOPPLER,
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,
     GATES,
     GREAT_BRIDGE,
     GREAT_ROAD,
+    JET_SOUND,
     JOINED_WAY,
     LAID_CELLS,
     LAID_WALLS,

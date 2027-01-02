@@ -1,6 +1,7 @@
 /** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it, or the whole cave where the water is a film over the floor, and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, all of it glowing in the colour of its chamber, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
+import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
@@ -49,6 +50,7 @@ ${CAVE_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 @group(1) @binding(2) var sceneSampler: sampler;
 @group(1) @binding(3) var mirror: texture_2d<f32>;
+${GRADIENT_NOISE_WGSL}
 ${ringsWgsl(5)}
 @group(0) @binding(6) var<uniform> falling: array<vec4f, ${MOST_DROPS}>;
 ${SCREEN_WGSL}

@@ -86,6 +86,8 @@ export * from './led-bodies.ts';
 export * from './timbers.ts';
 export * from './thrust.ts';
 export * from './thrown.ts';
+export * from './thrust-wake.ts';
+export * from './thrown-water.ts';
 export * from './touchdowns.ts';
 export * from './trodden.ts';
 export * from './landing-dents.ts';

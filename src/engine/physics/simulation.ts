@@ -12,6 +12,7 @@ import { heldSteady } from '../body/joint-speeds.ts';
 import { withArmsOf } from '../body/arm-joints.ts';
 import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
 import { blendedBodily, withWristsMoved } from '../body/pose-blend.ts';
+import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
 import { groundUnder, type Planet, seaRadiusOf } from '../world/planet.ts';
@@ -310,7 +311,7 @@ export interface OthersBoard extends Pick<Pose, 'at' | 'turn'> {
 }
 
 const OWN_BOARD = 'own board';
-const BOARD_RING = { strength: 0.9, fullAt: 12 } as const;
+const BOARD_RING = { strength: 0.9, everyStrike: 3, outrunFrom: 0.8, outrunAt: 4 } as const;
 const BOARD_PUSH = { driven: 1, gliding: 0.35 } as const;
 const KNOCKS_FROM = 2;
 const KNOCKS_FULLY = 10;
@@ -753,7 +754,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (!now || now.isAloft) return;
     const push = surges || now.surging > 0 || throttle > 0 ? BOARD_PUSH.driven : BOARD_PUSH.gliding;
     const strike = thrust.step({ source: OWN_BOARD, pose: boarding.placed(), nozzle: BOARD_NOZZLE, thrust: push, steer, fastest: HOVER.paces.top, velocity: now.velocity }, ground, elapsed, seconds);
-    if (strike?.matter.water) ripples.add(strike.at, elapsed, BOARD_RING.strength * strike.matter.water * Math.min(1, now.speed / BOARD_RING.fullAt));
+    if (strike?.matter.water && strike.number % BOARD_RING.everyStrike === 0) ripples.add(strike.at, elapsed, BOARD_RING.strength * strike.matter.water * (1 - smoothstep(BOARD_RING.outrunFrom, BOARD_RING.outrunAt, now.speed)));
   };
   const leapOff = (boat: Boating): boolean => {
     const leapt = boat.leapOff(walker);

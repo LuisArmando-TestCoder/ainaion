@@ -165,7 +165,7 @@ const OBJECTS = {
   },
   water: {
     where: 'Seas, lakes, rivers, falls and pools of both planets, against banks, stone and salt.',
-    paintedBy: ['composite', 'river', 'rift-stream', 'salt-mirror', 'light-trails', 'cave-air', 'shed-water'],
+    paintedBy: ['composite', 'river', 'rift-stream', 'salt-mirror', 'light-trails', 'cave-air', 'shed-water', 'thrown-water'],
     builtIn: ['mesh/river-mesh.ts', 'mesh/roots/stream-mesh.ts'],
     asks: ['skin'],
     things: ['sea and lakes', 'rivers', 'rift water', 'salt mirror', 'cave pools', 'water off the giants'],

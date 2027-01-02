@@ -140,6 +140,7 @@ export * from './turns.ts';
 export * from './sanctuary-site.ts';
 export * from './sand-bed.ts';
 export * from './sand-params.ts';
+export * from './thrown-water.ts';
 export * from './sand.wgsl.ts';
 export * from './planet-turn.ts';
 export * from './sky.ts';

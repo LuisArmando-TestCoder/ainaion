@@ -116,6 +116,7 @@ import { activeViews } from './active-views.ts';
 import { createMedusaPass, EVERYWHERE, IN_THE_HOTELS } from './medusa-pass.ts';
 import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
+import { createThrownWaterPass } from './thrown-water-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
@@ -337,6 +338,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const boats = part('boats', () => boatShelf.drawnIn({ label: 'rowboats', light: underSky(planet), layout: world.layout, group: world.group }));
   const glider = part('glider', () => createGliderPass(device, world, planet));
   const hoverboard = part('hoverboard', () => ({ draw: boats.drawBoards }));
+  const thrownWater = part('hoverboard', () => createThrownWaterPass(device, world, planet));
   const flyingLens = part('flying lens', () => createFlyingLensPass(device, world, planet));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
   const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber));
@@ -449,7 +451,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, hyperdrive, whiteSide },
+    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, thrownWater, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -484,6 +486,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     glider.upload(view.glider);
     flyingLens.upload(view.flyingLens);
     boatShelf.uploadBoards(view.hoverboards);
+    thrownWater.upload(view.thrownWater);
     heldBook.upload(view.heldBook, view.loosePages);
     beyondChalet?.layThings(view.laidThings.house);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);

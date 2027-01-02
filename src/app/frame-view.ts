@@ -4,8 +4,8 @@ import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingRod, type DugView, type FrameV
 import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { NO_COLOUR } from '../engine/net/index.ts';
-import { type ShownForm, type Simulation, type Wendigo } from '../engine/physics/index.ts';
-import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
+import { packThrownWater, type ShownForm, type Simulation, wakesOf, type Wendigo } from '../engine/physics/index.ts';
+import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, THROWN_FLOATS, type Forest } from '../engine/world/index.ts';
 import type { CompanyShown } from './company.ts';
 import { rowsTogether } from './shared-boards.ts';
 import { createInBetween } from './in-between.ts';
@@ -24,6 +24,7 @@ const blots = new Float32Array(MOST_BLOTS * BLOT_FLOATS);
 const LIMBS = { wendigo: WENDIGO_BONES, female: DRAWN_BONES.length, male: DRAWN_BONES.length } as const satisfies Record<ShownForm, number>;
 const glidesOf = (bones: number) => Array.from({ length: WENDIGO_COPIES }, () => ({ bones: new Float32Array(bones * DUAL_QUATERNION_FLOATS), glide: createInBetween(bones * DUAL_QUATERNION_FLOATS, { stride: DUAL_QUATERNION_FLOATS, turnsAt: 0, farthestMove: 12 }) }));
 const formGlides = { wendigo: glidesOf(LIMBS.wendigo), female: glidesOf(LIMBS.female), male: glidesOf(LIMBS.male) } as const;
+const thrownNow = new Float32Array(THROWN_FLOATS);
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 const creaturesGlide = createInBetween(MOST_CAPSULES * CAPSULE_FLOATS, { stride: CAPSULE_FLOATS, farthestMove: 1 });
 
@@ -60,6 +61,8 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     const { bones, glide } = formGlides[form][copy]!;
     return { bones: glide.mix(wendigo.bonesOf(shown, bones), LIMBS[form], monsterSeconds, blend), clip: shown.clip, coated: wendigo.coated() };
   });
+  const strikes = simulation.strikes().filter(({ since }) => since <= seconds);
+  simulation.ripples.trail(wakesOf(strikes, seconds));
   const creatureCapsuleCount = packCapsules(animals.flat(), capsules);
   return {
     viewProjection,
@@ -69,6 +72,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     wendigo: form === 'wendigo' ? copies : [],
     humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form, colour: NO_COLOUR })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
+    thrownWater: packThrownWater(strikes, seconds, thrownNow),
     shedding: () => giants.shedding((1 - blend) * span),
     blots,
     blotCount: packBlots(wendigo.blots(), blots),

@@ -82,6 +82,7 @@ export interface FrameView {
   readonly nightwings: readonly NightwingsShown[];
   readonly giants: readonly GiantShown[];
   readonly shedding: () => Float32Array;
+  readonly thrownWater: Float32Array;
   readonly blots: Float32Array;
   readonly blotCount: number;
   readonly casting: readonly CastingBody[];
