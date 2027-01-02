@@ -108,12 +108,12 @@ test('a part in the water smokes without fire, and one on land burns', () => {
     const wet = journey.lying().filter(([x]) => x > 0);
     const over = journey.puffs(now(), journey.site()).filter(({ at }) => wet.some((place) => distanceBetween(at, place) < 9));
     assert.ok(wet.length > 0);
-    return { fires: over.filter(({ kind }) => kind === 'fire' || kind === 'spark' || kind === 'glow').length, hot: over.filter(({ heat }) => heat > 0).length, smoke: over.filter(({ kind }) => kind === 'smoke').length };
+    return { fires: journey.flames(now()).filter(({ from }) => wet.some((place) => distanceBetween(from, place) < 9)).length + over.filter(({ kind }) => kind === 'spark' || kind === 'glow').length, hot: over.filter(({ heat }) => heat > 0).length, smoke: over.filter(({ kind }) => kind === 'smoke').length };
   };
   const [sea, land] = [smokeOver(halfSea), smokeOver(() => GROUND)];
   assert.deepEqual([sea.fires, sea.hot], [0, 0]);
   assert.ok(sea.smoke > 2, `${sea.smoke} puffs of smoke`);
-  assert.ok(land.fires > 5, `${land.fires} flames`);
+  assert.ok(land.fires > 3, `${land.fires} flames`);
 });
 
 test('a wreck on land can be stood on and an empty field cannot', () => {

@@ -1,4 +1,4 @@
-/** @central One flame for every fire there is. `flameFrame` gives the box a flame stands in, and `flameSeen` walks a ray through it. Each step asks which part of the burning line this spot of gas left and how high it has come since, so the same few lines draw a wick, a log and a burning arm. The gas is torn by three layers of noise that climb with it, more the higher it is and the larger the flame; a flame as small as a candle's stays calm and is blue at its root. Whoever takes it brings `flameNoise(at)`, which repeats and runs from minus one to one. */
+/** @central One flame for every fire there is. `flameBehindGlass` is the same flame for a lamp that paints its own glass, asked for upright in the room of the lamp. `flameFrame` gives the box a flame stands in, and `flameSeen` walks a ray through it. Each step asks which part of the burning line this spot of gas left and how high it has come since, so the same few lines draw a wick, a log and a burning arm. The gas is torn by three layers of noise that climb with it, more the higher it is and the larger the flame; a flame as small as a candle's stays calm and is blue at its root. Whoever takes it brings `flameNoise(at)`, which repeats and runs from minus one to one. */
 import { FIRE_COLOURS, FIRE_LAYERS, FLAME } from './fire-grammar.ts';
 
 const f = (value: number): string => value.toFixed(5);
@@ -111,5 +111,15 @@ ${layers.map(({ cells, strength, rises, fadesUnder }, nth) => `    torn += ${f(s
     clear *= exp(-body * passes * ${f(FLAME.hides)} * wild);
   }
   return vec4f(light, (1.0 - clear) * heat);
+}
+
+fn flameBehindGlass(foot: vec3f, size: vec2f, eye: vec3f, way: vec3f, pixel: f32, seconds: f32, own: f32) -> vec3f {
+  let rises = vec3f(0.0, 1.0, 0.0);
+  let flame = Flame(vec4f(foot, size.x), vec4f(foot + rises * size.x, size.y), vec4f(0.0, 0.0, 0.0, 1.0), vec4f(own, 0.0, 0.0, 0.0));
+  let span = flameSpan(flameFrame(flame, rises), eye, way);
+  if (span.y <= span.x) {
+    return vec3f(0.0);
+  }
+  return flameSeen(flame, rises, eye, way, span, pixel, seconds, 0.5).rgb;
 }
 `;

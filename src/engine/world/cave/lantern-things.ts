@@ -1,6 +1,7 @@
 /** @central What the things of a lantern room are made of. A thing is a short list of parts in its own frame, x ahead, y up and z aside, in metres: a part is turned on a lathe, sawn and eased, woven of laths, bent from a rod or raised from a face. That one list is all there is: the mesh lays it, `bodyOf` makes of it what hands and feet meet, and `surface` says where a thing can be put down on it, so no lamp is drawn where it cannot be touched. A new thing is a new list. */
 import { boxOf, bounded, type LayeredBody, type Outline, postOf, together, turnedOf } from '../../mappings/collision/index.ts';
 import { fitsThrough, type LatticeForm } from '../../mappings/geometry/index.ts';
+import { FIRE_KINDS } from '../../mappings/fire/index.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 
 export const LANTERN_PAINTS = ['brass', 'timber', 'lava', 'pile', 'cassette', 'plastic', 'pottery', 'iron', 'paper', 'ember', 'wax', 'lens', 'tin', 'glass', 'lattice'] as const;
@@ -64,7 +65,7 @@ export const LANTERN_LATTICE = { pitch: 0.046, lath: 0.012, deep: 0.01, turned: 
 export const SCREEN_SIZE = { half: [0.64, 0.93], up: 1.03, post: 0.045 } as const;
 export const CAGE = { half: 0.12, up: 0.15, post: 0.011, flame: 0.13 } as const;
 export const LAVA_GLASS = { from: 0.105, belly: 0.215, to: 0.42, radii: [0.049, 0.068, 0.034] } as const;
-export const OIL_FLAME = { low: 0.212, tall: 0.085, half: 0.012 } as const;
+export const OIL_FLAME = { low: 0.212, tall: FIRE_KINDS.lamp.tall, half: FIRE_KINDS.lamp.wide } as const;
 export const CASSETTE = { long: 0.1004, wide: 0.0638, thick: 0.0088, foot: 0.0016 } as const;
 export const BURNING_TIPS = { ashtray: [-0.092, 0.041, 0.012], 'incense holder': [0.05, 0.236, 0] } as const satisfies Partial<Record<LanternThing, Vec3>>;
 const PROJECTOR_LENS = 0.075;

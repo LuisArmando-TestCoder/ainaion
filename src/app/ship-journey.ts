@@ -1,7 +1,8 @@
 /** @central The journey of the two ships as it is played: it lets them collide, throws their pieces onto free ground, keeps every piece where it lies, flies or is mounted, lets the ship begin where the being wakes the first of them, and carries the story forward when the being does what it asks for. The rules of the story live in life/ship-story.ts, the free ground in world/landing-ground.ts; this ties them to the world being played. */
 import { type CastingBody, type PieceShown } from '../engine/gpu/index.ts';
-import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePuffs, burning, type Collision, collidingShips, type Fall, fallPose, fallPuffs, gained, lacks, landingPuffs, landsAt, lowestOf, meetsAt, type Need, nextNeed, type Puff, shipAxes, type ShownShip, sparksAlong, type Story, STORY, towardMount, turned, untoldStory } from '../engine/life/index.ts';
+import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePuffs, flamesOfBlaze, burning, type Collision, collidingShips, type Fall, fallPose, fallPuffs, gained, lacks, landingPuffs, landsAt, lowestOf, meetsAt, type Need, nextNeed, type Puff, shipAxes, type ShownShip, sparksAlong, type Story, STORY, towardMount, turned, untoldStory } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, facingTurn, joined, normalize, placedBy, type Pose, riding, rotateAround, rotateByQuaternion, scale, sub, turnAbout, type Vec3 } from '../engine/math/index.ts';
+import type { fire } from '../engine/mappings/index.ts';
 import { capsule, type LedThing, MATTERS } from '../engine/physics/index.ts';
 import { BROKEN_PIECES, CORE_PIECE, GREAT_PIECES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, landingsNear, type LandingWish, type LandingWorld, LEGS_PIECE, PLANET, ringAround } from '../engine/world/index.ts';
 import { legsAt } from './whole-ship.ts';
@@ -90,6 +91,7 @@ export interface ShipJourney {
   readonly wreckAt: () => Vec3 | null;
   readonly lying: () => readonly Vec3[];
   readonly fires: () => readonly Vec3[];
+  readonly flames: (now: number) => readonly fire.Flame[];
   readonly pieces: (now: number, ship: Pose, power: number, legs: number, opened?: number) => readonly (PieceShown | undefined)[];
   readonly puffs: (now: number, ship: Pose) => readonly Puff[];
   readonly casting: (now: number, ship: Pose, eye: Vec3) => readonly CastingBody[];
@@ -378,6 +380,10 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     wreckAt: () => (isStanding() ? site.at : landings[OPEN_PIECE] && story.chapter !== 'calm' ? landingPoint(landings[OPEN_PIECE]) : null),
     lying: () => pieces.flatMap((state) => (state.kind === 'fallen' ? [landingPoint(state.landing)] : [])),
     fires: () => pieces.flatMap((state) => (state.kind === 'fallen' && !state.landing.isWater ? [landingPoint(state.landing)] : [])),
+    flames: (now) => pieces.flatMap((state, index): readonly fire.Flame[] => {
+      if (state.kind === 'carried' && state.burnt) return flamesOfBlaze({ ...state.burnt, wind }, now);
+      return state.kind === 'fallen' ? flamesOfBlaze(blazeOf(index, state.fall, state.landing), now) : [];
+    }),
     pieces: (now, ship, power, legs, opened = 0) => {
       const tone = forgeShare(now);
       return GREAT_PIECES.map((_, index): PieceShown | undefined => {

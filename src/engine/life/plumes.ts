@@ -1,8 +1,9 @@
-/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, flames where a piece lies on land, sparks, dust, the blast, the jets of the engines and the air that streams past. Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. */
-import { add, anyPerpendicular, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
+/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, the glow where a piece burns on land, sparks, dust, the blast, the jets of the engines and the air that streams past. Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. The flames themselves are flames of mappings/fire, and `flamesOfBlaze` says where they stand. */
+import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { type Flame, flameOn } from '../mappings/fire/index.ts';
 import { type Fall, fallPlace, landsAt } from './wreck-fall.ts';
 
-export const PUFF_KINDS = ['smoke', 'fire', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak', 'vapour'] as const;
+export const PUFF_KINDS = ['smoke', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak', 'vapour'] as const;
 export type PuffKind = (typeof PUFF_KINDS)[number];
 
 interface Puffed {
@@ -18,9 +19,8 @@ export type Puff = Puffed & ({ readonly kind: Exclude<PuffKind, 'dust'> } | { re
 
 export const PLUME = {
   most: 1400,
-  column: { puffs: 54, seconds: 15, metres: 88, widens: [1.1, 8.5], drift: 1.5, sway: 1.6, veil: 0.62 },
-  fire: { tongues: 7, tall: 2.6, wide: 0.95, spread: 1.5 },
-  sparks: { count: 12, seconds: 2.6, metres: 7 },
+  column: { puffs: 54, seconds: 15, metres: 88, widens: [1.1, 8.5], drift: 1.5, sway: 1.6, veil: 0.62, cools: 32 },
+  fire: { lines: 3, long: 1.3, lastHigh: 0.3, shorter: 0.27, leans: 0.05, glow: { wide: 5, strength: 0.32 } },
   trail: { every: 0.085, seconds: 4.6, widens: [0.7, 3.6], burns: 0.55 },
   blast: { seconds: 11, puffs: 46, reach: 34, sparks: 70, flash: 0.55 },
   dust: { puffs: 16, seconds: 4.5, reach: 9, lastsLonger: 0.5 },
@@ -58,7 +58,7 @@ const flat = (up: Vec3): readonly [Vec3, Vec3] => {
 };
 
 function smokeColumn({ at, since, own, wind, burns, fuel, size }: Blaze, now: number): readonly Puff[] {
-  const { puffs, seconds, metres, widens, drift, sway, veil } = PLUME.column;
+  const { puffs, seconds, metres, widens, drift, sway, veil, cools } = PLUME.column;
   const up = normalize(at);
   const [east, north] = flat(up);
   return Array.from({ length: puffs }, (_, index) => index).flatMap((index): readonly Puff[] => {
@@ -75,37 +75,33 @@ function smokeColumn({ at, since, own, wind, burns, fuel, size }: Blaze, now: nu
     const height = metres * strong * risen ** 0.86 + 0.6;
     const centre = add(add(at, scale(up, height * size)), add(side, scale(wind, drift * risen * risen * seconds)));
     const faint = share(risen * 9) * (1 - risen) ** 0.9;
-    return [{ kind: 'smoke', at: centre, wide: between(widens, risen ** 0.75) * size * (0.8 + 0.5 * chanceOf(life, 3)) * (0.6 + 0.4 * strong), strength: veil * faint * strong, heat: burns ? Math.max(0, 1 - risen * 13) * lit : 0, own: chanceOf(life, 4) }];
+    return [{ kind: 'smoke', at: centre, wide: between(widens, risen ** 0.75) * size * (0.8 + 0.5 * chanceOf(life, 3)) * (0.6 + 0.4 * strong), strength: veil * faint * strong, heat: burns ? Math.max(0, 1 - risen * cools) * lit : 0, own: chanceOf(life, 4) }];
   });
 }
 
-function flames({ at, since, own, fuel, size }: Blaze, now: number): readonly Puff[] {
-  const lit = fuel(now - since);
+const strengthOf = ({ fuel, since }: Blaze, now: number): number => fuel(now - since);
+
+export function flamesOfBlaze(blaze: Blaze, now: number): readonly Flame[] {
+  const lit = blaze.burns ? strengthOf(blaze, now) : 0;
   if (lit <= 0) return [];
-  const { tongues, tall, wide, spread } = PLUME.fire;
-  const up = normalize(at);
-  const [east, north] = flat(up);
-  const grown = size * (0.3 + 0.7 * lit);
-  const burningTongues = Array.from({ length: tongues }, (_, index): Puff => {
-    const [angle, out] = [index * GOLDEN_TURN + own * 6, spread * grown * Math.sqrt(index / tongues)];
-    const height = tall * grown * (1 - 0.5 * (index / tongues)) * (0.88 + 0.12 * Math.sin(now * 7 + index * 2.1));
-    const foot = add(at, add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out)));
-    return { kind: 'fire', at: add(foot, scale(up, height * 0.82)), along: scale(up, height), wide: wide * grown * (1 - 0.3 * (index / tongues)), strength: 0.4 + 0.6 * lit, heat: 1, own: chanceOf(index, own) };
+  const { lines, long, lastHigh, shorter, leans } = PLUME.fire;
+  const { at, own, size, wind } = blaze;
+  const [east, north] = flat(normalize(at));
+  const grown = size * (lastHigh + (1 - lastHigh) * lit);
+  return Array.from({ length: lines }, (_, line): Flame => {
+    const angle = own * 6 + (line / lines) * Math.PI;
+    const out = scale(add(scale(east, Math.cos(angle)), scale(north, Math.sin(angle))), long * grown);
+    return { ...flameOn('wreck', sub(at, out), add(at, out), grown * (1 - shorter * line)), lean: scale(wind, leans), heat: Math.min(1, lit * 3), own: chanceOf(line, own) };
   });
-  const { count, seconds, metres } = PLUME.sparks;
-  const sparks = Array.from({ length: count }, (_, index): Puff => {
-    const turn = now / seconds + chanceOf(index, own + 3);
-    const risen = turn - Math.floor(turn);
-    const life = Math.floor(turn) * count + index;
-    const out = (0.4 + 2.2 * risen) * grown;
-    const angle = chanceOf(life, 6) * 2 * Math.PI + risen * 2;
-    const centre = add(add(at, scale(up, metres * risen * grown)), add(scale(east, Math.cos(angle) * out), scale(north, Math.sin(angle) * out)));
-    return { kind: 'spark', at: centre, wide: 0.035, strength: lit * (1 - risen), heat: 1 - risen * 0.6, own: chanceOf(life, 7) };
-  });
-  return [...burningTongues, ...sparks, { kind: 'glow', at: add(at, scale(up, 0.8 * grown)), wide: 5 * grown, strength: 0.32 * lit * (0.9 + 0.1 * Math.sin(now * 11 + own * 5)), heat: 1, own }];
 }
 
-export const blazePuffs = (blaze: Blaze, now: number): readonly Puff[] => [...smokeColumn(blaze, now), ...(blaze.burns ? flames(blaze, now) : [])];
+const glowOf = (blaze: Blaze, now: number): readonly Puff[] => {
+  const lit = blaze.burns ? strengthOf(blaze, now) : 0;
+  const { glow: { wide, strength } } = PLUME.fire;
+  return lit > 0 ? [{ kind: 'glow', at: add(blaze.at, scale(normalize(blaze.at), 0.8 * blaze.size)), wide: wide * blaze.size, strength: strength * lit * (0.9 + 0.1 * Math.sin(now * 11 + blaze.own * 5)), heat: 1, own: blaze.own }] : [];
+};
+
+export const blazePuffs = (blaze: Blaze, now: number): readonly Puff[] => [...smokeColumn(blaze, now), ...glowOf(blaze, now)];
 
 export function fallPuffs(fall: Fall, own: number, onWater: boolean, now: number): readonly Puff[] {
   const { every, seconds, widens, burns } = PLUME.trail;

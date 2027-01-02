@@ -1,5 +1,6 @@
 /** @central What hangs in the air of a lantern room, added over the picture once the rock and the things stand: the clear glass of the oil lamps with the flame in it, the thin sheets of light between a laser and its figure, and the smoke. Smoke and lasers ask each other: a sheet of light is faint in clean air and blazes up on every ribbon of smoke it cuts, in just the line where it cuts it. The smoke takes its light from the same lamps as the room. Everything fades softly where it meets a surface, and with distance. */
 import { LASER_FIGURE, SMOKE_RIBBON, SMOKE_RIBBON_WGSL } from '../../techniques/index.ts';
+import { FLAME_WGSL } from '../../mappings/fire/index.ts';
 import { OIL_FLAME } from '../../world/cave/lantern-things.ts';
 import { METRES_TO_WGSL } from './cave-air.wgsl.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
@@ -9,7 +10,7 @@ import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 export const LANTERN_AIR = {
-  flame: { shines: 14, hazes: 0.5, hazeReach: 0.03, leans: 0.006, quick: 9.1, slow: 3.7 },
+  flame: { shines: 4, hazes: 0.5, hazeReach: 0.03 },
   glass: { rim: 0.5, glint: 2.5 },
   beam: { shines: 0.055, near: 0.35, hazeEach: 0.55, drifts: 0.05, fades: [24, 32] },
   smoke: { shines: 0.5, ambient: 0.05, laser: 7, pale: 0.35, fades: [11, 16], breaks: 1.7, soft: 0.06 },
@@ -27,6 +28,10 @@ ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}${METRES_TO_WGSL}${LANTERN_ROOM_LIGHT_WGSL}${SMOKE_RIBBON_WGSL}${LANTERN_CORNER_WGSL}
+fn flameNoise(at: vec3f) -> f32 {
+  return textureSampleLevel(grain, grainSampler, at * 0.25, 0.0).w * 1.7;
+}
+${FLAME_WGSL}
 fn metresBehind(clip: vec4f, local: vec3f) -> f32 {
   let uv = clip.xy / frame.screen.xy;
   let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
@@ -52,19 +57,13 @@ fn glassFragment(in: ThingOut) -> @location(0) vec4f {
   let seconds = frame.camera.w;
   let wide = distance(in.inThing, in.eye) * ${f(0.0011)};
   let nearest = in.inThing - way * dot(in.inThing.xz, way.xz) / max(dot(way.xz, way.xz), 0.02);
-  let share = clamp((nearest.y - ${f(OIL_FLAME.low)}) / ${f(OIL_FLAME.tall)}, 0.0, 1.0);
-  let tongue = flameWavers(0.14, seconds * ${f(A.flame.quick)} + in.own * 20.0, seconds * ${f(A.flame.slow)});
-  let lean = ${f(A.flame.leans)} * share * vec2f(sin(seconds * 2.9 + in.own * 9.0), cos(seconds * 3.3));
-  let aside = length(nearest.xz - lean);
-  let half = ${f(OIL_FLAME.half * 2.1)} * sqrt(share) * pow(max(1.0 - share, 0.0), 0.8) * tongue;
-  let within = smoothstep(-wide - 0.0015, wide + 0.0015, half - aside) * step(0.0, share) * step(share, 0.999);
-  let hot = mix(vec3f(0.12, 0.22, 0.7) * 0.2, mix(vec3f(1.0, 0.5, 0.12), vec3f(1.0, 0.82, 0.5), smoothstep(half, half * 0.2, aside)), smoothstep(0.03, 0.22, share));
+  let flame = flameBehindGlass(vec3f(0.0, ${f(OIL_FLAME.low)}, 0.0), vec2f(${f(OIL_FLAME.half)}, ${f(OIL_FLAME.tall)}), in.inThing, way, wide, seconds, in.own);
   let middle = vec3f(0.0, ${f(OIL_FLAME.low + OIL_FLAME.tall * 0.4)}, 0.0);
   let haze = exp(-length(nearest - middle) / ${f(A.flame.hazeReach)}) * ${f(A.flame.hazes)};
   let rim = pow(max(1.0 - facing, 0.0), 3.0);
   let mirrored = caveInk(room.counts.w, 0.5) * rim * ${f(A.glass.rim)};
   let glint = pow(max(1.0 - abs(atan2(n.x, n.z) - atan2(-way.x, -way.z) - 0.5) * 7.0, 0.0), 2.0) * in.tint * 0.12 * ${f(A.glass.glint)};
-  return vec4f(hot * within * ${f(A.flame.shines)} + in.tint * (haze + rim * 0.35) + mirrored + glint, 0.0);
+  return vec4f(flame * ${f(A.flame.shines)} + in.tint * (haze + rim * 0.35) + mirrored + glint, 0.0);
 }
 
 struct AirOut {

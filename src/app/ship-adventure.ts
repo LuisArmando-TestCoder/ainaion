@@ -5,6 +5,7 @@ import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, GREAT_SHIPS_MOST, type InteriorShown, packGreatShips, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
 import { COLLISION, type Puff, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
+import type { fire } from '../engine/mappings/index.ts';
 import { asRoom, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, topOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { aimedContact, type Adrift, bodyContacts, closingOn, contactAt, dialAxes, frameNumber, spacePlace, headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, type LandingWorld, nearestLanding, PLANET, type PlanetName, ringAround, type StarMap } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
@@ -111,6 +112,7 @@ export interface ShipAdventure {
   readonly marks: () => Marked | null;
   readonly forceCollision: () => void;
   readonly wreckAt: () => Vec3 | null;
+  readonly flames: () => readonly fire.Flame[];
   readonly greatShipNear: (being: Vec3) => Vec3 | null;
   readonly greatShipPose: () => Pose | null;
   readonly raiseGreatShip: (metres: number) => void;
@@ -500,6 +502,7 @@ export function createShipAdventure({ hold, flock, world, map, spaces, landings,
       [isForced, askedAt, calledAt] = [true, now, now];
     },
     wreckAt,
+    flames: () => (isShipInFrame() ? journey.flames(now) : []),
     greatShipNear: (from) => {
       crossing.abandon();
       planet = 'terra';

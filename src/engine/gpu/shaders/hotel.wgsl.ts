@@ -611,7 +611,7 @@ fn hotelFragment(in: HotelOut) -> @location(0) vec4f {
   }
   if ${isPaint('glass')} {
     let middle = vec3f(in.spot.x - in.normal.x * ${f(GLASS_WIDE)}, in.spot.y - in.within.x, in.spot.z - in.normal.z * ${f(GLASS_WIDE)});
-    return vec4f(lights[cell].lamp.rgb * behindGlass(in.spot - middle, toEye, outward, wide) * flickers(middle), 1.0);
+    return vec4f(lights[cell].lamp.rgb * behindGlass(in.spot - middle, toEye, outward, wide, frame.camera.w, fract(f32(cell) * 0.618)) * flickers(middle), 1.0);
   }
   let isOutside = cell == 0u;
   let one = cross(down, flat);

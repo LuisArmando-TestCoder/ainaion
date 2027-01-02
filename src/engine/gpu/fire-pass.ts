@@ -16,6 +16,7 @@ export const FIRES_DRAWN = { flames: 160, lights: 8 } as const;
 
 export interface ShownLight extends FireLight {
   readonly around: number;
+  readonly isLampLit: boolean;
 }
 
 export interface FiresShown {
@@ -77,7 +78,7 @@ export function createFirePass(device: GPUDevice, world: WorldResources, noise: 
     upload: (fires) => {
       shown = { flames: fires.flames.slice(0, FIRES_DRAWN.flames).reverse(), lights: fires.lights.slice(0, FIRES_DRAWN.lights) };
       shown.flames.forEach((flame, row) => packFlame(flame, flameRows, row));
-      shown.lights.forEach(({ at, strength, within, around }, row) => lightRows.set([...at, strength, FIRE_LOOK.light.reach, within, around, 0], row * FIRE_LIGHT_FLOATS));
+      shown.lights.forEach(({ at, strength, within, around, isLampLit }, row) => lightRows.set([...at, strength, FIRE_LOOK.light.reach, within, around, isLampLit ? 1 : 0], row * FIRE_LIGHT_FLOATS));
       if (shown.flames.length > 0) device.queue.writeBuffer(flames, 0, flameRows, 0, shown.flames.length * FLAME_FLOATS);
       if (shown.lights.length > 0) device.queue.writeBuffer(lights, 0, lightRows, 0, shown.lights.length * FIRE_LIGHT_FLOATS);
     },

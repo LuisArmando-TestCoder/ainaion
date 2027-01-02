@@ -35,6 +35,7 @@ export const FIRE_KINDS = {
   lamp: { wide: 0.014, tall: 0.07, power: 0.05 },
   hearth: { wide: 0.085, tall: 0.5, power: 1 },
   campFire: { wide: 0.12, tall: 0.8, power: 1.2 },
+  wreck: { wide: 0.5, tall: 3.4, power: 3 },
 } as const satisfies Readonly<Record<string, FireKind>>;
 
 export interface FireKind {

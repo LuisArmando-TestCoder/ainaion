@@ -39,7 +39,7 @@ const TECHNIQUES = {
   turning: { marks: [/fn turnedBy\(/, /q\.w \* t \+ cross\(q\.xyz, t\)/], homes: ['engine/techniques/turned-by.wgsl.ts'] },
   writtenLines: { marks: [/fn written(At|Line)\(/, /textureSample\(signs, signSampler/], homes: ['engine/techniques/written-lines.wgsl.ts'] },
   flameLight: { marks: [/fn flame(Wavers|Reaches)\(/, /1\.0 \+ [^;=\n]* \* sin\((seconds|frame\.camera\.w)[^;\n]*\) \* sin\((seconds|frame\.camera\.w)/], homes: ['engine/techniques/flame-light.wgsl.ts'] },
-  fire: { marks: [/fn (flame|fire)(Seen|Light|Bend|Shape|Body|Tongues?|Skin|Frame)\(/, /\bfunction (flame|flames|tongue|tongues)\(/, /'(flame|flames|tongue)'/, /\bFIRE_COLOURS\s*=/], homes: ['engine/mappings/fire/flame.wgsl.ts', 'engine/mappings/fire/fire-grammar.ts', 'engine/life/plumes.ts'] },
+  fire: { marks: [/fn (flame|fire)(Seen|Light|Bend|Shape|Body|Tongues?|Skin|Frame)\(/, /\bfunction (flame|flames|tongue|tongues)\(/, /'(flame|flames|tongue)'/, /\bFIRE_COLOURS\s*=/], homes: ['engine/mappings/fire/flame.wgsl.ts', 'engine/mappings/fire/fire-grammar.ts'] },
   ringShare: { marks: [/fn ringShare\(/, /abs\(log\(/], homes: ['engine/techniques/ring-share.wgsl.ts'] },
   partCoats: { marks: [/fn (mendedOn|faceOn|finedBy|leant)\(/], homes: ['engine/gpu/shaders/part-coat.wgsl.ts'] },
   landGrowth: { marks: [/fn (growthOn|growthShown|growthLight|scrubOn|woven)\(/], homes: ['engine/techniques/land-growth.wgsl.ts'] },

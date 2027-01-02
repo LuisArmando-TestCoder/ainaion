@@ -1,4 +1,4 @@
-/** @central Fire as the game plays it: the standing fires of the world meet the limbs of the being, whatever touches one burns for a while, and each picture is given the flames round the eye, the flames on every burning body, the light they throw and the smoke that leaves them. The body that burns is the worn one, so the flames stand on the limbs that are seen. Nothing is harmed by it. */
+/** @central Fire as the game plays it: the standing fires of the world meet the limbs of the being, whatever touches one burns for a while, and each picture is given the flames round the eye, the flames on every burning body, the light they throw and the smoke that leaves them. An open fire throws the same light; where a lamp already stands for it, only as far as midnight puts the lamps out. The body that burns is the worn one, so the flames stand on the limbs that are seen. Nothing is harmed by it. */
 import { type BodyPose, burningLimbsOf } from '../engine/body/index.ts';
 import { FIRES_DRAWN, type FiresShown, type ShownLight } from '../engine/gpu/index.ts';
 import { type Blaze, blazePuffs, type Puff } from '../engine/life/index.ts';
@@ -7,7 +7,7 @@ import { add, distanceBetween, length, mix, type Restore, scale, sub, type Vec3 
 import type { LimbInWater } from '../engine/physics/index.ts';
 import type { StandingFires } from '../engine/world/index.ts';
 
-export const FIRE_PLAY = { touchWithin: 4, smoke: { size: 0.085, trails: 0.3, least: 0.2 }, visitorsWithin: 90, darkness: { hotel: 0.25, cave: 0.12, open: 0 } } as const;
+export const FIRE_PLAY = { touchWithin: 4, smoke: { size: 0.085, trails: 0.3, least: 0.2 }, visitorsWithin: 90, openFires: { apart: 4, most: 4 }, darkness: { hotel: 0.25, cave: 0.12, open: 0 } } as const;
 
 export interface InFire {
   readonly body: BodyPose;
@@ -31,8 +31,20 @@ export interface FirePlay {
   readonly keep: () => Restore;
 }
 
-const { burnsAsTold, flamesOf, isBurning, lightOfFlames, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } = fire;
+const { burnsAsTold, FIRE_KINDS, flamesOf, isBurning, lightOfFlames, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } = fire;
 const PERSON = TAKES_FIRE.person;
+
+function openFiresIn(nearestFirst: readonly fire.Flame[]): readonly (readonly fire.Flame[])[] {
+  const { apart, most } = FIRE_PLAY.openFires;
+  const fires: fire.Flame[][] = [];
+  for (const flame of nearestFirst) {
+    if (flame.power < FIRE_KINDS.campFire.power) continue;
+    const own = fires.find(([first]) => distanceBetween(first!.from, flame.from) < apart);
+    if (own) own.push(flame);
+    else if (fires.length < most) fires.push([flame]);
+  }
+  return fires;
+}
 
 const waterRadiusIn = (water: readonly LimbInWater[]): number => {
   const wet = water.find(({ under }) => under > 0);
@@ -45,9 +57,9 @@ export function createFirePlay(standing: StandingFires, darknessAt: (at: Vec3) =
   let since = 0;
   let clock = 0;
   let before: Vec3 | undefined;
-  const lightOf = (flames: readonly fire.Flame[]): readonly ShownLight[] => {
+  const lightOf = (flames: readonly fire.Flame[], isLampLit = false): readonly ShownLight[] => {
     const light = lightOfFlames(flames);
-    return light ? [{ ...light, around: darknessAt(light.at) }] : [];
+    return light ? [{ ...light, around: darknessAt(light.at), isLampLit }] : [];
   };
   return {
     step: ({ body, water, wind, mayCatch, isRolling }, seconds) => {
@@ -69,7 +81,7 @@ export function createFirePlay(standing: StandingFires, darknessAt: (at: Vec3) =
       const near = others.filter(({ burning: told, pose }) => told > 0 && eyes.some((eye) => distanceBetween(pose.pelvis, eye) < FIRE_PLAY.visitorsWithin));
       const worn = [own, ...near.map(({ pose, burning: told }) => flamesOf(burnsAsTold(told), burningLimbsOf(pose), PERSON))];
       const round = eyes.flatMap((eye) => standing.near(eye));
-      return { flames: [...worn.flat(), ...new Set(round)].slice(0, FIRES_DRAWN.flames), lights: worn.flatMap(lightOf) };
+      return { flames: [...worn.flat(), ...new Set(round)].slice(0, FIRES_DRAWN.flames), lights: [...worn.flatMap((flames) => lightOf(flames)), ...openFiresIn(round).flatMap((flames) => lightOf(flames, flames[0]!.power < FIRE_KINDS.wreck.power))] };
     },
     smoke: (body, now) => {
       const heat = burning.limbs.reduce((sum, { heat: one, power }) => sum + one * power, 0) / Math.max(1, burning.limbs.length);

@@ -1,15 +1,15 @@
-/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. `scatters` is how much light each cloud hands on inside itself: soot none, while dust keeps enough on its far side to stay a little greyer than fresh snow. */
+/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. `scatters` is how much light each cloud hands on inside itself: soot none, while dust keeps enough on its far side to stay a little greyer than fresh snow. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { FIRE_COLOURS } from '../../mappings/fire/index.ts';
 import { PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const PLUME_LOOK = {
   smoke: [0.075, 0.068, 0.064],
   steam: [0.75, 0.8, 0.85],
-  fire: [9, 2.6, 0.42],
-  fireCore: [16, 9, 3.4],
+  fire: { body: 9, core: 16 },
   spark: [26, 9.5, 2],
   glow: [1.5, 0.42, 0.09],
   jet: [0.5, 2.6, 7],
@@ -102,22 +102,8 @@ fn cloudPuff(in: PuffOut, body: vec3f, scatters: f32) -> vec4f {
   let through = pow(max(-in.toSun.z, 0.0), 6.0) * (1.0 - thick) * 1.4;
   let color = body * (in.light * (mix(lit * lit, 1.0, scatters) + through) + in.air * (0.7 + 0.3 * bulge.y));
   let hot = in.traits.y * in.traits.y;
-  let inner = mix(${vec3(L.fire)}, ${vec3(L.fireCore)}, smoothstep(0.35, 0.95, in.traits.y) * thick) * hot * smoothstep(-0.2, 0.45, torn + thick - 0.35);
+  let inner = mix(${vec3(FIRE_COLOURS.body)} * ${f(L.fire.body)}, ${vec3(FIRE_COLOURS.core)} * ${f(L.fire.core)}, smoothstep(0.35, 0.95, in.traits.y) * thick) * hot * smoothstep(-0.2, 0.45, torn + thick - 0.35);
   return vec4f((color + inner) * cover, cover * (1.0 - 0.45 * hot));
-}
-
-fn tongue(in: PuffOut) -> vec4f {
-  let own = in.traits.z * 37.0;
-  let seconds = frame.camera.w;
-  let high = in.at.y * 0.5 + 0.5;
-  let lick = gradientNoise3(vec3f(in.at.x * 1.3 + own, high * 2.6 - seconds * 2.7, own + seconds * 0.7), SEED + 414u) + 0.5 * gradientNoise3(vec3f(in.at.x * 3.1, high * 6.0 - seconds * 5.2, own * 1.3), SEED + 415u);
-  let sway = lick * 0.75 * high;
-  let width = 0.62 * sqrt(max(high, 0.0) * 4.0 + 0.12) * pow(max(1.0 - high, 0.0), 0.8);
-  let inside = width - abs(in.at.x + sway);
-  let body = smoothstep(0.0, 0.3, inside + lick * 0.22) * smoothstep(0.0, 0.1, high) * (1.0 - smoothstep(0.7, 1.0, high));
-  let core = smoothstep(0.12, 0.5, inside) * (1.0 - smoothstep(0.1, 0.7, high));
-  let shown = in.traits.x * softened(in.clip, 0.5);
-  return vec4f((${vec3(L.fire)} * body + ${vec3(L.fireCore)} * core) * shown, 0.35 * body * shown);
 }
 
 fn jet(in: PuffOut) -> vec4f {
@@ -144,9 +130,6 @@ fn puffFragment(in: PuffOut) -> @location(0) vec4f {
   }
   if (${isKind('steam')}) {
     return cloudPuff(in, ${vec3(L.steam)}, ${f(L.scatters.steam)});
-  }
-  if (${isKind('fire')}) {
-    return tongue(in);
   }
   if (${isKind('jet')}) {
     return jet(in);
