@@ -175,7 +175,7 @@ const layerLines = (blows: number, gravity: number) => (layer: WaterLayer, index
     `let ${name}Leans = ${name}By * ${name}Is.slope;`,
     `skin.slope += ${name}Leans;`,
     `skin.high += ${number(wide / TAU)} * ${name}By * ${name}Is.high;`,
-    `skin.rough += ${name}By * ${name}By * (1.0 - ${name}Is.shown);`,
+    `skin.rough += ${name}By * ${name}By * max(1.0 - ${name}Is.shown, 0.0);`,
     ...(froths > 0 ? [`skin.froth += ${number(froths)} * ${name}Is.high;`] : []),
     ...(layer.made === 'boils' && layer.warps ? [`at += ${name}Is.slope * ${number(layer.warps)};`] : []),
     ...(index < layers.length - 1 && whole > 0 ? [`at -= ${name}Leans * ${number(S.drags * wide)};`] : []),

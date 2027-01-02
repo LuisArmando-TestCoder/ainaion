@@ -111,12 +111,24 @@ function watersIn(country: Country, before: Before, findPatiently: (seed: number
   const wgsl = (seed: number): string => `
 ${countryWgsl(country)}
 ${foundFor(seed).index.wgsl}
+fn isPastRivers(place: vec2f) -> bool {
+  return max(abs(place.x), abs(place.y)) >= ${f(country.half + L.reach)};
+}
+
 fn riverNear(up: vec3f) -> NearRiver {
   let place = flatInCountry(up);
-  if (max(abs(place.x), abs(place.y)) >= ${f(country.half + L.reach)}) {
-    return NearRiver(1e6, vec4f(0.0), vec4f(0.0), vec2f(0.0));
+  if (isPastRivers(place)) {
+    return NearRiver(1e6, vec4f(0.0), vec4f(0.0));
   }
   return nearRiver(place);
+}
+
+fn metresToRiver(up: vec3f) -> f32 {
+  let place = flatInCountry(up);
+  if (isPastRivers(place)) {
+    return 1e6;
+  }
+  return metresFromRiver(place);
 }
 
 fn alongRivers(height: f32, up: vec3f) -> f32 {
@@ -129,17 +141,18 @@ fn alongRivers(height: f32, up: vec3f) -> f32 {
     let across = (near.metres + near.first.w) / near.first.w;
     return level - near.second.x * pow(max(1.0 - across * across, 0.0), ${f(L.round)});
   }
-  let bank = mix(level, near.means.x, smoothstep(0.0, ${f(L.bank.sharesOver)}, near.metres)) + ${f(L.bank.rises)} * smoothstep(0.0, ${f(L.bank.over)}, near.metres);
-  let over = min(${f(L.blends.most)}, ${f(L.blends.from)} + ${f(L.blends.perMetre)} * abs(height - near.means.x)) * (1.0 - ${f(1 - L.blends.byWalls)} * near.means.y);
+  let means = meansRiver(flatInCountry(up));
+  let bank = mix(level, means.x, smoothstep(0.0, ${f(L.bank.sharesOver)}, near.metres)) + ${f(L.bank.rises)} * smoothstep(0.0, ${f(L.bank.over)}, near.metres);
+  let over = min(${f(L.blends.most)}, ${f(L.blends.from)} + ${f(L.blends.perMetre)} * abs(height - means.x)) * (1.0 - ${f(1 - L.blends.byWalls)} * means.y);
   return mix(bank, height, smoothstep(0.0, over, near.metres));
 }
 
 fn baredByRivers(up: vec3f) -> f32 {
-  let near = riverNear(up);
-  if (near.metres > ${f(L.bare.to + L.bare.frays)}) {
+  let metres = metresToRiver(up);
+  if (metres > ${f(L.bare.to + L.bare.frays)}) {
     return 0.0;
   }
-  return 1.0 - smoothstep(${f(L.bare.from)}, ${f(L.bare.to)}, near.metres + ${f(L.bare.frays)} * gradientNoise3(up * ${f(radius / L.bare.frayMetres)}, ${(seed + 540) >>> 0}u));
+  return 1.0 - smoothstep(${f(L.bare.from)}, ${f(L.bare.to)}, metres + ${f(L.bare.frays)} * gradientNoise3(up * ${f(radius / L.bare.frayMetres)}, ${(seed + 540) >>> 0}u));
 }
 
 fn mossedByWater(up: vec3f) -> f32 {
@@ -151,11 +164,11 @@ fn mossedByWater(up: vec3f) -> f32 {
 }
 
 fn metresToWater(up: vec3f) -> f32 {
-  return min(riverNear(up).metres, ${f(RIVER_SHORE.reach)});
+  return min(metresToRiver(up), ${f(RIVER_SHORE.reach)});
 }
 
 fn offRivers(up: vec3f) -> f32 {
-  return smoothstep(${L.keepsOff.map(f).join(', ')}, riverNear(up).metres);
+  return smoothstep(${L.keepsOff.map(f).join(', ')}, metresToRiver(up));
 }
 `;
   return {

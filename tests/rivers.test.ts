@@ -17,7 +17,7 @@ import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { crossingsOf, TRAIL_LOOPS } from '../src/engine/world/trails/index.ts';
 import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
-const MOST_LETTERS = 6000;
+const MOST_LETTERS = 7000;
 const DEEPEST_CUT = 16;
 const LANDS = { 'the world': VOLUNA_OF_THE_WORLD, 'another rift': volunaAt(RIFT_FRAME) };
 const apart = ([ax, az]: readonly number[], [bx, bz]: readonly number[]): number => Math.hypot(ax! - bx!, az! - bz!);

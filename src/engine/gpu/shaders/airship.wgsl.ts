@@ -657,7 +657,7 @@ fn sheerSeen(in: Aboard, made: u32, foot: f32, view: vec3f, around: Around) -> v
     return vec4f(poolSeen(in, foot, view, around), 1.0);
   }
   if ${is('shaft')} {
-    let soft = pow(abs(dot(n, view)), 1.5) * pow(1.0 - in.on.y, 1.4) * smoothstep(0.0, 0.06, in.on.y);
+    let soft = pow(abs(dot(n, view)), 1.5) * pow(max(1.0 - in.on.y, 0.0), 1.4) * smoothstep(0.0, 0.06, in.on.y);
     return vec4f(around.sun * in.shown * soft * ${f(L.shafts.gain)}, 0.0);
   }
   if ${is('drape')} {
@@ -675,7 +675,7 @@ fn sheerSeen(in: Aboard, made: u32, foot: f32, view: vec3f, around: Around) -> v
   let facing = abs(dot(n, view));
   let away = normalize(in.world - frame.camera.xyz);
   let mirrored = skyAmbient(away - 2.0 * dot(away, ashoreWay(in.local.x, n)) * ashoreWay(in.local.x, n), frame.sun.xyz) * 1.1;
-  let share = select(0.02, 0.3, isOutside) + 0.7 * pow(1.0 - facing, 5.0);
+  let share = select(0.02, 0.3, isOutside) + 0.7 * pow(max(1.0 - facing, 0.0), 5.0);
   let bar = max(drawnLine((fract((in.local.y - ${f(wish.halls.arcade.floor)}) / 11.0) - 0.02) * 11.0, 0.12, foot), drawnLine((fract((in.local.x + in.local.z) / 6.0) - 0.5) * 6.0, 0.05, foot));
   let frame_ = ${vec3(P.gold)} * (around.day * 0.7 + around.sun * 0.15);
   return vec4f(mix(mirrored * share, frame_, bar), mix(max(share, select(0.05, 0.45, isOutside)), 1.0, bar));

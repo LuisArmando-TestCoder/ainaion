@@ -252,7 +252,7 @@ fn sprayed(in: StrokeIn) -> vec3f {
   let tall = 1.0 + rings + ${f(POURED_WATER.sprayStretch)} * abs(upward);
   let offset = in.at - in.middle;
   let shaped = vec3f(offset.x / tall, offset.y * tall, offset.z / tall) * ${f(POURED_WATER.spraySize)};
-  return vec3f(in.middle.x, foot, in.middle.z) + thrown + shaped * smoothstep(0.02, 0.6, pour()) * sqrt(1.0 - life);
+  return vec3f(in.middle.x, foot, in.middle.z) + thrown + shaped * smoothstep(0.02, 0.6, pour()) * sqrt(max(1.0 - life, 0.0));
 }
 
 @vertex

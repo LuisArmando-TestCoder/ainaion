@@ -1,4 +1,4 @@
-/** @central Finds the nearest stretch of many winding lines, once for the CPU and once for the graphics card. The lines are cut into short bundles, each inside a circle, and neighbouring circles share a wider one, so a place far from all of them asks only a few circles. A point carries as many numbers as its owner likes; the first two say where it lies, and the numbers between two points are blended. `takenOff` names a number that shortens the distance, so the edge of a wide river can count and not its middle. `means` are the averages of two of the numbers over every stretch nearby, the nearest counting most: unlike the nearest itself they never jump. The card reads the circles and the points as rows of four numbers from a buffer of its own (LINE_ROWS says where it is bound): written into the shaders as constants, they made some too heavy to build. */
+/** @central Finds the nearest stretch of many winding lines, once for the CPU and once for the graphics card. The lines are cut into short bundles, each inside a circle, and neighbouring circles share a wider one, so a place far from all of them asks only a few circles. Whoever asks on the card only how far the line is asks `metresFrom`, which carries that one number through its loops; `near` carries which piece it found and reads the numbers of the line when the search is over, and `means` walks the pieces once more. One search that answered everything made an Apple card lose the place and the slope of points wherever rock ran out into grass, and water mirrored those points as black blocks. A point carries as many numbers as its owner likes; the first two say where it lies, and the numbers between two points are blended. `takenOff` names a number that shortens the distance, so the edge of a wide river can count and not its middle. `means` are the averages of two of the numbers over every stretch nearby, the nearest counting most: unlike the nearest itself they never jump. The card reads the circles and the points as rows of four numbers from a buffer of its own (LINE_ROWS says where it is bound): written into the shaders as constants, they made some too heavy to build. */
 import { keptByPlace } from '../../math/kept-by-place.ts';
 import type { Flat } from '../woodland/stream.ts';
 
@@ -101,14 +101,8 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
   const families = Array.from({ length: Math.ceil(bundles.length / LINE_INDEX.family) }, (_, index) => roundAll(bundles.slice(index * LINE_INDEX.family, (index + 1) * LINE_INDEX.family), index * LINE_INDEX.family));
   const rows = new Float32Array([...families.flatMap(circleRow), ...bundles.flatMap(circleRow), ...points.flat()]);
   const [circlesFrom, pointsFrom] = [families.length, families.length + bundles.length];
-  const wgsl = `
-struct Near${name} { metres: f32, first: vec4f, second: vec4f, means: vec2f }
-
-@group(0) @binding(${LINE_ROWS[name]}) var<storage, read> rowsOf${name}: array<vec4f>;
-
-fn near${name}(place: vec2f) -> Near${name} {
-  var best = Near${name}(1e6, vec4f(0.0), vec4f(0.0), vec2f(0.0));
-  var sum = vec3f(0.0);
+  const blended = (field: number): string => `mix(rowsOf${name}[at + ${Math.floor(field / 4)}u][${field % 4}], rowsOf${name}[at + ${2 + Math.floor(field / 4)}u][${field % 4}], share)`;
+  const walkedWgsl = (visit: string): string => `
   for (var family = 0u; family < ${families.length}u; family++) {
     let all = rowsOf${name}[family];
     let away = place - all.xy;
@@ -119,35 +113,50 @@ fn near${name}(place: vec2f) -> Near${name} {
     for (var circle = eldest; circle < eldest + min(u32(round(fract(all.w) * ${PACKED}.0)), ${PACKED}u); circle++) {
       let held = rowsOf${name}[${circlesFrom}u + circle];
       let off = place - held.xy;
-      if (dot(off, off) <= held.z * held.z) {
-        best = nearest${name}(place, held.w, best, &sum);
+      if (dot(off, off) > held.z * held.z) {
+        continue;
+      }
+      let start = u32(floor(held.w));
+      for (var piece = start; piece < start + min(u32(round(fract(held.w) * ${PACKED}.0)), ${PACKED}u); piece++) {
+        let at = ${pointsFrom}u + piece * 2u;
+        let origin = rowsOf${name}[at];
+        let ahead = rowsOf${name}[at + 2u];
+        let way = ahead.xy - origin.xy;
+        let share = clamp(dot(place - origin.xy, way) / max(dot(way, way), 1e-9), 0.0, 1.0);
+        let metres = distance(place, origin.xy + way * share)${off === undefined ? '' : ` - mix(origin[${off}], ahead[${off}], share)`};
+        ${visit}
       }
     }
-  }
-  best.means = sum.yz / max(sum.x, 1e-9);
-  return best;
+  }`;
+  const wgsl = `
+struct Found${name} { metres: f32, share: f32, at: u32 }
+struct Near${name} { metres: f32, first: vec4f, second: vec4f }
+
+@group(0) @binding(${LINE_ROWS[name]}) var<storage, read> rowsOf${name}: array<vec4f>;
+
+fn metresFrom${name}(place: vec2f) -> f32 {
+  var least = 1e6;${walkedWgsl('least = min(least, metres);')}
+  return least;
 }
 
-fn nearest${name}(place: vec2f, held: f32, sofar: Near${name}, sum: ptr<function, vec3f>) -> Near${name} {
-  var best = sofar;
-  let start = u32(floor(held));
-  for (var index = start; index < start + min(u32(round(fract(held) * ${PACKED}.0)), ${PACKED}u); index++) {
-    let at = ${pointsFrom}u + index * 2u;
-    let origin = rowsOf${name}[at];
-    let ahead = rowsOf${name}[at + 2u];
-    let way = ahead.xy - origin.xy;
-    let share = clamp(dot(place - origin.xy, way) / max(dot(way, way), 1e-9), 0.0, 1.0);
-    let first = mix(origin, ahead, share);
-    let second = mix(rowsOf${name}[at + 1u], rowsOf${name}[at + 3u], share);
-    let metres = distance(place, first.xy)${off === undefined ? '' : ` - first[${off}]`};
-    let faded = max(1.0 - metres / ${within.toFixed(1)}, 0.0);
-    let near = max(metres, ${LINE_INDEX.closest.toFixed(1)});
-    *sum += vec3f(1.0, first[${means[0]}], second[${means[1] - 4}]) * length(way) * faded * faded / (near * near * near);
-    if (metres < best.metres) {
-      best = Near${name}(metres, first, second, vec2f(0.0));
-    }
-  }
-  return best;
+fn found${name}(place: vec2f) -> Found${name} {
+  var found = Found${name}(1e6, 0.0, ${pointsFrom}u);${walkedWgsl(`if (metres < found.metres) {
+          found = Found${name}(metres, share, at);
+        }`)}
+  return found;
+}
+
+fn near${name}(place: vec2f) -> Near${name} {
+  let found = found${name}(place);
+  let first = mix(rowsOf${name}[found.at], rowsOf${name}[found.at + 2u], found.share);
+  return Near${name}(found.metres, first, mix(rowsOf${name}[found.at + 1u], rowsOf${name}[found.at + 3u], found.share));
+}
+
+fn means${name}(place: vec2f) -> vec2f {
+  var sum = vec3f(0.0);${walkedWgsl(`let faded = max(1.0 - metres / ${within.toFixed(1)}, 0.0);
+        let close = max(metres, ${LINE_INDEX.closest.toFixed(1)});
+        sum += vec3f(1.0, ${blended(means[0])}, ${blended(means[1])}) * length(way) * faded * faded / (close * close * close);`)}
+  return sum.yz / max(sum.x, 1e-9);
 }
 `;
   return { near, wgsl, rows };

@@ -201,7 +201,7 @@ fn trailMetresIn(up: vec3f) -> f32 {
   if (max(abs(place.x), abs(place.y)) >= ${f(half)}) {
     return ${f(TRAIL_LAND.elsewhere)};
   }
-  return clamp(nearTrail(place).metres, 0.0, ${f(TRAIL_LAND.reach)});
+  return clamp(metresFromTrail(place), 0.0, ${f(TRAIL_LAND.reach)});
 }
 `),
     isClearOfBridges: (up, metres, seed) => foundFor(seed).bridges.every((bridge) => standsClear(bridge, up, metres)),

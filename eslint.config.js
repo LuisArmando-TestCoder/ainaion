@@ -26,6 +26,8 @@ import { oneTechnique } from './lint/one-technique.js';
 import { wholeLens } from './lint/whole-lens.js';
 import { aSeatForEachEye } from './lint/a-seat-for-each-eye.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
+import { asksOnlyHowFar } from './lint/asks-only-how-far.js';
+import { rootsOfWhatIsThere } from './lint/roots-of-what-is-there.js';
 import { wholeNumbersStayWhole } from './lint/whole-numbers-stay-whole.js';
 import { wholeView } from './lint/whole-view.js';
 
@@ -87,7 +89,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts } } },
+    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'roots-of-what-is-there': rootsOfWhatIsThere, 'asks-only-how-far': asksOnlyHowFar, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -116,7 +118,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/a-seat-for-each-eye': 'error', 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/shaped-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/one-gravity': 'error', 'ainaion/grounds-wear-layers': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error', 'ainaion/bodies-are-rigged': 'error', 'ainaion/tells-what-it-accepts': 'error' },
+    rules: { 'ainaion/a-seat-for-each-eye': 'error', 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/shaped-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/roots-of-what-is-there': 'error', 'ainaion/asks-only-how-far': 'error', 'ainaion/one-gravity': 'error', 'ainaion/grounds-wear-layers': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error', 'ainaion/bodies-are-rigged': 'error', 'ainaion/tells-what-it-accepts': 'error' },
   },
   {
     files: ['src/engine/world/airship/**', 'src/engine/world/parts/**'],

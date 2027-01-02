@@ -52,7 +52,7 @@ fn halfAcross(blade: f32, side: f32) -> f32 {
   if (blade < 0.0) {
     return ${f(outline.stalk.half)};
   }
-  let body = 1.95 * pow(blade, 0.6) * pow(1.0 - blade, 0.4);
+  let body = 1.95 * pow(blade, 0.6) * pow(max(1.0 - blade, 0.0), 0.4);
   let lobed = mix(${f(1 - outline.deep)}, 1.0, sqrt(abs(sin(${f(Math.PI)} * (${f(outline.lobes)} * blade + ${f(outline.uneven)} * side)))));
   return ${f(outline.wide)} * body * lobed;
 }

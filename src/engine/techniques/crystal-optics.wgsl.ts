@@ -17,7 +17,7 @@ fn thrownBack(facing: f32, inner: f32, outer: f32) -> f32 {
   if (sine >= 1.0) {
     return 1.0;
   }
-  let onward = sqrt(1.0 - sine);
+  let onward = sqrt(max(1.0 - sine, 0.0));
   let across = (inner * facing - outer * onward) / (inner * facing + outer * onward);
   let along = (outer * facing - inner * onward) / (outer * facing + inner * onward);
   return 0.5 * (across * across + along * along);

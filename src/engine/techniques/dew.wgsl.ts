@@ -128,7 +128,7 @@ fn waveOf(wave: i32, traced: f32) -> f32 {
 
 fn beadLit(bead: Beads, right: vec3f, over: vec3f, out: vec3f, view: vec3f, around: Around) -> vec3f {
   let inside = min(dot(bead.place, bead.place), 0.985);
-  let at = vec3f(bead.place, sqrt(1.0 - inside));
+  let at = vec3f(bead.place, sqrt(max(1.0 - inside, 0.0)));
   let axes = mat3x3f(right, over, out);
   let n = normalize(axes * at);
   let sight = -view * axes;
