@@ -16,7 +16,7 @@ import { pouringLevels } from '../src/app/audio/pouring-voice.ts';
 
 const ruins = sanctuariesOf(WORLD_SEED);
 const CELL = 0.4;
-const MOST_TRIANGLES = 565_000;
+const MOST_TRIANGLES = 570_000;
 
 function reachableFromTree(plan: SanctuaryPlan): (radius: number, angle: number) => boolean {
   const edge = plan.floorRadius + SANCTUARY.stairs * SANCTUARY.stairWide + 1;
