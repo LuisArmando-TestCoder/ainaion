@@ -28,3 +28,7 @@ test('a mesh built when the pass is made, or asked for by name, is fine', () => 
   assert.equal(complaints('export function pass() { const barn = barnMesh(); return { draw: () => barn.length }; }'), 0);
   assert.equal(complaints("export const pass = (raise) => ({ draw: () => raise({ raises: 'barn' }) });"), 0);
 });
+
+test('looking for room for words on a wall is work of a thread as well', () => {
+  assert.equal(new Linter().verify("import { refrainOnRuin } from '../world/clues/refrain.ts';\nexport const pass = (plan) => ({ upload: () => refrainOnRuin(plan) });", config, { filename: 'src/engine/gpu/barn-pass.ts' }).length, 1);
+});

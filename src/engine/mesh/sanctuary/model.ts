@@ -1,4 +1,6 @@
 /** @central A whole sanctuary as one mesh, and the shade it casts. The shade is a small volume of the ruin's own frame: red holds stone, green holds the leaves of the tree, so the shade of the tree can fade as the tree lets go. The same tree can also stand alone, on a floor that is not a sanctuary's, and then it holds one petal more, the only one that can come loose. */
+import { refrainOnRuin } from '../../world/clues/refrain.ts';
+import type { Writing } from '../../world/writing/bare-walls.ts';
 import type { FloraBiome } from '../../world/palettes.ts';
 import { floraPaintOf, TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, levelAt, SANCTUARY, stoneSpans, type SanctuaryPlan, type Span } from '../../world/sanctuary-plan.ts';
@@ -26,6 +28,7 @@ export interface SanctuaryModel {
   readonly mesh: SanctuaryMesh;
   readonly lawn: LaidSods;
   readonly shade: Uint8Array;
+  readonly written: readonly Writing[];
 }
 
 export interface SanctuaryWork {
@@ -51,7 +54,7 @@ export function sanctuaryWork({ plan, biome }: Pick<Sanctuary, 'plan' | 'biome'>
       () => pourFalls(brush, plan),
       ...shadeChores(shade, plan),
     ],
-    finished: () => ({ mesh: brush.finished(), lawn: lawn.laid(), shade }),
+    finished: () => ({ mesh: brush.finished(), lawn: lawn.laid(), shade, written: refrainOnRuin(plan) }),
   };
 }
 
@@ -66,7 +69,7 @@ export function loneTreeWork(seed: number, biome: FloraBiome): SanctuaryWork {
   };
   return {
     chores: [...treeChores(brush, seed, 0, floraPaintOf(biome)), () => brush.dab(LOOSE_DAB, { colour: TREE_PAINT.lit[0], stuff: 'petal', own: 0.5 }), () => Array.from({ length: 2 * reach }, (_, row) => shadeRow(across / 2 - reach + row)).length],
-    finished: () => ({ mesh: brush.finished(), lawn: NO_LAWN, shade }),
+    finished: () => ({ mesh: brush.finished(), lawn: NO_LAWN, shade, written: [] }),
   };
 }
 

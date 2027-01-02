@@ -26,8 +26,6 @@ import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import type { SignsShown } from './clue-ink.ts';
 import { createRuinInk, type RuinWriting } from './ruin-ink.ts';
-import { refrainOnRuin } from '../world/clues/refrain.ts';
-import type { Writing } from '../world/writing/bare-walls.ts';
 
 export interface SanctuaryShown {
   readonly sanctuary: Sanctuary;
@@ -78,7 +76,6 @@ const strokeBuffer: GPUVertexBufferLayout = {
 interface Plot {
   readonly key: object;
   readonly raised: (raise: Raise) => Promise<SanctuaryModel>;
-  readonly written: () => readonly Writing[];
   readonly worldOf: (local: Vec3) => Vec3;
   readonly isStirring: boolean;
   readonly isUp: boolean;
@@ -92,7 +89,6 @@ function sanctuaryPlot({ sanctuary, lift, gone, pour, wet, growth, still, embers
   return {
     key: sanctuary,
     raised: (raise) => raise({ raises: 'sanctuary', plan: sanctuary.plan, biome }),
-    written: () => refrainOnRuin(sanctuary.plan),
     worldOf: ([x, y, z]) => fromSanctuary(sanctuary, [x, y + lift, z]),
     isStirring,
     isUp: lift > -SANCTUARY.sunk,
@@ -109,7 +105,6 @@ export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
   return {
     key: tree,
     raised: (raise) => raise({ raises: 'loneTree', seed, biome: LONE_TREE_BIOME }),
-    written: () => [],
     worldOf: ([x, y, z]) => add(scale(up, floor + y), add(scale(east, x), scale(north, z))),
     isStirring: false,
     isUp: true,
@@ -160,7 +155,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const stand = ({ mesh, shade, lawn }: SanctuaryModel, { key, written, shade: { up } }: Plot): Standing => {
+  const stand = ({ mesh, shade, lawn, written }: SanctuaryModel, { key, shade: { up } }: Plot): Standing => {
     const uniform = device.createBuffer({ label: 'sanctuary', size: UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return {
       vertices: filled('sanctuary vertices', mesh.vertices, GPUBufferUsage.VERTEX),
@@ -170,7 +165,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       lawn: lawns.plant(lawn),
       uniform,
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }, ...gritty] }),
-      writing: ruinInk.write(written()),
+      writing: ruinInk.write(written),
       land: landPlaceAt(plan, up),
       walls: createLaidWalls(device, [{ worldOf: (local) => drawn.find((plot) => plot.key === key)!.worldOf(local), faces: [mesh.wall], row: 0 }], indexWall),
     };

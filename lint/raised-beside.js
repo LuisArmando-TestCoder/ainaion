@@ -1,8 +1,9 @@
-/** @central No picture waits for a mason. Whatever a pass or a drawer does for each picture (`PER_PICTURE`, and every function of the file that those reach) may ask small things of a mesh, but never build one: that is asked for by name through `Raise` (mesh/raised.ts), laid in slices, or done when the pass is made. tests/lint-raised-beside.test.ts lets STILL_BUILDING only shrink. */
+/** @central No picture waits for a mason. Whatever a pass or a drawer does for each picture (`PER_PICTURE`, and every function of the file that those reach) may ask small things of a mesh, but never build one, nor look for room for words on a wall: that is asked for by name through `Raise` (mesh/raised.ts), laid in slices, or done when the pass is made. tests/lint-raised-beside.test.ts lets STILL_BUILDING only shrink. */
 export const STILL_BUILDING = ['hotel-drawer'];
 
 const PER_PICTURE = new Set(['draw', 'light', 'grow', 'upload', 'sort', 'stir', 'look', 'follow', 'gather', 'step', 'prepare']);
-const BUILDS = /(Mesh|Trim|Work|Works|Giant|Body|Text|Cushions|Chores|OfCell|OfThing|Triangles|Masses|Shell|Work)$|^(finished|packedWork|slicedAlong|slicedBy|shareCorners|standingBall|ballOf|cellOf|grow[A-Z]\w*)$/;
+const BUILDS = /(Mesh|Trim|Work|Works|Giant|Body|Text|Cushions|Chores|OfCell|OfThing|Triangles|Masses|Shell|Work)$|^(finished|packedWork|slicedAlong|slicedBy|shareCorners|standingBall|ballOf|cellOf|grow[A-Z]\w*|refrain[A-Z]\w*|writeOnBareWalls)$/;
+const WORKSHOPS = /\/(mesh|clues|writing)\//;
 const pieceOf = (filename) => /engine\/gpu\/([\w-]+)\.ts$/.exec(filename.replaceAll('\\', '/'))?.[1];
 const isFunction = (node) => ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(node?.type);
 
@@ -29,7 +30,7 @@ export const raisedBeside = {
     const begins = [];
     return {
       ImportDeclaration({ source, specifiers, importKind }) {
-        if (importKind === 'type' || !/\/mesh\//.test(source.value)) return;
+        if (importKind === 'type' || !WORKSHOPS.test(source.value)) return;
         specifiers.filter(({ importKind: kind, imported }) => kind !== 'type' && BUILDS.test(imported?.name ?? '')).forEach(({ local }) => builders.add(local.name));
       },
       FunctionDeclaration(node) {
