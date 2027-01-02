@@ -1161,6 +1161,7 @@ import {
   GLASS_COLOURS,
   STAINED_GLASS,
 } from '../engine/gpu/shaders/stained-glass.wgsl.ts';
+import { RAISED } from '../engine/mesh/raised.ts';
 import { TEMPLES_SEEN } from '../engine/gpu/temple-pass.ts';
 import {
   HANGING,
@@ -2166,6 +2167,7 @@ export const SETTINGS = {
     OLD_WOOD,
     OUTLINES,
     PANE_PITCH,
+    RAISED,
     ROCK_KINDS,
     ROCK_LAND,
     ROCK_LOOK,

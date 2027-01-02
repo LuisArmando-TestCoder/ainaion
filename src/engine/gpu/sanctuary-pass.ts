@@ -1,4 +1,4 @@
-/** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. East, up and north turn the other way round than the axes a wall is laid in, so here the back of a laid stone is what the card calls its front. */
+/** @central Draws the sanctuaries. Each is raised beside the running world (mesh/raised.ts), one after another and the one that wakes first, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. East, up and north turn the other way round than the axes a wall is laid in, so here the back of a laid stone is what the card calls its front. */
 import type { CloudNoise } from './cloud-noise.ts';
 import { createLaidWalls, type IndexWall, laidVertexBuffer, type LaidWalls } from './laid-walls.ts';
 import { mirroredBy } from './salt-mirror.ts';
@@ -6,7 +6,8 @@ import type { Planet } from '../world/planet.ts';
 import { landPlaceAt } from '../world/land-place.ts';
 import type { Place } from '../mappings/places/index.ts';
 import { add, scale, type Vec3 } from '../math/vec3.ts';
-import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
+import type { Raise } from '../mesh/raised.ts';
+import { SANCTUARY_VERTEX, SHADE_VOLUME, type SanctuaryModel } from '../mesh/sanctuary/model.ts';
 import type { PetalShown } from '../world/petal.ts';
 import { floraPaintOf } from '../world/sanctuary-paint.ts';
 import { frameOfTree, isTreeBelowHorizon, type RevealingTree } from '../world/revealing-tree.ts';
@@ -76,7 +77,7 @@ const strokeBuffer: GPUVertexBufferLayout = {
 
 interface Plot {
   readonly key: object;
-  readonly work: () => SanctuaryWork;
+  readonly raised: (raise: Raise) => Promise<SanctuaryModel>;
   readonly written: () => readonly Writing[];
   readonly worldOf: (local: Vec3) => Vec3;
   readonly isStirring: boolean;
@@ -90,7 +91,7 @@ function sanctuaryPlot({ sanctuary, lift, gone, pour, wet, growth, still, embers
   const { up, site, biome } = sanctuary;
   return {
     key: sanctuary,
-    work: () => sanctuaryWork(sanctuary),
+    raised: (raise) => raise({ raises: 'sanctuary', plan: sanctuary.plan, biome }),
     written: () => refrainOnRuin(sanctuary.plan),
     worldOf: ([x, y, z]) => fromSanctuary(sanctuary, [x, y + lift, z]),
     isStirring,
@@ -107,7 +108,7 @@ export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
   const { petal, glow } = gift;
   return {
     key: tree,
-    work: () => loneTreeWork(seed, LONE_TREE_BIOME),
+    raised: (raise) => raise({ raises: 'loneTree', seed, biome: LONE_TREE_BIOME }),
     written: () => [],
     worldOf: ([x, y, z]) => add(scale(up, floor + y), add(scale(east, x), scale(north, z))),
     isStirring: false,
@@ -135,12 +136,7 @@ interface Standing {
   readonly walls: LaidWalls;
 }
 
-interface Building {
-  readonly work: SanctuaryWork;
-  next: number;
-}
-
-export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: Planet, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, indexWall?: IndexWall): SanctuaryPass {
+export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: Planet, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, raise: Raise, indexWall?: IndexWall): SanctuaryPass {
   const module = shaderOf(device, { label: 'sanctuary', code: sanctuaryWgsl(plan) });
   const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} }, { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }] });
   const gritty = [grit.createView(), gritSampler(device), lumps.createView()].map((resource, place) => ({ binding: 1 + place, resource }));
@@ -155,7 +151,6 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
   const [strokes, stones] = [painted('strokeVertex', strokeBuffer, 'none'), painted('laidVertex', laidVertexBuffer, 'front')];
   const ruinInk = createRuinInk(device, world, plan, layout);
   const lawns = createSanctuaryLawns(device, world, plan);
-  const buildings = new Map<object, Building>();
   const standing = new Map<object, Standing>();
   const slots: (object | undefined)[] = Array.from({ length: CASTERS.sanctuaries }, () => undefined);
   let drawn: readonly Plot[] = [];
@@ -165,7 +160,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
-  const raise = ({ mesh, shade, lawn }: SanctuaryModel, { key, written, shade: { up } }: Plot): Standing => {
+  const stand = ({ mesh, shade, lawn }: SanctuaryModel, { key, written, shade: { up } }: Plot): Standing => {
     const uniform = device.createBuffer({ label: 'sanctuary', size: UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return {
       vertices: filled('sanctuary vertices', mesh.vertices, GPUBufferUsage.VERTEX),
@@ -180,19 +175,22 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       walls: createLaidWalls(device, [{ worldOf: (local) => drawn.find((plot) => plot.key === key)!.worldOf(local), faces: [mesh.wall], row: 0 }], indexWall),
     };
   };
-  const buildSome = (shown: readonly Plot[]): void => {
-    const wanted = shown.find(({ key }) => !standing.has(key));
-    if (!wanted) return;
-    const { key, isStirring } = wanted;
-    const building = buildings.get(key) ?? { work: wanted.work(), next: 0 };
-    buildings.set(key, building);
-    const { chores, finished } = building.work;
-    const until = isStirring ? chores.length : building.next + 1;
-    while (building.next < until) chores[building.next++]!();
-    if (building.next < chores.length) return;
-    standing.set(key, raise(finished(), wanted));
-    buildings.delete(key);
-    if (isStirring) buildSome(shown);
+  const arrived = new Map<object, SanctuaryModel>();
+  let asked: object | undefined;
+  const raiseNext = (shown: readonly Plot[]): void => {
+    const here = shown.find(({ key }) => arrived.has(key));
+    if (here) {
+      standing.set(here.key, stand(arrived.get(here.key)!, here));
+      arrived.delete(here.key);
+    }
+    const wanted = shown.find(({ key }) => !standing.has(key) && !arrived.has(key));
+    if (!wanted || asked) return;
+    const { key } = wanted;
+    asked = key;
+    wanted.raised(raise).then((model) => {
+      arrived.set(key, model);
+      asked = undefined;
+    }, () => undefined);
   };
   const shadeSlot = (slot: number, key: object, shade: Uint8Array): void => {
     if (slots[slot] === key) return;
@@ -207,7 +205,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, pl
       const gardens = shown.map(sanctuaryPlot);
       const lone = revealing ? [loneTreePlot(revealing)] : [];
       const plots = [...gardens, ...lone];
-      buildSome(buildOrder(gardens, lone));
+      raiseNext(buildOrder(gardens, lone));
       drawn = plots.filter(({ key, isUp }) => isUp && standing.has(key));
       for (let slot = 0; slot < CASTERS.sanctuaries; slot++) {
         const each = drawn[slot];

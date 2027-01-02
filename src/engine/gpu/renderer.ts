@@ -15,6 +15,7 @@ import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
 import { gardenGiant, GIANT_STATUE } from '../mesh/giant-statue.ts';
+import type { Raise } from '../mesh/raised.ts';
 import { courtMasses } from '../mesh/temple-courts.ts';
 import { templeShell } from '../mesh/temple-shell.ts';
 import type { Drape } from '../world/hangings.ts';
@@ -190,6 +191,7 @@ export interface Ways {
   readonly woods: PlanetWoods;
   readonly layCloser?: LayCloser;
   readonly indexWall?: IndexWall;
+  readonly raise: Raise;
   readonly timber: Timberwork;
   readonly roots: RootsView;
   readonly beyondRoots: Planet;
@@ -313,7 +315,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), ...[trailShelf, bridgeShelf, masonryShelf, ...(templeCasts ? [templeCasts] : []), ...(chaletShelf ? [chaletShelf.casting] : [])].map((shelved) => createWorksShade(device, treeShadeMap, shelved)), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
-  const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas, noise, ways.indexWall));
+  const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas, noise, ways.raise, ways.indexWall));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
   const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf, layers));
   yield;
@@ -352,7 +354,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const hullDust = part('plumes', () => createHullDust(device, world));
   const traces = part('traces', () => createTracePass(device, world, planet));
   yield;
-  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet, noise, ways.indexWall));
+  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet, noise, ways.raise, ways.indexWall));
   yield;
   const pits = part('pits', () => createPitPass(device, world, layers, planet));
   const butterflies = part('butterflies', () => createButterflyPass(device, world, planet, ways.butterflies));
