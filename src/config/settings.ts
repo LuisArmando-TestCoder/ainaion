@@ -16,6 +16,16 @@ import { FIRES_DRAWN } from '../engine/gpu/fire-pass.ts';
 import { STANDING_FIRES } from '../engine/world/fires.ts';
 import { TEMPLE_CANDLES } from '../engine/world/temple-candles.ts';
 import { FIRE_PLAY } from '../app/fires.ts';
+import {
+  CLOTH_HOLDS,
+  CLOTH_LEVELS,
+  CLOTH_MATTERS,
+  CLOTH_MOVES,
+  CLOTH_NET,
+  CLOTH_RIDES,
+  CLOTH_TOUCH,
+  LAYERS_APART,
+} from '../engine/mappings/cloth/index.ts';
 import { BURNING_LIMBS } from '../engine/body/burning-body.ts';
 import { BALL_SHELF } from '../engine/math/ball-shelf.ts';
 import { WATER_IN_PICTURE } from '../engine/world/water-in-picture.ts';
@@ -2435,6 +2445,16 @@ export const SETTINGS = {
     JOINT_TOP_SPEED,
     REACHING_ARM,
     SHOULDER_GIRDLE,
+  },
+  cloth: {
+    CLOTH_HOLDS,
+    CLOTH_LEVELS,
+    CLOTH_MATTERS,
+    CLOTH_MOVES,
+    CLOTH_NET,
+    CLOTH_RIDES,
+    CLOTH_TOUCH,
+    LAYERS_APART,
   },
   motion: {
     AIRBORNE,

@@ -163,7 +163,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/engine/physics/cape.ts', 'src/engine/physics/wind.ts', 'src/engine/physics/ragdoll.ts', 'src/engine/math/vec3.ts', 'src/engine/world/cube-sphere.ts', 'src/engine/world/cell-grid.ts', 'src/engine/world/height-grid.ts'],
+    files: ['src/engine/mappings/cloth/pulling.ts', 'src/engine/mappings/cloth/touching.ts', 'src/engine/mappings/cloth/layers-apart.ts', 'src/engine/physics/wind.ts', 'src/engine/physics/ragdoll.ts', 'src/engine/math/vec3.ts', 'src/engine/world/cube-sphere.ts', 'src/engine/world/cell-grid.ts', 'src/engine/world/height-grid.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
@@ -237,6 +237,10 @@ export default tseslint.config(
   {
     files: ['src/engine/mappings/collision/*.ts'],
     rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./geometry/index\.ts$)`),
+  },
+  {
+    files: ['src/engine/mappings/cloth/*.ts'],
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./collision/index\.ts$)`),
   },
   {
     files: ['src/engine/mappings/rigging/*.ts'],
