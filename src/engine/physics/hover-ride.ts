@@ -10,7 +10,7 @@ import { feltSurface, type RadiusToward, NOTHING_FELT, type SkateMemory, type Sk
 
 export const HOVER = {
   paces: { top: 145 / 7, cruises: 13, gathersIn: 3.6, surgesIn: 1.7, stopsIn: 1.5, settles: 0.7, shedsAbove: 1.5, driverless: { quickens: 2.6, rollsBack: 0.3 } },
-  climbs: { wholly: 0.72, notAt: 0.35, overLand: [0.6, 2.4] },
+  climbs: { wholly: 0.72, notAt: 0.35, holdsFrom: 1, overLand: [0.6, 2.4] },
   hangs: { still: 0.34, fast: 0.6, fastBy: 16, crouched: 0.16 },
   spring: { still: 1.5, fast: 2.4, damped: 0.42, hardest: 190, presses: 0.8 },
   holds: { still: 9, fast: 11, until: 1.5 },
@@ -240,7 +240,7 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const backsUp = drive.throttle < 0 && along < 0.3 && along > -backs.most;
   const [onward, whole] = [along * carries, kept * carries];
   const gains = (from: number): number => paced(from, drive, held, seconds * drive.quickens * (isPushed(drive) ? jetPush(before) : 1)) - from;
-  const climbing = drive.throttle > 0 && onward >= 0 ? weightAlong(nose, surface, normalize(before.at), land.gravity) * held * seconds : 0;
+  const climbing = drive.throttle > 0 && onward > -HOVER.climbs.holdsFrom ? weightAlong(nose, surface, normalize(before.at), land.gravity) * held * seconds : 0;
   const isDriven = backsUp || isPushed(drive);
   const fades = isDriven || whole < 1e-3 ? 1 : 1 + gains(whole) / whole;
   const driven = backsUp ? onward - backs.push * held * seconds : isDriven ? onward + gains(onward < 0 ? onward : whole) + climbing : onward * fades;

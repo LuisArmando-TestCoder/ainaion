@@ -113,3 +113,15 @@ test('a sheer wall met too fast for its ramp sends the rider up it and back, and
   assert.ok(speedOf(last) > 8, `it leaves at ${speedOf(last).toFixed(0)} m/s`);
   states.forEach((state) => assert.ok(risen(state) > 0 && (alongOf(state.at) < 60.5 || risen(state) > 59)));
 });
+
+test('a board at rest sets off up any gentle slope, straight or aslant', () => {
+  for (const degrees of [1, 5, 12]) {
+    for (const aslant of [0, 0.7]) {
+      const rises = Math.tan((degrees * Math.PI) / 180);
+      const land = { gravity: 9.8, heightAt: (direction: Vec3) => 420 * (1 + Math.max(-0.2, Math.min(0.2, direction[2])) * rises) };
+      let state = setOff([0, 420 + HOVER.hangs.still, 0], normalize([aslant, 0, 1]), [0, 0, 0]);
+      for (let step = 0; step < 180; step++) state = stepRide(state, { ...NO_RIDER_ASK, throttle: step < 60 ? 0 : 1 }, land, 1 / 60).state;
+      assert.ok(length(state.velocity) > 5, `${degrees} degrees, ${aslant}: ${length(state.velocity).toFixed(2)} m/s`);
+    }
+  }
+});

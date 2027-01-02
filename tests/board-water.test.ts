@@ -5,6 +5,8 @@ import { dot, length, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { hoverboardBody } from '../src/engine/physics/board-body.ts';
 import { HOVER, NO_RIDER_ASK, type RideLand, type RideState, setOff, stepRide } from '../src/engine/physics/hover-ride.ts';
 import { BOARD_NOZZLE } from '../src/engine/physics/thrust.ts';
+import { BOARD_AT } from '../src/engine/gpu/rowboat-pass.ts';
+import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { HOVERBOARD_PARTS } from '../src/engine/world/hoverboard.ts';
 
 const STEP = 1 / 60;
@@ -47,4 +49,8 @@ test('the nozzle that is drawn and struck ends where the jet begins, and is open
   assert.ok(mouth.some(({ at, radius }) => Math.abs(at[2] - z) < 1e-9 && at[1] === y && Math.abs(radius - BOARD_NOZZLE.wide / 2) < 1e-9));
   const outsideAt = (at: Vec3): number => hoverboardBody.outside(at, 1);
   assert.ok(outsideAt([x, y, z + 0.02]) < 0 && outsideAt([x, y - 0.07, z + 0.02]) > 0.03);
+});
+
+test('no board is taken for a hull in the water, so no weed grows on it', () => {
+  assert.match(rowboatWgsl('', BOARD_AT), new RegExp(`index < ${BOARD_AT}u && index % 3u == 0u`));
 });

@@ -22,7 +22,7 @@ import type { FrameView } from './view.ts';
 
 export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, closeWithin: wornUntil(WORN_STICK) + ROWBOAT.bow, plainFrom: 26, farFrom: 80, oarsPlainFrom: 9, oarsWithin: 90, within: 260, underRim: 22, mostBoards: 16 } as const;
 
-const BOARD_AT = ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach;
+export const BOARD_AT = ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach;
 
 export type HullLevel = keyof typeof BOAT_DETAIL;
 export type OarLevel = keyof typeof OAR_DETAIL;
@@ -128,7 +128,7 @@ export function createRowboatShelf(device: GPUDevice, { grit, lumps }: Pick<Clou
       if (count > 0) device.queue.writeBuffer(placed, BOARD_AT * ROWBOATS_SEEN.rowFloats * 4, rows as Float32Array<ArrayBuffer>, 0, count * BOARD_ROW_FLOATS);
     },
     drawnIn: ({ label, light, layout, group: sceneGroup, holds = () => true, sees: seesFrom = seenBy }) => {
-      const module = shaderOf(device, { label, code: rowboatWgsl(light) });
+      const module = shaderOf(device, { label, code: rowboatWgsl(light, BOARD_AT) });
       const pipeline = renderPipeline(device, {
         label,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, rowsLayout] }),

@@ -67,6 +67,7 @@ import { MOUTH_WGSL } from '../src/engine/gpu/shaders/mouth.wgsl.ts';
 import { TIMBER_CAST_WGSL, timberWgsl } from '../src/engine/gpu/shaders/timber.wgsl.ts';
 import { gliderWgsl } from '../src/engine/gpu/shaders/glider.wgsl.ts';
 import { underSky, UNDER_STONE } from '../src/engine/gpu/shaders/boat-light.wgsl.ts';
+import { BOARD_AT } from '../src/engine/gpu/rowboat-pass.ts';
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
@@ -275,8 +276,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   figure: figureWgsl(plan, FIGURE_BONES.length),
   'hidden figure': hiddenFigureWgsl(plan, FIGURE_BONES.length),
   creatures: creatureWgsl(plan),
-  rowboats: rowboatWgsl(underSky(plan)),
-  'rowboats under the stone': rowboatWgsl(UNDER_STONE),
+  rowboats: rowboatWgsl(underSky(plan), BOARD_AT),
+  'rowboats under the stone': rowboatWgsl(UNDER_STONE, BOARD_AT),
   glider: gliderWgsl(plan),
   'flying lens': flyingLensWgsl(plan),
   timber: timberWgsl(plan),
