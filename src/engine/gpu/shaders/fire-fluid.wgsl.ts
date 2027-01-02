@@ -1,5 +1,6 @@
 /** @central Fire as a real fluid: the incompressible Navier-Stokes equations of box-fluid.wgsl.ts in the box of air round one fire. Hot gas is lighter, so its heat lifts it; the air it leaves behind closes in, and that is what makes it roll, neck and pinch off. `carry` moves the gas with the flow and keeps for each cell where it left the wood, how long ago, and how hot it still is. The veils are read at the place and time the gas was born (`carriedFire`), so a fold is never made anew: it is stretched and curled by the air until it has cooled. A limb that moves drags the air, and its flames trail behind it. */
 import { FIRE_LAWS as LAW, FIRE_LAYERS, FIRE_TANK, FLAME } from '../../mappings/fire/index.ts';
+import type { Vec3 } from '../../math/vec3.ts';
 import { boxFluidWgsl } from './box-fluid.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -17,8 +18,9 @@ export const FIRE_FLUID = {
   mixes: 0.8,
   partsAt: [6.3, 4.1],
   leastHeat: 0.55,
-  strides: { cold: 0.17, hot: 0.08 },
+  stride: 0.13,
   warmsBefore: 0.01,
+  blockSees: 2,
   kindledAt: 0.22,
   risesAsAge: 1,
   freshWithin: 3,
@@ -40,6 +42,7 @@ struct Source {
 struct Air {
   slips: vec4f,
   made: vec4f,
+  shown: vec4f,
   sources: array<Source, ${T.sources}>,
 }
 
@@ -115,9 +118,34 @@ fn carry(@builtin(global_invocation_id) id: vec3u) {
   }
   textureStore(flowOut, cell, vec4f(vec3f(left, age) * heat, heat));
 }
+
+@compute @workgroup_size(4, 4, 4)
+fn show(@builtin(global_invocation_id) id: vec3u) {
+  let cell = vec3i(id);
+  let before = textureSampleLevel(otherIn, gridSampler, shareOf(placeOf(cell) + air.shown.xyz), 0.0);
+  textureStore(flowOut, cell, mix(before, textureLoad(gasNow, cell, 0), air.shown.w));
+}
+
+@compute @workgroup_size(1, 1, 1)
+fn hollow(@builtin(global_invocation_id) block: vec3u) {
+  let first = vec3i(block) * ${FIRE_BLOCK} - ${F.blockSees};
+  let last = first + ${FIRE_BLOCK + 2 * F.blockSees};
+  var hottest = 0.0;
+  for (var z = first.z; z < last.z; z++) {
+    for (var y = first.y; y < last.y; y++) {
+      for (var x = first.x; x < last.x; x++) {
+        hottest = max(hottest, otherAt(vec3i(x, y, z)).w);
+      }
+    }
+  }
+  textureStore(flowOut, block, vec4f(hottest));
+}
 `;
 
-export const TANK_FLOATS = 24;
+export const FIRE_BLOCK = 4;
+export const fireBlocks = T.grid.map((cells) => cells / FIRE_BLOCK) as unknown as Vec3;
+
+export const TANK_FLOATS = 20;
 
 export const TANK_FIRE_WGSL = `
 struct Tank {
@@ -126,14 +154,14 @@ struct Tank {
   rises: vec4f,
   aside: vec4f,
   made: vec4f,
-  moved: vec4f,
 }
 
-@group(2) @binding(1) var tankBefore: texture_3d<f32>;
-@group(2) @binding(2) var tankNow: texture_3d<f32>;
+@group(2) @binding(1) var tankGas: texture_3d<f32>;
 @group(2) @binding(3) var tankSampler: sampler;
 @group(2) @binding(4) var<uniform> tank: Tank;
+@group(2) @binding(5) var tankBlocks: texture_3d<f32>;
 
+const TANK_BLOCKS = ${vec3(fireBlocks)};
 const TANK_LEAST = ${vec3(T.least)};
 const TANK_WIDE = ${vec3(T.most.map((most, axis) => most - T.least[axis]!))};
 
@@ -145,15 +173,27 @@ fn inTank(way: vec3f) -> vec3f {
   return vec3f(dot(way, tank.along.xyz), dot(way, tank.rises.xyz), dot(way, tank.aside.xyz)) / tank.origin.w;
 }
 
+fn toNextBlock(place: vec3f) -> f32 {
+  let slope = inTank(fireWay) / TANK_WIDE * TANK_BLOCKS;
+  let steep = select(vec3f(-1.0), vec3f(1.0), slope >= vec3f(0.0)) * max(abs(slope), vec3f(1e-5));
+  let leaves = (floor(place) + step(vec3f(0.0), steep) - place) / steep;
+  let stride = tank.origin.w * ${f(F.stride)};
+  return stride * max(floor(min(leaves.x, min(leaves.y, leaves.z)) / (stride * ${f(FLAME.trusts)})), 1.0);
+}
+
 fn carriedFire(at: vec3f) -> InFire {
   let share = (inTank(at - tank.origin.xyz) - TANK_LEAST) / TANK_WIDE;
   if (any(share <= vec3f(0.0)) || any(share >= vec3f(1.0))) {
     return InFire(-9.0, 1.0, 0.0, 1.0);
   }
-  let gas = mix(textureSampleLevel(tankBefore, tankSampler, share + tank.moved.xyz / TANK_WIDE, 0.0), textureSampleLevel(tankNow, tankSampler, share, 0.0), tank.along.w);
+  let block = share * TANK_BLOCKS;
+  if (textureLoad(tankBlocks, vec3i(block), 0).x < ${f(F.warmsBefore)}) {
+    return InFire(-9.0, 1.0, toNextBlock(block), 1.0);
+  }
+  let gas = textureSampleLevel(tankGas, tankSampler, share, 0.0);
   let over = gas.w - ${f(F.kindledAt)};
   let full = min(over, 1.0) * select(${f(F.emptyBy)}, ${f(F.fullBy)}, over > 0.0);
-  let apart = tank.origin.w * select(${f(F.strides.cold)}, ${f(F.strides.hot)}, gas.w > ${f(F.warmsBefore)});
+  let apart = tank.origin.w * ${f(F.stride)};
   if (full < ${f(FLAME.coldBelow)}) {
     return InFire(-9.0, 1.0, apart, 1.0);
   }

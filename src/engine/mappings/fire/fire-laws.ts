@@ -29,6 +29,7 @@ export interface Burner {
 export const heatLength = (kilowatts: number): number => kilowatts ** 0.4;
 export const steadyHeight = (kilowatts: number): number => LAW.steadyBelow * heatLength(kilowatts);
 export const flameHeight = ({ across, kilowatts }: Burner): number => LAW.height.heat * heatLength(kilowatts) - LAW.height.width * across;
+export const heatForHeight = (tall: number, across: number): number => ((tall + LAW.height.width * across) / LAW.height.heat) ** 2.5;
 export const puffsPerSecond = (across: number): number => LAW.puffs / Math.sqrt(across);
 
 export function gasSpeed(height: number, kilowatts: number): number {

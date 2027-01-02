@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BODIES, BURNING_LIMBS, type BodyPose, burningLimbsOf } from '../src/engine/body/index.ts';
-import { type Burning, burnsAsTold, type Flame, fireBodyOf, flameOn, isBurning, lightOfFlames, flamesOf, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } from '../src/engine/mappings/fire/index.ts';
+import { type Burning, burnsAsTold, type Flame, fireBodyOf, flameOn, isBurning, kindledAt, lightOfFlames, flamesOf, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } from '../src/engine/mappings/fire/index.ts';
+import { CAMP_FIRE_FLAMES, FIRE_BASKET_FLAMES } from '../src/engine/world/fire.ts';
 import { add, distanceBetween, type Vec3 } from '../src/engine/math/index.ts';
 
 const GROUND: Vec3 = [0, 900, 0];
@@ -69,4 +70,18 @@ test('the pattern of a burning body stays on the body while its limbs swing, lea
   assert.ok(distanceBetween(still.middle, walks.middle) > NEAR * 10);
   assert.ok(distanceBetween(still.stands, walks.stands) < NEAR);
   assert.deepEqual([walks.grown, walks.puffs, walks.own], [still.grown, still.puffs, still.own]);
+});
+
+test('whoever walks or runs through a fire, or stands in it, catches it, on the ground and in a basket', () => {
+  const placedOn = (spot: Vec3): Vec3 => add(spot, GROUND);
+  const movedBy = (far: number): BodyPose => Object.fromEntries(Object.entries(pose).map(([joint, at]) => [joint, add(at, [0, 0, far])])) as unknown as BodyPose;
+  for (const kindled of [CAMP_FIRE_FLAMES, FIRE_BASKET_FLAMES]) {
+    const flames = kindled.map((flame) => kindledAt(flame, placedOn));
+    assert.ok(isBurning(burnt(nothingBurns, 1, flames)));
+    for (const speed of [1.4, 5]) {
+      let burning = nothingBurns;
+      for (let far = -1.5; far < 1.5; far += speed * STEP) burning = stepBurning(burning, burningLimbsOf(movedBy(far)), flames, person, calm, STEP);
+      assert.ok(isBurning(burning), `at ${speed} m/s`);
+    }
+  }
 });

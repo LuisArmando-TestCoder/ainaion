@@ -20,6 +20,12 @@ test('the three zones of McCaffrey meet without a step, in speed and in heat', (
   near(gasSpeed(steadyHeight(kilowatts), kilowatts), 1.93 * kilowatts ** 0.2, 0.01);
 });
 
+test('a log that is given a share of a fire has the heat of its own height', () => {
+  const { tall, across, kilowatts } = flameOn('hearth', [0, GROUND, 0], [0, GROUND, 0], 0.5);
+  near(flameHeight({ across, kilowatts }), tall, 1e-6);
+  assert.ok(kilowatts < FIRE_KINDS.hearth.kilowatts);
+});
+
 test('gas climbs as fast as its lift lets it fall upwards, less a tenth', () => {
   near(gasSpeed(0.2, FIRE_KINDS.hearth.kilowatts), 0.94 * Math.sqrt(2 * LIFTED * GRAVITY * 0.2), 0.01);
 });

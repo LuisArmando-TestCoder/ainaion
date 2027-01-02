@@ -1,6 +1,6 @@
 /** @central What fire is made of, as one list of layers, and how large each kind of fire is. A flame stands on a line, be it a log, a wick or an arm: it leaves the line, leans with the air that passes, tears into tongues and ends in sparks. Each layer says how large it is against the flame and under how many pixels it has faded, so a fire ends far off as one soft light of the same strength. FIRE_COLOURS is the one ladder of colours from the glowing core to the red tip. */
 import type { Vec3 } from '../../math/vec3.ts';
-import { type Burner, FIRE_LAWS, flameHeight, glowOf } from './fire-laws.ts';
+import { type Burner, FIRE_LAWS, flameHeight, glowOf, heatForHeight } from './fire-laws.ts';
 
 export const FIRE_COLOURS = {
   core: glowOf(FIRE_LAWS.glows.crease),
@@ -29,6 +29,7 @@ export const FLAME = {
   stride: 0.35,
   steps: [8, 24],
   stepsInTank: 1.6,
+  trusts: 0.45,
   strays: 0.6,
   straysAside: 0.4,
   joinsWithin: 0.45,
@@ -109,9 +110,11 @@ const ownOf = ([x, y, z]: Vec3): number => {
 
 export const STILL: Vec3 = [0, 0, 0];
 
+const heatOfShare = ({ tall, across, kilowatts }: FireKind, share: number): number => (share === 1 ? kilowatts : heatForHeight(tall * share, across));
+
 export const flameOn = (kind: FireKindName, from: Vec3, to: Vec3 = from, share = 1): Flame => {
-  const { wide, tall, across, kilowatts, power } = FIRE_KINDS[kind];
-  return { from, to, wide, tall: tall * share, across, kilowatts, power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), stands: from, grown: tall, isWorn: false };
+  const { wide, tall, across, power } = FIRE_KINDS[kind];
+  return { from, to, wide, tall: tall * share, across, kilowatts: heatOfShare(FIRE_KINDS[kind], share), power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), stands: from, grown: tall, isWorn: false };
 };
 
 export const kindledAt = ({ burns, from, to, share }: Kindled, placeOf: (spot: Vec3) => Vec3): Flame => flameOn(burns, placeOf(from), placeOf(to), share);
