@@ -26,6 +26,7 @@ export interface Prism extends Laid {
   readonly bevel: number;
   readonly isRound: boolean;
   readonly showsUnder: boolean;
+  readonly showsTop: boolean;
   readonly bore: number;
 }
 
@@ -97,7 +98,7 @@ export const roundPlan = (radius: number, sides: number): readonly Flat[] => Arr
 export const turned = (plan: readonly Flat[], angle: number): readonly Flat[] => plan.map(([x, z]): Flat => [x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle)]);
 
 type PrismWish = Pick<Prism, 'at' | 'plan' | 'tall' | 'stone' | 'seen'> & Partial<Prism>;
-export const prism = (wish: PrismWish): Prism => ({ shape: 'prism', grows: [1, 1], slope: 0, bevel: 0, isRound: false, showsUnder: false, bore: 0, ...wish });
+export const prism = (wish: PrismWish): Prism => ({ shape: 'prism', grows: [1, 1], slope: 0, bevel: 0, isRound: false, showsUnder: false, showsTop: true, bore: 0, ...wish });
 
 export function archHeight({ opens, crown }: Pick<Arch, 'opens' | 'crown'>, along: number): number {
   return crown * Math.sqrt(Math.max(0, 1 - (along / opens) ** 2));

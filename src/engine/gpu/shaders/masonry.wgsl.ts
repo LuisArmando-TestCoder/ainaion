@@ -1,4 +1,6 @@
-/** @central How the stone bridges are painted. A stone is built up in layers, as it is in a real wall: the worked face with its own relief, which hides and shades what lies behind it (`reliefAt`), a tone of its own for every stone, a grain with pits, lichen on what the sky reaches, moss in the joints that stay damp, and long streaks where rain runs down. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
+/** @central How the stone bridges are painted. A stone wears the skin of any laid stone (mappings/textures/laid-stone.wgsl.ts) over a tone of its own; where its joints run comes from a baked picture (stone-bake.wgsl.ts), at every distance. Within reach of the eye the stones themselves stand in front of that picture as shapes (laid-walls.ts), and `laidVertex` sinks them back into the bed of mortar before they go, which is the wall that is left from afar. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
+import { CORNER_SETTLES, LAID_SPAN, STANDS_OUT, STONE_SHAPES, type StoneShape, standsOf } from '../../mappings/geometry/index.ts';
+import { laidStoneWgsl } from '../../mappings/textures/index.ts';
 import { MATERIALS_WGSL, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { STONE_ORDER, STONE_TILE } from '../../mesh/bridges/masonry-mesh.ts';
 import { MASONRY } from '../../world/bridges/index.ts';
@@ -10,7 +12,7 @@ import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { STONE_LAYERS, STONE_PICTURE, STONE_RELIEF } from './stone-bake.wgsl.ts';
+import { STONE_LAYERS } from './stone-bake.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -31,13 +33,17 @@ export const MASONRY_PAINT = {
 
 export const MASONRY_LOOK = {
   pane: { lead: 0.24, rough: 0.16, dark: [0.05, 0.06, 0.07] },
-  relief: { steps: 8, near: 26, shadow: 0.55 },
+  turnsAway: -0.06,
+  arrisLit: 0.65,
   leans: 0.85,
-  grain: 0.38,
-  joints: 0.5,
+  pictured: { leans: 0.35, stands: 0.3 },
+  joints: { from: [0.1, 0.42], dark: 0.5, clears: [0.02, 0.6] },
+  tones: { spread: 0.44, least: 0.78, second: [0.35, 0.9], third: [0.55, 1], thirdShare: 0.75 },
+  mossy: 0.16,
+  worn: { paving: 0.7 },
   rough: { dry: 0.86, wet: 0.38 },
   gloss: 0.9,
-  dampBelow: [-14, -110],
+  damp: { below: [-14, -110], shelf: 0.15, slate: 0.1, paving: 0.1, dry: -0.35 },
   cloth: { waves: 0.09, speed: 1.9, stillest: 0.15, glow: 0.75, threads: 210, dullAtMidnight: 0.85 },
   moon: 0.5,
   midnightFill: 0.16,
@@ -50,6 +56,13 @@ export const MASONRY_LOOK = {
 const P = MASONRY_PAINT;
 const L = MASONRY_LOOK;
 const code = (name: (typeof STONE_ORDER)[number]): string => `${STONE_ORDER.indexOf(name)}u`;
+const NO_HEIGHTS = [0, 0, 0] as const;
+const shapeOf = (name: string): StoneShape | undefined => (STONE_SHAPES as Readonly<Record<string, StoneShape>>)[name];
+const bedOf = (name: string): number => shapeOf(name)?.deep ?? 0;
+const heightsOf = (name: string): readonly number[] => {
+  const shape = shapeOf(name);
+  return shape ? [standsOf(shape), shape.boss?.rough ?? 0, shape.arris] : NO_HEIGHTS;
+};
 const worked = STONE_LAYERS.filter((name) => name !== 'grain');
 const paints = worked.flatMap((name): readonly (readonly number[])[] => P[name]).map(vec3).join(', ');
 
@@ -66,8 +79,12 @@ ${LIT_WINDOWS_WGSL}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 @group(1) @binding(1) var faces: texture_2d_array<f32>;
 @group(1) @binding(2) var facesSampler: sampler;
+@group(1) @binding(3) var grit: texture_3d<f32>;
+@group(1) @binding(4) var gritSampler: sampler;
+@group(1) @binding(5) var lumps: texture_3d<f32>;
 
-const RELIEF = array<f32, ${STONE_LAYERS.length}>(${STONE_LAYERS.map((name) => f(STONE_RELIEF[name])).join(', ')});
+const BEDS = array<f32, ${STONE_ORDER.length}>(${STONE_ORDER.map((name) => f(bedOf(name))).join(', ')});
+const RISES = array<vec3f, ${STONE_ORDER.length}>(${STONE_ORDER.map((name) => `vec3f(${heightsOf(name).map(f).join(', ')})`).join(', ')});
 const PAINTS = array<vec3f, ${worked.length * 3}>(${paints});
 
 struct MasonryOut {
@@ -78,6 +95,9 @@ struct MasonryOut {
   @location(3) local: vec3f,
   @location(4) @interpolate(flat) stone: u32,
   @location(5) @interpolate(flat) tower: u32,
+  @location(6) fromFoot: vec3f,
+  @location(7) shaped: vec2f,
+  @location(8) @interpolate(flat) place: vec4f,
 }
 
 @vertex
@@ -91,49 +111,30 @@ fn masonryVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2
     let beat = frame.camera.w * ${f(L.cloth.speed)} + at.x * 0.7;
     local += normal * on.y * blown * ${f(L.cloth.waves)} * (sin(beat - on.y * 5.0 + on.x) + 0.6 * sin(beat * 1.7 - on.y * 9.0 - on.x * 2.0) + 0.8);
   }
-  let world = work.foot.xyz + rockTurned(work, local * work.foot.w);
-  return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), on.xyz, at, stone, made / ${STONE_ORDER.length}u);
+  let fromFoot = rockTurned(work, local * work.foot.w);
+  let world = work.foot.xyz + fromFoot;
+  return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), on.xyz, at, stone, made / ${STONE_ORDER.length}u, fromFoot, vec2f(0.0), work.place);
+}
+
+@vertex
+fn laidVertex(@location(0) at: vec3f, @location(1) on: vec2f, @location(2) facing: vec4f, @location(3) out: vec4f, @location(4) stands: vec2f, @location(5) made: u32, @location(6) past: vec4f, @builtin(instance_index) index: u32) -> MasonryOut {
+  var work = works[index];
+  let stone = made % ${STONE_ORDER.length}u;
+  let away = distance(work.foot.xyz + rockTurned(work, at), frame.camera.xyz);
+  let pixels = RISES[stone] / max(away * ${f(STANDS_OUT.pixel)}, 1e-6);
+  let kept = smoothstep(vec2f(${f(STANDS_OUT.settles[0])}), vec2f(${f(STANDS_OUT.settles[1])}), pixels.xy);
+  let lit = ${f(L.arrisLit)} * smoothstep(${CORNER_SETTLES.lit.map(f).join(', ')}, pixels.z) * kept.x;
+  let high = stands * ${f(LAID_SPAN)};
+  let sunk = high.y * (1.0 - kept.y) + (high.x - high.y * (1.0 - kept.y)) * (1.0 - kept.x);
+  let local = at - (out.xyz + past.xyz) * sunk;
+  let fromFoot = rockTurned(work, local * work.foot.w);
+  let world = work.foot.xyz + fromFoot;
+  return MasonryOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, mix(out.xyz, facing.xyz, lit)), vec3f(on, facing.w), local, stone, made / ${STONE_ORDER.length}u, fromFoot, vec2f(kept.x, saturate(2.0 * (high.x - sunk) / max(BEDS[stone], 1e-3) - 1.0)), work.place);
 }
 
 ${FACE_GRID_WGSL}
-fn reliefAt(on: vec2f, dx: vec2f, dy: vec2f, view: vec3f, layer: i32, deep: f32) -> vec2f {
-  if (deep <= 0.0) {
-    return on;
-  }
-  let travel = view.xy / max(view.z, 0.28) * deep / ${f(STONE_TILE)};
-  let stride = 1.0 / ${f(L.relief.steps)};
-  var sunk = 0.0;
-  var spot = on;
-  var ground = 1.0 - textureSampleGrad(faces, facesSampler, spot, layer, dx, dy).z;
-  var before = ground;
-  for (var step = 0; step < ${L.relief.steps}; step++) {
-    if (sunk >= ground) {
-      break;
-    }
-    before = ground - sunk;
-    sunk += stride;
-    spot = on - travel * sunk;
-    ground = 1.0 - textureSampleGrad(faces, facesSampler, spot, layer, dx, dy).z;
-  }
-  let past = sunk - ground;
-  return spot + travel * stride * clamp(past / max(past + before, 1e-4), 0.0, 1.0);
-}
-
-fn faceShade(on: vec2f, dx: vec2f, dy: vec2f, sun: vec3f, layer: i32, high: f32, deep: f32) -> f32 {
-  if (deep <= 0.0 || sun.z <= 0.0) {
-    return 1.0;
-  }
-  let travel = sun.xy / max(sun.z, 0.16) * deep / ${f(STONE_TILE)};
-  var hidden = 0.0;
-  for (var step = 1; step <= 4; step++) {
-    let share = f32(step) * 0.2;
-    let there = textureSampleGrad(faces, facesSampler, on + travel * share, layer, dx, dy).z;
-    hidden = max(hidden, there - high - share);
-  }
-  return 1.0 - ${f(L.relief.shadow)} * smoothstep(0.02, 0.22, hidden);
-}
-
 ${MATERIALS_WGSL}
+${laidStoneWgsl()}
 struct Light {
   sun: f32,
   moon: f32,
@@ -144,6 +145,9 @@ fn lightReaching(world: vec3f, n: vec3f, flat_: vec3f, tower: u32, sky: f32) -> 
   let sun = frame.sun.xyz;
   let night = frame.midnightDark.w;
   if (tower == 0u) {
+    if (dot(flat_, sun) <= ${f(L.turnsAway)}) {
+      return Light(0.0, 0.0, sky);
+    }
     let origin = world + flat_ * 0.05;
     let deep = riftDeep(world);
     if (deep > 0.0) {
@@ -217,11 +221,13 @@ fn metalSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, isGold: bool) ->
   return vec4f(colour * (sunLight * max(dot(n, sun), 0.0) * 0.6 + skyFacing(n, up, sun) * 0.5) + paint * gleamOf(Material(select(0.5, 0.3, isGold), 0.04), n, view, sun) * sunLight * 14.0 + mirrored, 1.0);
 }
 
+fn cutFrom(at: vec2f, block: f32, across: vec2f, down: vec2f) -> Spot {
+  return Spot(vec3f(at.x, block, at.y), vec3f(across.x, 0.0, across.y), vec3f(down.x, 0.0, down.y));
+}
+
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
-  let across = dpdx(in.world);
-  let down = dpdy(in.world);
   let on = in.on.xy / ${f(STONE_TILE)};
   let dx = dpdx(on);
   let dy = dpdy(on);
@@ -244,49 +250,39 @@ fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
   if (in.stone >= ${code('gold')}) {
     return metalSeen(in, flat_, sun, view, in.stone == ${code('gold')});
   }
-  let layer = i32(in.stone);
-  let close = 1.0 - smoothstep(${f(L.relief.near * 0.55)}, ${f(L.relief.near)}, away);
-  let grid = gridOf(flat_, across, down, dx, dy);
-  let deep = RELIEF[in.stone];
-  let onFace = vec3f(dot(view, grid.right), dot(view, grid.over), max(dot(view, flat_), 0.02));
-  let spot = reliefAt(on, dx, dy, onFace, layer, deep * close);
-  let face = textureSampleGrad(faces, facesSampler, spot, layer, dx, dy);
-  let finer = ${f(STONE_TILE / STONE_PICTURE.grainTile)};
-  let grain = textureSampleGrad(faces, facesSampler, spot * finer + 0.31, ${STONE_LAYERS.indexOf('grain')}, dx * finer, dy * finer);
-  let growth = textureSampleGrad(faces, facesSampler, spot * 0.43 + 0.17, ${STONE_LAYERS.indexOf('grain')}, dx * 0.43, dy * 0.43).w;
-  let lean = (face.xy * 2.0 - 1.0) * ${f(L.leans)} + (grain.xy * 2.0 - 1.0) * ${f(L.grain)};
-  let n = normalize(flat_ * sqrt(max(1.0 - min(dot(lean, lean), 0.92), 0.0)) + grid.right * lean.x + grid.over * lean.y);
+  let isInside = in.tower > 0u;
   let isSlate = in.stone == ${code('slate')};
-  let broad = gradientNoise3(in.local * 0.11, 763u) + 0.5 * gradientNoise3(in.local * 0.43, 764u);
-  let patch_ = gradientNoise3(in.local * 1.7, 765u);
+  let isPaving = in.stone == ${code('paving')};
+  let acrossFrom = dpdx(in.fromFoot);
+  let downFrom = dpdy(in.fromFoot);
+  let grid = gridOf(flat_, acrossFrom, downFrom, dx, dy);
+  let face = textureSampleGrad(faces, facesSampler, on, i32(in.stone), dx, dy);
+  let lean = (face.xy * 2.0 - 1.0) * ${f(L.leans)} * (1.0 - ${f(L.pictured.leans)} * in.shaped.x);
+  let leant = normalize(flat_ * sqrt(max(1.0 - min(dot(lean, lean), 0.92), 0.0)) + grid.right * lean.x + grid.over * lean.y);
   let own = fract(face.w * 7.31);
   let kind = in.stone * 3u;
-  var paint = mix(PAINTS[kind], PAINTS[kind + 1u], smoothstep(0.35, 0.9, own + 0.35 * broad));
-  paint = mix(paint, PAINTS[kind + 2u], smoothstep(0.55, 1.0, fract(face.w * 3.77) + 0.25 * patch_) * 0.75);
-  paint *= (0.78 + 0.44 * face.w) * (1.0 + 0.16 * broad) * (0.7 + 0.42 * grain.z);
-  let joint = 1.0 - smoothstep(0.1, 0.42, face.z);
-  paint = mix(paint, ${vec3([...P.mortar])}, select(joint * 0.7, 0.0, isSlate));
-  let steep = 1.0 - smoothstep(0.35, 0.75, abs(dot(flat_, up)));
-  let isInside = in.tower > 0u;
-  let outdoors = select(1.0, 0.25, isInside);
+  var tone = mix(PAINTS[kind], PAINTS[kind + 1u], smoothstep(${L.tones.second.map(f).join(', ')}, own));
+  tone = mix(tone, PAINTS[kind + 2u], smoothstep(${L.tones.third.map(f).join(', ')}, fract(face.w * 3.77)) * ${f(L.tones.thirdShare)}) * (${f(L.tones.least)} + ${f(L.tones.spread)} * face.w);
+  let stands = max(face.z, ${f(L.pictured.stands)} * in.shaped.x * in.shaped.y);
+  let joint = 1.0 - smoothstep(${L.joints.from.map(f).join(', ')}, stands);
+  let facesUp = dot(flat_, up);
   let height = in.local.y;
-  let runs = smoothstep(0.02, 0.5, gradientNoise3(vec3f(in.local.x * 1.15, height * 0.055, in.local.z * 1.15), 766u) + 0.25 * patch_) * steep * outdoors;
-  paint = mix(paint, ${vec3([...P.streak])}, 0.4 * runs);
-  let damp = smoothstep(${f(L.dampBelow[0])}, ${f(L.dampBelow[1])}, height);
-  let shelf = smoothstep(0.5, 0.95, dot(flat_, up));
-  let settled = clamp(joint * (0.35 + 0.65 * damp) + shelf * 0.25 + damp * 0.5 + 0.6 * broad - 0.1, 0.0, 1.0) * outdoors * select(1.0, 0.55, in.stone == ${code('paving')});
-  let moss = smoothstep(0.32, 0.72, settled * (0.55 + growth) + 0.22 * patch_);
-  paint = mix(paint, ${vec3([...P.moss])} * (0.7 + 0.8 * grain.z), moss * 0.85);
-  let lichen = smoothstep(0.3, 0.75, growth + 0.35 * patch_ + 0.2 * shelf - 0.35 * damp) * (1.0 - moss) * outdoors * in.on.z * (1.0 - 0.6 * joint);
-  paint = mix(paint, mix(${vec3([...P.lichen[0]])}, ${vec3([...P.lichen[1]])}, smoothstep(0.3, 0.6, patch_ + 0.4 * broad)), lichen * select(select(0.42, 0.25, isSlate), 0.22, in.stone == ${code('paving')}));
-  let wet = clamp(0.65 * runs + 0.5 * damp + select(0.0, 0.45, isSlate) + select(0.0, 0.2, in.stone == ${code('paving')}), 0.0, 1.0) * (1.0 - moss) * (1.0 - 0.7 * lichen);
-  paint *= 1.0 - 0.25 * wet;
-  let rough = mix(${f(L.rough.dry)}, ${f(L.rough.wet)}, wet * (0.4 + 0.6 * smoothstep(0.35, 0.8, grain.z)));
-  let crevice = mix(1.0 - ${f(L.joints)}, 1.0, smoothstep(0.02, 0.6, face.z)) * (0.75 + 0.25 * smoothstep(0.2, 0.7, grain.z));
+  let outdoors = select(1.0, 0.0, isInside);
+  let damp = max(smoothstep(${f(L.damp.below[0])}, ${f(L.damp.below[1])}, height), ${f(L.damp.dry)} + in.place.x + ${f(L.damp.shelf)} * max(facesUp, 0.0) + select(0.0, ${f(L.damp.slate)}, isSlate) + select(0.0, ${f(L.damp.paving)}, isPaving)) * outdoors;
+  let shaded = clamp(1.0 - in.on.z, 0.0, 1.0);
+  let metres = ${f(STONE_TILE)};
+  let turn = select(0.0, 6.2832 * own, isPaving);
+  let quarry = mat2x2f(cos(turn), sin(turn), -sin(turn), cos(turn));
+  let lies = cutFrom(quarry * in.on.yx, 9.0 * face.w, quarry * dx.yx * metres, quarry * dy.yx * metres);
+  let body = Spot(in.local, dpdx(in.local), dpdy(in.local));
+  let laid = laidStone(lies, body, in.stone == ${code('bossed')}, LaidPaint(tone, select(${vec3([...P.mortar])}, tone * 0.5, isSlate), ${vec3([...P.streak])}, ${vec3([...P.moss])}, ${f(L.mossy)} * (1.0 - max(in.place.z, 0.0))),
+    LaidStance(leant, acrossFrom, downFrom, facesUp, joint, outdoors, damp, shaded, in.place.w, select(0.0, ${f(L.worn.paving)}, isPaving), 99.0));
+  let n = laid.normal;
+  let paint = laid.paint;
+  let rough = mix(${f(L.rough.dry)}, ${f(L.rough.wet)}, laid.wet);
+  let crevice = mix(1.0 - ${f(L.joints.dark)}, 1.0, smoothstep(${L.joints.clears.map(f).join(', ')}, stands));
   let light = lightReaching(in.world, n, flat_, in.tower, in.on.z);
-  let toSun = vec3f(dot(sun, grid.right), dot(sun, grid.over), dot(sun, flat_));
-  let shade = faceShade(spot, dx, dy, toSun, layer, face.z, deep * close);
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * light.sun * shade * smoothstep(-0.06, 0.12, dot(flat_, sun));
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * light.sun * smoothstep(${f(L.turnsAway)}, 0.12, dot(flat_, sun));
   let bounced = groundLight(n, up, sun, sunLightAt(in.world, sun, frame.sun.w)) * select(1.0, ${f(L.insideBounce)}, isInside);
   let sky = skyFacing(n, up, sun) * select(0.62 + 0.38 * dot(n, up), 1.0, isInside) * light.sky;
   let felt = 1.0 + ${f(L.shadeRelief)} * dot(n - flat_, normalize(up + 0.8 * sun));

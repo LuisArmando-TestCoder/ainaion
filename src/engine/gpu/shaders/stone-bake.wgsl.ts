@@ -1,4 +1,5 @@
 /** @central The faces of worked stone as repeating pictures, made once from nothing but numbers. Each kind of work has its own: coursed ashlar whose stones differ in length and height, bossed stones that swell out of a flat margin, dressed stone with the strokes of the chisel, worn paving, slates that lie over one another, and a grain with pits and lichen that covers them all from close by. A picture keeps the lean of the face, how high it stands, and a number of its own for every stone. STONE_RELIEF says how many metres lie between the deepest joint and the highest face. */
+import { bondedPieceWgsl, STONE_BONDS } from '../../mappings/geometry/index.ts';
 import { STONE_COURSES, STONE_TILE } from '../../mesh/bridges/masonry-mesh.ts';
 import { faceHeightWgsl, faceLeanWgsl, PAVING_WGSL } from './baked-faces.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -12,7 +13,7 @@ const LAYER = (name: (typeof STONE_LAYERS)[number]): string => `${STONE_LAYERS.i
 export const STONE_BAKE_WGSL = faceHeightWgsl(STONE_TILE, `
 ${PAVING_WGSL}
 fn ashlarAt(p: vec2f) -> vec2f {
-  let piece = pieceAt(p, 8, 5, 0.42, 0.72, 0.012, 101u);
+  let piece = ${bondedPieceWgsl(STONE_BONDS.ashlar)};
   let face = faceOf(piece, p, ${f(STONE_PICTURE.joint)}, ${f(STONE_PICTURE.worn)});
   let hewn = 0.09 * layered(p, 22, 31u) + 0.05 * layered(p, 64, 35u) * piece.chance.w;
   return vec2f(face * (0.72 + leaning(piece, 0.13) + hewn), piece.chance.x);
@@ -23,7 +24,7 @@ fn heightAt(p: vec2f, layer: u32) -> vec2f {
     return ashlarAt(p);
   }
   if (layer == ${LAYER('bossed')}) {
-    let piece = pieceAt(p, 5, 3, 0.16, 0.36, 0.014, 201u);
+    let piece = ${bondedPieceWgsl(STONE_BONDS.bossed)};
     let face = faceOf(piece, p, 0.011, 0.02);
     let within = max(piece.edge - 0.075, 0.0);
     let swell = 1.0 - exp(-within * 11.0);

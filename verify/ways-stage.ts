@@ -181,8 +181,9 @@ async function setTheStage() {
   const errors: string[] = [];
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
-  const terrain = createTerrainPass(device, world, createGroundLayers(device, createCloudNoise(device, SEED)), planet);
-  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roadsOf(SEED), SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), SEED)))]);
+  const noise = createCloudNoise(device, SEED);
+  const terrain = createTerrainPass(device, world, createGroundLayers(device, noise), planet);
+  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roadsOf(SEED), SEED), noise), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), SEED)), noise)]);
   const water = createRiverPass(device, world, planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());

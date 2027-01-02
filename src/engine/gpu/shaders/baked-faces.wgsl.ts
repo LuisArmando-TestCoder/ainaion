@@ -1,4 +1,5 @@
 /** @central What every baked face is made with, stone and wood and cloth alike. A face is a square picture that repeats without a seam, worked out once from nothing but numbers: `FACE_NOISE_WGSL` is the noise that closes on itself at the edge of the picture and the laying of pieces in uneven rows, `PAVING_WGSL` the worn paving that bridges and houses share, `FACE_GRID_WGSL` finds which way a picture runs over a surface that wears it, `faceLeanWgsl` turns the heights of a face into the way it leans, and `faceCoatWgsl` keeps its own paint and how much of it is bare metal. Who bakes says with TILE how many metres a picture is wide while it is worked out. */
+import { BOND_SLIDES, bondedPieceWgsl, STONE_BONDS } from '../../mappings/geometry/index.ts';
 import { f } from './wgsl-values.ts';
 
 export const BAKED_FACE = { texels: 1024, workgroup: 8 } as const;
@@ -71,7 +72,7 @@ fn pieceAt(p: vec2f, rows: i32, columns: i32, unevenRows: f32, unevenColumns: f3
   let high = rowLine(row + 1, rows, unevenRows, salt);
   let bed = ((row % rows) + rows) % rows;
   let wide = TILE / f32(columns);
-  let slid = p.x + (f32(bed % 2) * 0.5 + 0.22 * chances(vec2i(bed, 41), salt).x) * wide;
+  let slid = p.x + (f32(bed % 2) * ${f(BOND_SLIDES.everyOther)} + ${f(BOND_SLIDES.byChance)} * chances(vec2i(bed, ${BOND_SLIDES.salt}), salt).x) * wide;
   var column = i32(floor(slid / wide));
   let left = columnLine(column, bed, columns, unevenColumns, salt);
   let right = columnLine(column + 1, bed, columns, unevenColumns, salt);
@@ -109,7 +110,7 @@ fn leaning(piece: Piece, much: f32) -> f32 {
 
 export const PAVING_WGSL = `
 fn pavingAt(p: vec2f) -> vec2f {
-  let piece = pieceAt(p, 6, 5, 0.5, 0.8, 0.032, 401u);
+  let piece = ${bondedPieceWgsl(STONE_BONDS.paving)};
   let face = faceOf(piece, p, 0.012, 0.045);
   let trodden = 1.0 - 0.22 * exp(-dot(piece.at, piece.at) * 9.0);
   return vec2f(face * (0.7 + leaning(piece, 0.16) + 0.07 * layered(p, 16, 61u)) * trodden, piece.chance.x);

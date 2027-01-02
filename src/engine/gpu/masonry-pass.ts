@@ -1,24 +1,57 @@
-/** @central Draws the bridges of stone with their own stone, whose faces are baked once, the first time a bridge comes into view. */
+/** @central Draws the bridges of stone with their own stone, whose faces are baked once, the first time a bridge comes into view, and lays the stones near the eye as shapes before them (laid-walls.ts). Both are painted by one shader. */
 import { createBakedFaces, STONE_FACES } from './baked-faces.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { createWorksPass, type MountainWorksPass, type WorksShelf } from './mountain-works-pass.ts';
+import type { MasonryShelf } from './bridge-works.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
+import { createLaidWalls, laidVertexBuffer } from './laid-walls.ts';
+import { renderPipeline, shaderOf } from './late-pipeline.ts';
+import { drawWorks, type MountainWorksPass, shownIn, workVertexBuffer } from './mountain-works-pass.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { masonryWgsl } from './shaders/masonry.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export function createMasonryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass {
+const label = 'masonry';
+
+export function createMasonryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: MasonryShelf, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): MountainWorksPass {
   const { view, sampler, bake } = createBakedFaces(device, STONE_FACES);
-  const works = createWorksPass(device, world, shelf, {
-    label: 'masonry',
-    code: masonryWgsl(plan),
-    vertex: 'masonryVertex',
-    fragment: 'masonryFragment',
-    layout: [{ binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }],
-    entries: [{ binding: 1, resource: view }, { binding: 2, resource: sampler }],
+  const { FRAGMENT, VERTEX } = GPUShaderStage;
+  const filtering: GPUSamplerBindingLayout = { type: 'filtering' };
+  const block: GPUTextureBindingLayout = { sampleType: 'float', viewDimension: '3d' };
+  const layout = device.createBindGroupLayout({
+    label,
+    entries: [
+      { binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+      { binding: 2, visibility: FRAGMENT, sampler: filtering },
+      { binding: 3, visibility: FRAGMENT, texture: block },
+      { binding: 4, visibility: FRAGMENT, sampler: filtering },
+      { binding: 5, visibility: FRAGMENT, texture: block },
+    ],
   });
+  const module = shaderOf(device, { label, code: masonryWgsl(plan) });
+  const painted = (entryPoint: string, buffer: GPUVertexBufferLayout, cullMode: GPUCullMode) => renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    vertex: { module, entryPoint, buffers: [buffer] },
+    fragment: { module, entryPoint: 'masonryFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  const [walls, stones] = [painted('masonryVertex', workVertexBuffer, 'none'), painted('laidVertex', laidVertexBuffer, 'back')];
+  const group = device.createBindGroup({ label, layout, entries: [{ buffer: shelf.placed }, view, sampler, grit.createView(), gritSampler(device), lumps.createView()].map((resource, binding) => ({ binding, resource })) });
+  const laid = createLaidWalls(device, shelf.walls);
   return {
     draw: (pass, looking) => {
       bake();
-      return works.draw(pass, looking);
+      const isShown = shownIn(looking);
+      if (!shelf.works.some(isShown)) return 0;
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, group);
+      pass.setPipeline(stones.now);
+      const near = laid.draw(pass, looking);
+      pass.setPipeline(walls.now);
+      return near + drawWorks(pass, shelf, isShown);
     },
   };
 }

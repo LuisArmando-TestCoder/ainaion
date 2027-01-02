@@ -4,6 +4,7 @@ export * from './footprint.wgsl.ts';
 export * from './fractal.wgsl.ts';
 export * from './froth.wgsl.ts';
 export * from './heeds.ts';
+export * from './laid-stone.wgsl.ts';
 export * from './leaf-age.wgsl.ts';
 export * from './living-leaf.wgsl.ts';
 export * from './living-moss.wgsl.ts';

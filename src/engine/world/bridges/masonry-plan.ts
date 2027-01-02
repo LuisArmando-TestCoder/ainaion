@@ -7,7 +7,7 @@ import { type Flat, FULL_TURN, type Opening, type Part, prism, rectangle, roundP
 
 export const MASONRY = {
   road: { thick: 0.42, piece: 5, kerb: { wide: 0.24, tall: 0.14 } },
-  parapet: { tall: 1.05, thick: 0.55, merlon: { every: 2.3, share: 0.66, tall: 0.95, coping: 0.3, over: 0.07, loop: { half: 0.07, tall: 0.62 } } },
+  parapet: { tall: 1.05, thick: 0.55, merlon: { bedded: 0.01, proud: 0.004, every: 2.3, share: 0.66, tall: 0.95, coping: 0.3, over: 0.07, loop: { half: 0.07, tall: 0.62 } } },
   arch: { ring: 0.85, proud: 0.14, fill: 0.35, voussoir: 1.15, rises: 0.95, keystone: 0.3 },
   course: { tall: 0.34, out: 0.24, corbel: { every: 1.55, half: 0.2, tall: 0.62 } },
   spout: { half: 0.13, out: 0.62, under: 1 },
@@ -94,16 +94,17 @@ function battlement({ parts }: Site, { from, angle, long, slope = 0, loops = tru
   const seen: Seen = 'whole';
   const stone = (at: Spot, half: Flat, high: number, made: Stone, more: Partial<Part> = {}): void => void parts.push(prism({ at, plan: turned(rectangle(...half), angle), tall: high, stone: made, seen, slope: slope * Math.cos(angle), ...more } as Parameters<typeof prism>[0]));
   const on = (metres: number, over: number): Spot => along(from, angle, metres, 0, over + slope * metres);
-  stone(on(long / 2, 0), [long / 2, thick / 2], tall, 'ashlar');
+  stone(on(long / 2, 0), [long / 2, thick / 2], tall + merlon.bedded, 'ashlar');
+  const deep = thick / 2 + merlon.proud;
   const count = Math.max(1, Math.round(long / merlon.every));
   const half = (long / count) * merlon.share * 0.5;
   evenly(count, long).forEach((metres, index) => {
     const isLooped = loops && index % 2 === 0;
     if (isLooped) {
       const jamb = (half - merlon.loop.half) / 2;
-      SIDES.forEach((side) => stone(on(metres + side * (merlon.loop.half + jamb), tall), [jamb, thick / 2], merlon.loop.tall, 'ashlar'));
-      stone(on(metres, tall + merlon.loop.tall), [half, thick / 2], merlon.tall - merlon.loop.tall, 'ashlar', { showsUnder: true });
-    } else stone(on(metres, tall), [half, thick / 2], merlon.tall, 'ashlar');
+      SIDES.forEach((side) => stone(on(metres + side * (merlon.loop.half + jamb), tall), [jamb, deep], merlon.loop.tall, 'ashlar', { showsTop: false }));
+      stone(on(metres, tall + merlon.loop.tall), [half, deep], merlon.tall - merlon.loop.tall, 'ashlar', { showsUnder: true, showsTop: false });
+    } else stone(on(metres, tall), [half, deep], merlon.tall, 'ashlar', { showsTop: false });
     stone(on(metres, tall + merlon.tall), [half + merlon.over, thick / 2 + merlon.over], merlon.coping, 'dressed', { grows: [1, 0.3], showsUnder: true });
   });
 }

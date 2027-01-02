@@ -672,6 +672,14 @@ import { WOOD_FLESH } from '../engine/mesh/woodland/wood-flesh.ts';
 import { GIANT_HEARS } from '../engine/world/roots/jungle-trees.ts';
 import { LIMB_LOFT } from '../engine/world/limb-loft.ts';
 import {
+  BOND_SLIDES,
+  LAID_STONES,
+  STONE_BONDS,
+  STONE_SHAPES,
+} from '../engine/mappings/geometry/index.ts';
+import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
+import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
+import {
   BOULDER,
   CORNER_SETTLES,
   GRAIN_WAYS,
@@ -2158,6 +2166,7 @@ export const SETTINGS = {
     AIRSHIP_SHADE,
     BAKED_FACE,
     BANDS,
+    BOND_SLIDES,
     BOULDER,
     BOW,
     CHALET,
@@ -2201,6 +2210,7 @@ export const SETTINGS = {
     JOINED_STICK,
     KINDS,
     LAID_ROPE,
+    LAID_STONES,
     LAKES,
     LIMB_LAID,
     LIMB_LOFT,
@@ -2233,6 +2243,8 @@ export const SETTINGS = {
     STANDS_OUT,
     STICK_STATIONS,
     STILL_WATERS,
+    STONE_BONDS,
+    STONE_SHAPES,
     SUN_ON_WATER,
     THRONE,
     TREE_DETAIL,
@@ -2911,6 +2923,7 @@ export const SETTINGS = {
     GREAT_BRIDGE,
     GREAT_ROAD,
     JOINED_WAY,
+    LAID_WALLS,
     LINE_INDEX,
     LINE_ROWS,
     MASONRY,
@@ -3247,6 +3260,7 @@ export const SETTINGS = {
     HUMAN_LOOK,
     INK_LOOK,
     KIN,
+    LAID_STONE,
     LAND_PLACE,
     LEAF_AGE,
     LEATHER_GRAMMAR,

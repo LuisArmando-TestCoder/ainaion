@@ -1,6 +1,7 @@
-/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A work may have `copies`, which are drawn in one call, and works of one mesh that lie in a row are drawn in one call too. A work that begins `beyond` some distance leaves the ground before it to a finer one. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. What never changes is shelved by `shelveStillWorks`, which keeps each corner once. `createWorksCover` lays works into the depth first by a much plainer shader, a hair behind where they stand so no card rounds a hole into them, and then a brush that `isCovered` paints only what is really seen, each pixel once: worth it where things stand behind things and their paint is dear. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A work may have `copies`, which are drawn in one call, and works of one mesh that lie in a row are drawn in one call too. A work that begins `beyond` some distance leaves the ground before it to a finer one. A work says in `place` what its land tells it (world/land-place.ts). A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. What never changes is shelved by `shelveStillWorks`, which keeps each corner once. `createWorksCover` lays works into the depth first by a much plainer shader, a hair behind where they stand so no card rounds a hole into them, and then a brush that `isCovered` paints only what is really seen, each pixel once: worth it where things stand behind things and their paint is dear. WORKS_SEEN holds how far off each is drawn. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { type Place, PLACELESS } from '../mappings/places/index.ts';
 import { slicedAlong, type Standing, standingBall, uprightBall } from '../mesh/measured.ts';
 import { trailWorks } from '../mesh/mountain-works.ts';
 import { placesOf } from '../mesh/packed-work.ts';
@@ -10,6 +11,8 @@ import { seenBy } from '../world/in-view.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
 import type { Temple } from '../world/temple.ts';
 import { PLANET } from '../world/terrain-params.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -49,9 +52,10 @@ export interface StandingWork {
   readonly reach: number;
   readonly beyond?: number;
   readonly copies?: readonly Copy[];
+  readonly place?: Place;
 }
 
-export type CastingWork = Omit<StandingWork, 'within' | 'beyond' | 'copies'>;
+export type CastingWork = Omit<StandingWork, 'within' | 'beyond' | 'copies' | 'place'>;
 
 interface Cast {
   readonly middle: Vec3;
@@ -92,11 +96,13 @@ const PLACE_FLOATS = 3;
 
 const placeVertexBuffer: GPUVertexBufferLayout = { arrayStride: PLACE_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
 
-type Laid = CastingWork & Pick<StandingWork, 'copies'>;
+type Laid = CastingWork & Pick<StandingWork, 'copies' | 'place'>;
 
-export function rowsOf({ foot, ahead, own, copies = [{ foot, own }] }: Laid): Float32Array<ArrayBuffer> {
+const NO_LOOK = [0, 0, 0, 0] as const;
+
+export function rowsOf({ foot, ahead, own, copies = [{ foot, own }], place: { damp, rich, cold, aged } = PLACELESS }: Laid): Float32Array<ArrayBuffer> {
   const rows = new Float32Array(copies.length * ROCK_INSTANCE_FLOATS);
-  copies.forEach((copy, index) => rows.set([...copy.foot, 1, ...ahead, copy.own], index * ROCK_INSTANCE_FLOATS));
+  copies.forEach((copy, index) => rows.set([...copy.foot, 1, ...ahead, copy.own, ...NO_LOOK, damp, rich, cold, aged], index * ROCK_INSTANCE_FLOATS));
   return rows;
 }
 
@@ -249,8 +255,18 @@ export interface WorksBrush {
   readonly isCovered?: boolean;
 }
 
-export const createMountainWorksPass = (device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass =>
-  createWorksPass(device, world, shelf, { label: 'mountain works', code: mountainWorksWgsl(plan), vertex: 'workVertex', fragment: 'workFragment' });
+export function createMountainWorksPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): MountainWorksPass {
+  const visibility = GPUShaderStage.FRAGMENT;
+  const block: GPUTextureBindingLayout = { sampleType: 'float', viewDimension: '3d' };
+  return createWorksPass(device, world, shelf, {
+    label: 'mountain works',
+    code: mountainWorksWgsl(plan),
+    vertex: 'workVertex',
+    fragment: 'workFragment',
+    layout: [{ binding: 1, visibility, texture: block }, { binding: 2, visibility, sampler: { type: 'filtering' } }, { binding: 3, visibility, texture: block }],
+    entries: [{ binding: 1, resource: grit.createView() }, { binding: 2, resource: gritSampler(device) }, { binding: 3, resource: lumps.createView() }],
+  });
+}
 
 export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: StillShelf, { label, code, vertex, fragment, layout: more = [], entries = [], blend, isCovered = false }: WorksBrush): MountainWorksPass {
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });

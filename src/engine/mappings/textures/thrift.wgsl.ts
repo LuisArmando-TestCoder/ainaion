@@ -5,12 +5,14 @@ export const THRIFT = { pixel: 0.0025, most: 12 } as const;
 
 export const thriftOf = (pixel: number): number => Math.min(THRIFT.most, 1 + (pixel / THRIFT.pixel) ** 2);
 
-export const THRIFT_WGSL = `
-fn thriftOf(pixel: f32) -> f32 {
-  return min(${f(THRIFT.most)}, 1.0 + pow(pixel / ${f(THRIFT.pixel)}, 2.0));
-}
-
+export const THRIFTILY_WGSL = `
 fn thriftily(spot: Spot, thrift: f32) -> Spot {
   return Spot(spot.at, spot.across * thrift, spot.down * thrift);
+}
+`;
+
+export const THRIFT_WGSL = `${THRIFTILY_WGSL}
+fn thriftOf(pixel: f32) -> f32 {
+  return min(${f(THRIFT.most)}, 1.0 + pow(pixel / ${f(THRIFT.pixel)}, 2.0));
 }
 `;

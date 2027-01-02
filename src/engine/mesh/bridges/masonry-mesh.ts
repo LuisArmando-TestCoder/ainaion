@@ -36,7 +36,7 @@ function flatQuad(lay: Lay, points: readonly [Vec3, Vec3, Vec3, Vec3], normal: V
 }
 
 function layPrism(lay: Lay, part: Prism, own: number): void {
-  const { at: [x, y, z], plan, tall, grows: [bottom, top], slope, bevel, isRound, showsUnder, bore, stone } = part;
+  const { at: [x, y, z], plan, tall, grows: [bottom, top], slope, bevel, isRound, showsUnder, showsTop, bore, stone } = part;
   const lowAt = (px: number): number => y + slope * (px - x);
   const cornerAt = ([px, pz]: Flat, share: number, inset = 0): Vec3 => {
     const grown = bottom + (top - bottom) * share;
@@ -87,8 +87,8 @@ function layPrism(lay: Lay, part: Prism, own: number): void {
     }
     for (let index = 1; index + 1 < rim.length; index += 2) flatQuad(lay, [rim[0]!, rim[index]!, rim[index + 1]!, rim[Math.min(index + 2, rim.length - 1)]!], normal, on, sky);
   };
-  if (top > 0.05) level(1, OPEN_SKY.full, normalize([-slope, 1, 0]));
-  if (showsUnder && bottom > 0.05) level(0, OPEN_SKY.under, [0, -1, 0]);
+  if (showsTop && top > 0.05) level(1, OPEN_SKY.full, normalize([-slope, 1, 0]));
+  if (showsUnder && bottom > 0.05) level(0, OPEN_SKY.under, normalize([slope, -1, 0]));
 }
 
 function layArch(lay: Lay, layWedge: Lay, part: Arch, dice: () => number, look: { readonly ring: number; readonly proud: number; readonly keystone: number }): void {
