@@ -1,7 +1,7 @@
 /** @central The wood of a forest tree: limbs that wear the forms of layered geometry. `skinAt` is the one place that says where its skin lies, so bark, moss, creepers and ferns all sit on the same surface, and `layTube` lays it for one band of distance. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { PLACELESS, type Place } from '../../mappings/places/index.ts';
-import { formIn, type GrownFrom, grownFrom, type LayeredForm, layLimb, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { formIn, type GrownFrom, grownFrom, type LayeredForm, layLimb, type LimbAsked, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import { neededPoints, roundedLine, softenedLine } from '../curve.ts';
 import { crossOf, unitOf } from '../sanctuary/brush.ts';
 import type { Node } from '../sanctuary/growth-rules.ts';
@@ -45,10 +45,16 @@ export function skinAt(tube: Tube, share: number, angle: number): Skin {
   return { ...tube.skin(share, angle), grain: tube.ringAt(share).heading };
 }
 
-export function layTube(brush: TreeBrush, tube: Tube, { seen, mostTurn, most }: LaidFor, own: number, mossy: number, openAt: (at: Vec3) => number): void {
-  const last = tube.rings.length - 1;
-  const bends = neededPoints({ points: tube.rings.map(({ at }) => at), girths: tube.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / last);
-  const laid = layLimb(tube, { form: tube.form, seen, bends, most, grownFrom: tube.grownFrom });
+export const askedOf = (tube: Tube, { seen, mostTurn, most }: LaidFor): LimbAsked => ({
+  form: tube.form,
+  seen,
+  bends: neededPoints({ points: tube.rings.map(({ at }) => at), girths: tube.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (tube.rings.length - 1)),
+  most,
+  grownFrom: tube.grownFrom,
+});
+
+export function layTube(brush: TreeBrush, tube: Tube, laidFor: LaidFor, own: number, mossy: number, openAt: (at: Vec3) => number): void {
+  const laid = layLimb(tube, askedOf(tube, laidFor));
   const vectorAt = (from: Float32Array, corner: number): Vec3 => [from[corner * 3]!, from[corner * 3 + 1]!, from[corner * 3 + 2]!];
   const points = laid.rings.flatMap(({ at, girth, along, share }, row) => Array.from({ length: laid.around }, (_, side): TreePoint => {
     const corner = row * laid.around + side;

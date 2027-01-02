@@ -7,7 +7,7 @@ import { OLD_TREE } from './biomes.ts';
 import { CROWN_ROOM } from './crown-room.ts';
 import type { WoodPlant } from './planet-woods.ts';
 
-export const CROWN_DRAWS_IN = { high: [OLD_TREE.tall * OLD_TREE.trunkUntil, OLD_TREE.tall * (OLD_TREE.trunkUntil + 0.12)], out: [0.5, 1.2], settles: 6 } as const;
+export const CROWN_DRAWS_IN = { high: [OLD_TREE.tall * OLD_TREE.trunkUntil, OLD_TREE.tall * (OLD_TREE.trunkUntil + 0.12)], from: 0.5, least: 0.1 } as const;
 
 export function aheadOf({ up, own, crown }: Pick<WoodPlant, 'up' | 'own' | 'crown'>): Vec3 {
   const east = anyPerpendicular(up);
@@ -24,13 +24,18 @@ function crownShare(crown: readonly number[], angle: number): number {
   return (crown[low]! * (1 - part) + crown[(low + 1) % sectors]! * part) / OLD_TREE.crown;
 }
 
-export function drawnInBack(crown: readonly number[], [x, y, z]: Vec3): Vec3 {
-  const { high, out, settles } = CROWN_DRAWS_IN;
-  const isCrown = smoothstep(high[0], high[1], y);
+export const crownDraws = (share: number): number => Math.max(CROWN_DRAWS_IN.least, (share * OLD_TREE.crown - CROWN_DRAWS_IN.from) / (OLD_TREE.crown - CROWN_DRAWS_IN.from));
+
+function drawnBy(crown: readonly number[], [x, y, z]: Vec3, moves: (far: number, draws: number) => number): Vec3 {
+  const { high, from } = CROWN_DRAWS_IN;
   const far = Math.hypot(x, z);
-  if (isCrown === 0 || far === 0) return [x, y, z];
-  const draws = crownShare(crown, Math.atan2(z, x));
-  const squeezed = (whole: number): number => 1 + (draws - 1) * isCrown * smoothstep(out[0], out[1], whole);
-  const whole = Array.from({ length: settles }).reduce<number>((found) => far / squeezed(found), far);
-  return [(x * whole) / far, y, (z * whole) / far];
+  const isCrown = smoothstep(high[0], high[1], y);
+  if (isCrown === 0 || far <= from) return [x, y, z];
+  const draws = 1 + (crownDraws(crownShare(crown, Math.atan2(z, x))) - 1) * isCrown;
+  const moved = from + moves(far - from, draws);
+  return [(x * moved) / far, y, (z * moved) / far];
 }
+
+export const drawnIn = (crown: readonly number[], at: Vec3): Vec3 => drawnBy(crown, at, (past, draws) => past * draws);
+
+export const drawnInBack = (crown: readonly number[], at: Vec3): Vec3 => drawnBy(crown, at, (past, draws) => past / draws);

@@ -17,7 +17,7 @@ export interface Beside {
 
 const FULL_TURN = 2 * Math.PI;
 
-export function nearestOn({ rings }: RingedLine, [x, y, z]: Vec3, from = 0, to = rings.length - 1): Nearest {
+export function nearestOn({ rings }: { readonly rings: readonly { readonly at: Vec3 }[] }, [x, y, z]: Vec3, from = 0, to = rings.length - 1): Nearest {
   let [least, piece, along] = [Infinity, from, 0];
   for (let index = Math.max(0, from); index < Math.min(rings.length - 1, to); index++) {
     const [foot, tip] = [rings[index]!.at, rings[index + 1]!.at];

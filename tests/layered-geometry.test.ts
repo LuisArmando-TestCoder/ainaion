@@ -63,7 +63,7 @@ test('a limb that became a loft still has the skin of the limb, and a plainer on
 
 test('the flesh of a limb ends where its skin is seen', () => {
   for (const form of FORMS) {
-    const [body, skin] = [limbBody(LINE, WOOD_FORMS[form]), skinOn(LINE, WOOD_FORMS[form])];
+    const [body, skin] = [limbBody(LINE, { form: WOOD_FORMS[form], seen: { first: pixelFrom(1), last: pixelFrom(1) }, bends: LINE.rings.map((_, index) => index / (LINE.rings.length - 1)), most: MOST }), skinOn(LINE, WOOD_FORMS[form])];
     for (const share of [0.2, 0.45, 0.7]) for (const angle of [0.3, 1.9, 3.3, 5.1]) {
       const { at } = skin(share, angle);
       const out = scale(add(at, scale(LINE.ringAt(share).at, -1)), 1 / distanceBetween(at, LINE.ringAt(share).at));

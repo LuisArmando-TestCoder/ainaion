@@ -305,7 +305,7 @@ The heaviest close tree went from 303,734 triangles in the first version to 178,
 
 ## What the collision taught: a body made of the functions that draw it
 
-**State.** First version, 2 January 2027, for one case: the trees of Voluna's woods. O has not tried it in the game yet. Nothing else moves over before O has.
+**State.** Second version, 2 January 2027, for one case: the trees of Voluna's woods. O tried the first and found that the bodies did not match the trees, small or big. Nothing else moves over before O likes the trees.
 
 **Objective.** Whatever is drawn is also felt, by the same function and not by a second set of boxes. It is rough where nobody is and exact beside a person or the camera, and the more of the world uses it, the less the simulation costs.
 
@@ -313,11 +313,24 @@ The heaviest close tree went from 303,734 triangles in the first version to 178,
 
 ### Make a body
 
-1. Take the function that draws the thing, and bring a point back into its frame by undoing each step of the shader in reverse (`carried`, `drawnInBack`). Never type the outline a second time.
+1. Take the function that draws the thing, and bring a point back into its frame by undoing each step of the shader in reverse (`carried`, `drawnInBack`). Never type the outline a second time. A step that folds space over itself cannot be undone, so the drawing takes one that can: the crown of an old tree is drawn in by one straight rule per direction (`crownDraws`).
+   - The exact layer is the mesh that is drawn, not the formula behind it. Joints, flat faces between corners and folds all move the skin. `limbBody` therefore takes the same `LimbAsked` as the closest mesh, and lays it only when somebody is near.
 2. Keep two promises: the sign is right, and the number is never larger than the truth. Then bodies can be joined, cut and sized without thinking again.
 3. Order the layers from cheap to dear: a ball round all of it, balls round its parts, the plain shape with the most its relief can stand out, and only then the relief. Stop at the first layer that settles the question.
 4. Say how far the answer still matters (`within`). Whoever asks only for the side they are on lets nearly all parts be skipped.
 5. Keep answers in small cubes (`remembered`). Whoever leans on a trunk asks the same few thousand places in every step.
+
+### Prove that it matches
+
+1. Take the corners of the drawn mesh, stand them up as the shader does, and look how far the body is from each. Do it for every kind, every life, the smallest and the largest size.
+2. Name the limit and let a check hold it. For the trees it is 1 cm beside a person (`tests/drawn-and-touched.test.ts`), and farther off one pixel on a limb (`tests/layered-collision.test.ts`).
+3. Draw the body over the thing for O, near, middle and far. A picture also shows what corners cannot, such as wood without a body.
+
+| | First version | Second version |
+|---|---|---|
+| Bark at the foot of a golden giant, largest gap | 9 cm | under 1 cm |
+| Bark at the height of a hand, largest gap | 40 cm | under 1 cm |
+| One step of the simulation while walking beside a giant | not measured | about 7 ms |
 
 ### Let somebody touch it
 

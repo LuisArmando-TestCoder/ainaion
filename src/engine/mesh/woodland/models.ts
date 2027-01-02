@@ -8,7 +8,7 @@ import type { FleshyLimb } from '../forest/tree-flesh.ts';
 import { type UprightBall, uprightBall } from '../measured.ts';
 import { BLAZES, growBroadOak, strewLitter } from './autumn-oaks.ts';
 import { GROWN_BUSHES } from './bushes.ts';
-import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS, type WoodBark } from './parts.ts';
+import { askedNear, createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS, type WoodBark } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
 import { fungiUp, growCrown, layLog, layStone, livedThrough, mossUp, raiseTrunk, type Trunk } from './trees.ts';
 import { GROWN, picked, toned } from './valley-plants.ts';
@@ -93,7 +93,7 @@ function growModel(model: number, dice: Dice, listening: (parts: Parts) => Parts
 export function limbsOfModel(model: number): readonly FleshyLimb[] {
   const limbs: FleshyLimb[] = [];
   const nothing = (): void => undefined;
-  growModel(model, diceOf(WOOD_MODELS.seed, model), (parts) => ({ ...parts, leaf: nothing, tube: nothing, stone: nothing, limb: (line, form) => limbs.push({ line, form: parts.formOf(form) }) }));
+  growModel(model, diceOf(WOOD_MODELS.seed, model), (parts) => ({ ...parts, leaf: nothing, tube: nothing, stone: nothing, limb: (line, form, _, seen) => limbs.push({ line, asked: askedNear(line, parts.formOf(form), seen) }) }));
   return limbs;
 }
 

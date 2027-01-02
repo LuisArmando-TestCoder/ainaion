@@ -1,7 +1,7 @@
 /** @central One tree model, from seed to triangles. `growTree` decides everything about a tree once: its wood, where each spray of leaves, strand, fern and tuft of moss sits, and how dark its crown is. `treeMesh` then lays it for one band of distance. A farther band takes the first part of the same lists and makes each piece larger, so the crown keeps its outline and its cover while its triangles fall; how finely its wood is laid follows from the forms it wears and the width of a pixel in that band (layered geometry), never from a number of sides. What hangs high over the foot of the tree is never as near as the foot is, and is laid for how near it can come. Only the closest band has twigs under its leaves and bent blades for them, and `treeMeshPatiently` lays it in small pieces. TREE_DETAIL holds how much each band keeps. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { FOREST_PAINT, GREENERY_PAINT } from '../../world/forest-paint.ts';
-import { pixelFrom, type SeenBetween } from '../../mappings/geometry/index.ts';
+import { type LimbAsked, pixelFrom, type SeenBetween } from '../../mappings/geometry/index.ts';
 import { hurried, type Patient } from '../../math/patience.ts';
 import { BANDS, FOREST, TREE_KINDS, type Band, type TreeKind } from '../../world/forest.ts';
 import { TREE_LIVES } from '../../world/tree-lives.ts';
@@ -17,7 +17,7 @@ import { createTreeBrush, paintOfColour, type TreeBrush, type TreeCoat, type Tre
 import { GREENERY, GREENERY_HEARS, rolled, type GreeneryRecipe, type Rolled } from './tree-recipes.ts';
 import { skeletonOf, type Clump } from './tree-skeleton.ts';
 import { degrees } from '../curve.ts';
-import { layTube, layTwig, skinAt, tubeOf, type Skin, type Tube } from './tree-wood.ts';
+import { askedOf, type LaidFor, layTube, layTwig, skinAt, tubeOf, type Skin, type Tube } from './tree-wood.ts';
 
 export interface BandDetail {
   readonly sprigs: number;
@@ -106,6 +106,12 @@ export const CLOSE_LAID = { from: 2.5, eye: 1.7, pieces: 90 } as const;
 
 const nearestTo = (band: Band) => ([, height]: Vec3): number => Math.max(BANDS[band].from, Math.min(BANDS[band].until, Math.hypot(CLOSE_LAID.from, Math.max(0, height - CLOSE_LAID.eye))));
 const seenIn = (band: Band) => (spot: Vec3): SeenBetween => ({ first: pixelFrom(nearestTo(band)(spot)), last: pixelFrom(BANDS[band].until) });
+
+const laidIn = (band: Band): LaidFor => {
+  const { mostTurn, around, along } = TREE_DETAIL[band].wood;
+  return { seen: seenIn(band), mostTurn: degrees(mostTurn), most: { around, along } };
+};
+export const closestAsked = (tube: Tube): LimbAsked => askedOf(tube, laidIn('close'));
 
 const listOf = <T>(length: number, itemAt: (index: number) => T): readonly T[] => Array.from({ length: Math.max(0, Math.floor(length)) }, (_, index) => itemAt(index));
 const between = ([low, high]: readonly [number, number], roll: number): number => low + (high - low) * roll;
@@ -266,8 +272,8 @@ function layPlants(brush: TreeBrush, tree: GrownTree, detail: BandDetail, dice: 
 
 export function* treeMeshPatiently(tree: GrownTree, band: Band): Patient<TreeMesh> {
   const detail: BandDetail = TREE_DETAIL[band];
-  const { thickerThan, mostTurn, around, along } = detail.wood;
-  const laidFor = { seen: seenIn(band), mostTurn: degrees(mostTurn), most: { around, along } };
+  const { thickerThan } = detail.wood;
+  const laidFor = laidIn(band);
   const layLeaf = detail.leavesBend ? bentLeaves((spot) => laidFor.seen(spot).first) : leaf;
   const brush = createTreeBrush();
   const dice = diceOf(tree.seed, 250);

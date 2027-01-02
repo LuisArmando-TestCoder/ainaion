@@ -76,8 +76,12 @@ fn withinCrown(plant: WoodPlant, local: vec3f) -> vec3f {
   if (crown < 0) {
     return local;
   }
-  let out = smoothstep(${f(CROWN_DRAWS_IN.high[0])}, ${f(CROWN_DRAWS_IN.high[1])}, local.y) * smoothstep(${f(CROWN_DRAWS_IN.out[0])}, ${f(CROWN_DRAWS_IN.out[1])}, length(local.xz));
-  let squeezed = mix(1.0, crownReach(crown, atan2(local.z, local.x)), out);
+  let far = length(local.xz);
+  if (far <= ${f(CROWN_DRAWS_IN.from)}) {
+    return local;
+  }
+  let draws = max(${f(CROWN_DRAWS_IN.least)}, (crownReach(crown, atan2(local.z, local.x)) * ${f(OLD_TREE.crown)} - ${f(CROWN_DRAWS_IN.from)}) / ${f(OLD_TREE.crown - CROWN_DRAWS_IN.from)});
+  let squeezed = (${f(CROWN_DRAWS_IN.from)} + (far - ${f(CROWN_DRAWS_IN.from)}) * mix(1.0, draws, smoothstep(${f(CROWN_DRAWS_IN.high[0])}, ${f(CROWN_DRAWS_IN.high[1])}, local.y))) / far;
   return vec3f(local.x * squeezed, local.y, local.z * squeezed);
 }
 

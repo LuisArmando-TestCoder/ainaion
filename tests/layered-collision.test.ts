@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boxOf, createAttention, drawnOf, hasRoom, hollowed, isWithin, type LayeredBody, limbBody, metTowards, placed, postOf, raised, remembered, together, turnedOf } from '../src/engine/mappings/collision/index.ts';
-import { layLimb, limbLine, pixelFrom, surfaceOn, WOOD_FORMS } from '../src/engine/mappings/geometry/index.ts';
+import { layLimb, limbLine, pixelFrom, WOOD_FORMS } from '../src/engine/mappings/geometry/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createWoodFlesh, WOOD_FOOTING } from '../src/engine/mesh/index.ts';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
@@ -11,7 +11,8 @@ import type { WoodPlant } from '../src/engine/world/woodland/index.ts';
 const dice = diceOf(11, 0);
 const within = (metres: number): number => (dice() * 2 - 1) * metres;
 const LINE = limbLine({ points: [[0, 0, 0], [0.1, 1, 0], [0.3, 2, 0.2], [0.2, 3, 0.4]], girths: [0.5, 0.42, 0.36, 0.3] }, 0.4);
-const limb = limbBody(LINE, WOOD_FORMS.trunk);
+const asked = { form: WOOD_FORMS.trunk, seen: { first: pixelFrom(2.5), last: pixelFrom(18) }, bends: [0, 0.3, 0.6, 1], most: { around: 32, along: 56 } } as const;
+const limb = limbBody(LINE, asked);
 const box = boxOf([0, 0, 0], [0.5, 0.3, 0.8], 0.05);
 const VASE = [[0, 0], [0.4, 0], [0.6, 0.5], [0.3, 1], [0, 1]] as const;
 const RAIL = [[0, 0], [0.3, 0], [0.3, 0.1], [0.1, 0.1], [0.1, 0.6], [0, 0.6]] as const;
@@ -53,11 +54,12 @@ test('whoever asks no further than a given distance gets the same side', () => {
 });
 
 test('a limb is met on the skin that is drawn', () => {
-  const skin = surfaceOn(LINE, WOOD_FORMS.trunk);
-  for (const share of [0.15, 0.4, 0.6, 0.85]) for (let turn = 0; turn < 12; turn++) {
-    const at = skin((turn / 12) * 2 * Math.PI, share);
-    const out = scale(normalize(add(at, scale(LINE.ringAt(share).at, -1))), 0.02);
-    assert.ok(isWithin(limb, add(at, scale(out, -1))) && !isWithin(limb, add(at, out)), `at ${share}, turn ${turn}`);
+  const { rings, around, offsets } = layLimb(LINE, asked);
+  for (let corner = around; corner < (rings.length - 1) * around; corner++) {
+    const { at } = rings[Math.floor(corner / around)]!;
+    const out = Array.from(offsets.subarray(corner * 3, corner * 3 + 3)) as unknown as Vec3;
+    const [inner, outer] = [-0.005, 0.005].map((by) => add(at, scale(out, 1 + by / length(out)))) as [Vec3, Vec3];
+    assert.ok(isWithin(limb, inner) && !isWithin(limb, outer), `corner ${corner}`);
   }
 });
 

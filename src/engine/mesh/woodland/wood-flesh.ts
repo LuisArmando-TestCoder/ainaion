@@ -2,7 +2,7 @@
 import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Attention, carried, createGathering, isWithin, type LayeredBody, metTowards } from '../../mappings/collision/index.ts';
-import { aheadOf, drawnInBack, OLD_TREE, type PlanetWoods, type WoodPlant } from '../../world/woodland/index.ts';
+import { aheadOf, crownDraws, drawnInBack, OLD_TREE, type PlanetWoods, type WoodPlant } from '../../world/woodland/index.ts';
 import { type Flesh, woodBody } from '../forest/tree-flesh.ts';
 import { limbsOfModel, modelOf, WOOD_KINDS, WOOD_MODELS, type WoodKind } from './models.ts';
 
@@ -11,7 +11,7 @@ export function standingTree(tree: WoodPlant, model: LayeredBody): LayeredBody {
   const ahead = aheadOf(tree);
   const aside = cross(up, ahead);
   const [x, y, z] = model.middle;
-  const drawsIn = crown ? Math.min(1, ...crown.map((metres) => metres / OLD_TREE.crown)) : 1;
+  const drawsIn = crown ? Math.min(1, ...crown.map((metres) => crownDraws(metres / OLD_TREE.crown))) : 1;
   return carried(model, {
     middle: add(foot, scale(up, y * size)),
     reach: Math.max(size, wide) * (model.reach + Math.hypot(x, z)),

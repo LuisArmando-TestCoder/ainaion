@@ -9,6 +9,8 @@ import { stillStands } from './stands-out.ts';
 
 export const LIMB_JOINS = { reach: 1.3, spreads: 0.45, parentsFrom: 0.05, emerges: 1 } as const;
 
+export const mostSpread = (girth: number): number => LIMB_JOINS.reach * LIMB_JOINS.spreads * girth;
+
 export interface ParentLimb {
   readonly line: RingedLine;
   readonly form: LayeredForm;
