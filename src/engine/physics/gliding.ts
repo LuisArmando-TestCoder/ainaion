@@ -12,6 +12,7 @@ import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround,
 import { barGrip, GLIDER, GLIDER_ROW, GLIDER_ROW_FLOATS } from '../world/glider.ts';
 import type { Passage } from '../world/portal.ts';
 import type { LastCanyon } from '../world/stair-plan.ts';
+import { BOTH_HANDS, handOf, NO_HANDS } from './carrying.ts';
 import { inTheWorld } from './boating.ts';
 import { guidedShare, launched, readingOf, stepFlight, wingAxes, type FlightReading, type FlightState, type FlyerAsk } from './glider-flight.ts';
 import { placedPoint, type Placed } from './rowboat.ts';
@@ -101,6 +102,7 @@ export interface Gliding {
   readonly take: () => void;
   readonly turnWings: () => boolean;
   readonly turnHand: () => boolean;
+  readonly claims: () => readonly Side[];
   readonly putAway: () => void;
   readonly hold: (body: Reached, walker: WalkerState, seconds: number, seated?: number, laid?: number) => Reached;
   readonly footing: () => Vec3;
@@ -382,6 +384,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       goFor(wish === CARRIED.back ? CARRIED.hand : CARRIED.back, false);
       return true;
     },
+    claims: () => (taking !== null || (isOwned && (wish === CARRIED.open || state !== null)) ? BOTH_HANDS : isOwned && wish === CARRIED.hand ? handOf('staff') : NO_HANDS),
     putAway: () => {
       if (isOwned && wish !== CARRIED.back) goFor(CARRIED.back, true);
     },

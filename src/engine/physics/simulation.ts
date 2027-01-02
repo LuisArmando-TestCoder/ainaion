@@ -53,6 +53,9 @@ import { createTouching, type Touching } from './touching.ts';
 import { createPressing, type Pressing } from './pressing.ts';
 import { createYielding, type Yielding } from './yielding.ts';
 import { createGliding, type Gliding } from './gliding.ts';
+import { type Boarding, createBoarding } from './boarding.ts';
+import { createCarrying } from './carrying.ts';
+import { NO_RIDER_ASK } from './hover-ride.ts';
 import { type BookCarrying, type BookFound, createBookCarrying } from './book-carrying.ts';
 import type { Way } from './page-turning.ts';
 import { createHandling, type Handling, type Handy } from './handling.ts';
@@ -182,6 +185,9 @@ export interface Simulation {
   readonly tendAtHand: () => boolean;
   readonly turnWings: () => boolean;
   readonly turnStaff: () => boolean;
+  readonly boarding: Pick<Boarding, 'stage' | 'carried' | 'isRiding' | 'isShown' | 'now' | 'placed' | 'pack' | 'rods' | 'give'>;
+  readonly turnRide: () => boolean;
+  readonly turnBoard: () => boolean;
 }
 
 export type AtHand = Omit<Handy, 'does'> & { readonly does: Handy['does'] | 'sit' | 'lie' };
@@ -285,6 +291,10 @@ function bladesAsLimbs(blades: readonly Blade[], before: readonly Blade[], feet:
 export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, closeEnough: 0.09, heldUp: 0.2, waits: 0.25, gains: 0.005, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.64, partsIn: 1.1 } as const;
 
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
+const BOARD_JOINS = { mounting: 0.45, catching: 0.7, landing: 0.35, steppingOff: 0.45 } as const;
+const BOARD_WAKE = { everySeconds: 0.09, strength: 0.9, fullAt: 30 } as const;
+const KNOCKS_FROM = 2;
+const KNOCKS_FULLY = 20;
 const UPRIGHT_ENOUGH = 0.35;
 const FALL_JOINS = { lettingGo: 1.1, landing: 0.3, leapingOff: 0.7 } as const;
 const SPRAWL_JOINS = { afoot: 0.3, aloft: 1 } as const;
@@ -313,7 +323,8 @@ const DRIP_RING = 0.65;
 const IN_CURRENT = { from: 0.25, full: 1.6, everySeconds: 0.5, strength: 1.8 } as const;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, sprawling: Sprawling = createSprawling(), handling: Handling = createHandling([])): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying(), balancing: Balancing = createBalancing(), bracing: Bracing = createBracing(), touching: Touching = createTouching([createRailHands(), createFending(), bracing, createBrushing()]), yielding: Yielding = createYielding(), falling: Falling = createFalling(), stumbling: Stumbling = createStumbling(), descending: Descending = createDescending(), shared?: Shared, sprawling: Sprawling = createSprawling(), handling: Handling = createHandling([]), boarding: Boarding = createBoarding()): Simulation {
+  const carrying = createCarrying([{ name: 'book', ...book }, { name: 'staff', ...gliding }, { name: 'board', ...boarding }]);
   const rigid = createRigidBodies();
   const companies: Company[] = [];
   const ownBody = createLedBodies();
@@ -473,6 +484,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return moves && hasStoodStill;
   };
 
+  const isOnTheBoard = (): boolean => boarding.isRiding();
   const hasFreeHands = (): boolean => !sprawling.isSprawling() && !climbing.isClimbing() && boating?.isAboard() !== true && !gliding.isFlying() && gliding.stage() !== 'taking' && !handling.isTending() && !handling.isCarrying() && (comingAlongside === null || goesFor === 'seat');
 
   const letGoOfWalls = (): void => {
@@ -606,14 +618,13 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
     if (gliding.isStowed() && falling.leavesGround(walker, arrived.pose, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: FALL_JOINS.lettingGo, movesWith: falling.footing() };
     else if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };
-    if (gliding.stage() === 'turning' || gliding.stage() === 'open' || gliding.stage() === 'taking') book.putAway();
     if (handling.isCarrying() && (swimming(walker) || walker.hold !== null || walker.ledge !== null)) handling.letGo();
-    const carrying = handling.hold(book.hold(arrived, walker, seconds), walker, seconds);
-    untouched = carrying;
-    const touched = touching.hold(carrying, walker, touch, seconds);
-    balancing.armsAtWork([[turned.pose, shielded], [arrived.pose, carrying.pose], [carrying.pose, touched.pose]], seconds);
+    const carried = handling.hold(boarding.hold(book.hold(arrived, walker, seconds), walker, seconds), walker, seconds);
+    untouched = carried;
+    const touched = touching.hold(carried, walker, touch, seconds);
+    balancing.armsAtWork([[turned.pose, shielded], [arrived.pose, carried.pose], [carried.pose, touched.pose]], seconds);
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
-    return { ...touched, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carrying.pose, footing, elapsed) };
+    return { ...touched, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carried.pose, footing, elapsed) };
   };
 
   const row = (boat: Boating, { oars = NO_ROWING, climbs = 0 }: WalkerIntent, seconds: number): Moved => {
@@ -661,11 +672,46 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const jointed = { ...coming.pose };
     if (joining) enforceLimits(jointed);
     const arrived = gliding.grasp({ pose: jointed, hands: coming.hands }, seconds);
-    if (flown.hasLanded) {
+    if (flown.hasLanded && boarding.waits()) {
+      boarding.mount(walker, arrived.pose);
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: BOARD_JOINS.landing, movesWith: walker.position };
+    } else if (flown.hasLanded) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.landing, movesWith: walker.position };
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'glider', level: flown.effort }], splashes: [] };
+  };
+  const ride = ({ rider = NO_RIDER_ASK }: WalkerIntent, seconds: number): Moved => {
+    attend(walker);
+    const ridden = boarding.ride(walker, rider, ground, carrying.busy(), seconds);
+    walker = ridden.walker;
+    attend(walker);
+    posedSpeed = walker.speed;
+    shield = UNSHIELDED;
+    headTurn = Math.max(-GAZE.reaches.head, Math.min(GAZE.reaches.head, ridden.looks));
+    impacts = [];
+    const coming = joined(ridden.pose, ridden.hands, seconds);
+    const jointed = { ...coming.pose };
+    if (joining) enforceLimits(jointed);
+    const onTheDeck: WalkerState = { ...walker, speed: 0, grounded: true };
+    const winged = gliding.hold({ pose: jointed, hands: coming.hands }, { ...walker, slide: 0 }, seconds);
+    const arrived = book.hold(winged, onTheDeck, seconds);
+    if (ridden.isLaunching && gliding.leavesGround({ ...walker, grounded: false }, ground)) {
+      boarding.hang(arrived.pose);
+      boarding.keepsForLanding();
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };
+    } else if (ridden.hasLeft) {
+      stand(walker);
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: BOARD_JOINS.steppingOff, movesWith: walker.position };
+    }
+    if (waterDepthOver(walker.position, waters) > 0 && walker.grounded && walker.speed > WAKE.from) wake(walker, seconds);
+    return { ...arrived, landed: [], footing: ground, demands: [{ source: 'board', level: ridden.effort }], splashes: ridden.struck > KNOCKS_FROM ? [noiseAt('knock', walker.position, Math.min(1, ridden.struck / KNOCKS_FULLY), true, waters)] : [] };
+  };
+  const wake = (rider: WalkerState, seconds: number): void => {
+    sinceWake += rider.speed * seconds;
+    if (sinceWake < Math.max(WAKE.everyMetres, rider.speed * BOARD_WAKE.everySeconds)) return;
+    sinceWake = 0;
+    ripples.add(scale(normalize(rider.position), waters.waterRadius), elapsed, BOARD_WAKE.strength * Math.min(1, rider.speed / BOARD_WAKE.fullAt));
   };
   const leapOff = (boat: Boating): boolean => {
     const leapt = boat.leapOff(walker);
@@ -712,7 +758,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     headTurn = idleMotion(elapsed + seconds).headYaw;
     impacts = [];
     const coming = joined(rest.pose, rest.hands, seconds);
-    const arrived = handling.hold(book.hold(gliding.hold(coming, walker, seconds, rest.share, rest.laid), walker, seconds), walker, seconds);
+    const arrived = handling.hold(boarding.hold(book.hold(gliding.hold(coming, walker, seconds, rest.share, rest.laid), walker, seconds), walker, seconds), walker, seconds);
     if (rest.hasLeft) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: SEATING.partsIn, movesWith: walker.position };
@@ -728,7 +774,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     headTurn = 0;
     impacts = [];
     const coming = joined(tended.pose, tended.hands, seconds);
-    const arrived = handling.hold(book.hold(gliding.hold(coming, walker, seconds), walker, seconds), walker, seconds);
+    const arrived = handling.hold(boarding.hold(book.hold(gliding.hold(coming, walker, seconds), walker, seconds), walker, seconds), walker, seconds);
     if (tended.hasLeft) {
       stand(walker);
       joining = { from: coming.pose, hands: coming.hands, spent: 0, within: SEATING.partsIn, movesWith: walker.position };
@@ -749,7 +795,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const jointed = { ...coming.pose };
     enforceLimits(jointed);
     const held = gliding.hold({ pose: heldSteady(steadyBefore, steady, jointed, seconds), hands: coming.hands }, walker, seconds);
-    const arrived = book.hold(held, walker, seconds);
+    const arrived = boarding.hold(book.hold(held, walker, seconds), walker, seconds);
     if (climbed.hasLeft) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: CLIMBING.joins.leaves, movesWith: walker.position };
@@ -766,14 +812,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     impacts = sprawled.impacts;
     const isRising = sprawling.now()?.stage === 'rising' || sprawled.hasEnded;
     const held = gliding.hold({ pose: isRising ? heldSteady(steadyBefore, steady, sprawled.pose, seconds) : sprawled.pose, hands: sprawled.hands }, walker, seconds);
-    const arrived = book.hold(held, walker, seconds);
+    const arrived = boarding.hold(book.hold(held, walker, seconds), walker, seconds);
     if (sprawled.hasEnded) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: walker.grounded ? SPRAWL_JOINS.afoot : SPRAWL_JOINS.aloft, movesWith: walker.position };
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'gettingUp', level: sprawled.effort }], splashes: [] };
   };
-  const mayTakeHold = (): boolean => !sprawling.isSprawling() && boating?.isAboard() !== true && !seating.isSeated() && gliding.stage() !== 'taking';
+  const mayTakeHold = (): boolean => !isOnTheBoard() && !sprawling.isSprawling() && boating?.isAboard() !== true && !seating.isSeated() && gliding.stage() !== 'taking';
   const freeTheHands = (body: BodyPose): void => {
     comingAlongside = null;
     opensOnceUpright = false;
@@ -782,6 +828,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     gliding.putAway();
     book.putAway();
     handling.letGo();
+    boarding.hang(body);
+    boarding.forget();
   };
   const knockedOver = (seconds: number): Blow | null => {
     const blow = sprawling.knockedOver({ walker, before: shownBefore, shown }, seconds);
@@ -797,7 +845,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (walker.ledge === null && walker.hold === null && mayTakeHold() && climbing.catches(walker, () => isEdgeInReach(walker, intent, ground))) freeTheHands(body);
   };
   const atHand = (): AtHand | null => {
-    if (seating.isSeated() || handling.isTending() || sprawling.isSprawling() || climbing.isClimbing() || boating?.isAboard() || gliding.isFlying() || gliding.stage() === 'taking' || aloft(walker) || swimming(walker)) return null;
+    if (isOnTheBoard() || seating.isSeated() || handling.isTending() || sprawling.isSprawling() || climbing.isClimbing() || boating?.isAboard() || gliding.isFlying() || gliding.stage() === 'taking' || aloft(walker) || swimming(walker)) return null;
     const floor = underfoot();
     const [rest, thing] = [seating.inReach(walker, floor), handling.handy(walker)];
     const isBed = rest?.does === 'lie';
@@ -822,6 +870,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     [steadyBefore, steady, untouched] = [shown, shown, { pose: shown, hands }];
     gliding.abandon(shown);
     book.hang(shown);
+    boarding.hang(shown);
+    boarding.forget();
   };
   const carry = (passage: Passage): void => {
     embody(carriedSelf(self(), passage));
@@ -831,6 +881,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     falling.carry(passage);
     sprawling.carry(passage);
     book.carry(passage);
+    boarding.carry(passage);
     touching.carry(passage);
     stumbling.carry(passage);
     untouched = { ...untouched, pose: carriedPose(untouched.pose, passage) };
@@ -855,17 +906,21 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const knock = isRowing ? null : knockedOver(seconds);
       const isSprawling = !isRowing && sprawling.isSprawling();
       const isClimbing = !isRowing && climbing.isClimbing();
-      const isGliding = !isRowing && !isClimbing && gliding.isFlying();
-      const isFalling = !isRowing && !isClimbing && !isGliding && falling.isFalling();
-      const isSitting = !isRowing && !isClimbing && !isGliding && !isFalling && seating.isSeated();
-      const isTending = !isRowing && !isSprawling && !isClimbing && !isGliding && !isFalling && !isSitting && handling.isTending();
-      if (isRowing || isSprawling || isClimbing || isGliding || isFalling) handling.letGo();
-      isOnFoot = !isRowing && !isSprawling && !isClimbing && !isGliding && !isFalling && !isSitting && !isTending;
-      const moved = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
+      const isRiding = !isRowing && !isClimbing && !isSprawling && boarding.isRiding();
+      const isGliding = !isRowing && !isClimbing && !isRiding && gliding.isFlying();
+      const isFalling = !isRowing && !isClimbing && !isRiding && !isGliding && falling.isFalling();
+      const isSitting = !isRowing && !isClimbing && !isRiding && !isGliding && !isFalling && seating.isSeated();
+      const isTending = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && handling.isTending();
+      if (isRowing || isSprawling || isClimbing || isRiding || isGliding || isFalling) handling.letGo();
+      isOnFoot = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && !isTending;
+      const moved = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
       if (!isOnFoot) standsNowhere();
-      if (!isClimbing && !isSprawling) reachForHold(intent, moved.pose, seconds);
+      if (!isClimbing && !isSprawling && !isRiding) reachForHold(intent, moved.pose, seconds);
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding || isFalling) book.hang(moved.pose);
+      if ((isRowing || isGliding || isFalling) && !isOnTheBoard()) boarding.hang(moved.pose);
+      if (isRowing || isSitting || isClimbing) boarding.forget();
+      carrying.keepApart();
       if (isOnFoot && comingAlongside === null) boating?.nudge(walker);
       boating?.drift(elapsed, seconds, wind.at, walker.position);
       const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
@@ -924,6 +979,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       gliding.hide();
       book.hang(shown);
       book.hide();
+      boarding.hang(shown);
+      boarding.forget();
+      boarding.hide();
       isOnFoot = false;
       standsNowhere();
       const moved = sub(at, walker.position);
@@ -956,6 +1014,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       embody({ ...self(), ...seen, shownBefore: shown });
       gliding.hold({ pose: shown, hands }, walker, 0);
       book.hang(shown);
+      boarding.hang(shown);
     },
     carry,
     borneBy: () => borneBy,
@@ -965,7 +1024,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), book.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), falling.keep(), climbing.keep(), sprawling.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), book.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), falling.keep(), boarding.keep(), climbing.keep(), sprawling.keep()];
       return () => {
         embody(own);
         ({ untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);
@@ -999,7 +1058,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     isAboard: () => boating?.isAboard() === true,
     isBoarding: () => comingAlongside !== null || boating?.isCrossing() === true,
     stepAboard: () => {
-      if (!boating || joining || sprawling.isSprawling() || climbing.isClimbing() || seating.isSeated() || gliding.isFlying() || aloft(walker)) return false;
+      if (!boating || joining || isOnTheBoard() || sprawling.isSprawling() || climbing.isClimbing() || seating.isSeated() || gliding.isFlying() || aloft(walker)) return false;
       if (boating.isAboard()) return boating.leave() || leapOff(boating);
       goesFor = 'boat';
       hasStoodStill = false;
@@ -1018,7 +1077,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       companies.push(company);
     },
     sprawling,
-    nearGlider: () => gliding.inReach(walker.position) && boating?.isAboard() !== true,
+    nearGlider: () => !isOnTheBoard() && gliding.inReach(walker.position) && boating?.isAboard() !== true,
     climbing,
     nearHold: () => (mayTakeHold() ? climbing.inReach() : null),
     seating,
@@ -1036,7 +1095,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (!(isThing ? handling.choose(walker, underfoot()) : seating.choose(walker.position, underfoot()))) return false;
       [goesFor, comingAlongside, hasStoodStill, isHeldUp] = [isThing ? 'thing' : 'seat', 0, false, false];
       gliding.putAway();
-      if (isThing) book.putAway();
+      if (isThing) [book, boarding].forEach((thing) => thing.putAway());
       return true;
     },
     turnWings: () => {
@@ -1046,7 +1105,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         opensOnceUpright = gliding.stage() === 'back';
         return opensOnceUpright;
       }
-      if (!gliding.inReach(walker.position)) return gliding.turnWings();
+      if (isOnTheBoard() || !gliding.inReach(walker.position)) return gliding.turnWings();
       if (joining || aloft(walker)) return false;
       [goesFor, comingAlongside] = ['glider', comingAlongside === null ? 0 : null];
       return true;
@@ -1055,12 +1114,27 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     takeBook: (found) => hasFreeHands() && !joining && !aloft(walker) && !swimming(walker) && book.take(found),
     turnBook: () => hasFreeHands() && book.turnHand(),
     turnReading: () => {
-      if (!hasFreeHands() || !book.turnReading()) return false;
-      gliding.putAway();
-      return true;
+      return hasFreeHands() && book.turnReading();
     },
     turnPage: (way) => hasFreeHands() && book.turnPage(way),
     turnStaff: () => !handling.isCarrying() && !handling.isTending() && boating?.isAboard() !== true && !sprawling.isSprawling() && !climbing.isClimbing() && !seating.isSeated() && gliding.turnHand(),
+    boarding,
+    turnRide: () => {
+      if (boarding.isRiding()) return boarding.stepOff();
+      if (gliding.isFlying()) {
+        boarding.keepsForLanding();
+        return boarding.stage() !== 'none';
+      }
+      if (boating?.isAboard() === true || sprawling.isSprawling() || climbing.isClimbing() || seating.isSeated() || gliding.stage() === 'taking' || joining?.keepsPlace) return false;
+      const isFalling = falling.isFalling();
+      if (!boarding.mount(walker, shown)) return false;
+      falling.abandon();
+      standsNowhere();
+      [comingAlongside, opensOnceUpright] = [null, false];
+      joining = { from: shown, hands, spent: 0, within: isFalling ? BOARD_JOINS.catching : BOARD_JOINS.mounting, movesWith: walker.position };
+      return true;
+    },
+    turnBoard: () => hasFreeHands() && boarding.turnHand(),
     befriend: (at) => {
       isFriend = true;
       monster = risingAt(monster, at, walker.position);

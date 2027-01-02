@@ -13,6 +13,7 @@ import { COMING_DOWN, heightIn, isDown, keptAhead, letsDrive, letsLeap, type App
 import { landingGround, OPEN_GROUND } from './landing-ground.ts';
 import { carriedOn, NO_DRIFT } from './drifting.ts';
 import { NO_SKID, NOT_SLICK, SLIDE, slideStep, type Skid, type Slick } from './sliding.ts';
+import type { RiderAsk } from './hover-ride.ts';
 import type { ClimbAsk } from './climbing/climbing.ts';
 import type { FallAsk } from './falling.ts';
 import type { FlyerAsk } from './glider-flight.ts';
@@ -87,6 +88,7 @@ export interface WalkerIntent {
   readonly flyer?: FlyerAsk;
   readonly faller?: FallAsk;
   readonly climber?: ClimbAsk;
+  readonly rider?: RiderAsk;
 }
 
 export interface WalkerStep {

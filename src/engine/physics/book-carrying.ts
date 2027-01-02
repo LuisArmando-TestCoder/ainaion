@@ -17,6 +17,7 @@ import { leavesBent } from '../world/cave/page-bend.ts';
 import { HELD_BOOK_ROW, packedChapters } from '../world/cave/shown-book.ts';
 import type { Passage } from '../world/portal.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, IN_HANDS, pinchLie, readingPose, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
+import { BOTH_HANDS, handOf, NO_HANDS } from './carrying.ts';
 import type { GliderRod } from './gliding.ts';
 import { leafOf, PAGE_TURNING, type PageTurn, turningHand, type Way } from './page-turning.ts';
 import { bends, startedPaper, steppedPaper } from './page-paper.ts';
@@ -92,6 +93,7 @@ export interface BookCarrying {
   readonly turnReading: () => boolean;
   readonly hasLeaves: () => boolean;
   readonly turnPage: (way: Way) => boolean;
+  readonly claims: () => readonly Side[];
   readonly putAway: () => void;
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly hang: (body: BodyPose) => void;
@@ -140,10 +142,10 @@ const onTheHip = (body: BodyPose): Pose => {
 
 const bowed = (body: BodyPose, share: number): BodyPose => ({ ...body, head: add(body.neck, rotateAround(sub(body.head, body.neck), frameOf(body, 'chest').right, BOOK_CARRYING.bows * share)) });
 
-export function carryingTurns(body: Reached, speed: number): ArmTurns {
+export function carryingTurns(body: Reached, speed: number, side: Side = CARRYING_SIDE): ArmTurns {
   const { hanging, tucked } = BOOK_ARMS;
   const held = mixedTurns(hanging, tucked, during(Math.abs(speed), BOOK_CARRYING.runs));
-  return { ...held, ahead: held.ahead + turnsOf(body, CARRYING_SIDE).ahead * BOOK_CARRYING.swings };
+  return { ...held, ahead: held.ahead + turnsOf(body, side).ahead * BOOK_CARRYING.swings };
 }
 
 const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || isDown(walker.landing);
@@ -299,6 +301,7 @@ export function createBookCarrying(): BookCarrying {
       change({ waiting: Math.max(-BOOK_CARRYING.mostWaiting, Math.min(BOOK_CARRYING.mostWaiting, state.waiting + way)) });
       return true;
     },
+    claims: () => (state.taking !== null || (state.isOwned && state.wish === CARRIED_AT.hand) ? handOf('book') : state.isOwned && state.wish === CARRIED_AT.reading ? BOTH_HANDS : NO_HANDS),
     putAway: () => {
       if (state.isOwned && state.wish !== CARRIED_AT.hip) goFor(CARRIED_AT.hip, true);
     },

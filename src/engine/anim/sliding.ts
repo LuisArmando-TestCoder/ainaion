@@ -1,4 +1,4 @@
-/** @central The body in a slide. It stands side on over bent legs, one foot ahead of the other, and leans along the push of the ground: square to the slope when it runs free, into the turn when it carves, and back against the way when it brakes, with the feet swung across. Nothing here chooses a lean; `felt` brings it from physics/sliding.ts. In a hard turn the inner hand comes down to the ground. */
+/** @central The body in a slide. It stands side on over bent legs, one foot ahead of the other, and leans along the push of the ground: square to the slope when it runs free, into the turn when it carves, and back against the way when it brakes, with the feet swung across. Nothing here chooses a lean; `felt` brings it from physics/sliding.ts. A `SlideStyle` changes what the trunk and the arms add to it, which is how anim/riding-poses.ts makes every posture on a hoverboard out of this one stance. In a hard turn the inner hand comes down to the ground. */
 import { arranged, footPlaceOf, type ArmBones, type FootPlace } from '../body/arranged.ts';
 import { JOINTS, LIMB, REST_POSE, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
@@ -9,7 +9,7 @@ import { turnBetween } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { GAIT, type FootGround } from './gait.ts';
-import { swungArm } from './leaping.ts';
+import { swungArm, type ArmSwing } from './leaping.ts';
 
 export const SLIDING = {
   turnsAside: 0.62,
@@ -38,6 +38,15 @@ export interface SlideMotion {
   readonly lead: Side;
   readonly sunk: number;
 }
+
+export interface SlideStyle {
+  readonly leans: number;
+  readonly twists: number;
+  readonly tilts: number;
+  readonly arms: Readonly<Record<'lead' | 'rear', ArmSwing>>;
+}
+
+export const PLAIN_SLIDE: SlideStyle = { leans: 0, twists: 0, tilts: 0, arms: SLIDING.arms };
 
 const UP: Vec3 = [0, 1, 0];
 const STANDING = massCentre(REST_POSE);
@@ -72,7 +81,7 @@ function handDown(pose: BodyPose, motion: SlideMotion, ground: FootGround): Body
   return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, hand) };
 }
 
-export function slidden(motion: SlideMotion, ground: FootGround): BodyPose {
+export function slidden(motion: SlideMotion, ground: FootGround, style: SlideStyle = PLAIN_SLIDE): BodyPose {
   const yaw = slidingYaw(motion);
   const feet = { L: footOnGround('L', motion, yaw, ground), R: footOnGround('R', motion, yaw, ground) };
   const pivot = sub(mix(feet.L.ankle, feet.R.ankle, 0.5), [0, LIMB.ankleHeight, 0]);
@@ -81,7 +90,8 @@ export function slidden(motion: SlideMotion, ground: FootGround): BodyPose {
   const turnedIn = (vector: Vec3): Vec3 => rotateAround(rotateByQuaternion(back, vector), UP, -yaw);
   const turnedOut = (vector: Vec3): Vec3 => rotateByQuaternion(tilt, rotateAround(vector, UP, yaw));
   const place = (side: Side): FootPlace => ({ ankle: turnedIn(sub(feet[side].ankle, pivot)), foot: turnedIn(feet[side].foot) });
-  const { lead, rear, risesOutside } = SLIDING.arms;
+  const { risesOutside } = SLIDING.arms;
+  const { lead, rear } = style.arms;
   const arm = (side: Side): ArmBones => {
     const shape = side === motion.lead ? lead : rear;
     const outside = Math.max(0, sideSign(side) * motion.aside);
@@ -90,7 +100,7 @@ export function slidden(motion: SlideMotion, ground: FootGround): BodyPose {
   const facesIn = Math.min(1, Math.max(0, sideSign(motion.lead) * 2 * motion.aside));
   const depth = SLIDING.deep + SLIDING.deeperInATurn * Math.min(1, Math.abs(motion.edge)) - SLIDING.higherFacingIn * facesIn + motion.sunk;
   const { free, facingTheTurn } = SLIDING.trunkLeans;
-  const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0] });
+  const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn + style.leans, twist: style.twists, tilt: style.tilts, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0] });
   const inPlace = Object.fromEntries(JOINTS.map((joint) => [joint, add(pivot, turnedOut(body[joint]))])) as BodyPose;
   const shaped = { ...handDown(inPlace, motion, ground) } as MutablePose;
   enforceLimits(shaped);

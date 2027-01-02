@@ -35,7 +35,7 @@ export interface SandShown {
 
 export type Being = Pick<Simulation, 'walker' | 'headTurn' | 'chestSwell'>;
 export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
-export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'traces' | 'loosePages' | 'laidThings'>;
+export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'traces' | 'loosePages' | 'laidThings' | 'hoverboard' | 'riding'>;
 
 export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
   const { camera, body, aspect } = shot;
@@ -62,7 +62,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...rodsCasting([...simulation.gliding.rods(), ...simulation.book.rods()]), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
+    casting: [shadowCasters(body), ...rodsCasting([...simulation.gliding.rods(), ...simulation.book.rods(), ...simulation.boarding.rods()]), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
     wendigo: form === 'wendigo' ? copies : [],
     humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],

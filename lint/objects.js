@@ -220,6 +220,15 @@ const OBJECTS = {
     skin: { weatheredWoodWgsl: ['rowing boat', 'oars'] },
     shape: { wornStick: ['rowing boat'] },
   },
+  'hoverboard': {
+    where: 'Under the feet over every land, in the left hand or on the belt; three worn planks, oak caps, bronze straps, lodestones.',
+    paintedBy: ['rowboat'],
+    builtIn: ['mesh/rowboat-mesh.ts', 'physics/board-body.ts'],
+    things: ['hoverboard'],
+    skin: { weatheredWoodWgsl: ['hoverboard'] },
+    shape: { wornStick: ['hoverboard'] },
+    body: { together: ['hoverboard'] },
+  },
   'staff glider': {
     where: 'In the hand, or over the head in flight; madder silk, lacquered ribs, gilt.',
     paintedBy: ['glider'],

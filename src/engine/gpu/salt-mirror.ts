@@ -20,7 +20,7 @@ import type { FrameView, PassName } from './view.ts';
 
 export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130], river: { above: [4, 14], ashore: [4, 20] }, rift: { above: [24, 40], ashore: [30, 60], besideBrook: [6, 14] } } as const;
 
-export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'human', 'giants', 'boats', 'mountain works', 'chalet', 'airship', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
+export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'woods', 'rocks', 'figure', 'creatures', 'wendigo', 'human', 'giants', 'boats', 'mountain works', 'chalet', 'airship', 'glider', 'hoverboard', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
 export const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
 const WIDTH = SALT_FLAT.crustFrom + SALT_FLAT.wanders;

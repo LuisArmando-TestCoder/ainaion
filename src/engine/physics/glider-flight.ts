@@ -1,4 +1,4 @@
-/** @central How the staff glider flies: a stiff wing pushed about by the air it moves through. Lift stands across the airflow and grows with the angle the wing meets it at, until the air lets go and the wing stalls; drag is what the body and the cloth cost plus what the lift costs. The flyer only shifts weight, which sets the angle and the bank the wing settles to, and the air does the rest: diving gains speed, pulling up spends it, banking tips the lift sideways and so turns. Close to the ground the wing drags less, and `landingAngle` asks for just the lift that lets the feet down gently. */
+/** @central How the staff glider flies: a stiff wing pushed about by the air it moves through. Lift stands across the airflow and grows with the angle the wing meets it at, until the air lets go and the wing stalls; drag is what the body and the cloth cost plus what the lift costs. The flyer only shifts weight, which sets the angle and the bank the wing settles to, and the air does the rest: diving gains speed, pulling up spends it, banking tips the lift sideways and so turns. Whoever leaps into the air faster than the wing can fly, as from a hoverboard, keeps that speed and sheds it within a few seconds. Close to the ground the wing drags less, and `landingAngle` asks for just the lift that lets the feet down gently. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { AIR } from '../world/air.ts';
 import { WING_AREA, WING_SPAN } from '../world/glider.ts';
@@ -31,6 +31,7 @@ export const FLIGHT = {
   weathercock: 2.6,
   bank: { most: 42 * DEGREE, stiff: 2.5, damped: 1 },
   fastest: 34,
+  shedsIn: 1.6,
 } as const;
 
 export const TOUCHDOWN = {
@@ -183,7 +184,7 @@ export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove,
   const reading = readingOf(state, wind, gravity);
   const { airspeed, angle } = reading;
   const air = sub(state.velocity, wind);
-  const press = 0.5 * FLIGHT.airDensity * airspeed ** 2 * FLIGHT.area * spread;
+  const press = 0.5 * FLIGHT.airDensity * Math.min(airspeed, FLIGHT.fastest) ** 2 * FLIGHT.area * spread;
   const flow: Vec3 = airspeed > 1e-3 ? scale(air, 1 / airspeed) : axes.nose;
   const across = sub(axes.over, scale(flow, dot(axes.over, flow)));
   const lifting = length(across) > 1e-3 ? normalize(across) : up;
@@ -191,7 +192,8 @@ export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove,
   const force = add(add(scale(lifting, press * liftAt(angle)), scale(flow, -press * dragAt(angle, prone, wingAbove))), scale(axes.right, -press * FLIGHT.sideForce * dot(flow, axes.right)));
   const pulled = add(state.velocity, scale(add(scale(force, 1 / FLIGHT.mass), scale(up, -gravity)), seconds));
   const speed = length(pulled);
-  const velocity = speed > FLIGHT.fastest ? scale(pulled, FLIGHT.fastest / speed) : pulled;
+  const allowed = FLIGHT.fastest + Math.max(0, length(state.velocity) - FLIGHT.fastest) * Math.exp(-seconds / FLIGHT.shedsIn);
+  const velocity = speed > allowed ? scale(pulled, allowed / speed) : pulled;
 
   const closing = reading.sink - groundFalls;
   const guided = guidedShare(feetAbove, closing, gravity) * share(closing, -0.8, 0.2);

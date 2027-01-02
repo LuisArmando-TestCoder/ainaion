@@ -82,7 +82,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany, planet: orAbsent(oneOf(...PLANET_NAMES)) }),
   body: oneOf(...BODY_NAMES),
   wendigo: oneOf(...FORMS),
-  switches: shapeOf<Readonly<Partial<Record<Switch, boolean>>>>({ sprint: isSwitched, wind: isSwitched, rays: isSwitched, eyes: isSwitched, sound: isSwitched, speed: isSwitched, company: isSwitched }),
+  switches: shapeOf<Readonly<Partial<Record<Switch, boolean>>>>({ sprint: isSwitched, wind: isSwitched, rays: isSwitched, eyes: isSwitched, sound: isSwitched, speed: isSwitched, streaks: isSwitched, company: isSwitched }),
   lens: shapeOf<LensRecord>({ at: isDirection, heading: isDirection, tilt: isNumber, thread: listOf(shapeOf<Knot>({ at: isDirection, heading: isDirection, isBehindDoor: isBoolean })) }),
   visits: listOf(shapeOf<Visit>({ way: oneOf(...FOUND_WAYS), from: isDirection })),
 };

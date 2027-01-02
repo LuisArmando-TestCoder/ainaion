@@ -8,6 +8,7 @@ export const TEMPORAL = {
   offsets: 8,
   cutMetres: 4,
   cutShareOfAltitude: 0.1,
+  keepsUpTo: 170,
 } as const;
 
 export type Offset = readonly [x: number, y: number];
@@ -66,7 +67,7 @@ export function wayBack(steady: Lens, past: Pick<Past, 'viewProjection'> | undef
   return { inverseViewProjection: steady.inverseViewProjection, previousViewProjection: past?.viewProjection ?? steady.viewProjection };
 }
 
-export function sameShot(before: Vec3, now: Vec3): boolean {
+export function sameShot(before: Vec3, now: Vec3, passed = 0): boolean {
   const altitude = Math.max(0, length(now) - PLANET.radius);
-  return distanceBetween(before, now) < TEMPORAL.cutMetres + altitude * TEMPORAL.cutShareOfAltitude;
+  return distanceBetween(before, now) < TEMPORAL.cutMetres + altitude * TEMPORAL.cutShareOfAltitude + TEMPORAL.keepsUpTo * Math.max(0, passed);
 }

@@ -9,7 +9,7 @@ import { showPlanet } from './planet-switch.ts';
 import { bindSlides } from './slides.ts';
 
 export const MENU_KEYS = ['Escape', 'Backquote'] as const;
-export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed', 'company'] as const;
+export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed', 'streaks', 'company'] as const;
 export type Switch = (typeof SWITCHES)[number];
 const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sound', KeyP: 'speed' };
 const TOLD: Readonly<Record<Exclude<Reached, 'there'>, string>> = { nowhere: 'Nulle in le vicinitate', awaited: 'Attende, iste mundo ancora nasce' };
@@ -81,7 +81,7 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     actions.wear(body);
   };
   const isPressed = (name: Switch): boolean => part(`[data-cheat=${name}]`).getAttribute('aria-pressed') === 'true';
-  const pressed = (): Readonly<Record<Switch, boolean>> => ({ sprint: isPressed('sprint'), wind: isPressed('wind'), rays: isPressed('rays'), eyes: isPressed('eyes'), sound: isPressed('sound'), speed: isPressed('speed'), company: isPressed('company') });
+  const pressed = (): Readonly<Record<Switch, boolean>> => ({ sprint: isPressed('sprint'), wind: isPressed('wind'), rays: isPressed('rays'), eyes: isPressed('eyes'), sound: isPressed('sound'), speed: isPressed('speed'), streaks: isPressed('streaks'), company: isPressed('company') });
   const flip = (name: Switch): void => press(name, !isPressed(name));
   const answer = (reached: Reached): void => {
     if (reached === 'there') show(false);

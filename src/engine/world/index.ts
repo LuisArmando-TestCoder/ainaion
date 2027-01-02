@@ -41,6 +41,7 @@ export * from './hull-thrust.ts';
 export * from './rowboat.ts';
 export * from './flying-lens-row.ts';
 export * from './glider.ts';
+export * from './hoverboard.ts';
 export * from './sand-land.ts';
 export * from './forest-paint.ts';
 export * from './palette-harmony.ts';

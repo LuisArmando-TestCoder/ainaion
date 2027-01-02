@@ -431,7 +431,7 @@ fn streaked(uv: vec2f, at: vec2f, size: vec2f, still: vec3f) -> vec3f {
   let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
   let depth = textureLoad(sceneDepth, vec2i(at), 0);
   let metres = select(1e6, metresTo(uv, depth), depth > 0.0);
-  let streak = streakOf(uv - wasAt(ndc, depth), lens.haze.y, metres);
+  let streak = streakOf(uv - wasAt(ndc, depth), lens.haze.y, metres, lens.haze.z);
   if (length(streak * size) < 1.0) {
     return still;
   }

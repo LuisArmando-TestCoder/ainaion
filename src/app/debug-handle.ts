@@ -33,6 +33,7 @@ export interface DebugState {
   readonly pages: Readonly<Record<'lying' | 'waiting', readonly { readonly chapter: string; readonly at: readonly number[] }[]>>;
   readonly fall: { readonly isFalling: boolean; readonly isReplaying: boolean; readonly isKept: boolean; readonly above: number; readonly speed: number; readonly move: string | null; readonly clean: number; readonly landsIn: number };
   readonly glider: { readonly stage: string; readonly carried: number; readonly airspeed: number; readonly sink: number; readonly bank: number; readonly prone: number; readonly above: number };
+  readonly board: { readonly stage: string; readonly carried: number; readonly speed: number; readonly clearance: number; readonly isAloft: boolean; readonly trick: string | null };
   readonly landing: { readonly kind: string; readonly stage: string; readonly shock: number } | null;
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly adventure: { readonly toward: readonly number[] | null; readonly lying: readonly (readonly number[])[]; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };

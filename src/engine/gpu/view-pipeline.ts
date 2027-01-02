@@ -116,6 +116,7 @@ export interface ScenePasses {
   readonly mouth: CaveMouthPass;
   readonly timber: TimberPass;
   readonly glider: GliderPass;
+  readonly hoverboard: { readonly draw: RowboatPass['drawBoard'] };
   readonly flyingLens: FlyingLensPass;
   readonly heldBook: HeldBookPass;
   readonly wendigo: WendigoPass;
@@ -219,7 +220,7 @@ interface HollowLayers {
 }
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -346,7 +347,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
     const temple = isIndoors ? hall : drawTemples();
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
-    const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('flying lens') ? flyingLens.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
+    const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('hoverboard') ? hoverboard.draw(pass, view) : 0) + (runs('flying lens') ? flyingLens.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
     if (runs('wendigo')) wendigo.draw(pass);
     if (runs('human')) {
       human.drawNatives(pass);
@@ -489,6 +490,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     cutHole(shot, pass);
     const solid = drawSolids(pass, view);
     if (runs('glider')) glider.draw(pass, view);
+    if (runs('hoverboard')) hoverboard.draw(pass, view);
     if (runs('flying lens')) flyingLens.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
     const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;

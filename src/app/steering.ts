@@ -1,5 +1,5 @@
 import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { intentToward, PACES, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { intentToward, PACES, type RiderAsk, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 
 export interface MoveCommand {
   readonly ahead: number;
@@ -54,6 +54,8 @@ export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: W
   const wanted = normalize(add(scale(ahead, command.ahead), scale(aside, command.aside)));
   return { ...intentToward(bent(wanted), pace, walker), ...acrobatics };
 }
+
+export const riderAskOf = ({ aside, ahead, sprinting, jumping, sliding }: MoveCommand): RiderAsk => ({ steer: aside, throttle: ahead, surges: sprinting, crouches: jumping, slides: sliding });
 
 export interface HeadingLatch {
   readonly reference: (command: MoveCommand, cameraForward: Vec3, up: Vec3) => Vec3;

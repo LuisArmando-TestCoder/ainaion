@@ -3,7 +3,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import type { Clearing } from '../world/roots/rift-haze.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { type Film, filmRow, goneOver, speedStreaks, sweepStreaks } from '../techniques/index.ts';
+import { type Film, filmRow, goneOver, rideStreaks, speedStreaks, type Streaks, sweepStreaks } from '../techniques/index.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
@@ -36,6 +36,7 @@ export interface FinishShot {
   readonly haze: number;
   readonly cleared: Clearing;
   readonly streaksWithSpeed: boolean;
+  readonly riding: number | undefined;
   readonly sweep: number;
   readonly film: Film;
   readonly tree: { readonly base: Vec3; readonly rage: number };
@@ -109,11 +110,14 @@ export function treeOnScreen(viewProjection: Mat4, base: Vec3, rage: number): re
   return [x, y, rage * Math.max(0, 1 - beyondEdge / (FLARES_PAST_EDGE.calm + (FLARES_PAST_EDGE.raging - FLARES_PAST_EDGE.calm) * rage))];
 }
 
-function streaksOf({ streaksWithSpeed, sweep, camera, seconds }: FinishShot, before: Past | undefined): number {
-  if ((!streaksWithSpeed && sweep <= 0) || !before || !sameShot(before.camera, camera)) return 0;
-  const passed = seconds - before.seconds;
+const NO_STREAKS: Streaks = { share: 0, longest: 0 };
+
+function streaksOf({ streaksWithSpeed, sweep, riding, camera, seconds }: FinishShot, before: Past | undefined): Streaks {
+  const passed = before ? seconds - before.seconds : 0;
+  if ((!streaksWithSpeed && sweep <= 0 && !riding) || !before || !sameShot(before.camera, camera, passed)) return NO_STREAKS;
   const pace = distanceBetween(before.camera, camera) / Math.max(passed, 1e-3);
-  return Math.max(streaksWithSpeed ? speedStreaks(pace, passed) : 0, sweep * sweepStreaks(pace, passed));
+  const ridden = rideStreaks(pace, passed, riding ?? 0);
+  return { longest: ridden.longest, share: Math.max(riding === undefined && streaksWithSpeed ? speedStreaks(pace, passed) : 0, sweep * sweepStreaks(pace, passed), ridden.share) };
 }
 
 export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {
@@ -186,12 +190,13 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     const { inverseViewProjection, previousViewProjection } = wayBack(shot.steady, before);
     put('inverseViewProjection', inverseViewProjection);
     put('previousViewProjection', previousViewProjection);
-    put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
+    put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera, passed) ? FINISH.historyShare : 0]);
     put('sun', [...sunOnScreen(shot.steady.viewProjection, shot.camera, shot.sun), shot.frameIndex % 64]);
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
-    put('haze', [shot.haze * (1 - shot.cleared.aroundEyes), streaksOf(shot, before), 0, 0]);
+    const streaks = streaksOf(shot, before);
+    put('haze', [shot.haze * (1 - shot.cleared.aroundEyes), streaks.share, streaks.longest, 0]);
     put('cleared', [...shot.cleared.within, shot.cleared.share, 0]);
     film = film && before ? goneOver(film, shot.film, passed) : shot.film;
     put('filmShadows', filmRow(film));

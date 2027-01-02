@@ -1,4 +1,4 @@
-import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, keepingOff, type Occluder, type PitchReach, pitchReach } from '../engine/camera/index.ts';
+import { CAMERA_PROFILES, FULL_SPEED, mixProfiles, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, keepingOff, type Occluder, type PitchReach, pitchReach } from '../engine/camera/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { isDown, type WalkerState } from '../engine/physics/index.ts';
 import { type Passage, PLANET, ROOT_SPACE, type Sight } from '../engine/world/index.ts';
@@ -16,6 +16,7 @@ export interface CameraIntent {
   readonly zoom: number;
   readonly resting: boolean;
   readonly gliding?: boolean;
+  readonly ridesAt?: number | undefined;
   readonly fallsBy?: Vec3 | undefined;
   readonly carriedBy?: Vec3 | undefined;
   readonly isOnColossus?: boolean;
@@ -56,6 +57,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
   const occluder = keepingOff(sight.clearShare, KEEPS_OFF_THE_GROUND);
   let zoom = startZoom;
   let airborne = 0;
+  let rush = 0;
   let landing = 0;
   let lastFallSpeed = 0;
   let lastPhase = 0;
@@ -63,7 +65,9 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
   let wasUnseen = false;
   let current: CameraPose = { eye: [0, 0, 500], target: [0, 0, 0], up: [0, 1, 0], fieldOfView: CAMERA_PROFILES.walk.fieldOfView };
 
-  const reactToBody = (walker: WalkerState, seconds: number): void => {
+  const reactToBody = (walker: WalkerState, isCarried: boolean, seconds: number): void => {
+    if (isCarried) [airborne, landing, lastFallSpeed, lastPhase] = [0, 0, 0, walker.phase];
+    if (isCarried) return;
     airborne = walker.grounded ? 0 : airborne + seconds;
     if (walker.grounded && lastFallSpeed > 1) {
       landing = LANDING_SECONDS;
@@ -82,7 +86,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       settleNext ||= wasUnseen && !isUnseen;
       wasUnseen = isUnseen;
       zoom = settleNext ? intent.zoom : zoom + (intent.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
-      reactToBody(walker, seconds);
+      reactToBody(walker, intent.ridesAt !== undefined, seconds);
       stack.sync('rest', intent.resting && !intent.seated && Math.abs(walker.speed) < 0.05);
       const { fallsBy, carriedBy } = intent;
       const movesWith = fallsBy ?? carriedBy;
@@ -90,15 +94,17 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       stack.sync('flight', airborne > AIRBORNE_SECONDS && !intent.gliding && !fallsBy);
       stack.sync('landing', landing > 0 || isDown(walker.landing));
       stack.sync('glide', intent.gliding === true);
+      stack.sync('ride', intent.ridesAt !== undefined);
       stack.sync('fall', fallsBy !== undefined);
       stack.sync('climb', carriedBy !== undefined);
       stack.sync('colossus', intent.isOnColossus === true);
       stack.sync('seat', intent.seated === true);
       stack.sync('space', zoom > SPACE_ENTER_ZOOM);
       const profile = settleNext ? stack.settle() : stack.update(seconds);
+      rush += ((intent.ridesAt ?? 0) - rush) * (1 - Math.exp(-FULL_SPEED.eases * seconds));
       if (settleNext) rig.snap();
       settleNext = false;
-      current = rig.update({ anchor: add(walker.position, scale(normalize(walker.position), intent.overSteps ?? 0)), forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, isUnseen ? NOTHING_BETWEEN : occluder, seconds);
+      current = rig.update({ anchor: add(walker.position, scale(normalize(walker.position), intent.overSteps ?? 0)), forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile: mixProfiles(profile, FULL_SPEED.profile, rush) }, isUnseen ? NOTHING_BETWEEN : occluder, seconds);
     },
     snap: () => {
       settleNext = true;

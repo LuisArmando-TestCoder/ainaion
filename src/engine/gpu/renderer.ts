@@ -322,6 +322,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const boats = part('boats', () => boatShelf.drawnIn({ label: 'rowboats', light: underSky(planet), layout: world.layout, group: world.group }));
   const glider = part('glider', () => createGliderPass(device, world, planet));
+  const hoverboard = part('hoverboard', () => ({ draw: boats.drawBoard }));
   const flyingLens = part('flying lens', () => createFlyingLensPass(device, world, planet));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
   const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber));
@@ -432,7 +433,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise.grit) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -459,6 +460,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     packSail(view.glider, casters);
     glider.upload(view.glider);
     flyingLens.upload(view.flyingLens);
+    boatShelf.uploadBoard(view.hoverboard);
     heldBook.upload(view.heldBook, view.loosePages);
     beyondChalet?.layThings(view.laidThings);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
@@ -537,7 +539,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
       const softness = 1 - (view.telescope?.tube ?? 0);
       const ground = (surface ? ways.beyondRoots : planet).recipe;
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, telescope: view.telescope, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: { ...meadow, softness: meadow.softness * softness }, haze: surface ? meadow.softness * softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, sweep: view.sweep, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, telescope: view.telescope, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: { ...meadow, softness: meadow.softness * softness }, haze: surface ? meadow.softness * softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, sweep: view.sweep, riding: view.riding, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       const around = worldSideOf(view);
       if (isLandShown && hasArrived('cloud shade') && !skipped.has('cloud shade')) cloudShade.follow(around);
       upload(view);

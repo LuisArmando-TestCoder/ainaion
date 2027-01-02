@@ -1,9 +1,9 @@
-/** @central Which body the being wears, and everything the screen shows of it. The simulation moves one skeleton and knows nothing of this; what it gives is laid onto the worn body here, before anything is drawn. While the being hangs from an edge or flies, its hands carry it and its feet are free, and `step` eases from one to the other. Whatever rides on the body, the staff on the back and the book at the hip, moves with it. */
+/** @central Which body the being wears, and everything the screen shows of it. The simulation moves one skeleton and knows nothing of this; what it gives is laid onto the worn body here, before anything is drawn. While the being hangs from an edge or flies, its hands carry it and its feet are free, and `step` eases from one to the other. Whatever rides on the body, the staff on the back, the book and the board at the hips, moves with it. */
 import { BODIES, type BodyName, type BodyPose, createWardrobe, FIRST_BODY, hangsNow, type HandsPose, laidOn, STATURE } from '../engine/body/index.ts';
 import type { FigureShape } from '../engine/gpu/index.ts';
 import { add, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import type { Simulation } from '../engine/physics/index.ts';
-import { GLIDER_ROW, HELD_BOOK_ROW } from '../engine/world/index.ts';
+import { BOARD_ROW, GLIDER_ROW, HELD_BOOK_ROW } from '../engine/world/index.ts';
 import { POINT_OF_VIEW } from './point-of-view.ts';
 
 export type Wearer = Pick<Simulation, 'body' | 'hands' | 'headTurn' | 'chestSwell'>;
@@ -19,6 +19,7 @@ export interface WornBody {
   readonly eyesOver: (feet: Vec3) => Vec3;
   readonly onItsBack: (staff: Float32Array, being: Simulation) => Float32Array;
   readonly atItsHip: (book: Float32Array, being: Simulation) => Float32Array;
+  readonly onItsBelt: (board: Float32Array, being: Simulation) => Float32Array;
 }
 
 const eyesLower = (name: BodyName): number => POINT_OF_VIEW.eyeHeight * (1 - BODIES[name].stature / STATURE);
@@ -62,5 +63,6 @@ export function createWornBody(): WornBody {
       const { stage, carried } = being.book;
       return stage() === 'taking' ? book : moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', stowedShare(carried())));
     },
+    onItsBelt: (board, being) => (being.boarding.isRiding() ? board : moved(board, BOARD_ROW.at, shiftOf(being, 'pelvis', stowedShare(being.boarding.carried())))),
   };
 }

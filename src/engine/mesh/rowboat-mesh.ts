@@ -2,6 +2,7 @@
 import { type LaidStick, WORN_STICK, wornStick } from '../mappings/geometry/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { BOAT_PAINTS, floorboardAt, insideAt, keelAt, OAR_PARTS, ROWBOAT, ROWBOAT_FITTINGS, sectionPoint, sheerAt, TRANSOM, type BoatPaint, type BoatPart, type SeatBoard } from '../world/rowboat.ts';
+import { HOVERBOARD_PARTS } from '../world/hoverboard.ts';
 import type { Ring } from '../world/loft.ts';
 import { coarseLoft } from './coarse-loft.ts';
 import type { SolidMesh } from './solid-mesh.ts';
@@ -79,8 +80,8 @@ function loftInto(builder: Builder, part: number, { paint, shape, worn = 0 }: Bo
 const SAT_WIDE = 0.19;
 const satOn = (_across: number, along: number): number => Math.exp(-((along / SAT_WIDE) ** 2) / 2);
 
-function boardInto(builder: Builder, part: number, { paint, worn = 0 }: BoatPart, { middle, half, up }: SeatBoard, open: (at: Vec3) => number): void {
-  const ways = [cross(up, [1, 0, 0]), up, [1, 0, 0]] as const;
+function boardInto(builder: Builder, part: number, { paint, worn = 0 }: BoatPart, { middle, half, up, along = [1, 0, 0] }: SeatBoard, open: (at: Vec3) => number): void {
+  const ways = [cross(up, along), up, along] as const;
   const laid = ([x, y, z]: Vec3): Vec3 => add(add(scale(ways[0], x), scale(ways[1], y)), scale(ways[2], z));
   const { corners, triangles }: LaidStick = wornStick(WORN_STICK, { half, own: (part * 0.377) % 1 }, { pixel: 0, trodden: satOn });
   const first = count(builder);
@@ -196,8 +197,16 @@ export function rowboatMesh(detail: BoatDetail): SolidMesh {
   return meshOf(builder);
 }
 
-export function oarMesh(allowed: number): SolidMesh {
+export const oarMesh = (allowed: number): SolidMesh => partsMesh(OAR_PARTS, allowed);
+
+export const hoverboardMesh = (allowed: number): SolidMesh => partsMesh(HOVERBOARD_PARTS, allowed);
+
+function partsMesh(solids: readonly BoatPart[], allowed: number): SolidMesh {
   const builder: Builder = { vertices: [], indices: [] };
-  OAR_PARTS.forEach((part, index) => loftInto(builder, index, part, () => 1, allowed));
+  const open = (): number => 1;
+  solids.forEach((part, index) => {
+    if (part.board && allowed === 0) boardInto(builder, index, part, part.board, open);
+    else loftInto(builder, index, part, open, allowed);
+  });
   return meshOf(builder);
 }

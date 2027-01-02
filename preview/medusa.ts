@@ -114,7 +114,7 @@ async function open(): Promise<void> {
     stopwatch.part('medusa');
     medusas.draw(encoder, view, scene, picture, undefined, EVERYWHERE);
     stopwatch.part('finish');
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, telescope: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, cleared: NOTHING_CLEARED, streaksWithSpeed: false, sweep: 0, film: PLAIN_FILM, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, telescope: undefined, ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, cleared: NOTHING_CLEARED, streaksWithSpeed: false, sweep: 0, riding: undefined, film: PLAIN_FILM, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

@@ -40,6 +40,7 @@ export const BOAT_PAINTS = {
   spruce: { color: [0.56, 0.35, 0.155], gloss: 0.5, grain: 0.55 },
   blade: { color: [0.62, 0.5, 0.31], gloss: 0.45, grain: 0.25 },
   bronze: { color: [0.33, 0.17, 0.05], gloss: 1, grain: 0 },
+  lodestone: { color: [0.045, 0.05, 0.062], gloss: 0.8, grain: 0 },
 } as const satisfies Record<string, { readonly color: Vec3; readonly gloss: number; readonly grain: number }>;
 
 export type BoatPaint = keyof typeof BOAT_PAINTS;
@@ -48,6 +49,7 @@ export interface SeatBoard {
   readonly middle: Vec3;
   readonly half: Vec3;
   readonly up: Vec3;
+  readonly along?: Vec3;
 }
 
 export interface BoatPart {

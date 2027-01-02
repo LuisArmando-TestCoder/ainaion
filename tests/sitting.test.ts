@@ -182,7 +182,7 @@ test('the camera turns to the view, opens and lets one look around', () => {
   const look = (seconds: number, looking: boolean): void => {
     for (let t = 0; t < seconds; t += STEP) {
       const { eye, target } = camera.pose();
-      heading = view.step(simulation.walker(), normalize(tangentPart(sub(target, eye), up)), looking, STEP, false, simulation.seating.faces());
+      heading = view.step(simulation.walker(), normalize(tangentPart(sub(target, eye), up)), looking, STEP, undefined, simulation.seating.faces());
       camera.update(simulation.walker(), { heading, yaw: 0, pitch: 0, zoom: 0.5, resting: true, seated: true }, STEP);
     }
   };

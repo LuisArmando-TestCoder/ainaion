@@ -800,6 +800,7 @@ import {
   IDLE,
   KNOWN_MOVES,
   LEAPING,
+  PLAIN_SLIDE,
   POSTURE_RANGE,
   RAIL_GRIP,
   REACHING,
@@ -909,6 +910,7 @@ import { REVEALING_TREE } from '../engine/world/revealing-tree.ts';
 import {
   BODIES_BETWEEN,
   CAMERA_PROFILES,
+  FULL_SPEED,
   PITCH_TURNING,
 } from '../engine/camera/index.ts';
 import {
@@ -1637,6 +1639,21 @@ import { MEETING } from '../app/first-meeting.ts';
 import { HALL_MEETING } from '../app/hall-meeting.ts';
 import { LOOKING_ROUND } from '../app/looking-round.ts';
 import { VIEW_FOLLOW } from '../app/view-heading.ts';
+import {
+  GRABS,
+  RIDING_POSES,
+  RIDING_STYLES,
+} from '../engine/anim/riding-poses.ts';
+import { BOARD_CARRIED } from '../engine/physics/board-in-hand.ts';
+import { ON_THE_BOARD } from '../engine/physics/boarding.ts';
+import { ACCEPTS } from '../engine/physics/carrying.ts';
+import { HOVER } from '../engine/physics/hover-ride.ts';
+import { SKATE_FIELD } from '../engine/physics/skate-field.ts';
+import {
+  BOARD_ROW,
+  HOVERBOARD,
+} from '../engine/world/hoverboard.ts';
+import { BOARD_PLAY } from '../app/board-play.ts';
 import { GREAT_LOOK } from '../engine/gpu/shaders/great-ship.wgsl.ts';
 import {
   MACHINERY,
@@ -2290,6 +2307,7 @@ export const SETTINGS = {
     NEARNESS,
     PACES,
     PARKOUR,
+    PLAIN_SLIDE,
     PURPOSES,
     RAGDOLL,
     RAIL_HANDS,
@@ -3046,6 +3064,19 @@ export const SETTINGS = {
     SHEET_STEPS,
     TRANSLATING,
   },
+  hoverboard: {
+    ACCEPTS,
+    BOARD_CARRIED,
+    BOARD_PLAY,
+    BOARD_ROW,
+    GRABS,
+    HOVER,
+    HOVERBOARD,
+    ON_THE_BOARD,
+    RIDING_POSES,
+    RIDING_STYLES,
+    SKATE_FIELD,
+  },
   gallery: {
     FAR_HALL,
     GALLERY,
@@ -3060,6 +3091,7 @@ export const SETTINGS = {
     CAMERA_PROFILES,
     ENTRANCE,
     FIRST_HINTS,
+    FULL_SPEED,
     HALL_MEETING,
     LOOKING_ROUND,
     MEETING,
@@ -3408,6 +3440,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'MIDNIGHT',
   'NEAR_LATTICE',
   'NOTHING_CLEARED',
+  'NOTHING_FELT',
   'NOTHING_PLANNED',
   'NOT_SLICK',
   'NO_BRIDGES',
@@ -3424,6 +3457,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_LIFE_KEEP',
   'NO_LOAD',
   'NO_MEADOW',
+  'NO_RIDER_ASK',
   'NO_SHIP',
   'NO_SKID',
   'NO_SWELLS',
@@ -3470,6 +3504,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'TRAIT_WORDS',
   'TRANSOM',
   'TREE_COILS',
+  'UNDER_THE_FEET',
   'UNMOVED',
   'UNPARTED',
   'UNSHIELDED',

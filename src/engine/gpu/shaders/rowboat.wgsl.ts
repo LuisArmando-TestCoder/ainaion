@@ -25,6 +25,7 @@ export const ROWBOAT_LOOK = {
 } as const;
 
 const PAINTED: readonly BoatPaint[] = ['hull', 'sheer', 'blade'];
+const METALS: readonly BoatPaint[] = ['bronze', 'lodestone'];
 const L = ROWBOAT_LOOK;
 const paints = Object.values(BOAT_PAINTS);
 const paintNames = Object.keys(BOAT_PAINTS) as BoatPaint[];
@@ -50,6 +51,7 @@ ${weatheredWoodWgsl()}
 ${layeredWgsl('boatMetal', METAL_GRAMMAR)}
 const PAINTS = array<vec4f, ${paints.length}>(${paints.map(({ color, gloss }) => `vec4f(${[...color, gloss].map(f).join(', ')})`).join(', ')});
 const IS_PAINTED = array<bool, ${paints.length}>(${paintNames.map((paint) => PAINTED.includes(paint)).join(', ')});
+const IS_METAL = array<bool, ${paints.length}>(${paintNames.map((paint) => METALS.includes(paint)).join(', ')});
 
 struct VertexIn {
   @location(0) at: vec4f,
@@ -73,10 +75,12 @@ struct VertexOut {
 @vertex
 fn vertexMain(in: VertexIn, @builtin(instance_index) index: u32) -> VertexOut {
   let place = placed[index];
-  let world = place.at.xyz + turnedBy(place.turn, in.at.xyz);
+  let size = dot(place.turn, place.turn);
+  let turn = place.turn / sqrt(size);
+  let world = place.at.xyz + turnedBy(turn, in.at.xyz) * size;
   let number = u32(in.at.w);
   let over = select(1.0, in.at.y, index % 3u == 0u);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(place.turn, in.normal.xyz), in.grain, in.normal.w, number % ${PARTS_APART}u, floor(place.at.w), vec2f(in.normal.y, over), fract(place.at.w), number / ${PARTS_APART}u + 97u * (index % 3u));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, turnedBy(turn, in.normal.xyz), in.grain, in.normal.w, number % ${PARTS_APART}u, floor(place.at.w), vec2f(in.normal.y, over), fract(place.at.w), number / ${PARTS_APART}u + 97u * (index % 3u));
 }
 
 struct Skinned {
@@ -85,9 +89,9 @@ struct Skinned {
   shines: f32,
 }
 
-fn bronzeSkin(lies: Spot, paint: vec3f, weather: Weather) -> Skinned {
+fn metalSkin(lies: Spot, paint: vec3f, weather: Weather, isCopper: bool) -> Skinned {
   let metal = boatMetal(lies, UNTHREADED, weather.damp, weather.worn, weather.aged);
-  let green = weather.aged * smoothstep(0.95, 0.45, metal.tone.g);
+  let green = select(0.0, weather.aged, isCopper) * smoothstep(0.95, 0.45, metal.tone.g);
   let dulled = mix(paint, ${vec3(METAL_PAINT.tarnish)} * ${f(L.tarnish.dims)}, ${f(L.tarnish.share)} * weather.aged);
   return Skinned(mix(dulled * metal.tone, ${vec3(METAL_PAINT.verdigris)} * 0.5, 0.6 * green), metal.climbs, 1.0 - ${f(1 - METAL_PAINT.keeps)} * green);
 }
@@ -144,13 +148,13 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let chance = woodChance(i32(in.part), i32(in.own), 0.37);
   let lies = Spot(spot.at + chance.xyz * 9.0, spot.across, spot.down);
   let weather = weatherOn(in, chance, gritOn(lies, 0.9).w);
-  let isWood = select(1.0, 0.0, in.paint == ${numberOf('bronze')});
+  let isWood = select(1.0, 0.0, IS_METAL[in.paint]);
   let view = normalize(frame.camera.xyz - in.world);
   let normal = normalize(in.normal);
   let isBack = in.paint == ${numberOf('hull')} && dot(normal, view) < ${f(L.behind)};
   var skin: Skinned;
   if (isWood == 0.0) {
-    skin = bronzeSkin(lies, paint.rgb, weather);
+    skin = metalSkin(lies, paint.rgb, weather, in.paint == ${numberOf('bronze')});
   } else {
     skin = planked(in, isBack, spot, lies, chance, weather, in.rises.y);
   }

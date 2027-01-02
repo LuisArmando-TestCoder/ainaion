@@ -5,14 +5,17 @@ export const VIEW_FOLLOW = {
   radiansPerSecond: 0.45,
   restSeconds: 1.5,
   movingSpeed: 0.3,
+  riding: { radiansPerSecond: 3.4, restSeconds: 0.45 },
   inFlight: { radiansPerSecond: 1.5, restSeconds: 0.6 },
   seated: { radiansPerSecond: 0.75, eases: 0.7, aligned: 0.02 },
 } as const;
 
+export type FollowPace = Readonly<Record<'radiansPerSecond' | 'restSeconds', number>>;
+
 export const isMoving = ({ speed }: Pick<WalkerState, 'speed'>): boolean => Math.abs(speed) > VIEW_FOLLOW.movingSpeed;
 
 export interface ViewHeading {
-  readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, isFlying?: boolean, seat?: Vec3 | null) => Vec3;
+  readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, follows?: FollowPace, seat?: Vec3 | null) => Vec3;
   readonly carry: (through: (direction: Vec3) => Vec3) => void;
   readonly keep: () => Restore;
 }
@@ -29,8 +32,7 @@ export function createViewHeading(start: Vec3): ViewHeading {
       const kept = { heading, sinceLook, turnsToView };
       return () => ({ heading, sinceLook, turnsToView } = kept);
     },
-    step: (walker, cameraForward, looking, seconds, isFlying = false, seat = null) => {
-      const { radiansPerSecond, restSeconds } = isFlying ? VIEW_FOLLOW.inFlight : VIEW_FOLLOW;
+    step: (walker, cameraForward, looking, seconds, { radiansPerSecond, restSeconds } = VIEW_FOLLOW, seat = null) => {
       const up = upOf(walker);
       heading = normalize(tangentPart(heading, up));
       sinceLook = looking ? 0 : sinceLook + seconds;
