@@ -31,6 +31,7 @@ export interface FinishShot {
   readonly prism: PrismShown | undefined;
   readonly telescope: TelescopeShown | undefined;
   readonly ember: number;
+  readonly night: number;
   readonly noon: number;
   readonly meadow: MeadowFinish;
   readonly haze: number;
@@ -196,7 +197,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
     const streaks = streaksOf(shot, before);
-    put('haze', [shot.haze * (1 - shot.cleared.aroundEyes), streaks.share, streaks.longest, 0]);
+    put('haze', [shot.haze * (1 - shot.cleared.aroundEyes), streaks.share, streaks.longest, shot.night]);
     put('cleared', [...shot.cleared.within, shot.cleared.share, 0]);
     film = film && before ? goneOver(film, shot.film, passed) : shot.film;
     put('filmShadows', filmRow(film));

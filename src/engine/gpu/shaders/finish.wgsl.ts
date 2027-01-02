@@ -36,6 +36,7 @@ export const FINISH = {
   eyeShare: 0.45,
   eyeDarkest: 0.62,
   eyeBrightest: 1.35,
+  eyeAtNight: 1,
   eyeRate: 1.4,
   sharpen: 0.22,
   hueKept: 0.55,
@@ -327,7 +328,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     }
   }
   let around = exp2(total / weights);
-  let wanted = clamp(pow(max(${f(FINISH.eyeKey)} / around, 0.0), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, ${f(FINISH.eyeBrightest)});
+  let wanted = clamp(pow(max(${f(FINISH.eyeKey)} / around, 0.0), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, mix(${f(FINISH.eyeBrightest)}, ${f(FINISH.eyeAtNight)}, lens.haze.w));
   let before = textureLoad(eyeBefore, vec2i(0), 0).rg;
   return vec4f(mix(vec2f(wanted, around), before, lens.eye.x), 0.0, 1.0);
 }

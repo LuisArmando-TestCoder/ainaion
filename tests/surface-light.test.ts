@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GORGE, midnightIn, plainAt, surfaceLight } from '../src/engine/world/index.ts';
+import { GORGE, plainAt, surfaceLight } from '../src/engine/world/index.ts';
 import { sunThroughAir } from '../src/engine/world/sky-light.ts';
 
 test('the sky opens over the plateau and is shut deep in the rift', () => {
@@ -16,7 +16,6 @@ test('the jungle is treated as a meadow and the salt as water and snow', () => {
 
 test('midnight reaches the open rift and rim', () => {
   assert.equal(surfaceLight([0, GORGE.rim + 40, 0]).outdoors, 1);
-  assert.equal(midnightIn(surfaceLight([0, 200, 0]).lands, 0, [0, 1, 0]).strength, 0);
 });
 
 test('a low sun is redder and dimmer than a high one, and a sunken sun gives nothing', () => {

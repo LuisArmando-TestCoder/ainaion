@@ -18,7 +18,7 @@ export const SKY_LIGHT = {
   strongest: 2,
   dayFrom: -0.14,
   dayBy: -0.02,
-  saturnShine: [0.1, 0.082, 0.056],
+  saturnShine: [0.0036, 0.0034, 0.0032],
   saturnRises: [-0.05, 0.2],
   sandBounce: [0.24, 0.19, 0.12],
   meadowBounce: [0.09, 0.14, 0.05],

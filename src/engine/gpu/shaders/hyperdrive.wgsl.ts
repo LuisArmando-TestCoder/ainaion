@@ -197,7 +197,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   land /= ${f(HYPERDRIVE_LOOK.worldTaps)};
   var trails = vec3f(0.0);
   for (var tap = 0; tap < ${HYPERDRIVE_LOOK.starTaps}; tap++) {
-    trails += stars(drawnOut(rest, toward, smear * (f32(tap) + start) / ${f(HYPERDRIVE_LOOK.starTaps)}));
+    trails += stars(drawnOut(rest, toward, smear * (f32(tap) + start) / ${f(HYPERDRIVE_LOOK.starTaps)}), pixelSpread(origin));
   }
   trails *= STAR_GAIN * mix(1.0, ${f(HYPERDRIVE_LOOK.starsGather)}, min(stretch * 4.0, 1.0)) / ${f(HYPERDRIVE_LOOK.starTaps)};
 ${plan.recipe.sky ? '  trails *= textureSampleLevel(farSky, lutSampler, clip.xy / frame.screen.xy, 0.0).a;\n' : ''}  let far = farAt(clip.xy / frame.screen.xy);

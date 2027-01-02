@@ -43,6 +43,7 @@ const TECHNIQUES = {
   ringShare: { marks: [/fn ringShare\(/, /abs\(log\(/], homes: ['engine/techniques/ring-share.wgsl.ts'] },
   partCoats: { marks: [/fn (mendedOn|faceOn|finedBy|leant)\(/], homes: ['engine/gpu/shaders/part-coat.wgsl.ts'] },
   landGrowth: { marks: [/fn (growthOn|growthShown|growthLight|scrubOn|woven)\(/], homes: ['engine/techniques/land-growth.wgsl.ts'] },
+  night: { marks: [/fn (nightHeaven|atMidnight)\(/, /frame\.nightLight\b/, /\b(const|let|var) \w*night_?(light|ambient|fill|glow|inks?|dust|sky)\b/i, /\bnight(Light|Ambient|Fill|Glow|Dust):/, /mix\(\s*(vec3f\([\d., ]+\)|\$\{vec3\([^}]*\)\}),[^;]*\b(byD|d)ay(light)?\)/], homes: ['engine/world/night-light.ts', 'engine/gpu/shaders/common.wgsl.ts'] },
   distanceAir: { marks: [/fn (marchAtmosphere|airAcross)\(/, /= marchAtmosphere\(/], homes: ['engine/gpu/shaders/air-march.wgsl.ts'] },
   film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   density: { marks: [/\bfunction (smoothMin|smoothMax|surfaceNet|densityField)\b|\b(smoothMin|smoothMax)\s*=[^=]|fn smooth(Min|Max)\(/], homes: ['engine/world/noise.ts', 'engine/mesh/cave/surface-net.ts', 'engine/world/density/density-field.ts', 'engine/world/world.wgsl.ts'] },

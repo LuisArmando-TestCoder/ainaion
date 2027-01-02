@@ -156,7 +156,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let wet = salt * wetShare(SALT_WATER, deep) * frame.mirror.z;
   let share = wet * mirrorShare(SALT_WATER, deep, max(-dot(direction, n), 0.0), skin.rough);
   let sky = skyAt(pixel, surface);
-  let inked = max(frame.midnightDark.w, frame.ember.w);
+  let inked = frame.ember.w;
   let seen = mirroredAlong(p, toward) * mix(sky.transmittance, vec3f(1.0), inked) + sky.light * (1.0 - inked);
   let daylight = sunLightAt(p, sun, frame.sun.w) * max(dot(up, sun), 0.0) + skyAmbient(up, sun);
   let glint = daylight * max(rings.crest, 0.0) * ${f(M.ringLight)} * sky.transmittance * (1.0 - share) * wet;

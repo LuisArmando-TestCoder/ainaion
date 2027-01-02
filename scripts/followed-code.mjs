@@ -117,7 +117,7 @@ export function followedCode(program, { producers = new Set(), ends = new Set() 
     const found = valuesOf(call.expression, env, deep + 1).flatMap((called) => (called.producer ? [called] : called.fn ? applied(called.fn, given, deep) : []));
     return found.length ? found : lost(call);
   };
-  const joinedText = (node, env, deep) => node.templateSpans.reduce((texts, span) => texts.flatMap((text) => valuesOf(span.expression, env, deep + 1).map(({ literal }) => (literal === undefined || text === undefined ? undefined : `${text}${literal}${span.literal.text}`))), [node.head.text]).map((literal) => (literal === undefined ? lost(node)[0] : { literal }));
+  const joinedText = (node, env, deep) => node.templateSpans.reduce((texts, span) => texts.flatMap((text) => valuesOf(span.expression, env, deep + 1).map(({ literal }) => (literal === undefined || text === undefined ? undefined : `${text}${literal}${span.literal.text}`))).slice(0, MOST_LISTS), [node.head.text]).map((literal) => (literal === undefined ? lost(node)[0] : { literal }));
   const valuesOfBoth = ({ left, right, operatorToken: { kind } }, env, deep) => {
     const [one, other] = [left, right].map((side) => valuesOf(side, env, deep + 1));
     if (kind === ts.SyntaxKind.BarToken) return one.flatMap(({ stages = [] }) => other.map((next) => ({ stages: [...stages, ...(next.stages ?? [])] })));

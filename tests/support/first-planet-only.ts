@@ -54,7 +54,6 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'world/landing-ground.ts',
   'world/medusa-shoal.ts',
   'world/mesas.ts',
-  'world/midnight-look.ts',
   'world/moorings.ts',
   'world/mount.ts',
   'world/nightwings.ts',

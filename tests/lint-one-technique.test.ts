@@ -30,3 +30,9 @@ test('a river that somebody draws by hand is rejected, whichever way it is drawn
   const { marks } = TECHNIQUES.rivers;
   assert.ok(marks.every((mark) => !mark.test(written('engine/world/roots/cave-rivers.ts'))));
 });
+
+test('a pass that lights the night by itself is rejected, and one that gives back the light of the sky is not', () => {
+  const own = ['const NIGHT_LIGHT = vec3f(0.1, 0.12, 0.3);', 'let light = mix(vec3f(0.05, 0.06, 0.1), skyLight, day);', 'let fill = vec3f(0.2) * frame.nightLight.w;', 'let moonlit = mix(${vec3([0.1, 0.1, 0.2])}, sunny, byDay);'];
+  for (const code of own) assert.match(complaints(`export const OWN = \`${code}\`;`, 'src/engine/gpu/shaders/new-thing.wgsl.ts')[0]!, /"night".*night-light/, code);
+  assert.deepEqual(complaints('export const OWN = `let light = paint * (sunLight + skyFacing(n, up, sun));`;', 'src/engine/gpu/shaders/new-thing.wgsl.ts'), []);
+});

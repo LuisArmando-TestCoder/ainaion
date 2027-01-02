@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import { packEmberClouds } from '../src/engine/gpu/ember-pass.ts';
 import { EMBER_CLOUD_FLOATS } from '../src/engine/gpu/shaders/ember.wgsl.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { createEmberDusk, EMBER_DUSK, emberHour, emberSites, FIRST_HOME, MIDNIGHT_LOOK, midnightStrength, PLANET, SKY_FRAME, sunDirection, sunOver, TERRAIN } from '../src/engine/world/index.ts';
+import { createEmberDusk, EMBER_DUSK, emberHour, emberSites, FIRST_HOME, FIRST_NIGHT, nightStrength, PLANET, SKY_FRAME, sunDirection, sunOver, TERRAIN } from '../src/engine/world/index.ts';
 
 const SEED = 7;
 const dusks = createEmberDusk(SEED);
 const standingAt = (up: Vec3, metresUp = 0): Vec3 => scale(up, PLANET.radius + TERRAIN.seaLevel + metresUp);
 const spots = emberSites(SEED).filter((_, index) => index % 22 === 0).map(({ up }) => up);
+const nightAt = (up: Vec3, sun: Vec3): number => nightStrength(FIRST_NIGHT, up, sun, { metresUp: 2, radius: PLANET.radius });
 const [DUSK, DAWN] = [-0.5, 0.5];
 
 test('embers burn at dusk only, never at dawn, noon or midnight', () => {
@@ -29,7 +30,7 @@ test('ember dusk comes and goes through a day without a jump, and hands over to 
     const { elevation, rising } = sunOver(sun, FIRST_HOME);
     const now = emberHour(elevation, rising);
     if (before !== undefined) assert.ok(Math.abs(now - before) < 0.1, `jump at ${seconds}`);
-    assert.ok(now + midnightStrength(FIRST_HOME, sun, 2) < 1.05, `both looks at ${seconds}`);
+    assert.ok(now * (1 - nightAt(FIRST_HOME, sun)) + nightAt(FIRST_HOME, sun) < 1.05, `both looks at ${seconds}`);
     before = now;
   }
 });
@@ -39,9 +40,9 @@ test('the midnight look rules alone over every meadow, however low the sun stand
   for (const up of spots) {
     for (let step = 0; step < steps; step += 1) {
       const sun = sunDirection((step / steps) * 1440);
-      const [ember, night] = [dusks.strengthOver(standingAt(up, 2), standingAt(up), sun), midnightStrength(up, sun, 2)];
+      const [ember, night] = [dusks.strengthOver(standingAt(up, 2), standingAt(up), sun), nightAt(up, sun)];
       assert.ok(ember + night < 1.05, 'both looks paint the same grass');
-      if (night >= MIDNIGHT_LOOK.strength) assert.equal(ember, 0, 'embers still burn at midnight');
+      if (night >= 1) assert.equal(ember, 0, 'embers still burn at midnight');
     }
   }
 });

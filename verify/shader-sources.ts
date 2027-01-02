@@ -87,7 +87,7 @@ import { turfOf, turfUnderground } from '../src/engine/world/turf-plan.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
-import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
+import { lampLightWgsl, standingLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
 import { FIREFLY_LAYERS } from '../src/engine/world/fireflies.ts';
 import { SUNWING_LAYER } from '../src/engine/world/sunwings.ts';
@@ -390,6 +390,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'snow solid scatter': snowWildScatterWgsl(plan, laid(plan, SOLID_LAYERS.snow.layer)),
   'garden lamp light': lampLightWgsl(plan, SOLID_LAYERS.garden.set),
   'snow lamp light': lampLightWgsl(plan, SOLID_LAYERS.snow.set),
+  'standing lamp light': standingLightWgsl(plan),
   'snow solids': solidDrawWgsl(plan, SOLID_LAYERS.snow.set),
   'sand bed': SAND_STEP_WGSL,
   'tree strands': glowTreeDrawWgsl(),

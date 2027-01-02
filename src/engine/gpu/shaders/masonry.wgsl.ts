@@ -1,13 +1,14 @@
 /** @central How the stone bridges are painted. A stone wears the skin of any laid stone (mappings/textures/laid-stone.wgsl.ts) over a tone of its own; where its joints run comes from a baked picture (stone-bake.wgsl.ts), at every distance. Within reach of the eye the stones themselves stand in front of that picture as shapes (laid-walls.ts), and `laidVertex` sinks them back into the bed of mortar before they go, which is the wall that is left from afar. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
 import { CORNER_SETTLES, LAID_SPAN, STANDS_OUT, STONE_SHAPES, type StoneShape, standsOf } from '../../mappings/geometry/index.ts';
 import { laidStoneWgsl } from '../../mappings/textures/index.ts';
+import { MOON_GLIMMER, NIGHT_LIGHT } from '../../world/night-light.ts';
 import { MATERIALS_WGSL, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { STONE_ORDER, STONE_TILE } from '../../mesh/bridges/masonry-mesh.ts';
 import { MASONRY } from '../../world/bridges/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND, windBend } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
-import { MOON_WAY_WGSL, RIFT_LIGHT, TOWER_LIGHT, towerLightWgsl } from './bridge-light.wgsl.ts';
+import { MOON_WAY_WGSL, RIFT_LIGHT, towerLightWgsl } from './bridge-light.wgsl.ts';
 import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
@@ -44,9 +45,7 @@ export const MASONRY_LOOK = {
   rough: { dry: 0.86, wet: 0.38 },
   gloss: 0.9,
   damp: { below: [-14, -110], shelf: 0.15, slate: 0.1, paving: 0.1, dry: -0.35 },
-  cloth: { waves: 0.09, speed: 1.9, stillest: 0.15, glow: 0.75, threads: 210, dullAtMidnight: 0.85 },
-  moon: 0.5,
-  midnightFill: 0.16,
+  cloth: { waves: 0.09, speed: 1.9, stillest: 0.15, glow: 0.75, threads: 210 },
   insideSky: 10,
   insideBounce: 0.6,
   insideFill: 0.7,
@@ -143,7 +142,6 @@ struct Light {
 
 fn lightReaching(world: vec3f, n: vec3f, flat_: vec3f, tower: u32, sky: f32) -> Light {
   let sun = frame.sun.xyz;
-  let night = frame.midnightDark.w;
   if (tower == 0u) {
     if (dot(flat_, sun) <= ${f(L.turnsAway)}) {
       return Light(0.0, 0.0, sky);
@@ -157,13 +155,12 @@ fn lightReaching(world: vec3f, n: vec3f, flat_: vec3f, tower: u32, sky: f32) -> 
   }
   let ward = tower - 1u;
   let local = wardLocal(ward, world + flat_ * 0.03);
-  let moon = select(0.0, wardOpen(ward, local, spanWay(moonWay(normalize(world)))), night > 0.0);
-  return Light(wardOpen(ward, local, spanWay(sun)) * cloudShade(world), moon * night, sky * ${f(L.insideFill)} + ${f(L.insideSky)} * windowLight(ward, local, spanWay(n)));
+  let moon = select(0.0, wardOpen(ward, local, spanWay(moonWay(normalize(world)))), any(${MOON_GLIMMER} > vec3f(0.0)));
+  return Light(wardOpen(ward, local, spanWay(sun)) * cloudShade(world), moon, sky * ${f(L.insideFill)} + ${f(L.insideSky)} * windowLight(ward, local, spanWay(n)));
 }
 
-fn moonlight(n: vec3f, up: vec3f, light: Light, isInside: bool) -> f32 {
-  let night = frame.midnightDark.w;
-  return ${f(L.moon)} * (light.moon * max(dot(n, moonWay(up)), 0.0) * ${f(TOWER_LIGHT.moon)} + select(0.0, light.sky * night * ${f(L.midnightFill)}, isInside));
+fn moonlight(n: vec3f, up: vec3f, light: Light) -> vec3f {
+  return ${MOON_GLIMMER} * ${f(NIGHT_LIGHT.moonOnWalls)} * light.moon * max(dot(n, moonWay(up)), 0.0);
 }
 
 fn clothSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, pixel: f32) -> vec4f {
@@ -188,7 +185,7 @@ fn clothSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, pixel: f32) -> v
   let worn = gradientNoise3(in.local * 1.3, 761u) * 0.5 + 0.5;
   let field = mix(${vec3([...P.cloth.dark])}, ${vec3([...P.cloth.field])}, 0.45 + 0.55 * worn) * (1.0 + 0.22 * weave);
   let dyed = mix(field, ${vec3([...P.cloth.thread])} * (0.75 + 0.3 * weave), sewn);
-  let paint = mix(dyed, vec3f(dot(dyed, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(L.cloth.dullAtMidnight)});
+  let paint = dyed;
   let up = normalize(in.world);
   let visible = sunVisibility(in.world + n * sign(dot(n, view)) * 0.05, sun, SHADOW_STEPS_NEAR);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * visible;
@@ -196,7 +193,7 @@ fn clothSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, pixel: f32) -> v
   let ahead = max(dot(toEye, sun), 0.0);
   let through = max(-dot(toEye, sun), 0.0) * ${f(L.cloth.glow)};
   let sheen = pow(max(1.0 - dot(toEye, view), 0.0), 3.0) * 0.25;
-  let lit = paint * (sunLight * (ahead + through * vec3f(1.0, 0.5, 0.42)) + skyFacing(toEye, up, sun) * (0.65 + 0.35 * dot(toEye, up)) + groundLight(toEye, up, sun, sunLight)) + paint * sheen * sunLight + (1.0 - frame.midnightDark.w) * sewn * ${vec3([...P.cloth.thread])} * gleamOf(Material(0.42, 0.04), toEye, view, sun) * sunLight * 1.6;
+  let lit = paint * (sunLight * (ahead + through * vec3f(1.0, 0.5, 0.42)) + skyFacing(toEye, up, sun) * (0.65 + 0.35 * dot(toEye, up)) + groundLight(toEye, up, sun, sunLight)) + paint * sheen * sunLight + sewn * ${vec3([...P.cloth.thread])} * gleamOf(Material(0.42, 0.04), toEye, view, sun) * sunLight * 1.6;
   return vec4f(lit, 1.0);
 }
 
@@ -291,7 +288,7 @@ fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
   var lit = paint * (sunLight * max(dot(n, sun), 0.0) + (sky + bounced * (0.4 + 0.6 * in.on.z)) * crevice * max(felt, 0.2));
   lit += sunLight * gleamOf(Material(rough, 0.04), n, view, sun) * ${f(L.gloss * 3)} * crevice;
   lit += skyAmbient(mirrored, sun) * glaze * light.sky * crevice;
-  lit += paint * vec3f(moonlight(n, up, light, isInside)) * crevice;
+  lit += paint * moonlight(n, up, light) * crevice;
   if (isInside) {
     let ward = in.tower - 1u;
     lit += paint * lampsWithin(wardLocal(ward, in.world), spanWay(n), wardTall(ward), frame.camera.w) * lampsKindled(dot(up, sun)) * crevice;

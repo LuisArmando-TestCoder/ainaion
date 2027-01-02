@@ -99,7 +99,7 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.world = world;
   out.wing = corner;
-  out.light = mix(${f(B.nightLight)}, ${f(B.dayLight)}, smoothstep(-0.1, 0.3, dot(up, frame.sun.xyz))) * shown;
+  out.light = mix(${f(B.glowsByNight)}, ${f(B.glowsByDay)}, smoothstep(-0.1, 0.3, dot(up, frame.sun.xyz))) * shown;
   return out;
 }
 

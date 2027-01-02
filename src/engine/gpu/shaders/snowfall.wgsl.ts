@@ -26,7 +26,6 @@ export const SNOWFALL_LOOK = {
   fadesFrom: 0.68,
   white: [0.82, 0.88, 1],
   sunShare: 0.3,
-  midnightLight: 1.1,
   softPixels: 2.5,
   starPixels: 5,
   crystalPixels: 9,
@@ -189,8 +188,8 @@ fn flakeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.local = corner;
-  out.light = mix(daylit, frame.midnightPale.rgb * ${f(LOOK.midnightLight)}, frame.midnightDark.w);
-  out.sunLight = SUN_COLOR * frame.sun.w * day * (1.0 - frame.midnightDark.w);
+  out.light = daylit;
+  out.sunLight = SUN_COLOR * frame.sun.w * day;
   out.cover = shows * pow(max(size / shown, 0.0), ${f(LOOK.thinning)});
   out.pixels = pixels;
   out.build = build;

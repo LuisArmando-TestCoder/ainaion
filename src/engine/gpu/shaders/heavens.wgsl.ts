@@ -12,25 +12,85 @@ import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
+export const STARS = {
+  perFace: 150,
+  share: 0.16,
+  gathers: { per: 5, from: 0.25, to: 1.9 },
+  faintest: 0.05,
+  brightest: 5,
+  falls: 0.72,
+  narrowest: 0.00042,
+  steadyPixels: 0.62,
+  cool: [0.72, 0.84, 1.15],
+  warm: [1.15, 0.9, 0.66],
+} as const;
+
+export const METEORS = { every: 41, lasts: 1.1, long: 0.16, runs: 0.3, wide: 0.0005, light: 0.35, lowest: 0.2, highest: 0.75 } as const;
+
 export const STARS_WGSL = `
-const STAR_CELLS = 260.0;
-fn stars(direction: vec3f) -> vec3f {
-  let cell = vec3i(floor(direction * STAR_CELLS));
-  let h = hash3(cell, 99u);
-  if ((h & 0xffu) > 3u) {
+fn pixelSpread(origin: vec3f) -> f32 {
+  return 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
+}
+
+fn onStarCube(direction: vec3f) -> vec3f {
+  let size = abs(direction);
+  if (size.x >= size.y && size.x >= size.z) {
+    return vec3f(direction.yz / size.x, select(0.0, 1.0, direction.x < 0.0));
+  }
+  if (size.y >= size.z) {
+    return vec3f(direction.xz / size.y, select(2.0, 3.0, direction.y < 0.0));
+  }
+  return vec3f(direction.xy / size.z, select(4.0, 5.0, direction.z < 0.0));
+}
+
+fn starIn(cell: vec2i, side: i32, place: vec2f, gathered: f32, pixel: f32) -> vec3f {
+  let chance = hash3(vec3i(cell, side), 99u);
+  if (f32(chance & 0xfffu) / 4096.0 > ${f(STARS.share)} * gathered) {
     return vec3f(0.0);
   }
-  let place = normalize(vec3f(cell) + 0.5) * STAR_CELLS;
-  let edges = min(fract(place), 1.0 - fract(place));
-  let room = min(edges.x, min(edges.y, edges.z));
-  let away = distance(direction * STAR_CELLS, place);
-  if (any(vec3i(floor(place)) != cell) || room < 0.12) {
+  let own = hash3(vec3i(cell, side), 163u);
+  let middle = vec2f(cell) + vec2f(f32(own & 0xffu), f32((own >> 8u) & 0xffu)) / 255.0;
+  let steady = max(pixel * ${f(STARS.steadyPixels)}, ${f(STARS.narrowest)});
+  let away = length(place - middle) * ${f(Math.PI / 2 / STARS.perFace)} / steady;
+  let rank = (f32((chance >> 12u) & 0xffffu) + 1.0) / 65536.0;
+  let light = min(${f(STARS.faintest)} * pow(rank, -${f(STARS.falls)}), ${f(STARS.brightest)});
+  let warmth = f32((own >> 16u) & 0xffu) / 255.0;
+  return mix(${vec3(STARS.cool)}, ${vec3(STARS.warm)}, warmth * warmth) * light * exp(-away * away);
+}
+
+fn stars(direction: vec3f, pixel: f32) -> vec3f {
+  let on = onStarCube(direction);
+  let place = (atan(on.xy) * ${f(2 / Math.PI)} + 0.5) * ${f(STARS.perFace)};
+  let gathered = mix(${f(STARS.gathers.from)}, ${f(STARS.gathers.to)}, smoothstep(-0.45, 0.45, gradientNoise3(direction * ${f(STARS.gathers.per)}, 71u)));
+  let first = vec2i(floor(place - 0.5));
+  var light = vec3f(0.0);
+  for (var nth = 0; nth < 4; nth++) {
+    light += starIn(first + vec2i(nth & 1, nth >> 1u), i32(on.z), place, gathered, pixel);
+  }
+  return light;
+}
+
+fn meteor(direction: vec3f, seconds: f32, pixel: f32) -> vec3f {
+  let round = floor(seconds / ${f(METEORS.every)});
+  let age = (seconds - round * ${f(METEORS.every)}) / ${f(METEORS.lasts)};
+  if (age >= 1.0) {
     return vec3f(0.0);
   }
-  let point = 2.4 * smoothstep(min(room, 0.42), 0.0, away);
-  let brightness = f32((h >> 8u) & 0xffu) / 255.0;
-  let tint = mix(vec3f(0.8, 0.85, 1.0), vec3f(1.0, 0.9, 0.75), f32((h >> 16u) & 0xffu) / 255.0);
-  return tint * brightness * brightness * point;
+  let up = normalize(frame.camera.xyz);
+  let own = hash3(vec3i(i32(round), 7, 3), 211u);
+  let aside = vec3f(f32(own & 0x3ffu), f32((own >> 10u) & 0x3ffu), f32((own >> 5u) & 0x3ffu)) / 1023.0 - 0.498;
+  let high = mix(${f(METEORS.lowest)}, ${f(METEORS.highest)}, f32(own >> 16u) / 65536.0);
+  let begins = normalize(normalize(aside - up * dot(aside, up)) * sqrt(1.0 - high * high) + up * high);
+  let way = normalize(cross(begins, up) * select(-1.0, 1.0, (own & 1u) == 0u) - up * 0.45);
+  let along = dot(direction, normalize(way - begins * dot(way, begins)));
+  let beside = abs(dot(direction, normalize(cross(begins, way))));
+  let head = ${f(METEORS.runs)} * age;
+  if (dot(direction, begins) < 0.5 || along > head || along < head - ${f(METEORS.long)}) {
+    return vec3f(0.0);
+  }
+  let wide = max(pixel * 0.6, ${f(METEORS.wide)});
+  let trail = 1.0 - (head - along) / ${f(METEORS.long)};
+  return vec3f(0.8, 0.9, 1.0) * ${f(METEORS.light)} * trail * trail * exp(-beside * beside / (wide * wide)) * smoothstep(0.0, 0.15, age) * (1.0 - age) * step(0.0, along);
 }
 `;
 
@@ -47,10 +107,6 @@ const AIR_IN_WHALE_SHADE = 0.8;
 
 fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
   return 1.0 - AIR_IN_WHALE_SHADE * cover * smoothstep(0.75, 0.97, dot(direction, sun));
-}
-
-fn pixelSpread(origin: vec3f) -> f32 {
-  return 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
 }
 
 struct Heavens {
@@ -100,7 +156,7 @@ ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, sec
     let sunk = transmittanceToSpace(origin, sun);
     let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
     beyond = hole.light + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening);
-    faint = stars(hole.direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
+    faint = (stars(hole.direction, pixel) + meteor(hole.direction, seconds, pixel)) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
   }
   let rings = ringsAt(place, direction, sun, sunLight, seconds, pixel, saturn.x);
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
@@ -156,7 +212,7 @@ fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownS
   let beyond = hole.light * ${f(sky.hole.gain)} + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening) * hole.passes;
   let inAir = 1.0 - smoothstep(0.0, ${f(airTall)}, length(origin) - PLANET_RADIUS);
   let haze = ${vec3(sky.salmon)} * ${f(sky.haze.gain)} * exp(-abs(dot(direction, up)) / ${f(sky.haze.tall)}) * day * (1.0 - 0.7 * day) * inAir;
-  let faint = stars(direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
+  let faint = (stars(direction, pixel) + meteor(direction, frame.camera.w, pixel)) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
   return Heavens(mix(beyond, globe.rgb * mix(1.0, ${f(sky.globe.brighterByDay)}, day), globe.a) + haze, faint * (1.0 - globe.a));
 }
 `;

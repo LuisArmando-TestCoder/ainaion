@@ -11,7 +11,7 @@ import type { Cloudscape } from '../cloudscape.ts';
 import type { GroundTone, MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import type { DistanceAir } from '../distance-air.ts';
-import type { NightAir } from '../night-sight.ts';
+import type { NightAir } from '../night-light.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type Mechanics, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
@@ -438,13 +438,12 @@ export const VOLUNA_SKY = {
 } as const satisfies PlanetSky;
 
 export const VOLUNA_NIGHT = {
-  silver: [0.55, 0.9, 1.5],
-  gain: { land: 2.3, sky: 1.35 },
-  zenith: [0.007, 0.02, 0.06],
-  horizon: [0.045, 0.09, 0.17],
+  zenith: [0.002, 0.007, 0.024],
+  horizon: [0.018, 0.038, 0.09],
+  blueHour: [0.003, 0.045, 0.15],
   horizonFalls: 0.25,
-  underGiant: 0.8,
-  far: { metres: 700, most: 0.75 },
+  underGiant: 0.35,
+  far: { metres: 1400, most: 0.3 },
   leavesAloft: [900, 2400],
 } as const satisfies NightAir;
 

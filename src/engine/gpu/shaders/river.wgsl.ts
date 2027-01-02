@@ -32,7 +32,6 @@ export const RIVER_LOOK = {
   melts: { over: 0.375 },
   streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
-  mirrorsPaleAtMidnight: 0.85,
   banks: { level: [0.25, 1.1], least: 0.02, calmer: 0.3, shows: 0.16 },
   seenThrough: { from: 45, full: 220, metres: 5 },
 } as const;
@@ -160,7 +159,6 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);
   let bounced = reflect(-toEye, n);
   let mirrored = overBanks(in.world, up, reflect(-toEye, calm), skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) * shore.mirrors + sunLight * sunOnWater(n, toEye, sun, current.rough) * ${f(L.glitter)};
-  let paled = mix(mirrored, vec3f(dot(mirrored, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(L.mirrorsPaleAtMidnight)});
   let lit = sunLight * max(dot(n, sun), 0.0) * 0.6 + skyAmbient(n, sun);
   let murk = murkOf(smoothstep(${f(L.murk.from)}, ${f(L.murk.full)}, speed) * ${f(L.murk.most)} * in.silt.a * (0.5 + current.froth), depth);
   let hides = lostBelow(standing, dot(up, toEye), ${f(L.hidesBedOver)} / (1.0 + ${f(MURK.hides)} * murk));
@@ -169,7 +167,7 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let body = mix(paint * filmDarkens(hides), ${vec3(L.foam)}, streak) * lit;
   let bed = drift.place - vec2f(dot(toEye, aside), dot(toEye, ahead)) * 0.75 * measured / max(dot(toEye, up), 0.25);
   let net = netUnder(bed, measured, metresPerPixel, speed, seconds) * (1.0 - hides) * (1.0 - foam);
-  let water = sunLight * net * ${f(L.net.light)} + lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, paled, glance) * troughShade(rings.crest), foamed * whiteInLight(sunLight, skyAmbient(up, sun), dot(n, sun), dot(-toEye, sun)) * frothLit(froth, aside, ahead, up, sun), foam);
+  let water = sunLight * net * ${f(L.net.light)} + lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, mirrored, glance) * troughShade(rings.crest), foamed * whiteInLight(sunLight, skyAmbient(up, sun), dot(n, sun), dot(-toEye, sun)) * frothLit(froth, aside, ahead, up, sun), foam);
   let covers = max(max(coversBed(hides), glance), foam) * shore.covers * staysUntil(in.ends.x, across, current.froth);
   return vec4f(water, covers);
 }

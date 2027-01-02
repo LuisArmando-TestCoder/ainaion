@@ -1,5 +1,4 @@
 /** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
-import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createCaveMeadowPass } from './cave-meadow-pass.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
@@ -21,6 +20,8 @@ import { createGallerySight, WAY_OUT } from '../world/cave/gallery-sight.ts';
 import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { dayInCaves } from './cave-day.ts';
+import { nightShare } from '../world/night-light.ts';
+import { FIRST_NIGHT } from '../world/planets/first-planet.ts';
 import { createBatPass } from './bat-pass.ts';
 import type { BookShelf } from './book-shelf.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
@@ -335,6 +336,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
       const climate = climateAt(seen.depth);
+      const night = nightShare(FIRST_NIGHT);
       const { light, share } = dayInCaves(space.foot, view.sun, seed);
       put('across', [...across, 0]);
       put('inward', [...inward, seen.depth]);
@@ -344,7 +346,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('film', [seen.pool?.isFilm ? 1 : 0, 0, 0, 0]);
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
-      put('day', [...light, ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
+      put('day', [...light, night + (1 - night) * share]);
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);

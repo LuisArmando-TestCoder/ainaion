@@ -1,4 +1,5 @@
 /** @central How light finds its way into the towers of the great bridge and between its arches. Nothing is guessed from a picture: a ray to the sun is followed through the wall itself, so it comes in only where a window or the door lets it, and the same answer lights the steps and the dust in the air. At midnight the low glow of the country comes in by the same windows. Under the bridge a haze drifts from one side to the other, and the piers and spandrels cut it into shafts. */
+import { MOON_GLIMMER, NIGHT_LIGHT } from '../../world/night-light.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { type Bridge, isMasonry, MASONRY, masonryPlan, type MasonryPlan } from '../../world/bridges/index.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -8,11 +9,9 @@ export const TOWER_LIGHT = {
   steps: 14,
   dust: 0.055,
   dustGlows: 4,
-  midnightDust: 1.2,
   narrow: 3,
   flare: { gain: 0.5, narrow: 60 },
   moonRises: 0.42,
-  moon: 2.6,
 } as const;
 
 export const SPAN_HAZE = {
@@ -189,7 +188,7 @@ export function towerLightWgsl(plan: PlanetPlan): string {
 
 export const MOON_WAY_WGSL = `
 fn moonWay(up: vec3f) -> vec3f {
-  return normalize(frame.midnightToward.xyz - up * dot(frame.midnightToward.xyz, up) + up * ${f(TOWER_LIGHT.moonRises)});
+  return normalize(frame.nightToward.xyz - up * dot(frame.nightToward.xyz, up) + up * ${f(TOWER_LIGHT.moonRises)});
 }
 `;
 
@@ -212,11 +211,10 @@ function airWgsl({ bridge: { long, tilt, level }, plan: { bays } }: Lit): string
 fn towerRays(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
   let way = spanWay(direction);
   let eye = spanWay(frame.camera.xyz - SPAN_FOOT);
-  let night = frame.midnightDark.w;
   let sun = spanWay(frame.sun.xyz);
   let moon = spanWay(moonWay(normalize(frame.camera.xyz)));
   let sunlit = roots.sunlight.rgb * (0.12 + 0.88 * pow(max(dot(way, sun), 0.0), ${f(T.narrow)}));
-  let moonlit = vec3f(${f(T.midnightDust)} * night) * (0.25 + 0.75 * pow(max(dot(way, moon), 0.0), ${f(T.narrow)}));
+  let moonlit = ${MOON_GLIMMER} * ${f(NIGHT_LIGHT.glowsInDust)} * (0.25 + 0.75 * pow(max(dot(way, moon), 0.0), ${f(T.narrow)}));
   var gathered = vec3f(0.0);
   for (var tower = 0u; tower < WARD_COUNT; tower++) {
     let ward = WARDS[tower];
@@ -239,7 +237,7 @@ fn towerRays(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
       if (roots.sunlight.w > 0.0) {
         gathered += sunlit * wardOpen(tower, p, sun) * stride;
       }
-      if (night > 0.0) {
+      if (any(moonlit > vec3f(0.0))) {
         gathered += moonlit * wardOpen(tower, p, moon) * stride;
       }
     }
@@ -249,7 +247,7 @@ fn towerRays(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
         let toward = vec3f(cos(slit.angle) * ward.outer, (slit.low + slit.top) * 0.5, sin(slit.angle) * ward.outer) - local;
         if (length(toward) < metres + 2.5) {
           let glare = pow(max(dot(way, normalize(toward)), 0.0), ${f(T.flare.narrow)}) * ${f(T.flare.gain)};
-          gathered += glare * (roots.skyFill.rgb + roots.sunlight.rgb * 0.12 * max(dot(normalize(toward), sun), 0.0) + vec3f(night * ${f(T.midnightDust)}));
+          gathered += glare * (roots.skyFill.rgb + roots.sunlight.rgb * 0.12 * max(dot(normalize(toward), sun), 0.0) + ${MOON_GLIMMER} * ${f(NIGHT_LIGHT.glowsInDust)});
         }
       }
     }

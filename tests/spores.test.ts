@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
-import { MIDNIGHT_SPORE, RIFT_SPORES, riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
+import { RIFT_SPORES, riftSporesWgsl } from '../src/engine/gpu/shaders/rift-spores.wgsl.ts';
 import { FARTHEST_SHELL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL, SPORES } from '../src/engine/techniques/index.ts';
 import { climateAt } from '../src/engine/world/index.ts';
 import { smoothstep } from '../src/engine/math/smoothstep.ts';
@@ -23,13 +23,12 @@ test('the caves and the rift draw the same spores', () => {
   for (const [place, code] of Object.entries(shaders)) assert.ok(code.includes(SPORE_PLACE_WGSL) && code.includes(SPORE_LOOK_WGSL), place);
 });
 
-test('by day a spore of the rift shows only inside a ray, and at midnight every one shows in the blue of midnight', () => {
+test('by day a spore of the rift shows only inside a ray, and at night every one gives back the little the dark sky gives', () => {
   const from = shaders.rift.indexOf('fn lightInRift(');
   const body = shaders.rift.slice(from, shaders.rift.indexOf('\n}', from));
   assert.ok(RIFT_SPORES.inRay[0] > 0.2 && RIFT_SPORES.inShaft[0] > 0);
   assert.match(body, /roots\.sunlight\.rgb \* smoothstep\([^)]*sunAt\(local\)\)/);
-  assert.match(body, /return sun \+ cave \+ vec3f\([^)]*\) \* roots\.sunWay\.w;/);
-  assert.ok(MIDNIGHT_SPORE[2]! > 1.5 * MIDNIGHT_SPORE[0]!, 'the midnight spores are not blue');
+  assert.match(body, /return sun \+ cave \+ \(frame\.nightLight\.rgb \* frame\.nightLight\.w\);/);
 });
 
 test('a spore grows smaller with distance all the way to where it fades, so near ones look near', () => {

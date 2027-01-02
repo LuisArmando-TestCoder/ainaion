@@ -9,7 +9,7 @@ import type { Film } from '../techniques/film.ts';
 import type { Cloudscape } from './cloudscape.ts';
 import type { GroundTone, MeadowPaint, Paint } from './meadow-paint.ts';
 import type { DistanceAir } from './distance-air.ts';
-import type { NightAir } from './night-sight.ts';
+import type { NightAir } from './night-light.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
 import type { VegetationLayers } from './vegetation-layers.ts';
 import type { RiverLand } from './rivers/river-land.ts';
@@ -114,7 +114,7 @@ export interface PlanetRecipe {
   readonly closing?: Closing;
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
-  readonly night?: NightAir;
+  readonly night: NightAir;
   readonly distance?: DistanceAir;
   readonly sunlight: Tint;
   readonly places: (seed: number) => NamedPlaces;

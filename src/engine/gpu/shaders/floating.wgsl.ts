@@ -140,7 +140,7 @@ fn floaterFragment(in: FloaterOut) -> @location(0) vec4f {
   let sun = roots.sunlight.rgb * (max(dot(n, roots.sunWay.xyz), 0.0) + 0.12);
   let sky = roots.skyFill.rgb * (0.55 + 0.45 * n.y);
   let shines = vivid * glow * ${f(FLOATERS_LOOK.gain)} * mix(1.0, ${f(FLOATERS_LOOK.byDay)}, day);
-  let edge = in.paint * rim * ${f(FLOATERS_LOOK.rim)} * select(0.25 + in.glow, 0.0, in.matter == ${FLOATING_MATTER.stone}u);
+  let edge = in.paint * rim * ${f(FLOATERS_LOOK.rim)} * select(0.25 * day + in.glow, 0.0, in.matter == ${FLOATING_MATTER.stone}u);
   let color = paint * (sun + sky) * 0.8 + shines + edge;
   let kept = select(1.0, min(glow * 3.0, 1.0), in.matter == ${FLOATING_MATTER.stone}u);
   return vec4f(color, 1.0 + ${f(BEING_MARK.above)} * kept);

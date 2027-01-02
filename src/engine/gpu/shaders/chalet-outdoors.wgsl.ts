@@ -22,10 +22,6 @@ fn secondsNow() -> f32 {
   return frame.camera.w;
 }
 
-fn inkedNow() -> f32 {
-  return frame.midnightDark.w;
-}
-
 fn isCut(world: vec3f) -> bool {
   return cutAway(world);
 }

@@ -1,4 +1,4 @@
-/** @central The light a small thing throws round itself, drawn as one square that covers the ball it reaches. Lamps (lamp-light.wgsl.ts) and whatever burns (fire.wgsl.ts) share it. `surfaceLit` finds the surface under a pixel from the depth of the scene and tells how much brighter it becomes, by distance and facing, unless something close on the screen stands between; the last `within` metres before the light are never asked, so a burning body does not stand in its own light. `airLit` is the glow of the air round it. It needs the frame, `eastOf`, `unproject` and a `sceneDepth`. */
+/** @central The light a small thing throws round itself, drawn as one square that covers the ball it reaches. Lamps (lamp-light.wgsl.ts) and whatever burns (fire.wgsl.ts) share it. `surfaceLit` finds the surface under a pixel from the depth of the scene and tells what share of the light reaches it, by distance and facing, unless something close on the screen stands between; the last `within` metres before the light are never asked, so a burning body does not stand in its own light. `brightened` turns that light into how many times brighter the surface becomes, so a lamp gives the same light however dark it is around. `litAir` is the glow of the air round it. It needs the frame, `eastOf`, `unproject` and a `sceneDepth`. */
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { f } from './wgsl-values.ts';
 
@@ -64,7 +64,7 @@ fn seenThrough(clip: vec4f) -> Seen {
   return Seen(normalize(unproject(ndc, 0.0001) - frame.camera.xyz), metresTo(vec2i(clip.xy), ndc));
 }
 
-fn surfaceLit(seen: Seen, p: vec3f, facet: vec3f, at: vec3f, reach: f32, within: f32, around: f32, jitter: f32) -> f32 {
+fn surfaceLit(seen: Seen, p: vec3f, facet: vec3f, at: vec3f, reach: f32, within: f32, jitter: f32) -> f32 {
   let away = at - p;
   let metres = length(away);
   if (metres >= reach) {
@@ -75,6 +75,10 @@ fn surfaceLit(seen: Seen, p: vec3f, facet: vec3f, at: vec3f, reach: f32, within:
   let facing = max(dot(n * sign(dot(n, -seen.direction)), toLight), 0.0);
   let near = metres / ${f(R.softenedMetres)};
   let reached = fading(metres, reach) / (1.0 + near * near) * mix(1.0, facing, ${f(R.faces)});
-  return reached / around * unshaded(p, toLight, max(metres - within, 0.0), jitter);
+  return reached * unshaded(p, toLight, max(metres - within, 0.0), jitter);
+}
+
+fn brightened(light: vec3f, around: f32) -> vec3f {
+  return min(light, vec3f(${f(R.brightest)})) / max(around, ${f(R.leastAmbient)});
 }
 `;

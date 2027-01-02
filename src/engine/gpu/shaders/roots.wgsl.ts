@@ -44,7 +44,7 @@ import { JUNGLE_WOOD } from './jungle-wood.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { airShare } from '../../world/atmosphere.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
-import { nightWgsl } from '../../world/night-sight.ts';
+import { nightWgsl } from '../../world/night-light.ts';
 import { airMarchWgsl } from './air-march.wgsl.ts';
 import { bridgeAirWgsl } from './bridge-light.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
@@ -124,7 +124,7 @@ export const ROOTS_LOOK = {
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,
-  mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
+  mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   salt: { slack: { metres: 0.02, perMetre: 0.0012 }, fillsInland: [0, 14], fillsOver: 0.06, wader: { within: [0.6, 1], overBed: [0.02, 0.12] }, rings: 2.4 },
   wet: { damp: [0.42, 0.68], metres: 19, darkens: 0.72, mossy: 0.3, smoothest: 0.4, reflects: 0.7 },
@@ -898,8 +898,9 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let aloft = aloftShare();
   air.light *= 1.0 - aloft;
   air.transmittance = mix(air.transmittance, vec3f(1.0), aloft);
-  let faint = stars(direction) * hole.passes * (1.0 - smoothstep(0.01, 0.12, dot(air.light, ${LUMA})));
-  let beyond = faint + hole.light * ${f(jove.hole.gain)} + sunDisc(direction, evening) * hole.passes;
+  let skyPixel = pixelSpread(frame.camera.xyz);
+  let faint = (stars(direction, skyPixel) + meteor(direction, frame.camera.w, skyPixel)) * hole.passes * (1.0 - smoothstep(0.01, 0.12, dot(air.light, ${LUMA})));
+  let beyond = faint + nightHeaven(direction) * (1.0 - aloft) + hole.light * ${f(jove.hole.gain)} + sunDisc(direction, evening) * hole.passes;
   let thin = 1.0 - ${f(jove.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, rise);
   return mix(beyond, globe.rgb * mix(1.0, ${f(jove.globe.brighterByDay)}, roots.across.w), globe.a) * air.transmittance + air.light * thin + hazeToward(rise) * (1.0 - 0.7 * roots.across.w) * (1.0 - aloft) + limbToward(direction, aloft);
 }
@@ -1008,7 +1009,7 @@ fn overSalt(seen: vec3f, film: Film, local: vec3f, direction: vec3f, metres: f32
   var shown = vec3f(0.0);
   let held = saltMirrored();
   if (held < 1.0) {
-    shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - held);
+    shown = atMidnight(heavenToward(toward), toward, 4000.0, true) * (1.0 - held);
   }
   if (held > 0.0) {
     shown += mirroredAlong(film.at, toward) * held;
@@ -1157,7 +1158,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let hazed = under.over * (1.0 - exp(-min(metres, ${f(ROOTS_LOOK.crowns.reach)}) / ${f(ROOTS_LOOK.crowns.haze.metres)}));
   seen = mix(seen, inSunHue(${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, direction), hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));
   let isOpenSky = isSky && veils.film <= 0.0 && max(max(veils.mist, veils.sunken), max(veils.bank, haze.a)) < 0.5;
-  seen = mix(atMidnight(seen, direction, metres, isOpenSky, veils.film * film.wet > 0.5), seen, shines);
+  seen = mix(atMidnight(seen, direction, metres, isOpenSky), seen, shines);
   if (veils.film > 0.0) {
     seen = mix(seen, overSalt(seen, film, local, direction, metres), veils.film);
   }

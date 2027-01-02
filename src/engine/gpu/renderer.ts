@@ -87,8 +87,10 @@ import { auroraOver } from '../world/aurora.ts';
 import { createEmberDusk } from '../world/ember-dusk.ts';
 import { SEA_RADIUS } from '../world/sanctuary-site.ts';
 import { shareInHall } from '../world/shrine.ts';
-import { type MidnightLight, midnightIn, midnightOver } from '../world/midnight-look.ts';
-import { nightStrength } from '../world/night-sight.ts';
+import { lightsOfAirship, lightsOfChalet } from '../world/standing-lights.ts';
+import { createStandingLightPass } from './lamp-light-pass.ts';
+import { type NightLight, nightOver } from '../world/night-light.ts';
+import { TO_SATURN } from '../world/saturn.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { meadowUnder } from '../world/biome.ts';
 import { impressionOver } from '../world/impressionism.ts';
@@ -290,6 +292,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const airship = ways.beyondRoots.recipe.airship?.airshipOf(ways.beyondRoots.seed);
   const airshipShelf = airship && (yield* layAirshipPatiently(device, airship));
   const beyondAirship = airshipShelf && part('airship', () => createAirshipPass(device, onVoluna, ways.beyondRoots, airshipShelf));
+  const lightsBeyond = [...(chalet ? lightsOfChalet(chalet) : []), ...(airship ? lightsOfAirship(airship) : [])];
+  const beyondLamps = lightsBeyond.length > 0 ? part('lamp light', () => createStandingLightPass(device, onVoluna, ways.beyondRoots, lightsBeyond)) : undefined;
   const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf, noise), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf, noise, ways.indexWall)]));
   const works = part('mountain works', () => createMountainWorksPass(device, world, planet, trailShelf, noise));
   const bookShelf = createBookShelf(device, noise);
@@ -371,7 +375,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     frameData.set(values, FRAME.offsets[name]);
   };
 
-  const rootsMidnight = ({ lands, outdoors, open }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, nightStrength(nightBeyond, normalize(camera), sun, { metresUp: metres(camera) - radiusBeyond, radius: radiusBeyond }) * outdoors * open, towardJove);
+  const nightOnRoots = ({ outdoors, open }: SurfaceLight, { camera, sun }: FrameView): NightLight => nightOver(nightBeyond, camera, sun, { metresUp: metres(camera) - radiusBeyond, radius: radiusBeyond }, { giant: towardJove, share: outdoors * open });
+  const nightHere = ({ camera, sun }: FrameView): NightLight => nightOver(planet.recipe.night, camera, sun, { metresUp: metres(camera) - planet.recipe.shape.radius, radius: planet.recipe.shape.radius }, { giant: TO_SATURN, share: 1 - shareInHall(shrines, camera) });
 
   const describe = (view: FrameView, output: GPUTexture): void => {
     const lens = offsetLens(view, offset);
@@ -386,11 +391,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('lightTint', [...impression.light, impression.veil]);
     put('shadeTint', [...impression.shade, impression.snow]);
     const among = hasArrived('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const midnight = among ? rootsMidnight(surfaceLight(view.mirror?.isMirrored ? overFilm(among.eye, view.mirror.radius ?? VOLUNA_FILM) : among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
-    put('midnightDark', [...midnight.dark, midnight.strength * (1 - shareInHall(shrines, view.camera))]);
-    put('midnightMiddle', [...midnight.middle, midnight.flare]);
-    put('midnightPale', [...midnight.pale, 0]);
-    put('midnightToward', [...midnight.toward, 0]);
+    const night = among ? nightOnRoots(surfaceLight(view.mirror?.isMirrored ? overFilm(among.eye, view.mirror.radius ?? VOLUNA_FILM) : among.eye), view) : nightHere(view);
+    put('nightLight', [...night.falls, night.strength]);
+    put('nightToward', [...night.toward, night.blueHour]);
     const ember = emberDusk.over(view.camera, view.centre, view.sun);
     put('ember', [...ember.toward, ember.strength]);
     embers.upload(ember);
@@ -441,7 +444,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays: { ...beyondRays, isEmpty: raysBeyond.isEmpty }, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), templeMeadow: templeMeadowParts(device, world, planet, temple, temples.air), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods, noise) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet, fog.volume), sunwings: () => createSunwingPass(device, world, planet, fog.volume), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer, noise)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -551,7 +554,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
       const softness = 1 - (view.telescope?.tube ?? 0);
       const ground = (surface ? ways.beyondRoots : planet).recipe;
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, telescope: view.telescope, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: { ...meadow, softness: meadow.softness * softness }, haze: surface ? meadow.softness * softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, sweep: view.sweep, riding: view.riding, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, telescope: view.telescope, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), night: isSunless ? 0 : frameData[FRAME.offsets.nightLight! + 3]!, noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: { ...meadow, softness: meadow.softness * softness }, haze: surface ? meadow.softness * softness : 0, cleared: among ? clearedOfDistance(among.eye) : NOTHING_CLEARED, streaksWithSpeed: ground.speedBlur === true, sweep: view.sweep, riding: view.riding, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       const around = worldSideOf(view);
       if (isLandShown && hasArrived('cloud shade') && !skipped.has('cloud shade')) cloudShade.follow(around);
       upload(view);

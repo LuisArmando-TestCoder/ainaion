@@ -26,8 +26,8 @@ export const BUTTERFLIES = {
   startledWithin: 1.7,
   fadeStart: 60,
   fadeEnd: 85,
-  dayLight: 3.4,
-  nightLight: 1.5,
+  glowsByDay: 3.4,
+  glowsByNight: 1.5,
   salt: 250,
 } as const;
 

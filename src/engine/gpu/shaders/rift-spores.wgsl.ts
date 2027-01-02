@@ -1,26 +1,23 @@
 /** @central The spores of the rift, the same that drift in the giant hallway of the caves. They float through the open air between the walls. By day they show only inside the rays, near the eyes and in every beam far off, of the sun between arches and crowns or of the day through the holes of the great cave, and in the colour of that light; the patches between stay empty. As midnight comes all of them show, in the blue of midnight. The beam under every skylight keeps spores of its own, so these show from the far end of a cave. The haze takes them as it takes the stone. */
+import { MOON_GLIMMER } from '../../world/night-light.ts';
 import { FARTHEST_SHELL, FLOATING_LIGHT_WGSL, SPORE_LOOK_WGSL, SPORE_PLACE_WGSL } from '../../techniques/index.ts';
-import { MIDNIGHT_INKS } from '../../world/midnight-look.ts';
-import { linearOf } from '../../world/colour.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { SKYLIGHTS } from '../../world/roots/skylights.ts';
 import { RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_LOOK } from './great-cave.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f } from './wgsl-values.ts';
 
 const PILLARS = { grains: 1100, tall: 104, wide: 6, begins: 2.4, ends: 0.06 } as const;
 
 export const RIFT_SPORES = {
   pillars: PILLARS,
   grains: FARTHEST_SHELL.until + PILLARS.grains * SKYLIGHTS.length, pierces: 0.6, size: 0.025, rises: 0.05, drift: 0.5,
-  inRay: [0.35, 0.8], sun: 0.5, againstSun: 1, narrow: 5, cave: 0.25, beam: 1.1, inShaft: [0.06, 0.2], midnight: { paler: 0.25, glows: 0.5 }, underRim: [4, 22], gain: 2,
+  inRay: [0.35, 0.8], sun: 0.5, againstSun: 1, narrow: 5, cave: 0.25, beam: 1.1, inShaft: [0.06, 0.2], underRim: [4, 22], gain: 2,
 } as const;
 
 const S = RIFT_SPORES;
-const [, BLUE, PALE] = MIDNIGHT_INKS.water.map(linearOf);
-export const MIDNIGHT_SPORE = BLUE!.map((channel, at) => (channel + (PALE![at]! - channel) * S.midnight.paler) * S.midnight.glows);
 
 export const riftSporesWgsl = (): string => `
 ${ROOTS_COMMON_WGSL}
@@ -42,7 +39,7 @@ fn lightInRift(local: vec3f, toward: vec3f) -> vec3f {
   let sun = roots.sunlight.rgb * smoothstep(${S.inRay.map(f).join(', ')}, sunAt(local)) * (${f(S.sun)} + ${f(S.againstSun)} * against);
   let shaft = deepLit(local, vec3f(0.0, 1.0, 0.0), 0.0, UNSHADED) * deepShare(local);
   let cave = shaft * smoothstep(${S.inShaft.map(f).join(', ')}, max(shaft.r, max(shaft.g, shaft.b))) * ${f(S.cave)} + skylightDay() * skylightBeams(local) * deepShare(local) * ${f(S.beam)};
-  return sun + cave + ${vec3(MIDNIGHT_SPORE)} * roots.sunWay.w;
+  return sun + cave + ${MOON_GLIMMER};
 }
 
 fn sporeInPillar(own: vec3f, index: u32, seconds: f32) -> vec4f {

@@ -34,7 +34,6 @@ export const TEMPLE_LOOK = {
   underEaves: 0.42,
   indoors: 0.16,
   boards: 0.24,
-  dullAtMidnight: 0.85,
   goneByLens: 1.7,
   clearOfLens: 3,
 } as const;
@@ -373,9 +372,6 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   }
   if (!isInside && made != ${matter('glass')}) {
     var albedo = in.paint;
-    if (made != ${matter('gold')}) {
-      albedo = mix(albedo, vec3f(dot(albedo, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(TEMPLE_LOOK.dullAtMidnight)});
-    }
     var worldNormal = worldOf(in, n);
     var rust = 0.0;
     var isDry = false;
@@ -407,7 +403,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       let worn = select(vec3f(0.3, 0.14, 0.045), vec3f(0.07, 0.2, 0.15), made == ${matter('bronze')});
       albedo = mix(albedo * (1.0 + 0.12 * gradientNoise3(p * vec3f(60.0, 8.0, 60.0), 326u) * keptAt(0.03, foot_)), worn, rust);
     } else if (made == ${matter('painted')}) {
-      albedo = mix(albedo, beamPaint(p, albedo), near * (1.0 - 0.6 * frame.midnightDark.w));
+      albedo = mix(albedo, beamPaint(p, albedo), near);
     } else if (made == ${matter('paving')}) {
       albedo = stoneAt(p, n, albedo, foot_) * pavingAt(p, near);
       albedo = mossOver(albedo, p, n, 0.9 * pavingGap(p, foot_), 0.6 * troddenAt(p), foot_);

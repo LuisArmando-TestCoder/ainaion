@@ -1,4 +1,5 @@
 import { ATMOSPHERE, LONG_AIR, MOONLIGHT, type Rgb } from '../../world/atmosphere.ts';
+import { SUN_LEFT_ALOFT } from '../../world/night-light.ts';
 
 export const TRANSMITTANCE_SIZE = [256, 64] as const;
 export const MULTI_SCATTERING_SIZE = 32;
@@ -138,7 +139,7 @@ const SUN_LIGHT_WGSL = `fn lowSunAt(p: vec3f, sun: vec3f) -> vec3f {
 }
 
 fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
-  return SUN_COLOR * intensity * lowSunAt(p, sun) * airshipLeaves(p, sun);
+  return SUN_COLOR * intensity * lowSunAt(p, sun) * airshipLeaves(p, sun) * ${SUN_LEFT_ALOFT};
 }
 
 `;

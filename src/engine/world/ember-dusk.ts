@@ -4,7 +4,8 @@ import { biomeAt } from './biome.ts';
 import { dayStateShares, sunOver } from './day-state.ts';
 import { surfaceHeight } from './ground.ts';
 import { hash3, smoothstep } from './noise.ts';
-import { midnightReign } from './midnight-look.ts';
+import { nightStrength } from './night-light.ts';
+import { FIRST_NIGHT } from './planets/first-planet.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const EMBER_DUSK = {
@@ -131,7 +132,7 @@ export function createEmberDusk(seed: number): EmberDusks {
     const up = normalize(standing);
     const { elevation, rising } = sunOver(sun, up);
     const metresUp = length(eye) - PLANET.radius - TERRAIN.seaLevel;
-    const hour = emberHour(elevation, rising) * (1 - midnightReign(up, sun)) * smoothstep(0, 0.3, metresUp) * (1 - smoothstep(EMBER_DUSK.leavesFromMetres, EMBER_DUSK.goneByMetres, metresUp));
+    const hour = emberHour(elevation, rising) * (1 - nightStrength(FIRST_NIGHT, up, sun, { metresUp, radius: PLANET.radius })) * smoothstep(0, 0.3, metresUp) * (1 - smoothstep(EMBER_DUSK.leavesFromMetres, EMBER_DUSK.goneByMetres, metresUp));
     return hour > 0 ? hour * grassAt(up, heightAt(up)) : 0;
   };
   return {

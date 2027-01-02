@@ -1,4 +1,5 @@
 /** @central The recipe of the first planet. Everything that makes it that planet and no other is chosen here: its size, its terrain, what is laid over the wild ground and in which order, what the ground is covered with, and how things fall. `FIRST_PLANET_BEFORE_THE_MOUNT` is the same land before the great mountain and the salt flat came; only the giants' road is planned on it. */
+import type { NightAir } from '../night-light.ts';
 import { DAYLIGHT } from '../atmosphere.ts';
 import { GRAVITY } from '../../gravity/pull.ts';
 import { MOUNT, MOUNT_FORM, MOUNT_GREEN, MOUNT_STRIPES, MOUNT_WARMTH, mountOf } from '../mount.ts';
@@ -23,6 +24,16 @@ export function placesOnFirst(seed: number): NamedPlaces {
   };
 }
 
+export const FIRST_NIGHT = {
+  zenith: [0.0018, 0.006, 0.02],
+  horizon: [0.018, 0.034, 0.078],
+  blueHour: [0.005, 0.04, 0.13],
+  horizonFalls: 0.3,
+  underGiant: 0.4,
+  far: { metres: 900, most: 0.3 },
+  leavesAloft: [60, 260],
+} as const satisfies NightAir;
+
 export const FIRST_PLANET: PlanetRecipe = {
   name: 'first planet',
   shape: PLANET,
@@ -33,6 +44,7 @@ export const FIRST_PLANET: PlanetRecipe = {
   meadow: SUNNY_MEADOW,
   growsOverSea: 0.25,
   sunlight: DAYLIGHT,
+  night: FIRST_NIGHT,
   mechanics: { gravity: GRAVITY },
   hasGardens: true,
   stripes: SIERRA_AND_MOUNT,

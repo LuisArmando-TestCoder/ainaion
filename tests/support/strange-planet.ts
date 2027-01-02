@@ -1,4 +1,5 @@
 /** @central A planet that shares nothing with the first one but the engine: larger, dry, light underfoot, with terraces and a great bowl that only its own file knows. If it grows, can be walked on and is drawn as it is walked on, the engine knows no planet by name. */
+import { FIRST_NIGHT } from '../../src/engine/world/planets/first-planet.ts';
 import { SUNNY_MEADOW } from '../../src/engine/world/meadow-paint.ts';
 import { dot, normalize, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { smoothstep } from '../../src/engine/world/noise.ts';
@@ -56,6 +57,7 @@ export const STRANGE: PlanetRecipe = {
   cover: { bare: [], dryness: [], cold: [], salt: [BOWL_SALT] },
   meadow: { ...SUNNY_MEADOW, shade: [0.31, 0.07, 0.42], blades: { ...SUNNY_MEADOW.blades, glow: [0.13, 0.37, 0.93] } },
   growsOverSea: 0.75,
+  night: FIRST_NIGHT,
   sunlight: [1, 0.7, 0.5],
   mechanics: { gravity: 3.7 },
   places: () => ({}),

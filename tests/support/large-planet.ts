@@ -1,4 +1,5 @@
 /** @central A planet too large to keep whole, for an engine that must draw it in tiles: eleven times as wide as the first one, dry, with ranges to be seen from far away, a level flat of salt, and an opening in the ground through which something else may be shown. */
+import { FIRST_NIGHT } from '../../src/engine/world/planets/first-planet.ts';
 import { SUNNY_MEADOW } from '../../src/engine/world/meadow-paint.ts';
 import { cross, distanceBetween, dot, normalize, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { smoothstep } from '../../src/engine/world/noise.ts';
@@ -38,6 +39,7 @@ export const LARGE: PlanetRecipe = {
   cover: { bare: [], dryness: [], cold: [], salt: [SALT] },
   meadow: SUNNY_MEADOW,
   growsOverSea: 0.25,
+  night: FIRST_NIGHT,
   sunlight: [1, 0.96, 0.9],
   mechanics: { gravity: 7 },
   hasGardens: false,

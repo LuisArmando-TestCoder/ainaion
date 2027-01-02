@@ -1,5 +1,6 @@
 /** @central The walk of a view ray through the air, which gives the sky its colour. The sky over the land and the sky over the planetoid both take it from here. The air scatters plain daylight whatever colour the sun of a planet lends its land, so the sky stays blue under a warm sun. `airAcross` adds the colours of a low sun and is the one depth that far land gets on every planet; whoever draws a land asks it for the air before that land. A planet whose recipe has a `distance` gives its land the tones of distance-air.ts instead of a walk, which costs less and is the same air in which its low sky lies. It asks for the evening sky beside it. */
 import { airShare, DAYLIGHT } from '../../world/atmosphere.ts';
+import { SUN_LEFT_ALOFT } from '../../world/night-light.ts';
 import { distanceAirWgsl } from '../../world/distance-air.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import type { PlanetRecipe } from '../../world/planet-recipe.ts';
@@ -52,6 +53,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
     return air;
   }
   let sunLight = ${vec3(DAYLIGHT)} * frame.sun.w;
+  let left = ${SUN_LEFT_ALOFT};
   let moon = normalize(frame.moon.xyz);
   let moonLight = sunLight * moonIllumination(sun);
   let steps = select(${SKY.atmosphereSteps}, ${SKY.nearAtmosphereSteps}, end - start < ${SKY.nearAtmosphereReach.toFixed(1)});
@@ -60,7 +62,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   for (var i = 0; i < min(steps, ${Math.max(SKY.atmosphereSteps, SKY.nearAtmosphereSteps)}); i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let medium = mediumAt(p);
-    let source = scatteredToward(p, medium, direction, sun) * sunLight + scatteredToward(p, medium, direction, moon) * moonLight;
+    let source = scatteredToward(p, medium, direction, sun) * sunLight * left + scatteredToward(p, medium, direction, moon) * moonLight;
     let stepTransmittance = exp(-medium.extinction * stepLength);
     light += air.transmittance * (source - source * stepTransmittance) / max(medium.extinction, vec3f(1e-7));
     air.transmittance *= stepTransmittance;

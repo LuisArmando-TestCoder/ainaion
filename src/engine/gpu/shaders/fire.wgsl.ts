@@ -12,7 +12,7 @@ export const FIRE_LOOK = {
   grain: 0.25,
   wavers: 0.13,
   clearsEye: [0.12, 0.5],
-  light: { gain: 0.7, reach: 9, brightest: 9, outdoors: R.surfaceShare },
+  light: { gain: 0.7, reach: 9, outdoors: R.surfaceShare },
 } as const;
 
 export const BOX_CORNERS = 14;
@@ -169,8 +169,8 @@ fn burnLightFragment(in: BurnLightOut) -> @location(0) vec4f {
   let p = frame.camera.xyz + seen.direction * seen.limit;
   let facet = cross(dpdx(p), dpdy(p));
   let open = dot(skyAmbient(normalize(p), frame.sun.xyz), ${LUMA}) * ${f(L.light.outdoors)};
-  let around = max(select(open, in.traits.z, in.traits.z > 0.0), ${f(R.leastAmbient)});
-  let lit = surfaceLit(seen, p, facet, in.at.xyz, in.traits.x, in.traits.y, around, interleaved(in.clip.xy, frame.screen.z));
-  return vec4f(min(${vec3(FIRE_COLOURS.body.map((channel, nth) => (channel + FIRE_COLOURS.core[nth]!) / 2))} * in.at.w * ${f(L.light.gain)} * lit, vec3f(${f(L.light.brightest)})), 0.0);
+  let around = select(open, in.traits.z, in.traits.z > 0.0);
+  let lit = surfaceLit(seen, p, facet, in.at.xyz, in.traits.x, in.traits.y, interleaved(in.clip.xy, frame.screen.z));
+  return vec4f(brightened(${vec3(FIRE_COLOURS.body.map((channel, nth) => (channel + FIRE_COLOURS.core[nth]!) / 2))} * in.at.w * ${f(L.light.gain)} * lit, around), 0.0);
 }
 `;

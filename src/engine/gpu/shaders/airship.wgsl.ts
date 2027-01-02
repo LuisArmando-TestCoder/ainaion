@@ -1,6 +1,7 @@
-/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so hull and halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. The air inside is clear from end to end: no mist, haze or billow is drawn in a ship, and what is far is spared by coarser parts instead. Glass, sheer cloth, water and shafts of light are drawn by `veilFragment` once the rest stands. */
+/** @central How an airship looks: veined white marble mended with gold, gilt, stucco, honed floors inlaid with brass, mosaic, bare girders and a hull of pearl whose windows are mirrors from outside and open air from within. What the parts and the floors are made of comes from the shared faces of `partCoatWgsl`, each with its colour, metal, lean and roughness; a floor is honed stone with a soft sheen and no mirror. Everything else is reckoned in the space of the ship from its plan and nothing of the light is baked: the sun is sent back through the shell to the window it came by and through the arches of the storey, so its patches lie true on every floor at every hour, and a mirror asks the same plan what it would see. The palace keeps its own day within: once the real sun sinks, its light is handed over to a sun of its own that never moves (`ownDay`), so the halls stand in daylight at every hour, while the sky, the land and what the mirrors show of them follow the real one. Seen from outside the hull is under the same night as the land, and its windows are lit from within. The air inside is clear from end to end: no mist, haze or billow is drawn in a ship, and what is far is spared by coarser parts instead. Glass, sheer cloth, water and shafts of light are drawn by `veilFragment` once the rest stands. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater, wornWaterWgsl } from '../../techniques/index.ts';
+import { SUN_LEFT_ALOFT } from '../../world/night-light.ts';
 import { type Airship, AIRSHIP_FINISHES, type AirshipFinish, airshipSpaceWgsl, liftPlan } from '../../world/airship/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { chaletOutdoors } from './chalet-outdoors.wgsl.ts';
@@ -13,7 +14,7 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const AIRSHIP_LOOK = {
   paints: { white: PART_PAINTS.white, vein: PART_PAINTS.vein, gold: PART_PAINTS.gold, red: [0.36, 0.022, 0.03], pale: PART_PAINTS.pale, pearl: [0.8, 0.79, 0.77], stone: [0.62, 0.59, 0.53], enamel: [0.012, 0.04, 0.13] },
-  ownDay: { stands: [0.35, 0.8, 0.5], handsOver: [-0.02, 0.25], sky: [0.3, 0.36, 0.5], throughGlass: 1.6 },
+  ownDay: { stands: [0.35, 0.8, 0.5], handsOver: [-0.02, 0.25], sky: [0.3, 0.36, 0.5], throughGlass: [1.5, 0.8, 0.19] },
   shell: { glows: 0.17, softens: 0.0007 },
   fill: { hold: 0.85, gondola: 1.15, terrace: 1.05, bounce: 0.2 },
   lamps: { hangs: 26, power: 900, near: 14, warm: [1, 0.7, 0.42] },
@@ -68,7 +69,13 @@ const ownSunOf = ({ ahead, up, aside }: Airship): Vec3 => {
 const lightWgsl = (ship: Airship): string => `
 const OWN_SUN = ${vec3([...ownSunOf(ship)])};
 
+var<private> keepsOwnDay: bool = true;
+var<private> isSkinFromOutside: bool = false;
+
 fn outdoorShare() -> f32 {
+  if (!keepsOwnDay) {
+    return 1.0;
+  }
   return smoothstep(${f(L.ownDay.handsOver[0])}, ${f(L.ownDay.handsOver[1])}, dot(${vec3([...ship.up])}, frame.sun.xyz));
 }
 
@@ -77,6 +84,9 @@ fn keptSun() -> vec3f {
 }
 
 fn rawSun(world: vec3f, sun: vec3f) -> vec3f {
+  if (!keepsOwnDay) {
+    return SUN_COLOR * frame.sun.w * lowSunAt(world, sun) * ${SUN_LEFT_ALOFT};
+  }
   return SUN_COLOR * frame.sun.w * lightAt(world, sun);
 }
 
@@ -119,7 +129,7 @@ fn shellLets(q: vec3f, sun: vec3f) -> f32 {
 }
 
 fn isHeld(q: vec3f) -> bool {
-  return q.y > GONDOLA_ROOF && hullGauge(q) < 0.997;
+  return !isSkinFromOutside && q.y > GONDOLA_ROOF && hullGauge(q) < 0.997;
 }
 
 fn isInGondola(q: vec3f) -> bool {
@@ -137,6 +147,9 @@ fn sunReaches(q: vec3f, world: vec3f, sun: vec3f) -> f32 {
 }
 
 fn lampsOver(q: vec3f, n: vec3f, kindled: f32) -> vec3f {
+  if (isSkinFromOutside) {
+    return vec3f(0.0);
+  }
   let hall = hallAt(q.y);
   let isOpen = hall.ground >= TERRACE;
   let lamp = vec3f((floor(q.x / BAY) + select(0.5, 0.96, isOpen)) * BAY, hall.ground + select(${f(L.lamps.hangs)}, 7.0, isOpen), select(0.0, sign(q.z) * 52.0, isOpen));
@@ -573,7 +586,7 @@ fn paneSeen(in: Aboard, n: vec3f, foot: f32, around: Around) -> vec3f {
   let pane = Material(0.03, 0.16);
   let thrown = skyAmbient(reflect(away, out), frame.sun.xyz) * 1.2;
   let bar = drawnLine((fract(in.local.x / 12.0) - 0.5) * 12.0, 0.2, foot);
-  let within = ${vec3(P.white)} * around.day * lampsKindled(dot(up, frame.sun.xyz)) * ${f(L.ownDay.throughGlass)};
+  let within = ${vec3(L.ownDay.throughGlass)} * lampsKindled(dot(up, frame.sun.xyz));
   let glass = vec3f(0.1, 0.13, 0.15) * around.day + thrown * (0.35 + glazed(pane, out, -away)) + gleamOf(pane, out, -away, around.toSun) * around.sun * airshipLeaves(in.world + out * 40.0, around.toSun) + within;
   return mix(glass, ${vec3(P.gold)} * (around.day + around.sun * 0.2), bar);
 }
@@ -623,6 +636,8 @@ fn shipFragment(in: Aboard) -> @location(0) vec4f {
       discard;
     }
   }
+  isSkinFromOutside = in.eye.w <= 0.5 && (${is('hull', 'blade', 'ring')} || hullGauge(in.local) > 0.985);
+  keepsOwnDay = in.eye.w > 0.5 || isHeld(in.local) || (isInGondola(in.local) && !isSkinFromOutside);
   let view = normalize(in.eye.xyz - in.local);
   let around = aroundAt(in.world);
   var n = normalize(in.normal);

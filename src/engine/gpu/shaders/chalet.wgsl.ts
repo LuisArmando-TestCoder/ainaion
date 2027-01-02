@@ -22,7 +22,6 @@ export const CHALET_LOOK = {
   glass: { headOn: 0.05, rough: 0.03, dust: 0.012 },
   sheen: 0.7,
   ownLight: [0.25, 0.7],
-  dullAtMidnight: 0.85,
   petal: [0.055, 0.036],
   leaf: [0.104, 0.04],
 } as const;
@@ -119,8 +118,7 @@ fn markOf(lit: vec3f, borrowed: vec3f) -> f32 {
 }
 
 fn shownWith(colour: vec3f, mark: f32) -> vec4f {
-  let borrowed = 1.0 - (mark - 1.0) / ${f(BEING_MARK.above)};
-  return vec4f(mix(colour, vec3f(dot(colour, vec3f(0.3, 0.5, 0.2))), inkedNow() * ${f(L.dullAtMidnight)} * borrowed), mark);
+  return vec4f(colour, mark);
 }
 
 fn toWorld(v: vec3f) -> vec3f {

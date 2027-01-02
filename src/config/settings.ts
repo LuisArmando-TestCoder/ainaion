@@ -1421,6 +1421,7 @@ import {
   FIRE,
   FIREFLIES,
   FIREFLY_LAYERS,
+  FIRST_NIGHT,
   FLOATING_LANTERNS,
   FLOWERS,
   FLOWER_DENSITY,
@@ -1473,8 +1474,6 @@ import {
   MEDUSA_VISIT,
   MEDUSA_YIELDING,
   METEORITES,
-  MIDNIGHT_INKS,
-  MIDNIGHT_LOOK,
   MOON,
   MOONLIGHT,
   MOORINGS,
@@ -1483,8 +1482,7 @@ import {
   NIGHTWINGS,
   NIGHTWING_PAINT,
   NIGHT_CURRENT,
-  NIGHT_SIGHT,
-  NIGHT_SKY,
+  NIGHT_LIGHT,
   NO_LAST_LIGHT,
   OAR,
   PALETTES,
@@ -1521,6 +1519,7 @@ import {
   SOUNDNESS,
   SPACE_WHALE,
   SPRAY,
+  STANDING_LIGHTS,
   STONE_PAINT,
   STORM_DEBRIS,
   STRANDS,
@@ -1732,6 +1731,10 @@ import {
 } from '../engine/gpu/shaders/ship-skin.wgsl.ts';
 import { PLUME_LOOK } from '../engine/gpu/shaders/plume.wgsl.ts';
 import { DEEP_LOOK } from '../engine/gpu/shaders/deep-space.wgsl.ts';
+import {
+  METEORS,
+  STARS,
+} from '../engine/gpu/shaders/heavens.wgsl.ts';
 import { HYPERDRIVE_LOOK } from '../engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { HYPERDRIVE } from '../engine/world/hyperdrive.ts';
 import {
@@ -1915,6 +1918,7 @@ export const SETTINGS = {
     FIRE_LAYERS,
     FIRE_LOOK,
     FIRE_PLAY,
+    FIRST_NIGHT,
     FLAME,
     FLOATING_LANTERNS,
     FLOWERS,
@@ -1969,16 +1973,14 @@ export const SETTINGS = {
     MESA,
     METEORITES,
     METEORITE_DETAIL,
-    MIDNIGHT_INKS,
-    MIDNIGHT_LOOK,
+    METEORS,
     MOON,
     MOONLIGHT,
     NEAR_LAMPS,
     NEBULA,
     NIGHTWINGS,
     NIGHTWING_PAINT,
-    NIGHT_SIGHT,
-    NIGHT_SKY,
+    NIGHT_LIGHT,
     NO_LAST_LIGHT,
     PALETTES,
     PALETTE_BLEND,
@@ -2024,6 +2026,8 @@ export const SETTINGS = {
     SPARKS,
     SPRAY,
     STANDING_FIRES,
+    STANDING_LIGHTS,
+    STARS,
     STONE_PAINT,
     STORM_DEBRIS,
     STRANDS,

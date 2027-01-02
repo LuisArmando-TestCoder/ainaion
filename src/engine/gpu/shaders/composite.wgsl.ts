@@ -2,7 +2,7 @@ import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, w
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
-import { nightWgsl } from '../../world/night-sight.ts';
+import { nightWgsl } from '../../world/night-light.ts';
 import { airMarchWgsl } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { CLOUD_LAYER, THIN_CLOUDS_WGSL } from './clouds.wgsl.ts';
@@ -407,7 +407,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     if (!blocked && !inWater && frame.rush.w <= 0.0) {
       let shownSun = sunShown(1.0 - textureLoad(spaceLayer, pixel, 0).a, skyAt(pixel, limit).pastClouds);
       let far = farthestLight(origin, direction, sun, pixelSpread(origin), shownSun, clip.xy);
-      color = far.light;
+      color = far.light + nightHeaven(direction);
       faint = far.faint;
     }
   }
@@ -452,7 +452,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   let beforeAir = swimmer - behindAir;
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
-  color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged, submerged);
+  color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged);
   color = atEmberDusk(color, surfaceSeen, direction, limit, depth <= 0.0 && !submerged, submerged);
   return vec4f(color * select(waterline(lens), 1.0, isMirrored()), beingMark(pixel));
 }

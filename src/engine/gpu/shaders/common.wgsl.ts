@@ -1,7 +1,6 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { OPEN_TO_THE_SUN_WGSL } from '../../world/airship/index.ts';
-import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { SKY_LIGHT } from '../../world/sky-light.ts';
 import { TO_SATURN } from '../../world/saturn.ts';
 import { DIG } from '../../world/dug-volume.ts';
@@ -16,7 +15,6 @@ import { vec3 } from './wgsl-values.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
-const NIGHT_LIGHT = vec3f(${NIGHT_SKY.ambient.map((channel) => channel.toFixed(4)).join(', ')});
 const PI = 3.14159265;
 
 ${RAY_SPHERE_WGSL}
@@ -34,7 +32,7 @@ fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {
   let day = smoothstep(-0.25, 0.35, dot(up, sun));
   let tint = mix(frame.skyAway.rgb, frame.skyToward.rgb, 0.5 + 0.5 * dot(n, frame.skyAcross.xyz));
   let saturn = ${vec3(SKY_LIGHT.saturnShine)} * frame.skyAcross.w * max(0.3 + 0.7 * dot(n, ${vec3(TO_SATURN)}), 0.0);
-  return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day) * tint + saturn;
+  return mix(frame.nightLight.rgb, vec3f(0.30, 0.36, 0.50), day) * tint + saturn;
 }
 
 fn skyAmbient(n: vec3f, sun: vec3f) -> vec3f {
