@@ -1,7 +1,7 @@
-/** @central Draws the trails of light (shaders/light-trails.wgsl.ts) into the picture that the waters mirror, right after that picture is made, and onto the open sea, which has none. By day it does nothing at all. It works only where water is seen, and the two small textures it needs are made the first night, in the size of that picture. */
+/** @central Draws the trails of light (shaders/light-trails.wgsl.ts) into the picture that the waters mirror, right after that picture is made, and onto the open sea, which has none. By day it does nothing at all. It works only where water is seen: each of its passes fills no more of the picture than the next one looks at (`lookedAt`), and none runs while no sea stands in the picture. The two small textures it needs are made the first night, in the size of that picture. */
 import { dot, length, normalize, type Vec3 } from '../math/vec3.ts';
 import type { Mat4 } from '../math/mat4.ts';
-import { FINE_TRAIL_WGSL, LAID_TRAIL_WGSL, LIGHT_TRAILS, LONG_TRAIL_WGSL, SHINING_WGSL } from './shaders/light-trails.wgsl.ts';
+import { FINE_TRAIL_WGSL, LAID_TRAIL_WGSL, LIGHT_TRAILS, LONG_TRAIL_WGSL, SHINING_WGSL, TRAIL_LOOKS, type TrailLooks } from './shaders/light-trails.wgsl.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { createFullscreenPass, type FullscreenReads } from './fullscreen.ts';
 import { SCENE_FORMAT } from './scene-targets.ts';
@@ -27,6 +27,7 @@ interface Bound {
 
 const READS: FullscreenReads = ['uniform', 'color', 'sampler', 'uniform'];
 const TRAIL_BYTES = 16;
+const WHOLE: ScreenRegion = { left: 0, top: 0, right: 1, bottom: 1 };
 const ADDED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
 export function towardEye(viewProjection: Mat4, camera: Vec3, aspect: number): readonly [across: number, down: number] {
@@ -35,6 +36,17 @@ export function towardEye(viewProjection: Mat4, camera: Vec3, aspect: number): r
   const [aside, above] = [climbs(0) * aspect, climbs(1)];
   const long = Math.max(length([aside, above, 0]), 1e-4);
   return [aside / long / aspect, above / long];
+}
+
+type Way = ReturnType<typeof towardEye>;
+
+export function lookedAt({ left, top, right, bottom }: ScreenRegion, [across, down]: Way, { from, to, aside }: TrailLooks): ScreenRegion {
+  const over = (least: number, most: number, toEye: number): readonly [number, number] => {
+    const ends = [-toEye * from, -toEye * to, 0];
+    return [Math.max(0, least + Math.min(...ends) - aside), Math.min(1, most + Math.max(...ends) + aside)];
+  };
+  const [[west, east], [north, south]] = [over(left, right, across), over(top, bottom, down)];
+  return { left: west, top: north, right: east, bottom: south };
 }
 
 export function createLightTrails(device: GPUDevice, frame: GPUBuffer): LightTrails {
@@ -61,13 +73,17 @@ export function createLightTrails(device: GPUDevice, frame: GPUBuffer): LightTra
     lay: (encoder, on, view, night) => {
       if (night <= 0) return;
       const { rows: [gathered, drawnOut], trail, groups } = bind(on);
-      const { picture, water, isMirrored } = on;
+      const { picture, water = WHOLE, isMirrored } = on;
       const [across, down] = towardEye(view.viewProjection, view.camera, picture.width / picture.height);
-      device.queue.writeBuffer(trail, 0, new Float32Array([isMirrored ? across : -across, down, night, isMirrored ? 1 : 0]));
-      shining.run(encoder, groups.shining, gathered.createView());
-      fine.run(encoder, groups.fine, drawnOut.createView());
-      long.run(encoder, groups.long, gathered.createView());
-      laid.run(encoder, groups.laid, picture.createView(), 'load', water && { target: picture, region: water });
+      const toEye: Way = [isMirrored ? across : -across, down];
+      device.queue.writeBuffer(trail, 0, new Float32Array([...toEye, night, isMirrored ? 1 : 0]));
+      const strewn = lookedAt(water, toEye, TRAIL_LOOKS.laid);
+      const drawn = lookedAt(strewn, toEye, TRAIL_LOOKS.long);
+      const shone = lookedAt(drawn, toEye, TRAIL_LOOKS.fine);
+      shining.run(encoder, groups.shining, gathered.createView(), 'clear', { target: gathered, region: shone });
+      fine.run(encoder, groups.fine, drawnOut.createView(), 'clear', { target: drawnOut, region: drawn });
+      long.run(encoder, groups.long, gathered.createView(), 'clear', { target: gathered, region: strewn });
+      laid.run(encoder, groups.laid, picture.createView(), 'load', { target: picture, region: water });
     },
   };
 }

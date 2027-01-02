@@ -1,4 +1,4 @@
-import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
+import { MURK, SEA_SPARKLE_WGSL, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { AURORA_WGSL, auroraSeenWgsl } from '../../world/aurora.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
@@ -188,6 +188,7 @@ const CREST_GLOW = 0.55;
 const BEACH_SLOPE = ${f(SURF.slope)};
 const SWASH_REACH = 3.0;
 
+${SEA_SPARKLE_WGSL}
 ${surfWgsl((at) => `(gradientNoise3(${at}, 87u) * 0.5 + 0.5)`)}
 ${THROUGH_LIGHT_WGSL}
 ${wornWaterWgsl('sea', { lies: 'ball', focuses: { Bed: 0.15, Shaft: 1 } })}
@@ -318,6 +319,19 @@ fn mirroredGlow(p: vec3f, mirrored: vec3f) -> vec3f {
   return glowAt(spot.ndc * vec2f(0.5, -0.5) + 0.5) * spot.inside;
 }
 
+fn seaAlight(pixel: vec2i, p: vec3f, up: vec3f, direction: vec3f, rings: RippleWave, foams: f32, deep: f32, metresPerPixel: f32) -> vec3f {
+  if (!isSparkling()) {
+    return vec3f(0.0);
+  }
+  var stirred = stirredByRings(rings.crest, foams);
+  if (deep < ${f(SURF.stirs.deep)}) {
+    let surf = surfStirs(p, deep / BEACH_SLOPE - SWASH_REACH, BEACH_SLOPE, metresPerPixel, frame.camera.w);
+    let lies = bedFlatness(pixel, up);
+    stirred = stirredMost(stirred, Stirred(surf.veil * lies, surf.line * lies, surf.sparks * lies));
+  }
+  return seaSparkle(p, up, direction, stirred, metresPerPixel, frame.camera.w);
+}
+
 fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: f32, surface: f32, sun: vec3f) -> vec3f {
   let origin = frame.camera.xyz;
   let up = normalize(p);
@@ -360,6 +374,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
     let breakup = gradientNoise3(p * 0.9 + vec3f(frame.camera.w * 0.2), 91u) * 0.5 + 0.5;
     foams = max(foams, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);
   }
+  let broken = foams;
   if (depthHere < FOAM_DEPTH) {
     let surf = swashOver(depthHere / BEACH_SLOPE - SWASH_REACH, dot(p, vec3f(0.577)), BEACH_SLOPE, frame.camera.w);
     let foam = surf.foam * surf.covers * smoothstep(FOAM_DEPTH, FOAM_DEPTH * 0.6, depthHere) * bedFlatness(pixel, up);
@@ -373,7 +388,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let froth = frothOnBall(origin, direction * surface, up, foams, foot, frame.camera.w);
   let domed = clamp(1.0 + 0.6 * (dot(normalize(up - slope - froth.slope), sun) - dot(up, sun)), 0.5, 1.5);
   let water = mix(mix(body, reflection, fresnel), daylight * 0.85 * froth.tone * domed, froth.covers);
-  return mix(straight, water, shore);
+  return mix(straight, water, shore) + seaAlight(pixel, p, up, direction, rings, broken, depthHere, metresPerPixel);
 }
 
 ${SALT_BED_WGSL}

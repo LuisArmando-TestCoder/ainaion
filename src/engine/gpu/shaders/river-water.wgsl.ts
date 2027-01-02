@@ -148,4 +148,11 @@ fn isBarelyThere(covers: f32) -> bool {
 fn staysUntil(leaves: f32, across: f32, froth: f32) -> f32 {
   return 1.0 - smoothstep(${W.runsOut.map(f).join(', ')}, leaves * (1.0 + ${f(W.tongue)} * across * across) + ${f(W.frays)} * (froth - 0.5));
 }
+
+fn lakeAlight(at: vec3f, up: vec3f, view: vec3f, rings: RippleWave, laps: f32, metres: f32, speed: f32, metresPerPixel: f32) -> vec3f {
+  if (!isSparkling()) {
+    return vec3f(0.0);
+  }
+  return seaSparkle(at, up, view, stirredInLake(stirredByRings(rings.crest, rings.foam), laps, metres, speed), metresPerPixel, frame.camera.w);
+}
 `;

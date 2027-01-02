@@ -1,5 +1,5 @@
 /** @central The water of a river, running toward the next point of its net. Its layers, from the boils to the shivers, are those of techniques/worn-water.wgsl.ts, and whatever breaks it throws the same rings as on the sea, only that the current carries them off: they crowd together upstream and draw apart downstream. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by techniques/falling-water.wgsl.ts. Beside the lens the banks stand in the water: the picture that a salt lake mirrors is made at the height of the nearest reach, and water lying near that height looks its own mirrored ray up in it, bent by a calmer current but by the whole of every ring, or no ring could be seen. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. What the land says of itself (world/land-place.ts) tells a river what it carries: dark earth out of rich land, pale sand out of bare land, and the milk of ground stone where it is cold; fast shallow reaches lift it, still and deep ones run clear. It asks at every corner of its mesh, as if no river were there, for the bed of a river is bare stone everywhere. RIVER_LOOK holds every knob. */
-import { MURK, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
+import { MURK, SEA_SPARKLE_WGSL, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { landPlaceWgsl } from '../../world/land-place.ts';
 import { RIVER_LAND } from '../../world/rivers/index.ts';
@@ -53,6 +53,7 @@ ${STILL_WATER_WGSL}
 ${WATERFALL_WGSL}
 ${SCREEN_WGSL}
 ${ringsWgsl(RIPPLES_AT)}
+${SEA_SPARKLE_WGSL}
 ${riverWaterWgsl({ sheet: L.sheet, foam: L.foam, probe: L.falls.probe, melts: L.melts.over })}
 @group(1) @binding(0) var mirrorPicture: texture_2d<f32>;
 @group(1) @binding(1) var mirrorDepth: texture_depth_2d;
@@ -169,6 +170,6 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let net = netUnder(bed, measured, metresPerPixel, speed, seconds) * (1.0 - hides) * (1.0 - foam);
   let water = sunLight * net * ${f(L.net.light)} + lit * max(rings.crest, 0.0) * ${f(L.rings.light)} + mix(mix(body, mirrored, glance) * troughShade(rings.crest), foamed * whiteInLight(sunLight, skyAmbient(up, sun), dot(n, sun), dot(-toEye, sun)) * frothLit(froth, aside, ahead, up, sun), foam);
   let covers = max(max(coversBed(hides), glance), foam) * shore.covers * staysUntil(in.ends.x, across, current.froth);
-  return vec4f(water, covers);
+  return vec4f(water + lakeAlight(in.world, up, -toEye, rings, shore.laps, standing, in.water.x, metresPerPixel), covers);
 }
 `;

@@ -20,6 +20,7 @@ export * from './near-lamps.wgsl.ts';
 export * from './mountains.ts';
 export * from './sown-cell.wgsl.ts';
 export * from './spores.wgsl.ts';
+export * from './sea-sparkle.wgsl.ts';
 export * from './ring-waves.wgsl.ts';
 export * from './still-water.wgsl.ts';
 export * from './through-light.wgsl.ts';

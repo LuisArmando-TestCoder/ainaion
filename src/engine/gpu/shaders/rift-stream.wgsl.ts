@@ -1,5 +1,5 @@
 /** @central The water of every river, fall and lake under the plateau. Its ripples are those of every running water, it falls like every waterfall, whatever breaks it throws rings that the current carries off, the walls stand in it as in the salt lake and the rivers, and where nothing is mirrored it takes the light of the mist. It is dark and clear like water under trees: the bed shows by the shore and is lost in the deep. The shore is a soft line that follows how far the bank is, never the edge of a triangle. */
-import { MATERIALS_WGSL, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
+import { MATERIALS_WGSL, SEA_SPARKLE_WGSL, STILL_WATER_WGSL, THROUGH_LIGHT_WGSL, WATER_NOISE_WGSL, WATERFALL_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { RIVER_MESH } from '../../mesh/river-mesh.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -45,6 +45,7 @@ ${STILL_WATER_WGSL}
 ${THROUGH_LIGHT_WGSL}
 ${WATERFALL_WGSL}
 ${ringsWgsl()}
+${SEA_SPARKLE_WGSL}
 ${riverWaterWgsl({ sheet: L.falls.clear, foam: L.foam, probe: L.falls.probe, melts: L.shore.over })}
 
 struct StreamOut {
@@ -154,6 +155,6 @@ fn streamFragment(in: StreamOut) -> @location(0) vec4f {
   let body = mix(mix(${vec3([...L.shallow])}, ${vec3([...L.deep])}, hides) * filmDarkens(hides), ${vec3([...L.foam])} * frothLit(lies, aside, in.along, up, roots.sunWay.xyz), foam) * lit;
   let shown = mix(body, mirrored, glance * (1.0 - foam)) * troughShade(rings.crest) + lit * max(rings.crest, 0.0) * ${f(L.rings.light)};
   let covers = max(max(coversBed(lostBelow(seenDeep, dot(up, view), ${f(L.hidesBedOver)})), glance), foam) * shore.covers * staysUntil(in.ends.x, share, current.froth);
-  return vec4f(shown, covers);
+  return vec4f(shown + lakeAlight(in.local, up, -view, rings, shore.laps, seenDeep, in.water.x, metresPerPixel), covers);
 }
 `;

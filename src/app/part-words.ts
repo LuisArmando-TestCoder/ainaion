@@ -61,6 +61,7 @@ const WORDS = {
   'snowfall': 'nive cadente',
   'traces': 'tracias',
   'giant weather': 'tempesta del gigante',
+  'light trails': 'tracias de lumine',
   'root air': 'aere del radices',
   'mirrored in water': 'speculo del aqua',
   'through a portal': 'vista per le portal',

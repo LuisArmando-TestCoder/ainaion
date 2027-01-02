@@ -87,6 +87,19 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 
 const STRIDE = SPAN / T.strides.coarse;
 
+export interface TrailLooks {
+  readonly from: number;
+  readonly to: number;
+  readonly aside: number;
+}
+
+const EDGE = 0.01;
+export const TRAIL_LOOKS = {
+  fine: { from: -STRIDE / 2, to: STRIDE / 2, aside: T.widens + EDGE },
+  long: { from: -T.reach.away, to: T.reach.toward, aside: EDGE },
+  laid: { from: 0, to: 0, aside: T.sways + EDGE },
+} as const satisfies Readonly<Record<string, TrailLooks>>;
+
 export const FINE_TRAIL_WGSL = drawnOutWgsl(T.strides.fine, -STRIDE / 2, STRIDE / 2, '1.0', `(fract(f32(look) * 0.618) - 0.5) * ${f(2 * T.widens)}`);
 export const LONG_TRAIL_WGSL = drawnOutWgsl(T.strides.coarse, -T.reach.away, T.reach.toward, `pow(1.0 - select(-along / ${f(T.reach.away)}, along / ${f(T.reach.toward)}, along > 0.0), ${f(T.fades)})`);
 

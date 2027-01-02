@@ -38,7 +38,7 @@ test('of the ground only what the picture can show is drawn, and none of that is
   const pieces = tilesAround(shape, eye).filter(({ span }) => span <= NEAR_TILES).map((tile, index) => {
     const points = groundOf(tile);
     const real = spanOf(Float32Array.from(points, (point) => Math.hypot(...point) - shape.radius));
-    const whole: GroundPiece = { index, ...tileBounds(shape, tile), span: { low: 0, high: shape.terrainCeiling } };
+    const whole: GroundPiece = { index, ...tileBounds(shape, tile), lowest: 0, span: { low: 0, high: shape.terrainCeiling } };
     return { points, whole, real: { ...whole, span: real } };
   });
   const drawn = { whole: 0, real: 0 };

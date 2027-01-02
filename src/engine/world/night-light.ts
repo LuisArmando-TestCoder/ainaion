@@ -93,6 +93,7 @@ const f = (value: number): string => value.toFixed(5);
 const listed = (values: readonly number[]): string => values.map(f).join(', ');
 
 export const MOON_GLIMMER = '(frame.nightLight.rgb * frame.nightLight.w)';
+export const NIGHT_HOLDS = 'frame.nightLight.w';
 export const SUN_LEFT_ALOFT = '(1.0 - frame.nightLight.w)';
 
 export const nightWgsl = ({ zenith, horizon, horizonFalls, underGiant, blueHour, far }: NightAir): string => `

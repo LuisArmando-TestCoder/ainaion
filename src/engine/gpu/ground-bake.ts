@@ -4,7 +4,7 @@ import type { Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { createTileBook, GROUND_TILES, isTiled, keyOf, type Tile, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { createGroundSpans, type GroundSpan } from './ground-spans.ts';
+import { createGroundSpans, type GroundSpan, readLowest } from './ground-spans.ts';
 import { riverRowsIfAny } from './line-rows.ts';
 import { BAKE_WORKGROUP, bakeWgsl } from './height-bake.ts';
 import { SURFACE_WORDS, surfaceBakeWgsl } from './surface-bake.ts';
@@ -17,6 +17,7 @@ export interface GroundPiece {
   readonly center: Vec3;
   readonly angularRadius: number;
   readonly span: GroundSpan;
+  readonly lowest: number;
   readonly strays?: readonly number[] | undefined;
 }
 
@@ -63,7 +64,16 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
   ], riverRowsIfAny(device, plan));
   if (!tiled) {
     bake(points);
-    const pieces = Array.from({ length: chunkCount }, (_, index) => ({ index, center: chunkCenter(index), angularRadius: chunkAngularRadius(index), span: anywhere }));
+    const lowestOf = readLowest(device, heights, heightsPerChunk);
+    const pieces = Array.from({ length: chunkCount }, (_, index): GroundPiece => ({
+      index,
+      center: chunkCenter(index),
+      angularRadius: chunkAngularRadius(index),
+      span: anywhere,
+      get lowest() {
+        return lowestOf(index) ?? anywhere.low;
+      },
+    }));
     return { heights, surface, attend: () => undefined, pieces: () => pieces };
   }
   const book = createTileBook(shape);
@@ -76,6 +86,9 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
       ...tileBounds(shape, tile),
       get span() {
         return spans.of(key) ?? anywhere;
+      },
+      get lowest() {
+        return (spans.of(key) ?? anywhere).low;
       },
       get strays() {
         return spans.of(key)?.strays;

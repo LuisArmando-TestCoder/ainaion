@@ -5,6 +5,7 @@ import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { GIANT_PRINT, giantPrintHeight, giantPrintPlace, giantPrintsIn } from '../world/giant-print.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
+import type { LevelWater } from '../world/water-in-picture.ts';
 import { isTiled } from '../world/ground-tiles.ts';
 import { isClosingFrom, isOpenAt, type PlanetPlan } from '../world/planet-recipe.ts';
 import type { PlanetShape } from '../world/terrain-params.ts';
@@ -34,6 +35,7 @@ export interface TerrainDraw {
 
 export interface TerrainPass {
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, planes: readonly Plane[], giantPrints: Float32Array, mirroredBy?: number) => TerrainDraw;
+  readonly seaSeen: (camera: Vec3, planes: readonly Plane[]) => readonly LevelWater[];
 }
 
 function visible({ radius }: PlanetShape, chunk: GroundPiece, camera: Vec3, distance: number): boolean {
@@ -85,6 +87,10 @@ export function levelGroundStride(shape: PlanetShape, angularRadius: number): nu
   return LOD_STRIDES.reduce((best, stride, level) => (quad * stride <= LEVEL_GROUND.widestQuad ? level : best), 0);
 }
 
+export const dipsUnder = ({ lowest }: Pick<GroundPiece, 'lowest'>, seaLevel: number): boolean => lowest < seaLevel;
+
+export const seaOver = ({ center, angularRadius }: Pick<GroundPiece, 'center' | 'angularRadius'>, seaRadius: number): LevelWater => ({ middle: scale(center, seaRadius), reach: angularRadius * seaRadius });
+
 function distanceToChunk({ radius: r }: PlanetShape, chunk: GroundPiece, camera: Vec3): number {
   const gap = Math.hypot(camera[0] - chunk.center[0] * r, camera[1] - chunk.center[1] * r, camera[2] - chunk.center[2] * r);
   return Math.max(gap - chunk.angularRadius * r, 0);
@@ -99,7 +105,7 @@ export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: read
 }
 
 export function createTerrainPass(device: GPUDevice, world: WorldResources, layers: GroundLayers, plan: PlanetPlan): TerrainPass {
-  const { shape } = plan.recipe;
+  const { shape, terrain: { seaLevel } } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
   const levelAt = isTiled(shape)
     ? (piece: GroundPiece, gap: number, isMirrored: boolean) => Math.max(tileLevel(shape, piece, gap), isMirrored ? MIRRORED_LEVEL : 0)
@@ -151,6 +157,12 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, laye
   };
 
   return {
+    seaSeen: (camera, planes) => {
+      const distance = Math.hypot(...camera);
+      return world.ground.pieces()
+        .filter((piece) => dipsUnder(piece, seaLevel) && visible(shape, piece, camera, distance) && inView(shape, piece, planes))
+        .map((piece) => seaOver(piece, shape.radius + seaLevel));
+    },
     draw: (pass, camera, planes, giantPrints, mirroredBy) => {
       if (mirroredBy === undefined) world.ground.attend(camera);
       pass.setPipeline(pipeline.now);

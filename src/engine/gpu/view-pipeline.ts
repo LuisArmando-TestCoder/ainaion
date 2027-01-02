@@ -446,13 +446,16 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const whereWaterIs = (shot: Shot): Shot => ({ ...shot, region: shot.view.mirror?.shows });
   const trailsInMirror = ({ picture, scene }: MirrorHeld, view: FrameView, encoder: GPUCommandEncoder): void => {
     const water = view.mirror?.water;
+    stopwatch.part('light trails');
     lightTrails.lay(encoder, { picture, depth: scene.depth, water: water && mirroredPart(water, SALT_MIRROR.widens), isMirrored: true }, view, night);
   };
   const trailsOnSea: Stage = ({ view, scene, output, runs, encoder }) => {
     const above = length(view.camera) - SEA_RADIUS;
     if (night <= 0 || !runs('composite') || view.white || isRushing(view.rush) || above <= 0 || above > LIGHT_TRAILS.seenBelow) return {};
-    const water = waterInPicture(SEA_RADIUS, view);
-    if (water) lightTrails.lay(encoder(), { picture: output, depth: scene.depth, water, isMirrored: false }, view, night);
+    const water = waterInPicture(SEA_RADIUS, view, terrain.seaSeen(view.camera, sidesSeen(view)));
+    if (!water) return {};
+    stopwatch.part('light trails');
+    lightTrails.lay(encoder(), { picture: output, depth: scene.depth, water, isMirrored: false }, view, night);
     return {};
   };
   const mirroring: Stage = ({ view, level, output, runs, encoder }) => {

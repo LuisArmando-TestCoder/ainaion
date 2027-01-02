@@ -287,7 +287,10 @@ import {
 } from '../engine/world/roots/light-flowers.ts';
 import { THROWN_LOOK } from '../engine/gpu/shaders/thrown-water.wgsl.ts';
 import { THROWN_WATER } from '../engine/world/thrown-water.ts';
-import { LIGHT_TRAILS } from '../engine/gpu/shaders/light-trails.wgsl.ts';
+import {
+  LIGHT_TRAILS,
+  TRAIL_LOOKS,
+} from '../engine/gpu/shaders/light-trails.wgsl.ts';
 import { NEAR_LAMPS } from '../engine/world/near-lamps.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
 import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
@@ -1107,6 +1110,7 @@ import {
   MURK,
   PLAIN_FILM,
   RING_LAW,
+  SEA_SPARKLE,
   SPEED_BLUR,
   SPORES,
   STILL_WATERS,
@@ -2104,6 +2108,7 @@ export const SETTINGS = {
     SAND_SOLIDS,
     SATURN,
     SEARCH,
+    SEA_SPARKLE,
     SEEDLING,
     SHADE_VOLUME,
     SHELTER,
@@ -3529,6 +3534,7 @@ export const SETTINGS = {
     THRIFT,
     TIMBER_GRAMMAR,
     TISSUE,
+    TRAIL_LOOKS,
     TREE_FLARE,
     UNDERWATER,
     VIEW_PIPELINE,
