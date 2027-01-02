@@ -158,7 +158,7 @@ fn burnLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   if (cutAway(light.at.xyz)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
-  out.at = vec4f(light.at.xyz, light.at.w * wavering(0.37) * mix(1.0, frame.midnightDark.w, light.traits.w));
+  out.at = vec4f(light.at.xyz, light.at.w * wavering(0.37));
   out.traits = light.traits;
   return out;
 }
