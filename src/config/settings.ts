@@ -959,6 +959,7 @@ import {
   LEVEL_0,
   LOCKS,
   SNAPPING,
+  SOFTNESS,
 } from '../engine/mappings/levels/index.ts';
 import {
   BALANCE,
@@ -968,6 +969,7 @@ import {
   GLIDING,
   HANDLING,
   SEATING,
+  SETTLING,
   TOUCHDOWN,
   WAY_ROUND,
 } from '../engine/physics/index.ts';
@@ -2751,8 +2753,10 @@ export const SETTINGS = {
     RESTING_HELP,
     RESTS,
     SEATING,
+    SETTLING,
     SITTING,
     SNAPPING,
+    SOFTNESS,
     THING_LEASH,
     WAY_ROUND,
   },

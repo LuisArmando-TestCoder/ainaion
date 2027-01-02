@@ -136,7 +136,7 @@ export function stool({ place, spot }: Room, ahead: number, aside: number): Furn
     blocks: [place(around(ahead, 0.36), [0.34, 0.46], around(aside, 0.8), 'velvet'), place(around(ahead, 0.34), [0.3, 0.345], around(aside, 0.78), 'wood', 'soft')],
     turned: [-1, 1].flatMap((side) => [-1, 1].map((end): Turned => ({ at: spot(ahead + side * 0.125, 0, aside + end * 0.34), paint: 'wood', sides: 14, outline: leg }))),
     bodies: [place(around(ahead, 0.36), [0, 0.34], around(aside, 0.8), 'wood')],
-    accepts: [sitsOn(place, { ahead: around(ahead, 0.36), aside: around(aside, 0.8), tall: 0.46 })],
+    accepts: [sitsOn(place, { ahead: around(ahead, 0.36), aside: around(aside, 0.8), tall: 0.46, on: 'padded' })],
   });
 }
 

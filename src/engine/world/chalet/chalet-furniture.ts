@@ -77,7 +77,7 @@ export function sofa(wide: number, seats: number, finish: FinishName, cushions: 
       ...cushions.map(([z, worn], nth) => cushion([-half + 0.39, seat + 0.21, z], [0.075, 0.2, 0.21], worn, { round: 0.06, puffs: 0.7, leans: 0.36 + 0.08 * (nth % 2), turn: (nth % 2 === 0 ? 1 : -1) * 0.18 })),
     ],
     bodies: [boxOf([-half, half], [0, seat], [-wide / 2, wide / 2]), boxOf([-half, -half + 0.3], [seat, back], [-wide / 2, wide / 2]), ...[-1, 1].map((side) => boxOf([-half, half], [seat, armTall], around(side * (wide / 2 - arm / 2), arm)))],
-    accepts: [takesSitter({ front: half - 0.03, back: -half + 0.34, tall: seat, half: inner / 2 })],
+    accepts: [takesSitter({ front: half - 0.03, back: -half + 0.34, tall: seat, half: inner / 2, on: 'soft' })],
   };
 }
 
@@ -92,7 +92,7 @@ export const footstool = (finish: FinishName): PieceMade => ({
   name: 'footstool',
   solids: [...legs(0.2, 0.2, 0.2, 'furniture', 0.024), block([-0.25, 0.25], [0.18, 0.24], [-0.25, 0.25], 'furniture', { round: 0.015 }), cushion([0, 0.31, 0], [0.26, 0.085, 0.26], finish, { round: 0.07, puffs: 0.25 })],
   bodies: [boxOf([-0.26, 0.26], [0, 0.39], [-0.26, 0.26])],
-  accepts: [takesSitter({ front: 0.26, back: -0.26, tall: 0.39, half: 0.26 })],
+  accepts: [takesSitter({ front: 0.26, back: -0.26, tall: 0.39, half: 0.26, on: 'soft' })],
 });
 
 const byTheStem = (up: number, radius: number, kilograms: number): Hold => ({ by: 'stem', up, radius, kilograms });
@@ -220,7 +220,7 @@ export function chair(): PieceMade {
       ...[-0.17, 0.17].map((z) => rod([[-half + 0.01, 0.17, z], [half - 0.02, 0.17, z]], 0.01, 'furniture')),
     ],
     bodies: [boxOf([-half, half], [0, seat + 0.03], [-0.2, 0.2]), boxOf([-half - 0.1, -half + 0.02], [0, seat + 0.5], [-0.2, 0.2])],
-    accepts: [takesSitter({ front: half, back: -half, tall: seat + 0.045, half: 0.2 })],
+    accepts: [takesSitter({ front: half, back: -half, tall: seat + 0.045, half: 0.2, on: 'padded' })],
   };
 }
 
@@ -414,7 +414,7 @@ export const bench = (long: number): PieceMade => ({
     ...[-0.16, -0.05].map((x, nth) => cushion([0.04, 0.06, -long / 4 + x * 1.2], [0.14, 0.055, 0.045], nth === 0 ? 'leather' : 'leather', { round: 0.04, puffs: 0.2 })),
   ],
   bodies: [boxOf([-0.18, 0.18], [0, 0.52], [-long / 2, long / 2])],
-  accepts: [takesSitter({ front: 0.18, back: -0.17, tall: 0.52, half: long / 2 })],
+  accepts: [takesSitter({ front: 0.18, back: -0.17, tall: 0.52, half: long / 2, on: 'hard' })],
 });
 
 export function bed(): PieceMade {
@@ -452,7 +452,7 @@ export const chest = (): PieceMade => ({
     block([0.24, 0.27], [0.28, 0.42], around(0, 0.1), 'brass', { round: 0.01 }),
   ],
   bodies: [boxOf([-0.26, 0.26], [0, 0.5], [-0.57, 0.57])],
-  accepts: [takesSitter({ front: 0.26, back: -0.26, tall: 0.5, half: 0.55 })],
+  accepts: [takesSitter({ front: 0.26, back: -0.26, tall: 0.5, half: 0.55, on: 'padded' })],
 });
 
 export const washstand = (): PieceMade => laden({

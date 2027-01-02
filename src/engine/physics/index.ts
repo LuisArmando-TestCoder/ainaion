@@ -67,6 +67,7 @@ export * from './ridge-lift.ts';
 export * from './rowboat.ts';
 export * from './sand-feed.ts';
 export * from './seating.ts';
+export * from './settling.ts';
 export * from './handling.ts';
 export * from './way-round.ts';
 export * from './simulation.ts';

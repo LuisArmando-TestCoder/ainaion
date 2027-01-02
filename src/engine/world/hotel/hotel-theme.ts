@@ -23,7 +23,7 @@ export const thing = (name: string, ...blocks: Furnished['blocks']): Furnished =
 export const taking = (piece: Furnished, ...accepts: Furnished['accepts']): Furnished => ({ ...piece, accepts: [...piece.accepts, ...accepts] });
 export const cushion = (place: Placed, ahead: number, aside: number, [wide, tall]: readonly [number, number], looks: Looks, paint: HotelPaint): Furnished => {
   const own = facing(place, ahead, aside, looks);
-  return taking(thing('cushion', own(around(0, wide), [0, tall], around(0, wide), paint, 'soft')), sitsOn(own, { ahead: around(0, wide), aside: around(0, wide), tall }));
+  return taking(thing('cushion', own(around(0, wide), [0, tall], around(0, wide), paint, 'soft')), sitsOn(own, { ahead: around(0, wide), aside: around(0, wide), tall, on: 'soft' }));
 };
 export const carpet = ({ place }: Room, ahead: Reach, aside: Reach): Furnishing => ({ blocks: [carpetOf(place, ahead, aside)] });
 export const hung = ({ spot, tall }: Room, ahead: number, up: number, aside: number, power: number): Furnished => lantern(spot(ahead, up, aside), tall - up, power);

@@ -45,7 +45,7 @@ const onFlat = (direction: Vec3): Vec3 => scale(normalize(direction), PLANET.rad
 
 const { top, thick, half, planks, wide } = GARDEN_BENCH;
 const SEAT = { deep: planks.at(-1)! + wide / 2, half, tall: top + thick / 2 };
-const SITS: readonly Accepting[] = [takesSitter({ front: SEAT.deep, back: -SEAT.deep, tall: SEAT.tall, half: SEAT.half })];
+const SITS: readonly Accepting[] = [takesSitter({ front: SEAT.deep, back: -SEAT.deep, tall: SEAT.tall, half: SEAT.half, on: 'hard' })];
 const NO_GARDEN: Garden = { benches: [], rests: [] };
 
 function cellOn(face: number, direction: Vec3): Cell | undefined {

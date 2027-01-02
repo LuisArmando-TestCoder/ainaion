@@ -17,7 +17,7 @@ export const DECK_CHAIR = {
   bolt: { thick: 0.011, past: 0.005 },
   play: 0.003,
   canvas: { wide: 0.45, thick: 0.004, long: 1.37, hollow: 0.03, wraps: 8, bears: [[0, 0.3], [0.3, 0.7], [0.5, 1.5], [0.66, 2.4], [0.8, 0.7], [1, 0.5]] },
-  sits: { at: 0.1, sinks: 0.012, fromFront: 0.37, uprighter: 1.3 },
+  sits: { at: 0.1, fromFront: 0.37, uprighter: 1.3 },
   pillow: { from: 0.12, half: [0.085, 0.032, 0.17], puffs: 0.4, tapes: { aside: 0.11, wide: 0.018, over: 1.2, hangs: 0.09 } },
 } as const;
 
@@ -121,13 +121,13 @@ export function deckChair(notch: number = D.short.notches[D.stands]): PieceMade 
   const frames = standsAt(notch);
   const sling = slingOf(frames);
   const { head, knees, heel } = frames;
-  const { at, sinks, fromFront, uprighter } = D.sits;
+  const { at, fromFront, uprighter } = D.sits;
   const leans = (Math.atan2(frames.foot[0] - head[0], head[1] - frames.foot[1]) * 180) / Math.PI - uprighter;
   const half = DECK_CHAIR_WIDE / 2;
   return {
     name: 'deck chair',
     solids: [...frameOf(frames), canvasOf(frames, sling), ...pillowOn(frames, sling)],
     bodies: [boxOf([heel[0], knees[0]], [0, knees[1]], [-half, half]), boxOf([head[0], at - 0.25], [0, head[1]], [-half, half])],
-    accepts: [takesSitter({ front: at + fromFront, back: head[0], tall: onHungCloth(sling, at) - sinks, half: D.canvas.wide / 2, reclined: { fromFront, leans } })],
+    accepts: [takesSitter({ front: at + fromFront, back: head[0], tall: onHungCloth(sling, at), half: D.canvas.wide / 2, on: 'cloth', reclined: { fromFront, leans } })],
   };
 }

@@ -18,7 +18,7 @@ export interface Limits {
   readonly apart: number;
 }
 
-export type Doing = { readonly does: 'sits'; readonly leans?: number } | { readonly does: 'lies' } | { readonly does: 'stands' };
+export type Doing = { readonly does: 'sits'; readonly leans?: number; readonly gives?: number } | { readonly does: 'lies'; readonly gives?: number } | { readonly does: 'stands' };
 
 export interface Accepting {
   readonly takes: TypeId;

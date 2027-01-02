@@ -1,5 +1,5 @@
 /** @central Who may use a piece of the hotel, told in the words of its maker: how far it reaches ahead and aside, how high its top lies, and the way it faces. From that it says what the piece accepts in the space of the whole hotel, whichever way its room was turned or mirrored. */
-import { type Accepting, LEVEL_0, movedAccepting, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
+import { type Accepting, LEVEL_0, movedAccepting, type Softness, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
 import type { Reach } from '../burrow/index.ts';
 import type { Placed } from './hotel-pieces.ts';
 
@@ -9,6 +9,9 @@ export interface Top {
   readonly ahead: Reach;
   readonly aside: Reach;
   readonly tall: number;
+}
+export interface SoftTop extends Top {
+  readonly on: Softness;
 }
 
 const middleOfReach = ([from, to]: Reach): number => (from + to) / 2;
@@ -25,6 +28,6 @@ function facedOn(place: Placed, { ahead, aside }: Top, way: Way, made: (deep: nu
   return movedAccepting(made(halfOfReach(ahead), halfOfReach(aside)), here, Math.atan2(there[2] - here[2], there[0] - here[0]));
 }
 
-export const sitsOn = (place: Placed, top: Top, way: Way = 1): Accepting => facedOn(place, top, way, (deep, half) => takesSitter({ front: deep, back: -deep, tall: top.tall, half }));
+export const sitsOn = (place: Placed, top: SoftTop, way: Way = 1): Accepting => facedOn(place, top, way, (deep, half) => takesSitter({ front: deep, back: -deep, tall: top.tall, half, on: top.on }));
 export const liesOn = (place: Placed, top: Top, way: Way = -1): Accepting => facedOn(place, top, way, (deep, half) => takesSleeper({ tall: top.tall, half, deep }));
 export const laysOn = (place: Placed, top: Top): Accepting => facedOn(place, top, 1, (deep, half) => takesThings({ tall: top.tall, half, deep }));

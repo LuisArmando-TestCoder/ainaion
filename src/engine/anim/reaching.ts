@@ -45,6 +45,7 @@ export interface Stance {
   readonly roll?: Roll;
   readonly hipShare: number;
   readonly headShare: number;
+  readonly nod?: number;
   readonly elbows?: Vec3;
   readonly feet: Readonly<Record<Side, FootGoal>>;
   readonly hands: Readonly<Record<Side, HandPlan>>;
@@ -155,7 +156,7 @@ type Trunk = Pick<Stance, 'hips' | 'facing' | 'lean' | 'turn' | 'roll' | 'hipSha
 
 function trunkOf({ hips, facing, lean, turn, roll = LEVEL, hipShare }: Trunk) {
   const faced = facedBy(facing);
-  const swung = (joint: Joint, share: number, from: Vec3, at: Vec3, rolled = roll.trunk * share): Vec3 => add(at, faced(rotateAround(rotateAround(rotateAround(sub(REST_POSE[joint], from), UP, turn * DEGREE * share), RIGHT, lean * DEGREE * share), FORWARD, rolled * DEGREE)));
+  const swung = (joint: Joint, share: number, from: Vec3, at: Vec3, rolled = roll.trunk * share, nods = 0): Vec3 => add(at, faced(rotateAround(rotateAround(rotateAround(sub(REST_POSE[joint], from), UP, turn * DEGREE * share), RIGHT, (lean * share + nods) * DEGREE), FORWARD, rolled * DEGREE)));
   const hipped = (joint: Joint): Vec3 => swung(joint, hipShare, REST_MID_HIP, hips);
   const belly = hipped('belly');
   return { faced, swung, hipped, belly, upper: (joint: Joint): Vec3 => swung(joint, 1, REST_POSE.belly, belly) };
@@ -168,7 +169,7 @@ export function reachedPose(stance: Stance): Reached {
   const { faced, swung, hipped, belly, upper } = trunkOf(stance);
   const neck = upper('neck');
   const held = {} as Record<Side, HandPose>;
-  const trunk = { pelvis: hipped('pelvis'), belly, chest: upper('chest'), neck, head: swung('head', stance.headShare, REST_POSE.neck, neck, stance.roll?.head), hipL: hipped('hipL'), hipR: hipped('hipR'), shoulderL: upper('shoulderL'), shoulderR: upper('shoulderR') } as Limbs;
+  const trunk = { pelvis: hipped('pelvis'), belly, chest: upper('chest'), neck, head: swung('head', stance.headShare, REST_POSE.neck, neck, stance.roll?.head, stance.nod), hipL: hipped('hipL'), hipR: hipped('hipR'), shoulderL: upper('shoulderL'), shoulderR: upper('shoulderR') } as Limbs;
   const limbs = SIDES.flatMap((side): readonly (readonly [Joint, Vec3])[] => {
     const shoulder = upper(`shoulder${side}`);
     const [across, down, back] = stance.elbows ?? REACHING.elbowPole;

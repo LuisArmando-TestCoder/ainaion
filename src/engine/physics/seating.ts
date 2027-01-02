@@ -1,13 +1,14 @@
 /** @central The being and the seats and beds: which one is in reach, the way round the furniture to where one sits down, the sitting down, the rest and the getting up. One number runs from 0 on the feet to 1 seated, and on a bed a second one goes on from the edge to lying on the back; both go the same way back, so getting up can begin at any moment. The places come from one shared list, see world/resting-places.ts. Of a long seat the being takes the spot nearest to it that has room before it for the legs, and of a bed the side it can walk to. It gets up where it sat down, clear of the seat. */
-import { LYING, type Lane, lyingStance } from '../anim/lying.ts';
+import { isSinking, LYING, type Lane, ledBack, lyingStance } from '../anim/lying.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
-import { isReclined, type SeatSize, sittingStance, standsBy } from '../anim/sitting.ts';
+import { isReclined, ledDown, type SeatSize, sittingStance, standsBy } from '../anim/sitting.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { isLowSeat, type RestingPlace } from '../world/resting-places.ts';
 import { type Berth, inTheWorld } from './boating.ts';
-import { type Placed } from './rowboat.ts';
-import type { Ground, WalkerState } from './walker.ts';
+import type { Placed } from './rowboat.ts';
+import { laidAt, settledAt, stepLaid, stepSettled, type Laid, type Seated } from './settling.ts';
+import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { roomToStand, wayOnFoot } from './way-round.ts';
 
 export const SEATING = {
@@ -53,7 +54,7 @@ export interface Seating {
   readonly sit: (walker: WalkerState) => void;
   readonly rise: () => boolean;
   readonly abandon: () => void;
-  readonly rest: (walker: WalkerState, elapsed: number, seconds: number) => Rest;
+  readonly rest: (walker: WalkerState, ground: Ground, elapsed: number, seconds: number) => Rest;
 }
 
 interface Bedded {
@@ -95,7 +96,7 @@ const placedAt = (place: RestingPlace, along: number): Placed => {
   return { turn: turnToBasis(right, up, place.faces), at: inPlace(place, [along, 0, 0]) };
 };
 
-export const seatSize = (place: RestingPlace): SeatSize => ({ tall: place.tall, deep: place.deep, isLow: isLowSeat(place), leans: place.leans ?? 0 });
+export const seatSize = (place: RestingPlace): SeatSize => ({ tall: place.tall - place.gives, deep: place.deep, isLow: isLowSeat(place), leans: place.leans ?? 0 });
 
 const reachAlong = ({ half }: RestingPlace): number => Math.max(0, half - SEATING.fromEnd);
 const wayOut = (seat: SeatSize): 1 | -1 => (seat.isLow ? -1 : 1);
@@ -137,6 +138,8 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
   let sat = 0;
   let lain = 0;
   let slip: Vec3 = [0, 0, 0];
+  let settled: Seated | null = null;
+  let laid: Laid | null = null;
   let asked: { readonly place: RestingPlace; readonly from: Vec3; readonly found: Chosen | null } | null = null;
 
   const nearestTo = (position: Vec3): RestingPlace | null => {
@@ -228,7 +231,7 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
     },
     sit: (walker) => {
       if (!chosen) return;
-      [isSitting, isRising, sat, lain] = [true, false, 0, 0];
+      [isSitting, isRising, sat, lain, settled, laid] = [true, false, 0, 0, null, null];
       slip = sub(walker.position, inPlace(chosen.place, [chosen.along, 0, standsBy(seatSize(chosen.place))]));
     },
     rise: () => {
@@ -239,7 +242,7 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
     abandon: () => {
       [chosen, isSitting, isRising, sat, lain, asked] = [null, false, false, 0, 0, null];
     },
-    rest: (walker, elapsed, seconds) => {
+    rest: (walker, ground, elapsed, seconds) => {
       const { place, along, bedded } = chosen!;
       const seat = seatSize(place);
       moveOn(seat, seconds);
@@ -249,7 +252,12 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
       if (evened >= 1) slip = [0, 0, 0];
       const seated = add(inPlace(place, [along, 0, stands - (stands - SEATING.walksBack * stands) * moved]), scale(slip, 1 - eased(evened)));
       const isLying = bedded !== undefined && lain > 0;
-      const stance = isLying ? lyingStance(lain, seat, bedded.lane, elapsed) : sittingStance(sat, seat, elapsed);
+      const surface = { gives: place.gives, gravity: gravityOf(ground, walker.position), isRising };
+      const motion = ledDown(sat, seat);
+      settled = stepSettled(settled ?? settledAt(motion), motion, ledDown(1, seat), { ...surface, isRising: isRising && !isLying }, seconds);
+      const reclining = ledBack(lain, seat, settled.shown);
+      laid = isLying ? stepLaid(laid ?? laidAt(reclining), reclining, surface, isSinking(lain), seconds) : null;
+      const stance = laid && bedded ? lyingStance(lain, seat, bedded.lane, elapsed, settled.shown, laid.shown) : sittingStance(sat, seat, elapsed, settled.shown);
       const reached = inTheWorld(reachedPose(stance), isLying ? placedAt(bedded.bed, 0) : placedAt(place, along));
       const turned = eased(lain);
       const position = isLying ? mix(seated, inPlace(bedded.bed, [bedded.lane.across, 0, SEATING.lies.watches - bedded.bed.deep]), turned) : seated;

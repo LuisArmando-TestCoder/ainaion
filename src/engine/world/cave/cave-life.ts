@@ -522,7 +522,7 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
   };
 }
 
-const STOOL = takesSitter({ front: PLANTING.seatSoft, back: -PLANTING.seatSoft, tall: PLANTING.seatHeight, half: PLANTING.seatSoft / 2 });
+const STOOL = takesSitter({ front: PLANTING.seatSoft, back: -PLANTING.seatSoft, tall: PLANTING.seatHeight, half: PLANTING.seatSoft / 2, on: 'soft' });
 
 export const stoolsAmong = (plants: readonly CavePlant[]): readonly Accepting[] => plants.filter(({ kind }) => kind === 'seat').map(({ at, yaw }) => movedAccepting(STOOL, at, yaw + Math.PI));
 

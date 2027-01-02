@@ -224,7 +224,7 @@ export function chest(place: Placed, ahead: number, aside: number, looks: Way): 
     place(around(ahead, 0.95), [0, 0.42], around(aside, 0.5), 'wood', 'shades'),
     place(around(ahead, 0.97), [0.42, 0.56], around(aside, 0.52), 'darkwood', 'soft'),
     ...[-0.32, 0.32].map((away) => place(around(ahead + away, 0.06), [0, 0.57], around(aside, 0.54), 'brass', 'soft')),
-  ], accepts: [sitsOn(facing(place, ahead, aside, [0, looks]), { ahead: around(0, 0.5), aside: around(0, 0.95), tall: 0.57 })] });
+  ], accepts: [sitsOn(facing(place, ahead, aside, [0, looks]), { ahead: around(0, 0.5), aside: around(0, 0.95), tall: 0.57, on: 'padded' })] });
 }
 
 const CHESSMEN = {

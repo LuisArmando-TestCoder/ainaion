@@ -809,7 +809,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const sitAWhile = (intent: WalkerIntent, seconds: number): Moved => {
     if (asksToMove(intent)) seating.rise();
     timbers?.attend(walker);
-    const rest = seating.rest(walker, elapsed, seconds);
+    const rest = seating.rest(walker, ground, elapsed, seconds);
     walker = rest.walker;
     posedSpeed = 0;
     shield = UNSHIELDED;

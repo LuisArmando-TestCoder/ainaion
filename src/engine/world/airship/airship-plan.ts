@@ -214,7 +214,7 @@ function onceStands(wish: AirshipWish): readonly Stand[] {
   const shoulders: Stand = { name: 'shoulders', at: [last - 0.6, halls.terrace.floor, 0], pieces: SIDES.flatMap((side) => railing([0, 0, side * (deck - CORNER + observatory.half) / 2], (deck - CORNER - observatory.half) / 2, 'aside')) };
   const steps = Array.from({ length: 10 }, (_, step) => box([-step * 0.35, step * 0.3, 0], [9 - step * 0.65, 22 - step * 0.9], 0.3, step === 9 ? 'carpet' : 'marble'));
   const { foot, front, back, half, seat, arm, tops } = THRONE;
-  const sitter = takesSitter({ front, back, tall: seat, half: half - arm.thick, turn: Math.PI });
+  const sitter = takesSitter({ front, back, tall: seat, half: half - arm.thick, on: 'padded', turn: Math.PI });
   const throne: Stand = { name: 'throne seat', at: [last - 14, halls.throne.floor, 0], accepts: [{ ...sitter, where: { ...sitter.where, at: [sitter.where.at[0], foot, 0] } }], pieces: [
     ...steps,
     box([-(front + back - 0.65) / 2, foot, 0], [(front - back + 0.65) / 2, half], seat, 'carpet'),

@@ -283,7 +283,7 @@ export function chair(room: Placed, ahead: number, aside: number, looks: Looks):
       ...pair.map((other) => place(around(behind, leg), [sits[1], back], around(other, leg), 'darkwood', 'soft')),
       ...rails.map((up) => place(around(behind, 0.025), [up, up + 0.08], around(0, 2 * spread), 'wood', 'soft')),
     ],
-    accepts: [sitsOn(place, { ahead: [behind, seat[0] / 2], aside: around(0, seat[1]), tall: sits[1] })],
+    accepts: [sitsOn(place, { ahead: [behind, seat[0] / 2], aside: around(0, seat[1]), tall: sits[1], on: 'hard' })],
   });
 }
 
@@ -304,7 +304,7 @@ export function bench(room: Placed, ahead: Reach, aside: number, looks: Way): Fu
       place(around(0, 0.32), [frame, top], around(0, long), 'wood', 'shades'),
       ...[0.2 - long / 2, 0, long / 2 - 0.2].map((at) => place(around(0, 0.26), [0, frame], around(at, leg), 'darkwood', 'soft')),
     ],
-    accepts: [sitsOn(place, { ahead: around(0, 0.32), aside: around(0, long), tall: top })],
+    accepts: [sitsOn(place, { ahead: around(0, 0.32), aside: around(0, long), tall: top, on: 'hard' })],
   });
 }
 
@@ -367,7 +367,7 @@ export function couch(place: Placed, ahead: number, aside: number, wide: number,
     return spot(behind - backs * camel.girth, back - camel.girth - camel.falls * share ** 2, aside + (share * (wide - camel.girth)) / 2);
   });
   return standing('couch', {
-    accepts: [sitsOn(place, { ahead: sorted(front, behind - backs * 0.2), aside: around(aside, inner), tall: sits }, backs === 1 ? -1 : 1)],
+    accepts: [sitsOn(place, { ahead: sorted(front, behind - backs * 0.2), aside: around(aside, inner), tall: sits, on: 'soft' }, backs === 1 ? -1 : 1)],
     bodies: [place(around(ahead, deep), [0, sits], around(aside, wide), paint)],
     turned: [front + backs * 0.07, behind - backs * 0.07].flatMap((at) => sides.map((side): Turned => ({ at: spot(at, 0, aside + side * (wide / 2 - 0.07)), paint: 'darkwood', sides: 10, outline: [[0.018, 0], [0.03, 0.02], [0.022, 0.045], [0.04, foot]] }))),
     rods: [
