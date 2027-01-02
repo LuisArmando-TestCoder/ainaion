@@ -14,6 +14,13 @@ export interface FireBody {
   readonly isWorn: boolean;
 }
 
+export const isCalmFire = ({ tall }: Pick<FireBody, 'tall'>): boolean => tall < FLAME.wildFrom[1];
+
+export function cornersOf({ middle, half }: FireBody): readonly Vec3[] {
+  const [along, up, aside] = framedBy(normalize(middle)).map((way, nth) => scale(way, half[nth]!)) as [Vec3, Vec3, Vec3];
+  return [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => add(add(middle, scale(along, x)), add(scale(up, y), scale(aside, z))))));
+}
+
 const middleOf = ({ from, to }: Flame): Vec3 => mix(from, to, 0.5);
 const touches = (one: Flame, other: Flame): boolean => distanceBetween(middleOf(one), middleOf(other)) < FLAME.joinsWithin * (one.tall + other.tall);
 

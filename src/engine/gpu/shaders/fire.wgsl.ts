@@ -1,6 +1,6 @@
 /** @central Draws everything that burns, from a wick to a burning body: each flame as the box it stands in, through which mappings/fire walks a ray as far as the first solid thing, then the sparks it throws, and the light of what burns and moves on the surfaces round it. A flame smaller than a pixel is drawn a pixel wide and that much fainter, so a far fire keeps its strength and never flickers out. Light is added and a large flame hides a little of what is behind it; the mark of the being in the picture stays as it was. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { FIRE_COLOURS, FLAME_WGSL, SPARKS } from '../../mappings/fire/index.ts';
+import { FIRE_COLOURS, FLAME, FLAME_WGSL, SMALL_FIRE_WGSL, SPARKS } from '../../mappings/fire/index.ts';
 import { FLAME_LIGHT_WGSL, PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -13,10 +13,13 @@ export const FIRE_LOOK = {
   wavers: 0.13,
   breathes: 0.07,
   clearsEye: [0.12, 0.5],
+  thinsAtEye: 3,
+  wavesHeat: 0.5,
   light: { gain: 0.7, reach: 9, outdoors: R.surfaceShare },
 } as const;
 
 export const BOX_CORNERS = 14;
+export const FIRES_COUNTED = 256;
 export const FIRE_LIGHT_FLOATS = 8;
 const L = FIRE_LOOK;
 
@@ -39,11 +42,13 @@ struct BurnLight {
 @group(1) @binding(4) var gritSampler: sampler;
 
 @group(1) @binding(5) var<storage, read> fires: array<FireBody>;
+@group(2) @binding(0) var smallFire: texture_2d<f32>;
 
 fn flameNoise4(at: vec3f, smoothed: f32) -> vec4f {
   return textureSampleLevel(gritVolume, gritSampler, at * ${f(L.grain)}, smoothed) * vec4f(vec3f(0.45), 1.7);
 }
 ${FLAME_WGSL}
+${SMALL_FIRE_WGSL}
 ${THROWN_LIGHT_WGSL}
 
 struct FlameOut {
@@ -53,6 +58,7 @@ struct FlameOut {
   @location(2) @interpolate(flat) strength: f32,
   @location(3) @interpolate(flat) grown: vec2f,
   @location(4) at: vec3f,
+  @location(5) @interpolate(flat) divisor: f32,
 }
 
 fn grownBy(body: FireBody, pixel: f32) -> vec2f {
@@ -66,7 +72,8 @@ fn wavering(own: f32) -> f32 {
 }
 
 @vertex
-fn flameVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) nth: u32) -> FlameOut {
+fn flameVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> FlameOut {
+  let nth = instance % ${FIRES_COUNTED}u;
   let body = fires[nth];
   let pixel = distance(body.middle.xyz, frame.camera.xyz) * pixelAngle();
   let grown = grownBy(body, pixel);
@@ -86,24 +93,79 @@ fn flameVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) nth:
   out.strength = min(1.0, 1.0 / (grown.x * max(grown.y, 1.0))) * wavering(body.middle.w);
   out.grown = grown;
   out.at = world;
+  out.divisor = f32(instance / ${FIRES_COUNTED}u);
   return out;
 }
 
-@fragment
-fn flameFragment(in: FlameOut) -> @location(0) vec4f {
-  let way = normalize(in.at - frame.camera.xyz);
-  let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);
+struct FireRay {
+  body: FireBody,
+  rises: vec3f,
+  way: vec3f,
+  span: FireSpan,
+  solid: f32,
+  clears: f32,
+}
+
+fn rayInto(in: FlameOut, pixel: vec2f) -> FireRay {
+  let ndc = vec2f(pixel.x / frame.screen.x * 2.0 - 1.0, 1.0 - pixel.y / frame.screen.y * 2.0);
   var body = fires[in.nth];
   fireGrown = in.grown;
   body.half = vec4f(body.half.xyz * max(in.grown.x, in.grown.y), body.half.w);
   let rises = normalize(body.middle.xyz);
-  let solid = metresTo(vec2i(in.clip.xy), ndc);
+  let way = normalize(in.at - frame.camera.xyz);
+  let solid = metresTo(vec2i(pixel), ndc);
   let span = fireSpan(body, rises, frame.camera.xyz, way);
-  if (min(span.far, solid) <= span.near) {
+  return FireRay(body, rises, way, span, solid, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, min(span.far, solid)));
+}
+
+@fragment
+fn flameFragment(in: FlameOut) -> @location(0) vec4f {
+  let ray = rayInto(in, in.clip.xy);
+  if (min(ray.span.far, ray.solid) <= ray.span.near) {
     return vec4f(0.0);
   }
-  let seen = fireSeen(body, rises, frame.camera.xyz, way, span, solid, in.pixel, frame.camera.w);
-  return vec4f(seen.rgb * in.strength, seen.a * min(in.strength, 1.0)) * smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, min(span.far, solid));
+  let seen = fireSeen(ray.body, ray.rises, frame.camera.xyz, ray.way, ray.span, ray.solid, in.pixel, frame.camera.w);
+  return vec4f(seen.rgb * in.strength, seen.a * min(in.strength, 1.0)) * ray.clears;
+}
+
+@fragment
+fn smallFragment(in: FlameOut) -> @location(0) vec4f {
+  let ray = rayInto(in, in.clip.xy * in.divisor);
+  if (min(ray.span.far, ray.solid) <= ray.span.near) {
+    return vec4f(vec2f(${f(FLAME.coldest)}), 0.0, ray.solid);
+  }
+  var felt = fireFelt(ray.body, ray.rises, frame.camera.xyz, ray.way, ray.span, ray.solid, in.pixel * in.divisor, frame.camera.w);
+  felt.full -= (1.0 - ray.clears) * ${f(L.thinsAtEye)};
+  felt.hot += (in.strength - 1.0) * ${f(L.wavesHeat)};
+  return packedFire(felt, ray.solid);
+}
+
+struct EnlargeOut {
+  @builtin(position) clip: vec4f,
+  @location(0) @interpolate(flat) divisor: f32,
+}
+
+@vertex
+fn enlargeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) divisor: u32) -> EnlargeOut {
+  return EnlargeOut(vec4f(vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0, 0.5, 1.0), f32(divisor));
+}
+
+@fragment
+fn enlargeFragment(in: EnlargeOut) -> @location(0) vec4f {
+  let small = in.clip.xy / in.divisor - 0.5;
+  let corner = floor(small);
+  let last = vec2i(ceil(frame.screen.xy / in.divisor)) - 1;
+  var near: array<vec4f, 4>;
+  var fullest = ${f(FLAME.coldest)};
+  for (var nth = 0; nth < 4; nth++) {
+    near[nth] = textureLoad(smallFire, clamp(vec2i(corner) + vec2i(nth & 1, nth >> 1u), vec2i(0), last), 0);
+    fullest = max(fullest, near[nth].x);
+  }
+  if (fullest < ${f(FLAME.coldBelow)}) {
+    return vec4f(0.0);
+  }
+  let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);
+  return fireBetween(near, small - corner, metresTo(vec2i(in.clip.xy), ndc));
 }
 
 struct SparkOut {

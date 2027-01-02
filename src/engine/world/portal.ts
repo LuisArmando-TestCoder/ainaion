@@ -235,19 +235,21 @@ function portalCorners(portal: Portal): Vec3[] {
   return [-1, 1].flatMap((y) => [-1, 1].map((x) => placeIn(portal, [x * halfWidth, y * halfHeight, 0])));
 }
 
-export function screenRegionOf(portal: Portal, viewProjection: ArrayLike<number>): ScreenRegion {
-  const clip = portalCorners(portal).map((corner) => projected(viewProjection, corner));
+export function regionAround(points: readonly Vec3[], viewProjection: ArrayLike<number>, margin = 0): ScreenRegion {
+  const clip = points.map((corner) => projected(viewProjection, corner));
   if (clip.some(([, , w]) => w <= 0)) return WHOLE_SCREEN;
   const across = clip.map(([x, , w]) => x / w / 2 + 0.5);
   const down = clip.map(([, y, w]) => 0.5 - y / w / 2);
   const within = (share: number): number => Math.max(0, Math.min(1, share));
   return {
-    left: within(Math.min(...across) - PORTAL.screenMargin),
-    top: within(Math.min(...down) - PORTAL.screenMargin),
-    right: within(Math.max(...across) + PORTAL.screenMargin),
-    bottom: within(Math.max(...down) + PORTAL.screenMargin),
+    left: within(Math.min(...across) - margin),
+    top: within(Math.min(...down) - margin),
+    right: within(Math.max(...across) + margin),
+    bottom: within(Math.max(...down) + margin),
   };
 }
+
+export const screenRegionOf = (portal: Portal, viewProjection: ArrayLike<number>): ScreenRegion => regionAround(portalCorners(portal), viewProjection, PORTAL.screenMargin);
 
 const MOUTH_BENDS_WITHIN = 1.6;
 

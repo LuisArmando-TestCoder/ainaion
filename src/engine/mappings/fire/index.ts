@@ -2,5 +2,6 @@
 export * from './burning.ts';
 export * from './charred.wgsl.ts';
 export * from './fire-body.ts';
+export * from './fire-budget.ts';
 export * from './fire-grammar.ts';
 export * from './flame.wgsl.ts';

@@ -1,13 +1,13 @@
 /** @central Draws every fire of a view in one draw, sparks in a second, and lays the light of what burns and moves over the finished air. Rows come from the app, nearest first. While nothing burns in the picture it records no pass at all. */
-import { FIRE_BODY_FLOATS, type FireBody, fireBodyOf, type Flame, FLAME_FLOATS, type FireLight, packFireBody, packFlame, radiusOf, SPARKS } from '../mappings/fire/index.ts';
+import { allottedRays, cornersOf, FIRE_BODY_FLOATS, FIRE_BUDGET, type FireAllotment, type FireBody, fireBodyOf, type Flame, FLAME, FLAME_FLOATS, type FireLight, isCalmFire, packFireBody, packFlame, radiusOf, SPARKS } from '../mappings/fire/index.ts';
 import { inPicture } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import type { ScreenRegion } from '../world/portal.ts';
+import { regionAround, type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { gritSampler } from './grit-bake.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
-import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { BOX_CORNERS, FIRE_LIGHT_FLOATS, FIRE_LOOK, fireWgsl } from './shaders/fire.wgsl.ts';
+import { confine, SCENE_FORMAT, scissorOf, type SceneTargets } from './scene-targets.ts';
+import { BOX_CORNERS, FIRE_LIGHT_FLOATS, FIRES_COUNTED, FIRE_LOOK, fireWgsl } from './shaders/fire.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -32,7 +32,21 @@ export interface FirePass {
 
 const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const BRIGHTENS: GPUBlendState = { color: { srcFactor: 'dst', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+const MOST: GPUBlendComponent = { operation: 'max', srcFactor: 'one', dstFactor: 'one' };
+const FULLEST: GPUBlendState = { color: MOST, alpha: MOST };
+const NO_FIRE: GPUColor = [FLAME.coldest, FLAME.coldest, 0, 0];
+const SMALL_FORMAT: GPUTextureFormat = 'rgba16float';
 const SQUARE = 4;
+
+interface SeenFire extends ShownFire {
+  readonly nth: number;
+  readonly region: ScreenRegion;
+}
+
+interface SmallPicture {
+  readonly texture: GPUTexture;
+  readonly group: GPUBindGroup;
+}
 
 interface ShownFire {
   readonly body: FireBody;
@@ -51,6 +65,15 @@ function laidOut(nearestFirst: readonly (readonly Flame[])[]): readonly ShownFir
     first += flames.length;
     return { body: fireBodyOf(flames), first: first - flames.length, flames };
   });
+}
+
+const within = (one: ScreenRegion, other: ScreenRegion): ScreenRegion => ({ left: Math.max(one.left, other.left), top: Math.max(one.top, other.top), right: Math.min(one.right, other.right), bottom: Math.min(one.bottom, other.bottom) });
+const around = (regions: readonly ScreenRegion[]): ScreenRegion => ({ left: Math.min(...regions.map(({ left }) => left)), top: Math.min(...regions.map(({ top }) => top)), right: Math.max(...regions.map(({ right }) => right)), bottom: Math.max(...regions.map(({ bottom }) => bottom)) });
+const isOpen = ({ left, top, right, bottom }: ScreenRegion): boolean => right > left && bottom > top;
+const shareOf = ({ left, top, right, bottom }: ScreenRegion): number => (right - left) * (bottom - top);
+
+export function allotmentFor(seen: readonly Pick<SeenFire, 'body' | 'region'>[], pixels: number): FireAllotment {
+  return allottedRays(seen.map(({ body, region }) => ({ covers: shareOf(region) * pixels, isCalm: isCalmFire(body) })));
 }
 
 export function createFirePass(device: GPUDevice, world: WorldResources, noise: Pick<CloudNoise, 'grit'>, plan: PlanetPlan): FirePass {
@@ -72,15 +95,18 @@ export function createFirePass(device: GPUDevice, world: WorldResources, noise: 
     ],
   });
   const module = shaderOf(device, { label, code: fireWgsl(plan) });
-  const pipelineOf = (vertex: string, fragment: string, blend: GPUBlendState, cullMode: GPUCullMode) =>
+  const smallLayout = device.createBindGroupLayout({ label: 'small fires', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }] });
+  const pipelineOf = (vertex: string, fragment: string, blend: GPUBlendState, cullMode: GPUCullMode, { format, groups }: { format: GPUTextureFormat; groups: GPUBindGroupLayout[] } = { format: SCENE_FORMAT, groups: [] }) =>
     renderPipeline(device, {
       label: `fires ${fragment}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout, ...groups] }),
       vertex: { module, entryPoint: vertex },
-      fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT, blend }] },
+      fragment: { module, entryPoint: fragment, targets: [{ format, blend }] },
       primitive: { topology: 'triangle-strip', cullMode },
     });
   const burning = pipelineOf('flameVertex', 'flameFragment', OVER, 'front');
+  const walkingSmall = pipelineOf('flameVertex', 'smallFragment', FULLEST, 'front', { format: SMALL_FORMAT, groups: [] });
+  const enlarging = pipelineOf('enlargeVertex', 'enlargeFragment', OVER, 'none', { format: SCENE_FORMAT, groups: [smallLayout] });
   const sparking = pipelineOf('sparkVertex', 'sparkFragment', OVER, 'none');
   const lighting = pipelineOf('burnLightVertex', 'burnLightFragment', BRIGHTENS, 'none');
   const sampler = gritSampler(device);
@@ -91,6 +117,35 @@ export function createFirePass(device: GPUDevice, world: WorldResources, noise: 
     const made = device.createBindGroup({ label, layout, entries: [{ buffer: flames }, { buffer: lights }, scene.depth.createView(), noise.grit.createView(), sampler, { buffer: bodies }].map((resource, binding) => ({ binding, resource })) });
     groups.set(scene, made);
     return made;
+  };
+  const smalls = new Map<SceneTargets, SmallPicture>();
+  const smallFor = (scene: SceneTargets): SmallPicture => {
+    const kept = smalls.get(scene);
+    if (kept) return kept;
+    const [width, height] = [scene.depth.width, scene.depth.height].map((size) => Math.ceil(size / FIRE_BUDGET.leastDivisor)) as [number, number];
+    const texture = device.createTexture({ label: 'small fires', size: [width, height], format: SMALL_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    const made = { texture, group: device.createBindGroup({ label: 'small fires', layout: smallLayout, entries: [{ binding: 0, resource: texture.createView() }] }) };
+    smalls.set(scene, made);
+    return made;
+  };
+  const walkSmall = (encoder: GPUCommandEncoder, scene: SceneTargets, large: readonly SeenFire[], divisor: number): void => {
+    const pass = encoder.beginRenderPass({ label: 'small fires', colorAttachments: [{ view: smallFor(scene).texture.createView(), loadOp: 'clear', clearValue: NO_FIRE, storeOp: 'store' }] });
+    pass.setViewport(0, 0, scene.depth.width / divisor, scene.depth.height / divisor, 0, 1);
+    const region = scissorOf(around(large.map((fire) => fire.region)), Math.ceil(scene.depth.width / divisor), Math.ceil(scene.depth.height / divisor));
+    pass.setScissorRect(region.x, region.y, region.width, region.height);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, groupFor(scene));
+    pass.setPipeline(walkingSmall.now);
+    for (const { nth } of large) pass.draw(BOX_CORNERS, 1, 0, nth + divisor * FIRES_COUNTED);
+    pass.end();
+  };
+  const seenIn = (view: Lens, region: ScreenRegion): readonly SeenFire[] => {
+    const sees = inPicture(view);
+    return shown.fires
+      .map((fire, nth) => ({ ...fire, nth }))
+      .filter(({ body }) => sees(body.middle, radiusOf(body)))
+      .map((fire) => ({ ...fire, region: within(region, regionAround(cornersOf(fire.body), view.viewProjection)) }))
+      .filter((fire) => isOpen(fire.region));
   };
   let shown: { readonly fires: readonly ShownFire[]; readonly lights: readonly ShownLight[] } = { fires: [], lights: [] };
   return {
@@ -109,10 +164,12 @@ export function createFirePass(device: GPUDevice, world: WorldResources, noise: 
       if (shown.lights.length > 0) device.queue.writeBuffer(lights, 0, lightRows, 0, shown.lights.length * FIRE_LIGHT_FLOATS);
     },
     draw: (encoder, view, scene, output, region) => {
-      const sees = inPicture(view);
-      const isLit = shown.lights.some(({ at }) => sees(at, FIRE_LOOK.light.reach));
-      const seen = shown.fires.map(({ body, first, flames: own }, nth) => ({ nth, first, count: own.length, isSeen: sees(body.middle, radiusOf(body)) })).filter(({ isSeen }) => isSeen);
+      const isLit = shown.lights.some(({ at }) => inPicture(view)(at, FIRE_LOOK.light.reach));
+      const seen = seenIn(view, region ?? WHOLE_SCREEN);
       if (!isLit && seen.length === 0) return;
+      const { isSharp, divisor } = allotmentFor(seen, output.width * output.height);
+      const [sharp, large] = [seen.filter((_, at) => isSharp[at]), seen.filter((_, at) => !isSharp[at])];
+      if (large.length > 0) walkSmall(encoder, scene, large, divisor);
       const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);
@@ -122,15 +179,24 @@ export function createFirePass(device: GPUDevice, world: WorldResources, noise: 
         pass.draw(SQUARE, shown.lights.length);
       }
       if (seen.length > 0) {
+        if (large.length > 0) {
+          pass.setPipeline(enlarging.now);
+          pass.setBindGroup(2, smallFor(scene).group);
+          confine(pass, around(large.map((fire) => fire.region)), output);
+          pass.draw(SQUARE, 1, 0, divisor);
+          confine(pass, region ?? WHOLE_SCREEN, output);
+        }
         pass.setPipeline(burning.now);
-        for (const { nth } of seen) pass.draw(BOX_CORNERS, 1, 0, nth);
+        for (const { nth } of sharp) pass.draw(BOX_CORNERS, 1, 0, nth);
         pass.setPipeline(sparking.now);
-        for (const { first, count } of seen) pass.draw(SQUARE, count * SPARKS.each, 0, first * SPARKS.each);
+        for (const { first, flames: own } of seen) pass.draw(SQUARE, own.length * SPARKS.each, 0, first * SPARKS.each);
       }
       pass.end();
     },
     forget: (scene) => {
       groups.delete(scene);
+      smalls.get(scene)?.texture.destroy();
+      smalls.delete(scene);
     },
   };
 }
