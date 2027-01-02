@@ -733,7 +733,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const now = boarding.now();
     if (!now || now.isAloft) return;
     const push = surges || now.surging > 0 || throttle > 0 ? BOARD_PUSH.driven : BOARD_PUSH.gliding;
-    const strike = thrust.step({ source: OWN_BOARD, pose: boarding.placed(), nozzle: BOARD_NOZZLE, thrust: push, steer, fastest: HOVER.paces.top, velocity: now.velocity }, ground, elapsed, seconds);
+    const strike = thrust.step({ source: OWN_BOARD, pose: boarding.placed(), nozzle: BOARD_NOZZLE, thrust: push, steer, fastest: HOVER.paces.top, lean: now.lean, slip: 0, velocity: now.velocity }, ground, elapsed, seconds);
     if (strike?.matter.water) ripples.add(strike.at, elapsed, BOARD_RING.strength * strike.matter.water * Math.min(1, now.speed / BOARD_RING.fullAt));
   };
   const leapOff = (boat: Boating): boolean => {

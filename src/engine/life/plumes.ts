@@ -1,9 +1,9 @@
-/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, the glow where a piece burns on land, sparks, dust, the blast, the jets of the engines and the air that streams past. Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. The flames themselves are flames of mappings/fire, and `flamesOfBlaze` says where they stand. */
+/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, the glow where a piece burns on land, sparks, dust, the blast, the jets of the engines and the air that streams past; and the pieces, the sprays of grains and the slivers of leaves that a thrust tears from the ground (physics/thrown.ts). Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. The flames themselves are flames of mappings/fire, and `flamesOfBlaze` says where they stand. */
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type Flame, flameOn } from '../mappings/fire/index.ts';
 import { type Fall, fallPlace, landsAt } from './wreck-fall.ts';
 
-export const PUFF_KINDS = ['smoke', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak', 'vapour'] as const;
+export const PUFF_KINDS = ['smoke', 'spark', 'jet', 'dust', 'steam', 'glow', 'streak', 'vapour', 'piece', 'grains', 'sliver'] as const;
 export type PuffKind = (typeof PUFF_KINDS)[number];
 
 interface Puffed {
@@ -15,7 +15,9 @@ interface Puffed {
   readonly own: number;
 }
 
-export type Puff = Puffed & ({ readonly kind: Exclude<PuffKind, 'dust'> } | { readonly kind: 'dust'; readonly colour: Vec3 });
+export type Coloured = 'dust' | 'piece' | 'grains' | 'sliver';
+
+export type Puff = Puffed & ({ readonly kind: Exclude<PuffKind, Coloured> } | { readonly kind: Coloured; readonly colour: Vec3; readonly grain?: number });
 
 export const PLUME = {
   most: 1400,

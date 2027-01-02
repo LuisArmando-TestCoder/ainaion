@@ -1730,6 +1730,12 @@ import {
   BOARD_NOZZLE,
   THRUST,
 } from '../engine/physics/thrust.ts';
+import { THROWN } from '../engine/physics/thrown.ts';
+import {
+  GROUND_THROWN,
+  MATTER_TINTS,
+  PLACE_BENDS,
+} from '../engine/world/ground-thrown.ts';
 import { ACCEPTS } from '../engine/physics/carrying.ts';
 import { HOVER } from '../engine/physics/hover-ride.ts';
 import { WORN_THINGS } from '../app/worn-things.ts';
@@ -3234,13 +3240,17 @@ export const SETTINGS = {
     BOARD_ROW,
     BOARD_TRICKS,
     GRABS,
+    GROUND_THROWN,
     HOVER,
     HOVERBOARD,
     LEFT_TO_ITSELF,
+    MATTER_TINTS,
     ON_THE_BOARD,
+    PLACE_BENDS,
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,
+    THROWN,
     THRUST,
     TRICK_FLIGHT,
     TRICK_MOTION,

@@ -374,7 +374,7 @@ const OBJECTS = {
     paintedBy: ['cloud-shade', 'golden-mist', 'wood-mist', 'fall-mist', 'snowfall', 'storm-debris', 'brea', 'plume', 'hull-dust', 'wing-vapour'],
     builtIn: [],
     asks: [],
-    things: ['clouds', 'mist', 'spray', 'snowfall', 'storm debris', 'brea', 'smoke and fire', 'hull dust', 'wing vapour'],
+    things: ['clouds', 'mist', 'spray', 'snowfall', 'storm debris', 'brea', 'smoke and fire', 'ground thrown by a thrust', 'hull dust', 'wing vapour'],
   },
   'small lights': {
     where: 'In night meadows, caves and sun rays; points of light, with their own mapping in engine/mappings/lights.',

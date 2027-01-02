@@ -1,4 +1,4 @@
-/** @central What a thrust does to whatever lies under it, the one emitter for every vessel and every ground, with water as one more of them. A vessel hands over a `ThrustSource` each step; at a steady beat the emitter looks where the jet meets the surface and leaves a `Strike`: where the nozzle was, where the jet lands, how hard, and which matter lies there by its shares and its place. Nothing else is remembered. Whoever draws or sounds it works everything out from a strike and its age, so slow motion glides, and because a moving source strikes at a steady beat, rings that spread from the strikes bunch up ahead and stretch out behind by themselves. Strikes come oldest first; one that carries on from the one before it in the same run is `joined`. How hard it strikes and how wide, `force` and `spread`, both follow one smoothstep from rest to the `fastest` of the vessel, the curve its own speed runs on; `paceOf` is the one place that says so, and every ground and the water follow it. A vessel that glides without thrust still strikes, with no force. Nobody riding means no work at all. */
+/** @central What a thrust does to whatever lies under it, the one emitter for every vessel and every ground, with water as one more of them. A vessel hands over a `ThrustSource` each step; at a steady beat the emitter looks where the jet meets the surface and leaves a `Strike`: where the nozzle was, where the jet lands, how hard, and which matter lies there by its shares and its place. Nothing else is remembered. Whoever draws or sounds it works everything out from a strike and its age, so slow motion glides, and because a moving source strikes at a steady beat, rings that spread from the strikes bunch up ahead and stretch out behind by themselves. Strikes come oldest first; one that carries on from the one before it in the same run is `joined`. How hard it strikes and how wide, `force` and `spread`, both follow one smoothstep from rest to the `fastest` of the vessel, the curve its own speed runs on; `paceOf` is the one place that says so, and every ground and the water follow it. What flies up stands in two `wings`, one at each side of the way, and both are 1 high while the vessel runs straight. Turning to one side lowers the wing of that side along a logarithm and raises the other along an exponential, up to a limit, from how far the vessel leans and slips. A vessel that glides without thrust still strikes, with no force. Nobody riding means no work at all. */
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Pose } from '../math/pose.ts';
 import type { Restore } from '../math/restore.ts';
@@ -25,6 +25,7 @@ export const THRUST = {
   strays: 4,
   feels: 0.5,
   steepest: 0.4,
+  wings: { slips: 0.5, widest: 0.9, lowest: 0.12, highest: 2.8, drops: 0.15 },
   track: { wide: 0.7, deep: 0.032 },
 } as const;
 
@@ -35,6 +36,11 @@ export interface Nozzle {
   readonly wide: number;
 }
 
+export interface Wings {
+  readonly left: number;
+  readonly right: number;
+}
+
 export interface ThrustSource {
   readonly source: string;
   readonly pose: Pick<Pose, 'at' | 'turn'>;
@@ -42,6 +48,8 @@ export interface ThrustSource {
   readonly thrust: number;
   readonly steer: number;
   readonly fastest: number;
+  readonly lean?: number;
+  readonly slip?: number;
   readonly velocity?: Vec3;
 }
 
@@ -55,6 +63,7 @@ export interface Strike {
   readonly along: Vec3;
   readonly velocity: Vec3;
   readonly force: number;
+  readonly wings: Wings;
   readonly steer: number;
   readonly gap: number;
   readonly spread: number;
@@ -118,6 +127,15 @@ function normalAt(ground: Ground, over: Vec3, along: Vec3, level: number): Vec3 
   return dot(facing, up) < THRUST.steepest ? up : facing;
 }
 
+export function wingsOf(lean: number, slip: number): Wings {
+  const { slips, widest, lowest, highest, drops } = THRUST.wings;
+  const turned = lean + slips * slip;
+  const far = Math.min(widest, Math.abs(turned));
+  const inner = 1 - (1 - lowest) * (Math.log1p(far / drops) / Math.log1p(widest / drops));
+  const outer = Math.exp((Math.log(highest) * far) / widest);
+  return turned > 0 ? { left: outer, right: inner } : { left: inner, right: outer };
+}
+
 export const paceOf = (speed: number, fastest: number): number => smoothstep(0, fastest, speed);
 export const forceOver = (thrust: number, pace: number, gap: number): number => thrust * pace * (1 - smoothstep(0, THRUST.reaches, gap));
 export const spreadOver = ({ wide }: Nozzle, pace: number, gap: number): number => pace * (wide + THRUST.widens * gap);
@@ -128,7 +146,7 @@ export function createThrust(reads?: ReadsMatter): Thrust {
   let struck = 0;
   const live = (now: number): readonly Strike[] => strikes.filter(({ since }) => now - since < THRUST.lasts);
   return {
-    step: ({ source, pose, nozzle, thrust, steer, fastest, velocity }, ground, now, seconds) => {
+    step: ({ source, pose, nozzle, thrust, steer, fastest, velocity, lean = 0, slip = 0 }, ground, now, seconds) => {
       const from = add(pose.at, rotateByQuaternion(pose.turn, nozzle.at));
       const before = vessels.get(source);
       const isSame = before !== undefined && now - before.seen < THRUST.beat * THRUST.joinsWithin && distanceBetween(before.nozzle, from) < THRUST.strays;
@@ -147,7 +165,7 @@ export function createThrust(reads?: ReadsMatter): Thrust {
         if (gap < THRUST.reaches) {
           const over = add(from, scale(along, THRUST.slants * gap * eased));
           const { radius, ...here } = surfaceBelow(ground, over, reads);
-          strike = { source, since: now, from, at: scale(normalize(over), radius), normal: normalAt(ground, over, along, radius), pull: gravityOf(ground, over), along, velocity: moves, force, steer, gap, spread, ...here, joined: last !== null, number: struck };
+          strike = { source, since: now, from, at: scale(normalize(over), radius), normal: normalAt(ground, over, along, radius), pull: gravityOf(ground, over), along, velocity: moves, force, wings: wingsOf(lean, slip), steer, gap, spread, ...here, joined: last !== null, number: struck };
           struck += 1;
           strikes = [...live(now), strike].slice(-THRUST.most);
         }

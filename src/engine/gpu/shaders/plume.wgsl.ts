@@ -1,4 +1,4 @@
-/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; engine jets are long tongues of light; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. `scatters` is how much light each cloud hands on inside itself: soot none, while dust keeps enough on its far side to stay a little greyer than fresh snow. */
+/** @central The look of every puff: smoke and dust are round clouds, dust in the colour its puff brings, lit by the sun from their own side, torn at the rim by noise that climbs with them; engine jets are long tongues of light; pieces are small lit stones and clods with broken edges, sprays are single grains while a pixel can tell them apart and a veil beyond that, slivers are leaves and blades that turn; vapour is a thread of air lit by the sky around it; sparks, streaks and vapour are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. `scatters` is how much light each cloud hands on inside itself: soot none, while dust keeps enough on its far side to stay a little greyer than fresh snow. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -16,7 +16,9 @@ export const PLUME_LOOK = {
   jetCore: [7, 11, 14],
   streak: [0.7, 0.85, 1],
   vapour: [0.92, 0.96, 1],
-  scatters: { smoke: 0, dust: 0.25, steam: 0 },
+  scatters: { smoke: 0, dust: 0.5, steam: 0, piece: 0.25, sliver: 0.8 },
+  piece: { corners: 1.7, fills: 0.74, rough: 0.3 },
+  grains: { apart: 7, cells: [3, 90], fills: 0.55, threads: [2.6, 1.1], size: 0.34, mean: 0.85, lit: [0.7, 0.25] },
   softMetres: 1.4,
   clearsEye: [0.8, 5],
 } as const;
@@ -47,7 +49,7 @@ struct PuffOut {
   @location(3) @interpolate(flat) light: vec3f,
   @location(4) @interpolate(flat) air: vec3f,
   @location(5) @interpolate(flat) toSun: vec3f,
-  @location(6) @interpolate(flat) dust: vec3f,
+  @location(6) @interpolate(flat) matter: vec4f,
 }
 
 @vertex
@@ -74,7 +76,7 @@ fn puffVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let clear = select(1.0, smoothstep(${f(L.clearsEye[0])}, ${f(L.clearsEye[1])}, far), isCloud || ${isKind('glow')} || ${isKind('vapour')});
   out.at = corner;
   out.kind = kind;
-  out.dust = puff.colour.rgb;
+  out.matter = puff.colour;
   out.traits = vec4f(puff.traits.x * clear * min(puff.at.w / wide, 1.0), puff.traits.y, puff.traits.z, wide);
   out.light = sunLightAt(centre, frame.sun.xyz, frame.sun.w);
   out.air = skyAmbient(up, frame.sun.xyz);
@@ -119,20 +121,73 @@ fn jet(in: PuffOut) -> vec4f {
   return vec4f((${vec3(L.jet)} * sheath + ${vec3(L.jetCore)} * core) * in.traits.x * beat, 0.0);
 }
 
+fn litMatter(in: PuffOut, bulge: vec3f, hands: f32) -> vec3f {
+  let facing = dot(bulge, in.toSun);
+  return in.matter.rgb * (in.light * mix(max(facing, 0.0), 0.5 + 0.5 * facing, hands) + in.air * (0.6 + 0.4 * bulge.y));
+}
+
+fn piece(in: PuffOut, soft: f32) -> vec4f {
+  let turn = in.traits.y + in.traits.z * 6.3;
+  let round = vec2f(in.at.x * cos(turn) - in.at.y * sin(turn), in.at.x * sin(turn) + in.at.y * cos(turn));
+  let r = length(in.at);
+  let rough = gradientNoise3(vec3f(round * ${f(L.piece.corners)}, in.traits.z * 47.0), SEED + 416u);
+  let edge = ${f(L.piece.fills)} + ${f(L.piece.rough)} * rough;
+  let cover = (1.0 - smoothstep(edge - soft, edge + soft, r)) * clamp(in.traits.x, 0.0, 1.0);
+  let bulge = normalize(vec3f(in.at + rough * ${f(L.piece.rough)}, sqrt(max(1.0 - r * r, 0.04))));
+  return vec4f(litMatter(in, bulge, ${f(L.scatters.piece)}) * (0.85 + 0.3 * rough) * cover, cover);
+}
+
+fn grainSpray(in: PuffOut, soft: f32) -> vec4f {
+  let r = length(in.at);
+  let across = clamp(in.traits.w / max(in.matter.w * ${f(L.grains.apart)}, 1e-5), ${L.grains.cells.map(f).join(', ')});
+  let straight = in.at * across;
+  let place = vec2f(straight.x * 0.8 - straight.y * 0.6, straight.x * 0.6 + straight.y * 0.8) + in.traits.z * 53.0;
+  let cell = floor(place);
+  let dice = hash3(vec3i(vec2i(cell), i32(in.traits.z * 4096.0)), SEED + 417u);
+  let middle = vec2f(f32(dice & 255u), f32((dice >> 8u) & 255u)) / 255.0 * 0.4 + 0.3;
+  let size = ${f(L.grains.size)} * (0.5 + f32((dice >> 16u) & 255u) / 255.0);
+  let wide = soft * across;
+  let speck = 1.0 - smoothstep(size - wide, size + wide, distance(fract(place), middle)) * step(f32(dice >> 24u) / 255.0, ${f(L.grains.fills)});
+  let told = 1.0 - smoothstep(0.2, 0.6, wide);
+  let drawn = vec3f(in.at * vec2f(${L.grains.threads.map(f).join(', ')}), in.traits.z * 31.0);
+  let thin = gradientNoise3(drawn, SEED + 418u) + 0.6 * gradientNoise3(drawn * 2.7 + 5.0, SEED + 419u) + 0.45 * gradientNoise3(drawn * 7.3 + 9.0, SEED + 420u);
+  let body = (1.0 - smoothstep(0.15, 1.0, r + 0.9 * thin)) * clamp(0.75 + 1.1 * thin, 0.0, 1.0);
+  let cover = clamp(body * in.traits.x * mix(${f(L.grains.mean)}, max(speck, ${f(L.grains.mean)} * 0.5), told), 0.0, 1.0) * softened(in.clip, min(0.15, in.traits.w));
+  let lit = ${f(L.grains.lit[0])} + ${f(L.grains.lit[1])} * dot(vec3f(in.at, 1.0), in.toSun) + 0.12 * thin;
+  return vec4f(in.matter.rgb * (in.light * lit + in.air) * cover, cover);
+}
+
+fn sliver(in: PuffOut, soft: f32) -> vec4f {
+  let edge = sqrt(max(1.0 - in.at.y * in.at.y, 0.0)) * (0.35 + 0.6 * abs(cos(in.traits.y)));
+  let cover = (1.0 - smoothstep(edge - soft, edge + soft, abs(in.at.x))) * clamp(in.traits.x, 0.0, 1.0);
+  let bulge = normalize(vec3f(sin(in.traits.y), 0.4, 0.3 + abs(cos(in.traits.y))));
+  return vec4f(litMatter(in, bulge, ${f(L.scatters.sliver)}) * (0.75 + 0.25 * smoothstep(0.0, 0.15, abs(in.at.x))) * cover, cover);
+}
+
 @fragment
 fn puffFragment(in: PuffOut) -> @location(0) vec4f {
   let kind = in.kind;
+  let soft = clamp(fwidth(in.at.x) + fwidth(in.at.y), 0.002, 1.0);
   if (${isKind('smoke')}) {
     return cloudPuff(in, ${vec3(L.smoke)}, ${f(L.scatters.smoke)});
   }
   if (${isKind('dust')}) {
-    return cloudPuff(in, in.dust, ${f(L.scatters.dust)});
+    return cloudPuff(in, in.matter.rgb, ${f(L.scatters.dust)});
   }
   if (${isKind('steam')}) {
     return cloudPuff(in, ${vec3(L.steam)}, ${f(L.scatters.steam)});
   }
   if (${isKind('jet')}) {
     return jet(in);
+  }
+  if (${isKind('piece')}) {
+    return piece(in, soft);
+  }
+  if (${isKind('grains')}) {
+    return grainSpray(in, soft);
+  }
+  if (${isKind('sliver')}) {
+    return sliver(in, soft);
   }
   let r = length(in.at);
   let bell = exp(-r * r * 4.5) * (1.0 - smoothstep(0.7, 1.0, r));
