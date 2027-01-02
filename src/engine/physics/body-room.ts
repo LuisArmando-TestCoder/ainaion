@@ -7,6 +7,11 @@ import { type Ground, WALL_ROOM, type WalkerState } from './walker.ts';
 
 export const BODY_ROOM = { radius: 0.34, heights: [0.7, 1.05], directions: 8, nearestCounts: 3, eases: { least: 1.2, perSpeed: 1.2 }, stepsMost: 0.25, heel: 0.2, stops: { within: WALL_ROOM.ahead + WALL_ROOM.feelsAgainAt[0], takes: 0.5 } } as const;
 
+export interface Heading {
+  readonly presses?: boolean;
+  readonly isLed?: boolean;
+}
+
 export type BodyRoomMeasures = Loosened<typeof BODY_ROOM>;
 
 function easedOff(walker: WalkerState, ground: Ground, { radius, heights, directions, nearestCounts }: BodyRoomMeasures): Vec3 {
@@ -44,8 +49,8 @@ function isHeldUp(before: WalkerState, after: WalkerState, ground: Ground, secon
   return heights.some((height) => gapToward(isSolid, add(before.position, scale(up, height)), forward, stops.within) !== null);
 }
 
-export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, presses = false, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
+export function keptOffWalls(walker: WalkerState, ground: Ground, seconds: number, { presses = false, isLed = false }: Heading = {}, measures: BodyRoomMeasures = BODY_ROOM): WalkerState {
   if (!walker.grounded) return walker;
   const eased = easedAside(walker, easedOff(walker, ground, measures), ground, seconds, measures);
-  return !walker.blocked && isHeldUp(walker, eased, ground, seconds, presses, measures) ? { ...eased, speed: 0, blocked: true } : eased;
+  return !isLed && !walker.blocked && isHeldUp(walker, eased, ground, seconds, presses, measures) ? { ...eased, speed: 0, blocked: true } : eased;
 }
