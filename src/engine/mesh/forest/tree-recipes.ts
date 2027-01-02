@@ -2,8 +2,8 @@
 import { heardFrom, type Hears, PLACELESS, type Place } from '../../mappings/places/index.ts';
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
+import { inRange, type Range } from '../sanctuary/polar.ts';
 
-export type Range = readonly [low: number, high: number];
 export type Rolled<Shape> = { readonly [Name in keyof Shape]: Shape[Name] extends Range ? number : Shape[Name] };
 
 export interface CrownRecipe {
@@ -167,9 +167,12 @@ export const TREE_ROOTS = {
   risesBy: { sleeve: 1.6, leaning: 0.5 },
   buried: 0.3,
   wide: 0.48,
+  fine: 0.07,
+  tapers: 0.8,
   winds: 0.35,
   nodes: 12,
   leaves: { from: 0.12, to: 0.5, by: 0.22, thin: 0.55 },
+  forks: { levels: 0, from: [0.3, 0.5], opens: [0.5, 0.9], keeps: 0.75, long: [0.8, 1.1] },
 } as const;
 
 export interface GreeneryRecipe {
@@ -206,6 +209,5 @@ export const GREENERY_HEARS: Readonly<Partial<Record<keyof GreeneryRecipe, Hears
 };
 
 const isRange = (value: unknown): value is Range => Array.isArray(value);
-export const inRange = ([low, high]: Range, dice: Dice): number => low + (high - low) * dice();
 export const rolled = <Shape extends object>(shape: Shape, dice: Dice, hears: Readonly<Partial<Record<string, Hears>>> = {}, place: Place = PLACELESS): Rolled<Shape> =>
   Object.fromEntries(Object.entries(shape).map(([name, value]) => [name, isRange(value) ? inRange(value, dice) * heardFrom(hears[name], place) : value])) as Rolled<Shape>;

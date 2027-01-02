@@ -1289,7 +1289,10 @@ import { BEDS } from '../engine/mesh/sanctuary/beds.ts';
 import { FALLS } from '../engine/mesh/sanctuary/stone.ts';
 import { GROWTH_RULES } from '../engine/mesh/sanctuary/growth-rules.ts';
 import { SEEDLING } from '../engine/mesh/sanctuary/seedling.ts';
-import { TREE } from '../engine/mesh/sanctuary/tree.ts';
+import {
+  SANCTUARY_ROOTS,
+  TREE,
+} from '../engine/mesh/sanctuary/tree.ts';
 import { VINES } from '../engine/mesh/sanctuary/vines.ts';
 import {
   BAT,
@@ -2018,6 +2021,7 @@ export const SETTINGS = {
     SALT_FLAT,
     SANCTUARY,
     SANCTUARY_ROOM,
+    SANCTUARY_ROOTS,
     SAND,
     SAND_RIPPLE,
     SAND_SOLIDS,

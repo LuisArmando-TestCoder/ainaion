@@ -1,5 +1,4 @@
 /** @central How a forest tree grows before it has any surface: its limbs, and the clumps its leaves will gather in. Crowned trees are stems that part low down and reach, with short sight and many changes of mind, for the free points of a crown. Leaning trees are thick trunks that lie over from one foot, bend, and only branch near the end. The numbers of both come rolled from tree-recipes.ts. */
-import { smoothstep } from '../../math/smoothstep.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
@@ -7,9 +6,9 @@ import { FULL_TURN } from '../../world/turns.ts';
 import { PLACELESS, type Place } from '../../mappings/places/index.ts';
 import type { WoodForm } from '../../mappings/geometry/index.ts';
 import { unitOf } from '../sanctuary/brush.ts';
-import { colonised, forked, GROWTH_RULES, type ColonyRules, type Node } from '../sanctuary/growth-rules.ts';
-import { at, outward, plus, spread, UP } from '../sanctuary/polar.ts';
-import { inRange, RECIPE_HEARS, TREE_RECIPES, rolled, TREE_ROOTS, type CrownRecipe, type LeaningRecipe, type Rolled } from './tree-recipes.ts';
+import { colonised, forked, GROWTH_RULES, rootsFrom, type ColonyRules, type Node } from '../sanctuary/growth-rules.ts';
+import { at, inRange, outward, plus, spread, UP } from '../sanctuary/polar.ts';
+import { RECIPE_HEARS, TREE_RECIPES, rolled, TREE_ROOTS, type CrownRecipe, type LeaningRecipe, type Rolled } from './tree-recipes.ts';
 
 export const TREE_SKELETON = {
   fineTwig: 0.014,
@@ -48,23 +47,7 @@ export interface Skeleton {
 const lineOf = <T>(length: number, itemAt: (share: number, index: number) => T): readonly T[] => Array.from({ length }, (_, index) => itemAt(index / (length - 1), index));
 const listOf = <T>(length: number, itemAt: (index: number) => T): readonly T[] => Array.from({ length: Math.floor(length) }, (_, index) => itemAt(index));
 
-function rootsOf(collar: number, rises: number, dice: Dice): readonly Limb[] {
-  const { count, spread: long, buried, wide, winds, nodes, leaves } = TREE_ROOTS;
-  const total = Math.floor(inRange(count, dice));
-  return listOf(total, (root): Limb => {
-    const angle = ((root + spread(dice, 0.3)) / total) * FULL_TURN;
-    const reach = inRange(long, dice) * collar;
-    const [bend, phase] = [spread(dice, winds), dice() * FULL_TURN];
-    return {
-      form: 'root',
-      nodes: lineOf(nodes, (share) => ({
-        at: at(collar * (leaves.from + (leaves.to - leaves.from) * smoothstep(0, leaves.by, share)) + reach * share, angle + bend * Math.sin(share * 4 + phase) * share, collar * rises * (1 - share) ** 2.6 - buried * share ** 1.6),
-        wide: collar * (wide * (1 - share) ** 0.8 + 0.07) * (leaves.thin + (1 - leaves.thin) * smoothstep(0, leaves.by, share)),
-        born: 0,
-      })),
-    };
-  });
-}
+const rootsOf = (collar: number, rises: number, dice: Dice): readonly Limb[] => rootsFrom(TREE_ROOTS, collar, rises, dice).map((nodes) => ({ nodes, form: 'root' }));
 
 function pointsIn(clumps: readonly Clump[], each: number, dice: Dice): readonly Vec3[] {
   return clumps.flatMap((clump) => listOf(each, (): Vec3 => {

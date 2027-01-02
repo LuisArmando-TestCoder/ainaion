@@ -1,4 +1,4 @@
-/** @central Holds the place where limbs grow out of each other: every root of every tree of the meadow wears one skin with its trunk, that skin is closed but for a rim that lies under plain bark, its light never jumps from one knot to the next, and a hand meets it where the eye does. */
+/** @central Holds the place where limbs grow out of each other: every root of every tree of the meadow wears one skin with its trunk, that skin is closed but for a rim that lies under plain bark, its light never jumps from one knot to the next, a hand meets it where the eye does, and the roots of a sanctuary tree end out of sight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { besideLimb, type JointPatch, pixelFrom } from '../src/engine/mappings/geometry/index.ts';
@@ -6,6 +6,9 @@ import { cross, distanceBetween, dot, length, sub, type Vec3 } from '../src/engi
 import { hurried } from '../src/engine/math/patience.ts';
 import { woodBody } from '../src/engine/mesh/forest/tree-flesh.ts';
 import { closestAsked, growWood, type GrownWood } from '../src/engine/mesh/forest/tree-model.ts';
+import { rootsFrom } from '../src/engine/mesh/sanctuary/growth-rules.ts';
+import { SANCTUARY_ROOTS } from '../src/engine/mesh/sanctuary/tree.ts';
+import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import { TREE_KINDS } from '../src/engine/world/forest.ts';
 
 const SEED = 7;
@@ -88,5 +91,16 @@ test('a hand meets a joint where the eye does', () => {
     const body = woodBody([...trunks, ...roots, ...boughs].map((tube) => ({ line: tube.line, asked: closestAsked(tube), gives: tube.gives })));
     const gaps = patches.flatMap(({ corners }) => corners.filter((_, index) => index % 9 === 0).map(({ at }) => body.outside(at, Infinity)));
     assert.ok(gaps.every((metres) => Math.abs(metres) < JOINED.felt), `${kind}: ${Math.min(...gaps)} to ${Math.max(...gaps)}`);
+  }
+});
+
+test('the roots of a sanctuary tree fork inside each other and are under the floor before they end', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const roots = rootsFrom(SANCTUARY_ROOTS, 1, SANCTUARY_ROOTS.rises, diceOf(seed, 101));
+    const forks = roots.filter((root) => root[0]!.born > 0);
+    assert.ok(forks.length >= SANCTUARY_ROOTS.count[0], `${forks.length} forks`);
+    assert.ok(forks.every(([first]) => roots.some((root) => root.some(({ at, wide }) => wide > first!.wide && distanceBetween(at, first!.at) < 1e-6))), 'a fork starts beside its root');
+    const tips = roots.map((root) => root.at(-1)!).map(({ at, wide }) => at[1] + wide);
+    assert.ok(Math.max(...tips) < 0, `a tip stands ${Math.max(...tips)} over the floor`);
   }
 });

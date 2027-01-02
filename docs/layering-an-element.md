@@ -269,8 +269,9 @@ These show how the steps carry over. None of them has been built.
 2. Lay each limb as if it stood alone, then lay the `joints` of the family: closed nets of the skin they share, swollen in the corners between them. Never let one limb spread its foot into another, and never count on two tubes that overlap: both leave a ragged edge.
 3. Let the rim of a net slip under plain bark, and let the net rise a little over the bark as soon as they are one (`slipsUnder`, `rises`). Flat meshes cut corners, and the plain limb would show through.
 4. Take the light from the shared skin itself, before it slips or rises, or the rim shows as a line.
-5. Start roots thin and inside. No lid is needed then, and no cut end shows.
-6. Ask the same family for touch (`familyBody`) and for whatever sits on the bark (`skinOn` with the family).
+5. Grow roots with `rootsFrom`. They leave the trunk high and wide, bend, fork inside each other, and are under the ground before they end. A tip that lies on the ground is a spike.
+6. Start roots thin and inside. No lid is needed then, and no cut end shows.
+7. Ask the same family for touch (`familyBody`) and for whatever sits on the bark (`skinOn` with the family).
 
 ### Let it be touched
 

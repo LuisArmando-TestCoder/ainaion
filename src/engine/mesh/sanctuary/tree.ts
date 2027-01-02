@@ -6,7 +6,7 @@ import { TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, SANCTUARY, type Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
 import { roundedLine, softenedLine } from '../curve.ts';
-import { colonised } from './growth-rules.ts';
+import { colonised, type Node, rootsFrom } from './growth-rules.ts';
 import { hurried } from '../../math/patience.ts';
 import { LIMB_LAID, unitOf, type Brush, type Coat } from './brush.ts';
 import { at, onward, outward, pick, plus, spread, UP } from './polar.ts';
@@ -15,7 +15,7 @@ import { hangStrand, type StrandPaint } from './vines.ts';
 
 export const TREE = {
   trunkHeight: 5.2,
-  roots: 7,
+  trunkSunk: 1,
   dabsPerSquareMetre: 10,
   dabWide: 0.44,
   dabTall: 0.76,
@@ -28,7 +28,23 @@ export const TREE = {
   boughsSeenFrom: 6,
   trunkLaid: { around: 40, along: 48 },
   limbChores: 6,
-  jointChores: 40,
+  jointChores: 90,
+  jointStepsEachChore: 3,
+  hiddenUnder: 0.06,
+} as const;
+
+export const SANCTUARY_ROOTS = {
+  count: [7, 8],
+  spread: [3, 4.8],
+  rises: 1.3,
+  buried: 0.32,
+  wide: 0.36,
+  fine: 0.05,
+  tapers: 1.15,
+  winds: 0.8,
+  nodes: 12,
+  leaves: { from: 0.12, to: 0.5, by: 0.22, thin: 0.55 },
+  forks: { levels: 1, from: [0.25, 0.45], opens: [0.5, 0.9], keeps: 0.8, long: [0.8, 1.1] },
 } as const;
 
 const BORN = { trunk: [0.3, 0.4], limbs: [0.36, 0.62], caughtPetals: 0.45, clouds: [0.58, 0.78], strands: [0.74, 0.83] } as const;
@@ -80,17 +96,15 @@ function trunkChores(brush: Brush, base: number, clouds: readonly Cloud[], dice:
   const colour = pick(TREE_PAINT.bark, dice());
   const barkCoat = (): Coat => ({ colour, stuff: 'bark', own: dice() });
   const heart = (share: number): Vec3 => [lean[0] * Math.sin(share * 2.4), base + TREE.trunkHeight * share, lean[2] * Math.sin(share * 3)];
-  const tenths = Array.from({ length: 11 }, (_, index) => index / 10);
-  const trunk = limbLine({ points: tenths.map(heart), girths: tenths.map((share) => trunkGirth(share) * 0.88) }, dice());
+  const tenths = Array.from({ length: 11 + TREE.trunkSunk }, (_, index) => (index - TREE.trunkSunk) / 10);
+  const trunk = limbLine({ points: tenths.map(heart), girths: tenths.map((share) => trunkGirth(Math.max(0, share)) * 0.88) }, dice());
   const layTrunk = (): void => brush.limb({ line: trunk, form: 'trunk', bornAt: (share) => bornIn(BORN.trunk, share), closest: TREE.seenFrom, most: TREE.trunkLaid }, barkCoat());
   const family = createLimbFamily();
   family.add({ line: trunk, form: WOOD_FORMS.trunk, most: TREE.trunkLaid, seen: seenOver(TREE.seenFrom) });
-  const layRoot = (root: number): void => {
-    const angle = ((root + spread(dice, 0.25)) / TREE.roots) * FULL_TURN;
-    const reach = 2 + dice() * 1.3;
-    const shares = Array.from({ length: 8 }, (_, index) => index / 7);
-    const line = limbLine(roundedLine({ points: shares.map((share) => at(0.35 + reach * share, angle + Math.sin(share * 3 + root) * 0.18, base + 1.7 * (1 - share) ** 2.2 - 0.05)), girths: shares.map((share) => 0.4 * (1 - share) + 0.07) }, 3), dice());
-    brush.limb({ line, form: 'root', bornAt: (share) => bornIn(BORN.trunk, share), closest: TREE.seenFrom }, barkCoat());
+  const roots = rootsFrom(SANCTUARY_ROOTS, trunk.stout, SANCTUARY_ROOTS.rises, dice);
+  const layRoot = (root: readonly Node[]): void => {
+    const line = limbLine(roundedLine({ points: softenedLine(root.map(({ at: [x, y, z] }): Vec3 => [x, base + y, z]), 1), girths: root.map(({ wide }) => wide) }, 2), dice());
+    brush.limb({ line, form: 'root', bornAt: (share) => bornIn(BORN.trunk, root[0]!.born + (1 - root[0]!.born) * share), closest: TREE.seenFrom }, barkCoat());
     family.add({ line, form: WOOD_FORMS.root, seen: seenOver(TREE.seenFrom) });
   };
   const crotch = [0.7, 0.8, 0.9, 1].map(heart);
@@ -102,18 +116,22 @@ function trunkChores(brush: Brush, base: number, clouds: readonly Cloud[], dice:
   };
   const surface = surfaceOn(trunk, WOOD_FORMS.trunk);
   const catchPetal = (): void => {
-    const share = dice() ** 1.2;
+    const share = bornIn([TREE.trunkSunk / (tenths.length - 1), 1], dice() ** 1.2);
     const angle = dice() * FULL_TURN;
     brush.dab({ at: plus(surface(share, turnToward(trunk.ringAt(share), outward(angle))), outward(angle), BARK_LIFT), normal: outward(angle), along: unitOf(plus(UP, onward(angle), spread(dice, 0.3))), wide: 0.05 + dice() * 0.04, tall: 0.09 + dice() * 0.06 }, { colour: pick(TREE_PAINT.lit, dice()), stuff: 'canopy', own: dice(), born: BORN.caughtPetals, isPetal: true });
   };
   const joints = family.joints(() => seenOver(TREE.seenFrom), LIMB_LAID.most);
+  const overGround = (patch: JointPatch): JointPatch => ({ ...patch, triangles: patch.triangles.filter((_, index) => {
+    const face = index - (index % 3);
+    return [0, 1, 2].some((corner) => patch.corners[patch.triangles[face + corner]!]!.at[1] > base - TREE.hiddenUnder);
+  }) });
   let laid: readonly JointPatch[] | undefined;
   const stepJoints = (): void => {
-    if (!laid) laid = joints.next().value ?? undefined;
+    for (let step = 0; step < TREE.jointStepsEachChore && !laid; step++) laid = joints.next().value ?? undefined;
   };
   return [
     layTrunk,
-    () => Array.from({ length: TREE.roots }, (_, root) => layRoot(root)).length,
+    () => roots.forEach(layRoot),
     () => {
       limbs = colonised(crotch, freePoints(clouds, dice), { stout: trunkGirth(0.7) * 0.68, fine: 0.035 }, dice);
     },
@@ -121,7 +139,7 @@ function trunkChores(brush: Brush, base: number, clouds: readonly Cloud[], dice:
       if (index % TREE.limbChores === chore) layBough(limb);
     })),
     ...Array.from({ length: TREE.jointChores }, () => stepJoints),
-    () => brush.joints(laid ?? hurried(joints)),
+    () => brush.joints((laid ?? hurried(joints)).map(overGround)),
     () => Array.from({ length: TREE.caughtPetals }, catchPetal).length,
   ];
 }

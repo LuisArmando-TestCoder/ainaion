@@ -1,4 +1,4 @@
-/** @central How the limbs of one plant grow out of each other. They are a family: whatever is added to it wears one skin with all the others, the smooth union of them, relief and all, that swells the corner between two limbs and runs on into each. Every limb is laid as if it stood alone, and over the places where limbs meet `joints` lays closed pieces of the shared skin, nets whose meshes are as wide as the thinner limb asks and which are cut from one grid, so two roots side by side share their knots. The rim of a net lies in the plain bark, with the same light and the same grain, and slips under it, while the rest stands a little over the bark it covers, so that no flat mesh lets a limb show through: no gap, no step and no hard edge is left, and a limb can be added or left out without a word to the others. Every corner belongs to the limb it is nearest to and says where on that limb it is, so bark, wind and light go on as they would without a net. Nobody says who grows from whom: limbs that come near each other are found block by block. `outAt` is the same skin for whatever sits on it, and `outside` for whoever touches it: how far a place is from the joints, and where there is none, from just under the bark. With `elders` only the first so many limbs count, and the joints that have one of them in it. */
+/** @central How the limbs of one plant grow out of each other. They are a family: whatever is added to it wears one skin with all the others, the smooth union of them, relief and all, that swells the corner between two limbs and runs on into each. Every limb is laid as if it stood alone, and over the places where limbs meet `joints` lays closed pieces of the shared skin, nets whose meshes are as wide as the thinner limb asks and which are cut from one grid, so two roots side by side share their knots. Where nets of two widths meet, the finer runs on for as long as a mesh of the widest, so no hole is left between them. The rim of a net lies in the plain bark, with the same light and the same grain, and slips under it, while the rest stands a little over the bark it covers, so that no flat mesh lets a limb show through: no gap, no step and no hard edge is left, and a limb can be added or left out without a word to the others. Every corner belongs to the limb it is nearest to and says where on that limb it is, so bark, wind and light go on as they would without a net. Nobody says who grows from whom: limbs that come near each other are found block by block. `outAt` is the same skin for whatever sits on it, and `outside` for whoever touches it: how far a place is from the joints, and where there is none, from just under the bark. With `elders` only the first so many limbs count, and the joints that have one of them in it. */
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { Patient } from '../../math/patience.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
@@ -185,7 +185,7 @@ interface Net {
   readonly limbAt: (node: Vec3) => number;
 }
 
-function* netOver(skin: SkinAt, seeds: readonly Vec3[], wide: number, isOurs: (younger: number) => boolean): Patient<Net> {
+function* netOver(skin: SkinAt, seeds: readonly Vec3[], wide: number, isOurs: (younger: number) => boolean, past: number): Patient<Net> {
   const place = (node: Vec3): Vec3 => scale(node, wide);
   const known = new Map<number, Shared>();
   const at = (node: Vec3): Shared => {
@@ -199,8 +199,17 @@ function* netOver(skin: SkinAt, seeds: readonly Vec3[], wide: number, isOurs: (y
   const knots = new Map<number, Knot>();
   const seen = new Set<number>();
   const waiting = seeds.map((seed) => cellAt(seed, wide));
-  while (waiting.length > 0 && knots.size < LIMB_JOINS.most) {
-    const cell = waiting.pop()!;
+  let border: Vec3[] = [];
+  let ring = 0;
+  while (knots.size < LIMB_JOINS.most) {
+    const cell = waiting.pop();
+    if (!cell) {
+      if (ring === past || border.length === 0) break;
+      ring++;
+      waiting.push(...border);
+      border = [];
+      continue;
+    }
     const name = nameOf(cell);
     if (seen.has(name)) continue;
     seen.add(name);
@@ -209,7 +218,8 @@ function* netOver(skin: SkinAt, seeds: readonly Vec3[], wide: number, isOurs: (y
     const inside = shared.reduce((count, one) => count + Number(heightOf(one) < 0), 0);
     if (inside === 0 || inside === shared.length) continue;
     knots.set(name, knotIn(cell, shared, place));
-    if (shared.some(({ joined, younger }) => joined > 0 && isOurs(younger))) for (const way of AROUND) waiting.push(add(cell, way));
+    const joined = shared.filter((one) => one.joined > 0);
+    if (joined.length > 0) (joined.some(({ younger }) => isOurs(younger)) ? waiting : border).push(...AROUND.map((way) => add(cell, way)));
   }
   return { knots, isInside: (node) => heightOf(at(node)) < 0, limbAt: (node) => at(node).limb };
 }
@@ -306,6 +316,7 @@ function* jointsOf(all: readonly FamilyLimb[], seenAt: SeenAt): Patient<readonly
   });
   const sorts = alone.map((sort, index) => limbs.reduce((finest, limb, other) => (alone[other]! < finest && isSeatedOn(limb, limbs[index]!) ? alone[other]! : finest), sort));
   const patches: JointPatch[] = [];
+  const widest = widthOf(Math.max(...sorts.slice(1)));
   for (const sort of new Set(sorts.slice(1))) {
     const wide = widthOf(sort);
     const nearAt = nearBy(limbs, wide * LIMB_JOINS.block);
@@ -316,7 +327,7 @@ function* jointsOf(all: readonly FamilyLimb[], seenAt: SeenAt): Patient<readonly
       seeds.push(...seedsOn(limbs, index, nearAt, skin, wide));
       yield;
     }
-    const faces = facesOf(yield* netOver(skin, seeds, wide, (younger) => sorts[younger] === sort));
+    const faces = facesOf(yield* netOver(skin, seeds, wide, (younger) => sorts[younger] === sort, Math.ceil(widest / wide) - 1));
     yield;
     for (const [index, limb] of limbs.entries()) {
       const its = faces.filter((face) => face.limb === index).map(({ knots }) => knots);

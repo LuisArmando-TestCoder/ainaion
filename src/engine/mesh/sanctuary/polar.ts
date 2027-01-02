@@ -7,6 +7,8 @@ export const outward = (angle: number): Vec3 => [Math.cos(angle), 0, Math.sin(an
 export const inward = (angle: number): Vec3 => [-Math.cos(angle), 0, -Math.sin(angle)];
 export const onward = (angle: number): Vec3 => [-Math.sin(angle), 0, Math.cos(angle)];
 export const backward = (angle: number): Vec3 => [Math.sin(angle), 0, -Math.cos(angle)];
+export type Range = readonly [low: number, high: number];
+export const inRange = ([low, high]: Range, dice: Dice): number => low + (high - low) * dice();
 export const UP: Vec3 = [0, 1, 0];
 export const DOWN: Vec3 = [0, -1, 0];
 

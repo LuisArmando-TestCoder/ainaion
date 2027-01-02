@@ -1,9 +1,10 @@
-/** @central The three recursive rules a tree of a sanctuary grows by, one for each part of its life. A sprout unfolds leaves by phyllotaxis: each leaf is the last one turned by the golden angle and lifted a little. A sapling forks as an L-system: every shoot ends in smaller shoots like itself. The limbs of the tree colonise space: twigs reach for free points of the crown, and a point is spent once a twig is near it, so the limbs run where the leaves will be. Every node knows when it is born, as a share of its rule's own time. */
+/** @central The three recursive rules a tree of a sanctuary grows by, one for each part of its life. A sprout unfolds leaves by phyllotaxis: each leaf is the last one turned by the golden angle and lifted a little. A sapling forks as an L-system: every shoot ends in smaller shoots like itself. The limbs of the tree colonise space: twigs reach for free points of the crown, and a point is spent once a twig is near it, so the limbs run where the leaves will be. Roots (`rootsFrom`) are the same for every tree that stands free: they leave the trunk high and wide, bend, run along the ground, part into thinner ones that start inside the thicker, and go under before they end, so nobody sees a tip. Every node knows when it is born, as a share of its rule's own time. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { type Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
 import { crossOf, unitOf } from './brush.ts';
-import { mixed, plus, spread } from './polar.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
+import { at as around, inRange, mixed, plus, type Range, spread } from './polar.ts';
 
 export const GROWTH_RULES = {
   goldenAngle: 2.399963,
@@ -140,4 +141,56 @@ export function colonised(stem: readonly Vec3[], points: readonly Vec3[], girths
   const heaviest = loads[0]!;
   const nodeOf = (index: number): Node => ({ at: twigs[index]!.at, wide: girths.fine + (girths.stout - girths.fine) * (loads[index]! / heaviest) ** (1 / GROWTH_RULES.pipePower), born: twigs[index]!.reached / farthest });
   return limbsFrom(0, twigs, children, loads, nodeOf);
+}
+
+export interface RootRule {
+  readonly count: Range;
+  readonly spread: Range;
+  readonly buried: number;
+  readonly wide: number;
+  readonly fine: number;
+  readonly tapers: number;
+  readonly winds: number;
+  readonly nodes: number;
+  readonly leaves: { readonly from: number; readonly to: number; readonly by: number; readonly thin: number };
+  readonly forks: { readonly levels: number; readonly from: Range; readonly opens: Range; readonly keeps: number; readonly long: Range };
+}
+
+const flatAngle = (from: Vec3, to: Vec3): number => Math.atan2(to[2] - from[2], to[0] - from[0]);
+
+function rootForks(parent: readonly Node[], left: number, side: number, rule: RootRule, dice: Dice): readonly (readonly Node[])[] {
+  if (left === 0) return [];
+  const { forks, buried, tapers, winds, nodes } = rule;
+  const last = parent.length - 1;
+  const index = Math.round(inRange(forks.from, dice) * last);
+  const [from, next, tip] = [parent[index]!, parent[index + 1]!, parent[last]!];
+  const angle = flatAngle(from.at, next.at) + side * inRange(forks.opens, dice);
+  const reach = Math.hypot(tip.at[0] - from.at[0], tip.at[2] - from.at[2]) * inRange(forks.long, dice);
+  const [bend, phase] = [spread(dice, winds), dice() * FULL_TURN];
+  const child = Array.from({ length: nodes }, (_, node): Node => {
+    const share = node / (nodes - 1);
+    const flat = around(reach * share, angle + bend * Math.sin(share * 4 + phase) * share, 0);
+    return { at: [from.at[0] + flat[0], tip.at[1] + (from.at[1] - tip.at[1]) * (1 - share) ** 1.4 - buried * share * (1 - share) * 0.5, from.at[2] + flat[2]], wide: tip.wide + (from.wide * forks.keeps - tip.wide) * (1 - share) ** tapers, born: from.born + (1 - from.born) * share };
+  });
+  return [child, ...rootForks(parent, left - 1, -side, rule, dice), ...rootForks(child, left - 1, -side, rule, dice)];
+}
+
+export function rootsFrom(rule: RootRule, collar: number, rises: number, dice: Dice): readonly (readonly Node[])[] {
+  const { count, spread: long, buried, wide, fine, tapers, winds, nodes, leaves, forks } = rule;
+  const total = Math.floor(inRange(count, dice));
+  return Array.from({ length: total }, (_, root) => {
+    const angle = ((root + spread(dice, 0.3)) / total) * FULL_TURN;
+    const reach = inRange(long, dice) * collar;
+    const [bend, phase] = [spread(dice, winds), dice() * FULL_TURN];
+    const main = Array.from({ length: nodes }, (__, node): Node => {
+      const share = node / (nodes - 1);
+      const left = smoothstep(0, leaves.by, share);
+      return {
+        at: around(collar * (leaves.from + (leaves.to - leaves.from) * left) + reach * share, angle + bend * Math.sin(share * 4 + phase) * share, collar * rises * (1 - share) ** 2.6 - buried * share ** 1.6),
+        wide: collar * (wide * (1 - share) ** tapers + fine) * (leaves.thin + (1 - leaves.thin) * left),
+        born: share,
+      };
+    });
+    return [main, ...rootForks(main, forks.levels, root % 2 === 0 ? 1 : -1, rule, dice)];
+  }).flat();
 }
