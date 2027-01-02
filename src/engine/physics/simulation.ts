@@ -54,6 +54,7 @@ import { createBrushing } from './brushing.ts';
 import { createDodging, type Dodging } from './dodging.ts';
 import { createFending } from './fending.ts';
 import { createDescending, type Descending } from './descending.ts';
+import { stepDiary } from '../math/step-diary.ts';
 import { createFeltMemory } from './felt-again.ts';
 import { createNearness } from './nearness.ts';
 import { createRailHands } from './rail-hands.ts';
@@ -1011,11 +1012,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const isTending = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && handling.isTending();
       if (isRowing || isSprawling || isClimbing || isRiding || isGliding || isFalling) handling.letGo();
       isOnFoot = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && !isTending;
-      const posed = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
+      const posed = stepDiary.part('moving', () => (isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds)));
       const moved = { ...posed, pose: withHandsKept(posed.pose) };
       wasJumping = intent.jump === true;
       if (!isOnFoot) standsNowhere();
-      if (!isClimbing && !isSprawling && !isRiding) reachForHold(intent, moved.pose, seconds);
+      if (!isClimbing && !isSprawling && !isRiding) stepDiary.part('holds', () => reachForHold(intent, moved.pose, seconds));
       if (isRowing) gliding.abandon(moved.pose);
       if (isRowing || isGliding || isFalling) book.hang(moved.pose);
       if ((isRowing || isGliding || isFalling) && !isOnTheBoard()) boarding.hang(moved.pose);
@@ -1030,11 +1031,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const being = { at: walker.position, isLimp: sprawling.now()?.stage === 'limp' };
       companies.forEach((company) => company.act(being, seconds));
       ownBody.lead(rigid, isRowing || isSprawling || climbing.isLoose() ? [] : standingBody(moved.pose), seconds);
-      const solids = rigid.step(solidGround, seconds);
+      const solids = stepDiary.part('things', () => rigid.step(solidGround, seconds));
       companies.forEach((company) => company.follow(solids));
       sprawling.follow(solids);
       climbing.follow(solids);
-      boarding.drive({ at: walker.position, forward: walker.forward, isDown: sprawling.now()?.stage === 'limp' }, ground, seconds);
+      stepDiary.part('board', () => boarding.drive({ at: walker.position, forward: walker.forward, isDown: sprawling.now()?.stage === 'limp' }, ground, seconds));
       const clatter = boating?.follow(solids, seconds) ?? [];
       const knocks = [...cracks, ...(timbers?.follow(solids) ?? [])];
       [shownBefore, shown] = [shown, moved.pose];
@@ -1051,8 +1052,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       [...plants, ...(moved.struck?.plants ?? [])].forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
-      herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt }, seconds, terrain);
-      stepCompany(walker.position, seconds);
+      stepDiary.part('beasts', () => {
+        herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt }, seconds, terrain);
+        stepCompany(walker.position, seconds);
+      });
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,

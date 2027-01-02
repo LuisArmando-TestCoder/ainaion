@@ -1,4 +1,5 @@
 /** @central What each part of a drawn picture is called where the person reads its cost. A new pass without words here does not compile. */
+import type { StepPart } from '../engine/math/index.ts';
 import type { PartName } from '../engine/gpu/index.ts';
 
 const WORDS = {
@@ -70,3 +71,17 @@ const WORDS = {
 } as const satisfies Record<PartName, string>;
 
 export const PART_WORDS: Readonly<Record<string, string | undefined>> = WORDS;
+
+const STEP_WORDS: Readonly<Record<StepPart, string>> = {
+  moving: 'corpore',
+  holds: 'prisas',
+  things: 'cosas solide',
+  board: 'tabula volante',
+  beasts: 'bestias',
+  life: 'vita',
+  giants: 'gigantes',
+  hearing: 'sonos',
+  rest: 'altere cosas',
+};
+
+export const stepWord = (part: StepPart): string => STEP_WORDS[part];

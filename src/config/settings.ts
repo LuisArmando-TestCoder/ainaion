@@ -1,4 +1,5 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { STEP_DIARY } from '../engine/math/step-diary.ts';
 import {
   BURNING,
   CHARRED,
@@ -3663,6 +3664,7 @@ export const SETTINGS = {
     SOOT_GRAMMAR,
     STEADY_LOOK,
     STEPS_BUDGET,
+    STEP_DIARY,
     STONEWORK,
     STONE_FIT,
     STOPWATCH,

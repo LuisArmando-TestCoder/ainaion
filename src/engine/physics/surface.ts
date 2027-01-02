@@ -1,4 +1,5 @@
 /** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. Whoever walks is kept off a tree by a plain post, but a hand asks for the wood itself: where a Ground knows its `wood`, the post is air and the skin of the trunk is what is felt. */
+import { stepDiary } from '../math/step-diary.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTING } from '../mappings/collision/index.ts';
 import type { FeltAgain, FreeAt, Ground, StandingStones, StandingWood } from './walker.ts';
@@ -36,7 +37,10 @@ export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' 
 
 export const floorUnder = ({ under, beneathTrees, wood }: Solids, direction: Vec3): number => (beneathTrees && wood?.isPost(direction) ? beneathTrees : under)(direction).radius;
 
-export const feltBy = (isIn: (point: Vec3) => boolean, freeAt: FreeAt | undefined, feltAgain?: FeltAgain): Solid => Object.assign((point: Vec3) => isIn(point), { freeAt, feltAgain });
+export const feltBy = (isIn: (point: Vec3) => boolean, freeAt: FreeAt | undefined, feltAgain?: FeltAgain): Solid => Object.assign((point: Vec3) => {
+  stepDiary.asks();
+  return isIn(point);
+}, { freeAt, feltAgain });
 
 export function solidIn(ground: Solids): Solid {
   const { isSolid, wood, stones, freeAt, feltAgain } = ground;

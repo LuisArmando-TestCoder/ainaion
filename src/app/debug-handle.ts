@@ -1,4 +1,5 @@
 import type { fire } from '../engine/mappings/index.ts';
+import type { SlowStep } from '../engine/math/index.ts';
 import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
@@ -87,6 +88,7 @@ export interface DebugHandle {
   readonly capture: (width: number, height: number, detail?: number) => Promise<string>;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
+  readonly slowestStep: () => SlowStep | null;
   readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
 }
 
@@ -168,6 +170,7 @@ export interface DebugHooks {
   readonly drawInto: (output: GPUTexture, detail: number) => number | undefined;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
+  readonly slowestStep: () => SlowStep | null;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
 }
@@ -215,6 +218,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     settings: SETTINGS,
     timeParts: hooks.timeParts,
     partCosts: hooks.partCosts,
+    slowestStep: hooks.slowestStep,
     capture: async (width, height, detail = 1) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
       const drawn = hooks.drawInto(texture, detail);

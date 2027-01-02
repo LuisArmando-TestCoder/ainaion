@@ -1,8 +1,9 @@
 /** @central The numbers in the corners: the local hour with its time zone, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
+import type { SlowStep } from '../engine/math/index.ts';
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
 import { nothingSpent, type SpentTime, waitedMilliseconds } from './frame-ledger.ts';
-import { PART_WORDS } from './part-words.ts';
+import { PART_WORDS, stepWord } from './part-words.ts';
 
 export interface FrameStats {
   readonly frameSeconds: number;
@@ -11,6 +12,7 @@ export interface FrameStats {
   readonly triangles: number;
   readonly spent: SpentTime;
   readonly partCosts: PartCosts;
+  readonly slowest?: SlowStep | null;
 }
 
 export interface ShownClock extends LocalClock {
@@ -51,6 +53,14 @@ function spentLines(spent: SpentTime, averageMilliseconds: number): readonly str
   ];
 }
 
+function slowestLines(slowest: SlowStep | null | undefined): readonly string[] {
+  if (!slowest) return [];
+  return [
+    `${Math.round(slowest.milliseconds)} ms le passo le plus lente`,
+    ...slowest.dearest.map(({ part, milliseconds, questions }) => `${Math.round(milliseconds)} ms ${stepWord(part)} (${questions} questiones)`),
+  ];
+}
+
 const addedUp = (one: SpentTime, other: SpentTime): SpentTime => ({ simulation: one.simulation + other.simulation, drawing: one.drawing + other.drawing, building: one.building + other.building, steps: one.steps + other.steps });
 const sharedOut = ({ simulation, drawing, building, steps }: SpentTime, frames: number): SpentTime => ({ simulation: simulation / frames, drawing: drawing / frames, building: building / frames, steps: steps / frames });
 
@@ -62,6 +72,7 @@ export function speedLines(stats: FrameStats, averageSeconds: number): readonly 
     `${stats.width} \u00d7 ${stats.height}`,
     `${Math.round(stats.triangles / 1000)}k triangulos`,
     ...costLines(stats.partCosts),
+    ...slowestLines(stats.slowest),
   ];
 }
 

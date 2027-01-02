@@ -19,3 +19,4 @@ export async function settledMilliseconds(work: () => void, settled: () => Promi
 }
 
 export const wallClockSeconds = (): number => Date.now() / 1000;
+export const millisecondsNow = (): number => performance.now();

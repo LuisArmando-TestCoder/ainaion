@@ -9,7 +9,8 @@ import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { type BodyPose, DRAWN_BONES, lungFill, massCentre, otherBody, parseFigureMesh } from '../engine/body/index.ts';
-import { createOncePicture, startFixedStepLoop, STEP_SECONDS, createWorkbench, type Row, timed } from '../engine/clock/index.ts';
+import { stepDiary } from '../engine/math/index.ts';
+import { createOncePicture, millisecondsNow, startFixedStepLoop, STEP_SECONDS, createWorkbench, type Row, timed } from '../engine/clock/index.ts';
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
@@ -282,11 +283,12 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   const ledger = createFrameLedger();
   const oncePicture = createOncePicture();
+  const turnTheWorld = (seconds: number): void => stepDiary.step(millisecondsNow, () => scene.step(seconds));
   if (!isFrozen) {
     startFixedStepLoop({
       step: (seconds, isLastBeforePicture) => {
         oncePicture.turn(isLastBeforePicture);
-        if (storyteller.hasEnded()) ledger.spend('simulation', () => scene.step(seconds));
+        if (storyteller.hasEnded()) ledger.spend('simulation', () => turnTheWorld(seconds));
       },
       draw: (blend, frameSeconds) => {
         const showing = showingOf({ isWorldOpen: drawWorld !== undefined, isRoomReady: roomPass.isReady(), isStoryOver: storyteller.hasEnded() });
@@ -1761,7 +1763,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     simulation.ripples.pour(wavesOfFalls(falls(), lensEye));
     lens.step(wingsAtLens(simulation.strikes(), simulation.seconds(), lensEye), seconds);
     const isPiloting = adventure.isSeated();
-    stepGiants(seconds);
+    stepDiary.part('giants', () => stepGiants(seconds));
     if (isPiloting) {
       leapsAlone = controls.helm.leaps ? 0 : Math.max(0, leapsAlone - seconds);
       const { at, forward } = adventure.fly({ ...controls, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 } }, seconds);
@@ -1823,7 +1825,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     document.body.dataset.ending = ending.phase();
     document.body.toggleAttribute('data-remembers', remembering.isComplete());
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
-    stepLife(seconds);
+    stepDiary.part('life', () => stepLife(seconds));
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds, isRiding ? VIEW_FOLLOW.riding : isFlying ? VIEW_FOLLOW.inFlight : VIEW_FOLLOW, isPiloting ? null : simulation.seating.faces());
     const crossed = isCarried || arrival || !pair ? null : crossingOf(pair, before, simulation.walker().position);
     if (!isCarried && !arrival) travel.beingMoved(before, simulation.walker().position);
@@ -1848,7 +1850,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = telescope?.isInLens() ? cameraPose() : travel.inBeingSpace(camera.pose());
-    followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds), seconds);
+    followJourney(ears, stepDiary.part('hearing', () => hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds)), seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake() + remembering.quake();
     const trembling = fall ? FALL_PLAY.trembles * (fall.press / FALL_PLAY.tremblesAt) ** 2 : 0;
     const thrown = tremblingOf(adventure.isSeated() ? null : simulation.climbing.now());
@@ -2003,7 +2005,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
     laboratory.mirror(output);
-    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, spent: ledger.last(), partCosts: renderer.partCosts() }, clock, isSpeedShown);
+    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, spent: ledger.last(), partCosts: renderer.partCosts(), slowest: stepDiary.slowest() }, clock, isSpeedShown);
   };
 
   const monsterState = (where: typeof simulation): { readonly errand: string; readonly metres: number; readonly openness: number } => {
@@ -2031,7 +2033,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   exposeDebugHandle({
     device: gpu.device,
     format: gpu.format,
-    step: (seconds) => scene.step(seconds),
+    step: turnTheWorld,
     stepSeconds: STEP_SECONDS,
     skip: simulation.skip,
     standAt: (place, facing) => arriveAt(normalize(place), facing),
@@ -2079,6 +2081,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     drawInto: (output, detail) => scene.draw(output, 1, detail),
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
+    slowestStep: stepDiary.slowest,
     openInHyperdrive,
     openMenu: (seconds) => motion.step(seconds, true),
     showFrame: (seconds) => draw(1, seconds),
