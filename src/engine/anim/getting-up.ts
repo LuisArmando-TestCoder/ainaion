@@ -115,13 +115,13 @@ function stanceOf(numbers: Numbers): Omit<RisingStance, 'by'> {
 const slopeBetween = (before: number, after: number, span: number): number => (after - before) / span;
 const gentler = (one: number, two: number): number => (one * two <= 0 ? 0 : (2 * one * two) / (one + two));
 
-interface Track {
+export interface Track {
   readonly times: Numbers;
   readonly rows: readonly Numbers[];
   readonly slopes: readonly Numbers[];
 }
 
-function trackOf(stances: readonly RisingStance[]): Track {
+export function trackOf(stances: readonly RisingStance[]): Track {
   const [times, rows] = [stances.map(({ by }) => by), stances.map(flattened)];
   const slopeAt = (row: number, column: number): number => {
     if (row === 0 || row === rows.length - 1) return 0;
@@ -133,8 +133,7 @@ function trackOf(stances: readonly RisingStance[]): Track {
 
 const TRACKS: Readonly<Record<LiesOn, Track>> = { front: trackOf(GETTING_UP.front.stances), back: trackOf(GETTING_UP.back.stances) };
 
-export function stanceAt(way: LiesOn, share: number): Omit<RisingStance, 'by'> {
-  const { times, rows, slopes } = TRACKS[way];
+export function stanceIn({ times, rows, slopes }: Track, share: number): Omit<RisingStance, 'by'> {
   const next = Math.max(1, times.findIndex((time) => time >= share));
   const span = times[next]! - times[next - 1]!;
   const t = (share - times[next - 1]!) / span;
@@ -142,6 +141,8 @@ export function stanceAt(way: LiesOn, share: number): Omit<RisingStance, 'by'> {
   const [stays, leaves, comes, arrives] = [2 * cube - 3 * square + 1, (cube - 2 * square + t) * span, 3 * square - 2 * cube, (cube - square) * span];
   return stanceOf(rows[next]!.map((to, column) => stays * rows[next - 1]![column]! + leaves * slopes[next - 1]![column]! + comes * to + arrives * slopes[next]![column]!));
 }
+
+export const stanceAt = (way: LiesOn, share: number): Omit<RisingStance, 'by'> => stanceIn(TRACKS[way], share);
 
 const RIGHT: Vec3 = [1, 0, 0];
 const TILT_PROBE = 0.35;
@@ -166,8 +167,9 @@ function overGround(at: Vec3, side: Side, ground: GroundHeight): Vec3 {
   return [x, y + ground(x, z), z];
 }
 
-export function risenPose(way: LiesOn, lead: Side, share: number, ground: GroundHeight): BodyPose {
-  const stance = stanceAt(way, share);
+export const risenPose = (way: LiesOn, lead: Side, share: number, ground: GroundHeight): BodyPose => stancePose(stanceAt(way, share), lead, ground);
+
+export function stancePose(stance: Omit<RisingStance, 'by'>, lead: Side, ground: GroundHeight): BodyPose {
   const pose = trunkOf(stance, ground);
   SIDES.forEach((side) => {
     const which = side === lead ? 'lead' : 'other';

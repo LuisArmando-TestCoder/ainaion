@@ -50,6 +50,7 @@ export interface RideLand {
   readonly gravity: number;
   readonly roomOver?: (floor: Vec3, most: number) => number;
   readonly isTrunk?: (point: Vec3) => boolean;
+  readonly isSolid?: (point: Vec3) => boolean;
   readonly holds?: number;
   readonly isWater?: boolean;
 }
@@ -214,7 +215,7 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const flat = onPlane(before.velocity, normal);
   const speed = length(flat);
   const ahead = heading(before.nose, normal, before.way);
-  const brakesInTurn = ask.throttle < 0 && Math.abs(ask.steer) > 0.3;
+  const brakesInTurn = !ask.isDriverless && ask.throttle < 0 && Math.abs(ask.steer) > 0.3;
   const wantsSlide = (ask.slides || brakesInTurn) && speed > grip.slidesFrom ? 1 : 0;
   const sliding = toward(before.sliding, wantsSlide, seconds * (wantsSlide ? 5 : 3));
   const slip = slipOf({ ...before, normal, airFor: 0 });
@@ -234,7 +235,7 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const carries = speed > 1e-3 ? (kept + (speed - kept) * (1 - scrubbed)) / Math.max(1e-3, kept) : 1;
 
   const charge = clamp(before.charge + (sliding > 0.5 && Math.abs(slip) > 0.15 ? surge.fillsAt * Math.abs(slip) * 1.6 : sliding > 0.1 ? 0 : -2) * seconds, 0, 1);
-  const isPaidBack = before.sliding > 0.1 && sliding <= 0.1 && before.charge > 0.15;
+  const isPaidBack = !ask.isDriverless && before.sliding > 0.1 && sliding <= 0.1 && before.charge > 0.15;
   const surging = isPaidBack ? before.charge : Math.max(0, before.surging - (held * seconds) / surge.lasts);
   const drive: Drive = { throttle: brakesInTurn ? 0 : ask.throttle, surges: ask.surges, isPaidBack: surging > 0, ...(ask.isDriverless ? HOVER.paces.driverless : RIDDEN) };
   const backsUp = drive.throttle < 0 && along < 0.3 && along > -backs.most;

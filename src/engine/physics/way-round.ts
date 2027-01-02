@@ -9,10 +9,12 @@ export type IsFree = (at: Flat) => boolean;
 
 export const WAY_ROUND = { cell: 0.17, clear: 0.24, sides: 6, stride: 0.1, loosens: 0.32, farthest: 3.2, levels: 0.24, heights: [0.6, 1.05] } as const;
 
+export type WayBuild = Readonly<Record<'cell' | 'clear' | 'sides' | 'stride' | 'loosens' | 'farthest', number>>;
+
 const apart = ([ax, az]: Flat, [bx, bz]: Flat): number => Math.hypot(ax - bx, az - bz);
 
-export function wayRound(from: Flat, to: Flat, isFree: IsFree): readonly Flat[] | null {
-  const { cell, clear, sides, stride, loosens, farthest } = WAY_ROUND;
+export function wayRound(from: Flat, to: Flat, isFree: IsFree, build: WayBuild = WAY_ROUND): readonly Flat[] | null {
+  const { cell, clear, sides, stride, loosens, farthest } = build;
   const known = new Map<string, boolean>();
   const fits = (at: Flat): boolean => {
     const key = `${Math.round(at[0] / 0.02)},${Math.round(at[1] / 0.02)}`;

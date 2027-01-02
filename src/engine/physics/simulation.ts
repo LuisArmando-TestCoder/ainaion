@@ -33,6 +33,8 @@ import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { alightMotion, isDown, isRollingOver, isLandingCutShort, loadIn } from './landing.ts';
 import { BOARD_NOZZLE, createThrust, THRUST, type Strike, type Thrust } from './thrust.ts';
+import { LIMB_IN_WATER, type Stir, STIRRED_WATER } from './stirred-water.ts';
+import { waterLevelAt } from './water-over.ts';
 import { createTouchdowns, type Struck, type Touchdown } from './touchdowns.ts';
 import { centreOf, isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
@@ -712,6 +714,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'glider', level: flown.effort }], splashes: [] };
   };
+  const stirredUp = ({ kind, at, strength }: Stir): Noise => noiseAt(kind === 'drop' ? 'drip' : 'stroke', at, strength * STROKE_SPLASH, true, waters);
+  const throwsWater = (body: BodyPose, seconds: number): void => {
+    const level = waterLevelAt(ground, walker.position);
+    for (const joint of STIRRED_WATER.throws.limbs) {
+      const isNear = Math.abs(length(body[joint]) - level) < STIRRED_WATER.throws.within;
+      thrust.step({ source: joint, pose: { at: body[joint], turn: boarding.placed().turn }, nozzle: LIMB_IN_WATER, thrust: isNear ? 1 : 0, steer: 0, fastest: STIRRED_WATER.fullAt, share: STIRRED_WATER.throws.share }, ground, elapsed, seconds);
+    }
+  };
   const ride = ({ rider = NO_RIDER_ASK }: WalkerIntent, seconds: number): Moved => {
     attend(walker);
     const ridden = boarding.ride(walker, rider, ground, carrying.busy(), seconds);
@@ -737,8 +747,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: BOARD_JOINS.steppingOff, movesWith: walker.position };
     }
-    if (!ridden.hasLeft) thrustOf(rider, seconds);
-    return { ...arrived, landed: [], footing: ground, demands: [{ source: 'board', level: ridden.effort }], splashes: ridden.struck > KNOCKS_FROM ? [noiseAt('knock', walker.position, Math.min(1, ridden.struck / KNOCKS_FULLY), true, waters)] : [] };
+    if (!ridden.hasLeft && !ridden.aboard) thrustOf(rider, seconds);
+    if (ridden.aboard && ridden.isOnWater) throwsWater(arrived.pose, seconds);
+    return { ...arrived, landed: [], footing: ground, demands: [{ source: 'board', level: ridden.effort }], splashes: [...(ridden.struck > KNOCKS_FROM ? [noiseAt('knock', walker.position, Math.min(1, ridden.struck / KNOCKS_FULLY), true, waters)] : []), ...ridden.stirs.map(stirredUp)] };
   };
   let othersBoards: readonly OthersBoard[] = [];
   let othersWait = 0;
@@ -944,11 +955,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     }
     if (boating?.isAboard() === true || sprawling.isSprawling() || climbing.isClimbing() || seating.isSeated() || gliding.stage() === 'taking' || joining?.keepsPlace) return false;
     const isFalling = falling.isFalling();
-    if (!boarding.mount(walker, shown)) return false;
+    if (!boarding.mount(walker, shown, isFalling ? undefined : { hands, ground })) return false;
     falling.abandon();
     standsNowhere();
     [comingAlongside, opensOnceUpright] = [null, false];
-    joining = { from: shown, hands, spent: 0, within: isFalling ? BOARD_JOINS.catching : BOARD_JOINS.mounting, movesWith: walker.position };
+    joining = boarding.isGettingOn() ? null : { from: shown, hands, spent: 0, within: isFalling ? BOARD_JOINS.catching : BOARD_JOINS.mounting, movesWith: walker.position };
     return true;
   };
   const backOnTheBoard = ({ rider }: WalkerIntent): void => {

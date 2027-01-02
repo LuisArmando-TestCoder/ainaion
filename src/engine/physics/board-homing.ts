@@ -1,10 +1,13 @@
-/** @central The hoverboard on its own, after its rider came down on anything but the soles. First it is a loose thing among all others (physics/rigid), thrown off with the speed and the spin it had. Then it rights itself and drives home like a car without a driver: physics/hover-ride.ts moves it as ever, and `steeredHome` is its driver, who looks where the rider lies, slows early and goes round whatever a board goes round. While the rider is down it keeps a little away, and as they get up it draws alongside their left foot and waits, facing their way. Where no way leads home it flies over in an arc. */
+/** @central The hoverboard on its own, after its rider came down on anything but the soles. First it is a loose thing among all others (physics/rigid), thrown off with the speed and the spin it had. Then it rights itself and comes home like a patient car without a driver: physics/board-parking.ts finds a free, level spot close to the rider and a way there round whatever stands between, physics/hover-ride.ts moves the board as ever, and `steeredHome` is its driver, who slows early. The last stretch is a soft spring into the spot, without touching the rider. It follows whoever walks on. Only where no way leads home it flies over in an arc that clears what is under it. */
 import type { Quaternion } from '../math/dual-quaternion.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { type Pose, poseBetween } from '../math/pose.ts';
+import { blendedTurn } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { sprungToward } from '../mappings/rigging/index.ts';
 import { HOVERBOARD } from '../world/hoverboard.ts';
+import { parkingSpot, type Rider, wayToPark } from './board-parking.ts';
 import { HOVER, NO_RIDER_ASK, type RideLand, type RiderAsk, type RideState, setOff, stepRide } from './hover-ride.ts';
 import { box, type BodyId } from './rigid/index.ts';
 import { MATTERS, type RigidBodies } from './rigid-bodies.ts';
@@ -12,11 +15,12 @@ import { frameTurn } from './trick-flight.ts';
 
 export const BOARD_HOMING = {
   thrown: { kilograms: 4, drag: { through: 0.05, turning: 0.5, touching: 1.4 }, pops: 2.6, whirls: 7, least: 0.7, most: 2.4, calmBelow: 3.5, divesTo: 0.15 },
-  drives: { fastest: 11, slowsOver: 5, turnsBy: 2.2, startsAt: 0.5, waitsOff: 2.6, near: 2.3 },
-  parks: { beside: 0.62, seconds: 0.9 },
-  givesUp: { after: 7, stuckFor: 1.6, nears: 0.6 },
-  arc: { metresPerSecond: 11, least: 0.9, rises: 0.22 },
+  drives: { fastest: 5, slowsOver: 6, creeps: 0.8, corners: 0.35, turnsBy: 2.2, cornersAt: 0.7, looksAgain: 1.5, riderMoves: 0.7 },
+  parks: { within: 0.8, slowerThan: 1.6, spring: { rate: 2.4, damping: 1 }, turns: 2.6, settledWithin: 0.02 },
+  givesUp: { stuckFor: 6, nears: 0.3 },
+  arc: { metresPerSecond: 7, least: 1.2, rises: 0.22, steeper: [1, 2, 3.5, 6] },
   leftBehind: 5,
+  waitsFor: 40,
 } as const;
 
 interface Thrown {
@@ -28,27 +32,39 @@ interface Thrown {
 interface Driving {
   readonly stage: 'driving';
   readonly state: RideState;
-  readonly spent: number;
+  readonly plan: Plan | null;
   readonly nearest: number;
   readonly since: number;
 }
 
-interface Gliding {
-  readonly stage: 'parking' | 'flying';
+interface Plan {
+  readonly spot: Pose;
+  readonly way: readonly Vec3[];
+  readonly rider: Vec3;
+  readonly isDown: boolean;
+  readonly age: number;
+}
+
+interface Parking {
+  readonly stage: 'parking';
+  readonly at: Pose;
+  readonly speed: Vec3;
+  readonly spot: Pose;
+}
+
+interface Flying {
+  readonly stage: 'flying';
   readonly from: Pose;
   readonly share: number;
   readonly seconds: number;
+  readonly rises: number;
 }
 
-export type Homing = Thrown | Driving | Gliding | { readonly stage: 'waiting'; readonly at: Pose };
-
-export interface Rider {
-  readonly at: Vec3;
-  readonly forward: Vec3;
-  readonly isDown: boolean;
-}
+export type Homing = Thrown | Driving | Parking | Flying | { readonly stage: 'waiting'; readonly at: Pose; readonly spent: number };
 
 const DRIVERLESS: RiderAsk = { ...NO_RIDER_ASK, isDriverless: true };
+const AT_REST: Vec3 = [0, 0, 0];
+const mixed = (from: number, to: number, share: number): number => from + (to - from) * share;
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const poseOf = ({ at, up, nose }: RideState): Pose => ({ at, turn: frameTurn(up, nose), size: 1 });
 const axisOf = (turn: Quaternion, axis: Vec3): Vec3 => normalize(rotateByQuaternion(turn, axis));
@@ -64,46 +80,80 @@ export function thrownOff(rigid: RigidBodies, { at, turn }: Pose, velocity: Vec3
   return { stage: 'thrown', body, spent: 0 };
 }
 
-export function steeredHome({ at, velocity, nose, up }: RideState, goal: Vec3): RiderAsk {
-  const { fastest, slowsOver, turnsBy, startsAt } = BOARD_HOMING.drives;
+export function steeredHome({ at, velocity, nose, up }: RideState, goal: Vec3, isCorner = false): RiderAsk {
+  const { fastest, slowsOver, turnsBy, creeps, corners } = BOARD_HOMING.drives;
   const way = tangentPart(sub(goal, at), up);
   const metres = length(way);
   const off = Math.atan2(dot(cross(nose, way), up), dot(nose, way));
   const speed = length(velocity);
-  const wanted = Math.max(startsAt, fastest * smoothstep(0, slowsOver, metres) * Math.max(0.15, Math.cos(off)));
-  return { ...DRIVERLESS, steer: clamp(-off * turnsBy, -1, 1), throttle: speed < wanted ? 1 : speed > wanted * 1.25 ? -0.6 : 0 };
+  const wanted = Math.max(creeps, fastest * mixed(isCorner ? corners : 0, 1, smoothstep(0, slowsOver, metres)) * Math.max(0, Math.cos(off)) ** 2);
+  return { ...DRIVERLESS, steer: clamp(-off * turnsBy, -1, 1), throttle: speed > wanted * 1.2 ? -1 : wanted / HOVER.paces.cruises };
 }
 
-const besideThe = ({ at, forward }: Rider, land: RideLand): Pose => {
-  const up = normalize(at);
-  const toward = normalize(add(at, scale(cross(up, forward), BOARD_HOMING.parks.beside)));
-  const ahead = normalize(tangentPart(forward, toward));
-  const floor = Math.max(land.heightAt(toward), length(at) - 0.6);
-  return { at: scale(toward, Math.min(floor, length(at) + 0.6) + HOVER.hangs.still), turn: frameTurn(toward, ahead), size: 1 };
-};
+const drivingFrom = (state: RideState): Driving => ({ stage: 'driving', state, plan: null, nearest: Infinity, since: 0 });
 
 const comesDown = (rigid: RigidBodies, body: BodyId, home: Vec3): Driving => {
   const { at, turn, velocity } = rigid.motion(body);
   rigid.remove(body);
   const nose = axisOf(turn, [0, 0, 1]);
   const leads = dot(nose, sub(home, at)) < 0 ? scale(nose, -1) : nose;
-  const state = { ...setOff(at, leads, velocity), up: axisOf(turn, [0, 1, 0]) };
-  return { stage: 'driving', state, spent: 0, nearest: Infinity, since: 0 };
+  return drivingFrom({ ...setOff(at, leads, velocity), up: axisOf(turn, [0, 1, 0]) });
 };
 
-export const fliesFrom = (from: Pose, { at }: Rider): Gliding => ({ stage: 'flying', from, share: 0, seconds: Math.max(BOARD_HOMING.arc.least, distanceBetween(from.at, at) / BOARD_HOMING.arc.metresPerSecond) });
+const setsOffAgain = ({ at, turn }: Pose): Driving => drivingFrom({ ...setOff(at, axisOf(turn, [0, 0, 1]), AT_REST), up: axisOf(turn, [0, 1, 0]) });
+
+export function fliesFrom(from: Pose, { at }: Rider, { isSolid }: Pick<RideLand, 'isSolid'> = {}): Flying {
+  const { least, metresPerSecond, rises, steeper } = BOARD_HOMING.arc;
+  const metres = distanceBetween(from.at, at);
+  const over = (share: number, high: number): Vec3 => risenBy(mix(from.at, at, share), Math.sin(Math.PI * share) * metres * high);
+  const isClear = (high: number): boolean => !isSolid || [0.2, 0.35, 0.5, 0.65, 0.8].every((share) => !isSolid(over(share, high)));
+  return { stage: 'flying', from, share: 0, seconds: Math.max(least, metres / metresPerSecond), rises: rises * (steeper.find((times) => isClear(rises * times)) ?? steeper.at(-1)!) };
+}
+
+const risenBy = (at: Vec3, metres: number): Vec3 => add(at, scale(normalize(at), metres));
+const hovering = (at: Vec3, rider: Rider): Pose => ({ at, turn: frameTurn(normalize(at), normalize(tangentPart(rider.forward, normalize(at)))), size: 1 });
+const spotBeside = (from: Vec3, rider: Rider, land: RideLand): Pose => parkingSpot(from, rider, land) ?? hovering(risenBy(rider.at, 1.2), rider);
 
 export function placeOf(homing: Homing, rigid: RigidBodies, rider: Rider, land: RideLand): Pose {
   if (homing.stage === 'thrown') return { ...rigid.motion(homing.body), size: 1 };
   if (homing.stage === 'driving') return poseOf(homing.state);
-  if (homing.stage === 'waiting') return homing.at;
-  const between = poseBetween(homing.from, besideThe(rider, land), smoothstep(0, 1, homing.share));
-  const rises = homing.stage === 'flying' ? Math.sin(Math.PI * homing.share) * distanceBetween(homing.from.at, rider.at) * BOARD_HOMING.arc.rises : 0;
-  return { ...between, at: add(between.at, scale(normalize(between.at), rises)) };
+  if (homing.stage !== 'flying') return homing.at;
+  const between = poseBetween(homing.from, spotBeside(homing.from.at, rider, land), smoothstep(0, 1, homing.share));
+  return { ...between, at: risenBy(between.at, Math.sin(Math.PI * homing.share) * distanceBetween(homing.from.at, rider.at) * homing.rises) };
+}
+
+function planned({ at }: RideState, rider: Rider, land: RideLand): Plan | null {
+  const spot = parkingSpot(at, rider, land);
+  const way = spot && wayToPark(at, spot.at, rider, land);
+  return way && { spot, way, rider: rider.at, isDown: rider.isDown, age: 0 };
+}
+
+function nextPlan({ state, plan }: Driving, rider: Rider, land: RideLand, seconds: number): Plan | null {
+  const { cornersAt, looksAgain, riderMoves } = BOARD_HOMING.drives;
+  const isOld = !plan || plan.age > looksAgain || plan.isDown !== rider.isDown || distanceBetween(plan.rider, rider.at) > riderMoves;
+  const now = isOld ? (planned(state, rider, land) ?? (plan && { ...plan, age: 0 })) : { ...plan, age: plan.age + seconds };
+  if (!now) return null;
+  const isPassed = now.way.length > 1 && length(tangentPart(sub(now.way[0]!, state.at), state.up)) < cornersAt;
+  return isPassed ? { ...now, way: now.way.slice(1) } : now;
+}
+
+function drivenOn(homing: Driving, rider: Rider, land: RideLand, seconds: number): Homing {
+  const { parks, givesUp } = BOARD_HOMING;
+  const { state } = homing;
+  const plan = nextPlan(homing, rider, land, seconds);
+  const metres = plan ? plan.way.reduce((sum, at, nth) => sum + distanceBetween(nth === 0 ? state.at : plan.way[nth - 1]!, at), 0) : Infinity;
+  const speed = length(state.velocity);
+  const isThere = plan !== null && plan.way.length === 1 && distanceBetween(state.at, plan.spot.at) < parks.within;
+  if (isThere && speed < parks.slowerThan) return { stage: 'parking', at: poseOf(state), speed: state.velocity, spot: plan.spot };
+  const isNearer = metres < homing.nearest - givesUp.nears;
+  const since = isNearer ? 0 : homing.since + seconds;
+  if (since > givesUp.stuckFor) return fliesFrom(poseOf(state), rider, land);
+  const ask = plan && !isThere ? steeredHome(state, plan.way[0]!, plan.way.length > 1) : { ...DRIVERLESS, throttle: speed > 0.4 ? -1 : 0 };
+  return { ...homing, plan, state: stepRide(state, ask, land, seconds).state, nearest: isNearer ? metres : homing.nearest, since };
 }
 
 export function driven(homing: Homing, rigid: RigidBodies, rider: Rider, land: RideLand, seconds: number): Homing {
-  const { thrown, drives, parks, givesUp } = BOARD_HOMING;
+  const { thrown, parks, leftBehind } = BOARD_HOMING;
   if (homing.stage === 'thrown') {
     const spent = homing.spent + seconds;
     const { at, velocity } = rigid.motion(homing.body);
@@ -112,25 +162,22 @@ export function driven(homing: Homing, rigid: RigidBodies, rider: Rider, land: R
     const isCalled = !rider.isDown && spent > thrown.least;
     return isUnderWater || isCalm || isCalled || spent > thrown.most ? comesDown(rigid, homing.body, rider.at) : { ...homing, spent };
   }
-  if (homing.stage === 'driving') {
-    const metres = distanceBetween(homing.state.at, rider.at);
-    const speed = length(homing.state.velocity);
-    if (!rider.isDown && metres < drives.near + speed * 0.3) return { stage: 'parking', from: poseOf(homing.state), share: 0, seconds: parks.seconds };
-    const isNearer = metres < homing.nearest - givesUp.nears || metres < drives.waitsOff + 1;
-    const since = isNearer ? 0 : homing.since + seconds;
-    if (since > givesUp.stuckFor + 1 || homing.spent > givesUp.after) return fliesFrom(poseOf(homing.state), rider);
-    const waits = rider.isDown && metres < drives.waitsOff;
-    const ask = waits ? { ...DRIVERLESS, throttle: speed > 0.4 ? -1 : 0 } : steeredHome(homing.state, rider.at);
-    return { ...homing, state: stepRide(homing.state, ask, land, seconds).state, spent: homing.spent + seconds, nearest: isNearer ? Math.min(metres, homing.nearest) : homing.nearest, since };
+  if (homing.stage === 'driving') return drivenOn(homing, rider, land, seconds);
+  if (homing.stage === 'flying') {
+    const share = Math.min(1, homing.share + seconds / homing.seconds);
+    return share < 1 ? { ...homing, share } : { stage: 'waiting', at: spotBeside(homing.from.at, rider, land), spent: 0 };
   }
-  if (homing.stage === 'waiting') return homing;
-  const share = Math.min(1, homing.share + seconds / homing.seconds);
-  return share < 1 ? { ...homing, share } : { stage: 'waiting', at: besideThe(rider, land) };
+  if (distanceBetween(homing.at.at, rider.at) > leftBehind) return setsOffAgain(homing.at);
+  if (homing.stage === 'waiting') return { ...homing, spent: homing.spent + seconds };
+  const { spot } = homing;
+  const drawn = sprungToward({ value: homing.at.at, speed: homing.speed }, spot.at, parks.spring, seconds);
+  const turned = 1 - Math.exp(-parks.turns * seconds);
+  const at = { at: drawn.value, turn: blendedTurn([homing.at.turn, spot.turn], [1 - turned, turned]), size: 1 };
+  const isSettled = distanceBetween(at.at, spot.at) < parks.settledWithin && length(drawn.speed) < parks.settledWithin && dot(axisOf(at.turn, [0, 0, 1]), axisOf(spot.turn, [0, 0, 1])) > 0.9999;
+  return isSettled ? { stage: 'waiting', at, spent: 0 } : { ...homing, at, speed: drawn.speed };
 }
 
-export const hurriedHome = (homing: Homing, rigid: RigidBodies, rider: Rider, land: RideLand): Homing => {
-  if (homing.stage === 'waiting' || homing.stage === 'flying' || homing.stage === 'parking') return homing;
-  const from = placeOf(homing, rigid, rider, land);
-  if (homing.stage === 'thrown') rigid.remove(homing.body);
-  return fliesFrom(from, rider);
+export const calledHome = (homing: Homing, rigid: RigidBodies, rider: Rider): Homing => {
+  if (homing.stage === 'thrown') return comesDown(rigid, homing.body, rider.at);
+  return homing.stage === 'waiting' ? setsOffAgain(homing.at) : homing;
 };

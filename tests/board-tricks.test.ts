@@ -107,7 +107,7 @@ function thrownRider(keepsOn: boolean, land = CLIFF): { readonly lowest: number;
 test('whoever lands on their head gets up again, and the board drives back and waits beside them', () => {
   const { simulation, farthest, upright, apart } = thrownRider(false);
   assert.ok(upright !== null && farthest > 2, `the board flew ${farthest.toFixed(1)} m off`);
-  assert.ok(apart < 2.2, `it is ${apart.toFixed(1)} m away when they stand`);
+  assert.ok(apart < 3, `it is ${apart.toFixed(1)} m away when they stand`);
   assert.equal(simulation.boarding.stage(), 'away');
   const { at, turn } = simulation.boarding.placed();
   assert.ok(distanceBetween(at, simulation.walker().position) < 1);

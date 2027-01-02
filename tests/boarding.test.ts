@@ -139,7 +139,7 @@ test('the board is never in the ground, and the soles stand on its deck', () => 
   const rider = riderOn(FLAT);
   rider.go(0.5);
   rider.simulation.turnRide();
-  rider.go(1, { throttle: 1 });
+  rider.go(2, { throttle: 1 });
   rider.go(2, { throttle: 1 }, () => {
     const { at, turn } = rider.simulation.boarding.placed();
     assert.ok(length(at) - PLANET.radius > HOVER.clears && turn.every(Number.isFinite));

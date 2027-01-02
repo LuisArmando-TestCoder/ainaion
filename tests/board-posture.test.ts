@@ -43,6 +43,7 @@ test('off a ledge the body is pressed down, swings back past its stance and sett
   simulation.boarding.give();
   simulation.step({ forward: 0, turn: 0 }, STEP);
   simulation.turnRide();
+  for (let second = 0; second < 1.5; second += STEP) simulation.step({ forward: 0, turn: 0 }, STEP);
   const tipped: { readonly tip: number; readonly knees: number; readonly high: number }[] = [];
   for (let second = 0; second < 7.5; second += STEP) {
     simulation.step({ forward: 0, turn: 0, rider: { ...NO_RIDER_ASK, throttle: 1 } }, STEP);

@@ -19,8 +19,10 @@ function trunkOf(radius: number, isFence = false): Ground {
   return { under: (direction) => ({ radius: R + (isIn(direction) ? 6 : 0) }), beneathTrees: () => ({ radius: R }), wood: { isPost: isIn, holds: (point) => isIn(normalize(point)) && length(point) < R + 6 } };
 }
 
+const STEPS_ASIDE = 0.6;
+
 function ridingToward(ground: Ground, until: (simulation: Simulation) => boolean): Simulation {
-  const simulation = createSimulation(ground, [0, 0, 1], [0, 1, 0]);
+  const simulation = createSimulation(ground, normalize([STEPS_ASIDE, 0, R]), [0, 1, 0]);
   simulation.boarding.give();
   simulation.step({ forward: 0, turn: 0 }, STEP);
   simulation.turnRide();

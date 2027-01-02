@@ -1775,6 +1775,14 @@ import { WORN_THINGS } from '../app/worn-things.ts';
 import { LEFT_TO_ITSELF } from '../engine/physics/on-its-carrier.ts';
 import { BOARD_GRIP } from '../engine/physics/board-grip.ts';
 import { BOARD_HOMING } from '../engine/physics/board-homing.ts';
+import {
+  LIMB_IN_WATER,
+  STIRRED_WATER,
+} from '../engine/physics/stirred-water.ts';
+import { GETTING_ABOARD } from '../engine/physics/getting-aboard.ts';
+import { STEPPING_ACROSS } from '../engine/anim/stepping-across.ts';
+import { CLIMBING_ABOARD } from '../engine/anim/climbing-aboard.ts';
+import { BOARD_PARKING } from '../engine/physics/board-parking.ts';
 import { TRICK_FLIGHT } from '../engine/physics/trick-flight.ts';
 import {
   BOARD_TRICKS,
@@ -3302,20 +3310,26 @@ export const SETTINGS = {
     BOARD_GRIP,
     BOARD_HOMING,
     BOARD_NOZZLE,
+    BOARD_PARKING,
     BOARD_PLAY,
     BOARD_ROW,
     BOARD_TRICKS,
+    CLIMBING_ABOARD,
+    GETTING_ABOARD,
     GRABS,
     GROUND_THROWN,
     HOVER,
     HOVERBOARD,
     LEFT_TO_ITSELF,
+    LIMB_IN_WATER,
     MATTER_TINTS,
     ON_THE_BOARD,
     PLACE_BENDS,
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,
+    STEPPING_ACROSS,
+    STIRRED_WATER,
     THROWN,
     THRUST,
     TRICK_FLIGHT,
