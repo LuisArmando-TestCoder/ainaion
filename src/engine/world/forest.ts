@@ -15,7 +15,7 @@ import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { apartIn, type BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import type { Slope } from './rooted.ts';
-import { slopeRound } from './tree-ground.ts';
+import { growsIntoBank, slopeRound } from './tree-ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 import type { EntersWay } from './walkways.ts';
@@ -51,11 +51,11 @@ export const FOREST = {
 } as const;
 
 export const KINDS = {
-  leaner: { collar: 0.62, tall: 9.5, reach: 7.5, share: 1.1, likesMoss: 0.85 },
-  crown: { collar: 0.5, tall: 8.5, reach: 6, share: 1.3, likesMoss: 0.3 },
-  umbrella: { collar: 0.42, tall: 9.6, reach: 6.8, share: 0.7, likesMoss: 0.15 },
-  weeper: { collar: 0.4, tall: 9, reach: 5.6, share: 0.55, likesMoss: 0.65 },
-  sapling: { collar: 0.16, tall: 5.4, reach: 2.6, share: 0.55, likesMoss: 0.5 },
+  leaner: { collar: 0.62, boughs: { out: 8, over: 4.3 }, tall: 9.5, reach: 7.5, share: 1.1, likesMoss: 0.85 },
+  crown: { collar: 0.5, boughs: { out: 6.3, over: 4 }, tall: 8.5, reach: 6, share: 1.3, likesMoss: 0.3 },
+  umbrella: { collar: 0.42, boughs: { out: 6.3, over: 5.8 }, tall: 9.6, reach: 6.8, share: 0.7, likesMoss: 0.15 },
+  weeper: { collar: 0.4, boughs: { out: 4.5, over: 2.5 }, tall: 9, reach: 5.6, share: 0.55, likesMoss: 0.65 },
+  sapling: { collar: 0.16, boughs: { out: 3.4, over: 1.6 }, tall: 5.4, reach: 2.6, share: 0.55, likesMoss: 0.5 },
 } as const;
 
 export type TreeKind = keyof typeof KINDS;
@@ -185,7 +185,10 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
   };
   const planted: PlantedTree = { ...tree, lies: [0, 0] };
   if (entersWay(planted)) return undefined;
-  return { ...planted, lies: slopeRound((over, beside) => surfaceRadius(planet, normalize(add(tree.foot, add(scale(ahead, over), scale(aside, beside)))))) };
+  const heightAt = (over: number, beside: number): number => surfaceRadius(planet, normalize(add(tree.foot, add(scale(ahead, over), scale(aside, beside))))) - radius;
+  const lies = slopeRound(heightAt);
+  const { out, over } = KINDS[kind].boughs;
+  return growsIntoBank(heightAt, lies, { out: out * tree.size * tree.wide, over: over * tree.size }) ? undefined : { ...planted, lies };
 }
 
 const collarOf = ({ kind, size }: PlantedTree): number => KINDS[kind].collar * size;

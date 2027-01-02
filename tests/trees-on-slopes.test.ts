@@ -4,12 +4,13 @@ import { growTree, type GrownTree } from '../src/engine/mesh/forest/tree-model.t
 import { add, cross, length, normalize, scale } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { buildPlanet, createForest, FIRST_HOME, type PlantedTree, surfaceRadius } from '../src/engine/world/index.ts';
-import { liftOn, TREE_GROUND } from '../src/engine/world/tree-ground.ts';
+import { growsIntoBank, liftOn, TREE_GROUND } from '../src/engine/world/tree-ground.ts';
 
 const planet = buildPlanet(7);
 const forest = createForest(planet);
 hurried(forest.plantAll(normalize(FIRST_HOME)));
-const trees = forest.plots().flatMap((plot) => plot.trees).filter((_, index) => index % 12 === 0);
+const standing = forest.plots().flatMap((plot) => plot.trees);
+const trees = standing.filter((_, index) => index % 12 === 0);
 const ROOT_TOP = 1.2;
 const BOUGHS_FROM = 1.6;
 
@@ -38,8 +39,17 @@ test('the tip of every root of a meadow tree is in the ground, on any slope', ()
 });
 
 test('no bough of a meadow tree grows into a bank', () => {
-  const lowest = trees.map((tree) => Math.min(...modelOf(tree).tubes.filter((tube) => !isRoot(tube)).flatMap(({ rings }) => rings.filter(({ at }) => at[1] > BOUGHS_FROM).map((ring) => overGround(tree, ring)))));
+  const lowest = standing.map((tree) => Math.min(...modelOf(tree).tubes.filter((tube) => !isRoot(tube)).flatMap(({ rings }) => rings.filter(({ at }) => at[1] > BOUGHS_FROM).map((ring) => overGround(tree, ring)))));
   assert.ok(Math.min(...lowest) > 0, `${Math.min(...lowest).toFixed(2)} m`);
+});
+
+test('a tree is kept from growing only where the land beside it climbs over its boughs', () => {
+  const boughs = { out: 6, over: 4 };
+  const bankFrom = (metres: number, high: number) => (ahead: number): number => (ahead > metres ? high : 0);
+  assert.ok(growsIntoBank(bankFrom(4, 5), [0, 0], boughs));
+  assert.ok(!growsIntoBank(bankFrom(4, 3.5), [0, 0], boughs));
+  assert.ok(!growsIntoBank(bankFrom(9, 30), [0, 0], boughs));
+  assert.ok(!growsIntoBank((ahead) => ahead, [1, 0], boughs), 'boughs rise over an even slope');
 });
 
 test('on level ground nothing of a tree is moved', () => {
