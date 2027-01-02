@@ -1,10 +1,10 @@
-/** @central One fire for everything that burns, drawn as an animated film draws it: large curling tongues with a clear outline, which split, pinch off and vanish, in a few steps of colour from a pale heart to a deep red rim. Flames that stand close are one body of fire. `fireSeen` walks a ray through such a body and asks at each step how deep inside the fire it is; the deepest place it meets decides the colour, so the edge stays sharp without many steps. What is large moves first and what is small follows: one swirl carries the tongues, the tongues carry the licks, and each layer fades before a pixel can no longer hold it. `flameBehindGlass` is the same fire for a lamp that paints its own glass, asked for upright in the room of the lamp. Whoever takes this brings `flameNoise4(at, smooth)`, which gives a slope in xyz and a height in w, the smoother the less fine grain it keeps, and says where its flames are kept. */
-import { FIRE_COLOURS, FIRE_LAYERS, FIRE_STEPS, FLAME } from './fire-grammar.ts';
+/** @central One fire for everything that burns, soft and see-through as the flame of spirit: thin veils that fold into each other, blue and violet at the foot and the edges, with an orange tongue inside that reddens and fades at its tip. Flames that stand close are one body of fire. `fireSeen` walks a ray through such a body and adds up the light of every fold it crosses. A fold is the place where a slow noise passes through nought, so its light between two steps is known exactly and a few steps are enough; where the ray runs along a fold it gathers more, and that is the pale crease. One swirl carries the whole flame and decides which parts of it climb. `flameBehindGlass` is the same fire for a lamp that paints its own glass, asked for upright in the room of the lamp. Large fires may be walked in a smaller picture, which `fireBetween` enlarges without crossing the edge of a thing. Whoever takes this brings `flameNoise4(at, smooth)`, which gives a slope in xyz and a height in w, the smoother the less fine grain it keeps, and says where its flames are kept. */
+import { FIRE_COLOURS, FIRE_LAYERS, FLAME, VEIL_LIGHT as V } from './fire-grammar.ts';
 
 const f = (value: number): string => value.toFixed(5);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 const pair = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
-const { swirl, tongues, licks } = FIRE_LAYERS;
+const { swirl, folds } = FIRE_LAYERS;
 
 const FLAME_STRUCT_WGSL = `
 struct Flame {
@@ -20,6 +20,7 @@ struct InFire {
   full: f32,
   high: f32,
   apart: f32,
+  fold: f32,
 }
 
 struct FireBody {
@@ -27,14 +28,6 @@ struct FireBody {
   half: vec4f,
   made: vec4f,
   flow: vec4f,
-}
-
-struct FireFelt {
-  full: f32,
-  hot: f32,
-  high: f32,
-  edge: f32,
-  wild: f32,
 }
 
 var<private> fireGrown: vec2f = vec2f(1.0);
@@ -108,10 +101,10 @@ fn gasOf(flame: Flame, rises: vec3f, at: vec3f, carried: vec3f) -> InFire {
   let bent = (mix(flame.lean.xyz, flame.traits.yzw, high) + carried) * high * tall;
   let away = length(left - rises * high * tall - bent + rises * dot(bent, rises));
   let round = wide * (${f(FLAME.foot)} + ${f(FLAME.swells)} * high) * (1.0 - high * high);
-  return InFire((1.0 - away / max(round, wide * 0.1)) * flame.lean.w, high, away - round - wide * ${f(FLAME.strays)});
+  return InFire((1.0 - away / max(round, wide * 0.1)) * flame.lean.w, high, away - round - wide * ${f(FLAME.strays)}, 1.0);
 }
 
-fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32, pixel: f32) -> InFire {
+fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32) -> InFire {
   let tall = body.made.z * fireGrown.y;
   let wild = smoothstep(${pair(FLAME.wildFrom)}, tall);
   let streams = normalize(rises + body.flow.xyz);
@@ -122,118 +115,112 @@ fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32, pixel: f32) -> 
   let swirl = flameNoise4((flows * ${f(swirl.cells)} - streams * seconds * speed * ${f(swirl.rises * swirl.cells * FLAME.stretched)}) / tall + first, ${f(swirl.smooth)});
   let level = swirl.xyz - rises * dot(swirl.xyz, rises);
   let carried = (level * ${f(swirl.strength)} + cross(rises, level) * ${f(swirl.curls)}) * wild;
-  var fire = InFire(-9.0, 0.0, 9.0);
+  var fire = InFire(-9.0, 0.0, 9.0, 1.0);
   for (var nth = u32(body.made.x); nth < u32(body.made.x + body.made.y); nth++) {
     if ((fireMet & fireBit(nth - u32(body.made.x))) == 0u) {
       continue;
     }
     let gas = gasOf(${flameNth}, rises, at, carried);
     let joins = clamp(0.5 + 0.5 * (gas.full - fire.full) / ${f(FLAME.joins)}, 0.0, 1.0);
-    fire = InFire(mix(fire.full, gas.full, joins) + ${f(FLAME.joins)} * joins * (1.0 - joins), mix(fire.high, gas.high, joins), min(fire.apart, gas.apart));
+    fire = InFire(mix(fire.full, gas.full, joins) + ${f(FLAME.joins)} * joins * (1.0 - joins), mix(fire.high, gas.high, joins), min(fire.apart, gas.apart), 1.0);
   }
   if (wild <= 0.0 || fire.full < ${f(FLAME.coldBelow)}) {
     return fire;
   }
-  let drift = flows + carried * tall * 0.35 * fire.high;
-  let tongue = flameNoise4((drift * ${f(tongues.cells)} - streams * seconds * speed * ${f(tongues.rises * tongues.cells * FLAME.stretched)}) / tall + first.zxy, ${f(tongues.smooth)});
-  let fine = smoothstep(1.0, 2.0, tall / (pixel * ${f(licks.cells * licks.fadesUnder)}));
-  var lick = 0.0;
-  if (fine > 0.0) {
-    lick = flameNoise4((drift * ${f(licks.cells)} - streams * seconds * speed * ${f(licks.rises * licks.cells * FLAME.stretched)}) / tall + first.yzx, ${f(licks.smooth)}).w * fine;
-  }
-  let cusps = 1.0 - ${f(FLAME.cusps)} * abs(tongue.w);
-  let torn = (cusps - ${f(FLAME.gaps)}) * ${f(tongues.strength)} + lick * ${f(licks.strength)};
-  fire.full += wild * (torn * (${f(FLAME.tearsFrom)} + fire.high) - ${f(FLAME.thins)} * fire.high * fire.high - ${f(FLAME.hugs)} * (1.0 - smoothstep(0.0, 0.25, fire.high)));
+  let drift = flows + carried * tall * ${f(folds.follows)} * fire.high;
+  fire.fold = mix(1.0, flameNoise4((drift * ${f(folds.cells)} - streams * seconds * speed * ${f(folds.rises * folds.cells * FLAME.stretched)}) / tall + first.zxy, ${f(folds.smooth)}).w, wild);
+  fire.full += wild * fire.high * (swirl.w * ${f(FLAME.climbs)} - ${f(FLAME.thins)} * fire.high) - wild * ${f(FLAME.ends.by)} * smoothstep(${pair(FLAME.ends.over)}, fire.high);
   return fire;
 }
 
-fn fireShown(felt: FireFelt) -> vec4f {
-  var colour = ${vec3(FIRE_COLOURS.rim)};
-${FIRE_STEPS.map(({ colour, from, over, gain }) => `  colour = mix(colour, ${vec3(FIRE_COLOURS[colour].map((channel) => channel * gain))}, smoothstep(${f(from)}, ${f(from + over)}, felt.hot));`).join('\n')}
-  let rooted = (1.0 - smoothstep(0.02, 0.3, felt.high)) * (1.0 - felt.wild);
-  colour = mix(colour, ${vec3(FIRE_COLOURS.root)} * 0.5, rooted);
-  let shown = smoothstep(0.0, felt.edge, felt.full);
-  let glow = ${vec3(FIRE_COLOURS.body)} * max(exp(min(felt.full, 0.0) * ${f(FLAME.halo.falls)}) - ${f(Math.exp(FLAME.coldBelow * FLAME.halo.falls))}, 0.0) * ${f(FLAME.halo.gain)} * (1.0 - shown) * (1.0 - 0.7 * felt.high);
-  return vec4f(colour * shown + glow, shown * mix(${f(FLAME.hides[0])}, ${f(FLAME.hides[1])}, felt.wild));
+fn crossed(one: f32, other: f32, thin: f32) -> f32 {
+  let over = other - one;
+  let middle = (one + other) * 0.5 / thin;
+  let along = thin * (atan(other / thin) - atan(one / thin)) / select(over, 1.0, over == 0.0);
+  return select(1.0 / (1.0 + middle * middle), along, abs(over) > thin * 0.02);
 }
 
-fn fireBefore(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, on: f32, solid: f32, seconds: f32, pixel: f32) -> InFire {
-  var fire = fireAt(body, rises, eye + way * on, seconds, pixel);
+fn veilLight(before: InFire, now: InFire, wild: f32) -> vec3f {
+  let full = (before.full + now.full) * 0.5;
+  let high = (before.high + now.high) * 0.5;
+  let inside = smoothstep(${pair(V.inside)}, full);
+  let fold = crossed(before.fold, now.fold, ${f(V.fold)}) * inside * wild;
+  let skin = crossed(before.full - ${f(V.skinAt)}, now.full - ${f(V.skinAt)}, ${f(V.skin)}) * (1.0 - high * 0.6);
+  let foot = 1.0 - smoothstep(${pair(V.foot)}, high);
+  let warm = smoothstep(${pair(V.warmFrom)}, high) * smoothstep(${pair(V.warmInside)}, full) * (1.0 - smoothstep(${pair(V.fades)}, high) * 0.7);
+  let cool = mix(${vec3(FIRE_COLOURS.edge)}, ${vec3(FIRE_COLOURS.root)}, foot);
+  let tongue = mix(${vec3(FIRE_COLOURS.body)}, ${vec3(FIRE_COLOURS.tip)}, smoothstep(${pair(V.reddens)}, high));
+  let crease = fold * fold * (foot * ${f(V.crease.foot)} + warm * ${f(V.crease.warm)});
+  return cool * (fold * ${f(V.gains.fold)} + skin * ${f(V.gains.skin)}) * (1.0 - warm * ${f(V.warmHidesBlue)})
+    + tongue * warm * (${f(V.gains.tongue)} + fold * ${f(V.gains.warmFold)})
+    + mix(${vec3(FIRE_COLOURS.core)}, ${vec3(FIRE_COLOURS.pale)}, foot) * crease;
+}
+
+fn fireBefore(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, on: f32, solid: f32, seconds: f32) -> InFire {
+  var fire = fireAt(body, rises, eye + way * on, seconds);
   let wide = body.half.w * fireGrown.x;
   fire.full -= max(on - solid, 0.0) / wide * ${f(FLAME.wraps.thins)};
   fire.full -= (1.0 - smoothstep(0.0, wide * ${f(FLAME.veils.within)}, solid - on)) * ${f(FLAME.veils.thins)} * body.made.w;
   return fire;
 }
 
-fn fireFelt(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, through: FireSpan, solid: f32, pixel: f32, seconds: f32) -> FireFelt {
+fn fireGathered(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, through: FireSpan, solid: f32, pixel: f32, seconds: f32) -> vec3f {
   let wide = body.half.w * fireGrown.x;
   let tall = body.made.z * fireGrown.y;
   let wild = smoothstep(${pair(FLAME.wildFrom)}, tall);
-  let none = FireFelt(-9.0, -9.0, 0.0, 1.0, wild);
   let met = fireMeets(body, rises, eye, way, through);
   if (min(met.far, solid) <= met.near) {
-    return none;
+    return vec3f(0.0);
   }
-  let most = i32(mix(${f(FLAME.steps[0])}, ${f(FLAME.steps[1])}, clamp(tall / (pixel * 60.0), 0.0, 1.0)));
   var wraps = 0.0;
   if (solid < met.far && body.made.w < 0.5) {
-    wraps = wide * ${f(FLAME.wraps.within)} * smoothstep(${pair(FLAME.wraps.from)}, fireAt(body, rises, eye + way * solid, seconds, pixel).full);
+    wraps = wide * ${f(FLAME.wraps.within)} * smoothstep(${pair(FLAME.wraps.from)}, fireAt(body, rises, eye + way * solid, seconds).full);
   }
   let span = FireSpan(met.near, min(met.far, solid + wraps));
-  let least = max(wide * ${f(FLAME.stride)}, (span.far - span.near) / f32(most) * 0.5);
-  var deepest = InFire(-9.0, 0.0, 9.0);
-  var on = span.near + least * 0.5;
-  var deepestOn = on;
-  for (var step = 0; step < most; step++) {
-    if (on > span.far) {
+  let most = i32(mix(${f(FLAME.steps[0])}, ${f(FLAME.steps[1])}, clamp(tall / (pixel * 60.0), 0.0, 1.0)));
+  let least = max(wide * ${f(FLAME.stride)}, (span.far - span.near) / f32(most));
+  var light = vec3f(0.0);
+  var on = span.near;
+  var before = fireBefore(body, rises, eye, way, on, solid, seconds);
+  for (var step = 1; step < most; step++) {
+    let stride = min(max(least, before.apart * 0.45), span.far - on);
+    if (stride <= 0.0) {
       break;
     }
-    let fire = fireBefore(body, rises, eye, way, on, solid, seconds, pixel);
-    if (fire.full > deepest.full) {
-      deepest = fire;
-      deepestOn = on;
+    on += stride;
+    let now = fireBefore(body, rises, eye, way, on, solid, seconds);
+    if (max(before.full, now.full) > ${f(FLAME.coldBelow)}) {
+      light += veilLight(before, now, wild) * stride;
     }
-    on += max(least * clamp(${f(FLAME.looksNear)} - fire.full, ${f(FLAME.looksNear)}, 1.6), fire.apart * 0.45);
+    before = now;
   }
-  var reach = least * 0.8;
-  for (var look = 0; look < ${2 * FLAME.looksCloser}; look++) {
-    let near = clamp(deepestOn + select(-reach, reach, (look & 1) == 1), span.near, span.far);
-    let fire = fireBefore(body, rises, eye, way, near, solid, seconds, pixel);
-    if (fire.full > deepest.full) {
-      deepest = fire;
-      deepestOn = near;
-    }
-    reach *= select(1.0, 0.5, (look & 1) == 1);
-  }
-  deepest.full *= mix(1.0, ${f(FLAME.haloOnBodies)}, body.made.w * step(solid, through.far) * step(deepest.full, 0.0));
-  return FireFelt(deepest.full, deepest.full - deepest.high * ${f(FLAME.cools)} * wild, deepest.high, mix(${f(FLAME.softCalm)}, ${f(FLAME.softWild)}, wild) + pixel / wide * 0.7, wild);
+  return light / wide * mix(${f(V.calm)}, ${f(V.wild)}, wild);
+}
+
+fn fireOver(light: vec3f) -> vec4f {
+  return vec4f(light, 1.0 - exp(-max(light.r, max(light.g, light.b)) * ${f(V.hides)}));
 }
 
 fn fireSeen(body: FireBody, rises: vec3f, eye: vec3f, way: vec3f, through: FireSpan, solid: f32, pixel: f32, seconds: f32) -> vec4f {
-  return fireShown(fireFelt(body, rises, eye, way, through, solid, pixel, seconds));
+  return fireOver(fireGathered(body, rises, eye, way, through, solid, pixel, seconds));
 }
 `;
 
 export const FLAME_WGSL = `${FLAME_STRUCT_WGSL}${flameWgsl('flames[nth]')}`;
 
 export const SMALL_FIRE_WGSL = `
-fn packedFire(felt: FireFelt, solid: f32) -> vec4f {
-  return vec4f(max(vec2f(felt.full, felt.hot), vec2f(${f(FLAME.coldest)})), felt.edge, solid);
-}
-
 fn fireBetween(near: array<vec4f, 4>, on: vec2f, solid: f32) -> vec4f {
-  var felt = vec3f(0.0);
+  var light = vec3f(0.0);
   var weighed = 1e-9;
   for (var nth = 0; nth < 4; nth++) {
     let one = near[nth];
     let share = select(1.0 - on, on, vec2<bool>((nth & 1) == 1, (nth & 2) == 2));
     let apart = abs(one.w - solid) / max(min(one.w, solid), 1e-3);
     let weight = (share.x * share.y + 1e-4) / (${f(FLAME.sameSurface)} + apart) * step(1e-6, one.w);
-    felt += one.xyz * weight;
+    light += one.rgb * weight;
     weighed += weight;
   }
-  felt /= weighed;
-  return fireShown(FireFelt(felt.x, felt.y, 0.5, max(felt.z, 1e-3), 1.0));
+  return fireOver(light / weighed);
 }
 `;
 

@@ -1,5 +1,5 @@
 /** @central Draws every fire of a view in one draw, sparks in a second, and lays the light of what burns and moves over the finished air. Rows come from the app, nearest first. While nothing burns in the picture it records no pass at all. */
-import { allottedRays, cornersOf, FIRE_BODY_FLOATS, FIRE_BUDGET, type FireAllotment, type FireBody, fireBodyOf, type Flame, FLAME, FLAME_FLOATS, type FireLight, isCalmFire, packFireBody, packFlame, radiusOf, SPARKS } from '../mappings/fire/index.ts';
+import { allottedRays, cornersOf, FIRE_BODY_FLOATS, FIRE_BUDGET, type FireAllotment, type FireBody, fireBodyOf, type Flame, FLAME_FLOATS, type FireLight, isCalmFire, packFireBody, packFlame, radiusOf, SPARKS } from '../mappings/fire/index.ts';
 import { inPicture } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { regionAround, type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
@@ -34,7 +34,7 @@ const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-s
 const BRIGHTENS: GPUBlendState = { color: { srcFactor: 'dst', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const MOST: GPUBlendComponent = { operation: 'max', srcFactor: 'one', dstFactor: 'one' };
 const FULLEST: GPUBlendState = { color: MOST, alpha: MOST };
-const NO_FIRE: GPUColor = [FLAME.coldest, FLAME.coldest, 0, 0];
+const NO_FIRE: GPUColor = [0, 0, 0, 0];
 const SMALL_FORMAT: GPUTextureFormat = 'rgba16float';
 const SQUARE = 4;
 

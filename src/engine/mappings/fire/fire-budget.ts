@@ -1,4 +1,4 @@
-/** @central How much work the fires of one picture may be. The cost of a fire grows with the pixels it covers, and a body that burns before the eye covers them all, so a picture has a fixed number of rays to spend. A small fire gets a ray for every pixel. The large ones share what is left: they are walked in a smaller picture, as many times smaller as it takes, and their outline is drawn sharp again at full size. `raysOf` counts what an allotment spends. */
+/** @central How much work the fires of one picture may be. The cost of a fire grows with the pixels it covers, and a body that burns before the eye covers them all, so a picture has a fixed number of rays to spend. A small fire gets a ray for every pixel. The large ones share what is left: they are walked in a smaller picture, as many times smaller as it takes, and the picture is enlarged against the depth of the scene. `raysOf` counts what an allotment spends. */
 export const FIRE_BUDGET = { rays: 80_000, smallUnder: 2500, smallsTake: 0.2, leastDivisor: 2 } as const;
 
 export interface FireAsked {

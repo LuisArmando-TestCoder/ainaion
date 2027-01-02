@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allottedRays, FIRE_BUDGET, type FireAsked, FLAME, raysOf } from '../src/engine/mappings/fire/index.ts';
 
-const WALKS_ON_A_RAY = FLAME.steps[1] + 2 * FLAME.looksCloser + 1;
-const MOST_WALKS = 2_600_000;
+const WALKS_ON_A_RAY = FLAME.steps[1] + 1;
+const MOST_WALKS = 2_000_000;
 const wild = (covers: number): FireAsked => ({ covers, isCalm: false });
 const spentBy = (asked: readonly FireAsked[]): number => raysOf(asked, allottedRays(asked));
 

@@ -1,6 +1,6 @@
 /** @central Draws everything that burns, from a wick to a burning body: each flame as the box it stands in, through which mappings/fire walks a ray as far as the first solid thing, then the sparks it throws, and the light of what burns and moves on the surfaces round it. A flame smaller than a pixel is drawn a pixel wide and that much fainter, so a far fire keeps its strength and never flickers out. Light is added and a large flame hides a little of what is behind it; the mark of the being in the picture stays as it was. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { FIRE_COLOURS, FLAME, FLAME_WGSL, SMALL_FIRE_WGSL, SPARKS } from '../../mappings/fire/index.ts';
+import { FIRE_COLOURS, FLAME_WGSL, SMALL_FIRE_WGSL, SPARKS } from '../../mappings/fire/index.ts';
 import { FLAME_LIGHT_WGSL, PIXEL_ANGLE_WGSL } from '../../techniques/index.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -13,8 +13,6 @@ export const FIRE_LOOK = {
   wavers: 0.13,
   breathes: 0.07,
   clearsEye: [0.12, 0.5],
-  thinsAtEye: 3,
-  wavesHeat: 0.5,
   light: { gain: 0.7, reach: 9, outdoors: R.surfaceShare },
 } as const;
 
@@ -132,12 +130,10 @@ fn flameFragment(in: FlameOut) -> @location(0) vec4f {
 fn smallFragment(in: FlameOut) -> @location(0) vec4f {
   let ray = rayInto(in, in.clip.xy * in.divisor);
   if (min(ray.span.far, ray.solid) <= ray.span.near) {
-    return vec4f(vec2f(${f(FLAME.coldest)}), 0.0, ray.solid);
+    return vec4f(0.0, 0.0, 0.0, ray.solid);
   }
-  var felt = fireFelt(ray.body, ray.rises, frame.camera.xyz, ray.way, ray.span, ray.solid, in.pixel * in.divisor, frame.camera.w);
-  felt.full -= (1.0 - ray.clears) * ${f(L.thinsAtEye)};
-  felt.hot += (in.strength - 1.0) * ${f(L.wavesHeat)};
-  return packedFire(felt, ray.solid);
+  let light = fireGathered(ray.body, ray.rises, frame.camera.xyz, ray.way, ray.span, ray.solid, in.pixel * in.divisor, frame.camera.w);
+  return vec4f(light * in.strength * ray.clears, ray.solid);
 }
 
 struct EnlargeOut {
@@ -156,12 +152,12 @@ fn enlargeFragment(in: EnlargeOut) -> @location(0) vec4f {
   let corner = floor(small);
   let last = vec2i(ceil(frame.screen.xy / in.divisor)) - 1;
   var near: array<vec4f, 4>;
-  var fullest = ${f(FLAME.coldest)};
+  var brightest = 0.0;
   for (var nth = 0; nth < 4; nth++) {
     near[nth] = textureLoad(smallFire, clamp(vec2i(corner) + vec2i(nth & 1, nth >> 1u), vec2i(0), last), 0);
-    fullest = max(fullest, near[nth].x);
+    brightest = max(brightest, max(near[nth].r, near[nth].b));
   }
-  if (fullest < ${f(FLAME.coldBelow)}) {
+  if (brightest <= 0.0) {
     return vec4f(0.0);
   }
   let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);

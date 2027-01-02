@@ -6,10 +6,10 @@ import {
   FIRE_COLOURS,
   FIRE_KINDS,
   FIRE_LAYERS,
-  FIRE_STEPS,
   FLAME,
   SPARKS,
   TAKES_FIRE,
+  VEIL_LIGHT,
 } from '../engine/mappings/fire/index.ts';
 import { FIRE_LOOK } from '../engine/gpu/shaders/fire.wgsl.ts';
 import { FIRES_DRAWN } from '../engine/gpu/fire-pass.ts';
@@ -1971,7 +1971,6 @@ export const SETTINGS = {
     FIRE_LAYERS,
     FIRE_LOOK,
     FIRE_PLAY,
-    FIRE_STEPS,
     FIRST_NIGHT,
     FLAME,
     FLOATING_LANTERNS,
@@ -2106,6 +2105,7 @@ export const SETTINGS = {
     TREE_STORM,
     TREE_VIEW,
     TWILIGHT_SHINE,
+    VEIL_LIGHT,
     VINES,
     VOID_FIGURE,
     VOXEL,
