@@ -121,7 +121,6 @@ export const KNOWS_THE_GAME = {
   'gpu/water-pipelines.ts': ['written words'],
   'gpu/wildflower-pass.ts': ['temple'],
   'gpu/world-resources.ts': ['sanctuaries'],
-  'life/ship-story.ts': ['first planet'],
   'mappings/textures/index.ts': ['whales'],
   'mappings/textures/materials/water.ts': ['rift'],
   'mappings/textures/materials/whale.ts': ['whales'],

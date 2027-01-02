@@ -1444,7 +1444,6 @@ import {
   SHAPES,
   SHIP_PILOT,
   STILLNESS,
-  STORY,
   STUNT,
   STUNTS,
   SWIRL,
@@ -1456,6 +1455,7 @@ import {
   WING_BREATH,
   WRECK_FALL,
 } from '../engine/life/index.ts';
+import { STORY } from '../game/ship-story.ts';
 import {
   ALOFT,
   AWAKENING,

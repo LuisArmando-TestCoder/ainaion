@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDigging, diggableAt } from '../src/app/digging.ts';
-import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/index.ts';
+import { type Moment, toldBy, turned, untoldStory } from '../src/game/ship-story.ts';
 import { scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createWalker, planetGround } from '../src/engine/physics/index.ts';
 import { biomeOnGround, buildPlanet, createDugVolume, createVolume, groundKindAt, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';

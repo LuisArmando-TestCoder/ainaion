@@ -1,5 +1,5 @@
 /** @central The few words the journey of the ship puts on the screen: one line and a tally of what is gathered. The page is touched only when something changed. */
-import type { Told } from '../engine/life/index.ts';
+import type { Told } from '../game/ship-story.ts';
 
 export interface ShipWords {
   readonly show: (words: Told) => void;

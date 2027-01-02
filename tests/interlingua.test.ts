@@ -8,7 +8,7 @@ import { LOADING_STORY } from '../src/engine/world/script/loading-lines.ts';
 import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';
-import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/ship-story.ts';
+import { type Moment, toldBy, turned, untoldStory } from '../src/game/ship-story.ts';
 import { AWAKENING_CHAPTERS, BOOK_CHAPTERS, THOUGHT_CHAPTERS } from '../src/engine/world/index.ts';
 import { chemicalName, ELEMENTS } from '../src/engine/matter/index.ts';
 

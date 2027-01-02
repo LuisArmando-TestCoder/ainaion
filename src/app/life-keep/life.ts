@@ -1,6 +1,7 @@
 /** @central What is kept of a life in the world between visits, and how each part of it is checked when it is read back. The being is the one part that must be there. Any other part that is missing, damaged or written by another version is left out, and the world begins that part afresh. */
 import { BODY_NAMES, type BodyName, type Garment, GARMENTS } from '../../engine/body/index.ts';
-import { type Company, type Form, FORMS, type Story } from '../../engine/life/index.ts';
+import { type Form, FORMS } from '../../engine/life/index.ts';
+import type { Company, Story } from '../../game/ship-story.ts';
 import type { Pose, Vec3 } from '../../engine/math/index.ts';
 import type { BoatsRecord, Craft, FallenBoard, Knot, LensRecord, Waking } from '../../engine/physics/index.ts';
 import { type DugBrick, type Landing, PLANET_NAMES } from '../../engine/world/index.ts';
