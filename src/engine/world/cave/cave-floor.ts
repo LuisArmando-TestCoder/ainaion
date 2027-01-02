@@ -137,3 +137,9 @@ export function shareInAir(isAir: (x: number, y: number, z: number) => boolean, 
   }
   return 1;
 }
+
+export function raiseFloor({ floors }: CaveFloor, tops: ReadonlyMap<number, number>): void {
+  for (const [slot, to] of tops) floors[slot] = to;
+}
+
+export const slotUnder = ({ left, near, across }: CaveFloor, x: number, z: number): number => Math.round((z - near) / CAVE_FLOOR.cell) * across + Math.round((x - left) / CAVE_FLOOR.cell);

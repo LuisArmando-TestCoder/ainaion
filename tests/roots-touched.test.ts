@@ -2,9 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { add, cross, hurried, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import type { LayeredBody } from '../src/engine/mappings/collision/index.ts';
 import { crystalFlesh } from '../src/engine/mesh/crystal/crystal-flesh.ts';
 import { crystalField, crystalShapes, ROW_FLOATS } from '../src/engine/mesh/crystal/crystal-field.ts';
 import { builtFlesh, feltBuildings } from '../src/engine/mesh/roots/built-flesh.ts';
+import { firmGrowth } from '../src/engine/mesh/cave/cave-growth.ts';
+import { GROWTH_FLOATS } from '../src/engine/mesh/cave/growth-shapes.ts';
+import { plantFlesh } from '../src/engine/mesh/cave/plant-flesh.ts';
+import { CAVE_WILD, type FirmPlant } from '../src/engine/world/cave/cave-life.ts';
+import { standsAs } from '../src/engine/world/cave/plant-stance.ts';
 import { farTemple } from '../src/engine/mesh/roots/far-temple-stones.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { sealed } from '../src/engine/mesh/roots/sealed.ts';
@@ -102,17 +108,38 @@ const caveShape = shapeCave(cavePlan);
 const caveFloor = hurried(layCaveFloorPatiently(caveShape));
 const caves = caveSpace(caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, mountains: [], rockAt: () => 0, isFree: () => true }), caveShape.bounds);
 
-test('a crystal in the first caves stands in the way of whoever walks at it, and can be stood beside', () => {
+const grownAt = (plant: Pick<FirmPlant, 'kind' | 'on'> & Partial<FirmPlant>): FirmPlant => ({ at: [0, 0, 0], size: 2, yaw: 1.1, along: [0, 1, 0], depth: 0, phase: 0.37, ...plant });
+
+test('a spire, a shelf of fungus and a lamp are felt where they are drawn, each as its own plant is bent', () => {
+  const plants = [grownAt({ kind: 'spire', on: 'floor' }), grownAt({ kind: 'spire', on: 'roof', at: [9, 4, 0], along: [0, -1, 0], phase: 0.9 }), grownAt({ kind: 'bracket', on: 'wall', at: [0, 2, 9], along: [1, 0, 0], phase: 0.6 }), grownAt({ kind: 'lantern', on: 'floor', at: [9, 0, 9] })];
+  const flesh = plantFlesh(plants);
+  for (const plant of plants) {
+    const { data } = firmGrowth(plant.kind, Math.floor(plant.phase * CAVE_WILD.bodies));
+    const stands = standsAs(plant);
+    for (let corner = 0; corner < data.length; corner += GROWTH_FLOATS * 7) {
+      const place = stands([data[corner]!, data[corner + 1]!, data[corner + 2]!]);
+      assert.ok(Math.abs(flesh.outside(place, 1)) < 0.005, `${plant.kind}: ${flesh.outside(place, 1)}`);
+    }
+  }
+  assert.ok(flesh.outside(standsAs(plants[0]!)([0, 0.3, 0]), 1) < 0);
+  assert.ok(flesh.outside([0.9, 1.5, 0], 0.3) > 0.2, 'the air beside a spire is free');
+});
+
+const IN_THE_WAY: Readonly<Record<string, (foot: Vec3) => LayeredBody>> = {
+  crystal: (foot) => crystalFlesh(crystalField([{ crystals: [{ foot, toward: [0, 1, 0], tall: 3, girth: 0.3 }], sort: 'quartz', room: 1, light: [1, 1, 1] }])),
+  spire: (foot) => plantFlesh([grownAt({ kind: 'spire', on: 'floor', at: foot, size: 2.4 })]),
+};
+
+for (const [name, fleshAt] of Object.entries(IN_THE_WAY)) test(`a ${name} in the first caves stands in the way of whoever walks at it, and can be stood beside`, () => {
   const way = wayPoints(cavePlan);
   const [[x, y, z], next] = [way[10]!, way[11]!];
   const long = Math.hypot(next[0] - x, next[2] - z);
   const [alongX, alongZ] = [(next[0] - x) / long, (next[2] - z) / long];
   const [inWayX, inWayZ] = [x + alongX * 2.5, z + alongZ * 2.5];
   const foot: Vec3 = [inWayX, caveFloorAt(caveFloor, inWayX, inWayZ)! - 0.2, inWayZ];
-  const grown = { crystals: [{ foot, toward: [0, 1, 0] as Vec3, tall: 3, girth: 0.3 }], sort: 'quartz', room: 1, light: [1, 1, 1] as Vec3 } as const;
   const inCaves = createRoomFlesh(caves);
   const endsWith = (isFelt: boolean): number => {
-    if (isFelt) inCaves.take(crystalFlesh(crystalField([grown])));
+    if (isFelt) inCaves.take(fleshAt(foot));
     const caverns = createCaverns(caves, caveShape, planGallery(), () => true, inCaves);
     caverns.open(caveFloor);
     const start = caves.worldOf([x, caveFloorAt(caveFloor, x, z) ?? y, z]);
@@ -123,7 +150,7 @@ test('a crystal in the first caves stands in the way of whoever walks at it, and
     return (endX - x) * alongX + (endZ - z) * alongZ;
   };
   const [free, held] = [endsWith(false), endsWith(true)];
-  assert.ok(free > 3, `without the crystal he walks ${free.toFixed(2)} m`);
+  assert.ok(free > 3, `without it he walks ${free.toFixed(2)} m`);
   assert.ok(held < 2.3 && held > 1.5, `he is held after ${held.toFixed(2)} m`);
 });
 

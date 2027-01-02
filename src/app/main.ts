@@ -122,7 +122,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { airshipPiecesFlesh, besideStone, besideThings, builtFlesh, createRoomFlesh, createSolidFlesh, crystalFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
+import { airshipPiecesFlesh, besideStone, besideThings, builtFlesh, createRoomFlesh, createSolidFlesh, caveFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -428,7 +428,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     signal.throwIfAborted();
     renderer.openCaves(load);
     caverns.open(load.floor, load);
-    caveThings.take(crystalFlesh(load.crystals));
+    caveThings.take(caveFlesh(load));
     highland.raise();
     newts = createNewts(load.dens, { radius: CAVE_SPACE.radius, worldOf: caveRoom.worldOf, localOf: caveRoom.localOf });
     newtsGlide = createInBetween(newts.rows().length, { stride: NEWT_ROW_FLOATS, farthestMove: 0.5 });

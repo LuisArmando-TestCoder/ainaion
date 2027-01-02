@@ -526,28 +526,44 @@ const STOOL = takesSitter({ front: PLANTING.seatSoft, back: -PLANTING.seatSoft, 
 
 export const stoolsAmong = (plants: readonly CavePlant[]): readonly Accepting[] => plants.filter(({ kind }) => kind === 'seat').map(({ at, yaw }) => movedAccepting(STOOL, at, yaw + Math.PI));
 
-const BLOCKERS: readonly PlantKind[] = ['mushroom', 'crystal', 'spire', 'lantern'];
+const FIRM = ['spire', 'bracket', 'lantern'] as const satisfies readonly PlantKind[];
+export type FirmKind = (typeof FIRM)[number];
+export type FirmPlant = CavePlant & { readonly kind: FirmKind };
+
+export const isFirm = (plant: CavePlant): plant is FirmPlant => (FIRM as readonly PlantKind[]).includes(plant.kind);
 
 interface Raised {
   readonly radius: number;
   readonly to: number;
 }
 
-function raisedBy({ kind, at, size, on }: CavePlant, floor: CaveFloor): Raised | undefined {
-  const { seatRadius, seatHeight, cushion, blockedRadius, blockHeight, tallBlocks, lowSpire } = PLANTING;
-  if (kind === 'spire' && on === 'roof') {
-    const low = caveFloorAt(floor, at[0], at[2]);
-    const tip = at[1] - size;
-    return low !== undefined && tip < low + lowSpire ? { radius: Math.max(0.35, blockedRadius * (low + lowSpire - tip)), to: low + blockHeight } : undefined;
-  }
-  if (on !== 'floor') return undefined;
-  if (kind === 'seat') return { radius: seatRadius, to: at[1] + seatHeight };
-  if (kind === 'cushion') return { radius: cushion.wide * size * 0.8, to: at[1] + cushion.soft * size };
-  return BLOCKERS.includes(kind) && size >= tallBlocks ? { radius: blockedRadius * size, to: at[1] + blockHeight } : undefined;
-}
+type Raising = (plant: CavePlant, floor: CaveFloor) => Raised | undefined;
 
-export function blockWithPlants(floor: CaveFloor, plants: readonly CavePlant[], cell: number): void {
-  for (const { plant, raised } of plants.map((plant) => ({ plant, raised: raisedBy(plant, floor) }))) {
+const lowSpire: Raising = ({ kind, at, size, on }, floor) => {
+  if (kind !== 'spire' || on !== 'roof') return undefined;
+  const { blockedRadius, blockHeight, lowSpire: headroom } = PLANTING;
+  const low = caveFloorAt(floor, at[0], at[2]);
+  const tip = at[1] - size;
+  return low !== undefined && tip < low + headroom ? { radius: Math.max(0.35, blockedRadius * (low + headroom - tip)), to: low + blockHeight } : undefined;
+};
+
+const softPlant: Raising = (plant, floor) => {
+  const { kind, at, size, on } = plant;
+  const { seatRadius, seatHeight, cushion } = PLANTING;
+  if (on !== 'floor') return lowSpire(plant, floor);
+  if (kind === 'seat') return { radius: seatRadius, to: at[1] + seatHeight };
+  return kind === 'cushion' ? { radius: cushion.wide * size * 0.8, to: at[1] + cushion.soft * size } : undefined;
+};
+
+const firmPlant: Raising = (plant) => {
+  const { at, size, on } = plant;
+  const { blockedRadius, blockHeight, tallBlocks } = PLANTING;
+  return on === 'floor' && isFirm(plant) && size >= tallBlocks ? { radius: blockedRadius * size, to: at[1] + blockHeight } : undefined;
+};
+
+const raiseWith = (raising: Raising) => (floor: CaveFloor, plants: readonly CavePlant[], cell: number): ReadonlyMap<number, number> => {
+  const tops = new Map<number, number>();
+  for (const { plant, raised } of plants.map((plant) => ({ plant, raised: raising(plant, floor) }))) {
     if (!raised) continue;
     const { radius, to } = raised;
     const [column, row] = [(plant.at[0] - floor.left) / cell, (plant.at[2] - floor.near) / cell];
@@ -556,8 +572,12 @@ export function blockWithPlants(floor: CaveFloor, plants: readonly CavePlant[], 
       for (let across = Math.floor(column) - reach; across <= Math.ceil(column) + reach; across++) {
         const slot = down * floor.across + across;
         if (Math.hypot(across - column, down - row) * cell > Math.max(radius, cell * 0.71) || floor.floors[slot] === undefined) continue;
-        floor.floors[slot] = Math.max(floor.floors[slot], to);
+        tops.set(slot, Math.max(floor.floors[slot], tops.get(slot) ?? -Infinity, to));
       }
     }
   }
-}
+  return tops;
+};
+
+export const softTops = raiseWith(softPlant);
+export const firmTops = raiseWith(firmPlant);

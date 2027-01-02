@@ -2,9 +2,10 @@
 import type { Accepting } from '../../mappings/levels/index.ts';
 import type { Patient } from '../../math/patience.ts';
 import { add } from '../../math/vec3.ts';
-import { caveFloorAt, layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
+import { ownWords } from '../../world/cave/plant-stance.ts';
+import { raiseFloor, caveFloorAt, layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
 import { MEDUSA_PARTING } from '../../world/cave/medusa-parting.ts';
-import { blockWithPlants, type CaveCreature, type CavePlant, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch, stoolsAmong } from '../../world/cave/cave-life.ts';
+import { firmTops, softTops, type FirmPlant, isFirm, type CaveCreature, type CavePlant, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch, stoolsAmong } from '../../world/cave/cave-life.ts';
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
@@ -75,6 +76,8 @@ export interface LitRoom extends LaidRoom {
 export interface CaveLoad {
   readonly floor: CaveFloor;
   readonly rock: RockSkin;
+  readonly firmOver: ReadonlyMap<number, number>;
+  readonly firm: readonly FirmPlant[];
   readonly rift: RockSkin;
   readonly meadow: LaidSods;
   readonly plants: LifeRows;
@@ -169,8 +172,9 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   const lit = plants.filter(({ kind }) => kind !== 'crystal').map(({ kind, at, size, yaw, along, depth, phase }): Living => {
     const own = PLANT_KINDS.indexOf(kind);
+    const [apart, bent] = ownWords({ phase });
     const colour = lightAt({ at, size, along });
-    return { kind: own * CAVE_WILD.bodies + Math.floor(phase * CAVE_WILD.bodies), at, reach: size * 1.6 + 0.3, row: [...at, size, yaw, depth, phase, 0, ...colour, own, ...along, 0] };
+    return { kind: own * CAVE_WILD.bodies + Math.floor(phase * CAVE_WILD.bodies), at, reach: size * 1.6 + 0.3, row: [...at, size, yaw, depth, phase, apart, ...colour, own, ...along, bent] };
   });
   yield;
   const straysBy = ({ kind, home: [x, y, z], size }: CaveCreature): number => {
@@ -199,9 +203,12 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   });
   yield;
   const torches = new Float32Array([...moss.filter(({ hasHalo }) => hasHalo), ...rooms.flatMap(roomHalos)].flatMap(torchRow));
-  blockWithPlants(floor, plants, CAVE_FLOOR.cell);
+  raiseFloor(floor, softTops(floor, plants, CAVE_FLOOR.cell));
+  const firmOver = firmTops(floor, plants, CAVE_FLOOR.cell);
+  const roamed: CaveFloor = { ...floor, floors: floor.floors.slice() };
+  raiseFloor(roamed, firmOver);
   yield;
-  const dens = layDens(creatures, rock, floor);
+  const dens = layDens(creatures, rock, roamed);
   yield;
   const gallery = planGallery();
   const inGallery = [writeInGallery(gallery, NOWHERE), ...refrainInGallery(gallery, writeInGallery(gallery, NOWHERE)).map(({ signs }) => signs)];
@@ -209,7 +216,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const writing = joinedWriting([layWriting([...written, ...story.filter(isOnRoughWall)], rock), ...refrain.map((signs) => layWriting(signs, rock)), layOnSmoothWall(story.filter((sign) => !isOnRoughWall(sign)), shape), ...hung]);
   const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow);
   const signs = yield* bakeSignsPatiently();
-  return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, rooms, accepts: stoolsAmong(plants), plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), crystals, creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };
+  return { floor, firmOver, firm: plants.filter(isFirm), rock, rift, meadow, dens, signs, writing, bookShadow, rooms, accepts: stoolsAmong(plants), plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), crystals, creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };
 }
 
 export const buffersOf = ({ floor, rock, rift, meadow, plants, crystals, creatures, torches, dens, signs, writing, bookShadow, rooms }: CaveLoad): ArrayBuffer[] =>

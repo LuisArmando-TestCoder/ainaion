@@ -1,6 +1,6 @@
 /** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. Kinds that stand in crowds have a second, coarser body in SEEN_AFAR for when they are far off. */
 import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
+import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type FirmKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { blade, flat, GROWTH_FLOATS, leaf, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -180,6 +180,23 @@ function tendril(growth: Growth, roll: Roll, { steps, sides, round: around, ring
 
 const GROWN_APART = 'crystal';
 
+function lampStand(growth: Growth): void {
+  const spine = Array.from({ length: 10 }, (_, index): Vec3 => {
+    const along = index / 9;
+    return [0.34 * Math.sin(along * 2.2) - 0.05 * along, 1.32 * Math.sin(along * 1.9) * 0.92, 0];
+  });
+  tube(growth, stalk(spine, (along) => 0.05 * (1.25 - along), () => 0.05, (along) => along * 0.3), 6);
+  const top = spine.at(-1)!;
+  turned(growth, add(top, [0, -0.36, 0]), [{ radius: 0, y: 0, glow: 1 }, { radius: 0.1, y: 0.02, glow: 1 }, { radius: 0.17, y: 0.11, glow: 1 }, { radius: 0.18, y: 0.2, glow: 0.95 }, { radius: 0.12, y: 0.31, glow: 0.6 }, { radius: 0.03, y: 0.38, glow: 0.2 }].map((bowl) => ({ ...bowl, loose: 0.3 })), 12, (turn, index) => 1 + (index === 0 ? 0 : 0.05 * Math.cos(6 * turn)));
+}
+
+function lampLeaves(growth: Growth): void {
+  for (let blade = 0; blade < 7; blade++) {
+    const turn = blade * GOLDEN;
+    leaf(growth, bend([0, 0, 0], round(turn, 0.6, 0), 0.55, 0.5, 5), (along) => 0.09 * Math.sin(Math.PI * Math.min(0.98, 0.12 + along * 0.86)), round(turn + Math.PI / 2, 1, 0), (along) => 0.04 + 0.25 * along ** 4, (along) => along * 0.5);
+  }
+}
+
 const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: Growth, roll: Roll, body: number) => void>> = {
   fern: (growth, roll) => fern(growth, roll, FERN.near),
   reed: (growth, roll) => reed(growth, roll, REED.near),
@@ -241,17 +258,8 @@ const PLANTS: Readonly<Record<Exclude<PlantKind, typeof GROWN_APART>, (growth: G
   cushion: (growth) => cushion(growth, 20),
   liana: (growth, roll) => liana(growth, roll, 3, 22, 2),
   lantern: (growth) => {
-    const spine = Array.from({ length: 10 }, (_, index): Vec3 => {
-      const along = index / 9;
-      return [0.34 * Math.sin(along * 2.2) - 0.05 * along, 1.32 * Math.sin(along * 1.9) * 0.92, 0];
-    });
-    tube(growth, stalk(spine, (along) => 0.05 * (1.25 - along), () => 0.05, (along) => along * 0.3), 6);
-    const top = spine.at(-1)!;
-    turned(growth, add(top, [0, -0.36, 0]), [{ radius: 0, y: 0, glow: 1 }, { radius: 0.1, y: 0.02, glow: 1 }, { radius: 0.17, y: 0.11, glow: 1 }, { radius: 0.18, y: 0.2, glow: 0.95 }, { radius: 0.12, y: 0.31, glow: 0.6 }, { radius: 0.03, y: 0.38, glow: 0.2 }].map((bowl) => ({ ...bowl, loose: 0.3 })), 12, (turn, index) => 1 + (index === 0 ? 0 : 0.05 * Math.cos(6 * turn)));
-    for (let blade = 0; blade < 7; blade++) {
-      const turn = blade * GOLDEN;
-      leaf(growth, bend([0, 0, 0], round(turn, 0.6, 0), 0.55, 0.5, 5), (along) => 0.09 * Math.sin(Math.PI * Math.min(0.98, 0.12 + along * 0.86)), round(turn + Math.PI / 2, 1, 0), (along) => 0.04 + 0.25 * along ** 4, (along) => along * 0.5);
-    }
+    lampStand(growth);
+    lampLeaves(growth);
   },
   seat: (growth) => {
     const rough = (turn: number, index: number): number => (1 + 0.07 * Math.sin(2 * turn + index) + 0.04 * Math.sin(5 * turn + index * 2)) * (1 - 0.12 * Math.cos(2 * turn));
@@ -346,6 +354,14 @@ export interface GrowthMeshes {
 
 export const creatureBody = ({ creatures, medusas }: GrowthMeshes, kind: CreatureKind, metres: number): GrowthBody =>
   kind === 'jelly' ? medusas[MEDUSA_BODIES.findLastIndex(({ from }) => from === 0 || metres > from)]! : creatures[kind];
+
+const FIRM_PARTS = { spire: PLANTS.spire, bracket: PLANTS.bracket, lantern: lampStand } as const;
+
+export function firmGrowth(kind: FirmKind, body: number): Growth {
+  const growth = newGrowth();
+  FIRM_PARTS[kind](growth, (index, salt) => share(index + body * 31, salt), body);
+  return growth;
+}
 
 export function caveGrowths(): GrowthMeshes {
   const all = newGrowth();

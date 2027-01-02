@@ -160,10 +160,11 @@ const OBJECTS = {
   'plants of the caves': {
     where: 'Floors, walls and roofs of the first caves, by moss light and dark pools.',
     paintedBy: ['cave-growth'],
-    builtIn: ['mesh/cave/cave-growth.ts', 'mesh/cave/growth-shapes.ts'],
+    builtIn: ['mesh/cave/cave-growth.ts', 'mesh/cave/growth-shapes.ts', 'mesh/cave/plant-flesh.ts'],
     kinds: { 'world/cave/cave-life.ts': 'PLANT_KINDS' },
     things: ['fern', 'reed', 'tendril', 'mushroom', 'crystal', 'frostflower', 'spire', 'bracket', 'cushion', 'liana', 'lantern', 'seat'],
     skin: { livingLeaf: ['fern', 'reed', 'tendril', 'liana'], livingPetal: ['frostflower'] },
+    body: { plantFlesh: ['spire', 'bracket', 'lantern'] },
   },
   'things of the lantern rooms': {
     where: 'Round the ring of seats and the lotus lamp between two great caves, on uneven rock; brass, old wood, wool, glass and smoke, lit by nothing but their own lamps and lasers.',

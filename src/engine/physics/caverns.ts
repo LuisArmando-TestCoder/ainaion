@@ -6,7 +6,7 @@ import { type RestingPlace, restsInBent } from '../world/resting-places.ts';
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { PURE } from '../world/ground-kind.ts';
 import { bookHome, isInBook } from '../world/cave/cave-book.ts';
-import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
+import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir, slotUnder } from '../world/cave/cave-floor.ts';
 import { type Spot, wayPoints } from '../world/cave/cave-plan.ts';
 import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
 import type { CaveShape } from '../world/cave/cave-shape.ts';
@@ -41,6 +41,7 @@ export interface Drip {
 export interface CaveFittings {
   readonly rooms: readonly LaidRoom[];
   readonly accepts: readonly Accepting[];
+  readonly firmOver?: ReadonlyMap<number, number>;
 }
 
 export interface Caverns {
@@ -72,6 +73,7 @@ export interface Underground extends Caverns {
 export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan, isBookFloating: () => boolean = () => true, things?: StandingThings): Caverns {
   const { plan } = shape;
   let floor: CaveFloor | undefined;
+  let firmOver: ReadonlyMap<number, number> = new Map();
   let furnished: RoomBodies | undefined;
   let rests: readonly RestingPlace[] = [];
   const frameAt = (at: Spot): BuiltFrame => {
@@ -108,6 +110,12 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     return CAVE_SPACE.radius + heightUnder(x, z);
   };
 
+  const roamedUnder = (direction: Vec3): number => {
+    const [x, , z] = space.localOf(scale(normalize(direction), CAVE_SPACE.radius));
+    const firm = floor && firmOver.get(slotUnder(floor, x, z));
+    return Math.max(beneath(direction), CAVE_SPACE.radius + (firm ?? -Infinity));
+  };
+
   const underfoot = (direction: Vec3, standing: Vec3): number => {
     const bare = beneath(direction);
     return Math.max(bare, things?.topOver(scale(normalize(direction), bare), standing) ?? -Infinity);
@@ -135,6 +143,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   return {
     open: (laid, fittings) => {
       floor = laid;
+      firmOver = fittings?.firmOver ?? firmOver;
       furnished = fittings && bodyOfRooms(fittings.rooms);
       rests = restsInBent(frameAt, fittings?.accepts ?? []);
       drips = createCaveDrips(plan, laid);
@@ -182,7 +191,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         mixAt: (direction) => (isUnder() ? PURE.rock : (land.mixAt?.(direction) ?? PURE.rock)),
       };
     },
-    halls: { holds: space.holds, under: (direction) => ({ radius: beneath(direction) }), waterRadius: 0 },
+    halls: { holds: space.holds, under: (direction) => ({ radius: roamedUnder(direction) }), waterRadius: 0 },
     sight: (open) => {
       const clearShare: Sight['clearShare'] = (from, to) => (space.holds(from) ? shareInAir(isAir, space.localOf(from), space.localOf(to), CAVERN.lookStep) : open.clearShare(from, to));
       return { clearShare, clear: (from, to) => clearShare(from, to) === 1 };

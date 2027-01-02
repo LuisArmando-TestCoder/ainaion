@@ -691,6 +691,8 @@ import {
 } from '../engine/world/roots/jungle-trees.ts';
 import { FELT_GIANT } from '../engine/mesh/roots/felt-giant.ts';
 import { GIANT_FLESH } from '../engine/mesh/roots/giant-flesh.ts';
+import { PLANT_FLESH } from '../engine/mesh/cave/plant-flesh.ts';
+import { PLANT_OWN } from '../engine/world/cave/plant-stance.ts';
 import { ROOM_FLESH } from '../engine/mesh/room-flesh.ts';
 import { SEALED } from '../engine/mesh/roots/sealed.ts';
 import { PAINTED_FLESH } from '../engine/mesh/sanctuary/painted-flesh.ts';
@@ -3097,6 +3099,8 @@ export const SETTINGS = {
     PLANNED_HOUSE,
     PLANT_AGE,
     PLANT_BENDING,
+    PLANT_FLESH,
+    PLANT_OWN,
     RAINBOW,
     REMEMBERS,
     RIFT_POOL,

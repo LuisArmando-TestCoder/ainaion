@@ -47,7 +47,7 @@ export { createSanctuaryFlesh } from './sanctuary/sanctuary-flesh.ts';
 export { besideStone, besideThings } from './beside-stone.ts';
 export { createRoomFlesh, type RoomFlesh } from './room-flesh.ts';
 export { builtFlesh } from './roots/built-flesh.ts';
-export { crystalFlesh } from './crystal/crystal-flesh.ts';
+export { caveFlesh } from './cave/plant-flesh.ts';
 export * from './felt-walls.ts';
 export * from './laid-felt.ts';
 export { buffersOf as feltMeshBuffersOf, type FeltMesh } from '../mappings/collision/index.ts';
