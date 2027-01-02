@@ -1,8 +1,8 @@
 /** @central Holds what is laid along the walls and stairs of a building: a moulding and a bay sink into the very wall they stand on, bays fill their wall without a gap, and a handrail runs at one height over every step of its flight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayFaces, cushionFaces, easedFaces, mouldingFaces, rowedIn, type SettlingCorner, thinned } from '../src/engine/mappings/geometry/index.ts';
-import { add, type Vec3 } from '../src/engine/math/vec3.ts';
+import { bayFaces, cushionFaces, drapedFaces, easedFaces, mouldingFaces, plateFaces, ringOf, rowedIn, type SettlingCorner, type SweptCorner, thinned, toothedOf } from '../src/engine/mappings/geometry/index.ts';
+import { add, dot, type Vec3 } from '../src/engine/math/vec3.ts';
 import { block, flightsIn, handrailsIn } from '../src/engine/world/burrow/index.ts';
 import { dressFace, HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
 import { HOTEL_STAIRS, HOTELS, roomIn, shelf } from '../src/engine/world/hotel/index.ts';
@@ -77,4 +77,24 @@ test('a thinned outline keeps its ends and never strays further than it may', ()
   const round = Array.from({ length: 30 }, (_, nth) => [Math.sin(nth / 29 * Math.PI), nth / 29] as const);
   const thin = thinned(round, 0.02);
   assert.ok(thin.length < 15 && thin[0] === round[0] && thin.at(-1) === round.at(-1));
+});
+
+test('the rim of a plate looks away from its board, and into the hole of a ring', () => {
+  const flat = (outline: readonly (readonly [number, number])[]): readonly Vec3[] => outline.map(([x, y]) => [x, y, 0]);
+  const outer = toothedOf(1, 12, 0.1);
+  const laid: (readonly SweptCorner[])[] = [];
+  plateFaces({ outer: flat(outer), inner: flat(ringOf(0.7, outer.length)), thick: [0, 0, 0.1] }, (corners) => void laid.push(corners));
+  const rims = laid.slice(2 * outer.length);
+  assert.equal(rims.length, 2 * outer.length);
+  for (const { at, normal } of rims.flat()) {
+    const size = Math.hypot(at[0], at[1]);
+    if (size < 0.8) assert.ok(dot(normal, at) < 0);
+    else assert.ok(dot(normal, at) > -0.3 * size);
+  }
+});
+
+test('a flat sheet looks one way everywhere', () => {
+  const ways: Vec3[] = [];
+  drapedFaces((across, down) => [across, 0, down], [4, 3], (corners) => void ways.push(...corners.map(({ normal }) => normal)));
+  for (const way of ways) assert.ok(dot(way, ways[0]!) > 1 - 1e-6);
 });

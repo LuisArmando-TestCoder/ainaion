@@ -1,62 +1,109 @@
 /** @central The things of the second hotel that stand in one room alone: the lamp of a lighthouse, a wall of clockwork, easels, the ribs of a whale, glowing mushrooms, a honeycomb, a loom, a balloon to sleep under, a carousel, a tent, a pond of lotus, barrels, a kitchen range and an organ. */
+import { curvedProfile, ringOf, toothedOf } from '../../mappings/geometry/index.ts';
 import { around, type Reach } from '../burrow/index.ts';
+import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
-import { basin, type Furnished, type Furnishing, type Rod, type Room, type Solid, standing, together, type Turned } from './hotel-pieces.ts';
-import { bodyOf } from './hotel-wonders.ts';
+import { basin, type Furnished, type Furnishing, type PlatePart, type Rod, type Room, type SheetPart, type Solid, standing, standingIn, together, type Turned } from './hotel-pieces.ts';
+import { bodyOf, wayIn } from './hotel-wonders.ts';
 
 const TURN = 2 * Math.PI;
+type Outline = readonly (readonly [along: number, up: number])[];
+
+const BEACON = { bars: 10, lens: 16, sides: 32 } as const;
+const GEAR = { thick: 0.045, tooth: 0.06, rim: 0.8, arms: 5 } as const;
+const MUSHROOM = { sides: 32, gills: 22 } as const;
+const HONEYCOMB = { pitch: 0.41, rows: 6, wax: 0.028 } as const;
+const LOOM = { wide: 1.5, threads: 42 } as const;
+const TENT = { strips: 7, falls: 1.1, sags: 0.12, valance: 0.3 } as const;
+const LOTUS = [{ count: 9, long: 0.24, lies: 0.25, starts: 0, paint: 'plush' }, { count: 7, long: 0.2, lies: 0.8, starts: 0.3, paint: 'linen' }, { count: 5, long: 0.15, lies: 1.3, starts: 0.1, paint: 'linen' }] as const;
+
 const counted = <T>(count: number, each: (nth: number) => T): readonly T[] => Array.from({ length: count }, (_, nth) => each(nth));
 
 export function beacon({ spot }: Room, ahead: number, aside: number): Furnished {
   const at = spot(ahead, 0, aside);
+  const { bars, lens, sides } = BEACON;
   return standing('beacon', {
     turned: [
-      { at, paint: 'ashlar', outline: [[0.62, 0], [0.62, 0.12], [0.5, 0.18], [0.48, 0.6], [0.6, 0.66]] },
-      { at, paint: 'brass', outline: [[0.6, 0.66], [0.6, 0.72], [0.36, 0.76]] },
-      { at, paint: 'gem', outline: [[0.34, 0.78], [0.41, 0.86], [0.37, 0.95], [0.46, 1.03], [0.41, 1.12], [0.49, 1.25], [0.41, 1.38], [0.46, 1.47], [0.37, 1.55], [0.41, 1.64], [0.34, 1.72]] },
-      { at, paint: 'brass', outline: [[0.5, 1.72], [0.5, 1.78], [0.3, 1.98], [0.08, 2.1], [0.1, 2.18], [0.005, 2.3]] },
+      { at, paint: 'ashlar', sides, outline: [[0.62, 0], [0.62, 0.12], [0.5, 0.18], [0.48, 0.6], [0.6, 0.66]] },
+      { at, paint: 'brass', sides, outline: [[0.6, 0.66], [0.6, 0.72], [0.36, 0.76]] },
+      { at, paint: 'gem', sides: lens, isCut: true, outline: [[0.34, 0.78], [0.41, 0.86], [0.37, 0.95], [0.46, 1.03], [0.41, 1.12], [0.49, 1.25], [0.41, 1.38], [0.46, 1.47], [0.37, 1.55], [0.41, 1.64], [0.34, 1.72]] },
+      { at, paint: 'brass', sides, outline: curvedProfile([[0.57, 1.7], [0.57, 1.76], [0.44, 1.84], [0.26, 2.02], [0.09, 2.1], [0.1, 2.18], [0.005, 2.3]], 2) },
+      ...[1.02, 1.48].map((up): Turned => ({ at, paint: 'brass', sides, outline: [[0.545, up], [0.545, up + 0.022], [0.52, up + 0.022], [0.52, up], [0.545, up]] })),
     ],
+    rods: counted(bars, (nth): Rod => {
+      const turn = (nth / bars) * TURN;
+      const on = (up: number): HotelSpot => spot(ahead + 0.535 * Math.cos(turn), up, aside + 0.535 * Math.sin(turn));
+      return { paint: 'brass', sides: 8, staysAfar: true, points: [on(0.7), on(1.72)], girths: [0.014, 0.014] };
+    }),
     lamps: [{ at: spot(ahead, 1.25, aside), power: 15 }],
     bodies: [bodyOf(at, 0.46, 2.1)],
   });
 }
 
-function gear({ place }: Room, wall: number, [ahead, up]: readonly [number, number], radius: number, teeth: number, depth: number): Furnishing {
+interface GearAt {
+  readonly at: readonly [along: number, up: number];
+  readonly radius: number;
+  readonly teeth: number;
+  readonly off: number;
+  readonly paint: HotelPaint;
+}
+
+function gear(room: Room, wall: number, { at: [along, up], radius, teeth, off, paint }: GearAt): Furnishing {
   const way = -Math.sign(wall);
-  const through: Reach = way > 0 ? [wall + depth, wall + depth + 0.05] : [wall - depth - 0.05, wall - depth];
-  const size = (TURN * radius) / teeth;
-  return { blocks: [
-    ...counted(teeth, (nth) => {
-      const turn = (nth / teeth) * TURN;
-      const out = radius + (nth % 2) * 0.05;
-      return place(around(ahead + out * Math.cos(turn), size * 1.15), around(up + out * Math.sin(turn), size * 1.15), through, 'brass', 'soft');
-    }),
-    place(around(ahead, 2 * radius), around(up, 0.05), through, 'brass', 'soft'),
-    place(around(ahead, 0.05), around(up, 2 * radius), through, 'brass', 'soft'),
-    place(around(ahead, 0.18), around(up, 0.18), through, 'gilt', 'soft'),
-  ] };
+  const { thick, tooth, rim, arms } = GEAR;
+  const on = (away: number, over: number, out: number): HotelSpot => room.spot(along + away, up + over, wall + way * (off + out));
+  const across = (metres: number): HotelSpot => wayIn(room, [0, 0, way * metres]);
+  const ring = (outer: Outline, inner: Outline, out: number, deep: number): PlatePart => ({ paint, outer: outer.map(([away, over]) => on(away, over, out)), inner: inner.map(([away, over]) => on(away, over, out)), thick: across(deep), shows: 'backed' });
+  const toothed = toothedOf(radius, teeth, tooth);
+  return {
+    plates: [ring(toothed, ringOf(radius * rim, toothed.length), 0, thick), ring(ringOf(radius * 0.26, 20), ringOf(radius * 0.1, 20), -0.006, thick + 0.012)],
+    rods: [
+      ...counted(arms, (nth): Rod => {
+        const turn = (nth / arms) * TURN;
+        const reach = (far: number): HotelSpot => on(far * radius * Math.cos(turn), far * radius * Math.sin(turn), thick / 2);
+        return { paint, sides: 6, staysAfar: true, points: [reach(0.2), reach(0.5), reach(rim + 0.03)], girths: [0.03 * radius + 0.012, 0.02 * radius + 0.006, 0.03 * radius + 0.01] };
+      }),
+      { paint: 'iron', sides: 10, points: [on(0, 0, -off), on(0, 0, thick + 0.03)], girths: [radius * 0.1, radius * 0.1] },
+    ],
+  };
 }
 
 export function clockwork(room: Room, ahead: number, wall: number): Furnished {
-  const { place } = room;
+  const { place, spot } = room;
   const inward = (from: number, to: number): Reach => (wall < 0 ? [wall + from, wall + to] : [wall - to, wall - from]);
-  return standing('clockwork', gear(room, wall, [ahead, 2.05], 0.72, 28, 0.1), gear(room, wall, [ahead + 1.12, 1.55], 0.4, 16, 0.16), gear(room, wall, [ahead + 1.05, 2.55], 0.36, 14, 0.06), gear(room, wall, [ahead - 1.02, 1.5], 0.38, 16, 0.14), gear(room, wall, [ahead - 1.1, 2.5], 0.5, 20, 0.04), { blocks: [
-    place(around(ahead, 0.04), [0.5, 2], inward(0.24, 0.27), 'gilt', 'soft'),
-    place(around(ahead, 0.34), [0.42, 0.76], inward(0.22, 0.29), 'gilt', 'soft'),
-    place(around(ahead, 0.05), [2.05, 2.62], inward(0.28, 0.3), 'lacquer', 'soft'),
-    place([ahead, ahead + 0.4], [2.03, 2.08], inward(0.3, 0.32), 'lacquer', 'soft'),
-    place([ahead - 1.6, ahead + 1.6], [0, 0.3], inward(0, 0.34), 'darkwood', 'shades'),
-  ] });
+  const out = (metres: number): number => wall - Math.sign(wall) * metres;
+  const swing = (share: number, up: number): HotelSpot => spot(ahead + 0.16 * share, up, out(0.25));
+  const hand = (away: number, over: number, far: number): Rod => ({ paint: 'lacquer', sides: 6, staysAfar: true, points: [spot(ahead - away * 0.12, 2.05 - over * 0.12, out(0.29)), spot(ahead + away * far * 0.7, 2.05 + over * far * 0.7, out(0.29)), spot(ahead + away * far, 2.05 + over * far, out(0.29))], girths: [0.012, 0.024, 0.004] });
+  const hours = ringOf(0.62, 12);
+  return standingIn('clockwork', place([ahead - 1.72, ahead + 1.72], [0, 3.02], inward(0, 0.34), 'brass'),
+    gear(room, wall, { at: [ahead, 2.05], radius: 0.72, teeth: 32, off: 0.1, paint: 'brass' }),
+    gear(room, wall, { at: [ahead + 1.12, 1.55], radius: 0.4, teeth: 18, off: 0.16, paint: 'gilt' }),
+    gear(room, wall, { at: [ahead + 1.05, 2.55], radius: 0.36, teeth: 16, off: 0.05, paint: 'iron' }),
+    gear(room, wall, { at: [ahead - 1.02, 1.5], radius: 0.38, teeth: 17, off: 0.15, paint: 'gilt' }),
+    gear(room, wall, { at: [ahead - 1.1, 2.5], radius: 0.5, teeth: 22, off: 0.04, paint: 'brass' }),
+    {
+      rods: [
+        hand(0, 1, 0.58),
+        hand(0.94, 0.34, 0.4),
+        ...hours.map(([away, over]): Rod => ({ paint: 'lacquer', sides: 6, points: [spot(ahead + away, 2.05 + over, out(0.15)), spot(ahead + away, 2.05 + over, out(0.17))], girths: [0.022, 0.022] })),
+        { paint: 'gilt', sides: 8, staysAfar: true, points: [swing(0, 2), swing(1, 0.72)], girths: [0.012, 0.012] },
+        { paint: 'gilt', sides: 24, points: [-0.03, -0.02, 0.02, 0.03].map((deep) => spot(ahead + 0.17, 0.6, out(0.25 + deep))), girths: [0.12, 0.155, 0.155, 0.12] },
+      ],
+      blocks: [place([ahead - 1.6, ahead + 1.6], [0, 0.3], inward(0, 0.34), 'darkwood', 'shades')],
+    });
 }
 
 export function easel({ place, spot }: Room, ahead: number, aside: number): Furnished {
-  return standing('easel', {
+  const pole = (from: HotelSpot, to: HotelSpot): Rod => ({ paint: 'wood', sides: 6, staysAfar: true, points: [from, to], girths: [0.026, 0.02] });
+  return standingIn('easel', place([ahead - 0.1, ahead + 0.5], [0, 1.85], around(aside, 1.15), 'wood'), {
     blocks: [
-      ...[-0.38, 0.38].map((beside) => place(around(ahead, 0.05), [0, 1.75], around(aside + beside, 0.05), 'wood', 'soft')),
-      place(around(ahead + 0.45, 0.05), [0, 1.4], around(aside, 0.05), 'wood', 'soft'),
-      place([ahead, ahead + 0.45], [1.35, 1.4], around(aside, 0.05), 'wood', 'soft'),
-      place(around(ahead - 0.04, 0.12), [0.72, 0.77], around(aside, 1), 'wood', 'soft'),
-      place([ahead - 0.07, ahead - 0.03], [0.77, 1.7], around(aside, 1.15), 'picture', 'shades'),
+      place(around(ahead - 0.05, 0.13), [0.72, 0.765], around(aside, 1), 'wood', 'soft'),
+      place([ahead - 0.07, ahead - 0.03], [0.765, 1.68], around(aside, 1.15), 'picture', 'shades'),
+    ],
+    rods: [
+      ...[-1, 1].map((side) => pole(spot(ahead - 0.04, 0, aside + side * 0.48), spot(ahead + 0.02, 1.84, aside + side * 0.05))),
+      pole(spot(ahead + 0.46, 0, aside), spot(ahead + 0.03, 1.8, aside)),
+      pole(spot(ahead, 1.66, aside - 0.16), spot(ahead, 1.66, aside + 0.16)),
     ],
     bodies: [bodyOf(spot(ahead + 0.15, 0, aside), 0.35, 1.5)],
   });
@@ -93,41 +140,58 @@ export function whaleRib({ place, spot, half, tall }: Room, ahead: number): Furn
 export function mushroom({ spot }: Room, ahead: number, aside: number, tall: number, power = 0): Furnished {
   const at = spot(ahead, 0, aside);
   const wide = tall * 0.42;
+  const { sides, gills } = MUSHROOM;
   return standing('mushroom', {
     turned: [
-      { at, paint: 'linen', outline: [[0.09 + tall * 0.05, 0], [0.05 + tall * 0.03, tall * 0.25], [0.05 + tall * 0.025, tall * 0.68]] },
-      { at, paint: 'gem', outline: [[0.05, tall * 0.66], [wide * 0.6, tall * 0.7], [wide * 0.98, tall * 0.68]] },
-      { at, paint: 'silk', outline: [[wide, tall * 0.67], [wide * 0.96, tall * 0.78], [wide * 0.7, tall * 0.91], [wide * 0.3, tall * 0.99], [0.005, tall]] },
+      { at, paint: 'linen', sides: 18, outline: curvedProfile([[0.11 + tall * 0.06, 0], [0.07 + tall * 0.035, tall * 0.1], [0.05 + tall * 0.025, tall * 0.4], [0.05 + tall * 0.03, tall * 0.68]], 3) },
+      { at, paint: 'linen', sides: 18, outline: curvedProfile([[0.05 + tall * 0.03, tall * 0.56], [0.08 + tall * 0.07, tall * 0.525], [0.06 + tall * 0.06, tall * 0.55]], 2) },
+      { at, paint: 'gem', flutes: gills, hollow: 0.08, outline: [[0.05, tall * 0.655], [wide * 0.35, tall * 0.69], [wide * 0.75, tall * 0.7], [wide * 0.97, tall * 0.672]] },
+      { at, paint: 'silk', sides, outline: curvedProfile([[wide * 0.95, tall * 0.668], [wide, tall * 0.685], [wide * 0.95, tall * 0.78], [wide * 0.72, tall * 0.9], [wide * 0.34, tall * 0.985], [0.005, tall]], 3) },
     ],
     lamps: power > 0 ? [{ at: spot(ahead, tall * 0.55, aside), power }] : [],
     bodies: [bodyOf(at, 0.14, tall * 0.8)],
   });
 }
 
-export function honeycomb({ place }: Room, ahead: number, wall: number): Furnished {
-  const [size, gap, rows] = [0.36, 0.05, 6];
+export function honeycomb(room: Room, ahead: number, wall: number): Furnished {
+  const { place, spot } = room;
+  const { pitch, rows, wax } = HONEYCOMB;
+  const way = -Math.sign(wall);
   const inward = (from: number, to: number): Reach => (wall < 0 ? [wall + from, wall + to] : [wall - to, wall - from]);
-  return standing('honeycomb', { blocks: counted(rows, (row) => counted(6 - (row % 2), (nth) => {
-    const [along, up] = [ahead + (nth + (row % 2) * 0.5) * (size + gap), 0.3 + row * (size + gap)];
-    const isFull = (row * 3 + nth * 5) % 4 !== 0;
-    return [
-      place([along, along + size], [up, up + size], inward(0, 0.16 + 0.05 * ((row + nth) % 3)), 'gilt', 'soft'),
-      place([along + 0.05, along + size - 0.05], [up + 0.05, up + size - 0.05], inward(0.1, 0.18 + 0.05 * ((row + nth) % 3)), isFull ? 'gem' : 'lacquer', 'soft'),
-    ];
-  })).flat(2).concat(place([ahead, ahead + 6 * (size + gap)], [0, 0.26], inward(0, 0.4), 'gilt', 'shades')) });
+  const radius = pitch / Math.sqrt(3);
+  const cells = counted(rows, (row) => counted(6 - (row % 2), (nth) => ({ along: ahead + (nth + 0.5 + (row % 2) * 0.5) * pitch, up: 0.3 + radius + row * radius * 1.5, deep: 0.16 + 0.05 * ((row + nth) % 3), isFull: (row * 3 + nth * 5) % 4 !== 0 }))).flat();
+  const hexagon = (along: number, up: number, wide: number, out: number): readonly HotelSpot[] => ringOf(wide, 6, Math.PI / 2).map(([away, over]) => spot(along + away, up + over, wall + way * out));
+  return standingIn('honeycomb', place([ahead, ahead + 6 * pitch], [0, 0.4 + rows * radius * 1.5 + radius * 0.5], inward(0, 0.4), 'gilt'), {
+    plates: cells.flatMap(({ along, up, deep, isFull }): readonly PlatePart[] => [
+      { paint: 'gilt', outer: hexagon(along, up, radius * 0.985, 0), inner: hexagon(along, up, radius - wax, 0), thick: wayIn(room, [0, 0, way * deep]), shows: 'backed' },
+      { paint: isFull ? 'gem' : 'lacquer', outer: hexagon(along, up, radius - wax, 0), thick: wayIn(room, [0, 0, way * (isFull ? deep - 0.018 : 0.03)]), shows: 'inlaid' },
+    ]),
+    blocks: [place([ahead, ahead + 6 * pitch], [0, 0.26], inward(0, 0.4), 'gilt', 'shades')],
+  });
 }
 
-export function loom({ place }: Room, ahead: number, aside: number): Furnished {
-  const [wide, threads] = [1.5, 30];
-  return standing('loom', { blocks: [
-    ...[-0.6, 0.6].flatMap((along) => [-1, 1].map((side) => place(around(ahead + along, 0.1), [0, along < 0 ? 1.1 : 1.9], around(aside + side * wide / 2, 0.1), 'wood', 'soft'))),
-    ...[[-0.6, 0.72], [0.6, 0.72], [0.6, 1.8]].map(([along, up]) => place(around(ahead + along!, 0.14), around(up!, 0.14), around(aside, wide + 0.2), 'darkwood', 'soft')),
-    place([ahead - 0.6, ahead + 0.1], [0.72, 0.75], around(aside, wide - 0.24), 'quilt', 'shades'),
-    ...counted(threads, (nth) => place([ahead + 0.1, ahead + 0.6], [0.73, 0.738], around(aside - (wide - 0.3) / 2 + (nth / (threads - 1)) * (wide - 0.3), 0.012), 'linen', 'soft')),
-    ...counted(threads, (nth) => place(around(ahead + 0.6, 0.012), [0.75, 1.75], around(aside - (wide - 0.3) / 2 + (nth / (threads - 1)) * (wide - 0.3), 0.012), 'linen', 'soft')),
-    place(around(ahead + 0.12, 0.05), [0.62, 1.1], around(aside, wide - 0.14), 'wood', 'soft'),
-    place([ahead - 0.65, ahead + 0.65], [0, 0.12], around(aside, wide), 'darkwood'),
-  ] });
+export function loom({ place, spot }: Room, ahead: number, aside: number): Furnished {
+  const { wide, threads } = LOOM;
+  const beam = (along: number, up: number, girth: number, paint: HotelPaint): Rod => ({ paint, sides: 14, points: [-1, 1].map((side) => spot(ahead + along, up, aside + side * (wide / 2 + 0.1))), girths: [girth, girth] });
+  const at = (nth: number): number => aside - (wide - 0.3) / 2 + (nth / (threads - 1)) * (wide - 0.3);
+  return standingIn('loom', place(around(ahead, 1.36), [0, 1.9], around(aside, wide + 0.2), 'wood'), {
+    blocks: [
+      ...[-0.6, 0.6].flatMap((along) => [-1, 1].map((side) => place(around(ahead + along, 0.1), [0, along < 0 ? 1.1 : 1.9], around(aside + side * wide / 2, 0.1), 'wood', 'soft'))),
+      ...[-1, 1].map((side) => place([ahead - 0.55, ahead + 0.55], [0.28, 0.36], around(aside + side * wide / 2, 0.07), 'wood', 'soft')),
+      place([ahead - 0.56, ahead + 0.1], [0.77, 0.782], around(aside, wide - 0.24), 'quilt', 'shades'),
+      place(around(ahead + 0.14, 0.035), [0.66, 0.74], around(aside, wide - 0.14), 'wood', 'soft'),
+      place(around(ahead + 0.14, 0.035), [0.98, 1.05], around(aside, wide - 0.14), 'wood', 'soft'),
+      place([ahead - 0.65, ahead + 0.65], [0, 0.12], around(aside, wide), 'darkwood'),
+    ],
+    rods: [
+      beam(-0.6, 0.72, 0.062, 'darkwood'),
+      { ...beam(-0.6, 0.72, 0.078, 'quilt'), points: [-1, 1].map((side) => spot(ahead - 0.6, 0.72, aside + side * (wide / 2 - 0.12))) },
+      beam(0.6, 0.72, 0.06, 'darkwood'),
+      beam(0.6, 1.8, 0.07, 'darkwood'),
+      { paint: 'gilt', sides: 8, points: [-0.16, -0.08, 0.08, 0.16].map((away) => spot(ahead - 0.02, 0.8, aside + 0.2 + away)), girths: [0.004, 0.026, 0.026, 0.004] },
+      ...counted(threads, (nth): Rod => ({ paint: nth % 5 === 0 ? 'velvet' : 'linen', sides: 3, staysAfar: true, points: [spot(ahead + 0.08, 0.776, at(nth)), spot(ahead + 0.56, 0.776, at(nth)), spot(ahead + 0.61, 0.82, at(nth)), spot(ahead + 0.61, 1.76, at(nth))], girths: [0.005, 0.005, 0.005, 0.005] })),
+    ],
+  });
 }
 
 export function balloonBed({ place, spot, tall }: Room, ahead: number, aside: number): Furnished {
@@ -141,32 +205,49 @@ export function balloonBed({ place, spot, tall }: Room, ahead: number, aside: nu
       place([ahead - long / 2 + 0.1, ahead + long / 2 - 0.1], [0.1, 0.55], around(aside, wide - 0.2), 'linen', 'shades'),
       place([ahead - long / 2 + 0.1, ahead + long / 2 - 0.7], [0.5, 0.6], around(aside, wide - 0.2), 'quilt', 'soft'),
       place([ahead + long / 2 - 0.6, ahead + long / 2 - 0.2], [0.55, 0.68], around(aside, wide - 0.5), 'linen', 'soft'),
-      ...[-1, 1].flatMap((end) => [-1, 1].map((side) => place(around(ahead + end * (long / 2 - 0.05), 0.025), [rim, top - 1], around(aside + side * (wide / 2 - 0.05), 0.025), 'linen', 'soft'))),
+    ],
+    rods: [
+      ...[-1, 1].flatMap((end) => [-1, 1].flatMap((side): readonly Rod[] => {
+        const foot = spot(ahead + end * (long / 2 - 0.05), rim, aside + side * (wide / 2 - 0.05));
+        const rope = (turn: number): Rod => ({ paint: 'linen', sides: 6, staysAfar: true, points: [foot, spot(ahead + 1.06 * Math.cos(turn), top - 1, aside + 1.06 * Math.sin(turn))], girths: [0.011, 0.009] });
+        const turn = Math.atan2(side * wide, end * long);
+        return [rope(turn - 0.18), rope(turn + 0.18)];
+      })),
+      ...[-1, 1].map((side): Rod => ({ paint: 'plush', sides: 10, points: [-1, 1].map((end) => spot(ahead + end * (long / 2 - 0.04), rim, aside + side * (wide / 2 - 0.05))), girths: [0.055, 0.055] })),
     ],
     turned: [
-      { at, paint: 'gilt', outline: [[1.08, top - 1.1], [1.16, top - 1.02], [1.08, top - 0.96]] },
-      { at, paint: 'velvet', outline: [[1.08, top - 1], [1.2, top - 0.72], [1.16, top - 0.42], [0.9, top - 0.16], [0.45, top - 0.03], [0.005, top]] },
-      { at, paint: 'glow', outline: [[0.02, top - 1.2], [0.13, top - 1.08], [0.06, top - 0.92], [0.005, top - 0.8]] },
+      { at, paint: 'gilt', sides: 36, outline: curvedProfile([[1.08, top - 1.06], [1.12, top - 1.02], [1.08, top - 0.97], [1.05, top - 1.02]], 2) },
+      { at, paint: 'plush', flutes: 14, hollow: -0.07, outline: [[1.02, top - 1.02], [1.08, top - 0.9], [1.13, top - 0.68], [1.1, top - 0.42], [0.92, top - 0.2], [0.6, top - 0.07], [0.3, top - 0.02], [0.02, top]] },
+      { at, paint: 'brass', sides: 16, outline: curvedProfile([[0.03, top - 1.3], [0.1, top - 1.26], [0.13, top - 1.16], [0.1, top - 1.14]], 2) },
+      { at, paint: 'glow', sides: 12, outline: curvedProfile([[0.02, top - 1.18], [0.09, top - 1.08], [0.05, top - 0.92], [0.005, top - 0.8]], 2) },
     ],
     lamps: [{ at: spot(ahead, top - 1.05, aside), power: 9 }],
   });
 }
 
-function horse({ place }: Room, ahead: number, aside: number, isAlong: boolean, heads: 1 | -1, coat: HotelPaint, lift: number): Furnishing {
-  const part = (along: Reach, up: Reach, beside: Reach, paint: HotelPaint) => {
-    const [run, across] = [[along[0] * heads, along[1] * heads].sort((one, other) => one - other), beside];
-    const [on, by] = isAlong ? [run, across] : [across, run];
-    return place([ahead + on[0]!, ahead + on[1]!], [up[0] + lift, up[1] + lift], [aside + by[0]!, aside + by[1]!], paint, 'soft');
+function horse({ spot }: Room, { ahead, aside, isAlong, heads, coat, lift }: { readonly ahead: number; readonly aside: number; readonly isAlong: boolean; readonly heads: 1 | -1; readonly coat: HotelPaint; readonly lift: number }): Furnishing {
+  const on = (along: number, up: number, beside: number): HotelSpot => (isAlong ? spot(ahead + along * heads, up + lift, aside + beside) : spot(ahead + beside, up + lift, aside + along * heads));
+  const limb = (paint: HotelPaint, sides: number, line: readonly (readonly [along: number, up: number, girth: number])[], beside = 0): Rod => {
+    const smooth = curvedProfile(line.map(([along, up]) => [along, up] as const), 2, -Infinity);
+    return { paint, sides, staysAfar: true, points: smooth.map(([along, up]) => on(along, up, beside)), girths: smooth.map((_, nth) => (nth % 2 === 0 ? line[nth / 2]![2] : (line[(nth - 1) / 2]![2] + line[(nth + 1) / 2]![2]) / 2)) };
   };
-  return { blocks: [
-    part([-0.3, 0.26], [0.72, 0.98], [-0.1, 0.1], coat),
-    part([0.18, 0.32], [0.9, 1.3], [-0.07, 0.07], coat),
-    part([0.24, 0.5], [1.2, 1.36], [-0.06, 0.06], coat),
-    part([0.1, 0.2], [0.98, 1.36], [-0.035, 0.035], 'gilt'),
-    part([-0.42, -0.3], [0.62, 0.95], [-0.035, 0.035], 'gilt'),
-    part([-0.12, 0.12], [0.94, 1.03], [-0.11, 0.11], 'velvet'),
-    ...[-0.26, 0.16].flatMap((along) => [-0.09, 0.04].map((beside) => part([along, along + 0.06], [0.42, 0.72], [beside, beside + 0.05], coat))),
-  ] };
+  return {
+    rods: [
+      limb(coat, 14, [[-0.37, 0.88, 0.05], [-0.28, 0.88, 0.125], [-0.1, 0.84, 0.118], [0.1, 0.85, 0.122], [0.24, 0.9, 0.125], [0.33, 0.95, 0.06]]),
+      limb(coat, 12, [[0.2, 0.92, 0.11], [0.3, 1.08, 0.082], [0.34, 1.24, 0.062], [0.38, 1.34, 0.05]]),
+      limb(coat, 10, [[0.33, 1.32, 0.045], [0.4, 1.31, 0.062], [0.5, 1.22, 0.042], [0.57, 1.15, 0.038], [0.59, 1.13, 0.02]]),
+      limb('gilt', 6, [[0.1, 1.02, 0.03], [0.2, 1.18, 0.042], [0.27, 1.32, 0.036], [0.37, 1.4, 0.016]]),
+      limb('gilt', 6, [[-0.36, 0.92, 0.024], [-0.46, 0.9, 0.042], [-0.52, 0.72, 0.046], [-0.5, 0.56, 0.008]]),
+      ...[-0.03, 0.03].map((beside) => limb(coat, 5, [[0.36, 1.36, 0.016], [0.36, 1.44, 0.003]], beside)),
+      ...[[0.07, 0.36, 0.5], [-0.07, 0.3, 0.58]].map(([beside, out, down]) => limb(coat, 8, [[0.22, 0.86, 0.06], [out!, 0.7, 0.034], [out! - 0.06, down!, 0.022], [out! - 0.08, down! - 0.05, 0.032]], beside)),
+      ...[[0.07, -0.36, 0.5], [-0.07, -0.28, 0.44]].map(([beside, out, down]) => limb(coat, 8, [[-0.25, 0.86, 0.075], [out! + 0.04, 0.68, 0.038], [out! - 0.06, down!, 0.022], [out! - 0.04, down! - 0.05, 0.032]], beside)),
+    ],
+    sheets: [{ paint: 'plush', steps: [4, 8], at: (across, down) => {
+      const turn = (down - 0.5) * 3.4;
+      const girth = 0.135 + 0.03 * (2 * across - 1) ** 2 * Math.cos(turn) ** 2;
+      return on(-0.13 + across * 0.26, 0.845 + girth * Math.cos(turn), girth * Math.sin(turn));
+    } }],
+  };
 }
 
 export function carousel(room: Room, ahead: number, aside: number): Furnished {
@@ -175,13 +256,13 @@ export function carousel(room: Room, ahead: number, aside: number): Furnished {
   const ride = 0.98;
   const high = Math.min(tall - 0.05, 3.2);
   const horses = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
-  return standing('carousel', ...horses.map(([on, by], nth) => horse(room, ahead + on * ride, aside + by * ride, on === 0, nth < 2 ? 1 : -1, nth % 2 ? 'lacquer' : 'marble', nth % 2 ? 0.16 : 0)), {
+  return standing('carousel', ...horses.map(([on, by], nth) => horse(room, { ahead: ahead + on * ride, aside: aside + by * ride, isAlong: on === 0, heads: nth < 2 ? 1 : -1, coat: nth % 2 ? 'lacquer' : 'marble', lift: nth % 2 ? 0.16 : 0 })), {
     turned: [
-      { at, paint: 'boards', outline: [[1.5, 0], [1.5, 0.22], [0.005, 0.22]] },
-      { at, paint: 'gilt', outline: [[1.52, 0.17], [1.53, 0.2], [1.52, 0.24], [1.46, 0.24]] },
-      { at, paint: 'gilt', outline: [[0.34, 0.22], [0.22, 0.4], [0.2, high - 0.9], [0.3, high - 0.7]] },
-      { at, paint: 'velvet', outline: [[1.55, high - 0.95], [1.58, high - 0.66], [1, high - 0.36], [0.4, high - 0.16], [0.005, high]] },
-      { at, paint: 'gilt', outline: [[1.56, high - 0.98], [1.6, high - 0.94], [1.58, high - 0.88]] },
+      { at, paint: 'boards', sides: 40, outline: [[1.5, 0], [1.5, 0.22], [0.005, 0.22]] },
+      { at, paint: 'gilt', sides: 40, outline: [[1.52, 0.17], [1.53, 0.2], [1.52, 0.24], [1.46, 0.24]] },
+      { at, paint: 'gilt', sides: 24, outline: curvedProfile([[0.34, 0.22], [0.34, 0.3], [0.22, 0.42], [0.19, 1], [0.24, 1.2], [0.19, 1.4], [0.2, high - 1], [0.34, high - 0.7]], 2) },
+      { at, paint: 'plush', flutes: 16, hollow: -0.05, outline: [[1.46, high - 0.92], [1.5, high - 0.7], [1.2, high - 0.5], [0.8, high - 0.34], [0.4, high - 0.18], [0.12, high - 0.07], [0.005, high]] },
+      { at, paint: 'gilt', sides: 40, outline: curvedProfile([[1.5, high - 0.98], [1.58, high - 0.95], [1.6, high - 0.9], [1.52, high - 0.87]], 2) },
       ...horses.map(([on, by]): Turned => ({ at: spot(ahead + on * ride, 0, aside + by * ride), paint: 'brass', outline: [[0.02, 0.22], [0.02, high - 0.8]] })),
       ...counted(8, (nth): Turned => ({ at: [at[0] + 1.5 * Math.cos((nth / 8) * TURN), at[1] + high - 1.05, at[2] + 1.5 * Math.sin((nth / 8) * TURN)], paint: 'glow', outline: [[0.005, -0.05], [0.045, 0], [0.005, 0.05]] })),
     ],
@@ -190,16 +271,28 @@ export function carousel(room: Room, ahead: number, aside: number): Furnished {
   });
 }
 
-export function tent({ place, deep, half, tall }: Room, from: number): Furnished {
-  const strips = 7;
+export function tent({ place, spot, deep, half, tall }: Room, from: number): Furnished {
+  const { strips, falls, sags, valance } = TENT;
   const wide = (half - 0.05) / strips;
+  const until = deep - 0.04;
+  const upAt = (away: number): number => tall - 0.06 - falls * (away / half) ** 1.5;
   return together([-1, 1].flatMap((side) => counted(strips, (nth) => {
-    const up = tall - 0.12 - 1.05 * (nth / strips) ** 1.5;
-    const aside: Reach = side < 0 ? [-(nth + 1) * wide, -nth * wide] : [nth * wide, (nth + 1) * wide];
-    return standing('tent', { blocks: [
-      place([from, deep - 0.04], [up, up + 0.03], aside, nth % 2 ? 'silk' : 'velvet', 'soft'),
-      place([from, from + 0.03], [up - 0.2, up], aside, nth % 2 ? 'velvet' : 'silk', 'soft'),
-    ] });
+    const [cloth, other]: readonly [HotelPaint, HotelPaint] = nth % 2 ? ['silk', 'plush'] : ['plush', 'silk'];
+    const edges: Reach = side < 0 ? [-(nth + 1) * wide, -nth * wide] : [nth * wide, (nth + 1) * wide];
+    const at = (along: number, across: number): HotelSpot => {
+      const away = (nth + across) * wide;
+      return spot(from + along * (until - from), upAt(away) - sags * (Math.sin(along * 3 * Math.PI) ** 2 * 0.6 + Math.sin(across * Math.PI) * 0.4), side * away);
+    };
+    return standingIn('tent', place([from, until], [upAt(nth * wide) - 0.2, upAt(nth * wide) + 0.03], edges, cloth), {
+      sheets: [
+        { paint: cloth, steps: [12, 3], at },
+        { paint: other, steps: [8, 2], at: (across, down) => {
+          const [ahead, up, aside] = at(0, across);
+          return [ahead, up - down * valance * (0.45 + 0.55 * Math.sin(across * Math.PI)), aside];
+        } },
+      ],
+      rods: [{ paint: 'gilt', sides: 5, points: [spot(from, upAt((nth + 0.5) * wide) - valance, side * (nth + 0.5) * wide), spot(from, upAt((nth + 0.5) * wide) - valance - 0.07, side * (nth + 0.5) * wide)], girths: [0.012, 0.022] }],
+    });
   })));
 }
 
@@ -208,18 +301,21 @@ export function lotusPond({ place, spot }: Room, ahead: Reach, aside: Reach): Fu
   const [long, wide] = [(ahead[1] - ahead[0]) / 2 - 0.62, (aside[1] - aside[0]) / 2 - 0.62];
   const level = 0.4 * 0.82;
   const leaves = [[-0.9, -0.7, 0.3], [-0.2, 0.85, 0.34], [0.55, -0.35, 0.28], [0.95, 0.8, 0.3], [-0.95, 0.55, 0.22], [0.9, -0.95, 0.24]] as const;
+  const open = leaves.filter((_, nth) => nth % 2 === 0);
   return standing('lotus pond', basin(place, ahead, aside, 0.4, 'marble'), {
-    turned: leaves.flatMap(([along, away, size], nth): readonly Turned[] => {
-      const at = spot(middle + along * long, level, beside + away * wide);
-      const leaf: Turned = { at, paint: 'leaf', outline: [[size, 0.008], [size, 0.022], [0.005, 0.014]] };
-      if (nth % 2) return [leaf];
-      return [
-        leaf,
-        { at, paint: 'velvet', outline: [[0.05, 0.02], [0.21, 0.12], [0.17, 0.13], [0.07, 0.07]] },
-        { at, paint: 'linen', outline: [[0.04, 0.05], [0.13, 0.2], [0.09, 0.2], [0.03, 0.09]] },
-        { at, paint: 'glow', outline: [[0.005, 0.08], [0.035, 0.12], [0.005, 0.17]] },
-      ];
-    }),
+    turned: [
+      ...leaves.map(([along, away, size]): Turned => ({ at: spot(middle + along * long, level, beside + away * wide), paint: 'leaf', sides: 28, outline: [[size, 0.035], [size * 0.93, 0.014], [0.005, 0.01]] })),
+      ...open.map(([along, away]): Turned => ({ at: spot(middle + along * long, level, beside + away * wide), paint: 'glow', sides: 12, outline: curvedProfile([[0.01, 0.03], [0.035, 0.1], [0.045, 0.14], [0.005, 0.15]], 2) })),
+    ],
+    sheets: open.flatMap(([along, away]) => LOTUS.flatMap(({ count, long: reach, lies, starts, paint }) => counted(count, (nth): SheetPart => {
+      const turn = starts + (nth / count) * TURN;
+      return { paint, steps: [4, 5], at: (across, down) => {
+        const half = reach * 0.34 * Math.sin(Math.PI * Math.min(1, down * 0.96 + 0.04) ** 0.8) * (2 * across - 1);
+        const bend = lies + (1.25 - lies) * down ** 1.6;
+        const out = 0.03 + reach * down * Math.cos(bend * 0.7);
+        return spot(middle + along * long + out * Math.cos(turn) - half * Math.sin(turn), level + 0.025 + reach * down * Math.sin(bend * 0.7) + 0.5 * Math.abs(half) * (2 * across - 1) ** 2, beside + away * wide + out * Math.sin(turn) + half * Math.cos(turn));
+      } };
+    }))),
     lamps: [{ at: spot(middle, 0.75, beside), power: 4 }],
   });
 }
@@ -227,9 +323,9 @@ export function lotusPond({ place, spot }: Room, ahead: Reach, aside: Reach): Fu
 export function barrel({ spot }: Room, ahead: number, aside: number, tall = 1.1): Furnished {
   const at = spot(ahead, 0, aside);
   const wide = tall * 0.36;
-  const hoop = (up: number, radius: number): Turned => ({ at, paint: 'brass', outline: [[radius, up], [radius + 0.012, up + 0.01], [radius + 0.012, up + 0.05], [radius, up + 0.06]] });
+  const hoop = (up: number, radius: number): Turned => ({ at, paint: 'iron', sides: 24, outline: [[radius, up], [radius + 0.012, up + 0.01], [radius + 0.012, up + 0.05], [radius, up + 0.06]] });
   return standing('barrel', {
-    turned: [{ at, paint: 'wood', outline: [[wide * 0.8, 0], [wide, tall * 0.33], [wide, tall * 0.66], [wide * 0.8, tall], [0.005, tall]] }, hoop(tall * 0.12, wide * 0.88), hoop(tall * 0.36, wide), hoop(tall * 0.6, wide), hoop(tall * 0.82, wide * 0.9)],
+    turned: [{ at, paint: 'wood', sides: 24, outline: [...curvedProfile([[wide * 0.8, 0], [wide * 0.95, tall * 0.25], [wide, tall * 0.5], [wide * 0.95, tall * 0.75], [wide * 0.8, tall]], 2), [wide * 0.74, tall], [wide * 0.73, tall - 0.03], [0.005, tall - 0.03]] }, hoop(tall * 0.12, wide * 0.88), hoop(tall * 0.34, wide * 0.985), hoop(tall * 0.62, wide * 0.985), hoop(tall * 0.82, wide * 0.9)],
     bodies: [bodyOf(at, wide * 0.8, tall)],
   });
 }
@@ -247,7 +343,8 @@ export function range({ place, spot, half, tall }: Room, ahead: Reach): Furnishe
       place([ahead[0], ahead[1]], [2.1, 2.5], [wall, wall + deep], 'mosaic', 'soft'),
       place([ahead[0] + 0.3, ahead[1] - 0.3], [2.5, tall], [wall, wall + deep * 0.6], 'mosaic', 'soft'),
     ],
-    turned: pots.map(([away, size, paint]): Turned => ({ at: spot(middle + away, 0.94, wall + 0.42), paint, outline: [[size * 0.9, 0], [size, size * 0.3], [size, size], [size * 0.94, size], [size * 0.5, size * 1.2], [0.03, size * 1.26], [0.05, size * 1.45], [0.005, size * 1.5]] })),
+    turned: pots.map(([away, size, paint]): Turned => ({ at: spot(middle + away, 0.94, wall + 0.42), paint, sides: 24, outline: [[size * 0.84, 0], [size * 0.96, size * 0.06], [size, size * 0.3], [size, size * 0.96], [size * 1.05, size], [size * 0.96, size * 1.03], [size * 0.8, size * 1.12], [size * 0.4, size * 1.22], [0.03, size * 1.26], [0.05, size * 1.4], [0.04, size * 1.48], [0.005, size * 1.5]] })),
+    rods: pots.flatMap(([away, size, paint]) => [-1, 1].map((side): Rod => ({ paint, sides: 8, points: [[0.98, 0.62], [1.22, 0.66], [1.22, 0.82], [0.98, 0.84]].map(([out, up]) => spot(middle + away + side * size * out!, 0.94 + size * up!, wall + 0.42)), girths: [0.014, 0.014, 0.014, 0.014] }))),
     lamps: [{ at: spot(middle, 0.6, wall + deep + 0.25), power: 5 }],
   });
 }

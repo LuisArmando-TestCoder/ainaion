@@ -1,4 +1,4 @@
-/** @central What a joiner and a plasterer lay along a wall. A moulding is one profile drawn along a line: a skirting, a rail, a cornice, the nose of a stair. A bay is a rectangle that steps in and out towards its middle: a panel between its stiles, a coffer between its beams. A casing is a profile led round an opening. A post is an outline for the lathe, `curvedProfile` leads a smooth line through the few places of a rough one, and `thinned` takes out every place the line can do without. Each is told its measures and nothing of where it stands, and every corner says where it settles when its relief is lost from afar (corner-settles.wgsl.ts). */
+/** @central What a joiner and a plasterer lay along a wall. A moulding is one profile drawn along a line: a skirting, a rail, a cornice, the nose of a stair. A bay is a rectangle that steps in and out towards its middle: a panel between its stiles, a coffer between its beams. A casing is a profile led round an opening. A post is an outline for the lathe, `curvedProfile` leads a smooth line through the few places of a rough one, `sidesFor` says how many sides a round thing needs to stray no further from round than one allows, and `thinned` takes out every place the line can do without. Each is told its measures and nothing of where it stands, and every corner says where it settles when its relief is lost from afar (corner-settles.wgsl.ts). */
 import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { SettlingCorner } from './raised.ts';
 
@@ -89,6 +89,8 @@ export const postOutline = (tall: number, girth: number, hasKnob = false): Profi
 
 export const bayCount = (long: number, every: number): number => Math.max(1, Math.round(long / every));
 
+export const sidesFor = (radius: number, strays: number, most: number): number => Math.min(most, Math.max(3, Math.ceil(Math.PI * Math.sqrt(radius / (2 * strays)))));
+
 export function thinned(profile: Profile, most: number): Profile {
   const [first, last] = [profile[0]!, profile[profile.length - 1]!];
   const [out, over] = [last[0] - first[0], last[1] - first[1]];
@@ -99,11 +101,11 @@ export function thinned(profile: Profile, most: number): Profile {
   return aways[far]! <= most ? [first, last] : [...thinned(profile.slice(0, far + 1), most), ...thinned(profile.slice(far), most).slice(1)];
 }
 
-export function curvedProfile(profile: Profile, steps: number): Profile {
+export function curvedProfile(profile: Profile, steps: number, least = 0.001): Profile {
   const at = (nth: number): readonly [number, number] => profile[Math.min(profile.length - 1, Math.max(0, nth))]!;
   const between = (a: number, b: number, c: number, d: number, share: number): number => b + 0.5 * share * (c - a + share * (2 * a - 5 * b + 4 * c - d + share * (3 * (b - c) + d - a)));
   return [...profile.slice(1).flatMap((_, nth) => Array.from({ length: steps }, (__, step): readonly [number, number] => {
     const [before, from, to, after] = [at(nth - 1), at(nth), at(nth + 1), at(nth + 2)];
-    return [Math.max(0.001, between(before[0], from[0], to[0], after[0], step / steps)), between(before[1], from[1], to[1], after[1], step / steps)];
+    return [Math.max(least, between(before[0], from[0], to[0], after[0], step / steps)), between(before[1], from[1], to[1], after[1], step / steps)];
   })), profile[profile.length - 1]!];
 }

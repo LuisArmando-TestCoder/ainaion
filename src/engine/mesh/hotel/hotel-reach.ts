@@ -34,7 +34,7 @@ const AXES = [0, 1, 2] as const;
 const meanOf = (spots: readonly Vec3[]): Vec3 => AXES.map((axis) => spots.reduce((sum, at) => sum + at[axis] / spots.length, 0)) as unknown as Vec3;
 const sizeOf = ({ low, high }: Block): number => AXES.reduce<number>((size, axis) => size * (high[axis] - low[axis]), 1);
 
-export function reachedIn({ stands, blocks, turned, rods, sprouts }: Furnished): readonly Reached[] {
+export function reachedIn({ stands, blocks, turned, rods, plates, sheets, sprouts }: Furnished): readonly Reached[] {
   const order = [...stands].sort((one, other) => sizeOf(one) - sizeOf(other));
   const standOf = (at: Vec3): Block | undefined => order.find(({ low, high }) => AXES.every((axis) => at[axis] > low[axis] - HOTEL_REACH.slack && at[axis] < high[axis] + HOTEL_REACH.slack));
   const byStand = <T>(parts: readonly T[], placeOf: (part: T) => Vec3): Map<Block | undefined, readonly T[]> => {
@@ -49,8 +49,10 @@ export function reachedIn({ stands, blocks, turned, rods, sprouts }: Furnished):
   const solid = byStand(others, ({ low, high }) => meanOf([low, high]));
   const round = byStand(turned, ({ at, outline }) => [at[0], at[1] + (outline[0]![1] + outline.at(-1)![1]) / 2, at[2]]);
   const bent = byStand(rods, ({ points }) => meanOf(points));
+  const cut = byStand(plates, ({ outer }) => meanOf(outer));
+  const hung = byStand(sheets, ({ at }) => at(0.5, 0.5));
   const grown = byStand(sprouts, ({ foot }) => foot);
-  const pieces = [...order, undefined].map((stand): Furnishing => ({ blocks: solid.get(stand) ?? [], turned: round.get(stand) ?? [], rods: bent.get(stand) ?? [], sprouts: grown.get(stand) ?? [] }));
+  const pieces = [...order, undefined].map((stand): Furnishing => ({ blocks: solid.get(stand) ?? [], turned: round.get(stand) ?? [], rods: bent.get(stand) ?? [], plates: cut.get(stand) ?? [], sheets: hung.get(stand) ?? [], sprouts: grown.get(stand) ?? [] }));
   return [...books.map((each): Reached => ({ things: { blocks: [each] }, until: HOTEL_REACH.books })), ...pieces.filter((things) => Object.values(things).some((parts) => parts.length > 0)).map((things): Reached => ({ things, until: HOTEL_REACH.piece }))];
 }
 

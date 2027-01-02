@@ -1,10 +1,10 @@
 /** @central The faces of a hotel, room by room. A face belongs to the room that looks at it and wears its finish, a face nobody can ever look at is not made, and the edge of an opening belongs to the rooms on both of its sides. Arches, their frames, the bars of the windows and all that is turned are laid over the blocks. Each corner carries its place, its facing, its paint and the dice of its piece. */
-import { boulderFaces, casingFaces, chanceOf, type Raised, raisedFaces, restingFace, sweptFaces } from '../../mappings/geometry/index.ts';
-import { normalize, type Vec3 } from '../../math/vec3.ts';
+import { boulderFaces, casingFaces, chanceOf, drapedFaces, plateFaces, type Raised, raisedFaces, restingFace, sidesFor, type SweptCorner, sweptFaces } from '../../mappings/geometry/index.ts';
+import { add, normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Block, block, type Doorway, middleOf, OUTSIDE, type Stone, type StonePaint } from '../../world/burrow/index.ts';
-import { type Hotel, HOTEL_DOORS, type HotelFinish, type HotelPaint, type Furnished, type Furnishing, type HotelSpot, type RaisedPart, type RockPart, type Rod, type Solid, type Sprout } from '../../world/hotel/index.ts';
+import { type Hotel, HOTEL_DOORS, type HotelFinish, type HotelPaint, type Furnished, type Furnishing, type HotelSpot, type PlatePart, type RaisedPart, type RockPart, type Rod, type SheetPart, type Solid, type Sprout } from '../../world/hotel/index.ts';
 import { carpetFaces } from './hotel-carpet.ts';
-import { AXES, type Axis, collector, diceAt, type Emit, facesSeen, type Fineness, grained, grainOf, leafCode, turnedFaces } from './hotel-corners.ts';
+import { AXES, type Axis, collector, diceAt, type Emit, facesSeen, type Fineness, grained, grainOf, leafCode, HOTEL_STRAYS, turnedFaces } from './hotel-corners.ts';
 import { aboveOn, dressFace, type Dressing, handrailFaces, postFaces, railFaces, stepFaces } from './hotel-joinery.ts';
 import { type CellMesh, joinedCell, reachedIn } from './hotel-reach.ts';
 import { solidFaces } from './hotel-solids.ts';
@@ -12,7 +12,7 @@ import { solidFaces } from './hotel-solids.ts';
 export type { Fineness } from './hotel-corners.ts';
 export { CORNER_FLOATS, LEAF_CODE, WITHIN_SPAN } from './hotel-corners.ts';
 
-export const HOTEL_MESH = { arch: 12, casing: [[0, 0], [0.026, 0.004], [0.026, 0.05], [0.034, 0.06], [0.036, 0.09], [0.026, 0.11], [0, 0.11]], sill: { wide: 0.16, tall: 0.06, proud: 0.12 }, bar: 0.018, glassAt: 0.26, leaf: { steps: { near: 5, plain: 3 }, folds: 0.3, widest: 0.42 }, rock: { near: 4, plain: 1 }, rod: { from: 0.009, round: 0.03 }, planks: { wide: 0.14, rise: 0.007, bevel: 0.005, tip: 0.03 } } as const;
+export const HOTEL_MESH = { arch: 12, casing: [[0, 0], [0.026, 0.004], [0.026, 0.05], [0.034, 0.06], [0.036, 0.09], [0.026, 0.11], [0, 0.11]], sill: { wide: 0.16, tall: 0.06, proud: 0.12 }, bar: 0.018, glassAt: 0.26, leaf: { steps: { near: 5, plain: 3 }, folds: 0.3, widest: 0.42 }, rock: { near: 4, plain: 1 }, rodFrom: 0.009, planks: { wide: 0.14, rise: 0.007, bevel: 0.005, tip: 0.03 } } as const;
 
 function finishOf({ cellNamed, wearOf }: Hotel, name: string, normal: Vec3): HotelFinish {
   if (name === OUTSIDE) return 'mortar';
@@ -51,6 +51,9 @@ function sproutFaces({ foot, turn, rise, droops, long, wide, own }: Sprout, fine
   });
 }
 
+const spotsOf = (corners: readonly SweptCorner[]): readonly HotelSpot[] => corners.map(({ at }) => at);
+const waysOf = (corners: readonly SweptCorner[]): readonly Vec3[] => corners.map(({ normal }) => normal);
+
 interface Worn {
   readonly paint: HotelPaint;
   readonly dice: number;
@@ -62,12 +65,19 @@ const raisedPart = (part: RaisedPart, fineness: Fineness, emit: Emit): void => l
 
 const rockPart = (rock: RockPart, fineness: Fineness, emit: Emit): void => boulderFaces(rock, HOTEL_MESH.rock[fineness], rock.away, (corners) => emit(corners.map(({ at }) => at), corners.map(({ normal }) => normal), rock.paint, grained(rock.own, 'aside')));
 
-const rodPart = ({ paint, sides, ...limb }: Rod, fineness: Fineness, emit: Emit): void => {
+const SHEET_AFAR = 0.6;
+
+const sheetPart = ({ paint, at, steps }: SheetPart, fineness: Fineness, emit: Emit): void => {
+  const fewer = (count: number): number => (fineness === 'near' ? count : Math.ceil(count * SHEET_AFAR));
+  drapedFaces(at, [fewer(steps[0]), fewer(steps[1])], (corners) => emit(spotsOf(corners), waysOf(corners), paint, grained(diceAt(at(0.5, 0.5)), 'up')));
+};
+
+const platePart = ({ paint, ...plate }: PlatePart, emit: Emit): void => plateFaces(plate, (corners) => emit(spotsOf(corners), waysOf(corners), paint, grained(diceAt(plate.outer[0]!), 'ahead')));
+
+const rodPart = ({ paint, sides, isCut = false, staysAfar = false, ...limb }: Rod, fineness: Fineness, emit: Emit): void => {
   const girth = Math.max(...limb.girths);
-  const { from, round } = HOTEL_MESH.rod;
-  if (fineness === 'plain' && girth < from) return;
-  const fewest = girth < round ? 3 : Math.ceil(sides * 0.6);
-  sweptFaces(limb, fineness === 'near' ? sides : fewest, (corners) => emit(corners.map(({ at }) => at), corners.map(({ normal }) => normal), paint, diceAt(limb.points[0]!)));
+  if (fineness === 'plain' && girth < HOTEL_MESH.rodFrom && !staysAfar) return;
+  sweptFaces(limb, isCut ? sides : sidesFor(girth, HOTEL_STRAYS[fineness], sides), (corners) => emit(spotsOf(corners), isCut ? normalize(corners.map(({ normal }) => normal).reduce(add)) : waysOf(corners), paint, diceAt(limb.points[0]!)));
 };
 
 const EVERYWHERE = 60;
@@ -161,7 +171,7 @@ const dressingOf = (hotel: Hotel, name: string, fineness: Fineness): Dressing =>
   return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness };
 };
 
-function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = [], sprouts = [] }: Furnishing, air: Block, dressing: Dressing, emit: Emit): void {
+function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = [], plates = [], sheets = [], sprouts = [] }: Furnishing, air: Block, dressing: Dressing, emit: Emit): void {
   const { fineness } = dressing;
   raised.forEach((each) => raisedPart(each, fineness, emit));
   rocks.forEach((each) => rockPart(each, fineness, emit));
@@ -171,6 +181,8 @@ function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = 
   }
   turned.forEach((each) => turnedFaces(each, fineness, emit));
   rods.forEach((each) => rodPart(each, fineness, emit));
+  plates.forEach((each) => platePart(each, emit));
+  sheets.forEach((each) => sheetPart(each, fineness, emit));
   sprouts.forEach((each) => sproutFaces(each, fineness, emit));
 }
 

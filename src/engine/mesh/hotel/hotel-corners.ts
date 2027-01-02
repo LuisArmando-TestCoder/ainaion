@@ -1,11 +1,12 @@
 /** @central The corners every face of a hotel is laid with, and the few plain shapes all of its rooms use: the sides of a block that can be seen from a room, and whatever a lathe has turned. A corner carries its place, the way it looks, its paint, a chance of its own with the way its grain runs, where it settles from afar, and how far it lies from the edges of its piece. */
-import { bitsOf, sinkBits, thinned } from '../../mappings/geometry/index.ts';
-import { normalize, type Vec3 } from '../../math/vec3.ts';
+import { bitsOf, sidesFor, sinkBits, thinned } from '../../mappings/geometry/index.ts';
+import { add, normalize, type Vec3 } from '../../math/vec3.ts';
 import type { Block } from '../../world/burrow/index.ts';
 import { type Grain, HOTEL_PAINTS, type HotelPaint, type HotelSpot, type Turned } from '../../world/hotel/index.ts';
 
 export const CORNER_FLOATS = 11;
-const TURNED_SIDES = { near: 16, plain: 10 } as const;
+const TURNED_SIDES = 16;
+export const HOTEL_STRAYS = { near: 0.0012, plain: 0.008 } as const;
 
 export type Fineness = 'near' | 'plain';
 
@@ -97,7 +98,7 @@ export const leafCode = (aside: number, along: number, own: number): number => {
 
 const CREASE = Math.cos(0.9);
 const THINNED = 0.006;
-const PER_FLUTE = { near: 4, plain: 2 } as const;
+const PER_FLUTE = { near: 4, plain: 2, widest: 0.4 } as const;
 const FLUTE_DEEP = 0.07;
 
 type Slope = readonly [out: number, rise: number];
@@ -108,11 +109,11 @@ const meanOf = (one: Slope, other: Slope | undefined): Slope => {
   return [(one[0] + other[0]) / long, (one[1] + other[1]) / long];
 };
 
-export function turnedFaces({ at, paint, outline: whole, flutes = 0, sides: most = TURNED_SIDES.near }: Turned, fineness: Fineness, emit: Emit): void {
-  const sides = flutes > 0 ? flutes * PER_FLUTE[fineness] : fineness === 'near' ? most : Math.max(Math.min(most, 6), Math.round((most * TURNED_SIDES.plain) / TURNED_SIDES.near));
+export function turnedFaces({ at, paint, outline: whole, flutes = 0, hollow = FLUTE_DEEP, isCut = false, sides: most = TURNED_SIDES }: Turned, fineness: Fineness, emit: Emit): void {
+  const widest = Math.max(...whole.map(([radius]) => radius));
+  const sides = flutes > 0 ? flutes * (widest > PER_FLUTE.widest ? PER_FLUTE.near : PER_FLUTE[fineness]) : isCut ? most : sidesFor(widest, HOTEL_STRAYS[fineness], most);
   const outline = fineness === 'near' || whole.length < 3 ? whole : thinned(whole, THINNED);
   const turns = Array.from({ length: sides + 1 }, (_, nth) => (nth / sides) * 2 * Math.PI);
-  const widest = Math.max(...outline.map(([radius]) => radius));
   const own = diceAt(at);
   const diceOn = (side: number, radius: number): number => (paint === 'leaf' ? leafCode(RIBBED[side % RIBBED.length]!, radius / widest, own) : grained(own, 'up'));
   const slopes = outline.slice(1).map(([radius, up], nth): Slope => {
@@ -121,7 +122,7 @@ export function turnedFaces({ at, paint, outline: whole, flutes = 0, sides: most
     return [(up - under) / long, (before - radius) / long];
   });
   const isFluted = (row: number): boolean => flutes > 0 && row > 0 && row < outline.length - 1;
-  const hollowAt = (turn: number, row: number): readonly [share: number, leans: number] => (isFluted(row) ? [1 - FLUTE_DEEP * Math.abs(Math.sin((turn * flutes) / 2)), (FLUTE_DEEP * flutes * Math.sin(turn * flutes)) / (4 * Math.max(0.2, Math.abs(Math.sin((turn * flutes) / 2))))] : [1, 0]);
+  const hollowAt = (turn: number, row: number): readonly [share: number, leans: number] => (isFluted(row) ? [1 - hollow * Math.abs(Math.sin((turn * flutes) / 2)), (hollow * flutes * Math.sin(turn * flutes)) / (4 * Math.max(0.2, Math.abs(Math.sin((turn * flutes) / 2))))] : [1, 0]);
   slopes.forEach((slope, nth) => {
     const ends = [meanOf(slope, slopes[nth - 1]), meanOf(slope, slopes[nth + 1])] as const;
     const cornerAt = (side: number, end: 0 | 1): { readonly at: HotelSpot; readonly normal: Vec3; readonly dice: number; readonly extra: Extra } => {
@@ -134,7 +135,8 @@ export function turnedFaces({ at, paint, outline: whole, flutes = 0, sides: most
     };
     for (let side = 0; side < sides; side++) {
       const four = [cornerAt(side, 0), cornerAt(side + 1, 0), cornerAt(side + 1, 1), cornerAt(side, 1)];
-      emit(four.map((each) => each.at), four.map(({ normal }) => normal), paint, four.map(({ dice }) => dice), four.map(({ extra }) => extra));
+      const turned = four.map(({ normal }) => normal);
+      emit(four.map((each) => each.at), isCut ? normalize(turned.reduce(add)) : turned, paint, four.map(({ dice }) => dice), four.map(({ extra }) => extra));
     }
   });
 }

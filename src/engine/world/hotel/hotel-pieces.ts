@@ -1,5 +1,5 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
-import { type Boulder, curvedProfile, type PlainLimb, postOutline, type Raised } from '../../mappings/geometry/index.ts';
+import { type Boulder, curvedProfile, type PlainLimb, type Plate, postOutline, type Raised, type SheetAt } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
@@ -32,6 +32,8 @@ export interface Turned {
   readonly outline: readonly (readonly [radius: number, up: number])[];
   readonly sides?: number;
   readonly flutes?: number;
+  readonly hollow?: number;
+  readonly isCut?: boolean;
 }
 
 export type Grain = 'ahead' | 'up' | 'aside';
@@ -50,6 +52,18 @@ export interface RockPart extends Boulder {
 export interface Rod extends PlainLimb {
   readonly paint: HotelPaint;
   readonly sides: number;
+  readonly isCut?: boolean;
+  readonly staysAfar?: boolean;
+}
+
+export interface PlatePart extends Plate {
+  readonly paint: HotelPaint;
+}
+
+export interface SheetPart {
+  readonly paint: HotelPaint;
+  readonly at: SheetAt;
+  readonly steps: readonly [across: number, down: number];
 }
 
 export interface Sprout {
@@ -78,6 +92,8 @@ export interface Furnished {
   readonly raised: readonly RaisedPart[];
   readonly rocks: readonly RockPart[];
   readonly rods: readonly Rod[];
+  readonly plates: readonly PlatePart[];
+  readonly sheets: readonly SheetPart[];
   readonly sprouts: readonly Sprout[];
   readonly lamps: readonly Lamp[];
   readonly bodies: readonly Block[];
@@ -93,6 +109,8 @@ export const together = (parts: readonly Furnishing[]): Furnished => ({
   raised: parts.flatMap(({ raised = [] }) => raised),
   rocks: parts.flatMap(({ rocks = [] }) => rocks),
   rods: parts.flatMap(({ rods = [] }) => rods),
+  plates: parts.flatMap(({ plates = [] }) => plates),
+  sheets: parts.flatMap(({ sheets = [] }) => sheets),
   sprouts: parts.flatMap(({ sprouts = [] }) => sprouts),
   lamps: parts.flatMap(({ lamps = [] }) => lamps),
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
@@ -110,6 +128,8 @@ export function standing(name: string, ...parts: readonly Furnishing[]): Furnish
   return { ...whole, stands: [{ name, ...boundsOf([...whole.blocks, ...whole.turned.map(boxOfTurned)]) }] };
 }
 
+export const standingIn = (name: string, { low, high }: Block, ...parts: readonly Furnishing[]): Furnished => ({ ...together(parts), stands: [{ name, low, high }] });
+
 export interface Room {
   readonly cell: Cell;
   readonly deep: number;
@@ -119,7 +139,7 @@ export interface Room {
   readonly spot: (ahead: number, up: number, aside: number) => HotelSpot;
 }
 
-const sorted = (one: number, other: number): Reach => (one < other ? [one, other] : [other, one]);
+export const sorted = (one: number, other: number): Reach => (one < other ? [one, other] : [other, one]);
 
 export function roomIn(cell: Cell): Room {
   const { low, high, doorAt, dice } = cell;
