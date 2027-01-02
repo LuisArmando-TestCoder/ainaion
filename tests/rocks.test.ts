@@ -2,19 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
 import { DISTANCE_UNIT } from '../src/engine/camera/index.ts';
-import { createRockLists, ROCK_FINENESS } from '../src/engine/gpu/rock-lists.ts';
+import { asSeen, createRockLists, ROCK_INSTANCE_FLOATS } from '../src/engine/gpu/rock-lists.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { rockSurface } from '../src/engine/mesh/rock-surface.ts';
+import { hurried } from '../src/engine/math/patience.ts';
+import { ROCK_SURFACE, rockSurfacePatiently } from '../src/engine/mesh/rock-surface.ts';
+import { levelSeen } from '../src/engine/mappings/geometry/index.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
 import { PURE } from '../src/engine/world/ground-kind.ts';
-import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isBareSand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, rockModels, rockTopAt, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
+import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isBareSand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, outIn, riseIn, rockOutline, rockModels, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(WORLD_SEED);
 const isClear = clearOfGrounds(planet);
 const rocks = createRocks(planet, isClear);
 const apart = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, dot(a, b))) * PLANET.radius;
 const MEADOW = ['boulder', 'pillar', 'bluff'];
-const FINEST_WITHIN = 200;
+const LEVELS = { levels: rocks.skins.map(({ levels }) => levels), laidOf: asSeen };
 const TOWERS = ['mesa', 'butte', 'spire', 'pillar', 'bluff'];
 const towers = rocks.all.filter(({ kind }) => TOWERS.includes(kind));
 
@@ -54,18 +56,46 @@ test('no tree grows into a rock', () => {
 });
 
 test('what is seen is what is solid: the being stands on the drawn stone', () => {
-  for (const model of rockModels(WORLD_SEED)) {
-    const mesh = rockSurface(model);
+  for (const [index, { levels: [finest, next], topAt }] of rocks.skins.entries()) {
+    const { kind, top: tall, widest } = rocks.models[index]!;
+    const { vertices } = hurried(rockSurfacePatiently(finest!, next));
+    const view = new DataView(vertices);
     let checked = 0;
-    for (let vertex = 0; vertex < mesh.length; vertex += 6 * 37) {
-      const [x, y, z] = [mesh[vertex]!, mesh[vertex + 1]!, mesh[vertex + 2]!];
-      const top = rockTopAt(model, x * 0.999, z * 0.999);
-      assert.ok(top >= y - model.top * 0.02, `${model.kind}: drawn ${y} stood ${top}`);
+    for (let start = 0; start < vertices.byteLength; start += ROCK_SURFACE.bytes * 23) {
+      const [x, y, z] = [0, 4, 8].map((offset) => view.getFloat32(start + offset, true)) as [number, number, number];
+      if (Math.hypot(x, z) < 0.01) continue;
+      const top = topAt(x * 0.999, z * 0.999);
+      assert.ok(top >= y - tall * 0.02, `${kind}: drawn ${y} stood ${top}`);
       checked += 1;
     }
     assert.ok(checked > 10);
-    assert.equal(rockTopAt(model, model.widest * 1.01, 0), NO_ROCK);
+    assert.equal(topAt(widest * 1.01, 0), NO_ROCK);
   }
+});
+
+test('a layered stone never folds into itself and never grows past the room of its plan', () => {
+  for (const [index, { kind, levels: [finest] }] of rocks.skins.entries()) {
+    const { widest, variant } = rocks.models[index]!;
+    const { pointAt } = rockOutline(kind, variant, WORLD_SEED);
+    for (let segment = 0; segment < finest!.around; segment += 8) {
+      const column = finest!.columnAt(segment);
+      const plainFalls = (ring: number): number => Math.min(0, pointAt(finest!.rings[ring]!, turn)[1] - pointAt(finest!.rings[ring - 1]!, turn)[1]);
+      const turn = (segment / finest!.around) * 2 * Math.PI;
+      finest!.rings.forEach((_, ring) => {
+        assert.ok(outIn(column, ring) <= widest * 1.03, `${kind} ${outIn(column, ring)} over ${widest}`);
+        if (ring > 0) assert.ok(riseIn(column, ring) - riseIn(column, ring - 1) >= plainFalls(ring) - 1e-4, kind);
+      });
+    }
+  }
+});
+
+test('a level of a stone ends exactly where the next one begins, so nothing jumps', () => {
+  for (const { levels } of rocks.skins) levels.slice(0, -1).forEach(({ last }, level) => {
+    assert.equal(levels[level + 1]!.first, last);
+    const before = levelSeen(levels, last * 0.9999);
+    assert.ok(before.level === level && before.stands < 0.01);
+    assert.equal(levelSeen(levels, last * 1.0001).stands, 1);
+  });
 });
 
 test('no cliff leans out over the foot of its own rock', () => {
@@ -106,25 +136,24 @@ test('every rock large enough to see is drawn once, finer when nearer, none over
   const rock = towers.find(({ kind }) => kind === 'mesa')!;
   const [near] = ringAround(rock.up, rock.reach + 20);
   const eye = scale(near!, surfaceRadius(planet, near!) + 2);
-  const lists = createRockLists();
+  const lists = createRockLists(LEVELS);
   const runs = lists.sort(rocks.all, { eye, planes: [] });
   assert.equal(runs.reduce((sum, { count }) => sum + count, 0), lists.count());
   assert.ok(lists.count() > 0 && lists.count() < rocks.all.length / 4);
-  assert.ok(runs.every(({ fineness }) => fineness < ROCK_FINENESS.length));
-  const drawn = Array.from({ length: lists.count() }, (_, index) => [...lists.data().subarray(index * 12, index * 12 + 3)] as unknown as Vec3);
+  assert.ok(runs.every(({ model, level }) => level < LEVELS.levels[model]!.length));
+  const drawn = Array.from({ length: lists.count() }, (_, index) => [...lists.data().subarray(index * ROCK_INSTANCE_FLOATS, index * ROCK_INSTANCE_FLOATS + 3)] as unknown as Vec3);
   assert.ok(drawn.some((foot) => distanceBetween(foot, rock.foot) < 0.01));
   assert.ok(drawn.every((foot) => dot(foot, eye) / length(eye) > 0));
 });
 
-test('mesas and pillars keep their finest shape around the being and are plain from far out in space', () => {
-  const lists = createRockLists();
-  const isGiant = ({ model }: { readonly model: number }): boolean => TOWERS.includes(rocks.models[model]!.kind);
-  const finenessesFrom = (eye: Vec3, within = Infinity): readonly number[] => lists.sort(rocks.all, { eye, planes: [], within }).filter(isGiant).map(({ fineness }) => fineness);
+test('cliffs are at their finest under the hands of a being and plain from far out in space', () => {
+  const lists = createRockLists(LEVELS);
+  const levelsFrom = (eye: Vec3, within = Infinity): readonly number[] => lists.sort(rocks.all, { eye, planes: [], within }).filter(({ model }) => TOWERS.includes(rocks.models[model]!.kind)).map(({ level }) => level);
   for (const { up, reach } of towers.slice(0, 40)) {
-    const [beside] = ringAround(up, reach + 20);
-    const onFoot = finenessesFrom(scale(beside!, surfaceRadius(planet, beside!) + 2), FINEST_WITHIN);
-    assert.ok(onFoot.length > 0 && onFoot.every((fineness) => fineness === 0), 'a plain mesa near the being');
-    const fromSpace = finenessesFrom(scale(up, PLANET.radius + FARTHEST_ZOOM * DISTANCE_UNIT));
-    assert.ok(fromSpace.length > 0 && fromSpace.every((fineness) => fineness > 0), 'a mesa in full detail from space');
+    const [beside] = ringAround(up, reach + 1);
+    const atHand = levelsFrom(scale(beside!, surfaceRadius(planet, beside!) + 2), 2);
+    assert.ok(atHand.length > 0 && atHand.every((level) => level === 0), 'a plain cliff at hand');
+    const fromSpace = levelsFrom(scale(up, PLANET.radius + FARTHEST_ZOOM * DISTANCE_UNIT));
+    assert.ok(fromSpace.length > 0 && fromSpace.every((level) => level > 0), 'a cliff in full detail from space');
   }
 });

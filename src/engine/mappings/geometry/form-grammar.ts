@@ -1,4 +1,4 @@
-/** @central The grammar of shapes: a thing is a plain body and a list of layers that stand out of it, from coarse to fine, each of them a formula. A layer says how far apart its bumps are (`metres`), how high they stand (`stands`, in metres, but never more than `ofGirth` of the limb that wears them), and whom it heeds: the same number a layer of a texture hears, how high the spot stands on a layer above, so wood ropes gather on the crest of a flute and a knot sits in a swelling. Nothing here knows a tree, a lens or a card: a place on a limb goes in and metres come out, so a mesh, a foot and a climbing hand can all ask the same shape. What the place says to a layer (`hears`, in the words of engine/mappings/places) bends how high it stands: `formIn` gives the form as it has become there, and where nobody has said anything it is the form as written. `keptByCorners` leaves flat what corners that far `apart` could not carry, or a fine layer would stand as teeth on a mesh with a limit. `reliefOf` answers for two widths of a pixel at once, for the eye that sees a level first and for the eye that leaves it. */
+/** @central The grammar of shapes: a thing is a plain body and a list of layers that stand out of it, from coarse to fine, each of them a formula. A layer says how far apart its bumps are (`metres`), how high they stand (`stands`, in metres, but never more than `ofGirth` of the limb that wears them), and whom it heeds: the same number a layer of a texture hears, how high the spot stands on a layer above, so wood ropes gather on the crest of a flute and a knot sits in a swelling. Nothing here knows a tree, a lens or a card: a place on a limb goes in and metres come out, so a mesh, a foot and a climbing hand can all ask the same shape. What the place says to a layer (`hears`, in the words of engine/mappings/places) bends how high it stands: `formIn` gives the form as it has become there, and where nobody has said anything it is the form as written. `keptByCorners` leaves flat what corners that far `apart` could not carry, or a fine layer would stand as teeth on a mesh with a limit. `reliefOf` answers for two widths of a pixel at once, for the eye that sees a level first and for the eye that leaves it. `stackedRelief` is that stack for any kind of body: a limb is one, a stone (stone-grammar.ts) another. */
 import { gradientNoise3, hash3 } from '../../math/noise.ts';
 import { heardFrom, type Hears, type Place } from '../places/index.ts';
 import type { Heed } from '../textures/heeds.ts';
@@ -15,13 +15,16 @@ export interface LimbPlace {
   readonly own: number;
 }
 
-interface Standing {
+export interface StandingLayer {
   readonly name: string;
   readonly like: string;
   readonly stands: number;
-  readonly ofGirth: number;
   readonly heeds?: readonly ParentHeed[];
   readonly hears?: Hears;
+}
+
+interface Standing extends StandingLayer {
+  readonly ofGirth: number;
 }
 
 export interface FoldLayer extends Standing {
@@ -149,7 +152,7 @@ function strengthOf(heeds: readonly ParentHeed[], above: readonly number[]): num
   return Math.max(0, heeds.reduce((sum, { of, by }) => sum + by * above[above.length - of]!, 1));
 }
 
-export function checkedForm(form: LayeredForm): LayeredForm {
+export function checkedForm<Form extends readonly StandingLayer[]>(form: Form): Form {
   form.forEach(({ name, heeds = [] }, index) => heeds.forEach(({ of }) => {
     if (of < 1 || of > index) throw new Error(`${name} has ${index} layers above it and cannot heed number ${of}`);
   }));
@@ -166,16 +169,21 @@ function layerIn(layer: FormLayer, place: Place): FormLayer {
 
 export const formIn = (form: LayeredForm, place: Place): LayeredForm => form.map((layer) => layerIn(layer, place));
 
-export function reliefOf(form: LayeredForm, { first, last }: SeenBetween): (place: LimbPlace, into: Relief) => Relief {
+export interface Shaped<Layer, Spot> {
+  readonly shapeAt: (layer: Layer, spot: Spot) => number;
+  readonly heightAt: (layer: Layer, spot: Spot) => number;
+}
+
+export function stackedRelief<Layer extends StandingLayer, Spot>(form: readonly Layer[], { first, last }: SeenBetween, { shapeAt, heightAt }: Shaped<Layer, Spot>): (spot: Spot, into: Relief) => Relief {
   const [wholeAbove, lastingAbove]: [number[], number[]] = [[], []];
-  return (place, into) => {
+  return (spot, into) => {
     wholeAbove.length = lastingAbove.length = 0;
     into.whole = into.lasting = 0;
     for (const layer of form) {
       const { heeds = [] } = layer;
-      const height = heightOn(layer, place.girth);
+      const height = heightAt(layer, spot);
       const [stays, lasts] = [stillStands(height, first), stillStands(height, last)];
-      const shape = stays > 0 ? shapeAt(layer, place) : 0;
+      const shape = stays > 0 ? shapeAt(layer, spot) : 0;
       into.whole += shape * stays * height * strengthOf(heeds, wholeAbove);
       into.lasting += shape * lasts * height * strengthOf(heeds, lastingAbove);
       wholeAbove.push(shape * stays);
@@ -184,6 +192,10 @@ export function reliefOf(form: LayeredForm, { first, last }: SeenBetween): (plac
     return into;
   };
 }
+
+const ON_A_LIMB: Shaped<FormLayer, LimbPlace> = { shapeAt, heightAt: (layer, { girth }) => heightOn(layer, girth) };
+
+export const reliefOf = (form: LayeredForm, seen: SeenBetween): ((place: LimbPlace, into: Relief) => Relief) => stackedRelief(form, seen, ON_A_LIMB);
 
 export const isFormed = (form: LayeredForm, girth: number, metresPerPixel: number): boolean => form.some((layer) => stillStands(heightOn(layer, girth), metresPerPixel) > 0);
 

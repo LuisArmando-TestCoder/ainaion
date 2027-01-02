@@ -2,7 +2,7 @@
 import { rotateByQuaternion } from '../../src/engine/math/dual-quaternion.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { skeletonOf } from '../../src/engine/mesh/forest/tree-skeleton.ts';
-import { rockSurface } from '../../src/engine/mesh/rock-surface.ts';
+import { trianglesOf } from '../../src/engine/mesh/rock-surface.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, OAR_DETAIL, oarMesh, rowboatMesh } from '../../src/engine/mesh/rowboat-mesh.ts';
 import { loftSurface, stitchedRings } from '../../src/engine/mesh/solid-mesh.ts';
 import { WING_BEATS } from '../../src/engine/mesh/motions/animals.ts';
@@ -71,9 +71,12 @@ export function furniture(kind: GardenObjectKind | SnowWildKind, target: number)
 }
 
 export function rock(kind: RockKind, variant: number, target: number): Form {
-  const surface = rockSurface(rockModel(kind, variant, SEED), 2);
-  const points = strided(surface, 6);
-  return lowPoly(points, points.map((_, index) => index), target, 9);
+  const { rings, segments, out, rise } = rockModel(kind, variant, SEED);
+  const points = listed(rings, (_, ring) => listed(segments, (_, segment): Vec3 => {
+    const [angle, at] = [(segment / segments) * TURN, ring * segments + segment];
+    return [Math.cos(angle) * out[at]!, rise[at]!, Math.sin(angle) * out[at]!];
+  })).flat();
+  return lowPoly(points, trianglesOf(segments, rings), target, 9);
 }
 
 function prismForm({ form, across, from, to }: Prism<string>): Form {

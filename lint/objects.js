@@ -28,6 +28,8 @@ const OBJECTS = {
     builtIn: ['mesh/rock-mesh.ts', 'mesh/rock-surface.ts', 'mesh/strewn/broken-rocks.ts'],
     kinds: { 'world/rock-shapes.ts': 'ROCK_KINDS' },
     things: ['mesa', 'butte', 'spire', 'pillar', 'meteor', 'boulder', 'bluff'],
+    skin: { livingStoneWgsl: ['boulder', 'pillar', 'bluff'] },
+    shape: { SkinLevel: ['boulder', 'pillar', 'bluff'] },
   },
   meteorites: {
     where: 'Round the planets in empty space, seen from ships; bare rock with ice in its hollows.',

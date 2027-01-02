@@ -1072,9 +1072,24 @@ import {
   SAND_LAND,
   SAND_LAND_SALT,
 } from '../engine/world/sand-land.ts';
+import {
+  ROCK_SKIN,
+  ROCK_STONES,
+} from '../engine/world/rock-skin.ts';
+import { BODY_LEVELS } from '../engine/mappings/geometry/levels.ts';
+import { STONE_FORMS } from '../engine/mappings/geometry/forms/stone.ts';
+import {
+  BOULDER_GRAMMAR,
+  SANDSTONE_GRAMMAR,
+} from '../engine/mappings/textures/materials/stone.ts';
+import { LIVING_MOSS } from '../engine/mappings/textures/living-moss.wgsl.ts';
+import { LIVING_STONE } from '../engine/mappings/textures/living-stone.wgsl.ts';
 import { ROCK_SURFACE } from '../engine/mesh/rock-surface.ts';
 import { ROCK_SEEN } from '../engine/gpu/rock-lists.ts';
-import { ROCK_VERTEX_BUFFER } from '../engine/gpu/rock-shelf.ts';
+import {
+  ROCK_SHELF,
+  ROCK_VERTEX_BUFFER,
+} from '../engine/gpu/rock-shelf.ts';
 import {
   ROCK_LOOK,
   ROCK_PAINT,
@@ -1906,6 +1921,7 @@ export const SETTINGS = {
     WING_BEATS,
   },
   rocks: {
+    BODY_LEVELS,
     CHIME,
     CLIFFS,
     CROWN_ROOM,
@@ -1930,6 +1946,9 @@ export const SETTINGS = {
     ROCK_LOOK,
     ROCK_PAINT,
     ROCK_SEEN,
+    ROCK_SHELF,
+    ROCK_SKIN,
+    ROCK_STONES,
     ROCK_SURFACE,
     ROCK_TIERS,
     ROCK_VERTEX_BUFFER,
@@ -1943,6 +1962,7 @@ export const SETTINGS = {
     SIERRA_SITES,
     SIERRA_TRAIL,
     STAINED_GLASS,
+    STONE_FORMS,
     STRIPES,
     SUN_SHAFTS,
     TEMPLE,
@@ -2934,6 +2954,7 @@ export const SETTINGS = {
     BARK_HABITS,
     BEAK_GRAMMAR,
     BODY_LIGHT,
+    BOULDER_GRAMMAR,
     BREA_LOOK,
     CARD_LOSSES,
     CASTERS,
@@ -2971,6 +2992,8 @@ export const SETTINGS = {
     LEAF_AGE,
     LEATHER_GRAMMAR,
     LIVING_LEAF,
+    LIVING_MOSS,
+    LIVING_STONE,
     LIVING_WOOD,
     LUMP_BLOCK,
     MARBLE_GRAMMAR,
@@ -3006,6 +3029,7 @@ export const SETTINGS = {
     SALT_MIRROR,
     SANCTUARY_LIFE,
     SANCTUARY_LOOK,
+    SANDSTONE_GRAMMAR,
     SAND_GRAMMAR,
     SAND_LITTER,
     SAWN,

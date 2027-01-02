@@ -6,6 +6,8 @@ export * from './froth.wgsl.ts';
 export * from './heeds.ts';
 export * from './leaf-age.wgsl.ts';
 export * from './living-leaf.wgsl.ts';
+export * from './living-moss.wgsl.ts';
+export * from './living-stone.wgsl.ts';
 export * from './living-tree.wgsl.ts';
 export * from './living-wood.wgsl.ts';
 export * from './lumps.wgsl.ts';

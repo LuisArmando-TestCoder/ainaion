@@ -14,6 +14,7 @@ export { createWoods, daysUntilMist, type PlanetWoods, STORYBOOK_BIOMES, STORYBO
 export * from './forest.ts';
 export { type AtRiver, directionIn, fallsAmong, listenToRivers, type OpenWater, openWaterOf, runningIn, type RunningWater, type RiverHeard, type RiverFalling, type RiverLand, type RiverNet, RIVER_LAND, RIVERS } from './rivers/index.ts';
 export * from './rock-shapes.ts';
+export * from './rock-skin.ts';
 export * from './rocks.ts';
 export * from './mount.ts';
 export * from './air.ts';

@@ -35,7 +35,7 @@ export function createRockShade(device: GPUDevice, map: TreeShadeMap, rocks: rea
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
-  const lists = createRockLists();
+  const lists = createRockLists(shelf);
   const instances = createGrowingBuffer(device, 'casting rocks', GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
   let runs: readonly RockRun[] = [];
   let group: GPUBindGroup | undefined;

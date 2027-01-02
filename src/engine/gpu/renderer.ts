@@ -203,7 +203,7 @@ export interface Inhabitants {
 
 const shadeSeenIn = ({ centre, sun, camera, viewProjection }: FrameView, height: number): ShadeSeen => ({ around: centre, sun, lens: camera, pixelAngle: pixelAngle(viewProjection, height) });
 
-export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways, trails: readonly SierraTrail[] = [], temple?: Temple & { readonly cloths: readonly Drape[] }): Patient<Renderer> {
+export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'skins'>, ways: Ways, trails: readonly SierraTrail[] = [], temple?: Temple & { readonly cloths: readonly Drape[] }): Patient<Renderer> {
   const { seed } = planet;
   const farFromTheStart = ways.farFromTheStart ?? NOWHERE_FAR;
   const turnOf = (name: PassName): typeof partOf => (farFromTheStart.has(name) || ARRIVE_LAST.has(name) ? partLast : ARRIVE_LATER.has(name) ? partLater : partOf);
@@ -250,7 +250,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const finish = part('finish', () => createFinishPass(device, format));
   yield;
   const shelf = createForestShelf(device, seed, ways.layCloser);
-  const rockShelf = createRockShelf(device, rocks.models);
+  const rockShelf = createRockShelf(device, rocks.skins);
   const woodShelf = createWoodShelf(device);
   const isWooded = ways.woods.names.length > 0;
   const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods, noise.grit));
@@ -303,7 +303,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
-  const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf));
+  const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf, layers));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure));

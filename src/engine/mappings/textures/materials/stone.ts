@@ -1,4 +1,4 @@
-/** @central What worked and broken stone is made of, one list for each way a stone comes to a building. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. Their frame has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Whoever lays the stones says where a block ends; these lists know no joint. */
+/** @central What stone is made of, one list for each way it is met, in a building or in the open. `CUT_STONE_GRAMMAR` is a block a mason has dressed, `MARBLE_GRAMMAR` one that was polished, `RUBBLE_GRAMMAR` one that was only broken, `MORTAR_GRAMMAR` what lies between them, `SOOT_GRAMMAR` what a fire leaves on them. `BOULDER_GRAMMAR` and `SANDSTONE_GRAMMAR` are stone no hand has touched, silver granite and a bedded cliff: they break, chip and glitter as rubble does, since it is the same stone, so those layers are taken from it and only what time in one place has done to a rock is their own. The frame of worked stone has z along the bed of the stone, x across it and y out of the surface, in metres. Each hears how `damp`, `worn` and `aged` a spot is, and is right when all three are nought. `WORKED_STONE_PAINT` is how a place colours any of them, as shares of the colour the stone has by itself. Rock in the open has its own frame, y upright, in metres; a bedded one gives its course for y, `SANDSTONE_FLAT` times as high as it is, so its beds run where its ledges do and its pieces lie flat. Ledges, joints and broken faces wider than a hand are shape and not skin (mappings/geometry/forms/stone.ts). Whoever lays the stones says where a block ends; these lists know no joint. */
 import type { LayeredGrammar } from '../material-grammar.wgsl.ts';
 
 export const WORKED_STONE_PAINT = { damp: [0.5, 0.52, 0.52], aged: [0.86, 0.82, 0.72], moss: [0.17, 0.24, 0.08], salt: [1.5, 1.52, 1.5] } as const;
@@ -42,6 +42,30 @@ export const RUBBLE_GRAMMAR = {
     { name: 'chip', like: 'splinters and ledges on a broken face', made: 'lumps', metres: 0.055, stands: 0.011, shades: 0.4, rare: 0, worn: 1.3, tints: [0.04, 0, -0.03], heeds: [{ of: 2, by: 0.6 }, { of: 'worn', by: -0.7 }] },
     { name: 'grit', like: 'coarse crystals in granite', made: 'lumps', metres: 0.0095, stands: 0.0018, shades: 0.42, rare: 0, worn: 0.9, tints: [0.1, 0.02, -0.06], heeds: [{ of: 1, by: -0.4 }] },
     { name: 'dust', like: 'the glitter of the finest grains', made: 'lumps', metres: 0.0023, stands: 0.0004, shades: 0.34, rare: 0, worn: 0.7, tints: [0.04, 0.02, 0], heeds: [{ of: 'damp', by: -0.5 }] },
+  ],
+} as const satisfies LayeredGrammar;
+
+const [, BREAK, SEAM, CHIP, GRIT, DUST] = RUBBLE_GRAMMAR.bands;
+
+export const BOULDER_GRAMMAR = {
+  wanders: STILL,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'weather', like: 'pale and dark stretches where rain has washed one side', made: 'creases', metres: 0.9, stands: 0.006, shades: 0.3, tints: [0.03, 0.01, -0.03] },
+    { name: 'skin', like: 'the rind a stone grows, lifting off in flat scales', made: 'creases', metres: 0.17, stands: 0.007, shades: 0.3, tints: [0.05, 0.01, -0.05], heeds: [{ of: 1, by: 0.5 }, { of: 'aged', by: 0.4 }] },
+    SEAM, CHIP, GRIT, DUST,
+  ],
+} as const satisfies LayeredGrammar;
+
+export const SANDSTONE_FLAT = 1.7;
+
+export const SANDSTONE_GRAMMAR = {
+  wanders: STILL,
+  hears: RUBBLE_GRAMMAR.hears,
+  bands: [
+    { name: 'weather', like: 'rusty and bleached stretches of one cliff', made: 'creases', metres: 1.5, stands: 0.008, shades: 0.28, tints: [0.07, 0, -0.09] },
+    { name: 'lamina', like: 'the thin sheets the sand was blown down in', made: 'furrows', metres: 0.26, stands: 0.007, shades: 0.24, crisp: 2, ways: [[0.06, 1, 0.04], [0.24, 1, -0.16]], crosses: 0.6, leans: 0.75, bends: 1.4, tints: [0.05, 0, -0.06], alone: 0.35, heeds: [{ of: 1, by: 2 }] },
+    BREAK, SEAM, CHIP, GRIT, DUST,
   ],
 } as const satisfies LayeredGrammar;
 

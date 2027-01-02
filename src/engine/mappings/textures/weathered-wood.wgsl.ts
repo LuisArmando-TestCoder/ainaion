@@ -1,6 +1,6 @@
 /** @central What being outdoors does to sawn wood, the same for a bridge, a stair, a fence and a boat. `weatheredWood` lays TIMBER_GRAMMAR and then the years: sun takes the brown out of what lies open and leaves grey, last in the splits, where dirt gathers; feet wear the grey off again; lichen takes old dry wood in the light, moss the damp and the shade, hollows first. `paintedWood` lays old paint over that, which has let go along the hard lines and splits of the wood below and holds in its hollows. `driven` is a nail or a rivet with the rust that bleeds from it along the grain. It asks for two places: `tree`, counted from the heart of the trunk (`cutFrom` in sawn.wgsl.ts), which the years are read from, and `lies`, the place on the thing itself, which clouds, moss and paint are read from. A `Weather` is damp, worn, aged and open to the sky, each from 0 to 1, and how much the spot `facesUp`, from -1 to 1. Everything is counted from its mean and fades by the width of a pixel, and where a pixel is wider than `plain` the grain is left out whole, so a far board costs two looks. Rain has taken the marks of the saw and the slow change along a plank, so `RAINED_OFF` bands are not laid at all, and the clouds and the lichen are read from the slopes of the clumps, so all three cost one look. It needs ringedKitWgsl and hash3. */
 import { f, vec3 } from '../../math/wgsl-values.ts';
-import { LIVING_WOOD, mossCoverWgsl } from './living-wood.wgsl.ts';
+import { LIVING_MOSS, LIVING_MOSS_WGSL } from './living-moss.wgsl.ts';
 import { GROWN_WGSL, layeredWgsl } from './material-grammar.wgsl.ts';
 import { OLD_PAINT_GRAMMAR } from './materials/paint.ts';
 import { TIMBER_GRAMMAR } from './materials/timber.ts';
@@ -29,10 +29,10 @@ export const WEATHERED = {
 } as const;
 
 const { plain, clouds, clumps, silvers, hollow, moss, lichen, paint, nail } = WEATHERED;
-const { ragged } = LIVING_WOOD.moss;
-const [COMES] = LIVING_WOOD.moss.comes;
+const { ragged } = LIVING_MOSS;
+const [COMES] = LIVING_MOSS.comes;
 
-export const weatheredWoodWgsl = (): string => `${GROWN_WGSL}${layeredWgsl('greyTimber', GREY_TIMBER)}${layeredWgsl('filmGrown', OLD_PAINT_GRAMMAR)}${mossCoverWgsl()}
+export const weatheredWoodWgsl = (): string => `${GROWN_WGSL}${layeredWgsl('greyTimber', GREY_TIMBER)}${layeredWgsl('filmGrown', OLD_PAINT_GRAMMAR)}${LIVING_MOSS_WGSL}
 const UNTHREADED = Threads(0.0, 0.0, vec2f(0.0), vec2f(0.0));
 
 struct Weather {

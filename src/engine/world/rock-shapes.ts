@@ -1,4 +1,4 @@
-/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, pillars and bluffs of the meadow stand straight up with narrow shelves and uneven heads, meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
+/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, pillars and bluffs of the meadow stand straight up with narrow shelves and uneven heads, meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. The table is the plain body, by which the world is planned; `rockOutline` is the same body at any place between its rings, and rock-skin.ts lays the layers of the stone on it. */
 import { hurried, type Patient } from '../math/patience.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
@@ -132,16 +132,20 @@ function levelsOf(bands: readonly Band[], count: number): readonly Point[] {
   });
 }
 
-function cliffSweep(kind: keyof typeof OUTLINES, salt: number): { readonly sweep: Sweep; readonly rings: number } {
+type CliffKind = keyof typeof OUTLINES;
+type LumpKind = keyof typeof LUMPED_KINDS;
+type PointOnCliff = (level: Point, angle: number) => Point;
+
+const LUMPED_KINDS = { meteor: LUMPS.meteor, boulder: LUMPS.boulder } as const;
+const isLump = (kind: RockKind): kind is LumpKind => kind in LUMPED_KINDS;
+const crownOf = (kind: CliffKind, highest: number): number => ROCK_KINDS[kind].tall * highest + 0.4;
+
+function cliffOf(kind: CliffKind, salt: number): PointOnCliff {
   const look = OUTLINES[kind];
-  const { reach, tall, rings } = ROCK_KINDS[kind];
-  const levels = levelsOf(CLIFFS[kind], rings - 1);
+  const { reach, tall } = ROCK_KINDS[kind];
   const around = (angle: number, across: number, up: number, layer: number): number => 0.5 + 0.5 * gradientNoise3(Math.cos(angle) * across, up, Math.sin(angle) * across, salt + layer) * 1.6;
   const leanToward = unitOf(hash3(salt, 1, 0, SHAPE_SALT)) * FULL_TURN;
-  const sweep: Sweep = (ringShare, angle) => {
-    const index = Math.round(ringShare * levels.length);
-    if (index >= levels.length) return [0, tall * levels.at(-1)![1] + 0.4];
-    const [width, height] = levels[index]!;
+  return ([width, height], angle) => {
     const twisted = angle + look.turns * height;
     const lobes = around(twisted, look.lobes, height * look.turns, 0);
     const buttresses = Math.abs(around(twisted, look.buttresses, height * 0.8, 1) * 2 - 1);
@@ -152,10 +156,19 @@ function cliffSweep(kind: keyof typeof OUTLINES, salt: number): { readonly sweep
     const crown = 1 - look.uneven * around(angle, look.unevenAcross, 3, 4) * smoothstep(0.45, 1, height) * smoothstep(0.05, 0.3, width);
     return [reach * Math.max(0.01, width * Math.min(1, kept) + (ragged + lean) * width), tall * (height * crown + ragged * 0.35 * smoothstep(0, 0.2, height))];
   };
+}
+
+function cliffSweep(kind: CliffKind, salt: number): { readonly sweep: Sweep; readonly rings: number } {
+  const levels = levelsOf(CLIFFS[kind], ROCK_KINDS[kind].rings - 1);
+  const pointOn = cliffOf(kind, salt);
+  const sweep: Sweep = (ringShare, angle) => {
+    const index = Math.round(ringShare * levels.length);
+    return index >= levels.length ? [0, crownOf(kind, levels.at(-1)![1])] : pointOn(levels[index]!, angle);
+  };
   return { sweep, rings: levels.length + 1 };
 }
 
-function lumpSweep(kind: 'meteor' | 'boulder', salt: number): { readonly sweep: Sweep; readonly rings: number } {
+function lumpSweep(kind: LumpKind, salt: number): { readonly sweep: Sweep; readonly rings: number } {
   const look = LUMPS[kind];
   const sides = Array.from({ length: look.broken }, (_, index): Vec3 => {
     const [turn, height] = [unitOf(hash3(salt, index, 0, SHAPE_SALT + 1)) * FULL_TURN, unitOf(hash3(salt, index, 1, SHAPE_SALT + 1)) * 1.7 - 0.7];
@@ -179,11 +192,57 @@ function lumpSweep(kind: 'meteor' | 'boulder', salt: number): { readonly sweep: 
 }
 
 function sweepOf(kind: RockKind, salt: number): { readonly sweep: Sweep; readonly rings: number } {
-  return kind === 'meteor' || kind === 'boulder' ? lumpSweep(kind, salt) : cliffSweep(kind, salt);
+  return isLump(kind) ? lumpSweep(kind, salt) : cliffSweep(kind, salt);
+}
+
+export interface RockOutline {
+  readonly pointAt: (share: number, angle: number) => Point;
+  readonly kept: readonly number[];
+  readonly planned: readonly number[];
+  readonly metres: number;
+}
+
+const ROUND_KEPT = [0, 0.25, 0.5, 0.75, 1] as const;
+
+function cliffOutline(kind: CliffKind, salt: number): RockOutline {
+  const { reach, tall } = ROCK_KINDS[kind];
+  const pointOn = cliffOf(kind, salt);
+  const corners = levelsOf(CLIFFS[kind], CLIFFS[kind].length * 2);
+  const last = corners.at(-1)!;
+  const wayOver = (points: readonly Point[]): readonly number[] => {
+    const way = [0];
+    [...points.slice(1), [0, last[1]] as const].forEach(([out, rise], index) => way.push(way[index]! + Math.hypot((out - points[index]![0]) * reach, (rise - points[index]![1]) * tall)));
+    return way.map((risen) => risen / way.at(-1)!);
+  };
+  const metres = corners.reduce((sum, [out, rise], index) => {
+    const [nextOut, nextRise] = corners[index + 1] ?? [0, last[1]];
+    return sum + Math.hypot((nextOut - out) * reach, (nextRise - rise) * tall);
+  }, 0);
+  const kept = wayOver(corners);
+  const planned = wayOver(levelsOf(CLIFFS[kind], ROCK_KINDS[kind].rings - 1));
+  const pointAt: RockOutline['pointAt'] = (share, angle) => {
+    const next = Math.max(1, kept.findIndex((each) => each >= share));
+    const along = (share - kept[next - 1]!) / Math.max(1e-9, kept[next]! - kept[next - 1]!);
+    const from = corners[next - 1]!;
+    const to = corners[next];
+    if (to) return pointOn([mix(from[0], to[0], along), mix(from[1], to[1], along)], angle);
+    const [out, rise] = pointOn(from, angle);
+    return [out * (1 - along), mix(rise, crownOf(kind, last[1]), along)];
+  };
+  return { pointAt, kept, planned, metres };
+}
+
+const saltOf = (kind: RockKind, variant: number, seed: number): number => hash3(ROCK_NAMES.indexOf(kind), variant, 0, seed + SHAPE_SALT) & 0xfffff;
+
+export function rockOutline(kind: RockKind, variant: number, seed: number): RockOutline {
+  const salt = saltOf(kind, variant, seed);
+  if (!isLump(kind)) return cliffOutline(kind, salt);
+  const { sweep, rings } = lumpSweep(kind, salt);
+  return { pointAt: sweep, kept: ROUND_KEPT, planned: Array.from({ length: rings }, (_, ring) => ring / (rings - 1)), metres: Math.PI * (1 - LUMPS.lowestTurn) };
 }
 
 export function rockModel(kind: RockKind, variant: number, seed: number): RockModel {
-  const salt = hash3(ROCK_NAMES.indexOf(kind), variant, 0, seed + SHAPE_SALT) & 0xfffff;
+  const salt = saltOf(kind, variant, seed);
   const { sweep, rings } = sweepOf(kind, salt);
   const { segments } = ROCK_KINDS[kind];
   const [out, rise] = [new Float32Array(rings * segments), new Float32Array(rings * segments)];
@@ -212,19 +271,30 @@ export function* rockModelsPatiently(seed: number): Patient<readonly RockModel[]
 
 export const NO_ROCK = -Infinity;
 
-export function rockTopAt({ rings, segments, out, rise, widest }: RockModel, ahead: number, aside: number, spreads = 0): number {
+export interface RockColumns {
+  readonly rings: number;
+  readonly segments: number;
+  readonly outAt: (ring: number, segment: number) => number;
+  readonly riseAt: (ring: number, segment: number) => number;
+}
+
+export function topOfColumns({ rings, segments, outAt, riseAt }: RockColumns, ahead: number, aside: number, spreads = 0): number {
   const foot = Math.sqrt(ahead * ahead + aside * aside);
-  if (foot >= widest) return NO_ROCK;
   const turn = ((Math.atan2(aside, ahead) / FULL_TURN + 1) % 1) * segments;
   const [first, share] = [Math.floor(turn) % segments, turn - Math.floor(turn)];
   const second = (first + 1) % segments;
-  const read = (table: Float32Array, ring: number): number => mix(table[ring * segments + first]!, table[ring * segments + second]!, share);
+  const read = (table: RockColumns['outAt'], ring: number): number => mix(table(ring, first), table(ring, second), share);
   for (let ring = rings - 2; ring >= 0; ring--) {
-    const [reached, risen] = [read(out, ring), read(rise, ring)];
+    const [reached, risen] = [read(outAt, ring), read(riseAt, ring)];
     const away = foot * (1 + risen * spreads);
     if (reached < away) continue;
-    const inner = read(out, ring + 1);
-    return mix(read(rise, ring + 1), risen, reached === inner ? 0 : Math.max(0, away - inner) / (reached - inner));
+    const inner = read(outAt, ring + 1);
+    return mix(read(riseAt, ring + 1), risen, reached === inner ? 0 : Math.max(0, away - inner) / (reached - inner));
   }
   return NO_ROCK;
+}
+
+export function rockTopAt({ rings, segments, out, rise, widest }: RockModel, ahead: number, aside: number, spreads = 0): number {
+  if (Math.hypot(ahead, aside) >= widest) return NO_ROCK;
+  return topOfColumns({ rings, segments, outAt: (ring, segment) => out[ring * segments + segment]!, riseAt: (ring, segment) => rise[ring * segments + segment]! }, ahead, aside, spreads);
 }

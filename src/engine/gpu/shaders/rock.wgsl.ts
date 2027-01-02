@@ -5,7 +5,9 @@ import { ROCK_NAMES } from '../../world/rock-shapes.ts';
 import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { MOSS_WGSL } from '../../techniques/index.ts';
+import { livingStoneWgsl, SANDSTONE_FLAT } from '../../mappings/textures/index.ts';
+import { STONE_FORMS } from '../../mappings/geometry/index.ts';
+import { GROUND_LAYERS_AT as LAYERS } from './ground-layers.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
@@ -15,6 +17,7 @@ export const ROCK_PAINT = {
   stain: [0.2, 0.08, 0.055],
   meteor: [[0.36, 0.2, 0.12], [0.24, 0.05, 0.035]],
   silver: [[0.52, 0.57, 0.65], [0.23, 0.28, 0.37]],
+  silverStain: [0.1, 0.115, 0.14],
   moss: [0.13, 0.2, 0.045],
   pillar: [[0.56, 0.46, 0.34], [0.42, 0.36, 0.29], [0.62, 0.49, 0.33], [0.5, 0.38, 0.27], [0.47, 0.43, 0.37]],
   pillarStain: [0.13, 0.11, 0.095],
@@ -32,12 +35,16 @@ export const ROCK_LOOK = {
   relief: 0.07,
   sandUntil: 1.1,
   shelfSand: 0.75,
-  mossUntil: 34,
-  pillarBed: 1.7,
-  slabMetres: 2.3,
-  jointDeep: 0.55,
+  mossy: { boulder: -0.05, sandstone: 0.06 },
+  bedSoft: 0.06,
+  bedsVary: [0.55, 0.5],
+  bedDeep: 0.6,
+  fresh: 0.22,
   wet: 0.12,
+  landFelt: { above: 2.5, slope: 0.8 },
 } as const;
+
+const COURSE = STONE_FORMS.sandstone.courses.metres * SANDSTONE_FLAT;
 
 const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
@@ -48,6 +55,7 @@ struct RockInstance {
   foot: vec4f,
   ahead: vec4f,
   look: vec4f,
+  place: vec4f,
 }
 
 fn rockTurned(rock: RockInstance, local: vec3f) -> vec3f {
@@ -100,11 +108,14 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
-${MOSS_WGSL}
+${livingStoneWgsl()}
 ${BULGED_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${CANYON_STONE_WGSL}
-@group(1) @binding(0) var<storage, read> rocks: array<RockInstance>;
+@group(${LAYERS.group}) @binding(${LAYERS.grit}) var grit: texture_3d<f32>;
+@group(${LAYERS.group}) @binding(${LAYERS.lumps}) var lumps: texture_3d<f32>;
+@group(${LAYERS.group}) @binding(${LAYERS.sampler}) var gritSampler: sampler;
+@group(2) @binding(0) var<storage, read> rocks: array<RockInstance>;
 
 const PILLAR_BEDS = array<vec3f, ${ROCK_PAINT.pillar.length}>(${ROCK_PAINT.pillar.map(rgb).join(', ')});
 
@@ -115,21 +126,33 @@ struct RockOut {
   @location(2) local: vec3f,
   @location(3) rise: f32,
   @location(4) @interpolate(flat) kind: u32,
-  @location(5) @interpolate(flat) own: f32,
+  @location(5) fromLens: vec3f,
+  @location(6) deep: f32,
+  @location(7) course: f32,
+  @location(8) @interpolate(flat) place: vec4f,
 }
 
 @vertex
-fn rockVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @builtin(instance_index) index: u32) -> RockOut {
+fn rockVertex(@location(0) near: vec3f, @location(1) facing: vec4f, @location(2) settled: vec3f, @location(3) settledFacing: vec4f, @location(4) course: f32, @builtin(instance_index) index: u32) -> RockOut {
   var rock = rocks[index];
-  let world = rock.foot.xyz + rockTurned(rock, at * rock.foot.w);
+  let at = mix(settled, near, rock.look.y) * rock.foot.w;
+  let faces = mix(settledFacing, facing, rock.look.y);
+  let turned = rockTurned(rock, at);
+  let world = rock.foot.xyz + turned;
   var out: RockOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.world = world;
-  out.normal = rockTurned(rock, normal);
-  out.local = at * rock.foot.w + vec3f(rock.ahead.w * 70.0, 0.0, rock.ahead.w * 30.0);
-  out.rise = length(world) - PLANET_RADIUS - terrainHeight(normalize(world));
+  out.normal = rockTurned(rock, faces.xyz);
+  out.local = at + vec3f(rock.ahead.w * 70.0, 0.0, rock.ahead.w * 30.0);
+  out.rise = at.y;
+  if (at.y < ${f(ROCK_LOOK.landFelt.above)} + ${f(ROCK_LOOK.landFelt.slope)} * length(at.xz)) {
+    out.rise = length(world) - PLANET_RADIUS - terrainHeight(normalize(world));
+  }
   out.kind = u32(rock.look.x);
-  out.own = rock.ahead.w;
+  out.fromLens = (rock.foot.xyz - frame.camera.xyz) + turned;
+  out.deep = faces.w;
+  out.course = course;
+  out.place = rock.place;
   return out;
 }
 
@@ -143,46 +166,24 @@ fn meteorStone(in: RockOut) -> Stone {
   return Stone(mix(paint, ${rgb(ROCK_PAINT.sand)}, blown * 0.8), 0.8 * swell - pits + 0.25 * grit);
 }
 
-fn silverStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
-  let broad = gradientNoise3(in.local * 0.35, 250u);
-  let grain = gradientNoise3(vec3f(in.local.x * 1.6, in.local.y * 5.0, in.local.z * 1.6) + broad * 2.0, 251u);
-  let cracks = pow(max(1.0 - abs(gradientNoise3(in.local * 0.9, 252u)), 0.0), 14.0);
-  let grit = gradientNoise3(in.local * 6.0, 253u) * near;
-  let stone = mix(${rgb(ROCK_PAINT.silver[1])}, ${rgb(ROCK_PAINT.silver[0])}, clamp(0.55 + 0.7 * grain + 0.5 * broad, 0.0, 1.0)) * (1.0 + 0.15 * grit) * (1.0 - 0.55 * cracks);
-  let mossy = mix(0.72, 0.12, smoothstep(0.0, ${f(ROCK_LOOK.mossUntil)}, in.rise));
-  let moss = mossOver(in.local, dot(n, up), in.rise, mossy, near, ${rgb(ROCK_PAINT.moss)});
-  return Stone(mix(stone, moss.paint, moss.share), (grain * 0.6 + 0.3 * grit - cracks) * (1.0 - moss.share) + moss.relief * 1.2);
-}
-
 fn pillarBed(index: f32) -> vec3f {
   let pick = hash3(vec3i(i32(index), 11, 5), SEED);
-  return PILLAR_BEDS[pick % ${ROCK_PAINT.pillar.length}u] * (0.9 + 0.2 * unitOf(pick >> 6u));
+  return PILLAR_BEDS[pick % ${ROCK_PAINT.pillar.length}u] * (${f(ROCK_LOOK.bedsVary[0])} + ${f(ROCK_LOOK.bedsVary[1])} * unitOf(pick >> 6u));
 }
 
-fn pillarStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
-  let away = distance(in.world, frame.camera.xyz);
-  let height = in.local.y;
-  let broad = gradientNoise3(in.local * 0.12, 261u);
-  let bend = broad * 1.4 + gradientNoise3(in.local * 0.7, 262u) * 0.16;
-  let bed = (height + bend) / ${f(ROCK_LOOK.pillarBed)};
-  let within = fract(bed);
-  let soft = clamp(away * 3.0 / (frame.screen.y * ${f(ROCK_LOOK.pillarBed)}), 0.08, 0.5);
-  let layered = mix(pillarBed(floor(bed)), pillarBed(floor(bed) + 1.0), smoothstep(1.0 - soft, 1.0, within));
-  let steep = 1.0 - smoothstep(0.3, 0.75, abs(dot(n, up)));
-  let slab = gradientNoise3(vec3f(in.local.x * ${f(1 / ROCK_LOOK.slabMetres)}, height * 0.045, in.local.z * ${f(1 / ROCK_LOOK.slabMetres)}), 263u);
-  let joint = (1.0 - smoothstep(0.0, 0.055 + 0.0009 * away, abs(slab))) * steep;
-  let seam = (1.0 - smoothstep(0.0, 0.09, min(within, 1.0 - within))) * steep * (1.0 - smoothstep(60.0, 160.0, away));
-  let rain = smoothstep(0.02, 0.55, gradientNoise3(vec3f(in.local.x * 0.75, height * 0.05, in.local.z * 0.75), 264u)) * steep;
-  let fresh = smoothstep(0.12, 0.45, gradientNoise3(in.local * vec3f(0.22, 0.11, 0.22), 265u)) * steep;
-  let grit = gradientNoise3(in.local * 3.1, 266u);
-  let fine = gradientNoise3(in.local * vec3f(7.0, 16.0, 7.0), 267u) * near;
-  var paint = mix(layered, ${rgb(ROCK_PAINT.pillarFresh)}, 0.45 * fresh) * (1.0 + 0.15 * grit + 0.1 * fine);
-  paint = mix(paint, ${rgb(ROCK_PAINT.pillarStain)}, clamp(0.48 * rain + ${f(ROCK_LOOK.jointDeep)} * joint + 0.1 * seam, 0.0, 0.8));
-  let shelf = smoothstep(0.42, 0.8, dot(n, up) + 0.16 * grit);
-  let hung = smoothstep(-0.02, 0.26, gradientNoise3(in.local * vec3f(0.42, 0.15, 0.42), 268u) + 0.16 * grit + 0.2 * broad) * 0.62;
-  let green = clamp(max(shelf, hung), 0.0, 1.0);
-  let moss = mossOver(in.local, dot(n, up), in.rise, mix(0.12, 0.9, green), near, ${rgb(ROCK_PAINT.pillarGreen)});
-  return Stone(mix(paint, moss.paint, moss.share), (grit * 0.3 + fine * 0.5 - joint * 1.6 - seam * 0.5 + slab * 0.8) * (1.0 - moss.share) + moss.relief * 1.2);
+fn courseSpot(spot: Spot, course: f32, goes: vec2f) -> Spot {
+  return Spot(vec3f(spot.at.x, course, spot.at.z), vec3f(spot.across.x, goes.x, spot.across.z), vec3f(spot.down.x, goes.y, spot.down.z));
+}
+
+fn standingStone(in: RockOut, spot: Spot, across: vec3f, down: vec3f, goes: vec2f, n: vec3f, up: vec3f) -> LivingStone {
+  let facesUp = dot(n, up);
+  let stance = StoneStance(n, across, down, facesUp, in.rise, in.deep, in.place.x, shadedSide(n, up, vec3f(0.0, 1.0, 0.0), 0.0), in.place.w);
+  if (in.kind == ${kind('boulder')}u) {
+    return livingStone(spot, false, spot, StonePaint(${rgb(ROCK_PAINT.silver[1])}, ${rgb(ROCK_PAINT.silver[0])}, ${rgb(ROCK_PAINT.silverStain)}, ${rgb(ROCK_PAINT.moss)}, ${f(ROCK_LOOK.mossy.boulder)}), stance);
+  }
+  let soft = clamp(length(goes) * 1.5, ${f(ROCK_LOOK.bedSoft)}, 0.5);
+  let bed = mix(pillarBed(floor(in.course)), pillarBed(floor(in.course) + 1.0), smoothstep(1.0 - soft, 1.0, fract(in.course)));
+  return livingStone(spot, true, courseSpot(spot, in.course * ${f(COURSE)}, goes * ${f(COURSE)}), StonePaint(bed * ${f(ROCK_LOOK.bedDeep)}, mix(bed, ${rgb(ROCK_PAINT.pillarFresh)}, ${f(ROCK_LOOK.fresh)}), ${rgb(ROCK_PAINT.pillarStain)}, ${rgb(ROCK_PAINT.pillarGreen)}, ${f(ROCK_LOOK.mossy.sandstone)}), stance);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -193,17 +194,23 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let away = distance(in.world, frame.camera.xyz);
   let near = 1.0 - smoothstep(${f(ROCK_LOOK.detailUntil * 0.3)}, ${f(ROCK_LOOK.detailUntil)}, away);
   let smoothed = normalize(in.normal);
+  let across = dpdxFine(in.fromLens);
+  let down = dpdyFine(in.fromLens);
+  let spot = Spot(in.local, dpdxFine(in.local), dpdyFine(in.local));
+  let goes = vec2f(dpdx(in.course), dpdy(in.course));
   var stone: Stone;
+  var living: LivingStone;
+  let isLiving = in.kind == ${kind('boulder')}u || in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u;
   if (in.kind == ${kind('meteor')}u) {
     stone = meteorStone(in);
-  } else if (in.kind == ${kind('boulder')}u) {
-    stone = silverStone(in, up, smoothed, near);
-  } else if (in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u) {
-    stone = pillarStone(in, up, smoothed, near);
+  } else if (isLiving) {
+    living = standingStone(in, spot, across, down, goes, smoothed, up);
+    stone.paint = living.paint;
   } else {
     stone = canyonStone(in.world, in.local, in.rise, up, smoothed, near);
   }
-  let n = bulged(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near);
+  let crevice = select(0.72 + 0.28 * smoothstep(-0.6, 0.4, stone.relief), living.open, isLiving);
+  let n = select(bulged(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near), living.normal, isLiving);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -216,7 +223,6 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * frame.lightTint.rgb;
   let view = normalize(frame.camera.xyz - in.world);
   let sheen = pow(clamp(dot(n, normalize(sun + view)), 0.0, 1.0), 24.0) * ${f(ROCK_LOOK.wet)};
-  let crevice = 0.72 + 0.28 * smoothstep(-0.6, 0.4, stone.relief);
   let ambient = skyFacing(n, up, sun) * frame.shadeTint.rgb * mix(0.55, 1.0, smoothstep(0.0, 1.5, in.rise)) * crevice;
   let bounced = groundLight(n, up, sun, sunLight);
   return vec4f(stone.paint * (sunLight * facing * shadow + ambient + bounced) + sheen * sunLight * shadow, 1.0);

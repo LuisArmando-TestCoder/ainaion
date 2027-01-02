@@ -281,11 +281,10 @@ These show how the steps carry over. None of them has been built.
 2. Say in the list how each layer hears its place (`hears`). Years raise knots and ropes, shade makes a trunk slender, wind and a steep slope make it lean.
 3. Share the meshes: every tree of one kind and one life wears the same one. The forest of Terra went from three shapes of each kind to four for this.
 
-### The same way for three other things
+### The same way for two other things
 
-These show how the steps carry over. None of them has been built.
+These show how the steps carry over. Neither has been built.
 
-- **A boulder.** Breaks, ledges and chips as layers on a ball. The splits follow the bedding of the stone, and climbers feel the same ledges that are drawn.
 - **A coral.** Limbs that fork often with knobs as layers, thick in calm water and low in a current, which is its `hears`.
 - **A stone pillar in a ruin.** Flutes as `folds`, and bites of age that only an old place has.
 
@@ -429,3 +428,16 @@ Milliseconds on a software renderer at 1280 x 720 with plain light in place of t
 - Soil near the horizon still looks a little smeared.
 - Nobody has measured what soil costs on a real card.
 - No check compares the place the processor knows with the one the card knows.
+
+## What stone taught: a body without limbs
+
+The boulder and the sandstone cliffs of Terra are the first. `world/rock-skin.ts` lays the stone on the plan of a rock, `mappings/geometry/forms/stone.ts` says what stone breaks like, and `mappings/textures/living-stone.wgsl.ts` is what it wears.
+
+- Keep the plan. Where a rock stands, where stairs and trees go and what was surveyed come from the plain table in `rock-shapes.ts`, and that stays as it is. The layers lie on the plan. What was planned on it asks `seatAt` where its place has come to lie.
+- Shape stops at a hand, skin begins there. Look for a size between the two that neither has, for stone without it looks like dough.
+- Let paint know the shape. Each corner carries how `deep` it lies and which bed it is in (`course`), so dark seams, pale edges and the colour of a bed lie on the very ledges that are drawn, and cost no noise.
+- Choose a level by pixels for each corner (`levels.ts`), never by metres. Each corner knows its place on the next level and goes there before the level changes. A close level is laid when somebody first comes near and rises out of the coarser one.
+- Feet and hands ask the columns the finest mesh is drawn from (`feltAt`), and a column is worked out when somebody first touches it.
+- Built stone and wild stone share the layers from `RUBBLE_GRAMMAR`. Moss is one for wood and stone (`living-moss.wgsl.ts`).
+
+To give another kind of rock its layers, write its form in `forms/stone.ts`, name it in `ROCK_STONES`, and give its colours to `livingStone`.

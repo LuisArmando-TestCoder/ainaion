@@ -1,4 +1,4 @@
-/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. */
+/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. `topAt` is the plain body, by which ways, stairs and trees are planned; `feltAt` is the stone with all its layers (rock-skin.ts), as it is drawn and as feet, hands and wings meet it. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
@@ -10,6 +10,7 @@ import { ringAround } from './places.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
+import { type RockSkin, rockSkin } from './rock-skin.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { isBareSand, isCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
@@ -87,7 +88,9 @@ export interface Rock {
 export interface Rocks {
   readonly all: readonly Rock[];
   readonly models: readonly RockModel[];
+  readonly skins: readonly RockSkin[];
   readonly topAt: (direction: Vec3, spot?: FaceSpot) => number;
+  readonly feltAt: (direction: Vec3, spot?: FaceSpot) => number;
   readonly holds: (point: Vec3) => boolean;
   readonly near: Clearance;
   readonly crowdsTrees: Clearance;
@@ -197,11 +200,13 @@ function firstFitting(plot: Plot): Rock | undefined {
   return undefined;
 }
 
-function heightOn(rock: Rock, model: RockModel, direction: Vec3): number {
+type StoneTop = (model: number, ahead: number, aside: number, spreads: number) => number;
+
+function heightOn(rock: Rock, stoneTop: StoneTop, direction: Vec3): number {
   const base = length(rock.foot);
   const flat = sub(scale(direction, base / dot(direction, rock.up)), rock.foot);
   const [ahead, aside, spreads] = [dot(flat, rock.ahead) / rock.size, dot(flat, rock.aside) / rock.size, rock.size / base];
-  const top = rockTopAt(model, ahead, aside, spreads);
+  const top = stoneTop(rock.model, ahead, aside, spreads);
   return top === NO_ROCK ? NO_ROCK : (base + top * rock.size) / dot(direction, rock.up);
 }
 
@@ -261,22 +266,26 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     return { grid, slots: new Map(strewn[index]!.map((rock) => [grid.indexOf(grid.cellOf(rock.up)), rock])) };
   });
   const rockNear = (direction: Vec3, metres: number): Rock | undefined => rockNearIn(layers, direction, metres);
-  const topAt = (direction: Vec3, spot: FaceSpot = faceSpotOf(direction)): number => {
+  const highestBy = (stoneTop: StoneTop) => (direction: Vec3, spot: FaceSpot = faceSpotOf(direction)): number => {
     let highest = NO_ROCK;
     for (const { grid, slots } of layers) {
       const rock = slots.get(grid.indexAt(spot));
-      if (rock && rock.reach >= ROCK_LAND.solidFrom && metresBetween(rock.up, direction) < rock.reach) highest = Math.max(highest, heightOn(rock, models[rock.model]!, direction));
+      if (rock && rock.reach >= ROCK_LAND.solidFrom && metresBetween(rock.up, direction) < rock.reach) highest = Math.max(highest, heightOn(rock, stoneTop, direction));
     }
     return highest;
   };
+  const skins = models.map((model) => rockSkin(model, seed));
+  const feltAt = highestBy((model, ...foot) => skins[model]!.topAt(...foot));
   const all = strewn.flat();
   return {
     all,
     models,
-    topAt,
+    skins,
+    topAt: highestBy((model, ...foot) => rockTopAt(models[model]!, ...foot)),
+    feltAt,
     holds: (point) => {
       const radius = length(point);
-      return radius < HIGHEST && radius < topAt(scale(point, 1 / radius));
+      return radius < HIGHEST && radius < feltAt(scale(point, 1 / radius));
     },
     near: (direction, metres) => rockNear(direction, metres) !== undefined,
     crowdsTrees: (direction, metres) => rockNear(direction, metres) !== undefined,

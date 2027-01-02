@@ -4,7 +4,7 @@ import { mayTowerOn, sitesOn, TOWERS_KEEP_OFF } from '../src/app/survey.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { trailWorks } from '../src/engine/mesh/mountain-works.ts';
 import { matterOf, WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
-import { bareAt, buildPlanet, createFences, FENCE, gardenSites, hangingWoods, PLANET, ringAround, rockModels, ROCK_KINDS, sierraLift, sierrasOf, SIERRA, SIERRA_SITES, sierraTrails, surfaceRadius } from '../src/engine/world/index.ts';
+import { bareAt, buildPlanet, createFences, FENCE, gardenSites, hangingWoods, PLANET, ringAround, rockModels, rockSkin, ROCK_KINDS, sierraLift, sierrasOf, SIERRA, SIERRA_SITES, sierraTrails, surfaceRadius } from '../src/engine/world/index.ts';
 
 const SEED = 7;
 const planet = buildPlanet(SEED);
@@ -62,7 +62,7 @@ test('small trees hold on to every pillar', () => {
   const ahead = normalize(sub([0, 1, 0], scale(up, up[1])));
   const at = { foot: scale(up, PLANET.radius), up, ahead, aside: cross(ahead, up), size: 1, own: 0.5 };
   const all = models.flatMap((model, index) => (model.kind === 'pillar' || model.kind === 'bluff' ? [{ ...at, kind: model.kind, model: index, reach: ROCK_KINDS[model.kind].reach, top: model.top }] : []));
-  const woods = hangingWoods({ all, models });
+  const woods = hangingWoods({ all, models, skins: models.map((model) => rockSkin(model, SEED)) });
   assert.equal(woods.length, all.length);
   woods.forEach(({ trees }) => {
     assert.ok(trees.length > 6);
