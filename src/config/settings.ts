@@ -679,6 +679,7 @@ import {
 } from '../engine/mappings/geometry/index.ts';
 import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
 import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
+import { LAID_CELLS } from '../engine/mesh/laid-cells.ts';
 import {
   BOULDER,
   CORNER_SETTLES,
@@ -2923,6 +2924,7 @@ export const SETTINGS = {
     GREAT_BRIDGE,
     GREAT_ROAD,
     JOINED_WAY,
+    LAID_CELLS,
     LAID_WALLS,
     LINE_INDEX,
     LINE_ROWS,

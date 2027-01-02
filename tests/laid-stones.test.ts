@@ -17,7 +17,7 @@ const wallOf = (from: number, to: number, sides: readonly SideKind[], turn: (x: 
 
 function laidOn(face: WallFace, kind: (typeof KINDS)[number]): readonly LaidCorner[] {
   const laid: LaidCorner[] = [];
-  layStones(face, STONE_BONDS[kind], STONE_SHAPES[kind], () => true, true, (piece) => void laid.push(...piece));
+  layStones(face, STONE_BONDS[kind], STONE_SHAPES[kind], () => true, 'rough', (piece) => void laid.push(...piece));
   return laid;
 }
 

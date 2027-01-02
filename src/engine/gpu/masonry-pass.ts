@@ -4,16 +4,17 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { MasonryShelf } from './bridge-works.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { gritSampler } from './grit-bake.ts';
-import { createLaidWalls, laidVertexBuffer } from './laid-walls.ts';
+import { createLaidWalls, type IndexWall, laidVertexBuffer } from './laid-walls.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 import { drawWorks, type MountainWorksPass, shownIn, workVertexBuffer } from './mountain-works-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { masonryWgsl } from './shaders/masonry.wgsl.ts';
+import { mirroredBy } from './salt-mirror.ts';
 import type { WorldResources } from './world-resources.ts';
 
 const label = 'masonry';
 
-export function createMasonryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: MasonryShelf, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): MountainWorksPass {
+export function createMasonryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: MasonryShelf, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, indexWall?: IndexWall): MountainWorksPass {
   const { view, sampler, bake } = createBakedFaces(device, STONE_FACES);
   const { FRAGMENT, VERTEX } = GPUShaderStage;
   const filtering: GPUSamplerBindingLayout = { type: 'filtering' };
@@ -40,7 +41,11 @@ export function createMasonryPass(device: GPUDevice, world: WorldResources, plan
   });
   const [walls, stones] = [painted('masonryVertex', workVertexBuffer, 'none'), painted('laidVertex', laidVertexBuffer, 'back')];
   const group = device.createBindGroup({ label, layout, entries: [{ buffer: shelf.placed }, view, sampler, grit.createView(), gritSampler(device), lumps.createView()].map((resource, binding) => ({ binding, resource })) });
-  const laid = createLaidWalls(device, shelf.walls);
+  const laid = createLaidWalls(device, shelf.walls, indexWall);
+  const drawStones: MountainWorksPass['draw'] = (pass, looking) => {
+    pass.setPipeline(stones.now);
+    return laid.draw(pass, looking);
+  };
   return {
     draw: (pass, looking) => {
       bake();
@@ -48,8 +53,7 @@ export function createMasonryPass(device: GPUDevice, world: WorldResources, plan
       if (!shelf.works.some(isShown)) return 0;
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      pass.setPipeline(stones.now);
-      const near = laid.draw(pass, looking);
+      const near = mirroredBy(looking) === undefined ? drawStones(pass, looking) : 0;
       pass.setPipeline(walls.now);
       return near + drawWorks(pass, shelf, isShown);
     },

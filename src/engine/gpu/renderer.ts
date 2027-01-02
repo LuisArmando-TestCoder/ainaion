@@ -117,6 +117,7 @@ import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
 import { createForestPainter } from './forest-pass.ts';
+import type { IndexWall } from './laid-walls.ts';
 import { createForestShelf, type LayCloser } from './forest-shelf.ts';
 import { createAirLayer, FLAT_PIECE } from './air-layer.ts';
 import { fallMistWgsl } from './shaders/fall-mist.wgsl.ts';
@@ -185,6 +186,7 @@ export interface Ways {
   readonly butterflies: Float32Array<ArrayBuffer>;
   readonly woods: PlanetWoods;
   readonly layCloser?: LayCloser;
+  readonly indexWall?: IndexWall;
   readonly timber: Timberwork;
   readonly roots: RootsView;
   readonly beyondRoots: Planet;
@@ -288,7 +290,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const airship = ways.beyondRoots.recipe.airship?.airshipOf(ways.beyondRoots.seed);
   const airshipShelf = airship && (yield* layAirshipPatiently(device, airship));
   const beyondAirship = airshipShelf && part('airship', () => createAirshipPass(device, onVoluna, ways.beyondRoots, airshipShelf));
-  const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf, noise), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf, noise)]));
+  const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf, noise), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf, noise, ways.indexWall)]));
   const works = part('mountain works', () => createMountainWorksPass(device, world, planet, trailShelf, noise));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed, onVoluna, ways.beyondRoots));

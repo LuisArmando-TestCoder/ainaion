@@ -55,12 +55,18 @@ const SLOW_CHEMISTRY = {
   message: 'These take many frames and would freeze the page. Ask the chemist, who works in its own thread: src/app/laboratory/chemistry.ts.',
 };
 
+const SLOW_MASONRY = {
+  group: ['**/mesh/laid-cells.ts', '**/mesh/index.ts'],
+  importNames: ['laidMesh', 'indexedWallPatiently'],
+  message: 'A cell of stones takes tens of milliseconds and would hold up the picture. Ask through IndexWall, which a thread answers: src/app/laid-walls/wall-layer.ts.',
+};
+
 const BEHIND_THE_CORE = { group: ['**/rigid/*', '!**/rigid/index.ts'], message: 'Import the rigid-body core only through its entry, physics/rigid/index.ts.' };
 
 const layer = (files, allowed, message) => ({
   files,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, OUTSIDE_THE_ENGINE, RETIRED_TERRAIN, BEHIND_THE_CORE] }],
+    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, OUTSIDE_THE_ENGINE, RETIRED_TERRAIN, BEHIND_THE_CORE, SLOW_MASONRY] }],
   },
 });
 
@@ -173,6 +179,12 @@ export default tseslint.config(
   {
     files: ['src/app/**'],
     ignores: ['src/app/laboratory/chemist.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN, SLOW_CHEMISTRY, SLOW_MASONRY] }],
+    },
+  },
+  {
+    files: ['src/app/laid-walls/wall-thread.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN, SLOW_CHEMISTRY] }],
     },

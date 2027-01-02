@@ -1,4 +1,4 @@
-/** @central The stones of a wall as shapes, for an eye within reach of them. Whoever builds only lays plain faces; a face knows where it lies on its bond (`on`, in metres), and `layStones` covers it with the very stones its picture shows. The face is the bed of mortar and a stone is a stack of low forms on it: flanks that come out of the joint, a broken arris `deep` over the bed, a top that tips by its own chance, and for a `boss` the rough belly a mason left standing inside a drafted margin. All of them are flat pieces with heights, first made for the whole stone and then cut off where the face ends. What the face does there its `sides` tell: where the wall `goesOn` the stone goes on over the next face without a seam, where it `breaks` round a corner of the building two faces share one edge as far out as their stones stand, sharp, since a bevel there would catch the sun and draw a bright line round a wall in the shade, and where it just ends the stone shows its flank. Every corner says how far it stands over the bed and how much of that is rough, and by what share it lies `past` the corner of the building, so that it sinks back by the rule of stands-out.ts, out of both walls of a corner at once. */
+/** @central The stones of a wall as shapes, for an eye within reach of them. Whoever builds only lays plain faces; a face knows where it lies on its bond (`on`, in metres), and `layStones` covers it with the very stones its picture shows. The face is the bed of mortar and a stone is a stack of low forms on it: flanks that come out of the joint, a broken arris `deep` over the bed, a top that tips by its own chance, and for a `boss` the rough belly a mason left standing inside a drafted margin. From where the joint is lost in a pixel only the belly is left of such a stone (`STONE_LEVELS`). All of them are flat pieces with heights, first made for the whole stone and then cut off where the face ends. What the face does there its `sides` tell: where the wall `goesOn` the stone goes on over the next face without a seam, where it `breaks` round a corner of the building two faces share one edge as far out as their stones stand, sharp, since a bevel there would catch the sun and draw a bright line round a wall in the shade, and where it just ends the stone shows its flank. Every corner says how far it stands over the bed and how much of that is rough, and by what share it lies `past` the corner of the building, so that it sinks back by the rule of stands-out.ts, out of both walls of a corner at once. */
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { gradientNoise3 } from '../../math/noise.ts';
 import { type Bond, type BondedStone, bondedStones, type Span, STONE_BONDS } from './bonds.ts';
@@ -57,7 +57,14 @@ type Line = (spot: Spot) => number;
 
 export const standsOf = ({ deep, boss }: StoneShape): number => deep + (boss?.stands ?? 0);
 export const stonesSeen = (shape: StoneShape): number => goneFrom(standsOf(shape));
-export const roughSeen = ({ boss }: StoneShape): number => (boss ? goneFrom(boss.rough) : 0);
+export const STONE_LEVELS = ['swells', 'cut', 'rough'] as const;
+export type StoneLevel = (typeof STONE_LEVELS)[number];
+
+export const stoneLevelAt = (shape: StoneShape, away: number): StoneLevel => {
+  if (!shape.boss) return 'cut';
+  if (away < goneFrom(shape.boss.rough)) return 'rough';
+  return away < goneFrom(shape.deep) ? 'cut' : 'swells';
+};
 
 function keptBy(piece: readonly Spot[], line: Line): readonly Spot[] {
   return piece.flatMap((spot, nth) => {
@@ -76,7 +83,8 @@ const ringed = (foot: readonly Spot[], top: readonly Spot[]): readonly (readonly
   return [spot, foot[after]!, top[after]!, top[nth]!];
 });
 
-function piecesOf({ along, up, own }: BondedStone, { joint, deep, arris, tips, boss }: StoneShape, isRough: boolean): readonly (readonly Spot[])[] {
+function piecesOf({ along, up, own }: BondedStone, { joint, deep, arris, tips, boss }: StoneShape, level: StoneLevel): readonly (readonly Spot[])[] {
+  const isRough = level === 'rough';
   const middle = [(along[0] + along[1]) / 2, (up[0] + up[1]) / 2] as const;
   const half = [(along[1] - along[0]) / 2 - joint, (up[1] - up[0]) / 2 - joint] as const;
   if (Math.min(...half) <= arris) return [];
@@ -107,6 +115,7 @@ function piecesOf({ along, up, own }: BondedStone, { joint, deep, arris, tips, b
     const [dx, dy] = [share[0] * (half[0] - boss.margin), share[1] * (half[1] - boss.margin)];
     return [middle[0] + dx, middle[1] + dy, deep + tipped(dx, dy), 0];
   });
+  if (level === 'swells') return [...ringed(ring(boss.margin, -deep, 0), around), around];
   return [...edges, ...ringed(top, draft), ...ringed(drafted, around), ...cells.flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]])];
 }
 
@@ -190,7 +199,7 @@ function cutAt(pieces: readonly (readonly Spot[])[], { line, kind }: Side, shape
   return kind === 'ends' ? [...kept, ...hemsOf(kept, line)] : kept;
 }
 
-export function layStones(face: WallFace, bond: Bond, shape: StoneShape, isMine: (stone: BondedStone) => boolean, isRough: boolean, lay: LayPiece): void {
+export function layStones(face: WallFace, bond: Bond, shape: StoneShape, isMine: (stone: BondedStone) => boolean, seen: StoneLevel, lay: LayPiece): void {
   const frame = frameOf(face);
   if (!frame) return;
   const { out, cornerAt, sides, field } = frame;
@@ -199,7 +208,7 @@ export function layStones(face: WallFace, bond: Bond, shape: StoneShape, isMine:
     if (!isMine(stone)) continue;
     const cut = sides.filter(({ line }) => Math.min(...stone.along.flatMap((x) => stone.up.map((y) => line([x, y, 0, 0])))) < nearSide);
     const level = cut.some(({ kind }) => kind === 'breaks') ? { ...shape, tips: 0 } : shape;
-    const pieces = cut.reduce((kept, side) => cutAt(kept, side, shape), piecesOf(stone, level, isRough));
+    const pieces = cut.reduce((kept, side) => cutAt(kept, side, shape), piecesOf(stone, level, seen));
     const heart = cornerAt([(stone.along[0] + stone.along[1]) / 2, (stone.up[0] + stone.up[1]) / 2, 0, 0]).at;
     for (const piece of pieces) {
       const corners = piece.map(cornerAt);

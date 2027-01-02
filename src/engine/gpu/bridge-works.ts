@@ -7,7 +7,7 @@ import { gateMesh, masonryMeshPatiently, ROAD, roadPiece, STONE_ORDER, timberMes
 import { ballOf, slicedAlong, slicedBy } from '../mesh/measured.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { type Bridge, type BridgeName, type BuiltFrame, type Gate, gatesIn, GATES, isMasonry } from '../world/bridges/index.ts';
-import { indexedWallPatiently, type Walled } from './laid-walls.ts';
+import type { Walled } from './laid-walls.ts';
 import { shelveWorks, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
 
 export const BRIDGES_SEEN = { slice: 48, detail: 600, fine: 95, inside: 60, gate: 600, road: 130, roadStones: 24, within: { planks: 150, railed: 220, arched: 380, stone: 900, fortress: 2600 } satisfies Readonly<Record<BridgeName, number>> } as const;
@@ -86,7 +86,7 @@ export function* createMasonryShelfPatiently(device: GPUDevice, bridges: readonl
   const walls: Walled[] = [];
   for (const [index, bridge] of ofStone.entries()) {
     const works = yield* stoneWorksPatiently(bridge, seed + index, index);
-    walls.push({ frame: bridge, wall: yield* indexedWallPatiently(works.map(({ mesh }) => mesh)), row: standing.length });
+    walls.push({ frame: bridge, meshes: works.map(({ mesh }) => mesh), row: standing.length });
     standing.push(...works.map((work) => placed(bridge, work)));
   }
   yield;

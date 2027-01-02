@@ -386,7 +386,7 @@ const OBJECTS = {
 
 const SHAPE_TOOLS = [
   'mesh/airship/airship-shapes.ts', 'mesh/blended-solid.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
-  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
+  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',
   'mesh/roots/perches.ts', 'mesh/roots/root-asking.ts', 'mesh/roots/root-chores.ts', 'mesh/roots/root-field.ts', 'mesh/roots/root-growing.ts', 'mesh/roots/root-load.ts', 'mesh/roots/root-plots.ts',
