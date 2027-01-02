@@ -6,7 +6,7 @@ import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../sr
 import { castingMesh, CHALET_LEVELS, CHALET_MESH, piecesMesh } from '../src/engine/mesh/chalet/chalet-mesh.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
-import { builtChalet, CHALET, type Chalet, CHALET_LIGHT, chaletShell, type ChaletWish, framedChalet, lampsOf, lightBoxes, localIn, meet, reachOfBody, waysIn } from '../src/engine/world/chalet/index.ts';
+import { builtChalet, CHALET, type Chalet, CHALET_LIGHT, chaletShell, type ChaletWish, framedChalet, lampsOf, lightBoxes, localIn, meet, type Piece, reachOfBody, type Solid, waysIn } from '../src/engine/world/chalet/index.ts';
 import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
@@ -38,6 +38,13 @@ const placeOf = ({ foot, up, ahead, aside }: Chalet, [x, y, z]: Vec3): Vec3 => a
 test('everything of the pictures the chalet was asked for by is in it', () => {
   const names = named(standing(CHALET, LANDS.level!));
   assert.deepEqual(ASKED_FOR.filter((name) => !names.includes(name)), [], names.join(', '));
+});
+
+test('whatever is made is drawn: no solid of any piece lays nothing before an eye among its things', () => {
+  const { pieces, house } = standing(CHALET, LANDS.level!);
+  const trianglesOf = (piece: Piece, solid: Solid): number => Object.values(piecesMesh([{ ...piece, solids: [solid], things: [] }], house)).reduce((sum, { length }) => sum + length, 0);
+  const unseen = pieces.flatMap((piece) => piece.solids.filter((solid) => trianglesOf(piece, solid) === 0).map(({ shape, finish }) => `${shape} of ${finish} in ${piece.name}`));
+  assert.deepEqual(unseen, []);
 });
 
 for (const [size, wish] of Object.entries(WISHES)) for (const [land, heightAt] of Object.entries(LANDS)) {

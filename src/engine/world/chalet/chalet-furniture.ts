@@ -458,21 +458,6 @@ export const washstand = (): PieceMade => laden({
   accepts: [takesThings({ tall: 0.785, half: 0.55, deep: 0.22 })],
 }, [bowlOf('pottery'), [0.02, 0.785, -0.2]], [bouquet(6, 0.13, ['petal', 'leaf']), [-0.02, 0.785, 0.3]]);
 
-export const deckChair = (): PieceMade => ({
-  name: 'deck chair',
-  solids: [
-    ...[-0.29, 0.29].flatMap((z) => [
-      rod([[-0.62, 0.02, z], [0.5, 0.4, z]], 0.02, 'paleWood'), rod([[0.42, 0.02, z * 0.94], [-0.42, 0.98, z * 0.94]], 0.02, 'paleWood'),
-      block([-0.3, 0.32], [0.56, 0.585], around(z * 1.08, 0.075), 'paleWood', { round: 0.01, runs: 0 }), rod([[0.24, 0.31, z * 1.08], [0.27, 0.57, z * 1.08]], 0.016, 'paleWood'),
-    ]),
-    ...([[0.49, 0.4], [-0.42, 0.98], [-0.6, 0.03]] as const).map(([x, y]) => rod([[x, y, -0.29], [x, y, 0.29]], 0.018, 'paleWood')),
-    cloth([0, 0, 0], 0, [[-0.42, 1], [-0.33, 0.78], [-0.2, 0.55], [-0.05, 0.38], [0.12, 0.31], [0.32, 0.34], [0.49, 0.42]], 0.5, 'linen', 0, 0),
-    cushion([-0.29, 0.85, 0], [0.045, 0.1, 0.2], 'linen', { round: 0.04, puffs: 0.4, leans: 0.62 }),
-  ],
-  bodies: [boxOf([-0.45, 0.45], [0, 0.42], [-0.3, 0.3]), boxOf([-0.42, -0.2], [0, 0.98], [-0.3, 0.3])],
-  accepts: [takesSitter({ front: 0.49, back: -0.35, tall: 0.33, half: 0.25, reclined: { fromFront: 0.41, leans: 30 } })],
-});
-
 export const lantern = (tall = 0.62): PieceMade => ({
   name: 'lantern',
   seen: 'whole',

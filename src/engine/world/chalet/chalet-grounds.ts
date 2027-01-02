@@ -9,7 +9,7 @@ import type { RiverBerth } from '../river-moorings.ts';
 import { type Chalet, type ChaletLand, chaletSite, framedChalet, laidIn, metresFromChalet } from './chalet-site.ts';
 import type { ChaletWish, Flat } from './chalet-measures.ts';
 
-export const CHALET_GROUNDS = { strip: 1.9, inset: 1.5, over: 0.5, walk: { aside: 5, ends: 1.1, room: 1.4, farthest: 400 }, keepsTreesOff: 6, jetty: 5, outlook: 1.4, berth: { aside: 2.6, ashore: 0.9, step: 0.25, farthest: 20 } } as const;
+export const CHALET_GROUNDS = { strip: 1.9, inset: 1.5, over: 0.5, walk: { aside: 5, ends: 1.1, room: 1.4, farthest: 400 }, keepsTreesOff: 6, jetty: 5, outlook: 0.5, berth: { aside: 2.6, ashore: 0.9, step: 0.25, farthest: 20 } } as const;
 
 export interface ChaletCountry extends Omit<ChaletLand, 'heightAt' | 'toWater' | 'isFree' | 'waters'> {
   readonly heightAt: (up: Vec3, seed: number) => number;

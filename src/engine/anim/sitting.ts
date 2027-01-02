@@ -13,6 +13,7 @@ export const SITTING = {
   leans: { bench: 5, low: 3 },
   hipShare: 0.35,
   headShare: 0.3,
+  reclines: { from: 14, to: 40, hipShare: 1, headShare: 1 },
   kneels: {
     standsBehind: 0.08,
     stepsTo: -0.06,
@@ -36,6 +37,8 @@ export interface SeatSize {
   readonly isLow: boolean;
   readonly leans?: number;
 }
+
+export const isReclined = ({ leans = 0 }: Pick<SeatSize, 'leans'>): boolean => leans > SITTING.reclines.from;
 
 const TURN = 2 * Math.PI;
 const AHEAD: Vec3 = [0, 0, 1];
@@ -74,12 +77,13 @@ function hipsOf(share: number, seat: SeatSize): Vec3 {
 }
 
 export function sittingStance(share: number, seat: SeatSize, seconds = 0): Stance {
-  const { bows, leans, handsRest, handsRestLow, breathes } = SITTING;
+  const { bows, leans, handsRest, handsRestLow, breathes, reclines } = SITTING;
   const kind = seat.isLow ? 'low' : 'bench';
   const down = smooth(share, 0.08, 1);
   const hips = hipsOf(share, seat);
+  const reclined = down * smooth(seat.leans ?? 0, reclines.from, reclines.to);
   const breath = Math.sin((TURN * seconds) / breathes.every) * breathes.leans * down;
-  const trunk = { hips, facing: AHEAD, lean: bows[kind] * Math.sin(Math.PI * smooth(share, 0, 1)) ** 1.2 + (leans[kind] - (seat.leans ?? 0)) * down + breath, turn: 0, hipShare: SITTING.hipShare, headShare: SITTING.headShare };
+  const trunk = { hips, facing: AHEAD, lean: bows[kind] * Math.sin(Math.PI * smooth(share, 0, 1)) ** 1.2 + (leans[kind] - (seat.leans ?? 0)) * down + breath, turn: 0, hipShare: SITTING.hipShare + (reclines.hipShare - SITTING.hipShare) * reclined, headShare: SITTING.headShare + (reclines.headShare - SITTING.headShare) * reclined };
   const hand = (side: Side): Stance['hands'][Side] => {
     const out = sideSign(side);
     const shoulder = shoulderOf(trunk, side);

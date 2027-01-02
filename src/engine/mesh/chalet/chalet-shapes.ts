@@ -1,5 +1,5 @@
 /** @central The shapes of a chalet, one function for each kind of solid, all of them laid for one pixel: how wide that is in metres says how many sides a thing gets, which of its bends are worth a corner and which edges are still worth rounding, so a bowl before the lens is round and a house across the bay is boxes, by the same formula and with no list of copies. Wood that was sawn or hewn is a worn stick (mappings/geometry/sawn-form.ts) whose kind hangs on its finish: what lies outdoors frays and cups, a hewn beam keeps the waver of the axe, and what a joiner made only loses its edges. Logs swell like the limbs they were, and a leaf or a petal is a bent sheet. Feet hollow sawn wood where the house says they walk. A corner carries its place, its facing and where it lies on its face in metres; wood says instead where it lies in the stick it was cut from: across its wide side, through it, and along the grain. */
-import { chanceOf, cornersPerBow, layLimb, type LimbLine, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, wornStick } from '../../mappings/geometry/index.ts';
+import { chanceOf, cornersPerBow, edgeRises, layLimb, type LimbLine, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, wornStick } from '../../mappings/geometry/index.ts';
 import { cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Axis, type Block, CHALET_FINISHES, type Cloth, type Cushion, type FinishName, isWooden, type Leaf, type Panel, type Rod, type Slope, type Solid, stickOf, type Turned } from '../../world/chalet/index.ts';
 import { type Corner, type Emit, type Grained, isMasonry, isWorth, type Laying, type Pair, placedBy, posed } from './chalet-laying.ts';
@@ -204,21 +204,22 @@ function rodFaces({ path: whole, thick, finish, corners: sides, ...rest }: Rod, 
 }
 
 
-function clothFaces({ path: whole, wide, folds, deep, ...pose }: Cloth, { pixel, emit }: Laying): void {
+function clothFaces({ path: whole, wide, folds, deep, hollow = 0, ...pose }: Cloth, { pixel, emit }: Laying): void {
   const { finest, fewest } = CHALET_SHAPES.folds;
   const laid = posed(pose, emit);
   const path = straightened(whole, pixel);
-  const columns = Math.ceil(folds * Math.min(finest, Math.max(fewest, cornersPerBow(deep, pixel, fewest))));
+  const perBow = (high: number): number => Math.min(finest, Math.max(fewest, cornersPerBow(high, pixel, fewest)));
+  const columns = Math.ceil(Math.max(1, folds * perBow(deep), isWorth(hollow, pixel) ? perBow(hollow) : 0));
+  const runs = path.reduce<readonly number[]>((sums, [x, y], row) => [...sums, row === 0 ? 0 : sums[row - 1]! + Math.hypot(x - path[row - 1]![0], y - path[row - 1]![1])], []);
   const hung = Math.max(...path.map(([, y]) => y));
   const placeAt = (row: number, column: number): Vec3 => {
     const [x, y] = path[row]!;
     const [before, after] = [path[Math.max(0, row - 1)]!, path[Math.min(path.length - 1, row + 1)]!];
     const size = Math.max(1e-6, Math.hypot(after[0] - before[0], after[1] - before[1]));
     const share = column / columns;
-    const wave = deep * (Math.sin(share * folds * 2 * Math.PI + 0.7 * Math.sin(share * 9)) + 0.35 * Math.sin(share * folds * 5.1 + (hung - y) * 2.2)) * (0.6 + 0.4 * Math.min(1, hung - y));
+    const wave = deep * (Math.sin(share * folds * 2 * Math.PI + 0.7 * Math.sin(share * 9)) + 0.35 * Math.sin(share * folds * 5.1 + (hung - y) * 2.2)) * (0.6 + 0.4 * Math.min(1, hung - y)) + hollow * edgeRises(runs[row]! / runs.at(-1)!, share);
     return [x + (wave * (after[1] - before[1])) / size, y - (wave * (after[0] - before[0])) / size, (share - 0.5) * wide];
   };
-  const runs = path.reduce<readonly number[]>((sums, [x, y], row) => [...sums, row === 0 ? 0 : sums[row - 1]! + Math.hypot(x - path[row - 1]![0], y - path[row - 1]![1])], []);
   const cornerAt = (row: number, column: number): Corner => {
     const along = sub(placeAt(Math.min(path.length - 1, row + 1), column), placeAt(Math.max(0, row - 1), column));
     const across = sub(placeAt(row, Math.min(columns, column + 1)), placeAt(row, Math.max(0, column - 1)));

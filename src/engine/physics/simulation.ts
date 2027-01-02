@@ -805,7 +805,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     headTurn = idleMotion(elapsed + seconds).headYaw;
     impacts = [];
     const coming = joined(rest.pose, rest.hands, seconds);
-    const arrived = handling.hold(boarding.hold(book.hold(gliding.hold(coming, walker, seconds, rest.share, rest.laid), walker, seconds), walker, seconds), walker, seconds);
+    const arrived = handling.hold(boarding.hold(book.hold(gliding.hold(coming, walker, seconds, { seated: rest.share, laid: rest.laid, setsDown: rest.setsDown }), walker, seconds), walker, seconds), walker, seconds);
     if (rest.hasLeft) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: SEATING.partsIn, movesWith: walker.position };

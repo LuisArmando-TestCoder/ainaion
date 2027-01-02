@@ -1,3 +1,4 @@
+export * from './chalet-deck-chair.ts';
 export * from './chalet-finishes.ts';
 export * from './chalet-furniture.ts';
 export * from './chalet-measures.ts';

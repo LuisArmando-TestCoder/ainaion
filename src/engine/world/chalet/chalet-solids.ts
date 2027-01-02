@@ -58,6 +58,7 @@ export interface Cloth extends Worn {
   readonly wide: number;
   readonly folds: number;
   readonly deep: number;
+  readonly hollow?: number;
 }
 
 export interface Panel extends Worn {

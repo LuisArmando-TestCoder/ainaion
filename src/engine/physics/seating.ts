@@ -1,7 +1,7 @@
 /** @central The being and the seats and beds: which one is in reach, the way round the furniture to where one sits down, the sitting down, the rest and the getting up. One number runs from 0 on the feet to 1 seated, and on a bed a second one goes on from the edge to lying on the back; both go the same way back, so getting up can begin at any moment. The places come from one shared list, see world/resting-places.ts. Of a long seat the being takes the spot nearest to it that has room before it for the legs, and of a bed the side it can walk to. It gets up where it sat down, clear of the seat. */
 import { LYING, type Lane, lyingStance } from '../anim/lying.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
-import { type SeatSize, sittingStance, standsBy } from '../anim/sitting.ts';
+import { isReclined, type SeatSize, sittingStance, standsBy } from '../anim/sitting.ts';
 import { turnToBasis } from '../math/quaternion.ts';
 import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { isLowSeat, type RestingPlace } from '../world/resting-places.ts';
@@ -34,6 +34,7 @@ export interface Rest extends Reached {
   readonly hasLeft: boolean;
   readonly share: number;
   readonly laid: number;
+  readonly setsDown: number;
 }
 
 export interface Offered {
@@ -255,7 +256,7 @@ export function createSeating(places: () => readonly RestingPlace[]): Seating {
       const forward = isLying ? normalize(mix(place.faces, bedded.bed.faces, turned)) : place.faces;
       const hasLeft = isRising && sat <= 0;
       if (hasLeft) [chosen, isSitting, isRising, asked] = [null, false, false, null];
-      return { ...reached, walker: { ...walker, position, forward, speed: 0, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, landing: null }, hasLeft, share: moved, laid: bedded ? -bedded.lane.side * turned : 0 };
+      return { ...reached, walker: { ...walker, position, forward, speed: 0, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: 0, wading: 0, landing: null }, hasLeft, share: moved, laid: bedded ? -bedded.lane.side * turned : 0, setsDown: isReclined(seat) ? sat : 0 };
     },
   };
 }

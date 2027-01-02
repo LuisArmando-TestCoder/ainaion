@@ -48,6 +48,7 @@ import { WEAVE } from '../engine/techniques/land-growth.wgsl.ts';
 import { ROOT_PLOTS } from '../engine/mesh/roots/root-plots.ts';
 import { TISSUE } from '../engine/mappings/textures/tissue.wgsl.ts';
 import { SHEET_LEAVES } from '../engine/mappings/geometry/forms/leaves.ts';
+import { HUNG_CLOTH } from '../engine/mappings/geometry/hung-cloth.ts';
 import { FEWEST } from '../engine/mappings/geometry/corners-for.ts';
 import {
   FLOWER_LIFE,
@@ -86,6 +87,7 @@ import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
 import { CHALET_SHAPES } from '../engine/mesh/chalet/chalet-shapes.ts';
 import { CHALET_BODY } from '../engine/world/chalet/chalet-body.ts';
 import { CHALET_FINISHES } from '../engine/world/chalet/chalet-finishes.ts';
+import { DECK_CHAIR } from '../engine/world/chalet/chalet-deck-chair.ts';
 import { FURNITURE } from '../engine/world/chalet/chalet-furniture.ts';
 import { CHALET_GROUNDS } from '../engine/world/chalet/chalet-grounds.ts';
 import { CHALET_LIGHT } from '../engine/world/chalet/chalet-light.ts';
@@ -2264,6 +2266,7 @@ export const SETTINGS = {
     CLOSE_LAID,
     CORNER_SETTLES,
     CROWN_SHADE,
+    DECK_CHAIR,
     FEWEST,
     FILM_CHANGE,
     FOREST,
@@ -2287,6 +2290,7 @@ export const SETTINGS = {
     HEWN_STICK,
     HOUSE_WEAR,
     HULL_MESH,
+    HUNG_CLOTH,
     JOINED_STICK,
     KINDS,
     LAID_ROPE,

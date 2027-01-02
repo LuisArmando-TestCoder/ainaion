@@ -314,6 +314,7 @@ const OBJECTS = {
       wornStick: ['balustrade', 'bed', 'bench', 'board', 'chair', 'chest', 'coffee table', 'collar beams', 'deck chair', 'deck steps', 'deck', 'footstool', 'glazed gable', 'back wall', 'kitchen', 'knee wall', 'loft floor', 'nightstand', 'ridge beam', 'stairs', 'washstand'],
       layLimb: ['wood pile', 'log basket'],
       fittedFaces: ['hearth', 'plinth'],
+      hungCloth: ['deck chair'],
       sheetOf: ['flowers'],
       cornersPerBow: ['armchair', 'bowl', 'candlestick', 'chandelier', 'curtain', 'dining table', 'floor lamp', 'flower pot', 'goblet', 'jetty', 'kettle', 'lantern', 'mantel things', 'mirror', 'pan', 'plate', 'plates', 'side table', 'sofa', 'table lamp', 'throw'],
     },

@@ -12,6 +12,7 @@ export * from './eased.ts';
 export * from './fitted.ts';
 export * from './form-grammar.ts';
 export * from './hewn.ts';
+export * from './hung-cloth.ts';
 export * from './joinery.ts';
 export * from './joins.ts';
 export * from './lathe.ts';

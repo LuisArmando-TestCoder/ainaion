@@ -46,6 +46,7 @@ export const GLIDING = {
   takeSeconds: 1.3,
   hurries: 2.6,
   back: { lean: 35 * DEGREE, at: [0, -0.06, -0.155], grips: 0.45, seated: { lean: 68 * DEGREE, slides: 0.12 }, laid: { lean: 4 * DEGREE, at: [0.4, -0.1, -0.06] } },
+  setDown: { aside: 0.36, clears: 0.004, swingsOut: 0.12, toHand: [0, 0.42], toFloor: [0.42, 0.85], grasps: [0.2, 0.42], letsGo: [0.56, 0.72] },
   hand: { at: [0.31, 1.13, 0.2], tips: 7 * DEGREE, grips: 0 },
   overhead: { at: [0, 0.486, -0.21], grips: 0.28, nose: 3 * DEGREE },
   tailClears: 0.05,
@@ -78,6 +79,14 @@ export const GLIDING = {
   staffShades: 0.45,
 } as const;
 
+export interface Settled {
+  readonly seated: number;
+  readonly laid: number;
+  readonly setsDown: number;
+}
+
+const ON_ITS_FEET: Settled = { seated: 0, laid: 0, setsDown: 0 };
+
 export type GliderStage = 'none' | 'waiting' | 'taking' | 'back' | 'hand' | 'turning' | 'open' | 'flying';
 
 export interface Glide extends Reached {
@@ -105,7 +114,7 @@ export interface Gliding extends OnItsCarrier {
   readonly turnHand: () => boolean;
   readonly claims: () => readonly Side[];
   readonly putAway: () => void;
-  readonly hold: (body: Reached, walker: WalkerState, seconds: number, seated?: number, laid?: number) => Reached;
+  readonly hold: (body: Reached, walker: WalkerState, seconds: number, resting?: Settled) => Reached;
   readonly footing: () => Vec3;
   readonly grasp: (body: Reached, seconds: number) => Reached;
   readonly leavesGround: (walker: WalkerState, land: Ground) => boolean;
@@ -164,6 +173,13 @@ export function inTheHand(body: BodyPose, walker: WalkerState): Placed {
   return { turn: staffTurn(head, scale(walker.forward, -1)), at: add(middle, scale(up, Math.max(0, GLIDING.tailClears - tail))) };
 }
 
+export function onTheFloorBeside(body: BodyPose, walker: WalkerState): Placed {
+  const { aside, clears } = GLIDING.setDown;
+  const up = normalize(walker.position);
+  const beneath = add(body.pelvis, scale(up, length(walker.position) - dot(body.pelvis, up)));
+  return { turn: staffTurn(walker.forward, up), at: add(beneath, add(scale(cross(up, walker.forward), aside), scale(up, GLIDER.casing + clears))) };
+}
+
 export function overhead(body: BodyPose, walker: WalkerState): Placed {
   const up = normalize(walker.position);
   const { at: [x, y, z], nose } = GLIDING.overhead;
@@ -173,7 +189,20 @@ export function overhead(body: BodyPose, walker: WalkerState): Placed {
 }
 
 const placedBetween = (from: Placed, to: Placed, share: number): Placed => ({ turn: blendedTurn([from.turn, to.turn], [1 - share, share]), at: mix(from.at, to.at, share) });
+
 const headOf = ({ turn }: Placed): Vec3 => rotateByQuaternion(turn, [0, 0, 1]);
+
+export function settingDown(body: BodyPose, walker: WalkerState, share: number): Placed {
+  const { toHand, toFloor, swingsOut, clears } = GLIDING.setDown;
+  const up = normalize(walker.position);
+  const [drawn, lowered] = [eased(share, ...toHand), eased(share, ...toFloor)];
+  const { turn, at } = placedBetween(placedBetween(onTheBack(body), inTheHand(body, walker), drawn), onTheFloorBeside(body, walker), lowered);
+  const reach = Math.abs(dot(headOf({ turn, at }), up)) * GLIDER.head;
+  const over = dot(at, up) - length(walker.position) - reach - GLIDER.casing - clears;
+  const outward = scale(cross(up, walker.forward), swingsOut * Math.sin(Math.PI * drawn));
+  return { turn, at: add(add(at, outward), scale(up, Math.max(0, -over))) };
+}
+
 
 export function staffGrip(placed: Placed, along: number, thumb: 'toHead' | 'toTail'): BarToHold {
   return { at: placedPoint(placed, [0, 0, along]), thumbward: scale(headOf(placed), thumb === 'toHead' ? 1 : -1), radius: GLIDER.casing };
@@ -320,6 +349,14 @@ export function createGliding(waits: LastCanyon | null): Gliding {
     const wanted = turnsHolding(body, side, bar, mixedTurns(GLIDER_ARMS.onTheBar, GLIDER_ARMS.onTheBarLying, prone));
     return { turns: before ? turnedToward(before.turns, wanted, seconds) : wanted, share, shape: gripAround(bar.radius).shape, opens: 0 };
   };
+  const settingHold = (body: BodyPose, share: number, seconds: number): ArmHold | null => {
+    const { grasps, letsGo } = GLIDING.setDown;
+    const holds = eased(share, ...grasps) * (1 - eased(share, ...letsGo));
+    if (holds <= 0) return null;
+    const grip = staffGrip(placed, GLIDING.hand.grips, 'toHead');
+    const wanted = turnsHolding(body, 'R', grip, GLIDER_ARMS.carrying);
+    return { turns: grasped.R ? turnedToward(grasped.R.turns, wanted, seconds) : wanted, share: holds, shape: gripAround(grip.radius).shape, opens: 0 };
+  };
   const withStaff = (body: Reached, walker: WalkerState, seated: number, seconds: number): Reached => {
     const { pose } = body;
     const lifts = carried - 1;
@@ -388,7 +425,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
     putAway: () => {
       if (isOwned && wish !== CARRIED.back) goFor(CARRIED.back, true);
     },
-    hold: (body, walker, seconds, seated = 0, laid = 0) => {
+    hold: (body, walker, seconds, { seated, laid, setsDown } = ON_ITS_FEET) => {
       isHidden = false;
       if (taking !== null) {
         taking += seconds / GLIDING.takeSeconds;
@@ -417,9 +454,10 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       reading = { airspeed: 0, angle: 0, load: 0.12 * spreadOf(carried) + Math.min(0.5, (walker.speed / 9) ** 2), sink: 0, isStalled: false };
       spin += (walker.speed * seconds) / 6;
       if (carried <= 0) {
-        placed = onTheBack(body.pose, seated, laid);
-        letGo();
-        return body;
+        placed = setsDown > 0 ? settingDown(body.pose, walker, setsDown) : onTheBack(body.pose, seated, laid);
+        staffHold = null;
+        grasped = { L: null, R: setsDown > 0 ? settingHold(body.pose, setsDown, seconds) : null };
+        return withArmsHolding(body, grasped);
       }
       return withStaff(body, walker, seated, seconds);
     },
