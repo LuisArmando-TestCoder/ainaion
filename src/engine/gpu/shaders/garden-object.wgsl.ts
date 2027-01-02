@@ -159,11 +159,11 @@ fn furnitureAt(direction: vec3f, chance: f32) -> Placed {
     return Placed(direction, LAMP_POST, 0.0, false);
   }
   let bank = towards(direction, GARDEN_POND, ${f(O.fenceFromBankMetres)});
-  if (dot(bank, bank) > 0.0) {
+  if (dot(bank, bank) > ${f(O.leansNowhere)}) {
     return Placed(direction, FENCE, turnOf(bank), true);
   }
   let walk = towards(direction, GARDEN_PATH, ${f(O.besidePathMetres)});
-  if (dot(walk, walk) == 0.0 || chance > ${f(O.lampShare + O.benchShare)}) {
+  if (dot(walk, walk) <= ${f(O.leansNowhere)} || chance > ${f(O.lampShare + O.benchShare)}) {
     return Placed(direction, LAMP_POST, 0.0, false);
   }
   return Placed(direction, select(BENCH, LAMP_POST, chance < ${f(O.lampShare)}), turnOf(walk), true);

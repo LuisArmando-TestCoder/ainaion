@@ -45,6 +45,7 @@ function cane(length: number, radius: number): Loft {
 
 const lying = (loft: Loft, height: number): Loft => ({ ...loft, rings: loft.rings.map((ring) => ({ ...ring, at: [0, height + ring.at[0], ring.at[1]] as const, wide: [ring.wide[0], 0, 0] as const, tall: [0, ring.tall[2], 0] as const })) });
 const rail = (height: number): Loft => moved(lying(cane(2.24, 0.03), height), [0, 0, -1.12]);
+export const GARDEN_BENCH = { top: 0.46, thick: 0.025, half: 0.75, planks: [-0.17, 0, 0.17], wide: 0.075 } as const;
 const plank = (x: number, height: number, half: number, wide: number, thick: number): Loft => along([-1, -0.96, 0, 0.96, 1].map((share) => ({ at: [x, height, share * half] as const, wide: wide * (Math.abs(share) === 1 ? 0.8 : 1), tall: thick, square: 0.7 })), 16);
 const benchLeg = (x: number, z: number): Loft => lathe([[-0.2, 0.035], [0.2, 0.026], [0.43, 0.034]], 10, [x, 0, z]);
 
@@ -58,7 +59,7 @@ export const GARDEN_FURNITURE: SolidSet<GardenObjectKind> = {
   ] },
   fence: { motion: 'still', reachMetres: 140, parts: [gardenPart(moved(cane(1.2, 0.05), [0, -0.3, -1]), BAMBOO, { matter: 'post' }), gardenPart(moved(cane(1.2, 0.05), [0, -0.3, 1]), BAMBOO, { matter: 'post' }), gardenPart(rail(0.72), BAMBOO, { matter: 'beam' }), gardenPart(rail(0.4), BAMBOO, { matter: 'beam' })] },
   'garden gate': { parts: TORII_PARTS, motion: 'still', reachMetres: 140 },
-  bench: { motion: 'still', reachMetres: 140, parts: [...[-0.17, 0, 0.17].map((x) => gardenPart(plank(x, 0.46, 0.75, 0.075, 0.025), WOOD, { matter: 'beam' })), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD, { matter: 'post' })))] },
+  bench: { motion: 'still', reachMetres: 140, parts: [...GARDEN_BENCH.planks.map((x) => gardenPart(plank(x, GARDEN_BENCH.top, GARDEN_BENCH.half, GARDEN_BENCH.wide, GARDEN_BENCH.thick), WOOD, { matter: 'beam' })), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD, { matter: 'post' })))] },
 };
 
 export const GARDEN_OBJECTS = {
@@ -70,6 +71,7 @@ export const GARDEN_OBJECTS = {
   gateFromRimMetres: 0.5,
   gateSearchMetres: 3,
   aboveSea: 0.2,
+  leansNowhere: 1e-4,
 } as const;
 
 const standing = (reach: number): ElementRule => ({ room: { stem: reach, spread: reach, from: 0, to: 1 }, suits: [] });

@@ -7,8 +7,9 @@ import { aboard, type Airship, airshipAt, ashore, hullSideAt } from './airship-f
 import { airshipGround } from './airship-ground.ts';
 import { AIRSHIP, type AirshipWish } from './airship-measures.ts';
 import { type AirshipLift, createLift } from './airship-lift.ts';
-import { flightsOf } from './airship-plan.ts';
+import { flightsOf, type Stand, standsOf } from './airship-plan.ts';
 import type { Place } from './airship-pieces.ts';
+import { type RestingPlace, restsIn } from '../resting-places.ts';
 import { airshipShadeWgsl, sunPastAirship } from './airship-shade.ts';
 
 export const AIRSHIP_MOORING = { away: 560, bearings: 12, altitude: 1150, clears: 160, broadside: 260, looksUnder: [-1100, -550, 0, 550, 1000], parts: { reach: [1300, 520], edge: [0.75, 1.25], share: 0.8 }, eyes: 1.2 } as const;
@@ -31,6 +32,7 @@ export interface AirshipOf {
   readonly airshipOf: (seed: number) => Airship;
   readonly groundOf: (seed: number) => FramedGround;
   readonly liftOf: (seed: number) => AirshipLift;
+  readonly restsOf: (seed: number) => readonly RestingPlace[];
   readonly roomsOf: (seed: number) => Readonly<Record<RoomPlace, NamedPlace>>;
   readonly sunPast: (at: Vec3, sun: Vec3, seed: number) => number;
   readonly shadeWgsl: (seed: number) => string;
@@ -80,6 +82,12 @@ function roomsAboard(ship: Airship, planetRadius: number): Readonly<Record<Exclu
   };
 }
 
+function restsOn(ship: Airship, { at, accepts = [] }: Stand): readonly RestingPlace[] {
+  const foot = ashore(ship, at);
+  const up = normalize(foot);
+  return restsIn({ foot, up, ahead: normalize(tangentPart(ship.ahead, up)), aside: ship.aside }, accepts);
+}
+
 export function airshipIn(country: AirshipCountry): AirshipOf {
   const kept = new Map<number, Airship>();
   const lifts = new Map<number, AirshipLift>();
@@ -104,6 +112,7 @@ export function airshipIn(country: AirshipCountry): AirshipOf {
     airshipOf,
     liftOf,
     roomsOf,
+    restsOf: (seed) => standsOf(airshipOf(seed).wish).flatMap((stand) => restsOn(airshipOf(seed), stand)),
     groundOf: (seed) => airshipGround(airshipOf(seed), liftOf(seed)),
     sunPast: (at, sun, seed) => sunPastAirship(airshipOf(seed), at, sun),
     shadeWgsl: (seed) => airshipShadeWgsl(airshipOf(seed)),

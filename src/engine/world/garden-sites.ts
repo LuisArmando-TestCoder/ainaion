@@ -63,7 +63,7 @@ const SITE_SALT = 70;
 const WALL_MARGIN = GARDENS.radius / GARDENS.latticeMetres;
 const unitOf = (hash: number): number => (hash & 0xffff) / 65535;
 
-function tangentBasis(up: Vec3): readonly [Vec3, Vec3] {
+export function tangentBasis(up: Vec3): readonly [Vec3, Vec3] {
   const helper: Vec3 = Math.abs(up[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
   const east = normalize(cross(helper, up));
   return [east, cross(up, east)];

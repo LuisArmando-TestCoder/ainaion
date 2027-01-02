@@ -1,4 +1,5 @@
 /** @central The whole inside of an airship, worked out from its wish: which bay stands where, which deck is open at its edge because a flight of stairs, a bridge or a ramp begins there, and what stands only once. A `Stand` is a list of pieces under a name, laid at a place: stands of one name are one mesh on the graphics card however often they are laid. Nothing here is drawn by hand for one spot; a longer ship has more bays. */
+import { type Accepting, takesSitter } from '../../mappings/levels/index.ts';
 import { hullSideAt } from './airship-frame.ts';
 import type { AirshipWish, HallName } from './airship-measures.ts';
 import { angelInBloom, angelOn, box, column, HALL_BAYS, lampPost, railing, turned, urn } from './airship-halls.ts';
@@ -10,9 +11,11 @@ export interface Stand {
   readonly name: string;
   readonly at: Place;
   readonly pieces: readonly Piece[];
+  readonly accepts?: readonly Accepting[];
 }
 
 const SIDES = [-1, 1] as const;
+export const THRONE = { foot: 3, front: 4.7, back: 2.35, half: 1.6, seat: 0.5, arm: { thick: 0.22, tall: 1.25 }, tops: 8.2 } as const;
 const HALLS = ['arcade', 'throne', 'gallery', 'terrace'] as const satisfies readonly HallName[];
 
 export const middleOf = ({ bay }: Pick<AirshipWish, 'bay'>, index: number): number => (index + 0.5) * bay;
@@ -210,11 +213,13 @@ function onceStands(wish: AirshipWish): readonly Stand[] {
   });
   const shoulders: Stand = { name: 'shoulders', at: [last - 0.6, halls.terrace.floor, 0], pieces: SIDES.flatMap((side) => railing([0, 0, side * (deck - CORNER + observatory.half) / 2], (deck - CORNER - observatory.half) / 2, 'aside')) };
   const steps = Array.from({ length: 10 }, (_, step) => box([-step * 0.35, step * 0.3, 0], [9 - step * 0.65, 22 - step * 0.9], 0.3, step === 9 ? 'carpet' : 'marble'));
-  const throne: Stand = { name: 'throne seat', at: [last - 14, halls.throne.floor, 0], pieces: [
+  const { foot, front, back, half, seat, arm, tops } = THRONE;
+  const sitter = takesSitter({ front, back, tall: seat, half: half - arm.thick, turn: Math.PI });
+  const throne: Stand = { name: 'throne seat', at: [last - 14, halls.throne.floor, 0], accepts: [{ ...sitter, where: { ...sitter.where, at: [sitter.where.at[0], foot, 0] } }], pieces: [
     ...steps,
-    box([-3.2, 3, 0], [1.5, 1.6], 1, 'carpet'),
-    box([-2, 2.9, 0], [0.35, 1.9], 5.3, 'gilt'),
-    ...SIDES.flatMap((side) => [box([-3.4, 2.95, side * 1.8], [1.4, 0.22], 1.75, 'gilt'), ...angelInBloom([-1, 0, side * 27], 13, 1)]),
+    box([-(front + back - 0.65) / 2, foot, 0], [(front - back + 0.65) / 2, half], seat, 'carpet'),
+    box([0.35 - back, foot - 0.1, 0], [0.35, 1.9], tops - foot + 0.1, 'gilt'),
+    ...SIDES.flatMap((side) => [box([-3.4, foot - 0.05, side * 1.8], [1.4, arm.thick], arm.tall, 'gilt'), ...angelInBloom([-1, 0, side * 27], 13, 1)]),
     { form: 'arch', at: [11.4, 0, 0], runs: 'aside', opens: 26, spring: 14, crown: 26, wide: halls.throne.nave, tall: storey, thick: 2, rim: 'gilt', finish: 'marble', seen: 'whole' },
     box([13.6, 0, 0], [0.3, 27], 41, 'coffers'),
     ...SIDES.map((side) => box([11.4, 0, side * (halls.throne.nave + deck - 2 * CORNER) / 2], [2, (deck - 2 * CORNER - halls.throne.nave) / 2], storey, 'stucco')),

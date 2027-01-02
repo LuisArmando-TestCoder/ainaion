@@ -803,3 +803,9 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Two threads used the same free bit of the wire at the same time.** Ask the thread that owns a wire before taking a bit, and let what a person shows travel in the one row of `belongings-wire.ts`. No check.
 - **Every picture at the river chose its trees from thousands again, twice: once for the eye and once for the mirror.** Both wrote into the same lists, so neither could be kept. Each eye has lists of its own now, and a list is chosen for a slightly wider view and stands until the eye leaves that view (`src/engine/world/steady-look.ts`). Before keeping something between pictures, look whether a second eye writes over it. Check: `tests/steady-look.test.ts`.
 - **The trees in the mirror borrowed light and wind from other trees.** The row of a tree in the mirror was read at the place of whoever stood there for the eye. What is worked out per row belongs to the eye whose rows they are.
+
+## Seats out of doors
+
+- **Benches that only the card knew could neither be sat on nor walked into.** What the card scatters by a lattice is worked out the same way for the feet (`createGardenBenches`), with the same chances and the same look about. Check: `a garden bench is walked to, sat on and left` in `tests/usable-outdoors.test.ts`.
+- **A sum of eight ways that should cancel out was compared with nought.** On the card the rest is a tiny number, so some benches faced nowhere or became fences. Such a sum is compared with `GARDEN_OBJECTS.leansNowhere`. The card and the feet still disagree on about one bench in fifty, where a path ends within a hair of the point asked. No check yet, since that needs a card.
+- **The throne was a metre high, and nobody's legs are.** Its seat says what it takes (`THRONE`) and the box is built from the same numbers. Check: `the throne of the airship is walked to, sat on and left`.

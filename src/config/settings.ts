@@ -41,6 +41,7 @@ import { AIRSHIP } from '../engine/world/airship/airship-measures.ts';
 import { AIRSHIP_GROUND } from '../engine/world/airship/airship-ground.ts';
 import { AIRSHIP_LOOK } from '../engine/gpu/shaders/airship.wgsl.ts';
 import { AIRSHIP_MOORING } from '../engine/world/airship/airship-moorings.ts';
+import { THRONE } from '../engine/world/airship/airship-plan.ts';
 import { AIRSHIP_SEEN } from '../engine/gpu/airship-pass.ts';
 import { SIGN_LOOK } from '../engine/world/airship/airship-signs.ts';
 import { AIRSHIP_SHADE } from '../engine/world/airship/airship-shade.ts';
@@ -1392,6 +1393,8 @@ import {
   FOOTPRINT,
   FULL_BLOOM,
   GARDENS,
+  GARDEN_BENCH,
+  GARDEN_BENCHES,
   GARDEN_FURNITURE,
   GARDEN_GROUND,
   GARDEN_OBJECTS,
@@ -1880,6 +1883,8 @@ export const SETTINGS = {
     FOOTPRINT,
     FULL_BLOOM,
     GARDENS,
+    GARDEN_BENCH,
+    GARDEN_BENCHES,
     GARDEN_FURNITURE,
     GARDEN_OBJECTS,
     GARDEN_OBJECT_LAYER,
@@ -2195,6 +2200,7 @@ export const SETTINGS = {
     STICK_STATIONS,
     STILL_WATERS,
     SUN_ON_WATER,
+    THRONE,
     TREE_DETAIL,
     TREE_FLESH,
     TREE_GREEN,

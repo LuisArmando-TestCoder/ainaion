@@ -51,14 +51,14 @@ function ringWeight(ring: number, id: number): number {
   return GARDENS.ringNarrowest + GARDENS.ringWidens * unitOf(hash3(ring, WIDTH_SALT, 0, id));
 }
 
-interface Sector {
+export interface Sector {
   readonly index: number;
   readonly along: number;
   readonly toSpoke: number;
   readonly halfArc: number;
 }
 
-function sectorAt(turn: number, far: number, ring: number, id: number): Sector {
+export function sectorAt(turn: number, far: number, ring: number, id: number): Sector {
   const sectors = sectorsOf(ring, id);
   const across = fract(turn - turnOf(ring, id)) * sectors;
   const index = Math.min(Math.floor(across), sectors - 1);

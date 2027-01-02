@@ -49,6 +49,7 @@ export * from './palettes.ts';
 export * from './palette-blend.ts';
 export * from './day-state.ts';
 export * from './aurora.ts';
+export * from './garden-benches.ts';
 export * from './garden-objects.ts';
 export * from './garden-part.ts';
 export * from './land-place.ts';
