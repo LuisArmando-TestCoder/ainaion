@@ -55,7 +55,7 @@ const ELEMENTS = {
   crafts: { body: 'steers', home: ['ship', 'ship-skin', 'ship-interior', 'great-ship', 'glider', 'flying-lens', 'plume', 'wing-vapour', 'hull-dust'], apart: [] },
   portals: { body: 'planned', home: ['mouth', 'portal'], apart: [] },
   laboratory: { body: 'planned', home: ['molecule', 'prism', 'trace'], apart: [] },
-  picture: { body: 'picture', home: ['finish', 'telescope', 'occlusion', 'halo', 'hyperdrive', 'screen', 'sight'], apart: [] },
+  picture: { body: 'picture', home: ['finish', 'telescope', 'lens-residue', 'occlusion', 'halo', 'hyperdrive', 'screen', 'sight'], apart: [] },
 };
 
 const DRAWS = /@(vertex|fragment|compute)\b/;

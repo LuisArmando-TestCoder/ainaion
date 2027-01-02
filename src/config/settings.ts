@@ -295,7 +295,13 @@ import {
   LIGHT_FLOWERS,
 } from '../engine/world/roots/light-flowers.ts';
 import { THROWN_LOOK } from '../engine/gpu/shaders/thrown-water.wgsl.ts';
-import { THROWN_WATER } from '../engine/world/thrown-water.ts';
+import {
+  THROWN_SHEET,
+  THROWN_WATER,
+} from '../engine/world/thrown-water.ts';
+import { LENS_LOOK } from '../engine/gpu/shaders/lens-residue.wgsl.ts';
+import { LENS_RESIDUE } from '../engine/mappings/lens/index.ts';
+import { AT_LENS } from '../engine/physics/wings-at-lens.ts';
 import {
   LIGHT_TRAILS,
   TRAIL_LOOKS,
@@ -2732,6 +2738,7 @@ export const SETTINGS = {
     SAILING,
     STROKE,
     THROWN_LOOK,
+    THROWN_SHEET,
     THROWN_WATER,
     THRUST_WAKE,
     TILT,
@@ -3414,6 +3421,11 @@ export const SETTINGS = {
     SHEET_STEPS,
     SPREAD_NET,
     TRANSLATING,
+  },
+  lens: {
+    AT_LENS,
+    LENS_LOOK,
+    LENS_RESIDUE,
   },
   hoverboard: {
     ACCEPTS,

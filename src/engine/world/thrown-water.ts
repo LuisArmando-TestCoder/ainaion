@@ -1,3 +1,4 @@
-/** @central How much of the water that thrusts throw is told to the card: at most so many places, each for so many seconds, as rows of `floatsEach` numbers after a header that holds how many there are and the beat between them. */
+/** @central How much of the water that thrusts throw is told to the card: at most so many places, each for so many seconds, as rows of `floatsEach` numbers after a header that holds how many there are and the beat between them. THROWN_SHEET is the shape of a wing, the same for the shader that draws it and for the lens that flies through it: how `high` and how far `out` it goes each second, how its rim `curls`, how much of its pace the `foot` keeps, and how much of the vessel's own speed is `carried` along. */
 export const THROWN_WATER = { most: 48, seconds: 1.7, floatsEach: 24, header: 4, faintest: 0.004, reach: 5 } as const;
+export const THROWN_SHEET = { high: 1.7, out: 3.2, curls: 1.25, foot: 0.35, carried: 0.3 } as const;
 export const THROWN_FLOATS = THROWN_WATER.header + THROWN_WATER.most * THROWN_WATER.floatsEach;

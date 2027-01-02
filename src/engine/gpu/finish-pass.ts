@@ -1,11 +1,13 @@
-/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, the glass of the telescope, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, the glass of the telescope, what lies on the lens, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import { smoothstep } from '../math/smoothstep.ts';
+import type { LensShown } from '../mappings/lens/index.ts';
 import type { Clearing } from '../world/roots/rift-haze.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Film, filmRow, goneOver, rideStreaks, speedStreaks, type Streaks, sweepStreaks } from '../techniques/index.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
+import { createLensResiduePass } from './lens-residue-pass.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
@@ -30,6 +32,7 @@ export interface FinishShot {
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
   readonly telescope: TelescopeShown | undefined;
+  readonly lens: LensShown | undefined;
   readonly ember: number;
   readonly night: number;
   readonly noon: number;
@@ -137,6 +140,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
 
   const prism = createPrismPass(device);
   const telescope = createTelescopePass(device);
+  const residue = createLensResiduePass(device);
 
   const target = (label: string, width: number, height: number, alsoFor = 0): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | alsoFor });
@@ -185,6 +189,12 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return world;
   };
 
+  const seenThroughLens = (encoder: GPUCommandEncoder, output: GPUTexture, world: GPUTextureView, { lens: shown }: FinishShot): GPUTextureView => {
+    if (shown) return residue.draw(encoder, world, output.width, output.height, shown);
+    residue.rest();
+    return world;
+  };
+
   const describe = (shot: FinishShot, before: Past | undefined): void => {
     const put = (name: string, values: ArrayLike<number>): void => lensData.set(values, FINISH_LENS.offsets[name]);
     const passed = before ? Math.max(0, shot.seconds - before.seconds) : 0;
@@ -220,7 +230,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       const buffer = { buffer: lens };
       const depth = scene.depth.createView();
       settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth), settled[now]!);
-      const world = seenThroughTelescope(encoder, output, settled[now]!, shot);
+      const world = seenThroughLens(encoder, output, seenThroughTelescope(encoder, output, settled[now]!, shot), shot);
       const [first, ...rest] = levels[now]!;
       gatherBright.run(encoder, world === settled[now] ? first!.gather : gatherBright.bind(world, smooth, buffer, eyes[before]!), first!.view);
       rest.forEach(({ view, gather: group }) => gather.run(encoder, group, view));

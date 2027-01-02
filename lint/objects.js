@@ -406,10 +406,10 @@ const OBJECTS = {
   },
   'the picture itself': {
     where: 'What happens to the finished picture, and the white room of the menu.',
-    paintedBy: ['finish', 'occlusion', 'telescope', 'hyperdrive', 'prism', 'white-room', 'white-side'],
+    paintedBy: ['finish', 'occlusion', 'telescope', 'lens-residue', 'hyperdrive', 'prism', 'white-room', 'white-side'],
     builtIn: [],
     asks: [],
-    things: ['finish', 'telescope view', 'hyperdrive', 'menu glass', 'white room'],
+    things: ['finish', 'telescope view', 'what settles on the lens', 'hyperdrive', 'menu glass', 'white room'],
   },
 };
 

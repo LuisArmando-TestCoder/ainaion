@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { LensShown } from '../mappings/lens/index.ts';
 import type { Place } from '../mappings/places/index.ts';
 import type { PeopleMotion } from '../anim/people-motion.ts';
 import type { BodyPose } from '../body/anatomy.ts';
@@ -104,6 +105,7 @@ export interface FrameView {
   readonly trees: readonly Plot[];
   readonly prism: PrismShown | undefined;
   readonly telescope: TelescopeShown | undefined;
+  readonly lens: LensShown | undefined;
   readonly flyingLens: Float32Array | undefined;
   readonly treeRage: number;
   readonly sweep: number;

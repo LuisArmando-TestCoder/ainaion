@@ -94,6 +94,7 @@ export * from './thrust.ts';
 export * from './thrown.ts';
 export * from './thrust-wake.ts';
 export * from './thrown-water.ts';
+export * from './wings-at-lens.ts';
 export * from './touchdowns.ts';
 export * from './trodden.ts';
 export * from './landing-dents.ts';

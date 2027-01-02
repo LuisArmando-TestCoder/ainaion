@@ -56,6 +56,7 @@ import { LUMP_BAKE_WGSL } from '../src/engine/gpu/shaders/lump-block.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { BLACKEN_WGSL, HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
+import { LENS_RESIDUE_WGSL } from '../src/engine/gpu/shaders/lens-residue.wgsl.ts';
 import { TELESCOPE_WGSL } from '../src/engine/gpu/shaders/telescope.wgsl.ts';
 import { flyingLensWgsl } from '../src/engine/gpu/shaders/flying-lens.wgsl.ts';
 import { PRISM_FLARES_WGSL, PRISM_LIGHTS_WGSL, PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
@@ -371,6 +372,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   moleculeMirror: mirrorShader,
   prism: PRISM_WGSL,
   telescope: TELESCOPE_WGSL,
+  'lens residue': LENS_RESIDUE_WGSL,
   'black being': BLACKEN_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,

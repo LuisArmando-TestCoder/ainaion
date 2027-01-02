@@ -1,7 +1,7 @@
 /** @central The two wings a thrust throws, of water or of whatever ground it runs over, in one shape for all: a joined sheet on each side of the way that rises and curls outward. Ground brings its own colour and grain in `matter` and frays into grains; its stones, dust and leaves are puffs (physics/thrown.ts). Where grass grows, `sward` of it, the sheet is a mat of torn grass and single blades fly out of it, each with the veins that the grass of the meadows has (BLADE_GRAMMAR), so close by there are only blades. Water comes in layers: a torn sheet on each side of the way, drops that fly as thrown things do, and mist that the air soon stops. Every place, drop and puff is worked out from one strike and its age, so nothing is stored, slow motion stays smooth, and the spray hangs where it was thrown while the vessel runs on. A drop narrower than a pixel is drawn as one and the fewer of them for it, so the spray thins with its size on screen and never by metres. Nothing is drawn between the vessel and what lies under it. Where a wing comes near the lens it opens: its one sheet parts sideways into `leaves` that lie on one another from afar, each torn into ever finer threads, and what would touch the lens dissolves before the near side of the picture could cut it. */
 import { clearOfLensWgsl } from '../../mappings/lens/index.ts';
 import { BLADE_GRAMMAR, grammarWgsl, THREADS_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
-import { THROWN_WATER } from '../../world/thrown-water.ts';
+import { THROWN_SHEET, THROWN_WATER } from '../../world/thrown-water.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -10,10 +10,9 @@ import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const THROWN_LOOK = {
-  sheet: { along: 3, up: 8, high: 1.7, out: 3.2, curls: 1.25, holds: 0.86, foot: 0.25, threads: 5.5, torn: 9, strands: 2.4, fine: 4.3, frays: 0.3 },
+  sheet: { along: 3, up: 8, holds: 0.86, foot: 0.25, threads: 5.5, torn: 9, strands: 2.4, fine: 4.3, frays: 0.3 },
   drops: { each: 300, high: 1.5, plume: 0.34, plumeOut: 0.7, strays: 0.3, least: 0.002, most: 0.014, streaks: 0.005 },
   mist: { each: 12, most: 0.28, from: 0.12, grows: 0.95, stops: 2.6, lasts: 1.6 },
-  carried: 0.3,
   paint: [0.62, 0.84, 0.92],
   clear: 0.5,
   white: 0.72,
@@ -32,6 +31,7 @@ export const THROWN_LOOK = {
 } as const;
 
 const L = THROWN_LOOK;
+const S = THROWN_SHEET;
 const QUAD = 6;
 const LEAF_VERTICES = 2 * L.sheet.along * L.sheet.up * QUAD;
 const DROPS_FROM = L.opens.leaves.length * LEAF_VERTICES;
@@ -125,8 +125,8 @@ fn sheetVertex(strike: Strike, newer: Strike, vertex: u32, leaf: f32) -> ThrownO
   let age = mix(strike.age, newer.age, share);
   let force = mix(strike.force, newer.force, share);
   let wing = mix(select(strike.wings.x, strike.wings.y, isRight), select(newer.wings.x, newer.wings.y, isRight), share);
-  let thrownUp = climbTo(${f(L.sheet.high)} * force * wing * pow(rises, ${f(L.sheet.curls)}), strike.pull);
-  let pace = aside * ${f(L.sheet.out)} * sqrt(force) * (0.35 + 0.65 * rises) + mix(strike.velocity, newer.velocity, share) * ${f(L.carried)} * rises;
+  let thrownUp = climbTo(${f(S.high)} * force * wing * pow(rises, ${f(S.curls)}), strike.pull);
+  let pace = aside * ${f(S.out)} * sqrt(force) * (${f(S.foot)} + ${f(1 - S.foot)} * rises) + mix(strike.velocity, newer.velocity, share) * ${f(S.carried)} * rises;
   let start = mix(strike.at, newer.at, share) + aside * mix(strike.spread, newer.spread, share) * 0.5;
   let over = thrownUp * age - 0.5 * strike.pull * age * age;
   let flight = max(2.0 * thrownUp / strike.pull, 0.05);
@@ -135,7 +135,7 @@ fn sheetVertex(strike: Strike, newer: Strike, vertex: u32, leaf: f32) -> ThrownO
   let world = whole + aside * leaf * opensBy(whole) * ${f(L.opens.out)} * (0.3 + 0.7 * rises);
   var out = shownAt(world, vec2f(struck * ${f(L.sheet.threads)}, rises), over, (1.0 - age / flight) * sqrt(force), select(0.37, 0.71, isRight) + leaf, SHEET);
   out.leaf = leaf;
-  out.rest = start + up * rises * ${f(L.sheet.high)} * force * wing;
+  out.rest = start + up * rises * ${f(S.high)} * force * wing;
   return out;
 }
 
@@ -150,8 +150,8 @@ fn flownFrom(strike: Strike, own: f32, drag: f32, sinks: f32) -> array<vec3f, 2>
   let strays = vec3f(rollOf(own, 5.0), rollOf(own, 6.0), rollOf(own, 7.0)) - 0.5;
   let wing = select(strike.wings.x, strike.wings.y, side > 0.0);
   let high = ${f(L.drops.high)} * strike.force * rises * select(wing, 1.0, isPlume);
-  let out = side * select(${f(L.sheet.out)} * (0.35 + 0.65 * rises), ${f(L.drops.plumeOut)} * rollOf(own, 8.0), isPlume);
-  let carried = select(${f(L.carried)} * rises, 0.08, isPlume);
+  let out = side * select(${f(S.out)} * (${f(S.foot)} + ${f(1 - S.foot)} * rises), ${f(L.drops.plumeOut)} * rollOf(own, 8.0), isPlume);
+  let carried = select(${f(S.carried)} * rises, 0.08, isPlume);
   let launch = up * climbTo(high, strike.pull) + aside * out * sqrt(strike.force) + strike.velocity * carried + strays * ${f(2 * L.drops.strays)} * (1.0 + 2.0 * strike.force);
   let start = strike.at + strike.velocity * share * thrown.head.y + aside * side * strike.spread * 0.5;
   let held = select(age, (1.0 - exp(-drag * age)) / max(drag, 1e-3), drag > 0.0);
