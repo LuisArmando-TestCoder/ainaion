@@ -1,3 +1,5 @@
+import type { LastLight } from './last-light.ts';
+
 export const WORLD_SEED = 7;
 
 export const PLANET = {
@@ -68,7 +70,7 @@ export const TERRAIN = {
 } as const;
 
 type Tuned<Table> = { readonly [Knob in keyof Table]: number };
-export type PlanetShape = Tuned<typeof PLANET>;
+export type PlanetShape = Tuned<typeof PLANET> & { readonly lastLight?: LastLight };
 export type TerrainTable = Tuned<typeof TERRAIN>;
 
 export const FOOTPRINT = {

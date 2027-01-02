@@ -1,3 +1,4 @@
+import { lastLightWgsl, NO_LAST_LIGHT } from './last-light.ts';
 import { FOOTPRINT, PLANET, type PlanetShape, TERRAIN, type TerrainTable } from './terrain-params.ts';
 
 function f32(value: number): string {
@@ -87,11 +88,12 @@ export const GRADIENT_NOISE_DERIVATIVE_WGSL = `fn gradientNoiseDerivative3(p: ve
 }
 `;
 
-export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom }: PlanetShape): string => `
+export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom, lastLight = NO_LAST_LIGHT }: PlanetShape): string => `
 const PLANET_RADIUS = ${f32(radius)};
 const ATMOSPHERE_RADIUS = ${f32(radius + atmosphereHeight)};
 const SUN_GONE_RADIUS = ${f32(radius + sunGoneAt)};
-const SUN_WHOLE_RADIUS = ${f32(radius + sunWholeFrom)};`;
+const SUN_WHOLE_RADIUS = ${f32(radius + sunWholeFrom)};
+${lastLightWgsl(lastLight, PLANET.radius / radius)}`;
 
 export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `${ballWgsl(shape)}
 const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};

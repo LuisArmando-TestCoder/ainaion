@@ -46,6 +46,7 @@ export const VOLUNA_SHAPE: PlanetShape = {
   atmosphereHeight: 95,
   sunGoneAt: -14,
   sunWholeFrom: -1,
+  lastLight: { thickAirFrom: [0, 0.2], waitsForHorizon: 0.35, fades: [-0.06, 0.08] },
 };
 
 const VOLUNA_MECHANICS: Mechanics = { gravity: GRAVITY };

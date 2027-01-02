@@ -51,11 +51,16 @@ fn cornetteShanksPhase(cosine: f32, g: f32) -> f32 {
 }
 
 fn transmittanceUv(r: f32, mu: f32) -> vec2f {
-  let horizon = sqrt(ATMOSPHERE_RADIUS * ATMOSPHERE_RADIUS - PLANET_RADIUS * PLANET_RADIUS);
-  let rho = sqrt(max(r * r - PLANET_RADIUS * PLANET_RADIUS, 0.0));
-  let discriminant = r * r * (mu * mu - 1.0) + ATMOSPHERE_RADIUS * ATMOSPHERE_RADIUS;
+  return transmittanceUvOn(PLANET_RADIUS, r, mu);
+}
+
+fn transmittanceUvOn(ground: f32, r: f32, mu: f32) -> vec2f {
+  let top = ground + ATMOSPHERE_RADIUS - PLANET_RADIUS;
+  let horizon = sqrt(top * top - ground * ground);
+  let rho = sqrt(max(r * r - ground * ground, 0.0));
+  let discriminant = r * r * (mu * mu - 1.0) + top * top;
   let d = max(0.0, -r * mu + sqrt(max(discriminant, 0.0)));
-  let dMin = ATMOSPHERE_RADIUS - r;
+  let dMin = top - r;
   let dMax = rho + horizon;
   return vec2f((d - dMin) / (dMax - dMin), rho / horizon);
 }
@@ -124,8 +129,16 @@ fn lightAt(p: vec3f, toLight: vec3f) -> vec3f {
 
 `;
 
-const SUN_LIGHT_WGSL = `fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
-  return SUN_COLOR * intensity * lightAt(p, sun) * airshipLeaves(p, sun);
+const SUN_LIGHT_WGSL = `fn lowSunAt(p: vec3f, sun: vec3f) -> vec3f {
+  let r = max(length(p), PLANET_RADIUS);
+  let elevation = dot(p, sun) / r;
+  let near = transmittanceUvOn(PLANET_RADIUS * BALL_AIR_SHARE, r * BALL_AIR_SHARE, elevation);
+  let uv = mix(saturate(transmittanceUv(r, elevation)), saturate(near), thickAir(elevation));
+  return textureSampleLevel(transmittanceLut, lutSampler, uv, 0.0).rgb * planetShade(p, sun) * lastLight(elevation, r - PLANET_RADIUS);
+}
+
+fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
+  return SUN_COLOR * intensity * lowSunAt(p, sun) * airshipLeaves(p, sun);
 }
 
 `;
