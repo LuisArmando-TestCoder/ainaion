@@ -1,9 +1,9 @@
 /** @central The body in a slide. It stands side on over bent legs, one foot ahead of the other, and leans along the push of the ground: square to the slope when it runs free, into the turn when it carves, and back against the way when it brakes, with the feet swung across. Nothing here chooses a lean; `felt` brings it from physics/sliding.ts. A `SlideStyle` changes what the trunk and the arms add to it, which is how anim/riding-poses.ts makes every posture on a hoverboard out of this one stance. In a hard turn the inner hand comes down to the ground. */
 import { arranged, footPlaceOf, type ArmBones, type FootPlace } from '../body/arranged.ts';
-import { JOINTS, LIMB, REST_POSE, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
-import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { type Joint, JOINTS, LIMB, REST_POSE, SIDES, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
+import { enforceLimits, JOINT_LIMITS, type JointLimit, limitExcess, type MutablePose } from '../body/joint-limits.ts';
 import { massCentre } from '../body/mass-centre.ts';
-import { solveTwoBone } from '../body/two-bone.ts';
+import { bentToward, solveTwoBone } from '../body/two-bone.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { turnBetween } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
@@ -27,6 +27,7 @@ export const SLIDING = {
     rear: { swing: -0.3, bend: 0.55, aside: 1.05 },
     risesOutside: 0.45,
   },
+  kneesIn: { spares: 0.5, halvings: 6 },
   hand: { from: 0.42, full: 0.6, aside: 0.3, clears: 0.03 },
 } as const;
 
@@ -43,10 +44,11 @@ export interface SlideStyle {
   readonly leans: number;
   readonly twists: number;
   readonly tilts: number;
+  readonly kneesIn: number;
   readonly arms: Readonly<Record<'lead' | 'rear', ArmSwing>>;
 }
 
-export const PLAIN_SLIDE: SlideStyle = { leans: 0, twists: 0, tilts: 0, arms: SLIDING.arms };
+export const PLAIN_SLIDE: SlideStyle = { leans: 0, twists: 0, tilts: 0, kneesIn: 0, arms: SLIDING.arms };
 
 const UP: Vec3 = [0, 1, 0];
 const STANDING = massCentre(REST_POSE);
@@ -81,6 +83,37 @@ function handDown(pose: BodyPose, motion: SlideMotion, ground: FootGround): Body
   return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, hand) };
 }
 
+const LEG_LIMITS = { L: legLimits('L'), R: legLimits('R') };
+const isLegWithinLimits = (pose: BodyPose, side: Side): boolean => LEG_LIMITS[side].every((limit) => limitExcess(pose, limit) < SLIDING.kneesIn.spares);
+
+function legLimits(side: Side): readonly JointLimit[] {
+  const pivots: readonly Joint[] = [`hip${side}`, `knee${side}`, `ankle${side}`];
+  return JOINT_LIMITS.filter(({ pivot }) => pivots.includes(pivot));
+}
+
+function farthestWithin(wanted: number, isWithin: (share: number) => boolean): number {
+  if (isWithin(wanted)) return wanted;
+  let [least, most] = [0, wanted];
+  for (let halved = 0; halved < SLIDING.kneesIn.halvings; halved++) {
+    const middle = (least + most) / 2;
+    if (isWithin(middle)) least = middle;
+    else most = middle;
+  }
+  return least;
+}
+
+function kneesTogether(pose: BodyPose, share: number): BodyPose {
+  if (share === 0) return pose;
+  const middle = mix(pose.kneeL, pose.kneeR, 0.5);
+  return SIDES.reduce((bent, side) => {
+    const [hip, knee, ankle] = [pose[`hip${side}`], pose[`knee${side}`], pose[`ankle${side}`]];
+    const bends = normalize(bentToward(hip, knee, ankle));
+    const inward = normalize(bentToward(hip, middle, ankle));
+    const at = (part: number): BodyPose => ({ ...bent, [`knee${side}`]: solveTwoBone(hip, ankle, LIMB.thigh, LIMB.shin, mix(bends, inward, part)).middle });
+    return at(farthestWithin(share, (part) => isLegWithinLimits(at(part), side)));
+  }, pose);
+}
+
 export function slidden(motion: SlideMotion, ground: FootGround, style: SlideStyle = PLAIN_SLIDE): BodyPose {
   const yaw = slidingYaw(motion);
   const feet = { L: footOnGround('L', motion, yaw, ground), R: footOnGround('R', motion, yaw, ground) };
@@ -102,7 +135,7 @@ export function slidden(motion: SlideMotion, ground: FootGround, style: SlideSty
   const { free, facingTheTurn } = SLIDING.trunkLeans;
   const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn + style.leans, twist: style.twists, tilt: style.tilts, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0] });
   const inPlace = Object.fromEntries(JOINTS.map((joint) => [joint, add(pivot, turnedOut(body[joint]))])) as BodyPose;
-  const shaped = { ...handDown(inPlace, motion, ground) } as MutablePose;
+  const shaped = { ...handDown(kneesTogether(inPlace, style.kneesIn), motion, ground) } as MutablePose;
   enforceLimits(shaped);
   return shaped;
 }

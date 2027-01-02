@@ -153,7 +153,7 @@ test('the board is never in the ground, and the soles stand on its deck', () => 
 });
 
 test('every grab takes the real edge of the board, in both stances, and bends no joint too far', () => {
-  const aloft: Omit<RideFeel, 'lead' | 'trick'> = { plank: UNDER_THE_FEET, pace: 0.6, lean: 0, sliding: 0, crouch: 0, aloft: 1, falling: 0, spinning: 0, braking: 0, ahead: 0, clearance: 3, wobble: 0, seconds: 0, tricking: 1, folds: 0, winds: 0, alsoGrabs: null, busy: { L: false, R: false } };
+  const aloft: Omit<RideFeel, 'lead' | 'trick'> = { plank: UNDER_THE_FEET, pace: 0.6, lean: 0, sliding: 0, crouch: 0, aloft: 1, falling: 0, spinning: 0, braking: 0, pull: { left: 0, ahead: 0 }, pressed: 0, clearance: 3, wobble: 0, seconds: 0, tricking: 1, folds: 0, winds: 0, alsoGrabs: null, busy: { L: false, R: false } };
   for (const name of Object.keys(GRABS) as GrabName[]) {
     for (const lead of ['L', 'R'] as const) {
       const pose = ridingPose({ ...aloft, lead, trick: name });

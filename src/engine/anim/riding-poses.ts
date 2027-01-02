@@ -5,7 +5,7 @@ import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { ArmSwing } from './leaping.ts';
-import { slidden, type SlideStyle } from './sliding.ts';
+import { slidden, slidingYaw, type SlideStyle } from './sliding.ts';
 
 interface RidingStyle {
   readonly sinks: number;
@@ -25,7 +25,7 @@ const style = (sinks: number, leans: number, twists: number, tilts: number, acro
 
 export const RIDING_STYLES = {
   easy: style(-0.09, -0.24, 0.1, 0, 0.3, [0.22, 0.45, 0.42], [-0.1, 0.55, 0.5]),
-  racing: style(0.1, 0.3, 0.2, 0, 0.12, [0.1, 0.5, 0.35], [-0.85, 0.2, 0.3]),
+  racing: style(0.1, -0.04, 0.2, 0, 0.12, [0.1, 0.5, 0.35], [-0.85, 0.2, 0.3]),
   carving: style(0.05, 0.02, 0.15, 0, 0.3, [0.35, 0.3, 1.0], [-0.3, 0.4, 1.15]),
   sliding: style(0.1, 0.04, -0.3, 0, 0.55, [0.5, 0.35, 1.25], [-0.45, 0.5, 1.0]),
   braking: style(0.06, -0.1, -0.1, 0, 0.9, [0.4, 0.4, 0.95], [-0.2, 0.5, 1.05]),
@@ -63,6 +63,10 @@ export const RIDING_POSES = {
   groundStarts: 0.2,
   leansPerLean: 0.72,
   mostAside: 0.72,
+  pulled: { body: 0.3, ahead: 0.45, aside: 0.2, sinks: 0.04, kneesIn: 1.4 },
+  pressed: { torso: 0.5, sinks: 0.07, kneesIn: 1.4 },
+  kneesApart: -0.5,
+  most: { torso: 0.65, kneesIn: 0.5 },
   wobble: { tilts: 0.3, arms: 0.5, perSecond: 13 },
 } as const;
 
@@ -71,6 +75,11 @@ export interface Plank {
   readonly onItsSkin: (at: Vec3) => Vec3;
   readonly long: number;
   readonly wide: number;
+}
+
+export interface Pull {
+  readonly left: number;
+  readonly ahead: number;
 }
 
 export interface RideFeel {
@@ -84,7 +93,8 @@ export interface RideFeel {
   readonly falling: number;
   readonly spinning: number;
   readonly braking: number;
-  readonly ahead: number;
+  readonly pull: Pull;
+  readonly pressed: number;
   readonly clearance: number;
   readonly wobble: number;
   readonly seconds: number;
@@ -145,9 +155,11 @@ export function grabPlace(name: GrabName, lead: Side, { long, wide, onItsSkin }:
   return { side: hand === 'lead' ? lead : OTHER[lead], at: onItsSkin([(-sideSign(lead) * across * wide) / 2, 0, (along * long) / 2]) };
 }
 
+const easedWithin = (size: number, most: number): number => (Math.abs(size) > 1e-6 ? (most * Math.tanh(size / most)) / size : 1);
+
 export function ridingPose(feel: RideFeel): BodyPose {
   const mixedStyle = styleOf(feel);
-  const { leansPerLean, mostAside, wobble, groundStarts } = RIDING_POSES;
+  const { kneesApart, leansPerLean, mostAside, most, pressed, pulled, wobble, groundStarts } = RIDING_POSES;
   const shakes = feel.wobble * Math.sin(feel.seconds * wobble.perSecond);
   const aside = Math.max(-mostAside, Math.min(mostAside, -Math.tan(feel.lean * leansPerLean) * (1 - feel.aloft) * (1 - 0.35 * feel.sliding)));
   const tipped = Math.tan(feel.lean);
@@ -156,8 +168,16 @@ export function ridingPose(feel: RideFeel): BodyPose {
     return Math.abs(x) < groundStarts ? feel.plank.topAt(x, along) : -feel.clearance + x * tipped;
   };
   const arms = { lead: { ...mixedStyle.lead, aside: mixedStyle.lead.aside + shakes * wobble.arms }, rear: { ...mixedStyle.rear, aside: mixedStyle.rear.aside - shakes * wobble.arms } };
-  const shape: SlideStyle = { leans: mixedStyle.leans, twists: mixedStyle.twists * -sideSign(feel.lead) + feel.winds * feel.aloft, tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts, arms };
-  const pose = slidden({ aside, ahead: feel.ahead, edge: Math.max(-1, Math.min(1, -feel.lean * 1.5)) * (1 - feel.aloft), dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks }, ground, shape);
+  const edge = Math.max(-1, Math.min(1, -feel.lean * 1.5)) * (1 - feel.aloft);
+  const faces = slidingYaw({ lead: feel.lead, dig: mixedStyle.across, edge });
+  const pull = Math.hypot(feel.pull.left, feel.pull.ahead);
+  const [ahead, left] = [pulled.ahead * feel.pull.ahead, pulled.aside * feel.pull.left];
+  const leans = ahead * Math.cos(faces) + left * Math.sin(faces) + pressed.torso * feel.pressed;
+  const tilts = left * Math.cos(faces) - ahead * Math.sin(faces);
+  const eases = easedWithin(Math.hypot(leans, tilts), most.torso);
+  const kneesIn = pulled.kneesIn * pull + pressed.kneesIn * Math.max(0, feel.pressed);
+  const shape: SlideStyle = { kneesIn: kneesApart + (most.kneesIn - kneesApart) * Math.tanh(kneesIn), leans: mixedStyle.leans + leans * eases, twists: mixedStyle.twists * -sideSign(feel.lead) + feel.winds * feel.aloft, tilts: mixedStyle.tilts * -sideSign(feel.lead) + shakes * wobble.tilts + tilts * eases, arms };
+  const pose = slidden({ aside, ahead: pulled.body * feel.pull.ahead, edge, dig: mixedStyle.across, lead: feel.lead, sunk: mixedStyle.sinks + pulled.sinks * pull + pressed.sinks * feel.pressed }, ground, shape);
   const held = smoothstep(0.35, 1, feel.tricking) * feel.aloft;
   const wanted = [feel.trick !== null && feel.trick in GRABS ? (feel.trick as GrabName) : null, feel.alsoGrabs].filter((name) => name !== null);
   const grabs = held > 0 ? wanted.map((name) => grabPlace(name, feel.lead, feel.plank)).filter(({ side }) => !feel.busy[side]) : [];

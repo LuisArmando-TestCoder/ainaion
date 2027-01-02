@@ -5,7 +5,7 @@ import { armOf, type ArmHolds, turnedToward, withArmsHolding } from '../anim/hol
 import { compressed, type JointSprings, RELAXED, stepJointSprings } from '../anim/joint-springs.ts';
 import { BOARD_TRICK_NAMES, BOARD_TRICKS, type BoardTrickName, trickAt } from '../anim/board-tricks.ts';
 import type { Reached } from '../anim/reaching.ts';
-import { grabPlace, GRABS, type GrabName, type RideFeel, ridingPose, type TrickName } from '../anim/riding-poses.ts';
+import { grabPlace, GRABS, type GrabName, type Pull, type RideFeel, ridingPose, type TrickName } from '../anim/riding-poses.ts';
 import { JOINTS, type BodyPose, type Side } from '../body/anatomy.ts';
 import { mixedTurns } from '../body/arm-joints.ts';
 import { carryingShape } from '../body/book-grip.ts';
@@ -15,6 +15,7 @@ import { blendedBodily } from '../body/pose-blend.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { placedBy, type Pose, poseBetween, riding as carriedOn } from '../math/pose.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../math/quaternion.ts';
+import { type Sprung, sprungTo } from '../mappings/rigging/index.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BOARD_ROW, BOARD_ROW_FLOATS, HOVERBOARD } from '../world/hoverboard.ts';
@@ -49,7 +50,8 @@ export const ON_THE_BOARD = {
   weighs: 0.8,
   poolsWithin: 12,
   mountsWithin: 2.6,
-  pushes: 0.045,
+  pulls: { strongest: 12, follows: 9 },
+  presses: { spring: { rate: 9, damping: 0.3 }, perSpeed: 0.13 },
   shades: 0.09,
   hopsOff: 1.1,
   deckFollows: 11,
@@ -121,7 +123,8 @@ interface Riding {
   readonly trick: TrickName | null;
   readonly tricking: number;
   readonly braking: number;
-  readonly ahead: number;
+  readonly pulls: Pull;
+  readonly pressed: Sprung<number>;
   readonly from: Pose;
   readonly stood: Vec3;
   readonly deck: Pose;
@@ -149,7 +152,6 @@ const AT_ORIGIN: Pose = { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 };
 const NO_BOARD: BoardState = { away: null, isOwned: false, isHidden: false, carried: 0, wish: 0, isHurried: false, waits: false, placed: AT_ORIGIN, arms: NO_HOLDS, riding: null, settling: null };
 
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
-const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.ledge !== null || walker.hold !== null || isDown(walker.landing);
 const HALF_ROUND = turnAbout([0, 1, 0], Math.PI);
 const turnedRound = (pose: BodyPose): BodyPose => Object.fromEntries(JOINTS.map((joint) => [joint, [-pose[joint][0], pose[joint][1], -pose[joint][2]]])) as unknown as BodyPose;
@@ -204,6 +206,29 @@ function lookingAlong(body: BodyPose, { position, forward }: WalkerState): numbe
 }
 
 const boardTurn = (up: Vec3, nose: Vec3): Pose['turn'] => turnToBasis(cross(up, nose), up, nose);
+function pulledBy({ pulls, state: before }: Pick<Riding, 'pulls' | 'state'>, state: RideState, seconds: number): Pull {
+  const { strongest, follows } = ON_THE_BOARD.pulls;
+  const gained = scale(sub(state.velocity, before.velocity), 1 / Math.max(seconds, 1e-3));
+  const along = tangentPart(state.nose, state.normal);
+  const ahead = normalize(length(along) > 1e-3 ? along : state.way);
+  const [felt, left] = [dot(gained, ahead), dot(gained, cross(state.normal, ahead))];
+  const share = isOffTheField(state) ? 0 : Math.min(1, strongest / Math.max(1e-6, Math.hypot(felt, left)));
+  const catches = 1 - Math.exp(-follows * seconds);
+  return { left: pulls.left + (left * share - pulls.left) * catches, ahead: pulls.ahead + (felt * share - pulls.ahead) * catches };
+}
+
+function pressedBy({ pressed, state: before }: Pick<Riding, 'pressed' | 'state'>, state: RideState, seconds: number): Sprung<number> {
+  const { spring, perSpeed } = ON_THE_BOARD.presses;
+  const stopped = dot(sub(state.velocity, before.velocity), state.normal);
+  return sprungTo({ ...pressed, speed: pressed.speed + stopped * perSpeed * spring.rate }, 0, spring, seconds);
+}
+
+function pullShown({ left, ahead }: Pull): Pull {
+  const pull = Math.hypot(left, ahead);
+  const share = pull > 1e-6 ? smoothstep(0, ON_THE_BOARD.pulls.strongest, pull) / pull : 0;
+  return { left: left * share, ahead: ahead * share };
+}
+
 const bodyFrame = (state: RideState): Pose => ({ at: add(state.at, swungOut(state)), turn: boardTurn(state.up, scale(state.nose, state.isSwitch ? -1 : 1)), size: 1 });
 const movedBy = (pose: Pose, by: Vec3): Pose => ({ ...pose, at: add(pose.at, by) });
 
@@ -241,11 +266,10 @@ export function createBoarding(): Boarding {
     return holds > 0.02 ? (grabs[0] ?? null) : null;
   };
 
-  const pushedIn = (before: Riding, state: RideState, ask: RiderAsk, seconds: number): Pick<Riding, 'braking' | 'ahead'> => {
+  const pushedIn = (before: Riding, state: RideState, ask: RiderAsk, seconds: number): Pick<Riding, 'braking' | 'pulls' | 'pressed'> => {
     const speed = length(state.velocity);
-    const gained = (speed - length(before.state.velocity)) / Math.max(seconds, 1e-3);
     const most = seconds / ON_THE_BOARD.leansIn;
-    return { braking: toward(before.braking, ask.throttle < 0 && speed > 1 ? 1 : 0, most), ahead: toward(before.ahead, clamp(gained * ON_THE_BOARD.pushes, -0.35, 0.35), most) };
+    return { braking: toward(before.braking, ask.throttle < 0 && speed > 1 ? 1 : 0, most), pulls: pulledBy(before, state, seconds), pressed: pressedBy(before, state, seconds) };
   };
 
   const feelOf = (ride: Riding, state: RideState, land: RideLand, busy: RideFeel['busy']): RideFeel => {
@@ -263,7 +287,8 @@ export function createBoarding(): Boarding {
       falling: isAloft ? smoothstep(1, 5, -dot(state.velocity, normalize(state.at))) * (1 - smoothstep(1.5, 7, state.clearance)) : 0,
       spinning: smoothstep(1, 4, Math.abs(state.spin[1])),
       braking: smoothstep(0, 1, ride.braking),
-      ahead: ride.ahead,
+      pull: pullShown(ride.pulls),
+      pressed: ride.pressed.value,
       clearance: Math.max(0.1, length(state.at) - land.heightAt(normalize(state.at))),
       wobble: state.wobble,
       seconds: ride.seconds,
@@ -332,7 +357,7 @@ export function createBoarding(): Boarding {
       const up = normalize(walker.position);
       const state = setOff(add(walker.position, scale(up, ON_THE_BOARD.setsOffAbove)), walker.forward, velocity);
       const from = own.carried > 0 || own.away ? own.placed : boardAtTheHip(body);
-      change({ riding: { state, springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, braking: 0, ahead: 0, from, stood: walker.position, deck: AT_ORIGIN }, away: null, arms: NO_HOLDS, carried: 0, wish: 0, waits: false, settling: null });
+      change({ riding: { state, springs: RELAXED, shown: null, seconds: 0, isLeaving: false, trick: null, tricking: 0, braking: 0, pulls: { left: 0, ahead: 0 }, pressed: { value: 0, speed: 0 }, from, stood: walker.position, deck: AT_ORIGIN }, away: null, arms: NO_HOLDS, carried: 0, wish: 0, waits: false, settling: null });
       return true;
     },
     stepOff: () => {
