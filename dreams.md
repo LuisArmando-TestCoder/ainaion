@@ -980,3 +980,8 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **A shelf of books was one flat front to the hand, to save time.** Leaving out what is drawn was not what made it cheap: asking `is anything drawn farther out than this point` and stopping at the first yes (`covers` in `collision/faced-body.ts`), and a box drawn tightly round what was laid, made real books cheaper than the flat front had been. Check: `tests/hotel-touched.test.ts`, which asks places by their area and leaves out those no finger reaches.
 - **The bars of the windows were drawn but had no body.** A list of what is solid written beside the list of what is drawn forgets things. Both now read `barsIn`.
 - **The left hand flew off the furniture, 24 cm in one step, when the right one went for a bell.** Whoever goes to take something is at ease, and only a fall or a leap tears hands off. Check: `a small thing is taken up and put down again without a leap`.
+
+## The measured body
+
+- **Clothes and books went into the body although every check said they were clear of it.** They were kept off the capsules of the skeleton (`capsulesOf`), and those lie up to seven centimetres under the drawn skin. Whatever must not touch the body asks `fleshOf(name, bones)` in `src/engine/body/flesh.ts`, rounds that `scripts/fit-flesh.mjs` measures from the skin meshes themselves; run it again when a mesh changes. Check: `the whole skin of the female body lies within its measured rounds` and its male twin.
+- **A cloth seemed to leave the shoulders bare, and it was the picture that was wrong.** The body was drawn upright and the cloth in the frame of the spine, which leans. Everything worn is placed and drawn in the one frame of `wornFrame`, in test pictures as well.

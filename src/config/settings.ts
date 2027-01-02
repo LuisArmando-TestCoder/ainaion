@@ -3662,6 +3662,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FEMALE_REST',
   'FIELD',
   'FIGURE_REST',
+  'FLESH_ROUNDS',
   'FLOWER_PART',
   'FLUID_BINDINGS',
   'FRAUNHOFER',
