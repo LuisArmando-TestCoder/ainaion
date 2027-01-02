@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInBetween } from '../src/app/in-between.ts';
+import { createWornBody } from '../src/app/worn-body.ts';
+import { notedThings, thingsBetween } from '../src/app/worn-things.ts';
 import { advanceClock, MAX_STEPS_PER_FRAME, STEP_SECONDS } from '../src/engine/clock/index.ts';
 import { distanceBetween, length, mix, type Vec3 } from '../src/engine/math/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { GLIDER_ROW, GLIDER_ROW_FLOATS } from '../src/engine/world/index.ts';
+import { GLIDER_ROW } from '../src/engine/world/index.ts';
 import { withWingsOpen } from './support/glider-outing.ts';
 
 const RATES = [24, 30, 45, 60, 75, 120, 144];
@@ -61,18 +63,18 @@ test('the glider in flight is drawn at the same moment as the body that hangs fr
     const { simulation, gliding, until, go } = withWingsOpen(60);
     until('flying', { forward: 3.3 }, undefined, 8);
     go(1, { flyer: { bank: 0, pitch: 0 } });
-    const glide = createInBetween(GLIDER_ROW_FLOATS, { stride: GLIDER_ROW_FLOATS, turnsAt: 0, farthestMove: 2 });
-    const row = new Float32Array(GLIDER_ROW_FLOATS);
+    const worn = createWornBody();
+    let noted = notedThings(simulation, worn, simulation.body().pelvis);
     let [before, spans, slips]: [Vec3, number, number] = [gliding.placed().at, 0, 0];
     showPictures({
       rate, seconds: 2,
       step: () => {
         before = gliding.placed().at;
+        noted = notedThings(simulation, worn, simulation.body().pelvis);
         go(STEP_SECONDS / 2, { flyer: { bank: 0.4, pitch: 0 } });
       },
       draw: (blend, steps) => {
-        const now = simulation.seconds();
-        const shown = glide.mix(gliding.pack(row), 1, now, blend);
+        const shown = thingsBetween(noted, notedThings(simulation, worn, simulation.body().pelvis), blend).rows.staff;
         const wing: Vec3 = [shown[GLIDER_ROW.at]!, shown[GLIDER_ROW.at + 1]!, shown[GLIDER_ROW.at + 2]!];
         if (steps > 0 && spans > 0) slips = Math.max(slips, distanceBetween(wing, mix(before, gliding.placed().at, blend)));
         spans = Math.max(spans, steps);

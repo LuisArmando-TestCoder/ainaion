@@ -21,6 +21,7 @@ import { partsInBlocks } from './lint/parts-in-blocks.js';
 import { picturedEntries } from './lint/pictured-entries.js';
 import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { groundsWearLayers } from './lint/grounds-wear-layers.js';
+import { onItsCarrier } from './lint/on-its-carrier.js';
 import { oneGravity } from './lint/one-gravity.js';
 import { touchHeedsNoCamera } from './lint/touch-heeds-no-camera.js';
 import { oneSpace } from './lint/one-space.js';
@@ -98,7 +99,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'being-stays-black': beingStaysBlack, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'squares-are-products': squaresAreProducts, 'roots-of-what-is-there': rootsOfWhatIsThere, 'asks-only-how-far': asksOnlyHowFar, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts, 'touch-heeds-no-camera': touchHeedsNoCamera } } },
+    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'whole-lens': wholeLens, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'on-its-carrier': onItsCarrier, 'one-gravity': oneGravity, 'grounds-wear-layers': groundsWearLayers, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'being-stays-black': beingStaysBlack, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'squares-are-products': squaresAreProducts, 'roots-of-what-is-there': rootsOfWhatIsThere, 'asks-only-how-far': asksOnlyHowFar, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged, 'tells-what-it-accepts': tellsWhatItAccepts, 'touch-heeds-no-camera': touchHeedsNoCamera } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -120,6 +121,10 @@ export default tseslint.config(
         { name: 'setInterval', message: 'No timers: time flows from the fixed-step loop.' },
       ],
     },
+  },
+  {
+    files: ['src/app/**'],
+    rules: { 'ainaion/on-its-carrier': 'error' },
   },
   {
     files: ['src/app/**', 'src/engine/gpu/**', 'src/engine/world/**', 'src/engine/physics/**', 'src/engine/mesh/**'],

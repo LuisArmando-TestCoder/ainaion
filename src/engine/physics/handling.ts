@@ -1,4 +1,5 @@
 /** @central Taking small things up and putting them down. What may be taken, and where it may stand, the thing and the table say themselves (mappings/levels): nothing here knows a cup from a book. He walks up to the thing, bows as far as his arm needs, closes his hand round it, comes up with it and carries it level before him; he puts it down the same way, on the nearest free spot of the table he stands at. A thing is where its home is until somebody moves it, and it is drawn from `rows`, one for each thing in the order of its place. `lying`, `moved` and `place` tell and take the same as whole numbers, for the people who share the world. If he needs both hands for something else, or carries a thing out of its place, it goes back to where it last stood. */
+import type { Restore } from '../math/restore.ts';
 import { type BowTo, bowingStance, bowTo } from '../anim/bowing.ts';
 import { type ArmHold, armOf, turnedToward, turnsHolding, withArmsHolding } from '../anim/holding.ts';
 import { reachedPose, type Reached } from '../anim/reaching.ts';
@@ -109,6 +110,7 @@ export interface Handling {
   readonly tend: (walker: WalkerState, seconds: number) => Reached & Tending;
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly letGo: () => void;
+  readonly keep: () => Restore;
   readonly rows: () => Float32Array;
   readonly lying: () => readonly MovedThing[];
   readonly moved: () => readonly MovedThing[];
@@ -166,7 +168,9 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
     const home = place.things[thing]!;
     rows.set([...home.at, turn - home.turn, ...at, 0], (from.get(place)! + thing) * THING_ROW_FLOATS);
   };
+  let noted: ReadonlyMap<LaidPlace, readonly Lies[]> | null = null;
   const lay = (place: LaidPlace, thing: number, lie: Lies): void => {
+    noted = null;
     lies.get(place)![thing] = lie;
     write(place, thing, lie);
   };
@@ -391,6 +395,14 @@ export function createHandling(places: readonly LaidPlace[]): Handling {
       return held;
     },
     letGo: goHome,
+    keep: () => {
+      noted ??= new Map([...lies].map(([place, things]) => [place, [...things]]));
+      const kept = { noted, aim, carried, tending, arm, share, slip, bar };
+      return () => {
+        if (noted !== kept.noted) kept.noted.forEach((things, place) => things.forEach((lie, thing) => lay(place, thing, lie)));
+        ({ noted, aim, carried, tending, arm, share, slip, bar } = kept);
+      };
+    },
     rows: () => rows,
     lying: () => numbered.map(inNumbersOf),
     moved: () => numbered.flatMap((each, nth): readonly MovedThing[] => {

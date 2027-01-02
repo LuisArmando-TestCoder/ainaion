@@ -37,6 +37,7 @@ export * from './drifting.ts';
 export * from './floating.ts';
 export * from './flying-lens.ts';
 export * from './footprints.ts';
+export * from './on-its-carrier.ts';
 export * from './gateway.ts';
 export * from './giants.ts';
 export * from './glider-flight.ts';

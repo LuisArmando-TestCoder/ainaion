@@ -1,4 +1,6 @@
 /** @central The being and its magic book together. One number, `carried`, says where the book is: 0 small at the hip, 1 shut in the right hand, 2 open before the chest in both hands, and everything between is the way from one to the next, the same in both directions. `wish` is where the being wants it. In the hand it needs nothing held down: the arm keeps a quiet swing of its own and tucks the book to the ribs in a run. While it is open a page is turned by the fingers, one at a time, and moves as the paper of page-paper.ts; and pages asked for meanwhile wait their turn. Before the book is found, the pages of it that were gathered are carried the same way, with no covers round them. Without the book a gathered chapter is only the one page that was found, so there is nothing to leaf through until a second page has come; the book holds the gathered chapters in full and no others. Loose pages show the knitted signs, and once the book binds them the signs turn into words before the reader's eyes, each time new pages have come. BOOK_CARRYING holds the times and the arms. */
+import type { OnItsCarrier } from './on-its-carrier.ts';
+import { carriedTurning } from './gateway.ts';
 import { type ArmHold, type ArmHolds, armOf, onTheWay, turnedToward, turnsOf, withArmsHolding } from '../anim/holding.ts';
 import type { Reached } from '../anim/reaching.ts';
 import type { BodyPose, Side } from '../body/anatomy.ts';
@@ -6,16 +8,12 @@ import { type ArmTurns, laidArm, mixedTurns } from '../body/arm-joints.ts';
 import { carryingShape, PINCHING, supportingShape } from '../body/book-grip.ts';
 import { frameOf } from '../body/frames.ts';
 import { blendedShape, HAND_SHAPES, type HandShape } from '../body/hands.ts';
-import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { placedBy, type Pose, poseBetween } from '../math/pose.ts';
-import { turnToBasis } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, normalize, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
-import type { Restore } from '../math/restore.ts';
+import { add, normalize, rotateAround, sub } from '../math/vec3.ts';
 import { BOOK, heldSheets, sheetOf } from '../world/cave/cave-book.ts';
 import { leavesBent } from '../world/cave/page-bend.ts';
 import { HELD_BOOK_ROW, packedChapters } from '../world/cave/shown-book.ts';
-import type { Passage } from '../world/portal.ts';
 import { bookInHand, CARRYING_SIDE, hipPose, IN_HANDS, pinchLie, readingPose, type Stance, supportLie, thicknessOf } from './book-in-hands.ts';
 import { BOTH_HANDS, handOf, NO_HANDS } from './carrying.ts';
 import type { GliderRod } from './gliding.ts';
@@ -79,7 +77,7 @@ export interface Belongings {
   readonly chapters: readonly string[];
 }
 
-export interface BookCarrying {
+export interface BookCarrying extends OnItsCarrier {
   readonly stage: () => BookStage;
   readonly carried: () => number;
   readonly sheet: () => number;
@@ -98,8 +96,6 @@ export interface BookCarrying {
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly hang: (body: BodyPose) => void;
   readonly hide: () => void;
-  readonly carry: (passage: Passage) => void;
-  readonly keep: () => Restore;
   readonly placed: () => Pose;
   readonly pack: (out: Float32Array, shaded: number) => Float32Array;
   readonly rods: () => readonly GliderRod[];
@@ -335,8 +331,7 @@ export function createBookCarrying(): BookCarrying {
     hide: () => change({ isHidden: true }),
     carry: (passage) => {
       const { at, turn, size } = state.placed;
-      const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((axis) => normalize(passage.direction(rotateByQuaternion(turn, axis)))) as [Vec3, Vec3, Vec3];
-      if (state.isOwned) change({ placed: { at: passage.point(at), turn: turnToBasis(x, y, z), size } });
+      if (state.isOwned) change({ placed: { at: passage.point(at), turn: carriedTurning(turn, passage), size } });
     },
     keep: () => {
       const kept = state;
@@ -344,6 +339,7 @@ export function createBookCarrying(): BookCarrying {
         state = kept;
       };
     },
+    isCarried: () => state.isOwned && state.taking === null,
     placed: () => state.placed,
     pack: (out, shaded) => {
       const { placed, open, turning, paper, isOwned, taking, found, isHidden } = state;

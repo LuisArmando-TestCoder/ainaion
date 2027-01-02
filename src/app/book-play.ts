@@ -4,7 +4,7 @@ import { BOOK_ROW } from '../engine/life/index.ts';
 import type { CameraPose } from '../engine/camera/index.ts';
 import { add, cross, distanceBetween, mix, normalize, rotateAround, rotateByQuaternion, scale, smoothstep, sub, turnToBasis, type Vec3 } from '../engine/math/index.ts';
 import type { BookCarrying, BookFound, BookStage } from '../engine/physics/index.ts';
-import { HELD_BOOK_ROW, type CaveSpace } from '../engine/world/index.ts';
+import type { CaveSpace } from '../engine/world/index.ts';
 import type { Layout } from './in-between.ts';
 
 export const BOOK_PLAY = {
@@ -19,10 +19,8 @@ export const BOOK_PLAY = {
   ownBody: [0.25, 0.75],
 } as const;
 
-const { floats, sheet, flying, edge, firstChapters, lastChapters, bound, shown } = HELD_BOOK_ROW;
 export const BOOK_GLIDES = {
   floating: { stride: BOOK_ROW.floats, farthestMove: 0.5, sameWhile: { named: [BOOK_ROW.sheet, BOOK_ROW.flying], from: BOOK_ROW.sheet, to: BOOK_ROW.floats } },
-  held: { stride: floats, turnsAt: 0, farthestMove: 2, sameWhile: { named: [sheet, flying, edge, firstChapters, lastChapters, bound, shown], from: sheet, to: floats } },
 } as const satisfies Record<string, Layout>;
 
 export type BookHelp = 'none' | 'take' | 'gather' | 'open' | 'unfold' | 'read' | 'leaf' | 'shut' | 'remember';

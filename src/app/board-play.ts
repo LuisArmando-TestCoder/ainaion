@@ -1,7 +1,7 @@
 /** @central Between the controls and the hoverboard: which short help to show, and how strong the speed is drawn. Each help is shown for its own while and in its own order, so a rider first learns to go, then to slide and leap, and hears of tricks only in the air. */
 import type { BoardStage, RidingNow } from '../engine/physics/index.ts';
 
-export const BOARD_PLAY = { shownFor: { mount: 9, ride: 9, curve: 9, trick: 8 }, streaksAt: [0.25, 0.95], farthestStep: 4 } as const;
+export const BOARD_PLAY = { shownFor: { mount: 9, ride: 9, curve: 9, trick: 8 }, streaksAt: [0.25, 0.95] } as const;
 
 export type BoardHelp = 'none' | keyof typeof BOARD_PLAY.shownFor;
 

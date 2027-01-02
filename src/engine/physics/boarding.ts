@@ -1,4 +1,6 @@
 /** @central The being and its hoverboard together. One number, `carried`, says where the board is when nobody rides it: 0 small on the belt at the left hip, 1 whole in the left hand, and everything between is the way from one to the other. `mount` lays it under the feet with whatever speed the being has, from standing, from a fall or from a flight, and physics/hover-ride.ts moves it from there; `stepOff` lets it slow down first, or leaves at once high in the air. Whoever `bails` loses it, and physics/board-homing.ts brings it back. Tricks turn the rider about their own middle, so the board swings out beneath them, and a flip turns the board alone. What the ride feels is told to anim/riding-poses.ts, the joint springs take the jolts, and both hands stay free for whatever else is carried. The body keeps its own facing when the board turns half round in the air, so a landing the other way is the same stance with the other foot ahead. */
+import type { OnItsCarrier } from './on-its-carrier.ts';
+import { carriedTurning } from './gateway.ts';
 import { armOf, type ArmHolds, turnedToward, withArmsHolding } from '../anim/holding.ts';
 import { compressed, type JointSprings, RELAXED, stepJointSprings } from '../anim/joint-springs.ts';
 import { BOARD_TRICK_NAMES, BOARD_TRICKS, type BoardTrickName, trickAt } from '../anim/board-tricks.ts';
@@ -11,14 +13,11 @@ import { blendedShape, HAND_SHAPES, heldLoose } from '../body/hands.ts';
 import { frameOf } from '../body/frames.ts';
 import { blendedBodily } from '../body/pose-blend.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
-import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { placedBy, type Pose, poseBetween, riding as carriedOn } from '../math/pose.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../math/quaternion.ts';
-import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BOARD_ROW, BOARD_ROW_FLOATS, HOVERBOARD } from '../world/hoverboard.ts';
-import type { Passage } from '../world/portal.ts';
 import { inTheWorld } from './boating.ts';
 import { driven, fliesFrom, type Homing, hurriedHome, placeOf, type Rider, thrownOff, BOARD_HOMING } from './board-homing.ts';
 import { UNDER_THE_FEET } from './board-body.ts';
@@ -84,7 +83,7 @@ export interface RidingNow {
   readonly turned: Vec3;
 }
 
-export interface Boarding extends Embodied {
+export interface Boarding extends Embodied, OnItsCarrier {
   readonly stage: () => BoardStage;
   readonly carried: () => number;
   readonly isRiding: () => boolean;
@@ -106,8 +105,6 @@ export interface Boarding extends Embodied {
   readonly hold: (body: Reached, walker: WalkerState, seconds: number) => Reached;
   readonly hang: (body: BodyPose) => void;
   readonly hide: () => void;
-  readonly carry: (passage: Passage) => void;
-  readonly keep: () => Restore;
   readonly placed: () => Pose;
   readonly pack: (out: Float32Array) => Float32Array;
   readonly rods: () => readonly GliderRod[];
@@ -412,10 +409,7 @@ export function createBoarding(): Boarding {
     },
     hide: () => change({ isHidden: true }),
     carry: (passage) => {
-      const through = (pose: Pose): Pose => {
-        const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((axis) => normalize(passage.direction(rotateByQuaternion(pose.turn, axis)))) as [Vec3, Vec3, Vec3];
-        return { at: passage.point(pose.at), turn: turnToBasis(x, y, z), size: pose.size };
-      };
+      const through = ({ at, turn, size }: Pose): Pose => ({ at: passage.point(at), turn: carriedTurning(turn, passage), size });
       if (own.away) fetched();
       const { riding, settling } = own;
       const way = passage.direction;
@@ -435,6 +429,7 @@ export function createBoarding(): Boarding {
         own = kept;
       };
     },
+    isCarried: () => own.away === null,
     placed: () => own.placed,
     pack: (out) => {
       const { turn, at, size } = own.placed;

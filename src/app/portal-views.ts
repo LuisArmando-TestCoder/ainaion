@@ -1,6 +1,6 @@
 /** @central How portals change what is drawn. Given the plain main view, this decides which portal shows a window, what the view beyond contains, where the being is clipped, and what the picture is while the camera still lags behind the being. At a round mouth he is never cut where the door stands: he is drawn whole until he is WHOLE_WITHIN metres beyond, over the ball he reaches into, and beyond that only where the ball's picture can show him: a part that reaches out past the ball's outline, as a head does in a high jump, stays drawn. When both doors of a pair stand in the picture, the one that less stands in front of shows the window. All portal view rules live here; the renderer only draws the views it is handed. */
 import { type BodyPose, type HandsPose } from '../engine/body/index.ts';
-import { type Ball, type FrameView, type PortalWindow, type WhiteSide } from '../engine/gpu/index.ts';
+import { type Ball, type CastingRod, type FrameView, type PortalWindow, type WhiteSide } from '../engine/gpu/index.ts';
 import { add, anyPerpendicular, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
 import { clearLinesTo, clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isBehindLand, isPassable, movedAhead, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight, type Solid, turnedToward, type ViewingLens } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
@@ -28,6 +28,7 @@ export interface Shot {
   readonly camera: CameraPose;
   readonly body: BodyPose;
   readonly hands?: HandsPose;
+  readonly rods?: readonly CastingRod[];
   readonly aspect: number;
   readonly blend: number;
   readonly span: number;

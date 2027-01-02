@@ -1,6 +1,6 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, sky and wind. Portal rules are added afterwards by portal-views.ts. */
 import { type BodyPose, DRAWN_BONES, type HandsPose } from '../engine/body/index.ts';
-import { BLOT_FLOATS, CAPSULE_FLOATS, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, rodsCasting, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
+import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingRod, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, rodsCasting, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { NO_COLOUR } from '../engine/net/index.ts';
@@ -40,7 +40,7 @@ export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeR
 
 export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
   const { camera, body, aspect } = shot;
-  const plain = mainView(simulation, being, worn, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
+  const plain = mainView(simulation, being, worn, wendigo, giants, little, camera, body, shot.hands, shot.rods, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
   const view = shot.onlooker ? { ...plain, centre: shot.onlooker, walker: shot.onlooker, being: plain.walker } : plain;
   const { isAboard, casting, ...wrecks } = adventure;
   const [ownShade, ...others] = view.casting;
@@ -49,7 +49,7 @@ export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<
   return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, crowd: company.crowd, dug, sanctuaries, ...feelings, hoverboards, trees, boats: afloat.rows, thrusts: afloat.thrusts, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'crowd' | 'hoverboards' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'thrusts' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
+function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, rods: readonly CastingRod[] = [], aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'crowd' | 'hoverboards' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'thrusts' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * span);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
@@ -65,7 +65,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...rodsCasting([...simulation.gliding.rods(), ...simulation.book.rods(), ...simulation.boarding.rods()]), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
+    casting: [shadowCasters(body), ...rodsCasting(rods), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
     wendigo: form === 'wendigo' ? copies : [],
     humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form, colour: NO_COLOUR })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],

@@ -1,4 +1,6 @@
 /** @central The being and its staff glider together. One number, `carried`, says where the staff is: 0 across the back, 1 shut in the hand, 2 open overhead, and everything between is the way from one to the next, the same in both directions. So stowing is drawing run backwards and folding is unfolding run backwards. `wish` is where the being wants it. Open and off the ground, the wing flies and the flight model takes over, and the run that led to the leap does not count as a wish to dive; with its feet back on the ground the being runs out its speed, folds the wing and stows it. */
+import type { OnItsCarrier } from './on-its-carrier.ts';
+import { carriedTurning } from './gateway.ts';
 import { glidingStance, GLIDING_POSE } from '../anim/gliding-poses.ts';
 import { type ArmHold, type ArmHolds, armOf, onTheWay, turnedToward, turnsHolding, withArmsHolding } from '../anim/holding.ts';
 import { reachedPose, type HeldBar, type Reached } from '../anim/reaching.ts';
@@ -10,7 +12,6 @@ import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts'
 import { blendedTurn, joined, turnToBasis, undone } from '../math/quaternion.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { barGrip, GLIDER, GLIDER_ROW, GLIDER_ROW_FLOATS } from '../world/glider.ts';
-import type { Passage } from '../world/portal.ts';
 import type { LastCanyon } from '../world/stair-plan.ts';
 import { BOTH_HANDS, handOf, NO_HANDS } from './carrying.ts';
 import { inTheWorld } from './boating.ts';
@@ -91,7 +92,7 @@ export interface GliderRod {
   readonly radius: number;
 }
 
-export interface Gliding {
+export interface Gliding extends OnItsCarrier {
   readonly stage: () => GliderStage;
   readonly isFlying: () => boolean;
   readonly isStowed: () => boolean;
@@ -109,7 +110,6 @@ export interface Gliding {
   readonly grasp: (body: Reached, seconds: number) => Reached;
   readonly leavesGround: (walker: WalkerState, land: Ground) => boolean;
   readonly fly: (walker: WalkerState, ask: FlyerAsk, wind: Vec3, land: Ground, seconds: number) => Glide;
-  readonly carry: (passage: Passage) => void;
   readonly abandon: (body: BodyPose) => void;
   readonly hide: () => void;
   readonly give: () => void;
@@ -481,12 +481,8 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       return { ...reached, walker: walkerUnder(walker, next), hasLanded, effort: 0.16 + 0.2 * Math.abs(ask.bank) + 0.2 * Math.max(0, -ask.pitch) };
     },
     carry: (passage) => {
-      const through = (turn: Quaternion): Quaternion => {
-        const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((axis) => normalize(passage.direction(rotateByQuaternion(turn, axis)))) as [Vec3, Vec3, Vec3];
-        return turnToBasis(x, y, z);
-      };
       if (!isOwned) return;
-      placed = { turn: through(placed.turn), at: passage.point(placed.at) };
+      placed = { turn: carriedTurning(placed.turn, passage), at: passage.point(placed.at) };
       state = state && { ...state, at: passage.point(state.at), velocity: passage.direction(state.velocity), nose: normalize(passage.direction(state.nose)) };
     },
     abandon: (body) => {
@@ -498,6 +494,13 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       }
       [carried, wish, isHurried, prone] = [0, CARRIED.back, false, 0];
       placed = onTheBack(body);
+    },
+    isCarried: () => isOwned && taking === null,
+    keep: () => {
+      const kept = { isOwned, taking, carried, wish, isHurried, placed, state, reading, prone, sway, flownFor, restedFor, hasFlown, mayDive, spin, isHidden, isPassing, staffHold, grasped, settling };
+      return () => {
+        ({ isOwned, taking, carried, wish, isHurried, placed, state, reading, prone, sway, flownFor, restedFor, hasFlown, mayDive, spin, isHidden, isPassing, staffHold, grasped, settling } = kept);
+      };
     },
     hide: () => {
       isHidden = isOwned;

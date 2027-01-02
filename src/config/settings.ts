@@ -1732,6 +1732,8 @@ import {
 } from '../engine/physics/thrust.ts';
 import { ACCEPTS } from '../engine/physics/carrying.ts';
 import { HOVER } from '../engine/physics/hover-ride.ts';
+import { WORN_THINGS } from '../app/worn-things.ts';
+import { LEFT_TO_ITSELF } from '../engine/physics/on-its-carrier.ts';
 import { BOARD_HOMING } from '../engine/physics/board-homing.ts';
 import { TRICK_FLIGHT } from '../engine/physics/trick-flight.ts';
 import {
@@ -3234,6 +3236,7 @@ export const SETTINGS = {
     GRABS,
     HOVER,
     HOVERBOARD,
+    LEFT_TO_ITSELF,
     ON_THE_BOARD,
     RIDING_POSES,
     RIDING_STYLES,
@@ -3241,6 +3244,7 @@ export const SETTINGS = {
     THRUST,
     TRICK_FLIGHT,
     TRICK_MOTION,
+    WORN_THINGS,
   },
   gallery: {
     FAR_HALL,

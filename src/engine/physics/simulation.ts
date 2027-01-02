@@ -59,6 +59,7 @@ import { createGliding, type Gliding } from './gliding.ts';
 import { type Boarding, createBoarding } from './boarding.ts';
 import { createCarrying } from './carrying.ts';
 import { HOVER, NO_RIDER_ASK, type RiderAsk } from './hover-ride.ts';
+import { keptTogether, type OnItsCarrier } from './on-its-carrier.ts';
 import { type BookCarrying, type BookFound, createBookCarrying } from './book-carrying.ts';
 import type { Way } from './page-turning.ts';
 import { createHandling, type Handling, type Handy } from './handling.ts';
@@ -169,14 +170,14 @@ export interface Simulation {
   readonly isBoarding: () => boolean;
   readonly stepAboard: () => boolean;
   readonly sailing: Pick<Boating, 'isAloft' | 'mayRise'>;
-  readonly gliding: Pick<Gliding, 'stage' | 'isFlying' | 'carried' | 'flight' | 'placed' | 'pack' | 'rods' | 'give'>;
+  readonly gliding: Pick<Gliding, 'isCarried' | 'stage' | 'isFlying' | 'carried' | 'flight' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly stumbling: Pick<Stumbling, 'share' | 'isStaggering'>;
   readonly falling: Pick<Falling, 'isFalling' | 'now' | 'flow'>;
   readonly accompany: (company: Company) => void;
   readonly pressing: Pick<Pressing, 'press' | 'pressed'>;
   readonly sprawling: Pick<Sprawling, 'meet' | 'strike' | 'isSprawling' | 'now'>;
   readonly nearGlider: () => boolean;
-  readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give' | 'gather' | 'hasBook' | 'chapters' | 'translated' | 'hasLeaves'>;
+  readonly book: Pick<BookCarrying, 'isCarried' | 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give' | 'gather' | 'hasBook' | 'chapters' | 'translated' | 'hasLeaves'>;
   readonly takeBook: (found: BookFound) => boolean;
   readonly turnBook: () => boolean;
   readonly turnReading: () => boolean;
@@ -190,7 +191,7 @@ export interface Simulation {
   readonly tendAtHand: () => boolean;
   readonly turnWings: () => boolean;
   readonly turnStaff: () => boolean;
-  readonly boarding: Pick<Boarding, 'stage' | 'carried' | 'isRiding' | 'isShown' | 'now' | 'placed' | 'pack' | 'rods' | 'give'>;
+  readonly boarding: Pick<Boarding, 'isCarried' | 'stage' | 'carried' | 'isRiding' | 'isShown' | 'now' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly turnRide: () => boolean;
   readonly turnBoard: () => boolean;
 }
@@ -896,15 +897,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     boarding.hang(shown);
     boarding.forget();
   };
+  const withTheBeing: readonly OnItsCarrier[] = [gliding, book, boarding];
   const carry = (passage: Passage): void => {
     embody(carriedSelf(self(), passage));
     (caverns?.arrive ?? caverns?.attend)?.(walker.position);
     climbing.abandon();
-    gliding.carry(passage);
     falling.carry(passage);
     sprawling.carry(passage);
-    book.carry(passage);
-    boarding.carry(passage);
+    withTheBeing.forEach((thing) => thing.carry(passage));
     touching.carry(passage);
     stumbling.carry(passage);
     untouched = { ...untouched, pose: carriedPose(untouched.pose, passage) };
@@ -1073,7 +1073,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), book.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), falling.keep(), boarding.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
       return () => {
         embody(own);
         ({ untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);

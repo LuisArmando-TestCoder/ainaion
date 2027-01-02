@@ -1,4 +1,6 @@
 import type { BodyPose, Joint } from '../body/anatomy.ts';
+import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
+import { turnToBasis } from '../math/quaternion.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import { crossingOf } from '../world/portal-crossing.ts';
 import { passageThrough, type Crossing, type Passage, type PortalPair } from '../world/portal.ts';
@@ -24,6 +26,11 @@ function carriedRecord<Key extends string>(record: Readonly<Record<Key, Vec3>>, 
 
 export function carriedPose(pose: BodyPose, passage: Passage): BodyPose {
   return carriedRecord<Joint>(pose, passage.point);
+}
+
+export function carriedTurning(turn: Quaternion, passage: Passage): Quaternion {
+  const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((axis) => normalize(passage.direction(rotateByQuaternion(turn, axis)))) as [Vec3, Vec3, Vec3];
+  return turnToBasis(x, y, z);
 }
 
 export function carriedWalker(walker: WalkerState, passage: Passage): WalkerState {
