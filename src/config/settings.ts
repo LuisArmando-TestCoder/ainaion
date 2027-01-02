@@ -141,6 +141,7 @@ import { GROUND_FIT } from '../engine/body/fitted-to-ground.ts';
 import { LIMP_BODY } from '../engine/physics/limp-body.ts';
 import { LANDING_DENT } from '../engine/physics/landing-dents.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
+import { DRAPE_SHADE } from '../app/garments/drape-shade.ts';
 import { LANDING_DUST } from '../app/landing-dust.ts';
 import { PASS_REACH } from '../app/pass-places.ts';
 import { AT_THE_CORE } from '../engine/gravity/pull.ts';
@@ -1633,7 +1634,26 @@ import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { PERSON_LOOK } from '../engine/gpu/shaders/person-light.wgsl.ts';
 import { SKULL_SKIN } from '../engine/gpu/shaders/skull-mask.wgsl.ts';
+import { COLLAR } from '../engine/world/garments/collar.ts';
+import { WORN_CLOTHS } from '../engine/world/garments/worn-cloths.ts';
 import { GARMENTS_DRAWN } from '../engine/gpu/garments-pass.ts';
+import { PONCHO_DRAWN } from '../engine/gpu/poncho-pass.ts';
+import {
+  PONCHO_LAYERS,
+  PONCHO_LOOK,
+} from '../engine/gpu/shaders/poncho.wgsl.ts';
+import {
+  PIECES,
+  PONCHO,
+  PONCHO_WOOL,
+} from '../engine/world/garments/poncho.ts';
+import { PONCHO_NET } from '../engine/world/garments/poncho-net.ts';
+import { HEM } from '../engine/mappings/geometry/hemmed.ts';
+import { FRINGE } from '../engine/mappings/geometry/fringed.ts';
+import {
+  BLANKET_GRAMMAR,
+  NAP_PELT,
+} from '../engine/mappings/textures/materials/blanket.ts';
 import { HUMAN_LOOK } from '../engine/gpu/shaders/human.wgsl.ts';
 import { COAT_LOOK } from '../engine/gpu/shaders/coat.wgsl.ts';
 import {
@@ -3418,6 +3438,7 @@ export const SETTINGS = {
     BARK_HABITS,
     BEAK_GRAMMAR,
     BEDROCK_GRAMMAR,
+    BLANKET_GRAMMAR,
     BODY_LIGHT,
     BOULDER_GRAMMAR,
     BREA_LOOK,
@@ -3432,18 +3453,21 @@ export const SETTINGS = {
     COAST,
     COAT_LIGHT,
     COAT_LOOK,
+    COLLAR,
     CREASES,
     CREATURE_GROUND_SHADE,
     CRYSTAL_GRAMMAR,
     CUT_STONE_GRAMMAR,
     DAMP_GROUND,
     DOWN_PELT,
+    DRAPE_SHADE,
     EMBER_LOOK,
     FEATHER_GRAMMAR,
     FINISH,
     FLARE,
     FLEECE_GRAMMAR,
     FOG,
+    FRINGE,
     FROTH,
     FURROWS,
     GARMENTS_DRAWN,
@@ -3453,6 +3477,7 @@ export const SETTINGS = {
     GIANT_HORN,
     GIANT_LOOK,
     HARD_GROUND,
+    HEM,
     HIDE_GRAMMAR,
     HUMAN_LOOK,
     INK_LOOK,
@@ -3476,6 +3501,7 @@ export const SETTINGS = {
     MORTAR_GRAMMAR,
     MOSS_GRAMMAR,
     MOTION_SHEET,
+    NAP_PELT,
     NIGHTWING_LOOK,
     OCCLUSION,
     OLD_PAINT_GRAMMAR,
@@ -3483,11 +3509,18 @@ export const SETTINGS = {
     PASSING_SHADE,
     PELT_CELL,
     PERSON_LOOK,
+    PIECES,
     PILE_GRAMMAR,
     PIT,
     PIT_SHEET,
     PLASTER_GRAMMAR,
     PLATE_CUTS,
+    PONCHO,
+    PONCHO_DRAWN,
+    PONCHO_LAYERS,
+    PONCHO_LOOK,
+    PONCHO_NET,
+    PONCHO_WOOL,
     POTTERY_GRAMMAR,
     POURED_WATER,
     PRISM,
@@ -3559,6 +3592,7 @@ export const SETTINGS = {
     WOOD_CHECKS,
     WOOD_YEARS,
     WORKED_STONE_PAINT,
+    WORN_CLOTHS,
   },
   sound: {
     BUBBLE,
@@ -3800,6 +3834,9 @@ export const NOT_SETTINGS: readonly string[] = [
   'PAINTED',
   'PARENT',
   'PATCH_STEPS',
+  'PONCHO_BINDINGS',
+  'PONCHO_COVERED',
+  'PONCHO_STRIDE',
   'PURE',
   'QUIET',
   'RECORDINGS',

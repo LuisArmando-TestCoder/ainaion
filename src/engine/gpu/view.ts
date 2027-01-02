@@ -3,7 +3,8 @@ import type { Place } from '../mappings/places/index.ts';
 import type { PeopleMotion } from '../anim/people-motion.ts';
 import type { BodyPose } from '../body/anatomy.ts';
 import type { BodyName } from '../body/bodies.ts';
-import type { Outfit } from '../body/garments.ts';
+import type { Garment, Outfit } from '../body/garments.ts';
+import type { HungPoncho } from '../world/garments/poncho-net.ts';
 import type { ShownBook } from '../world/cave/shown-book.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
@@ -168,6 +169,7 @@ export interface DressedCopy extends Pick<HumanCopy, 'bones' | 'clip' | 'body'> 
   readonly pose: BodyPose;
   readonly who: number;
   readonly isOwn: boolean;
+  readonly hangs?: Readonly<Partial<Record<Garment, HungPoncho>>>;
 }
 
 export interface FarPerson extends Omit<HumanCopy, 'bones'> {

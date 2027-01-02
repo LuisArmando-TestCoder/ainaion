@@ -124,6 +124,7 @@ import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flo
 import { FLOWER_FIELDS, TEMPLE_FLOWER_PLANTS } from '../src/engine/gpu/wildflower-pass.ts';
 import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { skullMaskWgsl } from '../src/engine/gpu/shaders/skull-mask.wgsl.ts';
+import { ponchoWgsl } from '../src/engine/gpu/shaders/poncho.wgsl.ts';
 import { humanWgsl } from '../src/engine/gpu/shaders/human.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { GIANT } from '../src/engine/life/giant/plan.ts';
@@ -286,6 +287,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   wendigo: wendigoWgsl(plan),
   human: humanWgsl(plan, FIGURE_BONES.length),
   'skull mask': skullMaskWgsl(plan),
+  poncho: ponchoWgsl(plan),
   embers: emberWgsl(plan, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
   medusas: medusaWgsl(),
   'medusa sway': medusaStepWgsl(),

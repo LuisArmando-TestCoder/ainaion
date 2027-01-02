@@ -44,7 +44,7 @@ const ELEMENTS = {
   writing: { body: 'surface', home: ['cave-writing', 'root-writing', 'ship-ink', 'ruin-ink'], shares: ['WRITTEN_LINES_WGSL', 'clueInkWgsl'], apart: [] },
   books: { body: 'planned', home: ['book', 'held-book'], apart: [] },
   beings: { body: 'steers', home: ['figure', 'creature', 'giant', 'wendigo', 'human', 'bat', 'floating'], apart: [] },
-  garments: { body: 'steers', home: ['skull-mask'], apart: [] },
+  garments: { body: 'steers', home: ['skull-mask', 'poncho'], apart: [] },
   medusas: { body: 'steers', home: ['medusa', 'medusa-step'], apart: [] },
   fluids: { body: 'air', home: ['box-fluid'], apart: [] },
   whales: { body: 'steers', home: ['space-whale', 'whale-fluid', 'whale-nebula'], apart: [] },

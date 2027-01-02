@@ -9,7 +9,7 @@ export type Whose = 'own' | 'others';
 
 export interface GarmentDrawer {
   readonly upload: (worn: readonly DressedCopy[], view: FrameView) => void;
-  readonly draw: (pass: GPURenderPassEncoder, seen: readonly number[]) => void;
+  readonly draw: (pass: GPURenderPassEncoder, seenInPicture: readonly number[]) => void;
 }
 
 export type GarmentDrawers = Readonly<Partial<Record<Garment, GarmentDrawer>>>;

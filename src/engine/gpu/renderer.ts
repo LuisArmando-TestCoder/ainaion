@@ -108,6 +108,8 @@ import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { createGarmentsPass } from './garments-pass.ts';
+import { createPonchoPass } from './poncho-pass.ts';
+import { ponchoWgsl } from './shaders/poncho.wgsl.ts';
 import { createHumanPass } from './human-pass.ts';
 import { type CarveMask, createSkullMaskDrawer } from './skull-mask-drawer.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
@@ -326,7 +328,12 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure, temples.air));
   yield;
-  const garments = part('garments', () => createGarmentsPass(ways.carveMask ? { mask: createSkullMaskDrawer(device, world, planet, noise, temples.air, ways.carveMask) } : {}));
+  const garments = part('garments', () =>
+    createGarmentsPass({
+      poncho: createPonchoPass(device, world, temples.air, noise.grit, ponchoWgsl(planet)),
+      ...(ways.carveMask && { mask: createSkullMaskDrawer(device, world, planet, noise, temples.air, ways.carveMask) }),
+    }),
+  );
   yield;
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air, noise.grit));

@@ -15,6 +15,8 @@ import type { ShownLittleGiant } from './little-giant-shown.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
 import { shadowCasters } from './shadow-casters.ts';
+import { drapesCasting } from './garments/drape-shade.ts';
+import type { HangsGarments } from './garments/hung-garments.ts';
 import { dressedBeing, type WornBody } from './worn-body.ts';
 
 const SUN_INTENSITY = 5.5;
@@ -39,7 +41,7 @@ export type Being = Pick<Simulation, 'walker' | 'headTurn' | 'chestSwell'>;
 export type SkyShown = Pick<FrameView, 'flock' | 'medusas' | 'nightwings'>;
 export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'isOnPaper' | 'traces' | 'loosePages' | 'laidThings' | 'riding' | 'fires'> & { readonly ownBoard: Float32Array | undefined };
 
-export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones' | 'name' | 'outfit'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
+export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones' | 'name' | 'outfit'> & HangsGarments, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
   const { camera, body, aspect } = shot;
   const plain = mainView(simulation, being, worn, wendigo, giants, little, camera, body, shot.hands, shot.rods, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
   const view = shot.onlooker ? { ...plain, centre: shot.onlooker, walker: shot.onlooker, being: plain.walker } : plain;
@@ -47,7 +49,8 @@ export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<
   const [ownShade, ...others] = view.casting;
   const { ownBoard, ...feelings } = mood;
   const hoverboards = rowsTogether([...(ownBoard ? [ownBoard] : []), ...company.boards]);
-  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, dressed: [...dressedBeing(worn, body, view.figureBones), ...company.dressed], crowd: company.crowd, dug, sanctuaries, ...feelings, hoverboards, trees, boats: afloat.rows, thrusts: afloat.thrusts, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
+  const dressed = worn.hang([...dressedBeing(worn, body, view.figureBones), ...company.dressed], { seconds: view.seconds, camera: view.camera, windAt: simulation.wind.at });
+  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!, ...drapesCasting(dressed)]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, dressed, crowd: company.crowd, dug, sanctuaries, ...feelings, hoverboards, trees, boats: afloat.rows, thrusts: afloat.thrusts, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
 }
 
 function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, rods: readonly CastingRod[] = [], aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'dressed' | 'crowd' | 'hoverboards' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'thrusts' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {

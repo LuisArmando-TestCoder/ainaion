@@ -11,6 +11,7 @@ import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, grea
 import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
 import { blueTreeOfLight, glowingThreads, greatCavern, hallOfPillars, hangingBoat, hotelInRock, houseInRock, lampsInWater, paintedDome, readingRoom, straightTunnel, sunkenForest, templeInCave } from './deep-lands.ts';
 import { skullMask } from './worn-things.ts';
+import { ponchoForm } from './garments.ts';
 import { PALACE_ROOMS } from './palace-rooms.ts';
 import { autumnCrown, beneathRoots, bridgeOf, chaletByLake, palaceAloft, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
@@ -495,7 +496,7 @@ export const PICTURES = {
   },
   act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), visit: () => picture(reaching(), { ...alive, seconds: 2 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
   body: { female: () => picture(standing(standingStill(620, 'female'), 1.6), { ...alive, seconds: 7.3 }), male: () => picture(standing(standingStill(620, 'male'), 1.7), { ...alive, seconds: 7.3 }) },
-  garment: { mask: () => picture(skullMask(), { pitch: 0.1, sways: true, seconds: 7 }) },
+  garment: { mask: () => picture(skullMask(), { pitch: 0.1, sways: true, seconds: 7 }), poncho: () => picture(standing(ponchoForm(), 1.3), { ...alive, seconds: 5, sways: true }) },
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
@@ -517,4 +518,4 @@ export const PICTURES = {
     speedometer: () => picture(joined(dial(), needle((share) => share)), { beat: 'pace', sways: true, pitch: 0.08 }),
     world: () => picture(world(), { pitch: 0.3 }),
   },
-} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly body: Pictured<BodyName>; readonly garment: Partial<Pictured<Garment>>; readonly key: Pictured; readonly picture: Pictured };
+} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly body: Pictured<BodyName>; readonly garment: Pictured<Garment>; readonly key: Pictured; readonly picture: Pictured };

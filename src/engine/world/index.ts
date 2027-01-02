@@ -261,3 +261,8 @@ export { DESCENT, GREAT_CAVE, greatFloor, passageAt } from './roots/great-cave.t
 export { planRoots, type Root, type RootPlan, ROOTS } from './roots/root-plan.ts';
 export { growLabyrinth, growMycelium, linkThreads, pathToDoor, type Surroundings, type Thread } from './nets/index.ts';
 export { LABYRINTH, MYCELIUM } from './roots/rift-nets.ts';
+export * from './garments/poncho.ts';
+export * from './garments/poncho-net.ts';
+export * from './garments/worn-cloths.ts';
+export * from './garments/poncho-sheet.ts';
+export * from './garments/collar.ts';
