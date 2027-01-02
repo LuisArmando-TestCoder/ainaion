@@ -1,11 +1,13 @@
 /** @central Holds the faces of the hotel: every room is closed all round but for its openings, no face lies outside its own room, and a door swings into a room and never through its frame. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CORNER_FLOATS, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
+import { cellOf, CORNER_FLOATS, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
+import { seenOf } from '../src/engine/mesh/hotel/hotel-reach.ts';
 import { type Hotel, HOTEL_PAINTS, HOTELS, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
 
 const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / CORNER_FLOATS }, (_, nth) => [...floats.subarray(nth * CORNER_FLOATS, (nth + 1) * CORNER_FLOATS)]);
 const MESHES = new Map(HOTELS.map((hotel) => [hotel, new Map(hotel.cells.map((cell) => [cell.name, cornersOf(meshOfCell(hotel, cell.name))]))]));
+const MOST_TRIANGLES = 27000;
 const inEveryHotel = (check: (hotel: Hotel) => void) => (): void => HOTELS.forEach(check);
 
 const inReveal = ({ doorways }: Hotel, name: string, spot: readonly number[]): boolean => doorways.some(({ from, to, low, high }) => (from === name || to === name) && spot.every((metres, axis) => metres > low[axis]! - 0.2 && metres < high[axis]! + 0.2));
@@ -58,5 +60,23 @@ test('no room asks for more lamps or shades than the light of a room can hold', 
   for (const [name, { lamps, blocks }] of furniture) {
     assert.ok(lamps.length > 0 && lamps.length <= MOST_LAMPS, name);
     assert.ok(blocks.filter(({ shades }) => shades).length <= MOST_SHADES, `${name}: ${blocks.filter(({ shades }) => shades).length}`);
+  }
+}));
+
+test('every part of a room belongs to one piece, and its plain self costs less than its full shape', inEveryHotel((hotel) => {
+  for (const { name } of hotel.cells) {
+    const { shell, pieces } = cellOf(hotel, name);
+    const near = pieces.reduce((sum, piece) => sum + piece.near().length / CORNER_FLOATS, 0);
+    assert.equal(shell.count + near, MESHES.get(hotel)!.get(name)!.length, name);
+    for (const { plain, near: make } of pieces) assert.ok(plain.count > 0 && plain.count <= make().length / CORNER_FLOATS, name);
+  }
+}));
+
+test('a room seen from its middle stays under its share of triangles', inEveryHotel((hotel) => {
+  for (const { name, low, high, kind } of hotel.cells.filter((cell) => cell.kind === 'room')) {
+    const cell = cellOf(hotel, name);
+    const { plain, near } = seenOf(cell, [(low[0] + high[0]) / 2, low[1] + 1.7, (low[2] + high[2]) / 2], []);
+    const triangles = (plain.reduce((sum, { count }) => sum + count, 0) + near.reduce((sum, nth) => sum + cell.pieces[nth]!.near().length / CORNER_FLOATS, 0)) / 3;
+    assert.ok(triangles < MOST_TRIANGLES, `${kind} ${name}: ${triangles}`);
   }
 }));

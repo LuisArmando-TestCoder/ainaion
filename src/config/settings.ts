@@ -298,6 +298,7 @@ import {
   HOTEL_MESH,
   LEAF_CODE,
 } from '../engine/mesh/hotel/hotel-mesh.ts';
+import { HOTEL_REACH } from '../engine/mesh/hotel/hotel-reach.ts';
 import { HOTEL_SOLIDS } from '../engine/mesh/hotel/hotel-solids.ts';
 import {
   HOTEL,
@@ -617,6 +618,7 @@ import {
   GRAIN_WAYS,
   LAID_ROPE,
   LIMB_SKIN,
+  ROWED,
   SINKS,
   STANDS_OUT,
   STICK_STATIONS,
@@ -2078,6 +2080,7 @@ export const SETTINGS = {
     RECIPE_HEARS,
     ROOM_LIGHT,
     ROUND_SINKS,
+    ROWED,
     SHEET_LEAVES,
     SIGN_LOOK,
     SINKS,
@@ -2617,6 +2620,7 @@ export const SETTINGS = {
     HOTEL_MOUTH,
     HOTEL_PIECES,
     HOTEL_PLACE,
+    HOTEL_REACH,
     HOTEL_RECIPE,
     HOTEL_SITES,
     HOTEL_SOLIDS,

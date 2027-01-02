@@ -1,7 +1,7 @@
 /** @central Holds what is laid along the walls and stairs of a building: a moulding and a bay sink into the very wall they stand on, bays fill their wall without a gap, and a handrail runs at one height over every step of its flight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayFaces, cushionFaces, easedFaces, mouldingFaces, type SettlingCorner } from '../src/engine/mappings/geometry/index.ts';
+import { bayFaces, cushionFaces, easedFaces, mouldingFaces, rowedIn, type SettlingCorner, thinned } from '../src/engine/mappings/geometry/index.ts';
 import { add, type Vec3 } from '../src/engine/math/vec3.ts';
 import { block, flightsIn, handrailsIn } from '../src/engine/world/burrow/index.ts';
 import { dressFace, HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
@@ -60,6 +60,21 @@ test('a body still meets the whole shelf', () => {
 test('stones that have settled still lie before their mortar', () => {
   const deep: Record<string, number[]> = { mortar: [], ashlar: [] };
   const face = { corners: [[0, 0, 0], [0, 0, 3], [0, 2, 3], [0, 2, 0]], normal: OUT } as const;
-  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1] }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
+  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1], fineness: 'near' }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
   assert.ok(Math.min(...deep['ashlar']!) > Math.max(...deep['mortar']!) + 0.004);
+});
+
+test('things in a row stand side by side without a gap, each at least half as wide as the row says, and are the same each time', () => {
+  const told = { seed: 1234, row: 3, wide: 0.037, long: 2.4 };
+  const row = rowedIn(told);
+  assert.deepEqual(row, rowedIn(told));
+  assert.ok(row[0]!.from === 0 && row.at(-1)!.until === told.long);
+  row.slice(1).forEach(({ from }, nth) => assert.equal(from, row[nth]!.until));
+  for (const { from, until } of row.slice(0, -1)) assert.ok(until - from > told.wide * 0.49);
+});
+
+test('a thinned outline keeps its ends and never strays further than it may', () => {
+  const round = Array.from({ length: 30 }, (_, nth) => [Math.sin(nth / 29 * Math.PI), nth / 29] as const);
+  const thin = thinned(round, 0.02);
+  assert.ok(thin.length < 15 && thin[0] === round[0] && thin.at(-1) === round.at(-1));
 });

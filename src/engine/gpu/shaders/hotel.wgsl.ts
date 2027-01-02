@@ -1,10 +1,12 @@
 /** @central How the hotel in the wall of the rift looks. Every surface has a paint of its own, dyed in the colours its room wears, with the relief of its boards, stones and joints, and each detail settles into its mean once a pixel is too wide to show it, so a floor gains its grain, its knots and its nails as one comes nearer. A room is lit by its own lamps, shaded by what stands in it, darker in its corners, and by the dusk of the rift that comes in at the windows. */
 import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
+import { LEAST_CHANCE } from '../../mesh/hotel/hotel-corners.ts';
+import { HOTEL_JOINERY } from '../../mesh/hotel/hotel-joinery.ts';
 import { LEAF_CODE, WITHIN_SPAN } from '../../mesh/hotel/hotel-mesh.ts';
 import { HOTEL_PAINTS, type HotelPaint, SILKS } from '../../world/hotel/hotel-paints.ts';
 import { MOST_LAMPS, MOST_SHADES } from '../../world/hotel/hotel-furniture.ts';
 import { HOTEL_PIECES } from '../../world/hotel/hotel-pieces.ts';
-import { CORNER_SETTLES_WGSL } from '../../mappings/geometry/index.ts';
+import { CORNER_SETTLES_WGSL, ROWED, ROWED_WGSL } from '../../mappings/geometry/index.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { CARPET_WGSL } from './carpet.wgsl.ts';
 import { HOTEL_SKINS_WGSL, MOSS_PAINT } from './hotel-skins.wgsl.ts';
@@ -70,6 +72,7 @@ ${ROOTS_COMMON_WGSL}
 ${GRADIENT_NOISE_WGSL}
 ${LONE_LEAF_WGSL}
 ${CORNER_SETTLES_WGSL}
+${ROWED_WGSL}
 ${HOTEL_SKINS_WGSL}
 ${LANTERN_LIGHT_WGSL}
 ${CARPET_WGSL}
@@ -360,6 +363,20 @@ fn bookAt(within: vec2f, own: f32, wide: f32) -> Paint {
   return plain(select(spine, pages, isPages), 0.0, select(0.22 + 0.5 * gilt, 0.02, isPages));
 }
 
+fn bookrowAt(within: vec2f, own: f32, wide: f32) -> Paint {
+  let row = floor(within.y / ${f(HOTEL_PIECES.shelf.pitch)});
+  let up = within.y - row * ${f(HOTEL_PIECES.shelf.pitch)};
+  let book = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.books.wide)});
+  let stands = mix(${f(HOTEL_JOINERY.books.tall[0])}, ${f(HOTEL_JOINERY.books.tall[1])}, book.chances.x);
+  let across = clamp((within.x - book.starts) / (book.ends - book.starts) * 2.0 - 1.0, -1.0, 1.0);
+  var laid = bookAt(vec2f(across, up), book.chances.z * ${f(LEAST_CHANCE)}, wide);
+  let isThere = step(${f(HOTEL_JOINERY.books.gone)}, book.chances.w) * smoothstep(wide, -wide, up - stands);
+  let round = mix(1.0, 1.15 - 0.5 * across * across, stillSeen(${f(HOTEL_JOINERY.books.wide)}, wide));
+  laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour * round, isThere);
+  laid.gloss *= isThere;
+  return laid;
+}
+
 fn keysAt(p: vec2f, high: f32, wide: f32) -> Paint {
   let q = vec2f(fract(p.x / 0.17) - 0.5, fract((high - 1.35) / 0.2) - 0.5) * vec2f(0.17, 0.2);
   let edge = min(0.085 - abs(q.x), 0.1 - abs(q.y));
@@ -436,6 +453,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
     }
     ${caseOf('book')} { return bookAt(within, dice, wide); }
     ${caseOf('keys')} { return keysAt(q, high, wide); }
+    ${caseOf('bookrow')} { return bookrowAt(within, dice, wide); }
     ${caseOf('canvas')} { return canvasAt(within, q, dice, wide); }
     ${caseOf('brass')} { return plain(${vec3(L.brass)}, 0.0, 0.9); }
     ${caseOf('iron')} { return plain(mix(${vec3(L.iron.colour)}, ${vec3(L.iron.rust)}, 0.45 * clamp(site.foot.w + 0.3, 0.0, 1.0) * smoothstep(0.45, 0.7, grainAt(p * 2.7))), 0.0, 0.55); }
@@ -450,6 +468,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
     ${caseOf('pottery')} { return plain(${vec3(L.pottery)}, 0.0, 0.6); }
     ${caseOf('marble')} { return plain(stone * (0.9 + 0.2 * own), 0.0, 0.9); }
     ${caseOf('mosaic')} { return mosaicAt(q, stone, lights[cell].silk.rgb, wide); }
+    ${caseOf('plush')} { return plain(cloth * 0.85, 0.0, 0.1); }
     ${caseOf('velvet')} { return velvetAt(q, cloth, wide); }
     ${caseOf('gilt')} { return plain(${vec3(L.gilt)}, 0.0, 1.0); }
     ${caseOf('stars')} { return plain(${vec3(L.stars.night)} * (0.6 + 0.8 * grainAt(p * 0.6)), 0.0, 0.1); }

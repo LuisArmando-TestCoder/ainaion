@@ -51,14 +51,19 @@ export function easedFaces(box: Box, round: number, lay: LayFace, isSeen: (side:
   }
 }
 
+const CUSHION_LINES = { near: [0, 0.45, 1], plain: [0.3, 1] } as const;
+
 export interface Cushion {
   readonly round: number;
   readonly swells: number;
 }
 
-export function cushionFaces(box: Box, { round, swells }: Cushion, lay: LayFace, isSeen: (side: Side) => boolean = () => true): void {
+export function cushionFaces(box: Box, { round, swells }: Cushion, lay: LayFace, isSeen: (side: Side) => boolean = () => true, fineness: keyof typeof CUSHION_LINES = 'near'): void {
   const { low, high } = box;
-  const linesOn = (axis: 0 | 1 | 2): readonly number[] => [0, round * 0.45, round, (high[axis] - low[axis]) / 2, high[axis] - low[axis] - round, high[axis] - low[axis] - round * 0.45, high[axis] - low[axis]].map((metres) => low[axis] + metres);
+  const linesOn = (axis: 0 | 1 | 2): readonly number[] => {
+    const from = CUSHION_LINES[fineness].map((share) => low[axis] + round * share);
+    return [...from, (low[axis] + high[axis]) / 2, ...from.map((metres) => low[axis] + high[axis] - metres).reverse()];
+  };
   for (const side of SIDES.filter(isSeen)) {
     const [u, v] = AXES.filter((axis) => axis !== side.axis) as [0 | 1 | 2, 0 | 1 | 2];
     const share = (axis: 0 | 1 | 2, at: number): number => (at - low[axis]) / (high[axis] - low[axis]);

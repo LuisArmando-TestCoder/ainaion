@@ -10,6 +10,7 @@ export * from './joins.ts';
 export * from './limb-nearness.ts';
 export * from './limb-skin.ts';
 export * from './raised.ts';
+export * from './rowed.ts';
 export * from './settles.wgsl.ts';
 export * from './sheet-form.ts';
 export * from './stands-out.ts';

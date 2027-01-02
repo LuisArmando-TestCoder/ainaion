@@ -1,7 +1,7 @@
 /** @central The things of the second hotel that stand in one room alone: the lamp of a lighthouse, a wall of clockwork, easels, the ribs of a whale, glowing mushrooms, a honeycomb, a loom, a balloon to sleep under, a carousel, a tent, a pond of lotus, barrels, a kitchen range and an organ. */
 import { around, type Reach } from '../burrow/index.ts';
 import type { HotelPaint } from './hotel-paints.ts';
-import { basin, type Furnished, type Furnishing, type Room, standing, together, type Turned } from './hotel-pieces.ts';
+import { basin, type Furnished, type Furnishing, type Rod, type Room, type Solid, standing, together, type Turned } from './hotel-pieces.ts';
 import { bodyOf } from './hotel-wonders.ts';
 
 const TURN = 2 * Math.PI;
@@ -62,21 +62,32 @@ export function easel({ place, spot }: Room, ahead: number, aside: number): Furn
   });
 }
 
-export function whaleRib({ place, half, tall }: Room, ahead: number): Furnished {
-  const steps = 11;
-  const [wide, thick, spine] = [half - 0.2, 0.24, 0.3];
+const RIB = { steps: 11, thick: 0.24, spine: 0.3, met: 3, girths: [0.15, 0.075], sides: 12 } as const;
+
+export function whaleRib({ place, spot, half, tall }: Room, ahead: number): Furnished {
+  const { steps, thick, spine, met, girths: [widest, least], sides } = RIB;
+  const wide = half - 0.2;
   const top = tall - spine;
   const springs = top - 0.06;
   const reachAt = (up: number): number => wide * Math.sqrt(Math.max(0, 1 - (up / tall) ** 2.6));
-  return together([
-    ...[-1, 1].flatMap((side) => counted(steps, (nth) => {
-      const [from, to] = [(nth / steps) * springs, ((nth + 1) / steps) * springs];
-      const [outer, inner] = [reachAt(from) + 0.06, Math.min(reachAt(to) - 0.06, reachAt(from) - thick)];
-      const aside: Reach = side < 0 ? [-outer, -inner] : [inner, outer];
-      return standing('rib', { blocks: [place(around(ahead, 0.26 - nth * 0.012), [from, to], aside, 'linen', nth < 3 ? 'solid' : 'soft')] });
-    })),
-    standing('spine', { blocks: [place(around(ahead, 0.3), [top, tall], [-reachAt(top) - 0.05, reachAt(top) + 0.05], 'linen', 'soft'), place(around(ahead, 0.34), [top - 0.06, tall], around(0, 0.6), 'linen', 'soft')] }),
-  ]);
+  const boxesOn = (side: number): readonly Solid[] => counted(steps, (nth) => {
+    const [from, to] = [(nth / steps) * springs, ((nth + 1) / steps) * springs];
+    const [outer, inner] = [reachAt(from) + 0.06, Math.min(reachAt(to) - 0.06, reachAt(from) - thick)];
+    return place(around(ahead, 0.26 - nth * 0.012), [from, to], side < 0 ? [-outer, -inner] : [inner, outer], 'linen', nth < met ? 'solid' : 'soft');
+  });
+  const turns = counted(steps * 3 + 1, (nth) => (nth / (steps * 3)) * Math.PI);
+  const rib: Rod = {
+    paint: 'linen',
+    sides,
+    points: turns.map((turn) => spot(ahead, (tall - spine * 0.5) * Math.sin(turn) ** (1 / 1.3), (wide - thick / 3) * Math.cos(turn))),
+    girths: turns.map((turn) => least + (widest - least) * (1 - Math.sin(turn)) ** 1.2),
+  };
+  const boxes = [-1, 1].flatMap(boxesOn);
+  const vertebra: Rod = { paint: 'linen', sides, points: [-0.3, -0.24, -0.12, 0, 0.12, 0.24, 0.3].map((along) => spot(ahead + along, tall - spine * 0.5, 0)), girths: [0.1, 0.17, 0.13, 0.12, 0.13, 0.17, 0.1] };
+  return {
+    ...together([{ rods: [rib, vertebra], bodies: boxes.filter(({ isSoft }) => !isSoft) }]),
+    stands: [...boxes, place(around(ahead, 0.34), [top - 0.06, tall], [-reachAt(top) - 0.05, reachAt(top) + 0.05], 'linen')].map(({ low, high }) => ({ name: 'rib', low, high })),
+  };
 }
 
 export function mushroom({ spot }: Room, ahead: number, aside: number, tall: number, power = 0): Furnished {

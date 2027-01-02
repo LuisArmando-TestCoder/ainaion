@@ -10,7 +10,7 @@ export const HOTEL_PIECES = {
   bench: { leg: 0.07, frame: 0.42, top: 0.47 },
   shelf: { pitch: 0.36, crown: 0.07, lip: 0.05, board: 0.025, recess: 0.03 },
   bed: { long: 2.1, post: 0.07, tall: 2.25 },
-  couch: { deep: 0.85, sits: 0.44, back: 1.02, arm: 0.1 },
+  couch: { deep: 0.85, sits: 0.44, back: 1.02, foot: 0.09, base: 0.26, seat: 0.62, arm: { wide: 0.17, over: 0.13, roll: 0.088 }, camel: { girth: 0.06, falls: 0.08, steps: 12 } },
   basin: { rim: 0.28, filled: 0.82 },
   hearth: { half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49, embers: 0.24 },
   pillar: { body: 0.26, flutes: 16 },
@@ -282,16 +282,39 @@ export function bed(place: Placed, head: number, wall: number, wide: number, { w
   ] });
 }
 
+const spotBy = (place: Placed) => (ahead: number, up: number, aside: number): HotelSpot => place([ahead, ahead], [up, up], [aside, aside], 'wood').low;
+
 export function couch(place: Placed, ahead: number, aside: number, wide: number, backs: 1 | -1, paint: HotelPaint = 'velvet'): Furnished {
-  const { deep, sits, back, arm } = HOTEL_PIECES.couch;
-  const behind = ahead + backs * (deep / 2 - 0.09);
-  return standing('couch', { blocks: [
-    place(around(ahead, deep), [0.08, sits], around(aside, wide), paint, 'shades'),
-    place(around(ahead, deep - 0.06), [0, 0.08], around(aside, wide - 0.06), 'darkwood', 'soft'),
-    place(around(behind, 0.18), [sits, back], around(aside, wide), paint, 'soft'),
-    ...[-1, 1].map((side) => place(around(ahead, deep), [sits, sits + 0.2], around(aside + side * (wide / 2 - 0.08), 0.16), paint, 'soft')),
-    ...[-1, 1].map((side) => place(around(ahead - backs * (deep / 2 - 0.01), 0.04), [sits + 0.02, sits + 0.18], around(aside + side * (wide / 2 - 0.08), arm), 'gilt', 'soft')),
-  ] });
+  const { deep, sits, back, arm, foot, base, seat, camel } = HOTEL_PIECES.couch;
+  const spot = spotBy(place);
+  const smooth: HotelPaint = paint === 'velvet' ? 'plush' : paint;
+  const [front, behind] = [ahead - (backs * deep) / 2, ahead + (backs * deep) / 2];
+  const from = (near: number, until: number): Reach => sorted(behind - backs * near, behind - backs * until);
+  const inner = wide - 2 * arm.wide;
+  const seats = Math.max(1, Math.round(inner / seat));
+  const sides = [-1, 1] as const;
+  const armAt = (side: number): number => aside + side * (wide / 2 - arm.wide / 2);
+  const armTop = sits + arm.over;
+  const crown = Array.from({ length: camel.steps + 1 }, (_, nth): HotelSpot => {
+    const share = (2 * nth) / camel.steps - 1;
+    return spot(behind - backs * camel.girth, back - camel.girth - camel.falls * share ** 2, aside + (share * (wide - camel.girth)) / 2);
+  });
+  return standing('couch', {
+    bodies: [place(around(ahead, deep), [0, sits], around(aside, wide), paint)],
+    turned: [front + backs * 0.07, behind - backs * 0.07].flatMap((at) => sides.map((side): Turned => ({ at: spot(at, 0, aside + side * (wide / 2 - 0.07)), paint: 'darkwood', sides: 10, outline: [[0.018, 0], [0.03, 0.02], [0.022, 0.045], [0.04, foot]] }))),
+    rods: [
+      ...sides.map((side): Rod => ({ paint: smooth, sides: 14, points: [spot(front - backs * 0.02, armTop, armAt(side)), spot(ahead, armTop + 0.01, armAt(side)), spot(behind - backs * 0.06, armTop + 0.03, armAt(side))], girths: [arm.roll, arm.roll, arm.roll * 0.9] })),
+      ...sides.map((side): Rod => ({ paint: 'gilt', sides: 14, points: [spot(front - backs * 0.032, armTop, armAt(side)), spot(front - backs * 0.018, armTop, armAt(side))], girths: [0.032, 0.036] })),
+      { paint: smooth, sides: 14, points: crown, girths: crown.map(() => camel.girth) },
+      { paint: 'gilt', sides: 6, points: sides.map((side) => spot(front - backs * 0.002, base, aside + side * (wide / 2 - 0.03))), girths: [0.01, 0.01] },
+    ],
+    blocks: [
+      place(around(ahead, deep), [foot, base], around(aside, wide), smooth, 'shades'),
+      ...Array.from({ length: seats }, (_, nth) => place(sorted(front - backs * 0.01, behind - backs * 0.16), [base, sits], around(aside - inner / 2 + ((nth + 0.5) * inner) / seats, inner / seats - 0.006), smooth, 'soft')),
+      place(from(0.02, 0.2), [base, back - camel.falls - camel.girth * 0.6], around(aside, wide - 0.04), paint, 'soft'),
+      ...sides.map((side) => place(sorted(front, behind - backs * 0.05), [base, armTop], around(armAt(side), arm.wide - 0.03), smooth, 'soft')),
+    ],
+  });
 }
 
 export function basin(place: Placed, ahead: Reach, aside: Reach, tall: number, rim: HotelPaint): Furnished {

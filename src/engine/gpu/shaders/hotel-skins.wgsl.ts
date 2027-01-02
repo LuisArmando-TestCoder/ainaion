@@ -58,6 +58,7 @@ export const PAINT_SKINS: Readonly<Partial<Record<HotelPaint, PaintSkin>>> = {
   book: { skin: 'leather', worn: 0.2, finer: 5 },
   linen: { skin: 'weave', worn: 0.3 },
   quilt: { skin: 'weave', worn: 0.3 },
+  plush: { skin: 'pile', worn: 0.5, finer: 3 },
   velvet: { skin: 'pile', worn: 0.5, finer: 3 },
   mosaic: { skin: 'pottery', worn: 0.3, finer: 1.5 },
   pottery: { skin: 'pottery', worn: 0.2 },

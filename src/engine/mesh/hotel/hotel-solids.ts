@@ -13,7 +13,7 @@ export const HOTEL_SOLIDS = {
 } as const;
 
 const EASED: ReadonlySet<HotelFinish> = new Set<HotelPaint>(['wood', 'darkwood', 'wainscot', 'marble', 'carved', 'slate', 'brass', 'gilt', 'lacquer', 'pottery', 'mosaic']);
-const STUFFED: ReadonlySet<HotelFinish> = new Set<HotelPaint>(['velvet', 'quilt', 'linen', 'silk']);
+const STUFFED: ReadonlySet<HotelFinish> = new Set<HotelPaint>(['velvet', 'plush', 'quilt', 'linen', 'silk']);
 
 const towards = (at: Vec3, normal: Vec3, middle: Vec3): number => dot(sub(middle, at), normal);
 const thinnestAxis = ({ low, high }: Block): 0 | 1 | 2 => ([0, 1, 2] as const).reduce((least, axis) => (high[axis] - low[axis] < high[least] - low[least] ? axis : least));
@@ -34,7 +34,7 @@ export function solidFaces(air: Block, solid: Solid, dressing: Omit<Dressing, 'i
     const front = faces.reduce((best, face) => (towards(face.corners[0], face.normal, dressing.middle) > towards(best.corners[0], best.normal, dressing.middle) ? face : best));
     if (thin > HOTEL_SOLIDS.sharp) for (const { corners, normal } of facesSeen(air, solid)) if (dot(normal, front.normal) < 0.5) emit(corners, normal, framed, dice);
     framedFaces(front, framed, paint === 'picture' ? 'canvas' : (paint as HotelPaint), emit);
-  } else if (STUFFED.has(paint) && thin >= HOTEL_SOLIDS.cushion.least) cushionFaces(solid, cushionOf(thin), lay, isSeen);
-  else if (EASED.has(paint) && thin >= HOTEL_SOLIDS.eased.least) easedFaces(solid, Math.min(HOTEL_SOLIDS.eased.round, thin * HOTEL_SOLIDS.eased.share), lay, isSeen);
+  } else if (STUFFED.has(paint) && thin >= HOTEL_SOLIDS.cushion.least) cushionFaces(solid, cushionOf(thin), lay, isSeen, dressing.fineness);
+  else if (dressing.fineness === 'near' && EASED.has(paint) && thin >= HOTEL_SOLIDS.eased.least) easedFaces(solid, Math.min(HOTEL_SOLIDS.eased.round, thin * HOTEL_SOLIDS.eased.share), lay, isSeen);
   else for (const face of facesSeen(air, solid)) dressFace(face, paint, { ...dressing, floor: solid.low[1], ceiling: solid.high[1], isCell: false, hasCoffers: false }, grainOf(solid), emit);
 }

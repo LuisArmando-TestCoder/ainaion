@@ -1,11 +1,11 @@
 /** @central The corners every face of a hotel is laid with, and the few plain shapes all of its rooms use: the sides of a block that can be seen from a room, and whatever a lathe has turned. A corner carries its place, the way it looks, its paint, a chance of its own with the way its grain runs, where it settles from afar, and how far it lies from the edges of its piece. */
-import { bitsOf, sinkBits } from '../../mappings/geometry/index.ts';
+import { bitsOf, sinkBits, thinned } from '../../mappings/geometry/index.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import type { Block } from '../../world/burrow/index.ts';
 import { type Grain, HOTEL_PAINTS, type HotelPaint, type HotelSpot, type Turned } from '../../world/hotel/index.ts';
 
 export const CORNER_FLOATS = 11;
-const TURNED_SIDES = 16;
+const TURNED_SIDES = { near: 16, plain: 10 } as const;
 
 export type Fineness = 'near' | 'plain';
 
@@ -64,7 +64,7 @@ export function collector(): { readonly emit: Emit; readonly floats: () => Float
 export const unit = (axis: Axis, sign: number): Vec3 => [axis === 0 ? sign : 0, axis === 1 ? sign : 0, axis === 2 ? sign : 0];
 
 const GRAINS: readonly Grain[] = ['ahead', 'up', 'aside'];
-const LEAST_CHANCE = 0.999;
+export const LEAST_CHANCE = 0.999;
 export const grained = (own: number, grain: Grain): number => GRAINS.indexOf(grain) + (own - Math.floor(own)) * LEAST_CHANCE;
 
 export interface Face {
@@ -96,7 +96,8 @@ export const leafCode = (aside: number, along: number, own: number): number => {
 };
 
 const CREASE = Math.cos(0.9);
-const PER_FLUTE = 4;
+const THINNED = 0.006;
+const PER_FLUTE = { near: 4, plain: 2 } as const;
 const FLUTE_DEEP = 0.07;
 
 type Slope = readonly [out: number, rise: number];
@@ -107,7 +108,9 @@ const meanOf = (one: Slope, other: Slope | undefined): Slope => {
   return [(one[0] + other[0]) / long, (one[1] + other[1]) / long];
 };
 
-export function turnedFaces({ at, paint, outline, flutes = 0, sides = flutes > 0 ? flutes * PER_FLUTE : TURNED_SIDES }: Turned, emit: Emit): void {
+export function turnedFaces({ at, paint, outline: whole, flutes = 0, sides: most = TURNED_SIDES.near }: Turned, fineness: Fineness, emit: Emit): void {
+  const sides = flutes > 0 ? flutes * PER_FLUTE[fineness] : fineness === 'near' ? most : Math.max(Math.min(most, 6), Math.round((most * TURNED_SIDES.plain) / TURNED_SIDES.near));
+  const outline = fineness === 'near' || whole.length < 3 ? whole : thinned(whole, THINNED);
   const turns = Array.from({ length: sides + 1 }, (_, nth) => (nth / sides) * 2 * Math.PI);
   const widest = Math.max(...outline.map(([radius]) => radius));
   const own = diceAt(at);

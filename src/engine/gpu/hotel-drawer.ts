@@ -2,7 +2,8 @@
 import { goneFrom } from '../mappings/geometry/index.ts';
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { dot, length, sub, type Vec3 } from '../math/vec3.ts';
-import { type DoorLeaf, type Fineness, CORNER_FLOATS, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
+import { type DoorLeaf, type Fineness, cellOf, CORNER_FLOATS, leavesOf, meshOfCell } from '../mesh/hotel/hotel-mesh.ts';
+import { type CellMesh, seenOf } from '../mesh/hotel/hotel-reach.ts';
 import { type BurrowSeen, type Doorway, inBlock, OUTSIDE } from '../world/burrow/index.ts';
 import { type Hotel, HOTEL, hotelPlace, HOTELS, type Lamp, MOST_LAMPS, openness, SILKS, spotInHotel, worldOfHotel } from '../world/hotel/index.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
@@ -25,16 +26,19 @@ export interface HotelDrawer {
 
 interface Made {
   readonly buffer: GPUBuffer;
-  readonly corners: number;
+  readonly cell: Pick<CellMesh, 'shell' | 'pieces'>;
 }
 
 const TURNED_FLOATS = 4;
 const SHOWS_ITS_ROOM = 1;
+const PIECE = ', piece ';
 const PLAIN_FRONT = 'plain front';
 const FRONTS: ReadonlySet<string> = new Set([OUTSIDE, PLAIN_FRONT]);
 const PIERCED_FLOATS = 4;
 
 const namesOf = ({ cells }: Hotel): readonly string[] => [OUTSIDE, ...cells.map(({ name }) => name)];
+
+const whole = (floats: Float32Array<ArrayBuffer>): CellMesh => ({ floats, shell: { from: 0, count: floats.length / CORNER_FLOATS }, pieces: [] });
 
 const windowPlaces = ({ windows, frameIn }: Hotel, space: RootSpace): readonly Spot[] => {
   const frame = frameIn(space);
@@ -111,16 +115,16 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
   names.forEach((_, nth) => turned.set([0, 0, 0, nth], nth * TURNED_FLOATS));
   const turns = filled(turned, GPUBufferUsage.VERTEX);
   const held = new Map<string, Made>();
-  const madeOf = (name: string, make: () => Float32Array<ArrayBuffer>): Made => {
+  const madeOf = (name: string, make: () => CellMesh): Made => {
     const known = held.get(name);
     if (known) return known;
-    const floats = make();
-    const made = { buffer: filled(floats, GPUBufferUsage.VERTEX), corners: floats.length / CORNER_FLOATS };
+    const { floats, ...cell } = make();
+    const made = { buffer: filled(floats, GPUBufferUsage.VERTEX), cell };
     held.set(name, made);
     return made;
   };
   const giveBack = (isKept: (name: string) => boolean): void => {
-    for (const [name, { buffer }] of held) if (!FRONTS.has(name) && !isKept(name)) {
+    for (const [name, { buffer }] of held) if (!FRONTS.has(name) && !isKept(name.split(PIECE)[0]!)) {
       buffer.destroy();
       held.delete(name);
     }
@@ -128,14 +132,16 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
   const middle = worldOfHotel(place, ball.centre);
   const NOTHING: BurrowSeen = { cells: new Set([OUTSIDE]), doorways: new Set() };
   let seen = NOTHING;
+  let eye: Vec3 = [0, 0, 0];
+  let planesHere: readonly Plane[] = [];
   let isSeen = false;
   let isInside = false;
   let pierced: readonly number[] = [];
   const places = windowPlaces(hotel, space);
-  const roomOf = (name: string): Made => madeOf(name, () => meshOfCell(hotel, name));
+  const roomOf = (name: string): Made => madeOf(name, () => (name === OUTSIDE ? whole(meshOfCell(hotel, name)) : cellOf(hotel, name)));
   const fronts: Readonly<Record<Fineness, () => Made>> = {
     near: () => roomOf(OUTSIDE),
-    plain: () => madeOf(PLAIN_FRONT, () => meshOfCell(hotel, OUTSIDE, 'plain')),
+    plain: () => madeOf(PLAIN_FRONT, () => whole(meshOfCell(hotel, OUTSIDE, 'plain'))),
   };
   const standsUntil = goneFrom(Math.max(...hotel.front.furnished.raised.map(({ rise }) => rise)));
   let front: Fineness = 'plain';
@@ -150,9 +156,8 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
 
   return {
     look: (camera, planes, being) => {
-      const eye = spotInHotel(place, camera);
+      eye = spotInHotel(place, camera);
       const away = length(sub(eye, ball.centre)) - ball.radius;
-      front = length(eye) < standsUntil ? 'near' : 'plain';
       isSeen = away < HOTEL_DRAWN.front && sphereTouches(planes, middle, ball.radius);
       isInside = cells.some((cell) => inBlock(cell, eye));
       if (away > HOTEL_DRAWN.given) giveBack((name) => away < HOTEL_DRAWN.front && behindGlass.has(name));
@@ -161,9 +166,11 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
         pierce();
         return seen.cells;
       }
-      const inHotel = planes.map(([x, y, z, w]): Plane => [dot([x, y, z], place.ahead), dot([x, y, z], place.up), dot([x, y, z], place.aside), w + dot([x, y, z], place.foot)]);
+      planesHere = planes.map(([x, y, z, w]): Plane => [dot([x, y, z], place.ahead), dot([x, y, z], place.up), dot([x, y, z], place.aside), w + dot([x, y, z], place.foot)]);
       const visitors = [eye, spotInHotel(place, being)];
-      seen = seenFrom(eye, inHotel, (doorway) => openness(doorway, visitors) > 0);
+      seen = seenFrom(eye, planesHere, (doorway) => openness(doorway, visitors) > 0);
+      const isBeforeGate = !isInside || [...seen.doorways].some(({ from, closes }) => from === OUTSIDE && closes === 'door');
+      front = isBeforeGate && length(eye) < standsUntil ? 'near' : 'plain';
       makeSeen();
       pierce();
       doors.forEach(({ doorway, leaf }, nth) => {
@@ -181,21 +188,25 @@ function createOneHotelDrawer(hotel: Hotel, device: GPUDevice, { layout, pipelin
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(1, turns);
       let corners = 0;
-      const drawn = ({ buffer, corners: count }: Made, instance: number): void => {
+      const drawn = ({ buffer, cell }: Made, instance: number): void => {
         pass.setVertexBuffer(0, buffer);
-        pass.draw(count, 1, 0, instance);
-        corners += count;
+        const { plain, near } = seenOf(cell, eye, planesHere);
+        for (const { from, count } of plain) {
+          pass.draw(count, 1, from, instance);
+          corners += count;
+        }
+        for (const nth of near) drawn(madeOf(`${names[instance]}${PIECE}${nth}`, () => whole(cell.pieces[nth]!.near())), instance);
       };
       if (seen.cells.has(OUTSIDE)) drawn(fronts[front](), names.indexOf(OUTSIDE));
       for (const name of seen.cells) if (name !== OUTSIDE && held.has(name)) drawn(held.get(name)!, names.indexOf(name));
       doors.forEach(({ doorway, leaf }, nth) => {
-        if (seen.doorways.has(doorway)) drawn(madeOf(`door ${nth}`, () => leaf.floats), names.length + nth);
+        if (seen.doorways.has(doorway)) drawn(madeOf(`door ${nth}`, () => whole(leaf.floats)), names.length + nth);
       });
       return corners / 3;
     },
     isInside: () => isInside,
     showsRift: () => seen.cells.has(OUTSIDE),
-    held: () => [...held.keys()].filter((name) => name !== PLAIN_FRONT),
+    held: () => [...held.keys()].filter((name) => name !== PLAIN_FRONT && !name.includes(PIECE)),
     pierced: () => pierced,
   };
 }
