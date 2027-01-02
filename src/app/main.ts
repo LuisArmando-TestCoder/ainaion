@@ -1949,6 +1949,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     menu.paint(frameSeconds, clock.hour);
     company.step(ownPlace(), scene === worldScene && !isFrozen, frameSeconds, openWays(onlooker()).filter((way) => way !== null));
     simulation.pressing.press(company.push());
+    simulation.besideOthers(company.boards());
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     classroom.tell();

@@ -3,7 +3,7 @@ import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index
 import { type Likeness, type PeopleMotion } from '../engine/anim/index.ts';
 import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { createGathering, type Dial, NO_COLOUR, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
+import { createGathering, type Dial, NO_COLOUR, NO_PUSH, type Own, type OwnedBoard, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
 import { metresFromNearest, type PortalPair } from '../engine/world/index.ts';
 import type { OtherOnFire } from './fires.ts';
 import { gatesAt, type Half, halvesOf } from './half-through.ts';
@@ -42,6 +42,7 @@ export interface Company {
   readonly step: (own: Own, isInWorld: boolean, seconds: number, ways?: readonly PortalPair[]) => void;
   readonly push: () => Vec3;
   readonly vessels: () => readonly OwnedVessel[];
+  readonly boards: () => readonly OwnedBoard[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
   readonly shown: (eyes: readonly Vec3[], being: Standpoint) => CompanyShown;
   readonly meetingPlace: (from: Vec3) => Standpoint | undefined;
@@ -109,6 +110,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
     },
     push: () => gathering?.push() ?? NO_PUSH,
     vessels: () => (isAmongOthers && gathering ? gathering.vessels() : []),
+    boards: () => (isAmongOthers && gathering ? gathering.boards() : []),
     ways: () => (isAmongOthers && gathering ? gathering.ways() : NO_WAYS),
     shown: (eyes, being) => {
       if (!gathering || !isAmongOthers) return ALONE;

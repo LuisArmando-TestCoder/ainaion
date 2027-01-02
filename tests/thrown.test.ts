@@ -1,8 +1,9 @@
 /** @central Holds O's rule that every ground of the universe answers a thrust with its own matter: each ground that wears layers throws something, by grain, weight, hold and damp, into two wings that lean with the rider, and all of it comes down again. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Quaternion } from '../src/engine/math/dual-quaternion.ts';
 import { turnToBasis } from '../src/engine/math/quaternion.ts';
-import { dot, length, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { cross, dot, length, rotateAround, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { PLUME, type Puff } from '../src/engine/life/plumes.ts';
 import { createThrown, liftedShare, settlingOf } from '../src/engine/physics/thrown.ts';
 import { BOARD_NOZZLE, createThrust, type Strike, THRUST, wingsOf } from '../src/engine/physics/thrust.ts';
@@ -18,13 +19,18 @@ const LAND: Ground = { under: () => ({ radius: RADIUS }), mixAt: () => ({ sand: 
 const NAMES = Object.keys(GROUND_THROWN) as GroundName[];
 const DRY = { damp: 0, cold: 0, aged: 0, rich: 0, steep: 0, shaded: 0 };
 
+function leaning(up: Vec3, nose: Vec3, lean: number): Quaternion {
+  const top = rotateAround(up, nose, lean);
+  return turnToBasis(cross(top, nose), top, nose);
+}
+
 function strikesOver(ground: GroundName, { speed = 20, lean = 0, damp = 0 } = {}): readonly Strike[] {
   const thrust = createThrust(() => ({ matter: { [ground]: 1 } as MatterShares, place: { ...DRY, damp } }));
   for (let now = 0; now <= END; now += STEP) {
     const angle = (now * speed) / RADIUS;
     const up: Vec3 = [Math.sin(angle), Math.cos(angle), 0];
-    const pose = { at: scale(up, RADIUS + 0.5), turn: turnToBasis([0, 0, -1], up, [up[1], -up[0], 0]) };
-    thrust.step({ source: 'board', pose, nozzle: BOARD_NOZZLE, thrust: 1, steer: 0, fastest: 20, lean }, LAND, now, STEP);
+    const pose = { at: scale(up, RADIUS + 0.5), turn: leaning(up, [up[1], -up[0], 0], lean) };
+    thrust.step({ source: 'board', pose, nozzle: BOARD_NOZZLE, thrust: 1, steer: 0, fastest: 20 }, LAND, now, STEP);
   }
   return thrust.strikes(END);
 }

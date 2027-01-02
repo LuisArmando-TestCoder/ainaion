@@ -18,6 +18,7 @@ import { groundUnder, type Planet, seaRadiusOf } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { isOnTrunk, radiusOnTrunk, type Forest } from '../world/forest.ts';
+import type { Pose } from '../math/pose.ts';
 import type { Restore } from '../math/restore.ts';
 import { createPlanetTurn, type PlanetTurn } from '../world/planet-turn.ts';
 import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/sky.ts';
@@ -30,7 +31,7 @@ import { createMonster, type DoorSpot, type Form, type Guest, type Legs, lulled,
 import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { alightMotion, isDown, isRollingOver, isLandingCutShort, loadIn } from './landing.ts';
-import { BOARD_NOZZLE, createThrust, type Strike, type Thrust } from './thrust.ts';
+import { BOARD_NOZZLE, createThrust, THRUST, type Strike, type Thrust } from './thrust.ts';
 import { createTouchdowns, type Struck, type Touchdown } from './touchdowns.ts';
 import { centreOf, isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
@@ -147,6 +148,7 @@ export interface Simulation {
   readonly noises: () => readonly Noise[];
   readonly touchdowns: () => readonly Touchdown[];
   readonly strikes: () => readonly Strike[];
+  readonly besideOthers: (boards: readonly OthersBoard[]) => void;
   readonly limbsInWater: () => readonly LimbInWater[];
   readonly nearestWater: () => Vec3 | null;
   readonly effort: () => EffortState;
@@ -303,6 +305,10 @@ export const COMING_ALONGSIDE = { pace: 0.8, backsUp: 0.45, slowsWithin: 0.7, cl
 const GLIDER_JOINS = { takingOff: 0.55, landing: 0.4 } as const;
 const BOARD_JOINS = { mounting: 0.45, catching: 0.7, landing: 0.35, steppingOff: 0.45 } as const;
 const BOARD_BAIL = { speed: 1.5, kilograms: 30 } as const;
+export interface OthersBoard extends Pick<Pose, 'at' | 'turn'> {
+  readonly seat: number;
+}
+
 const OWN_BOARD = 'own board';
 const BOARD_RING = { strength: 0.9, fullAt: 12 } as const;
 const BOARD_PUSH = { driven: 1, gliding: 0.35 } as const;
@@ -729,11 +735,22 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (!ridden.hasLeft) thrustOf(rider, seconds);
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'board', level: ridden.effort }], splashes: ridden.struck > KNOCKS_FROM ? [noiseAt('knock', walker.position, Math.min(1, ridden.struck / KNOCKS_FULLY), true, waters)] : [] };
   };
+  let othersBoards: readonly OthersBoard[] = [];
+  let othersWait = 0;
+  const thrustOthers = (seconds: number): void => {
+    othersWait += seconds;
+    if (othersWait < THRUST.beat / 2 - seconds / 2) return;
+    const { nearest, within, shares } = THRUST.crowd;
+    const metres = ({ at }: OthersBoard): number => distanceBetween(at, walker.position);
+    const near = othersBoards.filter((board) => metres(board) < within).toSorted((a, b) => metres(a) - metres(b)).slice(0, nearest);
+    near.forEach(({ seat, ...pose }) => thrust.step({ source: `board ${seat}`, pose, nozzle: BOARD_NOZZLE, thrust: BOARD_PUSH.driven, steer: 0, fastest: HOVER.paces.top, share: shares / near.length }, ground, elapsed, othersWait));
+    othersWait = 0;
+  };
   const thrustOf = ({ throttle, surges, steer }: RiderAsk, seconds: number): void => {
     const now = boarding.now();
     if (!now || now.isAloft) return;
     const push = surges || now.surging > 0 || throttle > 0 ? BOARD_PUSH.driven : BOARD_PUSH.gliding;
-    const strike = thrust.step({ source: OWN_BOARD, pose: boarding.placed(), nozzle: BOARD_NOZZLE, thrust: push, steer, fastest: HOVER.paces.top, lean: now.lean, slip: 0, velocity: now.velocity }, ground, elapsed, seconds);
+    const strike = thrust.step({ source: OWN_BOARD, pose: boarding.placed(), nozzle: BOARD_NOZZLE, thrust: push, steer, fastest: HOVER.paces.top, velocity: now.velocity }, ground, elapsed, seconds);
     if (strike?.matter.water) ripples.add(strike.at, elapsed, BOARD_RING.strength * strike.matter.water * Math.min(1, now.speed / BOARD_RING.fullAt));
   };
   const leapOff = (boat: Boating): boolean => {
@@ -986,6 +1003,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (!isRowing) wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
       ringInCurrent(seconds);
       elapsed += seconds;
+      thrustOthers(seconds);
       blow({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
       effort = stepEffort(effort, [...moved.demands, ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
@@ -1095,6 +1113,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     noises: () => noises,
     touchdowns: touchdowns.recent,
     strikes: () => thrust.strikes(elapsed),
+    besideOthers: (boards) => {
+      othersBoards = boards;
+    },
     limbsInWater: () => wetLimbs,
     nearestWater: () => water,
     effort: () => effort,

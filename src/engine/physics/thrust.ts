@@ -1,9 +1,9 @@
-/** @central What a thrust does to whatever lies under it, the one emitter for every vessel and every ground, with water as one more of them. A vessel hands over a `ThrustSource` each step; at a steady beat the emitter looks where the jet meets the surface and leaves a `Strike`: where the nozzle was, where the jet lands, how hard, and which matter lies there by its shares and its place. Nothing else is remembered. Whoever draws or sounds it works everything out from a strike and its age, so slow motion glides, and because a moving source strikes at a steady beat, rings that spread from the strikes bunch up ahead and stretch out behind by themselves. Strikes come oldest first; one that carries on from the one before it in the same run is `joined`. How hard it strikes and how wide, `force` and `spread`, both follow one smoothstep from rest to the `fastest` of the vessel, the curve its own speed runs on; `paceOf` is the one place that says so, and every ground and the water follow it. What flies up stands in two `wings`, one at each side of the way, and both are 1 high while the vessel runs straight. Turning to one side lowers the wing of that side along a logarithm and raises the other along an exponential, up to a limit, from how far the vessel leans and slips. A vessel that glides without thrust still strikes, with no force. Nobody riding means no work at all. */
+/** @central What a thrust does to whatever lies under it, the one emitter for every vessel and every ground, with water as one more of them. A vessel hands over a `ThrustSource` each step; at a steady beat the emitter looks where the jet meets the surface and leaves a `Strike`: where the nozzle was, where the jet lands, how hard, and which matter lies there by its shares and its place. Nothing else is remembered. Whoever draws or sounds it works everything out from a strike and its age, so slow motion glides, and because a moving source strikes at a steady beat, rings that spread from the strikes bunch up ahead and stretch out behind by themselves. Strikes come oldest first; one that carries on from the one before it in the same run is `joined`. How hard it strikes and how wide, `force` and `spread`, both follow one smoothstep from rest to the `fastest` of the vessel, the curve its own speed runs on; `paceOf` is the one place that says so, and every ground and the water follow it. What flies up stands in two `wings`, one at each side of the way, and both are 1 high while the vessel runs straight. Turning to one side lowers the wing of that side along a logarithm and raises the other along an exponential, up to a limit, from how far the vessel leans and slips, and both are read from how it stands over the ground and where it goes, so whoever is seen to lean has wings that agree, whether here or far over the line. A vessel that stands on its side strikes nothing. Each vessel keeps its own `most` strikes, and a strike carries the `share` of the matter its vessel may throw: the nearest `crowd` of other people's vessels split theirs, so ten riders cost what two do. A vessel that glides without thrust still strikes, with no force. Nobody riding means no work at all. */
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Pose } from '../math/pose.ts';
 import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { type Place, PLACELESS } from '../mappings/places/index.ts';
 import { asMatter, type MatterHere, type MatterShares, mattersIn } from '../world/grounds.ts';
 import { PURE } from '../world/ground-kind.ts';
@@ -23,9 +23,11 @@ export const THRUST = {
   soaksWithin: 0.12,
   joinsWithin: 1.5,
   strays: 4,
+  upright: 0.6,
+  crowd: { nearest: 3, within: 120, shares: 1 },
   feels: 0.5,
   steepest: 0.4,
-  wings: { slips: 0.5, widest: 0.9, lowest: 0.12, highest: 2.8, drops: 0.15 },
+  wings: { slips: 0.5, slipsFrom: 1, widest: 0.9, lowest: 0.12, highest: 2.8, drops: 0.15 },
   track: { wide: 0.7, deep: 0.032 },
 } as const;
 
@@ -48,9 +50,8 @@ export interface ThrustSource {
   readonly thrust: number;
   readonly steer: number;
   readonly fastest: number;
-  readonly lean?: number;
-  readonly slip?: number;
   readonly velocity?: Vec3;
+  readonly share?: number;
 }
 
 export interface Strike {
@@ -65,6 +66,7 @@ export interface Strike {
   readonly force: number;
   readonly wings: Wings;
   readonly steer: number;
+  readonly share: number;
   readonly gap: number;
   readonly spread: number;
   readonly matter: MatterShares;
@@ -84,7 +86,8 @@ export interface Thrust {
 }
 
 interface Vessel {
-  readonly nozzle: Vec3;
+  readonly at: Vec3;
+  readonly moves: Vec3;
   readonly thrust: number;
   readonly seen: number;
   readonly last: Strike | null;
@@ -127,6 +130,25 @@ function normalAt(ground: Ground, over: Vec3, along: Vec3, level: number): Vec3 
   return dot(facing, up) < THRUST.steepest ? up : facing;
 }
 
+interface Heading {
+  readonly fore: 1 | -1;
+  readonly upright: number;
+  readonly back: Vec3;
+  readonly right: Vec3;
+  readonly slip: number;
+}
+
+function headingOf(turn: Pose['turn'], moves: Vec3, up: Vec3): Heading {
+  const along = (axis: Vec3): Vec3 => normalize(rotateByQuaternion(turn, axis));
+  const nose = along([0, 0, 1]);
+  const fore = dot(moves, nose) < 0 ? -1 : 1;
+  const [ahead, right] = [scale(nose, fore), scale(along([-1, 0, 0]), fore)];
+  const slip = length(moves) < THRUST.wings.slipsFrom ? 0 : -Math.atan2(dot(moves, right), dot(moves, ahead));
+  return { fore, upright: smoothstep(0, THRUST.upright, dot(along([0, 1, 0]), up)), back: normalize(tangentPart(scale(ahead, -1), up)), right, slip };
+}
+
+const leanOver = (right: Vec3, normal: Vec3): number => -Math.asin(Math.max(-1, Math.min(1, dot(right, normal))));
+
 export function wingsOf(lean: number, slip: number): Wings {
   const { slips, widest, lowest, highest, drops } = THRUST.wings;
   const turned = lean + slips * slip;
@@ -145,32 +167,39 @@ export function createThrust(reads?: ReadsMatter): Thrust {
   let vessels: ReadonlyMap<string, Vessel> = new Map();
   let struck = 0;
   const live = (now: number): readonly Strike[] => strikes.filter(({ since }) => now - since < THRUST.lasts);
+  const withinMost = (all: readonly Strike[], source: string): readonly Strike[] => {
+    const surplus = all.filter((strike) => strike.source === source).length - THRUST.most;
+    const oldest = surplus > 0 ? all.find((strike) => strike.source === source) : undefined;
+    return oldest ? all.filter((strike) => strike !== oldest) : all;
+  };
   return {
-    step: ({ source, pose, nozzle, thrust, steer, fastest, velocity, lean = 0, slip = 0 }, ground, now, seconds) => {
-      const from = add(pose.at, rotateByQuaternion(pose.turn, nozzle.at));
+    step: ({ source, pose, nozzle, thrust, steer, fastest, velocity, share = 1 }, ground, now, seconds) => {
       const before = vessels.get(source);
-      const isSame = before !== undefined && now - before.seen < THRUST.beat * THRUST.joinsWithin && distanceBetween(before.nozzle, from) < THRUST.strays;
-      const moves = velocity ?? (isSame ? scale(sub(from, before.nozzle), 1 / seconds) : STILL);
-      const eased = isSame ? before.thrust + (thrust - before.thrust) * (1 - Math.exp(-THRUST.eases * seconds)) : 0;
+      const isSame = before !== undefined && now - before.seen < THRUST.beat * THRUST.joinsWithin && distanceBetween(before.at, pose.at) < THRUST.strays;
+      const eases = 1 - Math.exp(-THRUST.eases * seconds);
+      const moves = velocity ?? (isSame ? mix(before.moves, scale(sub(pose.at, before.at), 1 / seconds), eases) : STILL);
+      const up = normalize(pose.at);
+      const { fore, upright, back: along, right, slip } = headingOf(pose.turn, moves, up);
+      const from = add(pose.at, rotateByQuaternion(pose.turn, [nozzle.at[0] * fore, nozzle.at[1], nozzle.at[2] * fore]));
+      const eased = isSame ? before.thrust + (thrust - before.thrust) * eases : 0;
       const last = isSame ? before.last : null;
       const isDue = !last || now - last.since >= THRUST.beat - seconds / 2;
       let strike: Strike | null = null;
-      const up = normalize(from);
       const beneath = surfaceBelow(ground, from, () => asMatter({}));
       const gap = Math.max(0, length(from) - beneath.radius);
       const pace = paceOf(length(moves), fastest);
-      const [force, spread] = [forceOver(eased, pace, gap), spreadOver(nozzle, pace, gap)];
+      const [force, spread] = [upright * forceOver(eased, pace, gap), spreadOver(nozzle, pace, gap)];
       if (isDue) {
-        const along = normalize(tangentPart(rotateByQuaternion(pose.turn, [0, 0, -1]), up));
         if (gap < THRUST.reaches) {
           const over = add(from, scale(along, THRUST.slants * gap * eased));
           const { radius, ...here } = surfaceBelow(ground, over, reads);
-          strike = { source, since: now, from, at: scale(normalize(over), radius), normal: normalAt(ground, over, along, radius), pull: gravityOf(ground, over), along, velocity: moves, force, wings: wingsOf(lean, slip), steer, gap, spread, ...here, joined: last !== null, number: struck };
+          const normal = normalAt(ground, over, along, radius);
+          strike = { source, since: now, from, at: scale(normalize(over), radius), normal, pull: gravityOf(ground, over), along, velocity: moves, force, wings: wingsOf(leanOver(right, normal), slip), steer, share, gap, spread, ...here, joined: last !== null, number: struck };
           struck += 1;
-          strikes = [...live(now), strike].slice(-THRUST.most);
+          strikes = withinMost([...live(now), strike], source);
         }
       }
-      vessels = new Map([...vessels, [source, { nozzle: from, thrust: eased, seen: now, last: isDue ? strike : last, drag: beneath.matter.water ? null : trackUnder(scale(up, beneath.radius), force, spread, gap) }]]);
+      vessels = new Map([...[...vessels].filter(([, { seen }]) => now - seen < THRUST.lasts), [source, { at: pose.at, moves, thrust: eased, seen: now, last: isDue ? strike : last, drag: beneath.matter.water ? null : trackUnder(scale(up, beneath.radius), force, spread, gap) }]]);
       return strike;
     },
     strikes: (now) => {

@@ -92,7 +92,7 @@ interface Kind {
   readonly fans: readonly [number, number];
 }
 
-const counted = (most: number, strike: number, salt: number): number => Math.floor(most + chance(strike, salt, 1));
+const counted = (most: number, { number, share }: Strike, salt: number): number => Math.floor(most * share + chance(number, salt, 1));
 
 function thrownBy({ strike, wind }: Throwing, { carries, climbs, fans }: Kind, falls: number, which: number): { readonly flight: Flight; readonly born: number } {
   const { at, along, normal, velocity, wings, number, pull, spread } = strike;
@@ -114,7 +114,7 @@ function pieces(throwing: Throwing): readonly Flying[] {
   const { strike, of, gives, amount, wind, earth } = throwing;
   const { most, lasts, lies, tumbles } = THROWN.pieces;
   const colour = darkened(matterColour(of.of, earth, MATTER_TINTS.powders.pieces * gives.dry), gives.dark);
-  return Array.from({ length: counted(most * amount * gives.pieces, strike.number, 11) }, (_, index) => index).flatMap((index): readonly Flying[] => {
+  return Array.from({ length: counted(most * amount * gives.pieces, strike, 11) }, (_, index) => index).flatMap((index): readonly Flying[] => {
     const which = 100 + index;
     const metres = gives.clods * between(of.pieces, chance(strike.number, which, 7) ** 2);
     if (chance(strike.number, which, 8) > liftedShare(metres, of.weighs, gives.holds, wind, strike.pull)) return [];
@@ -148,7 +148,7 @@ function cloud({ strike, of, gives, earth }: Throwing, kind: 'grains' | 'dust', 
 function grains(throwing: Throwing): readonly Flying[] {
   const { strike, of, gives, amount, wind } = throwing;
   const strength = gives.grains * liftedShare(of.grains, of.weighs, gives.holds, wind, strike.pull);
-  return Array.from({ length: counted(THROWN.grains.most * amount * Math.min(1, strength * 2), strike.number, 12) }, (_, index): Flying => {
+  return Array.from({ length: counted(THROWN.grains.most * amount * Math.min(1, strength * 2), strike, 12) }, (_, index): Flying => {
     const thrown = thrownBy(throwing, THROWN.grains, settlingOf(of.grains, of.weighs, strike.pull), 200 + index);
     return cloud(throwing, 'grains', thrown, Math.max(0.2, landsAfter(thrown.flight, strike.normal, THROWN.grains.lasts)), strength, 200 + index);
   });
@@ -158,7 +158,7 @@ function dust(throwing: Throwing): readonly Flying[] {
   const { strike, of, gives, amount, wind } = throwing;
   const { most, metres, lasts } = THROWN.dust;
   const strength = gives.dust * smoothstep(0, THROWN.air.jet, wind);
-  return Array.from({ length: counted(most * amount * Math.min(1, strength * 3), strike.number, 13) }, (_, index): Flying => {
+  return Array.from({ length: counted(most * amount * Math.min(1, strength * 3), strike, 13) }, (_, index): Flying => {
     const thrown = thrownBy(throwing, THROWN.dust, settlingOf(metres, of.weighs, strike.pull), 300 + index);
     return cloud(throwing, 'dust', thrown, between(lasts, strength * chance(strike.number, 300 + index, 10)), strength, 300 + index);
   });
@@ -168,7 +168,7 @@ function sheds(throwing: Throwing): readonly Flying[] {
   const { strike, of, gives, amount, wind } = throwing;
   const { most, lasts, tumbles } = THROWN.sheds;
   const strong = gives.sheds * smoothstep(4, THROWN.air.jet, wind);
-  return Array.from({ length: counted(most * amount * strong, strike.number, 14) }, (_, index): Flying => {
+  return Array.from({ length: counted(most * amount * strong, strike, 14) }, (_, index): Flying => {
     const which = 400 + index;
     const dice = (salt: number): number => chance(strike.number, which, salt);
     const shed = of.sheds[Math.floor(dice(7) * of.sheds.length)]!;

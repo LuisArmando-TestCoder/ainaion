@@ -3,7 +3,7 @@ import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import { createDeltaLine, sameRow } from './delta-line.ts';
 import { type GatesAt, NO_GATES } from './gates.ts';
 import type { Dial, Link } from './link.ts';
-import { type Belongings, belongingsIn, belongingsRow, colourIn, NO_BELONGINGS, wayPartOf } from './belongings-wire.ts';
+import { type Belongings, type SharedBoard, belongingsIn, belongingsRow, colourIn, NO_BELONGINGS, wayPartOf } from './belongings-wire.ts';
 import { belongingsHolderIn, browserNote, lengthOf, NOTE_SLOT, OWN_BELONGINGS_SLOT, OWN_SLOT, OWN_THINGS_SLOT, readRelayNote, relayKnowsBelongings, relayKnowsThings, SEATS_MOST } from './notes.ts';
 import { NO_COLOUR } from './person-colour.ts';
 import { type Person, personIn, rowOf } from './person-wire.ts';
@@ -36,11 +36,16 @@ export interface OwnedVessel {
   readonly vessel: Vessel;
 }
 
+export interface OwnedBoard extends SharedBoard {
+  readonly seat: number;
+}
+
 export interface Gathering {
   readonly step: (own: Own, seconds: number) => void;
   readonly leave: () => void;
   readonly others: () => readonly Person[];
   readonly vessels: () => readonly OwnedVessel[];
+  readonly boards: () => readonly OwnedBoard[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
   readonly nearest: (from: Vec3) => Person | undefined;
   readonly push: () => Vec3;
@@ -203,6 +208,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
       const vessel = playback.shown()?.vessel;
       return vessel ? [{ seat, vessel }] : [];
     }),
+    boards: () => shownWithSeats().flatMap(({ seat, person: { board } }) => (board ? [{ seat, ...board }] : [])),
     ways: () => new Map([...belonging].flatMap(([holder, { way }]) => (way && seats.has(holder) ? [[holder, way] as const] : []))),
     nearest: (from) => nearestFirst(others(), from)[0],
     push: () => push,
