@@ -94,7 +94,11 @@ const placeVertexBuffer: GPUVertexBufferLayout = { arrayStride: PLACE_FLOATS * 4
 
 type Laid = CastingWork & Pick<StandingWork, 'copies'>;
 
-const rowsOf = ({ foot, ahead, own, copies = [{ foot, own }] }: Laid): Float32Array<ArrayBuffer> => new Float32Array(copies.flatMap((copy) => [...copy.foot, 1, ...ahead, copy.own]));
+export function rowsOf({ foot, ahead, own, copies = [{ foot, own }] }: Laid): Float32Array<ArrayBuffer> {
+  const rows = new Float32Array(copies.length * ROCK_INSTANCE_FLOATS);
+  copies.forEach((copy, index) => rows.set([...copy.foot, 1, ...ahead, copy.own], index * ROCK_INSTANCE_FLOATS));
+  return rows;
+}
 
 function placedRows(device: GPUDevice, label: string, standing: readonly Laid[], works: readonly Pick<Cast, 'row' | 'many'>[]): GPUBuffer {
   const laid = works.reduce((sum, { many }) => sum + many, 0);

@@ -1,4 +1,5 @@
 /** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
+import { defineStruct } from '../struct-layout.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GROUND_COLOURS } from '../../world/ground-colours.ts';
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
@@ -50,14 +51,15 @@ const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
 const kind = (name: (typeof ROCK_NAMES)[number]): number => ROCK_NAMES.indexOf(name);
 
-export const ROCK_PLACEMENT_WGSL = `
-struct RockInstance {
-  foot: vec4f,
-  ahead: vec4f,
-  look: vec4f,
-  place: vec4f,
-}
+export const ROCK_INSTANCE = defineStruct('RockInstance', [
+  { name: 'foot', type: 'vec4f' },
+  { name: 'ahead', type: 'vec4f' },
+  { name: 'look', type: 'vec4f' },
+  { name: 'place', type: 'vec4f' },
+]);
 
+export const ROCK_PLACEMENT_WGSL = `
+${ROCK_INSTANCE.wgsl}
 fn rockTurned(rock: RockInstance, local: vec3f) -> vec3f {
   let up = normalize(rock.foot.xyz);
   return rock.ahead.xyz * local.x + up * local.y + cross(rock.ahead.xyz, up) * local.z;

@@ -1,4 +1,5 @@
 /** @central Which rocks a lens sees and how finely each is drawn. Rocks too small for their distance, below the horizon or outside the view are passed over; the rest are sorted into one run for each model and level. How finely is decided by size on the screen alone (levels.ts in the geometry engine), counted from the nearest place on the stone's upright heart, so whoever hangs at the top of a cliff sees it as close as it is. Near its end a level settles into the next, and a close level that has only just been laid rises out of the one that stood in for it (`laidOf`), so nothing ever jumps. ROCK_SEEN holds how small is too small. */
+import { ROCK_INSTANCE } from './shaders/rock.wgsl.ts';
 import { type BodyLevel, levelSeen, type LevelSeen, pixelFrom } from '../mappings/geometry/index.ts';
 import { type Place, PLACELESS } from '../mappings/places/index.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
@@ -9,7 +10,7 @@ import { PLANET } from '../world/terrain-params.ts';
 
 export const ROCK_SEEN = { smallestAngle: 0.0035 } as const;
 
-export const ROCK_INSTANCE_FLOATS = 16;
+export const ROCK_INSTANCE_FLOATS = ROCK_INSTANCE.floats;
 
 export interface RockLens {
   readonly eye: Vec3;
