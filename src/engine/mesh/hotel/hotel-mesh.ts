@@ -67,9 +67,9 @@ const rockPart = (rock: RockPart, fineness: Fineness, emit: Emit): void => bould
 
 const SHEET_AFAR = 0.6;
 
-const sheetPart = ({ paint, at, steps }: SheetPart, fineness: Fineness, emit: Emit): void => {
+const sheetPart = ({ paint, at, behind, steps }: SheetPart, fineness: Fineness, emit: Emit): void => {
   const fewer = (count: number): number => (fineness === 'near' ? count : Math.ceil(count * SHEET_AFAR));
-  drapedFaces(at, [fewer(steps[0]), fewer(steps[1])], (corners) => emit(spotsOf(corners), waysOf(corners), paint, grained(diceAt(at(0.5, 0.5)), 'up')));
+  drapedFaces(at, behind, [fewer(steps[0]), fewer(steps[1])], (corners) => emit(spotsOf(corners), waysOf(corners), paint, grained(diceAt(at(0.5, 0.5)), 'up')));
 };
 
 const platePart = ({ paint, ...plate }: PlatePart, emit: Emit): void => plateFaces(plate, (corners) => emit(spotsOf(corners), waysOf(corners), paint, grained(diceAt(plate.outer[0]!), 'ahead')));
@@ -168,7 +168,7 @@ const airOf = ({ cellNamed }: Hotel, name: string): Block => (name === OUTSIDE ?
 const dressingOf = (hotel: Hotel, name: string, fineness: Fineness): Dressing => {
   const air = airOf(hotel, name);
   const isCell = name !== OUTSIDE;
-  return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness };
+  return { floor: air.low[1], ceiling: air.high[1], isCell, hasCoffers: isCell && finishOf(hotel, name, [0, -1, 0]) === 'coffers', middle: [middleOf(air, 0), middleOf(air, 1), middleOf(air, 2)], fineness, room: air, finishOn: (normal) => finishOf(hotel, name, normal), openings: doorwaysOf(hotel, name) };
 };
 
 function thingFaces({ blocks = [], turned = [], raised = [], rocks = [], rods = [], plates = [], sheets = [], sprouts = [] }: Furnishing, air: Block, dressing: Dressing, emit: Emit): void {

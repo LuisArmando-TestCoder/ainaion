@@ -63,6 +63,7 @@ export interface PlatePart extends Plate {
 export interface SheetPart {
   readonly paint: HotelPaint;
   readonly at: SheetAt;
+  readonly behind: HotelSpot;
   readonly steps: readonly [across: number, down: number];
 }
 
@@ -261,7 +262,7 @@ export function bench(place: Placed, ahead: Reach, aside: number): Furnished {
   ] });
 }
 
-export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, isFacingOn: boolean): Furnished {
+export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, isFacingOn: boolean, holds: 'books' | 'bottles' = 'books'): Furnished {
   const { pitch, crown, lip, board, recess } = HOTEL_PIECES.shelf;
   const boards = Math.floor(tall / pitch);
   const runsAside = aside[1] - aside[0] > ahead[1] - ahead[0];
@@ -270,13 +271,13 @@ export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, i
   const lay = (depth: Reach, up: Reach, along: Reach, paint: HotelFinish, manner: 'soft' | 'shades' = 'soft'): Solid => (runsAside ? place(depth, up, along, paint, manner) : place(along, up, depth, paint, manner));
   const whole = deep[1] - deep[0];
   const inner: Reach = [long[0] + board, long[1] - board];
-  return standing('shelf', {
+  return standing(holds === 'books' ? 'shelf' : 'shelf of bottles', {
     bodies: [lay(deep, [0, tall], long, 'darkwood')],
     blocks: [
       lay(from(whole - board, whole), [0, tall], long, 'darkwood', 'shades'),
       ...([[long[0], inner[0]], [inner[1], long[1]]] as const).map((end) => lay(from(0, whole), [0, tall], end, 'darkwood')),
       ...Array.from({ length: boards + 1 }, (_, nth) => lay(from(board / 2, whole - board), [nth * pitch, nth * pitch + board], inner, 'darkwood')),
-      lay(from(recess, whole - board), [board, boards * pitch], inner, 'books'),
+      lay(from(recess, whole - board), [board, boards * pitch], inner, holds),
       lay(from(-lip, whole), [tall, tall + crown], [long[0] - lip, long[1] + lip], 'wood'),
     ],
   });

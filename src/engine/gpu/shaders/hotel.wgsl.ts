@@ -53,7 +53,7 @@ export const HOTEL_LOOK = {
   chequer: 0.62,
   stars: { every: 0.42, night: [0.012, 0.02, 0.06], glows: 3.2 },
   gem: { glows: 1.5 },
-  bottles: { shelf: 0.36, wide: 0.11, glows: 0.7 },
+  bottles: { glass: [[0.5, 0.2, 0.03], [0.08, 0.26, 0.07], [0.42, 0.03, 0.05], [0.05, 0.16, 0.4], [0.3, 0.07, 0.36], [0.32, 0.4, 0.3]] },
 } as const;
 
 const DYES = 5;
@@ -320,25 +320,39 @@ fn waterAt(q: vec2f) -> Paint {
   return plain(${vec3(L.water.colour)} * (1.0 + 2.5 * caustic), 0.02 * waves, 1.0);
 }
 
-fn bottleAt(p: vec2f, high: f32) -> vec4f {
-  let shelf = floor(high / ${f(L.bottles.shelf)});
-  let up = high - shelf * ${f(L.bottles.shelf)} - 0.025;
-  let nth = floor(p.x / ${f(L.bottles.wide)});
-  let own = hashOf(vec2f(nth, shelf) + 51.0);
-  let across = abs(fract(p.x / ${f(L.bottles.wide)}) - 0.5) * ${f(L.bottles.wide)};
-  let tall = 0.13 + 0.09 * own;
-  let belly = 0.024 + 0.02 * fract(own * 9.0);
-  let half = select(select(0.014, belly * sqrt(max(1.0 - pow(max((up / tall - 0.35) / 0.5, 0.0), 4.0), 0.0)), up < tall * 0.8), 0.018, up > tall * 0.93);
-  let isBottle = step(across, half) * step(0.0, up) * step(up, tall) * step(0.14, own);
-  let colour = 0.5 + 0.5 * cos(6.283 * (vec3f(fract(own * 5.0)) + vec3f(0.0, 0.33, 0.67)));
-  return vec4f(colour * colour * (1.0 - 0.7 * across / max(half, 0.001)) * step(up, tall * 0.7 * (0.4 + 0.6 * fract(own * 31.0))) + 0.05, isBottle);
+fn bottleOf(across: f32, up: f32, own: f32) -> Paint {
+  let glass = ${chosen(L.bottles.glass)}[i32(fract(own * 7.0) * ${L.bottles.glass.length - 0.01})];
+  let isFull = step(up, 0.25 + 0.4 * fract(own * 31.0));
+  let isCork = step(0.945, up);
+  let label = step(0.5, fract(own * 13.0)) * step(abs(up - 0.32), 0.11) * step(abs(across), 0.62);
+  let seen = glass * mix(0.35, 1.0, isFull) * (1.15 - 0.8 * across * across);
+  return plain(mix(mix(seen, vec3f(0.5, 0.42, 0.28), label), vec3f(0.3, 0.17, 0.08), isCork), 0.0, select(0.9, 0.1, label + isCork > 0.5));
 }
 
-fn bottlesAt(p: vec2f, high: f32, wide: f32) -> Paint {
-  let up = high - floor(high / ${f(L.bottles.shelf)}) * ${f(L.bottles.shelf)};
-  let bottle = bottleAt(p, high);
-  let behind = select(vec3f(0.02, 0.014, 0.01), ${vec3(L.darkwood)} * 1.4, up < 0.025);
-  return plain(mix(behind, bottle.rgb * 0.5, bottle.a * stillSeen(0.05, wide)), 0.01 * bottle.a, 0.2 + 0.7 * bottle.a);
+struct Bottled {
+  across: f32,
+  up: f32,
+  own: f32,
+  isThere: f32,
+}
+
+fn bottledAt(within: vec2f, own: f32, wide: f32) -> Bottled {
+  let row = floor(within.y / ${f(HOTEL_PIECES.shelf.pitch)});
+  let high = within.y - row * ${f(HOTEL_PIECES.shelf.pitch)};
+  let bottle = rowedAt(u32(own / ${f(LEAST_CHANCE)} * ${f(ROWED.seeds)}), u32(max(row, 0.0)), within.x, ${f(HOTEL_JOINERY.bottles.wide)});
+  let up = high / mix(${f(HOTEL_JOINERY.bottles.tall[0])}, ${f(HOTEL_JOINERY.bottles.tall[1])}, bottle.chances.x);
+  let belly = min(mix(${f(HOTEL_JOINERY.bottles.belly[0])}, ${f(HOTEL_JOINERY.bottles.belly[1])}, bottle.chances.y), (bottle.ends - bottle.starts) * 0.46);
+  let half = select(mix(belly, ${f(HOTEL_JOINERY.bottles.neck)}, smoothstep(0.52, 0.8, up)), ${f(HOTEL_JOINERY.bottles.neck * 1.35)}, up > 0.945);
+  let away = within.x - 0.5 * (bottle.starts + bottle.ends);
+  return Bottled(clamp(away / half, -1.0, 1.0), up, bottle.chances.z * ${f(LEAST_CHANCE)}, step(${f(HOTEL_JOINERY.bottles.gone)}, bottle.chances.w) * step(up, 1.0) * smoothstep(wide, -wide, abs(away) - half));
+}
+
+fn bottlerowAt(within: vec2f, own: f32, wide: f32) -> Paint {
+  let bottle = bottledAt(within, own, wide);
+  var laid = bottleOf(bottle.across, bottle.up, bottle.own);
+  laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour, bottle.isThere);
+  laid.gloss *= bottle.isThere;
+  return laid;
 }
 
 fn chartAt(q: vec2f, dice: f32, wide: f32) -> Paint {
@@ -375,17 +389,6 @@ fn bookrowAt(within: vec2f, own: f32, wide: f32) -> Paint {
   laid.colour = mix(${vec3(L.darkwood)} * 0.12, laid.colour * round, isThere);
   laid.gloss *= isThere;
   return laid;
-}
-
-fn keysAt(p: vec2f, high: f32, wide: f32) -> Paint {
-  let q = vec2f(fract(p.x / 0.17) - 0.5, fract((high - 1.35) / 0.2) - 0.5) * vec2f(0.17, 0.2);
-  let edge = min(0.085 - abs(q.x), 0.1 - abs(q.y));
-  let ring = abs(length(q - vec2f(0.0, 0.035)) - 0.014) - 0.004;
-  let shaft = max(abs(q.x) - 0.003, abs(q.y + 0.01) - 0.034);
-  let bit = max(abs(q.x - 0.009) - 0.008, abs(q.y + 0.035) - 0.007);
-  let key = smoothstep(wide + 0.001, 0.0, min(ring, min(shaft, bit))) * stillSeen(0.02, wide);
-  let niche = ${vec3(L.darkwood)} * mix(1.8, 0.5, smoothstep(0.006, 0.014, edge));
-  return plain(mix(niche, ${vec3(L.brass)} * 1.3, key), 0.01 * smoothstep(0.012, 0.004, edge) + 0.003 * key, 0.4 * key + 0.1);
 }
 
 fn ridgeAt(x: f32, layer: f32, own: f32) -> f32 {
@@ -452,7 +455,6 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
       return rugAt(select(q, q.yx, grain != 0 || abs(n.y) < 0.5), edges, own, cloth, wide);
     }
     ${caseOf('book')} { return bookAt(within, dice, wide); }
-    ${caseOf('keys')} { return keysAt(q, high, wide); }
     ${caseOf('bookrow')} { return bookrowAt(within, dice, wide); }
     ${caseOf('canvas')} { return canvasAt(within, q, dice, wide); }
     ${caseOf('brass')} { return plain(${vec3(L.brass)}, 0.0, 0.9); }
@@ -479,7 +481,8 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
     ${caseOf('rock')} { return plain(stone * 0.85, 0.0, 0.14); }
     ${caseOf('lacquer')} { return plain(${vec3(L.lacquer)}, 0.0, 1.0); }
     ${caseOf('gem')} { return plain(lights[cell].lamp.rgb * (0.2 + 0.3 * grainAt(p * 3.0)), 0.004 * grainAt(p * 5.0), 1.0); }
-    ${caseOf('bottles')} { return bottlesAt(q, high, wide); }
+    ${caseOf('bottlerow')} { return bottlerowAt(within, dice, wide); }
+    ${caseOf('bottle')} { return bottleOf(within.x, within.y, dice); }
     ${caseOf('chart')} { return chartAt(q, dice, wide); }
     ${caseOf('silk')} { return silkAt(q, lights[cell].silk, wide); }
     default: { return plain(${vec3(L.leaf.paint)} * (1.0 + ${f(L.leaf.differs)} * (dice - 0.5)), 0.0, ${f(L.leaf.shines)}); }
@@ -491,7 +494,6 @@ fn glowsAt(paint: i32, cell: u32, p: vec3f, n: vec3f, wide: f32) -> vec3f {
     ${caseOf('stars')} { return vec3f(1.0, 0.82, 0.5) * starAt(p.xz, wide) * ${f(L.stars.glows)}; }
     ${caseOf('shoji')} { return lights[cell].lamp.rgb * shojiAt(planeOf(p, n), p.y - lights[cell].low.y, wide).colour * ${f(L.shoji.glows)}; }
     ${caseOf('gem')} { return lights[cell].lamp.rgb * (0.25 + pow(max(grainAt(p * 2.2), 0.0), 2.0) * 1.6) * ${f(L.gem.glows)} * flickers(p); }
-    ${caseOf('bottles')} { let bottle = bottleAt(planeOf(p, n), p.y - lights[cell].low.y); return bottle.rgb * bottle.a * ${f(L.bottles.glows)}; }
     default: { return vec3f(0.0); }
   }
 }

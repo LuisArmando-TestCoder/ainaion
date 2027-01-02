@@ -79,8 +79,10 @@ export function stage({ place, spot, deep }: Room, ahead: readonly [number, numb
   const { floor, folds, wide, pelmet } = STAGE;
   const height = tall - floor;
   const hung = hungFolds(folds, 0.055);
+  const behind = spot(from - 9, height / 2, 0);
   const curtain = (side: number): SheetPart => ({
     paint: 'plush',
+    behind,
     steps: [folds * 10, 8],
     at: (across, down) => {
       const gathered = 1 - 0.42 * Math.exp(-(((down - 0.62) / 0.2) ** 2));
@@ -90,6 +92,7 @@ export function stage({ place, spot, deep }: Room, ahead: readonly [number, numb
   const swags = 5;
   const valance: SheetPart = {
     paint: 'plush',
+    behind,
     steps: [swags * 8, 5],
     at: (across, down) => {
       const swag = Math.abs(Math.sin(across * swags * Math.PI));
@@ -103,7 +106,7 @@ export function stage({ place, spot, deep }: Room, ahead: readonly [number, numb
       place(ahead, [0, floor], [-half, half], 'parquet'),
       ...[-0.5, 0, 0.5].map((share) => place([to - 0.08, to], [floor, floor + 0.1], around(share * half, 0.16), 'gilt', 'soft')),
     ],
-    sheets: [curtain(-1), curtain(1), valance, { paint: 'plush', steps: [78, 3], at: (across, down) => spot(Math.min(deep, from + 0.06 + backdrop(across, down)), tall - down * height, (2 * across - 1) * half) }],
+    sheets: [curtain(-1), curtain(1), valance, { paint: 'plush', behind, steps: [78, 3], at: (across, down) => spot(Math.min(deep, from + 0.06 + backdrop(across, down)), tall - down * height, (2 * across - 1) * half) }],
     rods: [tie(-1), tie(1), { paint: 'gilt', sides: 12, points: [-1, 1].map((side) => spot(to - 0.1, tall + 0.01, side * (half + 0.06))), girths: [0.035, 0.035] }],
   });
 }

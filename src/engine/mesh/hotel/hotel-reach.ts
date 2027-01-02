@@ -30,6 +30,8 @@ export interface Reached {
   readonly until: number;
 }
 
+const HELD: ReadonlySet<string> = new Set(['books', 'bottles']);
+const isHeld = ({ paint }: Furnished['blocks'][number]): boolean => HELD.has(paint);
 const AXES = [0, 1, 2] as const;
 const meanOf = (spots: readonly Vec3[]): Vec3 => AXES.map((axis) => spots.reduce((sum, at) => sum + at[axis] / spots.length, 0)) as unknown as Vec3;
 const sizeOf = ({ low, high }: Block): number => AXES.reduce<number>((size, axis) => size * (high[axis] - low[axis]), 1);
@@ -45,7 +47,7 @@ export function reachedIn({ stands, blocks, turned, rods, plates, sheets, sprout
     }
     return stood;
   };
-  const [books, others] = [blocks.filter(({ paint }) => paint === 'books'), blocks.filter(({ paint }) => paint !== 'books')];
+  const [books, others] = [blocks.filter(isHeld), blocks.filter((each) => !isHeld(each))];
   const solid = byStand(others, ({ low, high }) => meanOf([low, high]));
   const round = byStand(turned, ({ at, outline }) => [at[0], at[1] + (outline[0]![1] + outline.at(-1)![1]) / 2, at[2]]);
   const bent = byStand(rods, ({ points }) => meanOf(points));

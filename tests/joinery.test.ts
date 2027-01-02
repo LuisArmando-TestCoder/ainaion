@@ -1,7 +1,7 @@
 /** @central Holds what is laid along the walls and stairs of a building: a moulding and a bay sink into the very wall they stand on, bays fill their wall without a gap, and a handrail runs at one height over every step of its flight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayFaces, cushionFaces, drapedFaces, easedFaces, mouldingFaces, plateFaces, ringOf, rowedIn, type SettlingCorner, type SweptCorner, thinned, toothedOf } from '../src/engine/mappings/geometry/index.ts';
+import { bayFaces, cushionFaces, drapedFaces, easedFaces, HEWN, hewnDeep, hewnFaces, mouldingFaces, plateFaces, ringOf, rowedIn, type SettlingCorner, type SweptCorner, thinned, toothedOf } from '../src/engine/mappings/geometry/index.ts';
 import { add, dot, type Vec3 } from '../src/engine/math/vec3.ts';
 import { block, flightsIn, handrailsIn } from '../src/engine/world/burrow/index.ts';
 import { dressFace, HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
@@ -60,7 +60,7 @@ test('a body still meets the whole shelf', () => {
 test('stones that have settled still lie before their mortar', () => {
   const deep: Record<string, number[]> = { mortar: [], ashlar: [] };
   const face = { corners: [[0, 0, 0], [0, 0, 3], [0, 2, 3], [0, 2, 0]], normal: OUT } as const;
-  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1], fineness: 'near' }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
+  dressFace(face, 'masonry', { floor: 0, ceiling: 2, isCell: true, hasCoffers: false, middle: [1, 1, 1], fineness: 'near', room: block([0, 1], [0, 2], [0, 3]), openings: [], finishOn: () => 'plaster' }, 'up', (corners, _, paint, _dice, settles) => void deep[paint]?.push(...corners.map((at, nth) => at[0] + (settles?.[nth]?.sinks?.[0] ?? 0))));
   assert.ok(Math.min(...deep['ashlar']!) > Math.max(...deep['mortar']!) + 0.004);
 });
 
@@ -93,8 +93,30 @@ test('the rim of a plate looks away from its board, and into the hole of a ring'
   }
 });
 
+test('a sheet looks away from what is behind it, whichever way its room is turned', () => {
+  for (const mirrored of [-1, 1]) drapedFaces((across, down) => [mirrored * across, 0.1 * Math.sin(across * 9), down], [0, -3, 0.5], [6, 3], (corners) => {
+    for (const { normal } of corners) assert.ok(normal[1] > 0);
+  });
+});
+
+test('hewn rock only ever sinks into its wall, and two walls keep one corner', () => {
+  const pullAt = ([x, y, z]: Vec3): Vec3 => [-hewnDeep([x, y, z]) * Math.max(0, 1 - x), 0, -hewnDeep([x, y, z]) * Math.max(0, 1 - z)];
+  const corner = (corners: readonly [Vec3, Vec3, Vec3, Vec3], normal: Vec3): readonly string[] => {
+    const shared: string[] = [];
+    hewnFaces({ corners, normal, pullAt }, (face) => face.forEach(({ at }, nth) => {
+      const into = dot(at, normal);
+      assert.ok(into <= HAIR && into >= -HEWN.deep - HAIR);
+      if (nth < 2) shared.push(at.map((each) => each.toFixed(6)).join());
+    }));
+    return shared;
+  };
+  const along = corner([[0, 0, 0], [0, 3, 0], [0, 3, 2], [0, 0, 2]], [1, 0, 0]);
+  const beside = new Set(corner([[0, 0, 0], [0, 3, 0], [2, 3, 0], [2, 0, 0]], [0, 0, 1]));
+  assert.ok(new Set(along.filter((each) => beside.has(each))).size > 10);
+});
+
 test('a flat sheet looks one way everywhere', () => {
   const ways: Vec3[] = [];
-  drapedFaces((across, down) => [across, 0, down], [4, 3], (corners) => void ways.push(...corners.map(({ normal }) => normal)));
+  drapedFaces((across, down) => [across, 0, down], [0.5, -1, 0.5], [4, 3], (corners) => void ways.push(...corners.map(({ normal }) => normal)));
   for (const way of ways) assert.ok(dot(way, ways[0]!) > 1 - 1e-6);
 });

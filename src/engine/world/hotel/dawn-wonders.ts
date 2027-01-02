@@ -242,7 +242,7 @@ function horse({ spot }: Room, { ahead, aside, isAlong, heads, coat, lift }: { r
       ...[[0.07, 0.36, 0.5], [-0.07, 0.3, 0.58]].map(([beside, out, down]) => limb(coat, 8, [[0.22, 0.86, 0.06], [out!, 0.7, 0.034], [out! - 0.06, down!, 0.022], [out! - 0.08, down! - 0.05, 0.032]], beside)),
       ...[[0.07, -0.36, 0.5], [-0.07, -0.28, 0.44]].map(([beside, out, down]) => limb(coat, 8, [[-0.25, 0.86, 0.075], [out! + 0.04, 0.68, 0.038], [out! - 0.06, down!, 0.022], [out! - 0.04, down! - 0.05, 0.032]], beside)),
     ],
-    sheets: [{ paint: 'plush', steps: [4, 8], at: (across, down) => {
+    sheets: [{ paint: 'plush', behind: on(0, 0.845, 0), steps: [4, 8], at: (across, down) => {
       const turn = (down - 0.5) * 3.4;
       const girth = 0.135 + 0.03 * (2 * across - 1) ** 2 * Math.cos(turn) ** 2;
       return on(-0.13 + across * 0.26, 0.845 + girth * Math.cos(turn), girth * Math.sin(turn));
@@ -285,8 +285,8 @@ export function tent({ place, spot, deep, half, tall }: Room, from: number): Fur
     };
     return standingIn('tent', place([from, until], [upAt(nth * wide) - 0.2, upAt(nth * wide) + 0.03], edges, cloth), {
       sheets: [
-        { paint: cloth, steps: [12, 3], at },
-        { paint: other, steps: [8, 2], at: (across, down) => {
+        { paint: cloth, behind: spot((from + until) / 2, tall + 9, 0), steps: [12, 3], at },
+        { paint: other, behind: spot(until, tall, 0), steps: [8, 2], at: (across, down) => {
           const [ahead, up, aside] = at(0, across);
           return [ahead, up - down * valance * (0.45 + 0.55 * Math.sin(across * Math.PI)), aside];
         } },
@@ -309,7 +309,7 @@ export function lotusPond({ place, spot }: Room, ahead: Reach, aside: Reach): Fu
     ],
     sheets: open.flatMap(([along, away]) => LOTUS.flatMap(({ count, long: reach, lies, starts, paint }) => counted(count, (nth): SheetPart => {
       const turn = starts + (nth / count) * TURN;
-      return { paint, steps: [4, 5], at: (across, down) => {
+      return { paint, behind: spot(middle + along * long, level - 1, beside + away * wide), steps: [4, 5], at: (across, down) => {
         const half = reach * 0.34 * Math.sin(Math.PI * Math.min(1, down * 0.96 + 0.04) ** 0.8) * (2 * across - 1);
         const bend = lies + (1.25 - lies) * down ** 1.6;
         const out = 0.03 + reach * down * Math.cos(bend * 0.7);
@@ -351,12 +351,16 @@ export function range({ place, spot, half, tall }: Room, ahead: Reach): Furnishe
 
 export function organ({ place, spot }: Room, ahead: number, aside: number): Furnished {
   const pipes = 13;
+  const sharps = counted(21, (nth) => nth).filter((nth) => ![2, 6].includes(nth % 7));
   return standing('organ', {
     blocks: [
       place(around(ahead, 0.7), [0, 1.05], around(aside, 2.6), 'wood', 'shades'),
       place(around(ahead, 0.78), [1.05, 1.13], around(aside, 2.7), 'gilt', 'soft'),
-      place([ahead + 0.35, ahead + 0.62], [0.68, 0.76], around(aside, 1.3), 'lacquer', 'soft'),
-      place([ahead + 0.42, ahead + 0.61], [0.76, 0.78], around(aside, 1.2), 'linen', 'soft'),
+      ...[0, 1].flatMap((manual) => [
+        place([ahead + 0.35, ahead + 0.64 - manual * 0.15], [0.66 + manual * 0.08, 0.74 + manual * 0.08], around(aside, 1.3), 'lacquer', 'soft'),
+        place([ahead + 0.36, ahead + 0.63 - manual * 0.15], [0.74 + manual * 0.08, 0.756 + manual * 0.08], around(aside, 1.2), 'marble', 'soft'),
+        ...sharps.map((nth) => place([ahead + 0.36, ahead + 0.57 - manual * 0.15], [0.756 + manual * 0.08, 0.768 + manual * 0.08], around(aside - 0.56 + nth * 0.056, 0.026), 'lacquer', 'soft')),
+      ]),
     ],
     turned: counted(pipes, (nth) => {
       const off = Math.abs(nth - (pipes - 1) / 2) / ((pipes - 1) / 2);

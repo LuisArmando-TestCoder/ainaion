@@ -3,6 +3,7 @@ import { around } from '../burrow/index.ts';
 import type { Colour } from './hotel-paints.ts';
 import { basin, bed, bench, candle, carpetOf, chair, chandelier, couch, frame, hearth, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
 import { carpet, crown, type HotelStyle, hung, OFF, type Theme, thing } from './hotel-theme.ts';
+import { keyRack, openBook, stacked, stool } from './hotel-trinkets.ts';
 import { chessman, chest, crystals, fountain, harp, piano, planets, shellBath, shipsWheel, stage, still, teaTable, telescope } from './hotel-wonders.ts';
 
 const LAMP: Colour = [1, 0.66, 0.37];
@@ -14,10 +15,10 @@ const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
     ...[-1, 1].flatMap((side) => [1.6, 6.6].map((ahead) => pillar(spot(ahead, 0, side * (half - 0.5)), tall, 'marble'))),
     ...[-1, 1].map((side) => lantern(spot(deep - 0.7, 2.4, side * 2.6), 0.2, 5)),
     standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'panels', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')] }),
-    standing('guest book', { blocks: [place(around(6.1, 0.4), [1.12, 1.15], around(half - 1.45, 0.3), 'linen', 'soft')] }),
+    openBook(room, [6.1, 1.12, half - 1.45], [0.4, 0.3], 'guest book'),
     candle(spot(5.4, 1.12, half - 1.4)),
     standing('bell', { turned: [{ at: spot(6.8, 1.12, half - 1.5), paint: 'brass', outline: [[0.08, 0], [0.08, 0.02], [0.07, 0.05], [0.03, 0.08], [0.008, 0.1]] }] }),
-    standing('key wall', { blocks: [place([5.05, 6.05], [1.3, 2.6], [half - 0.06, half], 'keys', 'soft')] }),
+    keyRack(room, [5.05, 1.35, half], [6, 6]),
     hearth(room, 4.1, -half, 6, 'marble'),
     couch(place, 2.7, -half + 2, 1.5, -1),
     couch(place, 5.5, -half + 2, 1.5, 1),
@@ -91,7 +92,7 @@ const ROOMS: readonly Theme[] = [
     furnish: (room) => [
       carpet(room, [1, 3.8], [-2.8, 0.2]),
       piano(room, 1.6, -1.5),
-      thing('stool', room.place(around(1, 0.36), [0, 0.46], around(-1.5, 0.8), 'velvet')),
+      stool(room, 1, -1.5),
       harp(room, 1.4, 1.6),
       bed(room.place, room.deep - 0.1, room.half - OFF, 1.6, { wood: 'wood', quilt: 'silk' }),
       couch(room.place, 5, -1.9, 1.7, 1),
@@ -140,7 +141,7 @@ const ROOMS: readonly Theme[] = [
       couch(room.place, 1.2, -0.7, 1.2, -1),
       couch(room.place, 3.9, -0.8, 1.2, 1),
       carpet(room, [1.5, 3.6], [-1.75, 0.7]),
-      thing('logs', ...[0.1, 0.24, 0.38].map((up, nth) => room.place([4.6, 5.3], [up - 0.1, up + 0.03], [-room.half + 0.05, -room.half + 0.5 - nth * 0.1], 'darkwood'))),
+      stacked('logs', room, { ahead: [4.6, 5.3], wall: -room.half + 0.05, girth: 0.072, paints: ['darkwood'] }),
       bed(room.place, room.deep - 0.1, room.half - OFF, 1.6, { wood: 'darkwood', quilt: 'quilt' }),
       shelf(room.place, [1.2, 2.6], [room.half - 0.32, room.half - 0.01], 2, false),
       hung(room, 4.3, 2.2, 0.2, 5),
@@ -152,9 +153,9 @@ const ROOMS: readonly Theme[] = [
     wear: { floor: 'paving', wall: 'panels', ceiling: 'beams', silk: [0.06, 0.13, 0.07], pattern: 'moons', cloth: [0.12, 0.24, 0.12], wood: [0.55, 0.5, 0.36], stone: [0.22, 0.24, 0.18], lamp: [0.62, 1, 0.42] },
     furnish: (room) => [
       still(room, 1.7, -1.6),
-      ...[[2.6, 4], [4.1, 5.5]].map(([from, to]) => thing('shelf of bottles', room.place([from!, to!], [0, 2.3], [-room.half, -room.half + 0.3], 'darkwood', 'shades'), room.place([from! + 0.04, to! - 0.04], [0.06, 2.22], [-room.half + 0.29, -room.half + 0.312], 'bottles', 'soft'))),
+      ...[[2.6, 4], [4.1, 5.5]].map(([from, to]) => shelf(room.place, [from!, to!], [-room.half + 0.01, -room.half + 0.31], 2.2, true, 'bottles')),
       table(room.place, 1.9, 1.5, 1.8, 0.8),
-      thing('open book', room.place(around(1.75, 0.5), [0.77, 0.82], around(1.5, 0.36), 'chart', 'soft')),
+      openBook(room, [1.75, 0.77, 1.5], [0.5, 0.36]),
       vase(room.spot(2.4, 0.77, 1.4), 0.34, 'gem'),
       vase(room.spot(1.15, 0.77, 1.45), 0.22, 'pottery'),
       chair(room.place, 1.9, 0.75, 1),
