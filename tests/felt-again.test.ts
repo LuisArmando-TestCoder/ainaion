@@ -84,3 +84,22 @@ test('a breathing body asks little too, and feels the wall to the millimetre', (
   }
   assert.ok(asked() * 3 < afresh.asked(), `${asked()} against ${afresh.asked()}`);
 });
+
+test('whoever walks past open air asks little more than half, and still feels a thin post within a twentieth of a second', () => {
+  const pace = 1.4 * STEP;
+  const walks = (post: number): { readonly asked: () => number; readonly metAfter: number } => {
+    let count = 0;
+    const ground: Ground = { under: () => ({ radius: 420 }), isSolid: (point) => (count++, Math.abs(point[1] - post) < 0.02 && point[0] > 0.45 && point[0] < 0.56) };
+    const memory = createFeltMemory();
+    const met = Array.from({ length: 60 }, (_, step) => {
+      const at = pointAt(0, step * pace, 1);
+      memory.pass(STEP, at);
+      return gapToward(solidIn(memory.over(ground)), at, EAST, REACH) !== null;
+    });
+    return { asked: () => count, metAfter: met.indexOf(true) };
+  };
+  const [open, beside] = [walks(Infinity), walks(0.5)];
+  const arrives = Math.ceil((0.5 - 0.02) / pace);
+  assert.ok(open.asked() * 5 < 60 * 9 * 3, `${open.asked()} questions`);
+  assert.ok(beside.metAfter >= arrives && beside.metAfter <= arrives + 3, `met at step ${beside.metAfter}, there from step ${arrives}`);
+});

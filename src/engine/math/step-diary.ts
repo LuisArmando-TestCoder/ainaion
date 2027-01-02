@@ -1,7 +1,7 @@
 /** @central What a very slow step was busy with. A step is one turn of the whole world, and when one takes far too long nobody sees why afterwards. So every step writes down how long each of its parts took and how many questions about solid things each part asked, and only the slowest recent step is kept, for the stopwatch and the debug handle to show. A part within a part is counted once, in the inner one. The clock is lent by whoever turns the world. Each part costs two looks at the clock, and a question costs one addition. STEP_DIARY is the one diary of a page. */
 export const STEP_DIARY = { slowFrom: 60, keepsFor: 30_000, dearest: 3 } as const;
 
-export const STEP_PARTS = ['moving', 'holds', 'things', 'board', 'beasts', 'life', 'giants', 'hearing', 'rest'] as const;
+export const STEP_PARTS = ['moving', 'room', 'feet', 'limbs', 'hands', 'holds', 'things', 'board', 'beasts', 'life', 'giants', 'hearing', 'rest'] as const;
 export type StepPart = (typeof STEP_PARTS)[number];
 
 export interface PartSpent {

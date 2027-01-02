@@ -1,10 +1,11 @@
 /** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. Whoever walks is kept off a tree by a plain post, but a hand asks for the wood itself: where a Ground knows its `wood`, the post is air and the skin of the trunk is what is felt. */
+import { firstTouch } from '../math/first-touch.ts';
 import { stepDiary } from '../math/step-diary.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTING } from '../mappings/collision/index.ts';
 import type { FeltAgain, FreeAt, Ground, StandingStones, StandingWood } from './walker.ts';
 
-export const FEELING = { step: 0.1, thinnest: 0.004, ends: 1e-9, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3, stillWithin: 0.001 } as const;
+export const FEELING = { step: 0.1, looks: 0.15, thinnest: 0.004, settles: 0.0008, palm: 0.04, uneven: 0.12, fewest: 3, stillWithin: 0.001 } as const;
 
 export interface SurfacePoint {
   readonly at: Vec3;
@@ -12,9 +13,12 @@ export interface SurfacePoint {
   readonly gap: number;
 }
 
+export type IsIn = (point: Vec3) => boolean;
+
 export interface Solid {
   (point: Vec3): boolean;
   readonly freeAt?: FreeAt | undefined;
+  readonly isInLand?: IsIn | undefined;
   readonly feltAgain?: FeltAgain | undefined;
 }
 export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | null;
@@ -37,19 +41,26 @@ export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' 
 
 export const floorUnder = ({ under, beneathTrees, wood }: Solids, direction: Vec3): number => (beneathTrees && wood?.isPost(direction) ? beneathTrees : under)(direction).radius;
 
-export const feltBy = (isIn: (point: Vec3) => boolean, freeAt: FreeAt | undefined, feltAgain?: FeltAgain): Solid => Object.assign((point: Vec3) => {
+const counted = (isIn: IsIn): IsIn => (point) => {
   stepDiary.asks();
   return isIn(point);
-}, { freeAt, feltAgain });
+};
+
+export const feltBy = (isIn: IsIn, { freeAt, isInLand, feltAgain }: Pick<Solid, 'freeAt' | 'isInLand' | 'feltAgain'>): Solid => Object.assign(counted(isIn), { freeAt, isInLand: isInLand && counted(isInLand), feltAgain });
+
+const landIn = (ground: Solids): IsIn => (point) => {
+  const { stones } = ground;
+  const [high, direction] = [length(point), normalize(point)];
+  const [floor, stoneTop] = [floorUnder(ground, direction), stones?.topAt(direction) ?? -Infinity];
+  return high < stoneTop && floor <= stoneTop ? high < stones!.besideAt(direction) || stones!.holds(point) : high < floor;
+};
 
 export function solidIn(ground: Solids): Solid {
-  const { isSolid, wood, stones, freeAt, feltAgain } = ground;
-  return feltBy(isSolid ?? ((point) => {
-    const [high, direction] = [length(point), normalize(point)];
-    const [floor, stoneTop] = [floorUnder(ground, direction), stones?.topAt(direction) ?? -Infinity];
-    const isInLand = high < stoneTop && floor <= stoneTop ? high < stones!.besideAt(direction) || stones!.holds(point) : high < floor;
-    return isInLand || (wood?.holds(point) ?? false);
-  }), freeAt, feltAgain?.of === ground.under ? feltAgain : undefined);
+  const { isSolid, wood, freeAt, feltAgain } = ground;
+  const felt = { freeAt, feltAgain: feltAgain?.of === ground.under ? feltAgain : undefined };
+  if (isSolid) return feltBy(isSolid, felt);
+  const isInLand = landIn(ground);
+  return feltBy((point) => isInLand(point) || (wood?.holds(point) ?? false), { ...felt, isInLand });
 }
 
 function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground {
@@ -93,30 +104,41 @@ function isGapStill(isSolid: Solid, from: Vec3, toward: Vec3, reach: number, gap
   return isIn(gap + FEELING.stillWithin) && !isIn(Math.max(0, gap - FEELING.stillWithin));
 }
 
-function gapAskedToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
-  const stride = reach / Math.max(1, Math.ceil(reach / FEELING.step));
-  const stepFrom = (metres: number): number | null => {
-    const at = add(from, scale(toward, metres));
-    const free = isSolid.freeAt?.(at, stride) ?? stride;
-    return isSolid(at) ? null : Math.min(stride, Math.max(FEELING.thinnest, free));
-  };
-  const first = stepFrom(0);
-  if (first === null) return null;
-  for (let [metres, next] = [0, first]; metres < reach - FEELING.ends; ) {
-    const step = stepFrom(next);
-    if (step !== null) {
-      [metres, next] = [next, next + step];
-      continue;
-    }
-    let [open, shut] = [metres, next];
-    for (let halving = 0; halving < FEELING.halvings; halving++) {
-      const middle = (open + shut) / 2;
-      if (isSolid(add(from, scale(toward, middle)))) shut = middle;
-      else open = middle;
-    }
-    return open;
+type Shut = readonly [open: number, shut: number];
+
+function shutByFlesh({ freeAt }: Solid, isIn: (metres: number) => boolean, at: (metres: number) => Vec3, reach: number): Shut | null {
+  if (!freeAt) return null;
+  const roomAt = (metres: number): number => freeAt(at(metres), Math.min(FEELING.looks, Math.max(FEELING.palm, reach - metres)));
+  for (let [open, next] = [0, 0]; open < reach; ) {
+    const touched = firstTouch(roomAt, next, reach, FEELING.thinnest);
+    if (touched === null) return null;
+    if (isIn(touched)) return [open, touched];
+    [open, next] = [touched, Math.min(reach, touched + FEELING.thinnest)];
   }
   return null;
+}
+
+function shutByLand(isSolid: Solid, at: (metres: number) => Vec3, reach: number): Shut | null {
+  const isIn = (isSolid.freeAt && isSolid.isInLand) ?? isSolid;
+  const strides = Math.max(1, Math.ceil(reach / FEELING.step));
+  for (let stride = 1; stride <= strides; stride++) if (isIn(at((reach * stride) / strides))) return [(reach * (stride - 1)) / strides, (reach * stride) / strides];
+  return null;
+}
+
+function gapAskedToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
+  const at = (metres: number): Vec3 => add(from, scale(toward, metres));
+  const isIn = (metres: number): boolean => isSolid(at(metres));
+  if (isIn(0)) return null;
+  const flesh = shutByFlesh(isSolid, isIn, at, reach);
+  const met = shutByLand(isSolid, at, flesh ? flesh[1] : reach) ?? flesh;
+  if (!met) return null;
+  let [open, shut] = met;
+  while (shut - open > FEELING.settles) {
+    const middle = (open + shut) / 2;
+    if (isIn(middle)) shut = middle;
+    else open = middle;
+  }
+  return open;
 }
 
 function slopeAcross(before: number | null, middle: number, after: number | null): number {

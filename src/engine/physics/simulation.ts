@@ -613,9 +613,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = timbers?.kept(result.state, bare) ?? result.state;
     walker = caverns?.kept?.(walker) ?? walker;
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
-    felt.pass(seconds);
-    walker = isAble ? keptOffWalls(walker, felt.over(underfoot()), seconds, { presses: cameFrom.blocked && steering.forward > 0, isLed: comingAlongside !== null }) : walker;
-    walker = yielding.keptClear(walker, { ground: felt.over(underfoot()), isAble }, seconds);
+    felt.pass(seconds, walker.position);
+    walker = isAble ? stepDiary.part('room', () => keptOffWalls(walker, felt.over(underfoot()), seconds, { presses: cameFrom.blocked && steering.forward > 0, isLed: comingAlongside !== null })) : walker;
+    walker = stepDiary.part('room', () => yielding.keptClear(walker, { ground: felt.over(underfoot()), isAble }, seconds));
     walker = pressing.hold(walker, underfoot(), seconds);
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);
@@ -631,7 +631,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     springs = stepJointSprings(springs, landingLoad(walker.leap, seconds) + loadIn(walker.landing, seconds), seconds);
     const busy = { L: untouched.hands.L.held, R: untouched.hands.R.held };
     const carriage = descending.step(walker, { ground: footing, isAble: canTouch() && !stumbling.isStaggering(), busy }, seconds);
-    const turned = stepTurning(turning, worldTarget(posed(), footing, { ...leaning, carriage }, elapsed + seconds, springs), walker, seconds, footing, mayLookRound ? looksToward : null, carriage.turned);
+    const turned = stepDiary.part('feet', () => stepTurning(turning, worldTarget(posed(), footing, { ...leaning, carriage }, elapsed + seconds, springs), walker, seconds, footing, mayLookRound ? looksToward : null, carriage.turned));
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const shielded = stumbling.hold(shieldedPose(descending.hold(turned.pose, walker, busy), shield, gust), walker, seconds);
@@ -641,8 +641,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const offTheGround = aloft(walker) || walker.feat !== 'none' || isDown(walker.landing);
     const planted = SIDES.filter((side) => turned.state.feet[side].mode === 'held');
     const isFooted = !stumbling.isStaggering() && !offTheGround && walker.hold === null && !swimming(walker) && walker.slide === 0 && !walker.blocked && !isPushingOff(walker.leap) && isAtEase(dodging.posture());
-    const support = bracing.stand(walker, { footing, isAble: canTouch(), carriage }, seconds);
-    const nextTarget = balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted, support }, seconds);
+    const support = stepDiary.part('hands', () => bracing.stand(walker, { footing, isAble: canTouch(), carriage }, seconds));
+    const nextTarget = stepDiary.part('feet', () => balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted, support }, seconds));
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, planted, seconds);
     riding = ridden.ride;
     const touch = { ground: felt.over(floor), isAble: isAble || support !== null || boating?.hands.isReaching() === true };
@@ -650,7 +650,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(yielding.hold(leansOnBoat(dodging.hold(ridden.pose, walker, seconds), seconds), walker, { ...touch, propped: proppedOn() }, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing, timbers?.holds);
     const bodyIs = isDown(walker.landing) ? (isRollingOver(walker.landing) ? 'rolling' : 'landing') : offTheGround ? 'aloft' : stumbling.isStaggering() ? 'stumbling' : 'afoot';
-    const body = stepRagdoll(ragdoll, target, reached, seconds, room, bodyIs);
+    const body = stepDiary.part('limbs', () => stepRagdoll(ragdoll, target, reached, seconds, room, bodyIs));
     target = reached;
     ragdoll = body.state;
     impacts = body.impacts;
@@ -669,7 +669,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     if (handling.isCarrying() && (swimming(walker) || walker.hold !== null || walker.ledge !== null)) handling.letGo();
     const carried = handling.hold(boarding.hold(book.hold(arrived, walker, seconds), walker, seconds), walker, seconds);
     untouched = carried;
-    const touched = touching.hold(carried, walker, { ...touch, isAtEase: touch.isAble || isReachingOut() || boating?.hands.isComingUp() === true }, seconds);
+    const touched = stepDiary.part('hands', () => touching.hold(carried, walker, { ...touch, isAtEase: touch.isAble || isReachingOut() || boating?.hands.isComingUp() === true }, seconds));
     balancing.armsAtWork([[turned.pose, shielded], [arrived.pose, carried.pose], [carried.pose, touched.pose]], seconds);
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
     return { ...touched, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke, struck: touchdowns.step(cameFrom, walker, carried.pose, footing, elapsed) };

@@ -1,4 +1,5 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { FIRST_TOUCH } from '../engine/math/first-touch.ts';
 import { STEP_DIARY } from '../engine/math/step-diary.ts';
 import {
   BURNING,
@@ -3567,6 +3568,7 @@ export const SETTINGS = {
     EMBER_LOOK,
     FEATHER_GRAMMAR,
     FINISH,
+    FIRST_TOUCH,
     FLARE,
     FLEECE_GRAMMAR,
     FOG,

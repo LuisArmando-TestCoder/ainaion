@@ -75,6 +75,10 @@ export const PART_WORDS: Readonly<Record<string, string | undefined>> = WORDS;
 
 const STEP_WORDS: Readonly<Record<StepPart, string>> = {
   moving: 'corpore',
+  room: 'spatio',
+  feet: 'pedes',
+  limbs: 'membros',
+  hands: 'manos',
   holds: 'prisas',
   things: 'cosas solide',
   board: 'tabula volante',

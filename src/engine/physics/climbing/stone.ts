@@ -22,7 +22,7 @@ export function createStoneHide(ground: Solids): Hide {
     return touched;
   };
   const holds = solidIn(ground);
-  const isInside = stones ? feltBy((point) => holds(point) || stones.bears(point), ground.freeAt) : holds;
+  const isInside = stones ? feltBy((point) => holds(point) || stones.bears(point), { freeAt: ground.freeAt, isInLand: holds.isInLand && ((point) => holds.isInLand!(point) || stones.bears(point)) }) : holds;
   const feel = createFeel(isInside);
   const feelsExactly = createFeel(holds);
 
