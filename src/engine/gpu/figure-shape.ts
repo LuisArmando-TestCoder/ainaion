@@ -1,10 +1,13 @@
 /** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. Whoever poses other people brings their own bones and draws either body with `drawCopies`. */
+import { ballOf, type MeshBall } from '../mesh/measured.ts';
 import type { BodyName } from '../body/bodies.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 
 export interface FigureShape {
   readonly boneCount: number;
+  readonly rest: Readonly<Record<BodyName, MeshBall>>;
+  readonly worn: () => BodyName;
   readonly boneLayout: GPUBindGroupLayout;
   readonly boneGroup: GPUBindGroup;
   readonly wear: (body: BodyName) => void;
@@ -55,18 +58,21 @@ export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<Bod
     pass.setIndexBuffer(indices, format);
     pass.drawIndexed(count, copies, 0, 0, first);
   };
-  let worn = bodies[first];
+  const rest = { female: ballOf(meshes.female.positions, 3), male: ballOf(meshes.male.positions, 3) };
+  let worn = first;
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boneLayout = device.createBindGroupLayout({ label: 'figure bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   return {
     boneCount,
+    rest,
+    worn: () => worn,
     boneLayout,
     boneGroup: device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] }),
     wear: (body) => {
-      worn = bodies[body];
+      worn = body;
     },
     pose: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
-    draw: (pass) => drawn(pass, worn, 1),
+    draw: (pass) => drawn(pass, bodies[worn], 1),
     drawCopies: (pass, body, copies, first) => drawn(pass, bodies[body], copies, first),
   };
 }

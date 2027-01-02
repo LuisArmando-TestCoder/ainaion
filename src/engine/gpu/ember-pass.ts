@@ -1,15 +1,18 @@
 /** @central Adds the ember clouds of the ember dusk, and the fog they light, to a composited view. The scene's depth hides what stands behind things. */
+import type { MeshBall } from '../mesh/measured.ts';
+import type { Picture } from '../world/in-view.ts';
+import { seenRuns } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { EMBER_DUSK, type EmberCloud, type EmberDusk } from '../world/ember-dusk.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { EMBER_CLOUD_FLOATS, EMBER_VERTICES, emberWgsl } from './shaders/ember.wgsl.ts';
+import { EMBER_CLOUD_FLOATS, EMBER_VERTICES, emberReach, emberWgsl } from './shaders/ember.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface EmberPass {
   readonly upload: (dusk: EmberDusk) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Picture, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
 const ADDS: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
@@ -37,14 +40,16 @@ export function createEmberPass(device: GPUDevice, world: WorldResources, plan: 
     });
   const haze = pipelineOf('ember haze', 'hazeVertex', 'hazeFragment');
   const embers = pipelineOf('embers', 'emberVertex', 'emberFragment');
-  let count = 0;
+  let balls: readonly MeshBall[] = [];
   return {
     upload: ({ strength, clouds }) => {
-      count = packEmberClouds(clouds, strength, data);
+      const count = packEmberClouds(clouds, strength, data);
+      balls = clouds.slice(0, count).map(({ centre, halfLength }) => ({ middle: centre, reach: emberReach(halfLength) }));
       if (count > 0) device.queue.writeBuffer(buffer, 0, data, 0, count * EMBER_CLOUD_FLOATS);
     },
-    draw: (encoder, scene, output, region) => {
-      if (count === 0) return;
+    draw: (encoder, view, scene, output, region) => {
+      const runs = seenRuns(view, balls);
+      if (runs.length === 0) return;
       const pass = encoder.beginRenderPass({
         label: 'embers',
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
@@ -54,9 +59,9 @@ export function createEmberPass(device: GPUDevice, world: WorldResources, plan: 
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setPipeline(haze.now);
-      pass.draw(EMBER_VERTICES, count);
+      runs.forEach(({ first, count }) => pass.draw(EMBER_VERTICES, count, 0, first));
       pass.setPipeline(embers.now);
-      pass.draw(EMBER_VERTICES, count * EMBER_DUSK.embersEach);
+      runs.forEach(({ first, count }) => pass.draw(EMBER_VERTICES, count * EMBER_DUSK.embersEach, 0, first * EMBER_DUSK.embersEach));
       pass.end();
     },
   };

@@ -1,4 +1,8 @@
 /** @central The red bats, one small mesh drawn once for each bat that flies. Nothing is sent and nothing is drawn while there is none. */
+import type { Vec3 } from '../math/vec3.ts';
+import type { MeshBall } from '../mesh/measured.ts';
+import type { SeesBall } from '../world/in-view.ts';
+import { ballsOfRows, seenBalls } from './seen-runs.ts';
 import { BAT_ROW_FLOATS } from '../life/bats/bats.ts';
 import { BAT } from '../life/bats/plan.ts';
 import { batMesh } from '../mesh/cave/bat-mesh.ts';
@@ -10,10 +14,12 @@ import { BAT_WGSL } from './shaders/bat.wgsl.ts';
 
 export interface BatPass {
   readonly look: (rows: Float32Array | undefined) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => number;
+  readonly draw: (pass: GPURenderPassEncoder, sees: SeesBall) => number;
 }
 
-export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout, growthBuffer: GPUVertexBufferLayout): BatPass {
+const BAT_REACHES = 1.5;
+
+export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout, growthBuffer: GPUVertexBufferLayout, worldOf: (at: Vec3) => Vec3): BatPass {
   const label = 'cave bats';
   const mesh = batMesh();
   const vertices = device.createBuffer({ label, size: mesh.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
@@ -33,21 +39,25 @@ export function createBatPass(device: GPUDevice, caveLayout: GPUBindGroupLayout,
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const corners = mesh.length / GROWTH_FLOATS;
-  let count = 0;
+  let balls: readonly MeshBall[] = [];
   return {
     look: (rows) => {
-      count = 0;
+      let count = 0;
       for (let from = 0; rows && from < rows.length; from += BAT_ROW_FLOATS) if (rows[from + 3]! > 0) flying.set(rows.subarray(from, from + BAT_ROW_FLOATS), count++ * BAT_ROW_FLOATS);
+      balls = ballsOfRows(flying, BAT_ROW_FLOATS, count, (at) => ({ middle: worldOf([at(0), at(1), at(2)]), reach: BAT_REACHES * at(3) }));
       if (count > 0) device.queue.writeBuffer(buffer, 0, flying, 0, count * BAT_ROW_FLOATS);
     },
-    draw: (pass) => {
-      if (count === 0) return 0;
+    draw: (pass, sees) => {
+      const runs = seenBalls(sees, balls);
+      if (runs.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(1, group);
       pass.setBindGroup(2, motions.group);
       pass.setVertexBuffer(0, vertices);
-      pass.draw(corners, count);
-      return (corners / 3) * count;
+      return runs.reduce((triangles, { first, count }) => {
+        pass.draw(corners, count, 0, first);
+        return triangles + (corners / 3) * count;
+      }, 0);
     },
   };
 }

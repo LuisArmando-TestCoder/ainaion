@@ -1,4 +1,7 @@
 /** @central Draws the paths and lights of a lesson over a composited view, hidden by whatever stands before them. While no lesson draws anything it records no pass at all. */
+import type { MeshBall } from '../mesh/measured.ts';
+import type { Picture } from '../world/in-view.ts';
+import { ballRound, ballsOfRows, seenRuns } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -25,7 +28,7 @@ export interface TracesShown {
 
 export interface TracePass {
   readonly upload: (shown: TracesShown | undefined) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Picture, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
 const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
@@ -48,14 +51,16 @@ export function createTracePass(device: GPUDevice, world: WorldResources, plan: 
     primitive: { topology: 'triangle-strip', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
   });
-  let count = 0;
+  let balls: readonly MeshBall[] = [];
   return {
     upload: (shown) => {
-      count = Math.min(shown?.count ?? 0, MOST_TRACES);
+      const count = Math.min(shown?.count ?? 0, MOST_TRACES);
+      balls = shown ? ballsOfRows(shown.rows, TRACE_FLOATS, count, (at) => ballRound([at(0), at(1), at(2)], [at(4), at(5), at(6)], at(3) * Math.SQRT2)) : [];
       if (shown && count > 0) device.queue.writeBuffer(buffer, 0, shown.rows as Float32Array<ArrayBuffer>, 0, count * TRACE_FLOATS);
     },
-    draw: (encoder, scene, output, region) => {
-      if (count === 0) return;
+    draw: (encoder, view, scene, output, region) => {
+      const runs = seenRuns(view, balls);
+      if (runs.length === 0) return;
       const pass = encoder.beginRenderPass({
         label,
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
@@ -65,7 +70,7 @@ export function createTracePass(device: GPUDevice, world: WorldResources, plan: 
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setPipeline(pipeline.now);
-      pass.draw(TRACE_VERTICES, count);
+      runs.forEach(({ first, count }) => pass.draw(TRACE_VERTICES, count, 0, first));
       pass.end();
     },
   };

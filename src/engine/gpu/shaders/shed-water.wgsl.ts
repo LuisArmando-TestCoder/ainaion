@@ -1,7 +1,9 @@
 /** @central The cascades that run off a giant's foot as it leaves a lake: strips of the same poured water as the sanctuaries', larger, hung from the shin, the pads and the toes of that very foot. Falling water keeps most of the pace the foot had, so a strip hangs below the foot, swept back a little, and each of its rows is as full as the foot was when that water let go. */
+import { distanceBetween, type Vec3 } from '../../math/vec3.ts';
+import type { MeshBall } from '../../mesh/measured.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GIANT, LEG_NAMES, type LegName } from '../../life/giant/plan.ts';
-import { SHED_WATER, SHEDDING_FEET } from '../../life/giant/shed-water.ts';
+import { SHED_FLOATS, SHED_WATER, SHEDDING_FEET } from '../../life/giant/shed-water.ts';
 import { GIANT_SOLES } from '../../world/giant-print.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -32,6 +34,13 @@ const ends = LEG_NAMES.flatMap((leg) => [...soleEdges(leg), ...shinEdges]);
 
 export const SHED_STRIPS = ends.length / LEG_NAMES.length;
 export const SHED_VERTICES = (SHED_WATER.moments - 1) * 6;
+
+export function shedBall(at: (place: number) => number): MeshBall {
+  const [toe, before]: readonly Vec3[] = [0, SHED_FLOATS.moment].map((place) => [at(place), at(place + 1), at(place + 2)] as const) as [Vec3, Vec3];
+  const falls = (SHED_WATER.moments - 1) * SHED_WATER.momentSeconds;
+  const swept = (distanceBetween(toe!, before!) / SHED_WATER.momentSeconds + GIANT.height) * SHED_LOOK.sweptBack * falls;
+  return { middle: toe!, reach: GIANT.height + swept + (POURED_WATER.gravity * falls * falls) / 2 };
+}
 
 export function shedWaterWgsl(plan: PlanetPlan): string {
   return `

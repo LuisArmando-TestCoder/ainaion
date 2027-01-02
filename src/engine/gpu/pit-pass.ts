@@ -1,4 +1,6 @@
 /** @central Draws dug pits: a vertex buffer that is rewritten whenever the dug volume changes, lit like every other surface. */
+import type { MeshBall } from '../mesh/measured.ts';
+import { inPicture, type Picture } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { pitWgsl } from './shaders/pit.wgsl.ts';
@@ -9,16 +11,18 @@ import { renderPipeline, shaderOf } from './late-pipeline.ts';
 export interface PitVertices {
   readonly vertices: Float32Array;
   readonly vertexCount: number;
+  readonly ball: MeshBall;
 }
 
 export interface PitPass {
   readonly upload: (mesh: PitVertices) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Picture) => number;
 }
 
 export const MOST_PIT_VERTICES = 240000;
 const FLOAT_BYTES = 4;
 const VERTEX_BYTES = 9 * FLOAT_BYTES;
+const NOTHING_DUG: MeshBall = { middle: [0, 0, 0], reach: 0 };
 
 export function createPitPass(device: GPUDevice, world: WorldResources, layers: GroundLayers, plan: PlanetPlan): PitPass {
   const module = shaderOf(device, { label: 'pits', code: pitWgsl(plan) });
@@ -45,14 +49,16 @@ export function createPitPass(device: GPUDevice, world: WorldResources, layers: 
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   let count = 0;
+  let { middle, reach } = NOTHING_DUG;
 
   return {
     upload: (mesh) => {
       count = Math.min(mesh.vertexCount, MOST_PIT_VERTICES);
+      ({ middle, reach } = mesh.ball);
       if (count > 0) device.queue.writeBuffer(vertices, 0, mesh.vertices.buffer as ArrayBuffer, mesh.vertices.byteOffset, count * VERTEX_BYTES);
     },
-    draw: (pass) => {
-      if (count === 0) return 0;
+    draw: (pass, view) => {
+      if (count === 0 || !inPicture(view)(middle, reach)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, layers.group);

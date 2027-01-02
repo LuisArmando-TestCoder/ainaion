@@ -180,7 +180,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const plants = solid('cave plants', growthModule, ['plantVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
   const creatures = solid('cave creatures', growthModule, ['creatureVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
   const crystals = createCrystalDrawer(device, { label: 'cave crystals', code: crystalWgsl(CRYSTALS_IN_CAVES), layout: caveLayout, worldOf: space.worldOf });
-  const bats = createBatPass(device, caveLayout, growthBuffer);
+  const bats = createBatPass(device, caveLayout, growthBuffer, space.worldOf);
   const rooms = solid('gallery', galleryModule, ['galleryVertex', 'galleryFragment'], [caveLayout, galleryLayout], galleryBuffer);
   const air = aired('cave air', ['vertexMain', 'airFragment'], [caveLayout, screenLayout]);
   const openingMist = aired('cave opening mist', ['vertexMain', 'openingFragment'], [caveLayout, screenLayout], LAID_OVER);
@@ -397,7 +397,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setIndexBuffer(growthIndices, 'uint32');
       pass.setPipeline(creatures.now);
       triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (run) => creatureBody(growths, CREATURE_KINDS[run.kind]!, metresToRun(run, seen.eye)));
-      triangles += bats.draw(pass);
+      triangles += bats.draw(pass, (middle, reach) => sphereTouches(planes, middle, reach));
       return triangles + crystals.drawSmall(pass, { eye: seen.eye, viewProjection: view.viewProjection, sees: (middle, reach) => sphereTouches(planes, middle, reach), hides: (middle, reach) => metresOff(seen, middle, reach) > CAVES_SEEN.rock });
     },
     drawOpeningMist: (encoder, scene, output, region) => {

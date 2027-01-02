@@ -1,4 +1,5 @@
 /** @central The pit's vertex bytes: a smooth sheet laid on the dug floor. The dug volume is sampled on a fine grid around the pits, and every grid square near dug ground, or near a place where the terrain shader opens the surface, becomes two triangles. Each vertex is a world position, a world normal and what the earth is made of there: how much of it is snow and how far it lies below the old surface. */
+import { ballOf, type MeshBall } from './measured.ts';
 import { cross, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { DIG, type CellBox, type DugVolume } from '../world/dug-volume.ts';
 
@@ -14,11 +15,12 @@ export const PIT_SHEET = {
 const AXES = [0, 1, 2] as const;
 const SQUARE: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
 const CORNERS: readonly Vec3[] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
-const NO_PIT: PitMesh = { vertices: new Float32Array(0), vertexCount: 0 };
+const NO_PIT: PitMesh = { vertices: new Float32Array(0), vertexCount: 0, ball: { middle: [0, 0, 0], reach: 0 } };
 
 export interface PitMesh {
   readonly vertices: Float32Array;
   readonly vertexCount: number;
+  readonly ball: MeshBall;
 }
 
 export interface Earth {
@@ -93,5 +95,5 @@ export function pitMesh(dug: DugVolume, earth: Earth): PitMesh {
       }
     }
   }
-  return { vertices: new Float32Array(floats), vertexCount: floats.length / PIT_VERTEX_FLOATS };
+  return { vertices: new Float32Array(floats), vertexCount: floats.length / PIT_VERTEX_FLOATS, ball: ballOf(floats, PIT_VERTEX_FLOATS) };
 }

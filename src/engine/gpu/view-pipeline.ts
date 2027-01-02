@@ -236,7 +236,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, thrownWater, flyingLens, heldBook, wendigo, human, garments, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const drawBeing = (pass: GPURenderPassEncoder, lens: ViewingLens, runs: Runs): void => {
-    figure.draw(pass);
+    figure.draw(pass, lens);
     if (runs('garments')) garments.draw(pass, 'own', lens);
   };
   const forget = (scene: SceneTargets): void => {
@@ -365,27 +365,27 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const land = outside(() => {
       const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('woods') ? level.woods.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
       const drawn = runs('terrain') ? terrain.draw(pass, view.camera, sidesSeen(view), view.giantPrints) : { chunks: 0, triangles: 0 };
-      const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view) : 0) + (runs('pits') ? pits.draw(pass) : 0);
+      const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view) : 0) + (runs('pits') ? pits.draw(pass, view) : 0);
       return { chunks: drawn.chunks, triangles: wood + drawn.triangles + stone };
     });
-    if (runs('creatures')) creatures.draw(pass);
+    if (runs('creatures')) creatures.draw(pass, view);
     const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
     const temple = isIndoors ? hall : drawTemples();
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
     const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('hoverboard') ? hoverboard.draw(pass, view) + thrownWater.draw(pass, view) : 0) + (runs('flying lens') ? flyingLens.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
-    if (runs('wendigo')) wendigo.draw(pass);
+    if (runs('wendigo')) wendigo.draw(pass, view);
     if (runs('human')) {
-      human.drawNatives(pass);
+      human.drawNatives(pass, view);
       human.drawVisitors(pass, view);
     }
     if (runs('garments')) garments.draw(pass, 'others', view);
     const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass, view) : 0));
-    const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
-    const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
+    const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass, view) : 0;
+    const giantTriangles = runs('giants') ? giants.draw(pass, 'land', view) + giantWater.draw(pass, view) : 0;
     outside(() => {
       if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
       if (runs('butterflies')) butterflies.draw(pass, view);
-      if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
+      if (runs('storm debris')) debris.draw(pass, view);
     });
     if (runs('temple meadow')) level.templeMeadow.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (view.figure && sameLens(view, view.figure) && runs('figure')) drawBeing(pass, view.figure, runs);
@@ -409,7 +409,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       describe({ ...view, ...seen }, output);
       inPassOver(shot, kept(scene), (pass) => drawBeing(pass, seen, runs));
     }
-    if (!hasHole && !view.white) inPassOver(shot, overSolids(scene), (pass) => figure.drawHidden(pass, scene));
+    if (!hasHole && !view.white) inPassOver(shot, overSolids(scene), (pass) => figure.drawHidden(pass, scene, seen));
     if (isElsewhere) describe(view, output);
     return {};
   };
@@ -492,7 +492,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const lamplight: Stage = (shot) => {
     const burning = burningIn(shot);
     burning.forEach((lights) => lights.count(shot.encoder()));
-    if (burning.length > 0) lightOnto(shot.scene.color, shot, (pass) => burning.forEach((lights) => lights.lightSurfaces(pass, shot.scene)));
+    if (burning.length > 0) lightOnto(shot.scene.color, shot, (pass) => burning.forEach((lights) => lights.lightSurfaces(pass, shot.view, shot.scene)));
     return {};
   };
 
@@ -503,7 +503,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const lampGlow: Stage = (shot) => {
     const burning = burningIn(shot);
-    if (burning.length > 0) lightOnto(shot.output, shot, (pass) => burning.forEach((lights) => lights.lightAir(pass, shot.scene)));
+    if (burning.length > 0) lightOnto(shot.output, shot, (pass) => burning.forEach((lights) => lights.lightAir(pass, shot.view, shot.scene)));
     return {};
   };
 
@@ -518,9 +518,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
 
   const burning: Stage = ({ view, scene, output, region, runs, encoder }) => {
-    if (runs('embers')) embers.draw(encoder(), scene, output, region);
+    if (runs('embers')) embers.draw(encoder(), view, scene, output, region);
     if (runs('plumes')) [plumes, hullDust].forEach((pass) => pass.draw(encoder(), view, scene, output, region));
-    if (runs('traces')) traces.draw(encoder(), scene, output, region);
+    if (runs('traces')) traces.draw(encoder(), view, scene, output, region);
     return {};
   };
 
@@ -555,9 +555,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('hoverboard')) thrownWater.draw(pass, view);
     if (runs('flying lens')) flyingLens.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
-    const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
-    if (isInhabited && runs('wendigo')) wendigo.draw(pass);
-    if (isInhabited && runs('human')) human.drawNatives(pass);
+    const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls', view) : 0;
+    if (isInhabited && runs('wendigo')) wendigo.draw(pass, view);
+    if (isInhabited && runs('human')) human.drawNatives(pass, view);
     if (runs('human')) human.drawVisitors(pass, view);
     if (runs('garments')) garments.draw(pass, 'others', view);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) drawBeing(pass, view.figure, runs);
@@ -636,7 +636,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const chalet = (showsLand || !outlook) && runs('chalet') ? beyondChalet : undefined;
     const airship = showsLand && runs('airship') ? beyondAirship : undefined;
     const drawSolids: HollowLayers['drawSolids'] = (pass, looking) => {
-      const flown = (runs('great ship') ? beyondGreatShip.draw(pass, looking) : 0) + (runs('ship interior') && !mirrors ? interior.drawThroughHatch(pass) : 0);
+      const flown = (runs('great ship') ? beyondGreatShip.draw(pass, looking) : 0) + (runs('ship interior') && !mirrors ? interior.drawThroughHatch(pass, looking) : 0);
       const housed = flown + (chalet?.draw(pass, looking) ?? 0);
       if (!outlook) return housed;
       if (outlook !== WHOLE_SCREEN) confine(pass, outlook, scene.color);
@@ -697,11 +697,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
   const burnsBeyond = ({ view, runs }: Shot): boolean => runs('lamp light') && beyondLamps?.burnsUnder(dot(normalize(view.camera), view.sun)) === true;
   const lampsOnVoluna = (seen: RootsSeen): Stage => (shot) => {
-    if (seesLand(seen) && burnsBeyond(shot)) lightOnto(shot.scene.color, shot, (pass) => beyondLamps?.lightSurfaces(pass, shot.scene));
+    if (seesLand(seen) && burnsBeyond(shot)) lightOnto(shot.scene.color, shot, (pass) => beyondLamps?.lightSurfaces(pass, shot.view, shot.scene));
     return {};
   };
   const glowOnVoluna = (seen: RootsSeen): Stage => (shot) => {
-    if (seesLand(seen) && burnsBeyond(shot)) lightOnto(shot.output, shot, (pass) => beyondLamps?.lightAir(pass, shot.scene));
+    if (seesLand(seen) && burnsBeyond(shot)) lightOnto(shot.output, shot, (pass) => beyondLamps?.lightAir(pass, shot.view, shot.scene));
     return {};
   };
   const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, lampsOnVoluna(seen), mistOver(seen), glowOnVoluna(seen), wholeBlack, blackness, flames(beyondFires), hotelGuests, airOverVoluna(seen), portals, mistInOpening(roots), aboard];

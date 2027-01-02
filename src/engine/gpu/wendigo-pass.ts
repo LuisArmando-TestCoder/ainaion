@@ -1,4 +1,7 @@
 /** @central Draws the Wendigo: its mesh once, its bones once per copy, and two textures whose smaller sizes are made while they decode. Until they arrive it is drawn in plain black. */
+import { ballOf, type MeshBall } from '../mesh/measured.ts';
+import type { Picture } from '../world/in-view.ts';
+import { posedBall, seenRuns } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
@@ -19,7 +22,7 @@ export interface WendigoMesh {
 
 export interface WendigoPass {
   readonly upload: (copies: readonly WendigoCopy[]) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly draw: (pass: GPURenderPassEncoder, view: Picture) => void;
 }
 
 const VERTEX_BYTES = 28;
@@ -85,25 +88,28 @@ export function createWendigoPass(device: GPUDevice, world: WorldResources, plan
   void Promise.all([decodedTexture(device, 'rgba8unorm-srgb', mesh.colour), decodedTexture(device, 'rgba8unorm', mesh.relief)]).then(([colour, relief]) => {
     group = groupWith(colour, relief);
   });
-  let count = 0;
+  const rest = ballOf(new Float32Array(mesh.vertices.slice().buffer), VERTEX_BYTES / 4);
+  let balls: readonly MeshBall[] = [];
   return {
     upload: (shown) => {
-      count = Math.min(shown.length, WENDIGO_COPIES);
-      if (count === 0) return;
-      shown.slice(0, count).forEach(({ bones: turns, clip, coated }, copy) => {
+      const drawn = shown.slice(0, WENDIGO_COPIES);
+      balls = drawn.map(({ bones: turns }) => posedBall(turns, rest));
+      if (drawn.length === 0) return;
+      drawn.forEach(({ bones: turns, clip, coated }, copy) => {
         device.queue.writeBuffer(bones, copy * BONE_BYTES, turns as Float32Array<ArrayBuffer>);
         copyData.set([...clip, coated, 0, 0, 0], copy * COPY_FLOATS);
       });
       device.queue.writeBuffer(copies, 0, copyData);
     },
-    draw: (pass) => {
-      if (count === 0) return;
+    draw: (pass, view) => {
+      const runs = seenRuns(view, balls);
+      if (runs.length === 0) return;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint16');
-      pass.drawIndexed(mesh.indices.length, count);
+      runs.forEach(({ first, count }) => pass.drawIndexed(mesh.indices.length, count, 0, 0, first));
     },
   };
 }

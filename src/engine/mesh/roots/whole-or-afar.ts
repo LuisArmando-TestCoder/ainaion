@@ -8,6 +8,8 @@ import { ROOT_LOAD } from './root-load.ts';
 
 export const WHOLE_STONE = { fine: { clear: 125, sunken: 92 }, coarse: { clear: 280, sunken: 150 }, laps: 42, seam: 24 } as const;
 
+export const FARTHEST_WHOLE = Math.max(...[WHOLE_STONE.fine, WHOLE_STONE.coarse].flatMap(({ clear, sunken }) => [clear, sunken]));
+
 const { core } = ROOT_STONE;
 const LOW: Spot = [core.min[0], GREAT_CAVE.box.min[1] - WHOLE_STONE.seam, core.min[2]];
 

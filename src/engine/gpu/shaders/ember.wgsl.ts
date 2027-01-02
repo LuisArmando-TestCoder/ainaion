@@ -23,6 +23,15 @@ export const EMBER_LOOK = {
   appearsFrom: [3, 9],
 } as const;
 
+const SCATTERS = 1.8;
+const EDDY_SWAYS = 2.5 * Math.sqrt(3);
+
+export function emberReach(halfLength: number): number {
+  const { widthShare, strayReach, curl, eddyMetres, hazeReach } = EMBER_LOOK;
+  const strays = 1 + curl + 2 * SCATTERS * widthShare * strayReach;
+  return Math.max(halfLength * strays + EDDY_SWAYS * eddyMetres, halfLength * hazeReach * Math.SQRT2);
+}
+
 export const EMBER_CLOUD_FLOATS = 12;
 export const EMBER_VERTICES = 4;
 

@@ -1,4 +1,7 @@
 /** @central Draws the being: its black body among the other solids, and over the finished solids the black shape of whatever part of it they hide. */
+import type { MeshBall } from '../mesh/measured.ts';
+import { inPicture, type Picture } from '../world/in-view.ts';
+import { posedBall } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
@@ -8,8 +11,8 @@ import type { WorldResources } from './world-resources.ts';
 
 export interface FigurePass {
   readonly upload: (bones: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
-  readonly drawHidden: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
+  readonly draw: (pass: GPURenderPassEncoder, view: Picture) => void;
+  readonly drawHidden: (pass: GPURenderPassEncoder, scene: SceneTargets, view: Picture) => void;
 }
 
 const HIDDEN = 'hidden figure';
@@ -34,16 +37,21 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, plan:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
   });
-  const drawWith = (pass: GPURenderPassEncoder, drawn: typeof pipeline, seen?: GPUBindGroup): void => {
+  let body: MeshBall | undefined;
+  const drawWith = (pass: GPURenderPassEncoder, drawn: typeof pipeline, view: Picture, seenOn?: () => GPUBindGroup): void => {
+    if (!body || !inPicture(view)(body.middle, body.reach)) return;
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, shape.boneGroup);
-    if (seen) pass.setBindGroup(2, seen);
+    if (seenOn) pass.setBindGroup(2, seenOn());
     pass.setPipeline(drawn.now);
     shape.draw(pass);
   };
   return {
-    upload: shape.pose,
-    draw: (pass) => drawWith(pass, pipeline),
-    drawHidden: (pass, { depth }) => drawWith(pass, hidden, device.createBindGroup({ label: HIDDEN, layout: depthLayout, entries: [{ binding: 0, resource: depth.createView() }] })),
+    upload: (bones) => {
+      shape.pose(bones);
+      body = posedBall(bones, shape.rest[shape.worn()]);
+    },
+    draw: (pass, view) => drawWith(pass, pipeline, view),
+    drawHidden: (pass, { depth }, view) => drawWith(pass, hidden, view, () => device.createBindGroup({ label: HIDDEN, layout: depthLayout, entries: [{ binding: 0, resource: depth.createView() }] })),
   };
 }

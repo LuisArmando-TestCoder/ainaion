@@ -1,14 +1,17 @@
 /** @central Draws the water that runs off the giants' feet. Nothing is simulated: the short past of every shedding foot is uploaded each frame and the shader hangs its strips from it. */
+import type { MeshBall } from '../mesh/measured.ts';
+import type { Picture } from '../world/in-view.ts';
+import { ballsOfRows, seenRuns } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { SHEDDING_FLOATS } from '../life/giant/shed-water.ts';
+import { SHED_FLOATS, SHED_WATER, SHEDDING_FLOATS } from '../life/giant/shed-water.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { SHED_STRIPS, SHED_VERTICES, shedWaterWgsl } from './shaders/shed-water.wgsl.ts';
+import { SHED_STRIPS, SHED_VERTICES, shedBall, shedWaterWgsl } from './shaders/shed-water.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
 export interface GiantWaterPass {
   readonly upload: (shedding: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Picture) => number;
 }
 
 export function createGiantWaterPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GiantWaterPass {
@@ -25,19 +28,23 @@ export function createGiantWaterPass(device: GPUDevice, world: WorldResources, p
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  let feet = 0;
+  let balls: readonly MeshBall[] = [];
   return {
     upload: (shedding) => {
-      feet = shedding[0]!;
+      const feet = shedding[0]!;
+      balls = ballsOfRows(shedding.subarray(SHED_FLOATS.header), SHED_WATER.moments * SHED_FLOATS.moment, feet, shedBall);
       if (feet > 0) device.queue.writeBuffer(moments, 0, shedding as Float32Array<ArrayBuffer>);
     },
-    draw: (pass) => {
-      if (feet === 0) return 0;
+    draw: (pass, view) => {
+      const runs = seenRuns(view, balls);
+      if (runs.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      pass.draw(SHED_VERTICES, SHED_STRIPS * feet);
-      return (SHED_STRIPS * feet * SHED_VERTICES) / 3;
+      return runs.reduce((triangles, { first, count }) => {
+        pass.draw(SHED_VERTICES, SHED_STRIPS * count, 0, SHED_STRIPS * first);
+        return triangles + (SHED_STRIPS * count * SHED_VERTICES) / 3;
+      }, 0);
     },
   };
 }

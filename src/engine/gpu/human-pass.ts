@@ -1,4 +1,8 @@
 /** @central Draws everyone who is human: whoever became one, and the other people in the world. Each wears a body of the one FigureShape, and all who wear the same are drawn at once. People far away are drawn by far-people.ts from their baked steps. Natives stay out of a land where nobody lives, but visitors are drawn wherever they walk. */
+import type { MeshBall } from '../mesh/measured.ts';
+import type { Picture } from '../world/in-view.ts';
+import { HIDDEN } from './runs.ts';
+import { posedBall, seenRuns } from './seen-runs.ts';
 import { BODY_NAMES, type BodyName } from '../body/bodies.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
@@ -13,7 +17,7 @@ import type { WorldResources } from './world-resources.ts';
 
 export interface HumanPass {
   readonly upload: (natives: readonly HumanCopy[], visitors: readonly HumanCopy[], crowd: CrowdShown | undefined) => void;
-  readonly drawNatives: (pass: GPURenderPassEncoder) => void;
+  readonly drawNatives: (pass: GPURenderPassEncoder, view: Picture) => void;
   readonly drawVisitors: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => void;
 }
 
@@ -22,10 +26,10 @@ const STEPS_FLOATS = 4;
 const ORIGINS = ['natives', 'visitors'] as const;
 type Origin = (typeof ORIGINS)[number];
 
-interface Run {
+interface Posed {
+  readonly origin: Origin;
   readonly body: BodyName;
-  readonly first: number;
-  readonly count: number;
+  readonly ball: MeshBall;
 }
 
 export function createHumanPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape, air: HallAir): HumanPass {
@@ -57,14 +61,15 @@ export function createHumanPass(device: GPUDevice, world: WorldResources, plan: 
   const far = createFarPeople(device, { module, layouts: [world.layout, layout, air.layout], ...shared });
   let crowd: readonly FarPerson[] = [];
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: copies } }] });
-  let runs: Readonly<Record<Origin, readonly Run[]>> = { natives: [], visitors: [] };
-  const draw = (origin: Origin) => (pass: GPURenderPassEncoder): void => {
-    if (runs[origin].length === 0) return;
+  let posed: readonly Posed[] = [];
+  const draw = (origin: Origin) => (pass: GPURenderPassEncoder, view: Picture): void => {
+    const runs = seenRuns(view, posed.map(({ ball }) => ball), (row) => (posed[row]!.origin === origin ? BODY_NAMES.indexOf(posed[row]!.body) : HIDDEN));
+    if (runs.length === 0) return;
     pass.setPipeline(pipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, group);
     pass.setBindGroup(2, air.group);
-    runs[origin].forEach(({ body, first, count }) => shape.drawCopies(pass, body, count, first));
+    runs.forEach(({ level, first, count }) => shape.drawCopies(pass, BODY_NAMES[level]!, count, first));
   };
   const drawPosedVisitors = draw('visitors');
   return {
@@ -72,12 +77,7 @@ export function createHumanPass(device: GPUDevice, world: WorldResources, plan: 
       crowd = crowdShown?.people.slice(0, HUMAN_ROWS - HUMAN_COPIES) ?? [];
       const drawn = [...natives.map((copy) => ({ ...copy, origin: 'natives' as const })), ...visitors.map((copy) => ({ ...copy, origin: 'visitors' as const }))].slice(0, HUMAN_COPIES);
       const ordered = ORIGINS.flatMap((origin) => BODY_NAMES.flatMap((body) => drawn.filter((each) => each.origin === origin && each.body === body)));
-      const runsOf = (origin: Origin): readonly Run[] => BODY_NAMES.flatMap((body) => {
-        const isOne = (each: (typeof ordered)[number]): boolean => each.origin === origin && each.body === body;
-        const count = ordered.filter(isOne).length;
-        return count > 0 ? [{ body, first: ordered.findIndex(isOne), count }] : [];
-      });
-      runs = { natives: runsOf('natives'), visitors: runsOf('visitors') };
+      posed = ordered.map(({ origin, body, bones: turns }) => ({ origin, body, ball: posedBall(turns, shape.rest[body]) }));
       if (ordered.length + crowd.length === 0) return;
       ordered.forEach(({ bones: turns, clip, coated, colour }, copy) => {
         device.queue.writeBuffer(bones, copy * boneBytes, turns as Float32Array<ArrayBuffer>);
@@ -93,7 +93,7 @@ export function createHumanPass(device: GPUDevice, world: WorldResources, plan: 
     },
     drawNatives: draw('natives'),
     drawVisitors: (pass, view) => {
-      drawPosedVisitors(pass);
+      drawPosedVisitors(pass, view);
       if (crowd.length === 0) return;
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);

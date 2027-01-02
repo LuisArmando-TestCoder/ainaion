@@ -1,4 +1,6 @@
 /** @central Lights the scene with one set's lamps and fires, then adds the glow of the air around them to the composited view, one instanced draw for each kind that burns. All sets share one pass, and none is opened while the sun outshines every lamp. It reads the solids where the scatter shader left them, so a lamp and its light can never part; lamps that hang on a house or a ship come as StandingLights. */
+import type { Picture } from '../world/in-view.ts';
+import { seenRuns } from './seen-runs.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { SOLID_FLOATS, SOLIDS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
 import { type StandingLight, standingLightRows } from '../world/standing-lights.ts';
@@ -11,8 +13,8 @@ import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 export interface LampLightPass {
   readonly burnsUnder: (sunHeight: number) => boolean;
   readonly count: (encoder: GPUCommandEncoder) => void;
-  readonly lightSurfaces: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
-  readonly lightAir: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
+  readonly lightSurfaces: (pass: GPURenderPassEncoder, view: Picture, scene: SceneTargets) => void;
+  readonly lightAir: (pass: GPURenderPassEncoder, view: Picture, scene: SceneTargets) => void;
 }
 
 interface SeenGroups {
@@ -26,7 +28,7 @@ const BRIGHTENS: GPUBlendState = { color: { srcFactor: 'dst', dstFactor: 'one' }
 
 interface LightDraws {
   readonly code: string;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly draw: (pass: GPURenderPassEncoder, view: Picture) => void;
   readonly count: LampLightPass['count'];
   readonly burnsByDay: boolean;
 }
@@ -56,13 +58,14 @@ function ofStanding(device: GPUDevice, lampLayout: GPUBindGroupLayout, plan: Pla
   const buffer = device.createBuffer({ label: 'standing lights', size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(buffer, 0, rows);
   const group = device.createBindGroup({ layout: lampLayout, entries: [{ binding: 0, resource: { buffer } }] });
+  const balls = lights.map(({ at, reach }) => ({ middle: at, reach }));
   return {
     code: standingLightWgsl(plan),
     burnsByDay: false,
     count: () => undefined,
-    draw: (pass) => {
+    draw: (pass, view) => {
       pass.setBindGroup(1, group);
-      pass.draw(LAMP_LIGHT_VERTICES, lights.length);
+      seenRuns(view, balls).forEach(({ first, count }) => pass.draw(LAMP_LIGHT_VERTICES, count, 0, first));
     },
   };
 }
@@ -97,17 +100,17 @@ function litBy(device: GPUDevice, world: WorldResources, lampLayout: GPUBindGrou
     scenes.set(scene, kept);
     return kept;
   };
-  const drawLights = (pass: GPURenderPassEncoder, pipeline: Late<GPURenderPipeline>, seen: GPUBindGroup): void => {
+  const drawLights = (pass: GPURenderPassEncoder, view: Picture, pipeline: Late<GPURenderPipeline>, seen: GPUBindGroup): void => {
     pass.setPipeline(pipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(2, seen);
-    draw(pass);
+    draw(pass, view);
   };
   return {
     burnsUnder: (sunHeight) => burnsByDay || sunHeight < LAMPS_ARE_OUT_ABOVE,
     count,
-    lightSurfaces: (pass, scene) => drawLights(pass, surfaces, groupsFor(scene).surfaces),
-    lightAir: (pass, scene) => drawLights(pass, air, groupsFor(scene).air),
+    lightSurfaces: (pass, view, scene) => drawLights(pass, view, surfaces, groupsFor(scene).surfaces),
+    lightAir: (pass, view, scene) => drawLights(pass, view, air, groupsFor(scene).air),
   };
 }
 

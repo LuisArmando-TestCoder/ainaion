@@ -1,4 +1,6 @@
 /** @central Draws the inside of the great ship. From outside it joins the land and is seen only through the open hatch. From inside it is drawn smooth-edged on a picture of its own and laid over everything, and where it covers the world the depth says so, so that no ray of the sun shines through a wall. It holds on the graphics card exactly the sections the picture names, and gives back the memory of any it no longer names. */
+import { inPicture, type Picture } from '../world/in-view.ts';
+import { SHIP_REACH } from '../world/ship.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
@@ -35,7 +37,7 @@ export interface InteriorShown {
 export interface ShipInteriorPass {
   readonly upload: (shown: InteriorShown | undefined) => void;
   readonly ink: (signs: SignsShown) => void;
-  readonly drawThroughHatch: (pass: GPURenderPassEncoder) => number;
+  readonly drawThroughHatch: (pass: GPURenderPassEncoder, view: Picture) => number;
   readonly drawAround: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => number;
   readonly forget: (scene: SceneTargets) => void;
   readonly held: () => { readonly sections: readonly string[]; readonly bytes: number };
@@ -175,7 +177,11 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
       device.queue.writeBuffer(aboard, 0, floats);
       device.queue.writeBuffer(veil, 0, new Float32Array([next.passage[1] > 0 ? next.passage[1] : 1, 0, 0, 0]));
     },
-    drawThroughHatch: (pass) => (shown && !shown.isInside ? drawSections(pass, throughHatch, 1) : 0),
+    drawThroughHatch: (pass, view) => {
+      if (!shown || shown.isInside) return 0;
+      const middle: Vec3 = [shown.worldFromShip[12]!, shown.worldFromShip[13]!, shown.worldFromShip[14]!];
+      return inPicture(view)(middle, SHIP_REACH) ? drawSections(pass, throughHatch, 1) : 0;
+    },
     drawAround: (encoder, scene, output, region) => {
       if (!shown?.isInside) return 0;
       const { drawn, depth, smooth, group } = targetsFor(scene);
