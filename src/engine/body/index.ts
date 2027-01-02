@@ -17,6 +17,7 @@ export * from './frames.ts';
 export * from './grip.ts';
 export * from './hand-rig.ts';
 export * from './hands.ts';
+export * from './hands-in-range.ts';
 export * from './joint-limits.ts';
 export * from './joint-speeds.ts';
 export * from './limbs-apart.ts';

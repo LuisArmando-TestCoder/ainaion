@@ -11,6 +11,7 @@ import { bentWithinRange, enforceLimits, enforceWithTurningHips, withHandsKept }
 import { heldSteady } from '../body/joint-speeds.ts';
 import { withArmsOf } from '../body/arm-joints.ts';
 import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
+import { createHandsInRange } from '../body/hands-in-range.ts';
 import { blendedBodily, withWristsMoved } from '../body/pose-blend.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -519,6 +520,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
 
   const isOnTheBoard = (): boolean => boarding.isRiding();
+  const handsInRange = createHandsInRange();
   const hasFreeHands = (): boolean => !sprawling.isSprawling() && !climbing.isClimbing() && boating?.isAboard() !== true && !gliding.isFlying() && gliding.stage() !== 'taking' && !handling.isTending() && !handling.isCarrying() && (comingAlongside === null || goesFor === 'seat');
 
   const letGoOfWalls = (): void => {
@@ -1013,7 +1015,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (isRowing || isSprawling || isClimbing || isRiding || isGliding || isFalling) handling.letGo();
       isOnFoot = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && !isTending;
       const posed = stepDiary.part('moving', () => (isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds)));
-      const moved = { ...posed, pose: withHandsKept(posed.pose) };
+      const moved = handsInRange.hold({ ...posed, pose: withHandsKept(posed.pose) }, seconds);
       wasJumping = intent.jump === true;
       if (!isOnFoot) standsNowhere();
       if (!isClimbing && !isSprawling && !isRiding) stepDiary.part('holds', () => reachForHold(intent, moved.pose, seconds));
@@ -1134,7 +1136,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), touching.keep(), yielding.keep(), ...(boating ? [boating.hands.keep()] : []), stumbling.keep(), descending.keep(), nearness.keep(), felt.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), handsInRange.keep(), touching.keep(), yielding.keep(), ...(boating ? [boating.hands.keep()] : []), stumbling.keep(), descending.keep(), nearness.keep(), felt.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
       return () => {
         embody(own);
         ({ untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);
