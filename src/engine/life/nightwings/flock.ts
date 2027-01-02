@@ -1,4 +1,4 @@
-/** @central One flock of night butterflies in the open air. It is a flock of boids at all times: each keeps its distance, turns the way its neighbours turn and stays with them, so the flock moves as one body through all three dimensions. A turn begins at one butterfly and runs through the rest, which is what folds the flock. The whims that steer it wander up and down as well as along a journey over the land. When someone comes near, a fright runs through it and for some seconds it darts, then it calms down. It never seeks or follows a creature: a giant in its way is a solid thing like a tree, which it parts around and leaves behind. Rays at ever wider angles keep it off the ground and out of solid things. */
+/** @central One flock of night butterflies in the open air. It is a flock of boids at all times: each keeps its distance, turns the way its neighbours turn and stays with them, so the flock moves as one body through all three dimensions. A turn begins at one butterfly and runs through the rest, which is what folds the flock. The whims that steer it wander up and down as well as along a journey over the land. When someone comes near, a fright runs through it and for some seconds it darts, then it calms down. It never seeks or follows a creature: a giant in its way is a solid thing like a tree, which it parts around and leaves behind. Rays at ever wider angles keep it off the ground and out of solid things, a few rays at each turn, and whoever has found no way yet climbs. */
 import type { Restore } from '../../math/restore.ts';
 import { type Block, type Blocks, blocksOf } from '../../math/blocks.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
@@ -79,6 +79,7 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
   const speeds = new Float64Array(count * 3);
   const pushes = new Float64Array(count * 3);
   const hurry = new Float64Array(count);
+  const lookedUntil = new Float64Array(count);
   let startledAt = new Float64Array(count).fill(NEVER);
   const own = Array.from({ length: count }, () => [rng(), rng(), rng()] as const);
   const near: (readonly number[])[] = Array.from({ length: count }, () => []);
@@ -165,8 +166,8 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
     return add(together, scale(steering(mates.apart, speed, pace), NIGHTWING_FLOCK.parts));
   };
 
-  const wayRound = (place: Vec3, speed: Vec3, pace: Pace, { groundRadius, holds }: NightwingAir, solids: Blocks, close: readonly number[]): Vec3 => {
-    const { looksAhead, looks, elbowRoom, avoids } = NIGHTWING_SIGHT;
+  const wayRound = (index: number, place: Vec3, speed: Vec3, pace: Pace, { groundRadius, holds }: NightwingAir, solids: Blocks, close: readonly number[]): Vec3 => {
+    const { looksAhead, looks, elbowRoom, avoids, raysATurn } = NIGHTWING_SIGHT;
     const touching = solids.nearest(place, close);
     if (touching && touching.gap < elbowRoom) return scale(steering(solids.wayOut(place, touching.block), speed, pace), avoids);
     const isLow = length(place) < groundRadius(normalize(place)) + looksAhead * 2;
@@ -178,8 +179,14 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
       }
       return true;
     };
-    const way = clearWay(normalize(speed), isOpen);
-    return way ? scale(steering(way, speed, pace), avoids) : NOWHERE;
+    const ahead = normalize(speed);
+    if (isOpen(ahead)) {
+      lookedUntil[index] = 0;
+      return NOWHERE;
+    }
+    const { way, until } = clearWay(ahead, isOpen, lookedUntil[index], raysATurn);
+    lookedUntil[index] = until;
+    return scale(steering(way ?? normalize(place), speed, pace), avoids);
   };
 
   const flutter = (index: number, up: Vec3): Vec3 => {
@@ -231,7 +238,7 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
     if (isTurning) {
       near[index] = solids.within(place, NIGHTWING_SIGHT.looksAhead + NIGHTWING_SIGHT.elbowRoom);
       const free = add(add(flockPush(index, speed, pace), whimPush(place, speed, pace)), flutter(index, normalize(place)));
-      write(pushes, index, add(free, wayRound(place, speed, pace, air, solids, near[index]!)));
+      write(pushes, index, add(free, wayRound(index, place, speed, pace, air, solids, near[index]!)));
     }
     const push = add(read(pushes, index), shunning(place, speed, pace, air.scares));
     const faster = paced(add(speed, scale(push, seconds)), pace);
@@ -245,7 +252,7 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
     isFrightened,
     keep: () => {
       const kept = { now, steps, calmAt, travelled, middle, whim, lastWhim, startledAt };
-      const flying = [places, speeds, pushes, hurry];
+      const flying = [places, speeds, pushes, hurry, lookedUntil];
       const flyingKept = flying.map((each) => Float32Array.from(each));
       return () => {
         ({ now, steps, calmAt, travelled, middle, whim, lastWhim, startledAt } = kept);

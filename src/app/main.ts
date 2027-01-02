@@ -577,7 +577,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const meetings = createMeetings(DUET.seconds);
   let parent: number | null = null;
   const obstacles = createNightwingObstacles(giants, wendigo);
-  const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.holds, trees: forest.plots });
+  const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.mayHold, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const sound = createSound(signal, RECORDINGS);
   signal.addEventListener('abort', sound.close, { once: true });

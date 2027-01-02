@@ -149,9 +149,8 @@ test('the same seed always flies the same flight', () => {
 
 test('a closed way is left by the narrowest open ray', () => {
   const ahead: Vec3 = [0, 0, 1];
-  assert.equal(clearWay(ahead, () => true), undefined);
   const wallHalfAngle = Math.cos(0.6);
-  const way = clearWay(ahead, (each) => dot(each, ahead) < wallHalfAngle)!;
+  const way = clearWay(ahead, (each) => dot(each, ahead) < wallHalfAngle).way!;
   const angle = Math.acos(dot(way, ahead));
   assert.ok(angle > 0.6 && angle < 0.85, `turned ${angle.toFixed(2)} rad`);
   const narrowing = SIGHT_RAYS.map(([, , along]) => along);

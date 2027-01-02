@@ -96,6 +96,7 @@ export interface Rocks {
   readonly topAt: (direction: Vec3, spot?: FaceSpot) => number;
   readonly feltAt: (direction: Vec3, spot?: FaceSpot) => number;
   readonly holds: (point: Vec3) => boolean;
+  readonly mayHold: (point: Vec3) => boolean;
   readonly hullAt: (at: Vec3) => LayeredBody;
   readonly bears: (point: Vec3) => boolean;
   readonly layAhead: (at: Vec3) => void;
@@ -283,6 +284,7 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     }
     return highest;
   };
+  const plainTop = highestBy((model, ...foot) => rockTopAt(models[model]!, ...foot));
   const skins = models.map((model) => rockSkin(model, seed));
   const feltTop = highestBy((model, ...foot) => skins[model]!.topAt(...foot));
   let feltLast: { readonly direction: Vec3; readonly top: number } | undefined;
@@ -325,10 +327,11 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
     all,
     models,
     skins,
-    topAt: highestBy((model, ...foot) => rockTopAt(models[model]!, ...foot)),
+    topAt: plainTop,
     feltAt,
     hullAt,
     holds: isInAny(bodyAt),
+    mayHold: (point) => length(point) < HIGHEST && plainTop(normalize(point)) > length(point),
     bears: isInAny(hullAt),
     layAhead,
     near: (direction, metres) => rockNear(direction, metres) !== undefined,

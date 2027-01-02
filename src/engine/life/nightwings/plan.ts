@@ -58,6 +58,7 @@ export const NIGHTWING_JOURNEY = {
 
 export const NIGHTWING_SIGHT = {
   rays: 90,
+  raysATurn: 12,
   looksAhead: 6,
   looks: 3,
   elbowRoom: 0.55,
