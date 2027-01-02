@@ -97,6 +97,7 @@ import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
 import { CHALET_SEEN } from '../engine/gpu/chalet-pass.ts';
 import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
 import { CHALET_SHAPES } from '../engine/mesh/chalet/chalet-shapes.ts';
+import { TIMBER_BODY } from '../engine/world/timber-body.ts';
 import { CHALET_BODY } from '../engine/world/chalet/chalet-body.ts';
 import { CHALET_FINISHES } from '../engine/world/chalet/chalet-finishes.ts';
 import { DECK_CHAIR } from '../engine/world/chalet/chalet-deck-chair.ts';
@@ -2392,6 +2393,7 @@ export const SETTINGS = {
     STONE_SHAPES,
     SUN_ON_WATER,
     THRONE,
+    TIMBER_BODY,
     TREE_DETAIL,
     TREE_FLESH,
     TREE_GREEN,

@@ -25,7 +25,7 @@ interface Knot {
 
 const AXES = [0, 1, 2] as const;
 
-const hullOf = ({ hull, middle, reach }: LayeredBody): Hull => hull ?? hullRound([middle], reach);
+export const hullOf = ({ hull, middle, reach }: LayeredBody): Hull => hull ?? hullRound([middle], reach);
 
 function knotOf(bodies: readonly LayeredBody[]): Knot {
   const [first] = bodies;
@@ -38,6 +38,8 @@ function knotOf(bodies: readonly LayeredBody[]): Knot {
   return { hull: hullRound(parts.flatMap(({ hull: { low, high } }) => [low, high])), parts };
 }
 
+const isOutOf = (toHull: number, least: number): boolean => toHull > 0 && toHull >= least;
+
 function leastOutside(knot: Knot, at: Vec3, least: number): number {
   if (knot.body) return Math.min(least, knot.body.outside(at, least));
   const one = knot.parts![0];
@@ -45,9 +47,9 @@ function leastOutside(knot: Knot, at: Vec3, least: number): number {
   const toOne = metresPastHull(one.hull, at);
   const toOther = metresPastHull(other.hull, at);
   const isOneNearer = toOne < toOther;
-  if (Math.min(toOne, toOther) >= least) return least;
+  if (isOutOf(Math.min(toOne, toOther), least)) return least;
   const found = leastOutside(isOneNearer ? one : other, at, least);
-  return found < 0 || Math.max(toOne, toOther) >= found ? found : leastOutside(isOneNearer ? other : one, at, found);
+  return found < 0 || isOutOf(Math.max(toOne, toOther), found) ? found : leastOutside(isOneNearer ? other : one, at, found);
 }
 
 export function together(bodies: readonly LayeredBody[]): LayeredBody {

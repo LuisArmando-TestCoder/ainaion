@@ -54,6 +54,11 @@ test('whoever asks no further than a given distance gets the same side', () => {
   }
 });
 
+test('a place on the skin of one thing is inside the thing it stands in', () => {
+  const [inner, outer] = [boxOf([0, 0, 0], [0.1, 0.1, 0.1]), boxOf([0.1, 0, 0], [0.05, 0.05, 0.05])];
+  [[inner, outer], [outer, inner]].forEach((pair) => assert.ok(together(pair).outside([0.1, 0, 0], 1e-4) < 0));
+});
+
 test('a limb is met on the skin that is drawn', () => {
   const { rings, around, offsets } = layLimb(LINE, asked);
   for (let corner = around; corner < (rings.length - 1) * around; corner++) {

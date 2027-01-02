@@ -241,10 +241,11 @@ const OBJECTS = {
   'wooden ways': {
     where: 'Stairs, rope bridges and plank bridges up the pillars, over rivers and the rift; worn boards, posts and rope in wind and wet.',
     paintedBy: ['timber', 'mountain-works', 'masonry'],
-    builtIn: ['world/timberwork.ts', 'gpu/shaders/timber.wgsl.ts', 'mesh/mountain-works.ts', 'mesh/work-shapes.ts', 'mesh/bridges/timber-bridges.ts'],
+    builtIn: ['world/timberwork.ts', 'world/timber-body.ts', 'gpu/shaders/timber.wgsl.ts', 'mesh/mountain-works.ts', 'mesh/work-shapes.ts', 'mesh/bridges/bridge-flesh.ts', 'mesh/bridges/timber-bridges.ts'],
     things: ['wooden stairs', 'landings', 'rope bridges', 'plank bridges', 'trail fence', 'log steps'],
     skin: { weatheredWoodWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
     shape: { sawnFormWgsl: ['wooden stairs', 'landings', 'rope bridges'] },
+    body: { createBridgeFlesh: ['plank bridges'], timberBody: ['wooden stairs', 'landings', 'rope bridges'] },
   },
   'rowing boats': {
     where: 'On the shores, lakes and rivers of both planets, and in the air; silvered wood, old paint, bronze.',
@@ -412,7 +413,7 @@ const OBJECTS = {
 
 const SHAPE_TOOLS = [
   'mesh/airship/airship-shapes.ts', 'mesh/carvings.ts', 'mesh/packed-paint.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
-  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/beside-stone.ts', 'mesh/felt-walls.ts', 'mesh/laid-felt.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
+  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/beside-stone.ts', 'mesh/felt-walls.ts', 'mesh/felt-works.ts', 'mesh/laid-felt.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/raised.ts', 'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',
   'mesh/roots/perches.ts', 'mesh/roots/root-asking.ts', 'mesh/roots/root-chores.ts', 'mesh/roots/root-field.ts', 'mesh/roots/root-growing.ts', 'mesh/roots/root-load.ts', 'mesh/roots/root-plots.ts',

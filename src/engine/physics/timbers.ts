@@ -4,8 +4,10 @@ import type { Quaternion } from '../math/dual-quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PURE, type GroundKind } from '../world/ground-kind.ts';
 import { PLANET } from '../world/terrain-params.ts';
+import { TIMBER_BODY, timberBody, timberPiece } from '../world/timber-body.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
+import { type LayeredBody, TOUCHED_BODY } from '../mappings/collision/index.ts';
 import type { FloorAt } from './entering.ts';
 import { type HeavyThings, heavyOf, solidKilograms } from './heavy-things.ts';
 import { boardPlan, LOOSE_BOARD, shoveOn } from './loose-board.ts';
@@ -15,6 +17,8 @@ import { STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
 export const TIMBER_PLAY = {
   mostAwake: 14,
+  feltWithin: 4,
+  strays: 12,
   headroom: 1.85,
   aloftReach: 0.12,
   nearby: 0.32,
@@ -155,6 +159,28 @@ export function createTimbers(work: Timberwork): Timbers {
     const swing = swings[decks[deck]!.sways];
     return swing ? swing.at[0]! * Math.sin(Math.PI * along) + swing.at[1]! * Math.sin(2 * Math.PI * along) : 0;
   };
+  const swayAt = (bridge: number, along: number, at: Vec3): Vec3 => {
+    const [whole, halves, sideways] = swings[bridge]!.at;
+    const bends = Math.sin(Math.PI * along);
+    const first = bridge * SWAY_FLOATS + 4;
+    return add(scale(normalize(at), whole! * bends + halves! * Math.sin(2 * Math.PI * along)), scale([swayRows[first]!, swayRows[first + 1]!, swayRows[first + 2]!], sideways! * bends));
+  };
+  const standing = timberBody(work, swayAt);
+  const lying = new WeakMap<RigidMotion, LayeredBody>();
+  const bodyOf = ({ motion, piece }: Board): LayeredBody => {
+    const body = lying.get(motion) ?? timberPiece({ ...piece, at: motion.at, turn: motion.turn });
+    lying.set(motion, body);
+    return body;
+  };
+  let inReach: readonly { readonly body: LayeredBody; readonly swung: Piece | undefined }[] = [];
+  const outside = (at: Vec3, within: number): number => {
+    let least = standing.outside(at, within);
+    for (const { body, swung } of inReach) {
+      const clear = distanceBetween(at, body.middle) - body.reach - TIMBER_BODY.swings;
+      if (clear < Math.min(least, within)) least = Math.min(least, body.outside(swung ? sub(at, swayAt(swung.sways, swung.share, swung.at)) : at, Math.min(least, within)));
+    }
+    return least;
+  };
   const standingOn = (direction: Vec3, radius: number, within: number): Floor | undefined => floors.at(direction, liftOf).find((floor) => isInside(decks[floor.deck]!, floor) && Math.abs(floor.radius - radius) < within);
   const reachUp = (direction: Vec3): number => {
     if (!isGrounded) return TIMBER_PLAY.aloftReach;
@@ -184,11 +210,16 @@ export function createTimbers(work: Timberwork): Timbers {
     return floor ? { ...walker, position: scale(direction, floor.radius), grounded: true, fallSpeed: 0 } : walker;
   };
   const isNearTimber = (at: Vec3): boolean => work.sites.some(({ middle, reach }) => distanceBetween(middle, at) < reach + TIMBER_PLAY.minds);
+  const boardsRound = (at: Vec3): typeof inReach => work.sites
+    .filter(({ middle, reach }) => distanceBetween(middle, at) < reach + TIMBER_PLAY.strays)
+    .flatMap(({ firstBoard, endBoard }) => boards.slice(firstBoard, endBoard).filter(({ stage, motion }) => stage !== 'falling' && distanceBetween(motion.at, at) < TIMBER_PLAY.feltWithin))
+    .map((board) => ({ body: bodyOf(board), swung: board.stage === 'resting' || board.piece.sways < 0 ? undefined : board.piece }));
   const attend = (walker: WalkerState | null): void => {
     level = walker ? length(walker.position) : -Infinity;
     here = walker ? normalize(walker.position) : [0, 0, 0];
     isGrounded = walker?.grounded === true && walker.ledge === null && walker.hold === null;
     isNear = walker !== null && isNearTimber(walker.position);
+    inReach = isNear ? boardsRound(walker!.position) : [];
     isOnDeck = isNear && isGrounded && standingOn(here, level, TIMBER_PLAY.onIt) !== undefined;
   };
 
@@ -291,6 +322,8 @@ export function createTimbers(work: Timberwork): Timbers {
     },
     withDecks: (land) => ({
       ...land,
+      wood: { isPost: (direction) => land.wood?.isPost(direction) ?? false, ...(land.wood?.carries && { carries: land.wood.carries }), holds: (point) => (land.wood?.holds(point) ?? false) || (isNear && outside(point, TOUCHED_BODY.asksOnlySide) < 0) },
+      freeAt: (point, within) => Math.min(land.freeAt?.(point, within) ?? within, isNear ? outside(point, within) : within),
       under: (direction) => {
         const bare = land.under(direction);
         const deck = isNear ? deckRadius(normalize(direction)) : undefined;

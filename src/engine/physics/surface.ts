@@ -43,8 +43,8 @@ export function solidIn(ground: Solids): Solid {
   return feltBy(isSolid ?? ((point) => {
     const [high, direction] = [length(point), normalize(point)];
     const [floor, stoneTop] = [floorUnder(ground, direction), stones?.topAt(direction) ?? -Infinity];
-    if (high < stoneTop && floor <= stoneTop) return high < stones!.besideAt(direction) || stones!.holds(point);
-    return high < floor || (wood?.holds(point) ?? false);
+    const isInLand = high < stoneTop && floor <= stoneTop ? high < stones!.besideAt(direction) || stones!.holds(point) : high < floor;
+    return isInLand || (wood?.holds(point) ?? false);
   }), freeAt, feltAgain?.of === ground.under ? feltAgain : undefined);
 }
 

@@ -26,7 +26,7 @@ async function assertLightSteps(nth: number): Promise<void> {
   const { indexWall, settled } = layingHere();
   await walls.hearing(indexWall)(Object.values(masonryMesh(bridge, WORLD_SEED)).map((mesh) => ({ mesh })), bridge);
   const bare = bridgeGround([bridge]);
-  const built = withStones(bare, createBridgeFlesh([bridge], walls));
+  const built = withStones(bare, createBridgeFlesh([bridge], walls, WORLD_SEED));
   const [x, y] = [long * WALK.along, deckAt(bridge, long * WALK.along) + WALK.over];
   let side = level.half;
   while (bare.holds(at(x, y + WALK.hand, side))) side -= WALK.feels;

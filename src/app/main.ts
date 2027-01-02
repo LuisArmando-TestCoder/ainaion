@@ -353,7 +353,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const isOffBerths = clearOfBerths(riverBerths);
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => isOffBerths(direction, metres) && (voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true) && (voluna.recipe.chalet?.metresFrom(direction, seed) ?? Infinity) > CHALET_GROUNDS.keepsTreesOff + metres, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), trunksNear: volunaWoods.trunksNear });
-  const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? [], feltWalls));
+  const ofBridges = withStones(voluna.recipe.trails?.groundOf(seed) ?? NO_BRIDGES, createBridgeFlesh(voluna.recipe.trails?.bridgesOf(seed) ?? [], feltWalls, seed));
   const roadFlesh = createRoadFlesh(seed);
   const bridgeGround = [roadFlesh.ground, voluna.recipe.chalet?.groundOf(seed) ?? NO_BRIDGES, voluna.recipe.airship?.groundOf(seed, airshipPiecesFlesh) ?? NO_BRIDGES, hotelGround(rootsRoom, hotelFlesh)].reduce(besideOther, ofBridges);
   let wrecks: Pick<ReturnType<typeof createShipAdventure>, 'topAt'> = { topAt: () => -Infinity };

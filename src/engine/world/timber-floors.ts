@@ -3,7 +3,7 @@ import { cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts
 import type { Deck } from './timberwork.ts';
 import { PLANET } from './terrain-params.ts';
 
-export const TIMBER_FLOORS = { cell: 1.6, margin: 0.75, nosing: 0.16 } as const;
+export const TIMBER_FLOORS = { sameWithin: 8, cell: 1.6, margin: 0.75, nosing: 0.16 } as const;
 
 export interface Floor {
   readonly deck: number;
@@ -24,8 +24,11 @@ interface Yard {
   readonly aside: Vec3;
   readonly nearest: number;
   readonly cells: Map<number, number[]>;
+  readonly heads: readonly Vec3[];
+  readonly levels: readonly number[];
 }
 
+const SAME_PLACE = Math.cos(TIMBER_FLOORS.sameWithin / PLANET.radius);
 const STRIDE = 4096;
 const NONE: readonly Floor[] = [];
 const keyOf = (x: number, z: number): number => (Math.floor(x / TIMBER_FLOORS.cell) + STRIDE / 2) * STRIDE + Math.floor(z / TIMBER_FLOORS.cell) + STRIDE / 2;
@@ -51,7 +54,7 @@ function yardOf(deck: Deck): Yard {
     }
   });
   const farthest = Math.min(...deck.at.map((at) => dot(normalize(at), up)));
-  return { up, ahead, aside, cells, nearest: Math.cos(Math.acos(Math.min(1, farthest)) + (reach + 1) / PLANET.radius) };
+  return { up, ahead, aside, cells, heads: deck.at.map(normalize), levels: deck.at.map(length), nearest: Math.cos(Math.acos(Math.min(1, farthest)) + (reach + 1) / PLANET.radius) };
 }
 
 const steppedShare = (share: number): number => {
@@ -59,9 +62,10 @@ const steppedShare = (share: number): number => {
   return x * x * (3 - 2 * x);
 };
 
-function floorOn(deck: Deck, which: number, index: number, direction: Vec3, liftOf: ((deck: number, along: number) => number) | undefined): Floor | undefined {
+function floorOn(deck: Deck, { heads, levels }: Yard, which: number, index: number, direction: Vec3, liftOf: ((deck: number, along: number) => number) | undefined): Floor | undefined {
   const [a, b] = [deck.at[index]!, deck.at[index + 1]!];
-  const radius = length(a) / dot(direction, normalize(a));
+  const low = levels[index]!;
+  const radius = low / dot(direction, heads[index]!);
   const point = scale(direction, radius);
   const beyond = (at: Vec3, along: Vec3): number => (point[0] - at[0]) * along[0] + (point[1] - at[1]) * along[1] + (point[2] - at[2]) * along[2];
   const [from, to] = [beyond(a, deck.along[index]!), beyond(b, deck.along[index + 1]!)];
@@ -76,22 +80,30 @@ function floorOn(deck: Deck, which: number, index: number, direction: Vec3, lift
   for (let axis = 0; axis < 3; axis++) aside += (point[axis]! - a[axis]! - (b[axis]! - a[axis]!) * share) * (across[axis]! + (next[axis]! - across[axis]!) * share);
   if (Math.abs(aside) > deck.half + TIMBER_FLOORS.margin) return undefined;
   const climbed = deck.isStepped ? steppedShare(share) : along;
-  const low = length(a);
-  return { deck: which, station: index, share, aside, past, radius: low + (length(b) - low) * climbed + (liftOf?.(which, (index + share) / (deck.at.length - 1)) ?? 0) };
+  return { deck: which, station: index, share, aside, past, radius: low + (levels[index + 1]! - low) * climbed + (liftOf?.(which, (index + share) / (deck.at.length - 1)) ?? 0) };
 }
 
 export function timberFloors(decks: readonly Deck[]): TimberFloors {
   const yards = decks.map(yardOf);
+  let about: Vec3 = [0, 0, 0];
+  let close: readonly number[] = [];
+  const closeTo = (direction: Vec3): readonly number[] => {
+    if (dot(direction, about) >= SAME_PLACE) return close;
+    about = direction;
+    close = yards.flatMap(({ up, nearest }, which) => (Math.acos(Math.min(1, dot(direction, up))) <= Math.acos(nearest) + TIMBER_FLOORS.sameWithin / PLANET.radius ? [which] : []));
+    return close;
+  };
   return {
     at: (direction, liftOf) => {
       let found: Floor[] | undefined;
-      for (let which = 0; which < yards.length; which++) {
-        const { up, ahead, aside, nearest, cells } = yards[which]!;
+      for (const which of closeTo(direction)) {
+        const yard = yards[which]!;
+        const { up, ahead, aside, nearest, cells } = yard;
         if (direction[0] * up[0] + direction[1] * up[1] + direction[2] * up[2] < nearest) continue;
         const strips = cells.get(keyOf(dot(direction, ahead) * PLANET.radius, dot(direction, aside) * PLANET.radius));
         if (!strips) continue;
         for (const strip of strips) {
-          const floor = floorOn(decks[which]!, which, strip, direction, liftOf);
+          const floor = floorOn(decks[which]!, yard, which, strip, direction, liftOf);
           if (floor) (found ??= []).push(floor);
         }
       }
