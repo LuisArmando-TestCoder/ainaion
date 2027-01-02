@@ -1,7 +1,7 @@
 /** @central Everything that stands still as something to climb: cliffs, cave walls, roofs, trunks and masonry, anything a `Ground` calls solid. Nothing is prepared; a palm feels for the stone where a hand or foot wants to be. A wall that is met on the way is climbed onto, an edge that is passed is reached round, so a wall, the roof above it and the lip at its end are one way. */
 import { NO_TURN } from '../../math/quaternion.ts';
 import { add, cross, dot, length, normalize, scale, tangentPart, type Vec3 } from '../../math/vec3.ts';
-import { createFeel, solidIn, type Solids, type SurfacePoint } from '../surface.ts';
+import { createFeel, feltBy, solidIn, type Solids, type SurfacePoint } from '../surface.ts';
 import type { Climbable } from './climbable.ts';
 import type { Hide, Touched } from './hold.ts';
 import { NATURES } from './plan.ts';
@@ -22,7 +22,7 @@ export function createStoneHide(ground: Solids): Hide {
     return touched;
   };
   const holds = solidIn(ground);
-  const isInside: typeof holds = stones ? (point) => holds(point) || stones.bears(point) : holds;
+  const isInside = stones ? feltBy((point) => holds(point) || stones.bears(point), ground.freeAt) : holds;
   const feel = createFeel(isInside);
   const feelsExactly = createFeel(holds);
 

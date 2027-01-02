@@ -19,7 +19,7 @@ import { CAVE_RIVER, RIFT_RIVER } from '../world/roots/cave-rivers.ts';
 import type { FloatingWater } from './floating.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import { solidIn, stonesWhile } from './surface.ts';
-import { gravityOf, type Ground, type WalkerState } from './walker.ts';
+import { type FreeAt, gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
@@ -29,6 +29,7 @@ export interface OpenWood {
   readonly holds: (point: Vec3) => boolean;
   readonly topOver: (floor: Vec3, standing: Vec3) => number;
   readonly carries?: Carries;
+  readonly freeAt?: FreeAt;
 }
 
 export interface Highland {
@@ -164,7 +165,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
     const [x, y, z] = space.localOf(point);
     if (isOnPlain(y) && openWood?.holds(point)) return true;
-    if (trunks.holds([x, y, z]) || bridges.holds(point)) return true;
+    if (trunks.holds([x, y, z]) || bridges.touches(point)) return true;
     if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
     return ground?.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top) ?? false;
@@ -247,6 +248,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         ...(land.wood && { wood: { isPost: (direction) => (isHere() ? openWood !== undefined : land.wood!.isPost(direction)), holds: (point) => (isHere() ? (openWood?.holds(point) ?? false) : land.wood!.holds(point)), carries: (point) => (isHere() ? openWood?.carries?.(point) : land.wood!.carries?.(point)) } }),
         ...(land.stones && { stones: stonesWhile(land.stones, () => !isHere()) }),
         isSolid: (point) => (isHere() ? isStoneAt(point, standing?.() ?? here) : isSolidOutside(point)),
+        freeAt: (point, within) => (isHere() ? Math.min(bridges.freeAt(point, within), openWood?.freeAt?.(point, within) ?? Infinity) : (land.freeAt?.(point, within) ?? Infinity)),
         mixAt: (direction) => {
           if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? PURE.rock : PURE.grass;
           const bare = land.under(direction).radius;

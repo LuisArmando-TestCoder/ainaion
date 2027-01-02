@@ -1,14 +1,13 @@
 /** @central The shapes of a chalet, one function for each kind of solid, all of them laid for one pixel: how wide that is in metres says how many sides a thing gets, which of its bends are worth a corner and which edges are still worth rounding, so a bowl before the lens is round and a house across the bay is boxes, by the same formula and with no list of copies. Wood that was sawn or hewn is a worn stick (mappings/geometry/sawn-form.ts) whose kind hangs on its finish: what lies outdoors frays and cups, a hewn beam keeps the waver of the axe, and what a joiner made only loses its edges. Logs swell like the limbs they were, and a leaf or a petal is a bent sheet. Feet hollow sawn wood where the house says they walk. A corner carries its place, its facing and where it lies on its face in metres; wood says instead where it lies in the stick it was cut from: across its wide side, through it, and along the grain. */
-import { chanceOf, cornersPerBow, HEWN_STICK, JOINED_STICK, layLimb, type LimbLine, type SawnForm, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, WORN_STICK, wornStick } from '../../mappings/geometry/index.ts';
+import { chanceOf, cornersPerBow, layLimb, type LimbLine, SHEET_LEAVES, type SheetForm, sheetOf, straightened, WOOD_FORMS, wornStick } from '../../mappings/geometry/index.ts';
 import { cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Axis, type Block, CHALET_FINISHES, type Cloth, type Cushion, type FinishName, type Leaf, type Panel, type Rod, type Slope, type Solid, type Turned } from '../../world/chalet/index.ts';
-import { type Corner, type Emit, type Grained, isMasonry, isWooden, isWorth, type Laying, type Pair, placedBy, posed } from './chalet-laying.ts';
+import { type Axis, type Block, CHALET_FINISHES, type Cloth, type Cushion, type FinishName, isWooden, type Leaf, type Panel, type Rod, type Slope, type Solid, stickOf, type Turned } from '../../world/chalet/index.ts';
+import { type Corner, type Emit, type Grained, isMasonry, isWorth, type Laying, type Pair, placedBy, posed } from './chalet-laying.ts';
 import { stoneFaces } from './chalet-masonry.ts';
 
 export const CHALET_SHAPES = { plainUnder: 0.012, sharp: 0.72, cushion: { bend: 2, flat: 4, flatHalf: 0.1 }, turnedStrays: 0.8, log: { around: 14, along: 3 }, folds: { finest: 8, fewest: 2 } } as const;
 
 const LOGS: readonly FinishName[] = ['bark', 'logEnd'];
-const STICKS: Partial<Readonly<Record<FinishName, SawnForm>>> = { oldPlank: WORN_STICK, deckBoard: WORN_STICK, beam: HEWN_STICK, warmTimber: HEWN_STICK };
 const LEAVES: Readonly<Record<Leaf['form'], SheetForm>> = { leaf: SHEET_LEAVES.blade, petal: SHEET_LEAVES.petal };
 const others = (axis: Axis): readonly [Axis, Axis] => (axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1]);
 const flatCorners = (points: readonly Vec3[], normal: Vec3, on: readonly Pair[]): readonly Corner[] => points.map((at, nth) => ({ at, normal, on: on[nth]! }));
@@ -76,7 +75,7 @@ function stickFaces({ half, finish, runs = longest(half), ...pose }: Block, { pi
   const standing = placedBy(pose);
   const isTrodden = thin === 1 && !pose.leans;
   const feet = (across: number, along: number): number => trodden(standing(placed([across, half[1], along])));
-  const { corners, triangles } = wornStick(STICKS[finish] ?? JOINED_STICK, { half: [half[wide], half[thin], half[runs]], own }, { pixel, ...(isTrodden && { trodden: feet }) });
+  const { corners, triangles } = wornStick(stickOf(finish), { half: [half[wide], half[thin], half[runs]], own }, { pixel, ...(isTrodden && { trodden: feet }) });
   const laid = posed(pose, emit);
   const told = corners.map(({ at, normal }): Corner => ({ at: placed(at), normal: placed(normal), on: [at[2], at[0]], grain: at }));
   for (let nth = 0; nth < triangles.length; nth += 3) laid([told[triangles[nth]!]!, told[triangles[nth + 1]!]!, told[triangles[nth + 2]!]!]);

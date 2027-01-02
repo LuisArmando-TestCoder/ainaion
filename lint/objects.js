@@ -303,6 +303,7 @@ const OBJECTS = {
       sheetOf: ['flowers'],
       cornersPerBow: ['armchair', 'bowl', 'candlestick', 'chandelier', 'curtain', 'dining table', 'floor lamp', 'flower pot', 'goblet', 'jetty', 'kettle', 'lantern', 'mantel things', 'mirror', 'pan', 'plate', 'plates', 'side table', 'sofa', 'table lamp', 'throw'],
     },
+    body: { solidBody: ['armchair', 'back wall', 'balustrade', 'bed', 'bench', 'chair', 'chandelier', 'chest', 'coffee table', 'collar beams', 'deck chair', 'deck steps', 'deck', 'dining table', 'floor lamp', 'floor', 'footstool', 'glazed gable', 'hearth', 'jetty', 'kitchen', 'knee wall', 'lantern', 'loft floor', 'loft wall', 'log basket', 'mirror', 'nightstand', 'picture', 'plinth', 'rafters', 'ridge beam', 'ridge', 'roof', 'rug', 'side table', 'skylight', 'sofa', 'stairs', 'washstand', 'wood pile'] },
   },
   'palace airship': {
     where: 'Over the woods of Voluna, in cloud and evening sun; white marble mended with gold, gilt, mosaic, a hull of pearl.',

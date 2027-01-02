@@ -138,6 +138,10 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
     const spot = aboard(ship, point);
     return Math.abs(spot[0]) < reach && Math.abs(spot[2]) < wish.fins.tip[1] + spare ? spot : undefined;
   };
+  const holds = (point: Vec3): boolean => {
+    const spot = beside(point);
+    return spot !== undefined && spansAt(spot[0], spot[2]).some(({ low, top }) => spot[1] > low && spot[1] < top);
+  };
   return {
     topUnder: (direction, standing, knee) => {
       const way = normalize(direction);
@@ -150,10 +154,9 @@ export function airshipGround(ship: Airship, lift: AirshipLift = createLift(ship
       const roof = spot && spansAt(spot[0], spot[2]).find(({ low }) => low > spot[1] + over);
       return roof ? length(ashore(ship, [spot[0], roof.low, spot[2]])) : Infinity;
     },
-    holds: (point) => {
-      const spot = beside(point);
-      return spot !== undefined && spansAt(spot[0], spot[2]).some(({ low, top }) => spot[1] > low && spot[1] < top);
-    },
+    holds,
+    touches: holds,
+    freeAt: () => Infinity,
     isHollow: () => false,
     clearOf: (point) => {
       const spot = aboard(ship, point);

@@ -61,6 +61,7 @@ export function createWoodFlesh(woods: Pick<PlanetWoods, 'treesNear'>, air: Felt
 
   return {
     holds: (at) => isWithin(treesAt(at), at),
+    freeAt: (at, within) => treesAt(at).outside(at, within),
     carries: (at) => carriedByFirst(woods.treesNear(at).map(blownOf))(at),
     topOver: createFooting(treesAt).topOver,
     growPatiently: function* () {

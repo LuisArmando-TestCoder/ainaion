@@ -13,6 +13,7 @@ export const TREE_FLESH = { holdsFrom: 0.045, settles: 3, leansOver: 1.5 } as co
 export interface Flesh {
   readonly holds: (at: Vec3) => boolean;
   readonly carries: Carries;
+  readonly freeAt: (at: Vec3, within: number) => number;
 }
 
 export interface FleshyLimb {
@@ -122,5 +123,5 @@ export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number, ai
   };
   const blownOf = keptFor((tree: PlantedTree) => blownWood(modelOf(tree), standingOf(tree), air));
   const treesAt = createGathering(forest.near, (tree) => standingWood(tree, modelOf(tree).still), blownOf);
-  return { holds: (at) => isWithin(treesAt(at), at), carries: (at) => carriedByFirst(forest.near(at).map(blownOf))(at) };
+  return { holds: (at) => isWithin(treesAt(at), at), freeAt: (at, within) => treesAt(at).outside(at, within), carries: (at) => carriedByFirst(forest.near(at).map(blownOf))(at) };
 }

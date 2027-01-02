@@ -21,7 +21,7 @@ const inWorld = ([x, y, z]: Vec3): Vec3 => add(house.foot, add(scale(house.ahead
 function visitor(at: Vec3, looksAt: Vec3): Simulation {
   let simulation: Simulation | null = null;
   const standsAt = (): number => (simulation ? Math.hypot(...simulation.walker().position) : Math.hypot(...inWorld(at)));
-  const ground: Ground = { under: (way) => ({ radius: Math.max(RADIUS, built.topUnder(normalize(way), standsAt(), 0.55)) }), wood: { isPost: () => false, holds: built.holds } };
+  const ground: Ground = { under: (way) => ({ radius: Math.max(RADIUS, built.topUnder(normalize(way), standsAt(), 0.55)) }), wood: { isPost: () => false, holds: built.touches }, freeAt: built.freeAt };
   const spot = inWorld(at);
   simulation = createSimulation(ground, normalize(spot), normalize(sub(inWorld(looksAt), spot)), undefined, undefined, undefined, undefined, undefined, createSeating(() => restsIn(house, place.accepts)), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, createHandling([place]));
   for (let step = 0; step < 20; step++) simulation.step(STILL, STEP);

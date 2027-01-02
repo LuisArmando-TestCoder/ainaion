@@ -22,10 +22,13 @@ import type { Carries, Footing } from '../mappings/collision/index.ts';
 import type { GroundMix } from '../world/ground-kind.ts';
 import type { Shelter } from '../world/shelter.ts';
 
+export type FreeAt = (point: Vec3, within: number) => number;
+
 export interface StandingWood {
   readonly isPost: (direction: Vec3) => boolean;
   readonly holds: (point: Vec3) => boolean;
   readonly carries?: Carries;
+  readonly freeAt?: FreeAt;
 }
 
 export interface StandingStones extends Footing {
@@ -53,6 +56,7 @@ export interface Ground {
   readonly shelter?: Shelter;
   readonly slickAt?: (position: Vec3) => Slick | undefined;
   readonly isSolid?: (point: Vec3) => boolean;
+  readonly freeAt?: FreeAt;
 }
 
 export interface WalkerState {

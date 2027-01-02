@@ -6,10 +6,8 @@ import { CHALET_FINISHES, type FinishName, type House, type Matter, type Solid }
 export type Pair = readonly [number, number];
 
 const MASONRY: readonly Matter[] = ['rubble', 'soot'];
-const WOODEN: readonly Matter[] = ['timber', 'bark'];
 const isOneOf = (finish: FinishName, matters: readonly Matter[]): boolean => matters.includes(CHALET_FINISHES[finish].made);
 export const isMasonry = (finish: FinishName): boolean => isOneOf(finish, MASONRY);
-export const isWooden = (finish: FinishName): boolean => isOneOf(finish, WOODEN);
 
 export interface Corner {
   readonly at: Vec3;

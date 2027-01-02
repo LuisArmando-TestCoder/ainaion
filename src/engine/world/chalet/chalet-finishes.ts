@@ -1,4 +1,6 @@
 /** @central What the chalet and everything in it is made of. A finish names its matter (`made`), one of the shared lists of layers in mappings/textures, the two paints its own tone runs between, how rough it is and how much it mirrors head on, and `aged`, how old it looked before the house told it anything. `size` makes its threads or plates larger or finer than they usually are and `deep` says how strongly they stand out. `laid` is how it was put together: boards or stones so `wide` and so `long`, where nought is one single stick, and for wood how many metres from the `heart` of its tree it was sawn. `look` names the few that answer light in a way of their own: metal, velvet, a rug with a pattern, a painting, a mirror, a leaf, or something that shines by itself. */
+import { HEWN_STICK, JOINED_STICK, type SawnForm, WORN_STICK } from '../../mappings/geometry/index.ts';
+
 export type Paint = readonly [number, number, number];
 export type FinishLook = 'plain' | 'metal' | 'soft' | 'kilim' | 'picture' | 'mirror' | 'shine' | 'leaf' | 'petal';
 export const CHALET_MATTERS = ['grown', 'timber', 'bark', 'rubble', 'paving', 'soot', 'marble', 'metal', 'weave', 'pile', 'fleece', 'wicker', 'leather', 'pottery'] as const;
@@ -92,3 +94,8 @@ export const CHALET_FINISHES = {
 
 export type FinishName = keyof typeof CHALET_FINISHES;
 export const FINISH_NAMES = Object.keys(CHALET_FINISHES) as readonly FinishName[];
+
+const WOODEN: readonly Matter[] = ['timber', 'bark'];
+const STICKS: Partial<Readonly<Record<FinishName, SawnForm>>> = { oldPlank: WORN_STICK, deckBoard: WORN_STICK, beam: HEWN_STICK, warmTimber: HEWN_STICK };
+export const isWooden = (finish: FinishName): boolean => WOODEN.includes(CHALET_FINISHES[finish].made);
+export const stickOf = (finish: FinishName): SawnForm => STICKS[finish] ?? JOINED_STICK;

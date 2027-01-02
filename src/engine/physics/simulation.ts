@@ -235,7 +235,7 @@ const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => 
 const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, flesh?: Pick<StandingWood, 'holds' | 'carries'>, stones?: Pick<Rocks, 'feltAt' | 'hullAt' | 'holds' | 'bears' | 'near' | 'layAhead'>): Ground {
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY, flesh?: Pick<StandingWood, 'holds' | 'carries' | 'freeAt'>, stones?: Pick<Rocks, 'feltAt' | 'hullAt' | 'holds' | 'bears' | 'near' | 'layAhead'>): Ground {
   const mass = planetMass(planet.recipe);
   const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
     let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
@@ -250,6 +250,7 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
       const spot = faceSpotOf(direction);
       return { radius: radiusOnTrunk(forest, direction, beneathTreesAt(direction, spot), spot) };
     },
+    ...(flesh?.freeAt && { freeAt: flesh.freeAt }),
     ...(flesh && { wood: { isPost: (direction: Vec3) => isOnTrunk(forest, direction), ...flesh } }),
     beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
     ...(stones && { stones: { topAt: stones.feltAt, besideAt: (direction: Vec3) => besideStones(direction, faceSpotOf(direction)), holds: stones.holds, bears: stones.bears, near: stones.near, layAhead: stones.layAhead, ...createFooting(stones.hullAt) } }),

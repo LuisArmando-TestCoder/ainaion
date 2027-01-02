@@ -82,6 +82,7 @@ import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
 import { CHALET_SEEN } from '../engine/gpu/chalet-pass.ts';
 import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
 import { CHALET_SHAPES } from '../engine/mesh/chalet/chalet-shapes.ts';
+import { CHALET_BODY } from '../engine/world/chalet/chalet-body.ts';
 import { CHALET_FINISHES } from '../engine/world/chalet/chalet-finishes.ts';
 import { FURNITURE } from '../engine/world/chalet/chalet-furniture.ts';
 import { CHALET_GROUNDS } from '../engine/world/chalet/chalet-grounds.ts';
@@ -2176,6 +2177,7 @@ export const SETTINGS = {
     BOULDER,
     BOW,
     CHALET,
+    CHALET_BODY,
     CHALET_FINISHES,
     CHALET_GROUNDS,
     CHALET_LIGHT,

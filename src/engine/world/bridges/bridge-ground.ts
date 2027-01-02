@@ -1,13 +1,14 @@
 /** @central The bridges as the feet, the head and the camera meet them. It works as Minecraft does: the parts of a bridge are sorted once into square cells, and whoever moves asks only the one cell it is over, so a fortress with thousands of stones costs no more than a garden wall. Every answer depends on how high the one who asks stands: stone below the knees is floor, stone before the body is a wall, and stone over the head is a roof one walks under. The iron of a gate joins the stones at the height it hangs at. `clearOf` tells how many metres around a spot are free of all of it. Nothing is ever switched off, for a falling body meets the same stones as a walking one. */
 import { once } from '../../math/made-once.ts';
 import { keptByPlace } from '../../math/kept-by-place.ts';
+import { isWithin, type LayeredBody } from '../../mappings/collision/index.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Gates, gateSpan, hangGates } from './bridge-gates.ts';
 import { type Bridge, deckTopAt } from './bridge-levels.ts';
 import { type Part, reachOf, type Span, spansOf } from './bridge-parts.ts';
 import { gatesIn, isMasonry, masonryPlan } from './masonry-plan.ts';
 
-export const NO_BRIDGES: BridgeGround = { topUnder: () => -Infinity, roofOver: () => Infinity, holds: () => false, isHollow: () => false, clearOf: () => Infinity, floorMoves: () => undefined, gates: hangGates([]) };
+export const NO_BRIDGES: BridgeGround = { topUnder: () => -Infinity, roofOver: () => Infinity, holds: () => false, touches: () => false, freeAt: () => Infinity, isHollow: () => false, clearOf: () => Infinity, floorMoves: () => undefined, gates: hangGates([]) };
 
 export const BRIDGE_GROUND = { cell: 2, far: 60, joins: 0.02 } as const;
 
@@ -20,6 +21,8 @@ export interface BridgeGround {
   readonly topUnder: (direction: Vec3, standing: number, reach: number) => number;
   readonly roofOver: (at: Vec3, over: number) => number;
   readonly holds: (point: Vec3) => boolean;
+  readonly touches: (point: Vec3) => boolean;
+  readonly freeAt: (point: Vec3, within: number) => number;
   readonly isHollow: (point: Vec3) => boolean;
   readonly clearOf: (point: Vec3) => number;
   readonly floorMoves: (standing: Vec3) => Vec3 | undefined;
@@ -67,6 +70,7 @@ export interface Framed {
   readonly reach: number;
   readonly spansAt: PartColumns['spansAt'];
   readonly isHollow?: ((spot: Vec3) => boolean) | undefined;
+  readonly body?: LayeredBody;
 }
 
 export type FramedGround = Omit<BridgeGround, 'gates'>;
@@ -87,6 +91,12 @@ export function groundOfFrames(built: readonly Framed[]): FramedGround {
     }
     return nearest;
   };
+  const holds = (point: Vec3): boolean => {
+    const near = nearTo(point);
+    if (!near) return false;
+    const [x, y, z] = localIn(near.frame, point);
+    return near.spansAt(x, z).some(({ low, top }) => y > low && y < top);
+  };
   return {
     topUnder: (direction, standing, reach) => {
       const way = normalize(direction);
@@ -104,11 +114,14 @@ export function groundOfFrames(built: readonly Framed[]): FramedGround {
       const roof = near.spansAt(x, z).find(({ low }) => low > y + over);
       return roof ? length(add(at, scale(near.frame.up, roof.low - y))) : Infinity;
     },
-    holds: (point) => {
+    holds,
+    touches: (point) => {
       const near = nearTo(point);
-      if (!near) return false;
-      const [x, y, z] = localIn(near.frame, point);
-      return near.spansAt(x, z).some(({ low, top }) => y > low && y < top);
+      return near?.body ? isWithin(near.body, localIn(near.frame, point)) : holds(point);
+    },
+    freeAt: (point, within) => {
+      const near = nearTo(point);
+      return near?.body?.outside(localIn(near.frame, point), within) ?? Infinity;
     },
     isHollow: (point) => {
       const near = nearTo(point);
@@ -124,11 +137,13 @@ export const framedGround = (works: readonly (BuiltFrame & { readonly parts: rea
   return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z), isHollow: work.isHollow };
 }));
 
-export const besideOther = ({ gates, topUnder, roofOver, holds, isHollow, clearOf, floorMoves }: BridgeGround, other: FramedGround): BridgeGround => ({
+export const besideOther = ({ gates, topUnder, roofOver, holds, touches, freeAt, isHollow, clearOf, floorMoves }: BridgeGround, other: FramedGround): BridgeGround => ({
   gates,
   topUnder: (direction, standing, reach) => Math.max(topUnder(direction, standing, reach), other.topUnder(direction, standing, reach)),
   roofOver: (at, over) => Math.min(roofOver(at, over), other.roofOver(at, over)),
   holds: (point) => holds(point) || other.holds(point),
+  touches: (point) => touches(point) || other.touches(point),
+  freeAt: (point, within) => Math.min(freeAt(point, within), other.freeAt(point, within)),
   isHollow: (point) => isHollow(point) || other.isHollow(point),
   clearOf: (point) => Math.min(clearOf(point), other.clearOf(point)),
   floorMoves: (standing) => floorMoves(standing) ?? other.floorMoves(standing),

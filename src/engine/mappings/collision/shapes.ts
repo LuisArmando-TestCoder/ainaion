@@ -25,6 +25,12 @@ export function postOf(from: Vec3, to: Vec3, radius: number): LayeredBody {
   });
 }
 
+export function cutPostOf(from: Vec3, to: Vec3, radius: number): LayeredBody {
+  const post = postOf(from, to, radius);
+  const way = scale(sub(to, from), 1 / Math.max(1e-9, distanceBetween(from, to)));
+  return bounded(post.middle, post.reach, (at, within) => Math.max(post.outside(at, within), dot(sub(at, to), way), dot(sub(from, at), way)));
+}
+
 export function metresFromOutline(outline: Outline, across: number, up: number): number {
   let [least, isInside] = [Infinity, false];
   outline.forEach(([toAcross, toUp], index) => {

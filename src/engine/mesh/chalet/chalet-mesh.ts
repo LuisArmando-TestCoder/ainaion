@@ -1,9 +1,9 @@
 /** @central The mesh of a chalet: every solid of every piece laid (chalet-shapes.ts) into the mesh of the distance from which its size can still be told (`CHALET_MESH.seen`), so what is too small to be seen is never drawn. The whole house is laid once for every distance in `laidFrom`, for an eye among its things and for one that stands off, and a farther one is nothing but the same shapes asked for by a wider pixel; each is drawn until the next begins. What throws shade is laid once more for the texel of the shade picture. The corner of a solid carries its finish with the dice of its solid. A corner of a thing that can be taken up also carries the number of that thing, over its finish, so that all of them are one mesh and each still moves by itself. They are a level of their own, since they may be carried to wherever the house reaches. */
 import { pixelFrom } from '../../mappings/geometry/index.ts';
 import { cross, normalize, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Chalet, FINISH_NAMES, type House, type Piece, type Seen, type Solid, thingSolids, troddenOn } from '../../world/chalet/index.ts';
+import { type Chalet, FINISH_NAMES, type House, isWooden, type Piece, type Seen, type Solid, thingSolids, troddenOn } from '../../world/chalet/index.ts';
 import { WORK_VERTEX_FLOATS } from '../work-shapes.ts';
-import { type Corner, isMasonry, isWooden } from './chalet-laying.ts';
+import { type Corner, isMasonry } from './chalet-laying.ts';
 import { facesOf } from './chalet-shapes.ts';
 
 export const CHALET_MESH = { finishes: 64, seen: { fine: 0.1, small: 0.25, detail: 0.7 }, laidFrom: [1.2, 6, 26], shadeTexel: 0.04, castFrom: 0.16, spreads: 7.3, dice: 0.99 } as const;

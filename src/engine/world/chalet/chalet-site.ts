@@ -3,6 +3,7 @@ import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, t
 import { type BuiltFrame, columnsOf, type Framed, joined, type Part, prism, type Span } from '../bridges/index.ts';
 import { type LaidPlace, laidOut } from '../laid-things.ts';
 import { FULL_TURN } from '../turns.ts';
+import { chaletBody } from './chalet-body.ts';
 import { CHALET, chaletPlan, type ChaletWish, type Flat, type GroundAt, type House, houseOf } from './chalet-measures.ts';
 import { chaletRooms } from './chalet-rooms.ts';
 import { chaletShell } from './chalet-shell.ts';
@@ -96,6 +97,7 @@ export function framedChalet(chalet: Chalet): Framed {
   return {
     frame: chalet,
     reach: chalet.reach,
+    body: chaletBody(chalet.pieces, chalet.house),
     spansAt: (x, z) => {
       const roofed = roofOver(x, z);
       const standing = columns.spansAt(x, z);
