@@ -1,6 +1,6 @@
 /** @central The skin of a limb: a line with a girth, and the layers that stand out of it. `layLimb` lays it for one range of distances with as many corners as the pixel there asks for, and tells of every corner how far its relief will have sunk (`sinks`) before the next, coarser level takes over, so both levels share one outline where they meet and nothing jumps. What one sees it between may differ from place to place, for a crown that stays far over whoever stands at the foot. `skinOn` is the same skin for whoever wants to know one spot of it: a fern that grows there, a foot or a hand. The frame of the plain limb, `across`, `over` and the metres `along`, runs on without a break and never feels the relief, so whatever paints the skin can follow the grain by it. The two triangles of a square meet along the way the folds wind, or a ridge would be cut into teeth. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type GrownFrom, type Spread, turnedToward } from './joins.ts';
+import type { LimbFamily } from './joins.ts';
 import { keptByCorners, type LayeredForm, type LimbPlace, type Relief, reliefOf, type SeenBetween, spacingFor } from './form-grammar.ts';
 
 export interface LimbRing {
@@ -23,7 +23,6 @@ export interface LimbAsked {
   readonly form: LayeredForm;
   readonly seen: SeenBetween | ((at: Vec3) => SeenBetween);
   readonly bends: readonly number[];
-  readonly grownFrom?: GrownFrom | undefined;
   readonly most: { readonly around: number; readonly along: number };
 }
 
@@ -69,29 +68,36 @@ function sharesOf({ ringAt, metres, stout, own }: LimbLine, { form, bends, most 
   });
 }
 
-export function layLimb(line: LimbLine, asked: LimbAsked): LaidLimb {
-  const { form, seen, most, grownFrom } = asked;
-  const seenAt: SeenAt = typeof seen === 'function' ? seen : () => seen;
+interface Carried {
+  readonly around: number;
+  readonly form: LayeredForm;
+}
+
+export const drawnForm = (...asked: Parameters<typeof carriedBy>): LayeredForm => carriedBy(...asked).form;
+
+function carriedBy(line: LimbLine, form: LayeredForm, seenAt: SeenAt, most: LimbAsked['most']): Carried {
   const { girth: usual, at: middle } = line.ringAt(LIMB_SKIN.usual);
   const around = Math.max(3, Math.min(most.around, Math.round((FULL_TURN * usual) / spacingFor(form, { along: 0, girth: usual, stout: line.stout, own: line.own }, seenAt(middle).first).around)));
-  const carried = keptByCorners(form, usual, { around: (FULL_TURN * usual) / around, along: line.metres / most.along });
+  return { around, form: keptByCorners(form, usual, { around: (FULL_TURN * usual) / around, along: line.metres / most.along }) };
+}
+
+export function layLimb(line: LimbLine, asked: LimbAsked): LaidLimb {
+  const { form, seen, most } = asked;
+  const seenAt: SeenAt = typeof seen === 'function' ? seen : () => seen;
+  const { around, form: carried } = carriedBy(line, form, seenAt, most);
   const rings = sharesOf(line, { ...asked, form: carried }, seenAt).map((share): LaidRing => ({ ...line.ringAt(share), share }));
   const [offsets, normals, sinks] = [new Float32Array(rings.length * around * 3), new Float32Array(rings.length * around * 3), new Float32Array(rings.length * around)];
   const felt: Relief = { whole: 0, lasting: 0 };
-  const spreads = new Map<number, Spread>();
   rings.forEach((ring, row) => {
     const relief = reliefOf(carried, seenAt(ring.at));
-    const spreadAt = grownFrom?.(ring, seenAt(ring.at));
     for (let column = 0; column < around; column++) {
       const angle = (column / around) * FULL_TURN;
       const { whole, lasting } = relief(placeOn(line, ring, angle), felt);
       const plain = reachOf(ring.girth, whole);
       const corner = row * around + column;
       const out = outOf(ring, angle);
-      const spread = spreadAt?.(add(ring.at, scale(out, plain)));
-      if (spread) spreads.set(corner, spread);
-      offsets.set(scale(out, plain + (spread?.whole ?? 0)), corner * 3);
-      sinks[corner] = plain - reachOf(ring.girth, lasting) + (spread ? spread.whole - spread.lasting : 0);
+      offsets.set(scale(out, plain), corner * 3);
+      sinks[corner] = plain - reachOf(ring.girth, lasting);
     }
   });
   const placeAt = (row: number, column: number): Vec3 => {
@@ -105,9 +111,7 @@ export function layLimb(line: LimbLine, asked: LimbAsked): LaidLimb {
       const slope = cross(sub(placeAt(row, column + 1), placeAt(row, column - 1)), sub(placeAt(after, column), placeAt(before, column)));
       const upright = length(slope) < 1e-12 ? out : normalize(slope);
       const corner = row * around + column;
-      const facing = dot(upright, out) < 0 ? scale(upright, -1) : upright;
-      const spread = spreads.get(corner);
-      normals.set(spread ? turnedToward(facing, out, spread) : facing, corner * 3);
+      normals.set(dot(upright, out) < 0 ? scale(upright, -1) : upright, corner * 3);
     }
   });
   return { rings, around, offsets, normals, sinks };
@@ -125,19 +129,19 @@ export function trianglesOfLimb({ rings, around }: { readonly rings: { readonly 
 const WHOLLY: SeenBetween = { first: LIMB_SKIN.closest, last: LIMB_SKIN.closest };
 const wholly = (form: LayeredForm): ReturnType<typeof reliefOf> => reliefOf(form, WHOLLY);
 
-export function surfaceOn(line: LimbLine, form: LayeredForm, grownFrom?: GrownFrom): (share: number, angle: number) => Vec3 {
+export function surfaceOn(line: LimbLine, form: LayeredForm, family?: LimbFamily): (share: number, angle: number) => Vec3 {
   const relief = wholly(form);
   const felt: Relief = { whole: 0, lasting: 0 };
   return (share, angle) => {
     const ring = line.ringAt(share);
-    const plain = add(ring.at, scale(outOf(ring, angle), reachOf(ring.girth, relief(placeOn(line, ring, angle), felt).whole)));
-    const spread = grownFrom?.(ring, WHOLLY)?.(plain);
-    return spread ? add(plain, scale(outOf(ring, angle), spread.whole)) : plain;
+    const out = outOf(ring, angle);
+    const plain = add(ring.at, scale(out, reachOf(ring.girth, relief(placeOn(line, ring, angle), felt).whole)));
+    return family ? add(plain, scale(out, family.outAt(ring, plain, out))) : plain;
   };
 }
 
-export function skinOn(line: LimbLine, form: LayeredForm, grownFrom?: GrownFrom): (share: number, angle: number) => SkinSpot {
-  const spotAt = surfaceOn(line, form, grownFrom);
+export function skinOn(line: LimbLine, form: LayeredForm, family?: LimbFamily): (share: number, angle: number) => SkinSpot {
+  const spotAt = surfaceOn(line, form, family);
   return (share, angle) => {
     const held = Math.min(1, Math.max(0, share));
     const [at, ring, step] = [spotAt(held, angle), line.ringAt(held), Math.min(0.5, LIMB_SKIN.probe / line.metres)];

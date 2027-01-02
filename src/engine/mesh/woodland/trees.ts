@@ -1,6 +1,6 @@
 /** @central The large bodies of the wood: trunks with flared and ridged feet, limbs that reach exactly as far as crown-room.ts allows, moss and ferns on bark, stones and fallen logs. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { grownFrom, limbLine, type RingedLine, surfaceOn, turnToward } from '../../mappings/geometry/index.ts';
+import { limbLine, type RingedLine, surfaceOn, turnToward } from '../../mappings/geometry/index.ts';
 import { heardFrom, type Place } from '../../mappings/places/index.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
@@ -78,7 +78,6 @@ export function mossUp(parts: Parts, trunk: Trunk, count: number, reaches: numbe
 
 export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: number, paint: Paint, dice: Dice): void {
   const spine = spineOf(trunk);
-  const fromTrunk = grownFrom([{ line: barkOf(parts, trunk).line, form: parts.formOf('standing') }]);
   const limbs = 30;
   for (let limb = 0; limb < limbs; limb++) {
     const angle = limb * 2.399963;
@@ -88,7 +87,8 @@ export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: numb
     const tip: Vec3 = [crown.at[0] + Math.cos(angle) * wanted, from[1] + 0.8 + wanted * 0.22 + dice(), crown.at[1] + Math.sin(angle) * wanted];
     const bow = (share: number): Vec3 => add(add(scale(from, 1 - share), scale(tip, share)), [0.35 * Math.sin(share * 7 + limb) * share, -0.6 * Math.sin(share * Math.PI), 0.35 * Math.cos(share * 6 + limb) * share]);
     const shares = Array.from({ length: 13 }, (_, piece) => piece / 12);
-    parts.limb(limbLine({ points: shares.map(bow), girths: shares.map((share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2) }, limb / limbs), 'bough', BARK, { ...BOUGHS_SEEN, grownFrom: fromTrunk });
+    const line = limbLine({ points: shares.map(bow), girths: shares.map((share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2) }, limb / limbs);
+    parts.limb(line, 'bough', BARK, BOUGHS_SEEN);
     for (let index = 0; index < leaves / limbs; index++) {
       const share = 0.22 + 0.82 * dice() ** 0.6;
       const cloud = (0.35 + 0.75 * Math.sin(Math.min(1, share) * Math.PI)) * Math.sqrt(dice());

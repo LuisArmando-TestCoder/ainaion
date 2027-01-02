@@ -1,6 +1,7 @@
-/** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies with every layer of its form counted. Whoever wants to touch a limb asks the layered collision (`limbBody`), which comes here only when it has to. */
+/** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies `exactly`, with every layer of its form counted, or `roughly`, never more than it is. Whoever wants to touch a limb asks the layered collision (`limbBody`), which comes here only when it has to. */
+import { smoothstep } from '../../math/smoothstep.ts';
 import { dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
-import { type LayeredForm, type Relief, reliefOf, type SeenBetween } from './form-grammar.ts';
+import { type LayeredForm, mostRelief, type Relief, reliefOf, type SeenBetween } from './form-grammar.ts';
 import type { RingedLine } from './limb-line.ts';
 
 export interface Nearest {
@@ -11,11 +12,13 @@ export interface Nearest {
 
 export interface Beside {
   readonly outside: number;
+  readonly sinks: number;
   readonly girth: number;
   readonly toward: Vec3;
 }
 
 const FULL_TURN = 2 * Math.PI;
+const ROUND_ITS_HEART = 0.6;
 
 export function nearestOn({ rings }: { readonly rings: readonly { readonly at: Vec3 }[] }, [x, y, z]: Vec3, from = 0, to = rings.length - 1): Nearest {
   let [least, piece, along] = [Infinity, from, 0];
@@ -34,14 +37,28 @@ export function nearestOn({ rings }: { readonly rings: readonly { readonly at: V
   return { metres: Math.sqrt(least), piece, share: along };
 }
 
-export function besideLimb(line: RingedLine, form: LayeredForm, seen: SeenBetween): (at: Vec3, from?: number, to?: number) => Beside {
-  const relief = reliefOf(form, seen);
+export interface LimbBeside {
+  readonly nearest: (at: Vec3, from?: number, to?: number) => Nearest;
+  readonly roughly: (nearest: Nearest) => number;
+  readonly exactly: (at: Vec3, nearest: Nearest) => Beside;
+}
+
+export function besideLimb(line: RingedLine, form: LayeredForm, seenAt: (at: Vec3) => SeenBetween): LimbBeside {
+  const reliefs: ReturnType<typeof reliefOf>[] = [];
   const felt: Relief = { whole: 0, lasting: 0 };
-  return (at, from, to) => {
-    const { metres, piece, share } = nearestOn(line, at, from, to);
-    const { at: heart, across, over, girth, along } = line.ringAt((piece + share) / (line.rings.length - 1));
-    const away = sub(at, heart);
-    const angle = (Math.atan2(dot(away, over), dot(away, across)) + FULL_TURN) % FULL_TURN;
-    return { outside: metres - girth - relief({ angle, along, girth, stout: line.stout, own: line.own }, felt).whole, girth, toward: metres < 1e-6 ? across : normalize(away) };
+  const most = line.rings.map(({ girth, along }) => girth + mostRelief(form, { girth, along, stout: line.stout }));
+  return {
+    nearest: (at, from, to) => nearestOn(line, at, from, to),
+    roughly: ({ metres, piece }) => metres - Math.max(most[piece]!, most[piece + 1]!),
+    exactly: (at, { metres, piece, share }) => {
+      const relief = (reliefs[piece] ??= reliefOf(form, seenAt(line.rings[piece]!.at)));
+      const { at: heart, across, over, girth, along } = line.ringAt((piece + share) / (line.rings.length - 1));
+      const away = sub(at, heart);
+      const [aside, above] = [dot(away, across), dot(away, over)];
+      const angle = (Math.atan2(above, aside) + FULL_TURN) % FULL_TURN;
+      const stands = smoothstep(0, ROUND_ITS_HEART * girth, Math.hypot(aside, above));
+      const { whole, lasting } = relief({ angle, along, girth, stout: line.stout, own: line.own }, felt);
+      return { outside: metres - girth - whole * stands, sinks: (whole - lasting) * stands, girth, toward: metres < 1e-6 ? across : normalize(away) };
+    },
   };
 }

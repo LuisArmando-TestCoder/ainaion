@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isWithin, limbBody } from '../src/engine/mappings/collision/index.ts';
-import { formIn, grownFrom, layLimb, limbLine, pixelFrom, SINKS, skinOn, surfaceOn, WOOD_FORMS, trianglesOfLimb, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
+import { formIn, createLimbFamily, layLimb, limbLine, pixelFrom, SINKS, skinOn, surfaceOn, WOOD_FORMS, trianglesOfLimb, type LaidLimb, type WoodForm } from '../src/engine/mappings/geometry/index.ts';
 import { coarseLoft } from '../src/engine/mesh/coarse-loft.ts';
 import { handedDown, PLACELESS } from '../src/engine/mappings/places/index.ts';
+import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { limbLoft } from '../src/engine/world/limb-loft.ts';
 import { ringPoint } from '../src/engine/world/loft.ts';
@@ -81,9 +82,10 @@ test('a form is as written where nobody has spoken, and stands higher on an old 
 });
 
 test('a limb that still runs inside its parent does not push through its skin', () => {
-  const within = limbLine({ points: LINE.rings.map(({ at }) => at), girths: LINE.rings.map(({ girth }) => girth * 0.6) }, 0.2);
-  const spreads = grownFrom([{ line: LINE, form: WOOD_FORMS.trunk }])!;
-  for (const ring of within.rings) assert.equal(spreads(ring, { first: pixelFrom(2), last: pixelFrom(8) }), undefined);
+  const within = limbLine({ points: LINE.rings.map(({ at }) => at), girths: LINE.rings.map(({ girth }) => girth * 0.3) }, 0.2);
+  const family = createLimbFamily();
+  [LINE, within].forEach((line) => family.add({ line, form: WOOD_FORMS.trunk }));
+  assert.equal(hurried(family.joints(() => ({ first: pixelFrom(2), last: pixelFrom(8) }), MOST)).length, 0);
 });
 
 test('a square of skin is split along the way the folds wind, so no ridge is cut into teeth', () => {

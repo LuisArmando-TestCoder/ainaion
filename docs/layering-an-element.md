@@ -265,8 +265,12 @@ These show how the steps carry over. None of them has been built.
 
 ### Let one part grow out of another
 
-1. Start a limb inside its parent and spread it only where it comes out (`LIMB_JOINS`). Spread earlier, it pushes rings through the skin of the parent.
-2. Start roots thin and inside. No lid is needed then, and no cut end shows.
+1. Add every limb of one plant to one family (`createLimbFamily`). Say nothing about who grows from whom: limbs that come near each other are found.
+2. Lay each limb as if it stood alone, then lay the `joints` of the family: closed nets of the skin they share, swollen in the corners between them. Never let one limb spread its foot into another, and never count on two tubes that overlap: both leave a ragged edge.
+3. Let the rim of a net slip under plain bark, and let the net rise a little over the bark as soon as they are one (`slipsUnder`, `rises`). Flat meshes cut corners, and the plain limb would show through.
+4. Take the light from the shared skin itself, before it slips or rises, or the rim shows as a line.
+5. Start roots thin and inside. No lid is needed then, and no cut end shows.
+6. Ask the same family for touch (`familyBody`) and for whatever sits on the bark (`skinOn` with the family).
 
 ### Let it be touched
 

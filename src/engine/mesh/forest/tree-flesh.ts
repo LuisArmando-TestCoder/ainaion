@@ -1,6 +1,6 @@
 /** @central The wood of trees as a body: a hand or a foot rests on the swelling of a trunk, a root or a strong bough and never in it, because the body (layered collision) is made of the very limbs that are drawn. A tree of the meadow is carried to where it stands by the rule of the forest shader, turned back: its size, its width and the slope of the ground. Only what is thicker than a hand can close on counts. The wood of a model is grown the first time anyone comes near one of its trees. */
 import { add, cross, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { carried, type Carries, createGathering, isWithin, keptFor, type LayeredBody, limbBody, together, yielding, type YieldingBody } from '../../mappings/collision/index.ts';
+import { carried, type Carries, createGathering, isWithin, familyBody, keptFor, type LayeredBody, limbBody, together, yielding, type YieldingBody } from '../../mappings/collision/index.ts';
 import { type LimbAsked, nearestOn, type RingedLine } from '../../mappings/geometry/index.ts';
 import { type GivesAlong, mostSwayed, swayedBy } from '../../mappings/swaying/index.ts';
 import { BREEZE_STRONGEST, breezeFelt, type FeltAir } from '../../world/breeze.ts';
@@ -45,7 +45,7 @@ export interface PlacedWood {
 
 const isHeld = ({ line }: FleshyLimb): boolean => line.stout > TREE_FLESH.holdsFrom;
 
-export const woodBody = (limbs: readonly FleshyLimb[]): LayeredBody => together(limbs.filter(isHeld).map(({ line, asked }) => limbBody(line, asked)));
+export const woodBody = (limbs: readonly FleshyLimb[], children: readonly FleshyLimb[] = []): LayeredBody => familyBody(limbs.filter(isHeld), children);
 
 function yieldingWood({ line, asked, gives }: FleshyLimb): YieldingWood {
   const pieces = line.rings.length - 1;
@@ -62,7 +62,8 @@ function yieldingWood({ line, asked, gives }: FleshyLimb): YieldingWood {
 
 export function woodBodies(limbs: readonly FleshyLimb[]): WoodBodies {
   const held = limbs.filter(isHeld);
-  return { still: woodBody(held.filter(({ gives }) => gives(1) <= 0)), yielding: held.filter(({ gives }) => gives(1) > 0).map(yieldingWood) };
+  const [still, swaying] = [held.filter(({ gives }) => gives(1) <= 0), held.filter(({ gives }) => gives(1) > 0)];
+  return { still: woodBody(still, swaying), yielding: swaying.map(yieldingWood) };
 }
 
 export const carriedByFirst = (bodies: readonly YieldingBody[]): Carries => (at) => {

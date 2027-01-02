@@ -1,7 +1,7 @@
 /** @central The wood of a forest tree: limbs that wear the forms of layered geometry. `skinAt` is the one place that says where its skin lies, so bark, moss, creepers and ferns all sit on the same surface, and `layTube` lays it for one band of distance. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { PLACELESS, type Place } from '../../mappings/places/index.ts';
-import { formIn, type GrownFrom, grownFrom, type LayeredForm, layLimb, type LimbAsked, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { formIn, type JointPatch, type LayeredForm, layLimb, type LimbAsked, type LimbFamily, limbLine, packedSink, type RingedLine, type SeenBetween, skinOn, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
 import type { GivesAlong, GivingWood } from '../../mappings/swaying/index.ts';
 import { neededPoints, roundedLine, softenedLine } from '../curve.ts';
 import { WOOD_STANCE } from '../../world/wood-stance.ts';
@@ -17,9 +17,9 @@ export const TREE_TWIG = { sides: 3, bows: 0.12, bendsFrom: 12 } as const;
 export interface Tube extends RingedLine {
   readonly made: WoodForm;
   readonly form: LayeredForm;
-  readonly grownFrom: GrownFrom | undefined;
   readonly skin: ReturnType<typeof skinOn>;
   readonly gives: GivesAlong;
+  readonly line: RingedLine;
 }
 
 export interface Skin {
@@ -37,11 +37,11 @@ export interface LaidFor {
 const between = (a: Vec3, b: Vec3): Vec3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 const sized = (v: Vec3): number => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 
-export function tubeOf(wood: GivingWood, grown: readonly Node[], made: WoodForm, own: number, parents: readonly Tube[] = [], place: Place = PLACELESS): Tube {
+export function tubeOf(wood: GivingWood, grown: readonly Node[], made: WoodForm, own: number, family: LimbFamily, place: Place = PLACELESS): Tube {
   const line = limbLine(roundedLine({ points: softenedLine(grown.map(({ at }) => at), TREE_LIMB.softens), girths: grown.map(({ wide }) => wide) }, TREE_LIMB.rounds), own);
   const form = formIn(WOOD_FORMS[made], place);
-  const from = grownFrom(parents.map((parent) => ({ line: parent, form: parent.form })));
-  return { ...line, made, form, grownFrom: from, skin: skinOn(line, form, from), gives: wood.limb(line, WOOD_STANCE[made]) };
+  family.add({ line, form });
+  return { ...line, line, made, form, skin: skinOn(line, form, family), gives: wood.limb(line, WOOD_STANCE[made]) };
 }
 
 export function skinAt(tube: Tube, share: number, angle: number): Skin {
@@ -53,10 +53,26 @@ export const askedOf = (tube: Tube, { seen, mostTurn, most }: LaidFor): LimbAske
   seen,
   bends: neededPoints({ points: tube.rings.map(({ at }) => at), girths: tube.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (tube.rings.length - 1)),
   most,
-  grownFrom: tube.grownFrom,
 });
 
-export function layTube(brush: TreeBrush, tube: Tube, laidFor: LaidFor, own: number, mossy: number, openAt: (at: Vec3) => number): void {
+const ownOf = (index: number): number => (index * 0.618) % 1;
+
+export interface WoodCoat {
+  readonly mossy: number;
+  readonly openAt: (at: Vec3) => number;
+}
+
+export function layJoints(brush: TreeBrush, tubes: readonly Tube[], joints: readonly JointPatch[], { mossy, openAt }: WoodCoat): void {
+  for (const { line, corners, triangles } of joints) {
+    const index = tubes.findIndex((tube) => tube.line === line);
+    const { metres, gives } = tubes[index]!;
+    const points = corners.map(({ at, heart, normal, sinks, angle, girth, along }): TreePoint => ({ root: heart, offset: between(heart, at), normal, sinks: packedSink(sinks), swing: along / TREE_VERTEX.barkSpan, along: along / metres, paint: paintOfBark(angle, girth), open: openAt(at), gives: gives(along / metres) }));
+    brush.piece(points, triangles, { matter: 'wood', paint: paintOfBark(0, 0), own: ownOf(index), mossy, open: 1 });
+  }
+}
+
+export function layTube(brush: TreeBrush, tubes: readonly Tube[], index: number, laidFor: LaidFor, { mossy, openAt }: WoodCoat): void {
+  const tube = tubes[index]!;
   const laid = layLimb(tube, askedOf(tube, laidFor));
   const vectorAt = (from: Float32Array, corner: number): Vec3 => [from[corner * 3]!, from[corner * 3 + 1]!, from[corner * 3 + 2]!];
   const gives = laid.rings.map(({ along }) => tube.gives(along / tube.metres));
@@ -67,7 +83,7 @@ export function layTube(brush: TreeBrush, tube: Tube, laidFor: LaidFor, own: num
   }));
   const triangles = trianglesOfLimb(laid);
   const end = laid.rings[laid.rings.length - 1]!;
-  const coat: TreeCoat = { matter: 'wood', paint: paintOfBark(0, 0), own, mossy, open: openAt(end.at) };
+  const coat: TreeCoat = { matter: 'wood', paint: paintOfBark(0, 0), own: ownOf(index), mossy, open: openAt(end.at) };
   if (end.girth < TREE_LIMB.closesWiderThan) return brush.piece(points, triangles, coat);
   const long = tube.made === 'trunk' ? TREE_LIMB.crownLong : TREE_LIMB.tipLong;
   const peak: TreePoint = { root: end.at, offset: plus([0, 0, 0], end.heading, end.girth * long), normal: end.heading, swing: end.along / TREE_VERTEX.barkSpan, along: end.share, paint: paintOfBark(0, 0), gives: gives[gives.length - 1]! };

@@ -1,13 +1,14 @@
-/** @central A limb as a body, and its skin is the very skin that is drawn: `asked` is what the closest mesh of it is laid from, so every fold, every joint and even the flat faces between two corners are where the eye sees them. Rough to exact: balls round stretches of its line, which need nothing laid, then the line with its girth and the most that any corner stands out there, and then the few faces a ray from the heart of the limb could meet. It is laid only when somebody comes that near. How finely anybody sees it makes no difference to how it feels. */
+/** @central A limb as a body, and its skin is the very skin that is drawn: `asked` is what the closest mesh of it is laid from, so every fold, every joint and even the flat faces between two corners are where the eye sees them. Rough to exact: balls round stretches of its line, which need nothing laid, then the line with its girth and the most that any corner stands out there, and then the few faces a ray from the heart of the limb could meet. It is laid only when somebody comes that near. How finely anybody sees it makes no difference to how it feels. `familyBody` is many limbs of one plant with the skin they share where others, their `children` too, grow out of them; where the children themselves are is not its business, for they may sway. */
 import { add, distanceBetween, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type LaidLimb, layLimb, type LimbAsked, mostSpread, mostRelief, nearestOn, type RingedLine } from '../geometry/index.ts';
+import { type LaidLimb, layLimb, type LimbAsked, createLimbFamily, mostRelief, nearestOn, type RingedLine, type SeenBetween } from '../geometry/index.ts';
 import { bounded, type LayeredBody } from './body.ts';
 import { together } from './joining.ts';
 import { BODY_SHAPES } from './shapes.ts';
 import { rayMeets } from './triangles.ts';
 
-export const LIMB_BODY = { stretch: 4, looksRound: [[1, 1], [2, 3], [4, 8]] } as const;
+export const LIMB_BODY = { stretch: 4, joinsWithin: 0.5, looksRound: [[1, 1], [2, 3], [4, 8]] } as const;
 
+const CLOSEST: SeenBetween = { first: 1e-4, last: 1e-4 };
 const FULL_TURN = 2 * Math.PI;
 
 interface LaidRow {
@@ -25,7 +26,7 @@ function ballRound(rows: readonly LaidRow[], from: number, to: number): Pick<Lay
 }
 
 function roughOf(line: RingedLine, { form }: LimbAsked): LayeredBody {
-  const rows = line.rings.map(({ at, girth, along }): LaidRow => ({ at, girth, least: 0, most: girth + mostRelief(form, { girth, along, stout: line.stout }) + mostSpread(girth) }));
+  const rows = line.rings.map(({ at, girth, along }): LaidRow => ({ at, girth, least: 0, most: girth + mostRelief(form, { girth, along, stout: line.stout }) }));
   return together(stretchesOf(rows.length).map(([from, to]) => {
     const { middle, reach } = ballRound(rows, from, to);
     return { middle, reach, outside: (at) => distanceBetween(at, middle) - reach };
@@ -85,6 +86,28 @@ function laidBody(laid: LaidLimb): LayeredBody {
       if (past > 1e-6) return past;
     }
     return (pastSkin(heart, way, metres, piece) ?? metres - least) * BODY_SHAPES.slantsBy;
+  });
+}
+
+export interface AskedLimb {
+  readonly line: RingedLine;
+  readonly asked: LimbAsked;
+}
+
+export function familyBody(limbs: readonly AskedLimb[], children: readonly AskedLimb[] = []): LayeredBody {
+  const alone = together(limbs.map(({ line, asked }) => limbBody(line, asked)));
+  let joints: ((at: Vec3) => number) | undefined;
+  const jointsAt = (at: Vec3): number => {
+    if (!joints) {
+      const family = createLimbFamily();
+      [...limbs, ...children].forEach(({ line, asked: { form, seen, most } }) => family.add({ line, form, seen, most }));
+      joints = family.outside(() => CLOSEST, limbs[0]!.asked.most, limbs.length);
+    }
+    return joints(at) * BODY_SHAPES.slantsBy;
+  };
+  return bounded(alone.middle, alone.reach, (at, within) => {
+    const far = alone.outside(at, within);
+    return far <= 0 || far > LIMB_BODY.joinsWithin ? far : Math.min(far, jointsAt(at));
   });
 }
 

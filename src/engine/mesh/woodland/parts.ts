@@ -3,8 +3,9 @@ import type { BarkHabitName } from '../../mappings/textures/index.ts';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 import { PLACELESS, type Place } from '../../mappings/places/index.ts';
-import { formIn, type GrownFrom, layLimb, type LayeredForm, type LimbAsked, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
-import { createGivingWood } from '../../mappings/swaying/index.ts';
+import { createLimbFamily, formIn, layLimb, type LayeredForm, type LimbAsked, pixelFrom, type RingedLine, type SeenBetween, trianglesOfLimb, WOOD_FORMS, type WoodForm } from '../../mappings/geometry/index.ts';
+import { createGivingWood, type GivesAlong } from '../../mappings/swaying/index.ts';
+import { hurried } from '../../math/patience.ts';
 import { degrees, neededPoints } from '../curve.ts';
 import { WOOD_STANCE } from '../../world/wood-stance.ts';
 
@@ -50,7 +51,6 @@ export interface LatheRing {
 export interface LimbSeen {
   readonly closest?: number;
   readonly isOnlyNear?: boolean;
-  readonly grownFrom?: GrownFrom | undefined;
 }
 
 export interface Parts {
@@ -67,11 +67,13 @@ export interface Parts {
   readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer>; readonly coarse: Uint32Array<ArrayBuffer>; readonly bare: number };
 }
 
-export const WOOD_LAID = { closest: 2.5, near: 18, afar: 60, most: { near: { around: 32, along: 56 }, afar: { around: 6, along: 7 } }, turns: { near: degrees(12), afar: degrees(40) } } as const;
+export const WOOD_LAID = { closest: 2.5, joints: 6, near: 18, afar: 60, most: { near: { around: 32, along: 56 }, afar: { around: 6, along: 7 } }, turns: { near: degrees(12), afar: degrees(40) } } as const;
 
-const askedFor = (line: RingedLine, form: LayeredForm, seen: SeenBetween, most: LimbAsked['most'], mostTurn: number, grownFrom?: GrownFrom): LimbAsked => ({ form, seen, most, grownFrom, bends: neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (line.rings.length - 1)) });
+export const nearFrom = (closest: number = WOOD_LAID.closest): SeenBetween => ({ first: pixelFrom(closest), last: pixelFrom(WOOD_LAID.near) });
 
-export const askedNear = (line: RingedLine, form: LayeredForm, { closest = WOOD_LAID.closest, grownFrom }: LimbSeen = {}): LimbAsked => askedFor(line, form, { first: pixelFrom(closest), last: pixelFrom(WOOD_LAID.near) }, WOOD_LAID.most.near, WOOD_LAID.turns.near, grownFrom);
+const askedFor = (line: RingedLine, form: LayeredForm, seen: SeenBetween, most: LimbAsked['most'], mostTurn: number): LimbAsked => ({ form, seen, most, bends: neededPoints({ points: line.rings.map(({ at }) => at), girths: line.rings.map(({ girth }) => girth) }, mostTurn).map((ring) => ring / (line.rings.length - 1)) });
+
+export const askedNear = (line: RingedLine, form: LayeredForm, { closest = WOOD_LAID.closest }: LimbSeen = {}): LimbAsked => askedFor(line, form, nearFrom(closest), WOOD_LAID.most.near, WOOD_LAID.turns.near);
 
 export const COARSE = { pieces: 4, sides: 5, fewestSides: 3 } as const;
 
@@ -102,6 +104,8 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
     return known;
   };
   const wood = createGivingWood();
+  const family = createLimbFamily();
+  const worn = new Map<RingedLine, { readonly gives: GivesAlong; readonly paint: Paint }>();
   const givesAt = (at: Vec3): number => (stem ? stemGives(stem, at[1]) : wood.near(at));
   const leaves: number[] = [];
   const corners: number[] = [];
@@ -114,6 +118,12 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
     meshes.forEach((mesh) => mesh.push(first, second, third, first, third, fourth));
     return first;
   };
+  const layJoints = (): void => hurried(family.joints(() => nearFrom(), WOOD_LAID.most.near)).forEach((patch) => {
+    const from = corners.length / SOLID_FLOATS;
+    const { gives, paint } = worn.get(patch.line)!;
+    for (const { at, normal, angle, along, girth, sinks } of patch.corners) corner(at, normal, paint, MATTER[bark] + girthIn(girth), roundWith(angle / (2 * Math.PI), sinks), along, stem ? undefined : gives(along / patch.line.metres));
+    for (const at of patch.triangles) triangles.push(from + at);
+  });
   return {
     place,
     formOf,
@@ -146,6 +156,8 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
     },
     limb: (line, form, paint, seen = {}) => {
       const gives = wood.limb(line, WOOD_STANCE[form]);
+      family.add({ line, form: formOf(form), seen: nearFrom(Math.min(WOOD_LAID.joints, seen.closest ?? WOOD_LAID.closest)) });
+      worn.set(line, { gives, paint });
       const lay = (mesh: number[], asked: LimbAsked): void => {
         const { rings, around, offsets, normals, sinks } = layLimb(line, asked);
         const first = corners.length / SOLID_FLOATS;
@@ -159,7 +171,7 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
       };
       lay(triangles, askedNear(line, formOf(form), seen));
       if (seen.isOnlyNear) return;
-      lay(coarse, askedFor(line, formOf(form), { first: pixelFrom(WOOD_LAID.near), last: pixelFrom(WOOD_LAID.afar) }, WOOD_LAID.most.afar, WOOD_LAID.turns.afar, seen.grownFrom));
+      lay(coarse, askedFor(line, formOf(form), { first: pixelFrom(WOOD_LAID.near), last: pixelFrom(WOOD_LAID.afar) }, WOOD_LAID.most.afar, WOOD_LAID.turns.afar));
       bare ||= coarse.length;
     },
     stone: (at, reach, turn, paint, lumps) => {
@@ -220,6 +232,9 @@ export function createParts({ bark = 'bark', place = PLACELESS, stem }: WoodSort
       for (let at = 0; at < leaves.length; at += LEAF_FLOATS) swaying[at + SWAYS_AT] = swaysWith(leaves[at + SWAYS_AT]!, givesAt([leaves[at]!, leaves[at + 1]!, leaves[at + 2]!]));
       return swaying;
     },
-    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse), bare: bare || coarse.length }),
+    solids: () => {
+      layJoints();
+      return { corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse), bare: bare || coarse.length };
+    },
   };
 }

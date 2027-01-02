@@ -824,3 +824,11 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Things strewn wholly by chance looked spilled.** `filled` spreads the places evenly over a field first and lets the dice stray only a little, and one field holds one kind of seat. Check: `however the dice fall, nothing stands in another thing or outside the room` in `tests/colour-map.test.ts`.
 - **A seat placed by its own size had no room before it.** What is placed carries the room it needs to be used (`stepsIn`) in its footing. Check: `every seat and every bed of both hotels can be walked up to`.
 - **A picture changed and the code did not.** The rows in `room-pictures.ts` are written by `node scripts/read-room-maps.mjs`. Check: `the code says what the pictures of the rooms say`.
+
+## Trunk and roots in one skin
+
+- **O saw that the roots of the sanctuary tree did not fit its trunk.** They were tubes pushed into another tube, and so was every root and bough of every tree but the jungle giants. All limbs of a plant now form one family (`createLimbFamily` in `src/engine/mappings/geometry/joins.ts`), and where they meet they wear one closed skin. Check: `every root wears one skin with its trunk` and `the light of a joint never jumps` in `tests/limb-joins.test.ts`.
+- **A limb that spreads its own foot into its parent never closes.** It was the first cure, and it left a ragged line wherever the two skins crossed, because neither knew the relief of the other. One net over all limbs, with the relief of both in it, has no such line.
+- **The join had passed its check and still showed a faint saw at the top of each root.** Flat meshes cut corners, so the plain root came through the net. The net rises over the bark by as much as its rim slips under it (`LIMB_JOINS.rises`). Look at a picture from as near as a player stands before believing a check.
+- **Cutting triangles by a small number undid the smoothness.** Meshes come in classes, and a small change of `meshes` skips one. Compare pictures before and after every saving.
+- **A joint must not leave a ghost where its bough was.** Hands follow a swaying bough, so the still body of a tree holds only its still limbs and the joints that grow out of them (`familyBody(limbs, children)`).
