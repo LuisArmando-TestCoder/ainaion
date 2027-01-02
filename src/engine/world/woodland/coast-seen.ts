@@ -1,5 +1,6 @@
 /** @central Whether a lens has any misty coast, or any still water, before it, so a mist is only worked out where it can be seen. The spots around the eyes are looked up once, and again only after the eyes have gone some way. */
 import { type Plane, sphereTouches } from '../../math/frustum.ts';
+import { keptForFew } from '../../math/last-few.ts';
 import { add, anyPerpendicular, cross, distanceBetween, length, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { mostOf, type PlanetPlan } from '../planet-recipe.ts';
 import { FULL_TURN } from '../turns.ts';
@@ -12,7 +13,6 @@ type Seen = (eye: Vec3, planes: readonly Plane[]) => boolean;
 const NEVER_SEEN: Seen = () => false;
 
 function createLandSeen(radius: number, isSuch: (up: Vec3) => boolean): Seen {
-  let known: { readonly eye: Vec3; readonly spots: readonly Vec3[] } | undefined;
   const spotsAround = (eye: Vec3): readonly Vec3[] => {
     const up = normalize(eye);
     const east = anyPerpendicular(up);
@@ -23,10 +23,10 @@ function createLandSeen(radius: number, isSuch: (up: Vec3) => boolean): Seen {
     });
     return [up, ...COAST_SEEN.rings.flatMap(onRing)].filter(isSuch).map((spot) => scale(spot, radius));
   };
+  const spotsFor = keptForFew((before, eye) => distanceBetween(before, eye) <= COAST_SEEN.looksAgain, spotsAround);
   return (eye, planes) => {
     if (length(eye) - radius > COAST_SEEN.highest) return false;
-    if (!known || distanceBetween(known.eye, eye) > COAST_SEEN.looksAgain) known = { eye, spots: spotsAround(eye) };
-    return known.spots.some((spot) => sphereTouches(planes, spot, COAST_SEEN.spot));
+    return spotsFor(eye).some((spot) => sphereTouches(planes, spot, COAST_SEEN.spot));
   };
 }
 

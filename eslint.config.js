@@ -21,6 +21,7 @@ import { programsBeforeGround } from './lint/programs-before-ground.js';
 import { oneGravity } from './lint/one-gravity.js';
 import { oneSpace } from './lint/one-space.js';
 import { oneTechnique } from './lint/one-technique.js';
+import { aSeatForEachEye } from './lint/a-seat-for-each-eye.js';
 import { readyBeforeThen } from './lint/ready-before-then.js';
 import { wholeNumbersStayWhole } from './lint/whole-numbers-stay-whole.js';
 import { wholeView } from './lint/whole-view.js';
@@ -83,7 +84,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged } } },
+    plugins: { ainaion: { rules: { 'a-seat-for-each-eye': aSeatForEachEye, 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn, 'one-technique': oneTechnique, 'one-gravity': oneGravity, 'one-space': oneSpace, 'one-element': oneElement, 'one-grass': oneGrass, 'lit-where-it-stands': litWhereItStands, 'pictured-entries': picturedEntries, 'programs-before-ground': programsBeforeGround, 'draws-when-seen': drawsWhenSeen, 'ready-before-then': readyBeforeThen, 'no-snaps': noSnaps, 'detail-by-pixels': detailByPixels, 'flowers-wear-layers': flowersWearLayers, 'dressed-trees': dressedTrees, 'shaped-trees': shapedTrees, 'worn-water': wornWater, 'whole-numbers-stay-whole': wholeNumbersStayWhole, 'no-palms': noPalms, 'parts-in-blocks': partsInBlocks, 'no-early-loop-reads': noEarlyLoopReads, 'bodies-are-rigged': bodiesAreRigged } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -112,7 +113,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/**', 'src/app/**'],
-    rules: { 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/shaped-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error', 'ainaion/bodies-are-rigged': 'error' },
+    rules: { 'ainaion/a-seat-for-each-eye': 'error', 'ainaion/one-technique': 'error', 'ainaion/detail-by-pixels': 'error', 'ainaion/flowers-wear-layers': 'error', 'ainaion/dressed-trees': 'error', 'ainaion/shaped-trees': 'error', 'ainaion/worn-water': 'error', 'ainaion/whole-numbers-stay-whole': 'error', 'ainaion/one-gravity': 'error', 'ainaion/one-space': 'error', 'ainaion/one-element': 'error', 'ainaion/one-grass': 'error', 'ainaion/lit-where-it-stands': 'error', 'ainaion/programs-before-ground': 'error', 'ainaion/draws-when-seen': 'error', 'ainaion/no-snaps': 'error', 'ainaion/no-palms': 'error', 'ainaion/no-early-loop-reads': 'error', 'ainaion/bodies-are-rigged': 'error' },
   },
   {
     files: ['src/engine/world/airship/**', 'src/engine/world/parts/**'],

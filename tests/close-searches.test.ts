@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { askedBefore } from '../src/engine/math/asked-before.ts';
+import { keptByPlace } from '../src/engine/math/kept-by-place.ts';
 import { block, holderOf, inBlock, type Block } from '../src/engine/world/burrow/index.ts';
 import { closerCells } from '../src/engine/world/roots/closer-cells.ts';
 import { groundCellsOf, ROOT_GROUND, type RootSkin } from '../src/engine/world/roots/root-ground.ts';
@@ -58,7 +58,7 @@ test('a spot is held by many blocks exactly when one of them holds it', () => {
 
 test('what was asked before is not looked for again, and a place never gets the answer of another', () => {
   let looks = 0;
-  const ask = askedBefore((x, z) => {
+  const ask = keptByPlace((x, z) => {
     looks++;
     return `${x} ${z}`;
   });

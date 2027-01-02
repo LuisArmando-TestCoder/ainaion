@@ -1,5 +1,5 @@
 /** @central The ground of the roots, read from the very triangles that are drawn, so a foot can never sink into the picture or stand above it. A line straight up through one place meets the skin again and again, and between a face that looks down and the next that looks up there is stone. Many storeys lie over one another, so a question about the ground always says how high the one who asks stands. Where skins of different fineness overlap, each place belongs to the one of highest rank that reaches it, and a part without a reach of its own only adds stone. */
-import { askedBefore } from '../../math/asked-before.ts';
+import { keptByPlace } from '../../math/kept-by-place.ts';
 import type { Box } from '../density/density.ts';
 import { closerCells } from './closer-cells.ts';
 
@@ -106,7 +106,7 @@ export function layRootGround(skin: RootSkin, cells = groundCellsOf(skin)): Root
     return isTurned ? -settled : settled;
   };
 
-  const storeys = askedBefore((x, z): readonly Storey[] => {
+  const storeys = keptByPlace((x, z): readonly Storey[] => {
     const met: Crossing[] = [];
     for (const triangle of trianglesOver(x, z)) {
       const a = triangles[triangle]! * 3;

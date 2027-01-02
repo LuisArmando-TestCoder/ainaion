@@ -1,4 +1,5 @@
 /** @central Whether anything green may stand near the eyes, so nothing is sown where none can grow. Salt and bare ground grow nothing. The ground is asked on rings around the eyes, once, and again only after the eyes have gone some way. */
+import { keptForFew } from '../math/last-few.ts';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { mostOf, type PlanetPlan } from './planet-recipe.ts';
 import { FULL_TURN } from './turns.ts';
@@ -18,9 +19,5 @@ export function createGreenNear({ recipe: { shape: { radius }, cover }, seed }: 
     };
     return !isBare(up) || Array.from({ length: GREEN_NEAR.rings * GREEN_NEAR.ways }, (_, index) => index).some((index) => !isBare(spotAt(index)));
   };
-  let known: { readonly eye: Vec3; readonly isGreen: boolean } | undefined;
-  return (eye) => {
-    if (!known || distanceBetween(known.eye, eye) > GREEN_NEAR.looksAgain) known = { eye, isGreen: isGreenAround(eye) };
-    return known.isGreen;
-  };
+  return keptForFew((before, eye) => distanceBetween(before, eye) <= GREEN_NEAR.looksAgain, isGreenAround);
 }

@@ -2,6 +2,7 @@
 import { SOLID_FLOATS } from '../mesh/woodland/parts.ts';
 import { meanPaintOf, type WoodModels, woodModelsPatiently } from '../mesh/woodland/models.ts';
 import { sidePlanes } from '../math/frustum.ts';
+import { keptForFew } from '../math/last-few.ts';
 import type { Patient } from '../math/patience.ts';
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
@@ -67,11 +68,13 @@ export function createWoodShelf(device: GPUDevice): WoodShelf {
 const REPLOTTED_AFTER = 5;
 
 export function createPlotsAround(woods: PlanetWoods, storey: Storey): (eye: Vec3, metres: number) => readonly WoodPlot[] {
-  let last: { readonly eye: Vec3; readonly metres: number; readonly plots: readonly number[] } | undefined;
+  const plotsFor = keptForFew(
+    (before: { readonly eye: Vec3; readonly metres: number }, now) => before.metres === now.metres && distanceBetween(before.eye, now.eye) <= REPLOTTED_AFTER,
+    ({ eye, metres }) => woods.plotsNear(normalize(eye), metres + REPLOTTED_AFTER),
+  );
   return (eye, metres) => {
     if (!woods.isAround(eye)) return [];
-    if (!last || last.metres !== metres || distanceBetween(last.eye, eye) > REPLOTTED_AFTER) last = { eye, metres, plots: woods.plotsNear(normalize(eye), metres + REPLOTTED_AFTER) };
-    return last.plots.flatMap((plot) => woods.grownAt(plot, storey) ?? []);
+    return plotsFor({ eye, metres }).flatMap((plot) => woods.grownAt(plot, storey) ?? []);
   };
 }
 

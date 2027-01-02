@@ -35,5 +35,6 @@ export function sidePlanes(viewProjection: ArrayLike<number>, { left, top, right
 export const aheadPlane = (viewProjection: ArrayLike<number>): Plane => normalized(row(viewProjection, 3));
 
 export function sphereTouches(planes: readonly Plane[], center: Vec3, radius: number): boolean {
-  return planes.every((plane) => plane[0] * center[0] + plane[1] * center[1] + plane[2] * center[2] + plane[3] > -radius);
+  for (const plane of planes) if (!(plane[0] * center[0] + plane[1] * center[1] + plane[2] * center[2] + plane[3] > -radius)) return false;
+  return true;
 }

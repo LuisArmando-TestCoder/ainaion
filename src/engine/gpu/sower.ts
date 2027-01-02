@@ -1,4 +1,5 @@
 /** @central Which ground a scatter is sown on. A `Sower` answers, for a walker, how many threads the scatter runs and what parameters it reads, with a `key` that changes only when the same ground would be sown otherwise. `patchSower` lays patches of the lattice of a planet round the walker, for whatever grows round the being alone; `bedSower` lays them for grass, round the being and under the lens; `sodSower` picks the runs of sods within reach out of any `SodField`, nearest first to either of the two. */
+import { keptForFew } from '../math/last-few.ts';
 import { distanceBetween, dot, length, normalize, type Vec3 } from '../math/vec3.ts';
 import { type SodRun, SODS } from '../mesh/strewn/sods.ts';
 import { GRASS, type GrassPatch, grassPatches, type GrassLayout, patchKey } from '../world/grass-field.ts';
@@ -82,15 +83,20 @@ export const bedSower = (layout: GrassLayout): Sower => ({
 
 export function runsWithin(field: Pick<SodField, 'runs'>, spots: readonly Vec3[], inner: number, reach: number): readonly SodRun[] {
   const near: { readonly run: SodRun; readonly metres: number }[] = [];
+  const metresTo = (centre: Vec3): number => {
+    let nearest = Infinity;
+    for (const spot of spots) nearest = Math.min(nearest, distanceBetween(centre, spot));
+    return nearest;
+  };
   for (const runs of field.runs) for (const run of runs) {
-    const metres = Math.min(...spots.map((spot) => distanceBetween(run.centre, spot)));
+    const metres = metresTo(run.centre);
     if (metres - run.radius < reach && metres + run.radius > inner) near.push({ run, metres });
   }
   return near.sort((one, other) => one.metres - other.metres).slice(0, MOST_RUNS).map(({ run }) => run);
 }
 
 export const sodSower = ({ snapMetres, reachMetres, innerMetres }: GrassLayout, fieldNow: () => SodField): Sower => {
-  let known: { readonly key: string; readonly runs: readonly SodRun[] } | undefined;
+  const runsFor = keptForFew((before: { readonly key: string; readonly find: () => readonly SodRun[] }, now) => before.key === now.key, ({ find }) => find());
   return {
     paramBytes: SOWN_RUNS.bytes,
     round: (walker, lens) => {
@@ -98,8 +104,7 @@ export const sodSower = ({ snapMetres, reachMetres, innerMetres }: GrassLayout, 
       const { ball, revision } = field;
       const spots = [walker, lens].map((world) => spotOn(ball, world));
       const key = [revision, ball.radius.toFixed(2), ...spots.flat().map((metres) => Math.floor((metres * KEY_CELLS_PER_SNAP) / snapMetres))].join(' ');
-      if (known?.key !== key) known = { key, runs: runsWithin(field, spots, innerMetres / 2, reachMetres) };
-      const { runs } = known;
+      const runs = runsFor({ key, find: () => runsWithin(field, spots, innerMetres / 2, reachMetres) });
       return {
         key,
         threads: runs.length * SODS.run,

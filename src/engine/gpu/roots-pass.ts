@@ -1,4 +1,5 @@
 /** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. The land can be laid again and again as more of it is grown (`lay`); what stands and grows on it comes once, with the whole (`fill`). */
+import { type BallShelf, shelveBalls } from '../math/ball-shelf.ts';
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -91,6 +92,7 @@ interface Pieces<Tile extends StrandTile = StrandTile> {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
   readonly tiles: readonly Tile[];
+  readonly shelf: BallShelf<Tile>;
 }
 
 interface LaidLand {
@@ -101,6 +103,7 @@ interface LaidLand {
   readonly fine: GPUBindGroup;
   readonly sods: GPUBindGroup;
   readonly tiles: readonly RootTile[];
+  readonly shelf: BallShelf<RootTile>;
 }
 
 interface Dwellers {
@@ -248,7 +251,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  const keptIn = <Tile extends StrandTile>({ vertices, triangles, tiles }: Strands & { readonly tiles: readonly Tile[] }): Pieces<Tile> => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
+  const shelved = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tiles: readonly Tile[]): BallShelf<Tile> => shelveBalls(tiles, ({ centre }) => space.worldOf(centre));
+  const keptIn = <Tile extends StrandTile>({ vertices, triangles, tiles }: Strands & { readonly tiles: readonly Tile[] }): Pieces<Tile> => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles, shelf: shelved(tiles) });
   const ball: SodBall = { up: space.up, across: space.across, inward: space.inward, radius: ROOT_SPACE.radius };
   const lawnNow = (): SodLawn => {
     if (!shown) throw new Error('The land of roots has no ground to grow grass on yet');
@@ -277,7 +281,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     const signedAt = (corner: number, byte: number): number => signed[corner * ROOT_VERTEX_BYTES + byte]! / 127;
     const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signedAt(corner, 13), openAt: (corner) => signedAt(corner, 15) * 0.5 + 0.5, clue: clueOnRoot(plan).at, pass: plan.pass }, tiles, before?.meadow);
     const sods = device.createBindGroup({ label: 'root lawns', layout: sodLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] });
-    shown = { meadow, sods, afar: keptIn(afar), vertices: kept, indices: keptTriangles, fine: fineSkin.groupOf(kept, keptTriangles), tiles };
+    shown = { meadow, sods, afar: keptIn(afar), vertices: kept, indices: keptTriangles, fine: fineSkin.groupOf(kept, keptTriangles), tiles, shelf: shelved(tiles) };
     if (before) letGo(before);
   };
 
@@ -366,7 +370,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const hides = hiddenFrom({ eye, inChord }, film);
       const isInHaze = hiddenByHazeFrom(eye);
       const isInSight = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): boolean => !isInHaze(centre, radius) && !hides(centre, radius);
-      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
+      const near = shown.shelf.inView(planes).filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre)).sort((a, b) => metresTo(a) - metresTo(b));
       pass.setBindGroup(0, own);
       let triangles = isInRift ? hotel.draw(pass) : 0;
       if (!hotel.showsRift()) return triangles;
@@ -387,11 +391,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setBindGroup(1, shown.fine);
       triangles += fineSkin.draw(pass, drawn.flatMap(({ fine }) => fine));
       pass.setPipeline(stone.now);
-      const drawPieces = <Tile extends StrandTile>({ vertices, indices, tiles }: Pieces<Tile>, isWanted: (tile: Tile) => boolean): void => {
+      const drawPieces = <Tile extends StrandTile>({ vertices, indices, shelf }: Pieces<Tile>, isWanted: (tile: Tile) => boolean): void => {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
-        for (const tile of tiles) {
-          if (!isWanted(tile) || !sphereTouches(planes, space.worldOf(tile.centre), tile.radius)) continue;
+        for (const tile of shelf.inView(planes)) {
+          if (!isWanted(tile)) continue;
           pass.drawIndexed(tile.count, 1, tile.first);
           triangles += tile.count / 3;
         }
