@@ -1,0 +1,74 @@
+/** @central A body that stands still asks the walls round it little, and is never the last to know that one of them has moved. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createFeltMemory, FELT_AGAIN } from '../src/engine/physics/felt-again.ts';
+import type { Vec3 } from '../src/engine/math/vec3.ts';
+import { gapToward, solidIn } from '../src/engine/physics/surface.ts';
+import type { Ground } from '../src/engine/physics/walker.ts';
+import { EAST, NORTH, pointAt } from './support/terrains.ts';
+
+const STEP = 1 / 60;
+const LONGEST = FELT_AGAIN.lasts.least + FELT_AGAIN.lasts.step * FELT_AGAIN.lasts.lengths;
+const REACH = 0.8;
+const CHEST = pointAt(0, 0, 1);
+
+function besideAWall(): { readonly ground: Ground; readonly asked: () => number; readonly moveTo: (east: number) => void } {
+  let [wall, count] = [0.4, 0];
+  const ground: Ground = { under: () => ({ radius: 420 }), isSolid: (point) => (count++, point[0] > wall) };
+  return { ground, asked: () => count, moveTo: (east) => (wall = east) };
+}
+
+test('whoever stands still asks a quarter of the questions, and gets the same answers', () => {
+  const [{ ground, asked }, afresh] = [besideAWall(), besideAWall()];
+  const memory = createFeltMemory();
+  for (let step = 0; step < 120; step++) {
+    memory.pass(STEP);
+    for (const toward of [EAST, NORTH]) assert.equal(gapToward(solidIn(memory.over(ground)), CHEST, toward, REACH), gapToward(solidIn(afresh.ground), CHEST, toward, REACH));
+  }
+  assert.ok(asked() * 4 < afresh.asked(), `${asked()} against ${afresh.asked()}`);
+});
+
+test('a wall that moves is felt where it is now within a moment, and then everything is asked anew', () => {
+  const { ground, asked, moveTo } = besideAWall();
+  const memory = createFeltMemory();
+  const felt = (toward: Vec3, height: number): number | null => gapToward(solidIn(memory.over(ground)), pointAt(0, 0, height), toward, REACH);
+  for (let step = 0; step < 30; step++) {
+    memory.pass(STEP);
+    felt(EAST, 1);
+  }
+  moveTo(0.2);
+  const wasFelt = Array.from({ length: Math.ceil(LONGEST / STEP) + 1 }, () => {
+    memory.pass(STEP);
+    return felt(EAST, 1)!;
+  });
+  assert.ok(Math.abs(wasFelt.at(-1)! - 0.2) < 0.01, `it is still felt at ${wasFelt.at(-1)}`);
+  felt(EAST, 1.3);
+  const before = asked();
+  moveTo(0.3);
+  for (let step = 0; step * STEP < LONGEST + STEP; step++) {
+    memory.pass(STEP);
+    felt(EAST, 1);
+  }
+  assert.ok(Math.abs(felt(EAST, 1.3)! - 0.3) < 0.01 && asked() > before);
+});
+
+test('a ground made into another does not answer with what was felt on the first', () => {
+  const memory = createFeltMemory();
+  const { ground } = besideAWall();
+  const lent = memory.over(ground);
+  assert.ok(solidIn(lent).feltAgain);
+  assert.equal(solidIn({ ...lent, under: () => ({ radius: 421 }) }).feltAgain, undefined);
+});
+
+test('going back in time takes the memory back too', () => {
+  const { ground, moveTo } = besideAWall();
+  const memory = createFeltMemory();
+  const felt = (): number | null => gapToward(solidIn(memory.over(ground)), CHEST, EAST, REACH);
+  const first = felt();
+  const restore = memory.keep();
+  memory.pass(1);
+  moveTo(0.1);
+  felt();
+  restore();
+  assert.equal(felt(), first);
+});

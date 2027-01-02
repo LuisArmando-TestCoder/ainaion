@@ -27,6 +27,7 @@ export * from './bracing.ts';
 export * from './descending.ts';
 export * from './brushing.ts';
 export * from './dodging.ts';
+export * from './felt-again.ts';
 export * from './fending.ts';
 export * from './nearness.ts';
 export * from './rail-hands.ts';

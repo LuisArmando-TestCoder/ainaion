@@ -52,6 +52,7 @@ import { createBrushing } from './brushing.ts';
 import { createDodging, type Dodging } from './dodging.ts';
 import { createFending } from './fending.ts';
 import { createDescending, type Descending } from './descending.ts';
+import { createFeltMemory } from './felt-again.ts';
 import { createNearness } from './nearness.ts';
 import { createRailHands } from './rail-hands.ts';
 import { createTouching, type Touching } from './touching.ts';
@@ -530,6 +531,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   });
 
   const nearness = createNearness();
+  const felt = createFeltMemory();
   const isReachingOut = (): boolean => goesFor === 'thing' && (comingAlongside !== null || handling.isTending());
   const canTouch = (): boolean => !isReachingOut() && !aloft(walker) && walker.feat === 'none' && walker.landing === null && !swimming(walker) && walker.slide === 0;
 
@@ -598,8 +600,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     walker = timbers?.kept(result.state, bare) ?? result.state;
     walker = caverns?.kept?.(walker) ?? walker;
     const isAble = canTouch() && nearness.isNear(walker, underfoot(), seconds);
-    walker = isAble ? keptOffWalls(walker, underfoot(), seconds) : walker;
-    walker = yielding.keptClear(walker, { ground: underfoot(), isAble }, seconds);
+    felt.pass(seconds);
+    walker = isAble ? keptOffWalls(walker, felt.over(underfoot()), seconds) : walker;
+    walker = yielding.keptClear(walker, { ground: felt.over(underfoot()), isAble }, seconds);
     walker = pressing.hold(walker, underfoot(), seconds);
     walker = stumbled(walker, seconds);
     walker = keptOutside(cameFrom, walker);
@@ -625,7 +628,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const nextTarget = balancing.hold(shielded, walker, { ground: footing, borne: planted, isFooted, support }, seconds);
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, planted, seconds);
     riding = ridden.ride;
-    const touch = { ground: floor, isAble: isAble || support !== null };
+    const touch = { ground: felt.over(floor), isAble: isAble || support !== null };
     if (walker.hold) letGoOfWalls();
     const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(yielding.hold(dodging.hold(ridden.pose, walker, seconds), walker, { ...touch, propped: proppedOn() }, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing, timbers?.holds);
@@ -1097,7 +1100,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep(), touchdowns.keep(), keptTogether(withTheBeing), handling.keep(), balancing.keep(), touching.keep(), yielding.keep(), stumbling.keep(), descending.keep(), nearness.keep(), felt.keep(), falling.keep(), thrust.keep(), climbing.keep(), sprawling.keep()];
       return () => {
         embody(own);
         ({ untouched, monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);

@@ -1,7 +1,7 @@
 /** @central Feeling for a surface. `feel` goes from a point of open air toward a direction and says where it meets something solid and which way that surface looks, over a patch as wide as a palm, so that a pebble does not turn a hand and an edge too narrow to lean on is no surface at all. It knows no limb and no upward direction, so whatever can touch, on whatever side, with or without gravity, asks here. A Ground that has storeys, as caves and roots do, says itself what is solid; everywhere else all that lies under the ground is. Whoever walks is kept off a tree by a plain post, but a hand asks for the wood itself: where a Ground knows its `wood`, the post is air and the skin of the trunk is what is felt. */
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTING } from '../mappings/collision/index.ts';
-import type { FreeAt, Ground, StandingStones, StandingWood } from './walker.ts';
+import type { FeltAgain, FreeAt, Ground, StandingStones, StandingWood } from './walker.ts';
 
 export const FEELING = { step: 0.1, thinnest: 0.004, ends: 1e-9, halvings: 7, palm: 0.04, uneven: 0.12, fewest: 3 } as const;
 
@@ -14,6 +14,7 @@ export interface SurfacePoint {
 export interface Solid {
   (point: Vec3): boolean;
   readonly freeAt?: FreeAt | undefined;
+  readonly feltAgain?: FeltAgain | undefined;
 }
 export type Feel = (from: Vec3, toward: Vec3, reach: number) => SurfacePoint | null;
 
@@ -31,20 +32,20 @@ export const stonesWhile = ({ topAt, besideAt, topOver, holds, bears, near, layA
   },
 });
 
-export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' | 'stones' | 'freeAt'>;
+export type Solids = Pick<Ground, 'under' | 'isSolid' | 'beneathTrees' | 'wood' | 'stones' | 'freeAt' | 'feltAgain'>;
 
 export const floorUnder = ({ under, beneathTrees, wood }: Solids, direction: Vec3): number => (beneathTrees && wood?.isPost(direction) ? beneathTrees : under)(direction).radius;
 
-export const feltBy = (isIn: (point: Vec3) => boolean, freeAt: FreeAt | undefined): Solid => Object.assign((point: Vec3) => isIn(point), { freeAt });
+export const feltBy = (isIn: (point: Vec3) => boolean, freeAt: FreeAt | undefined, feltAgain?: FeltAgain): Solid => Object.assign((point: Vec3) => isIn(point), { freeAt, feltAgain });
 
 export function solidIn(ground: Solids): Solid {
-  const { isSolid, wood, stones, freeAt } = ground;
+  const { isSolid, wood, stones, freeAt, feltAgain } = ground;
   return feltBy(isSolid ?? ((point) => {
     const [high, direction] = [length(point), normalize(point)];
     const [floor, stoneTop] = [floorUnder(ground, direction), stones?.topAt(direction) ?? -Infinity];
     if (high < stoneTop && floor <= stoneTop) return high < stones!.besideAt(direction) || stones!.holds(point);
     return high < floor || (wood?.holds(point) ?? false);
-  }), freeAt);
+  }), freeAt, feltAgain?.of === ground.under ? feltAgain : undefined);
 }
 
 function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground {
@@ -77,7 +78,12 @@ export function withRoomUnderfoot(land: Ground, standing: () => Vec3): Ground {
   };
 }
 
-export function gapToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
+export const gapToward = (isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null => {
+  const ask = (): number | null => gapAskedToward(isSolid, from, toward, reach);
+  return isSolid.feltAgain ? isSolid.feltAgain.gap(from, toward, reach, ask) : ask();
+};
+
+function gapAskedToward(isSolid: Solid, from: Vec3, toward: Vec3, reach: number): number | null {
   if (isSolid(from)) return null;
   const stride = reach / Math.max(1, Math.ceil(reach / FEELING.step));
   const stepFrom = (metres: number): number => Math.min(stride, Math.max(FEELING.thinnest, isSolid.freeAt?.(add(from, scale(toward, metres)), stride) ?? stride));

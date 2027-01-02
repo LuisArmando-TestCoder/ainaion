@@ -44,6 +44,11 @@ export interface StandingStones extends Footing {
   readonly layAhead: (at: Vec3) => void;
 }
 
+export interface FeltAgain {
+  readonly of: (direction: Vec3) => { readonly radius: number };
+  readonly gap: (from: Vec3, toward: Vec3, reach: number, ask: () => number | null) => number | null;
+}
+
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
@@ -62,6 +67,7 @@ export interface Ground {
   readonly isSolid?: (point: Vec3) => boolean;
   readonly freeAt?: FreeAt;
   readonly underfoot?: Underfoot;
+  readonly feltAgain?: FeltAgain;
 }
 
 export interface WalkerState {
