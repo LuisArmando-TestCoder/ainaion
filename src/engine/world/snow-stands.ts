@@ -1,4 +1,4 @@
-/** @central What stands firm on the open snow: the trees of the thicket, camp fires, fire baskets and the street lamp beside each. They stand where the card scatters them (snow-wild.wgsl.ts), by the same lattice and the same chances, so that flames burn on them (fires.ts) and hands and feet meet them where they are seen. A tree is a post as far up as its trunk stays over its own foot, and leaves give way, so a cypress or a bush, which is nothing but leaves, holds nobody. No plan keeps anybody away from a fire: its stones, logs and bars are felt as they are drawn and nothing else holds a body back, so whoever walks into one reaches the flames. */
+/** @central What stands firm on the open snow: the trees of the thicket, camp fires, fire baskets and the street lamp beside each. They stand where the card scatters them (snow-wild.wgsl.ts), by the same lattice and the same chances, on ground that stands as far over the sea as the card asks for and in no cell beyond the edge of its face, so that flames burn on them (fires.ts) and hands and feet meet them where they are seen. A tree is a post as far up as its trunk stays over its own foot, and leaves give way, so a cypress or a bush, which is nothing but leaves, holds nobody. No plan keeps anybody away from a fire: its stones, logs and bars are felt as they are drawn and nothing else holds a body back, so whoever walks into one reaches the flames. */
 import { madeOnce } from '../math/made-once.ts';
 import { add, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { dominantFace } from './cube-sphere.ts';
@@ -8,7 +8,7 @@ import { gardenAt } from './garden.ts';
 import { bladeDirection, cellOf, layoutOf, ownsBlade, projectOntoFace } from './grass-field.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { LAID_LIST, type LatticeCell, type Outline, type StandingSolid, type StandingSolids, topAmong } from './laid-list.ts';
-import { type Planet, surfaceRadius } from './planet.ts';
+import { type Planet, seaRadiusOf, surfaceRadius } from './planet.ts';
 import { snowPlantsOf, snowStandAt, type SnowStandKind } from './snow-clear.ts';
 import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from './snow-flora.ts';
 import { FULL_TURN } from './turns.ts';
@@ -50,27 +50,36 @@ function rootedOn(planet: Planet, seed: number): <Kind extends string>(stands: S
   const { radius } = planet.recipe.shape;
   return ({ kind, up, turn, size }) => {
     const ground = surfaceRadius(planet, up);
-    if (ground < radius + SNOW_WILD.aboveSea || gardenAt(scale(up, radius), seed).ground !== 'outside' || biomeOnGround(planet, up).snow < SNOW_WILD.snowAtLeast) return undefined;
+    if (ground < seaRadiusOf(planet) + SNOW_WILD.aboveSea || gardenAt(scale(up, radius), seed).ground !== 'outside' || biomeOnGround(planet, up).snow < SNOW_WILD.snowAtLeast) return undefined;
     const [east, north] = tangentBasis(up);
     const ahead = add(scale(east, Math.cos(turn * FULL_TURN)), scale(north, Math.sin(turn * FULL_TURN)));
     return { kind, size, long: 1, foot: scale(up, ground), up, ahead, aside: cross(up, ahead) };
   };
 }
 
+type Lattice = ReturnType<typeof layoutOf>;
+
+const ownPlaceOf = (layout: Lattice, [x, y, face]: LatticeCell): Vec3 | undefined => {
+  const up = bladeDirection(face, x, y, 0.5, 0.5, layout) as Vec3;
+  return ownsBlade(face, up) ? up : undefined;
+};
+
 export function snowStandOn(planet: Planet, seed: number): (...cell: LatticeCell) => SnowStand<SnowStandKind> | undefined {
   const layout = layoutOf(SNOW_WILD_LAYER, planet.recipe.shape.radius);
   const [standAt, rooted] = [snowStandAt(seed), rootedOn(planet, seed)];
-  return (x, y, face) => {
-    const stand = standAt(x, y, face);
-    return stand && rooted({ ...stand, size: 1, up: bladeDirection(face, x, y, 0.5, 0.5, layout) as Vec3 });
+  return (...cell) => {
+    const stand = standAt(...cell);
+    const up = stand && ownPlaceOf(layout, cell);
+    return up && rooted({ ...stand, size: 1, up });
   };
 }
 
 function snowTreeOn(planet: Planet, seed: number): (...cell: LatticeCell) => SnowStand<FirmSnowTree> | undefined {
+  const layout = layoutOf(SNOW_WILD_LAYER, planet.recipe.shape.radius);
   const [plantAt, rooted] = [snowPlantsOf(seed), rootedOn(planet, seed)];
   return (...cell) => {
     const plant = plantAt(...cell);
-    return plant && isFirm(plant.kind) ? rooted({ kind: plant.kind, up: normalize(plant.at), turn: plant.turn, size: plant.size }) : undefined;
+    return plant && isFirm(plant.kind) && ownPlaceOf(layout, cell) ? rooted({ kind: plant.kind, up: normalize(plant.at), turn: plant.turn, size: plant.size }) : undefined;
   };
 }
 
@@ -81,7 +90,6 @@ export function createSnowStands(planet: Planet, seed: number): StandingSolids {
   const reach = Math.ceil((LAID_LIST.binMetres * Math.sqrt(3) + LAID_LIST.looksOn + SNOW_STANDS.reach) / SNOW_WILD_LAYER.spacing);
   const steps = Array.from({ length: 2 * reach + 1 }, (_, nth) => nth - reach);
   const standIn = (x: number, y: number, face: number): readonly SnowStand[] => {
-    if (!ownsBlade(face, bladeDirection(face, x, y, 0.5, 0.5, layout))) return [];
     const stand = standOn(x, y, face) ?? treeOn(x, y, face);
     return stand ? [stand] : [];
   };
