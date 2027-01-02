@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SIDES } from '../src/engine/body/anatomy.ts';
 import { armExcess, armTurns } from '../src/engine/body/arm-joints.ts';
-import { add, anyPerpendicular, cross, distanceBetween, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { add, anyPerpendicular, cross, distanceBetween, hurried, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { besideStone, createPaintedFlesh, createSanctuaryFlesh, type Raise, sanctuaryModel } from '../src/engine/mesh/index.ts';
-import { createBracing } from '../src/engine/physics/bracing.ts';
+import { BRACING, createBracing, legStrain } from '../src/engine/physics/bracing.ts';
 import { createBrushing } from '../src/engine/physics/brushing.ts';
 import { createFending } from '../src/engine/physics/fending.ts';
 import { type Caverns, createCaverns, createHighland, createSimulation, type Ground, planetGround, withHighland, withPlantedTrees } from '../src/engine/physics/index.ts';
@@ -64,12 +64,21 @@ function inTheHotel(name: string): Setting {
   return { land: bare, beneath: withHighland(NO_CAVES, highland), from, toward: outward(worldOfHotel(frame, [middle[0] + (isLongAhead ? 0 : 1), middle[1], middle[2] + (isLongAhead ? 1 : 0)]), from) };
 }
 
+const WAYS_ROUND = 8;
+const canStandAt = (land: Ground, position: Vec3, forward: Vec3): boolean => legStrain({ position, forward }, land).strain < BRACING.strain.full;
+
 function atARock(kind: string): Setting {
   const rocks = createRocks(planet, () => true);
   const land = planetGround(planet, undefined, undefined, undefined, undefined, rocks);
   const rock = rocks.all.find((each) => each.kind === kind && land.under(each.up).radius > PLANET.radius + 8)!;
-  const from = onLand(land, add(scale(rock.up, PLANET.radius), scale(anyPerpendicular(rock.up), 22)));
-  return { land, from, toward: outward(rock.foot, from) };
+  for (let way = 0; way < WAYS_ROUND; way++) {
+    const out = rotateAround(anyPerpendicular(rock.up), rock.up, (2 * Math.PI * way) / WAYS_ROUND);
+    const from = onLand(land, add(scale(rock.up, PLANET.radius), scale(out, 22)));
+    const setting: Setting = { land, from, toward: outward(rock.foot, from) };
+    const at = besideWall(setting);
+    if (canStandAt(land, at, alongWall(setting, at))) return setting;
+  }
+  throw new Error(`nobody can stand beside the ${kind}`);
 }
 
 function atATree(): Setting {
@@ -114,6 +123,8 @@ const WALLS: Readonly<Record<string, () => Setting | Promise<Setting>>> = {
   'the tree of a sanctuary': atTheTreeOfASanctuary,
 };
 
+const alongWall = ({ toward }: Setting, at: Vec3): Vec3 => cross(toward, normalize(at));
+
 function besideWall({ land, beneath, from, toward }: Setting): Vec3 {
   beneath?.attend(from);
   const ground = beneath?.withCaves(land) ?? land;
@@ -135,7 +146,7 @@ for (const [name, setting] of Object.entries(WALLS)) {
     const at = besideWall(place);
     const bracing = createBracing();
     const touching = createTouching([createFending(), bracing, createBrushing()]);
-    const simulation = createSimulation(place.land, at, cross(place.toward, normalize(at)), undefined, undefined, undefined, undefined, place.beneath, undefined, undefined, undefined, undefined, undefined, bracing, touching);
+    const simulation = createSimulation(place.land, at, alongWall(place, at), undefined, undefined, undefined, undefined, place.beneath, undefined, undefined, undefined, undefined, undefined, bracing, touching);
     let before = { body: simulation.body(), hands: simulation.hands() };
     const film = Array.from({ length: TICKS }, () => {
       simulation.step({ forward: 0, turn: 0 }, TICK);

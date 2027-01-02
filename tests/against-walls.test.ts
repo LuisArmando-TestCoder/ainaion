@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { footLevels, GAIT } from '../src/engine/anim/gait.ts';
 import { JOINTS, LIMB, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
-import { dot, length, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { plantAt } from '../src/engine/physics/turning.ts';
 import { PACES, STEP_UP, STEP_UP_WHEN_BLOCKED, type Ground, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
-import { roomAround } from '../src/engine/physics/walls.ts';
-import { EAST, localOf, ORIGIN, shapedTerrain, type Local } from './support/terrains.ts';
+import { outOfWalls, placedOn, roomAround, sunkBy, WALLS, wayOutOfWalls } from '../src/engine/physics/walls.ts';
+import { EAST, localOf, ORIGIN, pointAt, shapedTerrain, type Local } from './support/terrains.ts';
 
 const TICK = 1 / 60;
 const SECONDS = 6;
@@ -116,4 +116,23 @@ test('once something stops him, his feet no longer reach for the top of it', () 
   const rise = STEP_UP_WHEN_BLOCKED + 0.05;
   assert.equal(roomAround(ground, { position, forward: EAST, grounded: true, blocked: false }).isWall(ORIGIN, length(position) + rise), false);
   assert.equal(roomAround(ground, { position, forward: EAST, grounded: true, blocked: true }).isWall(ORIGIN, length(position) + rise), true);
+});
+
+test('a limb that slides along within a wall is led out as a fresh search would lead it, with a third of the questions', () => {
+  const steep = shapedTerrain(facingBy(-0.8, cliff(0, 6)));
+  const asked = { remembering: 0, afresh: 0 };
+  const counted = (who: keyof typeof asked): Ground => ({ ...steep, under: (direction) => (asked[who]++, steep.under(direction)) });
+  const walker = createSimulation(steep, pointAt(3.6, 0), EAST).walker();
+  const [remembering, afresh] = [roomAround(counted('remembering'), walker), roomAround(counted('afresh'), walker)];
+  const out = wayOutOfWalls(remembering, placedOn(remembering.ground));
+  let met = 0;
+  for (let nth = 0; nth < 200; nth++) {
+    const limb = add(walker.position, add(scale(EAST, 1.5 + 0.1 * Math.sin(nth)), scale(normalize(walker.position), 1 + nth * 0.0005)));
+    const [led, sought] = [out(limb), outOfWalls(limb, afresh, placedOn(afresh.ground))];
+    met += Number(distanceBetween(led.point, limb) > 0.01);
+    assert.ok(sunkBy(led) <= 0, 'a limb is left within the wall');
+    assert.ok(distanceBetween(led.point, sought.point) < WALLS.feelsBy + WALLS.within, `it is led ${distanceBetween(led.point, sought.point)} m elsewhere`);
+  }
+  assert.ok(met > 150, 'the limb was never in the wall');
+  assert.ok(asked.remembering * 3 < asked.afresh, `${asked.remembering} questions against ${asked.afresh}`);
 });

@@ -7,7 +7,7 @@ import { planetMass } from '../world/masses.ts';
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
-import { enforceLimits } from '../body/joint-limits.ts';
+import { bentWithinRange, enforceLimits } from '../body/joint-limits.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
 import { withArmsOf } from '../body/arm-joints.ts';
 import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
@@ -834,10 +834,12 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     shield = UNSHIELDED;
     headTurn = 0;
     impacts = [];
-    if (climbed.hasJustTaken) joining = { from: shown, hands, spent: 0, within: CLIMBING.joins.takes, movesWith: walker.position };
+    if (climbed.hasJustTaken) {
+      joining = { from: shown, hands, spent: 0, within: CLIMBING.joins.takes, movesWith: walker.position };
+      [steadyBefore, steady] = [shownBefore, shown];
+    }
     const coming = joined(climbed.pose, climbed.hands, seconds);
-    const jointed = { ...coming.pose };
-    enforceLimits(jointed);
+    const jointed = bentWithinRange(coming.pose);
     const held = gliding.hold({ pose: heldSteady(steadyBefore, steady, jointed, seconds), hands: coming.hands }, walker, seconds);
     const arrived = boarding.hold(book.hold(held, walker, seconds), walker, seconds);
     if (climbed.hasLeft) {

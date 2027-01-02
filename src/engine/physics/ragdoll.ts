@@ -3,7 +3,7 @@ import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, bentWithinRange, type MutablePose } from '../body/joint-limits.ts';
 import { add, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { gravityOf, type Ground } from './walker.ts';
-import { offTheSlope, outOfWalls, placedOn, sunkBy, type Place, type PlacedLimb, type Room } from './walls.ts';
+import { offTheSlope, outOfWalls, placedOn, sunkBy, type Place, type PlacedLimb, type Room, type WayOut, wayOutOfWalls } from './walls.ts';
 
 export const RAGDOLL = {
   substeps: 8,
@@ -129,16 +129,27 @@ function onOrAbove(point: Vec3, ground: Ground): Vec3 {
   return scale(up, Math.max(length(point), ground.under(up).radius));
 }
 
-function collide(previous: BodyPose, predicted: MutablePose, room: Room, placeOf: Readonly<Record<Joint, Place>>, friction: number, approachOf: (joint: Joint) => number): Contact[] {
+interface Feeler {
+  readonly place: Place;
+  readonly out: WayOut;
+}
+
+function feelerIn(room: Room): Feeler {
+  const place = placedAloft(room.ground);
+  return { place, out: wayOutOfWalls(room, place) };
+}
+
+function collide(previous: BodyPose, predicted: MutablePose, room: Room, feelers: Readonly<Record<Joint, Feeler>>, friction: number, approachOf: (joint: Joint) => number): Contact[] {
   return JOINTS.flatMap((joint) => {
-    const placed = outOfWalls(predicted[joint], room, placeOf[joint]);
+    const { place, out } = feelers[joint];
+    const placed = out(predicted[joint]);
     predicted[joint] = placed.point;
     const depth = sunkBy(placed) + CONTACT_RADIUS[joint];
     if (depth <= 0) return [];
     const slide = tangentPart(sub(placed.point, previous[joint]), placed.up);
     const grip = Math.min(1, (friction * depth) / Math.max(1e-9, length(slide)));
-    const gripped = outOfWalls(sub(placed.point, scale(slide, grip)), room, placeOf[joint]);
-    predicted[joint] = offTheSlope(gripped, CONTACT_RADIUS[joint], room, placeOf[joint]);
+    const gripped = out(sub(placed.point, scale(slide, grip)));
+    predicted[joint] = offTheSlope(gripped, CONTACT_RADIUS[joint], room, place);
     return [{ joint, approach: approachOf(joint) }];
   });
 }
@@ -223,7 +234,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, wanted: BodyPo
   const gravity = gravityOf(room.ground, start.pelvis);
   let pose: MutablePose = mapJoints((joint) => state.pose[joint]);
   let velocity: MutablePose = mapJoints((joint) => state.velocity[joint]);
-  const placeOf = Object.fromEntries(JOINTS.map((joint) => [joint, placedAloft(room.ground)])) as Record<Joint, Place>;
+  const feelers = Object.fromEntries(JOINTS.map((joint) => [joint, feelerIn(room)])) as Record<Joint, Feeler>;
   const strongest = new Map<Joint, number>();
 
   for (let substep = 1; substep <= RAGDOLL.substeps; substep++) {
@@ -239,7 +250,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, wanted: BodyPo
     for (let i = 0; i < RAGDOLL.iterations; i++) {
       solveBones(predicted);
       keptInRange(predicted, isLeashed);
-      const contacts = collide(before, predicted, room, placeOf, friction, (joint) => -dot(velocity[joint], normalize(before[joint])));
+      const contacts = collide(before, predicted, room, feelers, friction, (joint) => -dot(velocity[joint], normalize(before[joint])));
       contacts.forEach((contact) => strongest.set(contact.joint, Math.max(strongest.get(contact.joint) ?? 0, contact.approach)));
     }
     shovedAtMost(predicted, heavy, RAGDOLL.shovesAtMost * h);

@@ -1,11 +1,11 @@
 /** @central Which surfaces a limb may use. Ground no more than a step above where the being stands is something to stand on, and a foot may reach for it. Anything higher is a wall, unless it lies behind him and the ground rises to it evenly, for then it is the hill he comes down: a limb inside it goes back out the way it came in, toward the being, and is never lifted onto its top. The height is measured from the being and not from the limb, so a limb beside a wall cannot change its mind from one frame to the next. In the air it is measured from the ground below the being. */
 import { JOINTS, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { withWristMoved } from '../body/pose-blend.ts';
-import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { withAnkleMoved } from './step-ride.ts';
 import { type Ground, wallsAround, type WalkerState } from './walker.ts';
 
-export const WALLS = { retreatBy: 0.06, halvings: 6, shallow: 0.02, farthestCounts: 3 } as const;
+export const WALLS = { retreatBy: 0.06, feelsBy: 0.004, within: 0.001, shallow: 0.02, farthestCounts: 3 } as const;
 
 export interface Room {
   readonly ground: Ground;
@@ -35,28 +35,66 @@ export const placedOn = (ground: Ground): Place => (point) => {
 
 export const sunkBy = ({ floor, height }: PlacedLimb): number => floor - height;
 
-export function outOfWalls(point: Vec3, room: Room, place: Place): PlacedLimb {
-  const isInside = (placed: PlacedLimb): boolean => sunkBy(placed) > 0 && room.isWall(placed.up, placed.floor);
-  const start = place(point);
-  if (!isInside(start)) return start;
-  const back = tangentPart(sub(room.middle, point), start.up);
-  const retreated = (share: number): PlacedLimb => place(add(point, scale(back, share)));
-  const stride = WALLS.retreatBy / Math.max(WALLS.retreatBy, length(back));
-  let [inside, share] = [0, stride];
-  let outside = retreated(share);
-  while (isInside(outside) && share < 1) {
-    inside = share;
-    share = Math.min(1, share + stride);
-    outside = retreated(share);
-  }
-  for (let halving = 0; halving < WALLS.halvings; halving++) {
-    const middle = (inside + share) / 2;
-    const tried = retreated(middle);
-    if (isInside(tried)) inside = middle;
-    else [share, outside] = [middle, tried];
-  }
-  return outside;
+export type WayOut = (point: Vec3) => PlacedLimb;
+
+interface Retreat {
+  readonly far: number;
+  readonly placedAt: (metres: number) => PlacedLimb;
+  readonly isInside: (placed: PlacedLimb) => boolean;
 }
+
+interface Crossing {
+  readonly inside: number;
+  readonly outside: number;
+  readonly placed: PlacedLimb;
+}
+
+function crossingAfter({ far, placedAt, isInside }: Retreat, from: number, stride: number): Crossing {
+  const outside = Math.min(far, from + stride);
+  const placed = placedAt(outside);
+  return outside < far && isInside(placed) ? crossingAfter({ far, placedAt, isInside }, outside, Math.min(WALLS.retreatBy, stride * 2)) : { inside: from, outside, placed };
+}
+
+function crossingBefore(retreat: Retreat, outside: number, placed: PlacedLimb, stride: number): Crossing {
+  const inside = Math.max(0, outside - stride);
+  if (inside === 0) return { inside, outside, placed };
+  const tried = retreat.placedAt(inside);
+  return retreat.isInside(tried) ? { inside, outside, placed } : crossingBefore(retreat, inside, tried, Math.min(WALLS.retreatBy, stride * 2));
+}
+
+function narrowed(retreat: Retreat, crossing: Crossing): Crossing {
+  const { inside, outside } = crossing;
+  if (outside - inside <= WALLS.within) return crossing;
+  const middle = (inside + outside) / 2;
+  const placed = retreat.placedAt(middle);
+  return narrowed(retreat, retreat.isInside(placed) ? { ...crossing, inside: middle } : { inside, outside: middle, placed });
+}
+
+export function wayOutOfWalls(room: Room, place: Place): WayOut {
+  const isInside = (placed: PlacedLimb): boolean => sunkBy(placed) > 0 && room.isWall(placed.up, placed.floor);
+  const exactly = placedOn(room.ground);
+  let edge: { readonly at: Vec3; readonly fromMiddle: number } | null = null;
+  return (point) => {
+    const start = place(point);
+    if (!isInside(start)) return start;
+    const back = tangentPart(sub(room.middle, point), start.up);
+    const far = length(back);
+    if (far === 0) return start;
+    const retreat: Retreat = { far, isInside, placedAt: (metres) => exactly(add(point, scale(back, metres / far))) };
+    const sought = (from: Crossing): PlacedLimb => {
+      const { outside, placed } = narrowed(retreat, from);
+      edge = { at: placed.point, fromMiddle: far - outside };
+      return placed;
+    };
+    if (edge === null || edge.fromMiddle >= far) return sought(crossingAfter(retreat, 0, WALLS.retreatBy));
+    const metres = far - edge.fromMiddle;
+    const felt = retreat.placedAt(metres);
+    if (isInside(felt)) return sought(crossingAfter(retreat, metres, WALLS.feelsBy));
+    return distanceBetween(felt.point, edge.at) < WALLS.feelsBy ? felt : sought(crossingBefore(retreat, metres, felt, WALLS.feelsBy));
+  };
+}
+
+export const outOfWalls = (point: Vec3, room: Room, place: Place): PlacedLimb => wayOutOfWalls(room, place)(point);
 
 export function offTheSlope(placed: PlacedLimb, clearance: number, room: Room, place: Place): Vec3 {
   const depth = sunkBy(placed) + clearance;

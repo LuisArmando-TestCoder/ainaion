@@ -69,11 +69,16 @@ test('into and along the walls of the great temple: a hand lies at the stone and
 
 test('into the walls of the hotel: a hand lies at the stone', () => {
   const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
-  const hotel = hotelGround(space);
-  const frame = HOTELS[0]!.frameIn(space);
+  const stone = hotelGround(space);
+  const [hotel] = HOTELS;
+  const frame = hotel!.frameIn(space);
   const floor = length(frame.foot);
-  const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, hotel.topUnder(direction, floor, 3)) }), isSolid: hotel.holds };
-  const walks = [-6, -3, 3, 6].flatMap((aside) => [-1, 1].map((way) => walked(ground, normalize(worldOfHotel(frame, [6.3, 0, aside])), scale(frame.ahead, way), WALK_TICKS)));
+  const ground: Ground = { under: (direction) => ({ radius: Math.max(floor, stone.topUnder(direction, floor, 3)) }), isSolid: stone.holds };
+  const { low, high } = hotel!.cellNamed('hall');
+  const walks = [0.15, 0.3, 0.7, 0.85].flatMap((share) => {
+    const aside = low[2] + (high[2] - low[2]) * share;
+    return ([[low[0] + START_AWAY, -1], [high[0] - START_AWAY, 1]] as const).map(([from, way]) => walked(ground, normalize(worldOfHotel(frame, [from, 0, aside])), scale(frame.ahead, way), WALK_TICKS));
+  });
   assertAnswered(walks, 4);
 });
 
