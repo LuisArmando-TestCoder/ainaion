@@ -76,7 +76,7 @@ export async function measurePortalWindow(): Promise<WindowReport> {
   const [scene, beyond] = [createSceneTargetCache(device)(PIXELS, PIXELS), createSceneTargetCache(device)(PIXELS, PIXELS)];
   const picture = device.createTexture({ size: [PIXELS, PIXELS], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
   const window = pass.windowFor(picture);
-  pass.place([portal], 0, portal.origin);
+  pass.place([portal], 0, { viewProjection: facing(portal), camera: portal.origin });
 
   const depths = await pixelsOf(device, (encoder) => {
     encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: beyond.depth.createView(), depthClearValue: BEYOND, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();

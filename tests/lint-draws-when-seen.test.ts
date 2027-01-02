@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { ASKED_BEFORE, ASKED_ELSEWHERE, drawsWhenSeen, isBlind } from '../lint/draws-when-seen.js';
 
-const MOST_ASKED_ELSEWHERE = 32;
+const MOST_ASKED_ELSEWHERE = 31;
 const MOST_ASKED_BEFORE = 4;
 const config = [{ files: ['**/*.ts'], plugins: { ainaion: { rules: { 'draws-when-seen': drawsWhenSeen } } }, rules: { 'ainaion/draws-when-seen': 'error' } }] as unknown as Linter.Config[];
 const complaints = (code: string): number => new Linter().verify(code, config, { filename: 'src/engine/gpu/mangrove-pass.ts' }).length;

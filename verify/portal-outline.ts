@@ -114,7 +114,7 @@ export async function measurePortalOutline(): Promise<readonly OutlineReport[]> 
         const pixels = await pixelsOf(device, (encoder) => {
           cleared(encoder, picture, GREY).end();
           encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();
-          pass.place([portal], undefined, portal.origin);
+          pass.place([portal], undefined, { viewProjection: facing(portal), camera: portal.origin });
           pass.draw(encoder, scene, picture);
         }, picture);
         const reaches = edge.reduce((most, at) => Math.max(most, changeAt(pixels, at)), 0);
@@ -127,7 +127,7 @@ export async function measurePortalOutline(): Promise<readonly OutlineReport[]> 
           cleared(encoder, beyond, PEACH).end();
           cleared(encoder, picture, ROOM_PAPER).end();
           cleared(encoder, shown, NOTHING).end();
-          pass.place([portal], 0, portal.origin);
+          pass.place([portal], 0, { viewProjection: facing(portal), camera: portal.origin });
           pass.draw(encoder, scene, picture);
           room.draw(encoder, shown, roomAround(portal), { being: undefined, picture: picture.createView() });
         }, shown);

@@ -732,7 +732,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const film = overSalt ? overVoluna(overSalt, view) : saltFilm(view);
     const shown: FrameView = { ...view, window, mirror: { isMirrored: false, ...film, share: isMirrorSeen ? film.share : 0 } };
     describe(shown, output);
-    if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);
+    if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown);
     if (open) wormhole.place(open, shown.seconds);
     const beyond = window && !open ? levelAt(depth + 1).targets(output.width, output.height) : undefined;
     const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, outlook, beyond, isMouthOpen: open !== undefined, runs, encoder };

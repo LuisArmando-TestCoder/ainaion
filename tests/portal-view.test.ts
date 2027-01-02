@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { BodyPose } from '../src/engine/body/anatomy.ts';
-import { packPortals } from '../src/engine/gpu/portal-pass.ts';
+import { packPortals, portalsShown } from '../src/engine/gpu/portal-pass.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { cameraBeyond, lensOf, withPortals } from '../src/app/portal-views.ts';
@@ -72,6 +72,16 @@ test('an open portal hides the lines of the portals behind it: portals are drawn
   const packed = packPortals(standing, 0, near.origin, new Float32Array(PORTAL_SLOTS * PORTAL_FLOATS));
   const drawn = standing.map((_, slot) => ({ metres: Math.round(packed[slot * PORTAL_FLOATS + 2]! - near.origin[2]), isOpen: packed[slot * PORTAL_FLOATS + 3] === 1 }));
   assert.deepEqual(drawn, [{ metres: 60, isOpen: false }, { metres: 20, isOpen: false }, { metres: 6, isOpen: true }]);
+});
+
+test('only portals that reach into the picture take a place to be drawn, and the open one keeps its own', () => {
+  const lens = lensOf({ eye: eyeAt(0, 12), target: near.origin, up: near.up, fieldOfView: 1 }, 1.6);
+  const aside = (metres: number): typeof near => ({ ...near, origin: add(near.origin, scale(near.right, metres)) });
+  const behind = { ...near, origin: add(near.origin, scale(near.normal, 40)) };
+  const atTheEdge = aside(Math.tan(0.5) * 1.6 * 12);
+  const shown = portalsShown([behind, aside(60), atTheEdge, near], 3, lens);
+  assert.deepEqual(shown, { portals: [atTheEdge, near], open: 1 });
+  assert.deepEqual(portalsShown([behind], undefined, lens), { portals: [], open: undefined });
 });
 
 test('a being that has faded from its own sight is as it was for everyone else: same pose, same shadow, same place', () => {
