@@ -7,9 +7,9 @@ import { movedBy } from '../src/engine/body/hands.ts';
 import { createSkinning } from '../src/engine/body/skinning.ts';
 import { foundIn } from '../src/engine/math/pose.ts';
 import { cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
+import { BOOK_CARRYING, IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
 import { createSheet, type Hold, type SheetMake } from '../src/engine/physics/thin-sheet.ts';
-import { bentPaper, CHAPTER_SIGNS, CURVE_FLOATS, heldBook, leavesBent, NET_FLOATS, PAGE_KNOTS, PAPER_FLOATS, PAPER_NET } from '../src/engine/world/index.ts';
+import { bentPaper, CHAPTER_SIGNS, CURVE_FLOATS, heldBook, leavesBent, NET_FLOATS, PAGE_KNOTS, PAPER_FLOATS, PAPER_NET, pagePoint, plainSpread, spreadPaper, topCurve } from '../src/engine/world/index.ts';
 import { armEdgesInBook, type DrawnEdge } from './support/drawn-arm.ts';
 import { mesa, type Outing, outing, STEP } from './support/glider-outing.ts';
 
@@ -29,7 +29,7 @@ function reading(): Outing {
   live(out, 0.5);
   out.simulation.book.give({ isBound: true, sheet: 6, chapters: CHAPTER_SIGNS });
   assert.ok(out.simulation.turnReading());
-  live(out, 2.5);
+  live(out, BOOK_CARRYING.drawSeconds + BOOK_CARRYING.liftSeconds + 0.3);
   return out;
 }
 
@@ -203,4 +203,17 @@ test('a page whose paper is not bent is exactly the plain curve of its leaf, and
     assert.deepEqual([x, z], [curve[knot * CURVE_FLOATS], curve[knot * CURVE_FLOATS + 1]]);
   });
   assert.ok(dot(normalize([net[4]!, net[5]!, net[6]!]), scale([0, 0, 1], 1)) > 0);
+});
+
+test('a loose double page is drawn exactly as its sheet lies, whole at the fold, both halves looking to the reader', () => {
+  const [right, left] = spreadPaper(plainSpread(0.97)) as [Float32Array, Float32Array];
+  for (let row = 0; row <= PAPER_NET.rows; row++) {
+    assert.ok(distanceBetween(pointOf(right, 0, row), pointOf(left, 0, row)) < 1e-6, 'the halves part at the fold');
+    for (let knot = 0; knot < WIDE; knot++) {
+      const [[x, y, z], [farX, farY, farZ]] = [pointOf(right, knot, row), pointOf(left, knot, row)];
+      assert.ok(Math.abs(x + farX) + Math.abs(y - farY) + Math.abs(z - farZ) < 1e-5, 'the halves are not alike');
+      for (const net of [right, left]) assert.ok(net[(row * WIDE + knot) * NET_FLOATS + 6]! > 0.3, 'a half looks away from the reader');
+    }
+    assert.ok(Math.abs(pointOf(right, WIDE - 1, row)[0] - pagePoint(topCurve(0.97), 1).out) < 1e-4);
+  }
 });

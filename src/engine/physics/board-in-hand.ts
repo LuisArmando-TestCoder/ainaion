@@ -23,6 +23,6 @@ export function boardAtTheHip(body: BodyPose): Pose {
 export function boardInHand(hand: HandLie, size: number): Pose {
   const space = handSpace(hand, ACCEPTS.board.alone);
   const nose = space.turned([0, 0, 1]);
-  const held: Vec3 = [BOOK_GRIPS.spineAt - (HOVERBOARD.wide / 2) * size, BOOK_GRIPS.palmAt, WRIST_AT_REST[2]];
+  const held: Vec3 = [BOOK_GRIPS.carries.spineAt - (HOVERBOARD.wide / 2) * size, BOOK_GRIPS.carries.palmAt, WRIST_AT_REST[2]];
   return { at: space.toWorld(sub(held, WRIST_AT_REST)), turn: turnToBasis(hand.fingers, cross(nose, hand.fingers), nose), size };
 }

@@ -65,7 +65,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let scale = frame.screen.y / HALO_REFERENCE_HEIGHT;
-  let shown = smoothstep(${HALO_MASK.goneBelow}, 1.0, frame.ownBody.x);
+  let shown = smoothstep(${HALO_MASK.goneBelow}, 1.0, min(frame.ownBody.x, frame.ownBody.z));
   let rim = voidAround(pixel, max(1.0, HALO_RIM_PIXELS * scale)) * shown;
   let glow = voidAround(pixel, max(1.0, HALO_GLOW_PIXELS * scale)) * shown;
   let flow = 0.5 + 0.5 * sin((clip.y + 3.0 * sin(clip.x * HALO_FLOW_PER_PIXEL / scale)) * HALO_FLOW_PER_PIXEL / scale - frame.camera.w * HALO_FLOW_PER_SECOND);

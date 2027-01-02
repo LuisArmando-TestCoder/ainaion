@@ -2,8 +2,8 @@
 import { BOOK_FACES, BOOK_PARTS, type BookFace, type BookPart } from '../../mesh/cave/book-mesh.ts';
 import { BOOK } from '../../world/cave/cave-book.ts';
 import { PAGE_BEND } from '../../world/cave/page-bend.ts';
-import { NET_FLOATS, PAPER_NET } from '../../world/cave/page-net.ts';
-import { MOST_LEAVES } from '../../world/cave/shown-book.ts';
+import { NET_FLOATS, PAPER_NET, SPREAD_HALVES } from '../../world/cave/page-net.ts';
+import { MOST_LEAVES, PAPERED } from '../../world/cave/shown-book.ts';
 import { f } from './wgsl-values.ts';
 
 export const BOOK_CURVES = { cover: 0, top: 1, leaves: 2, count: 2 + MOST_LEAVES } as const;
@@ -16,9 +16,10 @@ export const faceWgsl = (name: BookFace): string => f(BOOK_FACES.indexOf(name));
 const part = partWgsl;
 const face = faceWgsl;
 const POINTS = PAGE_BEND.knots + 1;
+const NET_POINTS = POINTS * (PAPER_NET.rows + 1);
 
 export const BOOK_SHAPE_WGSL = `
-struct Book { turn: vec4f, at: vec4f, state: vec4f, writing: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}>, net: array<vec4f, ${(POINTS * (PAPER_NET.rows + 1) * NET_FLOATS) / 4}> }
+struct Book { turn: vec4f, at: vec4f, state: vec4f, writing: vec4f, curves: array<vec4f, ${POINTS * BOOK_CURVES.count}>, net: array<vec4f, ${(SPREAD_HALVES.length * NET_POINTS * NET_FLOATS) / 4}> }
 @group(1) @binding(0) var signs: texture_2d<f32>;
 @group(1) @binding(1) var signSampler: sampler;
 @group(1) @binding(2) var<uniform> book: Book;
@@ -50,8 +51,8 @@ fn onCurve(curve: u32, share: f32) -> Bent {
 
 struct Papered { at: vec3f, front: vec3f }
 
-fn netPoint(knot: u32, row: u32) -> Papered {
-  let first = 2u * (row * ${POINTS}u + knot);
+fn netPoint(knot: u32, row: u32, half: u32) -> Papered {
+  let first = 2u * (half * ${NET_POINTS}u + row * ${POINTS}u + knot);
   return Papered(book.net[first].xyz, book.net[first + 1u].xyz);
 }
 
@@ -59,21 +60,25 @@ fn leaned(corner: Papered, along: Papered, far: Papered, x: f32, y: f32) -> Pape
   return Papered(corner.at * (1.0 - x) + along.at * (x - y) + far.at * y, corner.front * (1.0 - x) + along.front * (x - y) + far.front * y);
 }
 
-fn onPaper(share: f32, up: f32) -> Papered {
+fn onPaper(share: f32, up: f32, half: u32) -> Papered {
   let knot = knotUnder(share);
   let start = knotShare(knot);
   let x = clamp((share - start) / (knotShare(knot + 1u) - start), 0.0, 1.0);
   let high = clamp(up, 0.0, 1.0) * ${f(PAPER_NET.rows)};
   let row = min(u32(high + 0.001), ${PAPER_NET.rows - 1}u);
   let y = clamp(high - f32(row), 0.0, 1.0);
-  let corner = netPoint(knot, row);
-  let far = netPoint(knot + 1u, row + 1u);
-  if (x >= y) { return leaned(corner, netPoint(knot + 1u, row), far, x, y); }
-  return leaned(corner, netPoint(knot, row + 1u), far, y, x);
+  let corner = netPoint(knot, row, half);
+  let far = netPoint(knot + 1u, row + 1u, half);
+  if (x >= y) { return leaned(corner, netPoint(knot + 1u, row, half), far, x, y); }
+  return leaned(corner, netPoint(knot, row + 1u, half), far, y, x);
 }
 
 fn isPapered() -> bool {
   return book.writing.z > 0.5;
+}
+
+fn isSpread() -> bool {
+  return book.writing.z > ${f((PAPERED.leaf + PAPERED.spread) / 2)};
 }
 
 fn inBlock(share: f32, deep: f32) -> Bent {
@@ -126,7 +131,7 @@ fn bookCorner(place: vec3f, kind: vec3f, index: u32) -> BookOut {
   if (kind.z == ${face('down')}) { normal = vec3f(0.0, -1.0, 0.0); }
   var at = vec3f(bent.at.x * half, height, bent.at.y);
   if (kind.x == ${part('leaf')} && isPapered()) {
-    let paper = onPaper(place.x, place.y);
+    let paper = onPaper(place.x, place.y, select(0u, index, isSpread()));
     at = paper.at;
     normal = normalize(paper.front);
   }
@@ -157,7 +162,7 @@ fn textCorner(on: vec2f, place: vec2f, written: u32) -> TextOut {
   let bent = onCurve(select(${BOOK_CURVES.top}u, ${BOOK_CURVES.leaves}u + (sheet - 2u) % ${MOST_LEAVES}u, isLeaf), share);
   let half = select(1.0, -1.0, isBack && !isLeaf);
   var paper = Papered(vec3f(bent.at.x * half, (on.y - 0.5) * TALL, bent.at.y), vec3f(-bent.tangent.y * half, 0.0, bent.tangent.x));
-  if (isLeaf && isPapered()) { paper = onPaper(share, on.y); }
+  if (isSpread()) { paper = onPaper(share, on.y, sheet); } else if (isLeaf && isPapered()) { paper = onPaper(share, on.y, 0u); }
   let toReader = normalize(paper.front) * select(1.0, -1.0, isLeaf && isBack);
   let local = placed(paper.at + toReader * ${f(TEXT_LIES.above)});
   let world = stageWorld(local);

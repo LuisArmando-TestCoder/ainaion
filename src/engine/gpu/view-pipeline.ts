@@ -409,7 +409,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       describe({ ...view, ...seen }, output);
       inPassOver(shot, kept(scene), (pass) => drawBeing(pass, seen, runs));
     }
-    if (!hasHole && !view.white) inPassOver(shot, overSolids(scene), (pass) => figure.drawHidden(pass, scene, seen));
+    if (!hasHole && !view.white && view.seenThroughThings > 0) inPassOver(shot, overSolids(scene), (pass) => figure.drawHidden(pass, scene, seen));
     if (isElsewhere) describe(view, output);
     return {};
   };

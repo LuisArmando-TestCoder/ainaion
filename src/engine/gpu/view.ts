@@ -94,6 +94,7 @@ export interface FrameView {
   readonly centre: Vec3;
   readonly figure: FigureShot | undefined;
   readonly ownBodyShown: number;
+  readonly seenThroughThings: number;
   readonly isOnPaper: boolean;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;

@@ -70,10 +70,7 @@ export function createWornBody(): WornBody {
       const isWorn = stage() !== 'none' && stage() !== 'waiting' && stage() !== 'taking';
       return isWorn ? moved(staff, GLIDER_ROW.at, shiftOf(being, 'neck', stowedShare(carried()))) : staff;
     },
-    atItsHip: (book, being) => {
-      const { stage, carried } = being.book;
-      return stage() === 'taking' ? book : moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', stowedShare(carried())));
-    },
+    atItsHip: (book, being) => moved(book, HELD_BOOK_ROW.at, shiftOf(being, 'pelvis', being.book.hangs())),
     onItsBelt: (board, being) => (['riding', 'away'].includes(being.boarding.stage()) ? board : moved(board, BOARD_ROW.at, shiftOf(being, 'pelvis', stowedShare(being.boarding.carried())))),
   };
 }

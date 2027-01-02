@@ -8,7 +8,7 @@ import { beingOnScreen } from '../src/engine/gpu/halo-pass.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 import { WHITE_SIDE } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { lensOf } from '../src/app/portal-views.ts';
-import { haloBearings, haloStrength, HIDDEN_BODY, hidingPatch, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
+import { haloBearings, haloStrength, HIDDEN_BODY, hidingPatch, pixelsAt, seenThroughThings, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
 
 test('the being is whole black in the clear, and has a golden line only where something hides it', () => {
   const shader = figureWgsl(firstPlan(7), 4);
@@ -27,6 +27,13 @@ test('neither air, lamp, glow nor haze lifts the black of the being', () => {
   assert.match(SHADERS['black being']!, /\.a >= VOID_MARK_BELOW/);
   const finish = readFileSync(new URL('../src/engine/gpu/shaders/finish.wgsl.ts', import.meta.url), 'utf8');
   assert.match(finish, /adapted\.g\), paintsOver\(here\.a\)\) \+ glow \* max\(here\.a, 0\.0\) \* paintsOver\(here\.a\)/);
+});
+
+test('whoever looks out of their own eyes never sees their own body through what covers it', () => {
+  const head = [0, 1.6, 0] as const;
+  assert.equal(seenThroughThings([0.1, 1.75, 0.3], head), 0);
+  assert.equal(seenThroughThings([0, 2.2, 4], head), 1);
+  assert.match(hiddenFigureWgsl(firstPlan(7), 4), /min\(frame\.ownBody\.x, frame\.ownBody\.z\)/);
 });
 
 test('the black shape is drawn only over what hides the being', () => {

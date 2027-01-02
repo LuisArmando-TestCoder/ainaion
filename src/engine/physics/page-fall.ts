@@ -5,6 +5,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BOOK } from '../world/cave/cave-book.ts';
 import type { GroundKind, GroundMix } from '../world/ground-kind.ts';
+import { IN_HANDS } from './book-in-hands.ts';
 import type { FloatingWater } from './floating.ts';
 import { ball, type BodyPlan, type Land, type RigidMotion } from './rigid/index.ts';
 import { MATTERS, type RigidLayer } from './rigid-bodies.ts';
@@ -27,7 +28,8 @@ export const PAGE_FALL = {
 
 export const GRIPS_PAPER = { sand: 0.58, grass: 0.62, gravel: 0.55, rock: 0.48, snow: 0.2, wood: 0.38 } as const satisfies Record<GroundKind, number>;
 
-const PAGE: Plate = { wide: 2 * BOOK.page.wide, tall: BOOK.page.tall, kilograms: (2 * BOOK.page.wide * BOOK.page.tall * PAGE_FALL.gramsPerSquareMetre) / 1000 };
+const [WIDE, TALL] = [2 * BOOK.page.wide * IN_HANDS.size, BOOK.page.tall * IN_HANDS.size];
+const PAGE: Plate = { wide: WIDE, tall: TALL, kilograms: (WIDE * TALL * PAGE_FALL.gramsPerSquareMetre) / 1000 };
 const SIDES = [-1, 0, 1] as const;
 const BEADS = SIDES.flatMap((x) => SIDES.map((y) => ball([(x * PAGE.wide) / 2, (y * PAGE.tall) / 2, 0], PAGE_FALL.bead)));
 

@@ -9,7 +9,7 @@ import type { Side } from '../src/engine/body/anatomy.ts';
 import { foundIn, placedBy } from '../src/engine/math/pose.ts';
 import { rotateByQuaternion } from '../src/engine/math/dual-quaternion.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
+import { BOOK_CARRYING, IN_HANDS, newHeldBookRow, PAGE_TURNING } from '../src/engine/physics/index.ts';
 import { CHAPTER_SIGNS, BOOK, heldBook, leavesBent, pagePoint } from '../src/engine/world/index.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
 import { furthestJump, mesa, mostForced, type Outing, outing, STEP, TRUNK_SKIN, UP } from './support/glider-outing.ts';
@@ -104,7 +104,7 @@ test('taking, reading, turning pages and stowing never jump and never force an a
   simulation.turnReading();
   live(out, 1.6, 0, watched);
   simulation.turnBook();
-  live(out, 1.2, 0, watched);
+  live(out, BOOK_CARRYING.drawSeconds + 0.1, 0, watched);
   assert.equal(simulation.book.stage(), 'hip');
 });
 

@@ -1,4 +1,4 @@
-/** @central How a thin sheet of paper or cloth moves when hands hold it. The sheet is a net of points that hardly stretches, resists shear, is tied to the edge it is sewn in by and wants to stay flat: `droops` is the length at which its own weight bends it, the one number that tells stiff paper from soft cloth, and over `creased` columns beside the sewn edge it bends easily, as a page does at its spine. It falls through air that holds back its broad side and hardly its edge. What it meets is given with every step: points that hold it, round things on either side of it, and a floor it rests on. It is stepped in many small steps with position-based dynamics, always from a state that is never changed, so time can be turned back. SHEET_STEPS holds how finely. */
+/** @central How a thin sheet of paper or cloth moves when hands hold it. The sheet is a net of points that hardly stretches, resists shear, is tied to the edge it is sewn in by and wants to stay flat: `droops` is the length at which its own weight bends it, the one number that tells stiff paper from soft cloth, and over `creased` columns beside the sewn edge it bends easily, as a page does at its spine. It falls through air that holds back its broad side and hardly its edge. What it meets is given with every step: points that hold it, round things on either side of it, and a floor it rests on. It is stepped in many small steps with position-based dynamics, always from a state that is never changed, so time can be turned back. SHEET_STEPS holds how finely. A sheet that nothing is sewn to is made with `isSewn` false, `seam` says at which column it is creased, and `meets` lets the one who steps it put every point back where the world allows, at the end of each small step. */
 import { cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const SHEET_STEPS = { perStep: 10, sweeps: 2, most: 1 / 30, sidelong: 0.2, looksAhead: 0.1 } as const;
@@ -13,6 +13,8 @@ export interface SheetMake {
   readonly shears: number;
   readonly air: number;
   readonly calms: number;
+  readonly seam?: number;
+  readonly isSewn?: boolean;
 }
 
 export interface SheetState {
@@ -44,6 +46,7 @@ export interface SheetSurroundings {
   readonly things: readonly RoundThing[];
   readonly floorAt: (x: number) => number;
   readonly guide: { readonly to: Float64Array; readonly rate: number };
+  readonly meets?: (at: Float64Array, before: Float64Array, done: number, seconds: number) => void;
 }
 
 export interface Sheet {
@@ -94,10 +97,10 @@ function threadsOf(make: SheetMake, cut: Float64Array): Threads {
 }
 
 function tethersOf(make: SheetMake, cut: Float64Array): Tethers {
-  const { columns, rows } = make;
+  const { columns, rows, isSewn = true } = make;
   const apart = (one: number, other: number): number => Math.hypot(...[0, 1, 2].map((axis) => cut[one * 3 + axis]! - cut[other * 3 + axis]!));
   const tethers: (readonly [number, number, number])[] = [];
-  for (let row = 0; row <= rows; row++) {
+  for (let row = 0; isSewn && row <= rows; row++) {
     let out = 0;
     for (let column = 1; column <= columns; column++) {
       const point = sheetPoint(make, column, row);
@@ -112,13 +115,13 @@ function tethersOf(make: SheetMake, cut: Float64Array): Tethers {
 }
 
 function foldsOf(make: SheetMake, pull: number): Folds {
-  const { columns, rows, wide, tall, droops, creased } = make;
+  const { columns, rows, wide, tall, droops, creased, seam = 0 } = make;
   const stiff = pull * droops ** 3;
   const [givesWide, givesTall] = [(wide / columns) ** 4 / stiff, (tall / rows) ** 4 / stiff];
   const point = (column: number, row: number): number => sheetPoint(make, column, row);
   const folds: (readonly [number, number, number, number])[] = [];
   for (let row = 0; row <= rows; row++) for (let column = 0; column <= columns; column++) {
-    if (column >= 1 && column < columns) folds.push([point(column - 1, row), point(column, row), point(column + 1, row), givesWide * Math.max(1, creased / column) ** 4]);
+    if (column >= 1 && column < columns) folds.push([point(column - 1, row), point(column, row), point(column + 1, row), givesWide * Math.max(1, creased / Math.max(1, Math.abs(column - seam))) ** 4]);
     if (row >= 1 && row < rows) folds.push([point(column, row - 1), point(column, row), point(column, row + 1), givesTall]);
   }
   return { a: Int32Array.from(folds, ([a]) => a), b: Int32Array.from(folds, ([, b]) => b), c: Int32Array.from(folds, ([, , c]) => c), gives: Float64Array.from(folds, ([, , , gives]) => gives) };
@@ -185,12 +188,12 @@ function sidedThing({ from, to, radius, toSheet }: RoundThing, at: Float64Array)
 }
 
 export function createSheet(make: SheetMake, cut: Float64Array, pull: number): Sheet {
-  const { columns, rows, air, calms } = make;
+  const { columns, rows, air, calms, isSewn = true } = make;
   const points = sheetPoints(make);
   const threads = threadsOf(make, cut);
   const tethers = tethersOf(make, cut);
   const folds = foldsOf(make, pull);
-  const isFixed = (point: number): boolean => point % (columns + 1) === 0;
+  const isFixed = (point: number): boolean => isSewn && point % (columns + 1) === 0;
   const free = Float64Array.from({ length: points }, (_, point) => (isFixed(point) ? 0 : 1));
 
   const pulledTight = (at: Float64Array, perSquare: number): void => {
@@ -241,9 +244,9 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
   };
   const slowedByAir = (at: Float64Array, pace: Float64Array, seconds: number): void => {
     const calm = Math.exp(-calms * seconds);
-    for (let row = 0; row <= rows; row++) for (let column = 1; column <= columns; column++) {
+    for (let row = 0; row <= rows; row++) for (let column = Number(isSewn); column <= columns; column++) {
       const k = sheetPoint(make, column, row) * 3;
-      const [left, right] = [k - 3, column < columns ? k + 3 : k];
+      const [left, right] = [column > 0 ? k - 3 : k, column < columns ? k + 3 : k];
       const [low, high] = [row > 0 ? k - (columns + 1) * 3 : k, row < rows ? k + (columns + 1) * 3 : k];
       const [ux, uy, uz] = [at[right]! - at[left]!, at[right + 1]! - at[left + 1]!, at[right + 2]! - at[left + 2]!];
       const [vx, vy, vz] = [at[high]! - at[low]!, at[high + 1]! - at[low + 1]!, at[high + 2]! - at[low + 2]!];
@@ -277,7 +280,7 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
 
   return {
     laid: (at) => ({ at: Float64Array.from(at), pace: new Float64Array(points * 3) }),
-    step: (state, { gravity, holds, things, floorAt, guide }, whole) => {
+    step: (state, { gravity, holds, things, floorAt, guide, meets }, whole) => {
       const at = Float64Array.from(state.at);
       const pace = Float64Array.from(state.pace);
       const before = new Float64Array(at.length);
@@ -301,6 +304,7 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
         for (let sweep = 0; sweep < SHEET_STEPS.sweeps; sweep++) pulledTight(at, perSquare);
         keptOffThings(at, sided);
         keptOnFloor(at, floorAt);
+        meets?.(at, before, (small + 1) / SHEET_STEPS.perStep, seconds);
         for (let k = 0; k < at.length; k++) pace[k] = (at[k]! - before[k]!) / seconds;
       }
       return { at, pace };

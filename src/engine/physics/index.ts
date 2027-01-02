@@ -46,6 +46,7 @@ export * from './giants.ts';
 export * from './glider-flight.ts';
 export * from './gliding.ts';
 export * from './book-in-hands.ts';
+export * from './worn-flesh.ts';
 export * from './book-carrying.ts';
 export * from './page-fall.ts';
 export * from './page-gathering.ts';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lensOf } from '../src/app/portal-views.ts';
 import { add, distanceBetween, dot, length, normalize, rotateByQuaternion, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
-import { createPageGathering, createRigidBodies, type Ground, PAGE_FALL, PAGE_GATHERING, type PageGathering } from '../src/engine/physics/index.ts';
+import { createPageGathering, createRigidBodies, type Ground, PAGE_FALL, PAGE_SIZE, type PageGathering } from '../src/engine/physics/index.ts';
 import { diceOf, entryOver, GRASS, type PageView, PURE, seenBy } from '../src/engine/world/index.ts';
 
 const RADIUS = 420;
@@ -61,7 +61,7 @@ test('a page starts above the picture, comes into it from above and falls as sof
       const here = at();
       if (!here) return;
       if (heights.length === 0) {
-        assert.ok(!AHEAD.sees(here, PAGE_GATHERING.size), 'it begins in plain sight');
+        assert.ok(!AHEAD.sees(here, PAGE_SIZE), 'it begins in plain sight');
         assert.ok(dot(sub(here, FEET), AHEAD.toward) > 0, 'it begins behind the one who looks');
       }
       heights.push(over(here, FLAT));

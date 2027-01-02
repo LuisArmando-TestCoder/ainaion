@@ -8,9 +8,8 @@ import type { Finger } from './hand-rig.ts';
 import { HAND_SHAPES, WRIST_AT_REST, type HandShape } from './hands.ts';
 
 export const BOOK_GRIPS = {
-  palmAt: 1.304,
-  spineAt: 0.728,
-  supports: { turned: 1.15, edgeAt: [0.7, 1.304, 0.034] },
+  carries: { palmAt: 1.292, spineAt: 0.728 },
+  supports: { palmAt: 1.304, turned: 1.15, edgeAt: [0.7, 1.304, 0.034] },
   pinches: { index: [[1, 0.6, 0.3], [0.8, 1, 0.3]], middle: [1.1, 0.8, 0.4], ring: [1.2, 0.9, 0.45], pinky: [1.25, 0.9, 0.45], holds: 0.0012 },
   thumbCares: { sinking: 60, touching: 6, resting: 0.0004, faces: 0.0006 },
 } as const;
@@ -55,7 +54,7 @@ const once = (name: string, thick: number, make: () => HandShape): HandShape => 
 };
 
 export const carryingShape = (thick: number): HandShape => once('carrying', thick, () => {
-  const { palmAt, spineAt } = BOOK_GRIPS;
+  const { palmAt, spineAt } = BOOK_GRIPS.carries;
   return heldFlat(([x, y]) => boxGap(x - spineAt, y - palmAt, palmAt - thick - y), [0, 0, 1]);
 });
 
@@ -63,7 +62,7 @@ const edgeward = (): Vec3 => [-Math.cos(BOOK_GRIPS.supports.turned), 0, Math.sin
 const edgeOf = (): number => dot(BOOK_GRIPS.supports.edgeAt, edgeward());
 
 export const supportingShape = (thick: number): HandShape => once('supporting', thick, () => {
-  const { palmAt } = BOOK_GRIPS;
+  const { palmAt } = BOOK_GRIPS.supports;
   return heldFlat((point) => boxGap(dot(point, edgeward()) - edgeOf(), point[1] - palmAt, palmAt - thick - point[1]), scale(edgeward(), -1));
 });
 

@@ -2,6 +2,7 @@
 import { heldPages } from '../world/cave/cave-book.ts';
 import { paintsLast } from '../world/cave/page-bend.ts';
 import { BOOK_NUMBERS, bookNumbers, MOST_LEAVES, type ShownBook } from '../world/cave/shown-book.ts';
+import { SPREAD_HALVES } from '../world/cave/page-net.ts';
 import { BOOK_FORMATS, type BookShelf } from './book-shelf.ts';
 import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -79,7 +80,7 @@ export function createBookDrawer(device: GPUDevice, shelf: BookShelf, scene: GPU
       const group = (groups[which] ??= shelf.groupOf(rows[which]!));
       const book = books[which];
       if (!group || !book) return 0;
-      const { sheet: turned, leaves, pages, translated } = book;
+      const { sheet: turned, leaves, pages, translated, spread } = book;
       const { still, leaf } = shelf.body;
       const shown = pagesShown(turned, leaves.length, pages.length);
       const writings = [{ ...shelf.pages.woven, isShown: translated > 0, from: 0 }, { ...shelf.pages.knitted, isShown: translated < 1, from: TEXT_SHEETS }].filter(({ isShown }) => isShown);
@@ -103,7 +104,8 @@ export function createBookDrawer(device: GPUDevice, shelf: BookShelf, scene: GPU
         }
       };
       pass.setBindGroup(1, group);
-      drawBody(still, 0, 0);
+      if (spread) SPREAD_HALVES.forEach((_, half) => drawBody(leaf, still, half));
+      else drawBody(still, 0, 0);
       drawText([RIGHT_BLOCK, LEFT_BLOCK]);
       for (const index of leavesInOrder(leaves)) {
         drawBody(leaf, still, index);

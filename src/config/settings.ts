@@ -130,9 +130,14 @@ import {
   ALIGHTING,
   LANDINGS,
 } from '../engine/anim/landings.ts';
+import { LOOSE_PAPER } from '../engine/physics/loose-paper.ts';
 import { PAGE_PAPER } from '../engine/physics/page-paper.ts';
+import { HELD_ROOM } from '../engine/physics/room-for-held.ts';
 import { SHEET_STEPS } from '../engine/physics/thin-sheet.ts';
-import { PAPER_NET } from '../engine/world/cave/page-net.ts';
+import {
+  PAPER_NET,
+  SPREAD_NET,
+} from '../engine/world/cave/page-net.ts';
 import { LANDING_GROUND } from '../engine/physics/landing-ground.ts';
 import {
   COMING_DOWN,
@@ -3377,8 +3382,10 @@ export const SETTINGS = {
     BOOK_PLAY,
     GRIPS_PAPER,
     HELD_LOOK,
+    HELD_ROOM,
     HELD_SEEN,
     IN_HANDS,
+    LOOSE_PAPER,
     PAGE_FALL,
     PAGE_GATHERING,
     PAGE_LAYING,
@@ -3388,6 +3395,7 @@ export const SETTINGS = {
     PAGE_TURNING,
     PAPER_NET,
     SHEET_STEPS,
+    SPREAD_NET,
     TRANSLATING,
   },
   hoverboard: {
@@ -3854,6 +3862,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'OPEN_SIGHT',
   'PAGE_TITLES',
   'PAINTED',
+  'PAPERED',
   'PARENT',
   'PATCH_STEPS',
   'PONCHO_BINDINGS',

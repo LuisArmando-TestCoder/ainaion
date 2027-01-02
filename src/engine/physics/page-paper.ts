@@ -27,7 +27,7 @@ export const PAGE_PAPER = {
   pad: 0.013,
   slips: 0.7,
   palm: { from: 0.02, to: 0.1, radius: 0.026 },
-  armRoom: 0.05,
+  armRoom: 0.058,
   armLeaves: [0.74, 0.86],
   liesFirm: 900,
   comesDown: 900,

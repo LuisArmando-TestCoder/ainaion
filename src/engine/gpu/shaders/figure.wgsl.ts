@@ -66,7 +66,7 @@ fn vertexMain(in: VertexIn) -> HiddenOut {
 
 @fragment
 fn fragmentMain(in: HiddenOut) -> @location(0) vec4f {
-  if (cutAway(in.world) || interleaved(in.clip.xy, frame.screen.z % 64.0) >= frame.ownBody.x || !isCoveredAt(in.clip.xy, in.clip.z)) {
+  if (cutAway(in.world) || interleaved(in.clip.xy, frame.screen.z % 64.0) >= min(frame.ownBody.x, frame.ownBody.z) || !isCoveredAt(in.clip.xy, in.clip.z)) {
     discard;
     return vec4f(0.0);
   }

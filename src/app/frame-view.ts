@@ -5,7 +5,7 @@ import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { NO_COLOUR } from '../engine/net/index.ts';
 import { packThrownWater, type ShownForm, type Simulation, wakesOf, type Wendigo } from '../engine/physics/index.ts';
-import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, THROWN_FLOATS, type Forest } from '../engine/world/index.ts';
+import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, seenThroughThings, TERRAIN, THROWN_FLOATS, type Forest } from '../engine/world/index.ts';
 import type { CompanyShown } from './company.ts';
 import { rowsTogether } from './shared-boards.ts';
 import { createInBetween } from './in-between.ts';
@@ -50,10 +50,10 @@ export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<
   const { ownBoard, ...feelings } = mood;
   const hoverboards = rowsTogether([...(ownBoard ? [ownBoard] : []), ...company.boards]);
   const dressed = worn.hang([...dressedBeing(worn, body, view.figureBones), ...company.dressed], { seconds: view.seconds, camera: view.camera, windAt: simulation.wind.at });
-  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!, ...drapesCasting(dressed)]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, dressed, crowd: company.crowd, dug, sanctuaries, ...feelings, hoverboards, trees, boats: afloat.rows, thrusts: afloat.thrusts, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
+  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, seenThroughThings: seenThroughThings(camera.eye, body.head), ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!, ...drapesCasting(dressed)]), ...casting, ...others, ...afloat.casting, ...company.casting], visitors: company.visitors, dressed, crowd: company.crowd, dug, sanctuaries, ...feelings, hoverboards, trees, boats: afloat.rows, thrusts: afloat.thrusts, timber, glider, heldBook, isUnderRoof: isAboard }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, rods: readonly CastingRod[] = [], aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'dressed' | 'crowd' | 'hoverboards' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'thrusts' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
+function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, rods: readonly CastingRod[] = [], aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'visitors' | 'dressed' | 'crowd' | 'hoverboards' | 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'thrusts' | 'timber' | 'glider' | 'heldBook' | 'isUnderRoof' | 'ownBodyShown' | 'seenThroughThings' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush' | 'interior'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * span);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

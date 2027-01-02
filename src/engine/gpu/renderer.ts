@@ -440,7 +440,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
     put('walker', [...view.walker, 0]);
-    put('ownBody', [view.ownBodyShown, Number(view.isOnPaper || view.white !== undefined), 0, 0]);
+    put('ownBody', [view.ownBodyShown, Number(view.isOnPaper || view.white !== undefined), view.seenThroughThings, 0]);
     const { thick, top, rolls, soft } = bankOf(mistOn(view.seconds / DAY_SECONDS, planet.seed));
     put('woodMist', [thick, top, rolls, soft]);
     put('ball', view.figure?.ball ?? NO_BALL);
