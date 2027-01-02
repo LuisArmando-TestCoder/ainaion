@@ -122,7 +122,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { airshipPiecesFlesh, besideStone, createSolidFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
+import { airshipPiecesFlesh, besideStone, besideThings, builtFlesh, createRoomFlesh, createSolidFlesh, crystalFlesh, createTrailFlesh, type Flesh, createBridgeFlesh, createFeltWalls, createForestFlesh, createGiantFlesh, createPaintedFlesh, createRoadFlesh, createSanctuaryFlesh, createTempleFlesh, createWoodFlesh, hotelFlesh, loadCavePatiently, type LoneTree, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -365,12 +365,14 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let loneTree: () => LoneTree | undefined = () => undefined;
   const paintedFlesh = createPaintedFlesh({ ruins: sanctuaries.standing, lone: () => loneTree() });
   const giantFlesh = createGiantFlesh(rootsRoom, airInTrees);
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh, giantFlesh);
+  const rootsThings = createRoomFlesh(rootsRoom);
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh, besideThings(giantFlesh, rootsThings));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
   const gallery = planGallery();
-  const caverns = createCaverns(caveRoom, caveShape, gallery, () => !simulation.book.hasBook());
+  const caveThings = createRoomFlesh(caveRoom);
+  const caverns = createCaverns(caveRoom, caveShape, gallery, () => !simulation.book.hasBook(), caveThings);
   const beneath = withHighland(caverns, highland, fallenOaks.kept);
   const riftMiddle = normalize(rootsRoom.riftWorldOf(RIFT.mound.centre));
   const openGround: typeof freeGround = (direction, metres) => freeGround(direction, metres) && distanceBetween(direction, riftMiddle) * PLANET.radius > metres + RIFT.clears;
@@ -426,6 +428,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     signal.throwIfAborted();
     renderer.openCaves(load);
     caverns.open(load.floor, load);
+    caveThings.take(crystalFlesh(load.crystals));
     highland.raise();
     newts = createNewts(load.dens, { radius: CAVE_SPACE.radius, worldOf: caveRoom.worldOf, localOf: caveRoom.localOf });
     newtsGlide = createInBetween(newts.rows().length, { stride: NEWT_ROW_FLOATS, farthestMove: 0.5 });
@@ -458,6 +461,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
       renderer.openRoots(load, roads);
       lay(roadFlesh.layRoadsPatiently(roads)).catch(failed);
       giantFlesh.take(load);
+      rootsThings.take(builtFlesh(load));
       if (!isFrozen) growWoodsAhead().catch(failed);
     },
   }, failed);

@@ -70,10 +70,11 @@ const OBJECTS = {
   crystals: {
     where: 'On cave walls, round the tree of light and in the hoops of the straight tunnel; clear stone that bends what is behind it.',
     paintedBy: ['crystal'],
-    builtIn: ['mesh/crystal/crystal-field.ts', 'mesh/cave/cave-crystals.ts'],
+    builtIn: ['mesh/crystal/crystal-field.ts', 'mesh/cave/cave-crystals.ts', 'mesh/crystal/crystal-flesh.ts'],
     kinds: { 'world/crystal/crystal-matter.ts': 'CRYSTAL_MATTERS' },
     things: ['quartz', 'auraQuartz', 'amethyst', 'flint'],
     skin: { CRYSTAL_GRAMMAR: ['quartz', 'auraQuartz', 'amethyst', 'flint'] },
+    body: { crystalFlesh: ['quartz', 'auraQuartz', 'amethyst', 'flint'] },
   },
   'meadow trees': {
     where: 'The meadows and sandstone pillars of Terra, among grass, flowers and boulders; bark, moss, leaves.',
@@ -294,18 +295,20 @@ const OBJECTS = {
   'small cave temple': {
     where: 'In the far caves by the tree of light, in grass and near dark; pale carved stone, a lotus table, a lantern.',
     paintedBy: ['roots', 'far-temple'],
-    builtIn: ['mesh/roots/far-temple-stones.ts', 'mesh/roots/buildings.ts', 'mesh/roots/carved-stone.ts', 'mesh/roots/way-lantern.ts'],
+    builtIn: ['mesh/roots/far-temple-stones.ts', 'mesh/roots/buildings.ts', 'mesh/roots/carved-stone.ts', 'mesh/roots/way-lantern.ts', 'mesh/roots/built-flesh.ts', 'mesh/roots/sealed.ts'],
     things: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'],
     skin: { CUT_STONE_GRAMMAR: ['cave temple columns', 'lotus table'], POTTERY_GRAMMAR: ['cave temple roof', 'cave temple drum'], METAL_GRAMMAR: ['way lantern'] },
     shape: { STONE_FORMS: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'] },
+    body: { feltBuildings: ['cave temple columns', 'cave temple roof', 'lotus table', 'cave temple drum', 'way lantern'] },
   },
   'windows in the rift': {
     where: 'Cut into the walls of the rift, a lit room behind each; carved frames in cave stone.',
     paintedBy: ['wall-windows', 'window-room'],
-    builtIn: ['mesh/roots/wall-windows.ts', 'mesh/roots/window-frame.ts'],
+    builtIn: ['mesh/roots/wall-windows.ts', 'mesh/roots/window-frame.ts', 'mesh/roots/window-flesh.ts'],
     things: ['window frames', 'rooms behind windows'],
     skin: { CUT_STONE_GRAMMAR: ['window frames'], TIMBER_GRAMMAR: ['rooms behind windows'] },
     shape: { raisedFaces: ['window frames'] },
+    body: { windowFlesh: ['window frames'] },
   },
   'both hotels': {
     where: 'Grown into the walls of the rift on Voluna; boards, plaster, velvet and brass in warm lamplight, each room its own.',
@@ -415,7 +418,7 @@ const OBJECTS = {
 
 const SHAPE_TOOLS = [
   'mesh/airship/airship-shapes.ts', 'mesh/carvings.ts', 'mesh/packed-paint.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
-  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/beside-stone.ts', 'mesh/felt-walls.ts', 'mesh/felt-works.ts', 'mesh/laid-felt.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
+  'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/laid-cells.ts', 'mesh/beside-stone.ts', 'mesh/room-flesh.ts', 'mesh/felt-walls.ts', 'mesh/felt-works.ts', 'mesh/laid-felt.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/raised.ts', 'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',
   'mesh/roots/perches.ts', 'mesh/roots/root-asking.ts', 'mesh/roots/root-chores.ts', 'mesh/roots/root-field.ts', 'mesh/roots/root-growing.ts', 'mesh/roots/root-load.ts', 'mesh/roots/root-plots.ts',

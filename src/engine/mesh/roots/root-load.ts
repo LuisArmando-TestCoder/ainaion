@@ -10,7 +10,9 @@ import { CAVE_MESH, CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
 import type { RockSkin } from '../cave/cave-load.ts';
 import type { WritingMesh } from '../cave/writing-mesh.ts';
 import type { SignAtlas } from '../script/sign-atlas.ts';
+import type { BoxTree } from '../../mappings/collision/index.ts';
 import { type Building, type BuildingTile, joinedBuildings } from './buildings.ts';
+import { feltBuildings } from './built-flesh.ts';
 import type { CrystalField } from '../crystal/crystal-field.ts';
 import { feltBuffersOf } from './felt-giant.ts';
 import type { FarGarden } from './far-garden.ts';
@@ -51,6 +53,7 @@ export interface RootTile {
 
 export interface BuiltStones extends Strands {
   readonly tiles: readonly BuildingTile[];
+  readonly felt: BoxTree;
 }
 
 export interface RootLand {
@@ -206,12 +209,15 @@ export function tiled({ corners, triangles }: RootSolid, lawnAt: (triangle: numb
 
 export function* builtPatiently(shape: RootShape, buildings: readonly Building[], dress: Pick<RootDress, 'sightOf' | 'yieldsAt'>): Patient<BuiltStones> {
   const { solid, tiles } = joinedBuildings(buildings);
-  return { vertices: yield* dressedPatiently(shape, solid, { ...dress, wrought: [0, Infinity] }), triangles: Uint32Array.from(solid.triangles), tiles };
+  yield;
+  const felt = feltBuildings(buildings);
+  yield;
+  return { felt, vertices: yield* dressedPatiently(shape, solid, { ...dress, wrought: [0, Infinity] }), triangles: Uint32Array.from(solid.triangles), tiles };
 }
 
 export const landBuffersOf = ({ skin, vertices, afar, cells, waters }: RootLand): ArrayBuffer[] => [skin.corners.buffer, skin.triangles.buffer, vertices, afar.vertices, afar.triangles.buffer, cells.starts.buffer, cells.listed.buffer, ...caveWaterBuffers(waters)];
 
 export const rootBuffersOf = (load: RootLoad): ArrayBuffer[] => {
   const { signs, writing, strands, built, jungle, posts, grown, windows, garden, crystals, lightTree, sparks, lightFlowers } = load;
-  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[lightTree.felt, ...[...grown.values()].flat().flatMap(({ felt }) => felt ?? [])].flatMap(feltBuffersOf), ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, posts.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
+  return [...landBuffersOf(load), lightFlowers.rows, crystals.rows.buffer, built.vertices, built.triangles.buffer, built.felt.places.buffer as ArrayBuffer, built.felt.triangles.buffer as ArrayBuffer, built.felt.boxes.buffer as ArrayBuffer, ...[garden.body, lightTree.near, lightTree.afar].flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), sparks.rows.buffer, windows.buffer, ...[lightTree.felt, ...[...grown.values()].flat().flatMap(({ felt }) => felt ?? [])].flatMap(feltBuffersOf), ...[...grown.values()].flat().flatMap(bodiesOf).flatMap(({ vertices: body, triangles }) => [body, triangles.buffer]), jungle.rows.buffer, posts.buffer, jungle.lays.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer];
 };

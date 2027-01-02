@@ -1,4 +1,5 @@
 /** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. Whoever is found inside the rock, because the caves were another shape when they left, is set down on the nearest step of the way. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
+import { type Footing, isWithin, type LayeredBody } from '../mappings/collision/index.ts';
 import type { Accepting } from '../mappings/levels/index.ts';
 import type { BuiltFrame } from '../world/bridges/bridge-ground.ts';
 import { type RestingPlace, restsInBent } from '../world/resting-places.ts';
@@ -61,12 +62,14 @@ export interface Caverns {
   readonly floorMoves?: (standing: Vec3) => Vec3 | undefined;
 }
 
+export interface StandingThings extends Footing, Pick<LayeredBody, 'outside'> {}
+
 export interface Underground extends Caverns {
   readonly holdsRock: (point: Vec3) => boolean;
   readonly landOf: (position: Vec3) => Vec3;
 }
 
-export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan, isBookFloating: () => boolean = () => true): Caverns {
+export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan, isBookFloating: () => boolean = () => true, things?: StandingThings): Caverns {
   const { plan } = shape;
   let floor: CaveFloor | undefined;
   let furnished: RoomBodies | undefined;
@@ -81,6 +84,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const doorRadius = ROOT_SPACE.radius + planRoots().pass[1];
   const underVoluna = (position: Vec3): number => doorRadius + length(position) - CAVE_SPACE.radius;
   let isBeneath = false;
+  let here: Vec3 = frameAt([0, 0, 0]).foot;
   let waterLevel = -Infinity;
   let drips: CaveDrips | undefined;
 
@@ -102,6 +106,11 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const beneath = (direction: Vec3): number => {
     const [x, , z] = space.localOf(scale(normalize(direction), CAVE_SPACE.radius));
     return CAVE_SPACE.radius + heightUnder(x, z);
+  };
+
+  const underfoot = (direction: Vec3, standing: Vec3): number => {
+    const bare = beneath(direction);
+    return Math.max(bare, things?.topOver(scale(normalize(direction), bare), standing) ?? -Infinity);
   };
 
   const levelOver = ([x, y, z]: Spot): number => {
@@ -134,6 +143,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     isOpen: () => floor !== undefined,
     attend: (position) => {
       isBeneath = space.holds(position);
+      here = position;
       waterLevel = isBeneath ? levelOver(space.localOf(position)) : -Infinity;
     },
     leave: () => {
@@ -163,11 +173,12 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         },
         ...(land.wood && { wood: woodWhile(land.wood, () => !isUnder()) }),
         ...(land.stones && { stones: stonesWhile(land.stones, () => !isUnder()) }),
-        under: (direction) => (isUnder() ? { radius: beneath(direction) } : land.under(direction)),
+        under: (direction) => (isUnder() ? { radius: underfoot(direction, standing?.() ?? here) } : land.under(direction)),
+        ...((things ?? land.freeAt) && { freeAt: (point, within) => (isUnder() ? (things?.outside(point, within) ?? Infinity) : (land.freeAt?.(point, within) ?? Infinity)) }),
         isOpenAir: (position) => !isUnder() && land.isOpenAir?.(position) !== false,
         pullAt: (position) => (isUnder() ? weightAt(VOLUNA_MASS, underVoluna(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
-        isSolid: (point) => (isUnder() ? isRockIn(space.localOf(point)) : isSolidOnLand(point)),
+        isSolid: (point) => (isUnder() ? isRockIn(space.localOf(point)) || (things !== undefined && isWithin(things, point)) : isSolidOnLand(point)),
         mixAt: (direction) => (isUnder() ? PURE.rock : (land.mixAt?.(direction) ?? PURE.rock)),
       };
     },

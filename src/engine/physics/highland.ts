@@ -169,7 +169,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const isStoneAt = (point: Vec3, standing: Vec3): boolean => {
     const [x, y, z] = space.localOf(point);
     if (isWood(point)) return true;
-    if (trunks.holds([x, y, z]) || bridges.touches(point)) return true;
+    if ((!giants && trunks.holds([x, y, z])) || bridges.touches(point)) return true;
     if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
     return ground?.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top) ?? false;

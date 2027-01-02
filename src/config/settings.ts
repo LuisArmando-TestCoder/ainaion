@@ -691,6 +691,8 @@ import {
 } from '../engine/world/roots/jungle-trees.ts';
 import { FELT_GIANT } from '../engine/mesh/roots/felt-giant.ts';
 import { GIANT_FLESH } from '../engine/mesh/roots/giant-flesh.ts';
+import { ROOM_FLESH } from '../engine/mesh/room-flesh.ts';
+import { SEALED } from '../engine/mesh/roots/sealed.ts';
 import { PAINTED_FLESH } from '../engine/mesh/sanctuary/painted-flesh.ts';
 import { ROOTS_WIND } from '../engine/world/roots/roots-wind.ts';
 import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
@@ -3099,7 +3101,9 @@ export const SETTINGS = {
     RIFT_SPRINGS,
     RIFT_STREAM,
     ROOM_BEHIND,
+    ROOM_FLESH,
     ROOM_KEY,
+    SEALED,
     SKIN_BODY,
     SPORES,
     SPRIG,
