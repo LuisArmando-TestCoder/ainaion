@@ -1,4 +1,4 @@
-/** @central Every number of climbing, in metres, seconds and radians. `CLIMBING` is how the being climbs and tires, the same on any great being; `NATURES` is what each kind of great being is like to climb: how far its body reaches, how it answers whoever climbs it, how much of the weight its surface lets the feet carry, and where on its back one is set down. Standing stone is one of them. `moods` say, for every zone of a body, how long it stays calm, how it shakes, whether it lifts the limb that is climbed and whether it turns its head to look. `statics` are the lever arms of a body on a wall: how far its weight hangs off the wall, how far the hands are above the feet, and where between them the weight lies. `grip.strength` is what two hands can hold in body weights and `critical` the share of it they can hold for ever, both as measured on climbers. */
+/** @central Every number of climbing, in metres, seconds and radians. `CLIMBING` is how the being climbs and tires, the same on any great being; `NATURES` is what each kind of great being is like to climb: how far its body reaches, how it answers whoever climbs it, how much of the weight its surface lets the feet carry, and where on its back one is set down. Standing stone is one of them. `moods` say, for every zone of a body, how long it stays calm, how it shakes, whether it lifts the limb that is climbed and whether it turns its head to look. `statics` are the lever arms of a body on a wall: how far its weight hangs off the wall, how far the hands are above the feet, and where between them the weight lies. `loose` is how the body comes off its feet and back: what throws it off, when it hangs from its hands alone as a body of weight, and `control`, the share of its muscles it keeps once it is loose enough, a fifth more than a wreck has. `grabs` is the trick of catching hold in the middle of a crash: for how long one press of jump reaches out, and how long it then takes until the next one does. `grip.strength` is what two hands can hold in body weights and `critical` the share of it they can hold for ever, both as measured on climbers. */
 import type { Temper } from '../../math/throe.ts';
 
 export const CLIMBING = {
@@ -18,13 +18,12 @@ export const CLIMBING = {
   statics: { off: 0.33, tall: 1.22, high: 0.53, friction: 0.7, mostPush: 12 },
   grip: { strength: 1.55, critical: 0.2, spends: 0.04, moving: 1.5, fast: 2.2, recovers: 8, shaken: 0.045, braced: 0.45, tires: 0.25, feels: 9, catches: 0.05, coat: { bare: 1.7, thick: 0.55 }, jolt: { from: 6, full: 26 } },
   shakesOut: { after: 1.6, every: 5, below: 0.97, restores: 1.6 },
-  swing: {
-    throwsOff: [0.35, 1.15], flies: 0.8, braced: 0.5, letsGo: 5, takesUp: 1.6, mostPush: 15, bounces: 0.25,
-    trunkMetres: 1.15, legMetres: 0.75, farthest: { trunk: 0.8, legs: 1.15 },
-    held: { beat: 15, damping: 1 }, hanging: { damping: 0.2 }, arms: { beat: 13, damping: 0.3, gives: 0.07 },
-    catches: { from: 1.5, full: 6, loosest: 0.85, fastest: 3, legsTrail: 1.3, stretches: 1.2 },
-    legsHang: 0.93, toesDrop: 0.75, apart: 0.09,
+  loose: {
+    mostPush: 15, throwsOff: [0.35, 1.15], braced: 0.5, letsGo: 5, takesUp: 1.6, calms: [0.4, 2], leastTakesUp: 0.12,
+    hangs: { from: 0.16, until: 0.1 }, control: { least: 0.2, from: 0.5 }, leapsBelow: 0.8, goesLimpFrom: 0.5,
+    catches: { from: 1.5, full: 8, loosest: 0.85 }, pullsIn: { least: 0.35, perMetre: 0.5, bowsOut: 0.45 },
   },
+  grabs: { lasts: 0.5, rests: 0.5 },
   leaps: {
     gathersIn: 0.75, nearest: 1.3, farthest: 4.6, underRoof: 0.55, leastAim: 0.2, tries: [1, 0.8, 0.6, 0.45], lands: 0.9, worthwhile: 0.6, strides: 0.7, facesAlike: 0.25,
     arc: { least: 0.12, perMetre: 0.09 }, lasts: { least: 0.3, perMetre: 0.095 }, slowsBy: 1.7, costs: [0.03, 0.12], landsWith: 0.55,

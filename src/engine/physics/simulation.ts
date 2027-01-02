@@ -189,7 +189,7 @@ export interface Simulation {
   readonly turnReading: () => boolean;
   readonly turnPage: (way: Way) => boolean;
   readonly seating: Pick<Seating, 'isSeated' | 'share' | 'faces'>;
-  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'letGo' | 'limbs'>;
+  readonly climbing: Pick<Climbing, 'meet' | 'isClimbing' | 'now' | 'grip' | 'isLoose' | 'letGo' | 'limbs'>;
   readonly nearHold: () => 'beast' | 'stone' | null;
   readonly mount: (being: string) => boolean;
   readonly handling: Pick<Handling, 'isCarrying' | 'rows' | 'lying' | 'moved' | 'place'>;
@@ -850,28 +850,32 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     return { ...arrived, landed: [], footing: ground, demands: [], splashes: [] };
   };
   const climbing: Climbing = createClimbing(stoneToClimb(ground));
+  climbing.enter(rigid);
   const clamber = ({ climber = { ...NO_CLIMB_ASK, view: walker.forward } }: WalkerIntent, seconds: number): Moved => {
-    const climbed = climbing.climb(walker, climber, ground, elapsed + seconds, seconds);
+    const climbed = climbing.climb(walker, climber, ground, elapsed + seconds, seconds, { before: shownBefore, shown });
     walker = climbed.walker;
     attend(walker);
     posedSpeed = 0;
     shield = UNSHIELDED;
     headTurn = 0;
-    impacts = [];
-    if (climbed.hasJustTaken) {
+    impacts = climbed.impacts;
+    if (climbed.isLoose) joining = null;
+    else if (climbed.hasJustTaken) {
       joining = { from: shown, hands, spent: 0, within: CLIMBING.joins.takes, movesWith: walker.position };
       [steadyBefore, steady] = [shownBefore, shown];
     }
     const coming = joined(climbed.pose, climbed.hands, seconds);
-    const jointed = bentWithinRange(coming.pose);
-    const held = gliding.hold({ pose: heldSteady(steadyBefore, steady, jointed, seconds), hands: coming.hands }, walker, seconds);
+    const steadied = climbed.isLoose ? coming.pose : heldSteady(steadyBefore, steady, bentWithinRange(coming.pose), seconds);
+    const held = gliding.hold({ pose: steadied, hands: coming.hands }, walker, seconds);
     const arrived = boarding.hold(book.hold(held, walker, seconds), walker, seconds);
-    if (climbed.hasLeft) {
+    if (climbed.goesLimp) sprawling.letFall({ before: shown, shown: arrived.pose }, seconds);
+    else if (climbed.hasLeft) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: CLIMBING.joins.leaves, movesWith: walker.position };
     }
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'climbing', level: climbed.effort }], splashes: [] };
   };
+  let wasJumping = false;
   const sprawl = (intent: WalkerIntent, seconds: number): Moved => {
     attend(walker);
     const sprawled = sprawling.sprawl(walker, intent.forward !== 0 || intent.turn !== 0, ground, seconds);
@@ -887,6 +891,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: walker.grounded ? SPRAWL_JOINS.afoot : SPRAWL_JOINS.aloft, movesWith: walker.position };
     }
+    if (sprawling.now()?.stage === 'limp' && climbing.grabs(walker, { before: shown, shown: arrived.pose }, intent.jump === true && !wasJumping, elapsed + seconds, seconds)) sprawling.abandon();
     return { ...arrived, landed: [], footing: ground, demands: [{ source: 'gettingUp', level: sprawled.effort }], splashes: [] };
   };
   const mayTakeHold = (): boolean => !isOnTheBoard() && !sprawling.isSprawling() && boating?.isAboard() !== true && !seating.isSeated() && gliding.stage() !== 'taking';
@@ -1005,6 +1010,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (isRowing || isSprawling || isClimbing || isRiding || isGliding || isFalling) handling.letGo();
       isOnFoot = !isRowing && !isSprawling && !isClimbing && !isRiding && !isGliding && !isFalling && !isSitting && !isTending;
       const moved = isRowing ? row(boating, intent, seconds) : isSprawling ? sprawl(intent, seconds) : isClimbing ? clamber(intent, seconds) : isRiding ? ride(intent, seconds) : isGliding ? glide(intent, seconds) : isFalling ? plunge(intent, seconds) : isSitting ? sitAWhile(intent, seconds) : isTending ? tendThings(seconds) : walk(intent, seconds);
+      wasJumping = intent.jump === true;
       if (!isOnFoot) standsNowhere();
       if (!isClimbing && !isSprawling && !isRiding) reachForHold(intent, moved.pose, seconds);
       if (isRowing) gliding.abandon(moved.pose);
@@ -1020,10 +1026,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const cracks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       const being = { at: walker.position, isLimp: sprawling.now()?.stage === 'limp' };
       companies.forEach((company) => company.act(being, seconds));
-      ownBody.lead(rigid, isRowing || isSprawling ? [] : standingBody(moved.pose), seconds);
+      ownBody.lead(rigid, isRowing || isSprawling || climbing.isLoose() ? [] : standingBody(moved.pose), seconds);
       const solids = rigid.step(solidGround, seconds);
       companies.forEach((company) => company.follow(solids));
       sprawling.follow(solids);
+      climbing.follow(solids);
       boarding.drive({ at: walker.position, forward: walker.forward, isDown: sprawling.now()?.stage === 'limp' }, ground, seconds);
       const clatter = boating?.follow(solids, seconds) ?? [];
       const knocks = [...cracks, ...(timbers?.follow(solids) ?? [])];

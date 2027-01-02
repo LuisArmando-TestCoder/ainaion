@@ -7,17 +7,20 @@ import { createShiftingLand, landOfFloor, landOfSolid } from './rigid-land.ts';
 import { solidIn } from './surface.ts';
 import { gravityOf, type Ground } from './walker.ts';
 
-export type RigidLayer = 'craft' | 'afloat' | 'part' | 'limb' | 'being' | 'debris' | 'bulk' | 'built';
+export type RigidLayer = 'craft' | 'afloat' | 'part' | 'limb' | 'hung' | 'hide' | 'grip' | 'being' | 'debris' | 'bulk' | 'built';
 
 export const RIGID_LAYERS: Readonly<Record<RigidLayer, readonly RigidLayer[]>> = {
-  craft: ['craft', 'afloat', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
-  afloat: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk', 'built'],
-  part: ['craft', 'afloat', 'part', 'limb', 'being', 'debris', 'bulk', 'built'],
+  craft: ['craft', 'afloat', 'part', 'limb', 'hung', 'being', 'debris', 'bulk', 'built'],
+  afloat: ['craft', 'afloat', 'part', 'limb', 'hung', 'debris', 'bulk', 'built'],
+  part: ['craft', 'afloat', 'part', 'limb', 'hung', 'being', 'debris', 'bulk', 'built'],
   limb: ['craft', 'afloat', 'part', 'debris', 'bulk', 'built'],
+  hung: ['craft', 'afloat', 'part', 'hide', 'debris', 'built'],
+  hide: ['hung'],
+  grip: [],
   being: ['craft', 'part'],
-  debris: ['craft', 'afloat', 'part', 'limb', 'bulk', 'built'],
+  debris: ['craft', 'afloat', 'part', 'limb', 'hung', 'bulk', 'built'],
   bulk: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk', 'built'],
-  built: ['craft', 'afloat', 'part', 'limb', 'debris', 'bulk'],
+  built: ['craft', 'afloat', 'part', 'limb', 'hung', 'debris', 'bulk'],
 };
 
 export const MATTERS = {
@@ -47,6 +50,9 @@ export const RIGID_KINDS = {
   rowedBoat: { is: 'dynamic', layer: 'afloat', matter: 'hull' },
   oar: { is: 'jointed', layer: 'part', matter: 'oar' },
   limpBody: { is: 'jointed', layer: 'limb', matter: 'flesh' },
+  hungBody: { is: 'jointed', layer: 'hung', matter: 'flesh' },
+  heldPlace: { is: 'kinematic', layer: 'grip', matter: 'flesh' },
+  hideBeneath: { is: 'kinematic', layer: 'hide', matter: 'flesh' },
   walkingBody: { is: 'kinematic', layer: 'being', matter: 'flesh' },
   divingBody: { is: 'kinematic', layer: 'being', matter: 'flesh' },
   fallenOak: { is: 'dynamic', layer: 'bulk', matter: 'bark' },

@@ -109,6 +109,7 @@ export * from './star-hunt.ts';
 export * from './stumbling.ts';
 export * from './heavy-things.ts';
 export * from './inertia.ts';
+export * from './hung-body.ts';
 export * from './sprawling.ts';
 export * from './cloth-drape.ts';
 export * from './revelation.ts';

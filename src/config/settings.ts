@@ -144,6 +144,7 @@ import {
   MANNERS,
 } from '../engine/physics/landing.ts';
 import { GROUND_FIT } from '../engine/body/fitted-to-ground.ts';
+import { HUNG_BODY } from '../engine/physics/hung-body.ts';
 import { LIMP_BODY } from '../engine/physics/limp-body.ts';
 import { LANDING_DENT } from '../engine/physics/landing-dents.ts';
 import { TOUCHDOWN_MARKS } from '../engine/physics/touchdowns.ts';
@@ -2838,6 +2839,7 @@ export const SETTINGS = {
     BOXES,
     BUOYANCY,
     FEELERS,
+    HUNG_BODY,
     LIMP_BODY,
     LOOSE_BOARD,
     MATTERS,
@@ -3888,7 +3890,6 @@ export const NOT_SETTINGS: readonly string[] = [
   'NO_SHIP',
   'NO_SKID',
   'NO_SWELLS',
-  'NO_SWING',
   'NO_WOODS',
   'OAR_AT_REST',
   'ON_THE_GROUND',

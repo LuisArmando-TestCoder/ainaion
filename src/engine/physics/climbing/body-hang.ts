@@ -1,6 +1,6 @@
 /** @central Whoever climbs, or waits below an edge, as a body that hangs from the hands that still hold. A hand that reaches on or lets go to rest bears nothing, so the weight goes under the other one: that shoulder comes up, the hips swing beneath it, the head comes last, and only then may the hand let go. The free arm hangs along the pull, pushed by the hips and by the skin it climbs. The rules are those of the rigging engine, the numbers those of `PERSON`. */
 import type { Roll } from '../../anim/reaching.ts';
-import { type Side, sideSign, SIDES } from '../../body/anatomy.ts';
+import { bySide, type Side, sideSign, SIDES } from '../../body/anatomy.ts';
 import { clearOf, hungLimb, PERSON, restingTrail, type Sprung, trailed, type Trail, weightAside } from '../../mappings/rigging/index.ts';
 import { add, dot, length, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { HeldSpot } from './limbs.ts';
@@ -25,13 +25,12 @@ export interface HangFelt {
 }
 
 const { hangs: HANGS } = PERSON;
-const { upright: UPRIGHT, swing: SWING } = CLIMBING;
+const { upright: UPRIGHT, loose: LOOSE } = CLIMBING;
 const FOLLOWS = [HANGS.follows.shoulders, HANGS.follows.hips, HANGS.follows.head];
 const STILL: Vec3 = [0, 0, 0];
 
 const toward = (value: number, goal: number, most: number): number => value + Math.max(-most, Math.min(most, goal - value));
 const atMost = (push: Vec3, most: number): Vec3 => scale(push, Math.min(1, most / Math.max(length(push), 1e-6)));
-const bySide = <Value>(each: (side: Side) => Value): Readonly<Record<Side, Value>> => Object.fromEntries(SIDES.map((side) => [side, each(side)])) as Record<Side, Value>;
 const borneBy = ({ share }: Pick<HeldSpot, 'share'>): number => (share >= 1 ? 1 : 1 - Math.sin(Math.PI * share));
 
 export const restingHang = (up: Vec3): BodyHang => ({ trail: restingTrail(FOLLOWS), arms: bySide(() => ({ value: scale(up, -1), speed: STILL })), frees: bySide(() => 0) });
@@ -48,7 +47,7 @@ export function stepHang(before: BodyHang, { up, normal, aside, gravity, quicken
     return toward(before.frees[side], isLeaving ? 1 : 0, (walks || hurries ? UPRIGHT.freesPerSecond : HANGS.letsGoPerSecond) * seconds);
   });
   const hipsQuicken = ((trail[1]!.speed - before.trail[1]!.speed) / seconds) * HANGS.under;
-  const felt = sub(sub(scale(up, -gravity), atMost(quickening, SWING.mostPush)), scale(aside, hipsQuicken));
+  const felt = sub(sub(scale(up, -gravity), atMost(quickening, LOOSE.mostPush)), scale(aside, hipsQuicken));
   const pull = scale(clearOf(scale(felt, 1 / length(felt)), normal, HANGS.clears), length(felt));
   const arms = bySide((side) => {
     if (frees[side] === 0) return { value: clearOf(scale(up, -1), normal, HANGS.clears), speed: STILL };

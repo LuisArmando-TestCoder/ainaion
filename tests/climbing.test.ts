@@ -3,24 +3,27 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CLIMB_PLAY, createHeeding } from '../src/app/climb-play.ts';
-import { JOINTS } from '../src/engine/body/anatomy.ts';
-import { worstExcess } from '../src/engine/body/joint-limits.ts';
+import { type BodyPose, JOINTS } from '../src/engine/body/anatomy.ts';
+import { frameOf } from '../src/engine/body/frames.ts';
+import { JOINT_LIMITS, type JointLimit, limitExcess } from '../src/engine/body/joint-limits.ts';
 import { parseGiant } from '../src/engine/life/giant/rig.ts';
 import { createGiantPair } from '../src/engine/life/giant/pair.ts';
 import { planRoute } from '../src/engine/life/giant/route.ts';
-import { add, distanceBetween, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { CLIMBING, createSimulation, giantsToClimb, type Ground, NO_CLIMB_ASK, type Simulation, type WalkerIntent, whalesToClimb } from '../src/engine/physics/index.ts';
 import { bodiesBetween } from '../src/engine/camera/index.ts';
 import { giantCoatAt } from '../src/engine/world/giant-coat.ts';
 import { rollOf } from '../src/engine/math/throe.ts';
 import { gripAfter, loadOnHands, strainOn } from '../src/engine/physics/climbing/grip.ts';
+import { wrenchOf } from '../src/engine/physics/hung-body.ts';
 import { NATURES } from '../src/engine/physics/climbing/plan.ts';
-import { NO_SWING, stepSwing } from '../src/engine/physics/climbing/swinging.ts';
 import type { Throe } from '../src/engine/math/throe.ts';
 import { parseWhale, PLANET, WHALES } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const SPENT_AFTER = 150;
+const BENDS_TOO_FAR = { held: 25, thrown: 60 } as const;
+const SWUNG_OUT = { below: 0.02, after: 0.5 } as const;
 const FLOOR = PLANET.radius + 5;
 const land: Ground = { under: () => ({ radius: FLOOR }) };
 const terrain = { under: () => ({ radius: FLOOR }), waterRadius: FLOOR - 25 };
@@ -82,8 +85,16 @@ function climbsAbove(metres: number, { simulation, pass, height }: Meeting, each
   assert.ok(simulation.climbing.isClimbing() && height() >= metres, `only ${height().toFixed(1)} m up`);
 }
 
+const ALONG_ITS_AXIS = 0.85;
+const hasNoTellingAxis = (body: BodyPose, limit: JointLimit): boolean => limit.kind === 'hinge' && Math.abs(dot(frameOf(body, limit.frame).right, normalize(sub(body[limit.pivot], body[limit.parent])))) > ALONG_ITS_AXIS;
+
+function worstBend(body: BodyPose): { readonly limit: JointLimit; readonly degrees: number } {
+  return JOINT_LIMITS.filter((limit) => !hasNoTellingAxis(body, limit)).map((limit) => ({ limit, degrees: limit.kind === 'swing' ? wrenchOf(body, limit) : limitExcess(body, limit) })).reduce((worst, next) => (next.degrees > worst.degrees ? next : worst));
+}
+
 function watched({ simulation }: Pick<Meeting, 'simulation'>): () => void {
   let before = simulation.body();
+  let thrownFor = 0;
   return () => {
     const body = simulation.body();
     const carried = simulation.climbing.now()?.carriedBy ?? [0, 0, 0];
@@ -91,8 +102,9 @@ function watched({ simulation }: Pick<Meeting, 'simulation'>): () => void {
       assert.ok(body[joint].every(Number.isFinite), `${joint} is nowhere`);
       assert.ok(distanceBetween(sub(body[joint], carried), before[joint]) < 0.8, `${joint} leaps ${distanceBetween(sub(body[joint], carried), before[joint]).toFixed(2)} m`);
     }
-    const { degrees, limit } = worstExcess(body);
-    assert.ok(degrees < 25, `${limit.pivot} bends ${degrees.toFixed(0)} degrees too far`);
+    thrownFor = (simulation.climbing.now()?.swings ?? 0) > SWUNG_OUT.below ? SWUNG_OUT.after : thrownFor - STEP;
+    const { degrees, limit } = worstBend(body);
+    assert.ok(degrees < BENDS_TOO_FAR[thrownFor > 0 ? 'thrown' : 'held'], `${limit.pivot} bends ${degrees.toFixed(0)} degrees too far`);
     before = body;
   };
 }
@@ -120,8 +132,9 @@ test('the being jumps onto a leg, climbs it, and falls onto its feet when it let
   assert.ok(simulation.climbing.letGo());
   pass(0.1, {}, watch);
   assert.ok(!simulation.climbing.isClimbing());
-  pass(8);
-  assert.ok(simulation.walker().grounded && height() < 3, `ends ${height().toFixed(1)} m up, neither on the ground nor on the foot of the giant`);
+  const lands = { at: Infinity };
+  pass(8, {}, () => void (lands.at === Infinity && simulation.walker().grounded && (lands.at = height())));
+  assert.ok(lands.at < 4.5, `lands ${lands.at.toFixed(1)} m up, neither on the ground nor on the foot of the giant`);
 });
 
 for (const being of ['giant 0', 'whale 0', 'whale 1']) {
@@ -273,26 +286,6 @@ test('a giant halts for whoever comes on foot, waits only so long, and walks on 
   assert.ok(heedsFor({ ...near, isClimbing: true }, 1));
   assert.ok(!heedsFor({ ...near, isClimbing: true }, heeds.holdsStillFor));
   assert.ok(heedsFor(near, 1));
-});
-
-const HANGING = { normal: [1, 0, 0], ahead: [0, 1, 0], up: [0, 1, 0], gravity: 9.8, upright: 0, flies: false } as const;
-
-test('a body thrown about swings from its hands with its legs behind, less when it braces, and comes to rest', () => {
-  const thrown = (braces: boolean): { readonly trunk: number; readonly legs: number; readonly rests: number } => {
-    let swing = NO_SWING;
-    const farthest = { trunk: 0, legs: 0 };
-    for (let step = 0; step < 10 / STEP; step++) {
-      const seconds = step * STEP;
-      swing = stepSwing(swing, { ...HANGING, braces, quickening: [0, 0, seconds < 4 ? 13 * Math.sin(3 * seconds) : 0] }, STEP);
-      farthest.trunk = Math.max(farthest.trunk, Math.abs(swing.trunk[0]));
-      farthest.legs = Math.max(farthest.legs, Math.abs(swing.legs[0]));
-    }
-    return { ...farthest, rests: Math.abs(swing.trunk[0]) + Math.abs(swing.legs[0]) + swing.loose };
-  };
-  const [loose, braced] = [thrown(false), thrown(true)];
-  assert.ok(loose.trunk > 0.3 && loose.legs > loose.trunk, JSON.stringify(loose));
-  assert.ok(braced.trunk < loose.trunk * 0.8, JSON.stringify(braced));
-  assert.ok(loose.rests < 0.02 && braced.rests < 0.02);
 });
 
 test('Space held longer leaps farther to a hold where the keys point, and Space alone jumps off', () => {

@@ -27,10 +27,9 @@ export interface ClimbingBody {
   readonly speed: number;
   readonly spots: Readonly<Record<Holder, HeldSpot>>;
   readonly hips: Vec3;
-  readonly dangles: { readonly share: number; readonly along: Vec3 };
 }
 
-const { body: BODY, hands: HANDS, hanging: HANGING, swing: SWING, leaps: LEAPS } = CLIMBING;
+const { body: BODY, hands: HANDS, hanging: HANGING, leaps: LEAPS } = CLIMBING;
 const AHEAD: Vec3 = [0, 0, 1];
 const FLAT_TOES = normalize(sub(REST_POSE.toeR, REST_POSE.ankleR));
 const LEG = LIMB.thigh + LIMB.shin;
@@ -70,12 +69,9 @@ function footOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, a
   const dug = normalize(mix(add(scale(normal, -1), scale(ahead, 0.4)), add(scale(aside, out), scale(normal, 0.35)), hooks));
   const toes = normalize(mix(dug, flat, upright));
   const wall = add(at, mix(add(scale(dug, -LIMB.foot * 0.92), scale(normal, 0.02)), scale(normal, LIMB.ankleHeight), hooks));
-  const stands = mix(wall, add(at, scale(normal, LIMB.ankleHeight)), upright);
-  const { share: dangles, along: legs } = body.dangles;
-  const hanging = add(add(body.hips, scale(legs, LEG * SWING.legsHang)), scale(aside, out * SWING.apart));
-  const ankle = mix(stands, hanging, dangles);
-  const [x, y, z] = mix(mix(SPLAYED, STRIDING, upright), STRIDING, dangles);
-  return { ankle: within(ankle), toes: along(normalize(mix(toes, legs, dangles * SWING.toesDrop))), knee: [out * x, y, z] };
+  const ankle = mix(wall, add(at, scale(normal, LIMB.ankleHeight)), upright);
+  const [x, y, z] = mix(SPLAYED, STRIDING, upright);
+  return { ankle: within(ankle), toes: along(toes), knee: [out * x, y, z] };
 }
 
 function handOn(side: Side, body: ClimbingBody, within: (world: Vec3) => Vec3, along: (world: Vec3) => Vec3): HandPlan {

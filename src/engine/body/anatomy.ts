@@ -14,6 +14,8 @@ export type BodyPose = Readonly<Record<Joint, Vec3>>;
 export type Side = 'L' | 'R';
 
 export const SIDES: readonly Side[] = ['L', 'R'];
+export type BySide<Value> = Readonly<Record<Side, Value>>;
+export const bySide = <Value>(each: (side: Side) => Value): BySide<Value> => Object.fromEntries(SIDES.map((side) => [side, each(side)])) as Record<Side, Value>;
 export const sideSign = (side: Side): number => (side === 'L' ? -1 : 1);
 
 export const PARENT: Readonly<Record<Joint, Joint | null>> = {

@@ -1,4 +1,4 @@
-/** @central What becomes of a body that is hit too hard to stay on its feet, for any character. For a moment it has no will: it goes limp with the speed it had and the push it got, and falls as its weight and joints make it fall. Once it lies still it gets up by the way that suits how it lies, starting from the very place of every limb, and hands back a walker that stands. High in the air or in deep water it only comes to its senses, and the fall or the swim goes on. `meet` tells it of heavy things to watch for and `strike` gives it a blow by hand. The limp body is moved by a `LimpSolver`, a pure step from one state of the joints to the next, so another physics, with its own constraints and contacts, takes its place by being handed in. */
+/** @central What becomes of a body that is hit too hard to stay on its feet, for any character. For a moment it has no will: it goes limp with the speed it had and the push it got, and falls as its weight and joints make it fall. Once it lies still it gets up by the way that suits how it lies, starting from the very place of every limb, and hands back a walker that stands. High in the air or in deep water it only comes to its senses, and the fall or the swim goes on. `letFall` makes a body limp that only lost its hold. `meet` tells it of heavy things to watch for and `strike` gives it a blow by hand. The limp body is moved by a `LimpSolver`, a pure step from one state of the joints to the next, so another physics, with its own constraints and contacts, takes its place by being handed in. */
 import { bearingOf, GETTING_UP, lyingAs, type LyingBody, risenPose } from '../anim/getting-up.ts';
 import { carriedOver, difference, type Difference } from '../anim/carried-over.ts';
 import { SWIM } from '../anim/swim.ts';
@@ -14,6 +14,7 @@ import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, sca
 import type { Passage } from '../world/portal.ts';
 import { carriedPose, carriedRagdoll } from './gateway.ts';
 import { type Blow, blowOf, givenBy, type Heavy, type HeavyThings } from './heavy-things.ts';
+import { type InMotion, jointVelocities } from './hung-body.ts';
 import { NO_INERTIA, thrownOn, felt, middleOfMass as driftOf } from './inertia.ts';
 import { createLimpBody } from './limp-body.ts';
 import { bodyToWorld } from './posture.ts';
@@ -55,6 +56,8 @@ interface Rising {
   readonly seconds: number;
 }
 
+const NEWLY_LIMP: Limp = { stage: 'limp', seconds: 0, calmFor: 0, heaves: 0, heavedAt: 0 };
+
 type State = Limp | Rising;
 
 export interface Sprawled {
@@ -81,6 +84,7 @@ export interface Sprawling extends Embodied {
   readonly meet: (things: HeavyThings) => void;
   readonly strike: (blow: Omit<Blow, 'gives'> & { readonly kilograms: number }) => void;
   readonly knockedOver: (body: Body, seconds: number) => Blow | null;
+  readonly letFall: (moving: InMotion, seconds: number) => void;
   readonly isSprawling: () => boolean;
   readonly now: () => SprawlReading | null;
   readonly sprawl: (walker: WalkerState, asksToMove: boolean, ground: Ground, seconds: number) => Sprawled;
@@ -252,8 +256,12 @@ export function createSprawling(measures: SprawlingMeasures = SPRAWLING): Sprawl
       if (!blow) return null;
       if (state?.stage !== 'limp') body.begin(shown, thrownOn(inertia, carried, before, shown, blow.trips ?? 0, seconds));
       body.strike(blow);
-      state = { stage: 'limp', seconds: 0, calmFor: 0, heaves: 0, heavedAt: 0 };
+      state = NEWLY_LIMP;
       return blow;
+    },
+    letFall: (moving, seconds) => {
+      body.begin(moving.shown, jointVelocities(moving, seconds));
+      state = NEWLY_LIMP;
     },
     isSprawling: () => state !== null,
     now: () => state && { stage: state.stage, seconds: state.seconds },
