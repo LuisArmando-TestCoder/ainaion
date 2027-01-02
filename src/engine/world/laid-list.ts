@@ -21,6 +21,7 @@ export interface LaidList {
 export interface StandingSolid<Kind extends string = string> extends BuiltFrame {
   readonly kind: Kind;
   readonly long: number;
+  readonly size?: number;
 }
 
 export interface Outline {

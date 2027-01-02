@@ -171,6 +171,7 @@ export * from './wind-params.ts';
 export * from './wind.wgsl.ts';
 export * from './world.wgsl.ts';
 export * from './saturn.ts';
+export * from './meteorite-shape.ts';
 export * from './meteorites.ts';
 export * from './far-rocks.ts';
 export * from './black-hole.ts';

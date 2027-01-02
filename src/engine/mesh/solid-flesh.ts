@@ -9,6 +9,7 @@ import type { SolidKind, SolidSet } from '../world/solid-set.ts';
 import type { StoneFlesh } from './felt-walls.ts';
 import { loftSurface, stitchedRings } from './solid-mesh.ts';
 
+const GIVES_WAY: ReadonlySet<GardenPart['matter']> = new Set(['leaf', 'broadleaf', 'twig']);
 const TRIANGLE = 3;
 const LEAST_FACE = 1e-14;
 const turnedOver = ([x, y, z]: Vec3): Vec3 => [x, y, -z];
@@ -34,15 +35,15 @@ function feelLoft({ places, triangles }: FeltLofts, { shape }: GardenPart): void
 
 const feltKind = madeOnce(({ parts }: SolidKind): BoxTree => {
   const lofts: FeltLofts = { places: [], triangles: [] };
-  parts.forEach((part) => feelLoft(lofts, part));
+  parts.filter(({ matter }) => !GIVES_WAY.has(matter)).forEach((part) => feelLoft(lofts, part));
   return treeOver(Float32Array.from(lofts.places), Uint32Array.from(lofts.triangles));
 });
 
-const stretchedBy = ({ stretches }: SolidKind, long: number): Vec3 => (stretches ? [0, 1, 2].map((axis) => 1 + (long - 1) * stretches.along[axis]!) as unknown as Vec3 : [1, 1, 1]);
+const scaledBy = ({ stretches }: SolidKind, { long, size = 1 }: StandingSolid): Vec3 => [0, 1, 2].map((axis) => size * (1 + (long - 1) * (stretches?.along[axis] ?? 0))) as unknown as Vec3;
 
 function standingMesh(kind: SolidKind, solid: StandingSolid): StandingMesh {
   const felt = feltKind(kind);
-  const [x, y, z] = stretchedBy(kind, solid.long);
+  const [x, y, z] = scaledBy(kind, solid);
   const { middle, reach } = ballOf(felt);
   const forth = (at: Vec3): Vec3 => worldOfFrame(solid, turnedOver([at[0] * x, at[1] * y, at[2] * z]));
   return {

@@ -2,6 +2,7 @@
 import { add, distanceBetween, dot, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { ballOf, type BoxTree, carried, createNearMesh, drawnOf, hollowed, type LayeredBody, meshTops, type StandingMesh, type Tally, together } from '../mappings/collision/index.ts';
 import { MOUNT } from '../world/mount.ts';
+import type { Drape } from '../world/hangings.ts';
 import { onTemple, type Temple } from '../world/temple.ts';
 import { fromShrine, inShrine, SHRINE } from '../world/shrine.ts';
 import { CARVINGS, type PlacedCarving, turnedWith } from './carvings.ts';
@@ -48,10 +49,11 @@ const standsIn = (felt: BoxTree, forth: (at: Vec3) => Vec3, back: (at: Vec3) => 
 export interface TempleHands {
   readonly raise?: Raise;
   readonly skin?: GiantSkin;
+  readonly cloths?: readonly Drape[];
   readonly tally?: Tally;
 }
 
-function createTempleWood(temple: Temple, { raise, skin, tally }: TempleHands): TempleWood {
+function createTempleWood(temple: Temple, { raise, skin, cloths, tally }: TempleHands): TempleWood {
   const { shrine, foot } = temple;
   const { asksWithin, looksOn, thin } = TEMPLE_FLESH;
   const walls = together(wallsOf(inHall).map(wallBody));
@@ -64,7 +66,7 @@ function createTempleWood(temple: Temple, { raise, skin, tally }: TempleHands): 
   const ask = (): void => {
     isAsked = true;
     const { treads, landings } = temple;
-    raise?.({ raises: 'feltTemple', temple: { treads, landings }, ...(skin && { skin }) }).then(stand, () => undefined);
+    raise?.({ raises: 'feltTemple', temple: { treads, landings }, ...(skin && { skin }), ...(cloths && { cloths }) }).then(stand, () => undefined);
   };
   return {
     isFelt: () => standing.length > 0,

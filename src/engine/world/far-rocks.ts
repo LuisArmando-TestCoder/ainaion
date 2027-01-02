@@ -17,15 +17,15 @@ export interface FarRock {
 
 export const FAR_ROCK_DARKNESS = { iron: 0.1, stone: 0.42 } as const;
 
-const chances = (number: number, salt: number): readonly [number, number, number, number] => {
+export const chancesOf = (number: number, salt: number): readonly [number, number, number, number] => {
   const [one, two] = [hash3(number, 17, 5, salt), hash3(number, 31, 9, salt + 1)];
   return [(one & 0xffff) / 65535, (one >>> 16) / 65535, (two & 0xffff) / 65535, (two >>> 16) / 65535];
 };
 
 export function farRock(number: number): FarRock {
-  const own = chances(number, 311);
-  const build = chances(number, 313);
-  const family = chances(Math.floor(number / METEORITES.familyOf), 315);
+  const own = chancesOf(number, 311);
+  const build = chancesOf(number, 313);
+  const family = chancesOf(Math.floor(number / METEORITES.familyOf), 315);
   const spread = METEORITES.familySpreadMetres;
   const drifts = (family[0] * 2 - 1) * (METEORITES.halfWidthMetres - spread);
   const [small, large] = number < METEORITES.boulders ? METEORITES.boulderMetres : METEORITES.stoneMetres;

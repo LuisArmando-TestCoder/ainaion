@@ -16,6 +16,7 @@ export interface SnowPlant {
   readonly kind: SnowWildKind;
   readonly at: Vec3;
   readonly size: number;
+  readonly turn: number;
 }
 
 function snowLattice(seed: number): { readonly traitsOf: (x: number, y: number, face: number) => number; readonly holdsFire: (x: number, y: number, face: number) => boolean; readonly thicketAt: (up: Vec3) => number } {
@@ -57,7 +58,7 @@ export function snowPlantsOf(seed: number): (x: number, y: number, face: number)
     const at = add(scale(middle, PLANET.radius), add(scale(east, aside), scale(north, ahead)));
     if (unitOf(traits >>> 16) > thicketAt(normalize(at))) return undefined;
     const kinds = chance < SNOW_WILD.fireShare + SNOW_WILD.treeShare ? SNOW_TREES : SNOW_BUSHES;
-    return { kind: kinds[Math.min(Math.floor(pick * kinds.length), kinds.length - 1)]!, at, size: SNOW_WILD.leastSize + (SNOW_WILD.mostSize - SNOW_WILD.leastSize) * own };
+    return { kind: kinds[Math.min(Math.floor(pick * kinds.length), kinds.length - 1)]!, at, size: SNOW_WILD.leastSize + (SNOW_WILD.mostSize - SNOW_WILD.leastSize) * own, turn: own };
   };
 }
 

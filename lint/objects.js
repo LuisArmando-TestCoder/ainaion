@@ -46,8 +46,9 @@ const OBJECTS = {
   meteorites: {
     where: 'Round the planets in empty space, seen from ships; bare rock with ice in its hollows.',
     paintedBy: ['meteorite'],
-    builtIn: [],
+    builtIn: ['world/meteorite-shape.ts'],
     things: ['meteorite'],
+    body: { rockReach: ['meteorite'] },
   },
   'sand pillars': {
     where: 'Fallen columns of an old temple in the dunes, half under sand.',
@@ -106,11 +107,12 @@ const OBJECTS = {
   'snow trees': {
     where: 'The snow thicket of Terra, with camp fires and lanterns between them.',
     paintedBy: ['solid-draw'],
-    builtIn: ['world/snow-flora.ts', 'world/limb-loft.ts'],
+    builtIn: ['mesh/solid-flesh.ts', 'world/snow-flora.ts', 'world/snow-stands.ts', 'world/limb-loft.ts'],
     kinds: { 'world/snow-flora.ts': 'SNOW_TREES' },
     things: ['violet pine', 'bent pine', 'plum crown', 'old plum', 'night cypress', 'bent cypress'],
     skin: { livingTreeWgsl: ['violet pine', 'bent pine', 'plum crown', 'old plum', 'night cypress', 'bent cypress'] },
     shape: { limbLoft: ['violet pine', 'bent pine', 'plum crown', 'old plum', 'night cypress', 'bent cypress'] },
+    body: { createSolidFlesh: ['violet pine', 'bent pine', 'plum crown', 'old plum'] },
   },
   'the glow tree': {
     where: 'In the garden of Terra; drawn as lines of light only, with no bark.',

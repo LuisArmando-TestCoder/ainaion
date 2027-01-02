@@ -8,6 +8,7 @@ import { parseGiant } from '../src/engine/life/giant/rig.ts';
 import { altarGiant, GIANT_STATUE, gardenGiant } from '../src/engine/mesh/giant-statue.ts';
 import { courtTrim } from '../src/engine/mesh/temple-courts.ts';
 import { createTempleFlesh } from '../src/engine/mesh/temple-flesh.ts';
+import { hallWork } from '../src/engine/mesh/temple-hall.ts';
 import { shellTrim } from '../src/engine/mesh/temple-shell.ts';
 import { matterOf, WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { createBracing } from '../src/engine/physics/bracing.ts';
@@ -15,7 +16,8 @@ import { createBrushing } from '../src/engine/physics/brushing.ts';
 import { createFending } from '../src/engine/physics/fending.ts';
 import { createSimulation, type Ground, withFeltBuildings } from '../src/engine/physics/index.ts';
 import { createTouching } from '../src/engine/physics/touching.ts';
-import { buildPlanet, fromShrine, SHRINE, surfaceRadius, templeFloorAt, templeOn, templePlace, templeTopAt, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, cuts, fromShrine, SHRINE, surfaceRadius, templeFloorAt, templeOn, templePlace, templeTopAt, WORLD_SEED } from '../src/engine/world/index.ts';
+import { drapeCloth } from '../src/engine/physics/cloth-drape.ts';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import { missedOn, placesOn } from './support/drawn-places.ts';
 
@@ -23,12 +25,13 @@ const PLACES = 40;
 const NORMAL = 3;
 const TICK = 1 / 60;
 const MOST_ASKED = 20_000;
-const FELT = new Set(['lacquer', 'wood', 'bronze', 'gold']);
+const FELT = new Set(['lacquer', 'wood', 'bronze', 'gold', 'coffer', 'cloth', 'weave', 'chime']);
 const ON_A_GIANT = 12;
 
 const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const { shrine } = temple;
+const cloths = cuts.map(drapeCloth);
 const skin = parseGiant(readFileSync('assets/giant.bin'));
 const tally = { triangles: 0 };
 let raised: Promise<unknown> = Promise.resolve();
@@ -37,12 +40,18 @@ const raise: Raise = (ask) => {
   raised = given.then(() => undefined);
   return given;
 };
-const flesh = createTempleFlesh(temple, createFeltWalls(), { raise, skin, tally });
+const flesh = createTempleFlesh(temple, createFeltWalls(), { raise, skin, cloths, tally });
 flesh.outside(temple.foot, 1);
 await raised;
 
 const inHall = (at: Vec3): Vec3 => fromShrine(shrine, at);
 const inCourts = ([x, y, z]: Vec3): Vec3 => add(temple.foot, add(scale(temple.ahead, x), add(scale(temple.up, y), scale(cross(temple.ahead, temple.up), z))));
+const hallInside = (): Float32Array => {
+  const { chores, finished } = hallWork(skin, cloths);
+  chores.forEach((chore) => chore());
+  return finished();
+};
+const ofMatter = (mesh: Float32Array, matter: string): Float32Array => Float32Array.from(spots(mesh).filter((from) => matterOf(mesh[from + 2 * WORK_VERTEX_FLOATS - 1]!) === matter).flatMap((from) => [...mesh.subarray(from, from + 3 * WORK_VERTEX_FLOATS)]));
 const spots = (mesh: Float32Array): readonly number[] => Array.from({ length: mesh.length / (3 * WORK_VERTEX_FLOATS) }, (_, nth) => nth * 3 * WORK_VERTEX_FLOATS);
 const feltOf = (mesh: Float32Array): Float32Array => Float32Array.from(spots(mesh).filter((from) => FELT.has(matterOf(mesh[from + 2 * WORK_VERTEX_FLOATS - 1]!)!)).flatMap((from) => [...mesh.subarray(from, from + 3 * WORK_VERTEX_FLOATS)]));
 
@@ -61,6 +70,15 @@ const feltOf = (mesh: Float32Array): Float32Array => Float32Array.from(spots(mes
     assert.deepEqual(missed.map(({ at }) => at), []);
   });
 });
+
+const inside = hallInside();
+for (const [matter, name] of [['weave', 'cloths'], ['chime', 'chimes'], ['coffer', 'painted ceiling']] as const) {
+  test(`a hand meets the ${name} of the hall where they are drawn`, () => {
+    const drawn = { mesh: ofMatter(inside, matter), floats: WORK_VERTEX_FLOATS, normalAt: NORMAL };
+    const missed = missedOn(drawn, placesOn(drawn, PLACES, diceOf(WORLD_SEED, 9)), (at, within) => flesh.outside(inHall(at), within));
+    assert.deepEqual(missed.map(({ at }) => at), []);
+  });
+}
 
 test('the walls of the hall are solid, its doors are open and its middle is free', () => {
   const { hall, door } = SHRINE;

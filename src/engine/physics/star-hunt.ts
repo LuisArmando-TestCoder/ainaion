@@ -1,12 +1,13 @@
 /** @central Shooting at the meteorites. The cannons lead the rock nearest to the ship's nose, bolts fly straight, a rock breaks after as many hits as its size asks for, and what it was made of streams to the ship and is handed over as atoms once it arrives. Rocks near the ship are looked up now and then and followed in between, so ten thousand of them cost next to nothing. */
 import type { Puff } from '../life/index.ts';
+import type { Capsule } from '../math/capsule.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { type Atoms, atomsIn } from '../matter/index.ts';
-import { type FarRock, farRockAt, farRocks, GONE_WORDS, MOST_SHARDS } from '../world/index.ts';
+import { type FarRock, farRockAt, farRocks, GONE_WORDS, MOST_SHARDS, rockReach } from '../world/index.ts';
 
 export const STAR_HUNT = {
   aims: { within: 1700, cone: 0.13, widerForSize: 1.2 },
-  bolt: { metresPerSecond: 1500, seconds: 1.5, every: 0.13, long: 55, wide: 0.4, widerFar: 0.004, fatter: 1.25, flashSeconds: 0.07 },
+  bolt: { metresPerSecond: 1500, seconds: 1.5, every: 0.13, long: 55, wide: 0.4, widerFar: 0.004, fatter: 1.25, farthest: 2.8, flashSeconds: 0.07 },
   strength: { least: 2, metresEach: 2.6 },
   burst: { seconds: 5, sparks: 34, clouds: 12, flash: 0.35 },
   shards: { count: 13, seconds: 9, fades: 2.5, share: [0.13, 0.36], speed: [0.35, 1.5] },
@@ -38,6 +39,7 @@ export interface Broken {
 export interface Followed {
   readonly rock: FarRock;
   readonly at: Vec3;
+  readonly seconds: number;
 }
 
 export interface Gunner {
@@ -85,6 +87,8 @@ const outward = (index: number, salt: number): Vec3 => {
 
 export const hitsToBreak = (radius: number): number => Math.round(STAR_HUNT.strength.least + radius / STAR_HUNT.strength.metresEach);
 
+const skinToward = ({ rock, at, seconds }: Followed, from: Vec3): number => rockReach(rock, seconds, sub(from, at));
+
 export function firstStruck(from: Vec3, to: Vec3, near: readonly Followed[]): Followed | null {
   const path = sub(to, from);
   const metres = length(path);
@@ -94,10 +98,11 @@ export function firstStruck(from: Vec3, to: Vec3, near: readonly Followed[]): Fo
   for (const followed of near) {
     const toward = sub(followed.at, from);
     const along = dot(toward, way);
-    const reach = followed.rock.radius * STAR_HUNT.bolt.fatter;
-    if (along < -reach || along > metres + reach || along >= first) continue;
+    const farthest = followed.rock.radius * STAR_HUNT.bolt.farthest;
+    if (along < -farthest || along > metres + farthest || along >= first) continue;
     const nearest = add(from, scale(way, Math.max(0, Math.min(metres, along))));
-    if (distanceBetween(nearest, followed.at) < reach) [first, found] = [along, followed];
+    const away = distanceBetween(nearest, followed.at);
+    if (away < farthest && (away < STAR_HUNT.bolt.wide || away < skinToward(followed, nearest) * STAR_HUNT.bolt.fatter)) [first, found] = [along, followed];
   }
   return found;
 }
@@ -130,11 +135,11 @@ export function createStarHunt(rocks: readonly FarRock[] = farRocks()): StarHunt
       near = rocks.flatMap((rock) => {
         if (isGone(rock)) return [];
         const place = farRockAt(rock, worldSeconds);
-        return distanceBetween(place, at) < STAR_HUNT.looksWithin ? [{ rock, at: place }] : [];
+        return distanceBetween(place, at) < STAR_HUNT.looksWithin ? [{ rock, at: place, seconds: worldSeconds }] : [];
       });
       return;
     }
-    near = near.flatMap(({ rock }) => (isGone(rock) ? [] : [{ rock, at: farRockAt(rock, worldSeconds) }]));
+    near = near.flatMap(({ rock }) => (isGone(rock) ? [] : [{ rock, at: farRockAt(rock, worldSeconds), seconds: worldSeconds }]));
   };
 
   const aim = ({ at, nose }: Gunner): Followed | null => {
@@ -182,7 +187,7 @@ export function createStarHunt(rocks: readonly FarRock[] = farRocks()): StarHunt
         const to = add(bolt.at, scale(bolt.velocity, seconds));
         const found = firstStruck(bolt.at, to, near);
         if (!found) return bolt.left > seconds ? [{ ...bolt, at: to, left: bolt.left - seconds }] : [];
-        const skin = add(found.at, scale(normalize(sub(bolt.at, found.at)), found.rock.radius));
+        const skin = add(found.at, scale(normalize(sub(bolt.at, found.at)), skinToward(found, bolt.at)));
         struck = [...struck, skin];
         hits = [...hits, { at: skin, since: now }];
         strike(found, now);
@@ -269,4 +274,4 @@ function stream({ rock, at, since }: Broken, now: number, ship: Vec3): readonly 
   }).filter((mote) => mote !== null);
 }
 
-export const asRoom = ({ rock, at }: Followed): { readonly from: Vec3; readonly to: Vec3; readonly radius: number } => ({ from: at, to: at, radius: rock.radius });
+export const asRoomFor = (ship: Vec3) => (followed: Followed): Capsule => ({ from: followed.at, to: followed.at, radius: skinToward(followed, ship) });

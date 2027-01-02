@@ -6,7 +6,7 @@ import { type CastingBody, GREAT_PIECE_FLOATS, GREAT_SHIPS_MOST, type InteriorSh
 import { COLLISION, type Puff, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, foundIn, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
 import type { fire } from '../engine/mappings/index.ts';
-import { asRoom, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, topOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { asRoomFor, type Company, type Craft, createStarHunt, type FlightSpace, HANDS_OFF, type Helm, type HuntShown, isLeaping, ledCompany, noseOf, SPACEFLIGHT, STAR_HUNT, topOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { aimedContact, type Adrift, bodyContacts, closingOn, contactAt, dialAxes, frameNumber, spacePlace, headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, type LandingWorld, nearestLanding, PLANET, type PlanetName, ringAround, type StarMap } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import type { OwnedVessel, Vessel } from '../engine/net/index.ts';
@@ -152,7 +152,7 @@ export function createShipAdventure({ hold, flock, world, map, spaces, landings,
       return spaces[planet].seaRadius;
     },
     get rooms() {
-      return isHunting ? hunt.near().filter(({ rock, at }) => distanceBetween(at, being) < STAR_HUNT.roomsWithin + rock.radius).map(asRoom) : spaces[planet].rooms;
+      return isHunting ? hunt.near().filter(({ rock, at }) => distanceBetween(at, being) < STAR_HUNT.roomsWithin + rock.radius).map(asRoomFor(being)) : spaces[planet].rooms;
     },
     pullAt: (at) => spaces[planet].pullAt?.(at) ?? [0, 0, 0],
     goals: (at) => otherPlanets(planet).map((name) => wayBetween(map, planet, at, name).toward),

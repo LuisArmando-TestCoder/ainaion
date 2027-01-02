@@ -54,7 +54,7 @@ test('there are rocks of every kind and all keep to the strand', () => {
 });
 
 test('a bolt strikes the first rock on its way and misses what is beside it', () => {
-  const near = [500, 200, 350].map((ahead, index) => ({ rock: { ...boulder, number: index, radius: 10 }, at: [0, 0, ahead] as Vec3 }));
+  const near = [500, 200, 350].map((ahead, index) => ({ rock: { ...boulder, number: index, radius: 10 }, at: [0, 0, ahead] as Vec3, seconds: 0 }));
   assert.equal(firstStruck([0, 0, 0], [0, 0, 1000], near)?.rock.number, 1);
   assert.equal(firstStruck([0, 0, 0], [0, 0, 100], near), null);
   assert.equal(firstStruck([40, 0, 0], [40, 0, 1000], near), null);
