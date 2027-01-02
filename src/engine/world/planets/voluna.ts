@@ -10,6 +10,7 @@ import type { Film } from '../../techniques/film.ts';
 import type { Cloudscape } from '../cloudscape.ts';
 import type { GroundTone, MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
+import type { DistanceAir } from '../distance-air.ts';
 import type { NightAir } from '../night-sight.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { heightOf, type Mechanics, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
@@ -446,6 +447,17 @@ export const VOLUNA_NIGHT = {
   leavesAloft: [900, 2400],
 } as const satisfies NightAir;
 
+export const VOLUNA_DISTANCE = {
+  metres: 800,
+  grows: 1.25,
+  most: 0.94,
+  pools: { share: 0.8, over: 10, tall: 45 },
+  day: { first: [0.12, 0.27, 0.44], middle: [0.27, 0.5, 0.88], last: [0.72, 0.93, 1.12] },
+  lowSun: { first: [0.27, 0.14, 0.34], middle: [0.52, 0.24, 0.42], last: { sunward: [2.4, 1.25, 0.7], across: [0.8, 0.58, 0.95] } },
+  sunward: 0.6,
+  sky: { share: 0.55, rises: 0.07 },
+} as const satisfies DistanceAir;
+
 export const VOLUNA_SUN = { light: [1.06, 0.86, 0.6] } as const;
 
 export const MIST = { settlesUnder: 260, partsClouds: [420, 1500] } as const;
@@ -587,6 +599,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clouds: { ...VOLUNA_CLOUDS, partsOver: (up, seed) => Math.max(overMist(up), airship.partsClouds(up, seed)) },
     sky: skyIn(rift, VOLUNA_SKY),
     night: VOLUNA_NIGHT,
+    distance: VOLUNA_DISTANCE,
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed), ...airship.roomsOf(seed) }),
     landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, metresFromLake: salt.inlandMetres, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, chalet, airship }),

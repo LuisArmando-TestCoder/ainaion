@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { nightWgsl } from '../../world/night-sight.ts';
-import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
+import { airMarchWgsl } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { CLOUD_LAYER, THIN_CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { cloudscapeWgsl } from './cloudscape.wgsl.ts';
@@ -52,7 +52,7 @@ ${SEA_WGSL}
 ${CLOUD_LIGHT_WGSL}
 ${cloudsOver(plan)}
 
-${AIR_MARCH_WGSL}
+${airMarchWgsl(plan.recipe)}
 ${FOG_LOOKUP_WGSL}
 ${sunRaysWgsl({ group: 1, ...SUN_RAYS })}
 struct SkyOut {

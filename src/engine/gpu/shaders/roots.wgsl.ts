@@ -45,7 +45,7 @@ import { CUT_WGSL } from './cut.wgsl.ts';
 import { airShare } from '../../world/atmosphere.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { nightWgsl } from '../../world/night-sight.ts';
-import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
+import { airMarchWgsl } from './air-march.wgsl.ts';
 import { bridgeAirWgsl } from './bridge-light.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 import { skyWgsl } from './common.wgsl.ts';
@@ -138,7 +138,7 @@ export const ROOTS_LOOK = {
   carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
   underground: { day: 1.5 },
   fromAbove: { risen: [GORGE.rim + 5, GORGE.rim + 120], thins: 0.7, lip: [-2, 8], plainFrom: [MOUTH.lip, 3 * MOUTH.lip], farLand: [140, 320] },
-  lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
+  lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8], most: 0.45 },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
 } as const;
 
@@ -677,7 +677,7 @@ ${ATMOSPHERE_MEDIA_WGSL}
 ${cloudscapeFarWgsl(VOLUNA_CLOUDS, beyond, ROOTS_AIR_CLOUDS)}
 ${LAND_REACHES_IN_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
-${AIR_MARCH_WGSL}
+${airMarchWgsl(beyond.recipe)}
 ${EVENING_SKY_WGSL}
 ${nightWgsl(beyond.recipe.night)}
 ${INTERLEAVED_WGSL}
@@ -894,7 +894,7 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let evening = eveningShare(place, frame.sun.xyz);
   var air = airAcross(place, place, toward, SKY_FARTHEST, true, frame.sun.xyz);
   let lowAir = (1.0 - smoothstep(${f(ROOTS_LOOK.lowAir.upTo[0])}, ${f(ROOTS_LOOK.lowAir.upTo[1])}, rise)) * smoothstep(${ROOTS_LOOK.lowAir.toward.map(f).join(', ')}, dot(way, roots.sunWay.xyz));
-  air.light = mix(air.light, sunHued(air.light, way), lowAir);
+  air.light = mix(air.light, sunHued(air.light, way), lowAir * ${f(ROOTS_LOOK.lowAir.most)});
   let aloft = aloftShare();
   air.light *= 1.0 - aloft;
   air.transmittance = mix(air.transmittance, vec3f(1.0), aloft);
