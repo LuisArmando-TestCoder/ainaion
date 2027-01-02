@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createOldPieces, type Recordings } from '../src/app/audio/music/old-pieces.ts';
-import { OLD_PIECE_NAMES, OLD_PIECES, type OldPiece } from '../src/engine/music/index.ts';
+import { OLD_PIECE_NAMES, OLD_PIECES, type OldPiece } from '../src/game/old-pieces.ts';
 
 const context = { currentTime: 0 } as { currentTime: number } & BaseAudioContext;
 const duration = OLD_PIECES.flute.seconds;

@@ -6,7 +6,7 @@ import type { Mood } from './mood.ts';
 import { arpeggioFor, comesHome, PHRASE, phraseFor, type PhraseNote, seedFrom } from './phrases.ts';
 import { ledVoices } from './led.ts';
 import { dronePlucks, entrancesOf, singsIn, type Sung } from './singer.ts';
-import type { Song } from './songs.ts';
+import type { Song } from './song.ts';
 import { ladder, nearestAmong, type PitchClass, type Pitches, sharedNotes, sounding, TUNING, voicing } from './tuning.ts';
 
 export const VOICE_NAMES = ['high', 'arpeggio', 'choir', 'middle', 'shadow', 'endless', 'singer', 'drone', 'brass', 'kick', 'snare', 'hat', 'bass'] as const;

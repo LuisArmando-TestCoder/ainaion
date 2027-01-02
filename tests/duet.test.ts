@@ -1,7 +1,8 @@
 /** @central The song of the two white giants fits the time they stand together, keeps to pure harmonies, and leaves brass and middles to the great one. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DUET, DUET_NOTES, type DuetNote, duetNotesBetween, hertzOf, type Singer } from '../src/engine/music/index.ts';
+import { hertzOf } from '../src/engine/music/index.ts';
+import { DUET, DUET_NOTES, type DuetNote, duetNotesBetween, type Singer } from '../src/game/duet.ts';
 
 const sungBy = (singer: Singer): readonly DuetNote[] => DUET_NOTES.filter((note) => note.singer === singer);
 const highest = (notes: readonly DuetNote[]): number => Math.max(...notes.flatMap(({ pitches }) => pitches.map(hertzOf)));

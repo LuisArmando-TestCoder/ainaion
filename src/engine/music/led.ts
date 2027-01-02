@@ -6,7 +6,7 @@ import { comesHome } from './phrases.ts';
 import { droneOf, noteOf, OCTAVE, octavesOf, pitchesOf, type Raga, RAGAS, type Singing } from './raga.ts';
 import type { Note } from './score.ts';
 import { dronePlucks, type Sung, type SungSwara, waterSeed } from './singer.ts';
-import type { Song } from './songs.ts';
+import type { Song } from './song.ts';
 import { isConsonant, ladder, nearestOf, type PitchClass, PITCH_CLASSES, TUNING } from './tuning.ts';
 
 export const LED = {

@@ -2,7 +2,7 @@
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
 import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
-import { QUIET } from '../src/engine/music/index.ts';
+import { QUIET } from '../src/game/told.ts';
 import { PLANET, WHALES } from '../src/engine/world/index.ts';
 
 const RATE = 48000;

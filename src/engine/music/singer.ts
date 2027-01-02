@@ -4,7 +4,7 @@ import { linesOf, type Line, rehearse } from './flow.ts';
 import { FOUR, placeOfBar } from './meter.ts';
 import { comesHome, motifNumber, type PhraseNote, seedFrom } from './phrases.ts';
 import { droneOf, noteOf, OCTAVE, octavesOf, pitchesOf, type Raga, RAGAS, type Singing } from './raga.ts';
-import type { Song } from './songs.ts';
+import type { Song } from './song.ts';
 import { classOf, nearestOf } from './tuning.ts';
 
 export type Way = 'after' | 'over' | 'canon' | 'emerging' | 'alone';

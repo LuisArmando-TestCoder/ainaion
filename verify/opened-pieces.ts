@@ -1,7 +1,7 @@
 /** @central Opens the finished recording of an old piece as the world does, and measures it. */
 import { unpack } from '../src/app/audio/music/old-pieces.ts';
 import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
-import { OLD_PIECES, type OldPiece } from '../src/engine/music/index.ts';
+import { OLD_PIECES, type OldPiece } from '../src/game/old-pieces.ts';
 import type { recordCathedral } from './cathedral-journey.ts';
 
 export async function unpackOldPiece(name: OldPiece): Promise<Awaited<ReturnType<typeof recordCathedral>>> {

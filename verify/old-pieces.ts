@@ -1,5 +1,5 @@
 /** @central Every old piece of the world that has a score, by its name. `recordOldPiece` plays it from its score, as `scripts/press-old-pieces.mjs` records it for the world. Nothing here needs a finished recording, so a new piece can be pressed for the first time. */
-import type { ScoredPiece } from '../src/engine/music/index.ts';
+import type { ScoredPiece } from '../src/game/old-pieces.ts';
 import { recordCathedral } from './cathedral-journey.ts';
 import { recordOldSong } from './old-songs.ts';
 import { recordQuietPiece } from './quiet-journeys.ts';

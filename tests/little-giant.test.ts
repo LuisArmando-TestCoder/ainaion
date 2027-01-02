@@ -8,7 +8,7 @@ import type { PlacedGiant } from '../src/engine/life/giant/body.ts';
 import { GIANT_REST, LEG_NAMES } from '../src/engine/life/giant/plan.ts';
 import { giantBone } from '../src/engine/life/giant/rig.ts';
 import { type Course, createGiantPair, createLittleFeet, createMeetings, GIANT, GIANT_MEETING, giantSpeed, LITTLE_GIANT, MONSTER, parseGiant, routeThrough, singingShare, TOGETHER } from '../src/engine/life/index.ts';
-import { DUET } from '../src/engine/music/index.ts';
+import { DUET } from '../src/game/duet.ts';
 import { add, cross, distanceBetween, dot, hurried, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createCaverns, createLittleGiant, type Ground, type LittleGiant } from '../src/engine/physics/index.ts';
 import { caveSiteNear, caveSpace, type Crossing, crossingOf, FAR_HALL, FIRST_HOME, GALLERY, GALLERY_LEFT, galleryClearance, isGalleryCell, isPassable, layCaveFloorPatiently, mouthOn, passageThrough, planCave, planGallery, PLANET, portalOn, type PortalPair, shapeCave } from '../src/engine/world/index.ts';

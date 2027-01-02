@@ -1,7 +1,7 @@
 /** @central Writes a sound into assets/old-pieces at the rate and the size that OLD_PIECES gives its piece. */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { OLD_PIECES } from '../src/engine/music/index.ts';
+import { OLD_PIECES } from '../src/game/old-pieces.ts';
 
 export const PRESSED_FOLDER = 'assets/old-pieces';
 

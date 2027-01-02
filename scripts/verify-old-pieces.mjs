@@ -1,7 +1,7 @@
 /** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole, one of the two mountain pieces on the temple's stairs and O's own songs in the caves, on the prairie of Voluna and in its rift. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OLD_PIECE_NAMES, OLD_PIECES } from '../src/engine/music/index.ts';
+import { OLD_PIECE_NAMES, OLD_PIECES } from '../src/game/old-pieces.ts';
 import { listenToPage } from './heard-page.mjs';
 import { recordInBrowser } from './record.mjs';
 

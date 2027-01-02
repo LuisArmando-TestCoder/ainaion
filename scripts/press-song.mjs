@@ -1,5 +1,5 @@
 /** @central Presses the recording of one of O's own songs: `npm run press:song -- <song> <recording>`. */
-import { OWN_SONGS } from '../src/engine/music/index.ts';
+import { OWN_SONGS } from '../src/game/old-pieces.ts';
 import { press } from './pressing.mjs';
 
 const [song, recording] = process.argv.slice(2);

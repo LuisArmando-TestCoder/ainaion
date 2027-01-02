@@ -1963,20 +1963,20 @@ import {
 import {
   COLOURS,
   CONDUCTOR,
-  DUET,
   EMOTIONS,
   FLOW,
   LED,
   MOOD,
-  OLD_PIECES,
   PHRASE,
   RAGAS,
   SCORE,
   SINGER,
-  SONGS,
   SWAYS,
   TUNING,
 } from '../engine/music/index.ts';
+import { DUET } from '../game/duet.ts';
+import { OLD_PIECES } from '../game/old-pieces.ts';
+import { SONGS } from '../game/songs.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { SHIP_COMPANY } from '../app/ship-company.ts';
 import { ENGINE_LIGHT } from '../app/whole-ship.ts';
@@ -3977,6 +3977,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'PONCHO_COVERED',
   'PONCHO_STRIDE',
   'PURE',
+  'NOTHING_TOLD',
   'QUIET',
   'RECORDINGS',
   'RELAXED',

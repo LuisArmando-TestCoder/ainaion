@@ -1,5 +1,5 @@
 /** @central Where on Voluna O's own songs belong: one in the rift, from under its rim down to the great cave, and one on the grasslands around it. The caves have theirs too, and listening.ts knows them by itself. */
-import type { OwnSong } from '../engine/music/index.ts';
+import type { OwnSong } from '../game/old-pieces.ts';
 import { normalize, type Vec3 } from '../engine/math/index.ts';
 import { isInGrassland, isInRift, type PlanetPlan, type RootSpace } from '../engine/world/index.ts';
 

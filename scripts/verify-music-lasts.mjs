@@ -1,5 +1,5 @@
 /** @central Fails when the music stays silent after an old piece has ended. The recording runs on the clock of the ear, the world on its own, which stops in the menu and in a hidden page and falls behind on a slow machine. Here the flute begins among the rocks, the world stands still until the recording is over, and the song of the place must be heard again. */
-import { OLD_PIECES } from '../src/engine/music/index.ts';
+import { OLD_PIECES } from '../src/game/old-pieces.ts';
 import { listenToPage } from './heard-page.mjs';
 
 const HEARD_ABOVE = -70;

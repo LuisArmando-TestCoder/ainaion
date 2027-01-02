@@ -1,6 +1,8 @@
 /** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, and breathes with the feeling of the song, so its tempo can lean without breaking the bars; a machine keeps strict time. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
 import { createRng } from '../../../engine/rng/index.ts';
-import { createConductor, EMOTIONS, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, type Song, SONGS, stepMood, type TimedNote, type Timbre, type Told, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { createConductor, EMOTIONS, RESTED_MOOD, rubatoAt, type Song, stepMood, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { type PartHeard, QUIET, type TimedNote, type Told } from '../../../game/told.ts';
+import { SONGS } from '../../../game/songs.ts';
 import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
 import { mixFor, swellsFor } from './mix.ts';
 import { playBlend, type Workshop } from './blend.ts';
@@ -49,7 +51,7 @@ interface Gates {
 
 export function createMusic(context: BaseAudioContext, into: AudioNode, noise: AudioBuffer, workshop: Workshop): Music {
   const random = createRng(MUSIC.seed);
-  const conductor = createConductor();
+  const conductor = createConductor(SONGS);
   const whole = new GainNode(context, { gain: 0 });
   const night = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.3, frequency: 16000 });
   whole.connect(night).connect(new DynamicsCompressorNode(context, MUSIC.ceiling)).connect(into);

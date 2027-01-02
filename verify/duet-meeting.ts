@@ -2,7 +2,8 @@
 import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
-import { DUET, type Listening, QUIET } from '../src/engine/music/index.ts';
+import { DUET } from '../src/game/duet.ts';
+import { type Listening, QUIET } from '../src/game/told.ts';
 import { smoothstep, type Vec3 } from '../src/engine/math/index.ts';
 import { PLANET, WHALES } from '../src/engine/world/index.ts';
 

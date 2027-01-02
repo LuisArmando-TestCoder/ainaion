@@ -1,5 +1,9 @@
 /** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering the flute among the rocks, Satie in the dunes, Debussy's footsteps in the snow and O's own songs in the grasslands of Voluna, in its rift and in the caves, where the song goes round until the gallery takes it away. */
-import { type Duet, type Hours, MOOD, OLD_PIECES, type OldPiece, type OwnSong, type SongName, type Told } from '../engine/music/index.ts';
+import { type Hours, MOOD } from '../engine/music/index.ts';
+import type { Duet } from '../game/duet.ts';
+import { OLD_PIECES, type OldPiece, type OwnSong } from '../game/old-pieces.ts';
+import type { SongName } from '../game/songs.ts';
+import type { Told } from '../game/told.ts';
 import { distanceBetween, dot, length, normalize, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, metresFromMount, PLANET, type Plot, type Sight, SKY_FRAME, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
 import { createMoments, type MomentName } from './moments.ts';

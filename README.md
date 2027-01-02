@@ -245,7 +245,7 @@ One house stands on Voluna, at the shore of a lake. Nothing about it is placed b
 
 ## Music
 
-- `engine/music/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
+- `game/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
 - Each song `feels` one emotion. `engine/music/emotions.ts` says what an emotion does: the shape of the melodies, how long a phrase waits before it comes home, how far the tempo breathes, the notes between the keys, the slides, the drift from a played instrument into grains, the slow shadow of the theme and the line that never arrives.
 - Each song `sings` in a raga. `flow.ts` solves a small Navier-Stokes fluid once for each theme, `singer.ts` turns the path of a singer drifting in it into a line of that raga (`raga.ts`), and `app/audio/music/singing.ts` simulates the voice.
 - A bar has 64 ticks. A phrase is one bar played four times, four of those make a theme and four themes make a round.
@@ -254,7 +254,7 @@ One house stands on Voluna, at the shore of a lake. Nothing about it is placed b
 - `app/listening.ts` decides which song the world asks for, how fast it goes, and where music or world fall silent. `app/audio/music` plays it. Only high voices go to the echo.
 - Only the ship and the white giant may have drums. Everywhere else the type forbids them.
 - His breathing makes no sound. Its rhythm and depth reach the music as tiredness.
-- `engine/music/old-pieces.ts` lists the pieces that take the place of the song somewhere, with how loud each is and how it is pressed. In the caves, in the rift and in the grasslands of Voluna those are O's own songs, and `app/own-songs.ts` says where the last two reach; `npm run press:song -- <caves|prairie|rift> <recording>` puts another recording in the place of one.
+- `game/old-pieces.ts` lists the pieces that take the place of the song somewhere, with how loud each is and how it is pressed. In the caves, in the rift and in the grasslands of Voluna those are O's own songs, and `app/own-songs.ts` says where the last two reach; `npm run press:song -- <caves|prairie|rift> <recording>` puts another recording in the place of one.
 - `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
 - Tests: `tests/music`, `tests/singing` and `tests/listening`.
 

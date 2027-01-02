@@ -1,5 +1,6 @@
 /** @central Plays the old pieces from their recordings. A recording is unpacked only when its piece begins and let go when it ends, at the rate it was pressed in, so it costs little memory and next to nothing while it sounds. One that goes round never ends by itself. `isSounding` goes by the clock of the recording itself, because the world's own clock stops in the menu and falls behind on a slow machine; the song steps back only while it is true. */
-import { OLD_PIECES, type OldPiece, type Told } from '../../../engine/music/index.ts';
+import { OLD_PIECES, type OldPiece } from '../../../game/old-pieces.ts';
+import type { Told } from '../../../game/told.ts';
 
 export const PRESSED = { followSeconds: 0.4, fadesSeconds: 1.2, letsGoSeconds: 7 } as const;
 

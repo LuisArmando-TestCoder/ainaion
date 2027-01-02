@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { giantBone } from '../src/engine/life/giant/rig.ts';
 import { createGiantPair, createMeetings, type GiantPair, HOMECOMING, parseGiant } from '../src/engine/life/index.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { DUET } from '../src/engine/music/index.ts';
+import { DUET } from '../src/game/duet.ts';
 import { giantRoute } from '../src/engine/physics/giants.ts';
 import { createLittleGiant, type LittleGiant } from '../src/engine/physics/index.ts';
 import { buildPlanet, PLANET, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';

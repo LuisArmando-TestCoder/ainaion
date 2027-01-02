@@ -89,6 +89,7 @@ const englishIn = (folder: string, isShown: (text: string) => boolean): readonly
     .flatMap((file) => textsIn(`${folder}/${file}`).map((text) => readIn(text).trim()).filter((text) => isShown(text) && ENGLISH.test(text)).map((text) => `${file}: ${text}`));
 
 test('no text in src/app is English', () => assert.deepEqual(englishIn('src/app', isRead), []));
+test('no text in src/game is English', () => assert.deepEqual(englishIn('src/game', isRead), []));
 test('no sentence in src/engine is English', () => assert.deepEqual(englishIn('src/engine', (text) => SENTENCE.test(text) && isRead(text)), []));
 
 test('a chemical name is turned the way Interlingua says it, and a trade name stays as it is', () => {

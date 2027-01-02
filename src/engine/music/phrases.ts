@@ -3,7 +3,7 @@ import { createRng, type Rng } from '../rng/rng.ts';
 import { FOUR, type Grid, placeOfBar, TICKS, ticksOf } from './meter.ts';
 import { type Contour, type Contours, colourCents, EMOTIONS, type Feeling } from './emotions.ts';
 import type { Mood } from './mood.ts';
-import type { Section, Song, Turn } from './songs.ts';
+import type { Section, Song, Turn } from './song.ts';
 import { classOf, ladder, nearestAmong, type PitchClass } from './tuning.ts';
 
 export interface PhraseNote {

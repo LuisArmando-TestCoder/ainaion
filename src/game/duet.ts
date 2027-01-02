@@ -1,7 +1,6 @@
 /** @central The song of the two white giants when they meet. Four rounds in four, between two moments of nothing but air. The great one calls in the middle of the scale, with brass, a choir and a whistle above its whale voice; the little one answers two octaves higher, with short cries, a small whale voice and a small choir, and neither brass nor middles. The first three rounds ask, the last one comes home. `secondsIn` counts from the moment they meet, and `DUET.seconds` is how long the great one stands still for it. */
-import type { Vec3 } from '../math/index.ts';
-import { FOUR } from './meter.ts';
-import { type PitchClass, type Pitches, sounding, TUNING, voicing } from './tuning.ts';
+import type { Vec3 } from '../engine/math/index.ts';
+import { FOUR, type PitchClass, type Pitches, sounding, TUNING, voicing } from '../engine/music/index.ts';
 
 export const DUET = {
   seconds: 60,

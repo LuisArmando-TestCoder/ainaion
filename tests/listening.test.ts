@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { worldFor } from '../src/app/audio/music/mix.ts';
 import { type Around, createListener, hasMusic, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
 import { MOMENTS } from '../src/app/moments.ts';
-import { DUET, type Told } from '../src/engine/music/index.ts';
+import { DUET } from '../src/game/duet.ts';
+import type { Told } from '../src/game/told.ts';
 import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeAt, buildPlanet, CHAMBERS, gardenSites, nearestPlace, PLACES, PLANET, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
 

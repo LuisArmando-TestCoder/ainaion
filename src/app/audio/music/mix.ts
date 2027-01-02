@@ -1,5 +1,6 @@
 /** @central How loud each voice of the music is, moment by moment. Big animals get room: a whale takes the middle to itself, a giant takes the depths. A tired being dulls the high voices. Near the Wendigo the music does not grow louder; it sinks and darkens. The hour colours everything: the choir is full at dawn, silent at noon and lower at dusk, and midnight darkens every voice. Wind lifts the music a little, and whales before the rising sun open up the echo. `worldFor` is the share of the world's own sounds that remain: they fall away as the camera climbs, sink a little while he looks at the sun, and in the gallery only his steps are left. While two giants sing to each other, the music and the world make way, and the wind and every footstep, which are `air`, stay. */
-import type { Hours, Listening, Mood, Swells, Voice } from '../../../engine/music/index.ts';
+import type { Hours, Mood, Swells, Voice } from '../../../engine/music/index.ts';
+import type { Listening } from '../../../game/told.ts';
 
 export const MIX = {
   level: 0.42,

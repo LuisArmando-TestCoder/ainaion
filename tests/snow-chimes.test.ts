@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHIME_VOICE } from '../src/app/audio/chime-voice.ts';
 import { chimesPerSecond, restBetween, SNOW_CHIMES, snowChimePitches, softness } from '../src/app/audio/snow-chime-voice.ts';
-import { classOf, hertzOf, type SongName, SONGS } from '../src/engine/music/index.ts';
+import { classOf, hertzOf } from '../src/engine/music/index.ts';
+import { type SongName, SONGS } from '../src/game/songs.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 
 test('whatever song plays, the chimes ring only its notes, and above the tubes of the temple', () => {

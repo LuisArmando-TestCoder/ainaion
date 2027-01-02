@@ -1,7 +1,8 @@
 /** @central Music to listen to, played by the game's own composer into a recording. One scene for each song, and journeys that pass from place to place. `scripts/listen-music.mjs` renders them in a browser so that they can be heard and measured. */
 import { createWorkshop } from '../src/app/audio/music/blend.ts';
 import { createMusic } from '../src/app/audio/music/music.ts';
-import { type Listening, QUIET, type SongName, SONGS, type TimedNote } from '../src/engine/music/index.ts';
+import { type Listening, QUIET, type TimedNote } from '../src/game/told.ts';
+import { type SongName, SONGS } from '../src/game/songs.ts';
 import { smoothstep } from '../src/engine/math/index.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 

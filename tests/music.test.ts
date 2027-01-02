@@ -1,7 +1,9 @@
 /** @central The rules O gave for the music, as facts that must hold for every song: everything counts in four, a phrase sounds four times, only high notes make phrases, nothing starts off the grid of its section, no drum sounds outside the ship and the white giant, brass waits for the moments that matter and sinks before the middle voice sings, whales and music share one tuning, and one song becomes the next through shared notes and crossing rhythms. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barSeconds, brassSwell, classOf, colourCents, comesHome, type Conducted, CONDUCTOR, createConductor, type Emotion, EMOTIONS, endlessShare, FOUR, GIANT_SONGS, hertzOf, type Hours, LAND_SONGS, type Listening, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rubatoAt, RUBATO_SECONDS, rungsAlong, SCORE, scoreBar, sharedNotes, SHIP_SONGS, SONG_NAMES, type SongName, SONGS, stepMood, sway, type Swells, QUIET, TICKS, ticksOf, type TimedNote, voicing } from '../src/engine/music/index.ts';
+import { barSeconds, brassSwell, classOf, colourCents, comesHome, CONDUCTOR, createConductor, type Emotion, EMOTIONS, endlessShare, FOUR, hertzOf, type Hours, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rubatoAt, RUBATO_SECONDS, rungsAlong, SCORE, scoreBar, sharedNotes, stepMood, sway, type Swells, TICKS, ticksOf, voicing } from '../src/engine/music/index.ts';
+import { type Conducted, type Listening, QUIET, type TimedNote } from '../src/game/told.ts';
+import { GIANT_SONGS, LAND_SONGS, SHIP_SONGS, SONG_NAMES, type SongName, SONGS } from '../src/game/songs.ts';
 import { WHALE_CHOIR } from '../src/app/audio/whale-choir.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 import { handsOf, rockingAt, rockingCurve, VIBRATO } from '../src/app/audio/music/vibrato.ts';
@@ -150,7 +152,7 @@ test('the music is tuned like the whales, and its chords do not beat', () => {
 test('any two songs share at least two notes to cross on, and never the same pace', () => {
   SONG_NAMES.forEach((one) => SONG_NAMES.filter((other) => other !== one).forEach((other) => {
     assert.ok(sharedNotes(SONGS[one].scale, SONGS[other].scale).length >= 2, `${one} and ${other}`);
-    SONGS[one].paces.forEach((pace) => assert.notEqual(paceBeside(other, pace), pace));
+    SONGS[one].paces.forEach((pace) => assert.notEqual(paceBeside(SONGS[other], pace), pace));
   }));
 });
 
@@ -160,7 +162,7 @@ interface Played {
 }
 
 function play(until: number, wantedAt: (now: number) => SongName, step = 1 / 30): Played {
-  const conductor = createConductor();
+  const conductor = createConductor(SONGS);
   const frames: (Conducted & { now: number })[] = [];
   for (let now = 0; now < until; now += step) frames.push({ now, ...conductor.step(now, wantedAt(now), RESTED_MOOD) });
   return { notes: frames.flatMap(({ notes }) => notes), frames };
@@ -213,7 +215,7 @@ test('no more than two songs ever sound, notes are never late, and a long pause 
     assert.ok(parts.length <= 2);
     notes.forEach(({ at }) => assert.ok(at >= now - 1e-6));
   });
-  const conductor = createConductor();
+  const conductor = createConductor(SONGS);
   conductor.step(0, 'water', RESTED_MOOD);
   conductor.step(1, 'water', RESTED_MOOD);
   assert.ok(conductor.step(600, 'water', RESTED_MOOD).notes.length < 20);

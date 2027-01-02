@@ -1,7 +1,8 @@
 /** @central The singer: a fluid that obeys Navier-Stokes gives the rise and fall, a raga gives the notes, and a simulated mouth gives the voice. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classOf, createFlow, dronePlucks, type Emotion, EMOTIONS, entrancesOf, FLOW, FOUR, hertzOf, linesOf, notesOf, rehearse, phraseFor, placeOfBar, type Raga, RAGAS, RESTED_MOOD, scoreBar, singsIn, SONG_NAMES, SONGS, type Song, type SongName, type Sung, type Water, wayOf, comesHome, noteOf } from '../src/engine/music/index.ts';
+import { classOf, createFlow, dronePlucks, type Emotion, EMOTIONS, entrancesOf, FLOW, FOUR, hertzOf, linesOf, notesOf, rehearse, phraseFor, placeOfBar, type Raga, RAGAS, RESTED_MOOD, scoreBar, singsIn, type Song, type Sung, type Water, wayOf, comesHome, noteOf } from '../src/engine/music/index.ts';
+import { SONG_NAMES, SONGS, type SongName } from '../src/game/songs.ts';
 import { shareIn } from '../src/app/audio/music/music.ts';
 import { breathAt, meendSeconds, melodyAt, mouthAt, SINGING, VOWELS } from '../src/app/audio/music/singing.ts';
 

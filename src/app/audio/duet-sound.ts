@@ -1,6 +1,7 @@
 /** @central How the two white giants sound when they sing to each other. duet.ts in engine/music writes the notes; here each singer gets a place in the world and an echo. The great one is a whale, a choir, a whistle and brass; the little one is the same without brass or anything low, much quieter. `hear` runs each step with where they stand and how long they have been singing, and `sing` sets how much of it is let through. */
 import type { Vec3 } from '../../engine/math/index.ts';
-import { type Duet, type DuetNote, type DuetVoice, duetNotesBetween, hertzOf, RESTED_MOOD, type Singer } from '../../engine/music/index.ts';
+import { hertzOf, RESTED_MOOD } from '../../engine/music/index.ts';
+import { type Duet, type DuetNote, type DuetVoice, duetNotesBetween, type Singer } from '../../game/duet.ts';
 import { createRng } from '../../engine/rng/index.ts';
 import { createEnclosedEcho } from './enclosed-echo.ts';
 import { placeFarSound } from './far-sound.ts';

@@ -1,7 +1,8 @@
 /** @central What O asked of the garden and the lagoon cave: one slow, continuous voice over the drone carries the melody alone, every note is in tune, and what sounds with it is in harmony. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classOf, droneOf, FOUR, hertzOf as hertz, isConsonant, LED, type Note, notesOf, RAGAS, RESTED_MOOD, rubs, scoreBar, type Singing, SONG_NAMES, SONGS, type SongName, TICKS } from '../src/engine/music/index.ts';
+import { classOf, droneOf, FOUR, hertzOf as hertz, isConsonant, LED, type Note, notesOf, RAGAS, RESTED_MOOD, rubs, scoreBar, type Singing, TICKS } from '../src/engine/music/index.ts';
+import { SONG_NAMES, SONGS, type SongName } from '../src/game/songs.ts';
 import { melodyAt } from '../src/app/audio/music/singing.ts';
 
 const LED_SONGS = SONG_NAMES.filter((name) => SONGS[name].isLedByDrone);

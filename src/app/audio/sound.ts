@@ -1,7 +1,9 @@
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type Duet, type SongName, type Told } from '../../engine/music/index.ts';
+import type { Duet } from '../../game/duet.ts';
+import type { SongName } from '../../game/songs.ts';
+import type { Told } from '../../game/told.ts';
 import { type GroundKind, type RiverFalling, type RiverHeard, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { createFinalMix, createRoom, type FinalMix, noiseLevelAt, openEars } from './final-mix.ts';
