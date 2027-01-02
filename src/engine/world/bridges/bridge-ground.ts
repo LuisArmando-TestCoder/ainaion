@@ -77,10 +77,16 @@ const localIn = ({ foot, ahead, up, aside }: BuiltFrame, point: Vec3): Vec3 => {
 };
 
 export function groundOfFrames(built: readonly Framed[]): FramedGround {
-  const nearTo = (point: Vec3): Framed | undefined => built.find(({ frame: { foot }, reach }) => {
-    const [x, y, z] = [point[0] - foot[0], point[1] - foot[1], point[2] - foot[2]];
-    return x * x + y * y + z * z < reach * reach;
-  });
+  const nearTo = (point: Vec3): Framed | undefined => {
+    let [nearest, least]: [Framed | undefined, number] = [undefined, 1];
+    for (const each of built) {
+      const { frame: { foot }, reach } = each;
+      const [x, y, z] = [point[0] - foot[0], point[1] - foot[1], point[2] - foot[2]];
+      const share = (x * x + y * y + z * z) / (reach * reach);
+      if (share < least) [nearest, least] = [each, share];
+    }
+    return nearest;
+  };
   return {
     topUnder: (direction, standing, reach) => {
       const way = normalize(direction);

@@ -122,7 +122,7 @@ function faceAt(rock: Rock, from: number, up: number, aside: number, reach: numb
   return ahead;
 }
 
-function windowIn(rock: Rock, { window }: BurrowRecipe, cell: Cell, aside: number): BurrowWindow | undefined {
+export function windowIn(rock: Rock, { window }: BurrowRecipe, cell: Cell, aside: number): BurrowWindow | undefined {
   const { half, tall, sill, framed, proud, deepest, uneven, outlook } = window;
   const up = cell.low[1] + sill;
   const reach = deepest + 2;
@@ -144,8 +144,8 @@ function windowsIn(rock: Rock, recipe: BurrowRecipe, cell: Cell, count: number):
   return found.some((each) => each === undefined) ? undefined : (found as BurrowWindow[]);
 }
 
-const holeAhead = (from: string, to: string, ahead: Reach, floor: number, aside: number, { half, tall, rise }: Opening, closes: Doorway['closes']): Doorway => ({ from, to, through: 0, closes, rise, ...block(ahead, [floor, floor + tall], [aside - half, aside + half]) });
-const holeAside = (from: string, to: string, aside: Reach, floor: number, ahead: number, { half, tall, rise }: Opening, closes: Doorway['closes']): Doorway => ({ from, to, through: 2, closes, rise, ...block([ahead - half, ahead + half], [floor, floor + tall], aside) });
+export const holeAhead = (from: string, to: string, ahead: Reach, floor: number, aside: number, { half, tall, rise }: Opening, closes: Doorway['closes']): Doorway => ({ from, to, through: 0, closes, rise, ...block(ahead, [floor, floor + tall], [aside - half, aside + half]) });
+export const holeAside = (from: string, to: string, aside: Reach, floor: number, ahead: number, { half, tall, rise }: Opening, closes: Doorway['closes']): Doorway => ({ from, to, through: 2, closes, rise, ...block([ahead - half, ahead + half], [floor, floor + tall], aside) });
 
 const besideToo = ({ apart }: BurrowRecipe, [from, to]: Reach): Reach => [from - TURNS.reach * apart, to + TURNS.reach * apart];
 

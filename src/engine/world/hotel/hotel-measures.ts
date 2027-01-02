@@ -40,11 +40,13 @@ export interface HotelSite {
   readonly side: 1 | -1;
   readonly sill: Spot;
   readonly recipe: Partial<BurrowRecipe>;
+  readonly picture?: 'wall-house';
 }
 
 export const HOTEL_SITES = {
   dusk: { side: -1, sill: [-159, 35, 161], recipe: {} },
   dawn: { side: 1, sill: [128, -46, 76], recipe: { seed: 11, into: [-20, 14] } },
+  house: { side: -1, sill: [-140, -28, 129], recipe: { seed: 3, levels: [0, 0], hall: { front: 0.5, deep: 6, wide: 7.2, tall: 4 } }, picture: 'wall-house' },
 } as const satisfies Readonly<Record<string, HotelSite>>;
 
 export type HotelName = keyof typeof HOTEL_SITES;

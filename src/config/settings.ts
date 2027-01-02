@@ -41,6 +41,7 @@ import {
 import { WHALE_THREADS } from '../engine/world/whale-rig.ts';
 import { DUSK_STYLE } from '../engine/world/hotel/dusk-style.ts';
 import { DAWN_STYLE } from '../engine/world/hotel/dawn-style.ts';
+import { HOUSE_STYLE } from '../engine/world/hotel/house-style.ts';
 import { WEAVE } from '../engine/techniques/land-growth.wgsl.ts';
 import { ROOT_PLOTS } from '../engine/mesh/roots/root-plots.ts';
 import { TISSUE } from '../engine/mappings/textures/tissue.wgsl.ts';
@@ -362,7 +363,9 @@ import {
   HOTEL_RECIPE,
   HOTEL_SITES,
   HOTEL_STAIRS,
+  HOUSE_KEY,
   PAINTED_ROOM,
+  PLANNED_HOUSE,
   ROOM_KEY,
 } from '../engine/world/hotel/index.ts';
 import { BURROW_SIGHT } from '../engine/world/burrow/index.ts';
@@ -2826,6 +2829,8 @@ export const SETTINGS = {
     HOTEL_SOLIDS,
     HOTEL_STAIRS,
     HOTEL_STRAYS,
+    HOUSE_KEY,
+    HOUSE_STYLE,
     JOINS,
     KNOTTED_CARPET,
     LANTERN_LIGHT,
@@ -2854,6 +2859,7 @@ export const SETTINGS = {
     PAINTS,
     PAINT_SKINS,
     PINE_TWIGS,
+    PLANNED_HOUSE,
     PLANT_AGE,
     PLANT_BENDING,
     RAINBOW,

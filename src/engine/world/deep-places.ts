@@ -10,7 +10,7 @@ import { LIGHT_TREE } from './roots/light-tree.ts';
 import type { RootSpace } from './roots/root-space.ts';
 import type { Room, ViewWish } from './standing-views.ts';
 
-export const DEEP_PLACES = ['hotel', 'library', 'great-cave', 'blue-tree', 'cave-temple', 'stone-boat', 'glowworms', 'doline', 'tunnel'] as const;
+export const DEEP_PLACES = ['hotel', 'library', 'house', 'great-cave', 'blue-tree', 'cave-temple', 'stone-boat', 'glowworms', 'doline', 'tunnel'] as const;
 export type DeepPlace = (typeof DEEP_PLACES)[number];
 
 export const DEEP_VIEWS = {
@@ -42,8 +42,10 @@ export function deepWishes(space: RootSpace): Readonly<Record<DeepPlace, readonl
   };
   const before = ([x, z]: Flat, [ahead, aside]: Flat, metres: number): Flat => [x + ahead * metres, z + aside * metres];
   const alongTunnel = (along: number): Vec3 => space.chord.worldOf({ aside: 0, over: -CHORD.trough.under, along });
+  const beforeGates = (isDrawn: boolean): readonly ViewWish[] => HOTELS.filter(({ site: { picture } }) => (picture !== undefined) === isDrawn).map(({ frameIn }) => frameIn(space)).map((frame) => ({ stands: worldOfHotel(frame, [V.hotel.insideEdge - HOTEL.porch.paved.out, 0, 0]), looks: worldOfHotel(frame, [0, V.hotel.looksUp, 0]) }));
   return {
-    hotel: HOTELS.map(({ frameIn }) => frameIn(space)).map((frame) => ({ stands: worldOfHotel(frame, [V.hotel.insideEdge - HOTEL.porch.paved.out, 0, 0]), looks: worldOfHotel(frame, [0, V.hotel.looksUp, 0]) })),
+    hotel: beforeGates(false),
+    house: beforeGates(true),
     library: HOTELS.filter(({ cells }) => cells.some(({ name }) => name === LIBRARY)).map((hotel) => {
       const { spot, deep } = roomIn(hotel.cellNamed(LIBRARY));
       const inWorld = (ahead: number, up: number): Vec3 => worldOfHotel(hotel.frameIn(space), spot(ahead, up, 0));

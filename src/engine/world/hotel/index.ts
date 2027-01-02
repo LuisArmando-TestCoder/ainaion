@@ -11,6 +11,7 @@ export * from './hotel-paints.ts';
 export * from './hotel-pieces.ts';
 export * from './hotel-place.ts';
 export * from './hotel-plan.ts';
+export * from './hotel-planned.ts';
 export * from './hotel-styles.ts';
 export * from './hotel-telescope.ts';
 export * from './hotel-theme.ts';

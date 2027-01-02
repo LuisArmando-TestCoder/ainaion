@@ -4,3 +4,4 @@ export * from './snapping.ts';
 export * from './filling.ts';
 export * from './0/seats-beds-tables.ts';
 export * from './1/colour-map.ts';
+export * from './2/floor-plan.ts';

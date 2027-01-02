@@ -251,6 +251,10 @@ export default tseslint.config(
     rules: standsAlone(String.raw`^(?!\.\./[a-z-]+\.ts$|\.\./\.\./\.\./math/)`),
   },
   {
+    files: ['src/engine/mappings/levels/2/**'],
+    rules: standsAlone(String.raw`^(?!\.\./[a-z-]+\.ts$|\.\./[01]/|\.\./\.\./\.\./math/)`),
+  },
+  {
     files: ['src/engine/mappings/geometry/forms/**'],
     rules: standsAlone(String.raw`^(?!\./|\.\./[a-z-]+(\.wgsl)?\.ts$|\.\./\.\./\.\./math/)`),
   },

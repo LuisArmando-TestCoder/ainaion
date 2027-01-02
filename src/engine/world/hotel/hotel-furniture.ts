@@ -70,4 +70,13 @@ function furnished(plan: HotelPlan, cell: Cell): Furnished {
   }
 }
 
-export const furnitureOf = (plan: HotelPlan): ReadonlyMap<string, Furnished> => new Map(plan.cells.map((cell) => [cell.name, settled(furnished(plan, cell))]));
+const sizeOf = ({ low, high }: Block): number => (high[0] - low[0]) * (high[1] - low[1]) * (high[2] - low[2]);
+
+function largestShade(room: Furnished): Furnished {
+  const shading = room.blocks.filter(({ shades }) => shades);
+  if (shading.length <= MOST_SHADES) return room;
+  const kept = new Set(shading.sort((one, other) => sizeOf(other) - sizeOf(one)).slice(0, MOST_SHADES));
+  return { ...room, blocks: room.blocks.map((each) => (each.shades && !kept.has(each) ? { ...each, shades: false } : each)) };
+}
+
+export const furnitureOf = (plan: HotelPlan): ReadonlyMap<string, Furnished> => new Map(plan.cells.map((cell) => [cell.name, settled(largestShade(furnished(plan, cell)))]));

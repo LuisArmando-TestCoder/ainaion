@@ -52,6 +52,7 @@ export const MYCELIUM = {
 export const HOTEL_WAYS = {
   dusk: { leaves: 'climb', out: 6.6, along: 0.4, toward: [0.87, 0.49], straight: 14, rises: 0 },
   dawn: { leaves: 'way', out: 6.6, along: 0, toward: [-1, 0], straight: 14, rises: 0 },
+  house: { leaves: 'climb', out: 6.6, along: 0, toward: [1, 0], straight: 14, rises: 0 },
 } as const satisfies Readonly<Record<HotelName, Omit<Door, 'name' | 'sill'> & { readonly leaves: 'way' | 'climb'; readonly out: number; readonly along: number }>>;
 
 export function doorOf(hotel: HotelName): Door {

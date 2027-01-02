@@ -143,6 +143,7 @@ export function seenSigns({ state, caves, roots }: Seen): Readonly<Record<SeenPl
     gallery: (at) => within(NEAR.gallery, at, inCaves.worldOf(caves.gallery)),
     'story-dome': (at) => within(NEAR.dome, at, inCaves.worldOf(caves.places.find(({ chamber }) => chamber === chamberNamed('painted'))!.at)),
     hotel: (at) => within(NEAR.hotel, at, ...HOTELS.map(({ site: { sill } }) => inRoots.worldOf(sill))),
+    house: (at) => within(NEAR.hotel, at, ...deepWishes(inRoots).house.map(({ stands }) => stands)),
     library: (at) => within(NEAR.room, at, ...deepWishes(inRoots).library.map(({ stands }) => stands)),
     'great-cave': (at) => GREAT_CAVE.skylights.some((hole) => besideIn(at, hole.at, NEAR.skylight, GREAT_CAVE.box.min[1], GREAT_CAVE.box.max[1])),
     'blue-tree': (at) => besideIn(at, LIGHT_TREE.at, NEAR['blue-tree'], -Infinity, underLand),

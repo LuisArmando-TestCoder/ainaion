@@ -349,7 +349,7 @@ export function bed(place: Placed, head: number, wall: number, wide: number, { w
   ], accepts: [liesOn(place, { ahead: [foot + 0.05, head - 0.05], aside: across, tall: 0.63 })] });
 }
 
-const spotBy = (place: Placed) => (ahead: number, up: number, aside: number): HotelSpot => place([ahead, ahead], [up, up], [aside, aside], 'wood').low;
+export const spotBy = (place: Placed) => (ahead: number, up: number, aside: number): HotelSpot => place([ahead, ahead], [up, up], [aside, aside], 'wood').low;
 
 export function couch(place: Placed, ahead: number, aside: number, wide: number, backs: 1 | -1, paint: HotelPaint = 'velvet'): Furnished {
   const { deep, sits, back, arm, foot, base, seat, camel } = HOTEL_PIECES.couch;

@@ -51,6 +51,16 @@ export function hotelInRock(): Form {
   return joined(...storeys, roof, terrace, ...cliff, person(0.2, [0.16, foot, 0.5]));
 }
 
+export function houseInRock(): Form {
+  const [foot, top] = [-0.66, 0.34];
+  const arched = (x: number, low: number, half: number, tall: number): Form => strand([[x - half, low, 0], [x - half, low + tall, 0], [x, low + tall + half * 0.8, 0], [x + half, low + tall, 0], [x + half, low, 0]], true);
+  const courses = listed(5, (share) => strand([[-0.9, foot + (top - foot) * share, 0], [0.9, foot + (top - foot) * share, 0]]));
+  const windows = SIDES.flatMap((side) => [arched(side * 0.58, foot + 0.34, 0.13, 0.28), strand([[side * 0.58, foot + 0.34, 0], [side * 0.58, foot + 0.72, 0]])]);
+  const wall = facing([[-0.9, foot], [0.9, foot], [0.9, top], [-0.9, top]], -0.02);
+  const overhang = strand([[-1.05, top, 0.16], [-0.6, top + 0.22, 0.1], [-0.1, top + 0.1, 0.2], [0.4, top + 0.28, 0.1], [1.05, top + 0.04, 0.16]]);
+  return joined(wall, ...courses, arched(0, foot, 0.2, 0.5), ...windows, overhang, person(0.42, [0.3, foot, 0.45]));
+}
+
 export function readingRoom(): Form {
   const [foot, back] = [-0.66, -0.5];
   const boards = listed(6, (share) => strand([[-0.78, foot + 1.3 * share, back], [0.78, foot + 1.3 * share, back]]));

@@ -21,7 +21,7 @@ const OFF_THE_EDGE = [0.75, 1.05, 1.35] as const;
 const NARROW = 0.25;
 const BODY = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]] as const;
 const MOST = { seconds: 9.5, leap: 0.23, forced: 3, forcedFrom: 0.3 } as const;
-const USED: readonly string[] = ['the tea room', 'the library', "the captain's cabin", "the weaver's room", 'the belly of the whale', 'the balloon room'];
+const USED: readonly string[] = ['the tea room', 'the library', "the captain's cabin", "the weaver's room", 'the belly of the whale', 'the balloon room', 'the plum bedroom', 'the fireside'];
 
 const TAKEN: readonly string[] = ['bell', 'plate', 'mantel clock', 'vase', 'cup'];
 const ARM = [0.6, 0.8, 1.05] as const;
