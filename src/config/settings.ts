@@ -35,8 +35,8 @@ import {
 import { PART_LEVELS } from '../engine/world/parts/part-levels.ts';
 import { PART_WORKS } from '../engine/gpu/part-works.ts';
 import { PIECE_MESH } from '../engine/mesh/airship/airship-pieces-mesh.ts';
-import { CHALET_FACES } from '../engine/gpu/shaders/chalet-bake.wgsl.ts';
 import { ROOM_LIGHT } from '../engine/gpu/shaders/chalet-light.wgsl.ts';
+import { HOUSE_WEAR } from '../engine/gpu/shaders/chalet-matter.wgsl.ts';
 import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
 import { CHALET_SEEN } from '../engine/gpu/chalet-pass.ts';
 import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
@@ -46,6 +46,7 @@ import { CHALET_GROUNDS } from '../engine/world/chalet/chalet-grounds.ts';
 import { CHALET_LIGHT } from '../engine/world/chalet/chalet-light.ts';
 import { CHALET_ROOMS } from '../engine/world/chalet/chalet-rooms.ts';
 import { CHALET_SITE } from '../engine/world/chalet/chalet-site.ts';
+import { CHALET_WALKS } from '../engine/world/chalet/chalet-walks.ts';
 import { LAKES } from '../engine/world/rivers/lakes.ts';
 import { STONE_LATTICE } from '../engine/mesh/roots/stone-lattice.ts';
 import { SANCTUARY_BEDS } from '../engine/world/sanctuary-beds.ts';
@@ -425,6 +426,7 @@ import {
   CUT_STONE_GRAMMAR,
   DOWN_PELT,
   FEATHER_GRAMMAR,
+  FLEECE_GRAMMAR,
   FROTH,
   FURROWS,
   HIDE_GRAMMAR,
@@ -457,6 +459,7 @@ import {
   SOIL_LITTER,
   SOIL_PAINT,
   SOOT_GRAMMAR,
+  STONEWORK,
   STRAND_LIGHT,
   STRETCHED_GRAMMAR,
   STREWN,
@@ -469,6 +472,7 @@ import {
   WHALE_FIN_GRAMMAR,
   WHALE_PLEAT_GRAMMAR,
   WHALE_SKIN_GRAMMAR,
+  WICKER_GRAMMAR,
   WOOD_CHECKS,
   WOOD_YEARS,
   WORKED_STONE_PAINT,
@@ -2011,7 +2015,6 @@ export const SETTINGS = {
     BOULDER,
     BOW,
     CHALET,
-    CHALET_FACES,
     CHALET_FINISHES,
     CHALET_GROUNDS,
     CHALET_LIGHT,
@@ -2020,6 +2023,7 @@ export const SETTINGS = {
     CHALET_ROOMS,
     CHALET_SEEN,
     CHALET_SITE,
+    CHALET_WALKS,
     CLEARANCE,
     CLOSE_LAID,
     CORNER_SETTLES,
@@ -2043,6 +2047,7 @@ export const SETTINGS = {
     GREEN_SHAPES,
     GRIT,
     HALL_LOOK,
+    HOUSE_WEAR,
     HULL_MESH,
     KINDS,
     LAID_ROPE,
@@ -3005,6 +3010,7 @@ export const SETTINGS = {
     FEATHER_GRAMMAR,
     FINISH,
     FLARE,
+    FLEECE_GRAMMAR,
     FOG,
     FROTH,
     FURROWS,
@@ -3073,6 +3079,7 @@ export const SETTINGS = {
     SOIL_LITTER,
     SOIL_PAINT,
     SOOT_GRAMMAR,
+    STONEWORK,
     STOPWATCH,
     STRAND_LIGHT,
     STRETCHED_GRAMMAR,
@@ -3095,6 +3102,7 @@ export const SETTINGS = {
     WHALE_FLUID,
     WHALE_PLEAT_GRAMMAR,
     WHALE_SKIN_GRAMMAR,
+    WICKER_GRAMMAR,
     WOOD_CHECKS,
     WOOD_YEARS,
     WORKED_STONE_PAINT,
@@ -3251,6 +3259,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'CARRIED_AT',
   'CAVE_WEATHER',
   'CELL_KINDS',
+  'CHALET_ROOM',
   'COURT_WEATHER',
   'CROWNLESS',
   'CRYSTALS_IN_CAVES',
@@ -3265,7 +3274,6 @@ export const NOT_SETTINGS: readonly string[] = [
   'FEMALE_REST',
   'FIELD',
   'FIGURE_REST',
-  'FINER_FACE',
   'FLOWER_PART',
   'FLUID_BINDINGS',
   'FRAUNHOFER',

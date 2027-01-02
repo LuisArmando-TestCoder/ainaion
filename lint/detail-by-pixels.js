@@ -2,7 +2,6 @@
 const BY_METRES = /let (?:near|nearness|close|fine|detail) = 1\.0 - smoothstep\([^;]*(?:distance\([^;]*frame\.camera|, away\))/;
 const STILL_BY_METRES = [
   'cave-mouth.wgsl.ts',
-  'chalet.wgsl.ts',
   'giant.wgsl.ts',
   'jungle.wgsl.ts',
   'masonry.wgsl.ts',

@@ -8,3 +8,4 @@ export * from './chalet-site.ts';
 export * from './chalet-solids.ts';
 export * from './chalet-light.ts';
 export * from './chalet-grounds.ts';
+export * from './chalet-walks.ts';

@@ -1,4 +1,4 @@
-/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A work may have `copies`, which are drawn in one call, and works of one mesh that lie in a row are drawn in one call too. A work that begins `beyond` some distance leaves the ground before it to a finer one. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. A work may have `copies`, which are drawn in one call, and works of one mesh that lie in a row are drawn in one call too. A work that begins `beyond` some distance leaves the ground before it to a finer one. A mesh that is only ever seen as shade is shelved by `shelveCasts`, which keeps nothing but its places, each once. What never changes is shelved by `shelveStillWorks`, which keeps each corner once. `createWorksCover` lays works into the depth first by a much plainer shader, a hair behind where they stand so no card rounds a hole into them, and then a brush that `isCovered` paints only what is really seen, each pixel once: worth it where things stand behind things and their paint is dear. WORKS_SEEN holds how far off each is drawn. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { slicedAlong, type Standing, standingBall, uprightBall } from '../mesh/measured.ts';
@@ -22,7 +22,7 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const WORKS_SEEN = { trail: { within: 130 }, castsWithin: 90, slice: 48 } as const;
+export const WORKS_SEEN = { trail: { within: 130 }, castsWithin: 90, slice: 48, coverBehind: 16 } as const;
 
 export interface TempleMasses extends Pick<Temple, 'foot' | 'ahead' | 'shrine'> {
   readonly shell: Float32Array<ArrayBuffer>;
@@ -81,10 +81,14 @@ export interface WorksShelf extends CastShelf {
   readonly moveTo: (index: number, foot: Vec3) => void;
 }
 
+export type StillShelf = Omit<WorksShelf, 'relay' | 'moveTo'>;
+
 export const workVertexBuffer: GPUVertexBufferLayout = {
   arrayStride: WORK_VERTEX_FLOATS * 4,
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
+
+const placedAlone: GPUVertexBufferLayout = { arrayStride: WORK_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] };
 
 const PLACE_FLOATS = 3;
 
@@ -103,22 +107,51 @@ function placedRows(device: GPUDevice, label: string, standing: readonly Laid[],
   return placed;
 }
 
-export function shelveWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): WorksShelf {
-  const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
-  const vertices = device.createBuffer({ label, size: Math.max(WORK_VERTEX_FLOATS * 4, meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0)), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-  let offset = 0;
-  const ranges = new Map(meshes.map((mesh) => {
-    device.queue.writeBuffer(vertices, offset, mesh);
-    const range = { first: offset / (WORK_VERTEX_FLOATS * 4), count: mesh.length / WORK_VERTEX_FLOATS };
-    offset += mesh.byteLength;
+const filledWith = (device: GPUDevice, label: string, data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: GPUBufferUsageFlags): GPUBuffer => {
+  const buffer = device.createBuffer({ label, size: Math.max(WORK_VERTEX_FLOATS * 4, data.byteLength), usage: usage | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, data);
+  return buffer;
+};
+
+const rangesOf = (meshes: readonly Float32Array<ArrayBuffer>[]): ReadonlyMap<Float32Array<ArrayBuffer>, Pick<Cast, 'first' | 'count'>> => {
+  let first = 0;
+  return new Map(meshes.map((mesh) => {
+    const range = { first, count: mesh.length / WORK_VERTEX_FLOATS };
+    first += range.count;
     return [mesh, range] as const;
   }));
+};
+
+function rowedWorks(standing: readonly StandingWork[], ranges: ReturnType<typeof rangesOf>): readonly Work[] {
   let laid = 0;
-  const works = standing.map(({ mesh, middle, within, reach, beyond = 0, copies }): Work => {
+  return standing.map(({ mesh, middle, within, reach, beyond = 0, copies }): Work => {
     const [row, many] = [laid, copies?.length ?? 1];
     laid += many;
     return { middle, within, reach, beyond, row, many, ...ranges.get(mesh)! };
   });
+}
+
+function joined(meshes: readonly Float32Array<ArrayBuffer>[]): Float32Array<ArrayBuffer> {
+  const all = new Float32Array(meshes.reduce((sum, mesh) => sum + mesh.length, 0));
+  let at = 0;
+  for (const mesh of meshes) {
+    all.set(mesh, at);
+    at += mesh.length;
+  }
+  return all;
+}
+
+export function shelveStillWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): StillShelf {
+  const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
+  const works = rowedWorks(standing, rangesOf(meshes));
+  const { vertices, indices } = shareCorners(joined(meshes), WORK_VERTEX_FLOATS);
+  return { works, vertices: filledWith(device, label, vertices, GPUBufferUsage.VERTEX), indices: filledWith(device, label, indices, GPUBufferUsage.INDEX), layout: workVertexBuffer, placed: placedRows(device, label, standing, works) };
+}
+
+export function shelveWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): WorksShelf {
+  const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
+  const works = rowedWorks(standing, rangesOf(meshes));
+  const vertices = filledWith(device, label, joined(meshes), GPUBufferUsage.VERTEX);
   const placed = placedRows(device, label, standing, works);
   return {
     works,
@@ -147,12 +180,7 @@ export function shelveCasts(device: GPUDevice, label: string, standing: readonly
     return work;
   });
   const shared = shareCorners(all, PLACE_FLOATS);
-  const filled = (data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: GPUBufferUsageFlags): GPUBuffer => {
-    const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(buffer, 0, data);
-    return buffer;
-  };
-  return { works, vertices: filled(shared.vertices, GPUBufferUsage.VERTEX), indices: filled(shared.indices, GPUBufferUsage.INDEX), layout: placeVertexBuffer, placed: placedRows(device, label, standing, works) };
+  return { works, vertices: filledWith(device, label, shared.vertices, GPUBufferUsage.VERTEX), indices: filledWith(device, label, shared.indices, GPUBufferUsage.INDEX), layout: placeVertexBuffer, placed: placedRows(device, label, standing, works) };
 }
 
 export function createTempleCasts(device: GPUDevice, { shell, courts, statue, shrine, foot, ahead }: TempleMasses): CastShelf {
@@ -216,12 +244,13 @@ export interface WorksBrush {
   readonly layout?: readonly GPUBindGroupLayoutEntry[];
   readonly entries?: readonly GPUBindGroupEntry[];
   readonly blend?: GPUBlendState;
+  readonly isCovered?: boolean;
 }
 
 export const createMountainWorksPass = (device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass =>
   createWorksPass(device, world, shelf, { label: 'mountain works', code: mountainWorksWgsl(plan), vertex: 'workVertex', fragment: 'workFragment' });
 
-export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: WorksShelf, { label, code, vertex, fragment, layout: more = [], entries = [], blend }: WorksBrush): MountainWorksPass {
+export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: StillShelf, { label, code, vertex, fragment, layout: more = [], entries = [], blend, isCovered = false }: WorksBrush): MountainWorksPass {
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });
   const module = shaderOf(device, { label, code });
   const pipeline = renderPipeline(device, {
@@ -230,7 +259,7 @@ export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, '
     vertex: { module, entryPoint: vertex, buffers: [workVertexBuffer] },
     fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !blend, depthCompare: 'greater' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !blend, depthCompare: isCovered ? 'greater-equal' : 'greater' },
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }, ...entries] });
   return {
@@ -242,6 +271,26 @@ export function createWorksPass(device: GPUDevice, world: Pick<WorldResources, '
       pass.setBindGroup(1, group);
       return drawWorks(pass, shelf, isShown);
     },
+  };
+}
+
+export function createWorksCover(device: GPUDevice, world: Pick<WorldResources, 'layout' | 'group'>, shelf: StillShelf, { label, code, vertex, fragment }: Pick<WorksBrush, 'label' | 'code' | 'vertex' | 'fragment'>): (pass: GPURenderPassEncoder, view: Looking) => void {
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const module = shaderOf(device, { label, code });
+  const pipeline = renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    vertex: { module, entryPoint: vertex, buffers: [placedAlone] },
+    fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT, writeMask: 0 }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater', depthBias: -WORKS_SEEN.coverBehind, depthBiasSlopeScale: -1 },
+  });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
+  return (pass, view) => {
+    pass.setPipeline(pipeline.now);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, group);
+    drawWorks(pass, shelf, shownIn(view));
   };
 }
 

@@ -40,12 +40,12 @@ for (const [size, wish] of WISHES.entries()) {
   const seen = (eye: Vec3, target: Vec3) => chaletOutlook(chalet, openings, inWorld(chalet, eye), lens(chalet, inWorld(chalet, eye), inWorld(chalet, target)));
 
   test(`house ${size}: every ray that leaves the rooms leaves through a part of the picture that is kept`, () => {
-    const { whole, detail } = chaletMesh(chalet);
+    const { whole, detail, small } = chaletMesh(chalet);
     const escaped = eyes.flatMap((eye) => Array.from({ length: RAYS }, (_, index): Vec3 => {
       const y = 1 - (2 * index + 1) / RAYS;
       const turn = index * 2.3999632;
       return [Math.sqrt(1 - y * y) * Math.cos(turn), y, Math.sqrt(1 - y * y) * Math.sin(turn)];
-    }).filter((way) => way[1] > -0.95 && !meets(whole, eye, way) && !meets(detail, eye, way)).map((way) => ({ eye, way })));
+    }).filter((way) => way[1] > -0.95 && !meets(whole, eye, way) && !meets(detail, eye, way) && !meets(small, eye, way)).map((way) => ({ eye, way })));
     assert.ok(escaped.length > 50);
     const holes = escaped.filter(({ eye, way }) => !openings.some((opening) => leavesBy(opening.map((corner) => localIn(chalet, corner)), eye, way)));
     assert.deepEqual(holes, []);

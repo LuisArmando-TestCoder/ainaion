@@ -1,8 +1,8 @@
 /** @central Bakes the light of a chalet where it stands: a grid of points through the house, worked out in a few rounds, one slice of the house to each picture, so the frame it happens in never feels it. What holds the light back and what burns comes from world/chalet/chalet-light.ts. */
 import type { Vec3 } from '../math/vec3.ts';
-import { type Chalet, CHALET_LIGHT, lampsOf, lightBoxes, lightRoom } from '../world/chalet/index.ts';
+import { type Chalet, CHALET_LIGHT, lampsOf, lightBoxes, lightRoom, walksOf } from '../world/chalet/index.ts';
 import { computePipeline, shaderOf } from './late-pipeline.ts';
-import { CHALET_LIGHT_WGSL, CHALET_ROOM_FLOATS, LIGHT_KINDS, ROOM_LIGHT } from './shaders/chalet-light.wgsl.ts';
+import { CHALET_LIGHT_WGSL, CHALET_ROOM, LIGHT_KINDS, ROOM_LIGHT } from './shaders/chalet-light.wgsl.ts';
 
 const TURN_BYTES = 256;
 
@@ -22,9 +22,10 @@ function roomRow({ foot, up, ahead, aside, house }: Lit, boxes: number, lamps: n
   const { plan: { room, roof, loft, sill }, underAt } = house;
   const { low, high } = lightRoom(house);
   const size = high.map((value, axis) => value - low[axis]!) as unknown as Vec3;
-  const row = new ArrayBuffer(CHALET_ROOM_FLOATS * 4);
+  const row = new ArrayBuffer(CHALET_ROOM.floats * 4);
   new Float32Array(row).set([...low, CHALET_LIGHT.apart, ...size, 0, ...foot, 1, ...ahead, 0, ...up, 0, ...aside, 0, room.back, room.front, room.half, -sill, underAt(0), roof.steep, loft.floor, loft.front]);
-  new Uint32Array(row).set([boxes, lamps, 0, 0], CHALET_ROOM_FLOATS - 4);
+  new Float32Array(row).set(walksOf(house).flatMap(({ from, to }) => [...from, 0, ...to, 0]), CHALET_ROOM.walks);
+  new Uint32Array(row).set([boxes, lamps, 0, 0], CHALET_ROOM.counts);
   return row;
 }
 

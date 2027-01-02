@@ -1,17 +1,24 @@
-/** @central The faces of a chalet, solid by solid. Every edge of a block is rounded, because no edge in a real room is sharp, a cushion swells and is creased at its seam, what is turned is smooth where its outline bends gently and sharp where it turns, and cloth hangs in folds. A corner carries its place, its facing, how far along and across the grain it lies in metres, the dice of its solid and its finish. A solid is laid in the mesh of the distance from which its size can still be told (`CHALET_MESH.seen`), so what is too small to be seen is never drawn. */
+/** @central The faces of a chalet, solid by solid. Every edge of a block is rounded, because no edge in a real room is sharp, a cushion swells and is creased at its seam, what is turned is smooth where its outline bends gently and sharp where it turns, and cloth hangs in folds. A corner carries its place, its facing, where it lies on its face in metres, and its finish with the dice of its solid. Wood is solid, so a corner of wood says instead where it lies in the stick it was cut from: across its wide side, through it, and along the grain. A solid is laid in the mesh of the distance from which its size can still be told (`CHALET_MESH.seen`), so what is too small to be seen is never drawn. */
 import { cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Axis, type Block, type Chalet, CHALET_FINISHES, type Cloth, type Cushion, FINISH_NAMES, type House, type Panel, type Piece, type Rod, type Seen, type Slope, type Solid, type Turned } from '../../world/chalet/index.ts';
+import { type Axis, type Block, type Chalet, CHALET_FINISHES, type Cloth, type Cushion, FINISH_NAMES, type FinishName, type House, type Matter, type Panel, type Piece, type Rod, type Seen, type Slope, type Solid, type Turned } from '../../world/chalet/index.ts';
 import { WORK_VERTEX_FLOATS } from '../work-shapes.ts';
 
-export const CHALET_MESH = { seen: { fine: 0.1, detail: 0.7 }, sides: { finest: 18, fewest: 6, over: 0.35 }, plainUnder: 0.012, castFrom: 0.16, sharp: 0.72, spreads: 7.3, cushion: { fine: [1, 1], small: [2, 2], large: [2, 4], smallUnder: 0.3, lensUnder: 0.045, lensSides: 6 } } as const;
+export const CHALET_MESH = { seen: { fine: 0.1, small: 0.25, detail: 0.7 }, sides: { finest: 18, fewest: 6, over: 0.35 }, plainUnder: 0.012, castFrom: 0.16, sharp: 0.72, spreads: 7.3, dice: 0.99, cushion: { fine: [1, 1], small: [2, 2], large: [2, 4], smallUnder: 0.3, lensUnder: 0.045, lensSides: 6 } } as const;
 
 type Pair = readonly [number, number];
+
+const MASONRY: readonly Matter[] = ['rubble', 'soot'];
+const WOODEN: readonly Matter[] = ['timber', 'bark'];
+const isOneOf = (finish: FinishName, matters: readonly Matter[]): boolean => matters.includes(CHALET_FINISHES[finish].made);
 
 interface Corner {
   readonly at: Vec3;
   readonly normal: Vec3;
   readonly on: Pair;
+  readonly grain?: Vec3;
 }
+
+type Grained = (at: Vec3) => Vec3;
 
 type Emit = (corners: readonly Corner[]) => void;
 
@@ -23,15 +30,21 @@ const diceOf = ([x, y, z]: Vec3, own: number): number => {
 const others = (axis: Axis): readonly [Axis, Axis] => (axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1]);
 const flatCorners = (points: readonly Vec3[], normal: Vec3, on: readonly Pair[]): readonly Corner[] => points.map((at, nth) => ({ at, normal, on: on[nth]! }));
 
-function posed({ at, turn = 0 }: Pick<Solid, 'at' | 'turn'>, leans: number, emit: Emit): Emit {
+const grainedAlong = (half: Vec3, runs: Axis): Grained => {
+  const [one, other] = others(runs);
+  const [wide, thin] = half[one] >= half[other] ? [one, other] : [other, one];
+  return (at) => [at[wide], at[thin], at[runs]];
+};
+
+function posed({ at, turn = 0 }: Pick<Solid, 'at' | 'turn'>, leans: number, emit: Emit, grained?: Grained): Emit {
   const [cos, sin, up, over] = [Math.cos(turn), Math.sin(turn), Math.cos(leans), Math.sin(leans)];
   const way = ([x, y, z]: Vec3): Vec3 => {
     const [ahead, high] = [x * up - y * over, x * over + y * up];
     return [ahead * cos - z * sin, high, ahead * sin + z * cos];
   };
-  return (corners) => emit(corners.map(({ at: place, normal, on }) => {
+  return (corners) => emit(corners.map(({ at: place, normal, on, grain = grained?.(place) }) => {
     const [x, y, z] = way(place);
-    return { at: [x + at[0], y + at[1], z + at[2]], normal: way(normal), on };
+    return { at: [x + at[0], y + at[1], z + at[2]], normal: way(normal), on, ...(grain && { grain }) };
   }));
 }
 
@@ -78,12 +91,12 @@ const grainOn = (runs: Axis) => (at: Vec3, axis: Axis): Pair => {
   return other === runs ? [at[other], at[one]] : [at[one], at[other]];
 };
 
-function blockFaces({ half, round = 0, finish, runs = CHALET_FINISHES[finish].face === 'rubble' ? 2 : longest(half), leans = 0, fits = false, ...pose }: Block, emit: Emit): void {
+function blockFaces({ half, round = 0, finish, runs = isOneOf(finish, MASONRY) ? 2 : longest(half), leans = 0, fits = false, ...pose }: Block, emit: Emit): void {
   const onOf = fits ? (at: Vec3, axis: Axis): Pair => {
     const [one, other] = axis === 0 ? [2, 1] as const : others(axis);
     return [(at[one] / half[one] + 1) / 2, (at[other] / half[other] + 1) / 2];
   } : grainOn(runs);
-  const laid = posed(pose, leans, emit);
+  const laid = posed(pose, leans, emit, grainedAlong(half, runs));
   if (round > 0 && Math.min(...half) > CHALET_MESH.plainUnder) return roundedBox(half, Math.min(round, Math.min(...half) * 0.98), [1, 1], 0, onOf, laid);
   for (const axis of [0, 1, 2] as const) for (const side of [-1, 1]) {
     const [one, other] = others(axis);
@@ -113,8 +126,8 @@ function lensFaces([wide, thick, deep]: Vec3, emit: Emit): void {
 function cushionFaces({ half, round, puffs, leans = 0, ...pose }: Cushion, emit: Emit): void {
   const size = Math.max(...half);
   const { fine, small, large, smallUnder, lensUnder } = CHALET_MESH.cushion;
-  if (size < lensUnder) return lensFaces(half, posed(pose, leans, emit));
-  roundedBox(half, Math.min(round, Math.min(...half) * 0.98), size < CHALET_MESH.seen.fine ? fine : size < smallUnder ? small : large, puffs, grainOn(longest(half)), posed(pose, leans, emit));
+  if (size < lensUnder) return lensFaces(half, posed(pose, leans, emit, grainedAlong(half, longest(half))));
+  roundedBox(half, Math.min(round, Math.min(...half) * 0.98), size < CHALET_MESH.seen.fine ? fine : size < smallUnder ? small : large, puffs, grainOn(longest(half)), posed(pose, leans, emit, grainedAlong(half, longest(half))));
 }
 
 const sidesFor = (outline: Turned['outline']): number => {
@@ -124,7 +137,7 @@ const sidesFor = (outline: Turned['outline']): number => {
 };
 
 function turnedFaces({ outline, sides = sidesFor(outline), oval = 1, faces = 'up', ...pose }: Turned, emit: Emit): void {
-  const laid = posed(pose, 0, emit);
+  const laid = posed(pose, 0, emit, ([x, y, z]) => (faces === 'up' ? [x, z, y] : [y, z, x]));
   const facings = outline.slice(1).map(([radius, up], nth): Pair => {
     const [before, under] = outline[nth]!;
     const long = Math.max(1e-6, Math.hypot(radius - before, up - under));
@@ -164,11 +177,11 @@ function rodFaces({ path, thick, sides = 7, ...pose }: Rod, emit: Emit): void {
     return Array.from({ length: sides + 1 }, (_, side): Corner => {
       const angle = (side / sides) * 2 * Math.PI;
       const normal = across.map((value, axis) => value * Math.cos(angle) + over[axis]! * Math.sin(angle)) as unknown as Vec3;
-      return { at: at.map((value, axis) => value + normal[axis]! * thick) as unknown as Vec3, normal, on: [run, angle * thick] };
+      return { at: at.map((value, axis) => value + normal[axis]! * thick) as unknown as Vec3, normal, on: [run, angle * thick], grain: [Math.cos(angle) * thick, Math.sin(angle) * thick, run] };
     });
   });
   for (let nth = 1; nth < rings.length; nth++) for (let side = 0; side < sides; side++) laid([rings[nth - 1]![side]!, rings[nth - 1]![side + 1]!, rings[nth]![side + 1]!, rings[nth]![side]!]);
-  for (const [ring, way] of [[rings[0]!, scale(ways[0]!, -1)], [rings.at(-1)!, ways.at(-1)!]] as const) laid(ring.slice(0, sides).map(({ at }, side) => ({ at, normal: way, on: [Math.cos(side) * thick, Math.sin(side) * thick] })));
+  for (const [ring, way] of [[rings[0]!, scale(ways[0]!, -1)], [rings.at(-1)!, ways.at(-1)!]] as const) laid(ring.slice(0, sides).map(({ at, grain }, side) => ({ at, normal: way, on: [Math.cos(side) * thick, Math.sin(side) * thick], ...(grain && { grain }) })));
 }
 
 function clothFaces({ path, wide, folds, deep, ...pose }: Cloth, emit: Emit): void {
@@ -193,7 +206,7 @@ function clothFaces({ path, wide, folds, deep, ...pose }: Cloth, emit: Emit): vo
 }
 
 function panelFaces({ outline, thick, runs = 'up', ...pose }: Panel, emit: Emit): void {
-  const laid = posed(pose, 0, emit);
+  const laid = posed(pose, 0, emit, ([x, y, z]) => (runs === 'up' ? [z, x, y] : [y, x, z]));
   if (outline.length < 3) return;
   const onOf = ([z, y]: Pair): Pair => (runs === 'up' ? [y, z] : [z, y]);
   for (const side of [-1, 1]) laid(flatCorners(outline.map(([z, y]): Vec3 => [(side * thick) / 2, y, z]), [side, 0, 0], outline.map(onOf)));
@@ -210,7 +223,8 @@ function slopeFaces({ x: [x0, x1], down: [d0, d1], over: [o0, o1], side, runs }:
   const downward: Vec3 = [0, -roof.steep / slopeLong, side / slopeLong];
   const at = (x: number, down: number, over: number): Vec3 => [x, topAt(0) + downward[1] * down + out[1] * over, downward[2] * down + out[2] * over];
   const on = (x: number, down: number): Pair => (runs === 'along' ? [x, down] : [down, x]);
-  const face = (points: readonly (readonly [x: number, down: number, over: number])[], normal: Vec3): void => emit(flatCorners(points.map((point) => at(...point)), normal, points.map(([x, down, over]) => (Math.abs(normal[0]) > 0.5 ? [down, over] : normal === out || normal[1] === -out[1] ? on(x, down) : [x, over]))));
+  const grainOf = ([x, down, over]: Vec3): Vec3 => (runs === 'along' ? [down, over, x] : [x, over, down]);
+  const face = (points: readonly (readonly [x: number, down: number, over: number])[], normal: Vec3): void => emit(flatCorners(points.map((point) => at(...point)), normal, points.map(([x, down, over]) => (Math.abs(normal[0]) > 0.5 ? [down, over] : normal === out || normal[1] === -out[1] ? on(x, down) : [x, over]))).map((corner, nth) => ({ ...corner, grain: grainOf(points[nth]!) })));
   face([[x0, d0, o1], [x1, d0, o1], [x1, d1, o1], [x0, d1, o1]], out);
   face([[x0, d0, o0], [x1, d0, o0], [x1, d1, o0], [x0, d1, o0]], scale(out, -1));
   face([[x0, d0, o0], [x0, d1, o0], [x0, d1, o1], [x0, d0, o1]], [-1, 0, 0]);
@@ -235,11 +249,13 @@ const hasOwnMeasure = (solid: Solid): boolean => solid.shape === 'block' && soli
 
 function writtenInto(floats: number[], solid: Solid, dice: number): Emit {
   const finish = FINISH_NAMES.indexOf(solid.finish);
+  const isSolid = isOneOf(solid.finish, WOODEN);
   const slides = hasOwnMeasure(solid) ? 0 : dice * CHALET_MESH.spreads;
   return (corners) => {
     for (let nth = 1; nth < corners.length - 1; nth++) for (const which of [0, nth, nth + 1]) {
-      const { at, normal, on } = corners[which]!;
-      floats.push(...at, ...normal, on[0] + slides, on[1] + slides * 0.37, dice, finish);
+      const { at, normal, on, grain } = corners[which]!;
+      const lies = isSolid && grain ? grain : [on[0] + slides, on[1] + slides * 0.37, 0];
+      floats.push(...at, ...normal, ...lies, finish + CHALET_MESH.dice * dice);
     }
   };
 }
@@ -278,18 +294,26 @@ export function castingMesh(pieces: readonly Piece[], house: House): Float32Arra
   return new Float32Array(floats);
 }
 
-export type ChaletMeshes = Readonly<Record<Seen, Float32Array<ArrayBuffer>>>;
+export const CHALET_LEVELS = ['whole', 'detail', 'small', 'fine'] as const;
+export type ChaletLevel = (typeof CHALET_LEVELS)[number];
+export type ChaletMeshes = Readonly<Record<ChaletLevel, Float32Array<ArrayBuffer>>>;
+
+const levelOf = (reach: number, seen: Seen): ChaletLevel => {
+  const { fine, small, detail } = CHALET_MESH.seen;
+  if (seen === 'fine' || reach < fine) return 'fine';
+  if (reach < small) return 'small';
+  return reach < detail ? 'detail' : seen;
+};
 
 export function piecesMesh(pieces: readonly Piece[], house: House): ChaletMeshes {
-  const laid: Record<Seen, number[]> = { whole: [], detail: [], fine: [] };
+  const laid: Record<ChaletLevel, number[]> = { whole: [], detail: [], small: [], fine: [] };
   pieces.forEach(({ solids, seen }, own) => solids.forEach((solid, nth) => {
     const floats: number[] = [];
     facesOf(solid, house, writtenInto(floats, solid, diceOf(solid.at, own + nth)));
-    const reach = reachOf(floats);
-    const shown: Seen = reach < CHALET_MESH.seen.fine ? 'fine' : reach < CHALET_MESH.seen.detail && seen !== 'fine' ? 'detail' : seen;
-    for (const value of floats) laid[shown].push(value);
+    const level = laid[levelOf(reachOf(floats), seen)];
+    for (const value of floats) level.push(value);
   }));
-  return { whole: new Float32Array(laid.whole), detail: new Float32Array(laid.detail), fine: new Float32Array(laid.fine) };
+  return { whole: new Float32Array(laid.whole), detail: new Float32Array(laid.detail), small: new Float32Array(laid.small), fine: new Float32Array(laid.fine) };
 }
 
 export const chaletMesh = ({ pieces, house }: Chalet): ChaletMeshes => piecesMesh(pieces, house);

@@ -1,13 +1,12 @@
-/** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears a baked face, seen once at its own size and once finer for the eye that comes close, and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
+/** @central How a chalet looks, in any world. Every finish (world/chalet/chalet-finishes.ts) wears the layers of its matter (chalet-matter.wgsl.ts) and answers light in its own way: wood and stone are dull and shine where they are worn, metal only mirrors, velvet and fur glow along their edges, a leaf lets the light through, a rug is knotted in diamonds, a picture shows a lake, a mirror shows the room. The light in the room comes from the baked light (chalet-light.wgsl.ts), the sun from the shadow of the world outside, and what is polished mirrors the room itself, found by following the look to the walls. The world outside is told by whoever draws it, in the functions of `ChaletOutdoors`, so the chalet knows no planet. CHALET_LOOK holds the strengths. */
 import { LIT_WINDOWS_WGSL, MATERIALS_WGSL } from '../../techniques/index.ts';
-import { CHALET_FINISHES, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
+import { CHALET_FINISHES, CHALET_MATTERS, type Finish, FINISH_NAMES, type FinishLook } from '../../world/chalet/index.ts';
 import { CHALET_MESH } from '../../mesh/chalet/chalet-mesh.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
-import { FACE_GRID_WGSL } from './baked-faces.wgsl.ts';
-import { faceLayer, FINER_FACE } from './chalet-bake.wgsl.ts';
 import { CHALET_ROOM_WGSL, LIGHT_KINDS } from './chalet-light.wgsl.ts';
-import { FLOWER_SKIN_WGSL } from './flower-body.wgsl.ts';
+import { CHALET_MATTER_WGSL } from './chalet-matter.wgsl.ts';
+import { FLOWER_SKIN_BESIDE_WOOD_WGSL } from './flower-body.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -17,10 +16,8 @@ export const CHALET_LOOK = {
   shine: { gain: 2.6, embers: 3.4 },
   flame: { inner: [1, 0.72, 0.34], outer: [1, 0.24, 0.04], gain: 5 },
   lifts: 0.62,
-  leans: 0.9,
-  finer: { times: 3.7, leans: 0.45, tone: 0.45, until: 9 },
-  crevice: 0.5,
   polish: 2.6,
+  blurs: [0.06, 0.38],
   walls: [0.27, 0.175, 0.105],
   glass: { headOn: 0.05, rough: 0.03, dust: 0.012 },
   sheen: 0.7,
@@ -40,11 +37,28 @@ const LOOKS = ['plain', 'metal', 'soft', 'kilim', 'picture', 'mirror', 'shine', 
 const isLook = (look: FinishLook): string => `(look == ${LOOKS.indexOf(look)}u)`;
 
 export const finishRows = (): Float32Array<ArrayBuffer> => new Float32Array(FINISH_NAMES.flatMap((name) => {
-  const finish = CHALET_FINISHES[name];
-  const { face, metres, paints: [dark, light], rough, headOn, look } = finish;
-  const own = look === 'kilim' && 'motif' in finish ? finish.motif : name === 'embers' ? 1 : 0;
-  return [...dark, metres, ...light, rough, faceLayer(face) + 16 * faceLayer(FINER_FACE[face]), headOn, LOOKS.indexOf(look), own];
+  const { made, size, deep, aged, paints: [dark, light], rough, headOn, look, motif, laid }: Finish = CHALET_FINISHES[name];
+  const own = motif ?? (name === 'embers' ? 1 : 0);
+  return [...dark, size, ...light, rough, CHALET_MATTERS.indexOf(made), headOn, LOOKS.indexOf(look), own, aged, deep, laid.heart, laid.wide, laid.long, 0, 0, 0];
 }));
+
+const FINISH_WGSL = `
+struct Finish {
+  dark: vec3f,
+  size: f32,
+  light: vec3f,
+  rough: f32,
+  made: f32,
+  headOn: f32,
+  look: f32,
+  own: f32,
+  aged: f32,
+  deep: f32,
+  heart: f32,
+  wide: f32,
+  long: f32,
+}
+`;
 
 const LIT_WGSL = `
 fn lampsBurn(world: vec3f) -> f32 {
@@ -155,10 +169,10 @@ fn roomSeen(world: vec3f, spot: vec3f, way: vec3f) -> vec3f {
 
 fn mirroredIn(world: vec3f, spot: vec3f, held: Held, way: vec3f, rough: f32) -> vec3f {
   let blurred = colourOf(held, way);
-  if (rough > 0.55) {
+  if (rough > ${f(L.blurs[1])}) {
     return blurred;
   }
-  return mix(roomSeen(world, spot, way), blurred, smoothstep(0.08, 0.55, rough));
+  return mix(roomSeen(world, spot, way), blurred, smoothstep(${L.blurs.map(f).join(', ')}, rough));
 }
 `;
 
@@ -166,10 +180,11 @@ const bindings = (group: number): string => `
 @group(${group}) @binding(0) var<storage, read> works: array<RockInstance>;
 @group(${group}) @binding(1) var<storage, read> finishes: array<Finish, ${FINISH_NAMES.length}>;
 @group(${group}) @binding(2) var<uniform> room: ChaletRoom;
-@group(${group}) @binding(3) var faces: texture_2d_array<f32>;
-@group(${group}) @binding(4) var facesSampler: sampler;
+@group(${group}) @binding(3) var grit: texture_3d<f32>;
+@group(${group}) @binding(4) var gritSampler: sampler;
 @group(${group}) @binding(5) var lightSampler: sampler;
 ${LIGHT_KINDS.map((kind, index) => `@group(${group}) @binding(${6 + index}) var ${kind}Kept: texture_3d<f32>;`).join('\n')}
+@group(${group}) @binding(10) var lumps: texture_3d<f32>;
 `;
 
 export const chaletWgsl = ({ wgsl, group }: ChaletOutdoors): string => `
@@ -178,32 +193,49 @@ ${ROCK_PLACEMENT_WGSL}
 ${MATERIALS_WGSL}
 ${LIT_WINDOWS_WGSL}
 ${CHALET_ROOM_WGSL}
-struct Finish { dark: vec4f, light: vec4f, kind: vec4f }
+${FINISH_WGSL}
 ${bindings(group)}
-${FACE_GRID_WGSL}
-${FLOWER_SKIN_WGSL}
+${FLOWER_SKIN_BESIDE_WOOD_WGSL}
 ${LIT_WGSL}
+${CHALET_MATTER_WGSL}
 struct ChaletOut {
-  @builtin(position) clip: vec4f,
+  @builtin(position) @invariant clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
   @location(2) local: vec3f,
-  @location(3) on: vec2f,
-  @location(4) @interpolate(flat) dice: f32,
-  @location(5) @interpolate(flat) dark: vec4f,
-  @location(6) @interpolate(flat) light: vec4f,
-  @location(7) @interpolate(flat) kind: vec4f,
-  @location(8) @interpolate(flat) sky: vec4f,
-  @location(9) @interpolate(flat) soil: vec4f,
+  @location(3) lies: vec3f,
+  @location(4) @interpolate(flat) finish: u32,
+  @location(5) @interpolate(flat) dice: f32,
+  @location(6) @interpolate(flat) sky: vec4f,
+  @location(7) @interpolate(flat) soil: vec4f,
+}
+
+struct Covered {
+  @builtin(position) @invariant clip: vec4f,
+  @location(0) world: vec3f,
+}
+
+@vertex
+fn coverVertex(@location(0) at: vec3f, @builtin(instance_index) index: u32) -> Covered {
+  let work = works[index];
+  let world = work.foot.xyz + rockTurned(work, at);
+  return Covered(clipOf(world), world);
+}
+
+@fragment
+fn coverFragment(in: Covered) -> @location(0) vec4f {
+  if (isCut(in.world)) {
+    discard;
+  }
+  return vec4f(0.0);
 }
 
 @vertex
 fn chaletVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) made: vec4f, @builtin(instance_index) index: u32) -> ChaletOut {
   let work = works[index];
-  let finish = finishes[min(u32(made.w + 0.5), ${FINISH_NAMES.length - 1}u)];
   let world = work.foot.xyz + rockTurned(work, at);
   let day = daylightAt(work.foot.xyz);
-  return ChaletOut(clipOf(world), world, normal, at, made.xy, made.z, finish.dark, finish.light, finish.kind, vec4f(day.sky, day.lamps), vec4f(day.soil, day.fire));
+  return ChaletOut(clipOf(world), world, normal, at, made.xyz, min(u32(made.w), ${FINISH_NAMES.length - 1}u), fract(made.w) / ${f(CHALET_MESH.dice)}, vec4f(day.sky, day.lamps), vec4f(day.soil, day.fire));
 }
 
 fn diamondsAt(at: vec2f, motif: f32) -> vec3f {
@@ -250,92 +282,87 @@ fn paintingAt(at: vec2f, dice: f32) -> vec3f {
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn chaletFragment(in: ChaletOut) -> @location(0) vec4f {
-  let across = dpdx(in.world);
-  let down = dpdy(in.world);
-  let on = in.on / in.dark.w;
-  let dx = dpdx(on);
-  let dy = dpdy(on);
-  let fine = ${f(L.finer.times)};
-  let layer = i32(in.kind.x) % 16;
-  let face = textureSampleGrad(faces, facesSampler, on, layer, dx, dy);
-  let toEye = eyeAt() - in.world;
-  let away = length(toEye);
-  let close = 1.0 - smoothstep(${f(L.finer.until * 0.4)}, ${f(L.finer.until)}, away);
-  var finer = vec4f(0.5);
-  if (close > 0.0) {
-    finer = textureSampleGrad(faces, facesSampler, on * fine + 0.37, i32(in.kind.x) / 16, dx * fine, dy * fine);
-  }
-  let look = u32(in.kind.z);
-  let isGrown = ${isLook('leaf')} || ${isLook('petal')};
-  let size = select(vec2f(${L.petal.map(f).join(', ')}), vec2f(${L.leaf.map(f).join(', ')}), ${isLook('leaf')});
-  let lies = in.on - in.dice * ${f(CHALET_MESH.spreads)} * vec2f(1.0, 0.37);
-  let sheet = sheetOf(vec2f(lies.y, lies.x + 0.5 * size.x), size, in.dice, 1.0);
   let acrossHere = dpdx(in.local);
   let downHere = dpdy(in.local);
-  if (isCut(in.world)) {
-    discard;
-    return vec4f(0.0, 0.0, 0.0, 1.0);
-  }
-  let view = toEye / away;
-  let side = toWorld(normalize(in.normal));
-  let turned = cross(down, across);
-  let flat_ = select(side, -side, dot(turned, view) * dot(turned, side) < 0.0);
-  let spot = in.local + toLocal(flat_) * room.low.w * ${f(L.lifts)};
+  let finish = finishes[in.finish];
+  let made = u32(finish.made);
+  let look = u32(finish.look);
+  let isGrown = ${isLook('leaf')} || ${isLook('petal')};
+  let size = select(vec2f(${L.petal.map(f).join(', ')}), vec2f(${L.leaf.map(f).join(', ')}), ${isLook('leaf')});
+  let on = in.lies.xy - in.dice * ${f(CHALET_MESH.spreads)} * vec2f(1.0, 0.37);
+  let sheet = sheetOf(vec2f(on.y, on.x + 0.5 * size.x), size, in.dice, 1.0);
+  let isFitted = ${isLook('picture')} || (${isLook('kilim')} && finish.own == 1.0);
+  let lain = select(select(in.lies.yzx, in.lies, made == ${CHALET_MATTERS.indexOf('timber')}u || made == ${CHALET_MATTERS.indexOf('bark')}u), select(vec3f(in.local.y, 0.0, in.local.x + in.local.z), in.local.zyx, abs(in.normal.y) > 0.7), isFitted);
+  let spot = spotOf(lain, 1.0);
+  let threads = threadsOf(lain.xz, 1.0);
+  let view = normalize(eyeAt() - in.world);
+  let side = normalize(in.normal);
+  let turned = cross(downHere, acrossHere);
+  let facing_ = select(side, -side, dot(turned, toLocal(view)) * dot(turned, side) < 0.0);
+  let flat_ = toWorld(facing_);
+  let lifted = in.local + facing_ * room.low.w * ${f(L.lifts)};
   daylight = Daylight(in.sky.rgb, in.sky.w, in.soil.rgb, in.soil.w);
-  let held = heldAt(spot);
-  if (${isLook('shine')}) {
-    let glow = select(daylight.lamps, 1.0, in.kind.w > 0.5);
-    let heat = select(0.55 + 0.45 * pow(max(dot(flat_, view), 0.0), 0.7), 0.25 + 1.6 * smoothstep(-0.1, 0.5, gradientNoise3(vec3f(in.local.xz * 15.0, secondsNow() * 0.35), 821u)), in.kind.w > 0.5);
-    let gain = select(${f(L.shine.gain)}, ${f(L.shine.embers)}, in.kind.w > 0.5);
-    let cloth = in.light.rgb * vec3f(0.62, 0.68, 0.74) * colourOf(held, toLocal(flat_));
-    return vec4f(cloth * (0.7 + 0.5 * face.w) * (1.0 - 0.6 * glow) + in.light.rgb * gain * glow * heat * (0.88 + 0.24 * face.w), 1.0 + ${f(BEING_MARK.above)} * glow);
-  }
-  let grid = gridOf(flat_, across, down, dx, dy);
-  let lean = (face.xy * 2.0 - 1.0) * ${f(L.leans)} + (finer.xy * 2.0 - 1.0) * ${f(L.finer.leans)} * close;
-  var n = normalize(flat_ * sqrt(max(1.0 - min(dot(lean, lean), 0.9), 0.0)) + grid.right * lean.x + grid.over * lean.y);
-  let sun = sunWay(in.world);
-  let tone = clamp(face.w + ${f(L.finer.tone)} * (finer.w - 0.5) * close + 0.22 * (in.dice - 0.5), 0.0, 1.0);
-  var paint = mix(in.dark.rgb, in.light.rgb, tone);
+  let held = heldAt(lifted);
+  let place = housePlace(in.local, facing_, held.sky, finish.aged);
+  var dark = finish.dark;
+  var light = finish.light;
   if (${isLook('kilim')}) {
-    paint = diamondsAt(in.on, in.kind.w) * (0.62 + 0.76 * face.w);
+    light = diamondsAt(in.lies.xy, finish.own) * 1.2;
+    dark = light * 0.67;
   } else if (${isLook('picture')}) {
-    paint = paintingAt(in.on, in.dice) * (0.8 + 0.4 * face.w);
+    light = paintingAt(in.lies.xy, in.dice) * 1.1;
+    dark = light * 0.82;
   }
+  var seen = Seen(mix(dark, light, 0.5), vec2f(0.0), 1.0, finish.rough);
+  var n = flat_;
   if (isGrown) {
     let skin = flowerGrown(select(${f(FLOWER_PART.petal)}, ${f(FLOWER_PART.leaf)}, ${isLook('leaf')}), sheet);
-    paint = mix(in.dark.rgb, in.light.rgb, 0.5 + 0.22 * (in.dice - 0.5)) * skin.tone;
-    n = toWorld(flowerNormal(skin, toLocal(flat_), acrossHere, downHere));
+    seen.paint *= (1.0 + 0.4 * (in.dice - 0.5)) * skin.tone;
+    n = toWorld(flowerNormal(skin, facing_, acrossHere, downHere));
+  } else if (!${isLook('mirror')}) {
+    seen = matterSeen(made, spot, threads, dark, light, vec3f(finish.heart, finish.wide, finish.long), finish.size, finish.deep, finish.rough, in.dice, facing_, acrossHere, downHere, in.local.y - room.inner.w, place);
+    n = toWorld(tippedBy(seen.climbs, facing_, acrossHere, downHere));
   }
+  if (${isLook('shine')}) {
+    let isEmber = finish.own > 0.5;
+    let glow = select(daylight.lamps, 1.0, isEmber);
+    let heat = select(0.55 + 0.45 * pow(max(dot(flat_, view), 0.0), 0.7), 0.25 + 1.6 * smoothstep(-0.1, 0.5, gradientNoise3(vec3f(in.local.xz * 15.0, secondsNow() * 0.35), 821u)), isEmber);
+    let gain = select(${f(L.shine.gain)}, ${f(L.shine.embers)}, isEmber);
+    let cloth = seen.paint * vec3f(0.62, 0.68, 0.74) * colourOf(held, toLocal(n));
+    return vec4f(cloth * (1.0 - 0.6 * glow) + seen.paint * gain * glow * heat, 1.0 + ${f(BEING_MARK.above)} * glow);
+  }
+  let sun = sunWay(in.world);
+  let paint = seen.paint;
+  let crevice = seen.open;
   let local = toLocal(n);
-  let crevice = mix(${f(1 - L.crevice)}, 1.0, smoothstep(0.08, 0.6, face.z));
   let arrived = colourOf(held, local);
   let lit = arrived * crevice;
   let mark = markOf(arrived, borrowedAt(held, local));
   let sunLight = sunlightOn(in.world, flat_) * smoothstep(-0.05, 0.1, dot(flat_, sun));
   let facing = max(dot(n, view), 0.0);
   let bounce = toLocal(reflect(-view, n));
-  let rough = clamp(in.light.w + 0.16 * (0.5 - face.z), 0.03, 1.0);
-  let made = Material(rough, in.kind.y);
-  let gleam = sunLight * gleamOf(made, n, view, sun);
+  let rough = seen.rough;
+  let skin_ = Material(rough, finish.headOn);
+  let gleam = sunLight * gleamOf(skin_, n, view, sun);
   if (${isLook('mirror')}) {
     return shownWith(paint * roomSeen(in.world, in.local, toLocal(reflect(-view, flat_))) + gleam * 0.2, mark);
   }
   if (${isLook('metal')}) {
-    let mirrored = mirroredIn(in.world, spot, held, bounce, rough);
+    let mirrored = mirroredIn(in.world, lifted, held, bounce, rough);
     let share = paint + (1.0 - paint) * pow(max(1.0 - facing, 0.0), 5.0) * (1.0 - rough);
     return shownWith(share * (mirrored * crevice + gleam * ${f(L.polish * 2)}) + paint * 0.12 * (lit + sunLight * max(dot(n, sun), 0.0)), mark);
   }
-  var seen = paint * (lit + sunLight * max(dot(n, sun), 0.0));
+  var shown = paint * (lit + sunLight * max(dot(n, sun), 0.0));
   if (${isLook('soft')}) {
-    seen += paint * (lit + 0.5 * sunLight) * pow(max(1.0 - facing, 0.0), 2.5) * ${f(L.sheen)};
+    shown += paint * (lit + 0.5 * sunLight) * pow(max(1.0 - facing, 0.0), 2.5) * ${f(L.sheen)};
   } else if (isGrown) {
-    seen += paint * select(vec3f(1.0), vec3f(0.9, 1.0, 0.45), ${isLook('leaf')}) * (0.45 * colourOf(held, -local) + 0.5 * sunLight * max(-dot(n, sun), 0.0));
+    shown += paint * select(vec3f(1.0), vec3f(0.9, 1.0, 0.45), ${isLook('leaf')}) * (0.45 * colourOf(held, -local) + 0.5 * sunLight * max(-dot(n, sun), 0.0));
   }
-  let glaze = glazed(made, n, view);
+  let glaze = glazed(skin_, n, view);
   if (glaze > 0.004) {
-    seen += mirroredIn(in.world, spot, held, bounce, rough) * glaze * crevice;
+    shown += mirroredIn(in.world, lifted, held, bounce, rough) * glaze * crevice;
   }
-  return shownWith(seen + gleam * ${f(L.polish)} * crevice, mark);
+  return shownWith(shown + gleam * ${f(L.polish)} * crevice, mark);
 }
 `;
 
@@ -345,7 +372,7 @@ ${ROCK_PLACEMENT_WGSL}
 ${MATERIALS_WGSL}
 ${LIT_WINDOWS_WGSL}
 ${CHALET_ROOM_WGSL}
-struct Finish { dark: vec4f, light: vec4f, kind: vec4f }
+${FINISH_WGSL}
 ${bindings(group)}
 ${LIT_WGSL}
 struct GlassOut {

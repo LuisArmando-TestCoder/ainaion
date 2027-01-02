@@ -72,7 +72,8 @@ const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], Call
 
 const WHOLE_PLANS = { selector: "TSAsExpression[typeAnnotation.typeName.name='PlanetPlan']", message: 'A cast hides what the plan is missing until a shader reads it. Build the whole plan, { recipe, seed }.' };
 const READ_ONCE = { selector: "MemberExpression[property.name='createShaderModule']", message: 'The card reads the same shader text again for every pass that asks. Ask late-pipeline.ts for shaderOf, which reads each text once.' };
-const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, ...selectors] });
+const EQUAL_DEPTH = { selector: "Property[key.name='depthCompare'] Literal[value='equal']", message: 'No card promises the same depth twice to the last bit, so an equal test leaves holes. Lay the cover a hair behind with depthBias and compare with greater-equal, as createWorksPass does.' };
+const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, EQUAL_DEPTH, ...selectors] });
 
 const READY_AS_A_WHOLE = { selector: 'CallExpression[callee.property.name=/^(areRootsOpen|areCavesOpen)$/], CallExpression[callee.object.name="highland"][callee.property.name="isOpen"]', message: 'Half of an answer shows a door nobody can enter. Ask farLands.isReady, farLands.door or farLands.goTo in src/app/far-lands.ts.' };
 

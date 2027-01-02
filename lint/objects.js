@@ -257,10 +257,10 @@ const OBJECTS = {
   },
   'house by the lake': {
     where: 'On a lake shore of Voluna under autumn woods; timber, rubble stone, wool, leather, copper, firelight.',
-    paintedBy: ['chalet'],
+    paintedBy: ['chalet', 'chalet-matter'],
     builtIn: ['mesh/chalet/', 'world/chalet/'],
     things: ['armchair', 'back wall', 'balustrade', 'bed', 'bench', 'board', 'book', 'books', 'bowl', 'candlestick', 'chair', 'chandelier', 'chest', 'coffee table', 'collar beams', 'curtain', 'deck chair', 'deck steps', 'deck', 'dining table', 'floor lamp', 'floor', 'flower pot', 'flowers', 'footstool', 'glazed gable', 'goblet', 'hearth', 'jetty', 'kettle', 'kitchen', 'knee wall', 'lantern', 'loft floor', 'loft wall', 'log basket', 'mantel things', 'mirror', 'nightstand', 'pan', 'picture', 'plate', 'plates', 'plinth', 'rafters', 'ridge beam', 'ridge', 'roof', 'row of books', 'rug', 'side table', 'skylight', 'sofa', 'stairs', 'table lamp', 'throw', 'washstand', 'wood pile'],
-    skin: { FLOWER_SKIN_WGSL: ['flowers', 'flower pot'] },
+    skin: { weatheredWoodWgsl: ['balustrade', 'bed', 'back wall', 'bench', 'board', 'chair', 'chest', 'coffee table', 'collar beams', 'deck chair', 'deck steps', 'deck', 'dining table', 'floor', 'glazed gable', 'jetty', 'kitchen', 'knee wall', 'loft floor', 'loft wall', 'nightstand', 'rafters', 'ridge beam', 'side table', 'skylight', 'stairs', 'washstand'], livingWoodWgsl: ['wood pile'], RUBBLE_GRAMMAR: ['hearth', 'plinth'], METAL_GRAMMAR: ['candlestick', 'chandelier', 'floor lamp', 'goblet', 'kettle', 'lantern', 'mantel things', 'mirror', 'pan', 'ridge', 'roof', 'table lamp'], WEAVE_GRAMMAR: ['armchair', 'book', 'books', 'curtain', 'footstool', 'picture', 'row of books', 'rug', 'sofa'], FLEECE_GRAMMAR: ['throw'], WICKER_GRAMMAR: ['log basket', 'flower pot'], POTTERY_GRAMMAR: ['bowl', 'plate', 'plates'], FLOWER_SKIN_BESIDE_WOOD_WGSL: ['flowers'] },
   },
   'palace airship': {
     where: 'Over the woods of Voluna, in cloud and evening sun; white marble mended with gold, gilt, mosaic, a hull of pearl.',

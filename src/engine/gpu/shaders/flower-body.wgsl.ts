@@ -1,5 +1,5 @@
-/** @central What every flower of every world has in common, whatever draws it: the layers of its skin and the leaves on its stem. `flowerGrown` gives a spot on any part its layers (mappings/textures/tissue.wgsl.ts): petals, green leaves, the skin of the stem and the heart. A shader says where the spot lies on its part in metres, as `vec4f(aside, along, long, wide)`, and calls `flowerSheet` before its first branch, because it measures the pixel; A petal that only knows how far along it a spot lies, and how far from its middle, asks `sheetAlong`, which finds its length by itself. Then it multiplies its paint by `tone` and leans its normal by `flowerNormal`. `flowerLeafOf` stands a leaf on a stem: lower ones are longer, they turn round it by the golden angle and arch outward. The edge of a petal and of a leaf is a curve and no polygon: the mesh only leaves room for it (`petalRoom`, `leafRoom`), and `isOffFlower` cuts it in the picture. A new flower takes all of it from here; lint/flowers-wear-layers.js sees to that. */
-import { HEART_TISSUE, LEAF_AGE_WGSL, LEAF_TISSUE, PETAL_TISSUE, STEM_TISSUE, TISSUE_WGSL, tissueWgsl } from '../../techniques/index.ts';
+/** @central What every flower of every world has in common, whatever draws it: the layers of its skin and the leaves on its stem. `flowerGrown` gives a spot on any part its layers (mappings/textures/tissue.wgsl.ts): petals, green leaves, the skin of the stem and the heart. A shader says where the spot lies on its part in metres, as `vec4f(aside, along, long, wide)`, and calls `flowerSheet` before its first branch, because it measures the pixel; A petal that only knows how far along it a spot lies, and how far from its middle, asks `sheetAlong`, which finds its length by itself. Then it multiplies its paint by `tone` and leans its normal by `flowerNormal`. `flowerLeafOf` stands a leaf on a stem: lower ones are longer, they turn round it by the golden angle and arch outward. The edge of a petal and of a leaf is a curve and no polygon: the mesh only leaves room for it (`petalRoom`, `leafRoom`), and `isOffFlower` cuts it in the picture. A shader that also draws living wood already has the kit both are made with, and takes `FLOWER_SKIN_BESIDE_WOOD_WGSL`. A new flower takes all of it from here; lint/flowers-wear-layers.js sees to that. */
+import { HEART_TISSUE, LEAF_AGE_WGSL, LEAF_TISSUE, PETAL_TISSUE, STEM_TISSUE, TISSUE_SHAPES_WGSL, TISSUE_WGSL, tissueWgsl } from '../../techniques/index.ts';
 import { FLOWER_LEAVES, FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { FLOWER_LIFE, LEAF_FORM_NAMES, LEAF_FORMS } from '../../world/flower-habit.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -24,8 +24,7 @@ const pair = (values: readonly number[]): string => `vec2f(${values.map(f).join(
 const formsWgsl = LEAF_FORM_NAMES.map((name) => LEAF_FORMS[name]).map(({ slim, teeth, lobes, widest, from, until, rises, falls, longer }) => `LeafForm(${[pair(slim), pair(teeth), pair(lobes), pair([from, until]), pair([rises, falls]), f(widest), f(longer)].join(', ')})`);
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
-export const FLOWER_SKIN_WGSL = `
-${TISSUE_WGSL}
+const SKIN_WGSL = `
 ${LEAF_AGE_WGSL}
 ${tissueWgsl('petalGrown', PETAL_TISSUE)}
 ${tissueWgsl('leafGrown', LEAF_TISSUE)}
@@ -152,6 +151,11 @@ fn leafInTime(paint: vec3f, sheet: Sheet, life: Life) -> vec3f {
   return witheredPaint(paint, agedLeaf(sheet, ageOfLeaf(sheet, life)));
 }
 `;
+
+export const FLOWER_SKIN_WGSL = `
+${TISSUE_WGSL}${SKIN_WGSL}`;
+export const FLOWER_SKIN_BESIDE_WOOD_WGSL = `
+${TISSUE_SHAPES_WGSL}${SKIN_WGSL}`;
 
 export const FLOWER_LEAF_WGSL = `
 fn greenHere(felt: vec4f) -> vec3f {

@@ -3,7 +3,7 @@ import { elementsOf, pieceOf } from './one-element.js';
 
 const TREES = ['trees', 'lightTrees', 'snowThickets'];
 const BARE = ['far-woods', 'glow-tree', 'far-garden'];
-const HEWN = ['temple'];
+const HEWN = ['temple', 'chalet'];
 const HAS_BARK = /\(\s*'bark'\s*\)/;
 const PAINTS = /@fragment\b/;
 const DRESSED = [/livingTreeWgsl\(/, /\b(livingWood|giantBark)\(/, /\bliving(Leaf|Needle|Petal)\(/];

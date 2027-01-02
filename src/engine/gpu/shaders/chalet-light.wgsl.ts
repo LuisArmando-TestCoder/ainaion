@@ -1,5 +1,5 @@
 /** @central How light travels through a chalet. The room is filled with points, and from each of them rays go out: a ray that leaves the house brings the sky or the sunlit ground, a ray that meets a wall brings what light falls there, so after a few rounds the light has bounced from wall to wall. Four lights are kept apart, because each changes on its own: the sky, the ground outside, the lamps and the fire. A point keeps for each how much arrives and from where (`arriving`), so one baked house is right at any hour. ROOM_LIGHT holds the measures. */
-import { CHALET_LIGHT } from '../../world/chalet/index.ts';
+import { CHALET_LIGHT, CHALET_WALKS } from '../../world/chalet/index.ts';
 import { f } from './wgsl-values.ts';
 
 export const ROOM_LIGHT = {
@@ -19,6 +19,7 @@ struct ChaletRoom {
   inner: vec4f,
   roof: vec4f,
   counts: vec4u,
+  walks: array<vec4f, ${2 * CHALET_WALKS.most}>,
 }
 
 fn arriving(light: vec4f, n: vec3f) -> f32 {
@@ -27,7 +28,7 @@ fn arriving(light: vec4f, n: vec3f) -> f32 {
 }
 `;
 
-export const CHALET_ROOM_FLOATS = 36;
+export const CHALET_ROOM = { counts: 32, walks: 36, floats: 36 + 8 * CHALET_WALKS.most } as const;
 
 const each = (line: (kind: string, index: number) => string): string => LIGHT_KINDS.map(line).join('\n');
 

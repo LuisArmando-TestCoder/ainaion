@@ -2,8 +2,9 @@
 import { createCaptureTexture, readTexture } from '../src/engine/gpu/capture.ts';
 import { createChaletPass, createChaletShelf } from '../src/engine/gpu/chalet-pass.ts';
 import { createGpuContext } from '../src/engine/gpu/context.ts';
+import { bakeGrit, bakeLumps } from '../src/engine/gpu/grit-bake.ts';
 import { compiled, renderPipeline } from '../src/engine/gpu/late-pipeline.ts';
-import { workVertexBuffer } from '../src/engine/gpu/mountain-works-pass.ts';
+import { drawWorks } from '../src/engine/gpu/mountain-works-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { ROCK_PLACEMENT_WGSL } from '../src/engine/gpu/shaders/rock.wgsl.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
@@ -128,12 +129,12 @@ async function openStage(wish: ChaletWish) {
   const [scene, exposure] = [uniform(STAGE.floats), uniform(4)];
   const shade = device.createTexture({ size: [STAGE.shade.texels, STAGE.shade.texels], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: scene } }, { binding: 1, resource: shade.createView() }, { binding: 2, resource: device.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear' }) }] });
-  const pass = createChaletPass(device, { layout, group }, { wgsl: OUTDOORS_WGSL, group: 1 }, shelf);
+  const pass = createChaletPass(device, { layout, group }, { wgsl: OUTDOORS_WGSL, group: 1 }, shelf, { grit: bakeGrit(device), lumps: bakeLumps(device) });
   const [landModule, shadeModule, finishModule] = [LAND_WGSL, SHADE_WGSL, FINISH_WGSL].map((code) => device.createShaderModule({ code })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const land = renderPipeline(device, { label: 'land', layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex: { module: landModule, entryPoint: 'cover' }, fragment: { module: landModule, entryPoint: 'land', targets: [{ format: SCENE_FORMAT }] }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' } });
   const sceneOnly = device.createBindGroupLayout({ entries: [{ binding: 0, visibility, buffer: {} }] });
   const placed = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const casting = renderPipeline(device, { label: 'shade', layout: device.createPipelineLayout({ bindGroupLayouts: [sceneOnly, placed] }), vertex: { module: shadeModule, entryPoint: 'shadeVertex', buffers: [workVertexBuffer] }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' } });
+  const casting = renderPipeline(device, { label: 'shade', layout: device.createPipelineLayout({ bindGroupLayouts: [sceneOnly, placed] }), vertex: { module: shadeModule, entryPoint: 'shadeVertex', buffers: [shelf.casting.layout] }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' } });
   const finish = renderPipeline(device, { label: 'finish', layout: 'auto', vertex: { module: finishModule, entryPoint: 'cover' }, fragment: { module: finishModule, entryPoint: 'finish', targets: [{ format: 'rgba8unorm' }] } });
   await compiled(device);
   while (!pass.bakeSome()) await device.queue.onSubmittedWorkDone();
@@ -150,8 +151,7 @@ async function openStage(wish: ChaletWish) {
     shading.setPipeline(casting.now);
     shading.setBindGroup(0, device.createBindGroup({ layout: sceneOnly, entries: [{ binding: 0, resource: { buffer: scene } }] }));
     shading.setBindGroup(1, device.createBindGroup({ layout: placed, entries: [{ binding: 0, resource: { buffer: shelf.casting.placed } }] }));
-    shading.setVertexBuffer(0, shelf.casting.vertices);
-    shading.draw(shelf.casting.works[0]!.count);
+    drawWorks(shading, shelf.casting, () => true);
     shading.end();
     const drawing = work.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
     drawing.setPipeline(land.now);

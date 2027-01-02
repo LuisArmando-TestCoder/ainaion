@@ -280,7 +280,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const chalet = ways.beyondRoots.recipe.chalet?.chaletOf(ways.beyondRoots.seed);
   const chaletShelf = chalet && createChaletShelf(device, chalet);
   yield;
-  const beyondChalet = chaletShelf && part('chalet', () => createChaletPass(device, onVoluna, chaletOutdoors(ways.beyondRoots), chaletShelf));
+  const beyondChalet = chaletShelf && part('chalet', () => createChaletPass(device, onVoluna, chaletOutdoors(ways.beyondRoots), chaletShelf, noise));
   const airship = ways.beyondRoots.recipe.airship?.airshipOf(ways.beyondRoots.seed);
   const airshipShelf = airship && (yield* layAirshipPatiently(device, airship));
   const beyondAirship = airshipShelf && part('airship', () => createAirshipPass(device, onVoluna, ways.beyondRoots, airshipShelf));

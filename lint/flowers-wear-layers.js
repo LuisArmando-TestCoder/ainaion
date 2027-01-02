@@ -1,6 +1,6 @@
 /** @central Every flower of every world wears the same layers: petals, leaves, stems and hearts take their veins, cells and florets from engine/gpu/shaders/flower-body.wgsl.ts, so a new flower cannot be painted flat. Any shader that speaks of petals, blossoms or a lotus is asked. Blossoms on trees take `livingPetal` from mappings/textures/living-leaf.wgsl.ts, which wears the same petal. HOME also holds the outline of a petal, which has no paint. PICTURED names the files where the flower is a painting on something else, such as silk or glass. */
 const FLOWER = /\b(?:petals?|blossoms?|lotus)\b/i;
-const WEARS = /\b(?:FLOWER_SKIN_WGSL|FLOWER_SHAPE_WGSL|PETAL_TISSUE|livingPetal)\b/;
+const WEARS = /\b(?:FLOWER_SKIN_WGSL|FLOWER_SKIN_BESIDE_WOOD_WGSL|FLOWER_SHAPE_WGSL|PETAL_TISSUE|livingPetal)\b/;
 const HOME = ['flower-body.wgsl.ts', 'leaf-outline.wgsl.ts'];
 const PICTURED = ['far-temple.wgsl.ts', 'glider.wgsl.ts', 'hotel.wgsl.ts', 'part-bake.wgsl.ts', 'sanctuary-frame.wgsl.ts', 'stained-glass.wgsl.ts', 'storm-debris.wgsl.ts', 'temple.wgsl.ts'];
 

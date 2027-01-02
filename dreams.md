@@ -665,3 +665,9 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **They then trembled in the air beside a thin bough.** The search for a floor counted its steps from the feet, so the edge of the bough was found from one height and missed from the next. Put the marks at fixed heights in the world (`Marks` in `src/engine/mappings/collision/asking.ts`). No check yet.
 - **A question asked several hundred times a step looked at every plant of nine plots.** It was the dearest thing in the woods, and nobody had measured it, because a post sounds cheap. Profile what is there before adding to it. Check: `the trunk found in its small square is the one a look at every plot finds` in `tests/planet-woods.test.ts`.
 - **Two names of settings were already taken**, as has happened before. Look in `src/config/settings.ts` before naming a table. Check: `tests/settings.test.ts` refuses it.
+## The materials of the lake house
+
+- **Black dots lay on the deck where the lens came close.** The shader asked how a place in the world moves over one pixel, and so far from the middle of a planet a number steps by more than a pixel, so a face was now and then taken for its own back. Take slopes from the place in the house or the thing (`in.local`), never from `in.world`. No check yet, seven older shaders still do it.
+- **Painting only where the depth is equal leaves holes if a card rounds twice.** `createWorksPass` lays its `cover` a hair behind the works and compares with greater-equal. Check: eslint refuses `depthCompare: 'equal'`.
+- **Broken stones were torn to a marble.** Their joints were bent by the slope of the noise, which is many times larger than its height. Bend a place by `gritOn(...).w` and keep `.xyz` for slopes. No check yet.
+- **The software card charged 6.5 s for a shader that returned at its first line.** It runs what stands after an `if` even when nobody gets there. To time a part, cut it out for good and not behind a condition.
