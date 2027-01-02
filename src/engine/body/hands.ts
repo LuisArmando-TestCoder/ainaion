@@ -25,6 +25,16 @@ export const HAND_SHAPES = {
   leaning: { across: 0.15, thumb: [0, 0, 0], index: [-0.12, 0.12, 0.1], middle: [-0.14, 0.12, 0.1], ring: [-0.12, 0.12, 0.1], pinky: [-0.08, 0.12, 0.1] },
 } as const satisfies Record<string, HandShape>;
 
+type Range = readonly [least: number, most: number];
+
+export const FINGER_RANGE = {
+  finger: [[-0.35, 1.75], [0, 1.95], [0, 1.45]],
+  thumb: [[-0.5, 0.95], [-0.15, 1.05], [-0.25, 1.45]],
+  across: [-0.75, 1.4],
+} as const satisfies { readonly finger: readonly Range[]; readonly thumb: readonly Range[]; readonly across: Range };
+
+const kept = (angle: number, [least, most]: Range): number => Math.max(least, Math.min(most, angle));
+
 const PALM_DOWN: Vec3 = [0, -1, 0];
 const ALONG_ARM: Vec3 = [1, 0, 0];
 const TOWARD_PINKY: Vec3 = [0, 0, -1];
@@ -72,9 +82,10 @@ export type FingerFolding = (finger: Finger, shape: HandShape) => readonly [Rigi
 export function createFingerFolding(rest: HandRest): FingerFolding {
   const axes = Object.fromEntries(FINGERS.map((finger) => [finger, PHALANGES.map((phalanx) => foldAxis(rest, finger, phalanx))])) as unknown as Readonly<Record<Finger, readonly Vec3[]>>;
   return (finger, shape) => {
-    let carried = finger === 'thumb' ? about(rest.thumb[0], ALONG_ARM, shape.across) : UNMOVED;
+    const ranges = finger === 'thumb' ? FINGER_RANGE.thumb : FINGER_RANGE.finger;
+    let carried = finger === 'thumb' ? about(rest.thumb[0], ALONG_ARM, kept(shape.across, FINGER_RANGE.across)) : UNMOVED;
     return PHALANGES.map((phalanx) => {
-      carried = after(about(rest[finger][phalanx]!, axes[finger][phalanx]!, shape[finger][phalanx]!), carried);
+      carried = after(about(rest[finger][phalanx]!, axes[finger][phalanx]!, kept(shape[finger][phalanx]!, ranges[phalanx]!)), carried);
       return carried;
     }) as unknown as readonly [Rigid, Rigid, Rigid];
   };

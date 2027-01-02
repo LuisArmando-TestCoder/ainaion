@@ -11,6 +11,7 @@ export interface Room {
   readonly ground: Ground;
   readonly middle: Vec3;
   readonly isWall: (direction: Vec3, radius: number) => boolean;
+  readonly isStone?: ((point: Vec3) => boolean) | undefined;
 }
 
 export interface PlacedLimb {
@@ -71,7 +72,7 @@ function narrowed(retreat: Retreat, crossing: Crossing): Crossing {
 }
 
 export function wayOutOfWalls(room: Room, place: Place): WayOut {
-  const isInside = (placed: PlacedLimb): boolean => sunkBy(placed) > 0 && room.isWall(placed.up, placed.floor);
+  const isInside = (placed: PlacedLimb): boolean => sunkBy(placed) > 0 && room.isWall(placed.up, placed.floor) && room.isStone?.(placed.point) !== false;
   const exactly = placedOn(room.ground);
   let edge: { readonly at: Vec3; readonly fromMiddle: number } | null = null;
   return (point) => {
@@ -119,7 +120,8 @@ function agreed(pushes: readonly Vec3[]): Vec3 {
 
 export function besideWalls(pose: BodyPose, room: Room): BodyPose {
   const place = placedOn(room.ground);
-  const back = agreed(TRUNK.map((joint) => sub(outOfWalls(pose[joint], room, place).point, pose[joint])));
+  const stone: Room = { ...room, isStone: room.ground.isSolid };
+  const back = agreed(TRUNK.map((joint) => sub(outOfWalls(pose[joint], stone, place).point, pose[joint])));
   return length(back) === 0 ? pose : (Object.fromEntries(JOINTS.map((joint) => [joint, add(pose[joint], back)])) as BodyPose);
 }
 
