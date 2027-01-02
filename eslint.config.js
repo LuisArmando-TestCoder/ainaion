@@ -201,7 +201,7 @@ export default tseslint.config(
   },
   {
     files: ['src/engine/mappings/geometry/*.ts'],
-    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/heeds\.ts$|\.\./places/index\.ts$)`),
+    rules: standsAlone(String.raw`^(?!\./|\.\./\.\./math/|\.\./textures/(?:heeds|stone-fit)\.ts$|\.\./places/index\.ts$)`),
   },
   {
     files: ['src/engine/mappings/collision/*.ts'],

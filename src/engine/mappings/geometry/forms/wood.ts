@@ -37,6 +37,10 @@ export const WOOD_FORMS = {
     { name: 'cord', like: 'sinews along an arm', made: 'ropes', metres: 0.32, longer: 5, stands: 0.1, ofGirth: 0.15, heeds: [{ of: 1, by: 0.5 }], hears: { aged: 0.5 } },
     { name: 'knot', like: 'scars of boughs that fell', made: 'knots', metres: 0.9, often: 0.36, wide: [0.09, 0.2], hollow: 1.1, longer: 1.3, stands: 0.08, ofGirth: 0.18, hears: { aged: 0.8, shaded: 0.3 } },
   ]),
+  log: checkedForm([
+    { name: 'mass', like: 'a split log that keeps the swell of its bough', made: 'swells', metres: 0.16, longer: 1.7, stands: 0.02, ofGirth: 0.13, hears: { aged: 0.3 } },
+    { name: 'cord', like: 'a log that grew with a flat side', made: 'folds', folds: 2, winds: 0.4, wavers: 0.3, stands: 0.012, ofGirth: 0.07, hears: { aged: 0.2 } },
+  ]),
   twig: [],
 } as const satisfies Readonly<Record<string, LayeredForm>>;
 

@@ -1,7 +1,8 @@
-/** @central Where feet go in a chalet, as short straight walks worked out from its plan: from the steps to the door, out on the jetty, in to the stairs, up and round the loft, to the back door and before the hearth. Wood is worn along them (shaders/chalet-wood.wgsl.ts). CHALET_WALKS says how far to each side a walk wears and how many a house may have. */
+/** @central Where feet go in a chalet, as short straight walks worked out from its plan: from the steps to the door, out on the jetty, in to the stairs, up and round the loft, to the back door and before the hearth. Wood is worn along them in its paint (shaders/chalet-matter.wgsl.ts) and in its shape (mesh/chalet/chalet-shapes.ts), both by how far a spot is from the nearest walk: `troddenOn` tells it here. CHALET_WALKS says how far to each side a walk wears, between which shares of that it fades, and how many walks a house may have. */
+import { smoothstep } from '../../math/smoothstep.ts';
 import type { House, Spot } from './chalet-measures.ts';
 
-export const CHALET_WALKS = { most: 8, reach: 0.62 } as const;
+export const CHALET_WALKS = { most: 8, reach: 0.62, wears: [0.25, 1] } as const;
 
 export interface Walk {
   readonly from: Spot;
@@ -26,4 +27,15 @@ export function walksOf({ plan: { room, glazing, stairs, loft, backDoor, deck, j
     { from: foot, to: [room.back, 0, middleOf(backDoor.sides)] },
     { from: [hearth.front + 0.9, 0, hearth.sides[0]], to: [hearth.front + 0.9, 0, hearth.sides[1]] },
   ];
+}
+
+const nearestOn = ({ from, to }: Walk, at: Spot): number => {
+  const way = to.map((value, axis) => value - from[axis]!);
+  const share = Math.max(0, Math.min(1, at.reduce((sum, value, axis) => sum + (value - from[axis]!) * way[axis]!, 0) / Math.max(1e-4, way.reduce((sum, value) => sum + value * value, 0))));
+  return Math.hypot(...at.map((value, axis) => value - from[axis]! - way[axis]! * share));
+};
+
+export function troddenOn(house: House): (at: Spot) => number {
+  const walks = walksOf(house);
+  return (at) => 1 - smoothstep(...CHALET_WALKS.wears, Math.min(...walks.map((walk) => nearestOn(walk, at))) / CHALET_WALKS.reach);
 }

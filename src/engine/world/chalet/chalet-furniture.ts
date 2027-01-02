@@ -1,7 +1,7 @@
 /** @central What stands in a chalet, each thing a component of its own: made round its own middle, facing along x, with its sizes in FURNITURE, a body for the feet, and its own lamps and flames. A small thing that lies on a larger one belongs to it (`laden`), so a table is moved with its books. Nothing here knows the house: chalet-rooms.ts says where each thing goes. */
 import { boxOf, type Range, type Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
-import { around, block, type Cloth, cushion, type Flame, type Lamp, type PieceMade, rod, type Solid, turned, turnedBy } from './chalet-solids.ts';
+import { around, block, type Cloth, cushion, type Flame, type Lamp, leaf, type PieceMade, rod, type Solid, turned, turnedBy } from './chalet-solids.ts';
 
 export const FURNITURE = {
   sofa: { seat: 0.44, deep: 0.92, arm: 0.17, back: 0.86, armTall: 0.62 },
@@ -31,7 +31,7 @@ export const laden = (piece: PieceMade, ...things: readonly Laid[]): PieceMade =
   flames: [...(whole.flames ?? []), ...lifted<Flame>(thing.flames, at, turn)],
 }), piece);
 
-const legs = (x: number, z: number, tall: number, finish: FinishName, thick = 0.028): readonly Solid[] => [-x, x].flatMap((front) => [-z, z].map((side) => turned([front, 0, side], finish, [[thick * 0.62, 0], [thick, tall * 0.35], [thick * 0.8, tall * 0.5], [thick * 1.25, tall * 0.8], [thick * 1.25, tall]], { sides: 10 })));
+const legs = (x: number, z: number, tall: number, finish: FinishName, thick = 0.028): readonly Solid[] => [-x, x].flatMap((front) => [-z, z].map((side) => turned([front, 0, side], finish, [[thick * 0.62, 0], [thick, tall * 0.35], [thick * 0.8, tall * 0.5], [thick * 1.25, tall * 0.8], [thick * 1.25, tall]])));
 
 export function sofa(wide: number, seats: number, finish: FinishName, cushions: readonly (readonly [z: number, finish: FinishName])[] = []): PieceMade {
   const { seat, deep, arm, back, armTall } = F.sofa;
@@ -78,9 +78,9 @@ function flowerHead([x, y, z]: Spot, size: number, finish: FinishName, petals: n
     ...Array.from({ length: petals }, (_, nth) => {
       const turn = (nth / petals) * 2 * Math.PI;
       const up = 0.35 + 0.3 * (nth % 2);
-      return cushion([x + Math.cos(turn) * size * 0.45, y + size * up * 0.5, z + Math.sin(turn) * size * 0.45], [size * 0.42, size * 0.09, size * 0.26], finish, { round: size * 0.08, puffs: 0.3, turn, leans: 0.5 });
+      return leaf([x + Math.cos(turn) * size * 0.45, y + size * up * 0.5, z + Math.sin(turn) * size * 0.45], [size * 0.84, size * 0.54], finish, 'petal', turn, 0.5);
     }),
-    cushion([x, y + size * 0.28, z], [size * 0.2, size * 0.18, size * 0.2], finish, { round: size * 0.15, puffs: 0.2 }),
+    turned([x, y + size * 0.1, z], finish, [[size * 0.12, 0], [size * 0.2, size * 0.18], [size * 0.12, size * 0.34], [size * 0.01, size * 0.38]]),
   ];
 }
 
@@ -94,8 +94,8 @@ export function bouquet(stems: number, tall: number, finishes: readonly FinishNa
   return {
     name: 'flowers',
     solids: [
-      turned([0, 0, 0], pot, [[0.045, 0], [0.075, 0.03], [0.092, 0.09], [0.075, 0.155], [0.045, 0.19], [0.056, 0.215], [0.046, 0.212], [0.035, 0.17]], { sides: 20 }),
-      ...blooms.flatMap(({ at, turn, finish }) => [rod([[0, 0.16, 0], [at[0] * 0.4, 0.19 + (at[1] - 0.19) * 0.6, at[2] * 0.4], at], 0.0035, 'leaf', 3), ...flowerHead(at, 0.066, finish, 5), ...[0.35, 0.7].map((share, nth) => cushion([at[0] * share + Math.cos(turn + 1 + nth) * 0.05, 0.19 + (at[1] - 0.19) * share, at[2] * share + Math.sin(turn + 1 + nth) * 0.05], [0.052, 0.003, 0.02], 'leaf', { round: 0.003, puffs: 0.4, turn: turn + 1 + nth, leans: 0.55 }))]),
+      turned([0, 0, 0], pot, [[0.045, 0], [0.075, 0.03], [0.092, 0.09], [0.075, 0.155], [0.045, 0.19], [0.056, 0.215], [0.046, 0.212], [0.035, 0.17]]),
+      ...blooms.flatMap(({ at, turn, finish }) => [rod([[0, 0.16, 0], [at[0] * 0.4, 0.19 + (at[1] - 0.19) * 0.6, at[2] * 0.4], at], 0.0035, 'leaf'), ...flowerHead(at, 0.066, finish, 5), ...[0.35, 0.7].map((share, nth) => leaf([at[0] * share + Math.cos(turn + 1 + nth) * 0.05, 0.19 + (at[1] - 0.19) * share, at[2] * share + Math.sin(turn + 1 + nth) * 0.05], [0.104, 0.04], 'leaf', 'leaf', turn + 1 + nth, 0.55))]),
     ],
   };
 }
@@ -103,19 +103,19 @@ export function bouquet(stems: number, tall: number, finishes: readonly FinishNa
 export const candlestick = (tall: number, isLit = true): PieceMade => ({
   name: 'candlestick',
   solids: [
-    turned([0, 0, 0], 'brass', [[0.05, 0], [0.052, 0.008], [0.02, 0.022], [0.011, 0.05], [0.018, tall * 0.4], [0.01, tall * 0.55], [0.014, tall * 0.85], [0.03, tall * 0.94], [0.03, tall]], { sides: 14 }),
-    turned([0, tall - 0.01, 0], 'wax', [[0.0115, 0], [0.0115, 0.14], [0.009, 0.146], [0.001, 0.143]], { sides: 10 }),
+    turned([0, 0, 0], 'brass', [[0.05, 0], [0.052, 0.008], [0.02, 0.022], [0.011, 0.05], [0.018, tall * 0.4], [0.01, tall * 0.55], [0.014, tall * 0.85], [0.03, tall * 0.94], [0.03, tall]]),
+    turned([0, tall - 0.01, 0], 'wax', [[0.0115, 0], [0.0115, 0.14], [0.009, 0.146], [0.001, 0.143]]),
     rod([[0, tall + 0.13, 0], [0.001, tall + 0.145, 0]], 0.0012, 'iron', 4),
   ],
   flames: isLit ? [{ at: [0, tall + 0.134, 0], wide: 0.02, tall: 0.05 }] : [],
 });
 
-const shadeOf = (at: Spot, wide: number, top: number, tall: number): Solid => turned(at, 'shade', [[wide, 0], [top, tall], [top - 0.004, tall], [wide - 0.004, 0]], { sides: 28 });
+const shadeOf = (at: Spot, wide: number, top: number, tall: number): Solid => turned(at, 'shade', [[wide, 0], [top, tall], [top - 0.004, tall], [wide - 0.004, 0]]);
 
 export const tableLamp = (power: number = F.lampPower.table, size = 1): PieceMade => ({
   name: 'table lamp',
   solids: [
-    turned([0, 0, 0], 'hammered', ([[0.055, 0], [0.07, 0.012], [0.105, 0.07], [0.125, 0.14], [0.115, 0.21], [0.07, 0.275], [0.032, 0.31], [0.028, 0.34]] as const).map(([radius, up]) => [radius * size, up * size] as const), { sides: 24 }),
+    turned([0, 0, 0], 'hammered', ([[0.055, 0], [0.07, 0.012], [0.105, 0.07], [0.125, 0.14], [0.115, 0.21], [0.07, 0.275], [0.032, 0.31], [0.028, 0.34]] as const).map(([radius, up]) => [radius * size, up * size] as const)),
     rod([[0, 0.33 * size, 0], [0, 0.44 * size, 0]], 0.007, 'brass'),
     shadeOf([0, 0.37 * size, 0], 0.235 * size, 0.155 * size, 0.27 * size),
   ],
@@ -125,9 +125,9 @@ export const tableLamp = (power: number = F.lampPower.table, size = 1): PieceMad
 export const floorLamp = (): PieceMade => ({
   name: 'floor lamp',
   solids: [
-    turned([0, 0, 0], 'iron', [[0.15, 0], [0.15, 0.015], [0.03, 0.035], [0.012, 0.07]], { sides: 24 }),
+    turned([0, 0, 0], 'iron', [[0.15, 0], [0.15, 0.015], [0.03, 0.035], [0.012, 0.07]]),
     rod([[0, 0.05, 0], [0, 1.32, 0]], 0.011, 'iron'),
-    turned([0, 0.7, 0], 'brass', [[0.012, 0], [0.024, 0.02], [0.012, 0.04]], { sides: 12 }),
+    turned([0, 0.7, 0], 'brass', [[0.012, 0], [0.024, 0.02], [0.012, 0.04]]),
     shadeOf([0, 1.25, 0], 0.24, 0.15, 0.29),
   ],
   bodies: [boxOf([-0.14, 0.14], [0, 1.5], [-0.14, 0.14])],
@@ -157,7 +157,7 @@ export function coffeeTable(): PieceMade {
 
 export const sideTable = (...things: readonly Laid[]): PieceMade => laden({
   name: 'side table',
-  solids: [turned([0, 0, 0], 'furniture', [[0.17, 0], [0.17, 0.02], [0.05, 0.05], [0.028, 0.12], [0.04, 0.3], [0.026, 0.42], [0.06, 0.5], [0.24, 0.52], [0.25, 0.53], [0.25, 0.548], [0.24, 0.555], [0.002, 0.555]], { sides: 28 })],
+  solids: [turned([0, 0, 0], 'furniture', [[0.17, 0], [0.17, 0.02], [0.05, 0.05], [0.028, 0.12], [0.04, 0.3], [0.026, 0.42], [0.06, 0.5], [0.24, 0.52], [0.25, 0.53], [0.25, 0.548], [0.24, 0.555], [0.002, 0.555]])],
   bodies: [boxOf([-0.24, 0.24], [0, 0.555], [-0.24, 0.24])],
 }, ...things);
 
@@ -165,7 +165,7 @@ export const rug = (long: number, wide: number, finish: FinishName, lies = 0.014
   name: 'rug',
   solids: [
     block([-long / 2, long / 2], [0, lies], [-wide / 2, wide / 2], finish, { fits: true }),
-    ...(finish === 'kilim' ? [-1, 1].flatMap((end) => Array.from({ length: Math.round(wide / 0.045) }, (_, nth) => rod([[end * long / 2, lies * 0.6, -wide / 2 + 0.02 + nth * 0.045], [end * (long / 2 + 0.07), 0.003, -wide / 2 + 0.02 + nth * 0.045 + 0.008 * Math.sin(nth * 2.1)]], 0.004, 'whiteLinen', 3))) : []),
+    ...(finish === 'kilim' ? [-1, 1].flatMap((end) => Array.from({ length: Math.round(wide / 0.045) }, (_, nth) => rod([[end * long / 2, lies * 0.6, -wide / 2 + 0.02 + nth * 0.045], [end * (long / 2 + 0.07), 0.003, -wide / 2 + 0.02 + nth * 0.045 + 0.008 * Math.sin(nth * 2.1)]], 0.004, 'whiteLinen'))) : []),
   ],
 });
 
@@ -185,12 +185,12 @@ export function chair(): PieceMade {
   };
 }
 
-const plate = (): PieceMade => ({ name: 'plate', solids: [turned([0, 0, 0], 'pottery', [[0.07, 0], [0.075, 0.004], [0.13, 0.017], [0.13, 0.02], [0.078, 0.008], [0.001, 0.007]], { sides: 24 })] });
-const goblet = (): PieceMade => ({ name: 'goblet', solids: [turned([0, 0, 0], 'steel', [[0.032, 0], [0.03, 0.004], [0.006, 0.012], [0.006, 0.06], [0.028, 0.085], [0.036, 0.12], [0.03, 0.155], [0.028, 0.153], [0.03, 0.1]], { sides: 16 })] });
+const plate = (): PieceMade => ({ name: 'plate', solids: [turned([0, 0, 0], 'pottery', [[0.07, 0], [0.075, 0.004], [0.13, 0.017], [0.13, 0.02], [0.078, 0.008], [0.001, 0.007]])] });
+const goblet = (): PieceMade => ({ name: 'goblet', solids: [turned([0, 0, 0], 'steel', [[0.032, 0], [0.03, 0.004], [0.006, 0.012], [0.006, 0.06], [0.028, 0.085], [0.036, 0.12], [0.03, 0.155], [0.028, 0.153], [0.03, 0.1]])] });
 const bowlOf = (finish: FinishName, fruit?: FinishName): PieceMade => ({
   name: 'bowl',
   solids: [
-    turned([0, 0, 0], finish, [[0.06, 0], [0.065, 0.012], [0.12, 0.05], [0.15, 0.1], [0.143, 0.1], [0.11, 0.055], [0.001, 0.03]], { sides: 24 }),
+    turned([0, 0, 0], finish, [[0.06, 0], [0.065, 0.012], [0.12, 0.05], [0.15, 0.1], [0.143, 0.1], [0.11, 0.055], [0.001, 0.03]]),
     ...(fruit ? [[0, 0], [0.065, 0.02], [-0.05, 0.05], [-0.03, -0.065], [0.05, -0.055]].map(([x, z], nth) => cushion([x!, 0.085 + (nth === 0 ? 0.045 : 0), z!], [0.036, 0.034, 0.036], fruit, { round: 0.033, puffs: 0.05 })) : []),
   ],
 });
@@ -202,7 +202,7 @@ export function diningTable(seats: number): PieceMade {
   return laden({
     name: 'dining table',
     solids: [
-      turned([0, 0, 0], 'furniture', [[0.3, 0], [0.31, 0.03], [0.1, 0.09], [0.065, 0.2], [0.09, 0.36], [0.06, 0.5], [0.11, 0.66], [0.3, tall - 0.05], [radius - 0.02, tall - 0.04], [radius, tall - 0.025], [radius, tall - 0.006], [radius - 0.01, tall], [0.001, tall]], { sides: 40 }),
+      turned([0, 0, 0], 'furniture', [[0.3, 0], [0.31, 0.03], [0.1, 0.09], [0.065, 0.2], [0.09, 0.36], [0.06, 0.5], [0.11, 0.66], [0.3, tall - 0.05], [radius - 0.02, tall - 0.04], [radius, tall - 0.025], [radius, tall - 0.006], [radius - 0.01, tall], [0.001, tall]]),
     ],
     bodies: [boxOf([-out * 0.75, out * 0.75], [0, tall], [-out * 0.75, out * 0.75])],
   },
@@ -220,10 +220,10 @@ export const chandelier = (hangs: number, candles = 8, radius = 0.52): PieceMade
   return laden({
     name: 'chandelier',
     solids: [
-      rod(ring, 0.017, 'iron', 6),
-      ...[0, 1, 2, 3].map((nth) => rod([[Math.cos((nth / 4) * 2 * Math.PI) * radius, 0.01, Math.sin((nth / 4) * 2 * Math.PI) * radius], [0, 0.75, 0]], 0.008, 'iron', 5)),
-      rod([[0, 0.74, 0], [0, hangs, 0]], 0.009, 'iron', 6),
-      turned([0, 0.7, 0], 'iron', [[0.01, 0], [0.04, 0.03], [0.04, 0.06], [0.01, 0.09]], { sides: 12 }),
+      rod(ring, 0.017, 'iron'),
+      ...[0, 1, 2, 3].map((nth) => rod([[Math.cos((nth / 4) * 2 * Math.PI) * radius, 0.01, Math.sin((nth / 4) * 2 * Math.PI) * radius], [0, 0.75, 0]], 0.008, 'iron')),
+      rod([[0, 0.74, 0], [0, hangs, 0]], 0.009, 'iron'),
+      turned([0, 0.7, 0], 'iron', [[0.01, 0], [0.04, 0.03], [0.04, 0.06], [0.01, 0.09]]),
     ],
     lamps: [{ at: [0, 0.18, 0], power: F.lampPower.chandelier, burns: 'at dusk' }],
   }, ...at.map((turn): Laid => [candlestick(0.05), [Math.cos(turn) * radius, 0.01, Math.sin(turn) * radius]]));
@@ -232,8 +232,8 @@ export const chandelier = (hangs: number, candles = 8, radius = 0.52): PieceMade
 export const ovalMirror = (): PieceMade => ({
   name: 'mirror',
   solids: [
-    turned([0, 0, 0], 'gold', [[0.31, 0], [0.36, 0.012], [0.375, 0.035], [0.35, 0.052], [0.33, 0.04], [0.315, 0.05], [0.295, 0.03], [0.29, 0.02]], { sides: 48, oval: 1.32, faces: 'front' }),
-    turned([0, 0, 0], 'mirror', [[0.3, 0.018], [0.001, 0.019]], { sides: 48, oval: 1.32, faces: 'front' }),
+    turned([0, 0, 0], 'gold', [[0.31, 0], [0.36, 0.012], [0.375, 0.035], [0.35, 0.052], [0.33, 0.04], [0.315, 0.05], [0.295, 0.03], [0.29, 0.02]], { oval: 1.32, faces: 'front' }),
+    turned([0, 0, 0], 'mirror', [[0.3, 0.018], [0.001, 0.019]], { oval: 1.32, faces: 'front' }),
     ...Array.from({ length: 28 }, (_, nth) => {
       const turn = (nth / 28) * 2 * Math.PI;
       const size = nth % 7 === 0 ? 0.075 : 0.04;
@@ -257,15 +257,15 @@ export const curtain = (wide: number, tall: number): PieceMade => ({
     { shape: 'cloth', at: [0, 0, 0], path: Array.from({ length: 9 }, (_, nth) => [0, 0.02 + (nth / 8) * (tall - 0.06)] as const), wide, folds: Math.round(wide / 0.105), deep: 0.045, finish: 'curtain' },
     rod([[0, tall, -wide / 2 - 0.12], [0, tall, wide / 2 + 0.12]], 0.013, 'iron'),
     ...[-1, 1].map((side) => cushion([0, tall, side * (wide / 2 + 0.14)], [0.025, 0.025, 0.028], 'iron', { round: 0.022, puffs: 0.1 })),
-    ...Array.from({ length: 7 }, (_, nth) => rod([[0, tall - 0.045, -wide / 2 + 0.03 + (nth * (wide - 0.06)) / 6], [0, tall + 0.016, -wide / 2 + 0.03 + (nth * (wide - 0.06)) / 6]], 0.006, 'iron', 5)),
+    ...Array.from({ length: 7 }, (_, nth) => rod([[0, tall - 0.045, -wide / 2 + 0.03 + (nth * (wide - 0.06)) / 6], [0, tall + 0.016, -wide / 2 + 0.03 + (nth * (wide - 0.06)) / 6]], 0.006, 'iron')),
   ],
 });
 
 export const logBasket = (): PieceMade => ({
   name: 'log basket',
   solids: [
-    turned([0, 0, 0], 'wicker', [[0.2, 0], [0.24, 0.1], [0.26, 0.24], [0.27, 0.32], [0.26, 0.33], [0.23, 0.2], [0.001, 0.04]], { sides: 24 }),
-    ...([[0, 0.24, 0, 0.2], [0.1, 0.26, 0.05, -0.3], [-0.11, 0.27, -0.03, 0.5], [0.02, 0.35, 0.04, 1.2], [-0.05, 0.37, -0.06, 0.1]] as const).map(([x, y, z, turn]) => rod([[x - Math.cos(turn) * 0.2, y, z - Math.sin(turn) * 0.2], [x + Math.cos(turn) * 0.2, y + 0.03, z + Math.sin(turn) * 0.2]], 0.05, 'bark', 9)),
+    turned([0, 0, 0], 'wicker', [[0.2, 0], [0.24, 0.1], [0.26, 0.24], [0.27, 0.32], [0.26, 0.33], [0.23, 0.2], [0.001, 0.04]]),
+    ...([[0, 0.24, 0, 0.2], [0.1, 0.26, 0.05, -0.3], [-0.11, 0.27, -0.03, 0.5], [0.02, 0.35, 0.04, 1.2], [-0.05, 0.37, -0.06, 0.1]] as const).map(([x, y, z, turn]) => rod([[x - Math.cos(turn) * 0.2, y, z - Math.sin(turn) * 0.2], [x + Math.cos(turn) * 0.2, y + 0.03, z + Math.sin(turn) * 0.2]], 0.05, 'bark')),
   ],
   bodies: [boxOf([-0.24, 0.24], [0, 0.4], [-0.24, 0.24])],
 });
@@ -310,7 +310,7 @@ export function bookcase(wide: number, tall: number, isDresser = false): PieceMa
   }, ...Array.from({ length: shelves }, (_, nth) => held(nth)).flat());
 }
 
-const pan = (radius: number): PieceMade => ({ name: 'pan', solids: [turned([0, 0, 0], 'copper', [[radius * 0.9, 0], [radius, 0.01], [radius, 0.09], [radius - 0.006, 0.09], [radius - 0.008, 0.012], [0.001, 0.01]], { sides: 24 }), rod([[radius, 0.075, 0], [radius + 0.2, 0.1, 0]], 0.009, 'iron', 6)] });
+const pan = (radius: number): PieceMade => ({ name: 'pan', solids: [turned([0, 0, 0], 'copper', [[radius * 0.9, 0], [radius, 0.01], [radius, 0.09], [radius - 0.006, 0.09], [radius - 0.008, 0.012], [0.001, 0.01]]), rod([[radius, 0.075, 0], [radius + 0.2, 0.1, 0]], 0.009, 'iron')] });
 
 export function kitchen(long: number): PieceMade {
   const [deep, tall] = [0.6, 0.9];
@@ -328,7 +328,7 @@ export function kitchen(long: number): PieceMade {
       ...doors.flatMap(([low, high]) => [
         ...[low + 0.045, high - 0.045].map((z) => block([deep / 2 - 0.03, deep / 2 - 0.008], [0.11, tall - 0.07], around(z, 0.07), 'furniture', { round: 0.006, runs: 1 })),
         ...[0.145, tall - 0.105].map((y) => block([deep / 2 - 0.03, deep / 2 - 0.008], around(y, 0.07), [low + 0.08, high - 0.08], 'furniture', { round: 0.006, runs: 2 })),
-        turned([deep / 2 + 0.006, tall - 0.2, high - 0.045], 'brass', [[0.001, -0.014], [0.012, -0.009], [0.015, 0], [0.012, 0.009], [0.001, 0.014]], { sides: 10 }),
+        turned([deep / 2 + 0.006, tall - 0.2, high - 0.045], 'brass', [[0.001, -0.014], [0.012, -0.009], [0.015, 0], [0.012, 0.009], [0.001, 0.014]]),
       ]),
       block([-deep / 2, deep / 2], [0.06, tall - 0.02], [from + 0.004, -from - 0.004], 'enamel', { round: 0.02 }),
       block([-deep / 2, deep / 2 + 0.01], [tall - 0.02, tall + 0.015], [from, -from], 'iron', { round: 0.012 }),
@@ -344,7 +344,7 @@ export function kitchen(long: number): PieceMade {
     lamps: [{ at: [0.15, 1.6, 0], power: F.lampPower.pendant, burns: 'at dusk' }],
   },
   [pan(0.12), [-0.08, tall + 0.015, -0.2], 0.6],
-  [{ name: 'kettle', solids: [turned([0, 0, 0], 'copper', [[0.1, 0], [0.12, 0.03], [0.115, 0.1], [0.06, 0.16], [0.015, 0.17], [0.018, 0.195], [0.002, 0.205]], { sides: 22 }), rod([[0.1, 0.07, 0], [0.17, 0.12, 0], [0.19, 0.16, 0]], 0.014, 'copper'), rod([[-0.08, 0.14, 0], [-0.07, 0.24, 0], [0.05, 0.25, 0], [0.07, 0.14, 0]], 0.008, 'iron')] }, [0.02, tall + 0.015, 0.22], 0.9],
+  [{ name: 'kettle', solids: [turned([0, 0, 0], 'copper', [[0.1, 0], [0.12, 0.03], [0.115, 0.1], [0.06, 0.16], [0.015, 0.17], [0.018, 0.195], [0.002, 0.205]]), rod([[0.1, 0.07, 0], [0.17, 0.12, 0], [0.19, 0.16, 0]], 0.014, 'copper'), rod([[-0.08, 0.14, 0], [-0.07, 0.24, 0], [0.05, 0.25, 0], [0.07, 0.14, 0]], 0.008, 'iron')] }, [0.02, tall + 0.015, 0.22], 0.9],
   ...[0.18, 0.46, 0.74].flatMap((share, nth): readonly Laid[] => {
     const z = -from + 0.1 + (z1 + from - 0.1) * share;
     return [[bowlOf(nth === 1 ? 'copper' : 'pottery'), [-deep / 2 + 0.13, 1.53, z]], [nth === 1 ? bouquet(5, 0.12, ['leaf', 'petal']) : goblet(), [-deep / 2 + 0.13, 1.89, z]]];
@@ -411,10 +411,10 @@ export const deckChair = (): PieceMade => ({
   name: 'deck chair',
   solids: [
     ...[-0.29, 0.29].flatMap((z) => [
-      rod([[-0.62, 0.02, z], [0.5, 0.4, z]], 0.02, 'paleWood', 6), rod([[0.42, 0.02, z * 0.94], [-0.42, 0.98, z * 0.94]], 0.02, 'paleWood', 6),
-      block([-0.3, 0.32], [0.56, 0.585], around(z * 1.08, 0.075), 'paleWood', { round: 0.01, runs: 0 }), rod([[0.24, 0.31, z * 1.08], [0.27, 0.57, z * 1.08]], 0.016, 'paleWood', 6),
+      rod([[-0.62, 0.02, z], [0.5, 0.4, z]], 0.02, 'paleWood'), rod([[0.42, 0.02, z * 0.94], [-0.42, 0.98, z * 0.94]], 0.02, 'paleWood'),
+      block([-0.3, 0.32], [0.56, 0.585], around(z * 1.08, 0.075), 'paleWood', { round: 0.01, runs: 0 }), rod([[0.24, 0.31, z * 1.08], [0.27, 0.57, z * 1.08]], 0.016, 'paleWood'),
     ]),
-    ...([[0.49, 0.4], [-0.42, 0.98], [-0.6, 0.03]] as const).map(([x, y]) => rod([[x, y, -0.29], [x, y, 0.29]], 0.018, 'paleWood', 6)),
+    ...([[0.49, 0.4], [-0.42, 0.98], [-0.6, 0.03]] as const).map(([x, y]) => rod([[x, y, -0.29], [x, y, 0.29]], 0.018, 'paleWood')),
     cloth([0, 0, 0], 0, [[-0.42, 1], [-0.33, 0.78], [-0.2, 0.55], [-0.05, 0.38], [0.12, 0.31], [0.32, 0.34], [0.49, 0.42]], 0.5, 'linen', 0, 0),
     cushion([-0.29, 0.85, 0], [0.045, 0.1, 0.2], 'linen', { round: 0.04, puffs: 0.4, leans: 0.62 }),
   ],
@@ -425,16 +425,16 @@ export const lantern = (tall = 0.62): PieceMade => ({
   name: 'lantern',
   seen: 'whole',
   solids: [
-    turned([0, -0.5, 0], 'iron', [[0.05, 0], [0.05, 0.5 + tall * 0.55], [0.072, 0.5 + tall * 0.57], [0.072, 0.5 + tall * 0.6], [0.05, 0.5 + tall * 0.6]], { sides: 14 }),
-    turned([0, tall * 0.6, 0], 'lantern', [[0.052, 0], [0.058, tall * 0.13], [0.052, tall * 0.26]], { sides: 14 }),
-    turned([0, tall * 0.86, 0], 'iron', [[0.07, 0], [0.09, 0.012], [0.05, 0.055], [0.012, 0.075], [0.001, 0.09]], { sides: 14 }),
+    turned([0, -0.5, 0], 'iron', [[0.05, 0], [0.05, 0.5 + tall * 0.55], [0.072, 0.5 + tall * 0.57], [0.072, 0.5 + tall * 0.6], [0.05, 0.5 + tall * 0.6]]),
+    turned([0, tall * 0.6, 0], 'lantern', [[0.052, 0], [0.058, tall * 0.13], [0.052, tall * 0.26]]),
+    turned([0, tall * 0.86, 0], 'iron', [[0.07, 0], [0.09, 0.012], [0.05, 0.055], [0.012, 0.075], [0.001, 0.09]]),
     ...[0, 1, 2, 3].map((nth) => rod([[Math.cos((nth * Math.PI) / 2) * 0.062, tall * 0.6, Math.sin((nth * Math.PI) / 2) * 0.062], [Math.cos((nth * Math.PI) / 2) * 0.062, tall * 0.88, Math.sin((nth * Math.PI) / 2) * 0.062]], 0.005, 'iron', 4)),
   ],
   bodies: [boxOf([-0.07, 0.07], [-0.5, tall], [-0.07, 0.07])],
   lamps: [{ at: [0, tall * 0.75, 0], power: 0.7, burns: 'at dusk' }],
 });
 
-export const flowerPot = (finish: FinishName = 'redPetal'): PieceMade => ({ ...laden({ name: 'flower pot', solids: [turned([0, 0, 0], 'wicker', [[0.15, 0], [0.2, 0.2], [0.22, 0.34], [0.2, 0.34], [0.001, 0.3]], { sides: 22 })], bodies: [boxOf([-0.2, 0.2], [0, 0.36], [-0.2, 0.2])] }, [bouquet(11, 0.24, [finish, 'leaf', finish], 'wicker'), [0, 0.14, 0]], [bouquet(6, 0.16, ['leaf', finish], 'wicker'), [0.05, 0.13, 0.05], 1.1]) });
+export const flowerPot = (finish: FinishName = 'redPetal'): PieceMade => ({ ...laden({ name: 'flower pot', solids: [turned([0, 0, 0], 'wicker', [[0.15, 0], [0.2, 0.2], [0.22, 0.34], [0.2, 0.34], [0.001, 0.3]])], bodies: [boxOf([-0.2, 0.2], [0, 0.36], [-0.2, 0.2])] }, [bouquet(11, 0.24, [finish, 'leaf', finish], 'wicker'), [0, 0.14, 0]], [bouquet(6, 0.16, ['leaf', finish], 'wicker'), [0.05, 0.13, 0.05], 1.1]) });
 
 export const woodPile = (long: number, tall: number): PieceMade => {
   const across = 0.115;
@@ -444,7 +444,7 @@ export const woodPile = (long: number, tall: number): PieceMade => {
     name: 'wood pile',
     solids: logs.flatMap(({ z, y }, nth) => {
       const thick = across * (0.44 + 0.06 * Math.sin(nth * 3.7));
-      return [rod([[-0.17, y, z], [0.165 + 0.02 * Math.sin(nth * 5.1), y, z]], thick, 'bark', 8), rod([[0.168 + 0.02 * Math.sin(nth * 5.1), y, z], [0.173 + 0.02 * Math.sin(nth * 5.1), y, z]], thick * 0.87, 'logEnd', 8)];
+      return [rod([[-0.17, y, z], [0.165 + 0.02 * Math.sin(nth * 5.1), y, z]], thick, 'bark'), rod([[0.168 + 0.02 * Math.sin(nth * 5.1), y, z], [0.173 + 0.02 * Math.sin(nth * 5.1), y, z]], thick * 0.87, 'logEnd')];
     }),
     bodies: [boxOf([-0.18, 0.18], [0, rows * across * 0.88], [-long / 2, long / 2])],
   };

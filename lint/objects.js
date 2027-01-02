@@ -261,6 +261,13 @@ const OBJECTS = {
     builtIn: ['mesh/chalet/', 'world/chalet/'],
     things: ['armchair', 'back wall', 'balustrade', 'bed', 'bench', 'board', 'book', 'books', 'bowl', 'candlestick', 'chair', 'chandelier', 'chest', 'coffee table', 'collar beams', 'curtain', 'deck chair', 'deck steps', 'deck', 'dining table', 'floor lamp', 'floor', 'flower pot', 'flowers', 'footstool', 'glazed gable', 'goblet', 'hearth', 'jetty', 'kettle', 'kitchen', 'knee wall', 'lantern', 'loft floor', 'loft wall', 'log basket', 'mantel things', 'mirror', 'nightstand', 'pan', 'picture', 'plate', 'plates', 'plinth', 'rafters', 'ridge beam', 'ridge', 'roof', 'row of books', 'rug', 'side table', 'skylight', 'sofa', 'stairs', 'table lamp', 'throw', 'washstand', 'wood pile'],
     skin: { weatheredWoodWgsl: ['balustrade', 'bed', 'back wall', 'bench', 'board', 'chair', 'chest', 'coffee table', 'collar beams', 'deck chair', 'deck steps', 'deck', 'dining table', 'floor', 'glazed gable', 'jetty', 'kitchen', 'knee wall', 'loft floor', 'loft wall', 'nightstand', 'rafters', 'ridge beam', 'side table', 'skylight', 'stairs', 'washstand'], livingWoodWgsl: ['wood pile'], RUBBLE_GRAMMAR: ['hearth', 'plinth'], METAL_GRAMMAR: ['candlestick', 'chandelier', 'floor lamp', 'goblet', 'kettle', 'lantern', 'mantel things', 'mirror', 'pan', 'ridge', 'roof', 'table lamp'], WEAVE_GRAMMAR: ['armchair', 'book', 'books', 'curtain', 'footstool', 'picture', 'row of books', 'rug', 'sofa'], FLEECE_GRAMMAR: ['throw'], WICKER_GRAMMAR: ['log basket', 'flower pot'], POTTERY_GRAMMAR: ['bowl', 'plate', 'plates'], FLOWER_SKIN_BESIDE_WOOD_WGSL: ['flowers'] },
+    shape: {
+      wornStick: ['balustrade', 'bed', 'bench', 'board', 'chair', 'chest', 'coffee table', 'collar beams', 'deck chair', 'deck steps', 'deck', 'footstool', 'glazed gable', 'back wall', 'kitchen', 'knee wall', 'loft floor', 'nightstand', 'ridge beam', 'stairs', 'washstand'],
+      layLimb: ['wood pile', 'log basket'],
+      fittedFaces: ['hearth', 'plinth'],
+      sheetOf: ['flowers'],
+      cornersPerBow: ['armchair', 'bowl', 'candlestick', 'chandelier', 'curtain', 'dining table', 'floor lamp', 'flower pot', 'goblet', 'jetty', 'kettle', 'lantern', 'mantel things', 'mirror', 'pan', 'plate', 'plates', 'side table', 'sofa', 'table lamp', 'throw'],
+    },
   },
   'palace airship': {
     where: 'Over the woods of Voluna, in cloud and evening sun; white marble mended with gold, gilt, mosaic, a hull of pearl.',

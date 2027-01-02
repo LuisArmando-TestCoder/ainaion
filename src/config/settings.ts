@@ -40,6 +40,7 @@ import { HOUSE_WEAR } from '../engine/gpu/shaders/chalet-matter.wgsl.ts';
 import { CHALET_LOOK } from '../engine/gpu/shaders/chalet.wgsl.ts';
 import { CHALET_SEEN } from '../engine/gpu/chalet-pass.ts';
 import { CHALET_MESH } from '../engine/mesh/chalet/chalet-mesh.ts';
+import { CHALET_SHAPES } from '../engine/mesh/chalet/chalet-shapes.ts';
 import { CHALET_FINISHES } from '../engine/world/chalet/chalet-finishes.ts';
 import { FURNITURE } from '../engine/world/chalet/chalet-furniture.ts';
 import { CHALET_GROUNDS } from '../engine/world/chalet/chalet-grounds.ts';
@@ -463,6 +464,7 @@ import {
   SOIL_PAINT,
   SOOT_GRAMMAR,
   STONEWORK,
+  STONE_FIT,
   STRAND_LIGHT,
   STRETCHED_GRAMMAR,
   STREWN,
@@ -617,6 +619,8 @@ import {
   BOULDER,
   CORNER_SETTLES,
   GRAIN_WAYS,
+  HEWN_STICK,
+  JOINED_STICK,
   LAID_ROPE,
   LIMB_SKIN,
   ROWED,
@@ -2030,6 +2034,7 @@ export const SETTINGS = {
     CHALET_MESH,
     CHALET_ROOMS,
     CHALET_SEEN,
+    CHALET_SHAPES,
     CHALET_SITE,
     CHALET_WALKS,
     CLEARANCE,
@@ -2055,8 +2060,10 @@ export const SETTINGS = {
     GREEN_SHAPES,
     GRIT,
     HALL_LOOK,
+    HEWN_STICK,
     HOUSE_WEAR,
     HULL_MESH,
+    JOINED_STICK,
     KINDS,
     LAID_ROPE,
     LAKES,
@@ -3094,6 +3101,7 @@ export const SETTINGS = {
     SOIL_PAINT,
     SOOT_GRAMMAR,
     STONEWORK,
+    STONE_FIT,
     STOPWATCH,
     STRAND_LIGHT,
     STRETCHED_GRAMMAR,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ROWBOATS_SEEN, hullAt } from '../src/engine/gpu/rowboat-pass.ts';
 import { timberRuns } from '../src/engine/gpu/timber-pass.ts';
-import { LAID_ROPE, stationsFor, STICK_RING, turnedShare, WORN_STICK, wornStick, type Stick } from '../src/engine/mappings/geometry/index.ts';
+import { HEWN_STICK, JOINED_STICK, LAID_ROPE, stationsFor, STICK_RING, turnedShare, WORN_STICK, wornStick, type Stick } from '../src/engine/mappings/geometry/index.ts';
 import { OLD_PAINT_GRAMMAR, ROPE_GRAMMAR } from '../src/engine/mappings/textures/index.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, OAR_DETAIL, oarMesh, PARTS_APART, rowboatMesh } from '../src/engine/mesh/rowboat-mesh.ts';
@@ -14,8 +14,8 @@ const STICKS: readonly Stick[] = [[0.13, 0.014, 0.6], [0.075, 0.075, 0.7], [0.13
 const trodden = (_across: number, along: number): number => Math.exp(-(along ** 2) / 0.1);
 
 test('a worn stick stays inside the box of the plain one, and with a wide pixel it is that box', () => {
-  for (const stick of STICKS) {
-    const beyond = (pixel: number): readonly Vec3[] => wornStick(WORN_STICK, stick, { pixel, trodden }).corners.map(({ at }) => at.map((value, axis) => Math.abs(value) - stick.half[axis]!) as unknown as Vec3);
+  for (const form of [WORN_STICK, HEWN_STICK, JOINED_STICK]) for (const stick of STICKS) {
+    const beyond = (pixel: number): readonly Vec3[] => wornStick(form, stick, { pixel, trodden }).corners.map(({ at }) => at.map((value, axis) => Math.abs(value) - stick.half[axis]!) as unknown as Vec3);
     beyond(0).forEach((over) => assert.ok(Math.max(...over) < 1e-9, over.join()));
     beyond(0.02).forEach(([x, y]) => assert.ok(Math.abs(Math.max(x, y)) < 1e-9));
   }

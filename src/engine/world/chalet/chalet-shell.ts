@@ -217,10 +217,10 @@ function balustrade(from: Spot, to: Spot): Piece {
   return placed({
     name: 'balustrade',
     solids: [
-      ...Array.from({ length: count - 1 }, (_, index) => turned(at((index + 1) / count, 0.02), 'furniture', BALUSTER, { sides: 8 })),
-      rod([at(0, 0.95), at(1, 0.95)], 0.042, 'furniture', 8),
+      ...Array.from({ length: count - 1 }, (_, index) => turned(at((index + 1) / count, 0.02), 'furniture', BALUSTER)),
+      rod([at(0, 0.95), at(1, 0.95)], 0.042, 'furniture'),
       ...[0, 1].map((end) => block(around(at(end)[0], 0.1), [at(end)[1] - 0.05, at(end)[1] + 1.04], around(at(end)[2], 0.1), 'furniture', { round: 0.015, runs: 1 })),
-      ...[0, 1].map((end) => turned(at(end, 1.03), 'furniture', [[0.055, 0], [0.055, 0.02], [0.03, 0.035], [0.05, 0.075], [0.045, 0.11], [0.02, 0.135], [0.003, 0.14]], { sides: 10 })),
+      ...[0, 1].map((end) => turned(at(end, 1.03), 'furniture', [[0.055, 0], [0.055, 0.02], [0.03, 0.035], [0.05, 0.075], [0.045, 0.11], [0.02, 0.135], [0.003, 0.14]])),
     ],
     bodies: Array.from({ length: steps }, (_, step) => {
       const [one, other] = [at(step / steps), at((step + 1) / steps)];
@@ -242,7 +242,7 @@ function stairway(house: House): readonly Piece[] {
     placed({
       name: 'stairs',
       solids: [
-        ...treads.flatMap(({ x, y }) => [block([x[0] - 0.02, x[1] + 0.02], [y - tread, y], [z0, z1], 'floorBoard', { round: 0.012, runs: 2 }), block([x[0] + 0.0, x[0] + 0.02], [y, y + rise - tread], [z0 + 0.03, z1 - 0.03], 'oldPlank', { runs: 2 })]),
+        ...treads.flatMap(({ x, y }) => [block([x[0] - 0.02, x[1] + 0.02], [y - tread, y], [z0, z1], 'floorBoard', { round: 0.012, runs: 2 }), block([x[0] + 0.0, x[0] + 0.02], [y - tread / 2, y + rise - tread / 2], [z0 + 0.03, z1 - 0.03], 'oldPlank', { runs: 2 })]),
         ...[z0, z1].map((z) => rod([[foot, 0.02, z], [end, floor - rise, z]], 0.07, 'beam', 4)),
       ],
       bodies: treads.map(({ x, y }) => boxOf(x, [Math.max(0, y - 0.36), y], [z0, z1])),
@@ -277,14 +277,14 @@ function hearthPiece(house: House): Piece {
       block([back + 0.03, front - 0.03], [breast, breast + 0.12], [z0 + 0.1, z1 - 0.1], 'stone', { round: 0.03 }),
       block([s0, s1], [breast, tall], [t0, t1], 'stone', { round: 0.03 }),
       block([s0 - 0.08, s1 + 0.08], [tall, tall + 0.14], [t0 - 0.08, t1 + 0.08], 'flags', { round: 0.03 }),
-      turned([(s0 + s1) / 2, tall + 0.14, (t0 + t1) / 2], 'iron', [[0.2, 0], [0.2, 0.45], [0.3, 0.5], [0.3, 0.55], [0.02, 0.72]], { sides: 16 }),
+      turned([(s0 + s1) / 2, tall + 0.14, (t0 + t1) / 2], 'iron', [[0.2, 0], [0.2, 0.45], [0.3, 0.5], [0.3, 0.55], [0.02, 0.72]]),
       block([s0 - 0.05, s1 + 0.05], [topAt(middle) - 0.9, topAt(middle) + 1.15], [t0 - 0.05, t1 + 0.05], 'roofMetal', { round: 0.01 }),
-      ...[-0.3, -0.02, 0.27].map((z, index) => rod([[front - 0.62 - index * 0.03, low + 0.17, middle + z - 0.07], [front - 0.2, low + 0.16 + index * 0.02, middle + z * 0.6]], 0.062, 'bark', 9)),
-      rod([[front - 0.36, low + 0.3, middle - 0.36], [front - 0.42, low + 0.3, middle + 0.34]], 0.066, 'bark', 9),
+      ...[-0.3, -0.02, 0.27].map((z, index) => rod([[front - 0.62 - index * 0.03, low + 0.17, middle + z - 0.07], [front - 0.2, low + 0.16 + index * 0.02, middle + z * 0.6]], 0.062, 'bark')),
+      rod([[front - 0.36, low + 0.3, middle - 0.36], [front - 0.42, low + 0.3, middle + 0.34]], 0.066, 'bark'),
       block([front - 0.68, front - 0.14], [low, low + 0.06], [middle - 0.38, middle + 0.38], 'embers', { round: 0.02 }),
       ...[-0.34, 0.34].flatMap((z) => [
-        rod([[front - 0.6, low + 0.11, middle + z], [front - 0.06, low + 0.11, middle + z]], 0.016, 'iron', 6),
-        turned([front - 0.05, low, middle + z], 'brass', [[0.045, 0], [0.02, 0.03], [0.016, 0.24], [0.034, 0.27], [0.042, 0.31], [0.03, 0.35], [0.004, 0.37]], { sides: 12 }),
+        rod([[front - 0.6, low + 0.11, middle + z], [front - 0.06, low + 0.11, middle + z]], 0.016, 'iron'),
+        turned([front - 0.05, low, middle + z], 'brass', [[0.045, 0], [0.02, 0.03], [0.016, 0.24], [0.034, 0.27], [0.042, 0.31], [0.03, 0.35], [0.004, 0.37]]),
       ]),
     ],
     bodies: [
@@ -330,7 +330,7 @@ function outside(house: House): readonly Piece[] {
       solids: [
         block([front, jettyEnd], [top - thick, top], [j0, j1], 'deckBoard', { runs: 2 }),
         ...[j0 + 0.12, j1 - 0.12].map((z) => block([front, jettyEnd], [top - thick - 0.18, top - thick], around(z, 0.12), 'beam', { runs: 0 })),
-        ...pairs.flatMap((x) => [j0 + 0.06, j1 - 0.06].map((z) => turned([x, top - jetty.posts, z], 'bark', [[0.09, 0], [0.09, jetty.posts + 0.42], [0.075, jetty.posts + 0.46], [0.004, jetty.posts + 0.47]], { sides: 12 }))),
+        ...pairs.flatMap((x) => [j0 + 0.06, j1 - 0.06].map((z) => turned([x, top - jetty.posts, z], 'bark', [[0.09, 0], [0.09, jetty.posts + 0.42], [0.075, jetty.posts + 0.46], [0.004, jetty.posts + 0.47]]))),
       ],
       bodies: [boxOf([front, jettyEnd], [top - thick - 0.18, top], [j0, j1]), ...pairs.flatMap((x) => [j0 + 0.06, j1 - 0.06].map((z) => boxOf(around(x, 0.16), [top, top + 0.44], around(z, 0.16))))],
     }),

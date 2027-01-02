@@ -1,5 +1,5 @@
-/** @central Draws a chalet and everything in it, then its glass and its flames once whatever stands behind them is there. The large parts are seen from across the valley, the furniture from the shore, its legs and dishes from the deck, the smallest things from the room; what throws shade is a plainer copy of the whole. CHALET_SEEN holds how far off each is drawn. */
-import { castingMesh, CHALET_LEVELS, chaletMesh, flameMesh, paneMesh } from '../mesh/chalet/chalet-mesh.ts';
+/** @central Draws a chalet and everything in it, then its glass and its flames once whatever stands behind them is there. The large parts are seen from across the valley, the furniture from the shore, its legs and dishes from the deck, the smallest things from the room; farther off the same house is laid for a wider pixel, and what throws shade is laid for the texel of its picture. Both lays of one thing are measured from one ball, so at every distance exactly one of them is drawn. CHALET_SEEN holds how far off each is drawn. */
+import { castingMesh, CHALET_LEVELS, CHALET_MESH, chaletMesh, type ChaletLevel, flameMesh, paneMesh } from '../mesh/chalet/chalet-mesh.ts';
 import { type Chalet, chaletOutlook, openingsOf } from '../world/chalet/index.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { standingOn } from './bridge-works.ts';
@@ -22,12 +22,24 @@ export interface ChaletShelf {
   readonly casting: CastShelf;
 }
 
+function laidWorks(chalet: Chalet): readonly StandingWork[] {
+  const { laidFrom } = CHALET_MESH;
+  const lays = laidFrom.map((metres) => chaletMesh(chalet, metres));
+  return CHALET_LEVELS.toReversed().flatMap((level: ChaletLevel) => {
+    const { middle, reach } = standingOn(chalet, lays[0]![level], 0, 0);
+    return lays.flatMap((meshes, nth): readonly StandingWork[] => {
+      const beyond = nth === 0 ? 0 : laidFrom[nth]!;
+      const within = Math.min(CHALET_SEEN[level], laidFrom[nth + 1] ?? Infinity);
+      return beyond < within ? [{ ...standingOn(chalet, meshes[level], within, 0), middle, reach, beyond }] : [];
+    });
+  });
+}
+
 export function createChaletShelf(device: GPUDevice, chalet: Chalet): ChaletShelf {
-  const meshes = chaletMesh(chalet);
   const standing = (mesh: Float32Array<ArrayBuffer>, within: number): StandingWork => standingOn(chalet, mesh, within, 0);
   return {
     chalet,
-    solid: shelveStillWorks(device, 'chalet', CHALET_LEVELS.toReversed().map((level) => standing(meshes[level], CHALET_SEEN[level]))),
+    solid: shelveStillWorks(device, 'chalet', laidWorks(chalet)),
     clear: shelveWorks(device, 'chalet glass', [standing(paneMesh(chalet), CHALET_SEEN.glass), standing(flameMesh(chalet), CHALET_SEEN.flames)]),
     casting: shelveCasts(device, 'chalet shade', [standing(castingMesh(chalet.pieces, chalet.house), 0)]),
   };

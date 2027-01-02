@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { castingMesh, piecesMesh } from '../src/engine/mesh/chalet/chalet-mesh.ts';
+import { castingMesh, CHALET_LEVELS, CHALET_MESH, piecesMesh } from '../src/engine/mesh/chalet/chalet-mesh.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { groundOfFrames } from '../src/engine/world/bridges/index.ts';
 import { builtChalet, CHALET, type Chalet, CHALET_LIGHT, chaletShell, type ChaletWish, framedChalet, lampsOf, lightBoxes, localIn, meet, reachOfBody, waysIn } from '../src/engine/world/chalet/index.ts';
@@ -14,7 +14,8 @@ const RADIUS = 2400;
 const UP: Vec3 = normalize([0.3, 0.8, 0.4]);
 const AHEAD: Vec3 = normalize([0.8, -0.3, 0]);
 const ASKED_FOR = ['armchair', 'balustrade', 'bed', 'chandelier', 'coffee table', 'curtain', 'deck chair', 'floor lamp', 'footstool', 'glazed gable', 'hearth', 'jetty', 'kitchen', 'lantern', 'mantel things', 'mirror', 'picture', 'rug', 'side table', 'sofa', 'stairs'];
-const MOST = { whole: 10000, detail: 82000, small: 36000, fine: 60000, casting: 36000 } as const;
+const MOST = [{ whole: 38000, detail: 82000, small: 36000, fine: 34000 }, { whole: 3600, detail: 24000, small: 13000, fine: 12000 }, { whole: 2700, detail: 5600, small: 9000, fine: 9500 }] as const;
+const MOST_CASTING = 12000;
 const HEADROOM = 1.75;
 
 const WISHES: Readonly<Record<string, ChaletWish>> = {
@@ -88,10 +89,14 @@ for (const [size, wish] of Object.entries(WISHES)) for (const [land, heightAt] o
 
   test(`a chalet ${size} on ${land} ground is no heavier than a frame can carry`, () => {
     const triangles = (corners: { readonly length: number }): number => corners.length / WORK_VERTEX_FLOATS / 3;
-    const { whole, detail, small, fine } = piecesMesh(chalet.pieces, chalet.house);
     const share = Math.max(1, (wish.long * wish.half) / (CHALET.long * CHALET.half));
-    const made = { whole: triangles(whole), detail: triangles(detail), small: triangles(small), fine: triangles(fine), casting: triangles(castingMesh(chalet.pieces, chalet.house)) };
-    assert.deepEqual(Object.entries(made).filter(([part, count]) => count === 0 || count > MOST[part as keyof typeof MOST] * share), [], JSON.stringify(made));
+    CHALET_MESH.laidFrom.forEach((metres, nth) => {
+      const meshes = piecesMesh(chalet.pieces, chalet.house, metres);
+      const made = CHALET_LEVELS.map((level) => [level, triangles(meshes[level])] as const);
+      assert.deepEqual(made.filter(([level, count]) => count === 0 || count > MOST[nth]![level] * share), [], `from ${metres} m: ${JSON.stringify(made)}`);
+    });
+    const casting = triangles(castingMesh(chalet.pieces, chalet.house));
+    assert.ok(casting > 0 && casting <= MOST_CASTING * share, `${casting}`);
   });
 
   test(`a chalet ${size} on ${land} ground gives its light no more to work out than it has room for`, () => {

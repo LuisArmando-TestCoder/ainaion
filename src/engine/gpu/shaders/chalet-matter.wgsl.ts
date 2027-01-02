@@ -10,7 +10,7 @@ export const HOUSE_WEAR = {
   weathers: 0.85,
   earth: { from: 1.3, damp: 0.95, top: 0.25, shade: 0.35 },
   rust: 0.5,
-  feet: { faces: 0.4, swept: 0.4, wears: [0.25, 1], polishes: 0.18, indoors: 0.5 },
+  feet: { faces: 0.4, swept: 0.4, polishes: 0.18, indoors: 0.5 },
   years: { darkens: 0.22, indoors: 0.5 },
   boards: { tones: 0.42 },
   moss: { paint: [0.07, 0.11, 0.022], grey: [0.2, 0.19, 0.17], outdoors: 0.28 },
@@ -72,7 +72,7 @@ fn troddenAt(spot: vec3f) -> f32 {
     let along = clamp(dot(spot - from_, way) / max(dot(way, way), 1e-4), 0.0, 1.0);
     nearest = min(nearest, distance(spot, from_ + way * along));
   }
-  return 1.0 - smoothstep(${pair(W.feet.wears)}, nearest / ${f(CHALET_WALKS.reach)});
+  return 1.0 - smoothstep(${pair(CHALET_WALKS.wears)}, nearest / ${f(CHALET_WALKS.reach)});
 }
 
 fn housePlace(spot: vec3f, n: vec3f, sky: vec4f, years: f32) -> HousePlace {

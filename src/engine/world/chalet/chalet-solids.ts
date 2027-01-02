@@ -28,10 +28,17 @@ export interface Cushion extends Worn {
   readonly leans?: number;
 }
 
+export interface Leaf extends Worn {
+  readonly shape: 'leaf';
+  readonly form: 'leaf' | 'petal';
+  readonly long: number;
+  readonly wide: number;
+  readonly leans?: number;
+}
+
 export interface Turned extends Worn {
   readonly shape: 'turned';
   readonly outline: readonly (readonly [radius: number, up: number])[];
-  readonly sides?: number;
   readonly oval?: number;
   readonly faces?: 'up' | 'front';
 }
@@ -40,7 +47,7 @@ export interface Rod extends Worn {
   readonly shape: 'rod';
   readonly path: readonly Spot[];
   readonly thick: number;
-  readonly sides?: number;
+  readonly corners?: number;
 }
 
 export interface Cloth extends Worn {
@@ -67,7 +74,7 @@ export interface Slope extends Worn {
   readonly runs: 'along' | 'down';
 }
 
-export type Solid = Block | Cushion | Turned | Rod | Cloth | Panel | Slope;
+export type Solid = Block | Cushion | Leaf | Turned | Rod | Cloth | Panel | Slope;
 
 export interface Lamp {
   readonly at: Spot;
@@ -127,6 +134,7 @@ type BlockWish = Partial<Omit<Block, 'shape' | 'finish' | 'at' | 'half'>>;
 
 export const block = (x: Range, y: Range, z: Range, finish: FinishName, wish: BlockWish = {}): Block => ({ shape: 'block', at: [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], half: [Math.abs(x[1] - x[0]) / 2, Math.abs(y[1] - y[0]) / 2, Math.abs(z[1] - z[0]) / 2], finish, ...wish });
 export const cushion = (at: Spot, half: Spot, finish: FinishName, wish: Partial<Pick<Cushion, 'round' | 'puffs' | 'leans' | 'turn'>> = {}): Cushion => ({ shape: 'cushion', at, half, finish, round: Math.min(...half) * 0.75, puffs: 0.12, ...wish });
-export const turned = (at: Spot, finish: FinishName, outline: Turned['outline'], wish: Partial<Pick<Turned, 'sides' | 'oval' | 'faces'>> = {}): Turned => ({ shape: 'turned', at, finish, outline, ...wish });
-export const rod = (path: readonly Spot[], thick: number, finish: FinishName, sides = 7): Rod => ({ shape: 'rod', at: [0, 0, 0], path, thick, finish, sides });
+export const turned = (at: Spot, finish: FinishName, outline: Turned['outline'], wish: Partial<Pick<Turned, 'oval' | 'faces'>> = {}): Turned => ({ shape: 'turned', at, finish, outline, ...wish });
+export const rod = (path: readonly Spot[], thick: number, finish: FinishName, corners?: number): Rod => ({ shape: 'rod', at: [0, 0, 0], path, thick, finish, ...(corners && { corners }) });
+export const leaf = (at: Spot, [long, wide]: readonly [number, number], finish: FinishName, form: Leaf['form'], turn: number, leans: number): Leaf => ({ shape: 'leaf', at, long, wide, finish, form, turn, leans });
 export const around = (middle: number, wide: number): Range => [middle - wide / 2, middle + wide / 2];

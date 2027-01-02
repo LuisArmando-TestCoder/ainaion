@@ -7,4 +7,4 @@ const [GONE, WHOLE] = STANDS_OUT.settles;
 
 export const pixelFrom = (metresAway: number): number => metresAway * STANDS_OUT.pixel;
 
-export const stillStands = (height: number, metresPerPixel: number): number => smoothstep(GONE, WHOLE, height / metresPerPixel);
+export const stillStands = (height: number, metresPerPixel: number): number => (height <= 0 ? 0 : smoothstep(GONE, WHOLE, height / metresPerPixel));
