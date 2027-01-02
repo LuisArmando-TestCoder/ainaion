@@ -10,3 +10,4 @@ export function timberMesh(bridge: Bridge, seed: number): Float32Array<ArrayBuff
 }
 export * from './masonry-mesh.ts';
 export * from './road.ts';
+export { createRoadFlesh } from './road-flesh.ts';

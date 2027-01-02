@@ -264,11 +264,11 @@ const OBJECTS = {
   'stone bridges and the fortress': {
     where: 'Over the gorges and rivers of Voluna, in woods and mist; cut stone with lichen, moss and rain streaks.',
     paintedBy: ['masonry', 'mountain-works'],
-    builtIn: ['gpu/laid-walls.ts', 'mesh/bridges/bridge-flesh.ts', 'mesh/bridges/index.ts', 'mesh/bridges/masonry-mesh.ts', 'mesh/bridges/road.ts'],
+    builtIn: ['gpu/laid-walls.ts', 'mesh/bridges/bridge-flesh.ts', 'mesh/bridges/index.ts', 'mesh/bridges/masonry-mesh.ts', 'mesh/bridges/road-flesh.ts', 'mesh/bridges/road.ts'],
     things: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs', 'banners', 'flagstone road'],
     skin: { laidStoneWgsl: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs', 'flagstone road'] },
     shape: { createLaidWalls: ['bridge arches', 'bridge walls', 'bridge towers'], wornFlag: ['flagstone road'] },
-    body: { createStoneFlesh: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs'] },
+    body: { createStoneFlesh: ['bridge arches', 'bridge walls', 'bridge windows', 'bridge towers', 'bridge stairs'], createRoadFlesh: ['flagstone road'] },
   },
   'great temple': {
     where: 'On the mountain of Terra over snow and salt, hall and courts; red lacquer, gold, painted beams, plaster, tiles.',

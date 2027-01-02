@@ -37,6 +37,7 @@ export * from './script/sign-atlas.ts';
 export * from './script/flat-ink.ts';
 export * from './cave/book-mesh.ts';
 export { createBridgeFlesh } from './bridges/bridge-flesh.ts';
+export { createRoadFlesh } from './bridges/road-flesh.ts';
 export { createTempleFlesh } from './temple-flesh.ts';
 export { createSanctuaryFlesh, heardRaising } from './sanctuary/sanctuary-flesh.ts';
 export { besideStone } from './laid-flesh.ts';

@@ -3,14 +3,14 @@ import { mappedPatiently, type Patient } from '../math/patience.ts';
 import { goneFrom } from '../mappings/geometry/index.ts';
 import { type Place, PLACELESS } from '../mappings/places/index.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { gateMesh, masonryMeshPatiently, ROAD, roadPiece, STONE_ORDER, timberMesh } from '../mesh/bridges/index.ts';
+import { gateMesh, masonryMeshPatiently, ROAD, roadPiece, type Roads, type SeededStretch, STONE_ORDER, stretchesOf, timberMesh } from '../mesh/bridges/index.ts';
 import { ballOf, slicedAlong, slicedBy } from '../mesh/measured.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { type Bridge, type BridgeName, type BuiltFrame, type Gate, gatesIn, GATES, isMasonry } from '../world/bridges/index.ts';
 import type { Walled } from './laid-walls.ts';
 import { shelveWorks, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
 
-export const BRIDGES_SEEN = { slice: 48, detail: 600, fine: 95, inside: 60, gate: 600, road: 130, roadStones: 24, within: { planks: 150, railed: 220, arched: 380, stone: 900, fortress: 2600 } satisfies Readonly<Record<BridgeName, number>> } as const;
+export const BRIDGES_SEEN = { slice: 48, detail: 600, fine: 95, inside: 60, gate: 600, road: 130, within: { planks: 150, railed: 220, arched: 380, stone: 900, fortress: 2600 } satisfies Readonly<Record<BridgeName, number>> } as const;
 
 const SLICES_AT_ONCE = 2;
 
@@ -47,19 +47,17 @@ export function* stoneWorksPatiently(bridge: Bridge, seed: number, own: number):
 type PlaceAt = (up: Vec3) => Place;
 const noPlace: PlaceAt = () => PLACELESS;
 
-function roadWorks(line: readonly Vec3[], seed: number, placeAt: PlaceAt): readonly StandingWork[] {
-  const { roadStones, road } = BRIDGES_SEEN;
+function roadWorks(line: readonly Vec3[], stretches: readonly SeededStretch[], placeAt: PlaceAt): readonly StandingWork[] {
+  const { road } = BRIDGES_SEEN;
   const worn = goneFrom(ROAD.worn.rounds);
-  return Array.from({ length: Math.ceil((line.length - 1) / roadStones) }, (_, index) => index).flatMap((index): readonly StandingWork[] => {
+  return stretches.flatMap((stretch): readonly StandingWork[] => {
     const pieceAs = (isWorn: boolean, beyond: number, within: number): StandingWork => {
-      const { mesh, foot, ahead } = roadPiece(line, { from: index * roadStones, to: (index + 1) * roadStones }, seed + index, isWorn);
-      return { mesh, foot, ahead, own: 0, middle: foot, beyond, within, reach: roadStones, place: placeAt(normalize(foot)) };
+      const { mesh, foot, ahead } = roadPiece(line, stretch, stretch.seed, isWorn);
+      return { mesh, foot, ahead, own: 0, middle: foot, beyond, within, reach: ROAD.stretch, place: placeAt(normalize(foot)) };
     };
     return [pieceAs(true, 0, worn), pieceAs(false, worn, road)];
   });
 }
-
-type Roads = readonly (readonly Vec3[])[];
 
 export interface BridgeShelf extends WorksShelf {
   readonly layRoads: (roads: Roads) => void;
@@ -67,7 +65,7 @@ export interface BridgeShelf extends WorksShelf {
 
 export function createBridgeShelf(device: GPUDevice, bridges: readonly Bridge[], roads: Roads, seed: number, placeAt: PlaceAt = noPlace): BridgeShelf {
   const timber = bridges.filter((bridge) => !isMasonry(bridge)).flatMap((bridge, index) => timberWorks(bridge, seed + index, index));
-  const laid = (lines: Roads): readonly StandingWork[] => lines.flatMap((line, index) => roadWorks(line, seed + 100 * index, placeAt));
+  const laid = (lines: Roads): readonly StandingWork[] => lines.flatMap((line, index) => roadWorks(line, stretchesOf(line, seed, index), placeAt));
   const shelf = shelveWorks(device, 'bridges', [...timber, ...laid(roads)]);
   return { ...shelf, layRoads: (lines) => shelf.relay(timber.length, laid(lines)) };
 }

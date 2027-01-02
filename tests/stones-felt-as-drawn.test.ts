@@ -9,7 +9,8 @@ import { createTempleFlesh } from '../src/engine/mesh/temple-flesh.ts';
 import { templeStones } from '../src/engine/mesh/temple-stones.ts';
 import { buildPlanet, templeOn, templeTopAt } from '../src/engine/world/index.ts';
 import { createBridgeFlesh } from '../src/engine/mesh/bridges/bridge-flesh.ts';
-import { masonryMesh } from '../src/engine/mesh/bridges/index.ts';
+import { createRoadFlesh, masonryMesh, roadPiece, stretchesOf } from '../src/engine/mesh/bridges/index.ts';
+import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { type Cell, indexedWallPatiently, LAID_WORDS, laidMesh, type WallFaces } from '../src/engine/mesh/laid-cells.ts';
 import { sanctuaryWork } from '../src/engine/mesh/sanctuary/model.ts';
 import { createSanctuaryFlesh } from '../src/engine/mesh/sanctuary/sanctuary-flesh.ts';
@@ -20,7 +21,7 @@ import { bridgeGround, type BuiltFrame, isMasonry } from '../src/engine/world/br
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
-const FELT = { strays: 0.01, rising: 0.4, cells: 14, faces: 12, leastFace: 2e-4, facesOut: 0.5, carved: 151, inFolds: 0.05, missed: 0.03 } as const;
+const FELT = { strays: 0.01, rising: 0.4, level: 0.9, cells: 14, faces: 12, leastFace: 2e-4, facesOut: 0.5, carved: 151, inFolds: 0.05, missed: 0.03 } as const;
 
 const worldOf = ({ foot, ahead, up, aside }: BuiltFrame, [x, y, z]: Vec3): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
 
@@ -118,4 +119,24 @@ test('the stones of a sanctuary are felt where they are drawn, once it has been 
   };
   const { seen, missed } = missedOn([model.mesh.wall], toWorld, flesh, isBed);
   assert.ok(missed.length / seen < FELT.missed, `${missed.length} of ${seen}: ${missed.slice(0, 9).join('; ')}`);
+});
+
+test('a foot stands on each flagstone of the road as high as it is drawn, and on the lawn between two', () => {
+  const roads = VOLUNA_OF_THE_WORLD.trails!.roadsOf(WORLD_SEED);
+  const { ground, layRoadsPatiently } = createRoadFlesh(WORLD_SEED);
+  const [line] = roads;
+  const stretch = stretchesOf(line!, WORLD_SEED, 0)[1]!;
+  const { mesh, foot, ahead } = roadPiece(line!, stretch, stretch.seed);
+  const up = normalize(foot);
+  const frame: BuiltFrame = { foot, ahead, up, aside: cross(ahead, up) };
+  const corners = Array.from({ length: mesh.length / WORK_VERTEX_FLOATS }, (_, nth) => worldOf(frame, [...mesh.subarray(nth * WORK_VERTEX_FLOATS, nth * WORK_VERTEX_FLOATS + 3)] as unknown as Vec3));
+  const middles = Array.from({ length: corners.length / 3 }, (_, nth) => corners.slice(3 * nth, 3 * nth + 3)).filter(([a, b, c]) => Math.abs(dot(normalize(cross(sub(b!, a!), sub(c!, a!))), up)) > FELT.level).map(([a, b, c]) => scale(add(a!, add(b!, c!)), 1 / 3));
+  const topOver = (at: Vec3): number => ground.topUnder(at, Math.hypot(...at), 1);
+  assert.equal(topOver(middles[0]!), -Infinity, 'nothing is felt before the road is laid');
+  hurried(layRoadsPatiently(roads));
+  const astray = middles.filter((at) => Math.abs(topOver(at) - Math.hypot(...at)) > FELT.strays);
+  assert.ok(middles.length > 100 && astray.length / middles.length < FELT.missed, `${astray.length} of ${middles.length} places on the flagstones`);
+  assert.ok(ground.holds(scale(middles[0]!, 1 - FELT.strays / Math.hypot(...foot))) && !ground.holds(scale(middles[0]!, 1 + 2 * FELT.strays / Math.hypot(...foot))));
+  const across = Array.from({ length: 200 }, (_, nth) => topOver(worldOf(frame, [0, 0, (nth / 100 - 1) * 1.5])));
+  assert.ok(across.some((top) => top === -Infinity) && across.some((top) => top > 0), 'there is lawn between the stones');
 });

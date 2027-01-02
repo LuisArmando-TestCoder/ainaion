@@ -4,7 +4,7 @@ import { diceOf } from '../../world/sanctuary-plan.ts';
 import { chanceOf } from '../../mappings/geometry/index.ts';
 import { block, finished, type Paint, type Place, quad, triangle, WORK_PAINT, type Works } from '../work-shapes.ts';
 
-export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, buried: 0.45, frays: 0.14, whole: 8, shade: [0.28, 0.48], worn: { corners: 9, strays: 0.16, rounds: 0.035, dished: 0.012, squares: 3.2 } } as const;
+export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, stretch: 24, buried: 0.45, frays: 0.14, whole: 8, shade: [0.28, 0.48], worn: { corners: 9, strays: 0.16, rounds: 0.035, dished: 0.012, squares: 3.2 } } as const;
 
 export interface RoadPiece {
   readonly mesh: Float32Array<ArrayBuffer>;
@@ -50,6 +50,15 @@ export interface RoadStretch {
   readonly from: number;
   readonly to: number;
 }
+
+export type Roads = readonly (readonly Vec3[])[];
+
+export interface SeededStretch extends RoadStretch {
+  readonly seed: number;
+}
+
+export const stretchesOf = (line: readonly Vec3[], seed: number, road: number): readonly SeededStretch[] =>
+  Array.from({ length: Math.ceil((line.length - 1) / ROAD.stretch) }, (_, nth) => ({ from: nth * ROAD.stretch, to: (nth + 1) * ROAD.stretch, seed: seed + 100 * road + nth }));
 
 export function roadPiece(road: readonly Vec3[], { from: first, to: last }: RoadStretch, seed: number, isWorn = true): RoadPiece {
   const line = road.slice(first, last + 1);

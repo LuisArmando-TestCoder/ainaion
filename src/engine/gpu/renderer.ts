@@ -172,7 +172,7 @@ export interface Renderer {
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
   readonly layRoots: (land: RootLand) => void;
-  readonly openRoots: (load: RootLoad, restOn: (point: Vec3) => Vec3) => void;
+  readonly openRoots: (load: RootLoad, roads: readonly (readonly Vec3[])[]) => void;
   readonly liftGates: (lifts: readonly number[]) => void;
   readonly moveLift: (lift: LiftShown) => void;
   readonly areRootsOpen: () => boolean;
@@ -533,9 +533,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     liftGates: masonryShelf.liftGates,
     layRoots: roots.lay,
     moveLift: (lift) => beyondAirship?.moveLift(lift),
-    openRoots: (load, restOn) => {
+    openRoots: (load, roads) => {
       roots.fill(load);
-      bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roadsOf(ways.beyondRoots.seed) ?? []).map((line) => line.map(restOn)));
+      bridgeShelf.layRoads(roads);
     },
     areRootsOpen: () => hasArrived('stone roots') && roots.isFilled(),
     carry: finish.carry,
