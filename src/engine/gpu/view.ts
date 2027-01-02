@@ -27,6 +27,12 @@ import type { RevealingTreeShown, SanctuaryShown } from './sanctuary-pass.ts';
 import type { TimberShown } from './timber-shelf.ts';
 import type { TracesShown } from './trace-pass.ts';
 
+export interface ShipsShown {
+  readonly ships: Float32Array;
+  readonly shipTrails: Float32Array;
+  readonly shipCount: number;
+}
+
 export interface FrameView {
   readonly viewProjection: Mat4;
   readonly inverseViewProjection: Mat4;
@@ -65,9 +71,7 @@ export interface FrameView {
   readonly humans: readonly HumanCopy[];
   readonly visitors: readonly HumanCopy[];
   readonly crowd: CrowdShown | undefined;
-  readonly ships: Float32Array;
-  readonly shipTrails: Float32Array;
-  readonly shipCount: number;
+  readonly flock: () => ShipsShown;
   readonly pieces: Float32Array;
   readonly puffs: Float32Array;
   readonly puffCount: number;
@@ -77,7 +81,7 @@ export interface FrameView {
   readonly medusas: readonly MedusaPose[];
   readonly nightwings: readonly NightwingsShown[];
   readonly giants: readonly GiantShown[];
-  readonly shedding: Float32Array;
+  readonly shedding: () => Float32Array;
   readonly blots: Float32Array;
   readonly blotCount: number;
   readonly casting: readonly CastingBody[];

@@ -13,16 +13,14 @@ import { flameWgsl, MOST_SHIPS, shipDragWgsl, shipWgsl } from './shaders/ship.wg
 import { SHIP_SILHOUETTE_WGSL } from './shaders/silhouettes.wgsl.ts';
 import type { ShipSkin } from './ship-skin.ts';
 import type { SilhouetteKind } from './sun-rays-pass.ts';
-import type { FrameView } from './view.ts';
+import type { FrameView, ShipsShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline, shaderOf } from './late-pipeline.ts';
 
-export type ShipsInView = Pick<FrameView, 'viewProjection' | 'ships' | 'shipTrails' | 'shipCount'>;
-
 export interface ShipPass {
   readonly silhouettes: SilhouetteKind;
-  readonly upload: (view: ShipsInView) => void;
-  readonly draw: (encoder: GPUCommandEncoder, view: ShipsInView, scene: SceneTargets, space: SpaceTargets, region?: ScreenRegion) => void;
+  readonly upload: (flock: ShipsShown) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'viewProjection'>, scene: SceneTargets, space: SpaceTargets, region?: ScreenRegion) => void;
   readonly forget: (scene: SceneTargets) => void;
 }
 
@@ -130,6 +128,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
   };
   const motions = new Float32Array(MOST_SHIPS * MOTION_FLOATS);
   let aloft: readonly Flyer[] = [];
+  let flown: ShipsShown = { ships: new Float32Array(), shipTrails: new Float32Array(), shipCount: 0 };
   return {
     silhouettes: {
       part: 'ships',
@@ -138,14 +137,16 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
       forms: hulls.map(({ group, count, sides, vertices }) => ({ group: () => group, constants: { sides, shapeCount: count }, draw: (pass, which) => pass.draw(vertices, count, 0, which * count) })),
       flyers: () => aloft,
     },
-    upload: ({ ships, shipTrails, shipCount }) => {
+    upload: (flock) => {
+      const { ships, shipTrails, shipCount } = flock;
+      flown = flock;
       aloft = shipsAloft(ships, shipCount);
       device.queue.writeBuffer(poses, 0, ships as Float32Array<ArrayBuffer>, 0, shipCount * SHIP_FLOATS);
       device.queue.writeBuffer(trails, 0, shipTrails as Float32Array<ArrayBuffer>, 0, shipCount * TRAIL_FLOATS);
     },
     draw: (encoder, view, scene, space, region) => {
       motions.fill(-1);
-      const inView = packMotion(view, motions);
+      const inView = packMotion({ viewProjection: view.viewProjection, ...flown }, motions);
       if (!inView) return;
       const { color, depth, motion, group } = drawnFor(scene, space);
       device.queue.writeBuffer(motion, 0, motions);
@@ -158,11 +159,11 @@ export function createShipPass(device: GPUDevice, world: WorldResources, skin: S
       for (const { pipeline, group: shapes, count, vertices } of hulls) {
         pass.setPipeline(pipeline.now);
         pass.setBindGroup(1, shapes);
-        pass.draw(vertices, count * view.shipCount);
+        pass.draw(vertices, count * flown.shipCount);
       }
       pass.setPipeline(flames.now);
       pass.setBindGroup(1, flameGroup);
-      pass.draw(FLAME_VERTICES, SHIP_FLAMES.length * view.shipCount);
+      pass.draw(FLAME_VERTICES, SHIP_FLAMES.length * flown.shipCount);
       pass.end();
       const lay = encoder.beginRenderPass({ label: 'ship drag', colorAttachments: [{ view: space.layer.createView(), loadOp: 'load', storeOp: 'store' }] });
       confine(lay, sharedPart(inView, region), space.layer);

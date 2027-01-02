@@ -459,6 +459,13 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     return name !== 'rocks' || rockShelf.isFull();
   };
 
+  const uploadOverLand = (view: FrameView): void => {
+    giantWater.upload(view.shedding());
+    ships.upload(view.flock());
+    whales.upload(view.seconds, worldSideOf(view).camera);
+    whales.strike(view.struck);
+  };
+
   const upload = (view: FrameView): void => {
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
@@ -476,17 +483,13 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     wendigo.upload(view.wendigo);
     human.upload(view.humans, view.visitors, view.crowd);
     giants.upload(view.giants);
-    giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);
-    ships.upload(view);
     [greatShip, beyondGreatShip].forEach((pass) => pass.upload(view.pieces));
     if (hasArrived('ship interior')) interior.upload(view.interior);
     [fires, beyondFires].forEach((pass) => pass.upload(view.fires));
     [plumes, beyondPlumes].forEach((pass) => pass.upload(view.puffs, view.puffCount));
     traces.upload(view.traces);
     nightwings.upload(view.nightwings);
-    whales.upload(view.seconds, worldSideOf(view).camera);
-    whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boatShelf.upload(view.boats);
     timberShelf.upload(view.timber);
@@ -552,6 +555,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const around = worldSideOf(view);
       if (isLandShown && hasArrived('cloud shade') && !skipped.has('cloud shade')) cloudShade.follow(around);
       upload(view);
+      if (isLandShown) uploadOverLand(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);

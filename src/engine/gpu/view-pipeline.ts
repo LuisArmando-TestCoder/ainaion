@@ -427,6 +427,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     fog.fill(filling);
     filling.end();
   };
+  const whereWaterIs = (shot: Shot): Shot => ({ ...shot, region: shot.view.mirror?.shows });
   const mirroring: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror || view.mirror.share === 0) return {};
     const held = mirror.heldFor(output);
@@ -434,7 +435,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     const shot: Shot = { view: mirrored, level: { ...level, blades: [], templeMeadow: [], solids: [] }, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs: (name) => MIRRORED.has(name) && runs(name), encoder };
     fillFog(shot);
-    [solids, atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
+    solids(whereWaterIs(shot));
+    [atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
     describe(view, output);
     fillFog({ runs, encoder });
     return {};
@@ -635,7 +637,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     roots.mirrorIn(undefined);
     const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
-    [rootsAhead(seen, mirroringAt(view.mirror.radius ?? VOLUNA_FILM)), mistOver(seen)].forEach((stage) => stage(shot));
+    rootsAhead(seen, mirroringAt(view.mirror.radius ?? VOLUNA_FILM))(whereWaterIs(shot));
+    mistOver(seen)(shot);
     describe(view, output);
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};

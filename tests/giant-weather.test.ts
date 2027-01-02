@@ -34,7 +34,7 @@ test('the fluid of a giant takes its storm and its bands from the recipe', () =>
 test('the giant over the roots keeps its weather while the first planet is not drawn', async () => {
   const renderer = await readFile(new URL('../src/engine/gpu/renderer.ts', import.meta.url), 'utf8');
   const blows = renderer.indexOf('giantBeyond.blow(');
-  assert.match(renderer, /if \(hasArrived\('stone roots'\) && roots\.isFilled\(\)\) giantBeyond\.blow\(/);
+  assert.match(renderer, /if \(hasArrived\('stone roots'\) && roots\.isLaid\(\)\) giantBeyond\.blow\(/);
   assert.ok(blows > 0 && blows < renderer.indexOf('if (!isLandShown) return;'));
 });
 

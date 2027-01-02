@@ -2,13 +2,8 @@
 import { askedForFormation, askedForStunt, createShipFlock, createShipTrails, FLOCK, type FlockSurroundings, packShips, SHIP_FLOATS, STUNT, type ShipFlock, type ShownShip, stepShipFlock, summoned, TRAIL_FLOATS, TRAIL_LIGHT, without } from '../engine/life/index.ts';
 import { type Capsule, once, type Restore, type Vec3 } from '../engine/math/index.ts';
 import { type SunAt, sunLine, type Whale, whaleRooms } from '../engine/world/index.ts';
+import type { ShipsShown } from '../engine/gpu/index.ts';
 import { createInBetween } from './in-between.ts';
-
-export interface ShipsShown {
-  readonly ships: Float32Array;
-  readonly shipTrails: Float32Array;
-  readonly shipCount: number;
-}
 
 export interface SkyFlock {
   readonly step: (viewer: Vec3, now: number, seconds: number, strays?: readonly ShownShip[]) => void;

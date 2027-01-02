@@ -6,6 +6,7 @@ import { add, scale, type Vec3 } from '../math/vec3.ts';
 import { SHIP_REACH } from '../world/ship.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { SHIP_LOOK } from './shaders/ship.wgsl.ts';
+import type { ShipsShown } from './view.ts';
 
 export const MOTION_FLOATS = 8;
 const NEAREST = 0.5;
@@ -27,11 +28,8 @@ function seen(m: Mat4, [x, y, z]: Vec3): Seen {
 
 const lengthOfRow = (m: Mat4, row: number): number => Math.hypot(m[row]!, m[4 + row]!, m[8 + row]!);
 
-interface ShipsSeen {
+interface ShipsSeen extends ShipsShown {
   readonly viewProjection: Mat4;
-  readonly ships: Float32Array;
-  readonly shipTrails: Float32Array;
-  readonly shipCount: number;
 }
 
 export function packMotion({ viewProjection, ships, shipTrails, shipCount }: ShipsSeen, target: Float32Array): ScreenRegion | null {

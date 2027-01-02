@@ -10,7 +10,6 @@ import type { CompanyShown } from './company.ts';
 import { rowsTogether } from './shared-boards.ts';
 import { createInBetween } from './in-between.ts';
 import type { AdventureShown } from './ship-adventure.ts';
-import type { ShipsShown } from './sky-flock.ts';
 import type { ShownGiants } from './giants-shown.ts';
 import type { ShownLittleGiant } from './little-giant-shown.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
@@ -36,7 +35,7 @@ export interface SandShown {
 }
 
 export type Being = Pick<Simulation, 'walker' | 'headTurn' | 'chestSwell'>;
-export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
+export type SkyShown = Pick<FrameView, 'flock' | 'medusas' | 'nightwings'>;
 export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'ownBodyInk' | 'ownColour' | 'traces' | 'loosePages' | 'laidThings' | 'riding' | 'fires'> & { readonly ownBoard: Float32Array | undefined };
 
 export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
@@ -70,7 +69,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     wendigo: form === 'wendigo' ? copies : [],
     humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form, colour: NO_COLOUR })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
-    shedding: giants.shedding((1 - blend) * span),
+    shedding: () => giants.shedding((1 - blend) * span),
     blots,
     blotCount: packBlots(wendigo.blots(), blots),
     clip: OPEN_SPACE,
