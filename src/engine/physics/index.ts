@@ -32,6 +32,7 @@ export * from './felt-again.ts';
 export * from './fending.ts';
 export * from './nearness.ts';
 export * from './rail-hands.ts';
+export * from './shoving.ts';
 export * from './surface.ts';
 export * from './touching.ts';
 export * from './yielding.ts';

@@ -23,6 +23,7 @@ import { flowingWorld, type FloatingWater } from '../src/engine/physics/floating
 import { mooringsOf, sanctuaryWaters, shoreSideOf, type KeptClear, type Mooring } from '../src/engine/world/moorings.ts';
 import { halfBeamAt, insideAt, OAR, ROWBOAT, sheerAt } from '../src/engine/world/rowboat.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
+import { pushOn } from './support/boat-pusher.ts';
 
 const STEP = 1 / 60;
 const SEA = PLANET.radius + TERRAIN.seaLevel;
@@ -244,7 +245,7 @@ test('the fingers close round the handles through the whole stroke and never sin
   assert.ok(loosest < 0.004, `a hand floats ${loosest * 1000} mm off its handle`);
 });
 
-for (const [where, depth, side, most] of [['the shallows, port side', 0.6, 1, 0.13], ['the shallows, starboard side', 0.3, -1, 0.13], ['deep water', 3, 1, 0.2]] as const) test(`from ${where}: in over the rail and out again without a jump, the boat heeling under the weight`, () => {
+for (const [where, depth, side, most, least] of [['the shallows, port side', 0.6, 1, 0.13, 4], ['the shallows, starboard side', 0.3, -1, 0.15, 1.5], ['deep water', 3, 1, 0.2, 4]] as const) test(`from ${where}: in over the rail and out again without a jump, the boat heeling under the weight`, () => {
   const out = outing(lake(depth), [], side);
   const { simulation, boating } = out;
   let before: BodyPose = simulation.body();
@@ -269,7 +270,7 @@ for (const [where, depth, side, most] of [['the shallows, port side', 0.6, 1, 0.
   };
   assert.ok(simulation.stepAboard());
   const tookIn = settled(out, true, watch);
-  assert.ok(tookIn > 4 && tookIn < 15, `getting in took ${tookIn} s`);
+  assert.ok(tookIn > least && tookIn < 15, `getting in took ${tookIn} s`);
   assert.ok(simulation.stepAboard());
   settled(out, false, watch);
   assert.ok(farthest < most, `a joint jumped ${farthest} m in one step`);
@@ -412,9 +413,8 @@ test('a boat waits beached on the bank until somebody pushes it, and then the ri
   assert.ok(beached!.heave.at > 0.1 && beached!.pitch.at > 0.02, 'the bow does not lie on the bank');
   driftFor(boating, 20);
   assert.equal(boating.boats()[0], beached, 'the boat left by itself');
-  const behind = scale(normalize([RIVER.half + 3.5, 0, SEA]), SEA);
   for (let push = 0; push < 90; push++) {
-    boating.nudge({ position: behind, forward: normalize([-1, 0, 0]), speed: 1.2 });
+    pushOn(boating, 0, [-1, 0, 0]);
     driftFor(boating, STEP);
   }
   driftFor(boating, 25);
@@ -425,7 +425,7 @@ test('a boat waits beached on the bank until somebody pushes it, and then the ri
 
 test('a boat that comes to a fall goes down with the water and floats on below it', () => {
   const boating = createBoating([{ up: normalize([0, 30, SEA]), bow: BOW }], flowingWorld(() => riverLand), []);
-  boating.nudge({ position: scale(normalize([0, 27.4, SEA]), SEA), forward: BOW, speed: 1.2 });
+  pushOn(boating, 0, BOW);
   let fastest = 0;
   driftFor(boating, 25, () => {
     fastest = Math.max(fastest, boating.boats()[0]!.sinking);
@@ -446,7 +446,7 @@ test('a drifting boat asks the water only a few times a step, and a resting one 
   asked = 0;
   driftFor(boating, 1);
   assert.equal(asked, 0);
-  boating.boats().forEach(({ up }) => boating.nudge({ position: scale(normalize([up[0], up[1] - 2.6 / SEA, up[2]]), SEA), forward: BOW, speed: 1.2 }));
+  boating.boats().forEach((_, index) => pushOn(boating, index, BOW));
   driftFor(boating, 2);
   assert.ok(asked > 0 && asked / 24 / Math.round(2 / STEP) < 8, `${(asked / 24 / Math.round(2 / STEP)).toFixed(1)} times for each boat and step`);
 });

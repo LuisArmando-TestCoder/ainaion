@@ -14,6 +14,7 @@ import { ROUTE } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_LAKE } from '../src/engine/world/roots/cave-rivers.ts';
 import { BOATS_BY, riverBerths } from '../src/engine/world/roots/cave-berths.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
+import { pushOn } from './support/boat-pusher.ts';
 import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const { rivers, trails } = VOLUNA_OF_THE_WORLD;
@@ -120,7 +121,7 @@ test('a boat pushed off its bank runs down its river, on the water of that river
   const boating = createBoating(berths, flowingWorld((position) => highland.withRoots(elsewhere, () => position, space.reaches)), []);
   const { up, bow, radius } = berths[0]!;
   for (let step = 0; step < 900; step++) {
-    if (step < 120) boating.nudge({ position: scale(along(up, bow, 2.9 - step * 0.03, radius!), radius!), forward: scale(bow, -1), speed: 1.2 });
+    if (step < 120) pushOn(boating, 0, scale(bow, -1));
     boating.drift(step / 30, 1 / 30);
   }
   const boat = boating.boats()[0]!;

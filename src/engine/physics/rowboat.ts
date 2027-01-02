@@ -1,4 +1,4 @@
-/** @central A rowing boat on the water, as one rigid body on the curved lake or on a river; physics/afloat.ts puts that body among the others of the world. All drag is against the water it lies in, so a current carries it off, and where the water leaps down it falls after it. It runs easily along its keel and hardly at all sideways, so it carries its way between strokes and draws a long curve when only one oar pulls. Every force from an oar acts where the blade is. Once it has left the water it sails the air by the same strokes, and air-sailing.ts decides its height. The hull also bobs, trims and heels on springs, and it stops against the shore, stones, trunks and every circle it is kept out of. */
+/** @central A rowing boat on the water, as one rigid body on the curved lake or on a river; physics/afloat.ts puts that body among the others of the world. All drag is against the water it lies in, so a current carries it off, and where the water leaps down it falls after it. It runs easily along its keel and hardly at all sideways, so it carries its way between strokes and draws a long curve when only one oar pulls. Every force from an oar acts where the blade is, and every `push` where the hands are, so a boat pushed off its middle turns. Once it has left the water it sails the air by the same strokes, and air-sailing.ts decides its height. The hull also bobs, trims and heels on springs, and it stops against the shore, stones, trunks and every circle it is kept out of. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { joined, turnAbout, turnToBasis, undone } from '../math/quaternion.ts';
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
@@ -84,6 +84,12 @@ export interface Load {
 
 export const NO_LOAD: Load = { share: 0, across: 0, along: 0 };
 
+export interface Push {
+  readonly force: Vec3;
+  readonly across: number;
+  readonly along: number;
+}
+
 export interface RowingForces {
   readonly commands: readonly [OarCommand, OarCommand];
   readonly swing: number;
@@ -91,6 +97,7 @@ export interface RowingForces {
   readonly climbs?: number;
   readonly load: Load;
   readonly shove: number;
+  readonly push?: Push | null;
   readonly wind: Vec3;
   readonly seconds: number;
 }
@@ -119,9 +126,13 @@ export const placedPoint = ({ turn, at }: Placed, local: Vec3): Vec3 => add(at, 
 export const placedInside = ({ turn, at }: Placed, world: Vec3): Vec3 => rotateByQuaternion(undone(turn), sub(world, at));
 export const placedWithin = (outer: Placed, inner: Placed): Placed => ({ turn: joined(outer.turn, inner.turn), at: placedPoint(outer, inner.at) });
 
-export function overHull(boat: BoatState, world: Vec3): { readonly height: number; readonly beside: number } {
+export function seenFromAbove(boat: BoatState, world: Vec3): readonly [number, number] {
   const away = scale(sub(normalize(world), boat.up), boat.radius);
-  const [x, z] = [dot(away, portOf(boat)), dot(away, boat.bow)];
+  return [dot(away, portOf(boat)), dot(away, boat.bow)];
+}
+
+export function overHull(boat: BoatState, world: Vec3): { readonly height: number; readonly beside: number } {
+  const [x, z] = seenFromAbove(boat, world);
   const along = Math.max(ROWBOAT.stern, Math.min(ROWBOAT.bow, z));
   return { height: boat.radius + boat.heave.at + sheerAt(along), beside: Math.hypot(Math.max(0, Math.abs(x) - halfBeamAt(along)), z - along) };
 }
@@ -145,7 +156,7 @@ interface Moving {
   readonly lift: number;
 }
 
-function rowedFor(boat: BoatState, { commands, wind, isManned }: RowingForces, { runs, turns }: Carried, seconds: number): Moving {
+function rowedFor(boat: BoatState, { commands, wind, isManned, push }: RowingForces, { runs, turns }: Carried, seconds: number): Moving {
   const port = portOf(boat);
   const past = sub(boat.velocity, runs);
   const [sway, surge] = [dot(past, port), dot(past, boat.bow)];
@@ -153,6 +164,12 @@ function rowedFor(boat: BoatState, { commands, wind, isManned }: RowingForces, {
   let across = drag(sway, HULL.swayDrag) + dot(wind, port) * blown;
   let ahead = drag(surge, HULL.surgeDrag) - (isManned ? 0 : HULL.leftDrag * surge) + dot(wind, boat.bow) * blown + (boat.aloft ? wayFromHeight(boat.aloft) : 0);
   let turning = drag(boat.yawRate - turns, HULL.yawDrag) + HULL.skeg * sway * Math.abs(surge);
+  if (push) {
+    const [aside, onward] = [dot(push.force, port), dot(push.force, boat.bow)];
+    across += aside;
+    ahead += onward;
+    turning += push.along * aside - push.across * onward;
+  }
   let [thrust, lift] = [0, 0];
   const oars = BOAT_SIDES.map((side) => {
     const sign = acrossSign(side);
@@ -310,6 +327,20 @@ export function isInFlight(boat: BoatState): boolean {
   if (!aloft) return false;
   const leansOff = Math.abs(pitch.at - aloft.lean.pitch) + Math.abs(roll.at - aloft.lean.roll);
   return !aloft.isGrounded || swayOf(boat) + leansOff > SAILING.stillUnder;
+}
+
+export function wayAt({ up, bow, velocity, yawRate }: BoatState, across: number, along: number): Vec3 {
+  return add(velocity, add(scale(portOf({ up, bow }), yawRate * along), scale(bow, -yawRate * across)));
+}
+
+export function movedOn(boat: BoatState, seconds: number): BoatState {
+  const up = normalize(add(boat.up, scale(boat.velocity, seconds / boat.radius)));
+  return { ...boat, up, bow: normalize(tangentPart(rotateAround(boat.bow, boat.up, boat.yawRate * seconds), up)) };
+}
+
+export function landedOn(boat: BoatState, velocity: Vec3, falls: number, kilograms: number): BoatState {
+  const gives = kilograms / (HULL.mass + kilograms);
+  return { ...boat, velocity: add(boat.velocity, tangentPart(scale(velocity, gives), boat.up)), heave: { ...boat.heave, speed: boat.heave.speed - falls * gives } };
 }
 
 export function isStill(boat: BoatState): boolean {

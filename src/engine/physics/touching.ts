@@ -1,4 +1,4 @@
-/** @central The one owner of every hand that lies on a surface. What a hand might want there is told by sources, small behaviours such as holding a rail, bracing, fending off and brushing, each of which only wishes: which limb, where, on what surface and how hard. This decides which wish a limb follows, by PURPOSES in their order, and alone moves it: it reaches out and lets go on a spring, lifts off and arcs over to a new place instead of sliding there, and lies exactly where it was put while its purpose bears weight. A hand that `rises` sets out from where it hangs, goes up beside the edge and only then over it, and is taken along by the walking body until it lands. A hand that `slips` is dragged by friction: it clings to the wall as the body goes on, trails behind by as much as the drag allows, and follows. Every finger feels for the surface under it by itself and rests on it. The arm is moved by its joints and never faster than a person's, and what lets go eases back from where it was, so nothing here can flicker. Hands that hold something else are left alone. All places are points of the world and no direction counts as up, so the same wishes serve a body that floats. TOUCHING and PURPOSES are the measures of a grown person; `createTouching` takes any others, and the build of the body. */
+/** @central The one owner of every hand that lies on a surface. What a hand might want there is told by sources, small behaviours such as holding a rail, bracing, fending off and brushing, each of which only wishes: which limb, where, on what surface and how hard. This decides which wish a limb follows, by PURPOSES in their order, and alone moves it: it reaches out and lets go on a spring, lifts off and arcs over to a new place instead of sliding there, and lies exactly where it was put while its purpose bears weight. A hand that `rises` sets out from where it hangs, goes up beside the edge and only then over it, and is taken along by the walking body until it lands. A hand that `slips` is dragged by friction: it clings to the wall as the body goes on, trails behind by as much as the drag allows, and follows. Every finger feels for the surface under it by itself and rests on it. What lies on something that moves, as the edge of a boat, is taken along by as much as the wish says it has `moved`. The arm is moved by its joints and never faster than a person's, and what lets go eases back from where it was, so nothing here can flicker. Hands that hold something else are left alone. All places are points of the world and no direction counts as up, so the same wishes serve a body that floats. TOUCHING and PURPOSES are the measures of a grown person; `createTouching` takes any others, and the build of the body. */
 import { type Build, FIGURE, SIDES, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { clearedArm, laidArm, mixedTurns, pressedArm, type ArmTurns, type HandLie, type PalmPress, type PlacedArm, type Wall } from '../body/arm-joints.ts';
 import { reachOfFinger, restingHand, type FingerDepths } from '../body/finger-rest.ts';
@@ -29,6 +29,7 @@ export interface TouchWish {
   readonly purpose: Purpose;
   readonly fingers?: Vec3;
   readonly face?: Wall;
+  readonly moved?: Vec3;
 }
 
 export interface HeldTouch {
@@ -247,6 +248,11 @@ interface Turned {
   readonly step: HandStep | null;
 }
 
+const carriedBy = (hand: TouchingHand, moved: Vec3): TouchingHand => {
+  const along = (lying: Lying): Lying => ({ ...lying, at: add(lying.at, moved) });
+  return { ...hand, lying: along(hand.lying), place: along(hand.place), step: hand.step && { ...hand.step, from: hand.step.ridesAlong ? hand.step.from : along(hand.step.from) } };
+};
+
 const unhurriedBy = ({ standingTakes }: PurposeLook, walksFrom: number, { speed }: WalkerState): number => standingTakes + (1 - standingTakes) * smoothstep(0, walksFrom, Math.abs(speed));
 
 const riddenOn = (step: HandStep, { forward, speed }: WalkerState, seconds: number): HandStep => (step.ridesAlong ? { ...step, from: { ...step.from, at: add(step.from.at, scale(forward, speed * seconds)) } } : step);
@@ -326,7 +332,8 @@ export function createTouching(sources: readonly TouchSource[], own: Partial<Tou
     return { purpose: wish.purpose, press: wish.press, lying, place: lying, step: null, share: settleAt([0, 0, 0]), arm: armAtRest(free), free, depths: RESTING, lift: 0, miss: Infinity, sinceTakenOver: Infinity };
   };
 
-  const laid = (body: Reached, side: Side, hand: TouchingHand, wish: TouchWish, isSolid: Solid, feel: Feel, walker: WalkerState, seconds: number): TouchingHand => {
+  const laid = (body: Reached, side: Side, before: TouchingHand, wish: TouchWish, isSolid: Solid, feel: Feel, walker: WalkerState, seconds: number): TouchingHand => {
+    const hand = wish.moved ? carriedBy(before, wish.moved) : before;
     const { over: clearance, pivots, reaches, quickest, quickening } = purposes[wish.purpose];
     const over = clearance + hand.lift;
     const wished: Lying = { at: wish.at, normal: wish.normal, fingers: wish.fingers ?? hand.place.fingers };

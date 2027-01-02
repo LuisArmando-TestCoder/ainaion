@@ -66,7 +66,7 @@ function along<Value>(track: Track<Value>, at: number, slopeOf: (from: Value, to
   return join([a, slopeAt(next - 1), b, slopeAt(next)], [2 * t ** 3 - 3 * t ** 2 + 1, (t ** 3 - 2 * t ** 2 + t) * span, -2 * t ** 3 + 3 * t ** 2, (t ** 3 - t ** 2) * span]);
 }
 
-const numberAt = (track: Track<number>, at: number): number => along(track, at, (from, to, per) => (to - from) * per, (values, weights) => values.reduce((sum, value, index) => sum + value * weights[index]!, 0));
+export const numberAt = (track: Track<number>, at: number): number => along(track, at, (from, to, per) => (to - from) * per, (values, weights) => values.reduce((sum, value, index) => sum + value * weights[index]!, 0));
 const placeAt = (track: Track<Vec3>, at: number): Vec3 => along<Vec3>(track, at, (from, to, per) => scale(add(to, scale(from, -1)), per), (values, weights) => values.reduce<Vec3>((sum, value, index) => add(sum, scale(value, weights[index]!)), [0, 0, 0]));
 
 export function railBar(rail: Rail, side: 1 | -1, z: number, thumbToBow: boolean): HeldBar {
@@ -79,12 +79,13 @@ interface HandMove {
   readonly arrives: number;
   readonly to: HandGoal;
   readonly lift?: Vec3;
+  readonly around?: Vec3;
 }
 
-function planAt(first: HandGoal, moves: readonly HandMove[], at: number): HandPlan {
+export function planAt(first: HandGoal, moves: readonly HandMove[], at: number): HandPlan {
   let from = first;
-  for (const { leaves, arrives, to, lift } of moves) {
-    if (at < arrives) return { from, to, ...(lift && { lift }), share: eased((at - leaves) / (arrives - leaves)) };
+  for (const { leaves, arrives, to, lift, around } of moves) {
+    if (at < arrives) return { from, to, ...(lift && { lift }), ...(around && { around }), share: eased((at - leaves) / (arrives - leaves)) };
     from = to;
   }
   return { from, to: from, share: 1 };
