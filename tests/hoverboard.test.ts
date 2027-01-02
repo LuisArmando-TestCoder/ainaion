@@ -75,7 +75,7 @@ test('a slide keeps its speed, lets the nose run ahead of the way and is paid ba
   const drifting = rideOver(FLAT, 3.5, (second) => ({ ...AHEAD, steer: second < 2.2 ? 1 : 0, slides: second < 2.2 }), setOff([0, RADIUS + 0.5, 0], [0, 0, 1], [0, 0, 13]));
   const slips = drifting.states.map(({ velocity, nose, up }) => Math.acos(Math.min(1, dot(normalize(tangentPart(velocity, up)), nose))));
   assert.ok(Math.max(...slips) > 0.5 && Math.max(...slips) < 1.2, `it slips ${Math.max(...slips).toFixed(2)}`);
-  assert.ok(Math.min(...drifting.states.map(speedOf)) > 12, `slowest ${Math.min(...drifting.states.map(speedOf)).toFixed(1)}`);
+  assert.ok(Math.min(...drifting.states.map(speedOf)) > 9, `slowest ${Math.min(...drifting.states.map(speedOf)).toFixed(1)}`);
   assert.ok(Math.max(...drifting.states.map(({ surging }) => surging)) > 0.3);
   const side = cross([0, 1, 0], [0, 0, 1]);
   assert.ok(dot(drifting.last.at, side) < -5, 'steering right goes right');

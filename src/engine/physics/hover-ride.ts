@@ -1,10 +1,11 @@
-/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. Across the board is the grip, and a slide is less grip with the nose turned in: speed is kept, the way bends late, and the slide fills `charge`, which is paid back as a surge. In the air the same keys turn the board about itself, and while none is pressed it does a trick of its own (physics/trick-flight.ts) that fits the air there is; the turning goes about the middle of the rider, not about the board. Whoever comes down too far from the slope `bails`. The landing gives back a board that points along its way, whichever end leads. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
+/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. The nose turns first and the momentum carries on: physics/board-grip.ts says how hard the ground can push the board aside, so the way bends after the nose, late at speed and on snow, and the nose is drawn back to the way. That push costs speed, and the rider leans into it. A slide is less grip with the nose turned in; it fills `charge`, which is paid back as a surge. `lean` and `slipOf` are positive to the right. In the air the same keys turn the board about itself, and while none is pressed it does a trick of its own (physics/trick-flight.ts) that fits the air there is; the turning goes about the middle of the rider, not about the board. Whoever comes down too far from the slope `bails`. The landing gives back a board that points along its way, whichever end leads. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
 import { shareOfSmoothstep, smoothstep } from '../math/smoothstep.ts';
 import { turnBetween } from '../math/quaternion.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { BoardTrickName } from '../anim/board-tricks.ts';
 import { begun, chosen, flownOn, forecast, remembered, type TrickFlight } from './trick-flight.ts';
+import { heldAside } from './board-grip.ts';
 import { feltSurface, type RadiusToward, NOTHING_FELT, type SkateMemory, type SkateSurface } from './skate-field.ts';
 
 export const HOVER = {
@@ -18,9 +19,9 @@ export const HOVER = {
   surge: { lasts: 1.3, fillsAt: 0.55 },
   coasts: { steady: 0.35, perSpeed: 0.05 },
   backs: { most: 2, push: 4 },
-  grip: { rides: 5.5, slides: 0.75, slidesSlowly: 2.6, slowBy: 5, slidesFrom: 3, scrubs: 0.35, scrubsSliding: 0.1 },
-  turns: { quickest: 2.5, hardest: 27, slides: 3.2, eases: 11 },
-  slips: 0.95,
+  grip: { rides: 5.5, slidesFrom: 3, scrubs: 0.55, scrubsSliding: 0.3 },
+  turns: { quickest: 1.9, hardest: 24, slides: 1.8, eases: 7, rights: 1.3, rightsSliding: 0.5 },
+  slips: 1.15,
   leans: { most: 0.62, perPush: 0.55, follows: 9 },
   leaps: { least: 2.8, most: 7.2, fillsIn: 0.55 },
   air: { spins: 7.2, flips: 6.6, rolls: 7.4, quickens: 8, settles: 3.2, from: 0.08, steers: 2.5, middle: 0.95, lifts: 7, levels: 4, looseAbove: 2, triesFor: 0.5 },
@@ -48,6 +49,7 @@ export interface RideLand {
   readonly gravity: number;
   readonly roomOver?: (floor: Vec3, most: number) => number;
   readonly isTrunk?: (point: Vec3) => boolean;
+  readonly holds?: number;
 }
 
 export interface RideState {
@@ -97,7 +99,15 @@ const heading = (vector: Vec3, normal: Vec3, otherwise: Vec3): Vec3 => {
   const other = onPlane(otherwise, normal);
   return length(other) > 1e-4 ? normalize(other) : anyPerpendicular(normal);
 };
+const leantAlong = (nose: Vec3, top: Vec3, normal: Vec3, otherwise: Vec3): Vec3 => heading(sub(nose, scale(normal, dot(nose, top) / Math.max(0.2, dot(normal, top)))), top, otherwise);
 const tiltedToward = (from: Vec3, to: Vec3, share: number): Vec3 => normalize(add(from, scale(sub(to, from), share)));
+
+export function slipOf({ velocity, nose, normal, way, airFor }: Pick<RideState, 'velocity' | 'nose' | 'normal' | 'way' | 'airFor'>): number {
+  const flat = onPlane(velocity, normal);
+  if (airFor > 0 || length(flat) < 1) return 0;
+  const ahead = heading(nose, normal, way);
+  return Math.atan2(dot(flat, cross(normal, ahead)), dot(flat, ahead));
+}
 
 export const paceShare = (speed: number): number => clamp(speed / HOVER.paces.top, 0, 1);
 export const isOffTheField = ({ airFor }: Pick<RideState, 'airFor'>): boolean => airFor > HOVER.air.from;
@@ -193,19 +203,18 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const brakesInTurn = ask.throttle < 0 && Math.abs(ask.steer) > 0.3;
   const wantsSlide = (ask.slides || brakesInTurn) && speed > grip.slidesFrom ? 1 : 0;
   const sliding = toward(before.sliding, wantsSlide, seconds * (wantsSlide ? 5 : 3));
+  const slip = slipOf({ ...before, normal, airFor: 0 });
   const easiest = Math.min(turns.quickest, turns.hardest / Math.max(1, speed));
-  const wantedTurn = -ask.steer * easiest * mixed(1, turns.slides, sliding);
+  const rights = mixed(turns.rights, turns.rightsSliding, sliding) * slip * smoothstep(0, grip.slidesFrom, speed);
+  const wantedTurn = -ask.steer * easiest * mixed(1, turns.slides, sliding) + rights;
   const turning = before.turning + (wantedTurn - before.turning) * follows(turns.eases, seconds);
 
-  const across = cross(normal, ahead);
-  const slip = speed > 1 ? Math.atan2(dot(flat, across), dot(flat, ahead)) : 0;
   const slipsOn = Math.sign(turning) === -Math.sign(slip) ? 1 - smoothstep(HOVER.slips * 0.8, HOVER.slips, Math.abs(slip)) : 1;
   const nose = normalize(rotateAround(ahead, normal, turning * seconds * slipsOn * held));
   const beside = cross(normal, nose);
   const [along, aside] = [dot(flat, nose), dot(flat, beside)];
-  const slowly = 1 - smoothstep(0, grip.slowBy * 2, speed);
-  const grips = mixed(grip.rides, mixed(grip.slides, grip.slidesSlowly, slowly), sliding);
-  const caught = aside * Math.exp(-grips * held * seconds);
+  const holds = held * heldAside({ holds: ask.isDriverless ? undefined : land.holds, slip, sliding, lean: before.lean });
+  const caught = toward(aside, 0, Math.min(Math.abs(aside) * (1 - Math.exp(-grip.rides * held * seconds)), holds * seconds));
   const kept = Math.hypot(along, caught);
   const scrubbed = mixed(grip.scrubs, grip.scrubsSliding, sliding);
   const carries = speed > 1e-3 ? (kept + (speed - kept) * (1 - scrubbed)) / Math.max(1e-3, kept) : 1;
@@ -222,8 +231,9 @@ function ridden(before: RideState, ask: RiderAsk, surface: SkateSurface, land: R
   const fades = isDriven || whole < 1e-3 ? 1 : 1 + gains(whole) / whole;
   const driven = backsUp ? onward - backs.push * held * seconds : isDriven ? onward + gains(onward < 0 ? onward : whole) + climbing : onward * fades;
   const velocity = add(scale(normal, rising), add(scale(nose, driven), scale(beside, caught * carries * fades)));
-  const pushedAside = (speed * turning * held) / Math.max(4, land.gravity);
-  const lean = before.lean + (clamp(Math.atan(pushedAside * HOVER.leans.perPush), -HOVER.leans.most, HOVER.leans.most) - before.lean) * follows(HOVER.leans.follows, seconds);
+  const bears = (aside - caught) / Math.max(seconds, 1e-3);
+  const wantsLean = clamp(Math.atan((bears / Math.max(4, land.gravity)) * HOVER.leans.perPush), -HOVER.leans.most, HOVER.leans.most);
+  const lean = before.lean + (wantsLean - before.lean) * follows(HOVER.leans.follows, seconds);
   return { velocity, nose, turning, sliding, charge: isPaidBack ? 0 : charge, surging, lean };
 }
 
@@ -320,9 +330,9 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
     const side = cross(over, way);
     state = { ...state, ...turnedAloft(state, ask, land, seconds), velocity: add(state.velocity, scale(add(scale(side, -ask.steer), scale(way, Math.max(0, ask.throttle))), HOVER.air.steers * (ask.crouches ? 0 : 1) * seconds)) };
   } else {
-    const leant = rotateAround(surface.normal, moved.nose, -moved.lean);
+    const leant = rotateAround(surface.normal, moved.nose, moved.lean);
     const top = tiltedToward(before.up, leant, follows(HOVER.leans.follows, seconds) * Math.max(held, 0.15));
-    state = { ...state, up: top, nose: heading(moved.nose, top, before.nose) };
+    state = { ...state, up: top, nose: leantAlong(moved.nose, top, surface.normal, before.nose) };
   }
   const leap = leaves ? mixed(leaps.least, leaps.most, before.crouch) : 0;
   const shoved = land.isTrunk ? trunkAhead(state, land.isTrunk) : null;

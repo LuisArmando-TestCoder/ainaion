@@ -1741,6 +1741,7 @@ import { ACCEPTS } from '../engine/physics/carrying.ts';
 import { HOVER } from '../engine/physics/hover-ride.ts';
 import { WORN_THINGS } from '../app/worn-things.ts';
 import { LEFT_TO_ITSELF } from '../engine/physics/on-its-carrier.ts';
+import { BOARD_GRIP } from '../engine/physics/board-grip.ts';
 import { BOARD_HOMING } from '../engine/physics/board-homing.ts';
 import { TRICK_FLIGHT } from '../engine/physics/trick-flight.ts';
 import {
@@ -3236,6 +3237,7 @@ export const SETTINGS = {
   hoverboard: {
     ACCEPTS,
     BOARD_CARRIED,
+    BOARD_GRIP,
     BOARD_HOMING,
     BOARD_NOZZLE,
     BOARD_PLAY,

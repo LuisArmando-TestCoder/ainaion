@@ -25,7 +25,8 @@ import { BOARD_CARRIED, boardAtTheHip, boardInHand } from './board-in-hand.ts';
 import { BOOK_ARMS, carryingTurns } from './book-carrying.ts';
 import { ACCEPTS, handOf, NO_HANDS } from './carrying.ts';
 import type { GliderRod } from './gliding.ts';
-import { isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut } from './hover-ride.ts';
+import { holdUnder } from './board-grip.ts';
+import { isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
 import { gapToward, solidIn } from './surface.ts';
@@ -74,6 +75,7 @@ export interface RidingNow {
   readonly isAloft: boolean;
   readonly clearance: number;
   readonly lean: number;
+  readonly slip: number;
   readonly sliding: number;
   readonly surging: number;
   readonly charge: number;
@@ -171,6 +173,7 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
   const isSolid = solidIn(ground);
   return {
     gravity: gravityOf(ground, at),
+    holds: holdUnder(ground, up, level > bare(up).radius),
     heightAt: (direction) => {
       const floor = bare(direction).radius;
       return level > floor && (isSea || dot(direction, up) > nearby) ? level : floor;
@@ -251,7 +254,7 @@ export function createBoarding(): Boarding {
       plank: UNDER_THE_FEET,
       lead: state.isSwitch ? OTHER[LEADS] : LEADS,
       pace: paceShare(speed) * 1.6,
-      lean: state.lean,
+      lean: -state.lean,
       sliding: state.sliding,
       crouch: state.crouch,
       aloft: isAloft ? smoothstep(0, 0.25, state.airFor) : 0,
@@ -305,7 +308,7 @@ export function createBoarding(): Boarding {
       if (!riding) return null;
       const { state, trick, tricking } = riding;
       const speed = length(state.velocity);
-      return { speed, pace: paceShare(speed), isAloft: isOffTheField(state), clearance: state.clearance, lean: state.lean, sliding: state.sliding, surging: state.surging, charge: state.charge, trick: tricking > 0 ? trick : null, flies: state.trick?.name ?? null, velocity: state.velocity, turned: state.turned };
+      return { speed, pace: paceShare(speed), isAloft: isOffTheField(state), clearance: state.clearance, lean: state.lean, slip: slipOf(state), sliding: state.sliding, surging: state.surging, charge: state.charge, trick: tricking > 0 ? trick : null, flies: state.trick?.name ?? null, velocity: state.velocity, turned: state.turned };
     },
     claims: () => (own.isOwned && !own.riding && own.wish > 0 ? handOf('board') : NO_HANDS),
     give: () => change({ isOwned: true }),

@@ -40,7 +40,7 @@ test('whoever turns to the right has the lower wing on the right, and the other 
 test('the boards of a crowd strike too, the nearest few, and share what one rider may throw', () => {
   const { boarding, simulation, ride } = riding();
   const beside = (metres: number): Vec3 => add(boarding.placed().at, scale(cross(simulation.walker().forward, normalize(simulation.walker().position)), metres));
-  ride(3, 0, () => simulation.besideOthers([3, -3, 6, -6, 9, 300].map((metres, seat) => ({ seat, at: beside(metres), turn: boarding.placed().turn }))));
+  ride(3, 0, () => simulation.besideOthers([3, -4, 6, -7, 9, 300].map((metres, seat) => ({ seat, at: beside(metres), turn: boarding.placed().turn }))));
   const now = simulation.strikes().filter(({ since }) => since > simulation.seconds() - THRUST.beat * 0.9);
   const others = now.filter(({ source }) => source.startsWith('board '));
   assert.equal(others.length, THRUST.crowd.nearest);
