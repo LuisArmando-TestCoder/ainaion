@@ -271,6 +271,7 @@ import {
   LIGHT_FLOWER,
   LIGHT_FLOWERS,
 } from '../engine/world/roots/light-flowers.ts';
+import { LIGHT_TRAILS } from '../engine/gpu/shaders/light-trails.wgsl.ts';
 import { NEAR_LAMPS } from '../engine/world/near-lamps.ts';
 import { LIT_WAYS } from '../engine/world/roots/lit-ways.ts';
 import { WAY_LANTERN } from '../engine/mesh/roots/way-lantern.ts';
@@ -3314,6 +3315,7 @@ export const SETTINGS = {
     LAND_PLACE,
     LEAF_AGE,
     LEATHER_GRAMMAR,
+    LIGHT_TRAILS,
     LIMESTONE_GRAMMAR,
     LIVING_LEAF,
     LIVING_MOSS,

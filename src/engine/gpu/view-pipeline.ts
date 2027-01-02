@@ -1,5 +1,5 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
-import { dot, normalize } from '../math/vec3.ts';
+import { dot, length, normalize } from '../math/vec3.ts';
 import type { Patient } from '../math/patience.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
@@ -11,8 +11,12 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLast, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
+import type { LightTrails } from './light-trails-pass.ts';
 import { sidesSeen } from '../world/in-view.ts';
-import { createSaltMirror, heldInWater, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, mirrorShare, riftMirror, SEA_RADIUS, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
+import { createSaltMirror, heldInWater, type MirrorLevel, MIRRORED, type Mirroring, mirroredBy, mirroredView, mirroringAt, type MirrorHeld, mirrorShare, riftMirror, SEA_RADIUS, VOLUNA_FILM, volunaMirror } from './salt-mirror.ts';
+import { LIGHT_TRAILS } from './shaders/light-trails.wgsl.ts';
+import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
+import { mirroredPart, waterInPicture } from '../world/water-in-picture.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { HumanPass } from './human-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
@@ -147,6 +151,7 @@ export interface ScenePasses {
   readonly butterflies: ButterflyPass;
   readonly occlusion: OcclusionPass;
   readonly halo: HaloPass;
+  readonly lightTrails: LightTrails;
   readonly hyperdrive: HyperdrivePass;
   readonly finish: FinishPass;
   readonly whiteSide: WhiteSidePass;
@@ -223,8 +228,8 @@ interface HollowLayers {
   readonly drawGlass?: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
-  const { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
+export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => number, farFromTheStart: ReadonlySet<PassName>): Patient<ViewPipeline> {
+  const { fires, beyondFires, butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondFireflies, beyondWoods, beyondBridges, beyondChalet, beyondLamps, beyondAirship, beyondBoats, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, beyondRays, greenNear, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, hoverboard, flyingLens, heldBook, wendigo, human, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, lightTrails, finish, ships, greatShip, beyondGreatShip, interior, plumes, beyondPlumes, hullDust, traces, hyperdrive, whiteSide } = passes;
   const groundUnderWater = createGroundUnderWater(device);
   const forget = (scene: SceneTargets): void => {
     groundUnderWater.forget(scene);
@@ -280,10 +285,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     open = undefined;
   };
   let described: FrameView | undefined;
+  let night = 0;
   const describe = (view: FrameView, output: GPUTexture): void => {
     if (view === described) return;
     submit();
-    writeFrame(view, output);
+    night = writeFrame(view, output);
     described = view;
   };
 
@@ -429,6 +435,17 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     filling.end();
   };
   const whereWaterIs = (shot: Shot): Shot => ({ ...shot, region: shot.view.mirror?.shows });
+  const trailsInMirror = ({ picture, scene }: MirrorHeld, view: FrameView, encoder: GPUCommandEncoder): void => {
+    const water = view.mirror?.water;
+    lightTrails.lay(encoder, { picture, depth: scene.depth, water: water && mirroredPart(water, SALT_MIRROR.widens), isMirrored: true }, view, night);
+  };
+  const trailsOnSea: Stage = ({ view, scene, output, runs, encoder }) => {
+    const above = length(view.camera) - SEA_RADIUS;
+    if (night <= 0 || !runs('composite') || view.white || isRushing(view.rush) || above <= 0 || above > LIGHT_TRAILS.seenBelow) return {};
+    const water = waterInPicture(SEA_RADIUS, view);
+    if (water) lightTrails.lay(encoder(), { picture: output, depth: scene.depth, water, isMirrored: false }, view, night);
+    return {};
+  };
   const mirroring: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror || view.mirror.share === 0) return {};
     const held = mirror.heldFor(output);
@@ -439,6 +456,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     solids(whereWaterIs(shot));
     [atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
     describe(view, output);
+    trailsInMirror(held, view, encoder());
     fillFog({ runs, encoder });
     return {};
   };
@@ -646,6 +664,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     rootsAhead(seen, mirroringAt(view.mirror.radius ?? VOLUNA_FILM))(whereWaterIs(shot));
     mistOver(seen)(shot);
     describe(view, output);
+    trailsInMirror(held, view, encoder());
     [roots, beyondRivers].forEach((water) => water.mirrorIn(held));
     return {};
   };
@@ -671,7 +690,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
   const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, crystals('stone roots', roots), onward, lampsOnVoluna(seen), mistOver(seen), glowOnVoluna(seen), wholeBlack, blackness, flames(beyondFires), hotelGuests, airOverVoluna(seen), portals, mistInOpening(roots), aboard];
 
-  const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, flames(fires), burning, drifting, portals, aboard];
+  const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, trailsOnSea, film, lampGlow, blackness, flames(fires), burning, drifting, portals, aboard];
 
   const saltFilm = (view: FrameView): MirrorLevel => heldInWater({ share: mirrorShare(view, seed), radius: SEA_RADIUS }, view);
 

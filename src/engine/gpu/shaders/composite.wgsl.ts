@@ -2,7 +2,7 @@ import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, w
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
-import { nightWgsl } from '../../world/night-light.ts';
+import { nightWgsl, SUN_LEFT_ALOFT } from '../../world/night-light.ts';
 import { airMarchWgsl } from './air-march.wgsl.ts';
 import { CLOUD_LIGHT_WGSL } from './cloud-light.wgsl.ts';
 import { CLOUD_LAYER, THIN_CLOUDS_WGSL } from './clouds.wgsl.ts';
@@ -264,11 +264,11 @@ fn skyToward(p: vec3f, toward: vec3f) -> vec4f {
   if (far.inside <= 0.0 || textureLoad(sceneDepth, far.pixel, 0) > 0.0) {
     return vec4f(0.0);
   }
-  return vec4f(skyAt(far.pixel, ${SKY.farthest.toFixed(1)}).light, far.inside);
+  return vec4f(skyAt(far.pixel, ${SKY.farthest.toFixed(1)}).light + nightHeaven(toward), far.inside);
 }
 
 fn unseenSky(p: vec3f, toward: vec3f, sun: vec3f) -> vec3f {
-  return skyAmbient(toward, sun) * mix(2.6, 1.3, clamp(dot(toward, normalize(p)), 0.0, 1.0));
+  return skyAmbient(toward, sun) * mix(2.6, 1.3, clamp(dot(toward, normalize(p)), 0.0, 1.0)) * ${SUN_LEFT_ALOFT} + nightHeaven(toward);
 }
 
 fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {

@@ -17,7 +17,7 @@ const ELEMENTS = {
   cavePlants: { body: 'rules', sown: 'cushion', home: ['cave-growth'], apart: [] },
   fallingLeaves: { body: 'gives way', home: ['leaf-fall'], apart: [] },
   runningWater: { body: 'water', home: ['river', 'rift-stream'], shares: ['riverWaterWgsl'], apart: ['shed-water', 'sanctuary'] },
-  stillWater: { body: 'water', home: ['salt-mirror', 'composite', 'roots', 'cave-air', 'rift-stream', 'airship'], shares: ['STILL_WATER_WGSL', 'mirroredRayWgsl'], apart: [] },
+  stillWater: { body: 'water', home: ['salt-mirror', 'light-trails', 'composite', 'roots', 'cave-air', 'rift-stream', 'airship'], shares: ['STILL_WATER_WGSL', 'mirroredRayWgsl'], apart: [] },
   mist: { body: 'air', home: ['fog', 'valley-mist', 'wood-mist', 'golden-mist', 'fall-mist'], shares: ['mistPhaseWgsl', 'mistWalkWgsl', 'WATERFALL_WGSL'], apart: ['roots', 'cave-air'] },
   clouds: { body: 'air', home: ['cloudscape', 'cloud-noise', 'cloud-shade'], apart: [] },
   sky: { body: 'air', home: ['atmosphere-bake', 'composite', 'giant-weather'], apart: [] },

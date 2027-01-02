@@ -101,6 +101,7 @@ import { SKIN_BAKE_WGSL, SKIN_SHRINK_WGSL } from '../src/engine/gpu/shaders/ship
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
 import { INTERIOR_LAY_WGSL, shipInteriorWgsl } from '../src/engine/gpu/shaders/ship-interior.wgsl.ts';
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
+import { FINE_TRAIL_WGSL, LAID_TRAIL_WGSL, LONG_TRAIL_WGSL, SHINING_WGSL } from '../src/engine/gpu/shaders/light-trails.wgsl.ts';
 import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { traceWgsl } from '../src/engine/gpu/shaders/trace.wgsl.ts';
@@ -366,6 +367,10 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'black being': BLACKEN_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
+  'light trails shining': SHINING_WGSL,
+  'light trails fine': FINE_TRAIL_WGSL,
+  'light trails long': LONG_TRAIL_WGSL,
+  'light trails': LAID_TRAIL_WGSL,
   ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
     [`grass scatter ${layer.name}`, grassScatterWgsl(plan, laid(plan, layer))],
     [`grass ${layer.name}`, grassDrawWgsl(plan, laid(plan, layer))],
