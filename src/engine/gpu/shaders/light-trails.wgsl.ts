@@ -1,4 +1,4 @@
-/** @central Long trails of light on water after dark. A lamp of the game is far less bright beside its surroundings than a real one, and its light alone, drawn out so far, would be lost. So each place keeps how much of the trail's length shines apart from how bright that is: a small part already `fills` much of the trail, and many windows side by side hardly more, so a whole ship draws no block of light. Ripples tilt the water to and fro along the way one looks, so a lamp or a window is thrown back by many small faces, one below the other, and together they draw a streak toward the eye. All of it happens in the picture that the waters mirror (salt-mirror.ts), once, so every water that reads that picture shows the trail of every light that stands in it, and neither needs to know of the other. The open sea has no mirror picture and looks things up on the screen, so there the trails are drawn from the finished picture itself, where the sea lies open before whatever stands behind it. Stars draw none: the sky is left out. What shines is gathered into fewer rows, then drawn out along the way that points to the eye in two strides, a fine one and a coarse one, so a long trail costs as few looks as a short one. Where it is laid back, each place of the picture is found again on the water, and the ripples there break the trail into dashes, which lie flat and crowd together far away because the water does. A ripple finer than a few pixels is never asked for, so nothing flickers. */
+/** @central Long trails of light on water after dark. A lamp of the game is far less bright beside its surroundings than a real one, and its light alone, drawn out so far, would be lost. So each place keeps how much of the trail's length shines apart from how bright that is: a small part already `fills` much of the trail, and many windows side by side hardly more, so a whole ship draws no block of light. Ripples tilt the water to and fro along the way one looks, so a lamp or a window is thrown back by many small faces, one below the other, and together they draw a streak toward the eye. All of it happens in the picture that the waters mirror (salt-mirror.ts), once, so every water that reads that picture shows the trail of every light that stands in it, and neither needs to know of the other. The open sea has no mirror picture and looks things up on the screen, so there the trails are drawn from the finished picture itself, where the sea lies open before whatever stands behind it. Stars draw none: the sky is left out. What shines is gathered into fewer rows, then drawn out along the way that points to the eye in two strides, a fine one and a coarse one, so a long trail costs as few looks as a short one. Where it is laid back, each place of the picture is found again on the water, and the ripples there break the trail into dashes, which lie flat and crowd together far away because the water does. A ripple finer than a few pixels is never asked for, so nothing flickers; close by they grow finer with the pixel (`ripples.near`), so the dashes are as small there as far away. A trail is long only because one looks along the water: whoever looks down at it steeply (`steep`) sees the thing itself mirrored and hardly a trail. */
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -12,10 +12,11 @@ export const LIGHT_TRAILS = {
   reach: { toward: 0.62, away: 0.1 },
   strides: { coarse: 9, fine: 6 },
   fades: 1.7,
-  fills: { by: 4, root: 0.45, eases: 0.5 },
+  fills: { by: 4, root: 0.45, eases: 0.5, most: 0.9 },
   whitest: 3,
-  ripples: { metres: 0.28, pixels: 5, perSecond: 0.5, seed: 211 },
+  ripples: { metres: 0.28, finest: 3, near: { finer: 0.7, until: 2.5 }, pixels: 5, perSecond: 0.5, seed: 211 },
   breaks: { from: -0.16, full: 0.24, most: 0.85 },
+  steep: { from: 0.3, full: 0.58, leaves: 0.03, breaks: 0.3 },
   sways: 0.007,
   widens: 0.01,
   open: { least: 0.02, by: 5 },
@@ -160,14 +161,17 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let pixel = water.metres * 2.0 / (frame.screen.y * water.slant);
-  let octave = max(log2(pixel * ${f(T.ripples.pixels)} / ${f(T.ripples.metres)}), 0.0);
+  let wide = log2(pixel * ${f(T.ripples.pixels)} / ${f(T.ripples.metres)});
+  let octave = max(wide - ${f(T.ripples.near.finer)} * (1.0 - smoothstep(0.0, ${f(T.ripples.near.until)}, wide)), ${f(-T.ripples.finest)});
+  let steep = smoothstep(${f(T.steep.from)}, ${f(T.steep.full)}, water.slant);
   let size = ${f(T.ripples.metres)} * exp2(floor(octave));
   let ripple = mix(rippleOn(water, size), rippleOn(water, size * 2.0), smoothstep(0.0, 1.0, fract(octave)));
   let aside = vec2f(trail.toEye.y, -trail.toEye.x) * ripple.y * ${f(T.sways)};
   let strewn = textureSampleLevel(picture, pictureSampler, place + aside, 0.0);
   let filled = ${f(T.fills.by)} * pow(max(strewn.a, 0.0), ${f(T.fills.root)});
-  let lit = strewn.rgb / max(strewn.a, 1e-5) * filled / (1.0 + ${f(T.fills.eases)} * filled);
-  let broken = mix(1.0, 2.0 * smoothstep(${f(T.breaks.from)}, ${f(T.breaks.full)}, ripple.x), ${f(T.breaks.most)});
-  return vec4f(lit * broken * thrown * trail.strength, 0.0);
+  let eased = filled / (1.0 + ${f(T.fills.eases)} * filled) / ${f(T.fills.most)};
+  let lit = strewn.rgb / max(strewn.a, 1e-5) * ${f(T.fills.most)} * eased / sqrt(sqrt(1.0 + eased * eased * eased * eased));
+  let broken = mix(1.0, 2.0 * smoothstep(${f(T.breaks.from)}, ${f(T.breaks.full)}, ripple.x), ${f(T.breaks.most)} * mix(1.0, ${f(T.steep.breaks)}, steep));
+  return vec4f(lit * broken * thrown * trail.strength * mix(1.0, ${f(T.steep.leaves)}, steep), 0.0);
 }
 `;

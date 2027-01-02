@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { lowestOfEach } from '../src/engine/gpu/ground-spans.ts';
 import { lookedAt, towardEye } from '../src/engine/gpu/light-trails-pass.ts';
 import { dipsUnder, seaOver } from '../src/engine/gpu/terrain-pass.ts';
-import { TRAIL_LOOKS } from '../src/engine/gpu/shaders/light-trails.wgsl.ts';
+import { LIGHT_TRAILS, TRAIL_LOOKS } from '../src/engine/gpu/shaders/light-trails.wgsl.ts';
 import type { Mat4 } from '../src/engine/math/mat4.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -44,4 +44,10 @@ test('land that lies wholly above the sea holds none of it', () => {
   assert.equal(dipsUnder({ lowest: 3 }, 2), false);
   assert.equal(dipsUnder({ lowest: 1 }, 2), true);
   assert.deepEqual(seaOver({ center: [0, 1, 0], angularRadius: 0.01 }, 4600), { middle: [0, 4600, 0], reach: 46 });
+});
+
+test('a trail fades for whoever looks down steeply, and its dashes are as fine close by as far away', () => {
+  const { steep, ripples } = LIGHT_TRAILS;
+  assert.ok(steep.from > Math.sin(0.28) && steep.full < 1 && steep.leaves < 0.25);
+  assert.ok(ripples.metres / 2 ** ripples.finest < 0.05);
 });
