@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advanceClock, startFixedStepLoop, STEP_SECONDS, MAX_STEPS_PER_FRAME } from '../src/engine/clock/fixed-step.ts';
+import { advanceClock, startFixedStepLoop, STEP_SECONDS, MAX_STEPS_PER_FRAME, STEPS_BUDGET, stepsAfforded } from '../src/engine/clock/fixed-step.ts';
 
 function simulate(frameSeconds: number, totalSeconds: number, timeScale = 1): number {
   let pending = 0;
@@ -41,4 +41,13 @@ test('an error in a step stops the world out loud, not in silence', () => {
   frames.shift()!(1e12);
   globalThis.requestAnimationFrame = before;
   assert.deepEqual([told, frames.length], [[broken], 0]);
+});
+
+test('slow steps are run fewer to a picture, so that one dear moment slows the world and does not stop the pictures', () => {
+  assert.equal(stepsAfforded(0), MAX_STEPS_PER_FRAME);
+  assert.equal(stepsAfforded(0.009), MAX_STEPS_PER_FRAME);
+  assert.equal(stepsAfforded(0.064), 1);
+  for (let seconds = 0.001; seconds < 0.2; seconds += 0.001) assert.ok(stepsAfforded(seconds) === 1 || stepsAfforded(seconds) * seconds <= STEPS_BUDGET.seconds);
+  assert.equal(advanceClock(0, 1, 1, 1).steps, 1);
+  assert.ok(advanceClock(0, 1, 1, 1).pending < STEP_SECONDS);
 });

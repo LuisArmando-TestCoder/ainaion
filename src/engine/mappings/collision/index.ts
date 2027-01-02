@@ -1,5 +1,6 @@
 export * from './asking.ts';
 export * from './body.ts';
+export * from './close-by.ts';
 export * from './column-body.ts';
 export * from './faced-body.ts';
 export * from './footing.ts';

@@ -1,6 +1,6 @@
 /** @central A limb as a body, and its skin is the very skin that is drawn: `asked` is what the closest mesh of it is laid from, so every fold, every joint and even the flat faces between two corners are where the eye sees them. Rough to exact: balls round stretches of its line, which need nothing laid, then the line with its girth and the most that any corner stands out there, and then the few faces a ray from the heart of the limb could meet. It is laid only when somebody comes that near. How finely anybody sees it makes no difference to how it feels. `familyBody` is many limbs of one plant with the skin they share where others, their `children` too, grow out of them; where the children themselves are is not its business, for they may sway. */
 import { add, distanceBetween, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type LaidLimb, layLimb, type LimbAsked, createLimbFamily, mostRelief, nearestOn, type RingedLine, type SeenBetween } from '../geometry/index.ts';
+import { type LaidLimb, layLimb, type LimbAsked, createLimbFamily, mostRelief, nearestAlong, type RingedLine, type SeenBetween } from '../geometry/index.ts';
 import { bounded, type LayeredBody } from './body.ts';
 import { together } from './joining.ts';
 import { BODY_SHAPES } from './shapes.ts';
@@ -60,21 +60,26 @@ function pastSkinOf({ rings, around, offsets }: LaidLimb): PastSkin {
   };
 }
 
+function stoutOf(rows: readonly LaidRow[], from: number, to: number): LayeredBody {
+  const nearest = nearestAlong({ rings: rows.slice(from, to + 1) });
+  const most = rows.slice(from, to + 1).reduce((stoutest, row) => Math.max(stoutest, row.most), 0);
+  return { ...ballRound(rows, from, to), outside: (at) => nearest(at).metres - most };
+}
+
 function laidBody(laid: LaidLimb): LayeredBody {
   const { rings, around, offsets } = laid;
   const rows = rings.map(({ at, girth }, row): LaidRow => {
     const far = Array.from({ length: around }, (_, side) => Math.hypot(...offsets.subarray((row * around + side) * 3, (row * around + side) * 3 + 3)));
     return { at, girth, least: Math.min(...far), most: Math.max(...far) };
   });
-  const line = { rings: rows };
+  const nearest = nearestAlong({ rings: rows });
+  const roughly = together(stretchesOf(rows.length).map(([from, to]) => stoutOf(rows, from, to)));
   const pastSkin = pastSkinOf(laid);
-  const stretches = stretchesOf(rows.length).map(([from, to]) => ({ from, to, most: Math.max(...rows.slice(from, to + 1).map(({ most }) => most)) }));
   const { middle, reach } = ballRound(rows, 0, rows.length - 1);
-  return bounded(middle, reach, (at) => {
-    const near = stretches.map(({ from, to, most }) => ({ most, ...nearestOn(line, at, from, to) }));
-    const beyond = Math.min(...near.map(({ metres, most }) => metres - most));
+  return bounded(middle, reach, (at, within) => {
+    const beyond = roughly.outside(at, within);
     if (beyond > 0) return beyond;
-    const { metres, piece, share } = near.reduce((nearest, one) => (one.metres < nearest.metres ? one : nearest));
+    const { metres, piece, share } = nearest(at);
     const [low, high] = [rows[piece]!, rows[piece + 1]!];
     const least = Math.min(low.least, high.least);
     if (metres < 1e-9) return -least * BODY_SHAPES.slantsBy;

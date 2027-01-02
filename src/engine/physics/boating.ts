@@ -423,7 +423,8 @@ export function createBoating(moorings: readonly LaidOut[], around: Ground | Flo
       ...ground,
       under: (direction) => {
         const hit = ground.under(direction);
-        const boat = boats.find((each, index) => !falling[index] && isBeside(each, scale(direction, hit.radius)) && overHull(each, direction).beside <= 0);
+        const floor = scale(direction, hit.radius);
+        const boat = boats.find((each, index) => !falling[index] && isBeside(each, floor) && overHull(each, direction).beside <= 0);
         return boat ? { radius: Math.max(hit.radius, overHull(boat, direction).height) } : hit;
       },
     }),

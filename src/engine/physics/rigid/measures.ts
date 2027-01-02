@@ -6,6 +6,7 @@ export const RIGID = {
   contacts: { hertz: 30, damping: 10, quickest: 3 },
   joints: { hertz: 60, damping: 2 },
   looksAhead: 0.02,
+  feltAgain: { steps: 4, moves: 0.05 },
   sinks: 0.005,
   bouncesFrom: 1,
   heardFrom: 0.3,

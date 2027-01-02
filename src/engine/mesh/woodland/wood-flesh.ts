@@ -56,7 +56,7 @@ export function createWoodFlesh(woods: Pick<PlanetWoods, 'treesNear'>, air: Felt
   const treesAt = createGathering(
     woods.treesNear,
     (tree: WoodPlant) => standingTree(tree, woodOf(tree).still),
-    blownOf,
+    { bodyOf: blownOf, moment: air.seconds },
   );
 
   return {

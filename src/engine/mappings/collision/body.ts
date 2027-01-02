@@ -15,6 +15,7 @@ export interface LayeredBody {
   readonly reach: number;
   readonly hull?: Hull;
   readonly outside: Outside;
+  readonly reaching?: (at: Vec3, metres: number) => readonly LayeredBody[];
   readonly meets?: (from: Vec3, way: Vec3, reach: number) => number | undefined;
 }
 
@@ -78,5 +79,7 @@ export function layeredOf({ middle, reach, layers }: Layered): LayeredBody {
     return Infinity;
   });
 }
+
+export const partsReaching = (body: LayeredBody, at: Vec3, metres: number): readonly LayeredBody[] => body.reaching?.(at, metres) ?? (body.outside(at, metres) <= metres ? [body] : []);
 
 export const isWithin = ({ outside }: Pick<LayeredBody, 'outside'>, at: Vec3): boolean => outside(at, TOUCHED_BODY.asksNoFurther) < 0;

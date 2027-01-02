@@ -1,6 +1,6 @@
 /** @central How far a point is from a limb. `nearestOn` finds the closest place on its line, `besideLimb` how far outside its skin a point lies `exactly`, with every layer of its form counted, or `roughly`, never more than it is. Whoever wants to touch a limb asks the layered collision (`limbBody`), which comes here only when it has to. */
 import { smoothstep } from '../../math/smoothstep.ts';
-import { dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
+import { distanceBetween, dot, normalize, sub, type Vec3 } from '../../math/vec3.ts';
 import { type LayeredForm, mostRelief, type Relief, reliefOf, type SeenBetween } from './form-grammar.ts';
 import type { RingedLine } from './limb-line.ts';
 
@@ -35,6 +35,51 @@ export function nearestOn({ rings }: { readonly rings: readonly { readonly at: V
     if (squared < least) [least, piece, along] = [squared, index, share];
   }
   return { metres: Math.sqrt(least), piece, share: along };
+}
+
+const STRETCH = 4;
+
+export function nearestAlong({ rings }: { readonly rings: readonly { readonly at: Vec3 }[] }): (at: Vec3) => Nearest {
+  const pieces = rings.length - 1;
+  const places = Float64Array.from(rings.flatMap(({ at }) => at));
+  const stretches = Array.from({ length: Math.ceil(pieces / STRETCH) }, (_, nth) => {
+    const [from, to] = [nth * STRETCH, Math.min(pieces, (nth + 1) * STRETCH)];
+    const middle = rings[(from + to) >> 1]!.at;
+    return { from, to, middle, reach: rings.slice(from, to + 1).reduce((most, { at }) => Math.max(most, distanceBetween(at, middle)), 0) };
+  });
+  const beyond = new Float64Array(stretches.length);
+  return (at) => {
+    const [x, y, z] = at;
+    let first = 0;
+    for (let nth = 0; nth < stretches.length; nth++) {
+      const { middle, reach } = stretches[nth]!;
+      beyond[nth] = Math.hypot(x - middle[0], y - middle[1], z - middle[2]) - reach;
+      if (beyond[nth]! < beyond[first]!) first = nth;
+    }
+    let [least, piece, along] = [Infinity, 0, 0];
+    for (let turn = 0; turn < stretches.length; turn++) {
+      const nth = turn === 0 ? first : turn <= first ? turn - 1 : turn;
+      if (beyond[nth]! > 0 && beyond[nth]! ** 2 > least) continue;
+      const { from, to } = stretches[nth]!;
+      for (let index = from; index < to; index++) {
+        const foot = index * 3;
+        const wayX = places[foot + 3]! - places[foot]!;
+        const wayY = places[foot + 4]! - places[foot + 1]!;
+        const wayZ = places[foot + 5]! - places[foot + 2]!;
+        const awayX = x - places[foot]!;
+        const awayY = y - places[foot + 1]!;
+        const awayZ = z - places[foot + 2]!;
+        const share = Math.max(0, Math.min(1, (awayX * wayX + awayY * wayY + awayZ * wayZ) / Math.max(1e-9, wayX * wayX + wayY * wayY + wayZ * wayZ)));
+        const squared = (awayX - wayX * share) ** 2 + (awayY - wayY * share) ** 2 + (awayZ - wayZ * share) ** 2;
+        if (squared < least) {
+          least = squared;
+          piece = index;
+          along = share;
+        }
+      }
+    }
+    return { metres: Math.sqrt(least), piece, share: along };
+  };
 }
 
 export interface LimbBeside {

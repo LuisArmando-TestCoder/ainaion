@@ -1,7 +1,7 @@
 /** @central The wood of trees as a body: a hand or a foot rests on the swelling of a trunk, a root or a strong bough and never in it, because the body (layered collision) is made of the very limbs that are drawn. A tree of the meadow is carried to where it stands by the rule of the forest shader, turned back: its size, its width and the slope of the ground. Only what is thicker than a hand can close on counts. The wood of a model is grown the first time anyone comes near one of its trees. */
 import { add, cross, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { carried, type Carries, createGathering, isWithin, familyBody, keptFor, type LayeredBody, limbBody, together, yielding, type YieldingBody } from '../../mappings/collision/index.ts';
-import { type LimbAsked, nearestOn, type RingedLine } from '../../mappings/geometry/index.ts';
+import { type LimbAsked, nearestAlong, type RingedLine } from '../../mappings/geometry/index.ts';
 import { type GivesAlong, mostSwayed, swayedBy } from '../../mappings/swaying/index.ts';
 import { BREEZE_STRONGEST, breezeFelt, type FeltAir } from '../../world/breeze.ts';
 import { type Forest, KINDS, type PlantedTree, TREE_KINDS } from '../../world/forest.ts';
@@ -50,11 +50,12 @@ export const woodBody = (limbs: readonly FleshyLimb[], children: readonly Fleshy
 
 function yieldingWood({ line, asked, gives }: FleshyLimb): YieldingWood {
   const pieces = line.rings.length - 1;
+  const nearest = nearestAlong(line);
   return {
     body: limbBody(line, asked),
     most: gives(1),
     givesAt: (at) => {
-      const { piece, share } = nearestOn(line, at);
+      const { piece, share } = nearest(at);
       const [low, high] = [line.rings[piece]!.along / line.metres, line.rings[Math.min(pieces, piece + 1)]!.along / line.metres];
       return gives(low) + (gives(high) - gives(low)) * share;
     },
@@ -91,7 +92,8 @@ export function blownWood({ yielding: limbs }: WoodBodies, { foot, up, ahead, ow
 export function inTree({ foot, up, ahead, size, wide, lies }: PlantedTree, at: Vec3): Vec3 {
   const away = sub(at, foot);
   const [x, high, z] = [dot(away, ahead), dot(away, up), dot(away, cross(up, ahead))];
-  const level = Array.from({ length: TREE_FLESH.settles }).reduce<number>((y) => high - liftOn(lies, [x, y, z]), high);
+  let level = high;
+  for (let settled = 0; settled < TREE_FLESH.settles; settled++) level = high - liftOn(lies, [x, level, z]);
   return scale([x / wide, level, z / wide], 1 / size);
 }
 
@@ -122,6 +124,6 @@ export function createForestFlesh(forest: Pick<Forest, 'near'>, seed: number, ai
     return grown;
   };
   const blownOf = keptFor((tree: PlantedTree) => blownWood(modelOf(tree), standingOf(tree), air));
-  const treesAt = createGathering(forest.near, (tree) => standingWood(tree, modelOf(tree).still), blownOf);
+  const treesAt = createGathering(forest.near, (tree) => standingWood(tree, modelOf(tree).still), { bodyOf: blownOf, moment: air.seconds });
   return { holds: (at) => isWithin(treesAt(at), at), freeAt: (at, within) => treesAt(at).outside(at, within), carries: (at) => carriedByFirst(forest.near(at).map(blownOf))(at) };
 }

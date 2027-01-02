@@ -1,6 +1,6 @@
 /** @central Bodies made of bodies. `together` keeps many parts in a tree of boxes, so a hall of a thousand pieces asks only the few near the point, nearest first, and stops in the first that holds it. `hollowed` takes one body out of another, as a doorway out of a wall. `placed` stands a body somewhere, turned and sized; `carried` is the same for a thing that is bent on its way into the world, with the formula that brings a point back. */
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { bounded, type Hull, hulled, hullRound, type LayeredBody, metresPastHull } from './body.ts';
+import { bounded, type Hull, hulled, hullRound, type LayeredBody, metresPastHull, partsReaching } from './body.ts';
 
 export interface Standing {
   readonly at: Vec3;
@@ -52,10 +52,15 @@ function leastOutside(knot: Knot, at: Vec3, least: number): number {
   return found < 0 || isOutOf(Math.max(toOne, toOther), found) ? found : leastOutside(isOneNearer ? other : one, at, found);
 }
 
+function partsWithin({ hull, body, parts }: Knot, at: Vec3, metres: number): readonly LayeredBody[] {
+  if (metresPastHull(hull, at) > metres) return [];
+  return body ? partsReaching(body, at, metres) : parts!.flatMap((part) => partsWithin(part, at, metres));
+}
+
 export function together(bodies: readonly LayeredBody[]): LayeredBody {
   if (bodies.length === 0) return { middle: [0, 0, 0], reach: 0, outside: () => Infinity };
   const root = knotOf(bodies);
-  return hulled(root.hull, (at, within) => leastOutside(root, at, within));
+  return { ...hulled(root.hull, (at, within) => leastOutside(root, at, within)), reaching: (at, metres) => partsWithin(root, at, metres) };
 }
 
 export const hollowed = (body: LayeredBody, hole: LayeredBody): LayeredBody => bounded(body.middle, body.reach, (at, within) => Math.max(body.outside(at, within), -hole.outside(at, within)));

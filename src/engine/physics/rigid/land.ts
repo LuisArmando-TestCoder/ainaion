@@ -9,6 +9,7 @@ export interface Met {
 
 export interface Land {
   readonly isFar: (middle: Vec3, moves: Vec3, reach: number) => boolean;
+  readonly sees?: number | undefined;
   readonly meets: (middle: Vec3, point: Vec3, moves: Vec3, within: number) => Met | null;
 }
 

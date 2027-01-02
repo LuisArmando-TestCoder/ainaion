@@ -706,6 +706,7 @@ import {
   ASKING,
   BODY_SHAPES,
   BOX_TREE,
+  CLOSE_BY,
   COLUMN_BODY,
   FACED_BODY,
   FOOTING,
@@ -1755,6 +1756,7 @@ import { EYE_ROOM } from '../engine/camera/eye-room.ts';
 import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
 import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
+import { STEPS_BUDGET } from '../engine/clock/index.ts';
 import { PROCESSOR_PACE } from '../app/frame-ledger.ts';
 import {
   LATCH,
@@ -2986,6 +2988,7 @@ export const SETTINGS = {
     CARPET,
     CARVES,
     CLEAR_LIGHT,
+    CLOSE_BY,
     COARSE,
     COAST_RULES,
     COAST_SEEN,
@@ -3623,6 +3626,7 @@ export const SETTINGS = {
     SOIL_PAINT,
     SOOT_GRAMMAR,
     STEADY_LOOK,
+    STEPS_BUDGET,
     STONEWORK,
     STONE_FIT,
     STOPWATCH,

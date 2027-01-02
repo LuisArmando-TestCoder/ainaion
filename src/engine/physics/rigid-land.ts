@@ -64,6 +64,7 @@ export function landOfFloor(floorAt: FloorAt): Land {
 const ROUND_ABOUT: readonly Vec3[] = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): Vec3 => [x, y, z]))).filter((way) => length(way) > 0).map(normalize);
 
 function openSide(isSolid: Solid, at: Vec3): Vec3 | null {
+  isSolid.freeAt?.(at, RIGID_LAND.looksRound);
   const shut = ROUND_ABOUT.filter((way) => isSolid(add(at, scale(way, RIGID_LAND.looksRound))));
   if (shut.length === 0) return null;
   return normalize(scale(shut.reduce<Vec3>(add, [0, 0, 0]), -1));
@@ -73,6 +74,7 @@ export function landOfSolid(isSolid: Solid): Land {
   const feel = createFeel(isSolid);
   return {
     isFar: () => false,
+    sees: RIGID_LAND.looksRound,
     meets: (middle, point, moves, within) => {
       const target = firstShut(isSolid, point, moves);
       const open = openSide(isSolid, target);
@@ -81,8 +83,7 @@ export function landOfSolid(isSolid: Solid): Land {
       const back = RIGID_LAND.looksRound + length(moves);
       const surface = feel(add(target, scale(outside, back)), scale(outside, -1), 2 * back) ?? feel(middle, normalize(sub(target, middle)), distanceBetween(middle, target) + within);
       if (!surface) return null;
-      const gap = dot(sub(point, surface.at), surface.normal);
-      return gap + dot(moves, surface.normal) < within ? { gap, normal: surface.normal } : null;
+      return { gap: dot(sub(point, surface.at), surface.normal), normal: surface.normal };
     },
   };
 }
@@ -95,7 +96,11 @@ export interface ShiftingLand {
 export function createShiftingLand(): ShiftingLand {
   let now = NO_LAND;
   return {
-    land: { isFar: (...asked) => now.isFar(...asked), meets: (...asked) => now.meets(...asked) },
+    land: {
+      get sees() {
+        return now.sees;
+      },
+      isFar: (...asked) => now.isFar(...asked), meets: (...asked) => now.meets(...asked) },
     follow: (land) => (now = land),
   };
 }

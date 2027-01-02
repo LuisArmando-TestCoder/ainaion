@@ -2,7 +2,7 @@
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { NO_TURN, spunBy, undone } from '../../math/quaternion.ts';
 import { add, cross, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { Land } from './land.ts';
+import type { Land, Met } from './land.ts';
 import { type Feeler, farthestIn, feelersOf, movedPart, type Part, placedPart, weighed } from './shape.ts';
 import { applied, inverted, NO_TENSOR, solved, type Tensor, turnedTensor } from './tensor.ts';
 
@@ -41,6 +41,12 @@ export interface BodyPlan<Layer extends string = string> extends Partial<RigidMo
   readonly land?: Land;
 }
 
+export interface Felt {
+  readonly point: Vec3;
+  readonly met: Met | null;
+  readonly age: number;
+}
+
 export interface Body {
   readonly id: BodyId;
   readonly motion: Motion;
@@ -68,9 +74,10 @@ export interface Body {
   isTouching: boolean;
   stillFor: number;
   awakeFor: number;
+  felt: readonly (Felt | undefined)[];
 }
 
-export type BodyState = Pick<Body, 'at' | 'turn' | 'velocity' | 'spin' | 'ease' | 'force' | 'twist' | 'isAsleep' | 'isTouching' | 'stillFor' | 'awakeFor'>;
+export type BodyState = Pick<Body, 'at' | 'turn' | 'velocity' | 'spin' | 'ease' | 'force' | 'twist' | 'isAsleep' | 'isTouching' | 'stillFor' | 'awakeFor' | 'felt'>;
 
 export const NO_DRAG: Drag = { through: 0, turning: 0, touching: 0 };
 const STILL: Vec3 = [0, 0, 0];
@@ -100,10 +107,11 @@ export function createBody(id: BodyId, plan: BodyPlan): Body {
     isTouching: false,
     stillFor: 0,
     awakeFor: 0,
+    felt: [],
   };
 }
 
-export const stateOf = ({ at, turn, velocity, spin, ease, force, twist, isAsleep, isTouching, stillFor, awakeFor }: Body): BodyState => ({ at, turn, velocity, spin, ease, force, twist, isAsleep, isTouching, stillFor, awakeFor });
+export const stateOf = ({ at, turn, velocity, spin, ease, force, twist, isAsleep, isTouching, stillFor, awakeFor, felt }: Body): BodyState => ({ at, turn, velocity, spin, ease, force, twist, isAsleep, isTouching, stillFor, awakeFor, felt });
 
 export const placedParts = ({ parts, at, turn }: Body): readonly Part[] => parts.map((part) => placedPart(part, at, turn));
 
