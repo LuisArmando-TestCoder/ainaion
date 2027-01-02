@@ -1,11 +1,12 @@
 /** @central Holds what is laid along the walls and stairs of a building: a moulding and a bay sink into the very wall they stand on, bays fill their wall without a gap, and a handrail runs at one height over every step of its flight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayFaces, cushionFaces, drapedFaces, easedFaces, HEWN, hewnDeep, hewnFaces, mouldingFaces, plateFaces, ringOf, rowedIn, type SettlingCorner, type SweptCorner, thinned, toothedOf } from '../src/engine/mappings/geometry/index.ts';
+import { bayFaces, cushionFaces, drapedFaces, easedFaces, HEWN, hewnDeep, hewnFaces, mouldingFaces, plateFaces, ringOf, rowedIn, type SettlingCorner, type SweptCorner, sweptFaces, thinned, toothedOf } from '../src/engine/mappings/geometry/index.ts';
 import { add, dot, type Vec3 } from '../src/engine/math/vec3.ts';
 import { block, flightsIn, handrailsIn } from '../src/engine/world/burrow/index.ts';
 import { dressFace, HOTEL_JOINERY } from '../src/engine/mesh/hotel/hotel-joinery.ts';
-import { HOTEL_STAIRS, HOTELS, roomIn, shelf } from '../src/engine/world/hotel/index.ts';
+import { solidFaces } from '../src/engine/mesh/hotel/hotel-solids.ts';
+import { type HotelFinish, HOTEL_STAIRS, HOTELS, roomIn, shelf } from '../src/engine/world/hotel/index.ts';
 
 const OUT: Vec3 = [1, 0, 0];
 const HAIR = 1e-9;
@@ -113,6 +114,40 @@ test('hewn rock only ever sinks into its wall, and two walls keep one corner', (
   const along = corner([[0, 0, 0], [0, 3, 0], [0, 3, 2], [0, 0, 2]], [1, 0, 0]);
   const beside = new Set(corner([[0, 0, 0], [0, 3, 0], [2, 3, 0], [2, 0, 0]], [0, 0, 1]));
   assert.ok(new Set(along.filter((each) => beside.has(each))).size > 10);
+});
+
+const SAME_SPOT = 2e4;
+
+const openEdges = (laid: readonly (readonly Vec3[])[]): number => {
+  const met = new Map<string, number>();
+  for (const face of laid) {
+    const spots = face.map((at) => at.map((each) => Math.round(each * SAME_SPOT)).join());
+    spots.forEach((spot, nth) => {
+      const next = spots[(nth + 1) % spots.length]!;
+      const edge = [spot, next].sort().join('|');
+      if (spot !== next) met.set(edge, (met.get(edge) ?? 0) + 1);
+    });
+  }
+  return [...met.values()].filter((times) => times === 1).length;
+};
+
+const SOLIDS_TRIED: readonly HotelFinish[] = ['plush', 'velvet', 'quilt', 'linen', 'silk', 'wood', 'darkwood', 'carved', 'slate', 'gilt'];
+
+test('no block of furniture has a slit to look through, near or far', () => {
+  const air = block([-900, 900], [-900, 900], [-900, 900]);
+  for (const { furniture } of HOTELS) for (const [name, { blocks }] of furniture) for (const solid of blocks.filter(({ paint, framed }) => framed === undefined && SOLIDS_TRIED.includes(paint))) for (const fineness of ['near', 'plain'] as const) {
+    const laid: (readonly Vec3[])[] = [];
+    solidFaces(air, solid, { middle: [0, 0, 0], fineness, room: air, openings: [], finishOn: () => 'plaster' }, (corners) => void laid.push(corners));
+    assert.equal(openEdges(laid), 0, `${name}, ${solid.paint}, ${fineness}`);
+  }
+});
+
+test('a rod is closed at both of its ends', () => {
+  for (const sides of [3, 6, 14]) {
+    const laid: (readonly Vec3[])[] = [];
+    sweptFaces({ points: [[0, 0, 0], [0.4, 0.1, 0], [1, 0, 0.2]], girths: [0.1, 0.12, 0.05] }, sides, (corners) => void laid.push(corners.map(({ at }) => at)));
+    assert.equal(openEdges(laid), 0);
+  }
 });
 
 test('a flat sheet looks one way everywhere', () => {

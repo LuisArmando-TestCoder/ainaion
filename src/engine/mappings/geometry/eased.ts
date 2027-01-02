@@ -51,7 +51,7 @@ export function easedFaces(box: Box, round: number, lay: LayFace, isSeen: (side:
   }
 }
 
-const CUSHION_LINES = { near: [0, 0.45, 1], plain: [0.3, 1] } as const;
+const CUSHION_LINES = { near: [0, 0.45, 1], plain: [0, 1] } as const;
 
 export interface Cushion {
   readonly round: number;

@@ -1,4 +1,4 @@
-/** @central A flat piece that stands out of a face: a dressed stone in a wall, a wedge of an arch, a flag of a path, a plank of a door, a strap of iron. It is an outline with straight sides, pushed out by `rise`, with an edge that is broken off by `bevel` and may lean by `tilts`. `raisedFaces` lays its top, its broken edge and its flanks; `restingFace` is all that is left of it far away: one flat face on the `level` that all pieces of a wall settle to, grown by `grows`, half the joint, so that neighbours meet. `highOn` tells how high it stands over a spot of its face, for whoever has to touch it. */
+/** @central A flat piece that stands out of a face: a dressed stone in a wall, a wedge of an arch, a flag of a path, a plank of a door, a strap of iron. It is an outline with straight sides, pushed out by `rise`, with an edge that is broken off by `bevel` and may lean by `tilts`. `raisedFaces` lays its top, its broken edge and its flanks, or for the middle distance, `sloped`, one slope for both; `restingFace` is all that is left of it far away: one flat face on the `level` that all pieces of a wall settle to, grown by `grows`, half the joint, so that neighbours meet. `highOn` tells how high it stands over a spot of its face, for whoever has to touch it. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export interface Raised {
@@ -52,7 +52,9 @@ const riseAt = ({ outline, rise, tilts = [0, 0, 0] }: Raised): ((at: Vec3) => nu
   return (at) => rise + dot(sub(at, middle), tilts);
 };
 
-export function raisedFaces(piece: Raised, lay: LayFace): void {
+export type RaisedEdge = 'broken' | 'sloped';
+
+export function raisedFaces(piece: Raised, lay: LayFace, edge: RaisedEdge = 'broken'): void {
   const { outline, out, rise, bevel, tilts = [0, 0, 0], level = 0, grows = 0 } = piece;
   const { round, mitres } = edgesOf(piece);
   const high = riseAt(piece);
@@ -69,6 +71,10 @@ export function raisedFaces(piece: Raised, lay: LayFace): void {
   lay(top);
   for (let nth = 0; nth < count; nth++) {
     const after = next(nth, count);
+    if (edge === 'sloped') {
+      lay([foot[nth]!, foot[after]!, top[after]!, top[nth]!]);
+      continue;
+    }
     lay([rim[nth]!, rim[after]!, top[after]!, top[nth]!]);
     lay([foot[nth]!, foot[after]!, rim[after]!, rim[nth]!]);
   }

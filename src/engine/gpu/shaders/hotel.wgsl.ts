@@ -464,7 +464,7 @@ fn paintAt(paint: i32, cell: u32, p: vec3f, n: vec3f, dice: f32, grain: i32, wit
     ${caseOf('mortar')} { return plain(stoneInPlace(${vec3(L.mortar)}, site.foot.w, site.ahead.w), 0.0, 0.0); }
     ${caseOf('rubble')} { return plain(stoneInPlace(${vec3(L.rubble)}, site.foot.w, site.ahead.w) * (0.7 + 0.6 * dice), 0.0, 0.06 + 0.3 * max(site.foot.w, 0.0)); }
     ${caseOf('plank')} { return plain(${vec3(L.plank)} * select(wood, vec3f(1.0), cell == 0u) * (0.78 + 0.44 * dice), 0.0, 0.22); }
-    ${caseOf('ashlar')} { return plain(${vec3(L.ashlar.colour)} * (0.85 + 0.3 * own), 0.0, 0.08); }
+    ${caseOf('ashlar')} { return plain(${vec3(L.ashlar.colour)} * (0.85 + 0.3 * own) * mix(vec3f(1.1, 1.0, 0.86), vec3f(0.94, 1.0, 1.08), fract(own * 7.0)), 0.0, 0.08); }
     ${caseOf('carved')} { return plain(${vec3(L.carved)} * (0.85 + 0.3 * own), 0.0, 0.1); }
     ${caseOf('slate')} { return plain(${vec3(L.slate)} * (0.85 + 0.3 * own), 0.0, 0.3); }
     ${caseOf('pottery')} { return plain(${vec3(L.pottery)}, 0.0, 0.6); }

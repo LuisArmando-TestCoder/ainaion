@@ -19,7 +19,7 @@ export const HOTEL_JOINERY = {
   rail: { girth: 0.036, newel: 0.055, sinks: 0.14, sides: 10 },
   post: { sides: 8 },
   frame: [[0, 0], [0.032, 0.003], [0.04, 0.014], [0.03, 0.034], [0.018, 0.042], [0.028, 0.054], [0.024, 0.064], [0.012, 0.07]],
-  masonry: { tall: [0.2, 0.34], long: [0.36, 0.8], joint: 0.014, rise: [0.01, 0.026], bevel: 0.011, leans: 0.012, bed: 0.008 },
+  masonry: { wall: { tall: [0.2, 0.34], long: [0.36, 0.8] }, thing: { tall: [0.12, 0.2], long: [0.2, 0.46] }, joint: 0.014, rise: [0.01, 0.03], bevel: 0.011, leans: 0.012, bed: 0.008 },
   rock: { meets: 0.4 },
   bottles: { wide: 0.1, tall: [0.14, 0.23], belly: [0.026, 0.042], neck: 0.013, gone: 0.1, back: 0.06, round: 5, outline: [[0.92, 0], [1, 0.05], [1, 0.52], [0.7, 0.68]] },
   books: { wide: 0.037, tall: [0.19, 0.3], back: 0.03, deep: 0.16, gone: 0.06, round: 0.004 },
@@ -174,14 +174,15 @@ const between = ([least, most]: readonly [number, number], share: number): numbe
 
 const behind = ({ corners, normal }: Face, deep: number): Face['corners'] => corners.map((at) => at.map((each, axis) => each - normal[axis]! * deep) as unknown as HotelSpot) as unknown as Face['corners'];
 
-const dressMasonry: DressFace = (face, _, emit) => {
+const dressMasonry: DressFace = (face, { isCell, fineness }, emit) => {
   if (Math.abs(face.normal[1]) > 0.5) return layFace(face, 'mortar', 'up', emit);
-  const { tall, long, joint, rise, bevel, leans, bed } = J.masonry;
+  const { joint, rise, bevel, leans, bed } = J.masonry;
+  const { tall, long } = J.masonry[isCell ? 'wall' : 'thing'];
   layFace({ ...face, corners: behind(face, bed) }, 'mortar', 'up', emit);
   const wall = wallOf(face);
-  const seed = Math.round(diceAt(face.corners[0]) * 997);
+  const seed = Math.round(diceAt(isCell ? face.corners[0] : [0, wall.foot, wall.head]) * 997);
   for (const { outline, own } of coursesIn({ along: [wall.from, wall.to], up: [wall.foot, wall.head], tall, long, joint, seed })) {
-    raisedFaces({ outline: outline.map(([along, up]) => wall.spot(along, up)), out: face.normal, rise: between(rise, own[0]), bevel, tilts: [0, leans * (own[1] - 0.5), 0], grows: joint / 2 }, (corners) => emit(spots(corners), normals(corners), 'ashlar', grained(own[0], GRAIN_ALONG[wall.along]!), corners));
+    raisedFaces({ outline: outline.map(([along, up]) => wall.spot(along, up)), out: face.normal, rise: between(rise, own[0]), bevel, tilts: [0, leans * (own[1] - 0.5), 0], grows: joint / 2 }, (corners) => emit(spots(corners), normals(corners), 'ashlar', grained(own[0], GRAIN_ALONG[wall.along]!), corners), isCell || fineness === 'near' ? 'broken' : 'sloped');
   }
   return undefined;
 };
