@@ -11,7 +11,6 @@ export const TREAD = {
   frays: 0.35,
   frayMetres: 0.9,
   flowersFrom: 1.1,
-  pillarsFrom: 2.2,
   trailsSeen: [120, 220],
 } as const;
 

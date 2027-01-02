@@ -25,7 +25,7 @@ export interface ScatteredShape {
   readonly fragmentEntry: string;
   readonly addsLight?: boolean;
   readonly solids?: ScatteredSolids;
-  readonly laid?: Float32Array;
+  readonly laid?: Uint32Array;
   readonly casts?: Casts;
   readonly boundMetres: number;
   readonly goneFrom?: number;

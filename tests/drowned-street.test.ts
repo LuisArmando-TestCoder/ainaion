@@ -6,8 +6,9 @@ import { stillWorld } from '../src/engine/physics/floating.ts';
 import { mooredBoat, NO_LOAD, stepBoat, type BoatState } from '../src/engine/physics/rowboat.ts';
 import { NO_ROWING } from '../src/engine/physics/boating.ts';
 import { createWalker, stepWalker, type Ground } from '../src/engine/physics/walker.ts';
-import { alongStreet, createStreetSolid, DROWNED_STREET, streetPostsOn } from '../src/engine/world/drowned-street.ts';
+import { alongStreet, DROWNED_STREET, streetKeptClear, streetPostsOn } from '../src/engine/world/drowned-street.ts';
 import { floatingLanternPose } from '../src/engine/world/floating-lanterns.ts';
+import { lampPostsOn } from '../src/engine/world/lamp-posts.ts';
 import { GARDEN_OBJECT_LAYER } from '../src/engine/world/garden-objects.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
@@ -20,7 +21,8 @@ const STEP = 1 / 60;
 const SEA = PLANET.radius + TERRAIN.seaLevel;
 const planet = buildPlanet(7);
 const posts = streetPostsOn(planet);
-const solid = createStreetSolid(planet);
+const solid = lampPostsOn(planet);
+const keptClear = streetKeptClear(planet);
 const lake: Ground = planetGround(planet, undefined, undefined, undefined, undefined, { topAt: solid.topAt });
 const metresApart = (a: Vec3, b: Vec3): number => distanceBetween(a, b) * PLANET.radius;
 
@@ -38,11 +40,11 @@ test('the street goes under: the last pair shows less of its posts than the firs
 });
 
 test('the scatter sets a lantern on every post it plants', () => {
-  const shader = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius));
-  const street = shader.slice(shader.indexOf('fn emitStreetLamp'), shader.indexOf('const AROUND'));
+  const shader = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius), 1);
+  const street = shader.slice(shader.indexOf('fn emitStreetLamp'), shader.indexOf('struct LaidThing'));
   const placeOf = (kind: string): string | undefined => street.split('\n').find((line) => line.includes(`emit(${kind},`))?.split(`${kind},`)[1];
   assert.ok(placeOf('LANTERN'));
-  assert.equal(placeOf('LANTERN'), placeOf('u32(LAMP_POST)'));
+  assert.equal(placeOf('LANTERN'), placeOf('LAMP_POST'));
 });
 
 test('every night all the lanterns settle and light, and every day they all lift off and go dark', () => {
@@ -68,7 +70,7 @@ test('a being who goes straight at a post is stopped by it, and passes freely be
   };
   for (const { direction } of posts) {
     const [nearest] = goes(direction);
-    assert.ok(nearest > DROWNED_STREET.solidMetres, 'the being went through a post');
+    assert.ok(nearest > STREET_LAMP.standsWide, 'the being went through a post');
     assert.ok(nearest < 1, 'the being never came to the post');
   }
   assert.ok(goes(alongStreet(DROWNED_STREET.firstMetres, 0))[1] > 5, 'the street is shut');
@@ -84,7 +86,7 @@ test('a boat that drifts at a post from any side never runs over it', () => {
     let boat: BoatState = { ...mooredBoat({ up, bow: isBroadside ? normalize(tangentPart(side, up)) : way }), velocity: scale(way, 3) };
     let hasTouched = false;
     for (let step = 0; step < 10 / STEP; step++) {
-      boat = stepBoat(boat, { commands: NO_ROWING, swing: 0, isManned: false, load: NO_LOAD, shove: 0, wind: [0, 0, 0], seconds: step * STEP }, stillWorld(lake), solid.keptClear, STEP).boat;
+      boat = stepBoat(boat, { commands: NO_ROWING, swing: 0, isManned: false, load: NO_LOAD, shove: 0, wind: [0, 0, 0], seconds: step * STEP }, stillWorld(lake), keptClear, STEP).boat;
       hasTouched ||= boat.touching;
       const from = scale(sub(direction, boat.up), PLANET.radius);
       const [along, beside] = [Math.abs(dot(from, boat.bow)), length(tangentPart(tangentPart(from, boat.up), boat.bow))];

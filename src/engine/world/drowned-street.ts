@@ -1,8 +1,7 @@
 /** @central The drowned street: two rows of garden lamp posts that walk down into a lake, each pair sunk deeper than the last, until the lanterns rest just above the water. The lake lies where the sun truly sets, or the lanterns would not all come down. Nothing explains the street. Every post carries a garden lantern, which leaves it by day and settles back and lights at dusk, exactly as in the gardens (floating-lanterns.ts). The posts listed here are what the garden scatter draws, what stops a being, and what a boat keeps clear of. DROWNED_STREET holds the place and the rows. */
-import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { KeptClear } from './moorings.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { STREET_LAMP } from './street-lamp.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const DROWNED_STREET = {
@@ -14,7 +13,6 @@ export const DROWNED_STREET = {
   halfWide: 2.7,
   sinksMore: 0.7,
   leans: 0.05,
-  solidMetres: 0.25,
   keepsHullsOff: 0.65,
   seenFrom: 4,
 } as const;
@@ -59,21 +57,7 @@ export function streetView(): { readonly at: Vec3; readonly toward: Vec3 } {
   return { at, toward: sub(alongStreet(D.firstMetres + D.pairs * D.everyMetres, 0), at) };
 }
 
-export interface StreetSolid {
-  readonly topAt: (direction: Vec3) => number;
-  readonly keptClear: readonly KeptClear[];
-}
-
-export function createStreetSolid(planet: Planet): StreetSolid {
-  const posts = streetPostsOn(planet).map(({ direction, root }) => ({ direction, top: dot(root, direction) + STREET_LAMP.lanternFoot }));
-  const middle = alongStreet(D.firstMetres + ((D.pairs - 1) * D.everyMetres) / 2, 0);
-  const farthest = Math.cos((D.pairs * D.everyMetres) / PLANET.radius);
-  const touches = Math.cos(D.solidMetres / PLANET.radius);
-  return {
-    topAt: (direction) => (dot(direction, middle) < farthest ? -Infinity : posts.find((post) => dot(post.direction, direction) > touches)?.top ?? -Infinity),
-    keptClear: posts.map(({ direction }) => ({ up: direction, metres: D.keepsHullsOff })),
-  };
-}
+export const streetKeptClear = (planet: Planet): readonly KeptClear[] => streetPostsOn(planet).map(({ direction }) => ({ up: direction, metres: D.keepsHullsOff }));
 
 const f = (value: number): string => value.toFixed(5);
 const vectors = (name: string, items: readonly Vec3[]): string => `const ${name} = array<vec3f, ${items.length}>(${items.map((item) => `vec3f(${item.map(f).join(', ')})`).join(', ')});`;
@@ -90,7 +74,7 @@ fn emitStreetLamp(site: SolidCell) {
     if (all(site.cell == STREET_CELLS[index]) && distance(root, params.reference.xyz) < REACH) {
       let own = unitOf(site.traits >> 16u);
       let biome = rulingBiome(biomeAt(root, normalize(root)));
-      emit(u32(LAMP_POST), root, STREET_UPS[index], own, biome, ${f(D.heading)}, 1.0);
+      emit(LAMP_POST, root, STREET_UPS[index], own, biome, ${f(D.heading)}, 1.0);
       emit(LANTERN, root, STREET_UPS[index], own, biome, ${f(D.heading)}, 1.0);
     }
   }

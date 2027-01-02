@@ -62,6 +62,8 @@ export const GARDEN_FURNITURE: SolidSet<GardenObjectKind> = {
   bench: { motion: 'still', reachMetres: 140, parts: [...GARDEN_BENCH.planks.map((x) => gardenPart(plank(x, GARDEN_BENCH.top, GARDEN_BENCH.half, GARDEN_BENCH.wide, GARDEN_BENCH.thick), WOOD, { matter: 'beam' })), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD, { matter: 'post' })))] },
 };
 
+export const furnitureNumber = (kind: GardenObjectKind): number => Object.keys(GARDEN_FURNITURE).indexOf(kind);
+
 export const GARDEN_OBJECTS = {
   lampShare: 0.16,
   benchShare: 0.05,

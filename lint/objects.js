@@ -52,11 +52,12 @@ const OBJECTS = {
   'sand pillars': {
     where: 'Fallen columns of an old temple in the dunes, half under sand.',
     paintedBy: ['solid-draw'],
-    builtIn: ['world/sand-landmarks.ts'],
+    builtIn: ['mesh/solid-flesh.ts', 'world/sand-landmarks.ts', 'world/sand-pillars.ts'],
     kinds: { 'world/sand-landmarks.ts': 'SAND_SOLID_KINDS' },
     things: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'],
     skin: { cutStoneGrown: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] },
     shape: { stoneRelief: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] },
+    body: { createSolidFlesh: ['pillar shaft', 'pillar base', 'pillar capital', 'fallen drum'] },
   },
   'cave stone': {
     where: 'The rift, the deep caves, their mouths and the straight tunnel; limestone in bent beds, with soil, moss and water on it.',
@@ -225,10 +226,11 @@ const OBJECTS = {
   'things of the garden': {
     where: 'Along the paths and ponds of the garden of Terra and in the snow thicket; old wood, bamboo, iron, paper and glowing wood.',
     paintedBy: ['solid-draw'],
-    builtIn: ['world/garden-objects.ts', 'world/garden-part.ts', 'world/torii.ts', 'world/fire.ts', 'world/street-lamp.ts'],
+    builtIn: ['mesh/solid-flesh.ts', 'world/garden-objects.ts', 'world/garden-furniture.ts', 'world/lamp-posts.ts', 'world/garden-part.ts', 'world/torii.ts', 'world/fire.ts', 'world/street-lamp.ts'],
     kinds: { 'world/garden-objects.ts': 'GARDEN_OBJECT_KINDS' },
     things: ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern', 'camp fire', 'fire basket'],
     skin: { CHARRED_WGSL: ['camp fire', 'fire basket'] },
+    body: { createSolidFlesh: ['lamp post', 'fence', 'garden gate', 'bench'] },
   },
   fire: {
     where: 'On logs, wicks and wire baskets in houses, hotels and snow, and on whoever steps into it, by day and night; flame, sparks and the light they throw.',

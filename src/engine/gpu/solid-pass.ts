@@ -2,11 +2,13 @@
 import { coarseLoft } from '../mesh/coarse-loft.ts';
 import { meshRadius, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mesh.ts';
 import { FLOATING_LANTERNS } from '../world/floating-lanterns.ts';
-import { benchRows, gardenBenchesOn } from '../world/garden-benches.ts';
+import { furnitureRows, gardenFurnitureOn } from '../world/garden-furniture.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECT_LAYER } from '../world/garden-objects.ts';
 import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-field.ts';
 import type { Planet } from '../world/planet.ts';
+import type { LaidList } from '../world/laid-list.ts';
 import { LANDMARKS, SAND_SOLIDS } from '../world/sand-landmarks.ts';
+import { pillarRows, type SandPillars } from '../world/sand-pillars.ts';
 import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
 import { SOLID_FLOATS, SOLIDS_EACH, type Motion, type SolidSet } from '../world/solid-set.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -22,8 +24,8 @@ export interface SolidLayer {
   readonly layer: GrassLayer;
   readonly set: SolidSet;
   readonly solids: ScatteredSolids;
-  readonly scatterWgsl: (plan: Planet, layout: GrassLayout) => string;
-  readonly laidOn?: (planet: Planet) => Float32Array;
+  readonly scatterWgsl: (plan: Planet, layout: GrassLayout, laidRows: number) => string;
+  readonly laidOn?: (planet: Planet, pillars: SandPillars) => LaidList;
 }
 
 const LARGEST_SOLID = Math.max(1, SNOW_WILD.mostSize);
@@ -72,20 +74,21 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
 };
 
 export const SOLID_LAYERS = {
-  garden: { ...solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl), laidOn: (planet) => benchRows(gardenBenchesOn(planet).all) },
+  garden: { ...solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl), laidOn: (planet) => furnitureRows(gardenFurnitureOn(planet)) },
   snow: solidLayer(SNOW_WILD_LAYER, SNOW_WILD_SOLIDS, snowWildScatterWgsl),
-  sand: solidLayer(LANDMARKS, SAND_SOLIDS, sandPillarScatterWgsl),
+  sand: { ...solidLayer(LANDMARKS, SAND_SOLIDS, sandPillarScatterWgsl), laidOn: (_, pillars) => pillarRows(pillars) },
 } as const satisfies Readonly<Record<string, SolidLayer>>;
 
 export interface SolidPass extends GrassPass {
   readonly lights: readonly LampLightPass[];
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, plan: Planet, { layer, set, solids, scatterWgsl, laidOn }: SolidLayer, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: Planet, { layer, set, solids, scatterWgsl, laidOn }: SolidLayer, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, pillars: SandPillars): SolidPass {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
+  const laid = laidOn?.(plan, pillars);
   const scattered = createScatteredPass(device, world, {
     layout,
-    scatterWgsl: scatterWgsl(plan, layout),
+    scatterWgsl: scatterWgsl(plan, layout, laid?.count ?? 0),
     drawWgsl: solidDrawWgsl(plan, set),
     instanceFloats: SOLID_FLOATS,
     vertices: 0,
@@ -93,7 +96,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, plan: 
     vertexEntry: 'solidVertex',
     fragmentEntry: 'solidFragment',
     solids,
-    ...(laidOn && { laid: laidOn(plan) }),
+    ...(laid && { laid: laid.words }),
     grit,
     ...(hasStone(set) && { lumps }),
     casts: {},

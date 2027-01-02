@@ -3,16 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BIOME_RULES } from '../src/engine/world/biome-rules.ts';
 import { FIRST_HOME } from '../src/engine/world/sky.ts';
-import { PLANET } from '../src/engine/world/terrain-params.ts';
+import type { BuiltFrame } from '../src/engine/world/bridges/bridge-ground.ts';
 import { clearOfGrounds, createForest, MEADOW_WOOD } from '../src/engine/world/forest.ts';
-import { biomeAt } from '../src/engine/world/biome.ts';
-import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { buildPlanet } from '../src/engine/world/planet.ts';
 import { collisionsIn, type Placed, problemsOf } from '../src/engine/world/placement-rules.ts';
 import { createRocks, STONE_FIELDS } from '../src/engine/world/rocks.ts';
-import { bladeDirection, layoutOf, ownsBlade } from '../src/engine/world/grass-field.ts';
 import { HANGING_WOOD, hangingWoods } from '../src/engine/world/hanging-wood.ts';
-import { distanceBetween, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { inPillarField, LANDMARK_GROUND, LANDMARKS, PILLAR_SAND, PILLARS } from '../src/engine/world/sand-landmarks.ts';
+import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { PILLAR_SAND } from '../src/engine/world/sand-landmarks.ts';
 import { caveCushionReach, CAVE_BED, CAVE_WALLS_AND_ROOFS, growCaveLife } from '../src/engine/world/cave/cave-life.ts';
 import { layCaveFloorPatiently, planCave, shapeCave, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
@@ -26,12 +24,14 @@ import { snowPlantsOf } from '../src/engine/world/snow-clear.ts';
 import { SNOW_THICKET } from '../src/engine/world/snow-flora.ts';
 import { GARDEN_GROUND } from '../src/engine/world/garden-objects.ts';
 import { gardenSites } from '../src/engine/world/garden-sites.ts';
-import { furnitureOf } from './support/garden-furniture.ts';
+import { gardenFurnitureOn } from '../src/engine/world/garden-furniture.ts';
+import { laySandPillars } from '../src/engine/world/sand-pillars.ts';
+import { PLANET } from '../src/engine/world/terrain-params.ts';
+import { TORII } from '../src/engine/world/torii.ts';
 import { crystals, LIGHT_GARDEN, lotuses } from '../src/engine/world/roots/light-tree.ts';
 
 const DRY = { slope: 0, wet: 0, light: 1 } as const;
 const HUNG_MAY_SINK = 0.5;
-const FACES = 6;
 const FEWEST_GATES = 3;
 
 test('the rules of no biome contradict each other', () => {
@@ -66,16 +66,7 @@ test('the lotuses and the crystals round the tree of light stand by their rules'
 });
 
 test('no pillar of the sand, broken or whole, lies on another', () => {
-  const seed = 20261219;
-  const planet = buildPlanet(seed);
-  const { radius } = PLANET;
-  const isSandAt = (up: Vec3): boolean => biomeAt(scale(up, surfaceRadius(planet, up)), up, seed).sand >= LANDMARK_GROUND.sandAtLeast;
-  const layout = layoutOf(LANDMARKS, radius);
-  const cells = Array.from({ length: Math.floor(2 / layout.cellUv / PILLARS.gridCells) }, (_, index) => index * PILLARS.gridCells);
-  const pillars = Array.from({ length: FACES }, (_, face) => face).flatMap((face) => cells.flatMap((x) => cells.flatMap((y): readonly Placed[] => {
-    const up = bladeDirection(face, x, y, 0.5, 0.5, layout) as Vec3;
-    return ownsBlade(face, up) && inPillarField(up, seed) && isSandAt(up) ? [{ kind: 'sand pillar', spot: scale(up, radius), ground: DRY, size: 1 }] : [];
-  })));
+  const pillars = laySandPillars(buildPlanet(20261219), () => Infinity).all.map(({ stones }): Placed => ({ kind: 'sand pillar', spot: stones[0]!.foot, ground: DRY, size: 1 }));
   assert.ok(pillars.length > 0);
   assert.deepEqual(collisionsIn(PILLAR_SAND, pillars), []);
 });
@@ -101,7 +92,11 @@ test('no plant or point of stone in the caves stands in the foot of another, and
 });
 
 test('every gate of a garden is set once, and no lamp, bench or fence stands in its pillars or in another', () => {
-  const gardens = gardenSites(WORLD_SEED).map((site) => furnitureOf(site, WORLD_SEED));
+  const { all } = gardenFurnitureOn(buildPlanet(WORLD_SEED));
+  const onFlat = (foot: Vec3): Vec3 => scale(normalize(foot), PLANET.radius);
+  const pillarsOf = ({ foot, aside }: BuiltFrame): readonly Vec3[] => [-1, 1].map((side) => add(onFlat(foot), scale(aside, side * TORII.footApart)));
+  const gardens = gardenSites(WORLD_SEED).map(({ id }) => all.filter(({ site }) => site === id).flatMap((thing): readonly Placed[] => (thing.kind === 'garden gate' ? pillarsOf(thing).map((spot) => ({ kind: 'gate pillar', spot, ground: DRY, size: 1 })) : [{ kind: thing.kind, spot: onFlat(thing.foot), ground: DRY, size: 1 }])))
+    .filter((furniture) => furniture.length > 0);
   for (const furniture of gardens) {
     assert.deepEqual(collisionsIn(GARDEN_GROUND, furniture), []);
     assert.ok(furniture.filter(({ kind }) => kind === 'gate pillar').length >= 2 * FEWEST_GATES);

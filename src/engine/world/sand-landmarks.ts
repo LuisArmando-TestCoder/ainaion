@@ -56,6 +56,9 @@ export const PILLARS = {
   drumLengthMax: 1.9,
   drumAwayMin: 1.2,
   drumAwayMax: 2.6,
+  drumLies: 0.7,
+  fromPathMetres: 2.2,
+  slopeProbe: 0.6,
   paint: 'ash',
 } as const;
 

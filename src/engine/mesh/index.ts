@@ -4,6 +4,7 @@ export * from './measured.ts';
 export * from './skull-mask-fit.ts';
 export * from './skull-mask-mesh.ts';
 export * from './solid-mesh.ts';
+export { createSolidFlesh } from './solid-flesh.ts';
 export * from './pit-mesh.ts';
 export * from './sanctuary/model.ts';
 export * from './sanctuary/painted-flesh.ts';

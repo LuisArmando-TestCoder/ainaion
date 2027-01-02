@@ -32,7 +32,6 @@ struct SolidParams {
 ${sownCellWgsl(layout)}
 const REACH = ${layout.reachMetres.toFixed(3)};
 const MOST_OF_A_KIND: u32 = ${SOLIDS_EACH}u;
-const EDGE_SLACK = 0.02;
 const SALT: u32 = ${layout.layer.salt}u;
 
 struct SolidCell {
@@ -53,13 +52,6 @@ fn solidCell(thread: u32) -> SolidCell {
   }
   let direction = placeIn(site.at, vec2f(0.5));
   return SolidCell(direction, traitsOf(site.at), site.at, !isOffFace(site.at, direction));
-}
-
-fn isInCell(cell: vec3i, direction: vec3f) -> bool {
-  let face = dominantFace(direction);
-  let place = atan(vec2f(dot(direction, FACE_RIGHTS[face]), dot(direction, FACE_DOWNS[face])) / dot(direction, FACE_NORMALS[face])) / QUARTER_TURN;
-  let off = abs((place + 1.0) / CELL_UV - vec2f(cell.xy) - 0.5);
-  return i32(face) == cell.z && max(off.x, off.y) <= 0.5 + EDGE_SLACK;
 }
 
 struct Stands {

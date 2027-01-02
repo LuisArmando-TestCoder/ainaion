@@ -296,7 +296,7 @@ function standsAt(x: number, z: number, isBare: boolean): number {
   const raise = (height: number): void => {
     if (height > top) top = height;
   };
-  for (const [atX, atZ] of T.lamps) if (isRound(x, z, atX, atZ, T.lamp.reach)) raise((atX > court.to ? T.laid : court.top) + T.lamp.tall);
+  if (!isBare) for (const [atX, atZ] of T.lamps) if (isRound(x, z, atX, atZ, T.lamp.reach)) raise((atX > court.to ? T.laid : court.top) + T.lamp.tall);
   raise(plinthAt(x, z));
   if (inGiantBase(x, z)) raise(T.laid + T.giant.base.tall);
   const { inner, outer, reach: walkReach } = T.walk;

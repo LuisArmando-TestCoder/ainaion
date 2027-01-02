@@ -10,6 +10,7 @@ export const STREET_LAMP = {
   eavesHalf: 0.215,
   ladderBarHeight: 2.42,
   ladderBarHalf: 0.44,
+  standsWide: 0.25,
 } as const;
 
 export const STREET_LAMP_IRON = [0.02, 0.026, 0.026] as const;

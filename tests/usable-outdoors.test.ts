@@ -7,15 +7,19 @@ import { add, distanceBetween, normalize, scale } from '../src/engine/math/vec3.
 import { createSeating, createSimulation, type Ground } from '../src/engine/physics/index.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
-import { benchRows, buildPlanet, gardenBenchesOn, gardenAt, GARDEN_OBJECT_LAYER, gardenSites, PLANET, type RestingPlace, surfaceRadius } from '../src/engine/world/index.ts';
+import { buildPlanet, cellKey, furnitureNumber, furnitureRows, gardenAt, gardenBenchesOn, gardenFurnitureOn, GARDEN_OBJECT_LAYER, LAID_ROW_WORDS, gardenSites, PLANET, type RestingPlace, surfaceRadius } from '../src/engine/world/index.ts';
 import { airshipIn } from '../src/engine/world/airship/index.ts';
 
 const STEP = 1 / 60;
 const STILL = { forward: 0, turn: 0 };
 const planet = buildPlanet(7);
 const benches = gardenBenchesOn(planet);
-const gardens = gardenSites(planet.seed).slice(0, 12).map(({ centre }) => ({ stand: benches.near(centre), rests: benches.rests(centre) }));
-const lawn: Ground = { under: (way) => ({ radius: Math.max(surfaceRadius(planet, way), benches.topAt(way)) }) };
+const gardens = gardenSites(planet.seed).slice(0, 12).map(({ id }) => {
+  const stand = benches.all.filter(({ site }) => site === id);
+  return { stand, rests: stand.slice(0, 1).flatMap(({ foot }) => benches.rests(foot)) };
+});
+const furniture = gardenFurnitureOn(planet);
+const lawn: Ground = { under: (way) => ({ radius: Math.max(surfaceRadius(planet, way), furniture.topAt(way)) }) };
 
 function satAndLeft(place: RestingPlace, ground: Ground): void {
   const from = add(place.at, scale(place.faces, 1.2));
@@ -47,7 +51,7 @@ test('the benches of the gardens stand clear of each other beside a path and loo
     stand.forEach(({ foot, up, ahead }, nth) => {
       assert.ok([0.7, 1, 1.3].some((metres) => gardenAt(scale(normalize(add(up, scale(ahead, metres / PLANET.radius))), PLANET.radius), planet.seed).ground === 'path'), `no path before bench ${nth}`);
       assert.ok(stand.every((other, own) => own === nth || distanceBetween(other.foot, foot) > 0.5));
-      assert.ok(benches.topAt(up) - Math.hypot(...foot) > 0.4);
+      assert.ok(furniture.topAt(up) - Math.hypot(...foot) > 0.4);
     });
   }
 });
@@ -65,15 +69,13 @@ test('the throne of the airship is walked to, sat on and left', () => {
 });
 
 test('the picture and the feet read one list of benches, and nothing else sets one', () => {
-  const { all, near } = gardenBenchesOn(planet);
-  assert.equal(gardenSites(planet.seed).reduce((sum, { centre }) => sum + near(centre).length, 0), all.length);
-  const rows = benchRows(all);
-  assert.ok(rows.byteLength <= 65_536, 'a card takes no longer list in one uniform');
-  all.forEach(({ cell, foot, turn }, nth) => {
-    assert.deepEqual([...rows.subarray(nth * 8, nth * 8 + 7)], [...cell, turn, ...foot].map(Math.fround));
-    const before = all[nth - 1]?.cell;
-    assert.ok(!before || before[0] < cell[0] || (before[0] === cell[0] && (before[1] < cell[1] || (before[1] === cell[1] && before[2] < cell[2]))), 'the list is out of order, so the card cannot find its way in it');
-  });
-  const uses = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius)).split('\n').filter((line) => /\bBENCH\b/.test(line));
-  assert.deepEqual(uses.map((line) => /emit\(BENCH, bench\.foot\.xyz/.test(line)), [false, true]);
+  const { all } = furniture;
+  const { count, words } = furnitureRows(furniture);
+  assert.equal(count, all.length);
+  assert.ok(words.byteLength <= 65_536, 'a card takes no longer list in one uniform');
+  const keys = Array.from({ length: count }, (_, row) => words[row * LAID_ROW_WORDS]! >>> 3);
+  assert.ok(keys.every((key, row) => row === 0 || key > keys[row - 1]!), 'the list is out of order, so the card cannot find its way in it');
+  all.forEach(({ cell, kind }) => assert.equal(words[keys.indexOf(cellKey(cell)) * LAID_ROW_WORDS]! & 7, furnitureNumber(kind)));
+  const sets = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius), count).split('\n').filter((line) => /\bemit\(/.test(line) && !/LAMP_POST|LANTERN|fn /.test(line));
+  assert.deepEqual(sets.map((line) => line.includes('emit(laid.kind, root, laid.direction')), [true]);
 });

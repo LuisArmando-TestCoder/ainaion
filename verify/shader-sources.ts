@@ -395,7 +395,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
     [layer.name, wildflowerDrawWgsl(plan, laid(plan, layer))],
   ])),
   flowers: flowerDrawWgsl(plan, laid(plan, FLOWERS)),
-  'sand solid scatter': sandPillarScatterWgsl(plan, laid(plan, SOLID_LAYERS.sand.layer)),
+  'sand solid scatter': sandPillarScatterWgsl(plan, laid(plan, SOLID_LAYERS.sand.layer), 1),
   'sand solids': solidDrawWgsl(plan, SOLID_LAYERS.sand.set),
   ...Object.fromEntries(FIREFLY_LAYERS.flatMap((layer) => [
     [`${layer.name} scatter`, fireflyScatterWgsl(plan, laid(plan, layer))],
@@ -405,7 +405,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   ])),
   'sunwing scatter': sunwingScatterWgsl(plan, laid(plan, SUNWING_LAYER)),
   sunwings: sunwingDrawWgsl(plan, laid(plan, SUNWING_LAYER)),
-  'garden solid scatter': gardenObjectScatterWgsl(growPlanet(plan), laid(plan, SOLID_LAYERS.garden.layer)),
+  'garden solid scatter': gardenObjectScatterWgsl(growPlanet(plan), laid(plan, SOLID_LAYERS.garden.layer), 1),
   sight: sightWgsl({ radii: [1, 2], reaches: [100, 60], farFrom: [12, 28], each: 64, vectors: 3, argsEach: 5, casts: true }),
   'sight of the grass': sightWgsl({ radii: [1], reaches: [30], goneFrom: 24, each: 64, nearEach: 64, farFrom: [3], vectors: 4, argsEach: 4, casts: true, followsLens: true }),
   'garden solids': solidDrawWgsl(plan, SOLID_LAYERS.garden.set),
