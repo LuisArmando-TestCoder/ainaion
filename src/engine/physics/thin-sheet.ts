@@ -1,5 +1,6 @@
-/** @central How a thin sheet of paper or cloth moves when hands hold it. The sheet is a net of points that hardly stretches, resists shear, is tied to the edge it is sewn in by and wants to stay flat: `droops` is the length at which its own weight bends it, the one number that tells stiff paper from soft cloth, and over `creased` columns beside the sewn edge it bends easily, as a page does at its spine. It falls through air that holds back its broad side and hardly its edge. What it meets is given with every step: points that hold it, round things on either side of it, and a floor it rests on. It is stepped in many small steps with position-based dynamics, always from a state that is never changed, so time can be turned back. SHEET_STEPS holds how finely. A sheet that nothing is sewn to is made with `isSewn` false, `seam` says at which column it is creased, and `meets` lets the one who steps it put every point back where the world allows, at the end of each small step. */
+/** @central How a thin sheet of paper or cloth moves when hands hold it. The sheet is a net of points that hardly stretches, resists shear, is tied to the edge it is sewn in by and wants to stay flat: `droops` is the length at which its own weight bends it, the one number that tells stiff paper from soft cloth, and over `creased` columns beside the sewn edge it bends easily, as a page does at its spine. It falls through air that holds back its broad side and hardly its edge. What it meets is given with every step: points that hold it, round things on either side of it, and a floor it rests on. It is stepped in many small steps, drawn together and flattened as every cloth is (`mappings/cloth/pulling.ts`), always from a state that is never changed, so time can be turned back. SHEET_STEPS holds how finely. A sheet that nothing is sewn to is made with `isSewn` false, `seam` says at which column it is creased, and `meets` lets the one who steps it put every point back where the world allows, at the end of each small step. */
 import { cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { flattenFolds, type FoldLine, type Folds, foldsFrom, pullThreads, type ThreadLine, type Threads, threadsFrom } from '../mappings/cloth/pulling.ts';
 
 export const SHEET_STEPS = { perStep: 10, sweeps: 2, most: 1 / 30, sidelong: 0.2, looksAhead: 0.1 } as const;
 
@@ -54,24 +55,10 @@ export interface Sheet {
   readonly step: (state: SheetState, around: SheetSurroundings, seconds: number) => SheetState;
 }
 
-interface Threads {
-  readonly a: Int32Array;
-  readonly b: Int32Array;
-  readonly long: Float64Array;
-  readonly gives: Float64Array;
-}
-
 interface Tethers {
   readonly point: Int32Array;
   readonly to: Int32Array;
   readonly most: Float64Array;
-}
-
-interface Folds {
-  readonly a: Int32Array;
-  readonly b: Int32Array;
-  readonly c: Int32Array;
-  readonly gives: Float64Array;
 }
 
 export const sheetPoint = ({ columns }: Pick<SheetMake, 'columns'>, column: number, row: number): number => row * (columns + 1) + column;
@@ -80,11 +67,11 @@ export const sheetPoints = ({ columns, rows }: Pick<SheetMake, 'columns' | 'rows
 function threadsOf(make: SheetMake, cut: Float64Array): Threads {
   const { columns, rows, shears } = make;
   const point = (column: number, row: number): number => sheetPoint(make, column, row);
-  const threads: (readonly [number, number, number, number])[] = [];
+  const threads: ThreadLine[] = [];
   const join = (from: number, column: number, row: number, gives: number): void => {
     if (column < 0 || column > columns || row > rows) return;
     const to = point(column, row);
-    threads.push([from, to, Math.hypot(...[0, 1, 2].map((axis) => cut[to * 3 + axis]! - cut[from * 3 + axis]!)), gives]);
+    threads.push([from, to, Math.hypot(...[0, 1, 2].map((axis) => cut[to * 3 + axis]! - cut[from * 3 + axis]!)), gives, gives]);
   };
   for (let row = 0; row <= rows; row++) for (let column = columns; column >= 0; column--) {
     const from = point(column, row);
@@ -93,7 +80,7 @@ function threadsOf(make: SheetMake, cut: Float64Array): Threads {
     join(from, column + 1, row + 1, shears);
     join(from, column - 1, row + 1, shears);
   }
-  return { a: Int32Array.from(threads, ([a]) => a), b: Int32Array.from(threads, ([, b]) => b), long: Float64Array.from(threads, ([, , long]) => long), gives: Float64Array.from(threads, ([, , , gives]) => gives) };
+  return threadsFrom(threads);
 }
 
 function tethersOf(make: SheetMake, cut: Float64Array): Tethers {
@@ -119,12 +106,12 @@ function foldsOf(make: SheetMake, pull: number): Folds {
   const stiff = pull * droops ** 3;
   const [givesWide, givesTall] = [(wide / columns) ** 4 / stiff, (tall / rows) ** 4 / stiff];
   const point = (column: number, row: number): number => sheetPoint(make, column, row);
-  const folds: (readonly [number, number, number, number])[] = [];
+  const folds: FoldLine[] = [];
   for (let row = 0; row <= rows; row++) for (let column = 0; column <= columns; column++) {
     if (column >= 1 && column < columns) folds.push([point(column - 1, row), point(column, row), point(column + 1, row), givesWide * Math.max(1, creased / Math.max(1, Math.abs(column - seam))) ** 4]);
     if (row >= 1 && row < rows) folds.push([point(column, row - 1), point(column, row), point(column, row + 1), givesTall]);
   }
-  return { a: Int32Array.from(folds, ([a]) => a), b: Int32Array.from(folds, ([, b]) => b), c: Int32Array.from(folds, ([, , c]) => c), gives: Float64Array.from(folds, ([, , , gives]) => gives) };
+  return foldsFrom(folds);
 }
 
 interface HeldPoint {
@@ -196,24 +183,6 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
   const isFixed = (point: number): boolean => isSewn && point % (columns + 1) === 0;
   const free = Float64Array.from({ length: points }, (_, point) => (isFixed(point) ? 0 : 1));
 
-  const pulledTight = (at: Float64Array, perSquare: number): void => {
-    const { a, b, long, gives } = threads;
-    for (let thread = 0; thread < a.length; thread++) {
-      const [i, j] = [a[thread]!, b[thread]!];
-      const [wi, wj] = [free[i]!, free[j]!];
-      if (wi + wj === 0) continue;
-      const [p, q] = [i * 3, j * 3];
-      const [x, y, z] = [at[q]! - at[p]!, at[q + 1]! - at[p + 1]!, at[q + 2]! - at[p + 2]!];
-      const far = Math.sqrt(x * x + y * y + z * z);
-      const share = (far - long[thread]!) / (far * (wi + wj + gives[thread]! * perSquare));
-      at[p]! += x * share * wi;
-      at[p + 1]! += y * share * wi;
-      at[p + 2]! += z * share * wi;
-      at[q]! -= x * share * wj;
-      at[q + 1]! -= y * share * wj;
-      at[q + 2]! -= z * share * wj;
-    }
-  };
   const tethered = (at: Float64Array): void => {
     const { point, to, most } = tethers;
     for (let tether = 0; tether < point.length; tether++) {
@@ -226,20 +195,6 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
       at[p] = at[q]! + x * share;
       at[p + 1] = at[q + 1]! + y * share;
       at[p + 2] = at[q + 2]! + z * share;
-    }
-  };
-  const flattened = (at: Float64Array, perSquare: number): void => {
-    const { a, b, c, gives } = folds;
-    for (let fold = 0; fold < a.length; fold++) {
-      const [i, j, k] = [a[fold]!, b[fold]!, c[fold]!];
-      const [wi, wj, wk] = [free[i]!, free[j]!, free[k]!];
-      const share = 1 / (wi + 4 * wj + wk + gives[fold]! * perSquare);
-      for (let axis = 0; axis < 3; axis++) {
-        const off = (at[i * 3 + axis]! - 2 * at[j * 3 + axis]! + at[k * 3 + axis]!) * share;
-        at[i * 3 + axis]! -= off * wi;
-        at[j * 3 + axis]! += 2 * off * wj;
-        at[k * 3 + axis]! -= off * wk;
-      }
     }
   };
   const slowedByAir = (at: Float64Array, pace: Float64Array, seconds: number): void => {
@@ -299,9 +254,9 @@ export function createSheet(make: SheetMake, cut: Float64Array, pull: number): S
           at[k]! += (guide.to[k]! - at[k]!) * led;
         }
         keptByHolds(at, held);
-        flattened(at, perSquare);
+        flattenFolds(at, free, folds, perSquare);
         tethered(at);
-        for (let sweep = 0; sweep < SHEET_STEPS.sweeps; sweep++) pulledTight(at, perSquare);
+        for (let sweep = 0; sweep < SHEET_STEPS.sweeps; sweep++) pullThreads(at, free, threads, perSquare);
         keptOffThings(at, sided);
         keptOnFloor(at, floorAt);
         meets?.(at, before, (small + 1) / SHEET_STEPS.perStep, seconds);

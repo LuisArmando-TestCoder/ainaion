@@ -1,5 +1,6 @@
 /** @central Which file each technique of the planets lives in, and the marks by which a second copy of one is known. A shader or a planet that writes such a mark outside its home is rejected, so both planets keep getting a technique from one place. */
 const TECHNIQUES = {
+  clothPull: { marks: [/\bfunction (pullThreads|flattenFolds)\(|\b(pullThreads|flattenFolds) = \(|gives\[\w+\]! \* perSquare/], homes: ['engine/mappings/cloth/pulling.ts'] },
   mountains: { marks: [/\b(softRanges|erodedRanges)\s*=|\bfunction (softRanges|erodedRanges)\b|fn (softly|eroded)Ranged\(/], homes: ['engine/techniques/mountains.ts'] },
   moss: { marks: [/fn moss(Over|ed|iness|Paint)\(/], homes: ['engine/techniques/moss.wgsl.ts'] },
   lightTrails: { marks: [/fn (shiningIn|waterSeen)\(/], homes: ['engine/gpu/shaders/light-trails.wgsl.ts'] },
