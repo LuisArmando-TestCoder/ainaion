@@ -672,9 +672,11 @@ import {
   ASKING,
   BODY_SHAPES,
   BOX_TREE,
+  CARVED_BODY,
   COLUMN_BODY,
   FOOTING,
   GIVES_WAY,
+  LAID_BODY,
   LIMB_BODY,
   NEAR_MESH,
   REMEMBERS,
@@ -702,8 +704,9 @@ import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
 import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
 import { TEMPLE_STONES } from '../engine/mesh/temple-stones.ts';
 import { LAID_CELLS } from '../engine/mesh/laid-cells.ts';
+import { LAID_FLESH } from '../engine/mesh/laid-flesh.ts';
+import { TEMPLE_FLESH } from '../engine/mesh/temple-flesh.ts';
 import { CARVINGS } from '../engine/mesh/carvings.ts';
-import { GUARDIAN_STANDS } from '../engine/mesh/temple-courts.ts';
 import { GUARDIAN } from '../engine/mesh/temple-guardian.ts';
 import {
   BOULDER,
@@ -3000,6 +3003,7 @@ export const SETTINGS = {
     BRIDGE_RULES,
     BUILT_GROUND,
     CARVED,
+    CARVED_BODY,
     CARVINGS,
     COVERED,
     DOPPLER,
@@ -3010,10 +3014,11 @@ export const SETTINGS = {
     GREAT_BRIDGE,
     GREAT_ROAD,
     GUARDIAN,
-    GUARDIAN_STANDS,
     JET_SOUND,
     JOINED_WAY,
+    LAID_BODY,
     LAID_CELLS,
+    LAID_FLESH,
     LAID_WALLS,
     LINE_INDEX,
     LINE_ROWS,
@@ -3042,6 +3047,7 @@ export const SETTINGS = {
     STONE_COURSES,
     STONE_PICTURE,
     STONE_RELIEF,
+    TEMPLE_FLESH,
     TOWER_LIGHT,
     TRAIL_LAND,
     TRAIL_LOOPS,

@@ -357,9 +357,7 @@ function smallShrine(works: Works, shrine: SmallShrine): void {
 const heightOnStair = (treads: readonly Tread[], metres: number): number => treads.find(({ from, to }) => metres <= from && metres > to)?.top ?? laid;
 const gatePlace = ({ treads }: TempleStairs, metres: number): Place => movedTo(onGround, metres, heightOnStair(treads, metres), 0);
 
-export const GUARDIAN_STANDS = { lift: 1.02, turn: 0.32 } as const;
-
-export const guardianPlaces = (): readonly PlacedCarving[] => guardians.at.map(([x, z]) => placedCarving('guardian', P.granite, movedTo(onGround, x, laid + GUARDIAN_STANDS.lift, z, z > 0 ? -GUARDIAN_STANDS.turn : GUARDIAN_STANDS.turn)));
+export const guardianPlaces = (): readonly PlacedCarving[] => guardians.at.map(([x, z]) => placedCarving('guardian', P.granite, movedTo(onGround, x, laid + guardians.stands, z, -Math.sign(z) * guardians.turn)));
 
 function stoneGuardians(works: Works): void {
   for (const placed of guardianPlaces()) {
@@ -370,8 +368,8 @@ function stoneGuardians(works: Works): void {
 
 function plinths(works: Works): void {
   for (const [x, z] of guardians.at) {
-    const place = movedTo(onGround, x, laid, z, z > 0 ? -0.32 : 0.32);
-    for (const [low, half, tall] of [[-0.3, 0.85, 0.5], [0.2, 0.68, 0.6], [0.8, 0.8, 0.22]] as const) block(works, place, { at: [0, low, 0], half: [half, half * 0.8], tall }, P.granite, 'stone');
+    const place = movedTo(onGround, x, laid, z, -Math.sign(z) * guardians.turn);
+    for (const { low, half, tall } of guardians.slabs) block(works, place, { at: [0, low, 0], half: [half, half * guardians.slabWide], tall }, P.granite, 'stone');
   }
 }
 

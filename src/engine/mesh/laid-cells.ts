@@ -227,24 +227,37 @@ function carvedMesh(placed: PlacedCarving, level: CarvedLevel): LaidMesh {
   return laid.finished();
 }
 
-export function laidMesh(wall: IndexedWall, cell: Cell, seen: LaidLevel): LaidMesh {
-  const { kind, code, plots, carving } = cell;
-  if (kind === 'carved') return carvedMesh(carving!, seen as CarvedLevel);
-  const level = seen as StoneLevel;
+export interface LaidFace {
+  readonly face: WallFace;
+  readonly isMine: (stone: BondedStone) => boolean;
+  readonly mark: number;
+}
+
+export function* laidFaces(wall: IndexedWall, cell: Cell, isWanted: (corners: readonly WallCorner[]) => boolean = () => true): Generator<LaidFace> {
+  const { kind } = cell;
+  const plots = cell.plots.filter(({ faces: { mesh }, quad }) => isWanted(quadAt(mesh, quad)));
+  if (plots.length === 0) return;
   const size = LAID_CELLS.size[kind];
   const near = sidesNear(wall, cell);
-  const laid = createCornerStore();
   for (const plot of plots) {
     const corners = quadAt(plot.faces.mesh, plot.quad);
     if (isBuried(near, corners)) continue;
-    const stone = plot.faces.stones?.get(plot.quad);
-    const made = code + (plot.faces.marks?.get(plot.quad) ?? 0) * 2 ** CODE_BITS;
     const [across, over] = [spanned(corners, 0, size), spanned(corners, 1, size)];
     const isMine = ({ along, up }: BondedStone): boolean => held(Math.floor((along[0] + along[1]) / 2 / size), across) === plot.along && held(Math.floor((up[0] + up[1]) / 2 / size), over) === plot.up;
     const sides = corners.map((_, nth) => sideOf(near, plot, corners, nth, spotNear(corners, (plot.along + 0.5) * size, (plot.up + 0.5) * size)));
-    facesOf(corners, sides, stone).forEach((face) => layStones(face, STONE_BONDS[kind], STONE_SHAPES[kind], isMine, level, (piece) => {
-      for (let nth = 2; nth < piece.length; nth++) [0, nth - 1, nth].forEach((corner) => laid.keep(piece[corner]!, made));
-    }));
+    for (const face of facesOf(corners, sides, plot.faces.stones?.get(plot.quad))) yield { face, isMine, mark: plot.faces.marks?.get(plot.quad) ?? 0 };
+  }
+}
+
+export function laidMesh(wall: IndexedWall, cell: Cell, seen: LaidLevel): LaidMesh {
+  const { kind, code, carving } = cell;
+  if (kind === 'carved') return carvedMesh(carving!, seen as CarvedLevel);
+  const level = seen as StoneLevel;
+  const laid = createCornerStore();
+  for (const { face, isMine, mark } of laidFaces(wall, cell)) {
+    layStones(face, STONE_BONDS[kind], STONE_SHAPES[kind], isMine, level, (piece) => {
+      for (let nth = 2; nth < piece.length; nth++) [0, nth - 1, nth].forEach((corner) => laid.keep(piece[corner]!, code + mark * 2 ** CODE_BITS));
+    });
   }
   return laid.finished();
 }

@@ -1,6 +1,7 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
 import { madeOnce } from '../math/made-once.ts';
 import { smoothstep } from '../math/smoothstep.ts';
+import { STONE_SHAPES } from '../mappings/geometry/index.ts';
 import type { RevealingTree } from './revealing-tree.ts';
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { MOUNT, mountOf, summitRadius } from './mount.ts';
@@ -24,7 +25,7 @@ export const TEMPLE = {
   pagoda: { at: [2, 39.4], base: 4.4, half: 3.2, tiers: 5, tier: 3.15, shrinks: 0.3, eaves: 2.1 },
   dance: { at: [2, -39.4], half: 4, floor: 0.7, column: 0.19, tall: 3.7 },
   shelters: { at: [[-23, 52], [-23, -52], [39, 43], [39, -43]], half: 2.7, column: 0.16, tall: 2.9 },
-  guardians: { at: [[24.6, 10.4], [24.6, -10.4]], reach: 0.85, tall: 2.3 },
+  guardians: { at: [[24.6, 10.4], [24.6, -10.4]], reach: 0.85, turn: 0.32, stands: 1.02, slabs: [{ low: -0.3, half: 0.85, tall: 0.5 }, { low: 0.2, half: 0.68, tall: 0.6 }, { low: 0.8, half: 0.8, tall: 0.22 }], slabWide: 0.8 },
   giant: { at: [43.5, 15], turn: -0.3, tall: 11, base: { half: [3.5, 2.5], tall: 1.5 } },
   lamps: [[35, 6], [35, -6], [43, 6], [43, -6], [27.4, 6], [27.4, -6], [13.6, 13.6], [13.6, -13.6], [-13, 13.6], [-13, -13.6]],
   lamp: { reach: 0.24, tall: 3.6, everyTreads: 17 },
@@ -274,13 +275,22 @@ function inGiantBase(x: number, z: number): boolean {
   return Math.abs(dx * cos + dz * sin) < half[0] && Math.abs(dz * cos - dx * sin) < half[1];
 }
 
+function plinthAt(x: number, z: number): number {
+  const { at, turn, slabs, slabWide } = T.guardians;
+  return at.reduce((top, [atX, atZ]) => {
+    const [dx, dz, cos, sin] = [x - atX, z - atZ, Math.cos(turn), -Math.sign(atZ) * Math.sin(turn)];
+    const [front, side] = [Math.abs(dx * cos + dz * sin), Math.abs(dz * cos - dx * sin)];
+    return slabs.reduce((high, { low, half, tall }) => (front < half && side < half * slabWide ? Math.max(high, T.laid + low + tall + STONE_SHAPES.paving.deep) : high), top);
+  }, NONE);
+}
+
 function standsAt(x: number, z: number): number {
   let top = NONE;
   const raise = (height: number): void => {
     if (height > top) top = height;
   };
   for (const [atX, atZ] of T.lamps) if (isRound(x, z, atX, atZ, T.lamp.reach)) raise((atX > court.to ? T.laid : court.top) + T.lamp.tall);
-  for (const [atX, atZ] of T.guardians.at) if (isRound(x, z, atX, atZ, T.guardians.reach)) raise(T.guardians.tall);
+  raise(plinthAt(x, z));
   if (inGiantBase(x, z)) raise(T.laid + T.giant.base.tall);
   for (const [atX, atZ] of walkColumns) if (isRound(x, z, atX, atZ, T.walk.reach + 0.06)) raise(court.top + T.walk.tall);
   for (const [atX, atZ] of T.tower.at) if (isBox(x, z, atX - T.tower.half, atX + T.tower.half, T.tower.half, atZ)) raise(T.tower.tall + 3);
@@ -340,7 +350,7 @@ function stairAt({ treads, landings: opened }: Temple, x: number, z: number): nu
   const { top } = treads[low]!;
   const isLanding = across > half && opened.some((level) => x > level.x[0] && x < level.x[0] + T.landings.long && Math.sign(z) === Math.sign(level.z[0]));
   const isPillar = toriiOnStair.some(({ at, scale: size }) => Math.hypot(x - at, across - pillarOf(size).side) < pillarOf(size).reach);
-  return isPillar ? top + 6 : across > half && !isLanding ? top + wallTall : top;
+  return isPillar ? top + 6 : across > half && !isLanding ? top + wallTall : top + STONE_SHAPES.paving.deep;
 }
 
 export function templeTopAt(temple: Temple, direction: Vec3): number {

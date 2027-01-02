@@ -1,11 +1,12 @@
 /** @central The bridges as the feet, the head and the camera meet them. It works as Minecraft does: the parts of a bridge are sorted once into square cells, and whoever moves asks only the one cell it is over, so a fortress with thousands of stones costs no more than a garden wall. Every answer depends on how high the one who asks stands: stone below the knees is floor, stone before the body is a wall, and stone over the head is a roof one walks under. The iron of a gate joins the stones at the height it hangs at. `clearOf` tells how many metres around a spot are free of all of it. Nothing is ever switched off, for a falling body meets the same stones as a walking one. */
 import { once } from '../../math/made-once.ts';
 import { keptByPlace } from '../../math/kept-by-place.ts';
-import { isWithin, type LayeredBody } from '../../mappings/collision/index.ts';
+import { isWithin, type LayeredBody, TOUCHED_BODY } from '../../mappings/collision/index.ts';
+import { STONE_SHAPES, type StoneShape } from '../../mappings/geometry/index.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Gates, gateSpan, hangGates } from './bridge-gates.ts';
 import { type Bridge, deckTopAt } from './bridge-levels.ts';
-import { type Part, reachOf, type Span, spansOf } from './bridge-parts.ts';
+import { type Part, reachOf, type Span, spansOf, type Stone } from './bridge-parts.ts';
 import { gatesIn, isMasonry, masonryPlan } from './masonry-plan.ts';
 
 export const NO_BRIDGES: BridgeGround = { topUnder: () => -Infinity, roofOver: () => Infinity, holds: () => false, touches: () => false, freeAt: () => Infinity, isHollow: () => false, clearOf: () => Infinity, floorMoves: () => undefined, gates: hangGates([]) };
@@ -38,6 +39,13 @@ export function joined(spans: readonly Span[]): readonly Span[] {
   }, []);
 }
 
+const LAID: Readonly<Partial<Record<Stone, StoneShape>>> = STONE_SHAPES;
+
+function shodSpans(part: Part, x: number, z: number): readonly Span[] {
+  const stands = LAID[part.stone]?.deep ?? 0;
+  return spansOf(part, x, z).map(({ low, top }) => ({ low, top: top + stands }));
+}
+
 export function columnsOf(parts: readonly Part[], cell: number = BRIDGE_GROUND.cell): PartColumns {
   const cells = new Map<number, Part[]>();
   const keyOf = (column: number, row: number): number => (column + 4096) * 8192 + row + 4096;
@@ -51,7 +59,7 @@ export function columnsOf(parts: readonly Part[], cell: number = BRIDGE_GROUND.c
     }
   });
   return {
-    spansAt: keptByPlace((x, z) => joined((cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? []).flatMap((part) => spansOf(part, x, z)))),
+    spansAt: keptByPlace((x, z) => joined((cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? []).flatMap((part) => shodSpans(part, x, z)))),
     mostInCell: Math.max(0, ...[...cells.values()].map(({ length: count }) => count)),
   };
 }
@@ -147,6 +155,12 @@ export const besideOther = ({ gates, topUnder, roofOver, holds, touches, freeAt,
   isHollow: (point) => isHollow(point) || other.isHollow(point),
   clearOf: (point) => Math.min(clearOf(point), other.clearOf(point)),
   floorMoves: (standing) => floorMoves(standing) ?? other.floorMoves(standing),
+});
+
+export const withStones = (ground: BridgeGround, stones: Pick<LayeredBody, 'outside'>): BridgeGround => ({
+  ...ground,
+  touches: (point) => ground.touches(point) || stones.outside(point, TOUCHED_BODY.asksOnlySide) < 0,
+  freeAt: (point, within) => Math.min(ground.freeAt(point, within), stones.outside(point, within)),
 });
 
 export function bridgeGround(bridges: readonly Bridge[]): BridgeGround {

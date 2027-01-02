@@ -81,7 +81,7 @@ export * from './ground.ts';
 export * from './cloudscape.ts';
 export { type Chalet, CHALET, CHALET_GROUNDS } from './chalet/index.ts';
 export { aboard, type Airship, AIRSHIP, type LiftShown, type AirshipLift, isRoomPlace, ROOM_PLACES, type RoomPlace } from './airship/index.ts';
-export { besideOther, NO_BRIDGES } from './bridges/index.ts';
+export { besideOther, NO_BRIDGES, withStones } from './bridges/index.ts';
 export * from './planet-recipe.ts';
 export * from './plant-spacing.ts';
 export * from './placement-rules.ts';

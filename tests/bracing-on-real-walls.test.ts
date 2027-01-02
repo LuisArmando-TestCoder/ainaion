@@ -11,6 +11,9 @@ import { type Caverns, createCaverns, createHighland, createSimulation, type Gro
 import { solidIn } from '../src/engine/physics/surface.ts';
 import { createTouching } from '../src/engine/physics/touching.ts';
 import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
+import { besideStone, createSanctuaryFlesh } from '../src/engine/mesh/index.ts';
+import { sanctuaryWork } from '../src/engine/mesh/sanctuary/model.ts';
+import type { Standing } from '../src/engine/world/sanctuary-site.ts';
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
 import { hotelGround, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
 import { type ArmFrame, armTurnsBetween, tremblingArms } from './support/arm-turns.ts';
@@ -22,6 +25,8 @@ const SETTLED = 120;
 const STANDS_OFF = 0.4;
 const MOST = { strays: 0.002, misses: 0.06, beyondRange: 1 } as const;
 const FEELS = { height: 0.9, step: 0.02, farthest: 30 } as const;
+
+const NO_WOOD = { holds: () => false, carries: () => undefined, freeAt: () => Infinity } as const;
 
 interface Setting {
   readonly land: Ground;
@@ -83,6 +88,16 @@ function atASanctuary(): Setting {
   return { land, from, toward: outward(scale(sanctuary.up, PLANET.radius), from) };
 }
 
+function atTheStonesOfASanctuary(): Setting {
+  const sanctuary = sanctuariesOf(WORLD_SEED)[0]!;
+  const standing = (): readonly Standing[] => [{ sanctuary, lift: 0, trunk: 1 }];
+  const flesh = createSanctuaryFlesh(standing);
+  const { chores, finished } = sanctuaryWork(sanctuary);
+  chores.forEach((chore) => chore());
+  flesh.raisedAs(sanctuary.plan, finished());
+  return { ...atASanctuary(), land: planetGround(planet, standing, undefined, undefined, undefined, undefined, besideStone(NO_WOOD, flesh)) };
+}
+
 const WALLS: Readonly<Record<string, () => Setting>> = {
   'the wall of a hallway of the hotel': () => inTheHotel('hallway 0.4'),
   'the wall of a room of the hotel': () => inTheHotel('the tea room'),
@@ -92,6 +107,7 @@ const WALLS: Readonly<Record<string, () => Setting>> = {
   'a pillar of rock': () => atARock('pillar'),
   'the trunk of a tree': atATree,
   'a sanctuary': atASanctuary,
+  'the stones of a sanctuary': atTheStonesOfASanctuary,
 };
 
 function besideWall({ land, beneath, from, toward }: Setting): Vec3 {
