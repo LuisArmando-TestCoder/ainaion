@@ -27,7 +27,8 @@ struct FireBody {
   middle: vec4f,
   half: vec4f,
   made: vec4f,
-  flow: vec4f,
+  stands: vec4f,
+  grown: vec4f,
 }
 
 var<private> fireGrown: vec2f = vec2f(1.0);
@@ -107,11 +108,10 @@ fn gasOf(flame: Flame, rises: vec3f, at: vec3f, carried: vec3f) -> InFire {
 fn fireAt(body: FireBody, rises: vec3f, at: vec3f, seconds: f32) -> InFire {
   let tall = body.made.z;
   let wild = smoothstep(${pair(FLAME.wildFrom)}, tall * fireGrown.y);
-  let streams = normalize(rises + body.flow.xyz);
-  let climbed = seconds * body.flow.w;
-  let off = at - body.middle.xyz;
-  let along = dot(off, streams);
-  let flows = (off - streams * along) / tall + rises * (along / tall * ${f(FLAME.stretched)});
+  let climbed = seconds * body.stands.w;
+  let off = (at - body.stands.xyz) / body.grown.x;
+  let along = dot(off, rises);
+  let flows = off - rises * (along * ${f(1 - FLAME.stretched)});
   let first = body.middle.w * vec3f(7.3, 3.1, 5.7);
   let swirl = flameNoise4(flows * ${f(swirl.cells)} - rises * (climbed * ${f(swirl.rises * swirl.cells * FLAME.stretched)}) + first, ${f(swirl.smooth)});
   let level = swirl.xyz - rises * dot(swirl.xyz, rises);
@@ -232,7 +232,7 @@ fn flameBehindGlass(foot: vec3f, size: vec2f, eye: vec3f, way: vec3f, pixel: f32
   let rises = vec3f(0.0, 1.0, 0.0);
   let room = size.x * ${f(FLAME.foot + FLAME.swells)};
   glassFlame = Flame(vec4f(foot, size.x), vec4f(foot + rises * size.x * 0.5, size.y), vec4f(0.0, 0.0, 0.0, 1.0), vec4f(0.0));
-  let body = FireBody(vec4f(foot + rises * (size.y - room) * 0.5, own), vec4f(room, (size.y + room) * 0.5, room, size.x), vec4f(0.0, 1.0, size.y, 0.0), vec4f(0.0));
+  let body = FireBody(vec4f(foot + rises * (size.y - room) * 0.5, own), vec4f(room, (size.y + room) * 0.5, room, size.x), vec4f(0.0, 1.0, size.y, 0.0), vec4f(foot, 0.0), vec4f(size.y));
   let span = fireSpan(body, rises, eye, way);
   if (span.far <= span.near) {
     return vec3f(0.0);

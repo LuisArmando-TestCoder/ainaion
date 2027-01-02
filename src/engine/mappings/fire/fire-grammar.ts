@@ -85,6 +85,8 @@ export interface Flame {
   readonly curl: Vec3;
   readonly heat: number;
   readonly own: number;
+  readonly stands: Vec3;
+  readonly grown: number;
   readonly isWorn: boolean;
 }
 
@@ -106,7 +108,7 @@ export const STILL: Vec3 = [0, 0, 0];
 
 export const flameOn = (kind: FireKindName, from: Vec3, to: Vec3 = from, share = 1): Flame => {
   const { wide, tall, across, power } = FIRE_KINDS[kind];
-  return { from, to, wide, tall: tall * share, across, power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), isWorn: false };
+  return { from, to, wide, tall: tall * share, across, power, lean: STILL, curl: STILL, heat: 1, own: ownOf(from), stands: from, grown: tall, isWorn: false };
 };
 
 export const kindledAt = ({ burns, from, to, share }: Kindled, placeOf: (spot: Vec3) => Vec3): Flame => flameOn(burns, placeOf(from), placeOf(to), share);

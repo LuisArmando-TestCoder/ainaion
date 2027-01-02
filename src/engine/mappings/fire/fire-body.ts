@@ -1,9 +1,9 @@
-/** @central Flames that stand close burn as one body. `joinedFires` finds which belong together, and `fireBodyOf` says where such a body stands, how far its tongues may reach and which way it streams, so that one box holds it and one walk through that box draws it. */
+/** @central Flames that stand close burn as one body. `joinedFires` finds which belong together, and `fireBodyOf` says where such a body stands, how far its tongues may reach, so that one box holds it and one walk through that box draws it. That box swings with every limb and lean; the pattern of the flames is therefore never measured from it, but from `stands` and in heights of `grown`, which stay as they are however a fire leans, flares or dies down, and whoever looks at it from where. */
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { type Flame, FLAME } from './fire-grammar.ts';
 import { paceAcross } from './fire-pace.ts';
 
-export const FIRE_BODY_FLOATS = 16;
+export const FIRE_BODY_FLOATS = 20;
 const WORN_OWN = 0.37;
 
 export interface FireBody {
@@ -11,7 +11,8 @@ export interface FireBody {
   readonly half: Vec3;
   readonly wide: number;
   readonly tall: number;
-  readonly flow: Vec3;
+  readonly stands: Vec3;
+  readonly grown: number;
   readonly own: number;
   readonly pace: number;
   readonly isWorn: boolean;
@@ -62,7 +63,8 @@ export function fireBodyOf(flames: readonly Flame[]): FireBody {
     half: reaches.map(([low, high]) => (high - low) / 2) as unknown as Vec3,
     wide: meanOf(({ wide }) => wide),
     tall: Math.max(...flames.map(({ tall }) => tall)),
-    flow: scale(flames.reduce<Vec3>((sum, { lean }) => add(sum, lean), [0, 0, 0]), 1 / flames.length),
+    stands: flames.reduce((one, other) => (other.own < one.own ? other : one)).stands,
+    grown: Math.max(...flames.map(({ grown }) => grown)),
     own: flames[0]!.isWorn ? WORN_OWN : Math.min(...flames.map(({ own }) => own)),
     pace: paceAcross(Math.max(...flames.map(({ across }) => across))),
     isWorn: flames[0]!.isWorn,
@@ -71,6 +73,6 @@ export function fireBodyOf(flames: readonly Flame[]): FireBody {
 
 export const radiusOf = ({ half }: FireBody): number => length(half);
 
-export function packFireBody({ middle, half, wide, tall, flow, own, pace, isWorn }: FireBody, first: number, count: number, out: Float32Array, row: number): void {
-  out.set([...middle, own, ...half, wide, first, count, tall, isWorn ? 1 : 0, ...flow, pace], row * FIRE_BODY_FLOATS);
+export function packFireBody({ middle, half, wide, tall, stands, grown, own, pace, isWorn }: FireBody, first: number, count: number, out: Float32Array, row: number): void {
+  out.set([...middle, own, ...half, wide, first, count, tall, isWorn ? 1 : 0, ...stands, pace, grown, 0, 0, 0], row * FIRE_BODY_FLOATS);
 }

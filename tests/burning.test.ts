@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BODIES, BURNING_LIMBS, type BodyPose, burningLimbsOf } from '../src/engine/body/index.ts';
-import { type Burning, burnsAsTold, type Flame, flameOn, isBurning, lightOfFlames, flamesOf, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } from '../src/engine/mappings/fire/index.ts';
-import { add, type Vec3 } from '../src/engine/math/index.ts';
+import { type Burning, burnsAsTold, type Flame, fireBodyOf, flameOn, isBurning, lightOfFlames, flamesOf, nothingBurns, stepBurning, STILL, TAKES_FIRE, toldBurning } from '../src/engine/mappings/fire/index.ts';
+import { add, distanceBetween, type Vec3 } from '../src/engine/math/index.ts';
 
 const GROUND: Vec3 = [0, 900, 0];
 const STEP = 1 / 60;
@@ -58,4 +58,15 @@ test('how a body burns is told in one whole number and read back limb by limb', 
   assert.ok(Number.isInteger(told) && told < 2 ** 31);
   assert.equal(toldBurning(burnsAsTold(told)), told);
   assert.deepEqual(named(burnsAsTold(toldBurning(burnt(nothingBurns, 2, [flameOn('candle', pose.handL)])))), ['handL']);
+});
+
+test('the pattern of a burning body stays on the body while its limbs swing, lean and die down', () => {
+  const STRIDE = 0.35;
+  const NEAR = 0.02;
+  const swung = Object.fromEntries(Object.entries(pose).map(([joint, at]) => [joint, /^(knee|ankle|toe|elbow|wrist|hand)/.test(joint) ? add(at, [0, 0, (joint.endsWith('L') ? 1 : -1) * STRIDE]) : at])) as unknown as BodyPose;
+  const still = fireBodyOf(flamesOf(wholeAlight, limbs, person));
+  const walks = fireBodyOf(flamesOf(burnt(wholeAlight, 1, [], { ...calm, wind: [0, 0, 4] }), burningLimbsOf(swung), person));
+  assert.ok(distanceBetween(still.middle, walks.middle) > NEAR * 10);
+  assert.ok(distanceBetween(still.stands, walks.stands) < NEAR);
+  assert.deepEqual([walks.grown, walks.pace, walks.own], [still.grown, still.pace, still.own]);
 });
