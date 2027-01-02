@@ -70,6 +70,7 @@ export * from './lamp-lights.ts';
 export * from './fire.ts';
 export * from './fires.ts';
 export * from './snow-flora.ts';
+export * from './snow-stands.ts';
 export * from './leaf-snow.ts';
 export * from './broken-colour.ts';
 export * from './impressionism.ts';

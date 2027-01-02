@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { createSolidFlesh, SOLID_VERTEX_FLOATS, solidMesh } from '../src/engine/mesh/index.ts';
+import { createSolidFlesh } from '../src/engine/mesh/index.ts';
 import { createBracing } from '../src/engine/physics/bracing.ts';
 import { createBrushing } from '../src/engine/physics/brushing.ts';
 import { createFending } from '../src/engine/physics/fending.ts';
@@ -12,9 +12,9 @@ import { worldOfFrame } from '../src/engine/world/bridges/index.ts';
 import { allStanding, buildPlanet, GARDEN_FURNITURE, gardenFurnitureOn, lampPostsOn, laySandPillars, PILLARS, SAND_SOLIDS, type SolidKind, type StandingSolid, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
 import { diceOf } from '../src/engine/world/sanctuary-plan.ts';
 import { missedOn, placesOn } from './support/drawn-places.ts';
+import { SOLID_TRIANGLES, trianglesOf } from './support/solid-triangles.ts';
 
 const PLACES = 30;
-const NORMAL = 3;
 const TICK = 1 / 60;
 const MOST_ASKED = 20_000;
 const FAR = () => Infinity;
@@ -29,21 +29,12 @@ const flesh = createSolidFlesh(KINDS, standing.near, tally);
 const everything: readonly StandingSolid[] = [...furniture.all, ...pillars.all.flatMap(({ stones }) => stones)];
 const firstOf = (kind: string): StandingSolid => everything.find((solid) => solid.kind === kind)!;
 
-const trianglesOf = (kind: SolidKind): Float32Array => {
-  const { vertices, indices } = solidMesh(kind, 0);
-  const whole = Float32Array.from([...indices].flatMap((corner) => {
-    const own = vertices.subarray(corner * SOLID_VERTEX_FLOATS, (corner + 1) * SOLID_VERTEX_FLOATS);
-    return [own[0]!, own[1]!, own[2]!, own[4]!, own[5]!, own[6]!];
-  }));
-  return whole;
-};
-
 for (const kind of ['lamp post', 'fence', 'garden gate', 'bench', 'pillar base', 'pillar capital', 'fallen drum']) {
   test(`a hand meets the ${kind} where it is drawn`, () => {
     const solid = firstOf(kind);
     const along = KINDS[kind]!.stretches?.along ?? [0, 0, 0];
     const longer = ([x, y, z]: Vec3): Vec3 => [x * (1 + (solid.long - 1) * along[0]), y * (1 + (solid.long - 1) * along[1]), z * (1 + (solid.long - 1) * along[2])];
-    const drawn = { mesh: trianglesOf(KINDS[kind]!), floats: 6, normalAt: NORMAL };
+    const drawn = { mesh: trianglesOf(KINDS[kind]!), ...SOLID_TRIANGLES };
     const places = placesOn(drawn, PLACES, diceOf(WORLD_SEED, 5)).filter(({ at: [x, y, z] }) => y > 0.05 && (kind !== 'pillar base' || Math.hypot(x, z) > PILLARS.radius * 1.1));
     const missed = missedOn(drawn, places, (at, within) => flesh.outside(worldOfFrame(solid, longer(at)), within));
     assert.deepEqual(missed.map(({ at }) => at), []);

@@ -17,7 +17,7 @@ export const HOTEL_PIECES = {
   couch: { deep: 0.85, sits: 0.44, back: 1.02, foot: 0.09, base: 0.26, seat: 0.62, arm: { wide: 0.17, over: 0.13, roll: 0.088 }, camel: { girth: 0.06, falls: 0.08, steps: 12 } },
   basin: { rim: 0.28, filled: 0.82 },
   hearth: {
-    half: 0.71, mantel: 1.5, deep: 0.8, open: 0.49,
+    half: 0.71, mantel: 1.85, deep: 0.8, open: 0.49,
     logs: [
       { ends: [[-0.37, 0.155, 0.28], [0.35, 0.16, 0.31]], girth: 0.068, burns: 0.95 },
       { ends: [[-0.32, 0.15, 0.5], [0.38, 0.145, 0.47]], girth: 0.074, burns: 0.8 },

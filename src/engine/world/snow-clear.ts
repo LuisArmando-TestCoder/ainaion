@@ -28,11 +28,16 @@ function snowLattice(seed: number): { readonly traitsOf: (x: number, y: number, 
   };
 }
 
-export function snowFireAt(seed: number): (x: number, y: number, face: number) => 'camp fire' | 'fire basket' | undefined {
+export type SnowStandKind = Extract<SnowWildKind, 'camp fire' | 'fire basket' | 'lamp post'>;
+
+export function snowStandAt(seed: number): (x: number, y: number, face: number) => { readonly kind: SnowStandKind; readonly turn: number } | undefined {
   const { holdsFire } = snowLattice(seed);
   return (x, y, face) => {
-    if (!holdsFire(x, y, face)) return undefined;
-    return unitOf(hash3(x, y, face, seed + 171) >>> 16) < 0.5 ? 'fire basket' : 'camp fire';
+    const isFire = holdsFire(x, y, face);
+    if (!isFire && !holdsFire(x - 1, y, face)) return undefined;
+    const more = hash3(x, y, face, seed + 171);
+    const fire = unitOf(more >>> 16) < 0.5 ? 'fire basket' : 'camp fire';
+    return { kind: isFire ? fire : 'lamp post', turn: unitOf(more) };
   };
 }
 

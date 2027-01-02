@@ -17,6 +17,7 @@ import {
 import { FIRE_LOOK } from '../engine/gpu/shaders/fire.wgsl.ts';
 import { FIRES_DRAWN } from '../engine/gpu/fire-pass.ts';
 import { STANDING_FIRES } from '../engine/world/fires.ts';
+import { SNOW_STANDS } from '../engine/world/snow-stands.ts';
 import { TEMPLE_CANDLES } from '../engine/world/temple-candles.ts';
 import { FIRE_PLAY } from '../app/fires.ts';
 import {
@@ -2207,6 +2208,7 @@ export const SETTINGS = {
     SKY_AXIS,
     SMALLEST_DOT,
     SNOWFALL,
+    SNOW_STANDS,
     SNOW_WILD,
     SNOW_WILD_LAYER,
     SNOW_WILD_SOLIDS,
