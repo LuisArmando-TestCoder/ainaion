@@ -9,11 +9,11 @@ import type { Timberwork } from './timberwork.ts';
 export const WAY_ROOM = { tall: 3, beside: 0.4, leaves: 0.35, crownFrom: 1.95, apart: 1, onLevels: 2, lowBelow: PILLARS.heightMax + PILLARS.capitalHeight } as const;
 
 export const CROWN_ROOM = {
-  leaner: { trunk: 3.8, crown: 8.9, tall: 10.6 },
-  crown: { trunk: 2.9, crown: 7, tall: 8.6 },
-  umbrella: { trunk: 2.2, crown: 7.8, tall: 10.1 },
-  weeper: { trunk: 2.2, crown: 5.3, tall: 9.1 },
-  sapling: { trunk: 2.4, crown: 2.5, tall: 5.6 },
+  leaner: { trunk: 3.7, crown: 9, tall: 10.7 },
+  crown: { trunk: 5.5, crown: 7.6, tall: 8.4 },
+  umbrella: { trunk: 2.2, crown: 8, tall: 10.3 },
+  weeper: { trunk: 2.4, crown: 6, tall: 9.4 },
+  sapling: { trunk: 3.6, crown: 3.5, tall: 5.4 },
 } as const satisfies Record<TreeKind, unknown>;
 
 export interface WayPlace {

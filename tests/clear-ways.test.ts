@@ -21,11 +21,14 @@ const walkways = walkwaysOf(work, temple);
 const low = walkways.lowPlaces((direction) => surfaceRadius(planet, direction));
 const groundMap = createGroundMap(survey.paths, [], [...templeGrounds(temple), ...low]);
 
+const ROOM_BANDS = ['close', 'near'] as const;
+type RoomBand = (typeof ROOM_BANDS)[number];
+const ROOM_TO_SPARE = 0.25;
 const shapes = new Map<string, readonly Vec3[]>();
-function shapeOf(kind: TreeKind, variant: number): readonly Vec3[] {
-  const name = `${kind} ${variant}`;
+function shapeOf(kind: TreeKind, variant: number, band: RoomBand = 'near'): readonly Vec3[] {
+  const name = `${kind} ${variant} ${band}`;
   if (!shapes.has(name)) {
-    const { vertices } = treeMesh(growTree(kind, variant, WORLD_SEED), 'near');
+    const { vertices } = treeMesh(growTree(kind, variant, WORLD_SEED), band);
     const view = new DataView(vertices);
     shapes.set(name, Array.from({ length: view.byteLength / TREE_VERTEX.bytes }, (_, index) => [0, 1, 2].map((axis) => view.getFloat32(index * TREE_VERTEX.bytes + axis * 4, true) + (view.getInt16(index * TREE_VERTEX.bytes + TREE_VERTEX.offset + axis * 2, true) / 32767) * TREE_VERTEX.offsetSpan) as unknown as Vec3));
   }
@@ -63,13 +66,17 @@ const deckOver = (tree: PlantedTree, height: number): Deck => {
 
 test('the room kept for a tree of each kind holds every leaf of it', () => {
   for (const kind of TREE_KINDS) {
-    const { trunk, crown, tall } = CROWN_ROOM[kind];
-    for (let variant = 0; variant < FOREST.variants; variant++) {
-      for (const [x, y, z] of shapeOf(kind, variant)) {
-        const out = Math.hypot(x, z);
-        assert.ok(y < tall, `${kind} ${variant} is ${y} tall`);
-        assert.ok(out < (y < WAY_ROOM.crownFrom ? trunk : crown), `${kind} ${variant} reaches ${out} at ${y}`);
-      }
+    const room = CROWN_ROOM[kind];
+    const places = Array.from({ length: FOREST.variants }, (_, variant) => ROOM_BANDS.flatMap((band) => shapeOf(kind, variant, band))).flat();
+    const filled = { trunk: 0, crown: 0, tall: 0 };
+    for (const [x, y, z] of places) {
+      const part = y < WAY_ROOM.crownFrom ? 'trunk' : 'crown';
+      filled[part] = Math.max(filled[part], Math.hypot(x, z));
+      filled.tall = Math.max(filled.tall, y);
+    }
+    for (const part of ['trunk', 'crown', 'tall'] as const) {
+      assert.ok(filled[part] < room[part], `the ${part} of ${kind} fills ${filled[part]} of ${room[part]}`);
+      assert.ok(room[part] - filled[part] < ROOM_TO_SPARE, `the ${part} of ${kind} fills only ${filled[part]} of ${room[part]}`);
     }
   }
 });
