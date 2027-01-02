@@ -4,15 +4,14 @@ import { test } from 'node:test';
 import { SIDES } from '../src/engine/body/anatomy.ts';
 import { armExcess, armTurns } from '../src/engine/body/arm-joints.ts';
 import { add, anyPerpendicular, cross, distanceBetween, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { besideStone, createPaintedFlesh, createSanctuaryFlesh, type Raise, sanctuaryModel } from '../src/engine/mesh/index.ts';
 import { createBracing } from '../src/engine/physics/bracing.ts';
 import { createBrushing } from '../src/engine/physics/brushing.ts';
 import { createFending } from '../src/engine/physics/fending.ts';
-import { type Caverns, createCaverns, createHighland, createSimulation, type Ground, planetGround, withHighland } from '../src/engine/physics/index.ts';
+import { type Caverns, createCaverns, createHighland, createSimulation, type Ground, planetGround, withHighland, withPlantedTrees } from '../src/engine/physics/index.ts';
 import { solidIn } from '../src/engine/physics/surface.ts';
 import { createTouching } from '../src/engine/physics/touching.ts';
-import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
-import { besideStone, createSanctuaryFlesh } from '../src/engine/mesh/index.ts';
-import { sanctuaryWork } from '../src/engine/mesh/sanctuary/model.ts';
+import { buildPlanet, caveFloorAt, caveSiteNear, caveSpace, createForest, createRocks, FIRST_HOME, fromSanctuary, layCaveFloorPatiently, planCave, planGallery, PLANET, rootSpace, sanctuariesOf, shapeCave, wayPoints, WORLD_SEED } from '../src/engine/world/index.ts';
 import type { Standing } from '../src/engine/world/sanctuary-site.ts';
 import { besideOther, NO_BRIDGES } from '../src/engine/world/bridges/index.ts';
 import { hotelGround, HOTELS, type HotelSpot, worldOfHotel } from '../src/engine/world/hotel/index.ts';
@@ -26,6 +25,7 @@ const STANDS_OFF = 0.4;
 const MOST = { strays: 0.002, misses: 0.06, beyondRange: 1 } as const;
 const FEELS = { height: 0.9, step: 0.02, farthest: 30 } as const;
 
+const BESIDE_STONES: Vec3 = [25.9, 0, 2.6];
 const NO_WOOD = { holds: () => false, carries: () => undefined, freeAt: () => Infinity } as const;
 
 interface Setting {
@@ -81,10 +81,14 @@ function atATree(): Setting {
   return { land, from, toward: outward(scale(tree.up, PLANET.radius), from) };
 }
 
-function atASanctuary(): Setting {
+async function atTheTreeOfASanctuary(): Promise<Setting> {
   const sanctuary = sanctuariesOf(WORLD_SEED)[0]!;
-  const land = planetGround(planet, () => [{ sanctuary, lift: 0, trunk: 1 }]);
-  const from = onLand(land, add(scale(sanctuary.up, PLANET.radius), scale(anyPerpendicular(sanctuary.up), 26)));
+  const standing = [{ sanctuary, lift: 0, trunk: 1 }];
+  const trees = createPaintedFlesh({ ruins: () => standing, lone: () => undefined });
+  const raise = trees.hearing((async () => sanctuaryModel(sanctuary)) as unknown as Raise);
+  await raise({ raises: 'sanctuary', plan: sanctuary.plan, biome: sanctuary.biome });
+  const land = withPlantedTrees(planetGround(planet, () => standing), trees);
+  const from = onLand(land, fromSanctuary(sanctuary, [5, 0, 0]));
   return { land, from, toward: outward(scale(sanctuary.up, PLANET.radius), from) };
 }
 
@@ -92,13 +96,13 @@ function atTheStonesOfASanctuary(): Setting {
   const sanctuary = sanctuariesOf(WORLD_SEED)[0]!;
   const standing = (): readonly Standing[] => [{ sanctuary, lift: 0, trunk: 1 }];
   const flesh = createSanctuaryFlesh(standing);
-  const { chores, finished } = sanctuaryWork(sanctuary);
-  chores.forEach((chore) => chore());
-  flesh.raisedAs(sanctuary.plan, finished());
-  return { ...atASanctuary(), land: planetGround(planet, standing, undefined, undefined, undefined, undefined, besideStone(NO_WOOD, flesh)) };
+  flesh.raisedAs(sanctuary.plan, sanctuaryModel(sanctuary));
+  const land = planetGround(planet, standing, undefined, undefined, undefined, undefined, besideStone(NO_WOOD, flesh));
+  const from = onLand(land, fromSanctuary(sanctuary, BESIDE_STONES));
+  return { land, from, toward: outward(scale(sanctuary.up, PLANET.radius), from) };
 }
 
-const WALLS: Readonly<Record<string, () => Setting>> = {
+const WALLS: Readonly<Record<string, () => Setting | Promise<Setting>>> = {
   'the wall of a hallway of the hotel': () => inTheHotel('hallway 0.4'),
   'the wall of a room of the hotel': () => inTheHotel('the tea room'),
   'the wall of the caves': () => inTheCaves(0.4),
@@ -106,8 +110,8 @@ const WALLS: Readonly<Record<string, () => Setting>> = {
   'a mesa': () => atARock('mesa'),
   'a pillar of rock': () => atARock('pillar'),
   'the trunk of a tree': atATree,
-  'a sanctuary': atASanctuary,
   'the stones of a sanctuary': atTheStonesOfASanctuary,
+  'the tree of a sanctuary': atTheTreeOfASanctuary,
 };
 
 function besideWall({ land, beneath, from, toward }: Setting): Vec3 {
@@ -126,8 +130,8 @@ function besideWall({ land, beneath, from, toward }: Setting): Vec3 {
 }
 
 for (const [name, setting] of Object.entries(WALLS)) {
-  test(`beside ${name} a hand goes out, stays at one place at ease and never shakes`, () => {
-    const place = setting();
+  test(`beside ${name} a hand goes out, stays at one place at ease and never shakes`, async () => {
+    const place = await setting();
     const at = besideWall(place);
     const bracing = createBracing();
     const touching = createTouching([createFending(), bracing, createBrushing()]);

@@ -63,17 +63,12 @@ export interface Standing {
   readonly trunk: number;
 }
 
-function trunkTop(radius: number, trunk: number): number {
-  return radius < SANCTUARY.trunkRadius * trunk ? HIGHEST : -Infinity;
-}
-
-export function radiusOnSanctuary({ sanctuary, lift, trunk }: Standing, direction: Vec3, groundRadius: number): number {
+export function radiusOnSanctuary({ sanctuary, lift }: Standing, direction: Vec3, groundRadius: number): number {
   if (lift <= -SANCTUARY.sunk || !isNear(sanctuary, direction)) return groundRadius;
   const [x, , z] = toSanctuary(sanctuary, direction);
   const radius = Math.sqrt(x * x + z * z);
   if (radius >= outermostOf(sanctuary)) return groundRadius;
-  const top = Math.max(topOfStone(sanctuary.plan, radius, Math.atan2(z, x)), trunkTop(radius, trunk));
-  return Math.max(groundRadius, SEA_RADIUS + top + lift);
+  return Math.max(groundRadius, SEA_RADIUS + topOfStone(sanctuary.plan, radius, Math.atan2(z, x)) + lift);
 }
 
 export function lidOver(standing: readonly Standing[], direction: Vec3): number {

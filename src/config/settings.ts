@@ -656,6 +656,7 @@ import {
 } from '../engine/world/roots/jungle-trees.ts';
 import { FELT_GIANT } from '../engine/mesh/roots/felt-giant.ts';
 import { GIANT_FLESH } from '../engine/mesh/roots/giant-flesh.ts';
+import { PAINTED_FLESH } from '../engine/mesh/sanctuary/painted-flesh.ts';
 import { ROOTS_WIND } from '../engine/world/roots/roots-wind.ts';
 import { GROUND_LAY } from '../engine/world/roots/ground-lay.ts';
 import { LIGHT_TREE_LOOK } from '../engine/gpu/shaders/light-tree.wgsl.ts';
@@ -2931,6 +2932,7 @@ export const SETTINGS = {
     OAK_BODY,
     OAK_CROWN,
     OLD_TREE,
+    PAINTED_FLESH,
     PAINTED_ROOM,
     PAINTS,
     PAINT_SKINS,

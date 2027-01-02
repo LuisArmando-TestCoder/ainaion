@@ -378,10 +378,12 @@ A tree that bends as one stem looks like rubber. In `src/engine/mappings/swaying
 
 Where a thing is a mesh of many limbs, such as a giant of the jungle, the body is made of its very triangles. Take it for shapes that no short function describes, and keep `familyBody` for single limbs.
 
-1. Prepare it once for each form, in the thread that grows the form: `skinsIn` finds the skins, and `feltMesh` closes them and lays a tree of boxes over them. What comes out are plain lists, so list their buffers with the others that are handed over (`feltBuffersOf`).
+1. Prepare it once for each form, in the thread that grows the form: `skinsIn` finds the skins, and `feltMesh` closes them and lays a tree of boxes over them. What comes out are plain lists, so list their buffers with the others that are handed over (`buffersOf`). Tell it `facing`, the drawn normal of a corner, and, where the mesh keeps it, `heartOf`, the middle that a corner is laid round. Patches over joints are open strips, and only with their hearts are they filled.
 2. Stand it up only round the player with `createNearMesh`. It asks for the meshes near a place, each with `back` and `forth`, the rule of the shader in both directions. It keeps the bark of a cube of a metre and lays the next cube ahead (`layRound`).
 3. What sways gets a near mesh of its own at rest, inside `yielding`.
-4. Hand one `Tally` to all of them, and let a check hold the triangles of a step. Time changes from one machine to the next, that number does not.
+4. A thing that rises, sinks or grows as a whole gets one near mesh in its own frame, and the question is carried into that frame (`painted-flesh.ts`). Nothing that was laid is then lost when it moves.
+5. On a ground that answers with one height, plant it with `withPlantedTrees`. Whoever only asks for a height finds posts and steps, and whoever walks there gets `underfoot`, with the way under a bough free.
+6. Hand one `Tally` to all of them, and let a check hold the triangles of a step. Time changes from one machine to the next, that number does not.
 
 For one small closed mesh, `skinOf(mesh, span)` does all of it when somebody first comes near.
 

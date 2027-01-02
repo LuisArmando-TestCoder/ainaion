@@ -4,7 +4,7 @@ import { letsThrough } from '../world/portal-crossing.ts';
 import { RUIN_PORTAL } from '../world/ruin-portals.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
 import { outermostOf, SEA_RADIUS, type Sanctuary, type Standing } from '../world/sanctuary-site.ts';
-import { growthAt, TREE_GROWTH, trunkShareAt } from '../world/tree-growth.ts';
+import { growthAt, TREE_GROWTH, trunkSizeAt } from '../world/tree-growth.ts';
 import { TOP_SPEED } from './walker.ts';
 
 const TOUCH_METRES = 1.35;
@@ -170,7 +170,7 @@ export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: re
   let hasCrossed = false;
   const metresTo = (being: Vec3, { up }: Sanctuary): number => Math.acos(Math.min(1, dot(normalize(being), up))) * SEA_RADIUS;
   const standingNow = (): readonly Standing[] =>
-    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) && isLetThrough(ruins.joined) ? 0 : trunkShareAt(growthAt(ruins.wakings[index]!.age)) }));
+    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) && isLetThrough(ruins.joined) ? 0 : trunkSizeAt(growthAt(ruins.wakings[index]!.age)) }));
   let standing = standingNow();
   return {
     step: (being, watches, mayShut, seconds) => {

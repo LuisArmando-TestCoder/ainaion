@@ -1,6 +1,6 @@
 /** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, or in a boat the oars, hull and rower in their place, or in the air the glider and its flyer or the being that falls free, or on a great being the climb, or knocked over the limp body and its way back up, then wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
 import { createFooting } from '../mappings/collision/index.ts';
-import { withRoomUnderStones } from './surface.ts';
+import { withRoomUnderfoot } from './surface.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { airDensityAt } from '../world/air.ts';
 import { planetMass } from '../world/masses.ts';
@@ -357,14 +357,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     sprawling.meet(source.heavies);
   });
   let standsAt = start;
-  const open = withRoomUnderStones(land, () => standsAt);
+  const open = withRoomUnderfoot(land, () => standsAt);
   const bare = boating?.withHulls(open) ?? open;
   const solidGround = caverns?.withCaves(bare) ?? bare;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ashore = timbers?.withDecks(open) ?? open;
   const ground = caverns?.withCaves(decked) ?? decked;
   const groundUnder = (standing: () => Vec3): Ground => {
-    const roomy = withRoomUnderStones(land, standing);
+    const roomy = withRoomUnderfoot(land, standing);
     const own = timbers?.withDecksUnder(roomy, standing) ?? roomy;
     return caverns?.withCaves(own, standing) ?? own;
   };

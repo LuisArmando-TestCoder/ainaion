@@ -24,9 +24,8 @@ import { type Footing, MADE_PORTAL, portalBefore, portalNear } from '../src/engi
 import { crossingOf } from '../src/engine/world/portal-crossing.ts';
 import { footOf, passageThrough, type Portal, portalOn, standsBetween } from '../src/engine/world/portal.ts';
 import { mouthOn } from '../src/engine/world/wormhole.ts';
-import { frameOfTree, isTreeBelowHorizon, metresFromTree, onTreeFloor, type RevealingTree, trunkTopOf } from '../src/engine/world/revealing-tree.ts';
+import { frameOfTree, isTreeBelowHorizon, metresFromTree, onTreeFloor, type RevealingTree } from '../src/engine/world/revealing-tree.ts';
 import { sanctuariesOf, SEA_RADIUS } from '../src/engine/world/sanctuary-site.ts';
-import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const GROUND = SEA_RADIUS + 10;
@@ -212,7 +211,7 @@ test('without a temple there is no tree, and nothing else changes', () => {
   revealing.step({ feet, forward }, true, 1);
   assert.equal(revealing.shown(1), undefined);
   assert.equal(revealing.stage(), 'absent');
-  assert.equal(revealing.trunkTop(up), -Infinity);
+  assert.equal(revealing.standing(), undefined);
   assert.equal(revealing.pace(), 1);
 });
 
@@ -229,7 +228,7 @@ test('the lone tree is the very tree of a sanctuary, crown, bark and all', () =>
   assert.equal(stone, 0);
 });
 
-test('on a mountain the tree keeps its size, stands on its floor and blocks only its trunk', () => {
+test('on a mountain the tree keeps its size, and stands on its floor', () => {
   const { uniform, shade } = loneTreePlot({ tree, seed: 1, gift: { petal: { at: [0, 0, 0], open: 0, tilt: 0 }, glow: 0 } });
   const [ux, uy, uz, lift, ex, ey, ez] = uniform(PLACELESS) as readonly number[] as readonly [number, number, number, number, number, number, number];
   const place = (x: number): Vec3 => scale(normalize(add(scale([ux, uy, uz], SEA_RADIUS), scale([ex, ey, ez], x))), SEA_RADIUS + lift);
@@ -238,8 +237,6 @@ test('on a mountain the tree keeps its size, stands on its floor and blocks only
   const local = (dot(place(8), shade.east) * SEA_RADIUS) / dot(place(8), shade.up);
   assert.ok(Math.abs(local - 8) < 0.01, `its shade falls ${local} m away`);
   assert.equal(uniform(PLACELESS).length, 28);
-  assert.ok(trunkTopOf(tree, tree.up) > length(tree.at) + 3);
-  assert.equal(trunkTopOf(tree, away(9 + SANCTUARY.trunkRadius + 0.2)), -Infinity);
   assert.equal(isTreeBelowHorizon(tree, scale(away(60), GROUND + 2)), false);
   assert.equal(isTreeBelowHorizon(tree, scale(tree.up, -PLANET.radius)), true);
 });

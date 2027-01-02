@@ -47,7 +47,7 @@ export function solidIn(ground: Solids): Solid {
   }), freeAt);
 }
 
-export function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground {
+function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground {
   const { stones } = land;
   if (!stones) return land;
   return {
@@ -60,6 +60,19 @@ export function withRoomUnderStones(land: Ground, standing: () => Vec3): Ground 
       const beside = stones.besideAt(direction);
       const top = stones.topOver(scale(normalize(direction), beside), from);
       return top > level ? whole : { radius: Math.max(beside, top) };
+    },
+  };
+}
+
+export function withRoomUnderfoot(land: Ground, standing: () => Vec3): Ground {
+  const { underfoot } = land;
+  if (!underfoot) return withRoomUnderStones(land, standing);
+  const roomy = withRoomUnderStones({ ...land, under: underfoot.beneath }, standing);
+  return {
+    ...roomy,
+    under: (direction) => {
+      const { radius } = roomy.under(direction);
+      return { radius: Math.max(radius, underfoot.topOver(scale(normalize(direction), radius), standing())) };
     },
   };
 }

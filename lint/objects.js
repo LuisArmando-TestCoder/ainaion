@@ -113,7 +113,7 @@ const OBJECTS = {
     builtIn: ['gpu/sanctuary-pass.ts', 'mesh/sanctuary/'],
     things: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds', 'paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats', 'pouring water'],
     skin: { livingTreeWgsl: ['pink tree', 'seedling', 'sanctuary vines', 'sanctuary beds'], laidStoneBesideTreeWgsl: ['paving', 'walls and arches', 'columns', 'domes and vaults', 'stairs and seats'] },
-    body: { createLaidFlesh: ['paving', 'walls and arches', 'columns', 'domes and vaults'] },
+    body: { createNearMesh: ['pink tree'], createLaidFlesh: ['paving', 'walls and arches', 'columns', 'domes and vaults'] },
     shape: { layLimb: ['pink tree', 'seedling'], createLaidWalls: ['paving', 'walls and arches', 'stairs and seats'] },
   },
   flowers: {

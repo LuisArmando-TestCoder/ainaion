@@ -1,8 +1,9 @@
 /** @central The revealing tree as the game runs it: when its gift begins, where its one petal is heading, and when the first portal opens where that petal waits. The petal leaves the crown on the side of the being and always drifts after what it follows, never moves with it. */
 import type { RevealingTreeShown } from '../engine/gpu/index.ts';
 import { add, cross, length, normalize, scale, type Vec3 } from '../engine/math/index.ts';
+import type { LoneTree } from '../engine/mesh/index.ts';
 import { createLoosePetal, createRevelation, type RevelationStage } from '../engine/physics/index.ts';
-import { frameOfTree, metresFromTree, onTreeFloor, type Portal, PORTAL, portalOn, type Maker, type RevealingTree, trunkTopOf } from '../engine/world/index.ts';
+import { frameOfTree, metresFromTree, onTreeFloor, type Portal, PORTAL, portalOn, type Maker, type RevealingTree } from '../engine/world/index.ts';
 import type { PortalMaking } from './portal-making.ts';
 
 export const REVEALING = {
@@ -22,7 +23,7 @@ export const REVEALING = {
 
 export interface Revealing {
   readonly stand: (tree: RevealingTree) => void;
-  readonly trunkTop: (direction: Vec3) => number;
+  readonly standing: () => LoneTree | undefined;
   readonly isNear: () => boolean;
   readonly isOffRoots: (place: Vec3) => boolean;
   readonly stage: () => RevelationStage | 'absent';
@@ -69,7 +70,7 @@ export function createRevealing(first: RevealingTree | undefined, treeSeed: numb
     stand: (place) => {
       tree = place;
     },
-    trunkTop: (direction) => (tree ? trunkTopOf(tree, direction) : -Infinity),
+    standing: () => tree && { tree, seed: treeSeed },
     isNear: () => metres < REVEALING.shownWithin,
     isOffRoots: (place) => !tree || metresFromTree(tree, place) > ROOTS_REACH,
     stage: () => (tree ? revelation.stage() : 'absent'),

@@ -1,4 +1,6 @@
 /** @central How the tree of a sanctuary comes back. Its age counts only watched seconds, and its growth is a pure function of that age, so however the watching is broken up the tree passes through the same shapes and ends as the one form its seed holds. Growth goes in stages, each easing in and then resting: a sprout, a sapling, a young tree, limbs, a crown, and the mature tree. A part of the tree appears when growth reaches the moment it is born. */
+import { smoothstep } from '../math/smoothstep.ts';
+
 export const TREE_GROWTH = {
   stages: 6,
   stageSeconds: 14,
@@ -31,6 +33,8 @@ export function crownShadeAt(growth: number): number {
   return clamped((growth - TREE_GROWTH.crownShadesFrom) / (1 - TREE_GROWTH.crownShadesFrom));
 }
 
-export function trunkShareAt(growth: number): number {
-  return growth < TREE_GROWTH.trunkBlocksFrom ? 0 : clamped((growth - TREE_GROWTH.treeFrom) / (1 - TREE_GROWTH.treeFrom));
+export function treeSizeAt(growth: number): number {
+  return TREE_GROWTH.treeStartsAt + (1 - TREE_GROWTH.treeStartsAt) * smoothstep(TREE_GROWTH.treeFrom, 1, growth);
 }
+
+export const trunkSizeAt = (growth: number): number => (growth < TREE_GROWTH.trunkBlocksFrom ? 0 : treeSizeAt(growth));

@@ -5,10 +5,12 @@ import type { FloraBiome } from '../../world/palettes.ts';
 import { floraPaintOf, TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, levelAt, SANCTUARY, stoneSpans, type SanctuaryPlan, type Span } from '../../world/sanctuary-plan.ts';
 import type { Sanctuary } from '../../world/sanctuary-site.ts';
+import type { FeltMesh } from '../../mappings/collision/index.ts';
 import { bedChores, emberChore } from './beds.ts';
 import { createBrush, type SanctuaryMesh } from './brush.ts';
 import { laySods, type LaidSods } from '../strewn/sods.ts';
 import { pavingOf } from '../../world/sanctuary-paving.ts';
+import { feltBark } from './felt-bark.ts';
 import { lawnWork } from './lawn.ts';
 import { seedlingChore } from './seedling.ts';
 import { pourFalls, stoneChores, type Chore } from './stone.ts';
@@ -29,12 +31,15 @@ export interface SanctuaryModel {
   readonly lawn: LaidSods;
   readonly shade: Uint8Array;
   readonly written: readonly Writing[];
+  readonly bark: FeltMesh;
 }
 
 export interface SanctuaryWork {
   readonly chores: readonly Chore[];
   readonly finished: () => SanctuaryModel;
 }
+
+const felt = (model: Omit<SanctuaryModel, 'bark'>): SanctuaryModel => ({ ...model, bark: feltBark(model.mesh) });
 
 export function sanctuaryWork({ plan, biome }: Pick<Sanctuary, 'plan' | 'biome'>): SanctuaryWork {
   const brush = createBrush();
@@ -54,7 +59,7 @@ export function sanctuaryWork({ plan, biome }: Pick<Sanctuary, 'plan' | 'biome'>
       () => pourFalls(brush, plan),
       ...shadeChores(shade, plan),
     ],
-    finished: () => ({ mesh: brush.finished(), lawn: lawn.laid(), shade, written: refrainOnRuin(plan) }),
+    finished: () => felt({ mesh: brush.finished(), lawn: lawn.laid(), shade, written: refrainOnRuin(plan) }),
   };
 }
 
@@ -69,7 +74,7 @@ export function loneTreeWork(seed: number, biome: FloraBiome): SanctuaryWork {
   };
   return {
     chores: [...treeChores(brush, seed, 0, floraPaintOf(biome)), () => brush.dab(LOOSE_DAB, { colour: TREE_PAINT.lit[0], stuff: 'petal', own: 0.5 }), () => Array.from({ length: 2 * reach }, (_, row) => shadeRow(across / 2 - reach + row)).length],
-    finished: () => ({ mesh: brush.finished(), lawn: NO_LAWN, shade, written: [] }),
+    finished: () => felt({ mesh: brush.finished(), lawn: NO_LAWN, shade, written: [] }),
   };
 }
 

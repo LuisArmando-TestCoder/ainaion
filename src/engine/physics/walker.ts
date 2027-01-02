@@ -31,6 +31,10 @@ export interface StandingWood {
   readonly freeAt?: FreeAt;
 }
 
+export interface Underfoot extends Footing {
+  readonly beneath: Ground['under'];
+}
+
 export interface StandingStones extends Footing {
   readonly topAt: (direction: Vec3) => number;
   readonly besideAt: (direction: Vec3) => number;
@@ -57,6 +61,7 @@ export interface Ground {
   readonly slickAt?: (position: Vec3) => Slick | undefined;
   readonly isSolid?: (point: Vec3) => boolean;
   readonly freeAt?: FreeAt;
+  readonly underfoot?: Underfoot;
 }
 
 export interface WalkerState {

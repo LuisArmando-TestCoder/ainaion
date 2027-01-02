@@ -4,6 +4,7 @@ import type { Drape } from '../world/hangings.ts';
 import type { FloraBiome } from '../world/palettes.ts';
 import type { Sanctuary } from '../world/sanctuary-site.ts';
 import type { Temple } from '../world/temple.ts';
+import { buffersOf } from '../mappings/collision/index.ts';
 import { GIANT_STATUE, gardenGiant, type GiantSkin } from './giant-statue.ts';
 import { type MeshBall, slicedAlong, type Standing, standingBall } from './measured.ts';
 import { packedWork, type PackedWork } from './packed-work.ts';
@@ -90,6 +91,6 @@ const RAISERS: { readonly [Name in RaisedName]: (ask: Work[Name]['asks']) => Pat
 export const raisedPatiently = <Name extends RaisedName>(ask: RaiseAsk<Name>): Patient<RaisedFrom<Name>> => (RAISERS[ask.raises] as (ask: RaiseAsk<Name>) => Patient<RaisedFrom<Name>>)(ask);
 
 export function raisedBuffersOf(raised: RaisedFrom<RaisedName>): readonly ArrayBufferLike[] {
-  if ('mesh' in raised) return [raised.mesh.vertices, raised.mesh.indices.buffer, raised.mesh.wall.mesh.buffer, raised.lawn.rows, raised.shade.buffer];
+  if ('mesh' in raised) return [raised.mesh.vertices, raised.mesh.indices.buffer, raised.mesh.wall.mesh.buffer, raised.lawn.rows, raised.shade.buffer, ...buffersOf(raised.bark)];
   return raised.flatMap(({ vertices, indices }) => [vertices, indices.buffer]);
 }

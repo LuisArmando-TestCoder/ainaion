@@ -13,7 +13,7 @@ import { createOncePicture, startFixedStepLoop, STEP_SECONDS, createWorkbench, t
 import { cardAnswers, createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { airPast, type Puff, BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Capsule, type Restore, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
-import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createHandling, createThrown, createThrust, jetsOnWater, createGiants, giantsAsBodies, giantsToClimb, whalesToClimb, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, RIPPLE_FLOATS, createBoating, createGliding, createTimbers, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents, wavesOfFalls, FLYING_LENS, HEAVY_THINGS } from '../engine/physics/index.ts';
+import { carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createHandling, createThrown, createThrust, jetsOnWater, createGiants, giantsAsBodies, giantsToClimb, whalesToClimb, createTrodden, createWendigo, packSand, planetGround, withMeadowFloors, withPlantedTrees, RIPPLE_FLOATS, createBoating, createGliding, createTimbers, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging, createPageGathering, flowingWorld, createLandingDents, wavesOfFalls, FLYING_LENS, HEAVY_THINGS } from '../engine/physics/index.ts';
 import { allFires, builtFires, laidFires, passingFires, snowFires, templeFires, hotelFires, isInHotel, STANDING_FIRES, CALM_AIR, diceOf, type FeltAir, frameNumber, type PageView, type PlanetName, CHAPTER_SIGNS, daysUntilMist, DAY_SECONDS, createStarMap, spacePlace, type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, besideOther, NO_BRIDGES, withStones, listenToRivers, bookHome, hotelGround, hotelRests, hotelsLaid, createHotelGuests, createRootsView, layRootGround, layTrunks, rootsShelter, greatCaveShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, CAVE_MEDUSA_ROW, type CaveMedusas, createCaveMedusas, climateAt, createCaveView, eyesThrough, metresFromNearest, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, gardenBenchesOn, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, dustOf, groundMixAt, groundsAt, asMatter, type MatterHere, type GroundMix, mostIn, PURE, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, solidWorld, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, landPlaceAt, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, isOnMeadow, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, restsIn, THING_ROW_FLOATS, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK, openWaterOf, fallsAmong, runningIn, CAVE_RIVER, RIFT_RIVER, strandedOn, riverBoats, clearOfBerths, lakeBoat, boatsByPlaces, heldBook, CHALET_GROUNDS, telescopeOfHotel, FLYING_LENS_ROW_FLOATS, type Passage, deepRoom, deepWishes, type DeepPlace, isDeepPlace, standingView, streetView, templeHallView } from '../engine/world/index.ts';
 import { bodiesBetween, headingOf, keepingOff } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
@@ -118,7 +118,7 @@ import { stepsBeside } from './people-steps.ts';
 import { boardToShare } from './shared-boards.ts';
 import type { Own, Person, SharedBoard } from '../engine/net/index.ts';
 import { createFarLands, FAR_LANDS, type FarLand, landsBefore, type Reached } from './far-lands.ts';
-import { besideStone, createBridgeFlesh, createForestFlesh, createGiantFlesh, createSanctuaryFlesh, createTempleFlesh, heardRaising, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
+import { besideStone, createBridgeFlesh, createForestFlesh, createGiantFlesh, createPaintedFlesh, type LoneTree, createSanctuaryFlesh, createTempleFlesh, heardRaising, createWoodFlesh, loadCavePatiently, type RootLand } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
 import { CAVE_PLAY, createCavePlay, type Standpoint } from './caves/cave-play.ts';
@@ -354,6 +354,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let airFelt = CALM_AIR;
   const airInTrees: FeltAir = { over: (position) => airFelt.over(position), seconds: () => airFelt.seconds() };
   const volunaFlesh = createWoodFlesh(volunaWoods, airInTrees);
+  let loneTree: () => LoneTree | undefined = () => undefined;
+  const paintedFlesh = createPaintedFlesh({ ruins: sanctuaries.standing, lone: () => loneTree() });
   const giantFlesh = createGiantFlesh(rootsRoom, airInTrees);
   const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up), wrecks.topAt(up, 'voluna')), bridgeGround, openWaterOf(voluna), undefined, volunaFlesh, giantFlesh);
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
@@ -390,7 +392,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const startsAt: Vec3 = life?.being.at ?? scaled(start, PLANET.radius);
   const passPlaces = passesByPlace({ temple: temple?.foot, caveMouth: caveSite.foot, rift: rootsRoom.riftFoot, isInCaves: caverns.holds, isAmongRoots: rootsRoom.reaches });
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: createWallLayer(signal), raise: heardRaising(createRaising(signal, lay), sanctuaryFlesh), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas, ...guests.medusas] }, treeSite, rocks, { farFromTheStart: new Set(passPlaces.far(startsAt)), groundMap, butterflies, woods, layCloser: createCloseTrees(signal), indexWall: createWallLayer(signal), raise: paintedFlesh.hearing(heardRaising(createRaising(signal, lay), sanctuaryFlesh)), timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;
@@ -454,7 +456,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const trodden = createTrodden();
   const landingDents = createLandingDents((direction) => surfaceRadius(planet, direction));
   const clearOfSnow = clearOfSnowWild(seed);
-  let trunkTop: (direction: Vec3) => number = () => -Infinity;
   const trunkAt = (direction: Vec3): { readonly up: Vec3; readonly collar: number } | undefined => {
     const tree = forest.treeAt(direction);
     return tree && { up: tree.up, collar: KINDS[tree.kind].collar * tree.size };
@@ -470,7 +471,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const shelter = createShelter(() => [...halls, ...hollows, ...sanctuaries.standing().map(sanctuaryPlace)], skyline);
   const isClearOfPlants: typeof openGround = (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres);
   const templeFlesh = temple && createTempleFlesh(temple);
-  const land = { ...withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction) => Math.max(fences.topAt(direction), benches.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, templeFlesh?.topAt(direction) ?? -Infinity, woods.topAt(direction), trunkTop(direction)) }, besideStone(besideStone(createForestFlesh(forest, planet.seed, airInTrees), templeFlesh), sanctuaryFlesh), rocks)), shelter };
+  const land = { ...withPlantedTrees(withMeadowFloors(temple, planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction) => Math.max(fences.topAt(direction), benches.topAt(direction), drownedStreet.topAt(direction), wrecks.topAt(direction, 'terra'), temple ? templeTopAt(temple, direction) : -Infinity, templeFlesh?.topAt(direction) ?? -Infinity, woods.topAt(direction)) }, besideStone(besideStone(createForestFlesh(forest, planet.seed, airInTrees), templeFlesh), sanctuaryFlesh), rocks)), paintedFlesh), shelter };
   const berths = [...moorings.map((mooring) => strandedOn(planet, mooring)), ...riverBerths, lakeBoat(rootsRoom), ...boatsByPlaces(rootsRoom)];
   const timbers = createTimbers(withGalleries(timberwork, temple));
   const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(timbers.withDecksUnder(land, () => position), () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
@@ -773,7 +774,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     if (arrived) book.gather(arrived);
   };
   const revealing = createRevealing(survey.revealingTree, sanctuaries.treeSeed, making);
-  trunkTop = revealing.trunkTop;
+  loneTree = revealing.standing;
   const standingAt = (at: Vec3): Standing => {
     if (caverns.holds(at)) return { at: overVoluna.cave().at, planet: 'voluna' };
     return { at, planet: highland.holds(at) ? 'voluna' : 'terra' };

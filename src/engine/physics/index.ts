@@ -70,6 +70,7 @@ export * from './handling.ts';
 export * from './way-round.ts';
 export * from './simulation.ts';
 export * from './temple-ground.ts';
+export * from './planted-ground.ts';
 export * from './ship-company.ts';
 export * from './spaceflight.ts';
 export * from './buoyancy.ts';
