@@ -1,45 +1,38 @@
-/** @central How a solid thing that someone carries stays out of their own flesh. The thing is a body of mappings/collision in its own frame, the flesh is round limbs. `roomBetween` is how many metres lie between the two, less than nothing where they meet. `leastGiving` finds how far something must give way, and no farther, until there is room: the thing may be pushed out, or an arm may swing aside; whoever asks says what giving way means. HELD_ROOM says how much room is enough and how finely it is sought. */
+/** @central How a solid thing that someone carries stays out of their own flesh. The thing is a body of mappings/collision in its own frame, the flesh is round limbs. `roomBetween` is how many metres lie between the two, less than nothing where they meet. `leastGiving` finds how far something must give way until there is room, and no farther: the thing may be pushed out, or an arm may swing aside; whoever asks says what giving way means, and by `lever` how many metres one unit of it moves the thing at most. It begins `from` the answer of the step before. What lacks so many metres of room cannot have it before it has moved as far, and what has more than enough may come back as far without asking again, so one or two questions a step keep up with a body that runs. HELD_ROOM says how much room is enough, how much may lack of it, how far the thing looks round itself, which is also the most it comes back in one step, and how short a stride and how many of them are worth a question. */
 import type { Capsule } from '../body/shapes.ts';
 import type { LayeredBody } from '../mappings/collision/index.ts';
 import { foundIn, type Pose } from '../math/pose.ts';
-import { add, distanceBetween, mix, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, mix, type Vec3 } from '../math/vec3.ts';
 
-export const HELD_ROOM = { clear: 0.004, strides: 12, halvings: 5, alongLimb: 3 } as const;
+export const HELD_ROOM = { clear: 0.004, lacks: 0.0005, looks: 0.024, stride: 0.001, strides: 16, alongLimb: 3 } as const;
+
+const SHARES = Array.from({ length: HELD_ROOM.alongLimb }, (_, index) => index / (HELD_ROOM.alongLimb - 1));
 
 export function roomBetween(solid: LayeredBody, placed: Pose, limbs: readonly Capsule[], enough: number): number {
-  const reach = solid.reach * placed.size;
-  const shares = Array.from({ length: HELD_ROOM.alongLimb }, (_, index) => index / (HELD_ROOM.alongLimb - 1));
+  const beyond = (at: Vec3, radius: number): number => solid.outside(at, (radius + enough) / placed.size) * placed.size - radius;
   return limbs.reduce((least, { from, to, radiusFrom, radiusTo }) => {
+    const roundIt = Math.max(radiusFrom, radiusTo) + distanceBetween(from, to) / 2;
+    if (beyond(foundIn(placed, mix(from, to, 0.5)), roundIt) >= least) return least;
     const [start, end] = [foundIn(placed, from), foundIn(placed, to)];
-    const farthest = reach + Math.max(radiusFrom, radiusTo) + distanceBetween(from, to) / 2 + enough;
-    if (distanceBetween(mix(start, end, 0.5), solid.middle) * placed.size > farthest) return least;
-    return shares.reduce((nearest, share) => {
-      const radius = radiusFrom + (radiusTo - radiusFrom) * share;
-      return Math.min(nearest, solid.outside(mix(start, end, share), (radius + enough) / placed.size) * placed.size - radius);
-    }, least);
+    return SHARES.reduce((nearest, share) => Math.min(nearest, beyond(mix(start, end, share), radiusFrom + (radiusTo - radiusFrom) * share)), least);
   }, enough);
 }
 
-export function leastGiving(roomAt: (giving: number) => number, most: number): number {
-  const { clear, strides, halvings } = HELD_ROOM;
-  let [best, widest] = [0, -Infinity];
-  for (let stride = 0; stride <= strides; stride++) {
-    const giving = (most * stride) / strides;
+export interface GivingWay {
+  readonly from: number;
+  readonly most: number;
+  readonly lever?: number;
+}
+
+export function leastGiving(roomAt: (giving: number) => number, { from, most, lever = 1 }: GivingWay): number {
+  const { clear, lacks, stride, strides } = HELD_ROOM;
+  let [best, widest, giving] = [from, -Infinity, from];
+  for (let asked = 0; asked < strides; asked++) {
     const room = roomAt(giving);
+    if (room >= clear - lacks) return Math.max(0, giving - Math.max(0, room - clear) / lever);
     if (room > widest) [best, widest] = [giving, room];
-    if (room < clear) continue;
-    if (stride === 0) return 0;
-    let [tight, free] = [(most * (stride - 1)) / strides, giving];
-    for (let halving = 0; halving < halvings; halving++) {
-      const middle = (tight + free) / 2;
-      if (roomAt(middle) < clear) tight = middle;
-      else free = middle;
-    }
-    return free;
+    if (giving >= most) return best;
+    giving = Math.min(most, giving + Math.max(stride, clear - room) / lever);
   }
   return best;
 }
-
-export const swungAbout = (at: Vec3, pivot: Vec3, axis: Vec3, angle: number): Vec3 => add(pivot, rotateAround(sub(at, pivot), axis, angle));
-
-export const limbsSwung = (limbs: readonly Capsule[], pivot: Vec3, axis: Vec3, angle: number): readonly Capsule[] => limbs.map((limb) => ({ ...limb, from: swungAbout(limb.from, pivot, axis, angle), to: swungAbout(limb.to, pivot, axis, angle) }));

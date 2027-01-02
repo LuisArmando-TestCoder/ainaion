@@ -8,9 +8,9 @@ import { type ArmTurns, laidArm, mixedTurns } from '../body/arm-joints.ts';
 import { carryingShape, PINCHING, supportingShape } from '../body/book-grip.ts';
 import { frameOf } from '../body/frames.ts';
 import { blendedShape, EASY_HANDS, HAND_SHAPES, type HandShape } from '../body/hands.ts';
-import { placedBy, type Pose, poseBetween } from '../math/pose.ts';
+import { placedBy, type Pose, poseBetween, swungAbout } from '../math/pose.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { BOOK, heldSheets, sheetOf } from '../world/cave/cave-book.ts';
 import { leavesBent } from '../world/cave/page-bend.ts';
 import { HELD_BOOK_ROW, packedChapters } from '../world/cave/shown-book.ts';
@@ -21,9 +21,9 @@ import { leafOf, PAGE_TURNING, type PageTurn, turningHand, type Way } from './pa
 import { bends, startedPaper, steppedPaper } from './page-paper.ts';
 import type { SheetState } from './thin-sheet.ts';
 import { isDown } from './landing.ts';
-import { HELD_ROOM, leastGiving, limbsSwung, roomBetween, swungAbout } from './room-for-held.ts';
+import { HELD_ROOM, leastGiving, roomBetween } from './room-for-held.ts';
 import { swimming, type WalkerState } from './walker.ts';
-import { type WornFlesh, wornFlesh } from './worn-flesh.ts';
+import { type FleshRegion, type WornFlesh, wornFlesh } from './worn-flesh.ts';
 
 const DEGREE = Math.PI / 180;
 const inDegrees = (ahead: number, out: number, inward: number, bend: number, palmDown: number, toPalm: number, toThumb: number): ArmTurns => ({ ahead: ahead * DEGREE, out: out * DEGREE, inward: inward * DEGREE, bend: bend * DEGREE, palmDown: palmDown * DEGREE, toPalm: toPalm * DEGREE, toThumb: toThumb * DEGREE });
@@ -113,6 +113,12 @@ export interface BookCarrying extends OnItsCarrier {
   readonly rods: () => readonly GliderRod[];
 }
 
+interface Gives {
+  readonly hip: number;
+  readonly arm: number;
+  readonly hand: number;
+}
+
 interface CarryState {
   readonly found: BookFound | null;
   readonly taking: number | null;
@@ -131,11 +137,11 @@ interface CarryState {
   readonly placed: Pose;
   readonly open: number;
   readonly arms: ArmHolds;
+  readonly gives: Gives;
 }
 
-const NO_SHIFT: Vec3 = [0, 0, 0];
 const NO_HOLDS: ArmHolds = { L: null, R: null };
-const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isBound: false, chapters: [], translated: 0, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, paper: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS };
+const NOTHING: CarryState = { found: null, taking: null, isOwned: false, isBound: false, chapters: [], translated: 0, isHidden: false, carried: 0, wish: 0, isHurried: false, sheet: 0, turning: null, paper: null, waiting: 0, placed: { at: [0, 0, 0], turn: [0, 0, 0, 1], size: 1 }, open: 0, arms: NO_HOLDS, gives: { hip: 0, arm: 0, hand: 0 } };
 const SUPPORTING: Side = CARRYING_SIDE === 'L' ? 'R' : 'L';
 const HALF_OF: Readonly<Record<Side, number>> = { [CARRYING_SIDE]: 1, [SUPPORTING]: -1 } as Readonly<Record<Side, number>>;
 
@@ -144,29 +150,39 @@ const toward = (value: number, goal: number, most: number): number => value + Ma
 
 export const stanceOf = (body: BodyPose, walker: Pick<WalkerState, 'position' | 'forward'>): Stance => ({ at: body.chest, up: normalize(walker.position), forward: walker.forward });
 
-const clearOfTrunk = (book: Pose, flesh: readonly WornFlesh[], shiftOf: (worn: WornFlesh) => Vec3): number => Math.min(...flesh.map((worn) => roomBetween(SHUT_BOOK, { ...book, at: add(book.at, shiftOf(worn)) }, worn.trunk, HELD_ROOM.clear)));
+const movedPose = (pose: Pose, by: Vec3): Pose => ({ ...pose, at: add(pose.at, by) });
+const farthestFrom = (pivot: Vec3, { at, size }: Pose): number => distanceBetween(pivot, at) + 2 * SHUT_BOOK.reach * size;
 
-const onTheHip = (body: BodyPose, flesh: readonly WornFlesh[] = wornFlesh({ pose: body, hands: EASY_HANDS })): Pose => {
-  const { up, forward } = frameOf(body, 'pelvis');
-  const stance = { at: body.pelvis, up, forward };
-  return hipPose(stance, leastGiving((pushed) => clearOfTrunk(hipPose(stance, pushed), flesh, ({ aside }) => aside), IN_HANDS.hip.givesWay));
+const clearOf = (region: FleshRegion, book: Pose, flesh: readonly WornFlesh[], hangs: number): number => {
+  const reach = SHUT_BOOK.reach * book.size + HELD_ROOM.looks;
+  return flesh.reduce((least, { aside, near }) => {
+    const worn = movedPose(book, scale(aside, hangs));
+    return Math.min(least, roomBetween(SHUT_BOOK, worn, near(region, placedBy(worn, SHUT_BOOK.middle), reach), HELD_ROOM.looks));
+  }, Infinity);
 };
 
-const movedPose = (pose: Pose, by: Vec3): Pose => ({ ...pose, at: add(pose.at, by) });
+const hipStance = (body: BodyPose): Stance => {
+  const { up, forward } = frameOf(body, 'pelvis');
+  return { at: body.pelvis, up, forward };
+};
+
 
 const HOLDS = 0.5;
 
-function armAside(body: Reached, book: Pose, flesh: readonly WornFlesh[], isOwnHold: boolean): Reached {
+interface ArmSwing {
+  readonly pivot: Vec3;
+  readonly axis: Vec3;
+}
+
+const armSwing = (body: BodyPose): ArmSwing => ({ pivot: body[`shoulder${CARRYING_SIDE}`], axis: scale(frameOf(body, 'chest').forward, sideSign(CARRYING_SIDE)) });
+
+function armSwung(body: Reached, { pivot, axis }: ArmSwing, angle: number): Reached {
+  if (angle === 0) return body;
   const side = CARRYING_SIDE;
   const hand = body.hands[side];
-  if (!isOwnHold && hand.held > HOLDS) return body;
-  const pivot = body.pose[`shoulder${side}`];
-  const axis = scale(frameOf(body.pose, 'chest').forward, sideSign(side));
-  const swing = leastGiving((angle) => Math.min(...flesh.map(({ aside, arms }) => roomBetween(SHUT_BOOK, { ...book, at: add(book.at, aside) }, limbsSwung(arms[side], pivot, axis, angle), HELD_ROOM.clear))), BOOK_CARRYING.givesWay);
-  if (swing === 0) return body;
-  const swung = (joint: 'elbow' | 'wrist' | 'hand'): Vec3 => swungAbout(body.pose[`${joint}${side}`], pivot, axis, swing);
+  const swung = (joint: 'elbow' | 'wrist' | 'hand'): Vec3 => add(pivot, rotateAround(sub(body.pose[`${joint}${side}`], pivot), axis, angle));
   const pose = { ...body.pose, [`elbow${side}`]: swung('elbow'), [`wrist${side}`]: swung('wrist'), [`hand${side}`]: swung('hand') };
-  return { pose, hands: { ...body.hands, [side]: { ...hand, palm: rotateAround(hand.palm, axis, swing) } } };
+  return { pose, hands: { ...body.hands, [side]: { ...hand, palm: rotateAround(hand.palm, axis, angle) } } };
 }
 
 const bowed = (body: BodyPose, share: number): BodyPose => ({ ...body, head: add(body.neck, rotateAround(sub(body.head, body.neck), frameOf(body, 'chest').right, BOOK_CARRYING.bows * share)) });
@@ -185,6 +201,20 @@ export function createBookCarrying(): BookCarrying {
   const change = (next: Partial<CarryState>): void => {
     state = { ...state, ...next };
   };
+  const givesWay = (which: keyof Gives, roomAt: (giving: number) => number, most: number, lever = 1): number => {
+    const giving = leastGiving(roomAt, { from: state.gives[which], most, lever });
+    change({ gives: { ...state.gives, [which]: giving } });
+    return giving;
+  };
+  const onTheHip = (body: BodyPose, flesh: readonly WornFlesh[]): Pose => {
+    const stance = hipStance(body);
+    return hipPose(stance, givesWay('hip', (pushed) => clearOf('trunk', hipPose(stance, pushed), flesh, 1), IN_HANDS.hip.givesWay));
+  };
+  const armAside = (body: Reached, book: Pose, flesh: readonly WornFlesh[]): Reached => {
+    const swing = armSwing(body.pose);
+    const { pivot, axis } = swing;
+    return armSwung(body, swing, givesWay('arm', (angle) => clearOf(CARRYING_SIDE, swungAbout(book, pivot, axis, -angle), flesh, 1), BOOK_CARRYING.givesWay, farthestFrom(pivot, book)));
+  };
   const goFor = (wish: number, isHurried = false): void => change({ wish, isHurried });
 
   const armLaid = (body: BodyPose, side: Side, lie: ReturnType<typeof supportLie>, easy: ArmTurns): ArmTurns => laidArm({ chest: frameOf(body, 'chest'), shoulder: body[`shoulder${side}`], side, lie, easy });
@@ -200,7 +230,8 @@ export function createBookCarrying(): BookCarrying {
   const carryingClear = (body: Reached, speed: number, flesh: readonly WornFlesh[]): ArmTurns => {
     const turns = carryingTurns(body, speed);
     const wider = (giving: number): ArmTurns => ({ ...turns, out: turns.out + giving });
-    return wider(leastGiving((giving) => clearOfTrunk(inTheHand(body.pose, wider(giving)), flesh, () => NO_SHIFT), BOOK_CARRYING.givesWay));
+    const bookAt = (giving: number): Pose => inTheHand(body.pose, wider(giving));
+    return wider(givesWay('hand', (giving) => clearOf('trunk', bookAt(giving), flesh, 0), BOOK_CARRYING.givesWay, farthestFrom(body.pose[`shoulder${CARRYING_SIDE}`], bookAt(0))));
   };
   const hookedUnder = (body: BodyPose, book: Pose): ArmTurns => Array.from({ length: BOOK_CARRYING.hookSettles }).reduce<ArmTurns>((turns) => armLaid(body, CARRYING_SIDE, hookLie(book, armOf(body, CARRYING_SIDE, turns)), BOOK_ARMS.atTheHip), BOOK_ARMS.atTheHip);
   const oneArm = (hold: ArmHold): ArmHolds => ({ ...NO_HOLDS, [CARRYING_SIDE]: hold });
@@ -231,7 +262,7 @@ export function createBookCarrying(): BookCarrying {
     const { hipReached, reachesWide, comesAlong, closesOnSpine } = BOOK_CARRYING;
     const flesh = wornFlesh(free);
     const hip = onTheHip(free.pose, flesh);
-    const body = armAside(free, hip, flesh, true);
+    const body = armAside(free, hip, flesh);
     const reached = during(carried, [0, hipReached]);
     const hooking = hookedUnder(body.pose, hip);
     const turns = mixedTurns({ ...hooking, out: hooking.out + reachesWide * (1 - reached) }, carryingClear(body, walker.speed, flesh), during(carried, [hipReached, 1]));
@@ -355,7 +386,7 @@ export function createBookCarrying(): BookCarrying {
       change({ isHidden: false });
       if (state.taking !== null && state.found) return taken(body, walker, seconds, state.found);
       if (!state.isOwned) {
-        change({ placed: onTheHip(body.pose) });
+        change({ placed: hipPose(hipStance(body.pose)) });
         return body;
       }
       if (isBusy(walker) && state.wish !== CARRIED_AT.hip) goFor(CARRIED_AT.hip, true);
@@ -367,9 +398,9 @@ export function createBookCarrying(): BookCarrying {
       if (state.carried <= 0) {
         const flesh = wornFlesh(body);
         const placed = onTheHip(body.pose, flesh);
-        const wasOwnHold = state.arms[CARRYING_SIDE] !== null;
+        const isHeldElsewhere = state.arms[CARRYING_SIDE] === null && body.hands[CARRYING_SIDE].held > HOLDS;
         change({ placed, arms: NO_HOLDS, open: 0 });
-        return armAside(body, placed, flesh, wasOwnHold);
+        return isHeldElsewhere ? body : armAside(body, placed, flesh);
       }
       if (state.carried < 1) return drawnOrStowed(body, walker, seconds);
       if (state.carried > 1) return readOrLifted(body, walker, seconds);
@@ -379,7 +410,7 @@ export function createBookCarrying(): BookCarrying {
     },
     hang: (body) => {
       const { turning, sheet } = state;
-      change({ taking: null, found: null, carried: 0, wish: 0, turning: null, paper: null, waiting: 0, sheet: turning && turning.way > 0 ? sheet + 1 : sheet, arms: NO_HOLDS, open: 0, isHidden: false, placed: onTheHip(body) });
+      change({ taking: null, found: null, carried: 0, wish: 0, turning: null, paper: null, waiting: 0, sheet: turning && turning.way > 0 ? sheet + 1 : sheet, arms: NO_HOLDS, open: 0, isHidden: false, placed: state.isOwned ? onTheHip(body, wornFlesh({ pose: body, hands: EASY_HANDS })) : hipPose(hipStance(body)) });
     },
     hide: () => change({ isHidden: true }),
     carry: (passage) => {

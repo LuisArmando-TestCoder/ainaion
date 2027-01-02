@@ -1,10 +1,11 @@
 import { blendDualQuaternions, DUAL_QUATERNION_FLOATS, dualQuaternionFromRigid, rotateByQuaternion, transformByDualQuaternion, type DualQuaternion } from '../math/dual-quaternion.ts';
+import { once } from '../math/made-once.ts';
 import { add, cross, distanceBetween, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PARENT, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { BODIES, type Physique } from './bodies.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
-import { DRAWN_BONES, HAND_SIDES } from './hand-rig.ts';
+import { DRAWN_BONES, HAND_SIDES, turnBone } from './hand-rig.ts';
 import { createFingerFolding, EASY_HANDS, fingersOf, palmOf, turnedBy as apply, type HandPose, type HandsPose, type Rigid } from './hands.ts';
 import { armTwist } from './arm-joints.ts';
 import { breastboneOf, createShoulderGirdle } from './shoulder-girdle.ts';
@@ -100,7 +101,19 @@ function rolled(basis: Basis, angle: number): Basis {
 
 export const ARM_ROLL = { forearmTakes: 1.75 } as const;
 
-function rollsOf(pose: BodyPose, side: Side, resting: Vec3, { palm, held }: HandPose): { readonly upper: number; readonly hand: number } {
+interface ArmRolls {
+  readonly upper: number;
+  readonly hand: number;
+}
+
+const ARM_BONES: ReadonlyMap<Joint, Side> = new Map(HAND_SIDES.flatMap((side) => ([`elbow${side}`, `wrist${side}`, `hand${side}`] as const).map((bone) => [bone, side] as const)));
+
+interface DrawnFrom {
+  readonly figure: (child: Joint) => BoneTransform;
+  readonly turning: (side: Side) => BoneTransform;
+}
+
+function rollsOf(pose: BodyPose, side: Side, resting: Vec3, { palm, held }: HandPose): ArmRolls {
   if (held <= 0) return { upper: 0, hand: 0 };
   const hand = held * sideSign(side) * (armTwist(pose, side, palm) - armTwist(pose, side, resting));
   return { upper: Math.sign(hand) * Math.max(0, Math.abs(hand) - ARM_ROLL.forearmTakes), hand };
@@ -109,6 +122,7 @@ function rollsOf(pose: BodyPose, side: Side, resting: Vec3, { palm, held }: Hand
 export interface Skinning {
   readonly turnOf: (posed: BodyPose, child: Joint) => readonly number[];
   readonly palmDrawn: (posed: BodyPose, side: Side) => Vec3;
+  readonly boneDrawn: (posed: BodyPose, hands?: HandsPose) => (bone: string) => BoneTransform;
   readonly boneTransforms: (posed: BodyPose, headTurn?: number, chestSwell?: number, hands?: HandsPose) => BoneTransform[];
   readonly boneDualQuaternions: (pose: BodyPose, headTurn?: number, chestSwell?: number, hands?: HandsPose, target?: Float32Array) => Float32Array;
 }
@@ -119,7 +133,7 @@ export function createSkinning({ rest, hands: handRest }: Pick<Physique, 'rest' 
   const folded = createFingerFolding(handRest);
   const arm = { upperArm: distanceBetween(rest.shoulderR, rest.elbowR), forearm: distanceBetween(rest.elbowR, rest.wristR) };
   const turnFrom = (child: Joint, basis: Basis): number[] => rotationBetween(restBases.get(child)!, basis);
-  const boneTransforms: Skinning['boneTransforms'] = (posed, headTurn = 0, chestSwell = 0, hands = EASY_HANDS) => {
+  const drawnFrom = (posed: BodyPose, headTurn: number, chestSwell: number, hands: HandsPose): DrawnFrom => {
     const chest = frameOf(posed, 'chest');
     const pose = withHeldHands(withGirdle(posed), posed, hands, arm);
     const swelling = add(scale(chest.forward, chestSwell), scale(chest.up, chestSwell * SWELL_LIFT));
@@ -128,21 +142,37 @@ export function createSkinning({ rest, hands: handRest }: Pick<Physique, 'rest' 
       const placed = sub(rootOf(pose, child, posed), apply(rotation, rootOf(rest, child, rest)));
       return { rotation, translation: add(placed, scale(swelling, CHEST_SWELL_SHARE[child] ?? 0)) };
     };
-    const body = FIGURE_BONES.map((child) => placedAs(child, boneBasis(pose, child, headTurn, posed)));
-    const drawnHands = HAND_SIDES.flatMap((side) => {
-      const [hand, forearm] = [`hand${side}`, `wrist${side}`] as const;
-      const basis = boneBasis(pose, hand, 0, posed);
-      const rolls = rollsOf(pose, side, palmOf(turnFrom(hand, basis)), hands[side]);
-      const drawn = placedAs(hand, rolled(basis, rolls.hand));
-      body[FIGURE_BONES.indexOf(hand)] = drawn;
-      if (rolls.upper !== 0) for (const bone of [`elbow${side}`, forearm] as const) body[FIGURE_BONES.indexOf(bone)] = placedAs(bone, rolled(boneBasis(pose, bone, 0, posed), rolls.upper));
-      return [placedAs(forearm, rolled(boneBasis(pose, forearm, 0, posed), rolls.hand)), ...fingersOf(drawn, hands[side].shape, side, folded)];
-    });
-    return [...body, ...drawnHands];
+    const rollsOn = (side: Side): (() => ArmRolls) => once(() => rollsOf(pose, side, palmOf(turnFrom(`hand${side}`, boneBasis(pose, `hand${side}`, 0, posed))), hands[side]));
+    const rolls: Readonly<Record<Side, () => ArmRolls>> = { L: rollsOn('L'), R: rollsOn('R') };
+    const rollOf = (child: Joint): number => {
+      const side = ARM_BONES.get(child);
+      if (!side) return 0;
+      return child === `hand${side}` ? rolls[side]().hand : rolls[side]().upper;
+    };
+    return {
+      figure: (child) => {
+        const [basis, roll] = [boneBasis(pose, child, headTurn, posed), rollOf(child)];
+        return placedAs(child, roll === 0 ? basis : rolled(basis, roll));
+      },
+      turning: (side) => placedAs(`wrist${side}`, rolled(boneBasis(pose, `wrist${side}`, 0, posed), rolls[side]().hand)),
+    };
+  };
+  const boneTransforms: Skinning['boneTransforms'] = (posed, headTurn = 0, chestSwell = 0, hands = EASY_HANDS) => {
+    const { figure, turning } = drawnFrom(posed, headTurn, chestSwell, hands);
+    const body = FIGURE_BONES.map(figure);
+    return [...body, ...HAND_SIDES.flatMap((side) => [turning(side), ...fingersOf(body[FIGURE_BONES.indexOf(`hand${side}`)]!, hands[side].shape, side, folded)])];
+  };
+  const boneDrawn: Skinning['boneDrawn'] = (posed, hands = EASY_HANDS) => {
+    const { figure, turning } = drawnFrom(posed, 0, 0, hands);
+    return (bone) => {
+      const side = HAND_SIDES.find((one) => bone === turnBone(one));
+      return side ? turning(side) : figure(bone as Joint);
+    };
   };
   return {
     turnOf: (posed, child) => turnFrom(child, boneBasis(posed, child)),
     palmDrawn: (posed, side) => palmOf(turnFrom(`hand${side}`, boneBasis(posed, `hand${side}`))),
+    boneDrawn,
     boneTransforms,
     boneDualQuaternions: (pose, headTurn = 0, chestSwell = 0, hands = EASY_HANDS, target = new Float32Array(DRAWN_BONES.length * DUAL_QUATERNION_FLOATS)) => {
       boneTransforms(pose, headTurn, chestSwell, hands).forEach(({ rotation, translation }, index) => {

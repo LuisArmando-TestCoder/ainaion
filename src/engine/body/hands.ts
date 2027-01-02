@@ -44,6 +44,12 @@ export function turnedBy(rotation: readonly number[], v: Vec3): Vec3 {
 
 export const movedBy = ({ rotation, translation }: Rigid, point: Vec3): Vec3 => add(turnedBy(rotation, point), translation);
 
+export function unmovedBy({ rotation, translation }: Rigid, point: Vec3): Vec3 {
+  const off = sub(point, translation);
+  const along = (column: number): number => rotation[column]! * off[0] + rotation[column + 1]! * off[1] + rotation[column + 2]! * off[2];
+  return [along(0), along(3), along(6)];
+}
+
 function after(first: Rigid, then: Rigid): Rigid {
   const columns = [0, 1, 2].flatMap((column) => turnedBy(then.rotation, [first.rotation[column * 3]!, first.rotation[column * 3 + 1]!, first.rotation[column * 3 + 2]!]));
   return { rotation: columns, translation: movedBy(then, first.translation) };

@@ -1,7 +1,7 @@
-/** @central Holds that the book of the being is solid to the being itself, whichever body is worn: no skin of the hand, the arm, the legs or the trunk is inside the shut book, standing or running, in the hand, at the belt and on the whole way between them, and no leg of whoever sits and reads is in the open one. And it holds that the book has one size wherever it is, as a loose page has. */
+/** @central Holds that the book of the being is solid to the being itself, whichever body is worn: no skin of the hand, the arm, the legs or the trunk is inside the shut book, standing or running, in the hand, at the belt and on the whole way between them, and no leg of whoever sits and reads is in the open one. It holds that staying clear is nearly free: a step asks the book about few places of the flesh, and about none while there is no book. And it holds that the book has one size wherever it is, as a loose page has. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { BODY_NAMES, type BodyName } from '../src/engine/body/bodies.ts';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
 import { DRAWN_BONES } from '../src/engine/body/hand-rig.ts';
@@ -95,6 +95,29 @@ test('no skin of either body is in the book while it is drawn and put away', () 
   assert.equal(out.simulation.book.stage(), 'hip');
 });
 
+const MOST_PLACES_ASKED = 400;
+
+function placesAskedIn(pass: () => void): number {
+  const asked = mock.method(SHUT_BOOK, 'outside');
+  pass();
+  asked.mock.restore();
+  return asked.mock.callCount();
+}
+
+for (const [name, pace] of [['standing', 0], ['walking', 1.4], ['running', 4.5]] as const) {
+  test(`staying clear of the book is nearly free, ${name}`, () => {
+    const [without, out] = [outing(0, mesa(0)), withBook()];
+    assert.equal(placesAskedIn(() => live(without, 0.3, pace)), 0, 'a book that nobody has is asked about');
+    for (const where of ['at the belt', 'in the hand']) {
+      live(out, BOOK_CARRYING.drawSeconds + 0.5, pace);
+      let most = 0;
+      for (let step = 0; step < 60; step++) most = Math.max(most, placesAskedIn(() => out.simulation.step({ forward: pace, turn: 0 }, STEP)));
+      assert.ok(most <= MOST_PLACES_ASKED, `${most} places are asked about in one step ${where}`);
+      assert.ok(out.simulation.turnBook());
+    }
+  });
+}
+
 const FLOOR = 420;
 for (const [name, seat] of [['a chair', { tall: 0.46, deep: 0.25, gives: 0.01 }], ['an armchair', { tall: 0.42, deep: 0.3, gives: 0.06, leans: 0.35 }], ['a cushion', { tall: 0.12, deep: 0.25, gives: 0.03 }]] as const) {
   test(`the open book lies over the lap of whoever sits on ${name}, and no leg comes through it`, () => {
@@ -113,6 +136,6 @@ for (const [name, seat] of [['a chair', { tall: 0.46, deep: 0.25, gives: 0.01 }]
     pass(BOOK_CARRYING.drawSeconds + BOOK_CARRYING.liftSeconds + 0.3);
     assert.equal(simulation.book.stage(), 'reading');
     const book = simulation.book.placed();
-    for (const { name: body, trunk } of wornFlesh({ pose: simulation.body(), hands: simulation.hands() })) assert.ok(roomBetween(OPEN_BOOK, book, trunk, 0.05) > 0.03, `the ${body} body is in the book`);
+    for (const { name: body, near } of wornFlesh({ pose: simulation.body(), hands: simulation.hands() })) assert.ok(roomBetween(OPEN_BOOK, book, near('trunk', book.at, 1), 0.05) > 0.03, `the ${body} body is in the book`);
   });
 }
