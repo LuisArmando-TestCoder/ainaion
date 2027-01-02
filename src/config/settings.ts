@@ -845,9 +845,11 @@ import {
   RELAY,
   STANDING_APART,
   VESSEL_WIRE,
+  WAY_WIRE,
   WEB_LINK,
 } from '../engine/net/index.ts';
 import { OTHERS } from '../app/company.ts';
+import { SHARED_WAYS } from '../app/shared-ways.ts';
 import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
@@ -3033,8 +3035,10 @@ export const SETTINGS = {
     PLAYBACK,
     RECONCILING,
     RELAY,
+    SHARED_WAYS,
     STANDING_APART,
     VESSEL_WIRE,
+    WAY_WIRE,
     WEB_LINK,
   },
   music: {

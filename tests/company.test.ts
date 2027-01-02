@@ -24,7 +24,10 @@ const personAt = (x: number, isShown = true): Person => ({
 });
 
 const CLEAR = { isClear: () => true, say: () => undefined, close: () => undefined } as const;
-const ownOf = (person: () => Person) => ({ person, frame: person().frame, at: person().pose.pelvis, forward: person().forward, isAfoot: true, pushed: NO_PUSH });
+const ownOf = (person: () => Person) => {
+  const { frame, forward, pose } = person();
+  return { person, frame, at: pose.pelvis, forward, isAfoot: true, pushed: NO_PUSH, isPilot: false, way: undefined, looksAt: undefined };
+};
 function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => undefined) {
   const line = createDeltaLine(lengthOf);
   const packets: ReadonlyMap<number, Int32Array>[] = [];
@@ -37,7 +40,7 @@ function speakerIn(relay: ReturnType<typeof createRelay>, close = (): void => un
     },
     close,
   })!;
-  return { packets, lastBytes: () => bytes, say: (person: Person, seconds: number) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person })], [NOTE_SLOT, browserNote(0)]]))), seat };
+  return { packets, lastBytes: () => bytes, say: (person: Person, seconds: number) => seat.hear(line.pack(new Map([[OWN_SLOT, rowOf({ seconds, person })], [NOTE_SLOT, browserNote({ behind: 0, looksAt: undefined })]]))), seat };
 }
 
 function town() {

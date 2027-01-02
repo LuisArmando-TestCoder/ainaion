@@ -1,8 +1,9 @@
-/** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has gone through a door or jumped, and stands there at once. */
+/** @central Shows a person who is told of only some twenty times a second as smoothly as one's own body. What arrives is kept for a moment and shown a little late, on its way from one word to the next. How late is learned from the line itself: about one word on a steady line, and more on one whose words come unevenly. Whoever is farther from the last place than a body can get in that time has jumped and stands there at once, unless a gate leads from the one place to the other: then the step goes on through it without a break, and the body is shown on the side where its middle is. */
 import { JOINTS, type BodyPose } from '../body/anatomy.ts';
 import { blendedHands } from '../body/hands.ts';
 import { poseBetween } from '../math/pose.ts';
-import { distanceBetween, length, mix, normalize } from '../math/vec3.ts';
+import { distanceBetween, length, mix, normalize, type Vec3 } from '../math/vec3.ts';
+import { carriedPerson, type GatesAt, NO_GATES } from './gates.ts';
 import type { Person, Told } from './person-wire.ts';
 import type { Vessel } from './vessel-wire.ts';
 
@@ -40,7 +41,6 @@ function vesselBetween(from: Vessel | undefined, to: Vessel | undefined, share: 
 }
 
 function bodyBetween(from: Person, to: Person, share: number): Person {
-  if (from.body !== to.body || from.frame !== to.frame || distanceBetween(from.pose.pelvis, to.pose.pelvis) > PLAYBACK.farthestMove) return to;
   const between = (a: number, b: number): number => a + (b - a) * share;
   return {
     ...to,
@@ -52,9 +52,21 @@ function bodyBetween(from: Person, to: Person, share: number): Person {
   };
 }
 
-const personBetween = (from: Person, to: Person, share: number): Person => ({ ...bodyBetween(from, to, share), vessel: vesselBetween(from.vessel, to.vessel, share) });
+const isOneMove = (from: Vec3, to: Vec3): boolean => distanceBetween(from, to) <= PLAYBACK.farthestMove;
 
-export function createPlayback(): Playback {
+function movedBody(from: Person, to: Person, share: number, gatesAt: GatesAt): Person {
+  if (from.body !== to.body) return to;
+  const [start, end] = [from.pose.pelvis, to.pose.pelvis];
+  if (isOneMove(start, end)) return from.frame === to.frame ? bodyBetween(from, to, share) : to;
+  const gate = gatesAt(start).find(({ there }) => isOneMove(there.point(start), end));
+  if (!gate) return to;
+  const moved = bodyBetween(carriedPerson(from, gate.there), to, share);
+  return gate.isThere(moved.pose.pelvis) ? moved : carriedPerson(moved, gate.back);
+}
+
+const personBetween = (from: Person, to: Person, share: number, gatesAt: GatesAt): Person => ({ ...movedBody(from, to, share, gatesAt), vessel: vesselBetween(from.vessel, to.vessel, share) });
+
+export function createPlayback(gatesAt: GatesAt = NO_GATES): Playback {
   let told: readonly Told[] = [];
   let now = 0;
   let at = 0;
@@ -82,7 +94,7 @@ export function createPlayback(): Playback {
       const next = told.findIndex(({ seconds }) => seconds >= at);
       if (next < 0) return told.at(-1)?.person;
       const [from, to] = [told[next - 1], told[next]!];
-      return from ? personBetween(from.person, to.person, (at - from.seconds) / (to.seconds - from.seconds)) : to.person;
+      return from ? personBetween(from.person, to.person, (at - from.seconds) / (to.seconds - from.seconds), gatesAt) : to.person;
     },
     behind: () => Math.max(0, (told.at(-1)?.seconds ?? at) - at),
   };

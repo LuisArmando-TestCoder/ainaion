@@ -39,7 +39,7 @@ test('whoever stands on the ground sees a ship go smoothly by, far beyond where 
     return { isClear: () => true, say: seat.hear, close: seat.leave };
   };
   const [stands, flies] = [createGathering(dial), createGathering(dial)];
-  const own = (person: Person): Own => ({ person: () => person, frame: 0, at: person.pose.pelvis, forward: person.forward, isAfoot: person.isAfoot, pushed: NO_PUSH });
+  const own = (person: Person): Own => ({ person: () => person, frame: 0, at: person.pose.pelvis, forward: person.forward, isAfoot: person.isAfoot, pushed: NO_PUSH, isPilot: false, way: undefined, looksAt: undefined });
   let x = 2000;
   let longest = 0;
   let before: Vec3 | undefined;

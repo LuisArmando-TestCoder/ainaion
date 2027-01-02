@@ -11,6 +11,8 @@ const AGE_BITS = 6;
 const NEVER = 0;
 
 export type Rows = ReadonlyMap<number, Int32Array>;
+export const sameRow = (one: Int32Array, other: Int32Array | undefined): boolean => other !== undefined && one.every((value, index) => value === other[index]);
+
 export type LengthOf = (slot: number) => number | undefined;
 
 export interface Heard {
